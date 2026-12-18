@@ -61,11 +61,13 @@ this file starts it.
 2. The button asks once more on the page: "Uninstall GameSlate from this computer?" with
    **Uninstall** and **Cancel**.
 3. Uninstall posts `POST /api/uninstall` `{ "keepData": true | false }`.
-4. The daemon finds GameSlate's uninstaller from Windows' own record of the install (its Apps
-   list key, `HKCU\…\Uninstall\{D2D3C5E2-4180-4A75-84D4-E2C3676AC77C}_is1`): its
-   `InstallLocation` must be the folder of the running `app\GameSlate.exe`
-   (`process.execPath`), and its `UninstallString` an `unins<NNN>.exe` in that folder. Never a
-   path from the request. It starts that file with `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART`,
+4. The daemon finds GameSlate's uninstaller from Inno Setup's own record of the install, in
+   the folder of the running `app\GameSlate.exe` (`process.execPath`): the `unins<NNN>.dat`
+   whose header names GameSlate's AppId (`{D2D3C5E2-4180-4A75-84D4-E2C3676AC77C}`), and the
+   `unins<NNN>.exe` beside it, both plain files. Read from the folder rather than Windows'
+   Apps list key: `reg.exe` writes the key's paths in the console's code page, which would
+   garble a user name outside it. Two records naming GameSlate is an error, said as one. Never
+   a path from the request. It starts that file with `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART`,
    and `/REMOVEDATA` when the data isn't kept: detached, no shell, no window, no handle of
    GameSlate's passed on (`stdio` ignored), its working folder the temporary folder (never the
    install folder, which it removes), with the daemon's own environment (the `USERPROFILE` the
@@ -88,10 +90,10 @@ Nothing leaves the PC. What crosses a boundary:
 | Field | Who controls it | Who receives it, how |
 |---|---|---|
 | `GET /api/uninstall` from another device: `{ here: false }` | the core | that device, over its HTTP request: it learns only that it isn't the PC |
-| `GET /api/uninstall` from the PC: how GameSlate runs (`installer`, `zip`, `none`), the install folder and the data folders as `~\…`, a data folder an environment setting moved (as a full path), the map builds' size in bytes, whether GameSlate has its certificates, and whether an uninstall was started | the core, from the PC's own files and Windows' Apps list key; the size counts files plugins' asset jobs wrote (hostile, but only a number) | the PC's own browser |
+| `GET /api/uninstall` from the PC: how GameSlate runs (`installer`, `unpacked`, `unsupported`), the install folder (its full path, which holds the Windows user name), the data folders as `~\…`, a data folder an environment setting moved (as a full path), the map builds' size in bytes, whether GameSlate has its certificates, and whether an uninstall was started | the core, from the PC's own files and Inno's record in the install folder; the size counts files plugins' asset jobs wrote (hostile, but only a number) | the PC's own browser |
 | `POST /api/uninstall` body `{ keepData }`, at most 1 KB, no other key | the player | the PC, from GameSlate's own page on the PC only |
 | Its answer: `202`, or a refusal (`403`, `400`, `409`, `415`, `413`), or `500` with one of a closed list (`not-found`, `refused`, `failed`) worded by the page | the core | the PC's own page; never Node's error text, which holds paths and the user name (that goes to `GameSlate.log` only) |
-| The uninstaller's path, arguments, working folder and environment | the core: Windows' Apps list key checked against `process.execPath`'s folder, a fixed argument list, the temporary folder, the daemon's environment | `unins<NNN>.exe`, started by the daemon as the player |
+| The uninstaller's path, arguments, working folder and environment | the core: Inno's record naming GameSlate in `process.execPath`'s folder, a fixed argument list, the temporary folder, the daemon's environment | `unins<NNN>.exe`, started by the daemon as the player |
 
 No plugin text, path or URL is in any of it, and no route takes a path.
 
@@ -118,9 +120,10 @@ No plugin text, path or URL is in any of it, and no route takes a path.
   loopback is the PC; this design keeps that rule rather than add a second one for one route.
 - **Another app's uninstaller.** Advanced install can put GameSlate in a folder that already
   holds another Inno Setup app's `unins000.exe` (GameSlate's is then `unins001.exe`). The
-  daemon runs only the file Windows' record of GameSlate's own install names, inside the
-  running GameSlate's folder.
-- **A double click, and a second try.** The confirm's Uninstall is disabled once tapped. The
+  daemon runs only the uninstaller whose record names GameSlate's AppId, inside the running
+  GameSlate's folder.
+- **A double click, and a second try.** Once the confirm's Uninstall is tapped the page is
+  covered, so nothing on it can be tapped again. The
   daemon starts at most one uninstaller per run of GameSlate: any later POST is answered `409`
   and starts nothing, so a slow uninstaller never gets a second beside it. If GameSlate still
   runs 60 s after the start, the page sends the player to Windows' Apps list, not back to its
@@ -144,19 +147,19 @@ No plugin text, path or URL is in any of it, and no route takes a path.
 
 ## Criteria (`packages/daemon/src/uninstall.ts`, `packages/web/src/panels/UninstallSection.tsx`)
 
-- _UNINSTALL-01 (not built: #23) Settings has an **Uninstall GameSlate** card, last. On a page
+- **UNINSTALL-01** Settings has an **Uninstall GameSlate** card, last. On a page
   the PC doesn't take as itself (`here` false: another device, or the PC's own browser on its
   network name) it only says "Uninstall GameSlate on the PC itself: open GameSlate from its
-  tray icon, then Settings → Uninstall GameSlate." and offers nothing to tap._
-- _UNINSTALL-02 (not built: #23) `GET /api/uninstall` and `POST /api/uninstall` answer only
+  tray icon, then Settings → Uninstall GameSlate." and offers nothing to tap.
+- **UNINSTALL-02** `GET /api/uninstall` and `POST /api/uninstall` answer only
   GameSlate's own page (`fromOwnPage`) on this machine's names (`allowsHost`). The GET answers a
   request the PC doesn't take as itself `{ "here": false }` and nothing else. The POST is taken
   only from the PC itself (`isThisComputer`), only as `Content-Type: application/json`, and only
   with the body `{ "keepData": true | false }` (at most 1 KB, no other key); anything else is
-  refused and starts nothing. No WebSocket message starts or answers an uninstall._
-- _UNINSTALL-03 (not built: #23) On the PC, for a GameSlate the Windows installer put in
-  (Windows' Apps list key for GameSlate names the running `GameSlate.exe`'s folder and an
-  `unins<NNN>.exe` in it), the card lists what goes: "GameSlate's folder (`<folder>`)", "the
+  refused and starts nothing. No WebSocket message starts or answers an uninstall.
+- **UNINSTALL-03** On the PC, for a GameSlate the Windows installer put in
+  (Inno's `unins<NNN>.dat` in the running `GameSlate.exe`'s folder names GameSlate, beside its
+  `unins<NNN>.exe`), the card lists what goes: "GameSlate's folder (`<folder>`)", "the
   tray icon", "the Start menu entry and the desktop icon", "its entry in Windows' Apps list",
   "GameSlate's certificates" (when it has them); then a tickbox, ticked, "Keep my GameSlate
   data for next time", naming what that is (map builds, `<size>`; notes and pins; settings;
@@ -168,52 +171,61 @@ No plugin text, path or URL is in any of it, and no route takes a path.
   for it, whichever you chose. To remove it, with administrator rights: Windows Security →
   Firewall & network protection → Advanced settings → Inbound Rules → GameSlate → Delete.", and
   each data folder an environment setting moved outside the list, by its path; and the button
-  **Uninstall GameSlate…**._
-- _UNINSTALL-04 (not built: #23) The button asks "Uninstall GameSlate from this computer?" on
+  **Uninstall GameSlate…**.
+- **UNINSTALL-04** The button asks "Uninstall GameSlate from this computer?" on
   the page, with **Uninstall** and **Cancel**, saying whether the data goes with it. Cancel
-  changes nothing. Uninstall is disabled once tapped and sends one POST._
-- _UNINSTALL-05 (not built: #23) The POST starts the uninstaller UNINSTALL-03 found with exactly
+  changes nothing. Uninstall sends one POST and covers the page ("Uninstalling GameSlate: it is
+  starting."), so it can't be tapped again and the card can't be closed under it.
+- **UNINSTALL-05** The POST starts the uninstaller UNINSTALL-03 found with exactly
   `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART`, and `/REMOVEDATA` when `keepData` is false,
   detached, with no shell, no window, `stdio` ignored, its working folder the temporary folder
   and the daemon's environment, and answers `202` once it has started. One that won't start is
   answered `500` with `not-found`, `refused` or `failed` (Node's text to the log only), and
   GameSlate runs on. A POST after one has started, or once GameSlate has begun stopping, is
-  answered `409` and starts nothing._
-- _UNINSTALL-06 (not built: #23) From an uninstall's start until 60 s after it, GameSlate exits
+  answered `409` and starts nothing.
+- **UNINSTALL-06** From an uninstall's start until 60 s after it, GameSlate exits
   with 0 where it would exit with 75 (an update's install, the tray's Restart), so
-  `GameSlate.cmd` doesn't swap a build in or start it again._
-- _UNINSTALL-07 (not built: #23) CI's Windows job (INSTALLER-11) installs GameSlate, starts it
+  `GameSlate.cmd` doesn't swap a build in or start it again.
+- **UNINSTALL-07** CI's Windows job (INSTALLER-11) installs GameSlate, starts it
   as Finish does (from its folder), posts `{ "keepData": false }` to it from `127.0.0.1`
   (`Host: 127.0.0.1:<port>`, `Content-Type: application/json`, no Origin), checks the `202`,
   then waits, with room, until the installed GameSlate has stopped and its folder (with
   `GameSlate.log`), its Apps list entry and its data are gone, while a GameSlate from another
   folder still runs. A second run with `{ "keepData": true }` checks the data folders stay and
-  `tls\` is gone._
-- _UNINSTALL-08 (not built: #23) Every screen after the POST is in the page before it is sent:
-  nothing is fetched to draw them. After the `202` the card covers the page: "Uninstalling
-  GameSlate: it is stopping." Once two asks a second apart both get no answer: "GameSlate has
+  `tls\` is gone.
+- **UNINSTALL-08** Every screen after the POST is in the page before it is sent:
+  nothing is fetched to draw them, and the choice they name is the one sent. After the `202`:
+  "Uninstalling GameSlate: it is stopping." A POST whose answer is lost is unknown, never
+  "nothing was uninstalled": the page asks the PC whether an uninstall started; "no" is said as
+  "The PC's answer was lost, and it says no uninstall started: nothing was uninstalled.", and
+  anything else goes on as after a `202`. GameSlate is asked every second (`/healthz`, which
+  does no work while it stops; an ask unanswered in 5 s counts as no answer). Once two asks in
+  a row get no answer: "GameSlate has
   stopped, and its uninstaller is removing it. You can close this tab. If GameSlate is still
   in Windows' Apps list in a minute, uninstall it there.", with "Your GameSlate data is kept:
   installing GameSlate again picks it up." or "Your GameSlate data is deleted with it."; with
   certificates, "On each iPhone or iPad you set up, remove the GameSlate profile: Settings →
   General → VPN & Device Management → GameSlate → Remove." and "On this PC and any computer or
-  Android device where you installed GameSlate's certificate, remove "GameSlate on `<pc>`" from
-  its trusted certificates."; and only then the page clears its own storage in this browser
-  (settings and the AI key), whatever the data choice. If GameSlate still answers 60 s after
-  the start: "GameSlate is still running: the uninstall didn't stop it. Quit GameSlate from its
+  Android device where you installed GameSlate's certificate, remove it from its trusted
+  certificates."; and only then the page clears its own storage in this browser
+  (settings and the AI key), whatever the data choice, and says so, adding that another loopback
+  address the player opened GameSlate at (`127.0.0.1` beside `localhost`) keeps its own until
+  its site data is cleared in the browser. If GameSlate still answers 60 s after
+  the start (by the clock, however long each ask took): "GameSlate is still running: the uninstall didn't stop it. Quit GameSlate from its
   tray icon, then uninstall it from Windows' Settings → Apps → Installed apps → GameSlate.",
-  with no button to try again, and nothing cleared._
-- _UNINSTALL-09 (not built: #23) On Windows, a GameSlate the installer didn't put in (the
-  tester's zip, a source checkout) shows no button: "This GameSlate runs from an unpacked folder
+  with no button to try again, and nothing cleared.
+- **UNINSTALL-09** On Windows, a GameSlate the installer didn't put in (the
+  tester's zip: `<folder>\app\GameSlate.exe` with no record naming GameSlate there) shows no
+  button: "This GameSlate runs from an unpacked folder
   (`<folder>`): quit it from its tray icon and delete the folder. Your data is in `<folders>`:
-  delete those too to remove it." On Linux and macOS: "Uninstalling from this page isn't
-  offered on this computer yet."_
-- _UNINSTALL-10 (not built: #23) The data folders the page names and the uninstaller deletes
+  delete those too to remove it." On Linux and macOS, and for any other GameSlate (a
+  source checkout): "Uninstalling from this page isn't offered on this computer yet."
+- **UNINSTALL-10** The data folders the page names and the uninstaller deletes
   are one list (`~\.config\gameslate`, `~\.local\share\gameslate`, `~\.cache\gameslate`): a test
   fails when `daemon-paths.ts` names a folder GameSlate keeps under the home folder outside it,
   or when the uninstaller's `DelTree`s differ from it. The runtime folder (the socket's, in the
   temporary folder) isn't on it: it holds only the socket, and the temporary folder is Windows'
-  to clear._
+  to clear.
 
 ## Not in this slice
 

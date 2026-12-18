@@ -40,15 +40,13 @@ import { wallClockMs } from '@gameslate/sources';
 import type { ProblemLog } from './problem-log.js';
 import type { ProblemRoutes } from './problem-routes.js';
 import { UpdateRoutes } from './updates/update-routes.js';
-
-export type { DaemonConfigFile } from './boundaries.js';
-export { loadOrCreateDaemonConfig } from './daemon-config.js';
-export { registryFile } from './file-routes.js';
+import { daemonUninstall, type UninstallRoutes } from './uninstall.js';
 
 export interface DaemonOptions {
     port: number;
     webDistDir: string;
     localAssetsDir?: string;
+    installedRoot?: string;
     configDir: string;
     ipcSocketPath: string;
     /** Host names to answer to besides this machine's own (`GAMESLATE_ALLOWED_HOSTS`). */
@@ -108,6 +106,8 @@ export class GameSlateDaemon {
     private discStatus: () => DiscStatus | null = () => null;
     /** Settings → Updates' routes (docs/specs/updates.md); the tester's build gives its updater. */
     updates = new UpdateRoutes(null);
+    /** Settings → Uninstall GameSlate (docs/specs/uninstall.md, its exit code hold UNINSTALL-06) */
+    readonly uninstall: UninstallRoutes;
     private readonly viewsSchedule: ViewsSchedule = unsentViewsSchedule();
     private heartbeatTimer: NodeJS.Timeout | null = null;
     private clients = new Set<WebSocket>();
@@ -193,6 +193,7 @@ export class GameSlateDaemon {
         this.opts = opts;
         this.policy = accessPolicy(os.hostname(), opts.extraHosts, () => this.network.httpsName);
         this.store = new PlayerStore(opts.configDir);
+        this.uninstall = daemonUninstall(opts);
         this.ipc = new LaunchWrapperIpc(opts.ipcSocketPath, {
             onMessage: msg => this.handleIpcMessage(msg),
             onGameGone: gameId => this.ingestGameStopped(gameId),
@@ -280,6 +281,7 @@ export class GameSlateDaemon {
             pluginControl: this.pluginControl,
             problems: this.problems?.routes ?? null,
             updates: this.updates,
+            uninstall: this.uninstall,
             activeGameId: this.live.activeGameId,
             seq: this.live.seq,
             disc: this.discStatus,

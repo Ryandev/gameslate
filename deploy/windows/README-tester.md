@@ -111,8 +111,9 @@ Updates
 
 Uninstalling
 ------------
-Settings > Apps > Installed apps > GameSlate > Uninstall (on Windows 10: Apps & features). It
-stops GameSlate first, then asks "Keep your GameSlate data?": your map builds, notes, settings
+In GameSlate on this laptop: Settings > Uninstall GameSlate, which lists what goes and asks the
+same question about your data. Or Windows' Settings > Apps > Installed apps > GameSlate >
+Uninstall (on Windows 10: Apps & features). It stops GameSlate first, then asks "Keep your GameSlate data?": your map builds, notes, settings
 and logs. Yes keeps them for the next time you install GameSlate; No deletes them (they are in
 %USERPROFILE%\.config\gameslate, .local\share\gameslate and .cache\gameslate, and the logs in
 GameSlate's folder). Another copy of GameSlate on this account, an earlier zip, uses the same

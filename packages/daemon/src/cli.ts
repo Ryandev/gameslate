@@ -34,7 +34,8 @@ import {
     type LoadedPlugins,
 } from './plugin-loader.js';
 import { loadQuickJs } from '@gameslate/sdk/host';
-import { GameSlateDaemon, loadOrCreateDaemonConfig } from './server.js';
+import { loadOrCreateDaemonConfig } from './daemon-config.js';
+import { GameSlateDaemon } from './server.js';
 import { fixedOnByEnv } from './network-access.js';
 import {
     commandOf,
@@ -410,13 +411,15 @@ async function main() {
 
     let tray: Tray | null = null;
     const shutdown = async (code = 0) => {
+        /* no uninstall starts once stopping; one started holds off a restart (UNINSTALL-05, 06) */
+        const exitCode = daemon.uninstall.stoppingWith(code);
         await tray?.stop();
         clearInterval(directPollTimer);
         for (const r of own) r.stop();
         for (const t of updateTimers) clearTimeout(t);
         direct.close();
         await daemon.stop();
-        process.exit(code);
+        process.exit(exitCode);
     };
     updateTimers.push(...startTesterUpdates(TESTER, daemon, publicFetchFor, shutdown));
     tray = startWindowsTray(TESTER.appDir, paths.port, {

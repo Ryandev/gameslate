@@ -130,11 +130,11 @@ used the zip to run the undo there before deleting the zip.
   it off on public Wi-Fi; the tray; the disc found by itself (where to put it); how to uninstall, and what
   "keep your data" keeps; and, for a tester who used the zip, `Setup-GameSlate.cmd -Undo` there
   first.
-- _INSTALLER-13 (not built: #23, #17) The uninstaller deletes
+- **INSTALLER-13** The uninstaller deletes
   `%USERPROFILE%\.config\gameslate\tls` (GameSlate's certificate authority and server
   certificate, `pairing.md`) whatever the data choice, from the Apps list and from GameSlate's
   own page (`uninstall.md`) alike: a kept data folder would keep a key every device that
-  installed GameSlate's certificate trusts for any name (`pairing.md`, risk a)._
+  installed GameSlate's certificate trusts for any name (`pairing.md`, risk a).
 
 ## Criteria: the disc, found by itself (`packages/daemon/src/disc-search.ts`)
 

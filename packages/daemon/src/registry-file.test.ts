@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { registryFile } from './server.js';
+import { registryFile } from './file-routes.js';
 
 /* two plugins, each carrying one game's registry data */
 function plugins() {

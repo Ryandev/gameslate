@@ -290,6 +290,9 @@ begin
         mbConfirmation, MB_YESNO, IDYES) = IDYES;
   end;
   if CurUninstallStep <> usPostUninstall then Exit;
+  { GameSlate's certificate authority goes whatever the data choice: every device that installed
+    it trusts its key for any name (INSTALLER-13, docs/specs/pairing.md) }
+  DelTree(ExpandConstant('{%USERPROFILE}\.config\gameslate\tls'), True, True, True);
   if not KeepData then
   begin
     DelTree(ExpandConstant('{%USERPROFILE}\.config\gameslate'), True, True, True);

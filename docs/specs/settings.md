@@ -1,9 +1,9 @@
 # Settings and plugins
 
 - **SETTINGS-01** Settings' sections are, in order: Connection, Plugins, Share with another
-  device, This screen, Spoilers, Chat AI, How to read GameSlate, About. _(the maintainer,
-  2026-12-09; About added 2026-12-12; How to read GameSlate 2026-12-15; Spoilers 2026-12-16,
-  SPOILERS-01)_
+  device, This screen, Spoilers, Chat AI, How to read GameSlate, About, Uninstall GameSlate.
+  _(the maintainer, 2026-12-09; About added 2026-12-12; How to read GameSlate 2026-12-15;
+  Spoilers 2026-12-16, SPOILERS-01; Uninstall GameSlate 2026-12-18, #23, UNINSTALL-01)_
 - **SETTINGS-02** Two levels at most: a section is a gold card titled on the gold, its items are
   dark cards; nothing opens a sub-page. _(the maintainer, 2026-12-09)_
 - **SETTINGS-03** Sections start closed, except Connection when the PC or game isn't connected;

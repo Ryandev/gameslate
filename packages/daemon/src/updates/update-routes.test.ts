@@ -53,6 +53,7 @@ async function serve(withUpdater: boolean, o: { noKey?: boolean } = {}) {
         pluginControl: null,
         problems: null,
         updates: new UpdateRoutes(updater),
+        uninstall: { routes: () => [] },
         activeGameId: null,
         seq: 0,
         disc: () => null,

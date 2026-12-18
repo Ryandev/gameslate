@@ -1,0 +1,413 @@
+import { act } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { UninstallPostResponse, UninstallView } from '@gameslate/sdk';
+import { render } from '../testing/render.js';
+import {
+    browserUninstallApi,
+    formatBytes,
+    ASK_TIMEOUT_MS,
+    POLL_MS,
+    STILL_RUNNING_AFTER_MS,
+    UninstallBody,
+    type UninstallApi,
+} from './UninstallSection.js';
+
+/* Settings → Uninstall GameSlate (docs/specs/uninstall.md), driven by the PC's answer and a
+ * fake of what the page asks it. */
+
+const FOLDER = 'C:\\Users\\user\\AppData\\Local\\Programs\\GameSlate';
+const view = (over: Partial<UninstallView> = {}): UninstallView => ({
+    here: true,
+    install: { kind: 'installer', folder: FOLDER },
+    dataFolders: ['~\\.config\\gameslate', '~\\.local\\share\\gameslate', '~\\.cache\\gameslate'],
+    movedFolders: [],
+    mapBuildsBytes: 3 * 1024 * 1024,
+    certificates: false,
+    started: false,
+    ...over,
+});
+
+/* the POST's answer, or a function giving it (a promise held open, a lost answer) */
+function fakeApi(
+    answer: UninstallPostResponse | (() => Promise<UninstallPostResponse>) = { kind: 'started' },
+) {
+    const posts: boolean[] = [];
+    const state: { answers: boolean; cleared: number; started: boolean | null; pingMs: number } = {
+        answers: true,
+        cleared: 0,
+        started: true,
+        pingMs: 0,
+    };
+    const api: UninstallApi = {
+        post: keepData => {
+            posts.push(keepData);
+            return typeof answer === 'function' ? answer() : Promise.resolve(answer);
+        },
+        /* an ask that takes `pingMs` of the (fake) clock to come back */
+        ping: () =>
+            new Promise(resolve => {
+                const answers = state.answers;
+                if (state.pingMs === 0) resolve(answers);
+                else setTimeout(() => resolve(answers), state.pingMs);
+            }),
+        started: () => Promise.resolve(state.started),
+        /* Date.now moves with vitest's fake timers */
+        now: () => Date.now(),
+        clearStorage: () => {
+            state.cleared++;
+        },
+    };
+    return { api, posts, state };
+}
+
+/* the screens from the tap on cover the whole page, in document.body, not the card */
+const page = () => document.body.textContent ?? '';
+
+async function settle() {
+    await act(async () => {
+        for (let i = 0; i < 5; i++) await Promise.resolve();
+    });
+}
+
+/* moves the clock by `ms` one ask at a time, letting the page's promises and effects settle
+ * after each (an ask's next timer is set by the render its answer causes) */
+async function after(ms: number) {
+    for (let left = ms; left > 0 || ms === 0; left -= POLL_MS) {
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(Math.min(left, POLL_MS));
+        });
+        if (ms === 0) return;
+    }
+}
+
+afterEach(() => vi.useRealTimers());
+
+describe('UninstallSection', () => {
+    it('UNINSTALL-01: a page the PC doesn’t take as itself is told where to go, with nothing to tap', () => {
+        const s = render(<UninstallBody view={{ here: false }} error={null} />);
+        expect(s.text()).toBe(
+            'Uninstall GameSlate on the PC itself: open GameSlate from its tray icon, then Settings → Uninstall GameSlate.',
+        );
+        expect(s.container.querySelector('button')).toBeNull();
+    });
+
+    it('UNINSTALL-09: an unpacked folder is told how to remove it; Linux and macOS that it isn’t offered', () => {
+        const zip = render(
+            <UninstallBody
+                view={view({
+                    install: { kind: 'unpacked', folder: 'C:\\Users\\user\\GameSlate-2.4.0' },
+                })}
+                error={null}
+            />,
+        );
+        expect(zip.text()).toContain(
+            'This GameSlate runs from an unpacked folder (C:\\Users\\user\\GameSlate-2.4.0): quit it from its tray icon and delete the folder. Your data is in ~\\.config\\gameslate, ~\\.local\\share\\gameslate, ~\\.cache\\gameslate: delete those too to remove it.',
+        );
+        expect(zip.container.querySelector('button')).toBeNull();
+        const other = render(
+            <UninstallBody view={view({ install: { kind: 'unsupported' } })} error={null} />,
+        );
+        expect(other.text()).toBe(
+            "Uninstalling from this page isn't offered on this computer yet.",
+        );
+        expect(other.container.querySelector('button')).toBeNull();
+    });
+
+    it('UNINSTALL-03: lists what goes, the data choice ticked with the map builds’ size, and what stays', () => {
+        const s = render(
+            <UninstallBody
+                view={view({ certificates: true, movedFolders: ['D:\\maps'] })}
+                error={null}
+                api={fakeApi().api}
+            />,
+        );
+        const t = s.text();
+        for (const said of [
+            `GameSlate's folder (${FOLDER})`,
+            'the tray icon',
+            'the Start menu entry and the desktop icon',
+            "its entry in Windows' Apps list",
+            "GameSlate's certificates",
+            'map builds (3.0 MB)',
+            'Another copy of GameSlate on this account uses the same data.',
+            "GameSlate's certificate goes either way, so each phone sets up again next time.",
+            'run Setup-GameSlate.cmd -Undo in that folder first',
+            'Advanced settings → Inbound Rules → GameSlate → Delete',
+            "An environment setting keeps data in D:\\maps: it isn't removed.",
+        ])
+            expect(t).toContain(said);
+        expect(s.container.querySelector('.chk.on')).not.toBeNull();
+        expect(s.button('Uninstall GameSlate…')).toBeDefined();
+        /* nothing covers the page until Uninstall is tapped */
+        expect(document.body.querySelector('.uninstall-cover')).toBeNull();
+        /* no certificates yet: neither line */
+        const none = render(<UninstallBody view={view()} error={null} api={fakeApi().api} />);
+        expect(none.text()).not.toContain('certificate');
+    });
+
+    it('UNINSTALL-04: asks once more; Cancel changes nothing; Uninstall sends one POST with the choice', async () => {
+        const { api, posts } = fakeApi();
+        const s = render(<UninstallBody view={view()} error={null} api={api} />);
+        s.click(s.button('Uninstall GameSlate…'));
+        expect(s.text()).toContain('Uninstall GameSlate from this computer?');
+        expect(s.text()).toContain('Your GameSlate data is kept.');
+        s.click(s.button('Cancel'));
+        expect(s.text()).not.toContain('Uninstall GameSlate from this computer?');
+        expect(posts).toEqual([]);
+
+        s.click(s.button('Keep my GameSlate data for next time'));
+        s.click(s.button('Uninstall GameSlate…'));
+        expect(s.text()).toContain('Your GameSlate data is deleted with it.');
+        const yes = s.button('Uninstall');
+        s.click(yes);
+        /* the page is covered from the tap: nothing on it to tap again, the choice included */
+        expect(page()).toContain('Uninstalling GameSlate: it is starting.');
+        expect(s.button('Uninstall')).toBeUndefined();
+        expect(s.button('Keep my GameSlate data for next time')).toBeUndefined();
+        await settle();
+        expect(posts).toEqual([false]);
+    });
+
+    it('UNINSTALL-04: untouched, the choice sent is to keep the data', async () => {
+        const { api, posts } = fakeApi();
+        const s = render(<UninstallBody view={view()} error={null} api={api} />);
+        s.click(s.button('Uninstall GameSlate…'));
+        s.click(s.button('Uninstall'));
+        await settle();
+        expect(posts).toEqual([true]);
+    });
+
+    it('UNINSTALL-08: the last screen names the choice that was sent: deleted, with no certificate lines', async () => {
+        vi.useFakeTimers();
+        const { api, state } = fakeApi();
+        const s = render(<UninstallBody view={view()} error={null} api={api} />);
+        s.click(s.button('Keep my GameSlate data for next time'));
+        s.click(s.button('Uninstall GameSlate…'));
+        s.click(s.button('Uninstall'));
+        await after(0);
+        state.answers = false;
+        await after(POLL_MS * 2);
+        expect(page()).toContain('GameSlate has stopped');
+        expect(page()).toContain('Your GameSlate data is deleted with it.');
+        expect(page()).not.toContain('is kept');
+        expect(page()).not.toContain('certificate');
+        expect(state.cleared).toBe(1);
+    });
+
+    it('UNINSTALL-08: a lost answer is asked about, never said as "nothing was uninstalled" on a guess', async () => {
+        vi.useFakeTimers();
+        for (const [started, said] of [
+            [
+                false,
+                "The PC's answer was lost, and it says no uninstall started: nothing was uninstalled.",
+            ],
+            [true, 'Uninstalling GameSlate: it is stopping.'],
+            [null, 'Uninstalling GameSlate: it is stopping.'],
+        ] as const) {
+            const { api, state } = fakeApi(() => Promise.reject(new TypeError('Failed to fetch')));
+            state.started = started;
+            const s = render(<UninstallBody view={view()} error={null} api={api} />);
+            s.click(s.button('Uninstall GameSlate…'));
+            s.click(s.button('Uninstall'));
+            await after(0);
+            expect(page() + s.text()).toContain(said);
+            expect(s.button('Uninstall GameSlate…') !== undefined).toBe(started === false);
+            s.unmount();
+        }
+    });
+
+    it('UNINSTALL-08: stopping, then stopped after two silent asks in a row, and only then this browser’s storage is cleared', async () => {
+        vi.useFakeTimers();
+        const { api, state } = fakeApi();
+        const s = render(
+            <UninstallBody view={view({ certificates: true })} error={null} api={api} />,
+        );
+        s.click(s.button('Uninstall GameSlate…'));
+        s.click(s.button('Uninstall'));
+        await after(0);
+        expect(page()).toContain('Uninstalling GameSlate: it is stopping.');
+        await after(POLL_MS * 3);
+        expect(page()).toContain('it is stopping.');
+        /* one dropped ask isn't a stop */
+        state.answers = false;
+        await after(POLL_MS);
+        expect(page()).toContain('it is stopping.');
+        expect(state.cleared).toBe(0);
+        await after(POLL_MS);
+        expect(page()).toContain(
+            'GameSlate has stopped, and its uninstaller is removing it. You can close this tab.',
+        );
+        expect(page()).toContain(
+            'Your GameSlate data is kept: installing GameSlate again picks it up.',
+        );
+        expect(page()).toContain(
+            'On each iPhone or iPad you set up, remove the GameSlate profile: Settings → General → VPN & Device Management → GameSlate → Remove.',
+        );
+        expect(page()).toContain(
+            "This page's settings and AI key are cleared from this browser. If you also opened GameSlate at another address on this PC (127.0.0.1 rather than localhost)",
+        );
+        expect(state.cleared).toBe(1);
+    });
+
+    it('UNINSTALL-08: one dropped ask between answers doesn’t count toward a stop', async () => {
+        vi.useFakeTimers();
+        const { api, state } = fakeApi();
+        const s = render(<UninstallBody view={view()} error={null} api={api} />);
+        s.click(s.button('Uninstall GameSlate…'));
+        s.click(s.button('Uninstall'));
+        await after(0);
+        for (const answers of [false, true, false, true]) {
+            state.answers = answers;
+            await after(POLL_MS);
+        }
+        expect(page()).toContain('it is stopping.');
+    });
+
+    it('UNINSTALL-08: still answering after 60 s says the uninstall didn’t stop it, offers no retry, and clears nothing', async () => {
+        vi.useFakeTimers();
+        const { api, state, posts } = fakeApi();
+        const s = render(<UninstallBody view={view()} error={null} api={api} />);
+        s.click(s.button('Uninstall GameSlate…'));
+        s.click(s.button('Uninstall'));
+        await after(0);
+        await after(STILL_RUNNING_AFTER_MS - POLL_MS);
+        expect(page()).toContain('it is stopping.');
+        await after(POLL_MS);
+        expect(page()).toContain(
+            "GameSlate is still running: the uninstall didn't stop it. Quit GameSlate from its tray icon, then uninstall it from Windows' Settings → Apps → Installed apps → GameSlate.",
+        );
+        expect(s.button('Uninstall GameSlate…')).toBeUndefined();
+        expect(posts).toHaveLength(1);
+        expect(state.cleared).toBe(0);
+    });
+
+    it('UNINSTALL-08: the 60 s is kept on the clock, however slow each ask is', async () => {
+        vi.useFakeTimers();
+        const { api, state } = fakeApi();
+        state.pingMs = 9 * POLL_MS;
+        const s = render(<UninstallBody view={view()} error={null} api={api} />);
+        s.click(s.button('Uninstall GameSlate…'));
+        s.click(s.button('Uninstall'));
+        await after(0);
+        /* six asks of 10 s each: counted as asks it would be 6 s */
+        await after(STILL_RUNNING_AFTER_MS - POLL_MS);
+        expect(page()).toContain('it is stopping.');
+        await after(2 * 10 * POLL_MS);
+        expect(page()).toContain("GameSlate is still running: the uninstall didn't stop it.");
+    });
+
+    it('UNINSTALL-05: a start that failed or was refused is said in the page’s words, and the button is back', async () => {
+        for (const [answer, said] of [
+            [
+                { kind: 'failed', reason: 'not-found' },
+                "GameSlate's uninstaller isn't in its folder.",
+            ],
+            [
+                { kind: 'failed', reason: 'refused' },
+                "Windows didn't let GameSlate start its uninstaller.",
+            ],
+            [
+                { kind: 'failed', reason: 'failed' },
+                "GameSlate's uninstaller didn't start: GameSlate.log says why.",
+            ],
+            [
+                { kind: 'refused', error: 'GameSlate is stopping' },
+                'The PC refused: GameSlate is stopping.',
+            ],
+        ] as const) {
+            const { api, state } = fakeApi(answer);
+            const s = render(<UninstallBody view={view()} error={null} api={api} />);
+            s.click(s.button('Uninstall GameSlate…'));
+            s.click(s.button('Uninstall'));
+            await act(async () => {
+                await Promise.resolve();
+            });
+            expect(s.text()).toContain(said);
+            expect(s.button('Uninstall GameSlate…')).toBeDefined();
+            expect(state.cleared).toBe(0);
+            s.unmount();
+        }
+    });
+
+    it('UNINSTALL-05: a page loaded after this run started an uninstall offers no button', () => {
+        const s = render(
+            <UninstallBody view={view({ started: true })} error={null} api={fakeApi().api} />,
+        );
+        expect(s.text()).toContain('An uninstall was already started.');
+        expect(s.button('Uninstall GameSlate…')).toBeUndefined();
+    });
+
+    it('UNINSTALL-03: sizes read as the player reads them', () => {
+        expect(formatBytes(0)).toBe('0 bytes');
+        expect(formatBytes(1536)).toBe('1.5 KB');
+        expect(formatBytes(250 * 1024 * 1024)).toBe('250 MB');
+        expect(formatBytes(2.5 * 1024 ** 3)).toBe('2.5 GB');
+    });
+});
+
+describe('browserUninstallApi', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('UNINSTALL-04: posts the choice as JSON and reads the answer through its schema', async () => {
+        const calls: Array<{ url: string; init: RequestInit | undefined }> = [];
+        vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
+            calls.push({ url, init });
+            return Promise.resolve(
+                new Response(JSON.stringify({ kind: 'started' }), { status: 202 }),
+            );
+        });
+        expect(await browserUninstallApi.post(false)).toEqual({ kind: 'started' });
+        expect(calls).toHaveLength(1);
+        expect(calls[0]?.url).toBe('/api/uninstall');
+        expect(calls[0]?.init?.method).toBe('POST');
+        expect(new Headers(calls[0]?.init?.headers).get('content-type')).toBe('application/json');
+        expect(calls[0]?.init?.body).toBe('{"keepData":false}');
+        vi.stubGlobal('fetch', () => Promise.resolve(new Response('<html>', { status: 502 })));
+        await expect(browserUninstallApi.post(true)).rejects.toThrow();
+    });
+
+    it('UNINSTALL-08: an ask is answered by any reply, and not by a failure or a timeout', async () => {
+        const urls: string[] = [];
+        vi.stubGlobal('fetch', (url: string) => {
+            urls.push(url);
+            return Promise.resolve(new Response('nope', { status: 503 }));
+        });
+        expect(await browserUninstallApi.ping()).toBe(true);
+        expect(urls).toEqual(['/healthz']);
+        vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+        expect(await browserUninstallApi.ping()).toBe(false);
+        /* an ask that never comes back is aborted by its own timeout (jsdom's timeout signal
+         * doesn't run on fake timers: the one made is fired by hand) */
+        const timeout = new AbortController();
+        const made = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(timeout.signal);
+        vi.stubGlobal(
+            'fetch',
+            (_url: string, init?: RequestInit) =>
+                new Promise((_resolve, reject) =>
+                    init?.signal?.addEventListener('abort', () => reject(new Error('aborted'))),
+                ),
+        );
+        const asked = browserUninstallApi.ping();
+        expect(made).toHaveBeenCalledWith(ASK_TIMEOUT_MS);
+        timeout.abort();
+        expect(await asked).toBe(false);
+        made.mockRestore();
+    });
+
+    it('UNINSTALL-08: after a lost answer, asks whether this run started an uninstall', async () => {
+        const answer = (body: unknown, status = 200) =>
+            vi.stubGlobal('fetch', () =>
+                Promise.resolve(new Response(JSON.stringify(body), { status })),
+            );
+        answer(view({ started: true }));
+        expect(await browserUninstallApi.started()).toBe(true);
+        answer(view({ started: false }));
+        expect(await browserUninstallApi.started()).toBe(false);
+        answer({ here: false });
+        expect(await browserUninstallApi.started()).toBeNull();
+        answer({ kind: 'refused', error: 'x' }, 500);
+        expect(await browserUninstallApi.started()).toBeNull();
+        vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
+        expect(await browserUninstallApi.started()).toBeNull();
+    });
+});

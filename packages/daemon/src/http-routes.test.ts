@@ -128,6 +128,7 @@ beforeAll(async () => {
         pluginControl: pluginControl(),
         problems: null,
         updates: new UpdateRoutes(null),
+        uninstall: { routes: () => [] },
         activeGameId: 'g',
         seq: 7,
         disc: () => null,

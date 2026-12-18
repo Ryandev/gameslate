@@ -119,9 +119,10 @@ describe('SettingsPage', () => {
             status: { kind: 'not-checked' },
             staged: null,
         });
-        expect(heads(tester).slice(-2)).toEqual([
+        expect(heads(tester).slice(-3)).toEqual([
             ['Updates', 'false'],
             ['About', 'false'],
+            ['Uninstall GameSlate', 'false'],
         ]);
         tester.unmount();
         /* a PC that doesn't answer: the card says so, rather than vanish as if there were no updater */
@@ -148,6 +149,7 @@ describe('SettingsPage', () => {
             ['Chat AI', 'false'],
             ['How to read GameSlate', 'false'],
             ['About', 'false'],
+            ['Uninstall GameSlate', 'false'],
         ]);
     });
 

@@ -5197,3 +5197,38 @@ select {
     color: var(--muted);
     cursor: default;
 }
+/* Settings → Uninstall GameSlate (docs/specs/uninstall.md): its lines on dark plates, and the
+ * screens after the start over the whole page, drawn from what the page holds (UNINSTALL-08) */
+.settings-page .uninstall-section .settings-plate {
+    margin: 0 0 8px;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--ink);
+}
+.uninstall-section .settings-plate p {
+    margin: 0 0 6px;
+}
+.uninstall-section .settings-plate p:last-child,
+.uninstall-section .settings-plate ul {
+    margin-bottom: 0;
+}
+.uninstall-section .update-warning {
+    color: var(--danger-text);
+}
+.uninstall-section .tool-btn:disabled {
+    color: var(--muted);
+    cursor: default;
+}
+.uninstall-cover {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: var(--app-bg);
+}
+.uninstall-cover .settings-plate {
+    max-width: 560px;
+}

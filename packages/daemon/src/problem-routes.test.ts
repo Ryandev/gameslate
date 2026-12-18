@@ -86,6 +86,7 @@ beforeAll(async () => {
         pluginControl: null,
         problems: new ProblemRoutes({ log, coreVersion: '2.3.0', webDistDir, os: 'win32 x64' }),
         updates: new UpdateRoutes(null),
+        uninstall: { routes: () => [] },
         activeGameId: null,
         seq: 0,
         disc: () => null,

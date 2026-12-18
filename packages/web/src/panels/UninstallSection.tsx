@@ -1,0 +1,408 @@
+/* Settings → Uninstall GameSlate (docs/specs/uninstall.md, UNINSTALL-01..09): on the PC's own
+ * page, what goes and what stays, the data choice, one more ask, then the screens that follow,
+ * all drawn from what this page already holds: GameSlate stops answering half-way through. */
+import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
+import {
+    UninstallPostResponseSchema,
+    UninstallResponseSchema,
+    type UninstallFailure,
+    type UninstallPostResponse,
+    type UninstallResponse,
+    type UninstallView,
+} from '@gameslate/sdk';
+import { OptionToggle } from './PanelChrome.js';
+
+/* how often the page asks whether GameSlate still answers, and for how long (the uninstaller's
+ * worst stop is about 27 s: docs/specs/uninstall.md) */
+export const POLL_MS = 1000;
+export const STILL_RUNNING_AFTER_MS = 60_000;
+/* an ask GameSlate takes but doesn't answer in this long counts as no answer: a PC half-way
+ * through stopping can hold a connection open */
+export const ASK_TIMEOUT_MS = 5000;
+/* asks in a row with no answer before GameSlate counts as stopped: one dropped ask on a loaded
+ * PC isn't a stop */
+const SILENT_ASKS = 2;
+
+export const UNREAD = "The PC's uninstall details couldn't be read.";
+const ELSEWHERE =
+    'Uninstall GameSlate on the PC itself: open GameSlate from its tray icon, then Settings → Uninstall GameSlate.';
+const NOT_HERE = "Uninstalling from this page isn't offered on this computer yet.";
+const APPS_LIST = "Windows' Settings → Apps → Installed apps → GameSlate";
+
+const LOST_NOT_STARTED =
+    "The PC's answer was lost, and it says no uninstall started: nothing was uninstalled.";
+const ALREADY = `An uninstall was already started. If GameSlate is still here in a minute, uninstall it from ${APPS_LIST}.`;
+
+const FAILURE_WORDS: Record<UninstallFailure, string> = {
+    'not-found': `GameSlate's uninstaller isn't in its folder. Uninstall it from ${APPS_LIST}.`,
+    refused: `Windows didn't let GameSlate start its uninstaller. Uninstall it from ${APPS_LIST}.`,
+    failed: `GameSlate's uninstaller didn't start: GameSlate.log says why. Uninstall it from ${APPS_LIST}.`,
+};
+
+/** What the page asks the PC; `ping` resolves whether GameSlate answered at all, in time. */
+export interface UninstallApi {
+    post: (keepData: boolean) => Promise<UninstallPostResponse>;
+    ping: () => Promise<boolean>;
+    /** whether this run of GameSlate has started its uninstaller, or null with no answer: asked
+     * when the POST's own answer was lost */
+    started: () => Promise<boolean | null>;
+    /** the monotonic clock the 60 s is kept on */
+    now: () => number;
+    /** this page's own storage in this browser: settings and the AI key (UNINSTALL-08) */
+    clearStorage: () => void;
+}
+
+export const browserUninstallApi: UninstallApi = {
+    post: async keepData => {
+        const r = await fetch('/api/uninstall', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ keepData }),
+        });
+        return UninstallPostResponseSchema.parse(await r.json());
+    },
+    /* the cheapest answer GameSlate gives: it is stopping, and the uninstall view walks the
+     * map builds */
+    ping: () =>
+        fetch('/healthz', {
+            cache: 'no-store',
+            signal: AbortSignal.timeout(ASK_TIMEOUT_MS),
+        }).then(
+            () => true,
+            () => false,
+        ),
+    started: () =>
+        fetch('/api/uninstall', { cache: 'no-store' })
+            .then(async r => {
+                if (!r.ok) return null;
+                const view = UninstallResponseSchema.parse(await r.json());
+                return view.here ? view.started : null;
+            })
+            .catch(() => null),
+    now: () => performance.now(),
+    clearStorage: () => {
+        localStorage.clear();
+        sessionStorage.clear();
+    },
+};
+
+/** The PC's answer to GET /api/uninstall, null until it answers. */
+export function useUninstall(): { data: UninstallResponse | null; error: string | null } {
+    const [data, setData] = useState<UninstallResponse | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    useEffect(() => {
+        let stopped = false;
+        fetch('/api/uninstall', { cache: 'no-store' })
+            .then(async r => {
+                if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                const parsed = UninstallResponseSchema.parse(await r.json());
+                if (!stopped) setData(parsed);
+            })
+            .catch((e: unknown) => {
+                console.warn('[uninstall]', e);
+                if (!stopped) setError(UNREAD);
+            });
+        return () => {
+            stopped = true;
+        };
+    }, []);
+    return { data, error };
+}
+
+export function formatBytes(bytes: number): string {
+    const units = ['bytes', 'KB', 'MB', 'GB', 'TB'];
+    let n = bytes;
+    let i = 0;
+    while (n >= 1024 && i < units.length - 1) {
+        n /= 1024;
+        i++;
+    }
+    return i === 0 ? `${n} bytes` : `${n.toFixed(n < 10 ? 1 : 0)} ${units[i]}`;
+}
+
+type Phase =
+    | { kind: 'idle' }
+    | { kind: 'confirm' }
+    /* from here on the choice sent is carried, never the tickbox's current state */
+    | { kind: 'sending'; keepData: boolean }
+    | { kind: 'refused'; text: string }
+    /* `since`: when the uninstaller started, on api.now */
+    | { kind: 'stopping'; keepData: boolean; since: number; silent: number }
+    | { kind: 'stopped'; keepData: boolean }
+    | { kind: 'still-running' }
+    /* this run of GameSlate started its uninstaller before this page loaded */
+    | { kind: 'already' };
+
+/** The card's body, asking the PC when the card opens. */
+export function UninstallSection() {
+    const { data, error } = useUninstall();
+    return <UninstallBody view={data} error={error} />;
+}
+
+export function UninstallBody(props: {
+    view: UninstallResponse | null;
+    error: string | null;
+    api?: UninstallApi;
+}) {
+    const { view } = props;
+    if (view === null)
+        return props.error === null ? null : (
+            <div className="settings-section uninstall-section">
+                <p className="settings-plate update-warning">{props.error}</p>
+            </div>
+        );
+    if (!view.here) return <Plate text={ELSEWHERE} />;
+    switch (view.install.kind) {
+        case 'unsupported':
+            return <Plate text={NOT_HERE} />;
+        case 'unpacked':
+            return (
+                <Plate
+                    text={`This GameSlate runs from an unpacked folder (${view.install.folder}): quit it from its tray icon and delete the folder. Your data is in ${view.dataFolders.join(', ')}: delete those too to remove it.`}
+                />
+            );
+        case 'installer':
+            return (
+                <InstalledUninstall
+                    view={view}
+                    folder={view.install.folder}
+                    api={props.api ?? browserUninstallApi}
+                />
+            );
+    }
+}
+
+function Plate(props: { text: string }) {
+    return (
+        <div className="settings-section uninstall-section">
+            <p className="settings-plate">{props.text}</p>
+        </div>
+    );
+}
+
+function InstalledUninstall(props: { view: UninstallView; folder: string; api: UninstallApi }) {
+    const { view, api } = props;
+    const [keepData, setKeepData] = useState(true);
+    const [phase, setPhase] = useState<Phase>(
+        view.started ? { kind: 'already' } : { kind: 'idle' },
+    );
+    const send = useSend(api, keepData, setPhase);
+    usePolling(phase, setPhase, api);
+    useEffect(() => {
+        if (phase.kind === 'stopped') api.clearStorage();
+    }, [phase.kind, api]);
+    const choosing = phase.kind === 'idle' || phase.kind === 'refused' || phase.kind === 'confirm';
+    return (
+        <div className="settings-section uninstall-section">
+            <WhatGoes view={view} folder={props.folder} />
+            {choosing && (
+                <OptionToggle
+                    label="Keep my GameSlate data for next time"
+                    checked={keepData}
+                    onToggle={() => setKeepData(!keepData)}
+                />
+            )}
+            <WhatStays view={view} />
+            {(phase.kind === 'already' || phase.kind === 'refused') && (
+                <p className="settings-plate update-warning" role="alert">
+                    {phase.kind === 'already' ? ALREADY : phase.text}
+                </p>
+            )}
+            {(phase.kind === 'idle' || phase.kind === 'refused') && (
+                <div className="qr-actions-row">
+                    <button
+                        type="button"
+                        className="tool-btn"
+                        onClick={() => setPhase({ kind: 'confirm' })}
+                    >
+                        Uninstall GameSlate…
+                    </button>
+                </div>
+            )}
+            {phase.kind === 'confirm' && (
+                <Confirm keepData={keepData} onYes={send} onNo={() => setPhase({ kind: 'idle' })} />
+            )}
+            <Cover phase={phase} certificates={view.certificates} />
+        </div>
+    );
+}
+
+/* the POST: a lost answer is unknown, so the PC is asked whether it started before the page
+ * says anything (fail loud: never "nothing was uninstalled" on a guess) */
+function useSend(api: UninstallApi, keepData: boolean, setPhase: (p: Phase) => void) {
+    return useCallback(() => {
+        setPhase({ kind: 'sending', keepData });
+        const stopping = () =>
+            setPhase({ kind: 'stopping', keepData, since: api.now(), silent: 0 });
+        api.post(keepData).then(
+            answer => {
+                if (answer.kind === 'started') stopping();
+                else if (answer.kind === 'failed')
+                    setPhase({ kind: 'refused', text: FAILURE_WORDS[answer.reason] });
+                else setPhase({ kind: 'refused', text: `The PC refused: ${answer.error}.` });
+            },
+            (e: unknown) => {
+                console.warn('[uninstall]', e);
+                void api.started().then(started => {
+                    if (started === false) setPhase({ kind: 'refused', text: LOST_NOT_STARTED });
+                    else stopping();
+                });
+            },
+        );
+    }, [api, keepData, setPhase]);
+}
+
+/* while stopping, ask the PC every POLL_MS: two silent asks in a row are a stop; an answer
+ * STILL_RUNNING_AFTER_MS after the start means the uninstall didn't stop it */
+function usePolling(phase: Phase, setPhase: (p: Phase) => void, api: UninstallApi): void {
+    useEffect(() => {
+        if (phase.kind !== 'stopping') return;
+        let cancelled = false;
+        const timer = setTimeout(() => {
+            void api.ping().then(answered => {
+                if (cancelled) return;
+                const silent = answered ? 0 : phase.silent + 1;
+                if (silent >= SILENT_ASKS) setPhase({ kind: 'stopped', keepData: phase.keepData });
+                else if (answered && api.now() - phase.since >= STILL_RUNNING_AFTER_MS)
+                    setPhase({ kind: 'still-running' });
+                else setPhase({ ...phase, silent });
+            });
+        }, POLL_MS);
+        return () => {
+            cancelled = true;
+            clearTimeout(timer);
+        };
+    }, [phase, setPhase, api]);
+}
+
+function WhatGoes(props: { view: UninstallView; folder: string }) {
+    const { view } = props;
+    return (
+        <div className="settings-plate">
+            <p>Uninstalling removes:</p>
+            <ul>
+                <li>GameSlate's folder ({props.folder})</li>
+                <li>the tray icon</li>
+                <li>the Start menu entry and the desktop icon</li>
+                <li>its entry in Windows' Apps list</li>
+                {view.certificates && <li>GameSlate's certificates</li>}
+            </ul>
+        </div>
+    );
+}
+
+function WhatStays(props: { view: UninstallView }) {
+    const { view } = props;
+    return (
+        <div className="settings-plate">
+            <p>
+                Your GameSlate data: map builds
+                {view.mapBuildsBytes === null ? '' : ` (${formatBytes(view.mapBuildsBytes)})`},
+                notes and pins, settings and logs, in {view.dataFolders.join(', ')}. Another copy of
+                GameSlate on this account uses the same data.
+                {view.certificates &&
+                    " GameSlate's certificate goes either way, so each phone sets up again next time."}
+            </p>
+            <p>
+                If you used the zip's Setup-GameSlate.cmd before, run Setup-GameSlate.cmd -Undo in
+                that folder first: it takes back its firewall rules and its RetroArch change.
+            </p>
+            <p>
+                If Windows asked about GameSlate and the network, it made a firewall rule for it,
+                whichever you chose. To remove it, with administrator rights: Windows Security →
+                Firewall &amp; network protection → Advanced settings → Inbound Rules → GameSlate →
+                Delete.
+            </p>
+            {view.movedFolders.map(dir => (
+                <p key={dir}>An environment setting keeps data in {dir}: it isn't removed.</p>
+            ))}
+        </div>
+    );
+}
+
+function Confirm(props: { keepData: boolean; onYes: () => void; onNo: () => void }) {
+    return (
+        <div className="settings-plate" role="alertdialog" aria-label="Uninstall GameSlate">
+            <p>Uninstall GameSlate from this computer?</p>
+            <p>
+                {props.keepData
+                    ? 'Your GameSlate data is kept.'
+                    : 'Your GameSlate data is deleted with it.'}
+            </p>
+            <div className="qr-actions-row">
+                <button type="button" className="tool-btn" onClick={props.onYes}>
+                    Uninstall
+                </button>
+                <button type="button" className="tool-btn" onClick={props.onNo}>
+                    Cancel
+                </button>
+            </div>
+        </div>
+    );
+}
+
+/* the screens from the tap on, over the whole page (UNINSTALL-04, 08): in the body itself, so
+ * no card or scroller around Settings can clip it, and nothing under it (the card's own header
+ * included) can be tapped while the uninstall runs */
+function Cover(props: { phase: Phase; certificates: boolean }) {
+    const { phase } = props;
+    if (
+        phase.kind !== 'sending' &&
+        phase.kind !== 'stopping' &&
+        phase.kind !== 'stopped' &&
+        phase.kind !== 'still-running'
+    )
+        return null;
+    return createPortal(
+        <div className="uninstall-cover" role="status">
+            <div className="settings-plate">
+                {phase.kind === 'sending' && <p>Uninstalling GameSlate: it is starting.</p>}
+                {phase.kind === 'stopping' && <p>Uninstalling GameSlate: it is stopping.</p>}
+                {phase.kind === 'stopped' && (
+                    <Stopped keepData={phase.keepData} certificates={props.certificates} />
+                )}
+                {phase.kind === 'still-running' && (
+                    <p className="update-warning">
+                        GameSlate is still running: the uninstall didn't stop it. Quit GameSlate
+                        from its tray icon, then uninstall it from {APPS_LIST}.
+                    </p>
+                )}
+            </div>
+        </div>,
+        document.body,
+    );
+}
+
+function Stopped(props: { keepData: boolean; certificates: boolean }) {
+    return (
+        <>
+            <p>
+                GameSlate has stopped, and its uninstaller is removing it. You can close this tab.
+                If GameSlate is still in Windows' Apps list in a minute, uninstall it there.
+            </p>
+            <p>
+                {props.keepData
+                    ? 'Your GameSlate data is kept: installing GameSlate again picks it up.'
+                    : 'Your GameSlate data is deleted with it.'}
+            </p>
+            <p>
+                This page's settings and AI key are cleared from this browser. If you also opened
+                GameSlate at another address on this PC (127.0.0.1 rather than localhost), clear
+                that one's site data in the browser too.
+            </p>
+            {props.certificates && (
+                <>
+                    <p>
+                        On each iPhone or iPad you set up, remove the GameSlate profile: Settings →
+                        General → VPN &amp; Device Management → GameSlate → Remove.
+                    </p>
+                    <p>
+                        On this PC and any computer or Android device where you installed
+                        GameSlate's certificate, remove it from its trusted certificates.
+                    </p>
+                </>
+            )}
+        </>
+    );
+}

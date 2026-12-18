@@ -1,5 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,7 +13,9 @@ import {
     isccArgs,
     readInnoPin,
 } from '../tools/package-windows-installer.mjs';
+import { daemonPaths } from '../packages/daemon/src/daemon-paths.js';
 import { MENU_IDS } from '../packages/daemon/src/tray-menu.js';
+import { APP_ID, DATA_FOLDERS } from '../packages/daemon/src/uninstall.js';
 import { TRAY_CLASS } from '../packages/daemon/src/tray-worker.js';
 import { pinnedDownload, sha256Of, zipEntries } from '../tools/package-windows-tester.mjs';
 
@@ -181,6 +184,69 @@ describe('the installer script', () => {
                 `DelTree(ExpandConstant('{%USERPROFILE}\\${dir}'), True, True, True)`,
             );
         expect(deletes).toContain("DeleteFile(ExpandConstant('{app}\\GameSlate.log'))");
+    });
+
+    it('INSTALLER-13: the certificates go on every uninstall, before and outside the data choice', () => {
+        const steps = routine('procedure CurUninstallStepChanged');
+        const post = steps.slice(
+            steps.indexOf('if CurUninstallStep <> usPostUninstall then Exit;'),
+        );
+        const tls = post.indexOf(
+            "DelTree(ExpandConstant('{%USERPROFILE}\\.config\\gameslate\\tls'), True, True, True);",
+        );
+        expect(tls).toBeGreaterThan(0);
+        expect(tls).toBeLessThan(post.indexOf('if not KeepData then'));
+    });
+
+    it('UNINSTALL-03: the AppId the daemon finds its uninstaller by is the installer’s', () => {
+        /* Inno writes `{{` for a literal `{` */
+        expect(/^AppId=\{(\{[0-9A-F-]+\})$/m.exec(ISS)?.[1]).toBe(APP_ID);
+    });
+
+    it('UNINSTALL-10: the data folders the page names are the ones the uninstaller deletes, and hold every folder GameSlate keeps under the home folder', () => {
+        const steps = routine('procedure CurUninstallStepChanged');
+        const deletes = steps.slice(steps.indexOf('if not KeepData then'));
+        const deleted = [
+            ...deletes.matchAll(/DelTree\(ExpandConstant\('\{%USERPROFILE\}\\([^']+)'\)/g),
+        ].map(m => m[1]);
+        expect(deleted).toEqual(DATA_FOLDERS.map(parts => parts.join('\\')));
+
+        const home = '/home/user';
+        const tmpDir = path.join(home, 'AppData', 'Local', 'Temp');
+        const paths = daemonPaths({
+            env: {},
+            home,
+            uid: 1000,
+            platform: 'win32',
+            tmpDir,
+            here: '/opt/gameslate/app',
+        });
+        const roots = DATA_FOLDERS.map(parts => path.join(home, ...parts));
+        const under = (dir: string, root: string) => {
+            const rel = path.relative(root, dir);
+            return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+        };
+        const kept = Object.entries(paths).flatMap(([name, value]) =>
+            (Array.isArray(value) ? value : [value])
+                .filter((v): v is string => typeof v === 'string')
+                .map(dir => ({ name, dir })),
+        );
+        /* the socket's runtime folder is in the temporary folder, Windows' to clear (UNINSTALL-10) */
+        const homeFolders = kept.filter(k => under(k.dir, home) && !under(k.dir, tmpDir));
+        expect(homeFolders.map(k => k.name)).toEqual(
+            expect.arrayContaining([
+                'configDir',
+                'localAssetsDir',
+                'downloadsDir',
+                'installedRoot',
+                'imageHashesFile',
+            ]),
+        );
+        for (const k of homeFolders)
+            expect(
+                roots.some(root => under(k.dir, root)),
+                `${k.name}: ${k.dir}`,
+            ).toBe(true);
     });
 
     it('INSTALLER-10: asks nothing about the game, no setup script, no firewall, no environment, and an interactive elevated run refuses', () => {
@@ -524,5 +590,125 @@ describe.runIf(LIVE)(
                 fs.rmSync(work, { recursive: true, force: true });
             },
         );
+
+        it(
+            'UNINSTALL-07, UNINSTALL-05, INSTALLER-13: GameSlate uninstalls itself from its own page: stopped, removed, the data kept or deleted as asked, the certificates gone either way',
+            { timeout: 600_000 },
+            async () => {
+                const work = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-page-uninstall-'));
+                const dir = path.join(work, 'GameSlate');
+                const home = path.join(work, 'home');
+                const tls = path.join(home, '.config', 'gameslate', 'tls');
+                fs.mkdirSync(home);
+                const port = await freePort();
+                const env = {
+                    ...process.env,
+                    USERPROFILE: home,
+                    GAMESLATE_PORT: String(port),
+                    GAMESLATE_OPEN_PAGE: '0',
+                    GAMESLATE_DISC: '',
+                    GAMESLATE_NETCMD_DISC: '',
+                };
+                const windows = process.env.SystemRoot;
+                if (!windows) throw new Error('no SystemRoot in the environment');
+                const otherNode = path.join(work, 'other', 'app', 'GameSlate.exe');
+                fs.mkdirSync(path.dirname(otherNode), { recursive: true });
+                fs.copyFileSync(process.execPath, otherNode);
+                let other: ReturnType<typeof spawn> | undefined;
+
+                try {
+                    for (const keepData of [false, true]) {
+                        expect(
+                            run(
+                                INSTALLER ?? '',
+                                ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', `/DIR=${dir}`],
+                                env,
+                            ),
+                        ).toBe(0);
+                        fs.mkdirSync(tls, { recursive: true });
+                        fs.writeFileSync(path.join(tls, 'authority.key'), 'a key');
+                        /* a file in each data folder, so "kept" and "deleted" are seen for each */
+                        const seeds = DATA_FOLDERS.map(parts =>
+                            path.join(home, ...parts, 'seed.txt'),
+                        );
+                        for (const seed of seeds) {
+                            fs.mkdirSync(path.dirname(seed), { recursive: true });
+                            fs.writeFileSync(seed, 'data');
+                        }
+                        /* started as Finish starts it, from its folder, so the uninstaller must not
+                         * be left holding the folder or GameSlate.log (UNINSTALL-05) */
+                        spawn(
+                            path.join(windows, 'SysWOW64', 'cmd.exe'),
+                            ['/d', '/c', path.join(dir, 'GameSlate.cmd'), '--open'],
+                            { env, cwd: dir, stdio: 'ignore', detached: true },
+                        ).unref();
+                        expect(await answers(port, START_BUDGET_MS)).toBe(true);
+                        other = spawn(otherNode, ['-e', 'setInterval(() => {}, 1000)'], {
+                            stdio: 'ignore',
+                        });
+
+                        /* as GameSlate's own page on this PC sends it: loopback, a loopback Host,
+                         * JSON, no Origin */
+                        const page = await postUninstall(port, { keepData });
+                        expect(page, `keepData ${keepData}`).toEqual({
+                            status: 202,
+                            body: { kind: 'started' },
+                        });
+                        expect(await waitFor(() => nodesOf(dir) === '0', 120_000)).toBe(true);
+                        expect(await waitFor(() => !keyThere(), 120_000)).toBe(true);
+                        expect(
+                            await waitFor(() => !fs.existsSync(path.join(dir, 'unins000.exe'))),
+                        ).toBe(true);
+                        expect(fs.existsSync(path.join(dir, 'app'))).toBe(false);
+                        expect(other.exitCode).toBeNull();
+                        other.kill();
+                        expect(fs.existsSync(tls)).toBe(false);
+                        if (keepData) {
+                            for (const seed of seeds) expect(fs.existsSync(seed), seed).toBe(true);
+                        } else {
+                            /* the folder goes too, its log with it: nothing held it */
+                            expect(await waitFor(() => !fs.existsSync(dir))).toBe(true);
+                            for (const parts of DATA_FOLDERS)
+                                expect(fs.existsSync(path.join(home, ...parts))).toBe(false);
+                        }
+                    }
+                } finally {
+                    /* a failed run leaves no GameSlate, Apps list entry or process behind */
+                    other?.kill();
+                    if (keyThere())
+                        run(
+                            path.join(dir, 'unins000.exe'),
+                            ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/REMOVEDATA'],
+                            env,
+                        );
+                    fs.rmSync(work, { recursive: true, force: true });
+                }
+            },
+        );
     },
 );
+
+/* POST /api/uninstall as the PC's own page sends it, with no Origin (a tool's request) */
+function postUninstall(port: number, body: unknown): Promise<{ status: number; body: unknown }> {
+    return new Promise((resolve, reject) => {
+        const req = http.request(
+            {
+                host: '127.0.0.1',
+                port,
+                method: 'POST',
+                path: '/api/uninstall',
+                agent: false,
+                headers: { host: `127.0.0.1:${port}`, 'content-type': 'application/json' },
+            },
+            res => {
+                let text = '';
+                res.on('data', (c: Buffer) => (text += c.toString('utf8')));
+                res.on('end', () =>
+                    resolve({ status: res.statusCode ?? 0, body: JSON.parse(text) as unknown }),
+                );
+            },
+        );
+        req.on('error', reject);
+        req.end(JSON.stringify(body));
+    });
+}

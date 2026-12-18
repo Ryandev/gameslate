@@ -10,6 +10,7 @@ import { shareAddressLink, shareLink, useNetwork } from './NetworkSwitch.js';
 import { SpoilerSection } from './SpoilerSection.js';
 import { DiscLine, useDisc } from './DiscLine.js';
 import { UpdatesSection, UpdatesUnread, useUpdates } from './UpdatesSection.js';
+import { UninstallSection } from './UninstallSection.js';
 import { updateBadge } from '../updates.js';
 import {
     AiSection,
@@ -31,7 +32,8 @@ type SectionId =
     | 'ai'
     | 'reading'
     | 'updates'
-    | 'about';
+    | 'about'
+    | 'uninstall';
 const SECTION_IDS: readonly SectionId[] = [
     'connection',
     'plugins',
@@ -42,6 +44,7 @@ const SECTION_IDS: readonly SectionId[] = [
     'reading',
     'updates',
     'about',
+    'uninstall',
 ];
 const isSectionId = (v: unknown): v is SectionId => SECTION_IDS.some(id => id === v);
 
@@ -123,7 +126,7 @@ export function SettingsPage(props: SettingsPageProps) {
     const { isOpen, toggle } = useOpenSections(props.connStatus, props.isGameRunning, aiNeedsLimit);
     const share = useShare();
     const disc = useDisc(props.connStatus === 'live');
-    const plugins = props.plugins.data?.plugins.length;
+    const plugins = props.plugins.data?.plugins;
     /* only the tester's build has an updater (UPDATES-08) */
     const updates = useUpdates();
     const card = (id: SectionId, title: string, badge: string | undefined, body: ReactNode) => (
@@ -159,7 +162,7 @@ export function SettingsPage(props: SettingsPageProps) {
             {card(
                 'plugins',
                 'Plugins',
-                plugins === undefined ? undefined : String(plugins),
+                plugins === undefined ? undefined : String(plugins.length),
                 <PluginsSection api={props.plugins} gameId={props.gameId} />,
             )}
             {card(
@@ -190,12 +193,8 @@ export function SettingsPage(props: SettingsPageProps) {
             )}
             {card('reading', 'How to read GameSlate', undefined, <ReadingKeySection />)}
             {updatesCard(updates, card)}
-            {card(
-                'about',
-                'About',
-                undefined,
-                <AboutSection plugins={props.plugins.data?.plugins} />,
-            )}
+            {card('about', 'About', undefined, <AboutSection plugins={plugins} />)}
+            {card('uninstall', 'Uninstall GameSlate', undefined, <UninstallSection />)}
         </div>
     );
 }

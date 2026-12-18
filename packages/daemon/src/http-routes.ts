@@ -14,6 +14,7 @@ import type { ProblemRoutes } from './problem-routes.js';
 import { findRoute, type Route } from './routes.js';
 import type { NetworkAccess } from './network-access.js';
 import type { UpdateRoutes } from './updates/update-routes.js';
+import type { UninstallRoutes } from './uninstall.js';
 import {
     certificateRoutes,
     landingRoutes,
@@ -36,6 +37,8 @@ export interface HttpContext {
     problems: ProblemRoutes | null;
     /** Settings → Updates' routes (docs/specs/updates.md) */
     updates: UpdateRoutes;
+    /** Settings → Uninstall GameSlate's routes (docs/specs/uninstall.md) */
+    uninstall: Pick<UninstallRoutes, 'routes'>;
     activeGameId: string | null;
     seq: number;
     /** the game disc the PC reads on Windows, or null elsewhere (DISC-02..05) */
@@ -134,6 +137,7 @@ export function routesFor(ctx: HttpContext): Route[] {
         ...(ctx.pluginControl?.routes() ?? []),
         ...(ctx.problems?.routes() ?? []),
         ...ctx.updates.routes(),
+        ...ctx.uninstall.routes(),
         ...ctx.network.routes(),
         ...hostRoutes(hostNamesFor(hostname, mdnsFqdn)),
         { path: '/healthz', handle: (_req, res) => serveHealth(ctx, res) },
