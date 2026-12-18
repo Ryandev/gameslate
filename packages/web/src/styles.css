@@ -5296,3 +5296,108 @@ select {
     border-radius: 16px;
     padding: 12px 14px;
 }
+
+/* GUIDES-11: a guide's tab is the site's own small icon, or its first letter on a tile */
+.fm-guide-tab .fm-guide-icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    object-fit: contain;
+}
+.fm-guide-letter {
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font: 700 14px var(--font-heading);
+    color: var(--app-bg);
+    background: color-mix(in srgb, var(--trim) 60%, var(--muted));
+}
+.fm-guide-add {
+    min-width: 44px;
+    height: 44px;
+    border: 1px solid transparent;
+    border-radius: 12px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 24px;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+/* the guide's page: a thin bar, the guide filling the rest */
+.guide-page {
+    display: flex;
+    flex-direction: column;
+    padding: 0;
+    gap: 0;
+    min-height: 0;
+}
+.guide-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-bottom: 1px solid color-mix(in srgb, var(--trim) 30%, transparent);
+}
+.guide-host {
+    flex: 1;
+    text-align: center;
+    color: var(--muted);
+    font-size: 13px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.guide-frame {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    border: 0;
+    background: var(--app-bg);
+}
+.guide-refused {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    color: var(--muted);
+}
+.guide-open {
+    text-decoration: none;
+}
+.guide-add {
+    width: min(420px, 92vw);
+    padding: 18px;
+    border-radius: 14px;
+    border: 1px solid color-mix(in srgb, var(--trim) 40%, transparent);
+    background: var(--app-bg);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+.guide-add h2 {
+    margin: 0;
+    font-size: 17px;
+}
+.guide-add p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+}
+.guide-add input {
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid color-mix(in srgb, var(--trim) 30%, transparent);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+}
+.guide-add .guide-add-error {
+    color: var(--danger-text);
+}

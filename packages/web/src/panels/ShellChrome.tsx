@@ -1,4 +1,12 @@
 import type { ComponentType } from 'react';
+import {
+    isGuidePage,
+    guideLetter,
+    guideIconSrc,
+    guidePageOf,
+    type Guide,
+    type GuidePage,
+} from '../guides/guides.js';
 import type { ServedPackData } from '@gameslate/sdk';
 import type { PanelId } from '../appConfig.js';
 import {
@@ -33,11 +41,12 @@ export const TAB_LABEL: Record<PanelId, string> = {
 
 /** A page's name in its title strip: the theme's words for it, else the app's. */
 export function pageTitle(page: Page, titles: Partial<Record<PanelId, string>>): string {
-    return page === 'settings' ? 'Settings' : (titles[page] ?? TAB_LABEL[page]);
+    if (page === 'settings') return 'Settings';
+    return isGuidePage(page) ? 'Guide' : (titles[page] ?? TAB_LABEL[page]);
 }
 
 /** What the app shows: a panel, or Settings (the bar's cog). */
-export type Page = PanelId | 'settings';
+export type Page = PanelId | 'settings' | GuidePage;
 
 interface TopBarProps {
     enabledPanels: readonly PanelId[];
@@ -50,6 +59,34 @@ interface TopBarProps {
     tabIconSrc: (panel: PanelId) => string | null;
     /** the theme's names for the panels, in our own words; a panel without one keeps the app's */
     titles: Partial<Record<PanelId, string>>;
+    /** the game's guides: a tab each after the panels (GUIDES-11), and the "+" after them */
+    guides: readonly Guide[];
+    onAddGuide: () => void;
+}
+
+/** A guide's tab: the site's icon the PC kept, else the name's first letter on a tile. */
+function GuideTab(props: { guide: Guide; current: Page; onSelect: (page: Page) => void }) {
+    const { guide } = props;
+    const page = guidePageOf(guide.id);
+    const src = guideIconSrc(guide);
+    return (
+        <button
+            type="button"
+            className={`fm-tab fm-guide-tab ${props.current === page ? 'active' : ''}`}
+            data-panel-tab={page}
+            aria-label={guide.name}
+            aria-current={props.current === page ? 'page' : undefined}
+            onClick={() => props.onSelect(page)}
+        >
+            {src ? (
+                <img className="fm-guide-icon" src={src} alt="" />
+            ) : (
+                <span className="fm-guide-letter" aria-hidden="true">
+                    {guideLetter(guide.name)}
+                </span>
+            )}
+        </button>
+    );
 }
 
 /** A tab's icon: the game's own where its theme names one the player's assets have, else the
@@ -91,6 +128,18 @@ export function TopBar(props: TopBarProps) {
                         </button>
                     );
                 })}
+                {props.guides.map(g => (
+                    <GuideTab key={g.id} guide={g} current={current} onSelect={props.onSelect} />
+                ))}
+                <button
+                    type="button"
+                    className="fm-guide-add"
+                    data-add-guide
+                    aria-label="Add a guide"
+                    onClick={props.onAddGuide}
+                >
+                    +
+                </button>
             </nav>
             <div className="fm-topbar-end">
                 <button

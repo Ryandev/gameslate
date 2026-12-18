@@ -1,0 +1,88 @@
+import { describe, expect, it } from 'vitest';
+import { render } from '../testing/render.js';
+import { GuidePage } from './GuidePage.js';
+import { GUIDE_SANDBOX, guideHost, guideLetter, opensInFrame, type Guide } from './guides.js';
+
+const guide = (over: Partial<Guide> = {}): Guide => ({
+    id: 'g1',
+    name: 'IGN',
+    url: 'https://www.ign.com/guides/x',
+    frame: 'allowed',
+    icon: false,
+    ...over,
+});
+
+describe('a guide’s page', () => {
+    it('GUIDES-13: frames the guide sandboxed, never allowed to navigate GameSlate, with no referrer', () => {
+        const { container } = render(<GuidePage guide={guide()} onRemove={() => 0} />);
+        const frame = container.querySelector('iframe');
+        expect(frame?.getAttribute('src')).toBe('https://www.ign.com/guides/x');
+        expect(frame?.getAttribute('sandbox')).toBe(GUIDE_SANDBOX);
+        expect(frame?.getAttribute('sandbox')).not.toContain('allow-top-navigation');
+        expect(frame?.getAttribute('referrerpolicy')).toBe('no-referrer');
+    });
+
+    it('GUIDES-11: has a thin bar with the site, Reload and Open in browser', () => {
+        const { container } = render(<GuidePage guide={guide()} onRemove={() => 0} />);
+        expect(container.querySelector('.guide-host')?.textContent).toBe('www.ign.com');
+        const open = container.querySelector<HTMLAnchorElement>('.guide-open');
+        expect(open?.getAttribute('href')).toBe('https://www.ign.com/guides/x');
+        expect(open?.getAttribute('target')).toBe('_blank');
+        expect(open?.getAttribute('rel')).toContain('noopener');
+        expect(container.textContent).toContain('Reload');
+    });
+
+    it('GUIDES-11: Reload loads the guide again from its saved address', () => {
+        const r = render(<GuidePage guide={guide()} onRemove={() => 0} />);
+        const before = r.container.querySelector('iframe');
+        r.click(
+            [...r.container.querySelectorAll<HTMLElement>('button')].find(b =>
+                b.textContent?.includes('Reload'),
+            ),
+        );
+        const after = r.container.querySelector('iframe');
+        expect(after).not.toBe(before);
+        expect(after?.getAttribute('src')).toBe('https://www.ign.com/guides/x');
+    });
+
+    it('GUIDES-14: a site that refuses is not framed: one note and a button that opens the browser', () => {
+        const { container } = render(
+            <GuidePage guide={guide({ frame: 'refused' })} onRemove={() => 0} />,
+        );
+        expect(container.querySelector('iframe')).toBeNull();
+        expect(container.querySelector('.guide-refused')?.textContent).toContain(
+            'doesn’t let other apps show it',
+        );
+        expect(container.querySelector('.guide-refused a')?.getAttribute('href')).toBe(
+            'https://www.ign.com/guides/x',
+        );
+    });
+
+    it('GUIDES-14: a site the check could not tell is tried in the frame, the browser one tap away', () => {
+        const { container } = render(
+            <GuidePage guide={guide({ frame: 'unknown' })} onRemove={() => 0} />,
+        );
+        expect(container.querySelector('iframe')).not.toBeNull();
+        expect(container.querySelector('.guide-bar .guide-open')).not.toBeNull();
+        expect(opensInFrame(guide({ frame: 'unknown' }))).toBe(true);
+        expect(opensInFrame(guide({ frame: 'refused' }))).toBe(false);
+    });
+
+    it('GUIDES-11: Remove asks to remove this guide', () => {
+        let removed = 0;
+        const r = render(<GuidePage guide={guide()} onRemove={() => (removed += 1)} />);
+        r.click(r.container.querySelector<HTMLElement>('.guide-remove') ?? undefined);
+        expect(removed).toBe(1);
+    });
+});
+
+describe('guide names', () => {
+    it('GUIDES-11: a letter tile takes the first letter of the name, in capitals, whole characters', () => {
+        expect(guideLetter('nintendo life')).toBe('N');
+        expect(guideLetter('  ign')).toBe('I');
+        expect(guideLetter('😀 fun')).toBe('😀');
+    });
+    it('GUIDES-11: the bar names the site, not the path or its credentials', () => {
+        expect(guideHost('https://www.ign.com/a/b?c=1')).toBe('www.ign.com');
+    });
+});

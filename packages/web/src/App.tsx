@@ -24,6 +24,9 @@ import { MissionsPanel } from './panels/MissionsPanel.js';
 import { PAGES_WITH_OPTIONS, PageTitleStrip, type PanelChromeProps } from './panels/PanelChrome.js';
 import { ReferencePanel } from './panels/ReferencePanel.js';
 import { TAB_LABEL, TopBar, pageTitle, type Page } from './panels/ShellChrome.js';
+import { GuideAddSlot, GuideInFront } from './guides/GuideSlots.js';
+import { useGuideTabs, type GuideTabs } from './guides/useGuideTabs.js';
+import { guideIdOf, guidePageOf, isGuidePage } from './guides/guides.js';
 import { StatusStrip } from './widgets/StatusStrip.js';
 import { loadedChecklistSets } from './widgets/useCollectibleEntries.js';
 import { vitalsFor } from './vitals.js';
@@ -34,50 +37,9 @@ import { HostSwitchToast } from './HostSwitchToast.js';
 import { limitNeeded, settingsProblem } from './ai-settings.js';
 import { useStreamStatus } from './NoGameBanner.js';
 import { ShellBanners } from './ShellBanners.js';
+import { SpoilerQuestionSlot, spoilerQuestionFor, spoilerSettingsOf } from './SpoilerSlots.js';
 import { useHostSwitch } from './hooks/useHostSwitch.js';
 import { SpoilersProvider } from './widgets/Spoilers.js';
-import { type SpoilerSettings } from './panels/SpoilerSection.js';
-import { SpoilerQuestion } from './panels/SpoilerFirstOpen.js';
-import {
-    levelFor,
-    revealsFor,
-    gameToAskAbout,
-    withLevel,
-    withoutReveals,
-} from './spoiler-prefs.js';
-
-/** Settings' Spoilers section for the game being played (SPOILERS-01, SPOILERS-14). */
-function spoilerSettingsOf(m: AppModel): SpoilerSettings {
-    const { prefs, gameId } = m;
-    const { spoilers, updateSpoilers } = prefs;
-    return {
-        gameTitle: gameId ? (m.manifest?.title ?? m.pack?.title ?? gameId) : null,
-        level: gameId ? levelFor(spoilers, gameId) : spoilers.startLevel,
-        revealed: gameId ? revealsFor(spoilers, gameId).length : 0,
-        onLevel: level => {
-            if (gameId) updateSpoilers(prev => withLevel(prev, gameId, level));
-        },
-        onHideRevealed: () => {
-            if (gameId) updateSpoilers(prev => withoutReveals(prev, gameId));
-        },
-    };
-}
-
-const spoilerQuestionFor = ({ gameId, pack, prefs }: AppModel): string | null =>
-    gameToAskAbout(prefs.spoilers, gameId, pack !== undefined);
-
-/** The first-open pop-up, over the whole app (SPOILERS-03). */
-function SpoilerQuestionSlot({ m }: { m: AppModel }) {
-    return (
-        <SpoilerQuestion
-            spoilers={m.prefs.spoilers}
-            gameId={m.gameId}
-            packLoaded={m.pack !== undefined}
-            titleOf={gameId => m.manifest?.title ?? m.pack?.title ?? gameId}
-            onUpdate={m.prefs.updateSpoilers}
-        />
-    );
-}
 
 function SettingsSlot({ m, titleStrip }: { m: AppModel; titleStrip: ReactNode }) {
     const { prefs, live, gameId, stayAwakeOn, toggleStayAwake, manifest, pack } = m;
@@ -305,9 +267,15 @@ function CollectibleSheetSlot({ m }: { m: AppModel }) {
 
 /** The panel in front and the page shown: with every panel hidden, Settings is the one page
  * left, where they're turned back on. */
-function pageShown(enabled: readonly PanelId[], active: PanelId, settingsOpen: boolean) {
+function pageShown(
+    enabled: readonly PanelId[],
+    active: PanelId,
+    settingsOpen: boolean,
+    guide: { id: string } | null,
+) {
     const currentPanel: PanelId = enabled.includes(active) ? active : (enabled[0] ?? 'map');
-    const page: Page = settingsOpen || enabled.length === 0 ? 'settings' : currentPanel;
+    const inFront: Page = guide ? guidePageOf(guide.id) : currentPanel;
+    const page: Page = settingsOpen || enabled.length === 0 ? 'settings' : inFront;
     return { currentPanel, page };
 }
 
@@ -320,13 +288,16 @@ function PageBody(props: {
     currentPanel: PanelId;
     chrome: PanelChromeProps;
     place: Place;
+    guides: GuideTabs;
 }) {
-    const { m, page, chrome } = props;
+    const { m, page, chrome, guides } = props;
     const askSpoilersFor = spoilerQuestionFor(m);
     return (
         <SpoilersProvider value={m.spoilers}>
             {page === 'settings' ? (
                 <SettingsSlot m={m} titleStrip={chrome.titleStrip} />
+            ) : isGuidePage(page) ? (
+                <GuideInFront guides={guides} />
             ) : askSpoilersFor ? (
                 <main className="fm-main" />
             ) : (
@@ -339,6 +310,31 @@ function PageBody(props: {
             )}
             <CollectibleSheetSlot m={m} />
         </SpoilersProvider>
+    );
+}
+
+/* SHELL-08: every page but the Map opens with its title, and its options there, first in the
+ * page's own scrolling column; a guide's page has its own bar instead (GUIDES-11) */
+function TitleStrip({ m, page }: { m: AppModel; page: Page }) {
+    const { nav } = m;
+    if (page === 'map' || isGuidePage(page)) return null;
+    /* SHELL-14: a pack's status strip (MM's clock) is drawn on Items alone, under its title, never
+     * pinned under the bar (the maintainer, 2026-12-10) */
+    const strip = m.packViews?.statusStrip ?? null;
+    return (
+        <>
+            <PageTitleStrip
+                openPanelOptions={nav.openPanelOptions}
+                setOpenPanelOptions={nav.setOpenPanelOptions}
+                title={pageTitle(page, tabTitlesOf(m))}
+                optionsFor={
+                    page !== 'settings' && PAGES_WITH_OPTIONS.has(page)
+                        ? { id: page, label: TAB_LABEL[page] }
+                        : null
+                }
+            />
+            {strip && page === 'inventory' ? <StatusStrip view={strip} /> : null}
+        </>
     );
 }
 
@@ -359,32 +355,14 @@ export function App() {
         </>
     );
 
+    const guides = useGuideTabs(m.gameId);
     const { currentPanel, page } = pageShown(
         nav.enabledPanels,
         nav.activePanel,
         shell.showGlobalSettings,
+        guides.open,
     );
-    /* SHELL-08: every page but the Map opens with its title, and its options there, first in
-     * the page's own scrolling column */
-    const strip = m.packViews?.statusStrip ?? null;
-    /* SHELL-14: a pack's status strip (MM's clock) is drawn on Items alone, under its title, never
-     * pinned under the bar (the maintainer, 2026-12-10) */
-    const titleStrip =
-        page === 'map' ? null : (
-            <>
-                <PageTitleStrip
-                    openPanelOptions={nav.openPanelOptions}
-                    setOpenPanelOptions={nav.setOpenPanelOptions}
-                    title={pageTitle(page, tabTitlesOf(m))}
-                    optionsFor={
-                        page !== 'settings' && PAGES_WITH_OPTIONS.has(page)
-                            ? { id: page, label: TAB_LABEL[page] }
-                            : null
-                    }
-                />
-                {strip && page === 'inventory' ? <StatusStrip view={strip} /> : null}
-            </>
-        );
+    const titleStrip = <TitleStrip m={m} page={page} />;
     const chrome: PanelChromeProps = {
         openPanelOptions: nav.openPanelOptions,
         setOpenPanelOptions: nav.setOpenPanelOptions,
@@ -393,7 +371,8 @@ export function App() {
     const select = (next: Page) => {
         if (next === 'settings') return openSettings();
         shell.setShowGlobalSettings(false);
-        setActivePanel(next);
+        guides.openGuide(isGuidePage(next) ? guideIdOf(next) : null);
+        if (!isGuidePage(next)) setActivePanel(next);
     };
     const lastPlayed = lastPlayedOf(m, stream);
     const place: Place = { title: loc.locationTitle, lastPlayed: lastPlayed !== null };
@@ -408,11 +387,24 @@ export function App() {
                 logo={logoOf(m)}
                 tabIconSrc={tabIconOf(m)}
                 titles={tabTitlesOf(m)}
+                guides={guides.guides}
+                onAddGuide={() => guides.setAdding(true)}
             />
 
             <ShellBanners m={m} stream={stream} lastPlayed={lastPlayed} />
 
-            <PageBody m={m} page={page} currentPanel={currentPanel} chrome={chrome} place={place} />
+            <PageBody
+                m={m}
+                page={page}
+                currentPanel={currentPanel}
+                chrome={chrome}
+                place={place}
+                guides={guides}
+            />
+            <GuideAddSlot
+                guides={guides}
+                gameTitle={m.manifest?.title ?? m.pack?.title ?? 'this game'}
+            />
             {toast}
             <SpoilerQuestionSlot m={m} />
         </div>
