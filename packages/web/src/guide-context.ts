@@ -1,6 +1,7 @@
 import type { Catalogue, GameState, MapLandmark, ReferenceEntry } from '@gameslate/sdk';
 import type { LocationMap } from './nudge.js';
 import { findPinOnMap } from './nudge.js';
+import { makeIconUrl, type ImageExt } from './widgets/common.js';
 
 /** What the Reference and Walkthrough widgets need from the app, so they stay generic. */
 export interface GuideContext {
@@ -24,6 +25,7 @@ export interface GuideContextDeps {
     catalogue: Catalogue | undefined;
     gameId: string | null;
     localIcons: ReadonlySet<string>;
+    imageExt: ImageExt;
     gameState: GameState | null;
     locMap: LocationMap | undefined;
     locationNames: Readonly<Record<string, { name?: string } | undefined>> | undefined;
@@ -33,10 +35,7 @@ export interface GuideContextDeps {
 
 export function guideContext(deps: GuideContextDeps): GuideContext {
     const items = new Map((deps.catalogue?.items ?? []).map(i => [i.id, i]));
-    const iconSrc = (icon: string | undefined) => {
-        if (!icon || !deps.gameId || !deps.localIcons.has(icon)) return null;
-        return `/local-assets/${deps.gameId}/icons/${icon}.webp`;
-    };
+    const iconSrc = makeIconUrl(deps.gameId, deps.localIcons, deps.imageExt);
     return {
         iconFor: itemId => iconSrc(items.get(itemId)?.icon),
         iconSrc,

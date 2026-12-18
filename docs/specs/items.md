@@ -244,3 +244,8 @@
   _(review notes, #40)_
   _(the maintainer, 2026-12-17, asked whether a Pack error should explain itself on a phone, a
   line underneath or tap to see: "1, a line underneath")_
+- **ITEMS-47** A picture the player's files built (an item's, a counter's, a Ref entry's, a pin's
+  token, the logo and tab icons) is asked for in the game's own image format, PNG or WebP, as its
+  asset index records it: a game whose pictures are PNG shows them as one whose pictures are WebP
+  does. _(gameslate-idtech1#9, 2026-12-18: Doom's pictures, built as PNG like its textures, would
+  have been asked for as WebP and shown nothing)_

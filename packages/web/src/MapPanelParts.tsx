@@ -18,7 +18,7 @@ import { getLandmarkDoneState } from './llm.js';
 import { BaseMap, baseMapKind, MapOverlay, RouteWaypoints } from './MapLayers.js';
 import { ViewportCellMarks } from './MapCellMarks.js';
 import { cellListOptions } from './map-cell-lists.js';
-import { MapMarkers, type PinGrouping } from './MapMarkers.js';
+import { localPinArt, MapMarkers, type PinGrouping } from './MapMarkers.js';
 import { usePlaceNamesDrawn } from './MapPlaceNames.js';
 import { groupTapZoom } from './map-clusters.js';
 import { arrangeMapLabels } from './map-labels.js';
@@ -335,7 +335,7 @@ export function MapViewport({
                 notes={pins.notes}
                 noteDraft={pop.noteDraft}
                 categories={p.pinCategories}
-                art={{ gameId, actors: p.localActors, icons: p.localIcons, gameState, pinRules }}
+                art={localPinArt(p, gameState)}
                 isSpotlit={pins.isSpotlighted}
                 doneState={lm => getLandmarkDoneState(lm, gameState, manualDoneForGame, pinRules)}
                 onOpen={(lm, note) =>

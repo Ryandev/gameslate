@@ -11,7 +11,7 @@ import {
 import { useId } from 'react';
 import type { InventoryOptions } from '../appConfig.js';
 import { humanizeId } from '../appConfig.js';
-import { itemsShownElsewhere, makeIconUrl } from '../widgets/common.js';
+import { itemsShownElsewhere, makeIconUrl, type ImageExt } from '../widgets/common.js';
 import { InventoryLayouts } from '../widgets/InventoryLayouts.js';
 import { VitalsStrip } from '../widgets/VitalsStrip.js';
 import type { Vital } from '../vitals.js';
@@ -45,6 +45,7 @@ interface InventoryPanelProps extends PanelChromeProps {
     gameState: GameState | null;
     manifest: GameManifest | null;
     localIcons: Set<string>;
+    localImageExt: ImageExt;
     /** the collectible sets whose checklists can open (their entries have loaded) */
     checklistSets: ReadonlySet<string>;
     guide: GuideContext;
@@ -133,8 +134,10 @@ function EquipmentList(props: {
     gameState: GameState | null;
     manifest: GameManifest | null;
     localIcons: Set<string>;
+    localImageExt: ImageExt;
 }) {
     const { items, gameId, gameState, manifest, localIcons } = props;
+    const iconUrl = makeIconUrl(gameId, localIcons, props.localImageExt);
     return (
         <div>
             <div className="sec-kicker">
@@ -152,13 +155,13 @@ function EquipmentList(props: {
                     {items.map(itemId => {
                         const label = manifest?.items[itemId]?.name ?? humanizeId(itemId);
                         const isEq = gameState?.equipped === itemId;
-                        const hasIcon = Boolean(gameId && localIcons.has(itemId));
+                        const iconSrc = iconUrl(itemId);
                         return (
                             <div key={itemId} className={`item-cell ${isEq ? 'eq' : ''}`}>
                                 <span className="item-cell-left">
-                                    {hasIcon && (
+                                    {iconSrc && (
                                         <img
-                                            src={`/local-assets/${gameId}/icons/${itemId}.webp`}
+                                            src={iconSrc}
                                             alt=""
                                             className="item-hd-icon"
                                             loading="lazy"
@@ -195,7 +198,7 @@ function sheetSetOf(props: InventoryPanelProps, counterId: string | undefined) {
 
 /* Counter cells; a counter opens the checklist it names or the set it totals. */
 function CountersGrid(props: InventoryPanelProps) {
-    const { gameId, localIcons } = props;
+    const iconUrl = makeIconUrl(props.gameId, props.localIcons, props.localImageExt);
     const { scope } = useSpoilers();
     const cells = props.counters.flatMap(c => {
         const view = cellView(props, scope, c);
@@ -211,11 +214,7 @@ function CountersGrid(props: InventoryPanelProps) {
                     <CounterCell
                         key={c.label}
                         counter={c}
-                        iconSrc={
-                            c.iconId && gameId && localIcons.has(c.iconId)
-                                ? `/local-assets/${gameId}/icons/${c.iconId}.webp`
-                                : null
-                        }
+                        iconSrc={iconUrl(c.iconId)}
                         sheetSet={sheetSetOf(props, c.counterId)}
                         onOpenSheet={props.onOpenSheet}
                     />
@@ -276,7 +275,7 @@ export function InventoryPanel(props: InventoryPanelProps) {
                     <InventoryLayouts
                         catalogue={pack.catalogue}
                         state={gameState}
-                        iconUrl={makeIconUrl(gameId, localIcons)}
+                        iconUrl={makeIconUrl(gameId, localIcons, props.localImageExt)}
                         checklistSets={props.checklistSets}
                         guide={props.guide}
                         hideFound={options.hideFound}
@@ -296,6 +295,7 @@ export function InventoryPanel(props: InventoryPanelProps) {
                         gameState={gameState}
                         manifest={props.manifest}
                         localIcons={localIcons}
+                        localImageExt={props.localImageExt}
                     />
                 )}
             </div>

@@ -993,9 +993,13 @@ Images have a `purpose` (`atlas`, `map`, `icon`, `actor`, which picks the folder
 - `{ format: 'webp', lossless: true }`;
 - `{ format: 'webp', quality: 88 }`.
 
-Every image of a game uses one format. A mesh may link to an atlas another asset builds (one
-atlas per campaign): the core writes the mesh once the atlas is written, whatever order the builder
-threads finish in. Test a first build into an empty out-dir: `extract-assets` exits 1 if any asset
+Every image of a game uses one format (no `encoding` is PNG), and it stays: the core records it
+in the game's asset index and refuses another on the player's later runs. A test builds every
+asset in the sandbox and checks every image's format: gameslate-idtech1's pictures were WebP and
+its atlases PNG, and the PC's build failed on the first picture (2026-12-18, #9).
+
+A mesh may link to an atlas another asset builds (one atlas per campaign): the core writes the
+mesh once the atlas is written, whatever order the builder threads finish in. Test a first build into an empty out-dir: `extract-assets` exits 1 if any asset
 failed, so a race or a missing atlas can't pass as a partial success.
 
 In the sandbox:
@@ -1575,7 +1579,7 @@ The support check (sdk 0.4.5) refuses `rom`/`extracted_hd` for a game whose pack
 picture and `glyphs`/`none` for one whose do, by `iconUse(pack)`: the logo, the tab icons, the
 counters', items', counter-row `held` cells' and pin rules' `icon`s (a pin category's `icon` is
 an sdk glyph, and a collectible set's isn't drawn). One picture it can't see: the Items tab's
-plain list draws `icons/<item id>.webp` for any item id your asset code built a picture of: give
+plain list draws `icons/<item id>` for any item id your asset code built a picture of: give
 those items `icon: '<item id>'`, so the check (and the slot grids) see the picture too. Run
 `iconUse` over a pack when writing the README's icon lines, rather than listing them from
 memory.

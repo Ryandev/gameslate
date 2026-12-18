@@ -20,13 +20,13 @@ export interface IconUse {
 
 /**
  * Which of the game's own pictures (icon ids the plugin's asset code extracts from the player's
- * files, served from `/local-assets/<game>/icons/<icon>.webp`) a pack shows where. A criterion
+ * files, served from `/local-assets/<game>/icons/<icon>.<png|webp>`) a pack shows where. A criterion
  * about a picture is held by a test of this, not by one that the value under it decodes (the
  * build skill, "Acceptance criteria").
  *
  * Not counted: a pin category's `icon` (one of the sdk's glyphs, drawn without the player's
  * files) and a collectible set's `icon` (the app doesn't draw it). Not seen: the Items tab's
- * plain list draws `icons/<item id>.webp` for any item id the player's files built a picture
+ * plain list draws `icons/<item id>` for any item id the player's files built a picture
  * of, `icon` or not, so a pack listing no icons can still show them: a plugin whose asset code
  * builds icons under item ids gives those items `icon: '<item id>'` (the build skill says so).
  */

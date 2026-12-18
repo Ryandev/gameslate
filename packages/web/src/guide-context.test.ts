@@ -23,6 +23,7 @@ const deps = (over: Partial<GuideContextDeps> = {}): GuideContextDeps => ({
     catalogue,
     gameId: 'oot',
     localIcons: new Set(['slingshot']),
+    imageExt: 'webp',
     gameState: state({ locationId: 'deku_tree' }),
     locMap: { layers: [{ id: 'f1', label: 'F1', landmarks: [chest] }] } as never,
     locationNames: { deku_tree: { name: 'Inside the Deku Tree' } },
@@ -42,6 +43,12 @@ describe('guideContext', () => {
         ['an item the player has no icon for', { localIcons: new Set() }, 'slingshot', null],
         ['an item with no icon at all', {}, 'nuts', null],
         ['no game', { gameId: null }, 'slingshot', null],
+        [
+            'ITEMS-47: a game whose pictures are PNG',
+            { imageExt: 'png' },
+            'slingshot',
+            '/local-assets/oot/icons/slingshot.png',
+        ],
     ])('iconFor: %s', (_, over, itemId, want) => {
         expect(guideContext(deps(over)).iconFor(itemId)).toBe(want);
     });

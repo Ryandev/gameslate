@@ -16,6 +16,8 @@ import type { NoteDraft } from './note-draft.js';
 import { glyphFor } from './map-glyphs.js';
 import { clearOfPins, clusterPins, type PlacedCluster } from './map-clusters.js';
 import { MapPlaceNames } from './MapPlaceNames.js';
+import type { ImageExt } from './widgets/common.js';
+import type { MapPanelProps } from './map-types.js';
 
 /*
  * Everything placed on the map viewport above the base map: the layer's place names, live actors,
@@ -28,9 +30,24 @@ export interface LocalPinArt {
     gameId: string | null | undefined;
     actors: Set<string> | undefined;
     icons: Set<string> | undefined;
+    /** the game's image format, which its actors' and icons' pictures share (ITEMS-47) */
+    imageExt: ImageExt;
     gameState: GameState | null;
     pinRules: readonly PinRule[];
 }
+
+/** The map panel's extracted art, for the pins (no asset index yet: WebP, the index's default) */
+export const localPinArt = (
+    p: Pick<MapPanelProps, 'gameId' | 'localActors' | 'localIcons' | 'localImageExt' | 'pinRules'>,
+    gameState: GameState | null,
+): LocalPinArt => ({
+    gameId: p.gameId,
+    actors: p.localActors,
+    icons: p.localIcons,
+    imageExt: p.localImageExt ?? 'webp',
+    gameState,
+    pinRules: p.pinRules,
+});
 
 /** A pin's token image: the actor's model render, else the pack's icon for it, else none. */
 export function pinTokenUrl(
@@ -39,9 +56,10 @@ export function pinTokenUrl(
 ): string | null {
     if (!art.gameId) return null;
     const slug = actorLabelToSlug(pin.label);
-    if (art.actors?.has(slug)) return `/local-assets/${art.gameId}/actors/${slug}.webp`;
+    if (art.actors?.has(slug)) return `/local-assets/${art.gameId}/actors/${slug}.${art.imageExt}`;
     const icon = art.gameState ? findPinIcon(pin, art.pinRules, art.gameState) : undefined;
-    if (icon && art.icons?.has(icon)) return `/local-assets/${art.gameId}/icons/${icon}.webp`;
+    if (icon && art.icons?.has(icon))
+        return `/local-assets/${art.gameId}/icons/${icon}.${art.imageExt}`;
     return null;
 }
 

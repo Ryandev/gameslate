@@ -5,10 +5,17 @@ import type { PanelId } from '../appConfig.js';
 /** Builds a local-assets icon URL when the icon was extracted on the PC, else null. */
 export type IconUrl = (iconId: string | undefined) => string | null;
 
-export function makeIconUrl(gameId: string | null, extracted: ReadonlySet<string>): IconUrl {
+/** The game's image format, from its asset index (`imageExt`): one for all its pictures (ITEMS-47). */
+export type ImageExt = 'webp' | 'png';
+
+export function makeIconUrl(
+    gameId: string | null,
+    extracted: ReadonlySet<string>,
+    ext: ImageExt,
+): IconUrl {
     return iconId =>
         gameId && iconId && extracted.has(iconId)
-            ? `/local-assets/${gameId}/icons/${iconId}.webp`
+            ? `/local-assets/${gameId}/icons/${iconId}.${ext}`
             : null;
 }
 

@@ -20,11 +20,12 @@ function modelWith(
     theme: PackTheme | undefined,
     built: string[],
     gameId: string | null = 'game',
+    imageExt: 'webp' | 'png' = 'webp',
 ): AppModel {
     return {
         pack: { title: 'A Game', theme },
         live: { gameId },
-        localAssets: { icons: new Set(built) },
+        localAssets: { icons: new Set(built), imageExt },
     } as unknown as AppModel;
 }
 
@@ -40,6 +41,17 @@ describe("the header's logo and tab icons come from the theme, once the player's
         ],
     ] as const)('logo: %s', (_name, theme, built, out) => {
         expect(logoOf(modelWith(theme, [...built]))).toEqual(out);
+    });
+
+    it("ITEMS-47: the logo and a tab's icon in the game's own image format", () => {
+        const png = modelWith(
+            { logo: 'logo', tabIcons: { inventory: 'sword' } },
+            ['logo', 'sword'],
+            'game',
+            'png',
+        );
+        expect(logoOf(png)?.src).toBe('/local-assets/game/icons/logo.png');
+        expect(tabIconOf(png)('inventory')).toBe('/local-assets/game/icons/sword.png');
     });
 
     it('no logo with no game running', () => {

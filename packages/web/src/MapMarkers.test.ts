@@ -8,6 +8,7 @@ const art = (over: Partial<LocalPinArt> = {}): LocalPinArt => ({
     gameId: 'g',
     actors: new Set(['deku_baba']),
     icons: new Set(['owl_statue']),
+    imageExt: 'webp',
     gameState: {} as GameState,
     pinRules: rules,
     ...over,
@@ -20,6 +21,16 @@ describe('pinTokenUrl', () => {
         );
         expect(pinTokenUrl(art(), { id: 'o1', kind: 'poi', label: 'Owl Statue' })).toBe(
             '/local-assets/g/icons/owl_statue.webp',
+        );
+    });
+
+    it("ITEMS-47: names both in the game's own image format", () => {
+        const png = art({ imageExt: 'png' });
+        expect(pinTokenUrl(png, { id: 'e1', kind: 'enemy', label: 'Deku Baba' })).toBe(
+            '/local-assets/g/actors/deku_baba.png',
+        );
+        expect(pinTokenUrl(png, { id: 'o1', kind: 'poi', label: 'Owl Statue' })).toBe(
+            '/local-assets/g/icons/owl_statue.png',
         );
     });
 

@@ -128,6 +128,7 @@ function InventorySlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps })
             gameState={gameState}
             manifest={manifest}
             localIcons={localAssets.icons}
+            localImageExt={localAssets.imageExt}
             checklistSets={loadedChecklistSets(collectibleLoad)}
             guide={guideFor(m)}
             options={prefs.inventoryOptions}
@@ -298,7 +299,7 @@ function CollectibleSheetSlot({ m }: { m: AppModel }) {
             }
             catalogue={pack.catalogue}
             guide={guideFor(m)}
-            iconUrl={makeIconUrl(m.gameId, m.localAssets.icons)}
+            iconUrl={makeIconUrl(m.gameId, m.localAssets.icons, m.localAssets.imageExt)}
         />
     );
 }

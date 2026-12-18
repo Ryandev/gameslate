@@ -76,7 +76,7 @@ export const PackThemeSchema = z
             })
             .optional(),
         /** an icon the plugin's asset code extracts from the player's files
-         * (local-assets/<gameId>/icons/<logo>.webp): the game's logo, in the header bar */
+         * (local-assets/<gameId>/icons/<logo>.<png|webp>): the game's logo, in the header bar */
         logo: IconId.optional(),
         /** titles and headings in one of the bundled display fonts */
         headingFont: z.enum(THEME_HEADING_FONTS).optional(),

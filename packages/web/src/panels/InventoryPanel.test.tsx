@@ -20,7 +20,13 @@ const swordGrid = packData({
 function panel(
     sortedItems: string[] | undefined,
     pack?: PackData,
-    more: { vitals?: Vital[]; contextLabel?: string; optionsOpen?: boolean } = {},
+    more: {
+        vitals?: Vital[];
+        contextLabel?: string;
+        optionsOpen?: boolean;
+        icons?: Set<string>;
+        imageExt?: 'webp' | 'png';
+    } = {},
 ) {
     return (
         <InventoryPanel
@@ -31,7 +37,8 @@ function panel(
             gameId="game"
             gameState={state()}
             manifest={null}
-            localIcons={new Set()}
+            localIcons={more.icons ?? new Set()}
+            localImageExt={more.imageExt ?? 'webp'}
             guide={stubGuide()}
             checklistSets={new Set()}
             options={{
@@ -65,6 +72,16 @@ function renderEquipment(sortedItems: string[] | undefined, pack?: PackData) {
 }
 
 describe('InventoryPanel equipment list', () => {
+    /* Why: Doom's pictures were built as PNG (gameslate-idtech1#9) while the list asked for .webp */
+    it("ITEMS-47: draws a built picture in the game's own image format", () => {
+        const src = (imageExt: 'webp' | 'png') =>
+            render(panel(['sword'], undefined, { icons: new Set(['sword']), imageExt }))
+                .container.querySelector('.item-cell img')
+                ?.getAttribute('src');
+        expect(src('png')).toBe('/local-assets/game/icons/sword.png');
+        expect(src('webp')).toBe('/local-assets/game/icons/sword.webp');
+    });
+
     /* fail-loud: unknown is not false. An unread inventory isn't "no equipment" */
     it('ITEMS-01: heads the page with health and magic, and names no place (the map does)', () => {
         const { container } = render(
@@ -197,6 +214,7 @@ function mountCounterRow(
                 gameState={gameState}
                 manifest={null}
                 localIcons={new Set(['small_key', 'boss_key', 'gold_skulltula'])}
+                localImageExt="webp"
                 guide={stubGuide()}
                 checklistSets={loaded}
                 options={{
@@ -480,6 +498,7 @@ describe('SPOILERS-21: the key and token row at each spoiler level', () => {
                     gameState={before}
                     manifest={null}
                     localIcons={new Set()}
+                    localImageExt="webp"
                     guide={stubGuide()}
                     checklistSets={new Set()}
                     options={{
@@ -530,6 +549,7 @@ it("ITEMS-41: a counters card opens the sheet of the checklist it names, not onl
                 gameState={st}
                 manifest={null}
                 localIcons={new Set()}
+                localImageExt="webp"
                 guide={stubGuide()}
                 checklistSets={new Set(['rooms'])}
                 options={{

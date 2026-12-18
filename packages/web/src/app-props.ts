@@ -14,6 +14,7 @@ export function guideFor(m: AppModel): GuideContext {
         catalogue: m.pack?.catalogue,
         gameId: m.gameId,
         localIcons: m.localAssets.icons,
+        imageExt: m.localAssets.imageExt,
         gameState: m.gameState,
         locMap: m.locMap,
         locationNames: m.manifest?.locations,
@@ -38,14 +39,16 @@ export function lastPlayedOf(m: AppModel, stream: StreamStatus): string | null {
 /** The game's logo for the header, once the player's assets have it. */
 export function logoOf(m: AppModel): { src: string; alt: string } | null {
     const id = m.pack?.theme?.logo;
-    const src = id ? makeIconUrl(m.live.gameId, m.localAssets.icons)(id) : null;
+    const src = id
+        ? makeIconUrl(m.live.gameId, m.localAssets.icons, m.localAssets.imageExt)(id)
+        : null;
     return src && m.pack ? { src, alt: m.pack.title } : null;
 }
 
 /** A tab's icon from the game's theme, once the player's assets have it. */
 export function tabIconOf(m: AppModel): (panel: PanelId) => string | null {
     const icons = m.pack?.theme?.tabIcons ?? {};
-    const url = makeIconUrl(m.live.gameId, m.localAssets.icons);
+    const url = makeIconUrl(m.live.gameId, m.localAssets.icons, m.localAssets.imageExt);
     return panel => url(icons[panel]);
 }
 

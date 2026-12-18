@@ -58,11 +58,17 @@ describe('packOffersPanel', () => {
 
 describe('makeIconUrl', () => {
     it("SHELL-05: gives an icon's URL only once it's built, so a tab falls back to the app's", () => {
-        const url = makeIconUrl('game', new Set(['dungeon_map']));
+        const url = makeIconUrl('game', new Set(['dungeon_map']), 'webp');
         expect(url('dungeon_map')).toBe('/local-assets/game/icons/dungeon_map.webp');
         expect(url('kokiri_sword')).toBeNull();
         expect(url(undefined)).toBeNull();
-        expect(makeIconUrl(null, new Set(['dungeon_map']))('dungeon_map')).toBeNull();
+        expect(makeIconUrl(null, new Set(['dungeon_map']), 'webp')('dungeon_map')).toBeNull();
+    });
+
+    it("ITEMS-47: names the picture in the game's own image format", () => {
+        expect(makeIconUrl('game', new Set(['chainsaw']), 'png')('chainsaw')).toBe(
+            '/local-assets/game/icons/chainsaw.png',
+        );
     });
 });
 

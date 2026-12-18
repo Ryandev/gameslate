@@ -34,7 +34,7 @@ export const ItemSchema = z
     .object({
         id: Id,
         label: z.string().min(1),
-        /** local-assets icon id (`/local-assets/<game>/icons/<icon>.webp`) */
+        /** local-assets icon id (`/local-assets/<game>/icons/<icon>.<png|webp>`) */
         icon: z.string().optional(),
         category: z.string().optional(),
         /** short text for slot fallbacks when no icon is extracted */
