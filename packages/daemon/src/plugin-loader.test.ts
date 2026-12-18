@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { PREVIOUS_SDK_API, SDK_API, type GamePack } from '@gameslate/sdk';
+import { PREVIOUS_SDK_API, SDK_API, SDK_VERSION, type GamePack } from '@gameslate/sdk';
 import { loadQuickJs, PluginSandbox, readPluginManifest } from '@gameslate/sdk/host';
 import { assetCodeHash } from './assets/build-record.js';
 import { gameFolderRoots } from './game-folders.js';
@@ -70,6 +70,7 @@ function writePlugin(
         builds?: Array<string | Record<string, string>> | null;
         sdkApi?: number;
         testedWith?: string[];
+        minSdk?: string;
         tamper?: boolean;
         /** live.js in place of the tiny one */
         code?: string;
@@ -98,6 +99,8 @@ function writePlugin(
         version: opts.version ?? '1.0.0',
         sdkApi: opts.sdkApi ?? SDK_API,
         testedWith: opts.testedWith ?? ['9.9.9'],
+        /* undefined is left out of the JSON */
+        minSdk: opts.minSdk,
         code: { file: 'live.js', sha256: sha(code) },
         ...(opts.extract ? { extract: { file: 'extract.mjs', sha256: sha(opts.extract) } } : {}),
         ...(opts.assets ? { assets: { file: 'assets.js', sha256: sha(opts.assets) } } : {}),
@@ -191,6 +194,25 @@ describe('loadPlugins', () => {
             expect(loaded.refused[0]?.reason).toBe(
                 `built for plugin contract ${sdkApi}, this core speaks ${SDK_API} (and still loads ${PREVIOUS_SDK_API})`,
             );
+        },
+    );
+
+    it('SETTINGS-66: refuses a plugin that needs a newer sdk than the core has, naming both', async () => {
+        const root = tmp();
+        writePlugin(root, { minSdk: '99.0.0' });
+        const { ids, loaded } = await load([root]);
+        expect(ids).toEqual([]);
+        expect(loaded.refused[0]?.reason).toBe(
+            `needs GameSlate with sdk 99.0.0 or later (this one has ${SDK_VERSION}); update GameSlate`,
+        );
+    });
+
+    it.each([[undefined], [SDK_VERSION], ['0.4.9']])(
+        'SETTINGS-67: loads a plugin whose minSdk is %s',
+        async minSdk => {
+            const root = tmp();
+            writePlugin(root, minSdk ? { minSdk } : {});
+            expect((await load([root])).ids).toEqual(['demo']);
         },
     );
 

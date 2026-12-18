@@ -214,6 +214,10 @@ export const PluginManifestSchema = z
         sdkApi: z.number().int().positive(),
         /** core versions it was tested with; outside them it still loads, with a warning */
         testedWith: z.array(z.string()).default([]),
+        /** the oldest core sdk whose features the plugin uses, declared only when it uses one
+         * added in that version (never stamped by the builder); an older core refuses the plugin
+         * (SETTINGS-65, 66) */
+        minSdk: PluginVersionSchema.optional(),
         /** the live code (packs and memory sources), run in the core's sandbox */
         code: CodeFile,
         /** asset extractors, run in the core's sandbox by extraction jobs */

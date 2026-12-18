@@ -379,3 +379,16 @@
   _(review of 6387e83, 2026-12-16: with 64 GiB inputs only the 600 s per asset bounded the reads;
   measured per builder, Ocarina of Time's build reads at most 0.24 of oot.o2r and 0.07 of its
   3.8 GiB HD pack, The Wind Waker's 0.12 of its disc)_
+- **SETTINGS-65** A plugin manifest may carry `minSdk` (major.minor.patch): the oldest core sdk
+  whose features the plugin uses. A malformed one fails the manifest schema; the builder never
+  stamps it, so a plugin that uses nothing new still loads on an older core. _(#19, raised from
+  the nav-floors review, 2026-12-12)_
+- **SETTINGS-66** A core refuses a plugin whose `minSdk` is newer than its own sdk, at install
+  and at every load, and the cog's reason names both versions: "needs GameSlate with sdk X or later
+  (this one has Y); update GameSlate". _(#19)_
+- **SETTINGS-67** A plugin with no `minSdk`, or one at or below the core's sdk, installs and loads
+  as before. _(#19)_
+- **SETTINGS-68** The core's sdk version (`SDK_VERSION`) is the sdk package's own version: a test
+  fails when they drift. _(#19)_
+- **SETTINGS-69** The plugin build skill says when to set `minSdk` (only for a feature the sdk
+  README marks with its version), and the sdk README marks such features. _(#19)_

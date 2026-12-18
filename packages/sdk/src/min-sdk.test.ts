@@ -1,0 +1,68 @@
+import fs from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { minSdkProblem, SDK_VERSION } from './min-sdk.js';
+import { PluginManifestSchema } from './plugin-manifest.js';
+
+describe('SDK_VERSION', () => {
+    it("SETTINGS-68: is the sdk package's own version", () => {
+        const pkg: unknown = JSON.parse(
+            fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+        );
+        expect(pkg).toMatchObject({ version: SDK_VERSION });
+    });
+});
+
+describe('minSdkProblem', () => {
+    it.each([
+        [undefined, '0.4.8'],
+        ['0.4.9', '0.4.9'],
+        ['0.4.9', '0.5.0'],
+        ['0.4.9', '1.0.0'],
+    ])('SETTINGS-67: minSdk %s is met by a core with sdk %s', (minSdk, core) => {
+        expect(minSdkProblem({ minSdk }, core)).toBeNull();
+    });
+
+    it.each([
+        ['0.4.9', '0.4.8'],
+        ['0.10.0', '0.9.9'],
+        ['1.0.0', '0.99.99'],
+    ])(
+        'SETTINGS-66: minSdk %s is not met by a core with sdk %s, and the reason names both',
+        (minSdk, core) => {
+            expect(minSdkProblem({ minSdk }, core)).toBe(
+                `needs GameSlate with sdk ${minSdk} or later (this one has ${core}); update GameSlate`,
+            );
+        },
+    );
+});
+
+describe('PluginManifestSchema minSdk', () => {
+    const base = {
+        id: 'demo',
+        name: 'Demo',
+        version: '1.0.0',
+        sdkApi: 5,
+        code: { file: 'live.js', sha256: 'a'.repeat(64) },
+        games: [{ id: 'g', title: 'G' }],
+    };
+
+    it('SETTINGS-65: takes a semver minSdk, and none', () => {
+        expect(PluginManifestSchema.safeParse({ ...base, minSdk: '0.4.9' }).success).toBe(true);
+        expect(PluginManifestSchema.safeParse(base).success).toBe(true);
+    });
+
+    it.each(['0.4', 'v0.4.9', '^0.4.9', '', 'latest'])('SETTINGS-65: refuses minSdk %j', minSdk => {
+        expect(PluginManifestSchema.safeParse({ ...base, minSdk }).success).toBe(false);
+    });
+});
+
+describe('what plugin authors are told about minSdk', () => {
+    const read = (rel: string) => fs.readFileSync(new URL(rel, import.meta.url), 'utf8');
+
+    it('SETTINGS-69: the build skill says when to set it, and the README marks its version', () => {
+        const skill = read('../template/claude/skills/build-gameslate-plugin/SKILL.md');
+        expect(skill).toMatch(/`minSdk` only when needed/);
+        expect(skill).toMatch(/Never set it to the sdk you build with/);
+        expect(read('../README.md')).toMatch(/\*\*0\.14\.0\*\*: a manifest may carry `minSdk`/);
+    });
+});

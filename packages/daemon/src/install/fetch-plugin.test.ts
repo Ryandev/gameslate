@@ -6,9 +6,11 @@ import {
     downloadBundle,
     fetchPluginSource,
     httpsUrl,
+    parseManifest,
     zipManifest,
     zipMismatch,
 } from './fetch-plugin.js';
+import { SDK_VERSION } from '@gameslate/sdk';
 import { readZip } from './zip.js';
 
 const BASE = 'https://github.com/o/gameslate-demo/releases/download/v1.0.0';
@@ -289,4 +291,24 @@ describe('a plugin with an extract module', () => {
         );
         expect(() => zipManifest(readZip(release.zip))).toThrow(/Unrecognized key.*'extract'/);
     });
+});
+
+describe('parseManifest: minSdk', () => {
+    const manifestWith = (minSdk?: string) => ({
+        ...makeRelease().published,
+        ...(minSdk ? { minSdk } : {}),
+    });
+
+    it('SETTINGS-66: refuses, at install, a plugin that needs a newer sdk, naming both versions', () => {
+        expect(() => parseManifest(manifestWith('99.0.0'), 'the manifest')).toThrow(
+            `the manifest: demo needs GameSlate with sdk 99.0.0 or later (this one has ${SDK_VERSION}); update GameSlate`,
+        );
+    });
+
+    it.each([[undefined], [SDK_VERSION]])(
+        'SETTINGS-67: installs one whose minSdk is %s',
+        minSdk => {
+            expect(parseManifest(manifestWith(minSdk), 'the manifest').id).toBe('demo');
+        },
+    );
 });
