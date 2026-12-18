@@ -276,7 +276,9 @@ export function signedTriangleArea2D(
 }
 
 /**
- * Filters manifest objectives down to those active for the current difficulty.
+ * Filters manifest objectives down to those active for the current difficulty. A difficulty the
+ * game doesn't list (a raw `difficulty_7`) is unknown, not the lowest: an objective that depends
+ * on difficulty is left out, since showing the lowest one's would say what isn't known (#40).
  */
 export function getActiveObjectivesForDifficulty(
     manifest: GameManifest,
@@ -294,6 +296,7 @@ export function getActiveObjectivesForDifficulty(
             return o.difficulties.includes(difficulty);
         }
         if (!o.minDifficulty) return true;
+        if (difficulty && diffRanks[difficulty] === undefined) return false;
         const reqRank = diffRanks[o.minDifficulty] ?? 0;
         return currentRank >= reqRank;
     });
