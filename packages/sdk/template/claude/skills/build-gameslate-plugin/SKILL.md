@@ -1382,7 +1382,11 @@ bundles; a package without a licence file fails the build) and copies the repo's
    Before writing that the game has no picture of something, find every loader of that kind of
    picture (grep the decomp for each table and function that opens one), not just the first one
    you read: Mario Golf's menu strip has Bowser's face in Metal Mario's place, but the round's HUD
-   loads a face of his own (2026-12-10). Prefer the table in the pack's own order to a reordering
+   loads a face of his own (2026-12-10). The other way round, before naming a picture every
+   player's files have, check it against the game's own data, not a free stand-in: idtech1 named
+   the Pistol's `PISTA0` from Freedoom, which draws one, but id's IWADs never had it (the engine's
+   sprite list has no `PIST`), so every Doom player's pictures failed to build (2026-12-17). A
+   picture only some copies carry is optional, with a note saying which slot keeps its name. Prefer the table in the pack's own order to a reordering
    you copy by hand, and pin each copied table in the ROM-gated test.
    **A disc's archives (The Wind Waker in gameslate-gamecube, 2026-12-15).** A GameCube game's
    menu pictures are BTI files in a RARC archive (`res/Msg/itemicon.arc`); the decomp's tables
