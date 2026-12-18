@@ -87,6 +87,7 @@ export function createXbox360Platform(files: Xbox360Files = {}): Platform<Xbox36
     const platform: Platform<Xbox360Image> = {
         id: 'xbox360',
         label: 'Xbox 360',
+        emulatorPrograms: [XENIA_EXE],
         launcherHint: 'for Xenia (EmuDeck), use ~/.local/bin/xbox360-gameslate',
         identify: args => {
             const [program, ...rest] = args;

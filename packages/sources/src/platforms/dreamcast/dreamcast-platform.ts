@@ -15,6 +15,7 @@ import {
     type DreamcastDisc,
 } from './dreamcast-disc.js';
 import { dreamcastMemoryOf, FLYCAST_RAM_OBJECT } from './dreamcast-memory.js';
+import { RETROARCH_PROGRAM } from '../common/emulator-programs.js';
 
 /*
  * The Dreamcast behind the Platform interface, in RetroArch's Flycast core (ChimeraOS's
@@ -149,6 +150,7 @@ export function createDreamcastPlatform(files: DreamcastFiles = {}): Platform<Dr
     const platform: Platform<DreamcastImage> = {
         id: 'dreamcast',
         label: 'Dreamcast',
+        emulatorPrograms: [RETROARCH_PROGRAM, /^flycast(?:\.exe)?$/i],
         launcherHint: "for ChimeraOS's Dreamcast launcher, use ~/.local/bin/dreamcast-gameslate",
         identify: args => {
             for (const arg of args) {

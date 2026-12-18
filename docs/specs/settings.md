@@ -392,3 +392,9 @@
   fails when they drift. _(#19)_
 - **SETTINGS-69** The plugin build skill says when to set `minSdk` (only for a feature the sdk
   README marks with its version), and the sdk README marks such features. _(#19)_
+- **SETTINGS-70** A plugin's `program` pin never takes a process that is Wine's own (its server and
+  preloaders, and the PE programs under a prefix's `drive_c/windows/` or a Wine build's `lib/wine/`:
+  Proton's `steam.exe`, `explorer.exe`) or a platform's emulator (RetroArch, RPCS3, Xenia, and the
+  rest a platform names): whatever build id it pins, no plugin reads them as a whole process, and
+  an emulator is read only through its platform's view of the game it runs. A game's own program
+  mapped beside them still matches. _(#35)_

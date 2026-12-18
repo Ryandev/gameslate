@@ -10,6 +10,7 @@ import {
     withPsxRamAnchor,
     type DiscFs,
 } from './psx-process.js';
+import { RETROARCH_PROGRAM } from '../common/emulator-programs.js';
 
 /* psxBuildId's form: a serial (bootPathToSerial: `SLUS-01041`, or the boot file's own name
  * made safe), a dot, the boot EXE's CRC-32 in eight hex digits */
@@ -68,6 +69,7 @@ export function createPsxPlatform(files: PsxFiles = {}): Platform<PsxImage> {
     const platform: Platform<PsxImage> = {
         id: 'psx',
         label: 'PlayStation',
+        emulatorPrograms: [RETROARCH_PROGRAM],
         launcherHint: "for ChimeraOS's PS1 launcher, use ~/.local/bin/ps1-gameslate",
         identify: args => {
             let file: ReturnType<typeof discFileFromCommandLine>;

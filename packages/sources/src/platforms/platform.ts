@@ -70,6 +70,10 @@ export interface Platform<I extends ConsoleImage = ConsoleImage> {
     /** how to run this console's games through GameSlate without Steam, for the player's
      * notice ("for ChimeraOS's N64 launcher, use ~/.local/bin/n64-gameslate") */
     readonly launcherHint?: string;
+    /** The base names of the emulator programs this console is read inside (RetroArch, RPCS3,
+     * `xenia_canary.exe`). A plugin's `program` pin never takes one: the emulator is read only
+     * through this platform's view of its game (#35). */
+    readonly emulatorPrograms?: readonly RegExp[];
     /** The game an emulator was started with, from its arguments (paths resolved against its
      * working directory); null when none is this platform's. Throws, naming what couldn't be
      * read, when a file is there but can't be read. `pid` is the emulator's process when one is

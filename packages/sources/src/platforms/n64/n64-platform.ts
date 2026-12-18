@@ -8,6 +8,7 @@ import {
     romFileFromCommandLine,
     withRamAnchor,
 } from './n64-process.js';
+import { RETROARCH_PROGRAM } from '../common/emulator-programs.js';
 
 /* n64BuildId's form: the header's four-character game code, a dot, its version byte */
 const N64_BUILD_ID = /^[A-Za-z0-9]{4}\.\d{1,3}$/;
@@ -58,6 +59,7 @@ export function createN64Platform(files: N64Files = {}): Platform<N64Image> {
     const platform: Platform<N64Image> = {
         id: 'n64',
         label: 'Nintendo 64',
+        emulatorPrograms: [RETROARCH_PROGRAM, /^(?:gopher64|mupen64plus)(?:\.exe)?$/i],
         launcherHint: "for ChimeraOS's N64 launcher, use ~/.local/bin/n64-gameslate",
         identify: args => {
             let file: ReturnType<typeof romFileFromCommandLine>;
