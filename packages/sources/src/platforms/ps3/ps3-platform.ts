@@ -181,6 +181,7 @@ export function createPs3Platform(files: Ps3Files = {}): Platform<Ps3Image> {
     const platform: Platform<Ps3Image> = {
         id: 'ps3',
         label: 'PlayStation 3',
+        emulatorPrograms: [/^rpcs3(?:\.exe)?$/i],
         launcherHint: 'for RPCS3, use ~/.local/bin/ps3-gameslate <game folder>',
         identify: (args, pid) => {
             const game = ps3GameFiles(args);

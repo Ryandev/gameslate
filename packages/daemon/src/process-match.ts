@@ -224,10 +224,35 @@ export function programMatch(plugin: PinnedSource, buildId: string): PluginMatch
     }
 }
 
+/* Wine's own ELF programs: the server and the preloaders every Wine process starts through. A
+ * game's own process is one of these too, and is read through its mapped PE (matchMappedPe). */
+const WINE_ELF = /^(?:wineserver|wine(?:64)?(?:-preloader)?)$/i;
+
+/* A PE under a prefix's `drive_c/windows/` or a Wine build's own `lib/wine/` folder: `steam.exe`,
+ * `explorer.exe` and the rest of what Wine and Proton start themselves (#35). */
+const WINE_OWN_PE = /[/\\](?:drive_c[/\\]windows|lib(?:64)?[/\\]wine)[/\\]/i;
+
+/** Whether a program is one a plugin's `program` pin must never take: Wine's own, or the
+ * emulator of a platform (read only through that platform's view of its game, #35). */
+export function isUnreadableProgram(
+    exePath: string,
+    platforms: readonly Platform[] = PLATFORMS,
+): boolean {
+    const baseName = exePath.split(/[/\\]/).pop() ?? exePath;
+    if (WINE_OWN_PE.test(exePath) || WINE_ELF.test(baseName)) return true;
+    return platforms.some(p => p.emulatorPrograms?.some(name => name.test(baseName)));
+}
+
 /* The process's own (native ELF) executable: a verified build, or a known game's unknown build. */
-function matchNative(pid: number, plugins: readonly PinnedSource[]): PluginMatch | null {
+function matchNative(
+    pid: number,
+    plugins: readonly PinnedSource[],
+    platforms: readonly Platform[],
+): PluginMatch | null {
     const procExe = `/proc/${pid}/exe`;
     const baseName = path.basename(fs.readlinkSync(procExe));
+    /* a Wine process's own program is wine-preloader: its game is the PE mapped into it */
+    if (isUnreadableProgram(baseName, platforms)) return null;
     const reason = knownUnsupported(plugins, baseName);
     if (reason) return { unsupportedDetail: reason };
     const elf = parseElfFile(procExe);
@@ -243,11 +268,32 @@ function matchNative(pid: number, plugins: readonly PinnedSource[]): PluginMatch
     return null;
 }
 
+/** A mapped PE image, as `findMappedPeExecutables` reports one. */
+export interface MappedImage {
+    exePath: string;
+    pe: { buildId: string | null };
+}
+
 /* Wine / Proton: PE64 `.exe` images mapped into the process (`/proc/<pid>/maps`). */
-function matchMappedPe(pid: number, plugins: readonly PinnedSource[]): PluginMatch {
+function matchMappedPe(
+    pid: number,
+    plugins: readonly PinnedSource[],
+    platforms: readonly Platform[],
+): PluginMatch {
     const mapsText = fs.readFileSync(`/proc/${pid}/maps`, 'utf8');
+    return matchPeImages(findMappedPeExecutables(parseProcMaps(mapsText)), plugins, platforms);
+}
+
+/** The plugin that verified one of a process's mapped PE images, skipping Wine's own programs
+ * and a platform's emulator (#35): a plugin's `program` never reads those, whatever it pins. */
+export function matchPeImages(
+    images: readonly MappedImage[],
+    plugins: readonly PinnedSource[],
+    platforms: readonly Platform[] = PLATFORMS,
+): PluginMatch {
     let unsupportedDetail: string | undefined;
-    for (const img of findMappedPeExecutables(parseProcMaps(mapsText))) {
+    for (const img of images) {
+        if (isUnreadableProgram(img.exePath, platforms)) continue;
         const peBase = path.basename(img.exePath);
         const reason = knownUnsupported(plugins, peBase);
         if (reason) return { unsupportedDetail: reason };
@@ -280,9 +326,9 @@ export function matchPluginForPid(
     try {
         const argPaths = argumentsAsPaths(pid);
         return (
-            matchNative(pid, plugins) ??
+            matchNative(pid, plugins, platforms) ??
             matchConsole({ args: argPaths, pid }, plugins, platforms, hashes) ??
-            matchMappedPe(pid, plugins)
+            matchMappedPe(pid, plugins, platforms)
         );
     } catch {
         /* /proc/<pid> vanished or isn't ours to read: not a game we can attach to. */

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { BuildPin } from '@gameslate/sdk';
-import type { GamePlugin, Platform } from '@gameslate/sources';
+import { PLATFORMS, type GamePlugin, type Platform } from '@gameslate/sources';
 import {
     createN64Platform,
     createPsxPlatform,
@@ -18,8 +18,10 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { PinnedSource } from './build-pins.js';
 import { ImageHashes } from './image-hashes.js';
 import {
+    isUnreadableProgram,
     knownUnsupported,
     matchConsole,
+    matchPeImages,
     matchPluginForPid,
     programMatch,
 } from './process-match.js';
@@ -593,6 +595,67 @@ describe('matchPluginForPid', { timeout: 30_000 }, () => {
             expect(asked).toEqual([emulator.pid]);
         } finally {
             emulator.kill();
+        }
+    });
+});
+
+/* #35: a plugin's `program` pin never takes Wine's own programs or an emulator. Each case is a
+ * fake process tree (its mapped PE images), so it runs on any system. */
+describe('programs a plugin never reads', () => {
+    const WINE_PE = '/home/u/.steam/compatdata/1/pfx/drive_c/windows/system32/steam.exe';
+    const GAME_PE = '/home/u/games/Game/game.exe';
+    const pinned = (buildId: string) => plugin(undefined, [buildId], { kind: 'program' });
+    const image = (exePath: string, buildId: string) => ({ exePath, pe: { buildId } });
+
+    it.each([
+        ['Proton steam.exe', WINE_PE],
+        ['explorer.exe', '/home/u/pfx/drive_c/windows/explorer.exe'],
+        ["a Wine build's own program", '/usr/lib/wine/x86_64-windows/winedevice.exe'],
+        ['Xenia', '/home/u/emu/xenia_canary.exe'],
+        ['Xenia (no suffix)', '/home/u/emu/xenia.exe'],
+        ['RPCS3 under Wine', '/home/u/emu/rpcs3.exe'],
+    ])('SETTINGS-70: a plugin pinning %s as its program does not match it', (_, exePath) => {
+        const p = pinned('PE-BUILD');
+        expect(matchPeImages([image(exePath, 'PE-BUILD')], [p])).toEqual({});
+    });
+
+    it('SETTINGS-70: still matches the game beside them, whatever order they are mapped in', () => {
+        const p = pinned('GAME-BUILD');
+        const match = matchPeImages(
+            [image(WINE_PE, 'GAME-BUILD'), image(GAME_PE, 'GAME-BUILD')],
+            [p],
+        );
+        expect(match.plugin).toBe(p);
+        expect(match.peExePath).toBe(GAME_PE);
+    });
+
+    it('SETTINGS-70: a Wine program the plugin names unsupported is skipped too, never reported', () => {
+        const p = plugin([{ executable: 'steam.exe', reason: 'no' }], ['X']);
+        expect(matchPeImages([image(WINE_PE, 'X')], [p])).toEqual({});
+    });
+
+    it.each([
+        ['wineserver', true],
+        ['wine64-preloader', true],
+        ['wine-preloader', true],
+        ['wine', true],
+        ['retroarch', true],
+        ['RetroArch.exe', true],
+        ['rpcs3', true],
+        ['xenia_canary.exe', true],
+        ['dolphin-emu', true],
+        ['flycast', true],
+        ['gopher64', true],
+        ['doom64ex', false],
+        ['winetricks-game', false],
+        ['game.exe', false],
+    ])('SETTINGS-70: %s is a program a plugin never reads: %s', (name, never) => {
+        expect(isUnreadableProgram(`/opt/x/${name}`, PLATFORMS)).toBe(never);
+    });
+
+    it('SETTINGS-70: every platform that names an emulator names one a plugin never reads', () => {
+        for (const platform of PLATFORMS) {
+            expect(platform.emulatorPrograms?.length ?? 0, platform.id).toBeGreaterThan(0);
         }
     });
 });
