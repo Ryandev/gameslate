@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest';
+import { contentSecurityPolicy, STRICT_CSP } from '../file-routes.js';
+
+const directives = (csp: string) => csp.split('; ');
+
+describe('contentSecurityPolicy', () => {
+    it('GUIDES-06: with no guides saved it is the policy it was, with no frame-src', () => {
+        expect(contentSecurityPolicy([])).toBe(STRICT_CSP);
+        expect(STRICT_CSP).not.toContain('frame-src');
+        expect(directives(STRICT_CSP)).toContain("frame-ancestors 'none'");
+        expect(directives(STRICT_CSP)).toContain("default-src 'self'");
+    });
+
+    it('GUIDES-06: frame-src is self and exactly the saved https origins', () => {
+        const csp = contentSecurityPolicy(['https://www.ign.com', 'https://zeldadungeon.net']);
+        expect(directives(csp)).toContain(
+            "frame-src 'self' https://www.ign.com https://zeldadungeon.net",
+        );
+        expect(directives(csp)).toContain("frame-ancestors 'none'");
+        expect(csp).not.toMatch(/frame-src[^;]*\*/);
+    });
+
+    it.each([
+        ["https://a.example; script-src 'unsafe-inline'"],
+        ['https://a.example/path'],
+        ['http://a.example'],
+        ['*'],
+        ['https:'],
+        ['not a url'],
+        ['https://a.example https://b.example'],
+    ])('GUIDES-06: a saved value %j cannot add a source or a directive', bad => {
+        const csp = contentSecurityPolicy([bad, 'https://ok.example']);
+        expect(csp).toBe(contentSecurityPolicy(['https://ok.example']));
+        expect(directives(csp).filter(d => d.startsWith('script-src'))).toEqual([
+            "script-src 'self'",
+        ]);
+    });
+});

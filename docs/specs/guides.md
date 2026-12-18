@@ -1,0 +1,49 @@
+# Guides: the player's own guide tab (#29)
+
+The player brings their own guide: a web address saved for a game, shown as a tab. The idea is the
+maintainer's (2026-12-13, #29). Rules held across it: GameSlate is served over https (so a guide
+is too); it never works round a site's refusal to be framed (no proxying the page, no stripped
+headers); the AI chat never reads a guide; nothing is bundled or committed.
+
+## What is built: the daemon's half
+
+- **GUIDES-01** A guide address is https, on a public name: not an IP address or name on the home
+  network, not carrying a user name or password, not on another port. Anything else is refused
+  with a reason the player can read. _(#29: the page is https, so a browser won't frame plain
+  http; a frame must not reach the player's own network)_
+- **GUIDES-02** An address is kept as the page would use it, without its `#` part, and is at most
+  2048 characters; an empty one, or one that isn't a web address, is refused. _(#29)_
+- **GUIDES-03** A guide's name is what the player typed, or the site's name (its host, without
+  `www.`) when they typed none; at most 40 characters, and no markup or control characters.
+  _(#29)_
+- **GUIDES-04** Guides are kept per game, several allowed, at most 12; the same address twice for
+  one game is refused, and another game may hold it. _(#29)_
+- **GUIDES-05** A guide can be removed; removing one that isn't there changes nothing. _(#29)_
+- **GUIDES-06** The page's `frame-src` holds exactly the origins of the saved guides (https only),
+  beside `'self'`, and a CSP with none saved is the one it was. A saved value can't add a
+  directive or a source of its own. _(#29: "frame-src stays closed except for the origins the
+  player saved")_
+- **GUIDES-07** A site that says it can't be framed (a CSP `frame-ancestors` that lists no open
+  source, or `X-Frame-Options: DENY` or `SAMEORIGIN`) is `refused`; one that says nothing, or
+  allows any parent, is `allowed`. A CSP's `frame-ancestors` decides when there is one. _(#29,
+  checked on five real sites 2026-12-13)_
+- **GUIDES-08** A check that fails (no answer, a timeout, a 403 from bot protection, any reply
+  that isn't a success) is `unknown`, never `refused`: the tab tries the frame, and "Open in
+  browser" stays one tap away. _(#29, 2026-12-13: IGN answered curl with 403 and browsers with the
+  page)_
+- **GUIDES-09** The check follows redirects, and every hop must pass GUIDES-01; a hop that
+  doesn't, or more than five hops, is `unknown`. _(#29)_
+
+## Not built yet
+
+- _GUIDES-10 (not built: the daemon's store and routes) Guides are saved on the PC, so every
+  device sees them, and a new one reaches open screens._
+- _GUIDES-11 (not built: design calls) The header's last tab shows the site's icon, the name as
+  its label, and the guide in a sandboxed frame with a bar (Back, Reload, Open in browser)._
+- _GUIDES-12 (not built: icon fetch) The icon is fetched once by the PC, re-encoded as PNG and
+  served from our own origin; `img-src` gains no third party._
+- _GUIDES-13 (not built: the panel) The frame's sandbox is `allow-scripts allow-same-origin
+  allow-popups allow-forms`, never `allow-top-navigation`, with `referrerpolicy="no-referrer"`._
+- _GUIDES-14 (not built: the panel) A refused site opens in the browser from its tab, never as a
+  blank frame._
+- _GUIDES-15 (not built: the chat) No guide's text, address or name enters the AI's context._
