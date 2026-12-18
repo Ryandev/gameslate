@@ -96,8 +96,8 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
 - **FILES-08** Every accept carries the grants the page showed, and GameSlate
   records only those the installed manifest still pairs. If the plugin changed since the page
   drew them (an update, a rollback), the accept is refused with "This plugin changed: look at
-  its files again" and nothing is recorded. Accepting is a POST under `/api/plugins/`, so once
-  pairing lands only a paired device can do it (pairing.md's gated routes).
+  its files again" and nothing is recorded. Accepting is a POST under `/api/plugins/`, so only
+  the PC or a device it paired can do it (PAIRING-16, since 2026-12-18).
 - **FILES-09** No map build reads a file the player hasn't been shown. GameSlate
   refuses to start a build for a plugin while any grant of its manifest (every folder it names
   with every pattern, whether or not the folder is on this PC) isn't accepted, and says why.
@@ -286,7 +286,7 @@ Nothing new leaves the PC. What moves, who controls it, and where it goes:
 
 | What | Controlled by | Goes to, through |
 |---|---|---|
-| A location's folders and `files` patterns | the plugin (hostile) | the player's screen (Settings → Plugins on any device that can open it; paired ones once pairing lands), the folder in its own element and the patterns inside GameSlate's own words (FILES-06); the log. Patterns are restricted (FILES-02) and folders carry no control, format or separator character (FILES-05), but a folder's text is still the plugin's choice within the home's game folders |
+| A location's folders and `files` patterns | the plugin (hostile) | the player's screen (Settings → Plugins on any device that can open it; only the PC and paired devices can accept, PAIRING-16), the folder in its own element and the patterns inside GameSlate's own words (FILES-06); the log. Patterns are restricted (FILES-02) and folders carry no control, format or separator character (FILES-05), but a folder's text is still the plugin's choice within the home's game folders |
 | The names and contents of the files that match | the player's disk, and any app writing there (an emulator keeping its settings in a game folder) | the plugin's asset code, so whatever it builds: `/local-assets` to every device that can open GameSlate, pin text to the AI provider, a few bits of its choosing in a crash report (#27) |
 | Files that don't match, hidden files, links, a prefix's registry files | the player's disk | nobody: never handed to asset code |
 | The grants the player accepted | the player, through a POST under `/api/plugins/` carrying the grants shown (FILES-08) | GameSlate's config folder; each plugin's accepted-or-not state to every device that can open Settings (the card, FILES-11); never in a report or a link |

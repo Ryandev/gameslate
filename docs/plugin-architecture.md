@@ -801,9 +801,11 @@ The boundary is made real inside this repo first, then repos are split:
    address: each redirect is followed by the daemon and checked again, and names resolving to
    loopback, link-local or private addresses are refused (`install/public-host.ts`). The cog's
    plugin routes, the asset jobs and the WebSocket's changes (pins, custom pins, spotlight,
-   trail) are refused to another site's page (the `Origin` check), not to other devices: there
-   is no pairing token since 2026-12-12 (`docs/architecture.md`, "Honest Trust Model"). The
-   daemon answers only to its own names and addresses (`host-allowlist.ts`, plus
+   trail) are refused to another site's page (the `Origin` check). Since pairing came back on
+   2026-12-18 (`docs/specs/pairing.md`, PAIRING-16), plugin installs, updates and removals, map
+   builds and GameSlate's updates are refused to a device the PC hasn't paired too; any device
+   on the network may still change pins and notes (`docs/architecture.md`, "Honest Trust
+   Model"). The daemon answers only to its own names and addresses (`host-allowlist.ts`, plus
    `GAMESLATE_ALLOWED_HOSTS`), against DNS rebinding.
 7. **The rest,** grouped by engine family. *Done (2026-12-05).* gameslate-n64 holds the N64
    games; Perfect Dark, TimeSplitters 2 and the two Zelda ports moved to gameslate-perfectdark,

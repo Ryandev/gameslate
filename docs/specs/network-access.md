@@ -95,8 +95,10 @@ address.
   Any other value stops GameSlate's start, naming the value it takes.
 - **NETWORK-09** Settings → Share with another device, on the PC with the switch off, offers the
   switch "Let other devices on this network connect" (a touch-sized row, off), its note, and no
-  QR code or link; tapped, it turns on and the QR code and Copy link appear; tapped again, they
-  go. On another device with the switch off (a page left open), no switch: Share says other
+  QR code or link; tapped, it turns on and the QR code and Copy link appear, with pairing's lines
+  under them (`pairing.md`, since 2026-12-18): the link by address (PAIRING-36), Add a device and
+  the Devices list on the PC's own page (PAIRING-11, 13), and what the connection protects
+  (PAIRING-21); tapped again, they all go. On another device with the switch off (a page left open), no switch: Share says other
   devices can be let in only from GameSlate on the PC itself. A refusal or failure is said in
   the PC's own words, in the warning red, under the switch, which stays; so is a listener the
   PC should have and couldn't open (it says so at every `GET /api/network` until a change
@@ -119,7 +121,9 @@ address.
   open GameSlate: turn this off there." It is light text on a dark plate.
 - **NETWORK-14** Kept on by the PC (NETWORK-08), Share says other devices can connect and that
   the PC keeps it that way as it has no screen of its own, offers no switch, and shows the QR
-  code.
+  code with the same lines as the switch turned on (NETWORK-09). Devices are still added only
+  from the PC's own page (PAIRING-10, 11: on the gaming PC, its browser on the TV, or
+  `gameslate pairing` over SSH; decided 2026-12-18, `pairing.md`).
 - **NETWORK-15** Nothing adds a firewall rule for the phone: not the installer, nor the zip's
   setup script, whose normal run only offers back an earlier setup's RetroArch changes; its
   `-Undo` still removes the phone rules an earlier setup added (WINDOWS-19). Windows asks

@@ -17,9 +17,13 @@
 - **SETTINGS-07** "Keep the screen awake" is a switch in its own "This screen" section, whose
   card says "Awake" while it's on. _(the maintainer, 2026-12-09)_
 - **SETTINGS-08** Share offers "Show QR code", a pop-up with a large QR code and the link that
-  closes with ✕, Esc or a tap outside, and "Copy link". The link opens the whole app.
-  _(the maintainer, 2026-12-09)_ While other devices may not connect, Share offers the network
-  switch in their place (`network-access.md`, NETWORK-09, 10). _(the maintainer, 2026-12-18)_
+  closes with ✕, Esc or a tap outside, and "Copy link". The link opens the landing page, whose
+  steps install GameSlate's certificate and then continue to the whole app on https (PAIRING-04,
+  05). _(the maintainer, 2026-12-09; the landing page, the maintainer 2026-12-18, `pairing.md`:
+  "Can the http link read like instructions prompting the user to install and trust the
+  certificate before clicking the redirect link?")_ While other devices may not connect, Share
+  offers the network switch in their place (`network-access.md`, NETWORK-09, 10). _(the
+  maintainer, 2026-12-18)_
 - **SETTINGS-09** A map build shows its state: the button says Build or Rebuild, and while a
   build runs it shows progress and can't be pressed again. _(the maintainer, 2026-12-06)_
 - **SETTINGS-10** A map build is offered only folders holding a file the game takes, so an
@@ -103,10 +107,14 @@
   a network failure is shown with the key (and anything shaped like a key) taken out.
   _(the maintainer, 2026-12-12)_
 - **SETTINGS-29** The page may reach https only at the four fixed-address providers; http stays
-  open for a server of the player's own on the local network; it runs only its own scripts (no
-  inline script, no eval), and loads images, fonts and media only from the PC itself. An https
-  address saved for LiteLLM, Ollama / LM Studio or Other is refused before a request, in plain words, rather than left to fail at the browser.
-  _(the maintainer, 2026-12-12; the refusal, review 2026-12-12)_
+  open for a server of the player's own on the local network, which only the PC's own page
+  (plain http on loopback) can reach: a phone or tablet's page is on https since 2026-12-18, and
+  a browser lets an https page call no plain-http server (PAIRING-38). It runs only its own
+  scripts (no inline script, no eval), and loads images, fonts and media only from the PC
+  itself. An https address saved for LiteLLM, Ollama / LM Studio or Other is refused before a
+  request, in plain words, rather than left to fail at the browser.
+  _(the maintainer, 2026-12-12; the refusal, review 2026-12-12; "Self-hosted AI on http is not a
+  requirement", the maintainer 2026-12-18, `pairing.md`)_
 - **SETTINGS-30** Text from plugins, the registry or the AI is shown as text, never rendered as
   HTML. _(the maintainer, 2026-12-12)_
 - **SETTINGS-31** Each provider's setup page recommends a key with a spending limit (an Anthropic

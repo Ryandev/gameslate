@@ -11,9 +11,10 @@ import { PluginSettings } from './plugin-settings.js';
 import { GameSlateDaemon, MAX_CLIENT_FRAME_BYTES } from './server.js';
 import { posixHost } from './folder-host.js';
 
-/* Who may do what (decided 2026-12-12, docs/architecture.md "Security"): any screen on the home
- * network views and changes, with no pairing token; a page from another site may change nothing,
- * and the daemon answers only to its own names. */
+/* Who may do what (docs/architecture.md, "Honest Trust Model"): a page from another site may
+ * change nothing, and the daemon answers only to its own names. Any screen may change pins and
+ * notes; plugins, builds and updates need the PC or a device it paired (PAIRING-16, since
+ * 2026-12-18: the refusals themselves are pairing.test.ts'). */
 
 /** A request with a Host header of our choosing (fetch won't let a test set one). */
 function request(

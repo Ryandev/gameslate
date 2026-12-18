@@ -56,7 +56,7 @@ describe('the links printed by status and at start', () => {
 
     it('PAIRING-23: an old GAMESLATE_REQUIRE_TOKEN gets a line saying it does nothing', () => {
         expect(startupNotices({ GAMESLATE_REQUIRE_TOKEN: '1' })).toEqual([
-            expect.stringMatching(/GAMESLATE_REQUIRE_TOKEN has no effect/),
+            "  GAMESLATE_REQUIRE_TOKEN has no effect: devices are paired from GameSlate's page on this PC (Settings → Share with another device).",
         ]);
         expect(startupNotices({})).toEqual([]);
     });

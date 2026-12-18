@@ -33,8 +33,9 @@ export const STRICT_CSP = [
     "media-src 'self' data: blob:",
     /* https only to the four providers with a fixed address (SETTINGS-29). http: stays open, and
      * ws:/wss: with it, for a server of the player's own on the LAN (LiteLLM, Ollama, LM Studio,
-     * any address: the PC never learns the device's settings), which is plain http there
-     * (docs/architecture.md, decided 2026-12-12) */
+     * any address: the PC never learns the device's settings), which is plain http there. Since
+     * 2026-12-18 only the PC's own page (plain http on loopback) can reach one: the browser lets
+     * a phone's https page call no http server (PAIRING-38, docs/specs/pairing.md) */
     `connect-src 'self' ws: wss: http: ${AI_PROVIDER_ORIGINS.join(' ')}`,
     "object-src 'none'",
     "base-uri 'none'",

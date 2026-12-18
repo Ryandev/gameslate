@@ -56,11 +56,14 @@ const OPEN_PAGE_VALUES = ['', '0', '1', 'first-run'];
 
 /** Lines the daemon prints at start for settings that do nothing. */
 export function startupNotices(env: Readonly<Record<string, string | undefined>>): string[] {
-    /* GAMESLATE_REQUIRE_TOKEN asked for a pairing token before changes, until 2026-12-12 */
+    /* GAMESLATE_REQUIRE_TOKEN asked for a pairing token before changes, until 2026-12-12; pairing
+     * came back on 2026-12-18 without it (PAIRING-11) */
     const notices =
         env.GAMESLATE_REQUIRE_TOKEN === undefined
             ? []
-            : ['  GAMESLATE_REQUIRE_TOKEN has no effect: there is no pairing since 2026-12-12.'];
+            : [
+                  "  GAMESLATE_REQUIRE_TOKEN has no effect: devices are paired from GameSlate's page on this PC (Settings → Share with another device).",
+              ];
     const open = env.GAMESLATE_OPEN_PAGE;
     if (open !== undefined && !OPEN_PAGE_VALUES.includes(open)) {
         notices.push(

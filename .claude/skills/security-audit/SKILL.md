@@ -150,7 +150,7 @@ Probe: build (`yarn build`), start a daemon on port 0 with a temporary `HOME`, a
 each route, with a wrong `Origin`, with `Host: evil.example`, and with traversal
 paths. Record status codes and bodies.
 
-### 3. The web app (runs on the phone, holds AI keys, served over plain HTTP on the LAN)
+### 3. The web app (runs on the phone, holds AI keys, served over https on the network and plain http on the PC's loopback)
 
 Where: `packages/web/src/appConfig.ts` (`STORAGE_KEYS`), `hostSwitch.ts` (`#carry=`),
 `ai-settings.ts`, `ai-protocols.ts`, `llm-stream.ts`, `system-prompt.ts` and `completion.ts`
@@ -174,8 +174,10 @@ Where: `packages/web/src/appConfig.ts` (`STORAGE_KEYS`), `hostSwitch.ts` (`#carr
   address off the player's machine or network (SETTINGS-34).
 - **CSP.** `connect-src` decides where a script on the page may send data. https is open only to
   the four fixed-address providers (`AI_PROVIDER_ORIGINS`), but `http:` and `ws:` stay open for
-  the player's own servers on the LAN: a single XSS or a compromised bundle can still post a key
-  over plain http to any host. Check nothing widened it, and that no HTML sink exists (SETTINGS-30).
+  the player's own servers on the LAN: on the PC's own page (plain http on loopback) a single XSS
+  or a compromised bundle can still post a key over plain http to any host. A phone's https page
+  can't (the browser blocks mixed content, PAIRING-38), but it can still post one over https to
+  the four providers' origins. Check nothing widened it, and that no HTML sink exists (SETTINGS-30).
 - **XSS sinks.** `grep -rn "dangerouslySetInnerHTML\|innerHTML\|insertAdjacentHTML\|new Function\|eval(" packages/web/src`;
   Markdown rendering of AI replies and plugin text (links: `javascript:` URLs); SVGs rendered
   inline rather than in `<img>`.

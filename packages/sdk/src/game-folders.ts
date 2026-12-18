@@ -1,7 +1,8 @@
 /*
  * Which folders a plugin may ask to read (SETTINGS-40..43, #17): its asset code reads every file
- * in a folder it is offered and may show it in what it builds, and since 2026-12-12 any device on
- * the network may install a plugin. So a plugin gets game folders only, and never the places
+ * in a folder it is offered and may show it in what it builds, and the player may not know what
+ * a plugin from a link does (only the PC or a device it paired may install one since
+ * 2026-12-18, PAIRING-16). So a plugin gets game folders only, and never the places
  * secrets live, even inside one of those. Pure string rules over resolved paths: the daemon
  * resolves links and `..` and finds Steam's libraries (packages/daemon/src/game-folders.ts); the
  * manifest schema runs the same rule on the folder as written (`homeFolderProblem`).

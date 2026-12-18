@@ -5,9 +5,11 @@ import { hostIdentity } from './host-names.js';
 import { isLoopbackAddress } from './listeners.js';
 
 /**
- * Who the daemon answers to. There is no pairing yet: any screen on the home network may view
- * and change, over https on the network and plain http on loopback (docs/specs/pairing.md, #17;
- * the http-only decision of 2026-12-12 in docs/architecture.md is replaced on the network).
+ * Who the daemon answers to: its own names and addresses, and changes only from its own page.
+ * Any screen on the home network may view and change pins and notes, over https on the network
+ * and plain http on loopback; plugins, builds and updates need the PC or a device it paired
+ * (`needsPairedDevice` in pairing.ts: pairing came back on 2026-12-18, docs/specs/pairing.md,
+ * replacing on the network the http-only decision of 2026-12-12 in docs/architecture.md).
  */
 export interface AccessPolicy {
     hostname: string;

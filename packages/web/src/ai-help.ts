@@ -58,8 +58,11 @@ export interface HelpPage {
     links: readonly HelpLink[];
 }
 
+/* phones and tablets open GameSlate over https since 2026-12-18 (pairing.md), and a browser
+ * lets an https page call no plain-http server; the PC's own page is plain http on loopback, and
+ * nothing relays (decided 2026-12-18, PAIRING-38) */
 const HTTP_NOTE =
-    "GameSlate is opened from the gaming PC over plain http, so a server of your own must be reachable from this phone or tablet by an http:// address on your network (a page opened over https can't call an http server).";
+    "A server of your own is reached by its plain http:// address on your network, from GameSlate in the PC's own browser. On a phone or tablet GameSlate is a secure (https) page, and a secure page can't call a plain-http server.";
 
 export const HELP_PAGES: Record<HelpTopic, HelpPage> = {
     anthropic: {

@@ -73,7 +73,8 @@ async function dismissHostSwitch() {
     if (await close.count()) await close.first().click();
 }
 
-// 1. Open all-panels view (no token: any screen on the network may, since 2026-12-12)
+// 1. Open all-panels view (an unpaired screen may view: PAIRING-16). Since 2026-12-18 this http
+// address on the network is the landing page, not the app: docs/specs/pairing.md's sweep list.
 await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(800);
 
