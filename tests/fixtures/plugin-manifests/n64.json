@@ -2,7 +2,7 @@
     "id": "n64",
     "name": "Nintendo 64",
     "author": "Ryandev",
-    "version": "0.159.6",
+    "version": "0.159.7",
     "sdkApi": 5,
     "games": [
         {
@@ -966,7 +966,7 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "d89f431b9b49f678b9d5d0c50052791ec04cfa79067497c48abe02ab90f45cfc"
+        "sha256": "6c0114325738cfe59e94a4319c85cf9a72f7b064156591ce2171f537740a8851"
     },
     "assets": {
         "file": "assets.js",
