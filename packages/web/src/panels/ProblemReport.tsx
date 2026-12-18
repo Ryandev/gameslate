@@ -130,6 +130,10 @@ export function ProblemsBlock(props: {
 
 type CopyResult = 'copied' | 'select';
 
+/* what the tester does with a copied report: names no service, as the person who asked them to
+ * test chose how they hear back (REPORTS-27) */
+const PASTE_WHERE = 'in a message to the person who asked you to test GameSlate.';
+
 /* the clipboard API where there is one; on plain http (the usual case) the selected text through
  * the browser's copy command, within the tap (REPORTS-04) */
 function copyReport(text: string, box: HTMLTextAreaElement | null): Promise<CopyResult> {
@@ -211,7 +215,8 @@ export function ReportSheet(props: {
                     value={report.text}
                     rows={10}
                 />
-                <SheetActions report={report} box={box} onSent={onSent} />
+                {/* keyed on the text: a note changed after Copy isn't what the clipboard holds */}
+                <SheetActions key={report.text} report={report} box={box} onSent={onSent} />
             </section>
         </div>
     );
@@ -229,6 +234,23 @@ function SheetActions(props: {
     return (
         <>
             <div className="qr-actions-row">
+                {/* Copy first: the tester may have no GitHub account, and pastes the report into
+                 * a message (REPORTS-27) */}
+                <button
+                    type="button"
+                    className="tool-btn"
+                    onClick={() => {
+                        /* marked only once it's on the clipboard: selected for the tester to
+                         * copy isn't sent yet */
+                        void copyReport(report.text, box.current).then(result => {
+                            if (result === 'copied') onSent(report.ids);
+                            setCopy(result);
+                        });
+                    }}
+                >
+                    <IconCopy />
+                    <span>{copy === 'copied' ? 'Copied' : 'Copy'}</span>
+                </button>
                 {link ? (
                     <a
                         className="tool-btn"
@@ -245,26 +267,16 @@ function SheetActions(props: {
                         into a new issue at {ISSUE_URL}.
                     </p>
                 )}
-                <button
-                    type="button"
-                    className="tool-btn"
-                    onClick={() => {
-                        /* marked only once it's on the clipboard: selected for the tester to
-                         * copy isn't sent yet */
-                        void copyReport(report.text, box.current).then(result => {
-                            if (result === 'copied') onSent(report.ids);
-                            setCopy(result);
-                        });
-                    }}
-                >
-                    <IconCopy />
-                    <span>{copy === 'copied' ? 'Copied' : 'Copy'}</span>
-                </button>
             </div>
+            {copy === 'copied' && (
+                <p className="problem-help" role="status">
+                    Copied. Paste it {PASTE_WHERE}
+                </p>
+            )}
             {copy === 'select' && (
-                <p className="problem-help">
+                <p className="problem-help" role="status">
                     This browser won't copy from here: the report is selected above, copy it
-                    yourself.
+                    yourself, then paste it {PASTE_WHERE}
                 </p>
             )}
         </>

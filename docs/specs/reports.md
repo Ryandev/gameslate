@@ -77,6 +77,14 @@ release was installed when it failed, a few bits more for a plugin that updates 
   opened while they are marked. _(review 2026-12-17, correctness 1;
   #27 revised design: "Copy anywhere copies the report text, byte-identical
   to the report sheet")_
+- **REPORTS-27** Once Copy has put the report on the clipboard, the sheet says what to do with
+  it, in plain words that name no service: "Copied. Paste it in a message to the person who asked
+  you to test GameSlate." Where the text is left selected instead, the sheet says the same next
+  step after "copy it yourself". Copy comes first on the sheet, before Open on GitHub, which is
+  unchanged. _(the maintainer, 2026-12-18, #37: the first tester may have no GitHub account and
+  sends reports back by pasting them into a direct message. Context, not a rule: Discord turns a
+  paste over 2,000 characters into a `message.txt` attachment, which is fine, so a long report
+  isn't cut or split.)_
 - **REPORTS-05** No daemon route returns, opens or sends an issue link, and the daemon never sends
   a report anywhere: the link is built in the page, from the tester's tap. _(#37 review,
   finding 15)_

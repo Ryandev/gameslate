@@ -210,4 +210,49 @@ describe('Report a problem', () => {
         await act(async () => {});
         expect(r.text()).toContain('copy it yourself');
     });
+
+    it('REPORTS-27: once copied, the sheet says to paste it in a message, and only then', async () => {
+        const exec = vi.fn(() => true);
+        Object.defineProperty(document, 'execCommand', { value: exec, configurable: true });
+        const r = render(<ReportSheet data={data} onClose={() => {}} onSent={() => {}} />);
+        expect(r.text()).not.toContain('Paste it in a message');
+        r.click(r.button('Copy'));
+        await act(async () => {});
+        /* the exact sentence: a service named in it would break it */
+        expect(r.container.querySelector('[role="status"]')?.textContent).toBe(
+            'Copied. Paste it in a message to the person who asked you to test GameSlate.',
+        );
+    });
+
+    it('REPORTS-27: a note changed after Copy takes back "Copied", as the clipboard holds the old text', async () => {
+        Object.defineProperty(document, 'execCommand', { value: () => true, configurable: true });
+        const r = render(<ReportSheet data={data} onClose={() => {}} onSent={() => {}} />);
+        r.click(r.button('Copy'));
+        await act(async () => {});
+        expect(r.text()).toContain('Paste it in a message');
+        const note = r.container.querySelector<HTMLTextAreaElement>('.problem-note textarea');
+        if (!note) throw new Error('no note box');
+        typeInto(note, 'and then it crashed');
+        expect(r.text()).not.toContain('Paste it in a message');
+        expect(r.button('Copy')).toBeDefined();
+    });
+
+    it('REPORTS-27: text left selected names the same next step', async () => {
+        Object.defineProperty(document, 'execCommand', { value: () => false, configurable: true });
+        const r = render(<ReportSheet data={data} onClose={() => {}} onSent={() => {}} />);
+        r.click(r.button('Copy'));
+        await act(async () => {});
+        expect(r.text()).toContain(
+            'copy it yourself, then paste it in a message to the person who asked you to test GameSlate.',
+        );
+        expect(r.text()).not.toContain('Copied.');
+    });
+
+    it('REPORTS-27: Copy comes before Open on GitHub, which is unchanged', () => {
+        const r = render(<ReportSheet data={data} onClose={() => {}} onSent={() => {}} />);
+        const actions = [...r.container.querySelectorAll('.qr-actions-row .tool-btn')].map(
+            b => b.textContent,
+        );
+        expect(actions).toEqual(['Copy', 'Open on GitHub (sends this text to GitHub)']);
+    });
 });
