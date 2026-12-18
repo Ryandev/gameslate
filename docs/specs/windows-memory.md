@@ -113,6 +113,16 @@ and 0.2 ms for 2 MB, none failed in 400.
   sha256; `yarn package:windows` downloads it and refuses a file whose sha256 differs, and a pin
   whose version isn't the koffi `yarn.lock` installs. The zip carries it as `app/koffi.node`,
   with koffi's licence and those of the Node-API headers built into it as `app/koffi.LICENSE`.
+- **WINMEM-13** koffi's native file delay-loads `node.exe`, so koffi's own hook hands it the
+  program that loads it: GameSlate runs as `GameSlate.exe` (Node under its own name,
+  `windows.md` WINDOWS-27), and a file that imported `NODE.EXE` by name couldn't load there
+  ("The specified module could not be found"), or, with a `node.exe` on the search path, loaded
+  that one as a second Node and crashed. The build is checked by loading it in a copy of Node
+  named `GameSlate-koffi-check.exe` with no `node.exe` on its PATH. A later build of the same
+  koffi is released as `koffi-vX.Y.Z-N` (N from 2), its file `koffi-X.Y.Z-N-win32-x64.node`,
+  pinned with `"rebuild": N` in `koffi.json`. Why: cnoke compiles that hook but never passes the
+  linker `/DELAYLOAD:node.exe`, so koffi-v3.5.1's first build imported `NODE.EXE` directly
+  (found 2026-12-18, when GameSlate.exe first ran).
 - **WINMEM-11** Live, on Windows (gated: `GAMESLATE_KOFFI_NODE` names a koffi.node; the Windows
   CI job runs it with its own build, then with the zip's): a child Node, copied under an
   emulator's name, holds random bytes; the reader lists it, opens it, finds the bytes by the

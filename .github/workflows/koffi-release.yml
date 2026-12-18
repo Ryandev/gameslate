@@ -1,7 +1,8 @@
 name: koffi release
 
 # Tag koffi-vX.Y.Z, X.Y.Z being the koffi yarn.lock installs, to publish
-# koffi-X.Y.Z-win32-x64.node: koffi's native file built from its source on Windows
+# koffi-X.Y.Z-win32-x64.node (koffi-vX.Y.Z-N publishes koffi-X.Y.Z-N-win32-x64.node: a later build
+# of the same koffi, when the build itself changed): koffi's native file built from its source on Windows
 # (tools/build-koffi.mjs), never koffi's prebuilt binary. The tester's zip takes it by the URL and
 # sha256 pinned in deploy/windows/koffi.json (docs/specs/windows-memory.md, WINMEM-09, 10). A
 # prerelease, so the updater's latest release (docs/specs/updates.md) is never this one.
@@ -31,9 +32,11 @@ jobs:
       - run: corepack enable
       # koffi's install script stays off (dependenciesMeta): nothing prebuilt is put in place
       - run: yarn install --immutable
+      # koffi-vX.Y.Z, or koffi-vX.Y.Z-N for a later build of the same koffi (WINMEM-13)
       - name: Check the tag names the koffi yarn.lock installs
         run: |
-          test "koffi-v$(node -p "require('./node_modules/koffi/package.json').version")" = "$GITHUB_REF_NAME"
+          version="$(node -p "require('./node_modules/koffi/package.json').version")"
+          [[ "$GITHUB_REF_NAME" =~ ^koffi-v${version//./\\.}(-[2-9]|-[1-9][0-9]+)?$ ]]
       - name: Build koffi.node from source with MSVC
         run: node tools/build-koffi.mjs "release/koffi-${GITHUB_REF_NAME#koffi-v}-win32-x64.node"
       - name: Its sha256

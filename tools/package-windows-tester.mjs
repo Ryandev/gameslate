@@ -72,7 +72,9 @@ export const nodeUrl = pin => `https://nodejs.org/dist/${pin.version}/${pin.file
 export const sha256Of = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 
 /** The pin in deploy/windows/koffi.json, checked: the koffi version node_modules has (yarn.lock's),
- * built by this repo's koffi release (tools/build-koffi.mjs), and a sha256. */
+ * built by this repo's koffi release (tools/build-koffi.mjs), and a sha256. `rebuild` (2, 3, …)
+ * names a later build of the same koffi, released as koffi-vX.Y.Z-N when the build itself
+ * changed (WINMEM-13: node.exe delay-loaded). */
 export function readKoffiPin(text, installedVersion) {
     const pin = JSON.parse(text);
     if (typeof pin.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(pin.version))
@@ -81,16 +83,19 @@ export function readKoffiPin(text, installedVersion) {
         throw new Error(
             `koffi.json pins koffi ${pin.version}, but yarn.lock installs ${installedVersion}: release koffi-v${installedVersion} and pin it`,
         );
-    const file = `koffi-${pin.version}-win32-x64.node`;
+    if (pin.rebuild !== undefined && !(Number.isInteger(pin.rebuild) && pin.rebuild >= 2))
+        throw new Error(`koffi.json: rebuild must be a whole number from 2, not ${pin.rebuild}`);
+    const release = pin.rebuild === undefined ? pin.version : `${pin.version}-${pin.rebuild}`;
+    const file = `koffi-${release}-win32-x64.node`;
     if (pin.file !== file) throw new Error(`koffi.json: file must be ${file}`);
     if (typeof pin.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(pin.sha256))
         throw new Error('koffi.json: sha256 must be 64 lower-case hex digits');
-    return { version: pin.version, file, sha256: pin.sha256 };
+    return { version: pin.version, release, file, sha256: pin.sha256 };
 }
 
 /** Where the koffi release workflow publishes the file: this repo's own release, never npm's. */
 export const koffiUrl = pin =>
-    `https://github.com/Ryandev/gameslate/releases/download/koffi-v${pin.version}/${pin.file}`;
+    `https://github.com/Ryandev/gameslate/releases/download/koffi-v${pin.release}/${pin.file}`;
 
 /* koffi's licence, and those of the Node-API headers compiled into it, as one file */
 const KOFFI_LICENCES = [

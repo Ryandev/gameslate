@@ -34,6 +34,7 @@ const KOFFI_NODE = Buffer.from('koffi.node built by CI');
 const KOFFI = {
     pin: {
         version: KOFFI_VERSION,
+        release: KOFFI_VERSION,
         file: `koffi-${KOFFI_VERSION}-win32-x64.node`,
         sha256: sha256Of(KOFFI_NODE),
     },
@@ -186,9 +187,12 @@ describe("koffi's pin (WINMEM-10)", () => {
             fs.readFileSync(path.join(repoRoot, 'deploy/windows/koffi.json'), 'utf8'),
             KOFFI_VERSION,
         );
-        expect(pin.file).toBe(`koffi-${KOFFI_VERSION}-win32-x64.node`);
+        expect(pin.release).toMatch(
+            new RegExp(`^${KOFFI_VERSION.replaceAll('.', '\\.')}(-([2-9]|[1-9]\\d+))?$`),
+        );
+        expect(pin.file).toBe(`koffi-${pin.release}-win32-x64.node`);
         expect(koffiUrl(pin)).toBe(
-            `https://github.com/Ryandev/gameslate/releases/download/koffi-v${KOFFI_VERSION}/koffi-${KOFFI_VERSION}-win32-x64.node`,
+            `https://github.com/Ryandev/gameslate/releases/download/koffi-v${pin.release}/koffi-${pin.release}-win32-x64.node`,
         );
     });
 
@@ -199,7 +203,7 @@ describe("koffi's pin (WINMEM-10)", () => {
             sha256: 'a'.repeat(64),
         };
         const text = (over: object) => JSON.stringify({ ...good, ...over });
-        expect(readKoffiPin(text({}), '3.5.1')).toEqual(good);
+        expect(readKoffiPin(text({}), '3.5.1')).toEqual({ ...good, release: '3.5.1' });
         expect(() => readKoffiPin(text({}), '3.6.0')).toThrow(
             'koffi.json pins koffi 3.5.1, but yarn.lock installs 3.6.0',
         );
@@ -209,6 +213,34 @@ describe("koffi's pin (WINMEM-10)", () => {
         expect(() => readKoffiPin(text({ sha256: 'abc' }), '3.5.1')).toThrow(
             'koffi.json: sha256 must be 64',
         );
+    });
+
+    it('WINMEM-13: a later build of the same koffi is its own release, koffi-vX.Y.Z-N, and its own file', () => {
+        const rebuilt = {
+            version: '3.5.1',
+            rebuild: 2,
+            file: 'koffi-3.5.1-2-win32-x64.node',
+            sha256: 'a'.repeat(64),
+        };
+        const text = (over: object) => JSON.stringify({ ...rebuilt, ...over });
+        const pin = readKoffiPin(text({}), '3.5.1');
+        expect(pin).toEqual({
+            version: '3.5.1',
+            release: '3.5.1-2',
+            file: 'koffi-3.5.1-2-win32-x64.node',
+            sha256: 'a'.repeat(64),
+        });
+        expect(koffiUrl(pin)).toBe(
+            'https://github.com/Ryandev/gameslate/releases/download/koffi-v3.5.1-2/koffi-3.5.1-2-win32-x64.node',
+        );
+        /* the first build's file name would meet a cached first build, and be refused by sha256 */
+        expect(() => readKoffiPin(text({ file: 'koffi-3.5.1-win32-x64.node' }), '3.5.1')).toThrow(
+            'koffi.json: file must be koffi-3.5.1-2-win32-x64.node',
+        );
+        for (const rebuild of [1, 0, 2.5, '2'])
+            expect(() => readKoffiPin(text({ rebuild }), '3.5.1')).toThrow(
+                /rebuild must be a whole number from 2/,
+            );
     });
 
     it('WINMEM-10: a koffi.node that differs from its pin stops the build', () => {

@@ -9,6 +9,8 @@ export interface ZipEntry {
 }
 export interface KoffiPin {
     version: string;
+    /** the release's own name: the version, or version-N for a later build of it */
+    release: string;
     file: string;
     sha256: string;
 }
