@@ -13,6 +13,12 @@ import { expect, it } from 'vitest';
  * for its own work, not a raised global default.
  */
 const BUILD_AND_SANDBOX_TIMEOUT_MS = 30_000;
+/*
+ * A clock that never moves: this test isn't about the sandbox's time budgets, and on the real
+ * clock a first poll slow on a loaded machine was cut off as over its 250 ms budget (2026-12-18).
+ * The core holds each budget with its own test. Your guest here must end by itself.
+ */
+const stillClock = (): number => 0;
 
 /* The plugin as the core runs it: built, checked and loaded in the core's own sandbox. */
 it(
@@ -29,6 +35,7 @@ it(
         const plugin = inspectPlugin(await loadQuickJs(), out, read.manifest, {
             coreVersion: 'test',
             log: () => {},
+            now: stillClock,
         });
         if (typeof plugin === 'string') throw new Error(plugin);
         const memory: GameMemory = {
