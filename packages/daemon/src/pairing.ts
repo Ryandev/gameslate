@@ -129,6 +129,14 @@ export class Pairing {
         return { kind: 'paired', device, secret };
     }
 
+    /** Reset pairing (PAIRING-18): every device and pending code goes, and the devices'
+     * connections close. Asked first by its caller: the PC's page, the command, the tray. A
+     * store that can't be written throws before anything changes, connections included. */
+    reset(): void {
+        this.opts.store.reset();
+        for (const id of [...this.sockets.keys()]) this.closeSockets(id);
+    }
+
     routes(): Route[] {
         const pcOnly: Record<string, (body: unknown, res: http.ServerResponse) => void> = {
             '/api/pairing/add': (_body, res) => this.add(res),
@@ -144,8 +152,7 @@ export class Pairing {
                 reply(res, 200, this.pcView());
             },
             '/api/pairing/reset': (_body, res) => {
-                this.opts.store.reset();
-                for (const id of [...this.sockets.keys()]) this.closeSockets(id);
+                this.reset();
                 reply(res, 200, this.pcView());
             },
         };

@@ -7,6 +7,8 @@ import { startTray, type Tray } from './tray.js';
 import { statusLine, TrayCommands } from './tray-menu.js';
 import { bindPostMessage } from './tray-user32.js';
 import { RESTART_TO_UPDATE } from './updates/tester-updater.js';
+import type { GameSlateDaemon } from './server.js';
+import type { Pairing } from './pairing.js';
 
 /*
  * The daemon's wiring of the Windows tray (docs/specs/windows-tray.md): which files it reads, what
@@ -29,13 +31,26 @@ export function openPage(
         });
 }
 
-interface TrayHooks {
-    /** the game GameSlate reads, by id, and its display name */
-    activeGame: () => string | null;
+export interface TrayHooks {
+    /** the game GameSlate reads, by id; and its pairing, which Reset pairing resets once the
+     * player said Yes in the tray's message box (PAIRING-18, TRAY-13) */
+    daemon: Pick<GameSlateDaemon, 'activeGame'> & { pairing: Pick<Pairing, 'reset'> };
+    /** the game's display name */
     titleOf: (gameId: string) => string;
     /** the daemon's own shutdown, with the exit code GameSlate.cmd reads */
     shutdown: (code: number) => Promise<void>;
     log: (line: string) => void;
+}
+
+/** What the tray's commands do in the daemon: Reset pairing is the daemon's own (TRAY-13). */
+export function trayCommands(port: number, hooks: TrayHooks): TrayCommands {
+    return new TrayCommands({
+        openPage: () => openPage(pageFor(port, process.platform), hooks.log),
+        resetPairing: () => hooks.daemon.pairing.reset(),
+        restart: () => void hooks.shutdown(RESTART_TO_UPDATE),
+        quit: () => void hooks.shutdown(0),
+        log: hooks.log,
+    });
 }
 
 /** The tray icon, in the tester's build on Windows only (`appDir` is set by GameSlate.cmd, which
@@ -55,15 +70,10 @@ export function startWindowsTray(
         iconPath: besideBundle('gameslate.ico'),
         port,
         status: () => {
-            const gameId = hooks.activeGame();
+            const gameId = hooks.daemon.activeGame();
             return statusLine(gameId === null ? null : hooks.titleOf(gameId));
         },
-        commands: new TrayCommands({
-            openPage: () => openPage(pageFor(port, process.platform), log),
-            restart: () => void hooks.shutdown(RESTART_TO_UPDATE),
-            quit: () => void hooks.shutdown(0),
-            log,
-        }),
+        commands: trayCommands(port, hooks),
         postMessage: () =>
             (post ??= bindPostMessage(
                 loadKoffi(besideBundle('koffi.node'), 'shows its tray icon'),

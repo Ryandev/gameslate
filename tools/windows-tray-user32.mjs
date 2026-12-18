@@ -9,6 +9,8 @@ import path from 'node:path';
 
 const MN_GETHMENU = 0x01e1;
 const BM_CLICK = 0x00f5;
+const DM_GETDEFID = 0x0400;
+const DC_HASDEFID = 0x534b;
 const MF_BYPOSITION = 0x400;
 const MF_GRAYED = 0x1;
 const MF_SEPARATOR = 0x800;
@@ -57,6 +59,9 @@ function declare(koffi) {
         send: user32.func(
             'intptr_t __stdcall SendMessageW(uintptr_t hwnd, uint32_t msg, uintptr_t wParam, intptr_t lParam)',
         ),
+        windowText: user32.func(
+            'int __stdcall GetWindowTextW(uintptr_t hwnd, _Out_ uint8_t *buf, int max)',
+        ),
         count: user32.func('int __stdcall GetMenuItemCount(uintptr_t menu)'),
         state: user32.func(
             'uint32_t __stdcall GetMenuState(uintptr_t menu, uint32_t id, uint32_t flags)',
@@ -76,6 +81,14 @@ export function bindUser32(koffiPath) {
         const pid = [0];
         const thread = fn.threadOf(hwnd, pid);
         return { pid: Number(pid[0]), thread: Number(thread) };
+    };
+    const windowsOf = (thread, cls) => {
+        const found = [];
+        for (let at = 0n; ;) {
+            at = big(fn.find(0, at, cls, null));
+            if (at === 0n) return found;
+            if (pidOf(at).thread === thread) found.push(at);
+        }
     };
     return {
         /* where Explorer draws the icon, or null when it isn't in the tray (S_OK is 0) */
@@ -104,12 +117,27 @@ export function bindUser32(koffiPath) {
         pidOf,
         post: (hwnd, msg, w, l) => fn.post(hwnd, msg, w, l) !== 0,
         /* the popup menus (#32768) open on `thread` */
-        menusOf(thread) {
-            const found = [];
+        menusOf: thread => windowsOf(thread, '#32768'),
+        /* the dialogs (#32770: a MessageBoxW) open on `thread` */
+        dialogsOf: thread => windowsOf(thread, '#32770'),
+        /* a dialog's default button: DM_GETDEFID's id, or null when it has none (DC_HASDEFID) */
+        defaultButtonOf(dialog) {
+            const got = Number(big(fn.send(dialog, DM_GETDEFID, 0, 0)));
+            return got >>> 16 === DC_HASDEFID ? got & 0xffff : null;
+        },
+        /* a window's title, or a control's text */
+        textOf(hwnd) {
+            const buf = Buffer.alloc(2048);
+            const chars = fn.windowText(hwnd, buf, 1024);
+            return buf.subarray(0, chars * 2).toString('utf16le');
+        },
+        /* the texts of a dialog's controls of class `cls` (a message box's question is Static) */
+        childTexts(parent, cls) {
+            const texts = [];
             for (let at = 0n; ;) {
-                at = big(fn.find(0, at, '#32768', null));
-                if (at === 0n) return found;
-                if (pidOf(at).thread === thread) found.push(at);
+                at = big(fn.find(parent, at, cls, null));
+                if (at === 0n) return texts;
+                texts.push(this.textOf(at));
             }
         },
         menuItems(menuWindow) {

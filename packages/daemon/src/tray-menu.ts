@@ -5,10 +5,23 @@
  */
 
 /** What a click on the tray icon or its menu asks GameSlate to do. */
-export type TrayCommand = 'open' | 'restart' | 'quit';
+export const TRAY_COMMANDS = ['open', 'restart', 'reset-pairing', 'quit'] as const;
+export type TrayCommand = (typeof TRAY_COMMANDS)[number];
 
 /** The menu's ids, as WM_COMMAND and TrackPopupMenu carry them (0 means nothing was chosen). */
-export const MENU_IDS: Readonly<Record<TrayCommand, number>> = { open: 1, restart: 2, quit: 3 };
+export const MENU_IDS: Readonly<Record<TrayCommand, number>> = {
+    open: 1,
+    restart: 2,
+    quit: 3,
+    'reset-pairing': 4,
+};
+
+/** What the tray's message box asks before Reset pairing acts (PAIRING-18, TRAY-13): the PC's
+ * own page asks the same. */
+export const RESET_PAIRING_QUESTION = {
+    caption: 'Reset pairing',
+    text: 'Remove every paired device and pending code? Each device would have to be added again.',
+} as const;
 
 export type TrayMenuItem =
     | { kind: 'status'; label: string }
@@ -20,14 +33,16 @@ export function statusLine(gameTitle: string | null): string {
     return gameTitle === null ? 'Waiting for a game' : `Watching ${gameTitle}`;
 }
 
-/** The right-click menu, in the maintainer's order (TRAY-03). "Open" is the left click's action,
- * so it's the menu's default item (drawn bold), as Windows' own tray icons do. */
+/** The right-click menu, in the maintainer's order (TRAY-03), with Reset pairing before Quit
+ * (TRAY-13). "Open" is the left click's action, so it's the menu's default item (drawn bold), as
+ * Windows' own tray icons do. */
 export function trayMenu(status: string): TrayMenuItem[] {
     return [
         { kind: 'status', label: status },
         { kind: 'separator' },
         { kind: 'command', command: 'open', label: 'Open GameSlate', isDefault: true },
         { kind: 'command', command: 'restart', label: 'Restart GameSlate', isDefault: false },
+        { kind: 'command', command: 'reset-pairing', label: 'Reset pairing…', isDefault: false },
         { kind: 'command', command: 'quit', label: 'Quit GameSlate', isDefault: false },
     ];
 }
@@ -41,7 +56,7 @@ export function commandOfMenuId(id: number): TrayCommand | null {
 }
 
 export const isTrayCommand = (value: unknown): value is TrayCommand =>
-    value === 'open' || value === 'restart' || value === 'quit';
+    TRAY_COMMANDS.some(command => command === value);
 
 /* Shared between the daemon's thread and the tray's: an Int32 length, then UTF-16 code units. */
 const STATUS_MAX_CHARS = 256;
@@ -67,8 +82,9 @@ export function readStatus(buffer: SharedArrayBuffer): string {
 }
 
 /**
- * The daemon's side of the commands: open the page, or stop for a restart or a quit, each at most
- * once (a second Quit while the first stops does nothing). `stop` is the daemon's own shutdown.
+ * The daemon's side of the commands: open the page, reset pairing (asked already, in the tray's
+ * message box), or stop for a restart or a quit, each at most once (a second Quit while the
+ * first stops does nothing). `stop` is the daemon's own shutdown.
  */
 export class TrayCommands {
     private stopping = false;
@@ -76,6 +92,7 @@ export class TrayCommands {
     constructor(
         private readonly actions: {
             openPage: () => void;
+            resetPairing: () => void;
             restart: () => void;
             quit: () => void;
             log: (line: string) => void;
@@ -91,6 +108,9 @@ export class TrayCommands {
             case 'open':
                 this.actions.openPage();
                 return;
+            case 'reset-pairing':
+                this.resetPairing();
+                return;
             case 'restart':
                 this.stopping = true;
                 this.actions.log('[tray] Restart GameSlate');
@@ -102,5 +122,18 @@ export class TrayCommands {
                 this.actions.quit();
                 return;
         }
+    }
+
+    /* a store that can't be written is said in the log; it never stops GameSlate */
+    private resetPairing(): void {
+        try {
+            this.actions.resetPairing();
+        } catch (e) {
+            this.actions.log(
+                `[tray] Reset pairing failed: ${e instanceof Error ? e.message : String(e)}`,
+            );
+            return;
+        }
+        this.actions.log('[tray] Reset pairing: every paired device and pending code is removed');
     }
 }

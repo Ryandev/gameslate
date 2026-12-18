@@ -5,6 +5,7 @@ import {
     newStatusBuffer,
     readStatus,
     statusLine,
+    TRAY_COMMANDS,
     TrayCommands,
     trayMenu,
     writeStatus,
@@ -34,30 +35,41 @@ describe('the status line', () => {
 });
 
 describe('the menu', () => {
-    it('TRAY-03: the status line (not clickable), then Open, Restart and Quit, in that order, with no Start with Windows', () => {
+    it('TRAY-03, TRAY-13: the status line (not clickable), then Open, Restart, Reset pairing… and Quit, in that order, with no Start with Windows', () => {
         expect(trayMenu('Waiting for a game')).toEqual([
             { kind: 'status', label: 'Waiting for a game' },
             { kind: 'separator' },
             { kind: 'command', command: 'open', label: 'Open GameSlate', isDefault: true },
             { kind: 'command', command: 'restart', label: 'Restart GameSlate', isDefault: false },
+            {
+                kind: 'command',
+                command: 'reset-pairing',
+                label: 'Reset pairing…',
+                isDefault: false,
+            },
             { kind: 'command', command: 'quit', label: 'Quit GameSlate', isDefault: false },
         ]);
     });
 
     it('TRAY-03: menu ids map to commands, and 0 (closed unchosen) or an unknown id to none', () => {
-        for (const command of ['open', 'restart', 'quit'] as const) {
+        for (const command of TRAY_COMMANDS) {
             expect(commandOfMenuId(MENU_IDS[command])).toBe(command);
         }
+        expect(new Set(Object.values(MENU_IDS)).size).toBe(TRAY_COMMANDS.length);
         expect(commandOfMenuId(0)).toBe(null);
         expect(commandOfMenuId(99)).toBe(null);
     });
 });
 
 describe('TrayCommands', () => {
-    function commandsWith() {
+    function commandsWith(resetPairing: () => void = () => {}) {
         const did: string[] = [];
         const commands = new TrayCommands({
             openPage: () => did.push('open'),
+            resetPairing: () => {
+                resetPairing();
+                did.push('reset-pairing');
+            },
             restart: () => did.push('restart'),
             quit: () => did.push('quit'),
             log: line => did.push(line),
@@ -86,5 +98,33 @@ describe('TrayCommands', () => {
             'restart',
         ]);
         expect(did.at(-1)).toBe('[tray] open: GameSlate is already stopping');
+    });
+
+    it('TRAY-13: Reset pairing resets and says so in the log, and GameSlate runs on', () => {
+        const { commands, did } = commandsWith();
+        commands.run('reset-pairing');
+        commands.run('open');
+        expect(did).toEqual([
+            'reset-pairing',
+            '[tray] Reset pairing: every paired device and pending code is removed',
+            'open',
+        ]);
+    });
+
+    it("TRAY-13: a Reset pairing that fails is said in the log, never as done, and doesn't stop GameSlate", () => {
+        const { commands, did } = commandsWith(() => {
+            throw new Error('EACCES: pairing.json');
+        });
+        commands.run('reset-pairing');
+        commands.run('open');
+        expect(did).toEqual(['[tray] Reset pairing failed: EACCES: pairing.json', 'open']);
+    });
+
+    it('TRAY-13: once stopping, Reset pairing does nothing', () => {
+        const { commands, did } = commandsWith();
+        commands.run('quit');
+        commands.run('reset-pairing');
+        expect(did).not.toContain('reset-pairing');
+        expect(did.at(-1)).toBe('[tray] reset-pairing: GameSlate is already stopping');
     });
 });

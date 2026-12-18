@@ -6,22 +6,21 @@
  * did: Restart leaves one GameSlate listening on the port, a new process; Quit leaves none, and no
  * window. Run by CI's Windows job on the unpacked zip, and by hand on a laptop:
  *   node tools/windows-tray-check.mjs --koffi <koffi.node> --port <n|auto> [--start <unpacked folder>
- *     --home <folder>] [--status "<status line>"] menu restart second quit held
+ *     --home <folder>] [--status "<status line>"] menu restart reset-pairing second quit held
  * With --start it runs the folder's GameSlate.cmd (as a double-click does) with that home folder
  * and GAMESLATE_OPEN_PAGE=0, so no browser opens. Never touches another GameSlate: only the
  * window for its port, and only the processes it started stop.
  */
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
-import { pinnedNodeExe } from './package-windows-tester.mjs';
 import { checkOwnExe } from './windows-smoke.mjs';
 import { bindUser32, ICON_ID, listenersOn } from './windows-tray-user32.mjs';
+import { checkExit, checkResetPairing } from './windows-tray-steps.mjs';
 
-const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TRAY_CLASS = 'GameSlateTray';
 /* room for a loaded runner: a cold start loads every plugin into its sandbox */
 const WAIT_MS = 120_000;
@@ -215,6 +214,7 @@ async function readMenu(u, hwnd, status) {
         { label: '', separator: true, grayed: true, isDefault: false },
         { label: 'Open GameSlate', separator: false, grayed: false, isDefault: true },
         { label: 'Restart GameSlate', separator: false, grayed: false, isDefault: false },
+        { label: 'Reset pairing…', separator: false, grayed: false, isDefault: false },
         { label: 'Quit GameSlate', separator: false, grayed: false, isDefault: false },
     ];
     if (status === undefined) want[0].label = items[0]?.label;
@@ -360,50 +360,6 @@ async function checkQuit({ u, title, port }, hwnd) {
     console.log(`ok   TRAY-06: Quit: process ${pid} exited, nothing listens on ${port}, no window`);
 }
 
-/* a thread that runs the tray, in a Node that then exits at once: Node can't end a thread
- * waiting inside GetMessageW, so without the tray's heartbeat this exit would never finish */
-const EXIT_SCRIPT = `
-import { Worker } from 'node:worker_threads';
-const [bundle, koffiPath, iconPath] = process.argv.slice(1);
-const worker = new Worker(bundle, {
-    execArgv: [],
-    workerData: { kind: 'gameslate-tray', koffiPath, iconPath, title: 'GameSlate exit check',
-        tip: 'GameSlate', status: new SharedArrayBuffer(516) },
-});
-worker.on('message', m => { if (m.type === 'ready') process.exit(0); });
-worker.on('error', e => { console.error(e); process.exit(2); });
-`;
-/* room for a loaded runner to start the bundle; the exit itself takes a heartbeat (0.5 s) */
-const EXIT_WAIT_MS = 60_000;
-
-/* in the pinned node.exe GameSlate.exe is made from: that exe runs only its own script */
-function checkExit(dir, koffiPath) {
-    const app = path.join(dir, 'app');
-    const node = pinnedNodeExe(REPO);
-    try {
-        const r = spawnSync(
-            node,
-            [
-                '--input-type=module',
-                '-e',
-                EXIT_SCRIPT,
-                path.join(app, 'gameslate.mjs'),
-                koffiPath,
-                path.join(app, 'gameslate.ico'),
-            ],
-            { encoding: 'utf8', timeout: EXIT_WAIT_MS, stdio: ['ignore', 'pipe', 'pipe'] },
-        );
-        if (r.error || r.status !== 0) {
-            throw new Error(
-                `a Node with the tray up didn't exit (${r.error?.message ?? `exit ${r.status}`}): ${r.stderr}`,
-            );
-        }
-    } finally {
-        fs.rmSync(path.dirname(node), { recursive: true, force: true });
-    }
-    console.log('ok   TRAY-06: a Node with the tray up exits when it exits (crash, stop)');
-}
-
 /* one step; the tray's window after it (a Restart makes a new one) */
 async function runStep(on, o, step, hwnd) {
     switch (step) {
@@ -417,6 +373,9 @@ async function runStep(on, o, step, hwnd) {
             return hwnd;
         case 'menu-restart':
             return checkRestart(on, hwnd, 'menu');
+        case 'reset-pairing':
+            await checkResetPairing(on.u, hwnd, path.resolve(o.start, 'GameSlate.log'), waitFor);
+            return hwnd;
         case 'quit':
             await checkQuit(on, hwnd);
             return hwnd;
@@ -439,6 +398,9 @@ async function main() {
     if (o.port === 'auto') o.port = await freePort();
     const u = bindUser32(path.resolve(o.koffi));
     const title = `GameSlate on port ${o.port}`;
+    if (o.steps.includes('reset-pairing') && !o.start) {
+        throw new Error('reset-pairing needs --start (it reads its GameSlate.log)');
+    }
     if (o.start) {
         if (!o.home) throw new Error('--start needs --home <folder>');
         await startGameSlate(path.resolve(o.start), o.port, path.resolve(o.home));

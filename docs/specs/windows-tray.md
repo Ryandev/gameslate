@@ -19,7 +19,9 @@ the browser page stays the only real UI. The tray is a way in, and a way to rest
   (2026-12-18): before, the second copy found the port taken and said so only in the log, so the
   tester saw nothing happen.
 - **"Reset pairing…"** comes later, with #17, and isn't built now (#17's 2026-12-12 design already
-  says Windows gets a tray app for its reset).
+  says Windows gets a tray app for its reset). _Built with pairing (2026-12-18, TRAY-13): pairing's
+  2026-12-18 decisions put it in the tray (`pairing.md`), as the item before Quit, asking in a
+  message box first (PAIRING-18)._
 - **Built with koffi** (already GameSlate's, `docs/specs/windows-memory.md`): user32 and shell32
   called directly. No new dependency, and no PowerShell or VBScript: a PowerShell helper was
   turned down for the player's experience, and VBScript is being retired by Microsoft.
@@ -70,6 +72,10 @@ the browser page stays the only real UI. The tray is a way in, and a way to rest
 - **Restart** is the daemon's own shutdown with exit code 75, which `GameSlate.cmd` already takes
   as "start again" (for an update, UPDATES-16): the next daemon starts only once the last has
   exited, so the port is free and there are never two.
+- **Reset pairing's question** is `MessageBoxW`, owned by the hidden window and shown on the
+  tray's thread, so the daemon never waits on it. Asked in the window, not the daemon: a Reset
+  posted by another program asks the player too. The box's own loop still runs the window's
+  messages (the heartbeat, a click on the icon), so a second Reset while it's open is turned away.
 
 ## Criteria
 
@@ -79,10 +85,11 @@ the browser page stays the only real UI. The tray is a way in, and a way to rest
   console window and closes its own.
 - **TRAY-02** While GameSlate runs, its icon (the app's own) is in the tray with the tooltip
   "GameSlate". A left click on it, or Enter on it from the keyboard, opens GameSlate's page in
-  the default browser (the same address its QR code gives, WINDOWS-13).
+  the default browser, at `http://localhost:<port>/` (NETWORK-11).
 - **TRAY-03** A right click (or the menu key) on the icon opens its menu: the status line, which
   can't be clicked (greyed), a separator, then **Open GameSlate** (the default item, drawn
-  bold), **Restart GameSlate** and **Quit GameSlate**, in that order. There is no "Start with
+  bold), **Restart GameSlate**, **Reset pairing…** (TRAY-13) and **Quit GameSlate**, in that
+  order. There is no "Start with
   Windows" item. The menu opens at the icon, on a scaled screen too. A click outside the menu
   closes it, choosing nothing. _(The menu at the icon: the maintainer's report, 2026-12-18, of it
   opening in the screen's bottom-right corner at 150%: the tray's thread wasn't DPI aware, so
@@ -117,7 +124,8 @@ the browser page stays the only real UI. The tray is a way in, and a way to rest
   tray's menu and reads it back, checks it opens at the icon (Explorer's own rectangle for it),
   chooses Restart in it with the arrow keys and Enter (as a click
   chooses it), posts Restart and Quit to its window, and checks one new GameSlate after each
-  Restart and none after Quit; then a Node with the tray up exits at once
+  Restart and none after Quit; posts Reset pairing, reads its message box back, and answers it No
+  (nothing is reset) and then Yes (`GameSlate.log` says it's reset); then a Node with the tray up exits at once
   (`tools/windows-tray-check.mjs`). The binding itself makes a window, takes a posted command and
   ends its loop (`tray-user32.test.ts`, with CI's koffi.node and the zip's).
 
@@ -132,8 +140,15 @@ the browser page stays the only real UI. The tray is a way in, and a way to rest
   Windows job double-clicks the zip's `GameSlate.cmd` again while it runs and once on a port a
   throwaway listener holds (`tools/windows-tray-check.mjs`, steps `second` and `held`).
 
-_TRAY-13 (not built: comes with #17's pairing) The menu offers "Reset pairing…", which returns the
-PC to unclaimed when the primary device is lost._
+- **TRAY-13** The menu offers **Reset pairing…** (PAIRING-18). Chosen, or posted to the tray's
+  window, it first asks in a Windows message box, "Reset pairing": "Remove every paired device and
+  pending code? Each device would have to be added again.", with Yes and No, No the default.
+  Yes removes every paired device and pending code and closes their connections, as the PC's own
+  page's Reset does; nothing is claimed, and the PC's own browser stays the primary (decided
+  2026-12-18). No changes nothing, and so does GameSlate stopping while the box is open. A reset whose file can't be written
+  changes nothing either: every device stays paired and connected. A second Reset while the box is open asks
+  nothing more. A box Windows won't show, or a reset that fails, is said in `GameSlate.log` and
+  resets nothing; GameSlate runs on.
 
 ## Security design (`.claude/rules/security-design.md`)
 
@@ -142,19 +157,21 @@ Nothing new leaves the laptop. What crosses a boundary:
 | What | Controlled by | Goes to, through |
 |---|---|---|
 | The status line's game name | the plugin's manifest (its game's title) | the tray's menu on this laptop's screen, as text (`AppendMenuW`), never run or opened |
-| The page Open, the first run and a second double-click open | the core (the daemon's own LAN address, as WINDOWS-13) | the laptop's browser, through `explorer.exe`; never a URL from a plugin or the network |
+| The page Open, the first run and a second double-click open | the core (`http://localhost:<port>/`, NETWORK-11) | the laptop's browser, through `explorer.exe`; never a URL from a plugin or the network |
 | A second double-click's question, and what answered it (TRAY-14) | the core asks: a GET of `/api/hostnames` on 127.0.0.1, carrying nothing; any program on the port answers | the answer only decides "GameSlate or not": the page opened is the core's own address, never one from the answer. A program that isn't GameSlate has its HTTP status, or the names it sent (at most 16 KiB read), written as text in the window and `GameSlate.log` |
-| Messages to the tray's window | any program running as the player (Windows lets one post to another's window) | Open, Restart or Quit: what the player could do by hand; the window takes no data, only the three menu ids |
+| Messages to the tray's window | any program running as the player (Windows lets one post to another's window) | Open, Restart, Reset pairing or Quit: what the player could do by hand; the window takes no data, only the four menu ids. Reset pairing, posted, still asks in its message box, which guards against a mistaken click, not against such a program: it can answer the box too |
 | `GameSlate.log` | the daemon's output: plugin text (hostile: a plugin may write what it read into an error), folder paths with the user name | GameSlate's own folder (never readable by plugins: WINDOWS-07), and whoever the tester sends it to, by hand; the README says it holds plugins' messages and paths, and that sending only the lines about the problem is fine |
 
 - **Anything a plugin controls is hostile.** A plugin's game title reaches the menu as text only,
   cut to 256 characters; menus don't interpret it.
-- **Another program posting to the window** can open the page, restart or quit GameSlate. A
-  program running as the player can do that already (end the process, open a URL), so this
-  opens nothing new.
+- **Another program posting to the window** can open the page, restart or quit GameSlate, and
+  reset pairing: its message box guards against a mistaken click, not against a program, which
+  can answer the box as well. A program running as the player can do all of that already (end
+  the process, open a URL, post to `/api/pairing/reset` on loopback, which takes the PC as its
+  own primary), so this opens nothing new. The reset only removes devices: it lets none in.
 
 ## Not in this slice
 
-"Reset pairing…" (TRAY-13, #17); start at login (decided against: no "Start with Windows" item); a
+Start at login (decided against: no "Start with Windows" item); a
 notification when the icon is first hidden under the ^
 arrow.

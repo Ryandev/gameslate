@@ -195,11 +195,21 @@ export class PairingStore {
         return true;
     }
 
-    /** Reset pairing: every device and pending code goes (PAIRING-18). */
+    /** Reset pairing: every device and pending code goes (PAIRING-18). A file that can't be
+     * written throws and changes nothing: cleared only in memory, the devices would be refused
+     * now and paired again at the next start. */
     reset(): void {
+        const devices = [...this.devicesById];
+        const pending = this.pending;
         this.devicesById.clear();
         this.pending = [];
-        this.save();
+        try {
+            this.save();
+        } catch (e) {
+            for (const [id, record] of devices) this.devicesById.set(id, record);
+            this.pending = pending;
+            throw e;
+        }
     }
 
     private keep(record: DeviceRecord): void {

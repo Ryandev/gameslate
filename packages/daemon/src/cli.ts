@@ -435,7 +435,7 @@ async function main() {
     };
     updateTimers.push(...startTesterUpdates(TESTER, daemon, publicFetchFor, shutdown));
     tray = startWindowsTray(TESTER.appDir, paths.port, {
-        activeGame: () => daemon.activeGame(),
+        daemon,
         titleOf: gameId => gameTitle(control.manifests(), gameId),
         shutdown,
         log: line => console.log(line),

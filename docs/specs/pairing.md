@@ -283,7 +283,7 @@ paragraph go too. Sweep:
 _Swept with pairing (2026-12-18): `architecture.md`'s paragraphs and diagram, SETTINGS-04, 22 and
 23 and their tests, network-access's paragraph, README's step 4, `cli-commands.ts`, the review
 lens, the `security-audit` skill and the template's skill (its sync to the plugin repos is
-separate). Left: `windows-tray.md` (with TRAY-13), SETTINGS-08 and 29 (with PAIRING-38),
+separate); `windows-tray.md` with TRAY-13. Left: SETTINGS-08 and 29 (with PAIRING-38),
 NETWORK-09, 10 and 14, and the live ui-check tools._
 
 - `docs/architecture.md`: those three paragraphs, the CSP header it quotes, and "LAN HTTP/WS"

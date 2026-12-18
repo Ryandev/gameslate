@@ -93,8 +93,9 @@ Playing
    disc, and play. Your phone follows the game.
 4. Click GameSlate's tray icon to open GameSlate in your browser again. Right-click it for its
    menu: what it's watching ("Watching Castlevania: Symphony of the Night", or "Waiting for a
-   game"), Open GameSlate, Restart GameSlate (if your phone stops following the game) and Quit
-   GameSlate, which stops it.
+   game"), Open GameSlate, Restart GameSlate (if your phone stops following the game), Reset
+   pairing (removes every phone and tablet you added, after asking) and Quit GameSlate, which
+   stops it.
 
 Updates
 -------

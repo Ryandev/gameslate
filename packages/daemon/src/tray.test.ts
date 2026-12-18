@@ -44,6 +44,7 @@ function trayWith(over: Partial<TrayOptions> = {}) {
         status: () => status,
         commands: new TrayCommands({
             openPage: () => ran.push('open'),
+            resetPairing: () => ran.push('reset-pairing'),
             restart: () => ran.push('restart'),
             quit: () => ran.push('quit'),
             log: () => {},
@@ -117,13 +118,14 @@ describe('startTray', () => {
         expect(broken.logs).toEqual(['[tray] no status line: no loaded plugin lists the game x']);
     });
 
-    it("TRAY-05, TRAY-06, TRAY-12: runs the commands the tray's thread posts, and logs its lines", () => {
+    it("TRAY-05, TRAY-06, TRAY-12, TRAY-13: runs the commands the tray's thread posts, and logs its lines", () => {
         const t = trayWith();
         t.thread.emit('message', { type: 'ready', hwnd: '4660', iconShown: true });
         t.thread.emit('message', { type: 'command', command: 'open' });
         t.thread.emit('message', { type: 'log', line: '[tray] hello' });
+        t.thread.emit('message', { type: 'command', command: 'reset-pairing' });
         t.thread.emit('message', { type: 'command', command: 'quit' });
-        expect(t.ran).toEqual(['open', 'quit']);
+        expect(t.ran).toEqual(['open', 'reset-pairing', 'quit']);
         expect(t.logs).toEqual(['[tray] GameSlate is in the tray', '[tray] hello']);
     });
 
@@ -206,6 +208,7 @@ parentPort.postMessage({ type: 'log', line: \`\${isMainThread ? 'main' : 'worker
                 status: () => 'Waiting for a game',
                 commands: new TrayCommands({
                     openPage: () => {},
+                    resetPairing: () => {},
                     restart: () => {},
                     quit: () => {},
                     log: () => {},

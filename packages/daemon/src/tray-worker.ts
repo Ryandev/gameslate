@@ -1,7 +1,7 @@
 import { parentPort } from 'node:worker_threads';
 import { z } from 'zod';
 import { loadKoffi } from '@gameslate/sources';
-import { readStatus } from './tray-menu.js';
+import { readStatus, TRAY_COMMANDS } from './tray-menu.js';
 import { bindTrayHost, type TrayHost } from './tray-user32.js';
 import { TrayWindow, WM_TRAY } from './tray-window.js';
 
@@ -44,7 +44,7 @@ export const TRAY_CLASS = 'GameSlateTray';
 /** What the tray's thread posts to the daemon's, checked there (it crosses threads). */
 export const TrayMessageSchema = z.discriminatedUnion('type', [
     z.object({ type: z.literal('ready'), hwnd: z.string().regex(/^\d+$/), iconShown: z.boolean() }),
-    z.object({ type: z.literal('command'), command: z.enum(['open', 'restart', 'quit']) }),
+    z.object({ type: z.literal('command'), command: z.enum(TRAY_COMMANDS) }),
     z.object({ type: z.literal('log'), line: z.string() }),
 ]);
 export type TrayMessage = z.infer<typeof TrayMessageSchema>;

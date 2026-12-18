@@ -86,7 +86,7 @@ export class GameSlateDaemon {
     });
     private readonly network: NetworkAccess;
     /** the devices that may change what the PC runs or reads (docs/specs/pairing.md) */
-    private readonly pairing: Pairing;
+    readonly pairing: Pairing;
     private readonly ipc: LaunchWrapperIpc;
     private bridgeStateEnricher: ((gameId: string, state: GameState) => GameState) | null = null;
     private wrapperListener: (() => void) | null = null;

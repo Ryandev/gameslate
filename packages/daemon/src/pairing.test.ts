@@ -417,22 +417,38 @@ describe('Remove and Reset', () => {
         });
     });
 
-    it('PAIRING-18: Reset unpairs every device, closes their connections and cancels every code', async () => {
-        const a = await pairDevice();
-        const b = await pairDevice();
-        const { code } = await newCode();
-        const ws = await openLive(a.cookie);
-        const closed = new Promise<void>(resolve => ws.once('close', () => resolve()));
-        expect((await fromPc({ path: '/api/pairing/reset', body: {} })).status).toBe(200);
-        await closed;
-        for (const { cookie } of [a, b])
-            expect(json(await fromDevice({ path: '/api/pairing' }, cookie))).toEqual({
-                asker: 'unpaired',
-            });
-        const late = await fromDevice({ path: '/api/pairing/pair', body: { code } });
-        expect(late.status).toBe(403);
-        expect(await devicesOnPc()).toEqual([]);
-    });
+    /* the PC's page and `gameslate pairing reset` post the route; the tray calls it directly */
+    const resets = [
+        {
+            way: 'the PC page’s route',
+            reset: async () =>
+                expect((await fromPc({ path: '/api/pairing/reset', body: {} })).status).toBe(200),
+        },
+        {
+            way: 'Pairing.reset() (the tray’s call)',
+            reset: () => Promise.resolve(daemon.pairing.reset()),
+        },
+    ];
+
+    it.each(resets)(
+        'PAIRING-18: Reset by $way unpairs every device, closes their connections and cancels every code',
+        async ({ reset }) => {
+            const a = await pairDevice();
+            const b = await pairDevice();
+            const { code } = await newCode();
+            const ws = await openLive(a.cookie);
+            const closed = new Promise<void>(resolve => ws.once('close', () => resolve()));
+            await reset();
+            await closed;
+            for (const { cookie } of [a, b])
+                expect(json(await fromDevice({ path: '/api/pairing' }, cookie))).toEqual({
+                    asker: 'unpaired',
+                });
+            const late = await fromDevice({ path: '/api/pairing/pair', body: { code } });
+            expect(late.status).toBe(403);
+            expect(await devicesOnPc()).toEqual([]);
+        },
+    );
 });
 
 describe('secrets (PAIRING-22)', () => {

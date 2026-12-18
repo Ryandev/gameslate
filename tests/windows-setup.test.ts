@@ -5,6 +5,12 @@ import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { OPEN_EXIT } from '../packages/daemon/src/running-copy.js';
 import { RESTART_TO_UPDATE } from '../packages/daemon/src/updates/tester-updater.js';
+import {
+    MENU_IDS,
+    RESET_PAIRING_QUESTION,
+    TrayCommands,
+} from '../packages/daemon/src/tray-menu.js';
+import * as RESET from '../tools/windows-tray-steps.mjs';
 import { crlf } from '../tools/package-windows-tester.mjs';
 
 /*
@@ -219,15 +225,30 @@ describe('the launcher and the README', () => {
         expect(pauses.every(i => i < hidden)).toBe(true);
     });
 
-    it("TRAY-12, TRAY-14: CI starts the zip's GameSlate.cmd on Windows, reads the tray's menu back, chooses Restart in it, posts Restart and Quit to its window, double-clicks it again while it runs and on a held port, and exits a Node with the tray up", () => {
+    it("TRAY-12, TRAY-13, TRAY-14: CI starts the zip's GameSlate.cmd on Windows, reads the tray's menu back, chooses Restart in it, posts Restart, Reset pairing (answering its question No, then Yes) and Quit to its window, double-clicks it again while it runs and on a held port, and exits a Node with the tray up", () => {
         const ci = fs.readFileSync(path.join(DIR, '../../.github/workflows/ci.yml'), 'utf8');
         const job = ci.slice(ci.indexOf('\n  windows:\n'), ci.indexOf('\n  windows-launcher:\n'));
         expect(job).toMatch(
-            /node tools\/windows-tray-check\.mjs --koffi "\$\(cygpath -w "\$dir\/app\/koffi\.node"\)" \\\n\s+--port auto --start "\$\(cygpath -w "\$dir"\)" --home "\$\(cygpath -w "\$home"\)" \\\n\s+--status 'Waiting for a game' menu menu-at-icon menu-restart restart second quit held exit\n/,
+            /node tools\/windows-tray-check\.mjs --koffi "\$\(cygpath -w "\$dir\/app\/koffi\.node"\)" \\\n\s+--port auto --start "\$\(cygpath -w "\$dir"\)" --home "\$\(cygpath -w "\$home"\)" \\\n\s+--status 'Waiting for a game' menu menu-at-icon menu-restart restart reset-pairing second quit held exit\n/,
         );
         expect(job.indexOf('windows-tray-check')).toBeGreaterThan(
             job.indexOf('yarn package:windows'),
         );
+    });
+
+    it("TRAY-13: CI's Reset pairing check posts the menu's id and reads the daemon's own question and log line", () => {
+        expect(RESET.RESET_MENU_ID).toBe(MENU_IDS['reset-pairing']);
+        expect(RESET.RESET_CAPTION).toBe(RESET_PAIRING_QUESTION.caption);
+        expect(RESET.RESET_TEXT).toBe(RESET_PAIRING_QUESTION.text);
+        const logged: string[] = [];
+        new TrayCommands({
+            openPage: () => {},
+            resetPairing: () => {},
+            restart: () => {},
+            quit: () => {},
+            log: line => logged.push(line),
+        }).run('reset-pairing');
+        expect(logged).toEqual([RESET.RESET_DONE]);
     });
 
     it('WINDOWS-21: Setup-GameSlate.cmd runs the setup past PowerShell\u2019s policy for unsigned scripts, for that run only', () => {
@@ -266,12 +287,12 @@ describe('the launcher and the README', () => {
 });
 
 describe('the README and the tray', () => {
-    it('TRAY-11, TRAY-03: the README says GameSlate lives in the tray, what its menu holds, and to send GameSlate.log', () => {
+    it('TRAY-11, TRAY-03, TRAY-13: the README says GameSlate lives in the tray, what its menu holds, and to send GameSlate.log', () => {
         for (const said of [
             /It lives in the tray, by the clock/,
             /under the \^ arrow/,
             /Then your browser opens GameSlate\. Starting GameSlate again while it runs opens it in your browser\./,
-            /Open GameSlate, Restart GameSlate \(if your phone stops following the game\) and Quit\s+GameSlate/,
+            /Open GameSlate, Restart GameSlate \(if your phone stops following the game\), Reset\s+pairing \(removes every phone and tablet you added, after asking\) and Quit GameSlate/,
             /send GameSlate\.log from GameSlate's folder/,
             /GameSlate\.previous\.log/,
         ])

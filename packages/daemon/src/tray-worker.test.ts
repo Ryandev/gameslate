@@ -24,6 +24,9 @@ function fakeHost(answers: { dpiAware?: boolean } = {}) {
         postMessage: () => true,
         destroyWindow: () => true,
         postQuitMessage: () => {},
+        askYesNo: () => {
+            throw new Error('nothing here asks a question');
+        },
         lastError: () => 120,
     };
     const host: TrayHost = {

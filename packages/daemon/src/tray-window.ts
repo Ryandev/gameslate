@@ -1,4 +1,10 @@
-import { commandOfMenuId, MENU_IDS, trayMenu, type TrayCommand } from './tray-menu.js';
+import {
+    commandOfMenuId,
+    MENU_IDS,
+    RESET_PAIRING_QUESTION,
+    trayMenu,
+    type TrayCommand,
+} from './tray-menu.js';
 
 /*
  * The tray icon's hidden window (docs/specs/windows-tray.md): what it does with each message
@@ -27,8 +33,13 @@ export interface TrayApi {
     postMessage(hwnd: bigint, message: number, wParam: bigint, lParam: bigint): boolean;
     destroyWindow(hwnd: bigint): boolean;
     postQuitMessage(code: number): void;
+    /** MessageBoxW with Yes and No, No the default, owned by `hwnd`: the button pressed (IDYES,
+     * IDNO), 0 when Windows showed none */
+    askYesNo(hwnd: bigint, text: string, caption: string): number;
     lastError(): number;
 }
+
+export const IDYES = 6;
 
 export type MenuEntry =
     { kind: 'text'; id: number; label: string; enabled: boolean } | { kind: 'separator' };
@@ -67,6 +78,10 @@ export interface TrayWindowOptions {
 /** The hidden window's behaviour. `handle` answers a message, or null for DefWindowProcW. */
 export class TrayWindow {
     private shown = false;
+    /* Reset pairing's message box is open: its modal loop still runs this window's messages */
+    private asking = false;
+    /* WM_CLOSE came (a Quit or Restart): it destroys an open question, which then answers 0 */
+    private closing = false;
 
     constructor(
         private readonly api: TrayApi,
@@ -104,10 +119,11 @@ export class TrayWindow {
                 return 0n;
             case WM_COMMAND: {
                 const command = commandOfMenuId(Number(wParam & 0xffffn));
-                if (command) this.o.onCommand(command);
+                if (command) this.choose(command);
                 return 0n;
             }
             case WM_CLOSE:
+                this.closing = true;
                 if (this.shown && !this.api.removeIcon(this.o.hwnd)) {
                     this.failed("didn't take GameSlate's icon out of the tray");
                 }
@@ -155,10 +171,35 @@ export class TrayWindow {
             const chosen = this.api.trackPopupMenu(menu, x, y, this.o.hwnd);
             this.api.postMessage(this.o.hwnd, WM_NULL, 0n, 0n);
             const command = commandOfMenuId(chosen);
-            if (command) this.o.onCommand(command);
+            if (command) this.choose(command);
         } finally {
             this.api.destroyMenu(menu);
         }
+    }
+
+    /* Reset pairing acts only on the player's Yes (PAIRING-18, TRAY-13), however it was asked
+     * for: the menu, or a WM_COMMAND another program posted */
+    private choose(command: TrayCommand): void {
+        if (command !== 'reset-pairing') return this.o.onCommand(command);
+        if (this.asking) {
+            this.o.log('[tray] Reset pairing: its question is open already');
+            return;
+        }
+        this.asking = true;
+        let answer: number;
+        try {
+            const { text, caption } = RESET_PAIRING_QUESTION;
+            answer = this.api.askYesNo(this.o.hwnd, text, caption);
+        } finally {
+            this.asking = false;
+        }
+        if (answer === 0 && this.closing) {
+            this.o.log(
+                '[tray] Reset pairing: GameSlate stopped before it was answered; nothing was reset',
+            );
+        } else if (answer === 0) {
+            this.failed('showed no question for Reset pairing: nothing was reset');
+        } else if (answer === IDYES) this.o.onCommand(command);
     }
 }
 

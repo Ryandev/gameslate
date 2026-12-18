@@ -78,6 +78,9 @@ const TPM_RIGHTBUTTON = 0x2;
 const TPM_BOTTOMALIGN = 0x20;
 const TPM_NONOTIFY = 0x80;
 const TPM_RETURNCMD = 0x100;
+/* Reset pairing's question: MB_YESNO, MB_ICONWARNING, MB_DEFBUTTON2 (No), and MB_SETFOREGROUND
+ * with MB_TOPMOST, as a tray program isn't the foreground one */
+const MB_YES_NO_QUESTION = 0x4 | 0x30 | 0x100 | 0x10000 | 0x40000;
 const WS_POPUP = 0x8000_0000;
 const WS_EX_TOOLWINDOW = 0x80;
 const IMAGE_ICON = 1;
@@ -204,6 +207,9 @@ function declareCalls(koffi: KoffiModule) {
             'int __stdcall TrackPopupMenu(uintptr_t menu, uint32_t flags, int x, int y, int reserved, uintptr_t hwnd, uintptr_t rect)',
         ),
         destroyMenu: user32.func('int __stdcall DestroyMenu(uintptr_t menu)'),
+        messageBox: user32.func(
+            'int __stdcall MessageBoxW(uintptr_t hwnd, const char16_t *text, const char16_t *caption, uint32_t type)',
+        ),
         notifyIcon: shell32.func(
             'int __stdcall Shell_NotifyIconW(uint32_t message, GS_NOTIFYICONDATAW *data)',
         ),
@@ -279,6 +285,8 @@ function trayApi(fn: Calls, trayMessage: number): TrayApi {
             ok(fn.postMessage(hwnd, message, wParam, lParam)),
         destroyWindow: hwnd => ok(fn.destroyWindow(hwnd)),
         postQuitMessage: code => void fn.postQuitMessage(code),
+        askYesNo: (hwnd, text, caption) =>
+            numberOf(fn.messageBox(hwnd, text, caption, MB_YES_NO_QUESTION), 'a button id'),
         lastError: () => numberOf(fn.lastError(), 'an error code'),
     };
 }

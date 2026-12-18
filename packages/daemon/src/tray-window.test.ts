@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { MENU_IDS, type TrayCommand } from './tray-menu.js';
+import { MENU_IDS, RESET_PAIRING_QUESTION, type TrayCommand } from './tray-menu.js';
 import {
+    IDYES,
     NIN_KEYSELECT,
     NIN_SELECT,
     TrayWindow,
@@ -25,11 +26,19 @@ const ICON = 0x99n;
 const TASKBAR_CREATED = 0xc123;
 
 function fakeApi(
-    answers: { addIcon?: boolean[]; setVersion?: boolean; chosen?: number; menu?: bigint } = {},
+    answers: {
+        addIcon?: boolean[];
+        setVersion?: boolean;
+        chosen?: number;
+        menu?: bigint;
+        /** the message box's answers, in turn */
+        asked?: number[];
+    } = {},
 ) {
     const calls: string[] = [];
     const items: MenuEntry[] = [];
     const adds = [...(answers.addIcon ?? [true])];
+    const asked = [...(answers.asked ?? [])];
     const api: TrayApi = {
         addIcon: (h, icon, tip) => {
             calls.push(`addIcon ${h} ${icon} ${tip}`);
@@ -49,6 +58,12 @@ function fakeApi(
         postMessage: (h, msg) => (calls.push(`postMessage ${h} ${msg}`), true),
         destroyWindow: h => (calls.push(`destroyWindow ${h}`), true),
         postQuitMessage: code => void calls.push(`postQuitMessage ${code}`),
+        askYesNo: (h, text, caption) => {
+            calls.push(`askYesNo ${h} ${caption}: ${text}`);
+            const answer = asked.shift();
+            if (answer === undefined) throw new Error('the test gave no answer for the question');
+            return answer;
+        },
         lastError: () => 1400,
     };
     return { api, calls, items };
@@ -92,6 +107,12 @@ describe('the menu', () => {
             { kind: 'separator' },
             { kind: 'text', id: MENU_IDS.open, label: 'Open GameSlate', enabled: true },
             { kind: 'text', id: MENU_IDS.restart, label: 'Restart GameSlate', enabled: true },
+            {
+                kind: 'text',
+                id: MENU_IDS['reset-pairing'],
+                label: 'Reset pairing…',
+                enabled: true,
+            },
             { kind: 'text', id: MENU_IDS.quit, label: 'Quit GameSlate', enabled: true },
         ]);
         expect(calls).toContain(`setDefaultItem ${MENU} ${MENU_IDS.open}`);
@@ -237,5 +258,93 @@ describe('the icon', () => {
         tray.handle(WM_CLOSE, 0n, 0n);
         expect(calls).not.toContain(`removeIcon ${HWND}`);
         expect(logs).toHaveLength(1);
+    });
+});
+
+describe('Reset pairing… (TRAY-13, PAIRING-18)', () => {
+    const IDNO = 7;
+    const RESET = MENU_IDS['reset-pairing'];
+    const QUESTION = `askYesNo ${HWND} ${RESET_PAIRING_QUESTION.caption}: ${RESET_PAIRING_QUESTION.text}`;
+
+    it('chosen in the menu, asks in a message box, and resets only on Yes', () => {
+        const yes = fakeApi({ chosen: RESET, asked: [IDYES] });
+        const said = trayOn(yes.api);
+        said.tray.handle(...iconEvent(WM_CONTEXTMENU));
+        expect(yes.calls).toContain(QUESTION);
+        expect(said.commands).toEqual(['reset-pairing']);
+
+        const no = fakeApi({ chosen: RESET, asked: [IDNO] });
+        const kept = trayOn(no.api);
+        kept.tray.handle(...iconEvent(WM_CONTEXTMENU));
+        expect(no.calls).toContain(QUESTION);
+        expect(kept.commands).toEqual([]);
+        expect(kept.logs).toEqual([]);
+    });
+
+    it('posted to the window (WM_COMMAND), still asks first', () => {
+        const { api, calls } = fakeApi({ asked: [IDNO, IDYES] });
+        const { tray, commands } = trayOn(api);
+        expect(tray.handle(WM_COMMAND, BigInt(RESET), 0n)).toBe(0n);
+        expect(commands).toEqual([]);
+        tray.handle(WM_COMMAND, BigInt(RESET), 0n);
+        expect(commands).toEqual(['reset-pairing']);
+        expect(calls.filter(c => c === QUESTION)).toHaveLength(2);
+    });
+
+    it("a message box Windows won't show resets nothing, and says so", () => {
+        const { api } = fakeApi({ asked: [0] });
+        const { tray, commands, logs } = trayOn(api);
+        tray.handle(WM_COMMAND, BigInt(RESET), 0n);
+        expect(commands).toEqual([]);
+        expect(logs).toEqual([
+            '[tray] Windows showed no question for Reset pairing: nothing was reset (error 1400)',
+        ]);
+    });
+
+    it("asked again while its question is open (the box's loop runs the window's messages), asks nothing more", () => {
+        const { api, calls } = fakeApi({ asked: [IDYES] });
+        let tray: TrayWindow | null = null;
+        const reentering: TrayApi = {
+            ...api,
+            askYesNo: (h, text, caption) => {
+                tray?.handle(WM_COMMAND, BigInt(RESET), 0n);
+                return api.askYesNo(h, text, caption);
+            },
+        };
+        const on = trayOn(reentering);
+        tray = on.tray;
+        tray.handle(WM_COMMAND, BigInt(RESET), 0n);
+        expect(calls.filter(c => c === QUESTION)).toHaveLength(1);
+        expect(on.commands).toEqual(['reset-pairing']);
+        expect(on.logs).toEqual(['[tray] Reset pairing: its question is open already']);
+        /* answered, a later Reset asks again */
+        expect(() => tray?.handle(WM_COMMAND, BigInt(RESET), 0n)).toThrow('no answer');
+    });
+
+    it('a question GameSlate closes as it stops (WM_CLOSE in its loop) resets nothing, and is said as that, not as a Windows failure', () => {
+        const { api } = fakeApi({ asked: [0] });
+        let tray: TrayWindow | null = null;
+        const closing: TrayApi = {
+            ...api,
+            askYesNo: (h, text, caption) => {
+                tray?.handle(WM_CLOSE, 0n, 0n);
+                return api.askYesNo(h, text, caption);
+            },
+        };
+        const on = trayOn(closing);
+        tray = on.tray;
+        tray.handle(WM_COMMAND, BigInt(RESET), 0n);
+        expect(on.commands).toEqual([]);
+        expect(on.logs).toEqual([
+            '[tray] Reset pairing: GameSlate stopped before it was answered; nothing was reset',
+        ]);
+    });
+
+    it("the other commands don't ask", () => {
+        const { api, calls } = fakeApi();
+        const { tray, commands } = trayOn(api);
+        tray.handle(WM_COMMAND, BigInt(MENU_IDS.quit), 0n);
+        expect(commands).toEqual(['quit']);
+        expect(calls.some(c => c.startsWith('askYesNo'))).toBe(false);
     });
 });

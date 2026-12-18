@@ -159,6 +159,21 @@ describe('Remove and Reset', () => {
         expect(s.store.spendCode(code, PHONE, IPAD)).toEqual({ kind: 'refused' });
     });
 
+    it("PAIRING-18, TRAY-13: a reset whose file can't be written throws and changes nothing", () => {
+        const s = storeIn();
+        const a = pairOne(s);
+        const { code } = s.store.addCode();
+        fs.chmodSync(s.configDir, 0o500);
+        try {
+            expect(() => s.store.reset()).toThrow();
+        } finally {
+            fs.chmodSync(s.configDir, 0o700);
+        }
+        expect(s.store.devices()).toHaveLength(1);
+        expect(s.store.deviceFor(a.secret)).not.toBeNull();
+        expect(s.store.spendCode(code, PHONE, IPAD).kind).toBe('paired');
+    });
+
     it('fails loud on a paired-devices file it can’t read, never taking it as none', () => {
         const s = storeIn();
         fs.writeFileSync(path.join(s.configDir, 'pairing.json'), '{"devices": [{"id": 1}]}');
