@@ -486,7 +486,10 @@ describe.runIf(LIVE)(
                 expect(otherAlive()).toBe(true);
                 other.kill();
                 expect(fs.existsSync(path.join(dir, 'app'))).toBe(false);
-                expect(fs.existsSync(path.join(dir, 'unins000.exe'))).toBe(false);
+                /* the uninstaller removes itself last, from a copy of itself, after the key */
+                expect(await waitFor(() => !fs.existsSync(path.join(dir, 'unins000.exe')))).toBe(
+                    true,
+                );
                 expect(keyThere()).toBe(false);
                 expect(fs.existsSync(path.join(home, '.config', 'gameslate'))).toBe(true);
 
