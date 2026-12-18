@@ -43,7 +43,7 @@ import {
     pageToOpen,
     startupNotices,
 } from './cli-commands.js';
-import { NetcmdAttach, netcmdSettings, runNetcmdAttach } from './netcmd-attach.js';
+import { startOwnReaders } from './own-readers.js';
 import { extraAllowedHosts } from './host-allowlist.js';
 import { daemonPaths, type DaemonPaths } from './daemon-paths.js';
 import { wallClockMs } from '@gameslate/sources';
@@ -104,29 +104,6 @@ function newDirectAttach(
         log: line => console.log(line),
         hashes,
     });
-}
-
-/** The daemon's reader through RetroArch's network commands or DuckStation's GDB server, when
- * the player names a disc (docs/specs/netcmd.md, duckstation.md); null otherwise. */
-function newNetcmdAttach(
-    daemon: GameSlateDaemon,
-    hashes: ImageHashes,
-    problems: ProblemLog,
-): { setPlugins: NetcmdAttach['setPlugins']; stop: () => void } | null {
-    const settings = netcmdSettings(process.env);
-    if (!settings) return null;
-    const attach = new NetcmdAttach(daemon, [], {
-        settings,
-        hashes,
-        log: line => console.log(line),
-        onProblem: record => problems.add(record),
-    });
-    daemon.onWrapperMessage(() => attach.wrapperConnected());
-    const stop = runNetcmdAttach(attach);
-    console.log(
-        `  Reading ${path.basename(settings.disc)} through ${settings.emulator.via} (${settings.emulator.protocol.toUpperCase()} ${settings.port})`,
-    );
-    return { setPlugins: sources => attach.setPlugins(sources), stop };
 }
 
 const imageHashes = (paths: Paths) =>
@@ -391,15 +368,15 @@ async function main() {
 
     const hashes = imageHashes(paths);
     const direct: DirectAttach = newDirectAttach(daemon, () => control, hashes);
-    const netcmd = newNetcmdAttach(daemon, hashes, problemLog);
+    const own = startOwnReaders(daemon, { hashes, problems: problemLog, log: s => console.log(s) });
     const install = await pluginInstaller(paths, daemon, () => control, problemLog);
     const control = pluginControl(paths, plugins, {
-        onLiveSources: sources => [direct, netcmd].forEach(r => r?.setPlugins(sources)),
+        onLiveSources: sources => [direct, ...own].forEach(r => r.setPlugins(sources)),
         onAssetsUpdated: gameId => daemon.announceAssetsUpdated(gameId),
         install,
     });
     direct.setPlugins(control.liveSources());
-    netcmd?.setPlugins(control.liveSources());
+    for (const r of own) r.setPlugins(control.liveSources());
     const updateTimers = schedulePluginUpdates(install.installer, TESTER.appDir !== undefined);
     daemon.setPluginControl(control);
     /* GAMESLATE_DIRECT_ATTACH=0: only launch wrappers stream, and the daemon neither fills their
@@ -414,7 +391,7 @@ async function main() {
 
     const shutdown = async (code = 0) => {
         clearInterval(directPollTimer);
-        netcmd?.stop();
+        for (const r of own) r.stop();
         for (const t of updateTimers) clearTimeout(t);
         direct.close();
         await daemon.stop();

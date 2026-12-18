@@ -263,6 +263,43 @@ describe('PSX command-line disc resolution and background RAM attach', () => {
     });
 });
 
+describe('a PlayStation game in a process with no memory file (Windows)', () => {
+    /* WINMEM-04: the same search, through the process reader's own reads on this thread: the
+     * memory file named doesn't exist, so a worker reading it would fail */
+    it("WINMEM-04: finds RAM by the disc's code through the reader's reads", async () => {
+        const { image, exe } = fakePsxImage();
+        const disc = readPsxDisc(sliceReaderOf(image))!;
+        const ram = fakePsxEmulator(exe, 0n, 0).ram;
+        new DataView(ram.buffer).setUint32(0x71234, 0xdeadbeef, true);
+        const ramAt = 0x7ff6_0000_0000n;
+        const procMem = {
+            regions: () => [
+                { start: 0x10000n, end: 0x10000n + BigInt(PSX_RAM_BYTES) },
+                { start: ramAt, end: ramAt + BigInt(PSX_RAM_BYTES) },
+            ],
+            read: (a: bigint, n: number) => {
+                const at = Number(a - ramAt);
+                if (a >= 0x10000n && a + BigInt(n) <= 0x10000n + BigInt(PSX_RAM_BYTES)) {
+                    return new Uint8Array(n);
+                }
+                return at >= 0 && at + n <= ram.length ? ram.slice(at, at + n) : null;
+            },
+        };
+        const search = {
+            memPath: 'win32:4242',
+            readThroughMemory: true,
+            searches: new MemorySearches(),
+            picker: new LiveCopyPicker(),
+        };
+        const memory = await vi.waitFor(() => {
+            const m = psxMemoryOf(procMem, disc, [], search);
+            if (!m) throw new Error('still searching');
+            return m;
+        }, SEARCH_WAIT);
+        expect(memory.read(0x80071234n, 4)?.readUInt32LE(0)).toBe(0xdeadbeef);
+    });
+});
+
 describe('openPluginSession for a PlayStation game', () => {
     it("searches the reader's regions with their shared-mapping identity", () => {
         const disc = readPsxDisc(sliceReaderOf(fakePsxImage().image))!;

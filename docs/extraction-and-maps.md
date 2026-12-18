@@ -27,7 +27,7 @@ Extraction channels in priority order:
 3. **Strict `build-id` Identification & Anti-Cheat Denylist (`H5`, `H12`):**
    - Processes are matched by resolving `/proc/<pid>/exe` (which pierces AppImage FUSE mounts like `/tmp/.mount_*/usr/bin/soh.elf`) and reading the ELF `.note.gnu.build-id` (or PE checksum/SHA-256 on Windows).
    - **Never match by `SteamAppId` alone** (e.g., *TimeSplitters 2 Redux* runs inside *Homefront* `223100`).
-   - On Windows, discovery uses `PROCESS_QUERY_LIMITED_INFORMATION` only; `ReadProcessMemory` (`koffi` side-by-side in a signed zip/installer, never packed into an unsigned trainer-like SEA binary — `M2`) only runs against explicit `build-id`-matched single-player binaries and refuses a maintained anti-cheat denylist (EAC, BattlEye, Vanguard, VAC titles).
+   - On Windows (as built, `docs/specs/windows-memory.md`): processes are listed from a Toolhelp snapshot, which opens none, and only a known emulator (RetroArch, DuckStation) is opened, with `PROCESS_VM_READ | PROCESS_QUERY_INFORMATION`. The plan was: discovery uses `PROCESS_QUERY_LIMITED_INFORMATION` only; `ReadProcessMemory` (`koffi` side-by-side in a signed zip/installer, never packed into an unsigned trainer-like SEA binary — `M2`) only runs against explicit `build-id`-matched single-player binaries and refuses a maintained anti-cheat denylist (EAC, BattlEye, Vanguard, VAC titles).
 4. **Emulator Localhost IPC (`M11`):**
    - Guest console RAM is read strictly via localhost-bound (`127.0.0.1`) RetroArch UDP (`READ_CORE_MEMORY` only — write commands structurally disallowed in client code) or PCSX2/RPCS3 PINE sockets.
 

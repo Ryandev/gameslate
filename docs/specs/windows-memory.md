@@ -1,0 +1,156 @@
+# Reading an emulator's memory on Windows
+
+On Windows the daemon reads a running emulator's memory directly, as the launch wrapper reads
+`/proc/<pid>/mem` on Linux: `OpenProcess` with read and query rights, `VirtualQueryEx` for its
+regions and `ReadProcessMemory` for its bytes, called from Node through koffi. The console's RAM
+is found by the same search as on Linux (the PlayStation's boot code, `psx.ts`), so DuckStation,
+RetroArch and any other emulator of a console GameSlate searches are read with no emulator
+setting and no per-emulator code. Castlevania: Symphony of the Night on the tester's laptop is
+the first game (#21). The packs don't change.
+
+This file was `duckstation.md`, which read DuckStation through its GDB server. That reader is gone.
+
+## Decided (the maintainer, 2026-12-18, #21)
+
+- **Drop the debugger port.** DuckStation's GDB-server reader (`psx-gdb.ts`, the `DUCK-` criteria,
+  `GAMESLATE_NETCMD_EMULATOR=duckstation`) is removed: the port could be written to by any web
+  page (`docs/adversarial-review.md`, M13 as it was), and it paused the game on connect.
+- **Windows reads emulator memory directly**, as Linux does, through **koffi** (MIT, about 6.7M
+  downloads a week): off the shelf, chosen over an add-on of our own. A PowerShell helper (the
+  first spike, 0.25 ms a read) was turned down for the player's experience.
+- **koffi's native file is built by us, from source, in CI**, never koffi's prebuilt binary; its
+  install script is off (`dependenciesMeta: { koffi: { built: false } }`).
+- **`koffi.node` sits beside the bundle** (`gameslate.mjs`) in the Windows zip and is loaded by
+  path; koffi's own JS loader isn't used.
+- **RetroArch's network-command reader stays** (`netcmd.md`), as the way in when the process can't
+  be opened.
+
+What the spikes measured (2026-12-18, Windows 11, SotN US; #21's comments): through koffi 3.5.1,
+DuckStation (GDB server off) and RetroArch with pcsx_rearmed each had PS1 RAM where both of the
+disc's anchors put it (the kernel's exception vector at `0x80`), in a mapped region. A scan of
+the regions of 2 MB and more read 391-447 MB in 1.7-1.8 s; reads took 0.005 ms for 16 B to 64 KB
+and 0.2 ms for 2 MB, none failed in 400.
+
+## Criteria
+
+### The reader (`packages/sources/src/windows-memory.ts`, `windows-kernel32.ts`)
+
+- **WINMEM-01** GameSlate opens an emulator's process with `PROCESS_VM_READ` and
+  `PROCESS_QUERY_INFORMATION` only: no right to write, run code in, suspend or end it. When
+  Windows refuses (the emulator runs as administrator), the refusal is kept with Windows' error
+  code. A closed handle refuses to read or list rather than read as empty memory, and an exit
+  code Windows can't give fails rather than read as "exited".
+- **WINMEM-02** Only a running emulator GameSlate knows is opened, by its executable's name
+  (`retroarch.exe`, DuckStation's `duckstation-<frontend>-x64-Release[LTCG].exe`), never
+  GameSlate's own process. The running processes are listed from a Toolhelp snapshot, which
+  opens none; asked to open any other executable, the reader refuses before calling Windows.
+- **WINMEM-03** The reader's regions are the process's committed, readable pages (not guard or
+  no-access pages), walked afresh each time it's asked, as an emulator maps and frees memory as
+  it runs; a walk that doesn't move on fails rather than loop, and so does a query that fails
+  before the end of the address space (anything but error 87), as a part of the memory could hide
+  a second copy of the game (WINMEM-04). A read gives every byte it asked for or nothing.
+
+### Finding the game (`packages/sources/src/platforms/common/ram-search.ts`, `ram-locator.ts`)
+
+- **WINMEM-04** The console's RAM is found by its platform's own search (the PlayStation's boot
+  code and its plugin's anchor), through the reader's reads on the daemon's thread, a slice of
+  4 MB at a time between its other work (Windows has no memory file a worker could open). It
+  finds what the Linux search finds: word-aligned hits, at most 256, a hit across a slice's edge
+  found once. A region freed while it searches is skipped; one still there that can't be read
+  fails the search, as skipping it could make a second copy look unique.
+- **WINMEM-05** The game is the disc the player named (`GAMESLATE_NETCMD_DISC`), identified and
+  checked against its plugin's pins as for RetroArch's commands (NETCMD-11, 12); a disc no plugin
+  reads opens no emulator. An emulator whose memory holds none of the disc's code (its menu,
+  another game) is quiet, even after the 60 s search that, on Linux, says the game's code wasn't
+  found: the named disc is the player's choice, not what that emulator was started with.
+
+### The daemon (`packages/daemon/src/process-attach.ts`)
+
+- **WINMEM-06** Once an emulator's memory holds the game, the plugin's state streams to the
+  screens every 200 ms. When the emulator exits, its handle is closed and the screens are told
+  the game stopped; so they are after three failed samples in a row. A launch wrapper connecting
+  takes the game over without a stop, and a source switched off in the cog stops it.
+- **WINMEM-07** An emulator Windows won't open for GameSlate (it runs as administrator) is said
+  on the screens: "`<game>`: `<exe>` runs as administrator, so GameSlate can't read it. Start it as
+  yourself, or start GameSlate as administrator too." An emulator that exited between the list
+  and the open (error 87) is quiet; any other refusal is said with Windows' code. Any other
+  failure of the search is said with the game and the emulator's executable, and recorded as
+  `attach-failed` (REPORTS-19). A failure of the loop itself (no process list) is logged once,
+  and again only when it changes.
+- **WINMEM-08** When both could read the game, the process reader does: RetroArch's network
+  commands stand down while it streams (handed over, no stop on the screens), and read only
+  while it doesn't (the process couldn't be opened, or isn't found yet). Why: it needs no
+  setting in RetroArch, no open port and no firewall rule, reads DuckStation too, and a read
+  takes microseconds instead of a frame.
+
+### koffi (`tools/build-koffi.mjs`, `.github/workflows/koffi-release.yml`, `tools/package-windows-tester.mjs`)
+
+- **WINMEM-09** koffi's native file is compiled from the koffi source `yarn.lock` installs, with
+  MSVC, never from or as koffi's prebuilt binaries (koffi's install script is off; a build equal
+  to its prebuilt file is refused), and must load and call kernel32 before it's kept. The daemon
+  loads it by path from beside its bundle; a missing file, or one that isn't koffi, stops
+  GameSlate as it starts the reader, naming the file.
+- **WINMEM-10** A `koffi-vX.Y.Z` tag publishes that build as a prerelease of this repository
+  (never the updater's latest release). `deploy/windows/koffi.json` pins its version and
+  sha256; `yarn package:windows` downloads it and refuses a file whose sha256 differs, and a pin
+  whose version isn't the koffi `yarn.lock` installs. The zip carries it as `app/koffi.node`,
+  with koffi's licence and those of the Node-API headers built into it as `app/koffi.LICENSE`.
+- **WINMEM-11** Live, on Windows (gated: `GAMESLATE_KOFFI_NODE` names a koffi.node; the Windows
+  CI job runs it with its own build, then with the zip's): a child Node, copied under an
+  emulator's name, holds random bytes; the reader lists it, opens it, finds the bytes by the
+  search and reads them back, and sees it exit.
+
+## Security design (`.claude/rules/security-design.md`)
+
+Nothing leaves the PC. What crosses a boundary:
+
+| What | Controlled by | Goes to, through |
+|---|---|---|
+| Which processes are opened | the core (a fixed list of executable names, WINMEM-02) | Windows, `OpenProcess` |
+| The rights asked for | the core (`PROCESS_VM_READ` and `PROCESS_QUERY_INFORMATION`, WINMEM-01) | Windows |
+| The addresses read during the search | the core (the regions Windows lists) | the emulator's process, `ReadProcessMemory` |
+| The addresses read while streaming | the plugin chooses them; the platform bounds them to the console's RAM (`PsxMemory`: 2 MB from the base the search found) | same |
+| The bytes read | the emulator's memory: the game, and whatever runs in the emulator, so untrusted | the plugin's sandbox, as console RAM |
+| The disc's path | the player (`GAMESLATE_NETCMD_DISC`) | the daemon reads the disc to identify it; screens see only its file name |
+| `koffi.node` | koffi's source at the version `yarn.lock` pins (its checksum), built by this repository's CI | the zip, checked by sha256 (WINMEM-10); loaded by the daemon from its own folder |
+
+- **Anything a plugin controls is hostile.** A plugin reads through `PsxMemory`, which turns a
+  console address into an offset into the 2 MB of RAM the search found and refuses anything
+  outside it, so a plugin can't name an emulator address: not RetroArch's settings (its
+  RetroAchievements token), not Steam's client library in the process, not another region. It
+  can't choose which process is opened, nor the rights. What it reads goes where every state
+  goes: to the screens and, with chat on, the AI prompt.
+- **The receiver may be the plugin's author**: no report or link leaves in this slice.
+- **The reach, compared with Linux.** On Linux the wrapper reads only the game it launched (ptrace
+  rights from being the parent). On Windows any process of the player's own account can open
+  another of that account with these rights; GameSlate keeps to its list of emulators by name. A
+  program named `retroarch.exe` that isn't RetroArch is opened and searched for the disc's code;
+  the search's bytes go nowhere but the search, and only the 2 MB found to hold the game reach a
+  plugin. It reads; it never writes, so it can't change the game or the emulator (unlike the GDB
+  server, whose port any web page could write to).
+- **Spoofing.** A program named like an emulator can hold made-up RAM with the disc's code in it:
+  the plugin decodes it in its sandbox as untrusted input, as for RetroArch's commands; screens
+  and the chat can show made-up state.
+- **An emulator run as administrator** isn't read (WINMEM-07); GameSlate doesn't ask to run
+  elevated.
+- **The supply chain.** koffi is one maintainer's project, loaded into the daemon's process with
+  the player's rights. Its version is pinned by `yarn.lock`; the binary is built by our own CI
+  from that source (not the published binaries), published on our own release, and pinned by
+  sha256 in the repo. koffi's optional packages of prebuilt binaries are still fetched by
+  `yarn install` (Yarn can't leave a package's optional dependencies out), but nothing loads
+  them: the bundle doesn't include koffi's JS, and the daemon loads only the file beside it.
+  koffi's source is read by `review-security` when its pin moves.
+
+## Not in this slice
+
+The emulator's own command line (Windows keeps it in the process's PEB): the disc is still the
+one the player named, so an emulator running another game is quiet rather than "unsupported";
+the search runs again every 5 s while an emulator runs without the named disc's game. For the
+same reason a game that draws over its own boot code (Linux says so after 60 s and asks for a
+RAM anchor) is quiet on Windows too. The executables GameSlate may open are one list in
+`windows-memory.ts` (RetroArch and DuckStation); a second console's Windows emulator would move
+each console's names behind its `Platform`. Native
+Windows ports (their own locators, as on Linux); consoles whose RAM is found through a
+shared-memory file on Linux (GameCube, Dreamcast, PS3, Xbox 360), which have no Windows path; an
+emulator run elevated; Windows on ARM; removing RetroArch's network commands and the setup's
+firewall rules (the maintainer hasn't been asked).

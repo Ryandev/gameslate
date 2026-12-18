@@ -149,3 +149,7 @@ The Windows game folders and the tester zip with its setup script (spike steps 4
 built, `docs/specs/windows.md`);
 identification without a disc (a RAM fingerprint, step 3); other consoles (the client is shared,
 `platforms/common/`, and a console opts in by giving its RAM's layout).
+
+On Windows the daemon now reads the emulator's memory directly (`windows-memory.md`, decided by
+the maintainer 2026-12-18), and these commands stand down while it does (WINMEM-08): they read
+RetroArch only when its process can't be opened.

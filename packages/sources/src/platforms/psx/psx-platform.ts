@@ -1,7 +1,7 @@
 import { fileSha1 } from '../common/file-sha1.js';
 import type { ConsoleImage, Platform } from '../platform.js';
 import { psxBuildId, type PsxDisc } from './psx-disc.js';
-import { psxGdbMemory, psxNetcmdMemory } from './psx-netcmd.js';
+import { psxNetcmdMemory } from './psx-netcmd.js';
 import {
     discFileFromCommandLine,
     nodeDiscFs,
@@ -54,7 +54,6 @@ function psxImage(
                 : null,
         attach: (mem, commandLine, search) => psxMemoryOf(mem, disc, commandLine, search),
         attachOverNetcmd: open => psxNetcmdMemory(open, disc),
-        attachOverGdb: open => psxGdbMemory(open, disc),
     };
 }
 

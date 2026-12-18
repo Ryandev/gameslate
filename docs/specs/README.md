@@ -41,7 +41,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [settings.md](settings.md) | `SETTINGS-`: Settings and plugins |
 | [spoilers.md](spoilers.md) | `SPOILERS-`: the per-game spoiler level, every page's "?" and Reveal, the chat's filter |
 | [netcmd.md](netcmd.md) | `NETCMD-`: reading a game through RetroArch's network commands |
-| [duckstation.md](duckstation.md) | `DUCK-`: reading a PlayStation game through DuckStation's GDB server |
+| [windows-memory.md](windows-memory.md) | `WINMEM-`: reading an emulator's memory on Windows, through koffi |
 | [windows.md](windows.md) | `WINDOWS-`: game folders on Windows, and the tester's zip |
 | [updates.md](updates.md) | `UPDATES-`: signed tester builds, and the updater that checks them |
 | [theme.md](theme.md) | `THEME-`: game skins, colours and contrast |

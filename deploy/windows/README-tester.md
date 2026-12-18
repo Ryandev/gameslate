@@ -10,6 +10,12 @@ map, your items and more on your phone, over your home Wi-Fi.
 Nothing leaves your home network. GameSlate runs on this laptop; your phone opens it like a web
 page.
 
+How it reads the game: straight from RetroArch's memory while it runs, as speedrun timers
+do. It only reads, and it opens only RetroArch and DuckStation, never another
+program. DuckStation works the same way, with no setting. RetroArch's network commands, which the
+setup turns on, are a second way in, used only when GameSlate can't open RetroArch: if you start
+RetroArch as administrator, start it as yourself instead.
+
 This is a test build:
 - It isn't signed, so Windows may warn that it's from an unknown publisher. Check the zip's
   sha256 against the one you were sent separately before you unpack it.

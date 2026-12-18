@@ -1,7 +1,7 @@
 import createDebug from 'debug';
 import type { BootCodeHit, MemoryRegion, ProcessMemory, RamAnchor } from './console-memory.js';
 import type { LiveCopyPicker } from './live-copy.js';
-import { searchJob, type MemorySearches } from './ram-search.js';
+import { memoryJob, searchJob, type MemorySearches } from './ram-search.js';
 
 /*
  * Finding a console's RAM in a running emulator across polls: each anchor's search runs in the
@@ -27,13 +27,21 @@ function describeHits(hits: readonly BootCodeHit[]): string {
     return `${shown.join(', ')}${more}`;
 }
 
+/** The game's code wasn't found in the emulator's memory for RAM_NOT_FOUND_MS: the emulator
+ * isn't running it, or the game overwrote it (its build then needs a ramAnchor). */
+export class RamNotFoundError extends Error {}
+
 /** How long the search may find nothing before it says so. */
 export const RAM_NOT_FOUND_MS = 60_000;
 
 /** Where a background search reads, and the state it keeps between polls. */
 export interface RamSearch {
-    /** the process's memory file (`/proc/<pid>/mem`) */
+    /** the process's memory file (`/proc/<pid>/mem`), which a worker thread searches; or, for a
+     * process with no such file (Windows), its name in search keys (`win32:<pid>`) */
     memPath: string;
+    /** Search through `mem`'s own reads on this thread, a slice at a time, rather than a worker
+     * reading `memPath`: there is no memory file to hand a worker (windows-memory.ts). */
+    readThroughMemory?: boolean;
     searches?: MemorySearches;
     picker?: LiveCopyPicker;
 }
@@ -49,8 +57,9 @@ export interface RamLookup {
     liveBases(hits: readonly BootCodeHit[], anchor: RamAnchor): bigint[];
     /** how much of each candidate the picker compares: enough to see a running game change */
     sampleBytes: number;
-    /** the error once every search has found nothing for RAM_NOT_FOUND_MS */
-    notFound(emptyMs: number): Error;
+    /** what is said (as a RamNotFoundError) once every search has found nothing for
+     * RAM_NOT_FOUND_MS */
+    notFound(emptyMs: number): string;
 }
 
 /**
@@ -62,12 +71,16 @@ export interface RamLookup {
 export function locateRam(
     mem: ProcessMemory,
     lookup: RamLookup,
-    search: Required<RamSearch>,
+    search: RamSearch & Required<Pick<RamSearch, 'searches' | 'picker'>>,
 ): bigint | null {
     const { memPath, searches, picker } = search;
+    const jobFor = (needle: Uint8Array) =>
+        search.readThroughMemory
+            ? memoryJob(mem, lookup.regions(), needle)
+            : searchJob(memPath, lookup.regions(), needle);
     for (const [i, anchor] of lookup.anchors.entries()) {
         const key = lookup.keyOf(i);
-        const hits = searches.hits(key, () => searchJob(memPath, lookup.regions(), anchor.needle));
+        const hits = searches.hits(key, () => jobFor(anchor.needle));
         if (hits === 'pending') return null;
         const bases = lookup.liveBases(hits, anchor);
         if (hits.length > 0) {
@@ -97,6 +110,6 @@ export function locateRam(
      * code isn't coming, and the player is told rather than left with a blank screen (Mario
      * Tennis, 2026-12-05, drew over its boot code and was never found, silently) */
     const emptyMs = searches.emptyFor(lookup.keyOf(0));
-    if (emptyMs >= RAM_NOT_FOUND_MS) throw lookup.notFound(emptyMs);
+    if (emptyMs >= RAM_NOT_FOUND_MS) throw new RamNotFoundError(lookup.notFound(emptyMs));
     return null;
 }

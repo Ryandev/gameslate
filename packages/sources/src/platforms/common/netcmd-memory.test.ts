@@ -22,7 +22,6 @@ const MEMORY: NetcmdRam = { command: 'READ_CORE_MEMORY', base: 0, bytes: RAM_BYT
 const GUEST = 0x10000000n;
 const CONSOLE: NetcmdConsole = {
     label: 'Test console',
-    via: "RetroArch's core",
     rams: [MEMORY, { command: 'READ_CORE_RAM', base: 0, bytes: RAM_BYTES, seams: [0x10000] }],
     byteOrder: 'little',
     ramOffset: (address, length) => {

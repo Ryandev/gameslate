@@ -118,6 +118,14 @@ jobs:
           GAMESLATE_WINDOWS_LIVE: '1'
         run: yarn vitest run packages/daemon/src/windows-folders.test.ts tests/windows-setup.test.ts
 
+      # koffi's native file from the source yarn.lock pins, as the koffi release builds it, and the
+      # real reader through it on a child process holding known bytes (docs/specs/windows-memory.md,
+      # WINMEM-09, 11)
+      - name: Build koffi.node from source and read a process through it
+        run: |
+          node tools/build-koffi.mjs "$RUNNER_TEMP/koffi-ci/koffi.node"
+          GAMESLATE_KOFFI_NODE="$RUNNER_TEMP/koffi-ci/koffi.node" yarn vitest run packages/sources/src/windows-kernel32.test.ts
+
       - name: Build and pack the tester's zip
         run: |
           yarn build
@@ -134,6 +142,12 @@ jobs:
           Expand-Archive -LiteralPath $zip.FullName -DestinationPath $out
           $dir = Get-ChildItem $out -Directory | Select-Object -First 1
           node tools/windows-smoke.mjs $dir.FullName
+
+      # the koffi.node the zip carries (the pinned release), through the same live test (WINMEM-11)
+      - name: Read a process through the zip's koffi.node
+        run: |
+          app="$(ls -d "$(cygpath -u "$RUNNER_TEMP")"/gameslate-zip/GameSlate-*)/app"
+          GAMESLATE_KOFFI_NODE="$(cygpath -w "$app/koffi.node")" yarn vitest run packages/sources/src/windows-kernel32.test.ts
 
   # the tester's launcher on real Windows: it swaps a staged update in before it starts the
   # daemon (docs/specs/updates.md, UPDATES-16). Node and cmd.exe only: nothing is installed.

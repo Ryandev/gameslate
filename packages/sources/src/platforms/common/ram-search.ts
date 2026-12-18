@@ -1,7 +1,9 @@
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import { Worker } from 'node:worker_threads';
 import createDebug from 'debug';
 import { z } from 'zod';
-import type { BootCodeHit, MemoryRegion } from './console-memory.js';
+import { codeHits } from './code-search.js';
+import type { BootCodeHit, MemoryRegion, ProcessMemory } from './console-memory.js';
 import { monotonicMs } from '../../clock.js';
 
 /*
@@ -10,6 +12,9 @@ import { monotonicMs } from '../../clock.js';
  * thread reads `/proc/<pid>/mem` into one reused buffer and reports where the bytes are; the
  * caller judges the hits (each console's live-RAM check, through locateRam) and retries until the
  * search is done. What it holds is bounded: one chunk buffer and at most MAX_SEARCH_HITS hits.
+ * Windows has no memory file a worker could open, so there the search reads through the
+ * process's own reader on this thread, a slice at a time between the daemon's other work
+ * (memoryJob).
  */
 
 /* bigints cross the thread boundary as decimal strings */
@@ -19,12 +24,28 @@ interface SearchRegion {
     shared?: { id: string; fileOffset: string };
 }
 
-interface SearchJob {
+interface FileJob {
+    kind: 'file';
     memPath: string;
     regions: SearchRegion[];
     needle: Uint8Array;
     maxHits: number;
 }
+
+/** A search through a process's own reads (`ProcessMemory`), for one with no memory file. */
+interface MemoryJob {
+    kind: 'memory';
+    mem: ProcessMemory;
+    regions: MemoryRegion[];
+    needle: Uint8Array;
+    maxHits: number;
+}
+
+export type SearchJob = FileJob | MemoryJob;
+
+/* How much a memory job reads between turns of the event loop: a few milliseconds' work (a
+ * 2 MB read took 0.2 ms on Windows, the search of it about as long) */
+const MEMORY_SLICE_BYTES = 4 * 1024 * 1024;
 
 /* A game's code is in RAM, its mirrors and a few copies (a cached image, a CD buffer). A needle
  * found more often than this doesn't identify the game, and its hits would fill the heap: a
@@ -157,8 +178,6 @@ export class MemorySearches {
         const startedAt = this.now();
         const bytes = job.regions.reduce((n, r) => n + BigInt(r.end) - BigInt(r.start), 0n);
         log('%s: searching %d regions (%d MiB)', key, job.regions.length, Number(bytes >> 20n));
-        const worker = new Worker(WORKER_SOURCE, { eval: true, workerData: job });
-        worker.unref();
         const finish = (search: Search) => {
             const took = this.now() - startedAt;
             if (search.state === 'done') log('%s: %d hits in %d ms', key, search.hits.length, took);
@@ -166,6 +185,24 @@ export class MemorySearches {
             this.searches.set(key, search);
         };
         const fail = (error: string) => finish({ state: 'failed', error, finishedAt: this.now() });
+        if (job.kind === 'memory') {
+            searchMemory(job).then(
+                hits => finish({ state: 'done', finishedAt: this.now(), hits }),
+                (e: unknown) => fail(e instanceof Error ? e.message : String(e)),
+            );
+            return;
+        }
+        this.startWorker(key, job, finish, fail);
+    }
+
+    private startWorker(
+        key: string,
+        job: FileJob,
+        finish: (search: Search) => void,
+        fail: (error: string) => void,
+    ): void {
+        const worker = new Worker(WORKER_SOURCE, { eval: true, workerData: job });
+        worker.unref();
         worker.once('message', (raw: unknown) => {
             const reply = ReplySchema.safeParse(raw);
             if (!reply.success) {
@@ -194,8 +231,9 @@ export function searchJob(
     memPath: string,
     regions: readonly MemoryRegion[],
     needle: Uint8Array,
-): SearchJob {
+): FileJob {
     return {
+        kind: 'file',
         maxHits: MAX_SEARCH_HITS,
         memPath,
         regions: regions.map(r => ({
@@ -207,4 +245,53 @@ export function searchJob(
         })),
         needle,
     };
+}
+
+/** A search job read through `mem` itself, on this thread a slice at a time: for a process with
+ * no memory file a worker could open (a Windows process, windows-memory.ts). */
+export function memoryJob(
+    mem: ProcessMemory,
+    regions: readonly MemoryRegion[],
+    needle: Uint8Array,
+): MemoryJob {
+    return { kind: 'memory', mem, regions: [...regions], needle, maxHits: MAX_SEARCH_HITS };
+}
+
+/* Whether `region` is no longer one of the process's readable regions: freed, or its pages made
+ * unreadable, while the search ran. It can't hold the game's RAM then, so its unread rest is
+ * skipped; a region still there that can't be read fails the search, as the worker's does. */
+function regionGone(mem: ProcessMemory, region: MemoryRegion): boolean {
+    mem.refreshMappings?.();
+    return !mem.regions().some(r => r.start <= region.start && r.end >= region.end);
+}
+
+/* The worker's search, read through `mem` in slices: the same hits, word-aligned and bounded. */
+async function searchMemory(job: MemoryJob): Promise<BootCodeHit[]> {
+    const { mem, needle } = job;
+    const hits: BootCodeHit[] = [];
+    for (const region of job.regions) {
+        for (let at = region.start; at < region.end; at += BigInt(MEMORY_SLICE_BYTES)) {
+            /* a slice reaches one byte short of a needle past its end: a match starting in the
+             * next slice is that slice's */
+            const reach = at + BigInt(MEMORY_SLICE_BYTES + needle.length - 1);
+            const slice = { start: at, end: reach < region.end ? reach : region.end };
+            let found: BootCodeHit[];
+            try {
+                found = codeHits(mem, slice, needle);
+            } catch (e) {
+                if (regionGone(mem, region)) break;
+                throw e;
+            }
+            for (const hit of found) {
+                if (hits.length === job.maxHits) {
+                    throw new Error(
+                        `the game's code was found in more than ${job.maxHits} places in the emulator's memory, so it can't say where RAM is`,
+                    );
+                }
+                hits.push({ at: hit.at, region });
+            }
+            await nextTurn();
+        }
+    }
+    return hits;
 }

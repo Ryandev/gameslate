@@ -2,7 +2,9 @@
 /*
  * Packs the tester's Windows zip (docs/specs/windows.md, WINDOWS-11, 12) from a built tree
  * (`yarn build`): Node for Windows at the version pinned in deploy/windows/node.json (checked by
- * sha256), the daemon bundle and its WebAssembly, the web app, the pinned plugins, the licences,
+ * sha256), koffi's native file for reading emulators' memory (built from source by the koffi
+ * release workflow, pinned in deploy/windows/koffi.json by sha256: docs/specs/windows-memory.md,
+ * WINMEM-10), the daemon bundle and its WebAssembly, the web app, the pinned plugins, the licences,
  * the launcher, the setup script and the tester's README, in release/GameSlate-<version>-windows.zip
  * with its .sha256. The build sits in `app/`, which an update replaces whole; the release
  * workflow signs a manifest of the zip (docs/specs/updates.md). The zip is written by hand (stored
@@ -66,6 +68,45 @@ export function readNodePin(text) {
 export const nodeUrl = pin => `https://nodejs.org/dist/${pin.version}/${pin.file}`;
 
 export const sha256Of = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
+
+/** The pin in deploy/windows/koffi.json, checked: the koffi version node_modules has (yarn.lock's),
+ * built by this repo's koffi release (tools/build-koffi.mjs), and a sha256. */
+export function readKoffiPin(text, installedVersion) {
+    const pin = JSON.parse(text);
+    if (typeof pin.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(pin.version))
+        throw new Error(`koffi.json: version must be x.y.z, not ${pin.version}`);
+    if (pin.version !== installedVersion)
+        throw new Error(
+            `koffi.json pins koffi ${pin.version}, but yarn.lock installs ${installedVersion}: release koffi-v${installedVersion} and pin it`,
+        );
+    const file = `koffi-${pin.version}-win32-x64.node`;
+    if (pin.file !== file) throw new Error(`koffi.json: file must be ${file}`);
+    if (typeof pin.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(pin.sha256))
+        throw new Error('koffi.json: sha256 must be 64 lower-case hex digits');
+    return { version: pin.version, file, sha256: pin.sha256 };
+}
+
+/** Where the koffi release workflow publishes the file: this repo's own release, never npm's. */
+export const koffiUrl = pin =>
+    `https://github.com/Ryandev/gameslate/releases/download/koffi-v${pin.version}/${pin.file}`;
+
+/* koffi's licence, and those of the Node-API headers compiled into it, as one file */
+const KOFFI_LICENCES = [
+    'LICENSE.txt',
+    'vendor/node-addon-api/LICENSE.md',
+    'vendor/node-api-headers/LICENSE',
+];
+
+/** The licence text that goes beside koffi.node, from the koffi yarn installed. */
+export function koffiLicence(repoRoot) {
+    const dir = path.join(repoRoot, 'node_modules', 'koffi');
+    return Buffer.from(
+        KOFFI_LICENCES.map(
+            f => `== koffi/${f} ==\n\n${fs.readFileSync(path.join(dir, f), 'utf8').trim()}\n`,
+        ).join('\n'),
+        'utf8',
+    );
+}
 
 /** Throws unless `bytes` hash to the pinned sha256. */
 export function checkSha256(bytes, pin) {
@@ -171,9 +212,11 @@ function filesUnder(dir) {
         .sort();
 }
 
-/** The zip's entries under `root/`: the built tree's files, then Node's. Throws naming every
- * file the build didn't make, or that Node's zip lacks. */
-export function testerEntries(repoRoot, root, nodeZip, pin) {
+/** The zip's entries under `root/`: the built tree's files, then Node's, then koffi's (its file,
+ * checked against its pin, and its licence). Throws naming every file the build didn't make,
+ * or that Node's zip lacks. */
+export function testerEntries(repoRoot, root, node, koffi) {
+    const { zip: nodeZip, pin } = node;
     const missing = TESTER_FILES.filter(([from]) => !fs.existsSync(path.join(repoRoot, from)));
     if (missing.length > 0)
         throw new Error(
@@ -203,19 +246,23 @@ export function testerEntries(repoRoot, root, nodeZip, pin) {
         if (data === undefined) throw new Error(`${pin.file} has no ${base}/${from}`);
         entries.push({ name: `${root}/${to}`, data });
     }
+    checkSha256(koffi.node, koffi.pin);
+    /* beside the bundle: the daemon loads it from its own folder (WINMEM-09) */
+    entries.push({ name: `${root}/app/koffi.node`, data: koffi.node });
+    entries.push({ name: `${root}/app/koffi.LICENSE`, data: koffi.licence });
     return entries;
 }
 
-/* Node's zip: from the cache when it's there and matches the pin, else from nodejs.org */
-async function nodeZipFor(pin, cacheDir) {
+/* A pinned download: from the cache when it's there and matches the pin, else from `url` */
+async function pinnedDownload(pin, url, cacheDir) {
     const cached = path.join(cacheDir, pin.file);
     if (fs.existsSync(cached)) {
         const bytes = fs.readFileSync(cached);
         checkSha256(bytes, pin);
         return bytes;
     }
-    const res = await fetch(nodeUrl(pin));
-    if (!res.ok) throw new Error(`${nodeUrl(pin)}: HTTP ${res.status}`);
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
     const bytes = Buffer.from(await res.arrayBuffer());
     checkSha256(bytes, pin);
     fs.mkdirSync(cacheDir, { recursive: true });
@@ -229,10 +276,21 @@ async function main() {
     const pin = readNodePin(
         fs.readFileSync(path.join(repoRoot, 'deploy/windows/node.json'), 'utf8'),
     );
+    const koffiPin = readKoffiPin(
+        fs.readFileSync(path.join(repoRoot, 'deploy/windows/koffi.json'), 'utf8'),
+        JSON.parse(fs.readFileSync(path.join(repoRoot, 'node_modules/koffi/package.json'), 'utf8'))
+            .version,
+    );
     const outDir = path.join(repoRoot, 'release');
-    const nodeZip = await nodeZipFor(pin, path.join(outDir, 'cache'));
+    const cacheDir = path.join(outDir, 'cache');
+    const nodeZip = await pinnedDownload(pin, nodeUrl(pin), cacheDir);
+    const koffi = {
+        pin: koffiPin,
+        node: await pinnedDownload(koffiPin, koffiUrl(koffiPin), cacheDir),
+        licence: koffiLicence(repoRoot),
+    };
     const root = `GameSlate-${version}`;
-    const zip = zipEntries(testerEntries(repoRoot, root, nodeZip, pin));
+    const zip = zipEntries(testerEntries(repoRoot, root, { zip: nodeZip, pin }, koffi));
     const name = `${root}-windows.zip`;
     fs.mkdirSync(outDir, { recursive: true });
     fs.writeFileSync(path.join(outDir, name), zip);

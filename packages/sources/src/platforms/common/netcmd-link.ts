@@ -34,9 +34,6 @@ const RECEIVE_BUFFER_BYTES = 4 * NETCMD_BURST_REPLY_BYTES;
  * 1.22.2, and every other command changes something. */
 export const NETCMD_COMMANDS = ['VERSION', 'READ_CORE_MEMORY', 'READ_CORE_RAM'] as const;
 export type NetcmdReadCommand = 'READ_CORE_MEMORY' | 'READ_CORE_RAM';
-/** How a read reaches a console's RAM: one of RetroArch's commands, or DuckStation's GDB `m`
- * (psx/psx-gdb.ts). Each link refuses the other's. */
-export type RamReadCommand = NetcmdReadCommand | 'gdb-m';
 
 /* Every datagram sent matches this, checked at the one place that sends. */
 const ALLOWED_DATAGRAM = /^(?:VERSION|READ_CORE_(?:MEMORY|RAM) [0-9a-f]{1,8} [1-9][0-9]{0,4})$/;
@@ -44,7 +41,7 @@ const ALLOWED_DATAGRAM = /^(?:VERSION|READ_CORE_(?:MEMORY|RAM) [0-9a-f]{1,8} [1-
 /** A console's RAM as a read command reaches it: the command, the address its first byte answers
  * at, and how many bytes it has. */
 export interface NetcmdRam {
-    readonly command: RamReadCommand;
+    readonly command: NetcmdReadCommand;
     readonly base: number;
     readonly bytes: number;
     /** offsets where the core's memory regions meet (rcheevos splits a console's RAM into
@@ -71,9 +68,6 @@ export const replyBytesOf = (read: NetcmdRead): number => REPLY_HEADER_BYTES + 3
 /** The datagram for a read, refused when it would pass RAM's end or ask too much (NETCMD-03). */
 export function readCommandText(ram: NetcmdRam, read: NetcmdRead): string {
     const { offset, length } = read;
-    if (ram.command === 'gdb-m') {
-        throw new RangeError("RetroArch's commands never read through DuckStation's GDB server");
-    }
     if (!Number.isInteger(offset) || !Number.isInteger(length) || offset < 0 || length < 1) {
         throw new RangeError(`a read of ${length} bytes at ${offset} isn't one`);
     }
@@ -131,19 +125,13 @@ interface Burst {
     reject: (e: Error) => void;
 }
 
-/** A way to an emulator's RAM: a burst of reads, answered in order. */
-export interface RamLink {
-    burst(ram: NetcmdRam, reads: readonly NetcmdRead[]): Promise<ReadReply[]>;
-    close(): void;
-}
-
 /**
  * One try's socket, bound to this machine on its own port, so a late reply to an earlier try
  * can't land in this one (NETCMD-06). A burst's reads go out together, and RetroArch answers
  * them in the order they came, so replies are matched by place; a lost or out-of-place one
  * fails the whole burst, which is tried again whole, on a new socket (NETCMD-05).
  */
-export class NetcmdTry implements RamLink {
+export class NetcmdTry {
     private burstNow: Burst | null = null;
     private versionWaiter: ((text: string) => void) | null = null;
     private failure: Error | null = null;

@@ -138,11 +138,9 @@ export function n64MemoryOf(
             sampleBytes: LIVE_SAMPLE_BYTES,
             liveBases: (hits, anchor) => liveRdramBases(mem, hits, anchor),
             notFound: emptyMs =>
-                new Error(
-                    `${id} is running, but its code wasn't found in the emulator's memory after ${Math.round(emptyMs / 1000)} s: the game may draw over its boot code (its build then needs a ramAnchor)`,
-                ),
+                `${id} is running, but its code wasn't found in the emulator's memory after ${Math.round(emptyMs / 1000)} s: the game may draw over its boot code (its build then needs a ramAnchor)`,
         },
-        { memPath, searches, picker },
+        { ...search, searches, picker },
     );
     return rdram === null ? null : new N64Memory(mem, rdram, rom, commandLine);
 }

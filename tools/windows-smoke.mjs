@@ -37,6 +37,10 @@ export async function smokeTest(
             GAMESLATE_APP_DIR: dir,
             USERPROFILE: home,
             HOME: home,
+            /* a disc named starts the emulator-memory reader, which loads koffi.node from beside
+             * the bundle: a zip without it, or with one that isn't koffi, fails here
+             * (docs/specs/windows-memory.md, WINMEM-09). No such disc: nothing is read. */
+            GAMESLATE_NETCMD_DISC: path.join(home, 'no-disc.cue'),
         },
         stdio: ['ignore', 'pipe', 'pipe'],
     });

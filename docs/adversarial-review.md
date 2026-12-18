@@ -889,6 +889,12 @@ Service Worker to cache it (C3). There is one screen with tabs; nothing about it
    portal before every release.
 3. Keep FFI behind an interface (`MemoryReader`) so Linux builds never import `koffi`.
 
+**Decided (the maintainer, 2026-12-18, #21):** no SEA. The Windows zip carries Node's own signed
+`node.exe`, the bundle, and `koffi.node` beside it, which this repository's CI builds from koffi's
+source (never koffi's prebuilt binary) and pins by sha256 (`docs/specs/windows-memory.md`). The
+zip isn't Authenticode-signed yet (#37), so the trainer-heuristic risk above stands for the
+unsigned `koffi.node`; Defender said nothing in the spikes (Windows 11, 2026-12-18).
+
 ---
 
 ### M3. The resource-budget claims are untested marketing
@@ -1047,27 +1053,6 @@ checks the network profile and reachability, and prints a specific fix.
 own `node.exe` on Private networks from the local subnet only, blocks that `node.exe` on Public
 and Domain networks, lists earlier rules Windows' own prompt made for it, and says when the
 network is Public. `gameslate doctor` isn't built.
-
----
-
-### M13. DuckStation's GDB server is writable by web pages
-
-**Reality (2026-12-17, `docs/specs/duckstation.md`, DuckStation `latest` 2026-12-12):** the GDB
-server GameSlate reads DuckStation through listens on `127.0.0.1` only, but with no
-authentication, and its parser skips bytes that aren't a packet. A web page can post an HTTP body
-to `127.0.0.1:2345` carrying `M` (write RAM), `G`/`P` (registers, the program counter), `Z` and a
-lone `\x03` (pause). With the program counter a page runs its own code in the emulated console,
-which can write the memory card that DuckStation saves to a file on the PC. It can't read
-anything back. Chrome's local-network blocking stops it; browsers without it don't. RAM a page
-writes is what the plugin decodes, which reaches the AI prompt with chat on; a pack copying text
-out of RAM would carry the page's words there, and the prompt doesn't mark game state untrusted.
-Who: any web page the player visits while the port is on. GameSlate doesn't open the port; the
-player does, off by default.
-
-**Fix:** GameSlate's own client sends only `m` reads of main RAM and one `c` (DUCK-01..06).
-Not built: the tester's setup doesn't turn the port on, and the README's words for it (DUCK-13)
-wait for the maintainer's acceptance of the risk. Open: game state marked as untrusted data in
-the chat's prompt.
 
 ---
 

@@ -2,8 +2,10 @@
 
 The first Windows target is a tester's Windows 10 laptop: Castlevania: Symphony of the Night in
 RetroArch, their phone as the second screen, on their own home network (**Decided** by the
-maintainer, 2026-12-16, #21). The game is read over RetroArch's network commands
-(`docs/specs/netcmd.md`, steps 1 and 2 of the spike's build order). This spec is steps 4 and 5:
+maintainer, 2026-12-16, #21). The game is read straight from the emulator's memory
+(`docs/specs/windows-memory.md`, decided by the maintainer 2026-12-18), or over RetroArch's network
+commands when its process can't be opened (`docs/specs/netcmd.md`, steps 1 and 2 of the spike's
+build order). This spec is steps 4 and 5:
 the daemon judges Windows folders, and a zip the tester unpacks and runs. GameSlate ships its own
 Node (**Decided**, 2026-12-13, #23). Signed updates, off until the tester turns them on, are
 `docs/specs/updates.md` (**Decided**, the maintainer, 2026-12-17, #37: a root key and a release
@@ -73,7 +75,8 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   `deploy/windows/node.json` (the project's major, 24), from nodejs.org's release zip, checked
   against the pinned sha256 when the zip is built: a download that differs stops the build and
   nothing is written.
-- **WINDOWS-12** The zip carries the daemon bundle and its WebAssembly, the web app, the plugins
+- **WINDOWS-12** The zip carries the daemon bundle and its WebAssembly, koffi's native file and its
+  licence (WINMEM-10), the web app, the plugins
   `yarn build` fetched as `plugins.lock.json` pins them, the licences (Node's included), the
   launcher, the setup script and its `.cmd` (WINDOWS-21) and `README-tester.txt`, under one
   `GameSlate-<version>/` folder, with its sha256 written beside it (sent to the tester apart
@@ -180,7 +183,8 @@ Nothing new leaves the laptop. What crosses a boundary in this slice:
 | RetroArch's first run (WINDOWS-22) | the setup script (a `retroarch.exe` in the fixed places it looks) | started once with a yes, no arguments, closed by its own process id; its network commands are off by default, so no port opens |
 | PowerShell's execution policy (WINDOWS-21) | the player's machine | lifted for the setup's own run only (`-ExecutionPolicy Bypass` in `Setup-GameSlate.cmd`, as the elevated firewall steps already did); the machine's policy is unchanged, and Group Policy still wins |
 | Firewall rules | the setup script (fixed names, group, ports, profiles; the program paths are the zip's `node.exe` and the RetroArch the player picked) | Windows Firewall, through an elevated PowerShell the player approves, given only a step name and a path as separate arguments |
-| `GAMESLATE_NETCMD_DISC` | the player (the file they pick) | their account's environment; the daemon reads the disc to identify it (NETCMD-11, 12) |
+| `GAMESLATE_NETCMD_DISC` | the player (the file they pick) | their account's environment; the daemon reads the disc to identify it (NETCMD-11, 12), and looks for its game in RetroArch's and DuckStation's memory (WINMEM-05) |
+| `koffi.node` beside the bundle | koffi's source, built by this repository's CI (WINMEM-09) | the zip, checked by sha256 when it's packed (WINMEM-10) |
 | The zip | the maintainer's build (pinned Node by sha256, pinned plugins by sha256) | the tester, by hand; its sha256 beside it |
 
 - **Anything a plugin controls is hostile.** A plugin names folders (`~/…`); the core decides.
@@ -224,5 +228,5 @@ Nothing new leaves the laptop. What crosses a boundary in this slice:
 
 An installer, tray app and start at login (#23);
 a run on Windows 10 itself (CI's `windows-latest` stands in, WINDOWS-24); identification without the disc (a RAM fingerprint,
-spike step 3); DuckStation and native Windows ports (`ReadProcessMemory`, #21); NETCMD-19's
+spike step 3); native Windows ports; NETCMD-19's
 Settings warning.

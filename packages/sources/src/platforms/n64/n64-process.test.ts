@@ -13,6 +13,7 @@ import {
 import { RDRAM_BYTES, readN64Rom } from './n64.js';
 import type { ProcessMemory } from '../common/console-memory.js';
 import { MemorySearches, searchJob } from '../common/ram-search.js';
+import { RamNotFoundError } from '../common/ram-locator.js';
 import { fakeEmulator, fakeRom, reorder } from './testing/n64-fakes.js';
 
 /* A search runs in a worker; under the full suite's load it can take longer than waitFor's 1 s default
@@ -183,6 +184,8 @@ describe('n64MemoryOf', () => {
         }, SEARCH_WAIT);
         now += 1;
         expect(poll).toThrow(/NTST.2 is running, but its code wasn't found .* after 60 s/);
+        /* its own class: Windows' reader keeps quiet about an emulator running another game */
+        expect(poll).toThrow(RamNotFoundError);
     });
 });
 

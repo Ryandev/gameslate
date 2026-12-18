@@ -1,0 +1,98 @@
+import { spawn } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
+import { memoryJob, MemorySearches } from './platforms/common/ram-search.js';
+import { loadKernel32 } from './windows-kernel32.js';
+import { emulatorProcesses, WindowsProcessMemory } from './windows-memory.js';
+
+/*
+ * WINMEM-11: the real reader on Windows, through the koffi.node named by GAMESLATE_KOFFI_NODE (the
+ * Windows CI job's own build, then the one in the tester's zip). A child Node, copied under an
+ * emulator's name so the reader may open it, holds a buffer of random bytes; the reader lists it,
+ * opens it, searches its memory for the bytes and reads them back, and sees it exit. No emulator
+ * is needed. Elsewhere it doesn't run.
+ */
+
+const KOFFI = process.env.GAMESLATE_KOFFI_NODE;
+const LIVE = KOFFI !== undefined && KOFFI !== '';
+
+/* room for a loaded runner: copying node.exe and starting it */
+const LIVE_TIMEOUT_MS = 120_000;
+const WAIT = { timeout: 30_000, interval: 100 };
+
+const CHILD = `
+const marker = Buffer.from(process.argv[1], 'hex');
+globalThis.keep = marker;
+process.stdout.write('ready\\n');
+setInterval(() => {}, 1000);
+`;
+
+describe.runIf(LIVE)('the reader through koffi (GAMESLATE_KOFFI_NODE)', () => {
+    it(
+        "WINMEM-11: finds and reads a known buffer in a running emulator's memory, and sees it exit",
+        async () => {
+            if (process.platform !== 'win32' || !KOFFI) {
+                throw new Error(
+                    'GAMESLATE_KOFFI_NODE is for Windows: it names a Windows koffi.node',
+                );
+            }
+            const k32 = loadKernel32(KOFFI);
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-koffi-live-'));
+            const exe = path.join(dir, 'retroarch.exe');
+            fs.copyFileSync(process.execPath, exe);
+            const marker = crypto.randomBytes(64);
+            const child = spawn(exe, ['-e', CHILD, marker.toString('hex')], {
+                stdio: ['ignore', 'pipe', 'inherit'],
+            });
+            const exited = new Promise(resolve => child.once('exit', resolve));
+            try {
+                await new Promise<void>((resolve, reject) => {
+                    child.stdout.once('data', () => resolve());
+                    child.once('error', reject);
+                });
+                const entry = await vi.waitFor(() => {
+                    const found = emulatorProcesses(k32, process.pid).find(
+                        p => p.pid === child.pid,
+                    );
+                    if (!found) throw new Error('not listed yet');
+                    return found;
+                }, WAIT);
+                expect(entry.exeName.toLowerCase()).toBe('retroarch.exe');
+                const mem = WindowsProcessMemory.open(k32, entry);
+                if (!(mem instanceof WindowsProcessMemory)) {
+                    throw new Error(`Windows refused to open it (error ${mem.refused})`);
+                }
+                try {
+                    const regions = mem.regions();
+                    expect(regions.length).toBeGreaterThan(0);
+                    const searches = new MemorySearches();
+                    const job = () => memoryJob(mem, regions, marker);
+                    searches.hits('live', job);
+                    const hits = await vi.waitFor(() => {
+                        const found = searches.hits('live', job);
+                        if (found === 'pending') throw new Error('still searching');
+                        return found;
+                    }, WAIT);
+                    expect(hits.length).toBeGreaterThan(0);
+                    for (const hit of hits) {
+                        expect(Buffer.from(mem.read(hit.at, marker.length) ?? [])).toEqual(marker);
+                    }
+                    expect(mem.running()).toBe(true);
+                    child.kill();
+                    await exited;
+                    expect(mem.running()).toBe(false);
+                } finally {
+                    mem.close();
+                }
+            } finally {
+                if (child.exitCode === null) child.kill();
+                await exited;
+                fs.rmSync(dir, { recursive: true, force: true });
+            }
+        },
+        LIVE_TIMEOUT_MS,
+    );
+});

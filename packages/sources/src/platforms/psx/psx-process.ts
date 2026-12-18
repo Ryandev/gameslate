@@ -232,11 +232,9 @@ export function psxMemoryOf(
             liveBases: (hits, anchor) => livePsxRamBases(mem, hits, anchor),
             sampleBytes: PSX_RAM_BYTES,
             notFound: emptyMs =>
-                new Error(
-                    `${id} is running, but its code wasn't found in the emulator's memory after ${Math.round(emptyMs / 1000)} s: the game may overwrite its boot code (its build then needs a ramAnchor), or, launched from an .m3u, be on a later disc (only the playlist's first disc is identified)`,
-                ),
+                `${id} is running, but its code wasn't found in the emulator's memory after ${Math.round(emptyMs / 1000)} s: the game may overwrite its boot code (its build then needs a ramAnchor), or, launched from an .m3u, be on a later disc (only the playlist's first disc is identified)`,
         },
-        { memPath, searches, picker },
+        { ...search, searches, picker },
     );
     return ramBase === null ? null : new PsxMemory(mem, ramBase, disc, commandLine);
 }

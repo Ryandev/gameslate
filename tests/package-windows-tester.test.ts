@@ -5,7 +5,10 @@ import { describe, expect, it } from 'vitest';
 import {
     checkSha256,
     crlf,
+    koffiLicence,
+    koffiUrl,
     nodeUrl,
+    readKoffiPin,
     readNodePin,
     readZip,
     sha256Of,
@@ -16,6 +19,27 @@ import {
 
 const repoRoot = path.resolve(import.meta.dirname, '..');
 const PIN = readNodePin(fs.readFileSync(path.join(repoRoot, 'deploy/windows/node.json'), 'utf8'));
+const INSTALLED_KOFFI: unknown = JSON.parse(
+    fs.readFileSync(path.join(repoRoot, 'node_modules/koffi/package.json'), 'utf8'),
+);
+const KOFFI_VERSION =
+    typeof INSTALLED_KOFFI === 'object' &&
+    INSTALLED_KOFFI !== null &&
+    'version' in INSTALLED_KOFFI &&
+    typeof INSTALLED_KOFFI.version === 'string'
+        ? INSTALLED_KOFFI.version
+        : 'missing';
+const KOFFI_NODE = Buffer.from('koffi.node built by CI');
+/* a pin for the made-up koffi.node above */
+const KOFFI = {
+    pin: {
+        version: KOFFI_VERSION,
+        file: `koffi-${KOFFI_VERSION}-win32-x64.node`,
+        sha256: sha256Of(KOFFI_NODE),
+    },
+    node: KOFFI_NODE,
+    licence: Buffer.from('MIT'),
+};
 
 /* a made-up Node release zip, laid out as nodejs.org's */
 function nodeZip(pin = PIN, skip: string[] = []): Buffer {
@@ -95,7 +119,12 @@ describe('zipEntries and readZip', () => {
 
 describe('testerEntries', () => {
     it('WINDOWS-12, WINDOWS-21: the bundle, web app, plugins, launcher, setup and its .cmd, README, licences and Node, in one folder', () => {
-        const entries = testerEntries(builtTree(), 'GameSlate-9.9.9', nodeZip(), PIN);
+        const entries = testerEntries(
+            builtTree(),
+            'GameSlate-9.9.9',
+            { zip: nodeZip(), pin: PIN },
+            KOFFI,
+        );
         const names = entries.map(e => e.name);
         /* the build in app\, which an update replaces whole; the launcher beside it (UPDATES-16) */
         for (const n of [
@@ -112,6 +141,9 @@ describe('testerEntries', () => {
             'LICENSE',
             'app/node/node.exe',
             'app/node/LICENSE',
+            /* WINMEM-10: beside the bundle, with its licence */
+            'app/koffi.node',
+            'app/koffi.LICENSE',
         ])
             expect(names).toContain(`GameSlate-9.9.9/${n}`);
         expect(names.every(n => n.startsWith('GameSlate-9.9.9/'))).toBe(true);
@@ -132,16 +164,63 @@ describe('testerEntries', () => {
             testerEntries(
                 builtTree(['dist/plugins', 'deploy/windows/README-tester.md']),
                 'G',
-                nodeZip(),
-                PIN,
+                { zip: nodeZip(), pin: PIN },
+                KOFFI,
             ),
         ).toThrow(/^not built: dist\/plugins, deploy\/windows\/README-tester\.md/);
-        expect(() => testerEntries(builtTree(), 'G', nodeZip(PIN, ['node.exe']), PIN)).toThrow(
-            /has no node-v24.*\/node\.exe/,
-        );
+        expect(() =>
+            testerEntries(builtTree(), 'G', { zip: nodeZip(PIN, ['node.exe']), pin: PIN }, KOFFI),
+        ).toThrow(/has no node-v24.*\/node\.exe/);
     });
 
     it('turns line endings into Windows ones once', () => {
         expect(crlf('a\nb\r\nc\n')).toBe('a\r\nb\r\nc\r\n');
+    });
+});
+
+describe("koffi's pin (WINMEM-10)", () => {
+    it('WINMEM-10: the committed pin is the koffi yarn.lock installs, from our own release, with a sha256', () => {
+        const pin = readKoffiPin(
+            fs.readFileSync(path.join(repoRoot, 'deploy/windows/koffi.json'), 'utf8'),
+            KOFFI_VERSION,
+        );
+        expect(pin.file).toBe(`koffi-${KOFFI_VERSION}-win32-x64.node`);
+        expect(koffiUrl(pin)).toBe(
+            `https://github.com/Ryandev/gameslate/releases/download/koffi-v${KOFFI_VERSION}/koffi-${KOFFI_VERSION}-win32-x64.node`,
+        );
+    });
+
+    it('WINMEM-10: refuses a pin of another version than yarn.lock installs, another file or no sha256', () => {
+        const good = {
+            version: '3.5.1',
+            file: 'koffi-3.5.1-win32-x64.node',
+            sha256: 'a'.repeat(64),
+        };
+        const text = (over: object) => JSON.stringify({ ...good, ...over });
+        expect(readKoffiPin(text({}), '3.5.1')).toEqual(good);
+        expect(() => readKoffiPin(text({}), '3.6.0')).toThrow(
+            'koffi.json pins koffi 3.5.1, but yarn.lock installs 3.6.0',
+        );
+        expect(() => readKoffiPin(text({ file: 'koffi.node' }), '3.5.1')).toThrow(
+            'koffi.json: file must be koffi-3.5.1-win32-x64.node',
+        );
+        expect(() => readKoffiPin(text({ sha256: 'abc' }), '3.5.1')).toThrow(
+            'koffi.json: sha256 must be 64',
+        );
+    });
+
+    it('WINMEM-10: a koffi.node that differs from its pin stops the build', () => {
+        const other = { ...KOFFI, node: Buffer.from('a prebuilt koffi.node') };
+        expect(() => testerEntries(builtTree(), 'G', { zip: nodeZip(), pin: PIN }, other)).toThrow(
+            /koffi-.*-win32-x64\.node has sha256 [0-9a-f]{64}, not the pinned/,
+        );
+    });
+
+    it("WINMEM-10: koffi's licence ships with those of the Node-API headers built into it", () => {
+        const text = koffiLicence(repoRoot).toString('utf8');
+        expect(text).toContain('== koffi/LICENSE.txt ==');
+        expect(text).toContain('Niels Martign');
+        expect(text).toContain('== koffi/vendor/node-addon-api/LICENSE.md ==');
+        expect(text).toContain('== koffi/vendor/node-api-headers/LICENSE ==');
     });
 });

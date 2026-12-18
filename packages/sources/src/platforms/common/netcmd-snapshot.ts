@@ -3,7 +3,7 @@ import {
     NetcmdUnansweredError,
     type NetcmdRam,
     type NetcmdRead,
-    type RamLink,
+    type NetcmdTry,
 } from './netcmd-link.js';
 
 /*
@@ -76,7 +76,7 @@ export class NetcmdSnapshot {
     private missed = false;
     /* the last try's socket, closed only once the next is bound, so the next can't take its
      * port (NETCMD-06) */
-    private previous: RamLink | null = null;
+    private previous: NetcmdTry | null = null;
 
     constructor(
         readonly ram: NetcmdRam,
@@ -90,7 +90,7 @@ export class NetcmdSnapshot {
      * reply sends the whole burst again, on a new socket. The first fetch of a session has no
      * reads to go on, so it holds only the mark and the first poll learns the rest.
      */
-    async fetch(open: () => Promise<RamLink>): Promise<FetchResult> {
+    async fetch(open: () => Promise<NetcmdTry>): Promise<FetchResult> {
         const chunks = mergeRanges(this.history.flat(), this.ram.seams);
         const bracket = this.bracket();
         const markRead = { offset: this.mark.offset, length: this.mark.bytes.length };
@@ -117,7 +117,7 @@ export class NetcmdSnapshot {
         this.previous = null;
     }
 
-    private async burst(open: () => Promise<RamLink>, reads: readonly RamRange[]) {
+    private async burst(open: () => Promise<NetcmdTry>, reads: readonly RamRange[]) {
         for (let attempt = 1; ; attempt++) {
             const link = await open();
             this.previous?.close();

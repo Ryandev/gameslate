@@ -1,0 +1,182 @@
+import type { MemoryRegion, ProcessMemory } from './platforms/common/console-memory.js';
+
+/*
+ * Reading an emulator's memory on Windows, as /proc/<pid>/mem is read on Linux
+ * (docs/specs/windows-memory.md): OpenProcess with read and query rights only, VirtualQueryEx for
+ * its regions, ReadProcessMemory for its bytes. Only a process whose executable is a known
+ * emulator is ever opened (WINMEM-02). The kernel32 calls come in as parameters (Kernel32), bound
+ * through koffi in windows-kernel32.ts, so everything here is tested on Linux with fakes.
+ */
+
+/** A process as Toolhelp32's snapshot lists it: no process is opened to list it. */
+export interface ProcessEntry {
+    pid: number;
+    /** the executable's file name, as Windows lists it ("retroarch.exe") */
+    exeName: string;
+}
+
+/** One region of a process's address space, as VirtualQueryEx describes it. */
+export interface RegionInfo {
+    base: bigint;
+    size: bigint;
+    /** MEM_COMMIT, MEM_RESERVE or MEM_FREE */
+    state: number;
+    /** the PAGE_* protection of its pages */
+    protect: number;
+}
+
+/** The kernel32 calls the reader makes. Handles and addresses are bigints. */
+export interface Kernel32 {
+    /** every process, from CreateToolhelp32Snapshot and Process32FirstW / NextW */
+    listProcesses(): ProcessEntry[];
+    /** OpenProcess: the handle, or 0n when it was refused */
+    openProcess(access: number, pid: number): bigint;
+    /** VirtualQueryEx at `address`: the region holding it, or null past the last one */
+    queryRegion(handle: bigint, address: bigint): RegionInfo | null;
+    /** ReadProcessMemory into `target`: how many bytes it read (0 when it failed) */
+    readMemory(handle: bigint, address: bigint, target: Uint8Array): number;
+    /** GetExitCodeProcess: STILL_ACTIVE while it runs, or null when it can't say */
+    exitCode(handle: bigint): number | null;
+    closeHandle(handle: bigint): void;
+    /** GetLastError, for messages */
+    lastError(): number;
+}
+
+/** The only rights GameSlate asks for: read memory, and query its regions and exit code. */
+export const PROCESS_VM_READ = 0x0010;
+export const PROCESS_QUERY_INFORMATION = 0x0400;
+export const READ_ACCESS = PROCESS_VM_READ | PROCESS_QUERY_INFORMATION;
+
+const MEM_COMMIT = 0x1000;
+const PAGE_NOACCESS = 0x01;
+const PAGE_GUARD = 0x100;
+/* PAGE_READONLY, READWRITE, WRITECOPY, EXECUTE_READ, EXECUTE_READWRITE, EXECUTE_WRITECOPY */
+const PAGE_READABLE = 0x02 | 0x04 | 0x08 | 0x20 | 0x40 | 0x80;
+const STILL_ACTIVE = 259;
+/* the end of x64 Windows' user address space: nothing a process maps lies past it */
+const USER_SPACE_END = 0x8000_0000_0000n;
+
+/**
+ * The emulators GameSlate reads, by executable name: no per-emulator code, only which programs
+ * may be opened (WINMEM-02). RetroArch runs a console's emulator as a core inside itself.
+ */
+export const EMULATOR_EXECUTABLES: readonly RegExp[] = [
+    /^retroarch\.exe$/i,
+    /* DuckStation's release builds: duckstation-qt-x64-ReleaseLTCG.exe, and its other front ends */
+    /^duckstation-[a-z]+-(x64|arm64)-release(ltcg)?\.exe$/i,
+];
+
+export const isEmulatorExecutable = (exeName: string): boolean =>
+    EMULATOR_EXECUTABLES.some(name => name.test(exeName));
+
+/** The running processes GameSlate may open: known emulators, never itself. */
+export function emulatorProcesses(k32: Kernel32, ownPid: number): ProcessEntry[] {
+    return k32.listProcesses().filter(p => p.pid !== ownPid && isEmulatorExecutable(p.exeName));
+}
+
+/* Readable means committed, not a guard page, and one of the readable protections. */
+function isReadable(region: RegionInfo): boolean {
+    return (
+        region.state === MEM_COMMIT &&
+        (region.protect & (PAGE_GUARD | PAGE_NOACCESS)) === 0 &&
+        (region.protect & PAGE_READABLE) !== 0
+    );
+}
+
+/** Windows refused to open the process, with GetLastError's code. */
+export interface OpenRefused {
+    refused: number;
+}
+
+/** GetLastError's code for a process running with more rights than GameSlate (as administrator). */
+export const ERROR_ACCESS_DENIED = 5;
+
+/** GetLastError's code for a process that exited before it was opened, and for a query past the
+ * end of the address space. */
+export const ERROR_INVALID_PARAMETER = 87;
+
+/** An emulator process's memory on Windows, read through an open handle. */
+export class WindowsProcessMemory implements ProcessMemory {
+    private handle: bigint | null;
+
+    private constructor(
+        private readonly k32: Kernel32,
+        readonly pid: number,
+        handle: bigint,
+    ) {
+        this.handle = handle;
+    }
+
+    /**
+     * Opens `entry` with read and query rights only, when it's a known emulator; when Windows
+     * refuses (the emulator runs as administrator, or exited), the error it gave. Throws for any
+     * other executable: the caller lists emulators first, so another is a bug, never a process to
+     * read.
+     */
+    static open(k32: Kernel32, entry: ProcessEntry): WindowsProcessMemory | OpenRefused {
+        if (!isEmulatorExecutable(entry.exeName)) {
+            throw new Error(`${entry.exeName} isn't an emulator GameSlate reads`);
+        }
+        const handle = k32.openProcess(READ_ACCESS, entry.pid);
+        if (handle === 0n) return { refused: k32.lastError() };
+        return new WindowsProcessMemory(k32, entry.pid, handle);
+    }
+
+    /** Every readable region, walked fresh: an emulator maps and frees memory as it runs. */
+    regions(): MemoryRegion[] {
+        const handle = this.openHandle();
+        const regions: MemoryRegion[] = [];
+        for (let at = 0n; at < USER_SPACE_END;) {
+            const region = this.k32.queryRegion(handle, at);
+            if (!region) {
+                /* past the last region; any other failure would leave the search a part of the
+                 * memory, where a second copy of the game could hide (WINMEM-04) */
+                const code = this.k32.lastError();
+                if (code === ERROR_INVALID_PARAMETER) break;
+                throw new Error(`VirtualQueryEx failed at 0x${at.toString(16)} (error ${code})`);
+            }
+            const end = region.base + region.size;
+            /* a region that doesn't move the walk on would loop for ever */
+            if (end <= at) {
+                throw new Error(
+                    `VirtualQueryEx described 0x${at.toString(16)} as a region ending at 0x${end.toString(16)}`,
+                );
+            }
+            if (isReadable(region)) regions.push({ start: region.base, end });
+            at = end;
+        }
+        return regions;
+    }
+
+    /** `byteLength` bytes at `address`, or null unless every one was read. */
+    read(address: bigint, byteLength: number): Uint8Array | null {
+        const handle = this.openHandle();
+        if (byteLength <= 0 || address < 0n) return null;
+        const target = new Uint8Array(byteLength);
+        return this.k32.readMemory(handle, address, target) === byteLength ? target : null;
+    }
+
+    /** Whether the process still runs: a handle keeps an exited process's id from being reused,
+     * but its memory is gone. */
+    running(): boolean {
+        const code = this.k32.exitCode(this.openHandle());
+        if (code === null) {
+            throw new Error(`GetExitCodeProcess failed (error ${this.k32.lastError()})`);
+        }
+        return code === STILL_ACTIVE;
+    }
+
+    /* A closed handle throws rather than read as empty: a search still running on it would
+     * otherwise finish as if the memory held nothing (WINMEM-04). */
+    private openHandle(): bigint {
+        if (this.handle === null) throw new Error(`PID ${this.pid}'s handle is closed`);
+        return this.handle;
+    }
+
+    close(): void {
+        if (this.handle === null) return;
+        const handle = this.handle;
+        this.handle = null;
+        this.k32.closeHandle(handle);
+    }
+}
