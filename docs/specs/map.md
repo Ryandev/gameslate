@@ -190,3 +190,7 @@
   2026-12-17: "Do we not want these area names as a toggle item?", and "perhaps we change 'SHOW ON
   MAP' header to 'POIs' to differentiate between 'Rooms Not Explored' being a POI on screen &
   'Areas not explored' affecting the presentation")_
+- **MAP-34** The map shows one pop-up at a time: opening a pin's card, a "?" pin's included,
+  closes Map Options, as a tap on the map or a new note already did. _(found by the offline UI
+  check, 2026-12-18: a pin's card opened beside Map Options, which covered its route's "Clear
+  route")_

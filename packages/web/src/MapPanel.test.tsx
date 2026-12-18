@@ -1,4 +1,4 @@
-import { act } from 'react';
+import { act, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MapPanel } from './MapPanel.js';
 import { mapPanelProps as props } from './testing/mapPanelProps.js';
@@ -13,6 +13,20 @@ function twoFloors() {
     const [layer] = map.layers;
     if (!layer) throw new Error('no layer');
     return { ...map, layers: [layer, { ...layer, id: 'f2', name: 'f2' }] };
+}
+
+/* Map Options open and close as the app's shell does it: the panel asks, the owner toggles */
+function OptionsHarness({ openAtStart }: { openAtStart: boolean }) {
+    const [open, setOpen] = useState(openAtStart);
+    return (
+        <MapPanel
+            {...props({
+                optionsOpen: open,
+                onToggleOptions: () => setOpen(o => !o),
+                getSpotHint: lm => (lm ? { title: lm.label, tier1: '', landmark: lm } : null),
+            })}
+        />
+    );
 }
 
 describe('MapPanel on arrival', () => {
@@ -91,6 +105,23 @@ describe('MapPanel on arrival', () => {
             select.dispatchEvent(new MouseEvent('click', { bubbles: true }));
         });
         expect(r.container.querySelector('.spot-popover')).not.toBeNull();
+    });
+
+    /* Regression (2026-12-18): a pin's card opened beside Map Options, which stayed open over the
+     * route banner's "Clear route" (ui:demo's live-marker step timed out on it) */
+    it("MAP-34: opening a pin's card closes Map Options", () => {
+        const r = render(<OptionsHarness openAtStart />);
+        expect(r.container.querySelector('.panel-config-pop')).not.toBeNull();
+        r.click(r.container.querySelector<HTMLElement>('button.map-landmark') ?? undefined);
+        expect(r.container.querySelector('.spot-popover')).not.toBeNull();
+        expect(r.container.querySelector('.panel-config-pop')).toBeNull();
+    });
+
+    it("MAP-34: opening a pin's card with Map Options closed leaves them closed", () => {
+        const r = render(<OptionsHarness openAtStart={false} />);
+        r.click(r.container.querySelector<HTMLElement>('button.map-landmark') ?? undefined);
+        expect(r.container.querySelector('.spot-popover')).not.toBeNull();
+        expect(r.container.querySelector('.panel-config-pop')).toBeNull();
     });
 
     /* Regression (MapPanel split, #11): the new-place reset ran after the spotlight focus and

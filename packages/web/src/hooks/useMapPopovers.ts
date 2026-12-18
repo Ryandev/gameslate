@@ -235,6 +235,8 @@ export function useMapPopovers(d: MapPopoverDeps) {
     const openSpotCardForLandmark = (lm: MapLandmark, customPin?: CustomMapPin) => {
         d.onDismissNudgeCard();
         setNoteDraft(null);
+        /* MAP-34: Map Options stayed open over the card's route banner (ui:demo, 2026-12-18) */
+        if (d.optionsOpen) d.onToggleOptions();
         if (customPin) setSpotCard(noteCard(lm, customPin, d));
         else showSpotHint(d.getSpotHint(lm));
     };

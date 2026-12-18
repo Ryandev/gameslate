@@ -88,6 +88,14 @@ describe('SPOILERS-12: the map at a spoiler level', () => {
         expect(m.onReveal).toHaveBeenCalledWith('pin:temple/boss_door');
     });
 
+    it('MAP-34: a "?" pin\'s card closes Map Options', () => {
+        const onToggleOptions = vi.fn();
+        const m = mapAt('left', { panel: { optionsOpen: true, onToggleOptions } });
+        tap(m.pinNamed('?'));
+        expect(m.container.querySelector('.spot-popover.is-unseen')).not.toBeNull();
+        expect(onToggleOptions).toHaveBeenCalledTimes(1);
+    });
+
     it('a "?" pin draws neither the picture nor the glyph a drawn one would', () => {
         const art = (pinBoss: MapLandmark): Partial<MapPanelProps> => ({
             mapConfig: oneLayerMap([pinBoss, lever]),

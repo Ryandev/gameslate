@@ -5,6 +5,23 @@
 
 import { openPanel } from './ui-check-nav.mjs';
 
+/*
+ * Taps a pin a player could tap: false, and no tap, when something else is on top at its centre
+ * (the map's bars, a pop-up) or it's off the screen. Not a forced click: that lands on whatever is
+ * on top, which hit Follow on every run and once Map panel options, whose pop-up then covered
+ * "Clear route" (ui:demo timed out on it, 2026-12-18). Not Playwright's own click either: the pins
+ * move with the player, so it never finds them still.
+ */
+export async function tapPin(pin) {
+    const onTop = await pin.evaluate(el => {
+        const r = el.getBoundingClientRect();
+        const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return top !== null && el.contains(top);
+    });
+    if (onTop) await pin.dispatchEvent('click');
+    return onTop;
+}
+
 const viewportWidth = page =>
     page.$eval(
         '.map-viewport',
@@ -183,7 +200,9 @@ async function saveAndDeleteNote(page, report) {
     const pin = page.locator('.map-landmark.kind-note', { hasText: 'Come back' });
     report((await pin.count()) === 1, 'saved note has no pin on the map');
     if (!(await pin.count())) return;
-    await pin.click({ force: true });
+    const tapped = await tapPin(pin);
+    report(tapped, "saved note's pin is covered or off the map");
+    if (!tapped) return;
     await page.click(".spot-popover button:has-text('Delete')");
     await page.waitForTimeout(300);
     report((await pin.count()) === 0, 'deleted note still on the map');
@@ -287,6 +306,10 @@ export async function checkLiveMarker(page, game, expect) {
     report(a.left !== b.left || a.top !== b.top, `player marker did not move (${a.left},${a.top})`);
     report(trailB.length > 0 && trailB !== trailA, 'walked trail not drawn or not growing');
 
+    /* the whole map on screen, as a player would look for a pin: zoomed in (the pinch check
+     * leaves it so), the pins this taps were off the 360 px screen or under the bars */
+    await zoomAllTheWayOut(page);
+
     // Live actors streamed by the game (the MM demo streams one enemy and one NPC)
     for (const [cls, label] of [
         ['.is-live-enemy', 'Deku Baba'],
@@ -296,7 +319,9 @@ export async function checkLiveMarker(page, game, expect) {
         const actor = page.locator(`.map-landmark${cls}`, { hasText: label });
         report((await actor.count()) === 1, `live actor ${label} not on the map`);
         if (!(await actor.count())) continue;
-        await actor.click({ force: true });
+        const tapped = await tapPin(actor);
+        report(tapped, `live actor ${label} is covered or off the map`);
+        if (!tapped) continue;
         const card = page.locator('.spot-popover');
         report((await card.count()) === 1, `live actor ${label} opened no card`);
         const dismiss = card.locator('button', { hasText: 'Dismiss' });
@@ -308,8 +333,8 @@ export async function checkLiveMarker(page, game, expect) {
 
     // A route marked from a pin's card is drawn from the player
     const pins = page.locator('.map-landmark');
-    for (let i = 0; i < Math.min(await pins.count(), 8); i++) {
-        await pins.nth(i).click({ force: true });
+    for (let i = 0; i < (await pins.count()); i++) {
+        if (!(await tapPin(pins.nth(i)))) continue;
         const mark = page.locator('.spot-popover button', { hasText: 'Mark route' });
         if (await mark.count()) {
             await mark.click();
@@ -322,6 +347,7 @@ export async function checkLiveMarker(page, game, expect) {
         const dismiss = page.locator('.spot-popover button', { hasText: 'Dismiss' });
         if (await dismiss.count()) await dismiss.click();
     }
+    report(false, 'no pin a player could tap offered "Mark route"');
 }
 
 /* A map with several floors switches floor from its tabs, or its dropdown where they don't fit

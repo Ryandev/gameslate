@@ -338,11 +338,12 @@ export function MapViewport({
                 art={localPinArt(p, gameState)}
                 isSpotlit={pins.isSpotlighted}
                 doneState={lm => getLandmarkDoneState(lm, gameState, manualDoneForGame, pinRules)}
-                onOpen={(lm, note) =>
-                    pins.unseen.ids.has(lm.id)
-                        ? pins.unseen.setOpen(lm.id)
-                        : pop.openSpotCardForLandmark(lm, note)
-                }
+                onOpen={(lm, note) => {
+                    if (!pins.unseen.ids.has(lm.id)) return pop.openSpotCardForLandmark(lm, note);
+                    /* MAP-34: a "?" pin's card is a popover too */
+                    if (p.optionsOpen) p.onToggleOptions();
+                    pins.unseen.setOpen(lm.id);
+                }}
                 playerPinRef={el.playerPin}
                 grouping={pinGrouping(v, p.mapOptions.groupPinsBelowZoom)}
                 placeNames={p.mapOptions.showPlaceNames !== false}

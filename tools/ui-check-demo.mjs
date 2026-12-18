@@ -27,6 +27,7 @@ import {
     checkMapNotes,
     checkPinGroups,
     shownPinCount,
+    tapPin,
 } from './ui-check-gestures.mjs';
 import { checkLabelCollisions, checkPinAnchors, placeNamesUnreached } from './ui-check-pins.mjs';
 import { checkClockTicks, statusStripOnItems } from './ui-check-titles.mjs';
@@ -178,18 +179,17 @@ async function checkPinPopover(page, game) {
         .first()
         .waitFor({ timeout: 5000 })
         .catch(() => undefined);
-    const count = Math.min(await pins.count(), 8);
-    if (count === 0) return; // this demo map has no pins
+    if ((await pins.count()) === 0) return; // this demo map has no pins
     let opened = false;
-    for (let i = 0; i < count && !opened; i++) {
-        await pins.nth(i).click({ force: true });
+    for (let i = 0; i < (await pins.count()) && !opened; i++) {
+        if (!(await tapPin(pins.nth(i)))) continue;
         opened = await page
             .locator('.spot-popover')
             .waitFor({ timeout: 1000 })
             .then(() => true)
             .catch(() => false);
     }
-    expect(game, opened, 'no map pin opened its card');
+    expect(game, opened, 'no map pin a player could tap opened its card');
     if (!opened) return;
     const card = page.locator('.spot-popover');
     for (const label of ['Ask AI', 'Dismiss']) {
