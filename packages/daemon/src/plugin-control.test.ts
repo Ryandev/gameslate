@@ -1,4 +1,12 @@
 import fs from 'node:fs';
+import {
+    FileGrants,
+    GRANTS_DAMAGED,
+    GRANTS_UNREADABLE,
+    GRANTS_UNWRITABLE,
+    PLUGIN_CHANGED,
+    REVIEW_FIRST,
+} from './file-grants.js';
 import os from 'node:os';
 import path from 'node:path';
 import {
@@ -104,6 +112,13 @@ function loaded(downloads: unknown[] = [], extra: Record<string, unknown> = {}):
     };
 }
 
+/* the player has said yes to every loaded plugin's files: tests of builds start from there */
+function grantsFor(configDir: string, l: LoadedPlugins): FileGrants {
+    const grants = new FileGrants(configDir, () => {});
+    for (const p of l.plugins) grants.acceptAll(p.manifest);
+    return grants;
+}
+
 function control(
     opts: {
         onLiveSources?: (s: PinnedSource[]) => void;
@@ -114,6 +129,8 @@ function control(
         log?: (line: string) => void;
         /* more manifest fields (credits, author) */
         manifest?: Record<string, unknown>;
+        /* false: the player hasn't said yes to the plugin's files (FILES-09) */
+        filesAccepted?: false;
     } = {},
 ) {
     const configDir = path.join(home, '.config');
@@ -126,6 +143,10 @@ function control(
     };
     return new PluginControl({
         loaded: loaded([], opts.manifest),
+        fileGrants:
+            opts.filesAccepted === false
+                ? new FileGrants(configDir, opts.log ?? (() => {}))
+                : grantsFor(configDir, loaded([], opts.manifest)),
         startAssetJob: (_entry, job) => {
             for (const [name, text] of Object.entries(opts.writes ?? {})) {
                 fs.mkdirSync(job.outDir, { recursive: true });
@@ -363,6 +384,161 @@ describe('PluginControl', () => {
     });
 });
 
+describe('PluginControl: the files a plugin reads', () => {
+    const GRANTS = [
+        { folder: '~/roms/missing', pattern: '*' },
+        { folder: '~/ROMs/g', pattern: '*' },
+        { folder: '~/Games/g', pattern: '*' },
+    ];
+    const grantsFile = () => path.join(home, '.config', 'plugin-files.json');
+
+    it('FILES-06, FILES-11: the card lists every folder the manifest names, on this PC or not', () => {
+        const [view] = control({ filesAccepted: false }).list();
+        expect(view?.files).toEqual({
+            lines: [
+                { folder: '~/roms/missing', files: 'every file' },
+                { folder: '~/ROMs/g', files: 'every file' },
+                { folder: '~/Games/g', files: 'every file' },
+            ],
+            grants: GRANTS,
+            accepted: false,
+            problem: null,
+        });
+    });
+
+    it('FILES-09, FILES-13: no build starts until the player accepts, then it does', async () => {
+        fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
+        const c = control({ filesAccepted: false });
+        expect(c.startJob('g', '~/Games/g')).toBe(REVIEW_FIRST);
+        expect(c.currentJob()).toBeNull();
+        expect(c.acceptFiles('demo', GRANTS)).toBeNull();
+        expect(c.list()[0]?.files.accepted).toBe(true);
+        expect(c.startJob('g', '~/Games/g')).toBeNull();
+        await settle();
+        expect(c.currentJob()?.state).toBe('done');
+    });
+
+    it('FILES-09: a grant left out of the yes still holds the build', () => {
+        fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
+        const c = control({ filesAccepted: false });
+        expect(c.acceptFiles('demo', GRANTS.slice(1))).toBeNull();
+        expect(c.startJob('g', '~/Games/g')).toBe(REVIEW_FIRST);
+    });
+
+    it('FILES-11: map building turned on asks first; off never asks', () => {
+        const c = control({ filesAccepted: false });
+        expect(c.setFeature('demo', 'assets', false)).toBeNull();
+        expect(c.setFeature('demo', 'assets', true)).toBe(REVIEW_FIRST);
+        expect(c.list()[0]?.features.assets.on).toBe(false);
+        expect(c.acceptFiles('demo', GRANTS)).toBeNull();
+        expect(c.setFeature('demo', 'assets', true)).toBeNull();
+        expect(c.list()[0]?.features.assets.on).toBe(true);
+    });
+
+    it('FILES-08: a yes carrying a grant the manifest no longer pairs records nothing', () => {
+        const c = control({ filesAccepted: false });
+        const stale = [...GRANTS, { folder: '~/Games/g', pattern: '*.old' }];
+        expect(c.acceptFiles('demo', stale)).toBe(PLUGIN_CHANGED);
+        expect(fs.existsSync(grantsFile())).toBe(false);
+        expect(c.acceptFiles('other', GRANTS)).toBe('no plugin other');
+    });
+
+    it.each([
+        ['damaged', '{ "accepted": [] }', GRANTS_DAMAGED],
+        ['not JSON', '{', GRANTS_DAMAGED],
+    ])(
+        'FILES-07: a %s record stops every build with a fixed reason, and a yes leaves it be',
+        (_name, text, reason) => {
+            fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
+            fs.mkdirSync(path.dirname(grantsFile()), { recursive: true });
+            fs.writeFileSync(grantsFile(), text);
+            const logged: string[] = [];
+            const c = control({ filesAccepted: false, log: line => logged.push(line) });
+            expect(c.startJob('g', '~/Games/g')).toBe(reason);
+            c.list();
+            /* the path and the parser's text go to the log, once however often it's read */
+            expect(logged).toHaveLength(1);
+            expect(logged[0]).toContain(grantsFile());
+            expect(c.acceptFiles('demo', GRANTS)).toBe(reason);
+            expect(fs.readFileSync(grantsFile(), 'utf8')).toBe(text);
+            expect(c.list()[0]?.files).toMatchObject({ accepted: false, problem: reason });
+            /* fixed, then damaged the same way again: said again */
+            fs.writeFileSync(grantsFile(), '{ "accepted": {} }');
+            c.list();
+            fs.writeFileSync(grantsFile(), text);
+            c.list();
+            expect(logged).toHaveLength(2);
+        },
+    );
+
+    it("FILES-07: a record that can't be read stops builds too", () => {
+        fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
+        fs.mkdirSync(grantsFile(), { recursive: true });
+        const c = control({ filesAccepted: false });
+        expect(c.startJob('g', '~/Games/g')).toBe(GRANTS_UNREADABLE);
+        expect(c.acceptFiles('demo', GRANTS)).toBe(GRANTS_UNREADABLE);
+    });
+
+    it('FILES-07: a yes adds to what was allowed before, never replaces it', () => {
+        fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
+        const c = control({ filesAccepted: false });
+        expect(c.acceptFiles('demo', GRANTS.slice(0, 1))).toBeNull();
+        expect(c.acceptFiles('demo', GRANTS.slice(1))).toBeNull();
+        expect(c.startJob('g', '~/Games/g')).toBeNull();
+    });
+
+    it("FILES-07: a yes that can't be saved says so in fixed words, the path to the log", () => {
+        const logged: string[] = [];
+        const c = control({ filesAccepted: false, log: line => logged.push(line) });
+        const dir = path.dirname(grantsFile());
+        fs.mkdirSync(dir, { recursive: true });
+        fs.chmodSync(dir, 0o500);
+        try {
+            expect(c.acceptFiles('demo', GRANTS)).toBe(GRANTS_UNWRITABLE);
+        } finally {
+            fs.chmodSync(dir, 0o700);
+        }
+        expect(logged.join('\n')).toContain(dir);
+        expect(c.list()[0]?.files.accepted).toBe(false);
+    });
+
+    it('FILES-08: the yes is a POST from the own page, carrying the grants shown', async () => {
+        const c = control({ filesAccepted: false });
+        const server = routeServer(c.routes());
+        await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+        const port = (server.address() as { port: number }).port;
+        const post = (body: unknown, headers: Record<string, string> = {}) =>
+            fetch(`http://127.0.0.1:${port}/api/plugins/files`, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify(body),
+            });
+        try {
+            const yes = { pluginId: 'demo', grants: GRANTS };
+            expect((await post(yes, { origin: 'http://evil.example' })).status).toBe(403);
+            expect(c.list()[0]?.files.accepted).toBe(false);
+            expect((await post({ pluginId: 'demo', grants: [{ folder: 1 }] })).status).toBe(400);
+            expect(
+                (
+                    await post({
+                        ...yes,
+                        grants: GRANTS.slice(0, 1).concat({ folder: '~/x', pattern: '*' }),
+                    })
+                ).status,
+            ).toBe(409);
+            /* a large plugin's yes is past the other routes' limit (shipofharkinian's is about
+             * 1.5 kB): it is read whole and judged, not refused as too large */
+            const padded = { ...yes, grants: [...GRANTS, ...Array(60).fill(GRANTS[0])] };
+            expect(JSON.stringify(padded).length).toBeGreaterThan(2000);
+            expect((await post(padded)).status).toBe(200);
+            expect((await post(yes)).status).toBe(200);
+            expect(c.list()[0]?.files.accepted).toBe(true);
+        } finally {
+            server.close();
+        }
+    });
+});
+
 describe('PluginControl maps status', () => {
     const outDir = () => path.join(home, 'local-assets', 'g');
     const WHOLE = { outcome: 'done', built: 1, replacedAll: true } as const;
@@ -519,7 +695,27 @@ describe('PluginControl after a reload', () => {
             const body = PluginsResponseSchema.parse(
                 await (await fetch(`http://127.0.0.1:${port}/api/plugins`)).json(),
             );
-            expect(body.hidden).toEqual([{ id: 'hid', name: 'Hidden preset', version: '1.0.0' }]);
+            /* FILES-11: Show asks about a hidden preset's files first, none accepted yet */
+            expect(body.hidden).toEqual([
+                {
+                    id: 'hid',
+                    name: 'Hidden preset',
+                    version: '1.0.0',
+                    files: expect.objectContaining({ accepted: false }),
+                },
+            ]);
+            expect(body.hidden[0]?.files.lines.map(l => l.folder)).toEqual([
+                '~/roms/missing',
+                '~/ROMs/g',
+                '~/Games/g',
+            ]);
+            expect(c.acceptFiles('hid', body.hidden[0]?.files.grants ?? [])).toBeNull();
+            const again = PluginsResponseSchema.parse(
+                await (await fetch(`http://127.0.0.1:${port}/api/plugins`)).json(),
+            );
+            expect(again.hidden[0]?.files.accepted).toBe(true);
+            /* the other plugin's yes is kept */
+            expect(c.list()[0]?.files.accepted).toBe(true);
             expect(body.plugins[0]?.installed).toBeNull();
             expect(body.installError).toBeNull();
         } finally {
@@ -534,6 +730,7 @@ describe('PluginControl jobs', () => {
         const named: unknown[] = [];
         const c = new PluginControl({
             loaded: loaded(),
+            fileGrants: grantsFor(path.join(home, '.config'), loaded()),
             downloads: noDownloads,
             settings: new PluginSettings(path.join(home, '.config')),
             coreVersion: '2.0.0',
@@ -566,6 +763,7 @@ describe('PluginControl jobs', () => {
         fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
         const c = new PluginControl({
             loaded: loaded(),
+            fileGrants: grantsFor(path.join(home, '.config'), loaded()),
             downloads: noDownloads,
             settings: new PluginSettings(path.join(home, '.config')),
             coreVersion: '2.0.0',
@@ -713,6 +911,7 @@ describe('PluginControl jobs with downloads', () => {
         const fetched: string[] = [];
         const c = new PluginControl({
             loaded: loaded([SOURCE]),
+            fileGrants: grantsFor(path.join(home, '.config'), loaded([SOURCE])),
             downloads: {
                 fileFor: d => {
                     fetched.push(d.id);

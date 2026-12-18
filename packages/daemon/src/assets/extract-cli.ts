@@ -1,8 +1,17 @@
 import { parseArgs } from 'node:util';
 import path from 'node:path';
-import { declaredFiles, declaresFile, type InputPick, type PluginManifest } from '@gameslate/sdk';
+import {
+    declaredFiles,
+    declaresFile,
+    FILE_LINES_INTRO,
+    fileLines,
+    gamesFileGrants,
+    type InputPick,
+    type PluginManifest,
+} from '@gameslate/sdk';
 import { runOutcome, type AssetJob, type JobEvent, type JobResult } from './job.js';
-import { folderInputs, InputLimitError } from '../input-folders.js';
+import type { PcGameFolders } from '../game-folders.js';
+import { folderInputs, InputLimitError, offeredInputs } from '../input-folders.js';
 import { startAssetJob } from './job-worker.js';
 
 /*
@@ -23,6 +32,14 @@ export interface ExtractRequest {
  * locations, so it takes what any of them declares (FILES-04). */
 export function gamePatterns(locations: PluginManifest['games'][number]['inputs']): string[] {
     return [...new Set(locations.flatMap(l => declaredFiles(l)))];
+}
+
+/** What the game's plugin reads, printed before a build as the cog shows it (FILES-06): the
+ * player's own command asks no yes, but says what it hands over. */
+export function readsText(locations: PluginManifest['games'][number]['inputs']): string[] {
+    const grants = gamesFileGrants([{ inputs: locations }]);
+    if (grants.length === 0) return ['The plugin lists no files it reads for this game.'];
+    return [FILE_LINES_INTRO, ...fileLines(grants).map(l => `  ${l.folder}: ${l.files}`)];
 }
 
 /* Whether a file named on the command line is one the game's patterns declare by its name,
@@ -81,6 +98,31 @@ export function parseExtractArgs(
     if (undeclared !== undefined)
         return `${undeclared}: the plugin doesn't list this file among those it reads (${patterns.join(', ')})`;
     return { inputs: files, pick: 'files', outDir };
+}
+
+/** The job's inputs: the files or folder given, else the folder the plugin offers; or why
+ * not. */
+export function extractInputs(
+    game: PluginManifest['games'][number],
+    args: readonly string[],
+    pc: PcGameFolders,
+):
+    | (Pick<AssetJob, 'inputs' | 'inputRoot' | 'checkedDirs' | 'pick'> & { outDir?: string })
+    | string {
+    const given = args.length ? parseExtractArgs(args, gamePatterns(game.inputs)) : null;
+    if (typeof given === 'string') return given;
+    if (given?.inputs.length) return given;
+    const offered = offeredInputs(game, pc);
+    if (!offered)
+        return `None of the folders the plugin offers for ${game.id} exist; give --input-dir.`;
+    if (typeof offered === 'string') return `The plugin for ${game.id} ${offered}.`;
+    return {
+        inputs: offered.inputs,
+        inputRoot: offered.dir,
+        checkedDirs: offered.checkedDirs,
+        pick: 'folder',
+        outDir: given?.outDir,
+    };
 }
 
 function describe(e: JobEvent): string | null {

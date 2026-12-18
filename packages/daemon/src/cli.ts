@@ -4,10 +4,9 @@ import path from 'node:path';
 import readline from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { isMainThread, workerData } from 'node:worker_threads';
-import { gamePatterns, parseExtractArgs, runExtractJob } from './assets/extract-cli.js';
+import { extractInputs, readsText, runExtractJob } from './assets/extract-cli.js';
 import { isAssetBuilderWorker, runAssetBuilderWorker } from './assets/builder-worker.js';
 import { isAssetJobWorker, runAssetJobWorker } from './assets/job-worker.js';
-import type { AssetJob } from './assets/job.js';
 import { downloadInputsOrReport, publicDownloadCache } from './assets/downloads.js';
 import { DirectAttach, DIRECT_POLL_MS } from './direct-attach.js';
 import { InstallRoutes } from './install/install-routes.js';
@@ -25,8 +24,8 @@ import { ImageHashes } from './image-hashes.js';
 import { localMissionLabels } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
 import { gameFolderRoots } from './game-folders.js';
-import { offeredInputs } from './input-folders.js';
 import { assetJobFor, PluginControl } from './plugin-control.js';
+import { FileGrants } from './file-grants.js';
 import { PluginSettings } from './plugin-settings.js';
 import {
     disposeReplaced,
@@ -98,8 +97,6 @@ function resolveGame(plugins: LoadedPlugins, name: string) {
     return null;
 }
 
-type ExtractGame = NonNullable<ReturnType<typeof resolveGame>>;
-
 /** The daemon's look at running games; `control` is read only once the daemon runs. */
 function newDirectAttach(
     daemon: GameSlateDaemon,
@@ -123,32 +120,6 @@ function gameTitle(plugins: LoadedPlugins['plugins'], gameId: string): string {
         if (game) return game.title;
     }
     throw new Error(`no loaded plugin lists the game ${gameId}`);
-}
-
-/* The job's inputs: the files or folder given, else the folder the plugin offers; or why not. */
-function extractInputs(
-    game: ExtractGame,
-    args: readonly string[],
-):
-    | (Pick<AssetJob, 'inputs' | 'inputRoot' | 'checkedDirs' | 'pick'> & { outDir?: string })
-    | string {
-    const given = args.length ? parseExtractArgs(args, gamePatterns(game.inputs)) : null;
-    if (typeof given === 'string') return given;
-    if (given?.inputs.length) return given;
-    const offered = offeredInputs(
-        game,
-        gameFolderRoots(os.homedir(), line => console.error(line)),
-    );
-    if (!offered)
-        return `None of the folders the plugin offers for ${game.id} exist; give --input-dir.`;
-    if (typeof offered === 'string') return `The plugin for ${game.id} ${offered}.`;
-    return {
-        inputs: offered.inputs,
-        inputRoot: offered.dir,
-        checkedDirs: offered.checkedDirs,
-        pick: 'folder',
-        outDir: given?.outDir,
-    };
 }
 
 /* Every fetch the daemon makes for plugins: https, public hosts only, redirects checked. */
@@ -176,7 +147,9 @@ async function runExtractAssets(
         console.error(`No plugin builds assets for "${args[1] ?? ''}".`);
         return 1;
     }
-    const inputs = extractInputs(game, args.slice(2));
+    for (const line of readsText(game.inputs)) console.log(line);
+    const pc = gameFolderRoots(os.homedir(), line => console.error(line));
+    const inputs = extractInputs(game, args.slice(2), pc);
     if (typeof inputs === 'string') {
         console.error(inputs);
         return 1;
@@ -212,6 +185,7 @@ function pluginControl(
     return new PluginControl({
         loaded: plugins,
         settings: new PluginSettings(paths.configDir),
+        fileGrants: new FileGrants(paths.configDir, line => console.error(line)),
         coreVersion: CORE_VERSION,
         entryFile: fileURLToPath(import.meta.url),
         localAssetsDir: paths.localAssetsDir,
@@ -249,6 +223,7 @@ async function pluginInstaller(
         },
         /* the tester's build updates only through the core's signed channel (UPDATES-17) */
         selfUpdates: TESTER.appDir === undefined,
+        fileGrants: new FileGrants(paths.configDir, line => console.error(line)),
         reload: async () => {
             const previous = control().loadedPlugins();
             const loaded = await loadPlugins(paths.pluginDirs, {

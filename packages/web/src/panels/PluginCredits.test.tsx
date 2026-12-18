@@ -15,6 +15,7 @@ const plugin = (over: Partial<PluginView> = {}): PluginView => ({
     author: null,
     credits: [],
     features: { live: { available: true, on: true }, assets: { available: false, on: false } },
+    files: { lines: [], grants: [], accepted: true, problem: null },
     games: [],
     ...over,
 });

@@ -24,6 +24,12 @@ const plugin: PluginView = {
     author: null,
     credits: [],
     features: { live: { available: true, on: true }, assets: { available: true, on: true } },
+    files: {
+        lines: [{ folder: '~/Steam/rerelease', files: 'every .wad file' }],
+        grants: [{ folder: '~/Steam/rerelease', pattern: '*.wad' }],
+        accepted: true,
+        problem: null,
+    },
     games: [
         {
             id: 'doom',
@@ -71,6 +77,7 @@ function api(over: Partial<PluginsApi> = {}): PluginsApi {
         remove: vi.fn(async () => {}),
         setHidden: vi.fn(async () => {}),
         setAutoUpdate: vi.fn(async () => {}),
+        acceptFiles: vi.fn(async () => {}),
         ...over,
     };
 }
@@ -576,10 +583,8 @@ const preview: PluginPreview = {
     name: 'Nintendo 64',
     version: '1.0.0',
     games: [{ id: 'mk64', title: 'Mario Kart 64' }],
-    permissions: [
-        { key: 'memory:mk64', label: "Read Mario Kart 64's memory while it runs" },
-        { key: 'files:~/Games/N64', label: 'Read your game files in ~/Games/N64 to build maps' },
-    ],
+    permissions: [{ key: 'memory:mk64', label: "Read Mario Kart 64's memory while it runs" }],
+    files: [{ folder: '~/Games/N64', files: 'every .z64 file' }],
     sha256: 'a'.repeat(64),
     checksum: 'manifest',
     replaces: null,
@@ -615,7 +620,9 @@ describe('PluginsSection: plugins added by URL', () => {
         expect(r.text()).toContain('Nintendo 64');
         expect(r.text()).toContain('Games: Mario Kart 64');
         expect(r.text()).toContain("Read Mario Kart 64's memory while it runs");
-        const listed = [...r.container.querySelectorAll('.plugin-permissions li')];
+        const listed = [
+            ...r.container.querySelectorAll('.plugin-preview > .plugin-permissions li'),
+        ];
         expect(listed.map(li => li.textContent)).toEqual(preview.permissions.map(p => p.label));
         expect(r.text()).toContain('Updates come from this address.');
         await clickAsync(r.button('Install'));
@@ -751,7 +758,14 @@ describe('PluginsSection: plugins added by URL', () => {
     });
 
     it('hides a preset (no remove) and shows a hidden one again', () => {
-        const hidden = [{ id: 'n64', name: 'Nintendo 64', version: '0.43.0' }];
+        const hidden = [
+            {
+                id: 'n64',
+                name: 'Nintendo 64',
+                version: '0.43.0',
+                files: { lines: [], grants: [], accepted: true, problem: null },
+            },
+        ];
         const a = api({ data: data([plugin], { hidden }) });
         const r = render(<PluginsSection mayChange api={a} />);
         expect(r.button('Remove')).toBeUndefined();
@@ -759,6 +773,35 @@ describe('PluginsSection: plugins added by URL', () => {
         expect(a.setHidden).toHaveBeenCalledWith('idtech1', true);
         expect(r.text()).toContain('Hidden: Nintendo 64 0.43.0');
         r.click(r.button('Show'));
+        expect(a.setHidden).toHaveBeenCalledWith('n64', false);
+    });
+
+    it("FILES-11: Show asks about a hidden plugin's files first; Cancel leaves it hidden", async () => {
+        const grants = [{ folder: '~/ROMs/n64', pattern: '*.z64' }];
+        const hidden = [
+            {
+                id: 'n64',
+                name: 'Nintendo 64',
+                version: '0.43.0',
+                files: {
+                    lines: [{ folder: '~/ROMs/n64', files: 'every .z64 file' }],
+                    grants,
+                    accepted: false,
+                    problem: null,
+                },
+            },
+        ];
+        const a = api({ data: data([plugin], { hidden }) });
+        const r = render(<PluginsSection api={a} mayChange />);
+        r.click(r.button('Show'));
+        expect(a.setHidden).not.toHaveBeenCalled();
+        expect(r.text()).toContain('~/ROMs/n64: every .z64 file');
+        r.click(r.button('Cancel'));
+        expect(a.acceptFiles).not.toHaveBeenCalled();
+        expect(a.setHidden).not.toHaveBeenCalled();
+        r.click(r.button('Show'));
+        await clickAsync(r.button('Allow'));
+        expect(a.acceptFiles).toHaveBeenCalledWith('n64', grants);
         expect(a.setHidden).toHaveBeenCalledWith('n64', false);
     });
 
@@ -823,5 +866,111 @@ describe('jobSummary', () => {
         expect(jobSummary(job({ state: 'cancelled', built: 0, upToDate: 3, failed: 0 }))).toBe(
             'Cancelled: 0 built, 3 up to date, 0 failed',
         );
+    });
+});
+
+describe('PluginsSection: the files a plugin reads', () => {
+    const files = {
+        lines: [{ folder: '~/Steam/rerelease', files: 'every .wad file' }],
+        grants: [{ folder: '~/Steam/rerelease', pattern: '*.wad' }],
+        accepted: false,
+        problem: null,
+    };
+    const unaccepted: PluginView = { ...plugin, files };
+
+    it('FILES-06, FILES-11: the card lists the lines under its map switch, the folder apart', () => {
+        const r = render(<PluginsSection api={api()} mayChange />);
+        expect(r.text()).toContain('Read, to build maps, from the folder you pick:');
+        const folder = r.container.querySelector('.plugin-files-folder');
+        expect(folder?.textContent).toBe('~/Steam/rerelease');
+        expect(folder?.parentElement?.textContent).toBe('~/Steam/rerelease: every .wad file');
+    });
+
+    it('FILES-09: the build button reads Review files; Allow sends the grants shown, then builds', async () => {
+        const a = api({ data: data([unaccepted]) });
+        const r = render(<PluginsSection api={a} mayChange />);
+        expect(r.button('Build maps')).toBeUndefined();
+        r.click(r.button('Review files'));
+        expect(a.startJob).not.toHaveBeenCalled();
+        expect(r.text()).toContain('~/Steam/rerelease: every .wad file');
+        await clickAsync(r.button('Allow and build'));
+        expect(a.acceptFiles).toHaveBeenCalledWith('idtech1', files.grants);
+        expect(a.startJob).toHaveBeenCalledWith('doom', '~/Steam/rerelease');
+    });
+
+    it('FILES-11: a page that may not change plugins shows the lines and asks nothing', () => {
+        const a = api({ data: data([unaccepted]) });
+        const r = render(<PluginsSection api={a} mayChange={false} />);
+        expect(r.text()).toContain('~/Steam/rerelease: every .wad file');
+        expect(r.button('Review files')).toBeUndefined();
+        expect(r.button('Allow')).toBeUndefined();
+    });
+
+    it('FILES-09: Cancel sends nothing and builds nothing', () => {
+        const a = api({ data: data([unaccepted]) });
+        const r = render(<PluginsSection api={a} mayChange />);
+        r.click(r.button('Review files'));
+        r.click(r.button('Cancel'));
+        expect(a.acceptFiles).not.toHaveBeenCalled();
+        expect(a.startJob).not.toHaveBeenCalled();
+        expect(r.button('Allow and build')).toBeUndefined();
+    });
+
+    it('FILES-08: a refused yes is said at the ask, and nothing builds', async () => {
+        const a = api({
+            data: data([unaccepted]),
+            acceptFiles: vi.fn(() =>
+                Promise.reject(new Error('This plugin changed: look at its files again')),
+            ),
+        });
+        const r = render(<PluginsSection api={a} mayChange />);
+        r.click(r.button('Review files'));
+        await clickAsync(r.button('Allow and build'));
+        expect(r.text()).toContain('This plugin changed: look at its files again');
+        expect(a.startJob).not.toHaveBeenCalled();
+    });
+
+    it('FILES-11: turning map building on asks first; off never asks', async () => {
+        const off: PluginView = {
+            ...unaccepted,
+            features: { ...plugin.features, assets: { available: true, on: false } },
+        };
+        const a = api({ data: data([off]) });
+        const r = render(<PluginsSection api={a} mayChange />);
+        r.click(r.button(/Build maps from your game files/));
+        expect(a.setFeature).not.toHaveBeenCalled();
+        await clickAsync(r.button('Allow'));
+        expect(a.acceptFiles).toHaveBeenCalledWith('idtech1', files.grants);
+        expect(a.setFeature).toHaveBeenCalledWith('idtech1', 'assets', true);
+
+        const on = api({ data: data([unaccepted]) });
+        const r2 = render(<PluginsSection api={on} mayChange />);
+        r2.click(r2.button(/Build maps from your game files/));
+        expect(on.setFeature).toHaveBeenCalledWith('idtech1', 'assets', false);
+        expect(on.acceptFiles).not.toHaveBeenCalled();
+    });
+
+    it("FILES-07: a record that can't be read is said, on the card and in place of the yes", () => {
+        const damaged: PluginView = {
+            ...plugin,
+            files: {
+                ...files,
+                problem: "Can't read the files you allowed plugins to read: damaged",
+            },
+        };
+        const a = api({ data: data([damaged]) });
+        const r = render(<PluginsSection api={a} mayChange />);
+        expect(r.text()).toContain("Can't read the files you allowed plugins to read: damaged");
+        r.click(r.button('Review files'));
+        expect(r.button('Allow and build')).toBeUndefined();
+        expect(a.acceptFiles).not.toHaveBeenCalled();
+    });
+
+    it('FILES-10: the install preview lists the files with what the plugin may do', async () => {
+        const a = api({ preview: vi.fn(() => Promise.resolve(preview)) });
+        const r = render(<PluginsSection api={a} mayChange />);
+        type(r.container.querySelector('input[type="url"]'), 'https://example.com/m.json');
+        await clickAsync(r.button('Look up'));
+        expect(r.text()).toContain('~/Games/N64: every .z64 file');
     });
 });

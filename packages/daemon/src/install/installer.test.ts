@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { FileGrants, GRANTS_DAMAGED } from '../file-grants.js';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -58,6 +59,7 @@ function setup(
         ];
     };
     reloadNow();
+    const grants = new FileGrants(path.join(root, 'config'), () => {});
     const make = () =>
         new PluginInstaller({
             root,
@@ -68,6 +70,7 @@ function setup(
             isRunning: games => games.some(g => world.running.includes(g)),
             reload: () => Promise.resolve(reloadNow()),
             selfUpdates: opts.selfUpdates ?? true,
+            fileGrants: grants,
         });
     const latest = (o: ReleaseOptions = {}) => {
         const release = makeRelease(o);
@@ -130,8 +133,9 @@ describe('PluginInstaller: adding a plugin by URL', () => {
         });
         expect(preview.permissions.map(p => p.key)).toEqual([
             'memory:demo-game:aaaa#game.exe@program',
-            'files:~/Games/Demo',
         ]);
+        /* the files it reads are shown apart, in GameSlate's words (FILES-06, 10) */
+        expect(preview.files).toEqual([{ folder: '~/Games/Demo', files: 'every file' }]);
         expect(fs.existsSync(path.join(root, 'plugins'))).toBe(false);
         expect(s.net.requests).toEqual([LATEST]);
     });
@@ -384,6 +388,124 @@ describe('PluginInstaller: updates', () => {
         expect(update?.automatic).toBe(false);
         await installer.update('demo', update?.sha256 ?? '');
         expect(versionOn()).toBe('1.1.0');
+    });
+
+    it('FILES-07, FILES-10: installing accepts the files shown; an update adding a folder waits for a yes to it alone', async () => {
+        const s = setup();
+        const installer = await installLatest(s, { folders: ['~/Games/Demo'] });
+        const grants = new FileGrants(path.join(root, 'config'), () => {});
+        const installedNow = s.installed()[0]?.manifest;
+        if (!installedNow) throw new Error('not installed');
+        expect(grants.getUnaccepted(installedNow)).toEqual([]);
+        s.latest({ version: '1.1.0', folders: ['~/Games/Demo', '~/Games/More'] });
+        await installer.checkForUpdates();
+        await installer.applyWaitingUpdates();
+        expect(versionOn()).toBe('1.0.0');
+        const update = installer.info('demo', path.join(root, 'plugins/demo'))?.update;
+        expect(update?.wants.map(p => p.label)).toEqual([
+            'Read every file in ~/Games/More to build maps',
+        ]);
+        expect(update?.automatic).toBe(false);
+        await installer.update('demo', update?.sha256 ?? '');
+        expect(versionOn()).toBe('1.1.0');
+        const updated = s.installed()[0]?.manifest;
+        if (!updated) throw new Error('not installed');
+        expect(grants.getUnaccepted(updated)).toEqual([]);
+    });
+
+    it('FILES-08, FILES-13: an update found before its file lines were listed shows them before a yes', async () => {
+        const s = setup();
+        const installer = await installLatest(s, { folders: ['~/Games/Demo'] });
+        await installer.setAutoUpdate('demo', false);
+        s.latest({ version: '1.1.0', folders: ['~/Games/Demo'] });
+        await installer.checkForUpdates();
+        const seen = installer.info('demo', path.join(root, 'plugins/demo'))?.update;
+        expect(seen?.wants).toEqual([]);
+        /* the record lost (or never written by an older core) after the player looked */
+        fs.rmSync(path.join(root, 'config', 'plugin-files.json'));
+        await expect(installer.update('demo', seen?.sha256 ?? '')).rejects.toThrow(
+            /changed since you looked/,
+        );
+        expect(versionOn()).toBe('1.0.0');
+        expect(fs.existsSync(path.join(root, 'config', 'plugin-files.json'))).toBe(false);
+        expect(
+            installer
+                .info('demo', path.join(root, 'plugins/demo'))
+                ?.update?.wants.map(w => w.label),
+        ).toEqual(['Read every file in ~/Games/Demo to build maps']);
+    });
+
+    it('FILES-10: an update installing itself accepts nothing', async () => {
+        const s = setup();
+        const installer = await installLatest(s, { folders: ['~/Games/Demo'] });
+        await installer.setAutoUpdate('demo', false);
+        s.latest({ version: '1.1.0', folders: ['~/Games/Demo'] });
+        await installer.checkForUpdates();
+        /* a record it can't read: the update asked nothing new when found, so it installs
+         * itself, and writes nothing to the record */
+        const record = path.join(root, 'config', 'plugin-files.json');
+        fs.writeFileSync(record, '{');
+        await installer.setAutoUpdate('demo', true);
+        await installer.applyWaitingUpdates();
+        expect(versionOn()).toBe('1.1.0');
+        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.checkError).toBeNull();
+        expect(fs.readFileSync(record, 'utf8')).toBe('{');
+    });
+
+    it('FILES-10: a file line allowed elsewhere after the check no longer holds the update', async () => {
+        const s = setup();
+        const installer = await installLatest(s, { folders: ['~/Games/Demo'] });
+        await installer.setAutoUpdate('demo', false);
+        s.latest({ version: '1.1.0', folders: ['~/Games/Demo', '~/Games/More'] });
+        await installer.checkForUpdates();
+        const info = () => installer.info('demo', path.join(root, 'plugins/demo'))?.update;
+        expect(info()?.wants).toHaveLength(1);
+        const grants = new FileGrants(path.join(root, 'config'), () => {});
+        const pending = makeRelease({
+            version: '1.1.0',
+            folders: ['~/Games/Demo', '~/Games/More'],
+        });
+        grants.acceptAll(pending.manifest);
+        expect(info()?.wants).toEqual([]);
+    });
+
+    it('FILES-07: a damaged record of allowed files fails the check and refuses an install before it changes anything', async () => {
+        const s = setup();
+        const installer = await installLatest(s, { folders: ['~/Games/Demo'] });
+        const record = path.join(root, 'config', 'plugin-files.json');
+        fs.writeFileSync(record, '{');
+        s.latest({ version: '1.1.0', folders: ['~/Games/Demo'] });
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.0.0');
+        expect(installer.info('demo', path.join(root, 'plugins/demo'))?.checkError).toBe(
+            GRANTS_DAMAGED,
+        );
+        const preview = await installer.preview(LATEST);
+        await expect(installer.install(LATEST, preview.sha256)).rejects.toThrow(GRANTS_DAMAGED);
+        expect(versionOn()).toBe('1.0.0');
+        expect(fs.readFileSync(record, 'utf8')).toBe('{');
+    });
+
+    it('FILES-10: a folder dropped asks nothing: the update installs itself', async () => {
+        const s = setup();
+        const installer = await installLatest(s, { folders: ['~/Games/Demo', '~/Games/More'] });
+        s.latest({ version: '1.1.0', folders: ['~/Games/Demo'] });
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.1.0');
+    });
+
+    it('FILES-13: a plugin installed before the files were recorded lists them at its next update', async () => {
+        const s = setup();
+        const installer = await installLatest(s, { folders: ['~/Games/Demo'] });
+        fs.rmSync(path.join(root, 'config', 'plugin-files.json'));
+        s.latest({ version: '1.1.0', folders: ['~/Games/Demo'] });
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.0.0');
+        expect(
+            installer
+                .info('demo', path.join(root, 'plugins/demo'))
+                ?.update?.wants.map(p => p.label),
+        ).toEqual(['Read every file in ~/Games/Demo to build maps']);
     });
 
     /* "Closing the sandbox" item 4: matching another process is a new permission */

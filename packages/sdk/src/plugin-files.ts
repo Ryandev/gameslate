@@ -12,6 +12,12 @@ export const MAX_FILE_PATTERNS = 20;
 /** The longest file name part of a pattern, and the most `*` in it (FILES-02). */
 export const MAX_FILE_PATTERN_NAME = 64;
 export const MAX_PATTERN_STARS = 3;
+/** The longest pattern: a subfolder and a file name, each at most MAX_FILE_PATTERN_NAME. */
+export const MAX_PATTERN_CHARS = 2 * MAX_FILE_PATTERN_NAME + 1;
+/** The longest folder a manifest names (`~/…`), and the most folder-and-pattern pairs a whole
+ * manifest makes: what the player's yes carries back and the record keeps (FILES-07, 08). */
+export const MAX_FOLDER_CHARS = 200;
+export const MAX_FILE_GRANTS = 500;
 
 /* a subfolder as `subfolders` takes it: a plain name not starting with `.` */
 const FOLDER_PART = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
@@ -27,14 +33,23 @@ function windowsNameProblem(part: string): string | null {
     return null;
 }
 
+/* why a pattern's subfolder isn't one plain, short name, or null */
+function folderPartProblem(folder: string): string | null {
+    if (!FOLDER_PART.test(folder))
+        return 'its folder is not a plain name (letters, digits, "_", "." and "-", not starting with ".")';
+    if (folder.length > MAX_FILE_PATTERN_NAME)
+        return `its folder is longer than ${MAX_FILE_PATTERN_NAME} characters`;
+    return null;
+}
+
 /** Why `pattern` isn't one a manifest may declare (FILES-02), or null. */
 export function filePatternProblem(pattern: string): string | null {
     const parts = pattern.split('/');
     if (parts.length > 2) return 'reaches more than one folder down';
     const [folder, name] = parts.length === 2 ? parts : [undefined, parts[0]];
     if (name === undefined || name === '') return 'names no file';
-    if (folder !== undefined && !FOLDER_PART.test(folder))
-        return 'its folder is not a plain name (letters, digits, "_", "." and "-", not starting with ".")';
+    const folderProblem = folder === undefined ? null : folderPartProblem(folder);
+    if (folderProblem) return folderProblem;
     if (!NAME_PART.test(name))
         return 'its file name holds something other than letters, digits, "_", ".", "-" and "*", or starts with "."';
     if (name.length > MAX_FILE_PATTERN_NAME)

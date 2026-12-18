@@ -4077,6 +4077,11 @@ select {
     margin: 0;
     padding-left: 18px;
 }
+/* a folder a plugin reads (FILES-06): apart from the words, in the path style */
+.plugin-files-folder {
+    font-family: var(--font-mono);
+    overflow-wrap: anywhere;
+}
 
 /* Health and magic meters (counters with a vital role, any game), heading the Items page in its
  * column: a card like the counters under it */

@@ -168,6 +168,13 @@ Each manifest game has:
   name, never `*.json` or `*`. A manifest using `files` declares `minSdk: "0.15.0"`; wait to
   switch until a GameSlate with sdk 0.15.0 has shipped to the players.
 
+  What the player allowed is kept as folder-and-pattern pairs, compared word for word
+  (FILES-10). A release that adds a folder or a pattern, or rewrites one (`*.json` to
+  `shipofharkinian.json`, `mods/*.otr` to `mods/*.o2r`), holds every player's automatic update
+  until they allow it, and its next build asks again. Moving to `files` keeps the pairs a
+  location already makes when it writes the same patterns: `extensions: ['.z64']` is `*.z64`,
+  `subfolders: ['mods']` with it adds `mods/*.z64`, and none at all is `*`.
+
   `extensions` is what your extractor reads, not what launches the game: the core identifies a
   running PS1 game from the disc image on the emulator's command line (`.cue`, `.m3u`, `.bin`,
   `.img`, `.iso`), a separate list.

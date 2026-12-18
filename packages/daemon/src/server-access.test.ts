@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { FileGrants } from './file-grants.js';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -147,6 +148,7 @@ function startDaemon() {
                 sandboxes: new Map(),
             },
             settings: new PluginSettings(tmp),
+            fileGrants: new FileGrants(tmp, () => {}),
             coreVersion: '2.0.0',
             entryFile: '/not-run-by-these-tests',
             localAssetsDir: path.join(tmp, 'local-assets'),

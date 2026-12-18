@@ -12,6 +12,7 @@ const preview = {
     version: '1.0.0',
     games: [],
     permissions: [],
+    files: [],
     sha256: 'a'.repeat(64),
     checksum: 'manifest',
     replaces: null,
@@ -119,6 +120,28 @@ describe('usePlugins', () => {
         });
         await act(async () => {
             await expect(api().preview('http://x')).rejects.toThrow('only https URLs are fetched');
+        });
+    });
+
+    it("FILES-08: sends the grants shown, and throws the daemon's reason", async () => {
+        const grants = [{ folder: '~/Games/x', pattern: '*.wad' }];
+        const calls = stubFetch({ '/api/plugins': { status: 200, body: empty } });
+        const { api } = await mount(true);
+        await act(async () => {
+            await api().acceptFiles('p', grants);
+        });
+        expect(calls.filter(c => c.url === '/api/plugins/files').map(c => c.body)).toEqual([
+            { pluginId: 'p', grants },
+        ]);
+        stubFetch({
+            '/api/plugins': { status: 200, body: empty },
+            '/api/plugins/files': {
+                status: 409,
+                body: { error: 'This plugin changed: look at its files again' },
+            },
+        });
+        await act(async () => {
+            await expect(api().acceptFiles('p', grants)).rejects.toThrow('This plugin changed');
         });
     });
 

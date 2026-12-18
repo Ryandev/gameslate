@@ -106,7 +106,12 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   plugin to `files` until a GameSlate with 0.15.0 has reached the players: an older core's
   strict schema refuses the key, so its update screen can only say it can't read the manifest
   (`docs/specs/plugin-files.md`). A manifest's folder holding a control, format or line-break
-  character is refused (FILES-05).
+  character is refused (FILES-05), as are a folder over 200 characters, a subfolder over 64 and
+  a manifest pairing more than 500 folders and patterns. What a plugin reads is now listed apart
+  from its permissions: `pluginPermissions` no longer names folders (`files:<folder>`), and
+  `pluginFileGrants`, `fileLines` and `unacceptedGrants` give the folder-and-pattern pairs, the
+  player's lines and what a new version adds (FILES-06..10); `PluginView`, a hidden plugin and
+  `PluginPreview` carry `files`. A plugin's first map build on this core asks the player once.
 - **0.14.0**: a manifest may carry `minSdk`, the oldest core sdk a plugin needs, and a core
   refuses a plugin whose `minSdk` is newer than its own sdk, at install and at every load, with
   the reason in the cog (`minSdkProblem`, `SDK_VERSION`; SETTINGS-65..68). Set it only when the

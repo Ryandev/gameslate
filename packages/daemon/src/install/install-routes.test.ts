@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { FileGrants } from '../file-grants.js';
 import type http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -45,6 +46,7 @@ async function start(opts: { clock?: 'default' } = {}) {
         isRunning: () => false,
         reload: async () => {},
         selfUpdates: true,
+        fileGrants: new FileGrants(path.join(root, 'config'), () => {}),
     });
     const clock = { now: 0 };
     const handler =

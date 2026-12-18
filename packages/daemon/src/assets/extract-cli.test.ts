@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { exitCodeOf, gamePatterns, parseExtractArgs } from './extract-cli.js';
+import { exitCodeOf, readsText, gamePatterns, parseExtractArgs } from './extract-cli.js';
 import { MAX_INPUT_FILE_BYTES } from '../input-folders.js';
 
 describe('parseExtractArgs', () => {
@@ -113,6 +113,22 @@ describe('parseExtractArgs', () => {
             outDir: '/tmp/out',
         });
         expect(parseExtractArgs([], ['*'])).toMatch(/usage/);
+    });
+});
+
+describe('readsText', () => {
+    it('FILES-06: prints the lines the cog shows, every folder with what it reads there', () => {
+        expect(
+            readsText([
+                { label: 'Port', folders: ['~/Games/soh'], files: ['soh.json', 'mods/*.o2r'] },
+                { label: 'All', folders: ['~/Games/all'] },
+            ]),
+        ).toEqual([
+            'Read, to build maps, from the folder you pick:',
+            '  ~/Games/all: every file',
+            '  ~/Games/soh: soh.json; in its mods folder: every .o2r file',
+        ]);
+        expect(readsText([])).toEqual(['The plugin lists no files it reads for this game.']);
     });
 });
 

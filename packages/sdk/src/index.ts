@@ -30,6 +30,7 @@ export * from './host-names.js';
 export * from './game-folders.js';
 export * from './plugin-permissions.js';
 export * from './plugin-files.js';
+export * from './plugin-file-grants.js';
 export * from './sandbox-protocol.js';
 export * from './assets.js';
 export * from './asset-refs.js';

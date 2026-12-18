@@ -26,9 +26,11 @@ describe('pluginPermissions', () => {
         expect(pluginPermissions(manifest()).map(p => p.key)).toEqual(['memory:a:abc#a.elf']);
     });
 
-    it('names the offered folders only when the plugin has asset code', () => {
+    /* decided 2026-12-17 (#38): the files a plugin reads are the player's own record, one
+     * line per folder and grant, not a folder-wide permission kept with an install */
+    it('FILES-07: names no folder: the files it reads are listed apart', () => {
         const keys = pluginPermissions(manifest({ assets: { file: 'assets.js', sha256: sha } }));
-        expect(keys.map(p => p.key)).toEqual(['memory:a:abc#a.elf', 'files:~/Games/A']);
+        expect(keys.map(p => p.key)).toEqual(['memory:a:abc#a.elf']);
     });
 
     it('names each download by its host and path, once', () => {

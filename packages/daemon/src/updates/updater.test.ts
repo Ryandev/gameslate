@@ -598,6 +598,38 @@ describe('Updater: permissions', () => {
         });
     });
 
+    it('FILES-10: a built-in plugin pairing a new folder and pattern lists only that line', async () => {
+        const s = setup();
+        const reading = (version: string, files: string[]) => ({
+            ...presetManifest('demo', version),
+            minSdk: '0.15.0',
+            assets: { file: 'assets.js', sha256: 'b'.repeat(64) },
+            games: [
+                {
+                    ...presetManifest('demo', version).games[0],
+                    inputs: [{ label: 'Game', folders: ['~/Games/Demo'], files }],
+                },
+            ],
+        });
+        fs.writeFileSync(
+            path.join(appDir, 'app', 'plugins', 'demo', 'manifest.json'),
+            JSON.stringify(reading('1.0.0', ['*.wad', 'old.cfg'])),
+        );
+        s.publish(testerRelease('2.4.0', { plugins: [reading('1.0.1', ['*.wad', 'mods/*.pk3'])] }));
+        const updater = s.make();
+        updater.setOn(true);
+        await updater.checkNow();
+        expect(updater.view().status).toMatchObject({
+            kind: 'needs-yes',
+            plugins: [
+                {
+                    id: 'demo',
+                    wants: ['Read every .pk3 file in ~/Games/Demo/mods to build maps'],
+                },
+            ],
+        });
+    });
+
     it('UPDATES-14: the same permissions in a new plugin version install without asking', async () => {
         const s = setup();
         s.publish(testerRelease('2.4.0', { plugins: [presetManifest('demo', '1.0.1')] }));

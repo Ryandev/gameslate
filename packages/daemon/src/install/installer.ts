@@ -3,12 +3,18 @@ import createDebug from 'debug';
 import {
     addedPermissions,
     compareVersions,
+    fileGrantPermissions,
+    fileLines,
+    pluginFileGrants,
     pluginPermissions,
     type InstalledInfo,
+    FILE_GRANT_KEY_PREFIX,
     type PluginManifest,
+    type PluginPermission,
     type PluginPreview,
 } from '@gameslate/sdk';
 import { PERMISSION_CONTEXT } from '../build-pins.js';
+import type { FileGrants } from '../file-grants.js';
 import { claimProblem } from '../plugin-loader.js';
 import {
     downloadBundle,
@@ -69,7 +75,14 @@ export interface InstallerOptions {
     /** false in the tester's build: no update installs itself, only the player's Update tap
      * installs one (docs/specs/updates.md, UPDATES-17) */
     selfUpdates: boolean;
+    /** the files the player let each plugin read: an update asks for those it adds, and an
+     * install or update the player confirmed accepts its own (FILES-07, 10) */
+    fileGrants: Pick<FileGrants, 'findUnaccepted' | 'getUnaccepted' | 'acceptAll' | 'problem'>;
 }
+
+/** `confirmed`: the player's tap on a zip whose files they were shown; `by-itself`: an
+ * automatic update, which installs only when it asks for nothing new. */
+type HowInstalled = 'confirmed' | 'by-itself';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -116,7 +129,7 @@ export class PluginInstaller {
                 ? {
                       version: pending.manifest.version,
                       sha256: pending.bundle.sha256,
-                      wants: pending.wants,
+                      wants: this.wantsNow(pending),
                       automatic,
                       waitingForGame: automatic && this.opts.isRunning(this.gamesOf(id, entry)),
                   }
@@ -146,6 +159,7 @@ export class PluginInstaller {
                 version: manifest.version,
                 games: manifest.games.map(g => ({ id: g.id, title: g.title })),
                 permissions: pluginPermissions(manifest, PERMISSION_CONTEXT),
+                files: fileLines(pluginFileGrants(manifest)),
                 sha256: fetched.kind === 'manifest' ? fetched.bundle.sha256 : fetched.sha256,
                 checksum: fetched.kind === 'manifest' ? 'manifest' : fetched.checksum,
                 replaces: here
@@ -170,11 +184,12 @@ export class PluginInstaller {
                     ? await downloadBundle(this.opts.fetch, fetched.bundle)
                     : fetched.zip;
             const previous = this.find(fetched.manifest.id);
-            await this.activate(zip, fetched.kind === 'manifest' ? fetched.manifest : null, {
-                url: fetched.url,
-                kind: fetched.kind,
-                autoUpdate: previous?.autoUpdate ?? true,
-            });
+            await this.activate(
+                zip,
+                fetched.kind === 'manifest' ? fetched.manifest : null,
+                { url: fetched.url, kind: fetched.kind, autoUpdate: previous?.autoUpdate ?? true },
+                'confirmed',
+            );
         });
     }
 
@@ -184,7 +199,7 @@ export class PluginInstaller {
         return this.serial(async () => {
             if (this.entry(id).pending?.bundle.sha256 !== sha256)
                 throw new Error(`${id}'s update changed since you looked at it: look again`);
-            await this.applyPending(id);
+            await this.applyPending(id, 'confirmed');
         });
     }
 
@@ -259,7 +274,7 @@ export class PluginInstaller {
             if (!entry.pending || !this.installsItself(entry)) continue;
             if (this.opts.isRunning(this.gamesOf(id, entry))) continue;
             const failedSha256 = entry.pending.bundle.sha256;
-            await this.applyPending(id).catch((e: unknown) => {
+            await this.applyPending(id, 'by-itself').catch((e: unknown) => {
                 /* shown in the cog; not retried by itself until another version is published */
                 this.save(id, {
                     ...this.entry(id),
@@ -270,13 +285,26 @@ export class PluginInstaller {
         }
     }
 
+    /* what a pending update asks for now: a file line the player has since allowed elsewhere
+     * (Review files, the map switch) no longer holds it; while the record can't be read, all
+     * it asked for when found */
+    private wantsNow(pending: NonNullable<InstalledPlugin['pending']>): PluginPermission[] {
+        const found = this.opts.fileGrants.findUnaccepted(pending.manifest);
+        if (found.kind === 'problem') return pending.wants;
+        const still = new Set(fileGrantPermissions(found.grants).map(w => w.key));
+
+        return pending.wants.filter(
+            w => !w.key.startsWith(FILE_GRANT_KEY_PREFIX) || still.has(w.key),
+        );
+    }
+
     private installsItself(entry: InstalledPlugin): boolean {
         const pending = entry.pending;
         return (
             this.opts.selfUpdates &&
             entry.autoUpdate &&
             pending !== null &&
-            pending.wants.length === 0 &&
+            this.wantsNow(pending).length === 0 &&
             pending.manifest.version !== entry.skipVersion &&
             pending.bundle.sha256 !== entry.failedSha256
         );
@@ -289,10 +317,13 @@ export class PluginInstaller {
             const { manifest } = fetched;
             if (manifest.id !== id) throw new Error(`${entry.url} now serves ${manifest.id}`);
             const newer = compareVersions(manifest.version, entry.version) > 0;
-            const wants = addedPermissions(
-                entry.permissions,
-                pluginPermissions(manifest, PERMISSION_CONTEXT),
-            );
+            const wants = [
+                ...addedPermissions(
+                    entry.permissions,
+                    pluginPermissions(manifest, PERMISSION_CONTEXT),
+                ),
+                ...fileGrantPermissions(this.opts.fileGrants.getUnaccepted(manifest)),
+            ];
             const failed = entry.failedSha256 === fetched.bundle.sha256;
             this.save(id, {
                 ...entry,
@@ -305,12 +336,30 @@ export class PluginInstaller {
         }
     }
 
-    private async applyPending(id: string): Promise<void> {
+    private async applyPending(id: string, how: HowInstalled): Promise<void> {
         const entry = this.entry(id);
         const pending = entry.pending;
         if (!pending) throw new Error(`${id} has no update waiting`);
+        /* the yes covers only the file lines shown: a pending found before they were listed (an
+         * older core's), or a record changed since, shows them again first (FILES-08, 13) */
+        const shown = new Set(pending.wants.map(w => w.key));
+        /* one installing itself records nothing, so it needs no lines shown */
+        const unshown =
+            how === 'confirmed'
+                ? fileGrantPermissions(this.opts.fileGrants.getUnaccepted(pending.manifest))
+                : [];
+        if (unshown.some(w => !shown.has(w.key))) {
+            this.save(id, {
+                ...entry,
+                pending: {
+                    ...pending,
+                    wants: [...pending.wants, ...unshown.filter(w => !shown.has(w.key))],
+                },
+            });
+            throw new Error(`${id}'s update changed since you looked at it: look again`);
+        }
         const zip = await downloadBundle(this.opts.fetch, pending.bundle);
-        await this.activate(zip, pending.manifest, entry);
+        await this.activate(zip, pending.manifest, entry, how);
     }
 
     /** Checks a zip and makes it the version in use, keeping the one it replaces; undone when
@@ -319,7 +368,11 @@ export class PluginInstaller {
         zip: Buffer,
         published: PluginManifest | null,
         source: Pick<InstalledPlugin, 'url' | 'kind' | 'autoUpdate'>,
+        how: HowInstalled,
     ): Promise<void> {
+        /* a yes the record can't take is refused before anything changes (FILES-07) */
+        const recordProblem = how === 'confirmed' ? this.opts.fileGrants.problem() : null;
+        if (recordProblem) throw new Error(recordProblem);
         const files = readZip(zip);
         const manifest = zipManifest(files);
         const mismatch = published ? zipMismatch(published, manifest) : null;
@@ -356,7 +409,10 @@ export class PluginInstaller {
         });
         await this.opts.reload();
         if (this.loadedHere(manifest)) {
+            /* the player confirmed this zip, its file lines shown (FILES-10); one installing itself
+             * asked for nothing new */
             log('installed %s %s from %s', manifest.id, manifest.version, source.url);
+            if (how === 'confirmed') this.recordYes(manifest);
             return;
         }
         undoSwapIn(this.opts.root, manifest.id, kept);
@@ -365,6 +421,19 @@ export class PluginInstaller {
         throw new Error(
             `${manifest.id} ${manifest.version} didn't load (the daemon's log says why)`,
         );
+    }
+
+    /* the yes to an installed version's files; one that can't be saved (checked before the
+     * swap, so a disk that filled since) leaves the version in use and says so, its builds held
+     * until a Review (FILES-09) */
+    private recordYes(manifest: PluginManifest): void {
+        try {
+            this.opts.fileGrants.acceptAll(manifest);
+        } catch (e) {
+            throw new Error(
+                `${manifest.id} ${manifest.version} is installed, but the files it reads weren't saved as allowed: ${errorText(e)}`,
+            );
+        }
     }
 
     /** Whether this version of the plugin is loaded from the install folder. */

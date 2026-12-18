@@ -198,6 +198,7 @@ describe("the web's plugin view", () => {
             live: { available: false, on: false },
             assets: { available: false, on: false },
         },
+        files: { lines: [], grants: [], accepted: true, problem: null },
         games: [],
         ...extra,
     });

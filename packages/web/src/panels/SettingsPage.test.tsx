@@ -22,6 +22,7 @@ const plugins: PluginsApi = {
     remove: vi.fn(async () => {}),
     setHidden: vi.fn(async () => {}),
     setAutoUpdate: vi.fn(async () => {}),
+    acceptFiles: vi.fn(async () => {}),
 };
 
 /* the PC's own page with nothing paired */

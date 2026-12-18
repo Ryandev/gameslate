@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
     PluginPreviewSchema,
     PluginsResponseSchema,
+    type FileGrant,
     type PluginFeature,
     type PluginPreview,
     type PluginsResponse,
@@ -37,6 +38,8 @@ export interface PluginsApi {
     remove: (pluginId: string) => Promise<void>;
     setHidden: (pluginId: string, hidden: boolean) => Promise<void>;
     setAutoUpdate: (pluginId: string, on: boolean) => Promise<void>;
+    /** the player's yes to the files shown (FILES-08); throws the daemon's reason */
+    acceptFiles: (pluginId: string, grants: readonly FileGrant[]) => Promise<void>;
 }
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -134,5 +137,7 @@ export function usePlugins(open: boolean, mayChange: boolean): PluginsApi {
         remove: pluginId => post('/api/plugins/remove', { pluginId }),
         setHidden: (pluginId, hidden) => post('/api/plugins/hide', { pluginId, hidden }),
         setAutoUpdate: (pluginId, on) => post('/api/plugins/auto-update', { pluginId, on }),
+        acceptFiles: (pluginId, grants) =>
+            request('/api/plugins/files', { pluginId, grants }).then(() => undefined),
     };
 }

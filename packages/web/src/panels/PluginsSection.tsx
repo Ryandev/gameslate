@@ -1,12 +1,14 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import type { JobStatus, MapsBuilder, MapsBuilt, PluginView } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { mapsAreOlder, olderMapsNote } from '../mapsCode.js';
 import { OptionToggle } from './PanelChrome.js';
 import { CreditsDropdown } from './PluginCredits.js';
-import { AddPlugin, InstalledControls } from './PluginInstall.js';
+import { isRow, SourceRow, useBuildStarts, type BuildStarts } from './PluginBuilds.js';
+import { AssetsSwitch, HiddenRow, MayChange } from './PluginFiles.js';
 import { UNPAIRED_NOTE } from './PairingSection.js';
+import { AddPlugin, InstalledControls } from './PluginInstall.js';
 
 /*
  * Settings' Plugins section: a card per installed plugin, one open at a time, with its feature switches
@@ -28,10 +30,6 @@ export function jobSummary(job: JobStatus): string {
     const upToDate = job.upToDate > 0 ? `, ${job.upToDate} up to date` : '';
     return `${FINISHED_LABEL[job.state]}: ${job.built} built${upToDate}, ${job.failed} failed`;
 }
-
-/* Whether this page may change plugins and build maps (PAIRING-16, 17): a page that may not is
- * offered no button the PC would refuse. */
-const MayChange = createContext(false);
 
 function JobProgress(props: { job: JobStatus; onCancel: () => void }) {
     const mayChange = useContext(MayChange);
@@ -92,75 +90,6 @@ export function mapsStatus(
     }
 }
 
-/* unknown is neither built nor not: its button claims neither */
-const BUILD_LABEL = {
-    built: 'Rebuild maps',
-    none: 'Build maps',
-    unknown: 'Build maps now',
-} as const;
-
-/** One folder's row of one game: folders can be shared between games. */
-type Row = { gameId: string; folder: string };
-const isRow = (r: Row | null, gameId: string, folder: string) =>
-    r !== null && r.gameId === gameId && r.folder === folder;
-
-/** Build taps across the whole section: one start at a time, its refusal shown at its row. */
-interface BuildStarts {
-    /** the row whose start request is waiting for the daemon: feedback at once */
-    starting: Row | null;
-    failed: (Row & { error: string }) | null;
-    build: (gameId: string, folder: string) => void;
-}
-
-function useBuildStarts(api: PluginsApi): BuildStarts {
-    const [starting, setStarting] = useState<Row | null>(null);
-    const [failed, setFailed] = useState<BuildStarts['failed']>(null);
-    const job = api.data?.job;
-    const jobKey = job ? `${job.id}:${job.state}` : null;
-    /* a refusal is stale once the job it ran into changes */
-    useEffect(() => setFailed(null), [jobKey]);
-    const build = (gameId: string, folder: string) => {
-        setStarting({ gameId, folder });
-        setFailed(null);
-        api.startJob(gameId, folder).then(
-            () => setStarting(null),
-            (e: unknown) => {
-                setStarting(null);
-                setFailed({ gameId, folder, error: e instanceof Error ? e.message : String(e) });
-            },
-        );
-    };
-    return { starting, failed, build };
-}
-
-function BuildButton(props: {
-    game: Game;
-    /** this row's build is starting or running */
-    working: boolean;
-    /** a build is starting or running elsewhere */
-    blocked: boolean;
-    onBuild: () => void;
-}) {
-    if (props.working) {
-        return (
-            <button type="button" className="spot-action-btn primary" disabled aria-busy="true">
-                <span className="btn-spinner" aria-hidden="true" />
-                Building…
-            </button>
-        );
-    }
-    return (
-        <button
-            type="button"
-            className="spot-action-btn primary"
-            disabled={props.blocked}
-            onClick={props.onBuild}
-        >
-            {BUILD_LABEL[props.game.maps.state]}
-        </button>
-    );
-}
-
 /* the games with a row: a folder to build from, a running build, or maps to say something about
  * with no folder found (older, or unreadable: SETTINGS-45), whose row then says how to build */
 const shownGames = (plugin: PluginView, job: JobStatus | null) =>
@@ -188,9 +117,11 @@ function GameMaps(props: {
     job: JobStatus | null;
     builds: BuildStarts;
     api: PluginsApi;
+    /** the plugin's files, asked about before a build while any isn't accepted (FILES-09) */
+    files: PluginView['files'];
+    pluginId: string;
 }) {
-    const { game, job, builds, api } = props;
-    const mayChange = useContext(MayChange);
+    const { game, job, builds, api, files } = props;
     const older = olderMapsNote(game.maps, props.installed);
     const ours = job?.gameId === game.id ? job : null;
     const running = job?.state === 'running';
@@ -225,30 +156,20 @@ function GameMaps(props: {
                 </p>
             )}
             {game.sources.map(({ folder }) => (
-                <div key={folder} className="plugin-source-row">
-                    <div className="plugin-source">
-                        {/* a folder is named only when there are several to tell apart */}
-                        {game.sources.length > 1 && (
-                            <span className="plugin-source-folder">{folder}</span>
-                        )}
-                        {mayChange && (
-                            <BuildButton
-                                game={game}
-                                working={
-                                    isRow(builds.starting, game.id, folder) ||
-                                    (running && ours?.folder === folder)
-                                }
-                                blocked={builds.starting !== null || running}
-                                onBuild={() => builds.build(game.id, folder)}
-                            />
-                        )}
-                    </div>
-                    {builds.failed && isRow(builds.failed, game.id, folder) && (
-                        <p className="plugin-job-note is-error" role="alert">
-                            {builds.failed.error}
-                        </p>
-                    )}
-                </div>
+                <SourceRow
+                    key={folder}
+                    folder={folder}
+                    game={game}
+                    several={game.sources.length > 1}
+                    working={
+                        isRow(builds.starting, game.id, folder) ||
+                        (running && ours?.folder === folder)
+                    }
+                    builds={builds}
+                    running={running}
+                    files={files}
+                    accept={grants => api.acceptFiles(props.pluginId, grants)}
+                />
             ))}
             {ours && <JobProgress job={ours} onCancel={() => void api.cancelJob()} />}
         </div>
@@ -309,14 +230,7 @@ function PluginBlock(props: {
                         onToggle={() => void api.setFeature(plugin.id, 'live', !live.on)}
                     />
                 )}
-                {assets.available && (
-                    <OptionToggle
-                        label="Build maps from your game files"
-                        checked={assets.on}
-                        disabled={!mayChange}
-                        onToggle={() => void api.setFeature(plugin.id, 'assets', !assets.on)}
-                    />
-                )}
+                {assets.available && <AssetsSwitch plugin={plugin} api={api} />}
                 {live.available && !live.on && (
                     <p className="plugin-job-note">Takes effect the next time the game starts.</p>
                 )}
@@ -328,6 +242,8 @@ function PluginBlock(props: {
                         job={job}
                         builds={props.builds}
                         api={api}
+                        files={plugin.files}
+                        pluginId={plugin.id}
                     />
                 ))}
                 <CreditsDropdown plugin={plugin} />
@@ -415,20 +331,7 @@ export function PluginsSection(props: {
                     />
                 ))}
                 {data?.hidden.map(h => (
-                    <div key={h.id} className="plugin-job-line">
-                        <span className="plugin-job-note">
-                            Hidden: {h.name} {h.version}
-                        </span>
-                        {mayChange && (
-                            <button
-                                type="button"
-                                className="text-link-btn"
-                                onClick={() => void props.api.setHidden(h.id, false)}
-                            >
-                                Show
-                            </button>
-                        )}
-                    </div>
+                    <HiddenRow key={h.id} hidden={h} api={props.api} />
                 ))}
                 {data?.refused.map((r, i) => (
                     /* two folders may share a name: the list has no other key */

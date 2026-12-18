@@ -9,8 +9,8 @@ import {
 
 /*
  * What a plugin may do, in the player's words, derived from its manifest (docs/plugin-architecture.md,
- * "Capabilities"): read the memory of each game it names, read the folders it offers for building
- * maps, fetch each file it declares from the web. The cog shows these before an install, and an
+ * "Capabilities"): read the memory of each game it names, fetch each file it declares from the
+ * web. The files it reads to build maps are listed apart (plugin-file-grants.ts, FILES-06). The cog shows these before an install, and an
  * update that adds one waits for the player's consent. No plugin code runs outside the sandbox,
  * so no permission names that.
  */
@@ -33,13 +33,8 @@ export function pluginPermissions(
     context: PermissionContext = { readByHeader: () => false },
 ): PluginPermission[] {
     const memory = manifest.games.flatMap(g => memoryPermissions(g, context));
-    /* the offered folders are read only by asset code */
-    const folders = manifest.assets
-        ? [...new Set(manifest.games.flatMap(g => g.inputs.flatMap(i => i.folders)))].map(f => ({
-              key: `files:${f}`,
-              label: `Read your game files in ${f} to build maps`,
-          }))
-        : [];
+    /* the files asset code reads are the player's own record (FILES-07, plugin-file-grants.ts),
+     * not permissions kept with an install */
     /* keyed by URL and hash: pointing a download at other bytes asks again */
     const downloads = new Map(
         manifest.games.flatMap(g =>
@@ -49,7 +44,7 @@ export function pluginPermissions(
             ]),
         ),
     );
-    return [...memory, ...folders, ...[...downloads].map(([key, label]) => ({ key, label }))];
+    return [...memory, ...[...downloads].map(([key, label]) => ({ key, label }))];
 }
 
 const BUILD_ID_SHOWN = 8;

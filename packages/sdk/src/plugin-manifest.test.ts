@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { filePatternProblem, MAX_FILE_PATTERN_NAME, MAX_FOLDER_CHARS } from './plugin-files.js';
 import {
     buildPin,
     downloadInputName,
@@ -174,6 +175,24 @@ describe('the manifest', () => {
             ]);
         },
     );
+
+    /* what the player's yes carries back must fit what the daemon takes (FILES-07, 08) */
+    it('FILES-07: refuses a folder, a subfolder or a count of pairs past what a yes carries', () => {
+        const at = (folder: string) => ({ label: 'L', folders: [folder] });
+        const long = `~/Games/${'a'.repeat(MAX_FOLDER_CHARS)}`;
+        expect(issues(manifest({}, { inputs: [at(long)] })).join()).toMatch(/200/);
+        expect(issues(manifest({}, { inputs: [at(long.slice(0, MAX_FOLDER_CHARS))] }))).toEqual([]);
+        const sub = 'b'.repeat(MAX_FILE_PATTERN_NAME + 1);
+        expect(
+            issues(manifest({}, { inputs: [{ ...at('~/Games/g'), subfolders: [sub] }] })).join(),
+        ).toMatch(/64/);
+        expect(filePatternProblem(`${sub}/*.o2r`)).toMatch(/folder is longer/);
+        const folders = Array.from({ length: 20 }, (_, i) => `~/Games/g${i}`);
+        const extensions = Array.from({ length: 20 }, (_, i) => `.e${i}`);
+        const wide = { label: 'L', folders, extensions, subfolders: ['a'] };
+        expect(issues(manifest({}, { inputs: [wide] })).join()).toMatch(/more than 500/);
+        expect(issues(manifest({}, { inputs: [{ ...wide, subfolders: undefined }] }))).toEqual([]);
+    });
 
     it('FILES-12: refuses files beside subfolders or extensions', () => {
         const rom = { label: 'ROM', folders: ['~/Games/soh'], files: ['*.o2r'] };

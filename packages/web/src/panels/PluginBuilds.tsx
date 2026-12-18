@@ -1,0 +1,138 @@
+import { useContext, useEffect, useState } from 'react';
+import type { FileGrant, PluginView } from '@gameslate/sdk';
+import type { PluginsApi } from '../hooks/usePlugins.js';
+import { FilesAsk, MayChange } from './PluginFiles.js';
+
+/*
+ * A game's build buttons in Settings → Plugins: one start at a time across the section, its
+ * refusal shown at its row, and the plugin's files asked about first while any isn't accepted
+ * (docs/specs/plugin-files.md, FILES-09).
+ */
+
+type Game = PluginView['games'][number];
+
+/* unknown is neither built nor not: its button claims neither */
+const BUILD_LABEL = {
+    built: 'Rebuild maps',
+    none: 'Build maps',
+    unknown: 'Build maps now',
+} as const;
+
+/** One folder's row of one game: folders can be shared between games. */
+export type Row = { gameId: string; folder: string };
+export const isRow = (r: Row | null, gameId: string, folder: string) =>
+    r !== null && r.gameId === gameId && r.folder === folder;
+
+/** Build taps across the whole section: one start at a time, its refusal shown at its row. */
+export interface BuildStarts {
+    /** the row whose start request is waiting for the daemon: feedback at once */
+    starting: Row | null;
+    failed: (Row & { error: string }) | null;
+    build: (gameId: string, folder: string) => void;
+}
+
+export function useBuildStarts(api: PluginsApi): BuildStarts {
+    const [starting, setStarting] = useState<Row | null>(null);
+    const [failed, setFailed] = useState<BuildStarts['failed']>(null);
+    const job = api.data?.job;
+    const jobKey = job ? `${job.id}:${job.state}` : null;
+    /* a refusal is stale once the job it ran into changes */
+    useEffect(() => setFailed(null), [jobKey]);
+    const build = (gameId: string, folder: string) => {
+        setStarting({ gameId, folder });
+        setFailed(null);
+        api.startJob(gameId, folder).then(
+            () => setStarting(null),
+            (e: unknown) => {
+                setStarting(null);
+                setFailed({ gameId, folder, error: e instanceof Error ? e.message : String(e) });
+            },
+        );
+    };
+    return { starting, failed, build };
+}
+
+function BuildButton(props: {
+    game: Game;
+    /** this row's build is starting or running */
+    working: boolean;
+    /** a build is starting or running elsewhere */
+    blocked: boolean;
+    /** the plugin's files aren't all accepted: the tap shows them first (FILES-09) */
+    review: boolean;
+    onBuild: () => void;
+}) {
+    if (props.working) {
+        return (
+            <button type="button" className="spot-action-btn primary" disabled aria-busy="true">
+                <span className="btn-spinner" aria-hidden="true" />
+                Building…
+            </button>
+        );
+    }
+    return (
+        <button
+            type="button"
+            className="spot-action-btn primary"
+            disabled={props.blocked}
+            onClick={props.onBuild}
+        >
+            {props.review ? 'Review files' : BUILD_LABEL[props.game.maps.state]}
+        </button>
+    );
+}
+
+/** One folder to build a game's maps from: its button, its refusal, and the files asked about
+ * before a build while any isn't accepted (FILES-09). */
+export function SourceRow(props: {
+    folder: string;
+    game: Game;
+    /** a folder is named only when there are several to tell apart */
+    several: boolean;
+    working: boolean;
+    builds: BuildStarts;
+    running: boolean;
+    files: PluginView['files'];
+    accept: (grants: readonly FileGrant[]) => Promise<void>;
+}) {
+    const { folder, game, builds, files } = props;
+    const [reviewing, setReviewing] = useState(false);
+    const mayChange = useContext(MayChange);
+    return (
+        <div className="plugin-source-row">
+            <div className="plugin-source">
+                {props.several && <span className="plugin-source-folder">{folder}</span>}
+                {mayChange && (
+                    <BuildButton
+                        game={game}
+                        working={props.working}
+                        blocked={builds.starting !== null || props.running}
+                        review={!files.accepted}
+                        onBuild={() =>
+                            files.accepted ? builds.build(game.id, folder) : setReviewing(true)
+                        }
+                    />
+                )}
+            </div>
+            {builds.failed && isRow(builds.failed, game.id, folder) && (
+                <p className="plugin-job-note is-error" role="alert">
+                    {builds.failed.error}
+                </p>
+            )}
+            {reviewing && !files.accepted && (
+                <FilesAsk
+                    lines={files.lines}
+                    grants={files.grants}
+                    problem={files.problem}
+                    allowLabel="Allow and build"
+                    onAllow={async grants => {
+                        await props.accept(grants);
+                        setReviewing(false);
+                        builds.build(game.id, folder);
+                    }}
+                    onCancel={() => setReviewing(false)}
+                />
+            )}
+        </div>
+    );
+}

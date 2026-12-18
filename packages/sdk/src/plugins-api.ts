@@ -8,6 +8,7 @@ import {
 } from './plugin-credits.js';
 import { Sha256Schema } from './plugin-manifest.js';
 import { PluginPermissionSchema } from './plugin-permissions.js';
+import { FileLineSchema, PluginFilesSchema } from './plugin-file-grants.js';
 
 /*
  * The daemon's plugin API for the cog (GET /api/plugins and the switch and job endpoints): what's
@@ -102,6 +103,9 @@ export const PluginViewSchema = z.object({
      * `shownCredits` keeps the rest when one fails */
     credits: z.preprocess(shownCredits, PluginCreditsSchema),
     features: z.object({ live: Feature, assets: Feature }),
+    /** the files its asset code reads, in GameSlate's words, and whether the player accepted
+     * them all (FILES-06, 11) */
+    files: PluginFilesSchema,
     games: z.array(
         z.object({
             id: z.string(),
@@ -152,8 +156,16 @@ export type RefusedPlugin = z.infer<typeof RefusedPluginSchema>;
 export const PluginsResponseSchema = z.object({
     plugins: z.array(PluginViewSchema),
     job: JobStatusSchema.nullable(),
-    /** presets the player hid: not loaded, offered to show again */
-    hidden: z.array(z.object({ id: z.string(), name: z.string(), version: z.string() })),
+    /** presets the player hid: not loaded, offered to show again; showing one whose files
+     * aren't all accepted asks first (FILES-11) */
+    hidden: z.array(
+        z.object({
+            id: z.string(),
+            name: z.string(),
+            version: z.string(),
+            files: PluginFilesSchema,
+        }),
+    ),
     /** plugins found but not loaded, with the reason */
     refused: z.array(RefusedPluginSchema),
     /** why plugins can't be added, updated or removed right now (the daemon's install record is
@@ -172,6 +184,9 @@ export const PluginPreviewSchema = z.object({
     version: z.string(),
     games: z.array(z.object({ id: z.string(), title: z.string() })),
     permissions: z.array(PluginPermissionSchema),
+    /** the files its asset code reads, one line per folder; installing accepts them (FILES-06,
+     * 10) */
+    files: z.array(FileLineSchema),
     /** the zip's sha256: the install refuses any other */
     sha256: Sha256Schema,
     /** where that hash came from: the manifest, a `.zip.sha256` beside the zip, or only this

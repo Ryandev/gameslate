@@ -71,7 +71,7 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
 
 ### What the player sees (`packages/sdk/src/plugin-files.ts`, `packages/daemon/src/install/`, `packages/web/src/panels/`)
 
-- _FILES-06 (not built: #38) The files a plugin reads are said in GameSlate's own words, one
+- **FILES-06** The files a plugin reads are said in GameSlate's own words, one
   line per folder its manifest names (whether or not that folder is on this PC), built from
   the declaration and nothing else of the plugin's: the folder in an element of its own, then
   the files: "~/Games/ShipOfHarkinan: shipofharkinian.json, every .o2r file, every .otr file;
@@ -81,8 +81,8 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   lines naming a file by its name, then the rest, so a broad grant isn't buried. Under the
   lines, one sentence says what they're for: "Read, to build maps, from the folder you pick:".
   The plugin's own `label` for a location isn't part of them. `gameslate extract-assets` prints
-  the same lines before it builds._
-- _FILES-07 (not built: #38) A grant is one folder and one pattern a plugin's manifest pairs:
+  the same lines before it builds.
+- **FILES-07** A grant is one folder and one pattern a plugin's manifest pairs:
   `~/Games/ShipOfHarkinan` with `mods/*.o2r`. The grants the player accepted are kept per
   plugin in one place, GameSlate's own config folder (never readable, SETTINGS-41 and
   WINDOWS-07), whatever version they were accepted for, and that is the only record of them:
@@ -92,38 +92,41 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   parse stops every map build, saying "Can't read the files you allowed plugins to read:
   <reason>" with the reason from a fixed list (can't be read, damaged; the path to the log
   only), until it's fixed or removed; it is never taken as all accepted or none, and an accept
-  doesn't overwrite it._
-- _FILES-08 (not built: #38) Every accept carries the grants the page showed, and GameSlate
+  doesn't overwrite it.
+- **FILES-08** Every accept carries the grants the page showed, and GameSlate
   records only those the installed manifest still pairs. If the plugin changed since the page
   drew them (an update, a rollback), the accept is refused with "This plugin changed: look at
   its files again" and nothing is recorded. Accepting is a POST under `/api/plugins/`, so once
-  pairing lands only a paired device can do it (pairing.md's gated routes)._
-- _FILES-09 (not built: #38) No map build reads a file the player hasn't been shown. GameSlate
+  pairing lands only a paired device can do it (pairing.md's gated routes).
+- **FILES-09** No map build reads a file the player hasn't been shown. GameSlate
   refuses to start a build for a plugin while any grant of its manifest (every folder it names
   with every pattern, whether or not the folder is on this PC) isn't accepted, and says why.
   In the cog the game's build button then reads "Review files", which shows the plugin's
   FILES-06 lines with "Allow and build" and "Cancel"; Allow accepts them (FILES-08) and starts
   the build. This holds for every plugin, built-in or added by URL, so a built-in plugin asks
   on its first build in a new GameSlate. The refusal is the daemon's, not only the page's: a
-  `POST /api/jobs/start` for that plugin is refused the same way._
-- _FILES-10 (not built: #38) An update or a new version "asks for more" when its manifest
+  `POST /api/jobs/start` for that plugin is refused the same way.
+- **FILES-10** An update or a new version "asks for more" when its manifest
   pairs a folder and a pattern the player hasn't accepted, word for word. Removing a pattern
   or a folder never asks. A pattern rewritten to match fewer files (`*.json` to
   `shipofharkinian.json`) asks too: GameSlate doesn't compare what two patterns match, so it
-  never takes a new one as covered by an old one. Then:_
-  - _installing a plugin by URL shows its FILES-06 lines with the rest of what it may do,
-    before Install; Install accepts them;_
-  - _an update by URL lists the lines it adds under "Update available …, wants:" and waits for
-    "Allow and update", even with automatic updates on (as today for any added permission);_
-  - _a GameSlate update whose built-in plugin asks for more lists those lines with its other
-    new permissions (UPDATES-14);_
-  - _a version on the PC whose grants weren't all accepted (one a rollback put back, one a
-    GameSlate update installed before this criterion) is held by FILES-09 at its next build._
-- _FILES-11 (not built: #38) A plugin's card in Settings → Plugins lists its FILES-06 lines
+  never takes a new one as covered by an old one. Then:
+  - installing a plugin by URL shows its FILES-06 lines with the rest of what it may do,
+    before Install; Install accepts them;
+  - an update by URL lists each grant it adds, one a line in the same words ("Read every .o2r
+    file in ~/Games/soh/mods to build maps"), under "Update available …, wants:" and waits for
+    "Allow and update", even with automatic updates on (as today for any added permission);
+    "Allow and update" accepts its grants, and an update installing itself accepts nothing;
+  - a GameSlate update whose built-in plugin pairs a grant its installed copy didn't lists
+    that grant the same way with its other new permissions (UPDATES-14); the yes to a
+    GameSlate update records no grant, so that plugin's next build still asks (FILES-09);
+  - a version on the PC whose grants weren't all accepted (one a rollback put back, one a
+    GameSlate update installed) is held by FILES-09 at its next build.
+- **FILES-11** A plugin's card in Settings → Plugins lists its FILES-06 lines
   under its "Map building" switch whenever it has asset code, so what it reads can be looked
   at any time. Turning that switch on, or showing a hidden built-in plugin again, while any of
   its grants isn't accepted shows the lines with "Allow" first; "Cancel" leaves the switch
-  off, or the plugin hidden._
+  off, or the plugin hidden.
 
 ### Plugins already out there (`packages/sdk/src/plugin-manifest.ts`)
 
@@ -136,10 +139,10 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   and the cap of 20 applies only to `files` as written. A location giving `files` together
   with `subfolders` or `extensions` is refused. A plugin using `files` declares `minSdk` 0.15.0
   for the record; what refuses it on an older core is that core's strict schema (SETTINGS-65).
-- _FILES-13 (not built: #38) The first GameSlate with these criteria asks once for every plugin:
+- **FILES-13** The first GameSlate with these criteria asks once for every plugin:
   no grant is recorded yet, so each plugin's next build asks (FILES-09), and a plugin added by
   URL lists its file lines at its next update. That's the point of it: each player sees the
-  lists once._
+  lists once.
 - _FILES-14 (not built: lands with contract 6) From the next contract (6), `files` is required
   of every location of a plugin with asset code, and `subfolders` and `extensions` are refused.
   A contract-5 plugin still loads under a contract-6 core, as the previous contract does

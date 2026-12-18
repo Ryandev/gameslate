@@ -7,6 +7,8 @@ import {
     ASK_NAME_MAX_CHARS,
     ASK_WANT_MAX_CHARS,
     ASK_WANTS_MAX,
+    fileGrantPermissions,
+    pluginFileGrants,
     PluginManifestSchema,
     pluginPermissions,
     SDK_API,
@@ -111,6 +113,13 @@ export function incomingPlugins(
     });
 }
 
+/* what a plugin may do, its file grants one a line (FILES-10): a build that adds a grant lists
+ * it, which its first map build asks for again (FILES-09: only the cog's yes records it) */
+const permissionsOf = (manifest: PluginManifest): PluginPermission[] => [
+    ...pluginPermissions(manifest, PERMISSION_CONTEXT),
+    ...fileGrantPermissions(pluginFileGrants(manifest)),
+];
+
 /** The permissions of the running build's plugins (`app/plugins/*`), hidden ones included: what
  * the tester accepted. Throws when one can't be read: it is the core's own install. */
 export function installedPermissions(pluginsDir: string): Map<string, PluginPermission[]> {
@@ -119,7 +128,7 @@ export function installedPermissions(pluginsDir: string): Map<string, PluginPerm
         if (!entry.isDirectory()) continue;
         const file = path.join(pluginsDir, entry.name, 'manifest.json');
         const manifest = PluginManifestSchema.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
-        out.set(manifest.id, pluginPermissions(manifest, PERMISSION_CONTEXT));
+        out.set(manifest.id, permissionsOf(manifest));
     }
     return out;
 }
@@ -137,7 +146,7 @@ export function pluginsAsking(
             asks.push(askOf(plugin.id, plugin.name, [UNREADABLE_ASK]));
             continue;
         }
-        const wants = pluginPermissions(plugin.manifest, PERMISSION_CONTEXT);
+        const wants = permissionsOf(plugin.manifest);
         const added = had ? addedPermissions(had, wants) : wants;
         if (!had || added.length > 0)
             asks.push(

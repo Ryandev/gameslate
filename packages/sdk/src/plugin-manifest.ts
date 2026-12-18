@@ -1,7 +1,15 @@
 import { z } from 'zod';
 import { homeFolderProblem } from './game-folders.js';
 import { CREDIT_NAME_MAX, NOT_PLAIN, plainText, PluginCreditsSchema } from './plugin-credits.js';
-import { filePatternProblem, filePatternsProblem, MAX_FILE_PATTERNS } from './plugin-files.js';
+import { gamesFileGrants } from './plugin-file-grants.js';
+import {
+    filePatternProblem,
+    filePatternsProblem,
+    MAX_FILE_GRANTS,
+    MAX_FILE_PATTERN_NAME,
+    MAX_FILE_PATTERNS,
+    MAX_FOLDER_CHARS,
+} from './plugin-files.js';
 
 /*
  * A plugin's manifest (docs/plugin-architecture.md): who it is, which contract it speaks, the
@@ -43,12 +51,15 @@ const FileName = z.string().regex(/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/, 'a plain file
 
 /* A game folder under the player's home (`~/...`): SETTINGS-40, 41. It is shown to the player
  * in the lines of what a plugin reads, so it is one plain line (FILES-05). */
-const HomeFolder = z.string().superRefine((p, ctx) => {
-    const problem = NOT_PLAIN.test(p)
-        ? 'a folder holding a control, format or line-break character'
-        : homeFolderProblem(p);
-    if (problem) ctx.addIssue({ code: 'custom', message: problem });
-});
+const HomeFolder = z
+    .string()
+    .max(MAX_FOLDER_CHARS)
+    .superRefine((p, ctx) => {
+        const problem = NOT_PLAIN.test(p)
+            ? 'a folder holding a control, format or line-break character'
+            : homeFolderProblem(p);
+        if (problem) ctx.addIssue({ code: 'custom', message: problem });
+    });
 
 /**
  * Where to find the files an extractor builds from, offered to the player to pick from. Strict, as
@@ -61,7 +72,7 @@ const InputLocation = z
         folders: z.array(HomeFolder).min(1).max(20),
         /** folders inside the picked one whose files are inputs too, named `<subfolder>/<file>`
          * (e.g. a port's `mods`) */
-        subfolders: z.array(FileName).max(10).optional(),
+        subfolders: z.array(FileName.max(MAX_FILE_PATTERN_NAME)).max(10).optional(),
         /** builds only some of the game's assets (icons from a cartridge, where maps need a port's
          * archive): a build from it adds to what other sources built and drops none of it */
         partial: z.boolean().optional(),
@@ -331,6 +342,13 @@ export const PluginManifestSchema = z
     .superRefine((m, ctx) => {
         const problem = buildKindProblem(m.sdkApi, m.games);
         if (problem) ctx.addIssue({ code: 'custom', message: problem, path: ['games'] });
+        /* the player's yes carries every pair back, and the record keeps them (FILES-07) */
+        if (gamesFileGrants(m.games).length > MAX_FILE_GRANTS)
+            ctx.addIssue({
+                code: 'custom',
+                message: `more than ${MAX_FILE_GRANTS} folder and file pairs across its locations`,
+                path: ['games'],
+            });
         const usesFiles = m.games.some(g => g.inputs.some(i => i.files !== undefined));
         if (usesFiles && !atLeast(m.minSdk, FILES_SDK))
             ctx.addIssue({

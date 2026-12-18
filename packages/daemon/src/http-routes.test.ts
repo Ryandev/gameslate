@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { FileGrants } from './file-grants.js';
 import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
@@ -92,6 +93,7 @@ function pluginControl(install?: PluginControlOptions['install']): PluginControl
             sandboxes: new Map(),
         },
         settings: new PluginSettings(tmp),
+        fileGrants: new FileGrants(tmp, () => {}),
         coreVersion: '2.0.0',
         entryFile: '/not-run-by-these-tests',
         localAssetsDir: path.join(tmp, 'local'),
@@ -472,6 +474,7 @@ describe('every change route', () => {
             isRunning: () => false,
             reload: async () => {},
             selfUpdates: true,
+            fileGrants: new FileGrants(tmp, () => {}),
         });
         const withInstall: HttpContext = {
             ...ctx,

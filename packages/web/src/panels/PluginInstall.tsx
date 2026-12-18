@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { InstalledInfo, PluginPermission, PluginPreview } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { OptionToggle } from './PanelChrome.js';
+import { FileLines } from './PluginFiles.js';
 
 /*
  * The cog's parts for plugins added by URL: the "Add plugin" field with the confirmation of what
@@ -43,6 +44,8 @@ function PreviewCard(props: {
             <p className="plugin-job-note">Games: {preview.games.map(g => g.title).join(', ')}</p>
             <p className="plugin-job-note">It may:</p>
             <PermissionList permissions={preview.permissions} />
+            {/* FILES-10: Install accepts these */}
+            {preview.files.length > 0 && <FileLines lines={preview.files} />}
             {preview.replaces && (
                 <p className="plugin-job-note">
                     Replaces {preview.replaces.preset ? 'the built-in' : 'the installed'}{' '}

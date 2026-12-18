@@ -3,7 +3,9 @@ import type http from 'node:http';
 import path from 'node:path';
 import { z } from 'zod';
 import {
-    REGISTRY_INPUT_NAME,
+    FileGrantSchema,
+    MAX_FILE_GRANTS,
+    type FileGrant,
     type JobStatus,
     type MapsBuilt,
     type MapsBuiltResponse,
@@ -21,9 +23,10 @@ import { abortedBody, readRequestBody } from './boundaries.js';
 import { CROSS_ORIGIN, fromOwnPage } from './access.js';
 import type { PcGameFolders } from './game-folders.js';
 import { offeredFolders, readableInputs, unofferedFolders } from './input-folders.js';
+import { REVIEW_FIRST, type FileGrants } from './file-grants.js';
 import type { InstallRoutes } from './install/install-routes.js';
 import type { PluginInstaller } from './install/installer.js';
-import type { GameAssets, LoadedPlugins } from './plugin-loader.js';
+import type { LoadedPlugins } from './plugin-loader.js';
 import { PluginFeatureSchema, type PluginFeature, type PluginSettings } from './plugin-settings.js';
 import type { Route } from './routes.js';
 import { hasNotices, sendNotices } from './plugin-notices.js';
@@ -38,7 +41,10 @@ import { hasNotices, sendNotices } from './plugin-notices.js';
  * routes are install/install-routes.ts.
  */
 
+/* the largest yes: every pair a manifest may make (the contract caps them), well under a body
+ * this size; the other routes' bodies are short */
 const MAX_BODY_CHARS = 2000;
+const MAX_ACCEPT_BODY_CHARS = 200_000;
 const MAX_FAILURES_SHOWN = 20;
 
 const FeatureRequestSchema = z.object({
@@ -47,6 +53,10 @@ const FeatureRequestSchema = z.object({
     on: z.boolean(),
 });
 const JobRequestSchema = z.object({ gameId: z.string(), folder: z.string() });
+const AcceptFilesSchema = z.object({
+    pluginId: z.string(),
+    grants: z.array(FileGrantSchema).max(MAX_FILE_GRANTS),
+});
 
 export interface PluginControlOptions {
     loaded: LoadedPlugins;
@@ -66,50 +76,14 @@ export interface PluginControlOptions {
     downloads: Pick<DownloadCache, 'fileFor'>;
     /** the game folders on this PC, as a job starts (SETTINGS-40..43) */
     gameFolders: () => PcGameFolders;
+    /** the files the player let each plugin read (FILES-07) */
+    fileGrants: FileGrants;
     /** plugins added by URL, and their routes (absent: the cog can't add plugins) */
     install?: { installer: PluginInstaller; routes: InstallRoutes };
 }
 
-/** The game's registry manifest as an extraction input, when its plugin carries one: renders
- * must line up with the maps and pins the web app shows. */
-export function registryInputsFor(
-    registry: ReadonlyMap<string, string>,
-    gameId: string,
-): Array<{ path: string; name: string }> {
-    const root = registry.get(gameId);
-    return root
-        ? [
-              {
-                  path: path.join(root, 'games', gameId, 'manifest.json'),
-                  name: REGISTRY_INPUT_NAME,
-              },
-          ]
-        : [];
-}
-
-/** An extraction job for one game, as the cog and `extract-assets` both start it. */
-export function assetJobFor(o: {
-    coreVersion: string;
-    gameId: string;
-    assets: GameAssets;
-    registry: ReadonlyMap<string, string>;
-    from: Pick<AssetJob, 'inputs' | 'inputRoot' | 'checkedDirs' | 'pick' | 'partial'>;
-    downloaded: ReadonlyArray<{ path: string; name: string }>;
-    outDir: string;
-}): AssetJob {
-    return {
-        coreVersion: o.coreVersion,
-        pluginId: o.assets.pluginId,
-        gameId: o.gameId,
-        code: o.assets.code,
-        assetCode: o.assets.assetCode,
-        wasm: o.assets.wasm,
-        pinCategories: o.assets.pinCategories,
-        ...o.from,
-        namedInputs: [...registryInputsFor(o.registry, o.gameId), ...o.downloaded],
-        outDir: o.outDir,
-    };
-}
+import { assetJobFor } from './assets/job-spec.js';
+export { assetJobFor, registryInputsFor } from './assets/job-spec.js';
 
 /** The job being run: its status, and its worker once its downloads are in. */
 interface ActiveJob {
@@ -188,6 +162,7 @@ export class PluginControl {
                     },
                     assets: { available: hasAssets, on: settings.isOn(manifest.id, 'assets') },
                 },
+                files: this.opts.fileGrants.view(manifest),
                 games: manifest.games.map(g => ({
                     id: g.id,
                     title: g.title,
@@ -215,13 +190,33 @@ export class PluginControl {
         return { plugin, maps: this.mapsBuilt(gameId) };
     }
 
+    /** Why the plugin's asset code may not read files yet, or null (FILES-07, 09). */
+    private filesProblem(manifest: PluginManifest): string | null {
+        const found = this.opts.fileGrants.findUnaccepted(manifest);
+        if (found.kind === 'problem') return found.reason;
+        return found.grants.length > 0 ? REVIEW_FIRST : null;
+    }
+
+    /** Records the grants the page showed for a loaded or hidden plugin (FILES-08, 11). */
+    acceptFiles(pluginId: string, shown: readonly FileGrant[]): string | null {
+        const plugin = [...this.loaded.plugins, ...this.loaded.hidden].find(
+            p => p.manifest.id === pluginId,
+        );
+        if (!plugin) return `no plugin ${pluginId}`;
+        return this.opts.fileGrants.accept(plugin.manifest, shown);
+    }
+
     currentJob(): JobStatus | null {
         return this.job?.status ?? null;
     }
 
     setFeature(pluginId: string, feature: PluginFeature, on: boolean): string | null {
-        if (!this.loaded.plugins.some(p => p.manifest.id === pluginId)) {
-            return `no plugin ${pluginId}`;
+        const plugin = this.loaded.plugins.find(p => p.manifest.id === pluginId);
+        if (!plugin) return `no plugin ${pluginId}`;
+        /* map building turned on asks first (FILES-11) */
+        if (feature === 'assets' && on) {
+            const problem = this.filesProblem(plugin.manifest);
+            if (problem) return problem;
         }
         this.opts.settings.set(pluginId, feature, on);
         if (feature === 'live') this.opts.onLiveSources(this.liveSources());
@@ -235,6 +230,8 @@ export class PluginControl {
         const owner = this.ownerOf(gameId);
         if (!assets || !owner) return `nothing extracts assets for ${gameId}`;
         if (!this.opts.settings.isOn(owner.id, 'assets')) return 'map building is switched off';
+        const filesProblem = this.filesProblem(owner);
+        if (filesProblem) return filesProblem;
         const game = owner.games.find(g => g.id === gameId);
         if (!game) return `nothing extracts assets for ${gameId}`;
         const location = game.inputs.find(i => i.folders.includes(folder));
@@ -365,6 +362,22 @@ export class PluginControl {
                 path: pathname,
                 handle: (req, res) => this.answerPost(req, res, post),
             })),
+            {
+                /* the player's yes to the files a plugin reads: the grants the page showed
+                 * (FILES-08) */
+                method: 'POST',
+                path: '/api/plugins/files',
+                handle: (req, res) =>
+                    this.answerPost(
+                        req,
+                        res,
+                        body => {
+                            const r = AcceptFilesSchema.parse(body);
+                            return this.acceptFiles(r.pluginId, r.grants);
+                        },
+                        MAX_ACCEPT_BODY_CHARS,
+                    ),
+            },
         ];
     }
 
@@ -395,6 +408,7 @@ export class PluginControl {
                 id: m.id,
                 name: m.name,
                 version: m.version,
+                files: this.opts.fileGrants.view(m),
             })),
             refused: this.loaded.refused,
             installError: this.opts.install?.installer.damaged ?? null,
@@ -405,12 +419,13 @@ export class PluginControl {
         req: http.IncomingMessage,
         res: http.ServerResponse,
         post: (body: unknown) => string | null,
+        maxChars = MAX_BODY_CHARS,
     ): void {
         if (!fromOwnPage(req)) {
             replyNoStore(res, 403, { error: CROSS_ORIGIN });
             return;
         }
-        void readRequestBody(req, MAX_BODY_CHARS).then(body => {
+        void readRequestBody(req, maxChars).then(body => {
             if (body.kind === 'too-large') return replyNoStore(res, 413, { error: 'too large' });
             try {
                 const problem = post(body.text ? JSON.parse(body.text) : {});
