@@ -1,5 +1,6 @@
 {
   "version": "3.5.1",
-  "file": "koffi-3.5.1-win32-x64.node",
-  "sha256": "de514a146037f3a64edc861eb1d7536cd7b0b899edc45130c349859ffb4c0203"
+  "rebuild": 2,
+  "file": "koffi-3.5.1-2-win32-x64.node",
+  "sha256": "488169356dfb0a3388b8e86944cc35bc1fc907412065c5ed0ff19e259d961881"
 }

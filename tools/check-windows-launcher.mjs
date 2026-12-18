@@ -3,14 +3,16 @@
  * Runs deploy/windows/GameSlate.cmd on Windows over a made-up tester folder (docs/specs/updates.md,
  * UPDATES-16): the launcher's hidden copy (GameSlate.cmd --hidden, TRAY-01) swaps a staged build
  * in before starting, starts again only on exit code 75, leaves the running build in place when it can't move it, and works in a folder whose
- * name holds a space and parentheses. The "builds" are this Node with a script that logs which
- * build ran and exits with the next code from codes.txt. CI's `windows-launcher` job runs it.
+ * name holds a space and parentheses. The "builds" are a GameSlate.exe made from this Node as the
+ * zip's is (tools/windows-exe.mjs, WINDOWS-27), beside a script that logs which build ran and exits
+ * with the next code from codes.txt. CI's `windows-launcher` job runs it.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { seaBlob, seaExe } from './windows-exe.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -26,9 +28,24 @@ fs.writeFileSync(path.join(top, 'codes.txt'), codes.slice(1).join('\\n'));
 process.exit(Number(codes[0] ?? 0));
 `;
 
+let exe = null;
+/* this Node made into GameSlate.exe once: the blob must come from the Node it goes into */
+function gameSlateExe() {
+    exe ??= seaExe(
+        fs.readFileSync(process.execPath),
+        seaBlob(process.execPath, path.join(REPO, 'deploy/windows/sea-main.cjs')),
+        {
+            version: '9.9.9',
+            nodeVersion: process.version,
+            icon: fs.readFileSync(path.join(REPO, 'deploy/windows/gameslate.ico')),
+        },
+    );
+    return exe;
+}
+
 function makeBuild(dir, name) {
-    fs.mkdirSync(path.join(dir, 'node'), { recursive: true });
-    fs.copyFileSync(process.execPath, path.join(dir, 'node', 'node.exe'));
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'GameSlate.exe'), gameSlateExe());
     fs.writeFileSync(path.join(dir, 'gameslate.mjs'), buildScript(name));
 }
 
@@ -72,6 +89,8 @@ function launch(top, codes) {
 
 /* the launch, while a process whose folder is `held` keeps Windows from moving that folder */
 function launchHolding(top, held, codes) {
+    /* a holder can't start in a folder that isn't there, and then holds nothing */
+    if (!fs.existsSync(held)) throw new Error(`no ${held} to hold`);
     const holder = spawn('cmd.exe', ['/d', '/c', 'ping -n 60 127.0.0.1 >nul'], {
         cwd: held,
         stdio: 'ignore',
@@ -148,7 +167,7 @@ function main() {
     );
 
     top = testerFolder(true);
-    r = launchHolding(top, path.join(top, 'update', 'next', 'node'), [0]);
+    r = launchHolding(top, path.join(top, 'update', 'next'), [0]);
     expect(
         'UPDATES-16: a staged build that can’t be moved in puts the build before it back',
         [r.log, appIs(top)],
@@ -161,7 +180,7 @@ function main() {
     expect('UPDATES-16: any other code stops: 76 is not 75', [r.log, r.status], [['old'], 76]);
 
     top = testerFolder(true);
-    r = launchHolding(top, path.join(top, 'app', 'node'), [0]);
+    r = launchHolding(top, path.join(top, 'app'), [0]);
     expect(
         'UPDATES-16: a build that can’t be moved aside keeps running, the update waiting',
         [r.log, appIs(top)],

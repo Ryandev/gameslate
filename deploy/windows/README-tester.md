@@ -44,9 +44,9 @@ Installing
 
 Windows' firewall asks once
 ---------------------------
-The first time GameSlate starts, Windows asks whether it may use the network. It names "Node.js
-JavaScript Runtime", not GameSlate: that is GameSlate's engine (publisher Node.js; its path ends
-in Programs\GameSlate\app\node\node.exe).
+The first time GameSlate starts, Windows asks whether it may use the network. It names
+GameSlate (publisher GameSlate, with GameSlate's icon); its path ends in
+Programs\GameSlate\app\GameSlate.exe.
 
 - On Windows 11 it says "Do you want to allow public and private networks to access this app?",
   with two buttons. Click "Allow": your phone reaches GameSlate on port 4310.
@@ -57,7 +57,7 @@ in Programs\GameSlate\app\node\node.exe).
   Private.
 
 If you clicked Cancel, your phone can't connect: open "Windows Defender Firewall with Advanced
-Security", Inbound Rules, delete the "Node.js JavaScript Runtime" rules that block, then start
+Security", Inbound Rules, delete the "GameSlate" rules that block, then start
 GameSlate again.
 
 Your disc
@@ -109,8 +109,8 @@ stops GameSlate first, then asks "Keep your GameSlate data?": your map builds, n
 and logs. Yes keeps them for the next time you install GameSlate; No deletes them (they are in
 %USERPROFILE%\.config\gameslate, .local\share\gameslate and .cache\gameslate, and the logs in
 GameSlate's folder). Another copy of GameSlate on this account, an earlier zip, uses the same
-data. The firewall rule Windows made when you clicked Allow stays: delete the "Node.js
-JavaScript Runtime" rules in "Windows Defender Firewall with Advanced Security" if you like.
+data. The firewall rule Windows made when you clicked Allow stays: delete the "GameSlate"
+rules in "Windows Defender Firewall with Advanced Security" if you like.
 
 If you used the earlier zip
 ---------------------------

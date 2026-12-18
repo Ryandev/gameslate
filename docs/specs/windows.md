@@ -76,9 +76,38 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   `deploy/windows/node.json` (the project's major, 24), from nodejs.org's release zip, checked
   against the pinned sha256 when the zip is built: a download that differs stops the build and
   nothing is written.
+- **WINDOWS-27** GameSlate runs as `app\GameSlate.exe`, so Windows' firewall prompt, Task
+  Manager, the tray and the process list name GameSlate, not "Node.js JavaScript Runtime"
+  (publisher Node.js), which they named while it ran in its own copy of `node.exe` (the
+  maintainer, 2026-12-18, choosing #23's single executable over renaming `node.exe`).
+  `GameSlate.exe` is the pinned `node.exe` made into a Node single executable application (Node
+  24's route: a blob from `--experimental-sea-config`, put in as the `NODE_SEA_BLOB` resource,
+  and the fuse flipped; `tools/windows-exe.mjs`). Its blob holds only `deploy/windows/sea-main.cjs`,
+  which imports `gameslate.mjs` from beside the exe: Node 24 runs only a CommonJS script from an
+  exe, and the bundle is an ES module that finds `koffi.node`, its WebAssembly, its threads'
+  entry and its source map from its own path, so it, and every file beside it, stays a file in
+  `app\` as before; an app update still replaces `app\` whole. Its version resource says
+  GameSlate (description, product and company GameSlate, file name `GameSlate.exe`, the
+  package's version), every string of Node's replaced but one comment naming the Node it runs
+  on; its icon is `deploy/windows/gameslate.ico`. resedit (MIT) writes the resources and the
+  blob in one pass, so neither undoes the other. **Node's Authenticode signature is dropped:**
+  a changed file can't keep it, and Node's docs have it removed before the blob goes in; this
+  build is unsigned anyway (UPDATES-22, #23), so Windows shows the publisher as unknown. Node's
+  licence goes beside it as `app\node.LICENSE`. Nothing else of Node's zip ships (no `node.exe`).
+  `koffi.node` loads in it because it delay-loads `node.exe` (`windows-memory.md`, WINMEM-13).
+  CI checks it on both images: the smoke test reads the exe's description, the tray check finds
+  the tray's process is the folder's own `app\GameSlate.exe` described as GameSlate, and the
+  launcher check runs builds made the same way from the runner's Node.
+- **WINDOWS-28** The blob is made by the same Node version the exe is made from (Node's docs
+  require it): on Windows the zip's own `node.exe`, on Linux x64 the same version's
+  `linux-x64.tar.gz`, pinned beside the Windows zip in `deploy/windows/node.json` (`linux`: its
+  file and sha256) and refused when its sha256 differs. The blob has no code cache or snapshot,
+  so the one made on Linux is byte for byte the one made on Windows (measured 2026-12-18), and
+  the same tree still gives the same zip. Any other machine stops the build, naming it.
 - **WINDOWS-12** The zip carries the daemon bundle and its WebAssembly, koffi's native file and its
   licence (WINMEM-10), the web app, the plugins
-  `yarn build` fetched as `plugins.lock.json` pins them, the licences (Node's included), the
+  `yarn build` fetched as `plugins.lock.json` pins them, `GameSlate.exe` (WINDOWS-27), the
+  licences (Node's included), the
   launcher, the setup script and its `.cmd` (WINDOWS-21) and `README-tester.txt`, under one
   `GameSlate-<version>/` folder, with its sha256 written beside it (sent to the tester apart
   from the zip); a missing piece stops the build naming it.
@@ -101,9 +130,9 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   withdrawn and its id stays unused, for the same reason; an earlier setup's change is put back by
   WINDOWS-25._
 - **WINDOWS-17** With a yes, an inbound rule allows TCP on GameSlate's port (4310) for the zip's
-  own `node.exe`, on Private networks only, from the local subnet only, and another blocks that
-  `node.exe` on Public and Domain networks (it wins over an "Allow" clicked on Windows' own
-  prompt). The script lists any earlier allow or block rule for that `node.exe` (Windows makes
+  own `app\GameSlate.exe` (WINDOWS-27), on Private networks only, from the local subnet only, and
+  another blocks that program on Public and Domain networks (it wins over an "Allow" clicked on
+  Windows' own prompt). The script lists any earlier allow or block rule for it (Windows makes
   one when its prompt is answered) and says when the current network is Public. Run again, it
   replaces its own rules by name, never adding a second copy.
 - _WINDOWS-18 (the setup's disc step, which set `GAMESLATE_NETCMD_DISC`) is withdrawn and its id
@@ -135,7 +164,7 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   setup, `windows-installer.md`), that Windows may ask "Open File - Security Warning … The publisher could
   not be verified" (it does for a marked `.cmd`, measured) and to choose Run, and that the `.cmd`
   turns PowerShell's signed-script check off for that one run. A Group Policy execution policy
-  still wins over it. The zip's `node.exe` runs from a marked folder (measured: `GameSlate.cmd`
+  still wins over it. The zip's `GameSlate.exe` runs from a marked folder (measured: `GameSlate.cmd`
   starts it, not Explorer, so no prompt; Smart App Control off).
 - _WINDOWS-22 (starting a RetroArch never started once, so it writes the `retroarch.cfg` the
   setup changed) is withdrawn and its id stays unused: the setup no longer changes that file (the
@@ -150,9 +179,9 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   `game-folders.test.ts` is the Linux rule on a Linux disk, and fails on Windows by design,
   measured on the first run) and the setup script's tests in Windows PowerShell
   (`GAMESLATE_WINDOWS_LIVE=1`), then `yarn build && yarn package:windows`, then the zip unpacked
-  with `Expand-Archive` and started with its own `node.exe` on a port the system gives, with a
-  home folder of its own (`tools/windows-smoke.mjs`): GET `/` answers 200 with the page, and it's
-  stopped. `windows-latest` is a server edition of Windows, not Windows 10: it is the cover for
+  with `Expand-Archive` and started with its own `GameSlate.exe` on a port the system gives,
+  with a home folder of its own (`tools/windows-smoke.mjs`): GET `/` answers 200 with the page,
+  it's stopped, and Windows reads the exe's description as GameSlate (WINDOWS-27). `windows-latest` is a server edition of Windows, not Windows 10: it is the cover for
   the tester's Windows 10 until the tester runs the zip there.
 
 ### Windows 10, and what stands in for it (the maintainer, 2026-12-18)
@@ -211,15 +240,15 @@ Nothing new leaves the laptop. What crosses a boundary in this slice:
 | Where a folder leads (links, junctions, short names) | the player's own disk, and anything else running as the player | Windows' own resolution; the judged path is what's read |
 | `%APPDATA%`, `%LOCALAPPDATA%`, `%ProgramFiles%`, `%SystemRoot%`, `%ProgramData%` | the player's environment | more never-readable places, never fewer: the home-folder defaults stay listed whatever they say |
 | The phone link the laptop's browser opens | the core (the daemon's own LAN address, the same as its QR code) | the laptop's browser, through `explorer.exe`, only when the launcher asks (`GAMESLATE_OPEN_PAGE=1`); never a URL from a plugin or the network |
-| GameSlate's port (4310) | the core | devices on a Private network's local subnet (WINDOWS-17); a laptop moves between networks, so Public and Domain are blocked for its `node.exe` |
+| GameSlate's port (4310) | the core | devices on a Private network's local subnet (WINDOWS-17); a laptop moves between networks, so Public and Domain are blocked for its `GameSlate.exe` |
 | RetroArch's command port (55355) | RetroArch (1.22.2 binds every network) | not turned on by GameSlate any more, and not used on Windows (WINMEM-12). An earlier setup's port and rules come off together, the rules only once the port is off (WINDOWS-25) |
 | A log the tester sends back | the daemon's log (`GameSlate.log` in its folder, TRAY-11): plugin text, folder paths with the user name | whoever they send it to, by hand; the README says what it may hold |
 | `retroarch.cfg` lines | the earlier setup's record (three fixed keys, the values it found before its first change; the file's path it changed) | that file, only to put the three keys back (WINDOWS-25); the record is the player's own file under `~/.config/gameslate` |
 | PowerShell's execution policy (WINDOWS-21) | the player's machine | lifted for the setup's own run only (`-ExecutionPolicy Bypass` in `Setup-GameSlate.cmd`, as the elevated firewall steps already did); the machine's policy is unchanged, and Group Policy still wins |
-| Firewall rules | the setup script (fixed names, group, ports, profiles; the program path is the zip's `node.exe`) | Windows Firewall, through an elevated PowerShell the player approves, given only a step's name |
+| Firewall rules | the setup script (fixed names, group, ports, profiles; the program path is the zip's `app\GameSlate.exe`) | Windows Firewall, through an elevated PowerShell the player approves, given only a step's name |
 | `GAMESLATE_DISC` (`GAMESLATE_NETCMD_DISC` before 2026-12-18) | the player | their account's environment; the setup no longer sets it (the disc is found by itself, DISC-01), its `-Undo` clears either name; the daemon reads the disc to identify it, and looks for its game in RetroArch's and DuckStation's memory (WINMEM-05) |
 | `koffi.node` beside the bundle | koffi's source, built by this repository's CI (WINMEM-09) | the zip, checked by sha256 when it's packed (WINMEM-10) |
-| The zip | the maintainer's build (pinned Node by sha256, pinned plugins by sha256) | the tester, by hand; its sha256 beside it |
+| The zip | the maintainer's build (pinned Node by sha256, made into `GameSlate.exe` with only our own resources and script added; pinned plugins by sha256) | the tester, by hand; its sha256 beside it |
 
 - **Anything a plugin controls is hostile.** A plugin names folders (`~/…`); the core decides.
   On Windows its asset code can't name a share, a device or a stream (WINDOWS-04), can't reach
@@ -240,8 +269,8 @@ Nothing new leaves the laptop. What crosses a boundary in this slice:
   `\\host\share` path would load code from the network), so it no longer needs rules to block
   it. An earlier setup's block rules come off only after its port does (WINDOWS-25), so a player
   who says no to putting the settings back keeps the rules that protect the port. The allow rule
-  opens GameSlate's port to the local subnet of Private networks only, for the zip's `node.exe`
-  only (M12). It never turns off Windows Firewall, never adds a rule for RetroArch, and runs
+  opens GameSlate's port to the local subnet of Private networks only, for the zip's
+  `GameSlate.exe` only (M12). It never turns off Windows Firewall, never adds a rule for RetroArch, and runs
   elevated only for the rule commands.
 - **Files a game folder holds.** A portable emulator on Windows keeps its settings beside its exe
   (RetroArch's `retroarch.cfg` holds a RetroAchievements token), and a game folder may hold one:

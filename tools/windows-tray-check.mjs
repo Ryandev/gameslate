@@ -17,8 +17,11 @@ import net from 'node:net';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
+import { pinnedNodeExe } from './package-windows-tester.mjs';
+import { checkOwnExe } from './windows-smoke.mjs';
 import { bindUser32, ICON_ID, listenersOn } from './windows-tray-user32.mjs';
 
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TRAY_CLASS = 'GameSlateTray';
 /* room for a loaded runner: a cold start loads every plugin into its sandbox */
 const WAIT_MS = 120_000;
@@ -370,24 +373,31 @@ worker.on('error', e => { console.error(e); process.exit(2); });
 /* room for a loaded runner to start the bundle; the exit itself takes a heartbeat (0.5 s) */
 const EXIT_WAIT_MS = 60_000;
 
+/* the pinned Node the zip's GameSlate.exe is made from, as a plain node.exe (that exe runs only
+ * its own script, WINDOWS-27): the thread is the bundle's, the runtime the one that ships */
 function checkExit(dir, koffiPath) {
     const app = path.join(dir, 'app');
-    const r = spawnSync(
-        path.join(app, 'node', 'node.exe'),
-        [
-            '--input-type=module',
-            '-e',
-            EXIT_SCRIPT,
-            path.join(app, 'gameslate.mjs'),
-            koffiPath,
-            path.join(app, 'gameslate.ico'),
-        ],
-        { encoding: 'utf8', timeout: EXIT_WAIT_MS, stdio: ['ignore', 'pipe', 'pipe'] },
-    );
-    if (r.error || r.status !== 0) {
-        throw new Error(
-            `a Node with the tray up didn't exit (${r.error?.message ?? `exit ${r.status}`}): ${r.stderr}`,
+    const node = pinnedNodeExe(REPO);
+    try {
+        const r = spawnSync(
+            node,
+            [
+                '--input-type=module',
+                '-e',
+                EXIT_SCRIPT,
+                path.join(app, 'gameslate.mjs'),
+                koffiPath,
+                path.join(app, 'gameslate.ico'),
+            ],
+            { encoding: 'utf8', timeout: EXIT_WAIT_MS, stdio: ['ignore', 'pipe', 'pipe'] },
         );
+        if (r.error || r.status !== 0) {
+            throw new Error(
+                `a Node with the tray up didn't exit (${r.error?.message ?? `exit ${r.status}`}): ${r.stderr}`,
+            );
+        }
+    } finally {
+        fs.rmSync(path.dirname(node), { recursive: true, force: true });
     }
     console.log('ok   TRAY-06: a Node with the tray up exits when it exits (crash, stop)');
 }
@@ -448,6 +458,7 @@ async function main() {
             fs.readFileSync(log, 'utf8').includes('[tray] GameSlate is in the tray'),
         );
         console.log('ok   TRAY-02: Windows put the icon in the tray (GameSlate.log)');
+        checkOwnExe(u.pidOf(hwnd).pid, path.join(path.resolve(o.start), 'app', 'GameSlate.exe'));
     }
     const on = { u, title, port: o.port };
     for (const step of o.steps) hwnd = await runStep(on, o, step, hwnd);

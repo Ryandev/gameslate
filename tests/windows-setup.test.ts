@@ -65,23 +65,24 @@ describe('the setup script, as written', () => {
         );
     });
 
-    it('WINDOWS-17: phone access on Private networks from the local subnet, for this node.exe only; Public blocked', () => {
+    it('WINDOWS-17, WINDOWS-27: phone access on Private networks from the local subnet, for this GameSlate.exe only; Public blocked', () => {
         expect(ruleCommand('$PhoneAllowRule')).toMatch(
-            /-Protocol TCP -LocalPort \$GameSlatePort -Program \$NodeExe -RemoteAddress LocalSubnet -Action Allow -Profile Private\b/,
+            /-Protocol TCP -LocalPort \$GameSlatePort -Program \$AppExe -RemoteAddress LocalSubnet -Action Allow -Profile Private\b/,
         );
         expect(ruleCommand('$PhoneBlockRule')).toMatch(
-            /-Program \$NodeExe -Action Block -Profile Public, Domain/,
+            /-Program \$AppExe -Action Block -Profile Public, Domain/,
         );
-        /* the build's node.exe sits in app\, the same path across updates (UPDATES-16) */
-        expect(SETUP).toMatch(/\$NodeExe = Join-Path \$PSScriptRoot 'app\\node\\node\.exe'/);
+        /* the build's GameSlate.exe sits in app\, the same path across updates (UPDATES-16) */
+        expect(SETUP).toMatch(/\$AppExe = Join-Path \$PSScriptRoot 'app\\GameSlate\.exe'/);
+        expect(SETUP).not.toMatch(/node\.exe/);
         const add = fn('Invoke-ElevatedStep');
         /* run again: its own rules replaced by name, never a second copy */
         expect(add.indexOf('Remove-NetFirewallRule -Name $PhoneAllowRule')).toBeLessThan(
             add.indexOf('New-NetFirewallRule -Name $PhoneAllowRule'),
         );
         const step = fn('Step-Phone');
-        expect(step).toMatch(/Get-RulesReaching 'Allow' \$NodeExe\)/);
-        expect(step).toMatch(/Get-RulesReaching 'Block' \$NodeExe\)/);
+        expect(step).toMatch(/Get-RulesReaching 'Allow' \$AppExe\)/);
+        expect(step).toMatch(/Get-RulesReaching 'Block' \$AppExe\)/);
         expect(step).toMatch(/Get-PublicNetworkNotes/);
     });
 
@@ -156,8 +157,10 @@ describe('the setup script, as written', () => {
 });
 
 describe('the launcher and the README', () => {
-    it("WINDOWS-13, TRAY-07: GameSlate.cmd runs the zip's own Node, asks GameSlate to open its page on its first start", () => {
-        expect(LAUNCHER).toMatch(/^"%HERE%app\\node\\node\.exe" "%HERE%app\\gameslate\.mjs"$/m);
+    it("WINDOWS-13, TRAY-07: GameSlate.cmd runs the zip's own GameSlate.exe, asks GameSlate to open its page on its first start", () => {
+        expect(LAUNCHER).toMatch(/^"%HERE%app\\GameSlate\.exe"$/m);
+        /* WINDOWS-27: no node.exe left to run */
+        expect(LAUNCHER).not.toMatch(/node\.exe/);
         expect(LAUNCHER).toMatch(
             /^if not defined GAMESLATE_OPEN_PAGE set "GAMESLATE_OPEN_PAGE=first-run"$/m,
         );
@@ -199,9 +202,13 @@ describe('the launcher and the README', () => {
         expect(lines.indexOf('if not exist "%HERE%app\\gameslate.mjs" goto noapp')).toBeLessThan(
             start,
         );
+        /* nor its GameSlate.exe (an antivirus may take an unsigned exe away: WINDOWS-27) */
+        const noExe = lines.indexOf('if not exist "%HERE%app\\GameSlate.exe" goto noapp');
+        expect(noExe).toBeGreaterThan(0);
+        expect(noExe).toBeLessThan(start);
         const noapp = lines.indexOf(':noapp');
-        expect(lines.slice(noapp + 1, noapp + 5).join('\n')).toMatch(
-            /^echo GameSlate's app folder is missing[\s\S]*rename update\\previous to app[\s\S]*\npause\nexit \/b 1$/,
+        expect(lines.slice(noapp + 1, noapp + 6).join('\n')).toMatch(
+            /^echo GameSlate's app folder, or its GameSlate\.exe, is missing[\s\S]*rename update\\previous to app[\s\S]*antivirus took GameSlate\.exe away[\s\S]*\npause\nexit \/b 1$/,
         );
         /* the one start: the hidden copy never starts another */
         expect(lines.filter(l => /^start /i.test(l))).toHaveLength(1);
@@ -210,7 +217,7 @@ describe('the launcher and the README', () => {
     it('TRAY-14: before it starts GameSlate, GameSlate.cmd opens one already running, and stops in its window when another program holds the port', () => {
         const lines = LAUNCHER.split(/\r?\n/);
         const start = lines.findIndex(l => /^start /i.test(l));
-        const open = lines.indexOf('"%HERE%app\\node\\node.exe" "%HERE%app\\gameslate.mjs" open');
+        const open = lines.indexOf('"%HERE%app\\GameSlate.exe" open');
         expect(open).toBeGreaterThan(
             lines.indexOf('if not exist "%HERE%app\\gameslate.mjs" goto noapp'),
         );
@@ -350,11 +357,9 @@ describe('the launcher swaps in an update', () => {
         const at = (line: string) => lines.indexOf(line);
         expect(at('if exist "%HERE%update\\next\\gameslate.mjs" call :swap')).toBeGreaterThan(0);
         expect(at('if exist "%HERE%update\\next\\gameslate.mjs" call :swap')).toBeLessThan(
-            at('"%HERE%app\\node\\node.exe" "%HERE%app\\gameslate.mjs"'),
+            at('"%HERE%app\\GameSlate.exe"'),
         );
-        expect(lines[at('"%HERE%app\\node\\node.exe" "%HERE%app\\gameslate.mjs"') + 1]).toBe(
-            'set "CODE=%ERRORLEVEL%"',
-        );
+        expect(lines[at('"%HERE%app\\GameSlate.exe"') + 1]).toBe('set "CODE=%ERRORLEVEL%"');
         /* the code the daemon exits with to hand over a staged build */
         expect(LAUNCHER.split(/\r?\n/)).toContain(
             `if not "%CODE%"=="${RESTART_TO_UPDATE}" goto stopped`,
@@ -487,15 +492,15 @@ describe.runIf(LIVE)('the setup script in Windows PowerShell (GAMESLATE_WINDOWS_
     });
 
     it(
-        "WINDOWS-17: an earlier rule reaches GameSlate's node.exe by its program, never another's or a Store app's",
+        "WINDOWS-17: an earlier rule reaches its own GameSlate.exe by its program, never another's or a Store app's",
         { timeout: 60_000 },
         () => {
             const out = call(
                 [
-                    "Test-RuleReaches 'C:\\G\\node\\node.exe' '' 'C:\\G\\node\\node.exe'",
-                    "Test-RuleReaches 'Any' '' 'C:\\G\\node\\node.exe'",
-                    "Test-RuleReaches 'C:\\Firefox\\firefox.exe' '' 'C:\\G\\node\\node.exe'",
-                    "Test-RuleReaches 'C:\\G\\node\\node.exe' 'S-1-15-2-1' 'C:\\G\\node\\node.exe'",
+                    "Test-RuleReaches 'C:\\G\\app\\GameSlate.exe' '' 'C:\\G\\app\\GameSlate.exe'",
+                    "Test-RuleReaches 'Any' '' 'C:\\G\\app\\GameSlate.exe'",
+                    "Test-RuleReaches 'C:\\Firefox\\firefox.exe' '' 'C:\\G\\app\\GameSlate.exe'",
+                    "Test-RuleReaches 'C:\\G\\app\\GameSlate.exe' 'S-1-15-2-1' 'C:\\G\\app\\GameSlate.exe'",
                 ].join('; '),
             );
             expect(out.trim().split('\n')).toEqual(['True', 'False', 'False', 'False']);

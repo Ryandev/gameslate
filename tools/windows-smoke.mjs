@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,10 +8,11 @@ import { demoPort } from './demo-daemon.mjs';
 
 /*
  * The tester's zip, unpacked, starts and serves its page (docs/specs/windows.md, WINDOWS-24): its
- * own app\node\node.exe runs app\gameslate.mjs as GameSlate.cmd does (the build in app\, which
+ * own app\GameSlate.exe runs app\gameslate.mjs as GameSlate.cmd does (the build in app\, which
  * an update replaces whole: docs/specs/updates.md, UPDATES-16), on a port the system says is free, with
  * a home folder of its own (nothing of the machine's account read or written), and GET / answers
- * 200. Run by the Windows CI job on the zip `yarn package:windows` made:
+ * 200; and Windows reads GameSlate.exe's description as GameSlate (WINDOWS-27). Run by the
+ * Windows CI job on the zip `yarn package:windows` made:
  *   node tools/windows-smoke.mjs <unpacked GameSlate-<version> folder>
  */
 
@@ -19,16 +20,18 @@ import { demoPort } from './demo-daemon.mjs';
 const START_BUDGET_MS = 90_000;
 const POLL_MS = 250;
 
-/** Starts the unpacked folder's GameSlate, checks GET / is 200 with a page, and stops it. Throws
- * naming what went wrong, with the daemon's output. */
+/** Starts the unpacked folder's GameSlate (`start`: its app\GameSlate.exe, which runs the bundle
+ * beside it), checks GET / is 200 with a page, and stops it. Throws naming what went wrong, with
+ * the daemon's output. */
 export async function smokeTest(
     dir,
-    { node = path.join(dir, 'app', 'node', 'node.exe'), port, budgetMs = START_BUDGET_MS } = {},
+    { start = [path.join(dir, 'app', 'GameSlate.exe')], port, budgetMs = START_BUDGET_MS } = {},
 ) {
     const listenOn = port ?? (await demoPort());
     const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-smoke-home-'));
     const app = path.join(dir, 'app');
-    const child = spawn(node, [path.join(app, 'gameslate.mjs')], {
+    const [command, ...args] = start;
+    const child = spawn(command, args, {
         cwd: dir,
         env: {
             ...process.env,
@@ -85,6 +88,48 @@ async function main() {
     if (!dir) throw new Error('usage: node tools/windows-smoke.mjs <unpacked GameSlate folder>');
     const { port } = await smokeTest(path.resolve(dir));
     console.log(`GameSlate answered GET / with 200 on ${port}, and stopped`);
+    const said = exeDescription(path.join(path.resolve(dir), 'app', 'GameSlate.exe'));
+    if (said !== 'GameSlate')
+        throw new Error(`Windows reads GameSlate.exe's description as "${said}", not GameSlate`);
+    console.log('Windows reads GameSlate.exe as GameSlate');
+}
+
+/** A running process's image and the description Windows shows for it (Task Manager). */
+export function processExe(pid) {
+    const show = '$p = Get-Process -Id $env:GS_PID; $p.Path; $p.Description';
+    const [image = '', description = ''] = execFileSync(
+        'powershell.exe',
+        ['-NoProfile', '-Command', show],
+        { env: { ...process.env, GS_PID: String(pid) }, encoding: 'utf8' },
+    )
+        .trim()
+        .split(/\r?\n/);
+    return { image, description };
+}
+
+/** The tray's process is the folder's own GameSlate.exe, described as GameSlate (WINDOWS-27). */
+export function checkOwnExe(pid, exe) {
+    const { image, description } = processExe(pid);
+    if (image.toLowerCase() !== exe.toLowerCase())
+        throw new Error(`the tray's process ${pid} is ${image}, not ${exe}`);
+    if (description !== 'GameSlate')
+        throw new Error(`Windows describes the tray's process as "${description}", not GameSlate`);
+    console.log(
+        `ok   WINDOWS-27: the tray's process is app\\GameSlate.exe, described as GameSlate`,
+    );
+}
+
+/** The description Windows shows for an exe (Task Manager, the firewall's prompt). */
+export function exeDescription(exe) {
+    return execFileSync(
+        'powershell.exe',
+        [
+            '-NoProfile',
+            '-Command',
+            '(Get-Item -LiteralPath $env:GS_EXE).VersionInfo.FileDescription',
+        ],
+        { env: { ...process.env, GS_EXE: exe }, encoding: 'utf8' },
+    ).trim();
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

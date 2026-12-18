@@ -107,13 +107,13 @@ describe('the installer script', () => {
         expect(lines).toContain('if "%~1"=="--hidden-open" goto hiddenopen');
         const set = lines.indexOf('if "%OPEN_NOW%"=="yes" set "GAMESLATE_OPEN_PAGE=1"');
         expect(lines[set - 1]).toBe('set "OPEN_LATER=%GAMESLATE_OPEN_PAGE%"');
-        const node = lines.indexOf('"%HERE%app\\node\\node.exe" "%HERE%app\\gameslate.mjs"');
+        const node = lines.indexOf('"%HERE%app\\GameSlate.exe"');
         expect(node).toBeGreaterThan(set);
         expect(lines.slice(node + 1, node + 3)).toEqual([
             'set "CODE=%ERRORLEVEL%"',
             'set "GAMESLATE_OPEN_PAGE=%OPEN_LATER%"',
         ]);
-        /* the start loop is below both: a restart runs node again without passing --open's line */
+        /* the start loop is below both: a restart runs GameSlate.exe again without passing --open's line */
         expect(lines.indexOf(':start')).toBeGreaterThan(set);
     });
 
@@ -129,12 +129,18 @@ describe('the installer script', () => {
         expect(setup).toContain('AppId={{D2D3C5E2-4180-4A75-84D4-E2C3676AC77C}');
     });
 
-    it("INSTALLER-07, INSTALLER-09: stops only the folder's own node.exe, by its exact path, through the tray's Quit first", () => {
+    it("INSTALLER-07, INSTALLER-09: stops only the folder's own GameSlate.exe, by its exact path, through the tray's Quit first", () => {
         const find = routine('function FolderProcesses');
         expect(find).toMatch(
-            /Node := AnsiLowercase\(AddBackslash\(Dir\) \+ 'app\\node\\node\.exe'\)/,
+            /Exe := AnsiLowercase\(AddBackslash\(Dir\) \+ 'app\\GameSlate\.exe'\)/,
         );
-        expect(find).toMatch(/if AnsiLowercase\(Item\.ExecutablePath\) = Node then/);
+        /* and, for one move, a build from before GameSlate.exe, by its own exact path */
+        expect(find).toMatch(
+            /OldNode := AnsiLowercase\(AddBackslash\(Dir\) \+ 'app\\node\\node\.exe'\)/,
+        );
+        expect(find).toMatch(/WHERE Name = ''GameSlate\.exe'' OR Name = ''node\.exe''/);
+        expect(find).toMatch(/Image := AnsiLowercase\(Item\.ExecutablePath\);/);
+        expect(find).toMatch(/if \(Image = Exe\) or \(Image = OldNode\) then/);
         expect(find).not.toMatch(/CommandLine|Pos\(/);
         /* the tray's own window class and Quit id */
         expect(ISS).toContain(`TRAY_CLASS = '${TRAY_CLASS}';`);
@@ -196,7 +202,8 @@ describe('the installer script', () => {
             /Install: no questions and no administrator password/,
             /Advanced install\.\.\.: choose the folder, and tick "Create a desktop icon"/,
             /"Run GameSlate now", ticked/,
-            /It names "Node\.js JavaScript Runtime", not GameSlate/,
+            /It names\s+GameSlate \(publisher GameSlate, with GameSlate's icon\); its path ends in\s+Programs\\GameSlate\\app\\GameSlate\.exe/,
+            /delete the "GameSlate" rules that block/,
             /"Do you want to allow public and private networks to access this app\?", with two buttons\. Click "Allow"/,
             /Leave "Private networks" ticked and "Public networks" unticked, and click "Allow"/,
             /GameSlate finds your disc by itself: put your Symphony of the Night \.cue and \.bin together in your Games\\PSX folder/,
@@ -204,6 +211,8 @@ describe('the installer script', () => {
             /Setup-GameSlate\.cmd -Undo/,
         ])
             expect(README).toMatch(said);
+        /* WINDOWS-27: the prompt no longer names Node */
+        expect(README).not.toMatch(/Node\.js JavaScript Runtime|node\.exe/);
     });
 });
 
@@ -303,10 +312,10 @@ describe('the build tool', () => {
         const zip = (names: string[]) =>
             zipEntries(names.map(name => ({ name, data: Buffer.from(name) })));
         const files = folderFiles(
-            zip(['GameSlate-2.4.0/GameSlate.cmd', 'GameSlate-2.4.0/app/node/node.exe']),
+            zip(['GameSlate-2.4.0/GameSlate.cmd', 'GameSlate-2.4.0/app/GameSlate.exe']),
             '2.4.0',
         );
-        expect([...files.keys()]).toEqual(['GameSlate.cmd', 'app/node/node.exe']);
+        expect([...files.keys()]).toEqual(['GameSlate.cmd', 'app/GameSlate.exe']);
         expect(() => folderFiles(zip(['GameSlate-2.4.0/../evil.cmd']), '2.4.0')).toThrow(
             /not a plain path/,
         );
@@ -361,12 +370,12 @@ function run(file: string, args: string[], env: NodeJS.ProcessEnv = process.env)
 
 const keyThere = () => run('reg.exe', ['query', UNINSTALL_KEY]) === 0;
 
-/* the folder's own node.exe processes, by their exact path (as the uninstaller finds them) */
+/* the folder's own GameSlate.exe processes, by their exact path (as the uninstaller finds them) */
 function nodesOf(dir: string): string {
     return execFileSync('powershell.exe', [
         '-NoProfile',
         '-Command',
-        `@(Get-Process node -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq '${path.join(dir, 'app', 'node', 'node.exe')}' }).Count`,
+        `@(Get-Process GameSlate -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq '${path.join(dir, 'app', 'GameSlate.exe')}' }).Count`,
     ])
         .toString()
         .trim();
@@ -443,7 +452,7 @@ describe.runIf(LIVE)(
                     'GameSlate.cmd',
                     'gameslate.ico',
                     'unins000.exe',
-                    'app\\node\\node.exe',
+                    'app\\GameSlate.exe',
                     'app\\gameslate.mjs',
                 ])
                     expect(fs.existsSync(path.join(dir, f)), f).toBe(true);
@@ -470,8 +479,8 @@ describe.runIf(LIVE)(
                 expect(disc).toMatchObject({ disc: { kind: 'none' } });
 
                 /* a GameSlate from another folder (a zip's) is left running: only this folder's
-                 * node.exe is stopped (INSTALLER-07) */
-                const otherNode = path.join(work, 'other', 'app', 'node', 'node.exe');
+                 * GameSlate.exe is stopped, never another of that name (INSTALLER-07) */
+                const otherNode = path.join(work, 'other', 'app', 'GameSlate.exe');
                 fs.mkdirSync(path.dirname(otherNode), { recursive: true });
                 fs.copyFileSync(process.execPath, otherNode);
                 const other = spawn(otherNode, ['-e', 'setInterval(() => {}, 1000)'], {

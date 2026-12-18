@@ -265,7 +265,12 @@ function testerZip(version: string, plugin = { id: 'demo', version: '1.0.0' }) {
 const LOCK = {
     plugins: [{ id: 'demo', version: '1.0.0', sha256: 'b'.repeat(64), repo: 'x', url: 'y' }],
 };
-const NODE_PIN = { version: 'v24.5.0', file: 'node-v24.5.0-win-x64.zip', sha256: 'c'.repeat(64) };
+const NODE_PIN = {
+    version: 'v24.5.0',
+    file: 'node-v24.5.0-win-x64.zip',
+    sha256: 'c'.repeat(64),
+    linux: { file: 'node-v24.5.0-linux-x64.tar.gz', sha256: 'd'.repeat(64) },
+};
 
 /* the repo's files the build step reads, for `version` */
 function builtRepo(version: string, zip = testerZip(version)) {

@@ -63,13 +63,18 @@ The tester's folder, unpacked from the zip by hand:
 ```
 GameSlate-<first version>\
   GameSlate.cmd  Setup-GameSlate.ps1  README-tester.txt  LICENSE  THIRD_PARTY_NOTICES.md
-  app\       node\node.exe, gameslate.mjs, web\, plugins\, …   the running build
+  app\       GameSlate.exe, gameslate.mjs, web\, plugins\, …   the running build
   update\    state.json, next\ (a verified build waiting), previous\ (the build before)
 ```
 
 The launcher, the setup script and the README sit outside `app`, and an update never changes
 them. A batch file that rewrites itself while it runs breaks. The firewall rule for
-`app\node\node.exe` (WINDOWS-17) names a path that stays the same across updates.
+`app\GameSlate.exe` (WINDOWS-17) names a path that stays the same across updates.
+
+GameSlate.exe (`windows.md`, WINDOWS-27) replaced `app\node\node.exe` on 2026-12-18, and the
+launcher runs it by name, so a launcher from before then can't start a build from after it: that
+move comes by a new installer or zip, by hand, as any launcher change does (below). No update
+had shipped by then (the root key wasn't made), so no install was left behind.
 
 ## Security design (`.claude/rules/security-design.md`)
 
@@ -411,7 +416,7 @@ From then on, only builds that the root key's chain signs are installed.
 ## Moving the first tester to this layout
 
 The tester's zip from before this change has no `app\` and no updater. They unpack the new zip
-by hand once, and run `Setup-GameSlate.ps1` again so the phone rule names `app\node\node.exe`.
+by hand once, and run `Setup-GameSlate.ps1` again so the phone rule names `app\GameSlate.exe`.
 The launcher, the setup script and the README are never updated by an update: a change to them
 needs a new zip by hand, said in its release notes.
 

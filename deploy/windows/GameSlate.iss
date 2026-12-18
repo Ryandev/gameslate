@@ -135,30 +135,35 @@ end;
 
 { ---- stopping the GameSlate in this folder, and only it (INSTALLER-07, 09) ---- }
 
-{ The GameSlate processes of the folder `Dir`: those whose image is exactly its own node.exe,
+{ The GameSlate processes of the folder `Dir`: those whose image is exactly its own
+  app\GameSlate.exe, or app\node\node.exe for a build from before GameSlate.exe (WINDOWS-27),
   never matched by a prefix or a command line (INSTALLER-07). The launcher's cmd.exe ends with
-  its node, whose exit isn't 75. }
+  it, as its exit isn't 75. }
 function FolderProcesses(Dir: String): TPids;
 var
   Locator, Service, Items, Item: Variant;
   I, N: Integer;
-  Node: String;
+  Exe, OldNode, Image: String;
 begin
   SetArrayLength(Result, 0);
-  Node := AnsiLowercase(AddBackslash(Dir) + 'app\node\node.exe');
+  Exe := AnsiLowercase(AddBackslash(Dir) + 'app\GameSlate.exe');
+  OldNode := AnsiLowercase(AddBackslash(Dir) + 'app\node\node.exe');
   Locator := CreateOleObject('WbemScripting.SWbemLocator');
   Service := Locator.ConnectServer('.', 'root\CIMV2');
-  Items := Service.ExecQuery('SELECT ProcessId, ExecutablePath FROM Win32_Process WHERE Name = ''node.exe''');
+  Items := Service.ExecQuery('SELECT ProcessId, ExecutablePath FROM Win32_Process WHERE Name = ''GameSlate.exe'' OR Name = ''node.exe''');
   N := Items.Count;
   for I := 0 to N - 1 do
   begin
     Item := Items.ItemIndex(I);
     if not VarIsNull(Item.ExecutablePath) then
-      if AnsiLowercase(Item.ExecutablePath) = Node then
+    begin
+      Image := AnsiLowercase(Item.ExecutablePath);
+      if (Image = Exe) or (Image = OldNode) then
       begin
         SetArrayLength(Result, GetArrayLength(Result) + 1);
         Result[GetArrayLength(Result) - 1] := Item.ProcessId;
       end;
+    end;
   end;
 end;
 

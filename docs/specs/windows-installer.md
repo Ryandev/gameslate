@@ -34,17 +34,17 @@ have it keep it.
 
 ### What Windows' firewall prompt says (seen on the laptop, Windows 11, 2026-12-18)
 
-GameSlate runs in the Node it ships (`app\node\node.exe`), so the prompt names Node, not
-GameSlate. On the laptop it came up over the browser page GameSlate had just opened, titled
-"Windows Security": "Do you want to allow public and private networks to access this app?",
-"Windows Firewall has blocked some features of Node.js JavaScript Runtime on all public and
-private networks.", Name "Node.js JavaScript Runtime", Publisher "Node.js", a "Show more" link,
-and two buttons, **Allow** and **Cancel**: no tickboxes for Private and Public (older Windows
-builds show them). "Node.js JavaScript Runtime" means nothing to a tester, so the README says,
-before they install, that this prompt will come, that it is GameSlate, and that Allow lets their
-phone reach it (on any network, as the prompt says) while Cancel keeps phones out. Changing the
-name would mean editing Node's signed executable: not done. Not clicked on the laptop: it changes
-the maintainer's firewall.
+GameSlate runs as `app\GameSlate.exe` (`windows.md`, WINDOWS-27), so the prompt names
+GameSlate. On the laptop (2026-12-18, the installer's own build) it came up titled "Windows
+Security": "Do you want to allow public and private networks to access this app?", "Windows
+Firewall has blocked some features of GameSlate on all public and private networks.", Name
+"GameSlate" with GameSlate's icon, Publisher "GameSlate" (the exe's own company name: it is
+unsigned, so Windows vouches for none of it), a "Show more" link, and two buttons, **Allow** and
+**Cancel**: no tickboxes for Private and Public (older Windows builds show them). The README
+says, before they install, that this prompt will come and that Allow lets their phone reach
+GameSlate (on any network, as the prompt says) while Cancel keeps phones out. Until GameSlate.exe
+it named "Node.js JavaScript Runtime", publisher Node.js, which meant nothing to a tester. Not
+clicked on the laptop: it changes the maintainer's firewall.
 
 ### `Setup-GameSlate.ps1` (decided here, 2026-12-18)
 
@@ -84,7 +84,7 @@ used the zip to run the undo there before deleting the zip.
   uninstall key under HKCU), with its name, version, publisher and icon.
 - **INSTALLER-07** The uninstaller, once the player has said yes to uninstalling, stops the
   GameSlate installed in its folder first, and only that one: a process is that GameSlate only
-  when its image is exactly `<folder>\app\node\node.exe` (compared whole, in any letter case,
+  when its image is exactly `<folder>\app\GameSlate.exe` (compared whole, in any letter case,
   never by a prefix or a command line); each `GameSlateTray` window such a process owns is sent
   the tray's Quit, and any such process still running after 20 s is ended (its launcher's loop
   ends with it, as the exit isn't 75). A GameSlate run from another folder (a zip) is left
@@ -120,8 +120,8 @@ used the zip to run the undo there before deleting the zip.
   attaches it, with its `.sha256`, beside the zip.
 - **INSTALLER-12** `README-tester.txt` gives the installer's flow: what SmartScreen says ("Windows
   protected your PC", unknown publisher) and what to click ("More info", then "Run anyway");
-  Install or Advanced install; Windows' firewall prompt naming "Node.js JavaScript Runtime" and
-  what to choose; the tray; the disc found by itself (where to put it); how to uninstall, and what
+  Install or Advanced install; Windows' firewall prompt naming GameSlate (WINDOWS-27; "Node.js
+  JavaScript Runtime" before 2026-12-18) and what to choose; the tray; the disc found by itself (where to put it); how to uninstall, and what
   "keep your data" keeps; and, for a tester who used the zip, `Setup-GameSlate.cmd -Undo` there
   first.
 
@@ -192,7 +192,7 @@ commands (`netcmd.md`) still take a named disc.
 | What is read in a folder | the files there (the player's, a download's, or anything running as the player) | a `.cue`'s text up to 64 KiB, `SYSTEM.CNF` and the boot EXE through the PS1 disc parser that already reads named discs; a found `.cue`'s track only inside its own folder (DISC-06); the whole image (its sha1) only for the one disc kept |
 | The disc found: game, file name, folder | the core, from the player's files | every screen on the network (SETTINGS-23: every device may view): the file name and the folder as `~/…`, as the cog already names game folders and build inputs; the full path goes to the log only |
 | `GAMESLATE_DISC`, `GAMESLATE_NETCMD_DISC` | the player's account environment | the daemon, as before |
-| The uninstaller's stop | the installer's own code | a WM_COMMAND Quit posted to GameSlate's tray window (what the tray menu's Quit does), only to windows owned by the install folder's own `app\node\node.exe` (its exact image path); then only those processes ended |
+| The uninstaller's stop | the installer's own code | a WM_COMMAND Quit posted to GameSlate's tray window (what the tray menu's Quit does), only to windows owned by the install folder's own `app\GameSlate.exe` (its exact image path); then only those processes ended |
 
 - **No path from a browser.** The proposed "choose a folder or file" step isn't built: Settings
   only says where to put the disc (DISC-03). Today every device on the network may change
@@ -214,12 +214,12 @@ commands (`netcmd.md`) still take a named disc.
 - **The installer runs no elevated step** and writes no system setting; a per-user install can't
   be changed by another account. Its own files in `%LOCALAPPDATA%\Programs\GameSlate` are the
   player's to change, as the zip's folder was: anything running as the player could already
-  change the zip's `node.exe`.
+  change the zip's `GameSlate.exe`.
 
 ## Not in this slice
 
 MSI, winget, start at login and the browser's uninstall (#23); Authenticode signing; choosing the
 disc from the browser (above); several discs found at once (DISC-03 asks to keep one, rather than
 reading whichever an emulator runs); removing a firewall rule Windows made at its own prompt
-(it names the installed `node.exe`, and removing it needs administrator rights: the README says
+(it names the installed `GameSlate.exe`, and removing it needs administrator rights: the README says
 where it is).

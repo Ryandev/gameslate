@@ -136,7 +136,8 @@ jobs:
           yarn build
           yarn package:windows
 
-      # unpacked as the tester does, started with the zip's own node.exe, GET / answers 200
+      # unpacked as the tester does, started with the zip's own GameSlate.exe, GET / answers 200,
+      # and Windows describes the exe as GameSlate (WINDOWS-27)
       - name: Smoke test the zip
         shell: pwsh
         run: |
@@ -194,7 +195,8 @@ jobs:
           if-no-files-found: error
 
   # the tester's launcher on real Windows: it swaps a staged update in before it starts the
-  # daemon (docs/specs/updates.md, UPDATES-16). Node and cmd.exe only: nothing is installed.
+  # daemon (docs/specs/updates.md, UPDATES-16). Its builds are GameSlate.exe made from the runner's
+  # Node (WINDOWS-27), which needs resedit from the install.
   windows-launcher:
     strategy:
       fail-fast: false
@@ -205,5 +207,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Enable Corepack & install dependencies
+        run: |
+          corepack enable
+          yarn install --immutable
       - name: The launcher swaps in a staged build
         run: node tools/check-windows-launcher.mjs

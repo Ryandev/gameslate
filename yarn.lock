@@ -2513,6 +2513,7 @@ __metadata:
     jsdom: "npm:^25"
     playwright: "npm:1.63.0"
     prettier: "npm:^3"
+    resedit: "npm:3.1.1"
     typescript: "npm:^5.7.2"
     typescript-eslint: "npm:^8"
     vite: "npm:^6.4.6"
@@ -3171,6 +3172,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"pe-library@npm:^2.0.3":
+  version: 2.0.3
+  resolution: "pe-library@npm:2.0.3"
+  checksum: 10c0/2e1669241435e767a3f3169a39f7e67eb8e0b033e0526ff2572c00bfabc8d1ac22f05027d18954972824659373a20ba7e0cff784d7ee5827592b18772340c4f3
+  languageName: node
+  linkType: hard
+
 "picocolors@npm:^1.1.1":
   version: 1.1.1
   resolution: "picocolors@npm:1.1.1"
@@ -3277,6 +3285,15 @@ __metadata:
   version: 19.3.1
   resolution: "react@npm:19.3.1"
   checksum: 10c0/f0ed036d1223562c09c8347858ca712733ea6e27a30db709ee9c3f3f176d3e9e767afce735d59956addf3d030102e256bba82dea635fc1bdb0e01107e98fef10
+  languageName: node
+  linkType: hard
+
+"resedit@npm:3.1.1":
+  version: 3.1.1
+  resolution: "resedit@npm:3.1.1"
+  dependencies:
+    pe-library: "npm:^2.0.3"
+  checksum: 10c0/a72c41aefb455425f2ad2271c0c87018bf5c4da480537fe6847afaa73c68edef439f1bf037d6df22e61a2fa0ee3e3f68bb50eefcf93c46ad0d5a37f943af7738
   languageName: node
   linkType: hard
 

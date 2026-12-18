@@ -41,7 +41,7 @@ $PhoneAllowRule = 'GameSlate-Phone-Allow'
 $PhoneBlockRule = 'GameSlate-Phone-Block-Public'
 # the retroarch.cfg settings an earlier setup turned on, put back by WINDOWS-25
 $CfgKeys = @('network_cmd_enable', 'network_cmd_port', 'network_cmd_bind_address')
-$NodeExe = Join-Path $PSScriptRoot 'app\node\node.exe'
+$AppExe = Join-Path $PSScriptRoot 'app\GameSlate.exe'
 $StateFile = Join-Path $env:USERPROFILE '.config\gameslate\windows-setup.json'
 $Utf8 = New-Object System.Text.UTF8Encoding $false
 
@@ -219,10 +219,10 @@ function Invoke-ElevatedStep([string]$Step) {
         'AddPhone' {
             Remove-NetFirewallRule -Name $PhoneAllowRule, $PhoneBlockRule -ErrorAction SilentlyContinue
             New-NetFirewallRule -Name $PhoneAllowRule -Group $Group -DisplayName 'GameSlate: phone access (private networks)' `
-                -Direction Inbound -Protocol TCP -LocalPort $GameSlatePort -Program $NodeExe `
+                -Direction Inbound -Protocol TCP -LocalPort $GameSlatePort -Program $AppExe `
                 -RemoteAddress LocalSubnet -Action Allow -Profile Private | Out-Null
             New-NetFirewallRule -Name $PhoneBlockRule -Group $Group -DisplayName 'GameSlate: no access on public networks' `
-                -Direction Inbound -Program $NodeExe -Action Block -Profile Public, Domain | Out-Null
+                -Direction Inbound -Program $AppExe -Action Block -Profile Public, Domain | Out-Null
         }
         'RemovePhone' {
             Remove-NetFirewallRule -Name $PhoneAllowRule, $PhoneBlockRule -ErrorAction SilentlyContinue
@@ -282,15 +282,15 @@ function Get-RulesReaching([string]$Action, [string]$ProgramLike) {
 
 function Step-Phone {
     Say 'Let your phone reach GameSlate on this laptop, on private (home) networks only.'
-    foreach ($r in (Get-RulesReaching 'Allow' $NodeExe)) { Say "  An earlier rule lets this GameSlate in: '$($r.DisplayName)'." }
-    foreach ($r in (Get-RulesReaching 'Block' $NodeExe)) { Say "  An earlier rule blocks this GameSlate: '$($r.DisplayName)' (Windows makes one when its own question is answered Cancel). Remove it in 'Windows Defender Firewall with Advanced Security' if your phone can't connect." }
+    foreach ($r in (Get-RulesReaching 'Allow' $AppExe)) { Say "  An earlier rule lets this GameSlate in: '$($r.DisplayName)'." }
+    foreach ($r in (Get-RulesReaching 'Block' $AppExe)) { Say "  An earlier rule blocks this GameSlate: '$($r.DisplayName)' (Windows makes one when its own question is answered Cancel). Remove it in 'Windows Defender Firewall with Advanced Security' if your phone can't connect." }
     $profiles = @()
     try { $profiles = @(Get-NetConnectionProfile -ErrorAction Stop) } catch { $profiles = @() }
     if ($profiles.Count -eq 0) {
         Say "  Windows didn't say which network this laptop is on, so the setup can't tell whether it's Public. If your phone can't connect, check Settings > Network & internet > Wi-Fi (or Ethernet) > your network > Network profile type: Private."
     }
     foreach ($line in (Get-PublicNetworkNotes $profiles)) { Say $line }
-    if (-not (Approve "Allow devices on your home network to reach GameSlate (TCP $GameSlatePort), and keep public networks out?" 'Windows Firewall' "allow inbound TCP $GameSlatePort for $NodeExe on Private")) { return }
+    if (-not (Approve "Allow devices on your home network to reach GameSlate (TCP $GameSlatePort), and keep public networks out?" 'Windows Firewall' "allow inbound TCP $GameSlatePort for $AppExe on Private")) { return }
     Start-Elevated 'AddPhone'
     Say '  Done.'
 }

@@ -42,6 +42,8 @@ const KOFFI = {
     licence: Buffer.from('MIT'),
 };
 
+const EXE = Buffer.from('GameSlate.exe built by seaExe');
+
 /* a made-up Node release zip, laid out as nodejs.org's */
 function nodeZip(pin = PIN, skip: string[] = []): Buffer {
     const base = pin.file.replace(/\.zip$/, '');
@@ -74,7 +76,12 @@ describe('readNodePin', () => {
     });
 
     it('WINDOWS-11: refuses another major, another file or a sha256 that isn’t one', () => {
-        const ok = { version: 'v24.1.0', file: 'node-v24.1.0-win-x64.zip', sha256: 'a'.repeat(64) };
+        const ok = {
+            version: 'v24.1.0',
+            file: 'node-v24.1.0-win-x64.zip',
+            sha256: 'a'.repeat(64),
+            linux: { file: 'node-v24.1.0-linux-x64.tar.gz', sha256: 'b'.repeat(64) },
+        };
         expect(readNodePin(JSON.stringify(ok))).toEqual(ok);
         expect(() => readNodePin(JSON.stringify({ ...ok, version: 'v22.1.0' }))).toThrow(/v24/);
         expect(() =>
@@ -83,6 +90,28 @@ describe('readNodePin', () => {
         expect(() => readNodePin(JSON.stringify({ ...ok, sha256: 'A'.repeat(64) }))).toThrow(
             /sha256/,
         );
+    });
+
+    it("WINDOWS-28: refuses a pin without the same version's linux-x64 tarball and its sha256", () => {
+        const ok = {
+            version: 'v24.1.0',
+            file: 'node-v24.1.0-win-x64.zip',
+            sha256: 'a'.repeat(64),
+            linux: { file: 'node-v24.1.0-linux-x64.tar.gz', sha256: 'b'.repeat(64) },
+        };
+        const without = { version: ok.version, file: ok.file, sha256: ok.sha256 };
+        expect(() => readNodePin(JSON.stringify(without))).toThrow(/linux\.file/);
+        expect(() =>
+            readNodePin(
+                JSON.stringify({
+                    ...ok,
+                    linux: { ...ok.linux, file: 'node-v24.2.0-linux-x64.tar.gz' },
+                }),
+            ),
+        ).toThrow(/linux\.file must be node-v24\.1\.0-linux-x64\.tar\.gz/);
+        expect(() =>
+            readNodePin(JSON.stringify({ ...ok, linux: { ...ok.linux, sha256: 'b' } })),
+        ).toThrow(/linux\.sha256/);
     });
 });
 
@@ -123,7 +152,7 @@ describe('testerEntries', () => {
         const entries = testerEntries(
             builtTree(),
             'GameSlate-9.9.9',
-            { zip: nodeZip(), pin: PIN },
+            { zip: nodeZip(), pin: PIN, exe: EXE },
             KOFFI,
         );
         const names = entries.map(e => e.name);
@@ -140,8 +169,9 @@ describe('testerEntries', () => {
             'Setup-GameSlate.cmd',
             'README-tester.txt',
             'LICENSE',
-            'app/node/node.exe',
-            'app/node/LICENSE',
+            /* WINDOWS-27: Node made into GameSlate's own program, its licence beside it */
+            'app/GameSlate.exe',
+            'app/node.LICENSE',
             /* WINMEM-10: beside the bundle, with its licence */
             'app/koffi.node',
             'app/koffi.LICENSE',
@@ -150,7 +180,8 @@ describe('testerEntries', () => {
         ])
             expect(names).toContain(`GameSlate-9.9.9/${n}`);
         expect(names.every(n => n.startsWith('GameSlate-9.9.9/'))).toBe(true);
-        expect(names).not.toContain('GameSlate-9.9.9/app/node/npm.cmd');
+        /* nothing else of Node's zip: no node.exe beside GameSlate.exe, no npm */
+        expect(names.filter(n => /node\.exe|npm|\/node\//.test(n))).toEqual([]);
         const text = (n: string) =>
             entries.find(e => e.name === `GameSlate-9.9.9/${n}`)?.data.toString();
         /* Windows' own tools get Windows line endings; the bundle's files go as built */
@@ -160,6 +191,8 @@ describe('testerEntries', () => {
         );
         expect(text('README-tester.txt')).toBe('deploy/windows/README-tester.md\r\nline two\r\n');
         expect(text('app/web/sub/index.txt')).toBe('packages/web/dist\nline two\n');
+        expect(text('app/GameSlate.exe')).toBe('GameSlate.exe built by seaExe');
+        expect(text('app/node.LICENSE')).toBe('node LICENSE');
     });
 
     it('WINDOWS-12: a missing piece stops the build, naming it', () => {
@@ -167,13 +200,18 @@ describe('testerEntries', () => {
             testerEntries(
                 builtTree(['dist/plugins', 'deploy/windows/README-tester.md']),
                 'G',
-                { zip: nodeZip(), pin: PIN },
+                { zip: nodeZip(), pin: PIN, exe: EXE },
                 KOFFI,
             ),
         ).toThrow(/^not built: dist\/plugins, deploy\/windows\/README-tester\.md/);
         expect(() =>
-            testerEntries(builtTree(), 'G', { zip: nodeZip(PIN, ['node.exe']), pin: PIN }, KOFFI),
-        ).toThrow(/has no node-v24.*\/node\.exe/);
+            testerEntries(
+                builtTree(),
+                'G',
+                { zip: nodeZip(PIN, ['LICENSE']), pin: PIN, exe: EXE },
+                KOFFI,
+            ),
+        ).toThrow(/has no node-v24.*\/LICENSE/);
     });
 
     it('turns line endings into Windows ones once', () => {
@@ -245,9 +283,9 @@ describe("koffi's pin (WINMEM-10)", () => {
 
     it('WINMEM-10: a koffi.node that differs from its pin stops the build', () => {
         const other = { ...KOFFI, node: Buffer.from('a prebuilt koffi.node') };
-        expect(() => testerEntries(builtTree(), 'G', { zip: nodeZip(), pin: PIN }, other)).toThrow(
-            /koffi-.*-win32-x64\.node has sha256 [0-9a-f]{64}, not the pinned/,
-        );
+        expect(() =>
+            testerEntries(builtTree(), 'G', { zip: nodeZip(), pin: PIN, exe: EXE }, other),
+        ).toThrow(/koffi-.*-win32-x64\.node has sha256 [0-9a-f]{64}, not the pinned/);
     });
 
     it("WINMEM-10: koffi's licence ships with those of the Node-API headers built into it", () => {

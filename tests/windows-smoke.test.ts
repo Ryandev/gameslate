@@ -6,7 +6,8 @@ import { smokeTest } from '../tools/windows-smoke.mjs';
 
 /*
  * The Windows CI job's smoke test of the tester's zip (docs/specs/windows.md, WINDOWS-24), run
- * here on a stand-in GameSlate: this machine's node in place of the zip's node.exe.
+ * here on a stand-in GameSlate: this machine's node running the bundle, in place of the zip's
+ * GameSlate.exe.
  */
 
 /* an unpacked folder whose app\gameslate.mjs is `script`, laid out as the zip is (UPDATES-16) */
@@ -16,6 +17,11 @@ function unpacked(script: string): string {
     fs.writeFileSync(path.join(dir, 'app', 'gameslate.mjs'), script);
     return dir;
 }
+
+const standIn = (dir: string): [string, string] => [
+    process.execPath,
+    path.join(dir, 'app', 'gameslate.mjs'),
+];
 
 const serving = (status: number, body: string) => `
 import http from 'node:http';
@@ -38,7 +44,7 @@ describe('smokeTest', () => {
             ),
         );
         const seen = path.join(os.tmpdir(), `gs-smoke-home-seen-${process.pid}`);
-        const { port } = await smokeTest(dir, { node: process.execPath });
+        const { port } = await smokeTest(dir, { start: standIn(dir) });
         const home = fs.readFileSync(seen, 'utf8');
         expect(home).toMatch(/gs-smoke-home-/);
         expect(home).not.toBe(os.homedir());
@@ -50,18 +56,18 @@ describe('smokeTest', () => {
 
     it('WINDOWS-24: fails on another status, or a 200 with no page', async () => {
         const failing = unpacked(serving(500, 'no').replace('"HOME_FILE"', '"/dev/null"'));
-        await expect(smokeTest(failing, { node: process.execPath })).rejects.toThrow(
+        await expect(smokeTest(failing, { start: standIn(failing) })).rejects.toThrow(
             /GET \/ answered 500/,
         );
         const empty = unpacked(serving(200, '{}').replace('"HOME_FILE"', '"/dev/null"'));
-        await expect(smokeTest(empty, { node: process.execPath })).rejects.toThrow(
+        await expect(smokeTest(empty, { start: standIn(empty) })).rejects.toThrow(
             /200 with no page/,
         );
     }, 60_000);
 
     it('WINDOWS-24: fails when GameSlate exits, with its output', async () => {
         const dir = unpacked("console.error('cannot load plugins'); process.exit(3);");
-        await expect(smokeTest(dir, { node: process.execPath })).rejects.toThrow(
+        await expect(smokeTest(dir, { start: standIn(dir) })).rejects.toThrow(
             /GameSlate exited \(3\)[\s\S]*cannot load plugins/,
         );
     }, 60_000);
@@ -70,7 +76,7 @@ describe('smokeTest', () => {
 describe('smokeTest, a GameSlate that never listens', () => {
     it('WINDOWS-24: fails once its budget is spent, and stops it', async () => {
         const dir = unpacked('setInterval(() => {}, 1000);');
-        await expect(smokeTest(dir, { node: process.execPath, budgetMs: 1_000 })).rejects.toThrow(
+        await expect(smokeTest(dir, { start: standIn(dir), budgetMs: 1_000 })).rejects.toThrow(
             /didn't answer on \d+ in 1 s/,
         );
     }, 60_000);

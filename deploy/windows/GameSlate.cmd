@@ -2,7 +2,8 @@
 rem GameSlate on a Windows laptop (docs/specs/windows-tray.md, docs/specs/windows.md WINDOWS-13).
 rem Double-clicked, it starts itself again in Windows' own console host with no window
 rem (conhost.exe --headless) and closes, so no window stays: GameSlate lives in the tray (TRAY-01).
-rem The hidden copy (--hidden) starts GameSlate with the Node, web app and plugins in app\, and
+rem The hidden copy (--hidden) starts GameSlate (app\GameSlate.exe: Node made into GameSlate's own
+rem program, running app\gameslate.mjs beside it) with the web app and plugins in app\, and
 rem writes everything to GameSlate.log here, the start before kept as GameSlate.previous.log
 rem (TRAY-11). A build the PC checked waits in update\next; it is swapped in here, before
 rem GameSlate starts, because a running build's files can't be replaced (docs/specs/updates.md,
@@ -21,10 +22,11 @@ rem cmd, where System32 is SysWOW64 and has no conhost.exe; Sysnative is the rea
 set "CONHOST=%SystemRoot%\System32\conhost.exe"
 if defined PROCESSOR_ARCHITEW6432 set "CONHOST=%SystemRoot%\Sysnative\conhost.exe"
 if not exist "%HERE%app\gameslate.mjs" goto noapp
+if not exist "%HERE%app\GameSlate.exe" goto noapp
 rem A GameSlate already on the port is opened in the browser, not started twice (TRAY-14):
 rem 0 opened it, 10 nothing is there, 11 another program holds the port, 12 no answer to tell by.
 set "GAMESLATE_APP_DIR=%HERE:~0,-1%"
-"%HERE%app\node\node.exe" "%HERE%app\gameslate.mjs" open
+"%HERE%app\GameSlate.exe" open
 set "OPEN=%ERRORLEVEL%"
 if "%OPEN%"=="0" exit /b 0
 if "%OPEN%"=="11" goto portheld
@@ -52,8 +54,9 @@ pause
 exit /b 1
 
 :noapp
-echo GameSlate's app folder is missing from this folder. If an update was being put in place,
-echo rename update\previous to app here, then start GameSlate again.
+echo GameSlate's app folder, or its GameSlate.exe, is missing from this folder. If an update was
+echo being put in place, rename update\previous to app here, then start GameSlate again. If your
+echo antivirus took GameSlate.exe away, restore it there, or install GameSlate again.
 pause
 exit /b 1
 
@@ -78,7 +81,7 @@ if "%KEPT%"=="no" echo The last start's log couldn't be kept as GameSlate.previo
 
 :start
 if exist "%HERE%update\next\gameslate.mjs" call :swap
-"%HERE%app\node\node.exe" "%HERE%app\gameslate.mjs"
+"%HERE%app\GameSlate.exe"
 set "CODE=%ERRORLEVEL%"
 set "GAMESLATE_OPEN_PAGE=%OPEN_LATER%"
 if not "%CODE%"=="75" goto stopped

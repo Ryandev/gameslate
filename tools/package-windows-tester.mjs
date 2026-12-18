@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /*
  * Packs the tester's Windows zip (docs/specs/windows.md, WINDOWS-11, 12) from a built tree
- * (`yarn build`): Node for Windows at the version pinned in deploy/windows/node.json (checked by
- * sha256), koffi's native file for reading emulators' memory (built from source by the koffi
+ * (`yarn build`): GameSlate.exe, made from Node for Windows at the version pinned in
+ * deploy/windows/node.json (checked by sha256; tools/windows-exe.mjs, WINDOWS-27, 28), koffi's native file for reading emulators' memory (built from source by the koffi
  * release workflow, pinned in deploy/windows/koffi.json by sha256: docs/specs/windows-memory.md,
  * WINMEM-10), the daemon bundle and its WebAssembly, the web app, the pinned plugins, the licences,
  * the launcher, the setup script and the tester's README, in release/GameSlate-<version>-windows.zip
@@ -12,9 +12,11 @@
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
+import { readTarGzFile, seaBlob, seaExe } from './windows-exe.mjs';
 
 /** What goes in the zip: repo-relative source → path inside `GameSlate-<version>/`. */
 export const TESTER_FILES = [
@@ -41,18 +43,23 @@ export const TESTER_FILES = [
     ['THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.md'],
 ];
 
-/** The files taken from Node's own zip, and where they go. */
-export const NODE_FILES = [
-    ['node.exe', 'app/node/node.exe'],
-    ['LICENSE', 'app/node/LICENSE'],
-];
+/** The files taken from Node's own zip, and where they go: node.exe becomes app/GameSlate.exe
+ * (seaExe), its licence goes beside it. */
+export const NODE_FILES = [['LICENSE', 'app/node.LICENSE']];
+
+/** GameSlate.exe's own script, put in the exe (WINDOWS-27). */
+export const SEA_MAIN = 'deploy/windows/sea-main.cjs';
 
 /* Windows' own tools read these as text: cmd.exe misreads a batch file with bare LF endings */
 const WINDOWS_TEXT = /\.(cmd|ps1|txt)$/i;
 
 const NODE_MAJOR = 'v24';
 
-/** The pin in deploy/windows/node.json, checked: the project's major, the win-x64 zip, a sha256. */
+const SHA256 = /^[0-9a-f]{64}$/;
+
+/** The pin in deploy/windows/node.json, checked: the project's major, the win-x64 zip, a sha256,
+ * and the same version's linux-x64 tarball, whose node makes GameSlate.exe's blob on Linux
+ * (WINDOWS-28: the blob comes from the very Node the exe is made from). */
 export function readNodePin(text) {
     const pin = JSON.parse(text);
     if (
@@ -62,9 +69,19 @@ export function readNodePin(text) {
         throw new Error(`node.json: version must be ${NODE_MAJOR}.x.y, not ${pin.version}`);
     if (pin.file !== `node-${pin.version}-win-x64.zip`)
         throw new Error(`node.json: file must be node-${pin.version}-win-x64.zip`);
-    if (typeof pin.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(pin.sha256))
+    if (typeof pin.sha256 !== 'string' || !SHA256.test(pin.sha256))
         throw new Error('node.json: sha256 must be 64 lower-case hex digits');
-    return { version: pin.version, file: pin.file, sha256: pin.sha256 };
+    const linux = pin.linux ?? {};
+    if (linux.file !== `node-${pin.version}-linux-x64.tar.gz`)
+        throw new Error(`node.json: linux.file must be node-${pin.version}-linux-x64.tar.gz`);
+    if (typeof linux.sha256 !== 'string' || !SHA256.test(linux.sha256))
+        throw new Error('node.json: linux.sha256 must be 64 lower-case hex digits');
+    return {
+        version: pin.version,
+        file: pin.file,
+        sha256: pin.sha256,
+        linux: { file: linux.file, sha256: linux.sha256 },
+    };
 }
 
 export const nodeUrl = pin => `https://nodejs.org/dist/${pin.version}/${pin.file}`;
@@ -88,7 +105,7 @@ export function readKoffiPin(text, installedVersion) {
     const release = pin.rebuild === undefined ? pin.version : `${pin.version}-${pin.rebuild}`;
     const file = `koffi-${release}-win32-x64.node`;
     if (pin.file !== file) throw new Error(`koffi.json: file must be ${file}`);
-    if (typeof pin.sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(pin.sha256))
+    if (typeof pin.sha256 !== 'string' || !SHA256.test(pin.sha256))
         throw new Error('koffi.json: sha256 must be 64 lower-case hex digits');
     return { version: pin.version, release, file, sha256: pin.sha256 };
 }
@@ -219,11 +236,19 @@ function filesUnder(dir) {
         .sort();
 }
 
-/** The zip's entries under `root/`: the built tree's files, then Node's, then koffi's (its file,
- * checked against its pin, and its licence). Throws naming every file the build didn't make,
- * or that Node's zip lacks. */
+/** A file from Node's release zip; throws when it isn't there. */
+export function nodeZipFile(node, from) {
+    const base = node.pin.file.replace(/\.zip$/, '');
+    const data = readZip(node.zip).get(`${base}/${from}`);
+    if (data === undefined) throw new Error(`${node.pin.file} has no ${base}/${from}`);
+    return data;
+}
+
+/** The zip's entries under `root/`: the built tree's files, then GameSlate.exe (`node.exe`, made
+ * by gameSlateExe) and Node's licence,
+ * then koffi's (its file, checked against its pin, and its licence). Throws naming every file the
+ * build didn't make, or that Node's zip lacks. */
 export function testerEntries(repoRoot, root, node, koffi) {
-    const { zip: nodeZip, pin } = node;
     const missing = TESTER_FILES.filter(([from]) => !fs.existsSync(path.join(repoRoot, from)));
     if (missing.length > 0)
         throw new Error(
@@ -246,13 +271,9 @@ export function testerEntries(repoRoot, root, node, koffi) {
             });
         }
     }
-    const inNode = readZip(nodeZip);
-    const base = pin.file.replace(/\.zip$/, '');
-    for (const [from, to] of NODE_FILES) {
-        const data = inNode.get(`${base}/${from}`);
-        if (data === undefined) throw new Error(`${pin.file} has no ${base}/${from}`);
-        entries.push({ name: `${root}/${to}`, data });
-    }
+    entries.push({ name: `${root}/app/GameSlate.exe`, data: node.exe });
+    for (const [from, to] of NODE_FILES)
+        entries.push({ name: `${root}/${to}`, data: nodeZipFile(node, from) });
     checkSha256(koffi.node, koffi.pin);
     /* beside the bundle: the daemon loads it from its own folder (WINMEM-09) */
     entries.push({ name: `${root}/app/koffi.node`, data: koffi.node });
@@ -277,6 +298,50 @@ export async function pinnedDownload(pin, url, cacheDir) {
     return bytes;
 }
 
+/** The pinned Node that runs on this machine, as bytes to write and run: the zip's own node.exe
+ * on Windows, the same version's Linux tarball on Linux (WINDOWS-28). */
+export async function hostNode(node, cacheDir, host = `${process.platform}-${process.arch}`) {
+    if (host === 'win32-x64') return { name: 'node.exe', data: nodeZipFile(node, 'node.exe') };
+    if (host !== 'linux-x64')
+        throw new Error(`GameSlate.exe is made on Windows x64 or Linux x64, not ${host}`);
+    const { version, linux } = node.pin;
+    const tgz = await pinnedDownload(linux, nodeUrl({ version, file: linux.file }), cacheDir);
+    const base = linux.file.replace(/\.tar\.gz$/, '');
+    return { name: 'node', data: readTarGzFile(tgz, `${base}/bin/node`) };
+}
+
+/** GameSlate.exe (WINDOWS-27, 28): the zip's node.exe with a blob the same Node made from
+ * sea-main.cjs, and GameSlate's version resource and icon. */
+export async function gameSlateExe(repoRoot, node, version, { cacheDir, host }) {
+    const builder = await hostNode(node, cacheDir, host);
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-sea-node-'));
+    try {
+        const file = path.join(dir, builder.name);
+        fs.writeFileSync(file, builder.data, { mode: 0o755 });
+        const blob = seaBlob(file, path.join(repoRoot, SEA_MAIN));
+        return seaExe(nodeZipFile(node, 'node.exe'), blob, {
+            version,
+            nodeVersion: node.pin.version,
+            icon: fs.readFileSync(path.join(repoRoot, 'deploy/windows/gameslate.ico')),
+        });
+    } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+}
+
+/** The pinned node.exe, from the release zip `yarn package:windows` cached, written to a folder
+ * of its own: the runtime GameSlate.exe is made from, for a check that needs a plain Node. */
+export function pinnedNodeExe(repoRoot) {
+    const pin = readNodePin(
+        fs.readFileSync(path.join(repoRoot, 'deploy/windows/node.json'), 'utf8'),
+    );
+    const zip = fs.readFileSync(path.join(repoRoot, 'release', 'cache', pin.file));
+    checkSha256(zip, pin);
+    const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-node-')), 'node.exe');
+    fs.writeFileSync(file, nodeZipFile({ zip, pin }, 'node.exe'));
+    return file;
+}
+
 async function main() {
     const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
     const { version } = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
@@ -297,7 +362,9 @@ async function main() {
         licence: koffiLicence(repoRoot),
     };
     const root = `GameSlate-${version}`;
-    const zip = zipEntries(testerEntries(repoRoot, root, { zip: nodeZip, pin }, koffi));
+    const node = { zip: nodeZip, pin };
+    const exe = await gameSlateExe(repoRoot, node, version, { cacheDir });
+    const zip = zipEntries(testerEntries(repoRoot, root, { ...node, exe }, koffi));
     const name = `${root}-windows.zip`;
     fs.mkdirSync(outDir, { recursive: true });
     fs.writeFileSync(path.join(outDir, name), zip);
