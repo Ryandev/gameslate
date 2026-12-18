@@ -49,5 +49,10 @@
     "typescript-eslint": "^8",
     "vite": "^6.4.6",
     "vitest": "~5.1.2"
+  },
+  "dependenciesMeta": {
+    "koffi": {
+      "built": false
+    }
   }
 }

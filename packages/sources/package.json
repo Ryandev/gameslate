@@ -14,6 +14,7 @@
   "dependencies": {
     "@gameslate/sdk": "workspace:^",
     "debug": "^4",
+    "koffi": "3.5.1",
     "zod": "^3.24.1"
   },
   "devDependencies": {
