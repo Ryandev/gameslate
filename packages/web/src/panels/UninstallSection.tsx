@@ -1,7 +1,7 @@
 /* Settings → Uninstall GameSlate (docs/specs/uninstall.md, UNINSTALL-01..09): on the PC's own
  * page, what goes and what stays, the data choice, one more ask, then the screens that follow,
  * all drawn from what this page already holds: GameSlate stops answering half-way through. */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
     UninstallPostResponseSchema,
@@ -355,22 +355,53 @@ function Cover(props: { phase: Phase; certificates: boolean }) {
     )
         return null;
     return createPortal(
-        <div className="uninstall-cover" role="status">
-            <div className="settings-plate">
-                {phase.kind === 'sending' && <p>Uninstalling GameSlate: it is starting.</p>}
-                {phase.kind === 'stopping' && <p>Uninstalling GameSlate: it is stopping.</p>}
-                {phase.kind === 'stopped' && (
-                    <Stopped keepData={phase.keepData} certificates={props.certificates} />
-                )}
-                {phase.kind === 'still-running' && (
-                    <p className="update-warning">
-                        GameSlate is still running: the uninstall didn't stop it. Quit GameSlate
-                        from its tray icon, then uninstall it from {APPS_LIST}.
-                    </p>
-                )}
-            </div>
-        </div>,
+        <CoverScreen>
+            {phase.kind === 'sending' && <p>Uninstalling GameSlate: it is starting.</p>}
+            {phase.kind === 'stopping' && <p>Uninstalling GameSlate: it is stopping.</p>}
+            {phase.kind === 'stopped' && (
+                <Stopped keepData={phase.keepData} certificates={props.certificates} />
+            )}
+            {phase.kind === 'still-running' && (
+                <p className="update-warning">
+                    GameSlate is still running: the uninstall didn't stop it. Quit GameSlate from
+                    its tray icon, then uninstall it from {APPS_LIST}.
+                </p>
+            )}
+        </CoverScreen>,
         document.body,
+    );
+}
+
+/* the PC's own browser has a keyboard: while the cover is up, everything else in the body is
+ * inert (no key, click or screen reader reaches it) and the cover holds the focus; a start the
+ * PC refused takes the cover away and gives the page back */
+function CoverScreen(props: { children: ReactNode }) {
+    const ref = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        const cover = ref.current;
+        if (cover === null) throw new Error('the uninstall cover has no element');
+        const under = [...document.body.children].filter(
+            el => el !== cover && !el.hasAttribute('inert'),
+        );
+        for (const el of under) el.setAttribute('inert', '');
+        cover.focus();
+        return () => {
+            for (const el of under) el.removeAttribute('inert');
+        };
+    }, []);
+    return (
+        <div
+            ref={ref}
+            className="uninstall-cover"
+            role="alertdialog"
+            aria-modal="true"
+            aria-label="Uninstalling GameSlate"
+            tabIndex={-1}
+        >
+            <div className="settings-plate" role="status">
+                {props.children}
+            </div>
+        </div>
     );
 }
 

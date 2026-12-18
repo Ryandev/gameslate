@@ -175,7 +175,11 @@ No plugin text, path or URL is in any of it, and no route takes a path.
 - **UNINSTALL-04** The button asks "Uninstall GameSlate from this computer?" on
   the page, with **Uninstall** and **Cancel**, saying whether the data goes with it. Cancel
   changes nothing. Uninstall sends one POST and covers the page ("Uninstalling GameSlate: it is
-  starting."), so it can't be tapped again and the card can't be closed under it.
+  starting."), so it can't be pressed again and the card can't be closed under it. The cover is
+  the whole window at any size, whatever the page's scroll, its text on the card's dark plate
+  and reachable by scrolling when it is taller than the window (the last screen, with
+  certificates, in a short or zoomed window); no click, tap or key reaches the page under it:
+  the page is inert and the cover holds the focus. A start the PC refused gives the page back.
 - **UNINSTALL-05** The POST starts the uninstaller UNINSTALL-03 found with exactly
   `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART`, and `/REMOVEDATA` when `keepData` is false,
   detached, with no shell, no window, `stdio` ignored, its working folder the temporary folder

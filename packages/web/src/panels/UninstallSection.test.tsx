@@ -168,6 +168,30 @@ describe('UninstallSection', () => {
         expect(posts).toEqual([false]);
     });
 
+    it('UNINSTALL-04: while the cover is up the page under it is inert and the cover holds the focus; a refusal gives the page back', async () => {
+        let refuse: (a: UninstallPostResponse) => void = () => undefined;
+        const { api } = fakeApi(() => new Promise(resolve => (refuse = resolve)));
+        const app = document.createElement('div');
+        document.body.append(app);
+        try {
+            const s = render(<UninstallBody view={view()} error={null} api={api} />);
+            expect(app.hasAttribute('inert')).toBe(false);
+            s.click(s.button('Uninstall GameSlate…'));
+            s.click(s.button('Uninstall'));
+            const cover = document.body.querySelector('.uninstall-cover');
+            expect(cover?.getAttribute('aria-modal')).toBe('true');
+            expect(document.activeElement).toBe(cover);
+            expect(app.hasAttribute('inert')).toBe(true);
+            expect(cover?.hasAttribute('inert')).toBe(false);
+            act(() => refuse({ kind: 'failed', reason: 'refused' }));
+            await settle();
+            expect(document.body.querySelector('.uninstall-cover')).toBeNull();
+            expect(app.hasAttribute('inert')).toBe(false);
+        } finally {
+            app.remove();
+        }
+    });
+
     it('UNINSTALL-04: untouched, the choice sent is to keep the data', async () => {
         const { api, posts } = fakeApi();
         const s = render(<UninstallBody view={view()} error={null} api={api} />);

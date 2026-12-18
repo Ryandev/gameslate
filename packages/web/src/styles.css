@@ -5199,36 +5199,49 @@ select {
 }
 /* Settings → Uninstall GameSlate (docs/specs/uninstall.md): its lines on dark plates, and the
  * screens after the start over the whole page, drawn from what the page holds (UNINSTALL-08) */
-.settings-page .uninstall-section .settings-plate {
+.settings-page .uninstall-section .settings-plate,
+.uninstall-cover .settings-plate {
     margin: 0 0 8px;
     font-size: 13px;
     line-height: 1.45;
     color: var(--ink);
 }
-.uninstall-section .settings-plate p {
+:is(.uninstall-section, .uninstall-cover) .settings-plate p {
     margin: 0 0 6px;
 }
-.uninstall-section .settings-plate p:last-child,
+:is(.uninstall-section, .uninstall-cover) .settings-plate p:last-child,
 .uninstall-section .settings-plate ul {
     margin-bottom: 0;
 }
-.uninstall-section .update-warning {
+:is(.uninstall-section, .uninstall-cover) .update-warning {
     color: var(--danger-text);
 }
 .uninstall-section .tool-btn:disabled {
     color: var(--muted);
     cursor: default;
 }
+/* the whole window, its own scroller: the last screen is the longest (the certificate steps),
+ * and in a short or zoomed window its top must stay reachable, so the plate is centred by its
+ * margins (which never push it above the top) rather than by the flex box */
 .uninstall-cover {
     position: fixed;
     inset: 0;
     z-index: 1000;
     display: flex;
-    align-items: center;
-    justify-content: center;
     padding: 24px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     background: var(--app-bg);
 }
+.uninstall-cover:focus {
+    outline: none;
+}
+/* the card's own dark plate, outside the Settings page it is drawn on there */
 .uninstall-cover .settings-plate {
+    margin: auto;
     max-width: 560px;
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 16px;
+    padding: 12px 14px;
 }
