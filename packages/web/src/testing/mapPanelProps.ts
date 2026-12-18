@@ -8,6 +8,7 @@ export function mapPanelProps(over: Partial<MapPanelProps> = {}): MapPanelProps 
     return {
         registryBaseUrl: '/registry',
         gameId: 'game',
+        localImageExt: 'webp',
         locationId: 'temple',
         mapsBuild: null,
         mapConfig: oneLayerMap([pin('target', { world: [80, 0, 80] })]),

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameState, MapLandmark, PinCategory, PinRule } from '@gameslate/sdk';
-import { layoutLandmarks, pinTokenUrl, type LocalPinArt } from './MapMarkers.js';
+import { layoutLandmarks, localPinArt, pinTokenUrl, type LocalPinArt } from './MapMarkers.js';
 import { projectWorldToMap3D } from './map-projection.js';
 
 const rules: PinRule[] = [{ id: 'icon_owl', match: { label: 'Owl Statue' }, icon: 'owl_statue' }];
@@ -31,6 +31,22 @@ describe('pinTokenUrl', () => {
         );
         expect(pinTokenUrl(png, { id: 'o1', kind: 'poi', label: 'Owl Statue' })).toBe(
             '/local-assets/g/icons/owl_statue.png',
+        );
+    });
+
+    it("ITEMS-47: the map panel's pins take the panel's image format", () => {
+        const fromPanel = localPinArt(
+            {
+                gameId: 'g',
+                localActors: new Set(['deku_baba']),
+                localIcons: new Set(),
+                localImageExt: 'png',
+                pinRules: rules,
+            },
+            null,
+        );
+        expect(pinTokenUrl(fromPanel, { id: 'e1', kind: 'enemy', label: 'Deku Baba' })).toBe(
+            '/local-assets/g/actors/deku_baba.png',
         );
     });
 

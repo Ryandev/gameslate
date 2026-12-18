@@ -54,6 +54,15 @@ describe("the header's logo and tab icons come from the theme, once the player's
         expect(tabIconOf(png)('inventory')).toBe('/local-assets/game/icons/sword.png');
     });
 
+    it("ITEMS-47: the guide's pictures in the game's own image format", () => {
+        const m = {
+            ...modelWith(undefined, ['gs_token'], 'game', 'png'),
+            gameId: 'game',
+            way: { plotRouteToLandmark: () => undefined },
+        } as unknown as AppModel;
+        expect(guideFor(m).iconSrc('gs_token')).toBe('/local-assets/game/icons/gs_token.png');
+    });
+
     it('no logo with no game running', () => {
         expect(logoOf(modelWith({ logo: 'logo' }, ['logo'], null))).toBeNull();
     });

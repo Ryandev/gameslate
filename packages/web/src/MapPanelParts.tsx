@@ -168,7 +168,7 @@ function actorFor(spotCard: NonNullable<MapPopovers['spotCard']>, p: MapPartProp
     const pictureSrc = makeActorPictureSrc(
         p.gameId,
         p.localActors,
-        p.localImageExt ?? 'webp',
+        p.localImageExt,
         p.localAssetsRev,
     );
     return lm && facts
@@ -303,7 +303,7 @@ export function MapViewport({
                 view={v.view3d}
                 gameId={gameId}
                 assetRev={p.localAssetsRev ?? ''}
-                imageExt={p.localImageExt ?? 'webp'}
+                imageExt={p.localImageExt}
                 tilted={tilted}
                 renderedUrl={v.base.renderedMapUrl}
                 rawSvgUrl={v.base.rawSvgUrl}

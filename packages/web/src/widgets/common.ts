@@ -1,12 +1,13 @@
 import type { Catalogue, PackData } from '@gameslate/sdk';
 import { collectReferences, slotItemIds } from '@gameslate/sdk';
 import type { PanelId } from '../appConfig.js';
+import type { LocalAssets } from '../session/registryData.js';
 
 /** Builds a local-assets icon URL when the icon was extracted on the PC, else null. */
 export type IconUrl = (iconId: string | undefined) => string | null;
 
 /** The game's image format, from its asset index (`imageExt`): one for all its pictures (ITEMS-47). */
-export type ImageExt = 'webp' | 'png';
+export type ImageExt = LocalAssets['imageExt'];
 
 export function makeIconUrl(
     gameId: string | null,

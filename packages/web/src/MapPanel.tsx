@@ -70,7 +70,7 @@ export function MapPanel(p: MapPanelProps) {
         activeLayer,
         setManualLayerId: layer.setManualLayerId,
         localAssetsRev,
-        localImageExt: p.localImageExt ?? 'webp',
+        localImageExt: p.localImageExt,
         stageElRef: el.stage,
         viewportElRef: el.viewport,
     });

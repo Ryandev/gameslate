@@ -10,6 +10,7 @@ import type {
     Position3D,
     SpotlightTarget,
 } from '@gameslate/sdk';
+import type { LocalAssets } from './session/registryData.js';
 import type { ReplyAction } from './llm.js';
 import type { ActorNotes } from './actorNotes.js';
 import type { Place } from './app-props.js';
@@ -79,8 +80,8 @@ export interface MapPanelProps {
     localNavs?: Set<string>;
     /** Local-assets revision (changes on every re-extraction) — appended to render URLs */
     localAssetsRev?: string;
-    /** Format of the extracted images (renders, mesh atlases) */
-    localImageExt?: 'webp' | 'png';
+    /** the game's image format, from its asset index: every built picture's (ITEMS-47) */
+    localImageExt: LocalAssets['imageExt'];
     localActors?: Set<string>;
     localIcons?: Set<string>;
     /** what each kind of enemy or actor is, for its card (MAP-20); null until built */

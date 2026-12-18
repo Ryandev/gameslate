@@ -36,7 +36,7 @@ export interface LocalPinArt {
     pinRules: readonly PinRule[];
 }
 
-/** The map panel's extracted art, for the pins (no asset index yet: WebP, the index's default) */
+/** The map panel's extracted art, for the pins */
 export const localPinArt = (
     p: Pick<MapPanelProps, 'gameId' | 'localActors' | 'localIcons' | 'localImageExt' | 'pinRules'>,
     gameState: GameState | null,
@@ -44,7 +44,7 @@ export const localPinArt = (
     gameId: p.gameId,
     actors: p.localActors,
     icons: p.localIcons,
-    imageExt: p.localImageExt ?? 'webp',
+    imageExt: p.localImageExt,
     gameState,
     pinRules: p.pinRules,
 });

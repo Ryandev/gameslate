@@ -201,7 +201,7 @@ function mountCounterRow(
     pack: PackData,
     gameState: GameState,
     loaded: ReadonlySet<string>,
-    scope: SpoilerScope,
+    { scope, imageExt = 'webp' }: { scope: SpoilerScope; imageExt?: 'webp' | 'png' },
 ) {
     return render(
         underSpoilers(
@@ -214,7 +214,7 @@ function mountCounterRow(
                 gameState={gameState}
                 manifest={null}
                 localIcons={new Set(['small_key', 'boss_key', 'gold_skulltula'])}
-                localImageExt="webp"
+                localImageExt={imageExt}
                 guide={stubGuide()}
                 checklistSets={loaded}
                 options={{
@@ -242,7 +242,7 @@ function renderCounterRow(
     loaded: ReadonlySet<string> = new Set(pack.catalogue.collectibles.map(c => c.id)),
     scope: SpoilerScope = EVERYTHING_SCOPE,
 ) {
-    const container = mountCounterRow(pack, gameState, loaded, scope);
+    const container = mountCounterRow(pack, gameState, loaded, { scope });
     return [...container.querySelectorAll('.counters-grid .counter-cell')].map(cell => [
         cell.querySelector('.counter-val')?.textContent,
         cell.querySelector('.counter-lbl')?.textContent,
@@ -255,6 +255,18 @@ function renderCounterRow(
 describe('InventoryPanel key and token row', () => {
     const icon = (id: string) => `${id}.webp`;
     const read = (over: Partial<GameState>) => state({ inventory: [], ...over });
+
+    it("ITEMS-47: a counter's picture in the game's own image format", () => {
+        const gs = read({ counters: { smallKeys: 2, skulltulas: 0, rupees: 0 } });
+        const loaded = new Set(oneTokenPack.catalogue.collectibles.map(c => c.id));
+        const row = mountCounterRow(oneTokenPack, gs, loaded, {
+            scope: EVERYTHING_SCOPE,
+            imageExt: 'png',
+        });
+        expect(row.querySelector('.counters-grid .counter-cell img')?.getAttribute('src')).toBe(
+            '/local-assets/game/icons/small_key.png',
+        );
+    });
     const { inventory: _unread, ...title } = state();
 
     it.each<[string, PackData, GameState, unknown[]]>([
@@ -333,7 +345,7 @@ it("ITEMS-39: draws a Pack error as Items' cards do, in the error class with its
         pack,
         state({ inventory: [], counters: { best: 1.5, keys: 0 } }),
         new Set(),
-        EVERYTHING_SCOPE,
+        { scope: EVERYTHING_SCOPE },
     );
     const values = [...container.querySelectorAll('.counters-grid .counter-val')].map(v => [
         v.textContent,
@@ -361,7 +373,7 @@ it('ITEMS-46: says why a Pack error is one on a line at the foot of its card, an
         pack,
         state({ inventory: [], counters: { best: 1.5, keys: 0 } }),
         new Set(),
-        EVERYTHING_SCOPE,
+        { scope: EVERYTHING_SCOPE },
     );
     const cells = [...container.querySelectorAll('.counters-grid .counter-cell')].map(cell => [
         cell.querySelector('.counter-lbl')?.textContent,
@@ -592,7 +604,7 @@ it('ITEMS-46: a cell that opens a checklist is described by its Pack error and w
         pack,
         state({ inventory: [], counters: { best: 1.5, coins: 3 } }),
         new Set(['b', 'c']),
-        EVERYTHING_SCOPE,
+        { scope: EVERYTHING_SCOPE },
     );
     const cells = [...container.querySelectorAll('.counters-grid button.counter-cell')].map(b => [
         b.getAttribute('aria-label'),
