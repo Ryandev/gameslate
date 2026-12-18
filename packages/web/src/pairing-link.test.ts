@@ -44,7 +44,7 @@ describe('spendPairingCode', () => {
     it('says what went wrong when the PC can’t be reached, or answers without words', async () => {
         const down = vi.fn(() => Promise.reject(new Error('Failed to fetch')));
         expect(await spendPairingCode('AAAA', down)).toEqual({
-            kind: 'refused',
+            kind: 'unreached',
             reason: "The PC couldn't be reached: Failed to fetch",
         });
         expect(await spendPairingCode('AAAA', answer(429, null))).toEqual({

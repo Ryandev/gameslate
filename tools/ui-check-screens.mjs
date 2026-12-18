@@ -2,7 +2,8 @@
  * The demo's screens in fresh browsers, before ui-check-demo.mjs's own run (which ends by quitting
  * the game): slot shapes at iPad size in Chrome and WebKit, a place's long floor list at phone and
  * iPad sizes in both, Report a problem's Copy on localhost and over plain http in both, the
- * approved screenshots, and (once a run) Settings → Uninstall GameSlate's cover.
+ * approved screenshots, and (once a run) Settings → Uninstall GameSlate's cover and a refused
+ * pairing link's banner.
  */
 
 import path from 'node:path';
@@ -11,6 +12,7 @@ import { checkSlotGeometry } from './ui-check-slots.mjs';
 import { checkFloorList } from './ui-check-floors.mjs';
 import { checkReportCopies } from './ui-check-reports.mjs';
 import { checkUninstallCovers } from './ui-check-uninstall.mjs';
+import { checkPairingRefused } from './ui-check-pairing-refused.mjs';
 
 /* games whose pages draw slots, checked at iPad size in both engines (ITEMS-06) */
 const SLOT_GAMES = new Set(['2ship2harkinian', 'ship-of-harkinian']);
@@ -59,9 +61,11 @@ async function checkHeldScreens({ browser, safari, game, port, expect, root, out
         await checkFloorList({ browser: b, engine, game, url, ready, expect, outDir });
         await checkReportCopies({ browser: b, engine, game, url, expect });
     }
-    /* the uninstall cover doesn't depend on the game: checked with the run's first */
+    /* the uninstall cover and a refused pairing link don't depend on the game: checked with the
+     * run's first */
     if (!coversChecked) {
         coversChecked = true;
         await checkUninstallCovers({ chrome: browser, webkit: safari }, port, expect);
+        await checkPairingRefused({ chrome: browser, webkit: safari }, port, expect);
     }
 }

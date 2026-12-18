@@ -957,6 +957,43 @@ select {
     text-decoration: underline;
 }
 
+/* PAIRING-42: the refusal and its ×, which keeps a finger-sized target in the banner's row. A
+ * failure keeps the danger colour, whatever the theme's accent (red is for warnings) */
+.pairing-refused {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-top: 0;
+    padding-bottom: 0;
+    background: color-mix(in srgb, var(--danger) 16%, transparent);
+    border-bottom-color: color-mix(in srgb, var(--danger) 40%, transparent);
+    color: var(--danger-text);
+}
+
+.pairing-refused p {
+    flex: 1;
+    margin: 8px 0;
+}
+
+.pairing-refused-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    min-width: 44px;
+    min-height: 44px;
+    margin-right: -10px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+}
+
+.pairing-refused-close:hover,
+.pairing-refused-close:focus-visible {
+    background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
 .mm-moonfall-strip {
     /* a card in the page's column under its title, or in the map's chrome (SHELL-14) */
     position: relative;

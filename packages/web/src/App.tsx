@@ -32,10 +32,8 @@ import { makeActorPictureSrc } from './actorNotes.js';
 import { useApplyTheme } from './theme.js';
 import { HostSwitchToast } from './HostSwitchToast.js';
 import { limitNeeded, settingsProblem } from './ai-settings.js';
-import { UnreadGameBanner } from './UnreadGameBanner.js';
-import { StalePageBanner } from './StalePageBanner.js';
-import { NoGameBanner, useStreamStatus } from './NoGameBanner.js';
-import { PackProblemBanner } from './PackProblemBanner.js';
+import { useStreamStatus } from './NoGameBanner.js';
+import { ShellBanners } from './ShellBanners.js';
 import { useHostSwitch } from './hooks/useHostSwitch.js';
 import { SpoilersProvider } from './widgets/Spoilers.js';
 import { type SpoilerSettings } from './panels/SpoilerSection.js';
@@ -83,7 +81,7 @@ function SpoilerQuestionSlot({ m }: { m: AppModel }) {
 
 function SettingsSlot({ m, titleStrip }: { m: AppModel; titleStrip: ReactNode }) {
     const { prefs, live, gameId, stayAwakeOn, toggleStayAwake, manifest, pack } = m;
-    const access = usePairedPlugins();
+    const access = usePairedPlugins(live.connStatus, m.pairingLink.paired);
     return (
         <SettingsPage
             {...access}
@@ -412,15 +410,7 @@ export function App() {
                 titles={tabTitlesOf(m)}
             />
 
-            <StalePageBanner stale={m.live.pageIsStale} />
-            <UnreadGameBanner detail={m.live.unsupportedGame} gameRunning={m.live.isGameRunning} />
-            <NoGameBanner
-                stream={stream}
-                connStatus={m.live.connStatus}
-                gameUnread={m.live.unsupportedGame !== null}
-                lastPlayed={lastPlayed}
-            />
-            <PackProblemBanner load={m.packLoad} assetProblems={m.assetProblems} />
+            <ShellBanners m={m} stream={stream} lastPlayed={lastPlayed} />
 
             <PageBody m={m} page={page} currentPanel={currentPanel} chrome={chrome} place={place} />
             {toast}

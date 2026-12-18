@@ -1,0 +1,35 @@
+import type { AppModel } from './hooks/useAppModel.js';
+import { NoGameBanner, type StreamStatus } from './NoGameBanner.js';
+import { PackProblemBanner } from './PackProblemBanner.js';
+import { PairingRefusedBanner } from './PairingRefusedBanner.js';
+import { StalePageBanner } from './StalePageBanner.js';
+import { UnreadGameBanner } from './UnreadGameBanner.js';
+
+/** The banners under the bar, on every page: what the page, the PC or the game needs said. */
+export function ShellBanners({
+    m,
+    stream,
+    lastPlayed,
+}: {
+    m: AppModel;
+    stream: StreamStatus;
+    lastPlayed: string | null;
+}) {
+    return (
+        <>
+            <StalePageBanner stale={m.live.pageIsStale} />
+            <PairingRefusedBanner
+                reason={m.pairingLink.refused}
+                onDismiss={m.pairingLink.dismiss}
+            />
+            <UnreadGameBanner detail={m.live.unsupportedGame} gameRunning={m.live.isGameRunning} />
+            <NoGameBanner
+                stream={stream}
+                connStatus={m.live.connStatus}
+                gameUnread={m.live.unsupportedGame !== null}
+                lastPlayed={lastPlayed}
+            />
+            <PackProblemBanner load={m.packLoad} assetProblems={m.assetProblems} />
+        </>
+    );
+}

@@ -4,12 +4,17 @@ import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import createDebug from 'debug';
 import WebSocket from 'ws';
 import { GameSlateDaemon } from './server.js';
 import net from 'node:net';
 import tls from 'node:tls';
 import { CODE_REFUSED, ONLY_PAIRED, ONLY_PC, Pairing, needsPairedDevice } from './pairing.js';
 import { DEVICE_COOKIE, PairingStore } from './pairing-store.js';
+import { gameFolderRoots } from './game-folders.js';
+import { PluginControl } from './plugin-control.js';
+import { PluginSettings } from './plugin-settings.js';
+import { grantsFor, loaded } from './testing/plugin-control.js';
 
 /*
  * Pairing against a running daemon with other devices let in (PAIRING-10..18, 22, 26, 27). A
@@ -36,8 +41,11 @@ let daemon: GameSlateDaemon;
 let tmp: string;
 let port: number;
 let authorityPem: string;
-/* everything the daemon writes to its console while the tests run (PAIRING-22) */
+/* everything the daemon writes to its console and to stderr while the tests run, `debug`'s
+ * `gameslate:*` lines included (PAIRING-22) */
 const logged: string[] = [];
+const stderrLines: string[] = [];
+let debugWas = '';
 
 beforeAll(async () => {
     for (const level of ['log', 'warn', 'error', 'info', 'debug'] as const) {
@@ -45,6 +53,13 @@ beforeAll(async () => {
             logged.push(args.map(String).join(' '));
         });
     }
+    vi.spyOn(process.stderr, 'write').mockImplementation((chunk: unknown) => {
+        logged.push(String(chunk));
+        stderrLines.push(String(chunk));
+        return true;
+    });
+    debugWas = createDebug.disable();
+    createDebug.enable('gameslate:*');
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-pairing-'));
     fs.writeFileSync(path.join(tmp, 'index.html'), '<!doctype html><p>the app</p>');
     daemon = new GameSlateDaemon({
@@ -63,6 +78,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
     await daemon.stop();
+    createDebug.disable();
+    createDebug.enable(debugWas);
     vi.restoreAllMocks();
     fs.rmSync(tmp, { recursive: true, force: true });
 });
@@ -461,6 +478,8 @@ describe('secrets (PAIRING-22)', () => {
             await fromPc({ path: '/api/pairing' }),
             await fromDevice({ path: '/api/pairing' }, `__Host-gameslate-device=${secret}`),
         ].map(a => a.body);
+        /* the spies see `debug`'s lines: one is written while it runs (the daemon's own) */
+        expect(stderrLines.some(line => line.includes('gameslate:'))).toBe(true);
         for (const text of [...logged, ...seen, paired.body]) {
             expect(text).not.toContain(code);
             expect(text).not.toContain(secret);
@@ -522,5 +541,71 @@ describe('a body that never arrives', () => {
         expect((await fromPc({ path: '/api/pairing' })).status).toBe(200);
         process.off('unhandledRejection', record);
         expect(crashes).toEqual([]);
+    });
+});
+
+/* Last in the file: the daemon keeps the plugin control it is given, with its build routes, and
+ * the build left running. A test below this one would meet both (PAIRING-16's rows of
+ * /api/jobs/* would start real builds). */
+describe('work a removed device started (PAIRING-41)', () => {
+    it('Remove and Reset leave its map build running, and the PC can still cancel it', async () => {
+        const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-pairing-home-'));
+        vi.stubEnv('HOME', home);
+        fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
+        const configDir = path.join(home, '.config');
+        const plugins = loaded();
+        const cancel = vi.fn();
+        let workerStarted = () => {};
+        const started = new Promise<void>(resolve => (workerStarted = resolve));
+        const control = new PluginControl({
+            loaded: plugins,
+            fileGrants: grantsFor(configDir, plugins),
+            settings: new PluginSettings(configDir),
+            coreVersion: '2.0.0',
+            entryFile: '/not-run-by-these-tests',
+            localAssetsDir: path.join(home, 'local-assets'),
+            onLiveSources: () => {},
+            onAssetsUpdated: () => {},
+            log: () => {},
+            downloads: { fileFor: () => Promise.reject(new Error('no downloads here')) },
+            gameFolders: () => gameFolderRoots(home, () => {}),
+            /* a build that runs until it's cancelled */
+            startAssetJob: () => {
+                workerStarted();
+                return { done: new Promise(() => {}), cancel };
+            },
+        });
+        try {
+            expect(control.setFeature('demo', 'assets', true)).toBeNull();
+            daemon.setPluginControl(control);
+            const { cookie } = await pairDevice();
+            const build = { gameId: 'g', folder: '~/Games/g' };
+            expect(
+                (await fromDevice({ path: '/api/jobs/start', body: build }, cookie)).status,
+            ).toBe(200);
+            await started;
+            for (const d of await devicesOnPc())
+                await fromPc({ path: '/api/pairing/remove', body: { id: d.id } });
+            expect(await devicesOnPc()).toEqual([]);
+            /* nothing new from it, and what it started still runs */
+            expect(json(await fromDevice({ path: '/api/jobs/cancel', body: {} }, cookie))).toEqual({
+                error: ONLY_PAIRED,
+            });
+            expect(control.currentJob()).toMatchObject({ gameId: 'g', state: 'running' });
+            expect(cancel).not.toHaveBeenCalled();
+            /* the PC's own page still shows it */
+            expect(json(await fromPc({ path: '/api/plugins' }))).toMatchObject({
+                job: { gameId: 'g', state: 'running' },
+            });
+            /* Reset neither */
+            expect((await fromPc({ path: '/api/pairing/reset', body: {} })).status).toBe(200);
+            expect(control.currentJob()).toMatchObject({ gameId: 'g', state: 'running' });
+            expect(cancel).not.toHaveBeenCalled();
+            expect((await fromPc({ path: '/api/jobs/cancel', body: {} })).status).toBe(200);
+            expect(cancel).toHaveBeenCalledTimes(1);
+        } finally {
+            vi.unstubAllEnvs();
+            fs.rmSync(home, { recursive: true, force: true });
+        }
     });
 });

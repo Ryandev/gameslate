@@ -31,8 +31,8 @@ import {
     offeredInputs,
     readableInputs,
 } from './input-folders.js';
-import type { LoadedPlugins } from './plugin-loader.js';
 import { PluginSettings } from './plugin-settings.js';
+import { ASSET_CODE, grantsFor, loaded, PIN_CATEGORIES } from './testing/plugin-control.js';
 import { routeServer } from './testing/route-server.js';
 
 let home = '';
@@ -46,78 +46,7 @@ afterEach(() => {
     fs.rmSync(home, { recursive: true, force: true });
 });
 
-const source = (gameId: string): PinnedSource => ({
-    gameId,
-    stateSchemaVersion: 2,
-    capabilities: [],
-    supportedBuildIds: new Map(),
-    executableHints: [],
-    createSession: () => null,
-    pins: new Map(),
-});
-
 const SOURCE = { id: 'source', url: 'https://example.com/source.tgz', sha256: 'b'.repeat(64) };
-
-const ASSET_CODE = {
-    pluginId: 'demo',
-    name: 'Demo plugin',
-    version: '1.0.0',
-    sha256: 'a'.repeat(64),
-};
-
-const PIN_CATEGORIES = [{ id: 'keys', label: 'Keys', shownByDefault: true }];
-
-function loaded(downloads: unknown[] = [], extra: Record<string, unknown> = {}): LoadedPlugins {
-    const manifest = PluginManifestSchema.parse({
-        ...extra,
-        id: 'demo',
-        name: 'Demo plugin',
-        version: '1.0.0',
-        sdkApi: 3,
-        testedWith: ['1.0.0'],
-        code: { file: 'live.js', sha256: 'a'.repeat(64) },
-        assets: { file: 'assets.js', sha256: 'a'.repeat(64) },
-        games: [
-            {
-                id: 'g',
-                title: 'Game',
-                inputs: [
-                    { label: 'Steam copy', folders: ['~/roms/missing', '~/ROMs/g', '~/Games/g'] },
-                ],
-                downloads,
-            },
-        ],
-    });
-    return {
-        plugins: [{ manifest, dir: '/nowhere' }],
-        packs: [],
-        sources: [source('g')],
-        assets: new Map([
-            [
-                'g',
-                {
-                    pluginId: 'demo',
-                    code: '',
-                    assetCode: ASSET_CODE,
-                    wasm: [],
-                    pinCategories: PIN_CATEGORIES,
-                },
-            ],
-        ]),
-        registry: new Map([['g', '/plugins/demo/registry']]),
-        registryManifests: new Map(),
-        hidden: [],
-        refused: [{ name: 'other', version: '1.0.0', reason: 'demo already provides g' }],
-        sandboxes: new Map(),
-    };
-}
-
-/* the player has said yes to every loaded plugin's files: tests of builds start from there */
-function grantsFor(configDir: string, l: LoadedPlugins): FileGrants {
-    const grants = new FileGrants(configDir, () => {});
-    for (const p of l.plugins) grants.acceptAll(p.manifest);
-    return grants;
-}
 
 function control(
     opts: {

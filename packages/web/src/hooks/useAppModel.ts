@@ -82,7 +82,7 @@ function useCore() {
     const { toastMsg, flashToast } = useToast();
     /* before the prefs: they read what a carry link stored */
     useCarriedSettings(flashToast);
-    usePairingLink(flashToast);
+    const pairingLink = usePairingLink(flashToast);
     const prefs = useDevicePrefs();
     const shell = useShellState();
     const live = useLiveSession();
@@ -122,6 +122,7 @@ function useCore() {
         shell,
         toastMsg,
         flashToast,
+        pairingLink,
         live,
         gameId,
         gameState,
@@ -355,6 +356,7 @@ export function useAppModel() {
         prefs: m.prefs,
         shell: m.shell,
         toastMsg: m.toastMsg,
+        pairingLink: m.pairingLink,
         live: m.live,
         gameId: m.gameId,
         gameState: m.gameState,

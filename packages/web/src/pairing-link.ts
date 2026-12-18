@@ -8,8 +8,12 @@ import { PairingViewSchema } from '@gameslate/sdk';
 
 const PAIR_PARAM = 'pair';
 
-/** What the page says once it has tried the code. */
-export type PairingOutcome = { kind: 'paired'; name: string } | { kind: 'refused'; reason: string };
+/** What the page says once it has tried the code: the PC paired it or refused it, or never
+ * saw it (the code is still good, and may be sent again). */
+export type PairingOutcome =
+    | { kind: 'paired'; name: string }
+    | { kind: 'refused'; reason: string }
+    | { kind: 'unreached'; reason: string };
 
 /** The code a `#pair=…` link carries, taken out of the address bar; null when there is none. */
 export function takePairingCode(
@@ -45,7 +49,7 @@ export async function spendPairingCode(
         });
     } catch (e) {
         return {
-            kind: 'refused',
+            kind: 'unreached',
             reason: `The PC couldn't be reached: ${e instanceof Error ? e.message : String(e)}`,
         };
     }

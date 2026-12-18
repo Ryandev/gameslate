@@ -12,8 +12,10 @@ Built: the certificate maker (PAIRING-28, 29), https on GameSlate's port and the
 (PAIRING-01..05, 30, 32..34), the address fallback (PAIRING-36), the Origin rule on TLS
 (PAIRING-25), and pairing from the PC's own page: Add a device, the Devices list, Remove,
 Reset, the cookie, and what needs a paired device (PAIRING-10..18, 21..23, 26, 27), and where it
-stands, in `gameslate status`, the start-up lines and Share (PAIRING-20, 39). Every other
-criterion is in italics until it is built with its test (`README.md`).
+stands, in `gameslate status`, the start-up lines and Share (PAIRING-20, 39), and what the
+review of it asked for: a removed device dropping its buttons, work left running, and a
+refused code kept on screen (PAIRING-40..42). Every other criterion is in italics until it is
+built with its test (`README.md`).
 
 ## Decided (the maintainer, 2026-12-12, #17)
 
@@ -528,6 +530,13 @@ PAIRING-21):
   notes and the spotlight (PAIRING-16).
 - **Other accounts on the PC.** Anyone signed in to the PC reaches loopback, and loopback is the
   PC (PAIRING-10).
+- **Wrong codes from IPv6 privacy addresses. Accepted (2026-12-18, the pairing review).** The
+  slowing of wrong codes counts by address (PAIRING-26), and a device on IPv6 can take a new
+  privacy address whenever it likes, so it can step past the count. It doesn't matter: a code
+  is 128 bits, lives 5 minutes and pairs once, so guessing one is out of reach at any rate a
+  network allows. The count is kept as it is, a brake on a stuck script rather than the
+  protection; for the same reason, its cap on addresses kept (the oldest dropped first) lets a
+  device that keeps changing address wipe other addresses' counts.
 
 ## Criteria (#17: the certificate maker is built; the rest waits on wiring)
 
@@ -732,6 +741,30 @@ PAIRING-21):
   Below them, each pending code with its minutes left and Cancel.
 - **PAIRING-14** Remove cuts the device off at once. Its open connections close,
   and its next change is refused. Its next visit finds it unpaired, viewing only.
+- **PAIRING-40** A removed device finds out within a second or so, with no reload. Remove
+  closes its live connection (PAIRING-14), the page connects again at once, and each time the
+  connection comes back Settings asks the PC again who it is, and drops every button PAIRING-17
+  keeps from an unpaired device. Settings also asks on opening, connected or not, and each time
+  a pairing link pairs the page, so a device paired from a link in an open tab gets its
+  buttons at once too. (Decided here, 2026-12-18,
+  from the pairing review: until then it kept its buttons until Settings was opened again, and
+  the PC refused each one.)
+- **PAIRING-41** Remove and Reset don't stop a map build a device already started: it runs to
+  its end, since the PC took the request while the device was paired. The PC's own page still
+  shows the build and can cancel it. (Nor do they reach into a plugin install, update or
+  removal the device asked for: each is one request the PC is already answering.) Remove doesn't undo what the device already did either (a plugin it
+  installed, an update setting it changed, a plugin it hid): after removing a device you don't
+  trust, look over Settings → Plugins and Updates on the PC. (Decided here, 2026-12-18, from the pairing review: a removed device can't
+  start anything new, so what's running is what the PC already agreed to, and stopping it would
+  need the PC to keep which device started each job for this alone.)
+- **PAIRING-42** A code that pairs nothing (spent, cancelled, expired, wrong, slowed, or the PC
+  out of reach) is said at the top of the page the link opened, under the bar, in the PC's own
+  words (PAIRING-11's sentence for a spent, cancelled or expired code), with a × to dismiss
+  it. It stays there, whichever page the player opens, until it's dismissed or a later code
+  pairs this device. A pairing link opened in a tab already showing GameSlate is taken too,
+  though only its fragment changed. A code that pairs is said in a passing message, as
+  before. (Decided here, 2026-12-18, from the pairing review: the refusal only flashed for
+  2.2 seconds, so a player who looked up from the PC's screen a moment late saw nothing.)
 - **PAIRING-15** A paired device's key renews on each visit. One that hasn't
   connected in 400 days, a browser limit, is unpaired, and the Devices list drops it.
 

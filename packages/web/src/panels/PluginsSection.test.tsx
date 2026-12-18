@@ -532,8 +532,29 @@ describe('PluginsSection: building maps', () => {
         expect(r.text()).not.toMatch(/pair/i);
     });
 
-    it('PAIRING-17: offers an unpaired device no build, switch, install or Show, and says why', () => {
-        const api = withGames([alpha]);
+    /* the pairing review (2026-12-18): with no hidden plugin and no running build in the
+     * fixture, Show and Cancel were never on screen to be withheld */
+    const hiddenPreset: PluginsResponse['hidden'][number] = {
+        id: 'n64',
+        name: 'Nintendo 64',
+        version: '1.0.0',
+        files: { ...plugin.files, accepted: true },
+    };
+    const busy = { job: job({ gameId: 'alpha', folder: '~/a' }), hidden: [hiddenPreset] };
+
+    it("PAIRING-17: offers the PC and a paired device a hidden plugin's Show and a running build's Cancel", () => {
+        const a = withGames([alpha], busy);
+        const r = render(<PluginsSection mayChange api={a} />);
+        expect(r.text()).toContain('Hidden: Nintendo 64 1.0.0');
+        expect(r.text()).toContain('Building 5 of 33');
+        r.click(r.button('Show'));
+        expect(a.setHidden).toHaveBeenCalledWith('n64', false);
+        r.click(r.button('Cancel'));
+        expect(a.cancelJob).toHaveBeenCalled();
+    });
+
+    it('PAIRING-17: offers an unpaired device no build, switch, install, Show or Cancel, and says why', () => {
+        const api = withGames([alpha], busy);
         const r = render(<PluginsSection mayChange={false} api={api} />);
         expect(r.text()).toContain(UNPAIRED_NOTE);
         expect(r.container.querySelector('.plugin-source-row button')).toBeNull();
@@ -541,6 +562,11 @@ describe('PluginsSection: building maps', () => {
         expect(switches.length).toBeGreaterThan(0);
         expect(switches.every(s => s.disabled)).toBe(true);
         expect(r.container.querySelector('.plugin-add')).toBeNull();
+        /* both are still shown, only not offered */
+        expect(r.text()).toContain('Hidden: Nintendo 64 1.0.0');
+        expect(r.text()).toContain('Building 5 of 33');
+        expect(r.button('Show')).toBeUndefined();
+        expect(r.button('Cancel')).toBeUndefined();
     });
 
     it('PAIRING-17: while the PC has not said, nothing is offered and nothing is said of pairing', () => {

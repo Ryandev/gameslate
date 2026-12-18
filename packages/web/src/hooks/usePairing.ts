@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
     PairingCodeSchema,
     PairingViewSchema,
     type PairingCode,
     type PairingView,
 } from '@gameslate/sdk';
+import type { ConnStatus } from '../session/liveMessages.js';
 import { usePlugins, type PluginsApi } from './usePlugins.js';
 
 /*
@@ -59,7 +60,10 @@ async function ask(url: string, body?: object): Promise<unknown> {
     return json;
 }
 
-export function usePairing(): PairingApi {
+/** Asks the PC on opening, and again each time the page's live connection comes back (Remove
+ * closes a device's connection to tell it) and each time a link pairs this page (`paired`
+ * counts them): PAIRING-40. */
+export function usePairing(connStatus: ConnStatus, paired: number): PairingApi {
     const [view, setView] = useState<PairingView | undefined>(undefined);
     const [error, setError] = useState<string | null>(null);
     const [code, setCode] = useState<PairingCode | null>(null);
@@ -74,10 +78,30 @@ export function usePairing(): PairingApi {
         if (next.asker === 'pc')
             setCode(c => (c !== null && next.pending.some(p => p.id === c.id) ? c : null));
     }, []);
-    const read = useCallback(() => ask('/api/pairing').then(show).catch(fail), [show, fail]);
+    /* a read that fails leaves who this page is unknown: no change is offered on an old answer */
+    const read = useCallback(
+        () =>
+            ask('/api/pairing')
+                .then(show)
+                .catch((e: unknown) => {
+                    setView(undefined);
+                    fail(e);
+                }),
+        [show, fail],
+    );
     const onPc = view?.asker === 'pc';
+    const live = connStatus === 'live';
+    const wasLive = useRef<boolean | null>(null);
     useEffect(() => {
-        void read();
+        const opening = wasLive.current === null;
+        const cameBack = live && wasLive.current === false;
+        wasLive.current = live;
+        if (opening || cameBack) void read();
+    }, [read, live]);
+    useEffect(() => {
+        if (paired > 0) void read();
+    }, [read, paired]);
+    useEffect(() => {
         if (!onPc) return undefined;
         const timer = window.setInterval(() => void read(), PC_POLL_MS);
         return () => window.clearInterval(timer);
@@ -105,8 +129,14 @@ export function usePairing(): PairingApi {
 
 /** Settings' pairing, and its plugins, which re-reads every manifest when the cog opens only
  * for the PC or a paired device (PAIRING-16). */
-export function usePairedPlugins(): { pairing: PairingApi; plugins: PluginsApi } {
-    const pairing = usePairing();
+export function usePairedPlugins(
+    connStatus: ConnStatus,
+    paired: number,
+): {
+    pairing: PairingApi;
+    plugins: PluginsApi;
+} {
+    const pairing = usePairing(connStatus, paired);
     const plugins = usePlugins(true, mayChangeOf(pairing.view) === true);
     return { pairing, plugins };
 }
