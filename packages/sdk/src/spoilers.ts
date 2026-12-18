@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Catalogue } from './catalogue.js';
+import type { Catalogue, CatalogueChip } from './catalogue.js';
 import type { MissionSection } from './catalogue-missions.js';
 import type { Condition, ConditionResult, EvaluationContext } from './condition.js';
 import { evaluate } from './condition.js';
@@ -180,6 +180,21 @@ export function isMissionSectionWithheld(
     if (level === 'all' || section === undefined) return false;
     const reveal = sections?.find(s => s.section === section)?.revealWhen;
     return reveal !== undefined && evaluate(reveal, state, ctx) !== 'met';
+}
+
+/**
+ * Whether a level holds back one of the pack's chat chips (SPOILERS-26): below level 3 a chip with
+ * a `revealWhen` waits for it to hold. Unknown is not "holds": it stays back. Its `when` is
+ * `getActiveChips`' to check.
+ */
+export function isChipWithheld(
+    level: SpoilerLevel,
+    chip: Pick<CatalogueChip, 'revealWhen'>,
+    state: GameState,
+    ctx: EvaluationContext = {},
+): boolean {
+    if (level === 'all' || chip.revealWhen === undefined) return false;
+    return evaluate(chip.revealWhen, state, ctx) !== 'met';
 }
 
 export interface UnseenInput {

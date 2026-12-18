@@ -1,10 +1,10 @@
 import {
     effectiveLandmarkKind,
-    evaluate,
     counterByRole,
     getActiveChips,
     getActiveObjectivesForDifficulty,
     getObjectiveStatus,
+    isChipWithheld,
     type Catalogue,
     type GameManifest,
     type PackData,
@@ -73,8 +73,8 @@ class ChipList {
 
     /** SPOILERS-26: below level 3 a pack chip with a `revealWhen` waits for it to hold */
     offersChip(id: string, catalogue: Catalogue, state: GameState): boolean {
-        const gate = catalogue.chips.find(c => c.id === id)?.revealWhen;
-        return !gate || this.spoilers.level === 'all' || evaluate(gate, state) === 'met';
+        const revealWhen = catalogue.chips.find(c => c.id === id)?.revealWhen;
+        return !isChipWithheld(this.spoilers.level, { revealWhen }, state);
     }
 
     push(chip: ContextualPromptChip): void {

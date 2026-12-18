@@ -20,6 +20,7 @@ import {
 import type { SpoilerFacts, SpoilerLevel, SpoilerView } from './spoilers.js';
 import {
     DEFAULT_SPOILER_LEVEL,
+    isChipWithheld,
     isMissionSectionWithheld,
     namesMatcher,
     spoilerKey,
@@ -768,5 +769,29 @@ describe('SPOILERS-29: a Missions section kept back by its own reveal', () => {
         expect(checkCatalogue({ ...empty, missions, missionSections }).join('\n')).toContain(
             'mission section Tower of the Gods.revealWhen',
         );
+    });
+});
+
+/* the web app's chat chips and a pack's own spoiler tests ask the same question
+ * (gameslate-gamecube's spoilers.test.ts mirrored it until sdk 0.13.1) */
+describe('SPOILERS-26: isChipWithheld', () => {
+    it.each<[string, SpoilerLevel, Condition | undefined, boolean]>([
+        ['its reveal unmet, level 1', 'found', UNMET, true],
+        ['its reveal unmet, level 2', 'left', UNMET, true],
+        ['its reveal not read, level 1', 'found', UNKNOWN, true],
+        ['its reveal not read, level 2', 'left', UNKNOWN, true],
+        ['its reveal met, level 1', 'found', MET, false],
+        ['its reveal met, level 2', 'left', MET, false],
+        ['its reveal unmet, level 3', 'all', UNMET, false],
+        ['no reveal, level 1', 'found', undefined, false],
+        ['no reveal, level 2', 'left', undefined, false],
+    ])('%s', (_n, level, revealWhen, withheld) => {
+        expect(isChipWithheld(level, revealWhen ? { revealWhen } : {}, state)).toBe(withheld);
+    });
+
+    it('evaluates the reveal in the context it is given', () => {
+        const chip = { revealWhen: { mission: 'pearls' } };
+        expect(isChipWithheld('left', chip, state)).toBe(true);
+        expect(isChipWithheld('left', chip, state, { missionStatus: () => 'met' })).toBe(false);
     });
 });

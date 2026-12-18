@@ -97,6 +97,11 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x`, `0.6.x`, `0.7.x`, `0.8.x`, `0.9.x`, `0.10.x`, `0.11.x`, `0.12.x` and `0.13.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.13.1**: `isChipWithheld(level, chip, state, ctx?)`, the core's own rule for whether a spoiler
+  level holds back one of a pack's chat chips (below level 3, until its `revealWhen` holds;
+  SPOILERS-26), so a pack's spoiler tests ask the core's question rather than copy it. The
+  update messages gain a `discarded` status: Settings' Updates switch turned off threw away a
+  downloaded build (UPDATES-23). Nothing a plugin must change.
 - **0.13.0**: the core's update messages (`UpdatesResponseSchema`, `UpdateStatusSchema` and the
   bodies of `/api/updates/*`), for the tester's signed updates (`docs/specs/updates.md`). Nothing a
   plugin uses changes.
