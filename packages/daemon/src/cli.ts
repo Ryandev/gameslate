@@ -16,6 +16,7 @@ import { PluginInstaller } from './install/installer.js';
 import { publicOnlyFetch } from './install/public-host.js';
 import { runDrive } from '@gameslate/drive';
 import { runPairing } from './pairing-cli.js';
+import { runStatus } from './status-cli.js';
 import { runLaunchWrapper, type WrapperProblems } from './launch-wrapper.js';
 import { recordCrash } from './crash-record.js';
 import { attachProblems, DAEMON_BUNDLE, daemonProblems, problemsFor } from './daemon-problems.js';
@@ -41,9 +42,9 @@ import { fixedOnByEnv } from './network-access.js';
 import {
     commandOf,
     directAttachOn,
-    linkLines,
     pageToOpen,
     startupNotices,
+    statusLines,
 } from './cli-commands.js';
 import { ownReaderDeps, startOwnReaders } from './own-readers.js';
 import { extraAllowedHosts } from './host-allowlist.js';
@@ -283,14 +284,6 @@ async function ask(question: string): Promise<string> {
 
 const PAIRING_IO = { fetch, ask, say: sayLine };
 
-/* `gameslate status`: the links, as the saved switch and the service's setting have them */
-function printStatus(options: ConstructorParameters<typeof GameSlateDaemon>[0]): void {
-    const daemon = new GameSlateDaemon(options);
-    console.log('GameSlate links:');
-    for (const line of linkLines(daemon.getScreenUrls(), daemon.lanAccess, options.port))
-        console.log(line);
-}
-
 /* the start lines in the console, and the page opened when the launcher asks (WINDOWS-13) */
 function announceStart(
     port: number,
@@ -299,7 +292,8 @@ function announceStart(
     firstRun: boolean,
 ): void {
     console.log(`GameSlate daemon listening on port ${port}`);
-    const links = linkLines(daemon.getScreenUrls(), daemon.lanAccess, port);
+    const { network, pairing } = daemon.standing();
+    const links = statusLines(network, pairing, port);
     for (const line of [...links, ...startupNotices(process.env)]) console.log(line);
     console.log(
         `  Plugins: ${plugins.plugins.map(p => `${p.manifest.id} ${p.manifest.version}`).join(', ') || 'none'}`,
@@ -345,6 +339,7 @@ async function main() {
     if (sub === 'drive') process.exit(await runDrive(args.slice(1)));
     if (sub === 'open') process.exit(await openRunningCopy(paths.port, TESTER.appDir, sayLine));
     if (sub === 'pairing') process.exit(await runPairing(args.slice(1), paths.port, PAIRING_IO));
+    if (sub === 'status') process.exit(await runStatus(paths.port, { fetch, say: sayLine }));
     /* where a plugin's failures go: the daemon's problem log, or a wrapper's link to it; the
      * other commands keep none (docs/specs/reports.md) */
     const problems = problemsFor(sub, paths, CORE_VERSION);
@@ -367,8 +362,6 @@ async function main() {
         extraHosts: extraAllowedHosts(process.env.GAMESLATE_ALLOWED_HOSTS),
         network,
     };
-
-    if (sub === 'status') return printStatus(daemonOptions);
 
     const daemon = new GameSlateDaemon(daemonOptions);
     const problemLog = attachProblems(daemon, problems.log, paths.webDistDir, CORE_VERSION);

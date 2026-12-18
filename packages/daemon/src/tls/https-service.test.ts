@@ -1,4 +1,4 @@
-import type { X509Certificate } from 'node:crypto';
+import { X509Certificate } from 'node:crypto';
 import fs from 'node:fs';
 import type https from 'node:https';
 import type { AddressInfo } from 'node:net';
@@ -152,6 +152,121 @@ describe('the https service', () => {
             const ca = fs.readFileSync(path.join(dir, 'tls', 'authority.pem'), 'utf8');
             const served = await servedCertificate(server, ca, 'chimeraos.local');
             expect(served.checkHost('chimeraos.local')).toBe('chimeraos.local');
+        },
+        KEYGEN_TIMEOUT_MS,
+    );
+
+    it(
+        'PAIRING-39: a failed minute check is kept until a check succeeds, and dropped when it stops',
+        async () => {
+            const names: { now: PcNames | Error } = {
+                now: { httpsName: 'chimeraos.local', ip: null },
+            };
+            const { service } = serviceWith(names);
+            vi.useFakeTimers();
+            await service.start();
+            expect(service.checkFailed).toBe(false);
+            names.now = new Error('avahi gave this PC a name before, and is gone now');
+            await vi.advanceTimersByTimeAsync(CHECK_EVERY_MS);
+            expect(service.checkFailed).toBe(true);
+            names.now = { httpsName: 'chimeraos.local', ip: null };
+            await vi.advanceTimersByTimeAsync(CHECK_EVERY_MS);
+            expect(service.checkFailed).toBe(false);
+            names.now = new Error('busctl failed: Connection timed out');
+            await vi.advanceTimersByTimeAsync(CHECK_EVERY_MS);
+            expect(service.checkFailed).toBe(true);
+            service.stop();
+            expect(service.checkFailed).toBe(false);
+        },
+        KEYGEN_TIMEOUT_MS,
+    );
+
+    it(
+        'PAIRING-39: a name a certificate cannot hold fails the check too, and the next good one clears it',
+        async () => {
+            const names: { now: PcNames | Error } = {
+                now: { httpsName: 'chimeraos.local', ip: null },
+            };
+            const { service } = serviceWith(names);
+            vi.useFakeTimers();
+            await service.start();
+            names.now = { httpsName: 'chimeraos.example', ip: null };
+            await vi.advanceTimersByTimeAsync(CHECK_EVERY_MS);
+            expect(service.checkFailed).toBe(true);
+            expect(service.httpsName).toBe('chimeraos.local');
+            names.now = { httpsName: 'chimeraos.local', ip: null };
+            await vi.advanceTimersByTimeAsync(CHECK_EVERY_MS);
+            expect(service.checkFailed).toBe(false);
+            service.stop();
+        },
+        KEYGEN_TIMEOUT_MS,
+    );
+
+    it(
+        'PAIRING-39: a check still running when the switch goes off, or off and on again, says nothing when it fails',
+        async () => {
+            const fail: Array<(e: Error) => void> = [];
+            const slow = { on: false };
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-https-service-'));
+            folders.push(dir);
+            const service = new HttpsService({
+                store: new CertificateStore({
+                    configDir: dir,
+                    systemHostname: 'chimeraos',
+                    now: () => Date.UTC(2026, 11, 18, 12),
+                }),
+                mdnsFqdn: MDNS,
+                names: () =>
+                    slow.on
+                        ? new Promise<PcNames>((_, reject) => void fail.push(reject))
+                        : Promise.resolve({ httpsName: 'chimeraos.local', ip: null }),
+                setup: () => undefined,
+                log: () => undefined,
+            });
+            vi.useFakeTimers();
+            await service.start();
+            slow.on = true;
+            await vi.advanceTimersByTimeAsync(CHECK_EVERY_MS);
+            expect(fail).toHaveLength(1);
+            service.stop();
+            fail[0]?.(new Error('busctl failed: Connection timed out'));
+            await vi.advanceTimersByTimeAsync(0);
+            expect(service.checkFailed).toBe(false);
+
+            slow.on = false;
+            await service.start();
+            slow.on = true;
+            await vi.advanceTimersByTimeAsync(CHECK_EVERY_MS);
+            expect(fail).toHaveLength(2);
+            service.stop();
+            slow.on = false;
+            await service.start();
+            fail[1]?.(new Error('busctl failed: Connection timed out'));
+            await vi.advanceTimersByTimeAsync(0);
+            expect(service.checkFailed).toBe(false);
+            service.stop();
+        },
+        KEYGEN_TIMEOUT_MS,
+    );
+
+    it(
+        "PAIRING-20: GameSlate's certificate's fingerprint in groups of four and its end date, as the file holds them",
+        async () => {
+            const { service, dir } = serviceWith({
+                now: { httpsName: 'chimeraos.local', ip: null },
+            });
+            expect(service.findAuthorityCheck()).toBeNull();
+            await service.refresh();
+            const cert = new X509Certificate(
+                fs.readFileSync(path.join(dir, 'tls', 'authority.pem'), 'utf8'),
+            );
+            const check = service.findAuthorityCheck();
+            expect(check?.fingerprint).toBe(
+                cert.fingerprint256.replaceAll(':', '').match(/.{4}/g)?.join(' '),
+            );
+            expect(check?.fingerprint).toMatch(/^([0-9A-F]{4} ){15}[0-9A-F]{4}$/);
+            /* made at noon on 2026-12-18 (the test's clock), for 7300 days from an hour before */
+            expect(check?.validUntil).toBe('2046-12-13');
         },
         KEYGEN_TIMEOUT_MS,
     );

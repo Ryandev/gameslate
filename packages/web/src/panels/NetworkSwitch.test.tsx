@@ -25,9 +25,16 @@ const ON: NetworkAccessResponse = {
     fixed: false,
     link: 'http://chimeraos.local:4310/',
     addressLink: 'http://192.168.1.250:4310/',
+    secureLink: 'https://chimeraos.local:4310/',
+    authority: null,
+    checkProblem: null,
     pcOs: 'windows',
     here: true,
     problem: null,
+};
+const AUTHORITY = {
+    fingerprint: '0A1B 2C3D 4E5F 6071 8293 A4B5 C6D7 E8F9 0A1B 2C3D 4E5F 6071 8293 A4B5 C6D7 E8F9',
+    validUntil: '2046-12-13',
 };
 const read = (view: NetworkAccessResponse, error: string | null = null): NetworkRead => ({
     view,
@@ -144,6 +151,49 @@ describe('Share with another device, while other devices may connect', () => {
             "GameSlate couldn't listen on the network: in use",
         );
         expect(r.button(NETWORK_SWITCH_LABEL)).toBeDefined();
+    });
+});
+
+describe("Share's check of GameSlate's certificate (PAIRING-20)", () => {
+    const FINGERPRINT_LINE = `GameSlate’s certificate: SHA-256 ${AUTHORITY.fingerprint}, valid until 2046-12-13. Optional: compare this with the installed certificate’s details on your device.`;
+
+    it("PAIRING-20: the PC's own page shows the fingerprint, its end date and that it is optional", () => {
+        const r = share(read({ ...ON, authority: AUTHORITY }), true);
+        expect(said(r)).toContain(FINGERPRINT_LINE);
+    });
+
+    it('PAIRING-20: a page the PC gave no fingerprint shows none, and none while off', () => {
+        expect(said(share(read(ON), false))).not.toContain('SHA-256');
+        expect(said(share(read(OFF), true))).not.toContain('SHA-256');
+    });
+});
+
+describe("Share's failed minute check (PAIRING-39)", () => {
+    const WORDS =
+        "GameSlate couldn't check this PC's secure address just now, so it keeps using https://chimeraos.local:4310/. It tries again every minute.";
+
+    it("PAIRING-39: says the PC's words while the check fails, on the PC and on another device, and the link stays", () => {
+        for (const local of [true, false]) {
+            const r = share(read({ ...ON, checkProblem: WORDS }), local);
+            expect(r.container.querySelector('[role="alert"]')?.textContent).toBe(WORDS);
+            expect(r.button('Copy link')).toBeDefined();
+        }
+        const kept = share(read({ ...ON, fixed: true, checkProblem: WORDS }), false);
+        expect(kept.container.querySelector('[role="alert"]')?.textContent).toBe(WORDS);
+    });
+
+    it("PAIRING-39: says the failed check beside an address the PC couldn't listen on, neither hiding the other", () => {
+        const r = share(read({ ...ON, problem: 'X', checkProblem: WORDS }), true);
+        const alerts = [...r.container.querySelectorAll('[role="alert"]')].map(a => a.textContent);
+        expect(alerts).toEqual(['X', WORDS]);
+        const failed = share(read({ ...ON, checkProblem: WORDS }, 'refused here'), true);
+        expect(
+            [...failed.container.querySelectorAll('[role="alert"]')].map(a => a.textContent),
+        ).toEqual(['refused here', WORDS]);
+    });
+
+    it('PAIRING-39: says nothing while checks pass', () => {
+        expect(share(read(ON), true).container.querySelector('[role="alert"]')).toBeNull();
     });
 });
 

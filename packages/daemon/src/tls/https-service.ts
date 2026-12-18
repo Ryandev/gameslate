@@ -1,6 +1,9 @@
+import { X509Certificate } from 'node:crypto';
 import https from 'node:https';
 import type { SecureContextOptions } from 'node:tls';
 import createDebug from 'debug';
+import type { AuthorityCheck } from '@gameslate/sdk';
+import { fingerprintOf } from './certificate.js';
 import type { CertificateStore, ServerCredentials, ServerIdentity } from './certificate-store.js';
 import { serverIdentity } from './https-name.js';
 import type { HttpsFacts } from './landing-routes.js';
@@ -57,6 +60,9 @@ export class HttpsService {
     private timer: NodeJS.Timeout | null = null;
     private current: PcNames | null = null;
     private identity: ServerIdentity | null = null;
+    /* the last minute check failed: said by Share and `gameslate status` until one succeeds
+     * (PAIRING-39) */
+    private failedCheck = false;
 
     constructor(private readonly opts: HttpsServiceOptions) {}
 
@@ -82,6 +88,23 @@ export class HttpsService {
         return { httpsName: this.httpsName, authority: this.findAuthority(), hostname };
     }
 
+    /** Whether the last minute check failed, so the name and certificate in use were kept
+     * (PAIRING-39); false once one succeeds, and after `stop`. */
+    get checkFailed(): boolean {
+        return this.failedCheck;
+    }
+
+    /** GameSlate's certificate's fingerprint and end date, to compare with a device's
+     * (PAIRING-20), or null before `start`. */
+    findAuthorityCheck(): AuthorityCheck | null {
+        const der = this.opts.store.findAuthorityDer();
+        if (der === null) return null;
+        return {
+            fingerprint: fingerprintOf(der),
+            validUntil: new X509Certificate(der).validToDate.toISOString().slice(0, 10),
+        };
+    }
+
     /** GameSlate's certificate as DER with its name (PAIRING-30), or null before `start`. */
     findAuthority(): { der: Buffer; name: string } | null {
         const der = this.opts.store.findAuthorityDer();
@@ -94,21 +117,26 @@ export class HttpsService {
     async start(): Promise<void> {
         await this.refresh();
         if (this.timer !== null) return;
-        this.timer = setInterval(() => {
+        const checks: NodeJS.Timeout = setInterval(() => {
             this.refresh().catch((e: unknown) => {
-                /* the certificate in use stays: it still serves the names it holds */
+                /* the certificate in use stays: it still serves the names it holds. A check
+                 * that ends after `stop` (or after a later `start`) says nothing: it isn't
+                 * the checks running now */
+                if (this.timer === checks) this.failedCheck = true;
                 this.opts.log(
                     `[gameslate] couldn't check the https certificate: ${e instanceof Error ? e.message : String(e)}`,
                 );
             });
         }, CHECK_EVERY_MS);
-        this.timer.unref();
+        checks.unref();
+        this.timer = checks;
     }
 
     /** Stops the minute checks; the server stays for connections already open. */
     stop(): void {
         if (this.timer !== null) clearInterval(this.timer);
         this.timer = null;
+        this.failedCheck = false;
     }
 
     /** Reads the names and address, and remakes the server certificate when they changed or it
@@ -119,6 +147,7 @@ export class HttpsService {
         const outcome = this.opts.store.prepare(identity);
         this.current = names;
         this.identity = identity;
+        this.failedCheck = false;
         const credentials = this.opts.store.serverCredentials();
         if (this.server === null) {
             this.server = makeServer(credentials);

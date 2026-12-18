@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { SECURITY_NOTICE } from '@gameslate/sdk';
-import { commandOf, linkLines, pageToOpen, startupNotices, USAGE } from './cli-commands.js';
+import { SECURITY_NOTICE, type NetworkAccessResponse, type PairingView } from '@gameslate/sdk';
+import { commandOf, pageToOpen, startupNotices, statusLines, USAGE } from './cli-commands.js';
 
 describe('gameslate <command>', () => {
     it.each([
@@ -32,22 +32,79 @@ describe('gameslate <command>', () => {
     });
 });
 
-const URLS = { lanUrl: 'http://192.168.1.20:4310/', mdnsUrl: 'http://pc.local:4310/' };
+const OFF: NetworkAccessResponse = {
+    lan: false,
+    link: null,
+    fixed: false,
+    pcOs: 'other',
+    here: true,
+    problem: null,
+};
+const FINGERPRINT = Array.from({ length: 16 }, (_, i) =>
+    (0xa0b0 + i).toString(16).toUpperCase(),
+).join(' ');
+const ON: NetworkAccessResponse = {
+    lan: true,
+    link: 'http://chimeraos.local:4310/',
+    addressLink: 'http://192.168.1.250:4310/',
+    secureLink: 'https://chimeraos.local:4310/',
+    authority: { fingerprint: FINGERPRINT, validUntil: '2046-12-13' },
+    checkProblem: null,
+    fixed: false,
+    pcOs: 'other',
+    here: true,
+    problem: null,
+};
+const device = (id: string) => ({ id, name: 'iPad · Safari', lastSeen: 0, connected: false });
+const PC: PairingView = {
+    asker: 'pc',
+    devices: [device('a'), device('b')],
+    pending: [{ id: 'c', expiresInS: 120 }],
+};
 
-describe('the links printed by status and at start', () => {
+describe('the lines printed by status and at start', () => {
     it("NETWORK-12: while other devices can't connect, this computer's link and where the switch is, no phone link", () => {
-        const lines = linkLines(URLS, false, 4310).join('\n');
+        const lines = statusLines(OFF, PC, 4310).join('\n');
         expect(lines).toContain('Open on this computer: http://localhost:4310/');
         expect(lines).toContain('Settings → Share with another device');
-        expect(lines).not.toContain('192.168.1.20');
-        expect(lines).not.toContain('pc.local');
+        expect(lines).not.toContain('chimeraos.local');
+        expect(lines).not.toContain('SHA-256');
+    });
+
+    it("PAIRING-20: the landing link, the address under it, the secure app, GameSlate's certificate and the devices", () => {
+        expect(statusLines(ON, PC, 4310).slice(0, 5)).toEqual([
+            '  Set up a phone or tablet: http://chimeraos.local:4310/',
+            "  If that doesn't open: http://192.168.1.250:4310/",
+            '  The secure app: https://chimeraos.local:4310/',
+            `  GameSlate's certificate: SHA-256 ${FINGERPRINT}, valid until 2046-12-13`,
+            "  This PC's own browser manages devices: 2 paired, 1 pairing code waiting.",
+        ]);
+        const none = statusLines({ ...ON, addressLink: null }, { ...PC, pending: [] }, 4310);
+        expect(none.join('\n')).not.toContain("If that doesn't open");
+        expect(none).toContain(
+            "  This PC's own browser manages devices: 2 paired, 0 pairing codes waiting.",
+        );
+    });
+
+    it('PAIRING-20: refuses an answer meant for another device, which carries no fingerprint', () => {
+        expect(() => statusLines({ ...ON, authority: null }, PC, 4310)).toThrow(
+            'GameSlate didn’t take this as the PC itself.',
+        );
+        expect(() => statusLines(ON, { asker: 'unpaired' }, 4310)).toThrow(
+            'GameSlate didn’t take this as the PC itself.',
+        );
+    });
+
+    it("PAIRING-39: says a failed minute check in the PC's words, and nothing while checks pass", () => {
+        const words =
+            "GameSlate couldn't check this PC's secure address just now, so it keeps using https://chimeraos.local:4310/. It tries again every minute.";
+        expect(statusLines({ ...ON, checkProblem: words }, PC, 4310)).toContain(`  ${words}`);
+        expect(statusLines(ON, PC, 4310).join('\n')).not.toContain("couldn't check");
     });
 
     it('PAIRING-21: come with what the connection protects and what it does not', () => {
-        const lines = linkLines(URLS, true, 4310);
-        expect(lines.join('\n')).toContain('http://192.168.1.20:4310/');
-        expect(lines.join('\n')).toContain('http://pc.local:4310/');
-        expect(lines).toContain(`  ${SECURITY_NOTICE}`);
+        const lines = statusLines(ON, PC, 4310);
+        expect(lines.at(-1)).toBe(`  ${SECURITY_NOTICE}`);
         /* the spec's words, written out: the one constant feeds Settings and these lines */
         expect(SECURITY_NOTICE).toBe(
             "The connection is encrypted. On a device that installed GameSlate's certificate, your browser checks it's really your PC. On one that went past the warning instead, it can't: that keeps out other people on your Wi-Fi who are only looking, not someone set on getting in. Install the certificate only from your own Wi-Fi, and only on your own devices: a device that trusts it would trust any site the PC signs for. Any device on your Wi-Fi can see what GameSlate shows and change pins and notes; only devices you pair can install plugins or build maps. If your browser warns about the certificate again when you didn't change anything, don't continue. Your AI key is never sent to the PC.",

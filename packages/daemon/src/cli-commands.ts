@@ -1,5 +1,9 @@
-import { SECURITY_NOTICE } from '@gameslate/sdk';
-import type { ScreenUrls } from './mdns.js';
+import {
+    SECURITY_NOTICE,
+    authorityText,
+    type NetworkAccessResponse,
+    type PairingView,
+} from '@gameslate/sdk';
 
 /* What `gameslate <subcommand>` does, and what it prints, apart from the CLI's start-up (cli.ts
  * runs on import, so this is the part a test can reach). */
@@ -9,7 +13,7 @@ export type Command = (typeof COMMANDS)[number];
 
 export const USAGE = `Usage: gameslate [command]
   daemon            serve the web app and stream game state (the default)
-  status            print the links to open on a phone
+  status            where GameSlate stands: its links, certificate and paired devices
   open              open the GameSlate running on this computer in the browser
   pairing [reset]   add a device that may install plugins and build maps, or remove them all
   run -- <game>     run a game under the launch wrapper
@@ -30,20 +34,41 @@ export function commandOf(args: readonly string[]): Command | { exit: 2; message
     return { exit: 2, message: REMOVED[sub] ?? `Unknown command "${sub}".\n${USAGE}` };
 }
 
-/** The links to open on a phone, and what the connection protects and what it doesn't
- * (PAIRING-21): printed by `status` and when the daemon starts. While other devices may not
- * connect (NETWORK-01), this computer's link instead, and where the switch is (NETWORK-12). */
-export function linkLines(urls: ScreenUrls, lan: boolean, port: number): string[] {
-    if (!lan)
+/** The PC's own pairing view: its devices and pending codes. */
+export type PcPairing = Extract<PairingView, { asker: 'pc' }>;
+
+const NOT_THE_PC = 'GameSlate didn’t take this as the PC itself.';
+
+/** Where GameSlate stands, printed by `status` and when the daemon starts (PAIRING-20): while
+ * other devices may connect, the links they open, GameSlate's certificate to compare, the
+ * devices, a failed minute check (PAIRING-39) and what the connection protects (PAIRING-21).
+ * While they can't (NETWORK-01), this computer's link instead, and where the switch is
+ * (NETWORK-12). Throws on an answer meant for another device: it has no fingerprint. */
+export function statusLines(
+    network: NetworkAccessResponse,
+    pairing: PairingView,
+    port: number,
+): string[] {
+    if (!network.lan)
         return [
             `  Open on this computer: ${localPage(port)}`,
             "  Other devices on the network can't connect: to let them, open Settings → Share with another device on this computer.",
         ];
+    if (network.authority === null || pairing.asker !== 'pc') throw new Error(NOT_THE_PC);
     return [
-        `  Open on a phone: ${urls.lanUrl ?? urls.mdnsUrl}`,
-        `  mDNS alias:      ${urls.mdnsUrl}`,
+        `  Set up a phone or tablet: ${network.link}`,
+        ...(network.addressLink === null ? [] : [`  If that doesn't open: ${network.addressLink}`]),
+        `  The secure app: ${network.secureLink}`,
+        `  ${authorityText(network.authority)}`,
+        `  ${devicesLine(pairing)}`,
+        ...(network.checkProblem === null ? [] : [`  ${network.checkProblem}`]),
         `  ${SECURITY_NOTICE}`,
     ];
+}
+
+function devicesLine(pairing: PcPairing): string {
+    const codes = pairing.pending.length;
+    return `This PC's own browser manages devices: ${pairing.devices.length} paired, ${codes} pairing ${codes === 1 ? 'code' : 'codes'} waiting.`;
 }
 
 /** GameSlate's page on this computer, which answers whether or not other devices may connect. */

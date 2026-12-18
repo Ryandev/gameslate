@@ -161,17 +161,3 @@ export function startMdnsResponder(fqdn: string, getIp: () => string | null): ()
         }
     };
 }
-
-export interface ScreenUrls {
-    mdnsUrl: string;
-    lanUrl: string | null;
-}
-
-/** The links a phone opens: by the mDNS name, and by the LAN IP when there is one. Plain links:
- * there is no pairing token to carry (access.ts). */
-export function screenUrls(mdnsFqdn: string, port: number, ip: string | null): ScreenUrls {
-    return {
-        mdnsUrl: `http://${mdnsFqdn}:${port}/`,
-        lanUrl: ip ? `http://${ip}:${port}/` : null,
-    };
-}

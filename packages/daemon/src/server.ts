@@ -6,6 +6,8 @@ import type {
     GameCapability,
     GameManifest,
     GameState,
+    NetworkAccessResponse,
+    PairingView,
     ServerWsMessage,
     SessionEvent,
 } from '@gameslate/sdk';
@@ -15,7 +17,6 @@ import { serveOn, type HttpContext } from './http-routes.js';
 import { LaunchWrapperIpc, type WrapperMessage } from './ipc-server.js';
 import type { KnownWrapper } from './launch-descent.js';
 import { newLiveSession } from './live-session.js';
-import { getPrimaryLanIp, screenUrls, type ScreenUrls } from './mdns.js';
 import { daemonNetwork, type NetworkAccess } from './network-access.js';
 import { daemonPairing, type Pairing } from './pairing.js';
 import type { PcNames } from './tls/https-service.js';
@@ -231,8 +232,9 @@ export class GameSlateDaemon {
         return this.network.isOn;
     }
 
-    getScreenUrls(): ScreenUrls {
-        return screenUrls(this.policy.mdnsFqdn, this.opts.port, getPrimaryLanIp());
+    /** Where it stands, as the PC's own page sees it: the start-up lines' (PAIRING-20). */
+    standing(): { network: NetworkAccessResponse; pairing: PairingView } {
+        return { network: this.network.viewForPc(), pairing: this.pairing.pcView() };
     }
 
     async start(): Promise<void> {

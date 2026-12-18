@@ -109,5 +109,14 @@ systemctl --user enable gameslate.service
 systemctl --user restart gameslate.service
 sleep 1
 systemctl --user status gameslate.service --no-pager | head -n 15
-"$HOME/.local/bin/gameslate" status
+# `gameslate status` asks the running copy (PAIRING-20): a first start makes its certificates
+# and loads its plugins before it answers, so it is asked for up to a minute
+answered=0
+for _ in $(seq 1 60); do
+  if "$HOME/.local/bin/gameslate" status > /tmp/gameslate-status.$$ 2>&1; then answered=1; break; fi
+  sleep 1
+done
+cat /tmp/gameslate-status.$$
+rm -f /tmp/gameslate-status.$$
+[ "$answered" = 1 ]
 REMOTE

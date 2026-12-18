@@ -57,9 +57,10 @@ You need a Linux PC (x86-64), and the phone on the same network.
    `bin/xbox360-gameslate`) into `~/.local/bin`.
 4. Start it: `~/.local/bin/gameslate daemon`. At first it answers only this PC
    (`http://localhost:4310/`): to open it on your phone, turn on "Let other devices on this
-   network connect" in its Settings → Share with another device, in a browser on this PC. It
-   then prints the link to open on your phone (`http://<pc>:4310/`; `gameslate status` prints
-   it again). A PC with no browser of its own (ChimeraOS) sets
+   network connect" in its Settings → Share with another device, in a browser on this PC.
+   `gameslate status` then prints the link to open on your phone (`http://<pc>.local:4310/`),
+   GameSlate's certificate's fingerprint (to compare, if you like, with the one your phone
+   installs) and the devices you've paired. A PC with no browser of its own (ChimeraOS) sets
    `GAMESLATE_NETWORK_ACCESS=always`, as the `gameslate.service` below does, so phones can always
    connect. A phone opens the link once, installs GameSlate's certificate as the page says, and
    then uses GameSlate over https. Any device on your Wi-Fi can see what GameSlate shows and

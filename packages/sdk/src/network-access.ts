@@ -19,6 +19,24 @@ const SwitchShape = {
     problem: z.string().nullable(),
 };
 
+/** GameSlate's certificate as a device shows it in the installed certificate's details
+ * (PAIRING-20): an optional check, given only to the PC's own page. */
+export const AuthorityCheckSchema = z
+    .object({
+        /** SHA-256 of the certificate, in groups of four hex digits */
+        fingerprint: z.string().regex(/^([0-9A-F]{4} ){15}[0-9A-F]{4}$/),
+        /** the day it ends, `YYYY-MM-DD` (UTC) */
+        validUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    })
+    .strict();
+export type AuthorityCheck = z.infer<typeof AuthorityCheckSchema>;
+
+/** GameSlate's certificate in words, the same in Share and the PC's start-up lines and
+ * `gameslate status` (PAIRING-20). */
+export function authorityText(check: AuthorityCheck): string {
+    return `GameSlate's certificate: SHA-256 ${check.fingerprint}, valid until ${check.validUntil}`;
+}
+
 /** GET /api/network, and the answer to POST /api/network: whether other devices on the network
  * may connect (`lan`), and while they may, the address a phone opens (`link`: the PC's network
  * address or its .local name). */
@@ -30,6 +48,14 @@ export const NetworkAccessResponseSchema = z.discriminatedUnion('lan', [
             /** the landing page by the PC's address, for a device that can't resolve `.local`
              * (PAIRING-36), or null when the PC has no home network address */
             addressLink: z.string().nullable(),
+            /** the https app on the same name (PAIRING-20) */
+            secureLink: z.string(),
+            /** GameSlate's certificate to compare, on the PC's own page; null to any other
+             * device, where a page in the middle could rewrite it (PAIRING-20) */
+            authority: AuthorityCheckSchema.nullable(),
+            /** the minute check of the PC's name and address failed: the PC's words, the
+             * reason left out (PAIRING-39), else null */
+            checkProblem: z.string().nullable(),
             ...SwitchShape,
         })
         .strict(),

@@ -11,7 +11,8 @@ always may. No device on the network manages devices. Issue #17.
 Built: the certificate maker (PAIRING-28, 29), https on GameSlate's port and the landing page
 (PAIRING-01..05, 30, 32..34), the address fallback (PAIRING-36), the Origin rule on TLS
 (PAIRING-25), and pairing from the PC's own page: Add a device, the Devices list, Remove,
-Reset, the cookie, and what needs a paired device (PAIRING-10..18, 21..23, 26, 27). Every other
+Reset, the cookie, and what needs a paired device (PAIRING-10..18, 21..23, 26, 27), and where it
+stands, in `gameslate status`, the start-up lines and Share (PAIRING-20, 39). Every other
 criterion is in italics until it is built with its test (`README.md`).
 
 ## Decided (the maintainer, 2026-12-12, #17)
@@ -237,9 +238,9 @@ Where the criteria left a choice open, the simplest was taken:
   (Windows, macOS, a Linux without it), the https name is GameSlate's own `gameslate-<pc>.local`.
   Once avahi has given a name, avahi gone (restarting) or not answering in 5 seconds, or a name
   a certificate can't hold, fails that minute's check, said in the log, and the name and
-  certificate in use stay, so devices aren't moved to the other name and back. Settings doesn't
-  say a failed check yet; the log does. The address is the one the start-up lines already give
-  (`getPrimaryLanIp`). An address outside a home network's ranges is left out of the server
+  certificate in use stay, so devices aren't moved to the other name and back. The log says
+  why; Share and `gameslate status` say only that the check failed (PAIRING-39). The address is
+  the one the start-up lines already give (`getPrimaryLanIp`). An address outside a home network's ranges is left out of the server
   certificate, which still serves both names.
 - **Network http is told from loopback by the connection's socket alone**, as NETWORK-11's
   loopback always was: a loopback socket gets the whole app over http, whatever its Host or
@@ -461,7 +462,8 @@ past its warning, and nothing in this design serves one.
 | An Add a device code, in the QR code's https link (its fragment) | the core (random, 5 minutes, once) | whoever reads the PC's screen (the camera), or the PC's own terminal (`gameslate pairing`), then the PC over TLS |
 | The Devices list: each device's name, last seen, pending codes' expiry (never the codes) | the core; a **name** is made by the core from the device's own `User-Agent`, which that device controls | the PC's own page, over loopback, as text; `gameslate pairing` and `gameslate status` on the PC |
 | Paired or not, for the device asking | the core | that device, over TLS |
-| GameSlate's certificate's fingerprint | the core | the PC's own page, `gameslate status`, `GameSlate.log` |
+| GameSlate's certificate's fingerprint and end date | the core | the PC's own page (`GET /api/network`'s answer to the PC only), `gameslate status` (loopback), the start-up lines, `GameSlate.log` |
+| That the minute check failed (PAIRING-39), with the https link in use | the core's own words; the reason (avahi's output, a file error) stays in the PC's log | every device that opens Share, in `GET /api/network`'s answer |
 | Settings carried from the landing page's http address to the https app (the URL fragment, as `hostSwitch.ts` does between names) | the player; the http page carrying them can be rewritten by anyone in the middle | the https app on the same device; the AI key never travels, and a carried self-hosted address starts from its default (SETTINGS-27), so a rewritten carry can't choose where the key goes. Once carried, the http address's AI settings are deleted (PAIRING-24) |
 | An error's text | the core's own words | the device that asked |
 
@@ -756,17 +758,35 @@ PAIRING-21):
 
 ### Saying where it stands
 
-- _PAIRING-20 (not built: #17) `gameslate status` and the daemon's start-up lines give:
-  - the landing link;
-  - the https link;
+- **PAIRING-20** `gameslate status` asks the GameSlate running on this computer, through
+  loopback as `gameslate pairing` does, and the daemon's start-up lines say the same. While
+  other devices may connect, they give:
+  - the landing link: "Set up a phone or tablet: http://`<name>`:`<port>`/", and under it
+    PAIRING-36's "If that doesn't open: http://`<ip>`:`<port>`/" when the PC has a home address;
+  - the https link: "The secure app: https://`<name>`:`<port>`/";
   - GameSlate's certificate's fingerprint, as SHA-256 in groups of four, and the date it
-    ends;
-  - "This PC's own browser manages devices";
-  - the number of paired devices and pending codes.
+    ends: "GameSlate's certificate: SHA-256 `<fingerprint>`, valid until `<YYYY-MM-DD>`";
+  - "This PC's own browser manages devices: `<n>` paired, `<n>` pairing codes waiting." (one
+    device, one code: "1 paired", "1 pairing code waiting");
+  - the notice (PAIRING-21).
 
-  The fingerprint shows on the PC's own Share page too, beside "Optional: compare this with
-  the installed certificate's details on your device". It is a check, not a step: the landing
-  page's steps don't ask for it, and it never shows there._
+  While they can't, the lines are NETWORK-12's. When nothing answers on this computer's port,
+  `gameslate status` says "GameSlate isn't running on this computer: nothing answered on port
+  `<port>`." and exits 1.
+
+  The fingerprint shows on the PC's own Share page too, under the link: "GameSlate's
+  certificate: SHA-256 `<fingerprint>`, valid until `<date>`. Optional: compare this with the
+  installed certificate's details on your device." It is a check, not a step: the landing
+  page's steps don't ask for it, and it shows neither there nor on another device's Share page
+  (the PC's answer to another device holds no fingerprint).
+- **PAIRING-39** When the minute check (PAIRING-02) fails (avahi can't be asked or gives a name a
+  certificate can't hold, or a new server certificate can't be made), Share with another device,
+  on every device, and `gameslate status` say: "GameSlate couldn't check this PC's secure
+  address just now, so it keeps using https://`<name>`:`<port>`/. It tries again every minute."
+  The reason goes only to the PC's log. The next check that succeeds, or turning the switch
+  off, takes the line away. As a refused turn-on is (NETWORK-09), it is said by the PC's answer
+  to `GET /api/network`, never worked out on the device. (Decided here, 2026-12-18: a failed
+  check left a working page saying nothing while the link could go stale.)
 - **PAIRING-21** Under the link and the QR code, and in the start-up lines, the
   app says: "The connection is encrypted. On a device that installed GameSlate's certificate,
   your browser checks it's really your PC. On one that went past the warning instead, it

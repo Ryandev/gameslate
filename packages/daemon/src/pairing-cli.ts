@@ -31,17 +31,23 @@ export async function runPairing(
     return 2;
 }
 
-async function post(port: number, route: string, io: PairingCliIo): Promise<unknown> {
+/** Nothing answered on this computer's port: no GameSlate is running here. */
+export class NoAnswerError extends Error {}
+
+/** Asks the GameSlate running on this computer, through loopback as the PC's own page does; its
+ * answer, or throws its refusal in its own words. */
+export async function askRunningCopy(
+    port: number,
+    route: string,
+    send: typeof fetch,
+    init: RequestInit = {},
+): Promise<unknown> {
     let res: Response;
     try {
-        res = await io.fetch(new URL(route, localPage(port)), {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: '{}',
-        });
+        res = await send(new URL(route, localPage(port)), init);
     } catch (e) {
         const why = e instanceof Error ? e.message : String(e);
-        throw new Error(`GameSlate didn't answer on this computer's port ${port}: ${why}`);
+        throw new NoAnswerError(`GameSlate didn't answer on this computer's port ${port}: ${why}`);
     }
     const body: unknown = await res.json().catch(() => null);
     if (!res.ok) {
@@ -53,6 +59,13 @@ async function post(port: number, route: string, io: PairingCliIo): Promise<unkn
     }
     return body;
 }
+
+const post = (port: number, route: string, io: PairingCliIo) =>
+    askRunningCopy(port, route, io.fetch, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+    });
 
 async function addDevice(port: number, io: PairingCliIo): Promise<number> {
     try {

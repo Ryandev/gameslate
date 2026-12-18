@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { decodeQName, mdnsAnswerFor, primaryLanIp, screenUrls } from './mdns.js';
+import { decodeQName, mdnsAnswerFor, primaryLanIp } from './mdns.js';
 
 const NAME = 'gameslate-chimera.local';
 const label = (s: string) => [s.length, ...Buffer.from(s)];
@@ -54,23 +54,6 @@ describe('mdnsAnswerFor', () => {
         expect(getIp).not.toHaveBeenCalled();
         expect(mdnsAnswerFor(query(NAME), NAME, getIp)).toBeNull();
         expect(getIp).toHaveBeenCalledOnce();
-    });
-});
-
-describe('screenUrls', () => {
-    /* no pairing token since 2026-12-12: a plain link, nothing after the slash */
-    it('links by the mDNS name and the LAN IP, with no token', () => {
-        expect(screenUrls('gameslate-pc.local', 4310, '192.168.1.5')).toEqual({
-            mdnsUrl: 'http://gameslate-pc.local:4310/',
-            lanUrl: 'http://192.168.1.5:4310/',
-        });
-    });
-
-    it('has no LAN link without an IP', () => {
-        expect(screenUrls('gameslate-pc.local', 4310, null)).toEqual({
-            mdnsUrl: 'http://gameslate-pc.local:4310/',
-            lanUrl: null,
-        });
     });
 });
 

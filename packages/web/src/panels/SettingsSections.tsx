@@ -7,8 +7,13 @@ import type { UsageRecord } from '../llm-usage.js';
 import { DiscLine, type DiscRead } from './DiscLine.js';
 import type { PairingApi } from '../hooks/usePairing.js';
 import { PairingSection } from './PairingSection.js';
-import { AddressFallback, CopyLinkButton, SecurityNote } from './ShareSheet.js';
-import { NetworkSwitch, type NetworkRead } from './NetworkSwitch.js';
+import {
+    AddressFallback,
+    AuthorityFingerprint,
+    CopyLinkButton,
+    SecurityNote,
+} from './ShareSheet.js';
+import { authorityOf, NetworkSwitch, type NetworkRead } from './NetworkSwitch.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { OptionToggle } from './PanelChrome.js';
 import type { SpoilerSettings } from './SpoilerSection.js';
@@ -93,6 +98,7 @@ export function ShareSection(props: {
                         <CopyLinkButton url={link} />
                     </div>
                     <AddressFallback link={props.addressLink} />
+                    <AuthorityFingerprint authority={authorityOf(props.network.view)} />
                     <PairingSection api={props.pairing} />
                     <SecurityNote />
                 </>

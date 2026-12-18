@@ -1,3 +1,4 @@
+import { X509Certificate } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
@@ -494,6 +495,14 @@ describe('isNoIpv6', () => {
     );
 });
 
+/* Not a budget: RSA 2048 keys take from 50 ms to seconds on a loaded machine. */
+const KEYGEN_TIMEOUT_MS = 60_000;
+
+/** A stand-in for GameSlate's certificate's check (PAIRING-20). */
+const FINGERPRINT =
+    'AAAA BBBB CCCC DDDD EEEE FFFF 0000 1111 2222 3333 4444 5555 6666 7777 8888 9999';
+const AUTHORITY = { fingerprint: FINGERPRINT, validUntil: '2046-12-13' };
+
 /* The switch with listeners that fail on cue, behind a bare server that routes only it. */
 async function switchWith(o: {
     listenOn?: (addresses: readonly string[]) => Promise<void>;
@@ -503,6 +512,8 @@ async function switchWith(o: {
     /** https's start: resolves unless a test makes it fail */
     httpsStart?: () => Promise<void>;
     addressLink?: string | null;
+    /** whether https's last minute check failed (PAIRING-39) */
+    checkFailed?: () => boolean;
 }) {
     const listened: Array<readonly string[]> = [];
     const saved: boolean[] = [];
@@ -527,6 +538,10 @@ async function switchWith(o: {
             stop: () => void https.stops++,
             httpsName: 'gamingpc.local',
             facts: hostname => ({ httpsName: 'gamingpc.local', authority: null, hostname }),
+            get checkFailed() {
+                return o.checkFailed?.() ?? false;
+            },
+            findAuthorityCheck: () => AUTHORITY,
         },
         save: lan => {
             saved.push(lan);
@@ -535,6 +550,7 @@ async function switchWith(o: {
         startMdns: () => () => undefined,
         link: () => 'http://192.168.1.20:4310/',
         addressLink: () => o.addressLink ?? null,
+        secureLink: () => 'https://gamingpc.local:4310/',
         platform: 'linux',
         log: () => undefined,
     });
@@ -704,4 +720,64 @@ describe('addressLink', () => {
     ])('PAIRING-36: the landing page by %s is %s', (address, link) => {
         expect(addressLink(address, 4310)).toBe(link);
     });
+});
+
+describe('where it stands (PAIRING-20, 39)', () => {
+    const fromPhone = {
+        socket: { remoteAddress: '192.168.1.20' },
+        headers: { host: 'gamingpc.local:4310' },
+    };
+
+    it("PAIRING-20: gives the PC's own page the secure link and GameSlate's certificate, and another device no certificate", async () => {
+        const s = await switchWith({ lan: true });
+        s.server.close();
+        expect(s.access.view(fromPc)).toMatchObject({
+            secureLink: 'https://gamingpc.local:4310/',
+            authority: AUTHORITY,
+        });
+        expect(s.access.viewForPc()).toMatchObject({ here: true, authority: AUTHORITY });
+        const seen = s.access.view(fromPhone);
+        expect(seen).toMatchObject({ lan: true, here: false });
+        expect(seen).toHaveProperty('authority', null);
+    });
+
+    it('PAIRING-39: says a failed minute check, without its reason, while it lasts', async () => {
+        const failed = { now: true };
+        const s = await switchWith({ lan: true, checkFailed: () => failed.now });
+        s.server.close();
+        const words =
+            "GameSlate couldn't check this PC's secure address just now, so it keeps using https://gamingpc.local:4310/. It tries again every minute.";
+        expect(s.access.view(fromPc)).toHaveProperty('checkProblem', words);
+        expect(s.access.view(fromPhone)).toHaveProperty('checkProblem', words);
+        failed.now = false;
+        expect(s.access.view(fromPc)).toHaveProperty('checkProblem', null);
+    });
+
+    it(
+        "PAIRING-20: a started daemon's own view carries GameSlate's certificate's fingerprint and end, as the file holds them",
+        async () => {
+            const { daemon, port, tmp } = await startDaemon({ saved: true });
+            const pem = fs.readFileSync(path.join(tmp, 'tls', 'authority.pem'), 'utf8');
+            const cert = new X509Certificate(pem);
+            const fingerprint = cert.fingerprint256.replaceAll(':', '').match(/.{4}/g)?.join(' ');
+            const { network, pairing } = daemon.standing();
+            expect(network).toMatchObject({
+                lan: true,
+                here: true,
+                secureLink: `https://${HTTPS_NAME}:${port}/`,
+                authority: {
+                    fingerprint,
+                    validUntil: cert.validToDate.toISOString().slice(0, 10),
+                },
+                checkProblem: null,
+            });
+            expect(pairing).toEqual({ asker: 'pc', devices: [], pending: [] });
+            /* a phone's answer, over TLS, holds none */
+            const seen = JSON.parse(
+                (await request(LAN, port, { path: '/api/network', secure: true })).body,
+            );
+            expect(seen).toMatchObject({ lan: true, here: false, authority: null });
+        },
+        KEYGEN_TIMEOUT_MS,
+    );
 });

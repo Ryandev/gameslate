@@ -2,7 +2,11 @@
  * (docs/specs/network-access.md, NETWORK-09..14). Off, the PC answers only itself, so Share
  * offers this switch instead of a QR code no phone could open. */
 import { useCallback, useEffect, useState } from 'react';
-import { NetworkAccessResponseSchema, type NetworkAccessResponse } from '@gameslate/sdk';
+import {
+    NetworkAccessResponseSchema,
+    type AuthorityCheck,
+    type NetworkAccessResponse,
+} from '@gameslate/sdk';
 import { OptionToggle } from './PanelChrome.js';
 
 /** What the PC said about the switch (`undefined` while asked), and why the last ask or change
@@ -28,6 +32,23 @@ export function shareLink(view: NetworkAccessResponse | undefined): string | nul
 export function shareAddressLink(view: NetworkAccessResponse | undefined): string | null {
     if (view === undefined || !view.lan) return null;
     return view.addressLink;
+}
+
+/** GameSlate's certificate to compare (PAIRING-20): the PC gives it only to its own page,
+ * and only while other devices may connect. */
+export function authorityOf(view: NetworkAccessResponse | undefined): AuthorityCheck | null {
+    if (view === undefined || !view.lan) return null;
+    return view.authority;
+}
+
+/** What the PC says is wrong, in its words: why the last ask or change failed, or an address it
+ * couldn't listen on; and apart from them, a failed minute check of its secure address
+ * (PAIRING-39), so neither hides the other. */
+function problemsOf(network: NetworkRead): string[] {
+    const view = network.view;
+    const said = network.error ?? view?.problem ?? null;
+    const check = view?.lan ? view.checkProblem : null;
+    return [said, check].filter(line => line !== null);
 }
 
 /** The switch, asked of the PC when Settings opens; `set` sends a change and takes the answer
@@ -96,11 +117,15 @@ export function NetworkNote(props: { pcOs: NetworkAccessResponse['pcOs'] }) {
 /** The switch and what goes with it; nothing while the PC hasn't answered. */
 export function NetworkSwitch(props: { network: NetworkRead; set: (lan: boolean) => void }) {
     const network = props.network.view;
-    const said = props.network.error ?? network?.problem ?? null;
-    const error = said !== null && (
-        <p className="settings-plate update-warning" role="alert">
-            {said}
-        </p>
+    const said = problemsOf(props.network);
+    const error = said.length > 0 && (
+        <>
+            {said.map(line => (
+                <p key={line} className="settings-plate update-warning" role="alert">
+                    {line}
+                </p>
+            ))}
+        </>
     );
     if (network === undefined) return error;
     /* this page is on the PC itself, as the PC judged the request (`isThisComputer`, NETWORK-03) */

@@ -10,7 +10,7 @@ import { CROSS_ORIGIN, fromOwnPage, isThisComputer } from './access.js';
 import { ZodError } from 'zod';
 import { abortedBody, readRequestBody } from './boundaries.js';
 import { monotonicMs, wallClockMs } from '@gameslate/sources';
-import { landingLink, type NetworkAccess } from './network-access.js';
+import { landingLink, secureLink, type NetworkAccess } from './network-access.js';
 import {
     DEVICE_COOKIE,
     DEVICE_LIFETIME_MS,
@@ -101,7 +101,7 @@ export function daemonPairing(
             const { isOn, httpsName, port } = network();
             if (!isOn || httpsName === null) return null;
             return {
-                secure: `https://${httpsName}:${port}/`,
+                secure: secureLink(httpsName, port),
                 landing: landingLink(httpsName, port),
             };
         },
@@ -198,7 +198,8 @@ export class Pairing {
         reply(res, 200, { asker: 'paired', name: asker.device.name });
     }
 
-    private pcView(): PairingView {
+    /** The devices and pending codes, as the PC's own page sees them. */
+    pcView(): PairingView {
         return {
             asker: 'pc',
             devices: this.opts.store.devices().map(d => ({

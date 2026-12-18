@@ -4,6 +4,7 @@ import os from 'node:os';
 import { finished } from 'node:stream/promises';
 import {
     NetworkAccessBodySchema,
+    type AuthorityCheck,
     type NetworkAccessBody,
     type NetworkAccessResponse,
 } from '@gameslate/sdk';
@@ -59,6 +60,19 @@ export function landingLink(httpsName: string | null, port: number): string {
     return `http://${httpsName}:${port}/`;
 }
 
+/** The https app on the one https name (PAIRING-20), on the same port as the landing page.
+ * Throws before https has started. */
+export function secureLink(httpsName: string | null, port: number): string {
+    if (httpsName === null) throw new Error("there is no secure link yet: https hasn't started");
+    return `https://${httpsName}:${port}/`;
+}
+
+/** What Share and `gameslate status` say while the minute check fails (PAIRING-39): the
+ * reason is in the PC's log, not here. */
+export function checkProblemOf(secure: string): string {
+    return `GameSlate couldn't check this PC's secure address just now, so it keeps using ${secure}. It tries again every minute.`;
+}
+
 /** The landing page by address (PAIRING-36), for a device that can't resolve `.local` names
  * (Android behind a VPN, Firefox for Android), or null when the PC has no home address. */
 export function addressLink(address: string | null, port: number): string | null {
@@ -111,6 +125,7 @@ export function daemonNetwork(
         save: lan => saveLanAccess(opts.configDir, lan),
         startMdns: () => startMdns(daemon.mdnsFqdn, getPrimaryLanIp),
         link: () => landingLink(https.httpsName, access.port),
+        secureLink: () => secureLink(https.httpsName, access.port),
         addressLink: () => addressLink(https.address, access.port),
         platform: process.platform,
         log,
@@ -132,7 +147,10 @@ export interface NetworkAccessOptions {
     listeners: SwitchListeners;
     /** https for the network (PAIRING-01): started before the network is listened on, its
      * minute checks stopped when it's shut out */
-    https: Pick<HttpsService, 'start' | 'stop' | 'httpsName' | 'facts'>;
+    https: Pick<
+        HttpsService,
+        'start' | 'stop' | 'httpsName' | 'facts' | 'checkFailed' | 'findAuthorityCheck'
+    >;
     /** saves the switch; throws when it can't (`saveLanAccess`) */
     save: (lan: boolean) => void;
     /** starts the mDNS responder; returns its stop */
@@ -141,6 +159,8 @@ export interface NetworkAccessOptions {
     link: () => string;
     /** the same by the PC's address (`addressLink`), or null */
     addressLink: () => string | null;
+    /** the https app (`secureLink`) */
+    secureLink: () => string;
     platform: NodeJS.Platform;
     log: (line: string) => void;
 }
@@ -220,15 +240,40 @@ export class NetworkAccess {
     /** The switch as the asking request sees it: `here` is whether it comes from this computer
      * (`isThisComputer`, NETWORK-10). */
     view(req: AskingRequest): NetworkAccessResponse {
+        return this.viewAs(isThisComputer(req));
+    }
+
+    /** The switch as the PC's own page sees it: the start-up lines' (PAIRING-20). */
+    viewForPc(): NetworkAccessResponse {
+        return this.viewAs(true);
+    }
+
+    private viewAs(here: boolean): NetworkAccessResponse {
         const shape = {
             fixed: this.opts.fixed,
             pcOs: this.opts.platform === 'win32' ? ('windows' as const) : ('other' as const),
-            here: isThisComputer(req),
+            here,
             problem: this.problem,
         };
-        return this.lan
-            ? { lan: true, link: this.opts.link(), addressLink: this.opts.addressLink(), ...shape }
-            : { lan: false, link: null, ...shape };
+        if (!this.lan) return { lan: false, link: null, ...shape };
+        const secure = this.opts.secureLink();
+        return {
+            lan: true,
+            link: this.opts.link(),
+            addressLink: this.opts.addressLink(),
+            secureLink: secure,
+            authority: shape.here ? this.getAuthorityCheck() : null,
+            checkProblem: this.opts.https.checkFailed ? checkProblemOf(secure) : null,
+            ...shape,
+        };
+    }
+
+    /* while other devices may connect, https has started, so GameSlate's certificate is read */
+    private getAuthorityCheck(): AuthorityCheck {
+        const check = this.opts.https.findAuthorityCheck();
+        if (check === null)
+            throw new Error("other devices may connect, but GameSlate's certificate isn't read");
+        return check;
     }
 
     routes(): Route[] {

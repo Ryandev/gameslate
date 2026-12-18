@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { IconClose, IconCopy } from '../icons.js';
-import { SECURITY_NOTICE } from '@gameslate/sdk';
+import { SECURITY_NOTICE, authorityText, type AuthorityCheck } from '@gameslate/sdk';
 import { encodeQrMatrix } from '../qr.js';
 
 /** Copies the share link (`shareLink`: this app, with no token or setup in it); says "Copied"
@@ -41,6 +41,19 @@ export function AddressFallback(props: { link: string | null }) {
     return (
         <p className="qr-help share-address">
             If that doesn't open, use <span className="share-address-url">{props.link}</span>
+        </p>
+    );
+}
+
+/** GameSlate's certificate to compare with the one a device installed (PAIRING-20): on the
+ * PC's own page only, where no page in the middle can rewrite it; the PC gives no other device
+ * one (`authority` null). A check, not a step. */
+export function AuthorityFingerprint(props: { authority: AuthorityCheck | null }) {
+    if (props.authority === null) return null;
+    return (
+        <p className="qr-help share-fingerprint">
+            {authorityText(props.authority)}. Optional: compare this with the installed
+            certificate's details on your device.
         </p>
     );
 }
