@@ -10,7 +10,6 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 import type { PinnedSource } from './build-pins.js';
 import { ImageHashes } from './image-hashes.js';
-import { NetcmdAttach } from './netcmd-attach.js';
 import {
     PROCESS_LOOK_MS,
     ProcessAttach,
@@ -355,46 +354,5 @@ describe('the loop (WINMEM-07)', () => {
         } finally {
             vi.useRealTimers();
         }
-    });
-});
-
-describe('both readers (WINMEM-08)', () => {
-    it("RetroArch's network commands stand down while the process reader streams", async () => {
-        const { platform } = platformFor(new Map([[40, [consoleMemory]]]));
-        const { access } = emulatorsOf([RETROARCH]);
-        const { daemon, attach, tick } = attachWith(platform, access);
-        const netcmdPlatform: Platform = {
-            ...platform,
-            identify: args => (args[0] === DISC ? netcmdImage : null),
-        };
-        const attachOverNetcmd = vi.fn(() => Promise.resolve(null));
-        const netcmdImage: ConsoleImage = {
-            platform: netcmdPlatform,
-            buildId: BUILD,
-            path: DISC,
-            sha1: () => Promise.resolve('0'),
-            withRamAnchor: () => netcmdImage,
-            unverifiedRevision: () => null,
-            attach: () => null,
-            attachOverNetcmd,
-        };
-        let clock = 0;
-        const netcmd = new NetcmdAttach(daemon, [pluginPolling([])], {
-            settings: { disc: DISC, port: 55355 },
-            hashes: new ImageHashes({ file: null, log: () => {} }),
-            log: () => {},
-            now: () => (clock += 2000),
-            open: () => Promise.reject(new Error('not used')),
-            platforms: [netcmdPlatform],
-            readerAhead: () => attach.streaming,
-        });
-        /* before the process reader finds the game, RetroArch is asked */
-        await netcmd.tick();
-        expect(attachOverNetcmd).toHaveBeenCalledTimes(1);
-        tick();
-        expect(attach.streaming).toBe(true);
-        await netcmd.tick();
-        await netcmd.tick();
-        expect(attachOverNetcmd).toHaveBeenCalledTimes(1);
     });
 });

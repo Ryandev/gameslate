@@ -1,10 +1,17 @@
 # Reading a game through RetroArch's network commands
 
 A PlayStation game in RetroArch is read through RetroArch's own command port (UDP,
-`network_cmd_enable`) instead of `/proc`, so the same daemon reads it on Linux and Windows with no
-launch wrapper and no privileges. It's the first slice of #21 (the maintainer, 2026-12-16: a
-tester's Windows 10 laptop, Castlevania: Symphony of the Night in RetroArch, their phone as the
-second screen), steps 1 and 2 of the spike's build order (#20). The packs don't change.
+`network_cmd_enable`) instead of the emulator's memory, with no launch wrapper and no
+privileges. It was the first slice of #21 (the maintainer, 2026-12-16: a tester's Windows 10
+laptop, Castlevania: Symphony of the Night in RetroArch, their phone as the second screen), steps
+1 and 2 of the spike's build order (#20). The packs don't change.
+
+**It is the macOS route now, not yet started there** (**Decided**, the maintainer, 2026-12-18):
+Apple blocks reading another process's memory, so on macOS (#22, #20) these commands are the way
+in. On Windows the daemon reads the emulator's memory directly and never starts this reader
+(`windows-memory.md`, WINMEM-12), and the Windows setup no longer turns RetroArch's port on. On
+Linux it starts only when a disc is named (NETCMD-11), which only the Windows setup did; Linux
+reads games through the launch wrapper. The code and its tests stay for macOS.
 
 What the spike measured (RetroArch 1.22.2, the 2025-11 cores, SotN US) and this design rests on:
 
@@ -75,7 +82,8 @@ What the spike measured (RetroArch 1.22.2, the 2025-11 cores, SotN US) and this 
 ### The daemon (`packages/daemon/src/netcmd-attach.ts`)
 
 - **NETCMD-11** The daemon reads over network commands only when the player names the disc
-  RetroArch runs (`GAMESLATE_NETCMD_DISC`); without it nothing is sent to RetroArch's port. The
+  RetroArch runs (`GAMESLATE_NETCMD_DISC`), and never on Windows (WINMEM-12); without it nothing
+  is sent to RetroArch's port. The
   port is `GAMESLATE_NETCMD_PORT`, RetroArch's 55355 by default; a value that isn't a port stops
   the daemon with its name.
 - **NETCMD-12** The named disc is identified as a disc on an emulator's command line is: its
@@ -125,14 +133,13 @@ Nothing new leaves the PC. The table lists what crosses each new boundary.
   (NETCMD-10, 12), and only when the player named a disc (NETCMD-11).
 - **The open port is RetroArch's**, and it's open to the network in 1.22.2: anyone on the Wi-Fi
   can read and write the game's RAM, crash RetroArch, load a core from a path (on Windows a
-  `\\host\share` path), or read past RAM's end. GameSlate doesn't open it, but the tester's setup
-  turns it on (it must stay on while the player plays), so the setup also blocks it: a Windows
-  Firewall inbound block rule for UDP 55355, added by the installer with the player's yes (#23,
-  step 5), and, on a RetroArch that has it, `network_cmd_bind_address = "127.0.0.1"`. **Until
-  that installer exists the tester's build ships with the rule's one-line command and isn't
-  handed over without it**, and the daemon warns while the port listens beyond this machine
-  (NETCMD-18). On Linux the route is for development: ChimeraOS has no firewall, and its games
-  are read through the launch wrapper. Recorded in `docs/adversarial-review.md` M11.
+  `\\host\share` path), or read past RAM's end. GameSlate doesn't open it. The Windows setup
+  used to turn it on behind firewall block rules; since 2026-12-18 it doesn't, and offers to put
+  an earlier setup's change back (`windows.md`, WINDOWS-25). The daemon warns while the port
+  listens beyond this machine (NETCMD-18). On Linux the route is for development: ChimeraOS has
+  no firewall, and its games are read through the launch wrapper. **Before it starts on macOS**,
+  the port's exposure there needs its own design (macOS's firewall filters by application, not
+  port). Recorded in `docs/adversarial-review.md` M11.
 - **Spoofing.** Another program or account on this PC holding the port (while RetroArch doesn't,
   or bound more narrowly than RetroArch's `0.0.0.0` on Windows) can feed made-up RAM. The plugin
   decodes it in its sandbox as untrusted input, and screens and the chat can show made-up state.
@@ -150,6 +157,6 @@ built, `docs/specs/windows.md`);
 identification without a disc (a RAM fingerprint, step 3); other consoles (the client is shared,
 `platforms/common/`, and a console opts in by giving its RAM's layout).
 
-On Windows the daemon now reads the emulator's memory directly (`windows-memory.md`, decided by
-the maintainer 2026-12-18), and these commands stand down while it does (WINMEM-08): they read
-RetroArch only when its process can't be opened.
+On Windows the daemon reads the emulator's memory directly (`windows-memory.md`, decided by the
+maintainer 2026-12-18) and never starts these commands (WINMEM-12). macOS, where they are the
+way in, isn't started: its daemon, its port's protection and its setup are #22.

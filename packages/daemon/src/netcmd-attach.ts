@@ -42,14 +42,21 @@ export interface NetcmdSettings {
 /** The player's settings (`GAMESLATE_NETCMD_DISC`, `GAMESLATE_NETCMD_PORT`); null when no disc is
  * named. A port that isn't one throws: a reader that silently isn't there helps nobody. */
 export function netcmdSettings(env: NodeJS.ProcessEnv): NetcmdSettings | null {
-    const disc = env.GAMESLATE_NETCMD_DISC;
+    const disc = namedDisc(env);
     if (!disc) return null;
     const portText = env.GAMESLATE_NETCMD_PORT;
     const port = portText === undefined || portText === '' ? NETCMD_DEFAULT_PORT : Number(portText);
     if (!Number.isInteger(port) || port < 1 || port > 65535) {
         throw new Error(`GAMESLATE_NETCMD_PORT=${portText} isn't a port`);
     }
-    return { disc: path.resolve(disc), port };
+    return { disc, port };
+}
+
+/** The disc the player named (`GAMESLATE_NETCMD_DISC`), resolved; null when none is. Windows'
+ * process reader reads only this (WINMEM-12); the name is the network-command route's. */
+export function namedDisc(env: NodeJS.ProcessEnv): string | null {
+    const disc = env.GAMESLATE_NETCMD_DISC;
+    return disc ? path.resolve(disc) : null;
 }
 
 type Daemon = Pick<
@@ -86,9 +93,6 @@ export class NetcmdAttach {
             now?: () => number;
             open?: OpenTry;
             platforms?: readonly Platform[];
-            /** whether the process-memory reader streams the game (Windows): this one then
-             * stands down (WINMEM-08) */
-            readerAhead?: () => boolean;
             exposure?: (port: number) => Promise<PortExposure>;
             /** a game that couldn't be read, as a problem record (REPORTS-19) */
             onProblem?: (record: ProblemRecord) => void;
@@ -111,13 +115,7 @@ export class NetcmdAttach {
 
     /** One step: a sample while a game streams, else a look for one. Run one at a time. */
     async tick(): Promise<void> {
-        if (
-            this.daemon.hasIpcBridge() ||
-            this.daemon.hasUnintroducedWrapper() ||
-            this.host.readerAhead?.()
-        ) {
-            /* the reader streaming now owns the notice; ours would go stale under it */
-            if (this.host.readerAhead?.()) this.say(null);
+        if (this.daemon.hasIpcBridge() || this.daemon.hasUnintroducedWrapper()) {
             return this.stop('handed-over');
         }
         if (this.streaming) return this.sample(this.streaming);

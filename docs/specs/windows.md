@@ -2,10 +2,11 @@
 
 The first Windows target is a tester's Windows 10 laptop: Castlevania: Symphony of the Night in
 RetroArch, their phone as the second screen, on their own home network (**Decided** by the
-maintainer, 2026-12-16, #21). The game is read straight from the emulator's memory
-(`docs/specs/windows-memory.md`, decided by the maintainer 2026-12-18), or over RetroArch's network
-commands when its process can't be opened (`docs/specs/netcmd.md`, steps 1 and 2 of the spike's
-build order). This spec is steps 4 and 5:
+maintainer, 2026-12-16, #21). The game is read straight from the emulator's memory, and only so
+(`docs/specs/windows-memory.md`, decided by the maintainer 2026-12-18): RetroArch's network
+commands (`docs/specs/netcmd.md`) aren't used on Windows, so the setup leaves RetroArch alone
+(**Decided**, the maintainer, 2026-12-18; what it loses: a RetroArch run as administrator isn't
+read, WINMEM-07). This spec is steps 4 and 5 of the spike's build order:
 the daemon judges Windows folders, and a zip the tester unpacks and runs. GameSlate ships its own
 Node (**Decided**, 2026-12-13, #23). Signed updates, off until the tester turns them on, are
 `docs/specs/updates.md` (**Decided**, the maintainer, 2026-12-17, #37: a root key and a release
@@ -93,21 +94,13 @@ never-readable list named only Linux places (the spike, 2026-12-16).
 - **WINDOWS-14** The setup script (`Setup-GameSlate.ps1`) asks the player before each change, in
   plain words, and makes no change they say no to; with `-WhatIf` it says what it would do and
   changes nothing. Only the firewall commands run elevated (Windows asks), with no path or text
-  of the player's built into a command.
-- **WINDOWS-15** The firewall first: with a yes, inbound rules (group "GameSlate") block UDP 55355
-  on every network profile, and every inbound UDP port for the RetroArch program the player
-  uses. Before them, the script lists any enabled inbound allow rule for RetroArch's program or
-  for that port, and says the block rules win over them.
-- **WINDOWS-16** RetroArch's settings: only when the block rule is there and Windows Firewall is
-  on for every profile (else it says why and leaves the file alone), with a yes, and only while
-  RetroArch is closed (checked again just before writing), the `retroarch.cfg` the player picks
-  (from those found beside a running or installed RetroArch and in `%APPDATA%\RetroArch`) is
-  copied to a dated backup beside it, the three settings' values before the first change are
-  recorded once, and `network_cmd_enable = "true"`, `network_cmd_port = "55355"` and
-  `network_cmd_bind_address = "127.0.0.1"` are set (each replacing its line, duplicates
-  removed, added once if missing); every other line, the line endings and the file's encoding
-  (UTF-8 without a byte-order mark) are kept. The script says the bind line does nothing on
-  RetroArch 1.22.2 (it binds every network): the block rules are what protect the port.
+  of the player's built into a command (only the step's name is passed).
+- _WINDOWS-15 (inbound rules blocking UDP 55355 and RetroArch's program) is withdrawn and its id
+  stays unused: GameSlate no longer turns RetroArch's port on (the maintainer, 2026-12-18).
+  An earlier setup's rules are taken back by WINDOWS-25._
+- _WINDOWS-16 (turning on RetroArch's network commands in `retroarch.cfg`, after a backup) is
+  withdrawn and its id stays unused, for the same reason; an earlier setup's change is put back by
+  WINDOWS-25._
 - **WINDOWS-17** With a yes, an inbound rule allows TCP on GameSlate's port (4310) for the zip's
   own `node.exe`, on Private networks only, from the local subnet only, and another blocks that
   `node.exe` on Public and Domain networks (it wins over an "Allow" clicked on Windows' own
@@ -117,12 +110,12 @@ never-readable list named only Linux places (the spike, 2026-12-16).
 - **WINDOWS-18** The disc: with a yes, the player picks their SotN disc (`.cue` or `.bin`) and
   it is set as `GAMESLATE_NETCMD_DISC` for their own account.
 - **WINDOWS-19** `Setup-GameSlate.ps1 -Undo` reverses each change, each with a yes, in this order:
-  RetroArch's three settings put back to the values recorded before the first change (a setting
-  that wasn't there is removed), leaving the rest of the file as the player has it now; the
-  RetroArch block rules removed only once `network_cmd_enable` is no longer `"true"`; GameSlate's
-  phone rules removed; `GAMESLATE_NETCMD_DISC` cleared.
+  an earlier setup's RetroArch changes, as WINDOWS-25 takes them back; GameSlate's phone rules
+  removed; `GAMESLATE_NETCMD_DISC` cleared.
 - **WINDOWS-20** `README-tester.txt` (`deploy/windows/README-tester.md` in the repo) says in plain words what GameSlate does, what the setup
-  changes and how to undo each change (by `-Undo` and by hand), to run the setup before the
+  changes (nothing of RetroArch's, and what it offers to put back from an earlier setup) and how
+  to undo each change (by `-Undo` and by hand), that a RetroArch run as administrator can't be
+  read and what to do about it (WINMEM-07's words), to run the setup before the
   first start, that the player needs their own disc dump, that PCSX-ReARMed needs no BIOS, that
   the zip isn't signed (Windows may warn), that updates are off until turned on and each check
   tells GitHub the laptop's address, how to put the build before an update back, and that a log sent back
@@ -143,16 +136,9 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   turns PowerShell's signed-script check off for that one run. A Group Policy execution policy
   still wins over it. The zip's `node.exe` runs from a marked folder (measured: `GameSlate.cmd`
   starts it, not Explorer, so no prompt; Smart App Control off).
-- **WINDOWS-22** A RetroArch never started has no `retroarch.cfg` (it writes one beside its exe
-  on its first run: measured on 1.22.2, within a second). When the setup finds no
-  `retroarch.cfg` but finds a `retroarch.exe` in the places it looks (WINDOWS-16) with none
-  beside it, owned by the player, the administrators or Windows (not another account: anyone may
-  make a folder at `C:\`), it says so and, with a yes, starts that RetroArch once, waits for its
-  window and the file (30 s), and closes it by the process it started: its window closed as the
-  close button would, stopped by its id only if it hasn't gone in 10 s (then its file, maybe cut
-  short mid-save, isn't used), never a RetroArch by name. Then step 2 carries on with that file.
-  While a RetroArch is running it starts nothing and says to close it. With no RetroArch found,
-  or none written, it says to start RetroArch once and close it, or to pass `-RetroArchCfg`.
+- _WINDOWS-22 (starting a RetroArch never started once, so it writes the `retroarch.cfg` the
+  setup changed) is withdrawn and its id stays unused: the setup no longer changes that file (the
+  maintainer, 2026-12-18)._
 - **WINDOWS-23** When a network the laptop is on is Public, the setup names it, says the phone
   can't reach GameSlate there, and says how to make it Private ("Settings > Network & internet >
   Wi-Fi (Ethernet for a cable) > the network > Network profile type: Private"). It never changes
@@ -168,6 +154,45 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   stopped. `windows-latest` is a server edition of Windows, not Windows 10: it is the cover for
   the tester's Windows 10 until the tester runs the zip there.
 
+### Windows 10, and what stands in for it (the maintainer, 2026-12-18)
+
+- **WINDOWS-26** Every Windows CI job (WINDOWS-24's folder rules, setup script, zip, smoke test
+  and tray check; WINMEM-11's direct reads; TRAY-12 and 14; UPDATES-16's launcher) runs on two
+  images, `windows-latest` and `windows-2022` (Windows Server 2022, the nearest GitHub image to
+  Windows 10's core: both are NT 10.0, and Server 2022 is build 20348 against Windows 10's
+  19045), each leg to its end (`fail-fast: false`, no leg allowed to fail). A check that fails
+  only on 2022 is taken as a Windows 10 risk: fixed, or said to the tester in plain words,
+  never skipped.
+
+  Tested on Windows 10 itself: nothing yet. Stood in for by Server 2022 and the latest server
+  image: the daemon, koffi's reads, the tray (its menu, `conhost --headless`, the DPI awareness
+  it asks for), the launcher and the setup script under Windows PowerShell 5.1. Not covered by
+  either: a desktop edition's own parts (Smart App Control, SmartScreen's prompt on a
+  downloaded file, a home user's Defender settings, the Wi-Fi profile prompt), and the tester's
+  own RetroArch build. The laptop runs of 2026-12-17 and 18 were Windows 11.
+
+### RetroArch left alone (the maintainer, 2026-12-18)
+
+- **WINDOWS-25** The setup never turns RetroArch's network commands on, never starts RetroArch,
+  never copies or writes `retroarch.cfg` but to put back what an earlier setup changed, and adds
+  only the phone's firewall rules. When an earlier setup's changes are there (its record of the
+  `retroarch.cfg` it changed, or its RetroArch block rules), a normal run says so first, says
+  GameSlate no longer uses them, and offers them back, each with a yes: the three settings put
+  back to the values recorded before that setup's first change (a setting that wasn't there is
+  removed; every other line as the player has it now), only while RetroArch is closed (checked
+  again just before writing); then the block rules removed, only once no `retroarch.cfg` has
+  `network_cmd_enable = "true"`: not the recorded one (read before its record is dropped, so a
+  port that was on before that setup, and is put back on, keeps them), nor one in the places
+  that setup looked (`%APPDATA%\RetroArch`, `C:\RetroArch-Win64`, `C:\RetroArch`, Steam's
+  RetroArch), which it may have changed without a record left; and only with RetroArch closed
+  (an elevated RetroArch's folder can't be read). While one has, or RetroArch is open, the
+  rules stay and the setup says why. Before the question it says a `retroarch.cfg` given to an
+  earlier setup by `-RetroArchCfg` is one it can't know of, to check first. A record whose file
+  is gone is said and dropped; one without the three recorded values fails, writing nothing. The dated backup that
+  setup made is left beside the file, and the setup says so. `-Undo` takes them back the same
+  way (WINDOWS-19). Why put the three settings back rather than copy the backup over: the backup
+  is as old as the first setup, and the player's RetroArch settings since would be lost.
+
 ## Security design (`.claude/rules/security-design.md`)
 
 Nothing new leaves the laptop. What crosses a boundary in this slice:
@@ -179,13 +204,12 @@ Nothing new leaves the laptop. What crosses a boundary in this slice:
 | `%APPDATA%`, `%LOCALAPPDATA%`, `%ProgramFiles%`, `%SystemRoot%`, `%ProgramData%` | the player's environment | more never-readable places, never fewer: the home-folder defaults stay listed whatever they say |
 | The phone link the laptop's browser opens | the core (the daemon's own LAN address, the same as its QR code) | the laptop's browser, through `explorer.exe`, only when the launcher asks (`GAMESLATE_OPEN_PAGE=1`); never a URL from a plugin or the network |
 | GameSlate's port (4310) | the core | devices on a Private network's local subnet (WINDOWS-17); a laptop moves between networks, so Public and Domain are blocked for its `node.exe` |
-| RetroArch's command port (55355) | RetroArch (1.22.2 binds every network) | nobody beyond the laptop while the block rules stand (WINDOWS-15); the port is turned on only once they do (WINDOWS-16), and they're removed only once it's off (WINDOWS-19) |
+| RetroArch's command port (55355) | RetroArch (1.22.2 binds every network) | not turned on by GameSlate any more, and not used on Windows (WINMEM-12). An earlier setup's port and rules come off together, the rules only once the port is off (WINDOWS-25) |
 | A log the tester sends back | the daemon's log (`GameSlate.log` in its folder, TRAY-11): plugin text, folder paths with the user name | whoever they send it to, by hand; the README says what it may hold |
-| `retroarch.cfg` lines | the setup script (three fixed keys) | the player's file, backed up first |
-| RetroArch's first run (WINDOWS-22) | the setup script (a `retroarch.exe` in the fixed places it looks) | started once with a yes, no arguments, closed by its own process id; its network commands are off by default, so no port opens |
+| `retroarch.cfg` lines | the earlier setup's record (three fixed keys, the values it found before its first change; the file's path it changed) | that file, only to put the three keys back (WINDOWS-25); the record is the player's own file under `~/.config/gameslate` |
 | PowerShell's execution policy (WINDOWS-21) | the player's machine | lifted for the setup's own run only (`-ExecutionPolicy Bypass` in `Setup-GameSlate.cmd`, as the elevated firewall steps already did); the machine's policy is unchanged, and Group Policy still wins |
-| Firewall rules | the setup script (fixed names, group, ports, profiles; the program paths are the zip's `node.exe` and the RetroArch the player picked) | Windows Firewall, through an elevated PowerShell the player approves, given only a step name and a path as separate arguments |
-| `GAMESLATE_NETCMD_DISC` | the player (the file they pick) | their account's environment; the daemon reads the disc to identify it (NETCMD-11, 12), and looks for its game in RetroArch's and DuckStation's memory (WINMEM-05) |
+| Firewall rules | the setup script (fixed names, group, ports, profiles; the program path is the zip's `node.exe`) | Windows Firewall, through an elevated PowerShell the player approves, given only a step's name |
+| `GAMESLATE_NETCMD_DISC` | the player (the file they pick) | their account's environment; the daemon reads the disc to identify it, and looks for its game in RetroArch's and DuckStation's memory (WINMEM-05). The name is the network-command route's; it stays until the game is worked out from the running emulator |
 | `koffi.node` beside the bundle | koffi's source, built by this repository's CI (WINMEM-09) | the zip, checked by sha256 when it's packed (WINMEM-10) |
 | The zip | the maintainer's build (pinned Node by sha256, pinned plugins by sha256) | the tester, by hand; its sha256 beside it |
 
@@ -203,13 +227,13 @@ Nothing new leaves the laptop. What crosses a boundary in this slice:
   never-readable place can't be dodged by spelling. A folder set case-sensitive (WSL's
   per-folder flag) is judged as if it weren't: `GAMES` beside `Games` is a game folder too. Both
   are under the same home folder, so nothing outside the rule becomes readable.
-- **The setup script** changes only what it names, each with a yes, and keeps a backup of the
-  one file it edits. RetroArch's port is turned on only behind the block rules, with Windows
-  Firewall on for every profile, and the rules come off only after the port does (M11: on 1.22.2
-  the port binds every network, and `LOAD_CORE` with a `\\host\share` path would load code
-  from the network; loopback isn't filtered, so GameSlate still reads it). The allow rule opens
-  GameSlate's port to the local subnet of Private networks only, for the zip's `node.exe` only
-  (M12). It never turns off Windows Firewall, never adds an allow rule for RetroArch, and runs
+- **The setup script** changes only what it names, each with a yes. It no longer turns
+  RetroArch's port on (M11: on 1.22.2 the port binds every network, and `LOAD_CORE` with a
+  `\\host\share` path would load code from the network), so it no longer needs rules to block
+  it. An earlier setup's block rules come off only after its port does (WINDOWS-25), so a player
+  who says no to putting the settings back keeps the rules that protect the port. The allow rule
+  opens GameSlate's port to the local subnet of Private networks only, for the zip's `node.exe`
+  only (M12). It never turns off Windows Firewall, never adds a rule for RetroArch, and runs
   elevated only for the rule commands.
 - **Files a game folder holds.** A portable emulator on Windows keeps its settings beside its exe
   (RetroArch's `retroarch.cfg` holds a RetroAchievements token), and a game folder may hold one:
@@ -229,6 +253,8 @@ Nothing new leaves the laptop. What crosses a boundary in this slice:
 ## Not in this slice
 
 An installer and start at login (#23; the tray app is `windows-tray.md`);
-a run on Windows 10 itself (CI's `windows-latest` stands in, WINDOWS-24); identification without the disc (a RAM fingerprint,
-spike step 3); native Windows ports; NETCMD-19's
-Settings warning.
+a run on Windows 10 itself (CI's `windows-latest` and `windows-2022` stand in, WINDOWS-24, 26); identification without the disc (a RAM fingerprint,
+spike step 3), which is next: the game worked out from the running emulator replaces
+`GAMESLATE_NETCMD_DISC` and the setup's disc step, so the variable keeps its network-command name
+until then; native Windows ports; a RetroArch run as administrator (WINMEM-07 says so on the
+screens).

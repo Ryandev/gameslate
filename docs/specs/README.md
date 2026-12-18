@@ -40,7 +40,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [chat.md](chat.md) | `CHAT-`: the chat page and its suggested questions |
 | [settings.md](settings.md) | `SETTINGS-`: Settings and plugins |
 | [spoilers.md](spoilers.md) | `SPOILERS-`: the per-game spoiler level, every page's "?" and Reveal, the chat's filter |
-| [netcmd.md](netcmd.md) | `NETCMD-`: reading a game through RetroArch's network commands |
+| [netcmd.md](netcmd.md) | `NETCMD-`: reading a game through RetroArch's network commands (macOS's route; not started on Windows) |
 | [windows-memory.md](windows-memory.md) | `WINMEM-`: reading an emulator's memory on Windows, through koffi |
 | [windows.md](windows.md) | `WINDOWS-`: game folders on Windows, and the tester's zip |
 | [windows-tray.md](windows-tray.md) | `TRAY-`: GameSlate in the Windows tray, with no window |

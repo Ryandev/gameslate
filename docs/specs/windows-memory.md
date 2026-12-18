@@ -22,8 +22,19 @@ This file was `duckstation.md`, which read DuckStation through its GDB server. T
   install script is off (`dependenciesMeta: { koffi: { built: false } }`).
 - **`koffi.node` sits beside the bundle** (`gameslate.mjs`) in the Windows zip and is loaded by
   path; koffi's own JS loader isn't used.
-- **RetroArch's network-command reader stays** (`netcmd.md`), as the way in when the process can't
-  be opened.
+- ~~RetroArch's network-command reader stays (`netcmd.md`), as the way in when the process can't
+  be opened.~~ Changed the same day (below).
+
+## Decided (the maintainer, 2026-12-18, later): the process reader only
+
+- **On Windows GameSlate reads emulators only directly**, through `ReadProcessMemory` and koffi.
+  RetroArch's network commands (UDP 55355) don't start there, and the setup no longer turns them
+  on or adds firewall rules for them (`windows.md`, WINDOWS-25).
+- **What this loses:** a RetroArch run as administrator isn't read. The screens say so
+  (WINMEM-07), and so does the tester's README.
+- **The network-command code stays** (`platforms/common/netcmd-*`, `psx-netcmd`,
+  `netcmd-attach`), with its tests: it is the planned macOS route (#22, #20), where Apple blocks
+  direct reads (`netcmd.md`).
 
 What the spikes measured (2026-12-18, Windows 11, SotN US; #21's comments): through koffi 3.5.1,
 DuckStation (GDB server off) and RetroArch with pcsx_rearmed each had PS1 RAM where both of the
@@ -77,11 +88,15 @@ and 0.2 ms for 2 MB, none failed in 400.
   failure of the search is said with the game and the emulator's executable, and recorded as
   `attach-failed` (REPORTS-19). A failure of the loop itself (no process list) is logged once,
   and again only when it changes.
-- **WINMEM-08** When both could read the game, the process reader does: RetroArch's network
-  commands stand down while it streams (handed over, no stop on the screens), and read only
-  while it doesn't (the process couldn't be opened, or isn't found yet). Why: it needs no
-  setting in RetroArch, no open port and no firewall rule, reads DuckStation too, and a read
-  takes microseconds instead of a frame.
+- _WINMEM-08 (when both could read the game, the process reader does, and RetroArch's network
+  commands stand down while it streams) is withdrawn and its id stays unused: the two never run
+  together now (WINMEM-12; the maintainer, 2026-12-18)._
+- **WINMEM-12** For a named disc the daemon runs one reader of its own, chosen by the system: on
+  Windows the process reader only, so RetroArch's network commands never start there and
+  GameSlate sends nothing to, and listens on nothing at, UDP 55355; elsewhere the network
+  commands, as `netcmd.md` says (on Linux only when a disc is named, which only the Windows
+  setup does). Why: the process reader needs no setting in RetroArch, no open port and no
+  firewall rule, reads DuckStation too, and a read takes microseconds instead of a frame.
 
 ### koffi (`tools/build-koffi.mjs`, `.github/workflows/koffi-release.yml`, `tools/package-windows-tester.mjs`)
 
@@ -111,7 +126,7 @@ Nothing leaves the PC. What crosses a boundary:
 | The addresses read during the search | the core (the regions Windows lists) | the emulator's process, `ReadProcessMemory` |
 | The addresses read while streaming | the plugin chooses them; the platform bounds them to the console's RAM (`PsxMemory`: 2 MB from the base the search found) | same |
 | The bytes read | the emulator's memory: the game, and whatever runs in the emulator, so untrusted | the plugin's sandbox, as console RAM |
-| The disc's path | the player (`GAMESLATE_NETCMD_DISC`) | the daemon reads the disc to identify it; screens see only its file name |
+| The disc's path | the player (`GAMESLATE_NETCMD_DISC`, named for the network-command route; it stays until the game is worked out from the running emulator) | the daemon reads the disc to identify it; screens see only its file name |
 | `koffi.node` | koffi's source at the version `yarn.lock` pins (its checksum), built by this repository's CI | the zip, checked by sha256 (WINMEM-10); loaded by the daemon from its own folder |
 
 - **Anything a plugin controls is hostile.** A plugin reads through `PsxMemory`, which turns a
@@ -152,5 +167,6 @@ RAM anchor) is quiet on Windows too. The executables GameSlate may open are one 
 each console's names behind its `Platform`. Native
 Windows ports (their own locators, as on Linux); consoles whose RAM is found through a
 shared-memory file on Linux (GameCube, Dreamcast, PS3, Xbox 360), which have no Windows path; an
-emulator run elevated; Windows on ARM; removing RetroArch's network commands and the setup's
-firewall rules (the maintainer hasn't been asked).
+emulator run elevated (WINMEM-07 says so; no other way in on Windows since WINMEM-12); Windows on
+ARM. Next: the game worked out from the running emulator, which replaces `GAMESLATE_NETCMD_DISC`
+(not renamed until then).

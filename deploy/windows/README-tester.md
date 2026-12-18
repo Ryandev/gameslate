@@ -12,9 +12,14 @@ page.
 
 How it reads the game: straight from RetroArch's memory while it runs, as speedrun timers
 do. It only reads, and it opens only RetroArch and DuckStation, never another
-program. DuckStation works the same way, with no setting. RetroArch's network commands, which the
-setup turns on, are a second way in, used only when GameSlate can't open RetroArch: if you start
-RetroArch as administrator, start it as yourself instead.
+program. DuckStation works the same way. Neither needs a setting changed.
+
+If RetroArch runs as administrator, GameSlate can't read it: Windows doesn't let a program
+started as you look into one started as administrator. Your phone then says "retroarch.exe runs
+as administrator". Start RetroArch as yourself (not "Run as administrator", and not from a
+shortcut set to run as administrator). The message also offers starting GameSlate as
+administrator: better not, as GameSlate and the plugins it runs would then have administrator
+rights.
 
 This is a test build:
 - It isn't signed, so Windows may warn that it's from an unknown publisher. Check the zip's
@@ -46,18 +51,19 @@ Setting it up (once, before you first start GameSlate)
    PowerShell won't run an unsigned script from a downloaded zip otherwise ("Run with
    PowerShell" closes at once). It asks before each change, and you can say no to any of them:
 
-   a. Firewall: block RetroArch's command port (UDP 55355) from your network.
-      GameSlate reads the game through this port. RetroArch 1.22 opens it to every device on
-      your Wi-Fi, and anyone there could then control RetroArch through it. The rule keeps it
-      to this laptop. Windows asks you to allow the change (administrator).
-   b. RetroArch: turn on its network commands in retroarch.cfg. Your old file is copied first,
-      beside it, as retroarch.cfg.gameslate-<date>.bak. This step only happens once step (a)
-      is in place and Windows Firewall is on. RetroArch writes retroarch.cfg the first time it
-      starts: if you've only just installed it, the setup offers to start it once and close it
-      again, so the file is there.
-   c. Firewall: let devices on your home (private) network reach GameSlate (port 4310), and keep
-      public networks (a cafe's Wi-Fi) out. Windows asks you to allow the change.
-   d. The disc: pick your Symphony of the Night .cue (or .bin) file.
+   a. Firewall: let devices on your home (private) network reach GameSlate (port 4310), and keep
+      public networks (a cafe's Wi-Fi) out. Windows asks you to allow the change
+      (administrator).
+   b. The disc: pick your Symphony of the Night .cue (or .bin) file.
+
+   The setup no longer changes RetroArch's settings or adds firewall rules for RetroArch.
+
+   An earlier GameSlate setup changed RetroArch: it turned on RetroArch's network commands in
+   retroarch.cfg and added firewall rules blocking their port (UDP 55355). If you ran it, the
+   setup now offers to undo both first: it puts the three network command settings back as they
+   were before (the rest of retroarch.cfg stays as you have it now), then removes those rules.
+   Close RetroArch first. The copy the earlier setup made, retroarch.cfg.gameslate-<date>.bak,
+   is left beside retroarch.cfg; delete it when you like.
 
    If your home network is set to "Public" in Windows, your phone can't reach the laptop. The
    setup tells you when it is. To change it: Settings > Network & internet > Wi-Fi (or
@@ -92,11 +98,11 @@ address bar and press Enter) and type
     Setup-GameSlate.cmd -Undo
 
 It asks before undoing each change. By hand:
-- RetroArch: in RetroArch, Settings > Network > Network Commands: off. Or copy your backup
-  (retroarch.cfg.gameslate-<date>.bak) back over retroarch.cfg.
 - Firewall: open "Windows Defender Firewall with Advanced Security", Inbound Rules, and delete
-  the rules whose group is "GameSlate". Remove the RetroArch block rule only after RetroArch's
-  network commands are off.
+  the rules whose group is "GameSlate".
+- Only if an earlier setup changed RetroArch and you kept its changes: in RetroArch, Settings >
+  Network > Network Commands: off, then delete the RetroArch rules in the "GameSlate" group (the
+  port stays blocked until the commands are off). -Undo does both.
 - The disc: in "Edit environment variables for your account", delete GAMESLATE_NETCMD_DISC.
 - GameSlate's own settings live in %USERPROFILE%\.config\gameslate and
   %USERPROFILE%\.local\share\gameslate. Delete them, and this folder, to remove GameSlate.

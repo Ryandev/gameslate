@@ -2,13 +2,13 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { OPEN_EXIT } from '../packages/daemon/src/running-copy.js';
 import { RESTART_TO_UPDATE } from '../packages/daemon/src/updates/tester-updater.js';
 import { crlf } from '../tools/package-windows-tester.mjs';
 
 /*
- * The tester's Windows setup, launcher and README (docs/specs/windows.md, WINDOWS-13..23). The
+ * The tester's Windows setup, launcher and README (docs/specs/windows.md, WINDOWS-13..25). The
  * script's text is checked everywhere; its functions and a -WhatIf dry run run in Windows
  * PowerShell only when asked (GAMESLATE_WINDOWS_LIVE=1, on Windows or on WSL, which has
  * powershell.exe; the Windows CI job asks), never adding a firewall rule, never in a real
@@ -42,11 +42,8 @@ function ruleCommand(rule: string): string {
 describe('the setup script, as written', () => {
     it('WINDOWS-14: every change waits for a yes (Approve), and only firewall steps run elevated', () => {
         for (const step of [
-            'Step-BlockRetroArch',
-            'Step-RetroArchCfg',
             'Step-Phone',
             'Step-Disc',
-            'New-RetroArchCfg',
             'Undo-Cfg',
             'Undo-Block',
             'Undo-Phone',
@@ -55,7 +52,7 @@ describe('the setup script, as written', () => {
             const body = fn(step);
             const approve = body.indexOf('Approve ');
             const change = body.search(
-                /Start-Elevated '|WriteAllText\(|SetEnvironmentVariable\('GAMESLATE_NETCMD_DISC', \$(path|null)|Copy-Item|Invoke-RetroArchFirstRun /,
+                /Start-Elevated '|WriteAllText\(|SetEnvironmentVariable\('GAMESLATE_NETCMD_DISC', \$(path|null)/,
             );
             expect(change, step).toBeGreaterThan(0);
             expect(approve, step).toBeGreaterThan(0);
@@ -66,52 +63,12 @@ describe('the setup script, as written', () => {
             /if \(\$WhatIfPreference\) \{\s*\[void\]\$PSCmdlet\.ShouldProcess[^}]*return \$false/,
         );
         expect(SETUP).toMatch(/SupportsShouldProcess = \$true/);
-        /* elevated: a step's name and a path, each its own argument, never a command string */
+        /* elevated: a step's name, its own argument, never a command string */
         expect(fn('Start-Elevated')).toMatch(/-Verb RunAs -ArgumentList \$arguments/);
         expect(fn('Start-Elevated')).not.toMatch(/-Command/);
         expect(SETUP.match(/New-NetFirewallRule|Remove-NetFirewallRule/g)?.length).toBe(
             fn('Invoke-ElevatedStep').match(/New-NetFirewallRule|Remove-NetFirewallRule/g)?.length,
         );
-    });
-
-    it('WINDOWS-15: blocks UDP 55355 on every profile, and RetroArch’s program; lists earlier allow rules', () => {
-        expect(ruleCommand('$BlockPortRule')).toMatch(
-            /-Direction Inbound -Protocol UDP -LocalPort \$CommandPort -Action Block -Profile Any/,
-        );
-        expect(SETUP).toMatch(/\$CommandPort = 55355/);
-        expect(ruleCommand('$BlockProgramRule')).toMatch(
-            /-Direction Inbound -Protocol UDP -Program \$RetroArchExe -Action Block -Profile Any/,
-        );
-        const step = fn('Step-BlockRetroArch');
-        expect(step.indexOf("Get-RulesReaching 'Allow' '*retroarch*'")).toBeLessThan(
-            step.indexOf('Approve'),
-        );
-        expect(step).toMatch(/block rule wins/);
-    });
-
-    it('WINDOWS-16: the port is turned on only behind the block rule with the firewall on, RetroArch closed, after a backup', () => {
-        const step = fn('Step-RetroArchCfg');
-        const order = [
-            'Test-BlockRuleThere',
-            'Test-FirewallOnEverywhere',
-            'Approve',
-            'Get-RetroArchProcesses',
-            'Save-State',
-            'Copy-Item',
-            'Set-CfgValue',
-            'WriteAllText',
-        ].map(s => step.indexOf(s));
-        expect(order.every(i => i > 0)).toBe(true);
-        expect([...order].sort((a, b) => a - b)).toEqual(order);
-        /* checked again just before writing */
-        expect(step.lastIndexOf('Get-RetroArchProcesses')).toBeGreaterThan(
-            step.indexOf('Set-CfgValue'),
-        );
-        /* recorded once: only when there's no record for this file */
-        expect(step).toMatch(/if \(\$null -eq \$state -or \$state\.cfg -ne \$cfg\)/);
-        expect(SETUP).toMatch(/New-Object System\.Text\.UTF8Encoding \$false/);
-        expect(SETUP).toMatch(/network_cmd_bind_address = '127\.0\.0\.1'/);
-        expect(step).toMatch(/does nothing on RetroArch 1\.22/);
     });
 
     it('WINDOWS-17: phone access on Private networks from the local subnet, for this node.exe only; Public blocked', () => {
@@ -128,43 +85,51 @@ describe('the setup script, as written', () => {
         expect(add.indexOf('Remove-NetFirewallRule -Name $PhoneAllowRule')).toBeLessThan(
             add.indexOf('New-NetFirewallRule -Name $PhoneAllowRule'),
         );
-        expect(add.indexOf('Remove-NetFirewallRule -Name $BlockPortRule')).toBeLessThan(
-            add.indexOf('New-NetFirewallRule -Name $BlockPortRule'),
-        );
         const step = fn('Step-Phone');
-        expect(step).toMatch(/Get-RulesReaching 'Allow' \$NodeExe 0/);
-        expect(step).toMatch(/Get-RulesReaching 'Block' \$NodeExe 0/);
+        expect(step).toMatch(/Get-RulesReaching 'Allow' \$NodeExe\)/);
+        expect(step).toMatch(/Get-RulesReaching 'Block' \$NodeExe\)/);
         expect(step).toMatch(/Get-PublicNetworkNotes/);
     });
 
-    it('WINDOWS-22: a RetroArch with no retroarch.cfg is started once, with a yes, and closed by the process it started', () => {
-        const pick = fn('Pick-RetroArchCfg');
-        expect(pick.indexOf('New-RetroArchCfg')).toBeGreaterThan(
-            pick.indexOf('Find-RetroArchCfgs'),
+    it('WINDOWS-25: the setup leaves RetroArch alone: no port turned on, no RetroArch started, no rule for it added', () => {
+        /* the only retroarch.cfg values written are the ones recorded before the earlier setup */
+        expect(SETUP.match(/Set-CfgValue \$text/g)).toEqual(['Set-CfgValue $text']);
+        expect(fn('Undo-Cfg')).toMatch(/Set-CfgValue \$text \$k \$state\.before\.\$k/);
+        expect(SETUP).not.toMatch(
+            /Copy-Item|Start-Process -FilePath \$Exe|-Protocol UDP|55355|127\.0\.0\.1/,
         );
-        const make = fn('New-RetroArchCfg');
-        /* never beside a running RetroArch (the player's game) */
-        const guard = make.search(
-            /if \(\(Get-RetroArchProcesses\)\.Count -gt 0\) \{[^}]*return \$null\s*\}/,
+        /* every rule it adds is the phone's */
+        const added = SETUP.match(/New-NetFirewallRule -Name \$\w+/g);
+        expect(added).toEqual([
+            'New-NetFirewallRule -Name $PhoneAllowRule',
+            'New-NetFirewallRule -Name $PhoneBlockRule',
+        ]);
+        expect(SETUP).not.toMatch(
+            /'AddBlock'|RetroArchExe|\$RetroArchCfg|Invoke-RetroArchFirstRun/,
         );
-        expect(guard).toBeGreaterThanOrEqual(0);
-        expect(guard).toBeLessThan(make.indexOf('Approve'));
-        /* another account's retroarch.exe (anyone may make C:\RetroArch) is never started */
-        expect(make.indexOf('Test-OwnedByYouOrAdmins')).toBeGreaterThanOrEqual(0);
-        expect(make.indexOf('Test-OwnedByYouOrAdmins')).toBeLessThan(make.indexOf('Approve'));
-        /* the cfg the first run made is the one step 2 offers */
-        expect(pick).toMatch(
-            /\$made = New-RetroArchCfg \$folders\s+if \(\$made\) \{ \$found = @\(\$made\) \}/,
+        /* a normal run offers the earlier changes back first; -Undo takes them back too */
+        const run = SETUP.slice(SETUP.indexOf('} else {', SETUP.indexOf('if ($Undo) {')));
+        expect(run.indexOf('Step-EarlierRetroArch')).toBeLessThan(run.indexOf('Step-Phone'));
+        expect(fn('Step-EarlierRetroArch')).toMatch(/Undo-EarlierRetroArch/);
+        /* the recorded file is read before Undo-Cfg drops the record, and the rules see it */
+        const both = fn('Undo-EarlierRetroArch');
+        const order = ['Read-State', 'Undo-Cfg', 'Undo-Block $recorded'].map(x => both.indexOf(x));
+        expect(order.every(i => i > 0)).toBe(true);
+        expect([...order].sort((a, b) => a - b)).toEqual(order);
+        /* the block rules come off only once no retroarch.cfg has the port on */
+        const block = fn('Undo-Block');
+        expect(block.indexOf('Find-CfgsWithPortOn $RecordedCfg')).toBeGreaterThan(0);
+        expect(block.indexOf('Find-CfgsWithPortOn')).toBeLessThan(block.indexOf('Approve'));
+        expect(fn('Find-CfgsWithPortOn')).toMatch(/'network_cmd_enable'\) -eq 'true'/);
+        /* RetroArch closed while its settings are written, checked again just before */
+        const undo = fn('Undo-Cfg');
+        expect(undo.indexOf('Get-RetroArchProcesses')).toBeGreaterThan(undo.indexOf('Approve'));
+        expect(undo.lastIndexOf('Get-RetroArchProcesses')).toBeGreaterThan(
+            undo.indexOf('Set-CfgValue'),
         );
-        const run = fn('Invoke-RetroArchFirstRun');
-        expect(run).toMatch(/\$p = Start-Process -FilePath \$Exe [^\n]*-PassThru/);
-        expect(run).toMatch(/\$p\.CloseMainWindow\(\)/);
-        expect(run).toMatch(
-            /Stop-Process -Id \$p\.Id -Force\s+\[void\]\$p\.WaitForExit\(\$CloseSec \* 1000\)\s+return \$null/,
+        expect(undo.lastIndexOf('Get-RetroArchProcesses')).toBeLessThan(
+            undo.indexOf('WriteAllText'),
         );
-        /* never by name: that would close the player's own RetroArch too */
-        expect(SETUP).not.toMatch(/Stop-Process -Name|Stop-Process[^\n]*retroarch/i);
-        expect(pick).toMatch(/Start RetroArch once and close it/);
     });
 
     it('WINDOWS-23: a Public network is named with how to make it Private, and left as it is', () => {
@@ -185,16 +150,13 @@ describe('the setup script, as written', () => {
         );
     });
 
-    it('WINDOWS-19: undo puts the settings back first, and the block rule comes off only once the port is off', () => {
+    it("WINDOWS-19: undo takes an earlier setup's RetroArch changes back first, the block rule only once the port is off", () => {
         const main = SETUP.slice(SETUP.indexOf('if ($Undo) {'));
-        const order = ['Undo-Cfg', 'Undo-Block', 'Undo-Phone', 'Undo-Disc'].map(s =>
+        const order = ['Undo-EarlierRetroArch', 'Undo-Phone', 'Undo-Disc'].map(s =>
             main.indexOf(s),
         );
+        expect(order.every(i => i > 0)).toBe(true);
         expect([...order].sort((a, b) => a - b)).toEqual(order);
-        const block = fn('Undo-Block');
-        expect(block.indexOf("'network_cmd_enable') -eq 'true'")).toBeLessThan(
-            block.indexOf('Approve'),
-        );
         expect(fn('Undo-Cfg')).toMatch(/Set-CfgValue \$text \$k \$state\.before\.\$k/);
         expect(fn('Undo-Disc')).toMatch(
             /SetEnvironmentVariable\('GAMESLATE_NETCMD_DISC', \$null, 'User'\)/,
@@ -317,8 +279,7 @@ describe('the launcher and the README', () => {
         expect(README).not.toMatch(/Run with PowerShell"\. It asks/);
     });
 
-    it('WINDOWS-22, WINDOWS-23: the README covers a RetroArch never started and a Public network', () => {
-        expect(README).toMatch(/offers to start it once and close it/);
+    it('WINDOWS-23: the README covers a Public network', () => {
         expect(README).toMatch(
             /Settings > Network & internet > Wi-Fi \(or\s+Ethernet\) > your network > Network profile type: Private/,
         );
@@ -328,8 +289,10 @@ describe('the launcher and the README', () => {
         for (const said of [
             /second screen/,
             /Setup-GameSlate\.cmd -Undo/,
-            /block RetroArch's command port \(UDP 55355\)/,
+            /runs as administrator, GameSlate can't read it/,
+            /An earlier GameSlate setup changed RetroArch/,
             /retroarch\.cfg\.gameslate-<date>\.bak/,
+            /no longer changes RetroArch's settings/,
             /port 4310/,
             /GAMESLATE_NETCMD_DISC/,
             /Your own dump of Castlevania: Symphony of the Night/,
@@ -361,6 +324,24 @@ describe('the README and the tray', () => {
     });
 });
 
+describe('the Windows CI jobs', () => {
+    it('WINDOWS-26: every Windows job runs on windows-latest and on windows-2022, each to its end', () => {
+        const ci = fs.readFileSync(path.join(DIR, '../../.github/workflows/ci.yml'), 'utf8');
+        const jobs = ci.split(/\n(?= {2}[\w-]+:\n)/).filter(j => /windows-(latest|20\d\d)/.test(j));
+        expect(jobs.map(j => j.match(/^ {2}([\w-]+):/)?.[1])).toEqual([
+            'windows',
+            'windows-launcher',
+        ]);
+        for (const job of jobs) {
+            expect(job).toMatch(
+                /\n {4}strategy:\n {6}fail-fast: false\n {6}matrix:\n {8}os: \[windows-latest, windows-2022\]\n {4}runs-on: \$\{\{ matrix\.os \}\}\n/,
+            );
+            /* no leg is let off: a step that fails on one image fails the run */
+            expect(job).not.toMatch(/continue-on-error|matrix\.os [!=]=/);
+        }
+    });
+});
+
 describe('the launcher swaps in an update', () => {
     it('UPDATES-16: before the start, with no ( ) block around a path, again only on exit code 75; run on Windows by CI', () => {
         const lines = LAUNCHER.split(/\r?\n/);
@@ -383,7 +364,7 @@ describe('the launcher swaps in an update', () => {
         expect(LAUNCHER).toMatch(/^move "%HERE%update\\previous" "%HERE%app" >nul$/m);
         const ci = fs.readFileSync(path.join(DIR, '../../.github/workflows/ci.yml'), 'utf8');
         expect(ci).toMatch(
-            /\n {2}windows-launcher:\n {4}runs-on: windows-latest\n[\s\S]*run: node tools\/check-windows-launcher\.mjs\n/,
+            /\n {2}windows-launcher:\n[\s\S]*run: node tools\/check-windows-launcher\.mjs\n/,
         );
     });
 });
@@ -477,7 +458,7 @@ describe.runIf(LIVE)('the setup script in Windows PowerShell (GAMESLATE_WINDOWS_
         powershell(['-Command', `. '${script}' -FunctionsOnly; ${expr}`], linuxDir);
 
     it(
-        'WINDOWS-16: sets each key once, keeping every other line and the line endings',
+        'WINDOWS-25: sets each key once, keeping every other line and the line endings',
         { timeout: 60_000 },
         () => {
             const cfg =
@@ -504,172 +485,194 @@ describe.runIf(LIVE)('the setup script in Windows PowerShell (GAMESLATE_WINDOWS_
     });
 
     it(
-        'WINDOWS-15, WINDOWS-17: an allow rule reaches RetroArch by its program or its port',
+        "WINDOWS-17: an earlier rule reaches GameSlate's node.exe by its program, never another's or a Store app's",
         { timeout: 60_000 },
         () => {
             const out = call(
                 [
-                    "Test-RuleReaches 'UDP' 'Any' 'C:\\RetroArch-Win64\\retroarch.exe' '' 55355 '*retroarch*'",
-                    "Test-RuleReaches 'UDP' '55355' 'Any' '' 55355 '*retroarch*'",
-                    "Test-RuleReaches 'Any' 'Any' 'Any' '' 55355 '*retroarch*'",
-                    "Test-RuleReaches 'TCP' 'Any' 'C:\\RetroArch-Win64\\retroarch.exe' '' 55355 '*retroarch*'",
-                    /* another program's rule, or a Store app's, on every port: not RetroArch's */
-                    "Test-RuleReaches 'Any' 'Any' 'C:\\Firefox\\firefox.exe' '' 55355 '*retroarch*'",
-                    "Test-RuleReaches 'Any' 'Any' 'Any' 'S-1-15-2-1' 55355 '*retroarch*'",
-                    "Test-RuleReaches 'TCP' '4310' 'C:\\G\\node\\node.exe' '' 0 'C:\\G\\node\\node.exe'",
-                    "Test-RuleReaches 'Any' 'Any' 'Any' '' 0 'C:\\G\\node\\node.exe'",
+                    "Test-RuleReaches 'C:\\G\\node\\node.exe' '' 'C:\\G\\node\\node.exe'",
+                    "Test-RuleReaches 'Any' '' 'C:\\G\\node\\node.exe'",
+                    "Test-RuleReaches 'C:\\Firefox\\firefox.exe' '' 'C:\\G\\node\\node.exe'",
+                    "Test-RuleReaches 'C:\\G\\node\\node.exe' 'S-1-15-2-1' 'C:\\G\\node\\node.exe'",
                 ].join('; '),
             );
-            expect(out.trim().split('\n')).toEqual([
-                'True',
-                'True',
-                'True',
-                'False',
-                'False',
-                'False',
-                'True',
-                'False',
-            ]);
+            expect(out.trim().split('\n')).toEqual(['True', 'False', 'False', 'False']);
         },
     );
 
     /*
-     * A RetroArch stand-in: a window that writes retroarch.cfg beside itself when it opens (as
-     * RetroArch 1.22.2 does on its first run, measured), unless mode.txt says `nocfg`, and won't
-     * close when mode.txt says `stubborn`. It records a clean close in closed.txt.
+     * An earlier setup's changes, in a folder of the test's own: its record (the state file,
+     * pointed at by $StateFile) and a retroarch.cfg with the port turned on. The player's answer,
+     * RetroArch's processes, the folders an earlier setup looked in and the firewall are stubbed;
+     * an elevated step is only printed.
      */
-    const FAKE_RETROARCH = `
-using System; using System.IO; using System.Windows.Forms;
-public static class FakeRetroArch {
-    [STAThread] public static void Main() {
-        string dir = AppDomain.CurrentDomain.BaseDirectory;
-        string modeFile = Path.Combine(dir, "mode.txt");
-        string mode = File.Exists(modeFile) ? File.ReadAllText(modeFile).Trim() : "";
-        Form f = new Form();
-        f.Text = "fake retroarch";
-        f.Load += (s, e) => { if (mode != "nocfg") File.WriteAllText(Path.Combine(dir, "retroarch.cfg"), "video_driver = \\"gl\\"\\n"); };
-        if (mode == "stubborn") f.FormClosing += (s, e) => { e.Cancel = true; };
-        f.FormClosed += (s, e) => File.WriteAllText(Path.Combine(dir, "closed.txt"), "closed");
-        Application.Run(f);
-    }
-}`;
-
-    /* a folder holding the stand-in as retroarch.exe, in the given mode */
-    function fakeRetroArch(name: string, mode: string): { linux: string; windows: string } {
+    const ENABLED =
+        'video_driver = "gl"\r\nnetwork_cmd_enable = "true"\r\nnetwork_cmd_port = "55355"\r\nnetwork_cmd_bind_address = "127.0.0.1"\r\n';
+    function earlier(name: string, cfgThere: boolean, enabledBefore = 'false') {
         const linux = path.join(linuxDir, name);
         fs.mkdirSync(linux, { recursive: true });
-        fs.copyFileSync(
-            path.join(linuxDir, 'fake', 'retroarch.exe'),
-            path.join(linux, 'retroarch.exe'),
-        );
-        fs.writeFileSync(path.join(linux, 'mode.txt'), mode);
-        return { linux, windows: `${winDir}\\${name}` };
+        const cfg = `${winDir}\\${name}\\retroarch.cfg`;
+        if (cfgThere) fs.writeFileSync(path.join(linux, 'retroarch.cfg'), ENABLED);
+        const before = {
+            network_cmd_enable: enabledBefore,
+            network_cmd_port: null,
+            network_cmd_bind_address: null,
+        };
+        fs.writeFileSync(path.join(linux, 'state.json'), JSON.stringify({ cfg, before }));
+        return { linux, state: `${winDir}\\${name}\\state.json`, folder: `${winDir}\\${name}` };
     }
-
-    beforeAll(() => {
-        const fake = path.join(linuxDir, 'fake');
-        fs.mkdirSync(fake, { recursive: true });
-        fs.writeFileSync(path.join(fake, 'fake.cs'), FAKE_RETROARCH);
-        /* from a file: compiled through -Command, csc's start timed out WSL's interop */
-        fs.writeFileSync(
-            path.join(fake, 'compile.ps1'),
-            `Add-Type -TypeDefinition ([IO.File]::ReadAllText('${winDir}\\fake\\fake.cs')) ` +
-                `-ReferencedAssemblies System.Windows.Forms -OutputType WindowsApplication ` +
-                `-OutputAssembly '${winDir}\\fake\\retroarch.exe'`,
-        );
-        powershell(['-File', `${winDir}\\fake\\compile.ps1`], linuxDir);
-        if (!fs.existsSync(path.join(fake, 'retroarch.exe')))
-            throw new Error('fake RetroArch not built');
-    }, 120_000);
-
-    it(
-        'WINDOWS-22: finds a RetroArch with no retroarch.cfg beside it, and not one with',
-        { timeout: 60_000 },
-        () => {
-            const fresh = fakeRetroArch('fresh', '');
-            const used = fakeRetroArch('used', '');
-            fs.writeFileSync(path.join(used.linux, 'retroarch.cfg'), 'a = "1"\n');
-            const out = call(
-                `$f = Get-RetroArchFolders @('${fresh.windows}', '${used.windows}', '${fresh.windows}'); ` +
-                    `'folders ' + $f.Count; Find-RetroArchesWithoutCfg $f; Find-RetroArchCfgs $f`,
-            );
-            const lines = out.trim().split('\n');
-            expect(lines[0]).toMatch(/^folders \d+$/);
-            expect(lines.slice(1).filter(l => l.includes(run))).toEqual([
-                `${fresh.windows}\\retroarch.exe`,
-                `${used.windows}\\retroarch.cfg`,
-            ]);
-        },
-    );
-
-    it(
-        'WINDOWS-22: a first run writes retroarch.cfg, and the RetroArch it started is closed by its window',
-        { timeout: 120_000 },
-        () => {
-            const ra = fakeRetroArch('first', '');
-            const out = call(`Invoke-RetroArchFirstRun '${ra.windows}\\retroarch.exe' 30 10`);
-            expect(out.trim()).toBe(`${ra.windows}\\retroarch.cfg`);
-            expect(fs.readFileSync(path.join(ra.linux, 'retroarch.cfg'), 'utf8')).toMatch(
-                /video_driver/,
-            );
-            expect(fs.existsSync(path.join(ra.linux, 'closed.txt'))).toBe(true);
-        },
-    );
-
-    it(
-        'WINDOWS-22: one that writes no cfg gives nothing; one that won’t close is stopped by its id',
-        { timeout: 120_000 },
-        () => {
-            const none = fakeRetroArch('nocfg', 'nocfg');
-            const stuck = fakeRetroArch('stubborn', 'stubborn');
-            const out = call(
-                `$a = Invoke-RetroArchFirstRun '${none.windows}\\retroarch.exe' 3 10; '[' + $a + ']'; ` +
-                    `$b = Invoke-RetroArchFirstRun '${stuck.windows}\\retroarch.exe' 30 2; '[' + $b + ']'; ` +
-                    `@(Get-Process -Name retroarch -ErrorAction SilentlyContinue | Where-Object { $_.Path -like '${winDir}\\*' }).Count`,
-            );
-            /* a stopped one may have been cut off mid-save: its file isn't offered */
-            expect(out.trim().split('\n')).toEqual(['[]', '[]', '0']);
-            /* stopped, not closed: its close was refused */
-            expect(fs.existsSync(path.join(stuck.linux, 'closed.txt'))).toBe(false);
-        },
-    );
-
-    /* New-RetroArchCfg with the player's answer and RetroArch's state stubbed */
-    const newCfg = (folder: string, answer: string, running: string) =>
+    interface Stubs {
+        yes: boolean;
+        blockRule: boolean;
+        /* folders an earlier setup looked in, besides the recorded file's */
+        folders?: string[];
+        /* RetroArch's processes, one answer per call (the last repeats) */
+        running?: boolean[];
+    }
+    const ps = (b: boolean) => `$${String(b)}`;
+    const offerBack = (state: string, o: Stubs) =>
         call(
-            `function Say($t) { Write-Host $t }; function Approve { ${answer} }; ` +
-                `function Get-RetroArchProcesses { ${running} }; ` +
-                `$r = New-RetroArchCfg @('${folder}'); '[' + $r + ']'`,
-        )
-            .trim()
-            .split('\n');
+            `$StateFile = '${state}'; function Say($t) { Write-Host $t }; ` +
+                `function Approve($q) { Write-Host "asked: $q"; return ${ps(o.yes)} }; ` +
+                `$script:runs = @(${(o.running ?? [false]).map(ps).join(', ')}); $script:run = 0; ` +
+                `function Get-RetroArchProcesses { $r = $script:runs[[Math]::Min($script:run, $script:runs.Count - 1)]; $script:run++; if ($r) { @('RetroArch') } else { @() } }; ` +
+                `function Get-RetroArchFolders { return , @(${(o.folders ?? []).map(f => `'${f}'`).join(', ')}) }; ` +
+                `function Test-BlockRuleThere { ${ps(o.blockRule)} }; ` +
+                `function Start-Elevated($step) { Write-Host "elevated $step" }; ` +
+                `try { Step-EarlierRetroArch } catch { Write-Host "threw: $_" }`,
+        );
+    const cfgOf = (e: { linux: string }) =>
+        fs.readFileSync(path.join(e.linux, 'retroarch.cfg'), 'utf8');
 
     it(
-        'WINDOWS-22: with a yes, the fresh RetroArch writes its cfg and that cfg is given back; with a no, nothing starts',
-        { timeout: 120_000 },
-        () => {
-            const yes = fakeRetroArch('yes', '');
-            expect(newCfg(yes.windows, '$true', '@()').at(-1)).toBe(
-                `[${yes.windows}\\retroarch.cfg]`,
-            );
-            expect(fs.existsSync(path.join(yes.linux, 'closed.txt'))).toBe(true);
-            const no = fakeRetroArch('no', '');
-            expect(newCfg(no.windows, '$false', '@()').at(-1)).toBe('[]');
-            expect(fs.existsSync(path.join(no.linux, 'retroarch.cfg'))).toBe(false);
-        },
-    );
-
-    it(
-        'WINDOWS-22: while a RetroArch is open, nothing is started and the player is told to close it',
+        "WINDOWS-25: with a yes, an earlier setup's settings are put back as recorded and its block rules removed",
         { timeout: 60_000 },
         () => {
-            const open = fakeRetroArch('open', '');
-            const out = newCfg(open.windows, '$true', "@('running')");
-            expect(out.join('\n')).toMatch(/RetroArch is open: close it/);
-            expect(out.at(-1)).toBe('[]');
-            expect(fs.existsSync(path.join(open.linux, 'retroarch.cfg'))).toBe(false);
+            const e = earlier('earlier-yes', true);
+            const out = offerBack(e.state, { yes: true, blockRule: true });
+            expect(out).toMatch(/an earlier GameSlate setup changed RetroArch's network command/);
+            expect(cfgOf(e)).toBe('video_driver = "gl"\r\nnetwork_cmd_enable = "false"\r\n');
+            expect(fs.existsSync(path.join(e.linux, 'state.json'))).toBe(false);
+            expect(out).toMatch(/backup the earlier setup made beside it .* is left/);
+            expect(out).toMatch(/^elevated RemoveBlock$/m);
+            expect(out.indexOf('asked: Put')).toBeLessThan(out.indexOf('asked: Remove'));
         },
     );
+
+    it(
+        'WINDOWS-25: with a no, nothing changes, and the block rules stay while the port is on',
+        { timeout: 60_000 },
+        () => {
+            const e = earlier('earlier-no', true);
+            const out = offerBack(e.state, { yes: false, blockRule: true });
+            expect(cfgOf(e)).toBe(ENABLED);
+            expect(fs.existsSync(path.join(e.linux, 'state.json'))).toBe(true);
+            expect(out).toMatch(
+                /network commands are on in .*earlier-no\\retroarch\.cfg, so the firewall rules that block their port stay/,
+            );
+            expect(out).not.toMatch(/asked: Remove|elevated/);
+        },
+    );
+
+    it(
+        'WINDOWS-25: a port that was on before the earlier setup is put back on, and the rules stay',
+        { timeout: 60_000 },
+        () => {
+            const e = earlier('earlier-wason', true, 'true');
+            const out = offerBack(e.state, { yes: true, blockRule: true });
+            expect(cfgOf(e)).toBe('video_driver = "gl"\r\nnetwork_cmd_enable = "true"\r\n');
+            expect(fs.existsSync(path.join(e.linux, 'state.json'))).toBe(false);
+            expect(out).toMatch(/so the firewall rules that block their port stay/);
+            expect(out).not.toMatch(/asked: Remove|elevated/);
+        },
+    );
+
+    it(
+        'WINDOWS-25: with no record, the rules stay while a retroarch.cfg in the places looked has the port on, and are offered once none has',
+        { timeout: 60_000 },
+        () => {
+            const e = earlier('earlier-unrecorded', true);
+            fs.rmSync(path.join(e.linux, 'state.json'));
+            const none = `${winDir}\\no-such-state.json`;
+            const kept = offerBack(none, { yes: true, blockRule: true, folders: [e.folder] });
+            expect(kept).toMatch(/so the firewall rules that block their port stay/);
+            expect(kept).not.toMatch(/asked: Remove|elevated/);
+            fs.writeFileSync(path.join(e.linux, 'retroarch.cfg'), 'network_cmd_enable = "false"\n');
+            const removed = offerBack(none, { yes: true, blockRule: true, folders: [e.folder] });
+            expect(removed).toMatch(/^elevated RemoveBlock$/m);
+        },
+    );
+
+    it(
+        'WINDOWS-25: a record with no block rule left: the settings are put back, and no rule is offered',
+        { timeout: 60_000 },
+        () => {
+            const e = earlier('earlier-norule', true);
+            const out = offerBack(e.state, { yes: true, blockRule: false });
+            expect(cfgOf(e)).toBe('video_driver = "gl"\r\nnetwork_cmd_enable = "false"\r\n');
+            expect(out).not.toMatch(/asked: Remove|elevated/);
+        },
+    );
+
+    it(
+        'WINDOWS-25: a RetroArch opened again before the write: nothing written, the record kept',
+        { timeout: 60_000 },
+        () => {
+            const e = earlier('earlier-reopened', true);
+            const out = offerBack(e.state, { yes: true, blockRule: true, running: [false, true] });
+            expect(out).toMatch(/threw: RetroArch opened again: nothing written/);
+            expect(cfgOf(e)).toBe(ENABLED);
+            expect(fs.existsSync(path.join(e.linux, 'state.json'))).toBe(true);
+            expect(out).not.toMatch(/elevated/);
+        },
+    );
+
+    it(
+        "WINDOWS-25: a record that isn't one the setup wrote fails, and nothing is written",
+        { timeout: 60_000 },
+        () => {
+            const e = earlier('earlier-bad', true);
+            fs.writeFileSync(
+                path.join(e.linux, 'state.json'),
+                JSON.stringify({ cfg: `${e.folder}\\retroarch.cfg` }),
+            );
+            const out = offerBack(e.state, { yes: true, blockRule: true });
+            expect(out).toMatch(/threw: The earlier setup's record .* isn't one this setup wrote/);
+            expect(cfgOf(e)).toBe(ENABLED);
+            expect(out).not.toMatch(/elevated/);
+        },
+    );
+
+    it(
+        'WINDOWS-25: while RetroArch is open, the block rules stay: its folder may not be readable',
+        { timeout: 60_000 },
+        () => {
+            const out = offerBack(`${winDir}\\no-such-state.json`, {
+                yes: true,
+                blockRule: true,
+                running: [true],
+            });
+            expect(out).toMatch(/RetroArch is open, so the setup can't tell/);
+            expect(out).not.toMatch(/asked: Remove|elevated/);
+        },
+    );
+
+    it(
+        'WINDOWS-25: a recorded retroarch.cfg that is gone is said, its record dropped, and the rules offered',
+        { timeout: 60_000 },
+        () => {
+            const e = earlier('earlier-gone', false);
+            const out = offerBack(e.state, { yes: true, blockRule: true });
+            expect(out).toMatch(/isn't there any more: nothing to put back/);
+            expect(fs.existsSync(path.join(e.linux, 'state.json'))).toBe(false);
+            expect(out).toMatch(/^elevated RemoveBlock$/m);
+        },
+    );
+
+    it('WINDOWS-25: with no earlier changes, it says and asks nothing', { timeout: 60_000 }, () => {
+        const out = offerBack(`${winDir}\\no-such-state.json`, { yes: true, blockRule: false });
+        expect(out.trim()).toBe('');
+    });
 
     it(
         'WINDOWS-23: names each Public network and how to make it Private; says nothing for Private ones',
@@ -715,8 +718,6 @@ public static class FakeRetroArch {
                 ],
                 linuxDir,
             );
-            const cfg = 'network_cmd_enable = "false"\n';
-            fs.writeFileSync(path.join(linuxDir, 'retroarch.cfg'), cfg);
             fs.writeFileSync(path.join(linuxDir, 'disc.cue'), 'FILE "disc.bin" BINARY\n');
             const discBefore = execFileSync('powershell.exe', [
                 '-NoProfile',
@@ -749,8 +750,6 @@ public static class FakeRetroArch {
                     '/c',
                     `${winDir}\\marked\\Setup-GameSlate.cmd`,
                     '-WhatIf',
-                    '-RetroArchCfg',
-                    `${winDir}\\retroarch.cfg`,
                     '-Disc',
                     `${winDir}\\disc.cue`,
                 ],
@@ -758,14 +757,10 @@ public static class FakeRetroArch {
                 policyEnv('Restricted'),
             );
             expect(code, out).toBe(0);
-            expect(out).toMatch(
-                /What if: Performing the operation "block inbound UDP 55355" on target "Windows Firewall"/,
-            );
-            expect(out).toMatch(/What if: .*set network_cmd_enable/);
+            /* nothing for RetroArch's network commands is offered any more (WINDOWS-25) */
+            expect(out).not.toMatch(/UDP 55355|set network_cmd_enable|start once/);
             expect(out).toMatch(/What if: .*allow inbound TCP 4310/);
             expect(out).toMatch(/What if: .*GAMESLATE_NETCMD_DISC/);
-            expect(fs.readFileSync(path.join(linuxDir, 'retroarch.cfg'), 'utf8')).toBe(cfg);
-            expect(fs.readdirSync(linuxDir).filter(f => f.includes('.bak'))).toEqual([]);
             const discAfter = execFileSync('powershell.exe', [
                 '-NoProfile',
                 '-Command',

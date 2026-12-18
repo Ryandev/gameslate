@@ -99,7 +99,6 @@ function attachWith(
     opts: {
         exposure?: 'network' | 'loopback' | 'unbound';
         clock?: 'default';
-        ahead?: () => boolean;
     } = {},
 ) {
     const daemon = fakeDaemon();
@@ -113,7 +112,6 @@ function attachWith(
         open: () => Promise.reject(new Error('not used: the platform is faked')),
         platforms: [platform],
         exposure: () => Promise.resolve(opts.exposure ?? 'loopback'),
-        ...(opts.ahead ? { readerAhead: opts.ahead } : {}),
     });
     const tick = async () => {
         clock += 2000;
@@ -311,48 +309,6 @@ describe('the attach loop', () => {
         const quiet = attachWith(platformFor(() => Promise.resolve(memoryGiving([]))));
         await quiet.tick();
         expect(quiet.log.mock.calls.flat().join('\n')).not.toContain('[WARN]');
-    });
-});
-
-describe('a reader ahead of it (WINMEM-08)', () => {
-    it('hands its game over to the process reader with no stop on the screens, and reads again once that stops', async () => {
-        const first = memoryGiving([state('a'), state('b')]);
-        const attachOverNetcmd = vi
-            .fn<() => Promise<NetcmdMemory | null>>()
-            .mockResolvedValueOnce(first)
-            .mockResolvedValue(null);
-        let ahead = false;
-        const { daemon, tick } = attachWith(platformFor(attachOverNetcmd), {
-            ahead: () => ahead,
-        });
-        await tick();
-        await tick();
-        expect(daemon.ingestGameState).toHaveBeenCalledTimes(1);
-        ahead = true;
-        await tick();
-        expect(first.closed).toBe(true);
-        expect(daemon.ingestGameStopped).not.toHaveBeenCalled();
-        await tick();
-        expect(attachOverNetcmd).toHaveBeenCalledTimes(1);
-        /* the process reader stopped (the emulator exited, or it couldn't read on) */
-        ahead = false;
-        await tick();
-        expect(attachOverNetcmd).toHaveBeenCalledTimes(2);
-    });
-});
-
-describe('a reader ahead of it, over its notice (WINMEM-08)', () => {
-    it('clears what it said when it stands down', async () => {
-        const attachOverNetcmd = vi.fn(() => Promise.reject(new Error('the core gives no RAM')));
-        let ahead = false;
-        const { daemon, tick } = attachWith(platformFor(attachOverNetcmd), {
-            ahead: () => ahead,
-        });
-        await tick();
-        expect(daemon.reportUnsupported).toHaveBeenLastCalledWith('g: the core gives no RAM');
-        ahead = true;
-        await tick();
-        expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(null);
     });
 });
 

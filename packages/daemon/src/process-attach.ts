@@ -25,8 +25,8 @@ import type { GameSlateDaemon } from './server.js';
  * The daemon's own reader on Windows (docs/specs/windows-memory.md): the named disc's game read
  * straight from a running emulator's memory, as the launch wrapper reads /proc/<pid>/mem on Linux.
  * Only known emulators are opened, with read and query rights (WINMEM-02); the console's RAM is
- * found by its platform's own search (WINMEM-04). It takes over from RetroArch's network commands
- * when both could read the game (WINMEM-08).
+ * found by its platform's own search (WINMEM-04). It is the only reader the daemon runs there:
+ * RetroArch's network commands don't start on Windows (WINMEM-12).
  */
 
 /** How often a game is looked for while nothing streams (NETCMD's rate). */
@@ -99,7 +99,7 @@ export class ProcessAttach {
         },
     ) {}
 
-    /** Whether it streams a game now: RetroArch's network commands then stand down (WINMEM-08). */
+    /** Whether it streams a game now. */
     get streaming(): boolean {
         return this.streamingNow !== null;
     }

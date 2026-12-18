@@ -83,7 +83,9 @@ describe('the Windows CI job', () => {
             'utf8',
         );
         const job = ci.slice(ci.indexOf('\n  windows:\n'));
-        expect(job).toMatch(/runs-on: windows-latest/);
+        expect(job).toMatch(
+            /os: \[windows-latest, windows-2022\]\n {4}runs-on: \$\{\{ matrix\.os \}\}/,
+        );
         expect(job).toMatch(/GAMESLATE_WINDOWS_LIVE: '1'/);
         for (const test of [
             'packages/daemon/src/windows-folders.test.ts',

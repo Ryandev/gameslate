@@ -385,7 +385,8 @@ async function main() {
 
     const hashes = imageHashes(paths);
     const direct: DirectAttach = newDirectAttach(daemon, () => control, hashes);
-    const own = startOwnReaders(daemon, { hashes, problems: problemLog, log: s => console.log(s) });
+    const readerDeps = { hashes, problems: problemLog, log: (line: string) => console.log(line) };
+    const own = startOwnReaders(daemon, readerDeps, process.platform);
     const install = await pluginInstaller(paths, daemon, () => control, problemLog);
     const control = pluginControl(paths, plugins, {
         onLiveSources: sources => [direct, ...own].forEach(r => r.setPlugins(sources)),

@@ -189,8 +189,8 @@ release was installed when it failed, a few bits more for a plugin that updates 
   record has no position. A page error whose message holds a plugin label, a forged frame and
   the LAN address gives a report with none of them. _(#37 review, finding 9; spec review
   2026-12-17, security 1, 4, correctness 6, 16)_
-- **REPORTS-19** A game named for RetroArch's network commands (the Windows tester's way of
-  reading) that can't be read records the console, when one was recognised, and the reason, one
+- **REPORTS-19** A game named for RetroArch's network commands (macOS's planned way of
+  reading; not started on Windows, WINMEM-12) that can't be read records the console, when one was recognised, and the reason, one
   of: no plugin reads it, its build isn't one a plugin verified, the console isn't read through
   network commands, its memory wasn't found (RetroArch answers but holds none of the console's
   RAM), reading it through RetroArch failed (any other failure of the attach). The reason is the branch of the reader's code that

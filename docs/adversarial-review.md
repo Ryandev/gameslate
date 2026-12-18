@@ -1038,6 +1038,12 @@ player's yes, inbound block rules for UDP 55355 on every profile and for RetroAr
 and turns the port on only behind them with Windows Firewall on for every profile; its undo
 removes them only once the port is off (WINDOWS-15, 16, 19).
 
+**Removed (the maintainer, 2026-12-18, `docs/specs/windows-memory.md` WINMEM-12):** on Windows
+the daemon reads the emulator's memory directly and never starts the network commands, so the
+setup no longer turns the port on or adds the block rules (WINDOWS-15, 16 withdrawn). It offers
+to put an earlier setup's change back, the rules coming off only after the port does
+(WINDOWS-25). The route is kept for macOS, where it will need this risk designed for again.
+
 ---
 
 ### M12. Windows inbound firewall and network profile

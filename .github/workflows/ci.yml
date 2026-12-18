@@ -79,9 +79,14 @@ jobs:
 
   # The Windows tester's path on Windows itself (docs/specs/windows.md, WINDOWS-24): the daemon's
   # Windows folder rules and the setup script in Windows PowerShell, then the zip built and started.
-  # A server edition of Windows, the cover for the tester's Windows 10 until one runs it.
+  # Server editions of Windows, the cover for the tester's Windows 10 until one runs it: the
+  # latest, and Server 2022, the nearest image to Windows 10's core (WINDOWS-26).
   windows:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-2022]
+    runs-on: ${{ matrix.os }}
     # bash (Git's) stops at a failing command; pwsh's steps say so themselves
     defaults:
       run:
@@ -171,7 +176,11 @@ jobs:
   # the tester's launcher on real Windows: it swaps a staged update in before it starts the
   # daemon (docs/specs/updates.md, UPDATES-16). Node and cmd.exe only: nothing is installed.
   windows-launcher:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, windows-2022]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

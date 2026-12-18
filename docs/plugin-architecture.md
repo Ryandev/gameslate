@@ -538,8 +538,9 @@ emulator offers (RetroArch's command interface, #20, or a port's own state outpu
   emulator's settings (`retroarch.cfg` with a RetroAchievements token) is handed over whole, on
   Linux as on Windows: the rule judges folders, not file names.
 - **RetroArch's command port**, which the netcmd route needs on, listens on every network in
-  RetroArch 1.22.2 with no authentication (`docs/adversarial-review.md` M11): the player's setup
-  must block it in the firewall.
+  RetroArch 1.22.2 with no authentication (`docs/adversarial-review.md` M11). Windows no longer
+  uses the route (WINMEM-12); macOS, where it is the planned way in, will need the port
+  protected before it starts there.
 - **A problem report can carry a few chosen bits** (`docs/specs/reports.md`, #27, #37). A report
   holds only core-made fields, but a plugin chooses how it fails: its kind, its game among its
   manifest's, the hook it trips, an invalid state's shape and the line it throws from, under 40
