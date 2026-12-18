@@ -148,7 +148,8 @@ async function checkSecond({ u, title, port }, o, hwnd) {
  * nothing, and GameSlate.log says it too */
 async function checkHeld(o, u) {
     const dir = path.resolve(o.start ?? o.dir);
-    const held = net.createServer(socket => socket.end('not GameSlate\r\n'));
+    const sockets = [];
+    const held = net.createServer(socket => sockets.push(socket.end('not GameSlate\r\n')));
     await new Promise(r => held.listen(0, '127.0.0.1', r));
     const { port } = held.address();
     try {
@@ -170,6 +171,8 @@ async function checkHeld(o, u) {
             `ok   TRAY-14: GameSlate.cmd on a held port (${port}) said so, in its window and the log, and started nothing`,
         );
     } finally {
+        /* close waits for every connection: one left open ended Node at 0 here (until 2026-12-18) */
+        for (const socket of sockets) socket.destroy();
         await new Promise(r => held.close(r));
     }
 }
@@ -373,8 +376,7 @@ worker.on('error', e => { console.error(e); process.exit(2); });
 /* room for a loaded runner to start the bundle; the exit itself takes a heartbeat (0.5 s) */
 const EXIT_WAIT_MS = 60_000;
 
-/* the pinned Node the zip's GameSlate.exe is made from, as a plain node.exe (that exe runs only
- * its own script, WINDOWS-27): the thread is the bundle's, the runtime the one that ships */
+/* in the pinned node.exe GameSlate.exe is made from: that exe runs only its own script */
 function checkExit(dir, koffiPath) {
     const app = path.join(dir, 'app');
     const node = pinnedNodeExe(REPO);
@@ -444,6 +446,7 @@ async function main() {
     }
     if (!o.start && o.steps.length > 0 && o.steps.every(step => step === 'exit')) {
         checkExit(path.resolve(o.dir), path.resolve(o.koffi));
+        process.exitCode = 0;
         return;
     }
     let hwnd = await waitFor(`the tray window "${title}"`, () => {
@@ -462,9 +465,11 @@ async function main() {
     }
     const on = { u, title, port: o.port };
     for (const step of o.steps) hwnd = await runStep(on, o, step, hwnd);
+    process.exitCode = 0;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+    process.exitCode = 1; /* kept if a promise never settles: a check that stops early fails */
     main().catch(e => {
         console.error(`FAIL ${e instanceof Error ? e.message : String(e)}`);
         process.exit(1);
