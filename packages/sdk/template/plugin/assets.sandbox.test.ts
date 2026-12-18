@@ -10,6 +10,12 @@ import assets from './assets.js';
 /* Building the bundle and starting the sandbox ran past vitest's 5 s default under load in
  * gameslate-n64 (2026-12-06): this test gets room for its own work. */
 const BUILD_AND_SANDBOX_TIMEOUT_MS = 30_000;
+/*
+ * A clock that never moves: this test isn't about the sandbox's time budgets, and on the real
+ * clock a load slow on a loaded machine was cut off as over its budget (2026-12-18). The core
+ * holds each budget with its own test. Your extractor here must end by itself.
+ */
+const stillClock = (): number => 0;
 
 /* a made-up icons.bin: no game data, just bytes this test wrote */
 const syntheticIcons = () => Uint8Array.from({ length: 16 * 16 * 4 }, (_, i) => i % 251);
@@ -35,6 +41,7 @@ it(
             code: fs.readFileSync(path.join(out, assetsFile), 'utf8'),
             inputs,
             log: () => {},
+            now: stillClock,
         });
         try {
             expect(sandbox.games()).toEqual(['{{id}}-game']);

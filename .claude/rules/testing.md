@@ -172,6 +172,10 @@ assert on the wall clock, and a budget the test isn't about can't be tight.
   `vm` timeout) is asserted by the budget it was given, not by how long it took.
 - A test about something else gets a budget with room for a loaded machine (seconds, not the
   production 250 ms); the budget is proved by its own test, on an injected clock.
+- A test that runs a plugin's code in the core's sandbox and isn't about its budgets
+  (`inspectPlugin`, `AssetSandbox`) passes it a clock that doesn't move (`now: () => 0`), every
+  such call in the file. Why: on 2026-12-18, with the template's live test moved to one, its
+  asset test still failed 1 run in 4 at a 50x slowed guest clock ("loading: interrupted").
 - vitest's timeout (5 s unless the test names one) holds a synchronous test too: one that
   finishes late fails. A slow synchronous test (a sandbox filling its heap, a search over a whole
   run's snapshots) names its timeout, with room, and says it isn't a budget. Why: vitest 2 timed
