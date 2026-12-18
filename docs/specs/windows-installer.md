@@ -26,7 +26,7 @@ have it keep it.
   (`windows-tray.md`), and opens the browser.
 - **An uninstall entry** in Windows' Apps list. It stops GameSlate first, removes the app and its
   shortcuts, and asks whether to keep GameSlate's own data (map builds, notes, settings, logs).
-  The browser UI's uninstall stays with #23 (its 2026-12-18 comment).
+  The browser UI's uninstall stays with #23 (its 2026-12-18 comment), designed in `uninstall.md`.
 - **The installer asks nothing about the game.** The disc is found after install (below).
 - **No firewall step in the installer.** GameSlate answers only this computer until Settings lets
   other devices connect (`network-access.md`, decided the same day); Windows asks itself then.
@@ -130,6 +130,11 @@ used the zip to run the undo there before deleting the zip.
   it off on public Wi-Fi; the tray; the disc found by itself (where to put it); how to uninstall, and what
   "keep your data" keeps; and, for a tester who used the zip, `Setup-GameSlate.cmd -Undo` there
   first.
+- _INSTALLER-13 (not built: #23, #17) The uninstaller deletes
+  `%USERPROFILE%\.config\gameslate\tls` (GameSlate's certificate authority and server
+  certificate, `pairing.md`) whatever the data choice, from the Apps list and from GameSlate's
+  own page (`uninstall.md`) alike: a kept data folder would keep a key every device that
+  installed GameSlate's certificate trusts for any name (`pairing.md`, risk a)._
 
 ## Criteria: the disc, found by itself (`packages/daemon/src/disc-search.ts`)
 
