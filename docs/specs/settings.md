@@ -380,7 +380,7 @@
   measured per builder, Ocarina of Time's build reads at most 0.24 of oot.o2r and 0.07 of its
   3.8 GiB HD pack, The Wind Waker's 0.12 of its disc)_
 - **SETTINGS-65** A plugin manifest may carry `minSdk` (major.minor.patch): the oldest core sdk
-  whose features the plugin uses. A malformed one fails the manifest schema; the builder never
+  whose features the plugin uses. A malformed one, or one below 0.14.0 (the first sdk that reads it), fails the manifest schema; the builder never
   stamps it, so a plugin that uses nothing new still loads on an older core. _(#19, raised from
   the nav-floors review, 2026-12-12)_
 - **SETTINGS-66** A core refuses a plugin whose `minSdk` is newer than its own sdk, at install

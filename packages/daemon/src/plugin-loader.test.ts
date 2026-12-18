@@ -207,7 +207,7 @@ describe('loadPlugins', () => {
         );
     });
 
-    it.each([[undefined], [SDK_VERSION], ['0.4.9']])(
+    it.each([[undefined], [SDK_VERSION], ['0.14.0']])(
         'SETTINGS-67: loads a plugin whose minSdk is %s',
         async minSdk => {
             const root = tmp();

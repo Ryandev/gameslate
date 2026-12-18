@@ -520,7 +520,7 @@ self-built or ad-hoc-signed binaries).
   2026-12-13 contract 4 still loads beside 5, its emulated games read by header only with a
   warning ("Closing the sandbox" item 4).
 - **`minSdk`** (optional, sdk 0.14.0, #19) is the oldest core sdk whose features the plugin uses,
-  set by its author only for a feature added in that version. A core refuses a plugin whose
+  set by its author only for a feature added in that version, never below 0.14.0 (the schema refuses it). A core refuses a plugin whose
   `minSdk` is newer than its own sdk, at install and at every load, and the cog says to update
   GameSlate. The builder never stamps it. Cores older than 0.14.0 can't check it, and refuse the
   key itself (the manifest schema is strict).
