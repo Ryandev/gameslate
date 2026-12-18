@@ -100,8 +100,9 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 - **0.14.0**: a manifest may carry `minSdk`, the oldest core sdk a plugin needs, and a core
   refuses a plugin whose `minSdk` is newer than its own sdk, at install and at every load, with
   the reason in the cog (`minSdkProblem`, `SDK_VERSION`; SETTINGS-65..68). Set it only when the
-  plugin uses a feature marked here with a version ("requires `@gameslate/sdk` ^x.y.z"), such as
-  0.4.9's `toLayer`; never the sdk you build with, which would make every older core refuse a
+  plugin uses a feature marked here as added in 0.14.0 or later ("requires `@gameslate/sdk`
+  ^x.y.z"); a lower value is refused by the manifest schema, since a core with this check has every
+  older feature already. Never the sdk you build with, which would make every older core refuse a
   plugin that uses nothing new. It protects only cores that have this check, and a core older than
   0.14.0 refuses a manifest that carries `minSdk` at all (its schema is strict).
 - **0.13.2**: a counter that says "Pack error" says why in two parts (`PackFault`): `fault`, what's

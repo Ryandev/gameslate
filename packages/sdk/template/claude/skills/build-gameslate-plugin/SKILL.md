@@ -27,11 +27,6 @@ skip verification: a wrong address that looks plausible is worse than no address
    passes `GameStateSchema`, and its JSON is at most a quarter of `STATE_LIMITS.stateJsonChars`
    (the core refuses a poll over the limit, it never cuts one down). A state near a bound is a
    question for the core, not a reason to trim what the player sees.
-6a. **`minSdk` only when needed** (sdk ≥0.14.0, SETTINGS-69): set `minSdk` in
-   `plugin/manifest.json` to the sdk version that added a feature the plugin uses, as the sdk
-   README marks it ("requires `@gameslate/sdk` ^x.y.z"). Never set it to the sdk you build with:
-   an older core would refuse a plugin that uses nothing new. A core older than 0.14.0 refuses
-   a manifest with the key, so add it with the feature that needs it, not before.
 6. **Credits listed** (sdk ≥0.5.8, a core that takes them): `credits` in `plugin/manifest.json`
    names everyone whose work the plugin draws on, each `{ name, for, url? }`: the decomp or port
    its offsets and structs come from, the TAS movies its runs replay, the emulators it was checked
@@ -39,6 +34,11 @@ skip verification: a wrong address that looks plausible is worse than no address
    it reads. `url` is the project's own https page as a browser writes it (no `?`, `#` or port);
    `for` says what was used in a few words. Keep `THIRD_PARTY_NOTICES.md` for the licence texts:
    the card links it from the same dropdown.
+7. **`minSdk` only when needed** (sdk ≥0.14.0, SETTINGS-69): set `minSdk` in
+   `plugin/manifest.json` only for a feature the sdk README marks "requires `@gameslate/sdk`
+   ^0.14.0" or later, to that version. Never set it to the sdk you build with: an older core
+   would refuse a plugin that uses nothing new. A core older than 0.14.0 refuses a manifest with
+   the key, so the schema refuses a `minSdk` below 0.14.0: older features need no `minSdk`.
 
 ## 1. Pick the state source
 

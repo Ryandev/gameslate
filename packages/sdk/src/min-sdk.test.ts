@@ -46,8 +46,21 @@ describe('PluginManifestSchema minSdk', () => {
         games: [{ id: 'g', title: 'G' }],
     };
 
-    it('SETTINGS-65: takes a semver minSdk, and none', () => {
-        expect(PluginManifestSchema.safeParse({ ...base, minSdk: '0.4.9' }).success).toBe(true);
+    it.each(['0.14.0', '0.14.1', '0.15.0', '1.0.0', '0.100.0'])(
+        'SETTINGS-65: takes minSdk %s, at or past the first sdk that reads it',
+        minSdk => {
+            expect(PluginManifestSchema.safeParse({ ...base, minSdk }).success).toBe(true);
+        },
+    );
+
+    it.each(['0.4.9', '0.13.99', '0.0.0'])(
+        'SETTINGS-65: refuses minSdk %s, below the first sdk that reads it',
+        minSdk => {
+            expect(PluginManifestSchema.safeParse({ ...base, minSdk }).success).toBe(false);
+        },
+    );
+
+    it('SETTINGS-65: takes no minSdk', () => {
         expect(PluginManifestSchema.safeParse(base).success).toBe(true);
     });
 
@@ -63,6 +76,7 @@ describe('what plugin authors are told about minSdk', () => {
         const skill = read('../template/claude/skills/build-gameslate-plugin/SKILL.md');
         expect(skill).toMatch(/`minSdk` only when needed/);
         expect(skill).toMatch(/Never set it to the sdk you build with/);
+        expect(skill).not.toMatch(/6a\./);
         expect(read('../README.md')).toMatch(/\*\*0\.14\.0\*\*: a manifest may carry `minSdk`/);
     });
 });

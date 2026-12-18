@@ -53,6 +53,11 @@ describe("the template's release, as the daemon reads it", () => {
             const zip = fs.readFileSync(path.join(release, 'demo-0.1.0.zip'));
             const inner = zipManifest(readZip(zip));
             expect(inner.id).toBe('demo');
+            /* SETTINGS-65: the builder never stamps minSdk */
+            expect(inner).not.toHaveProperty('minSdk');
+            expect(
+                JSON.parse(fs.readFileSync(path.join(release, 'manifest.json'), 'utf8')),
+            ).not.toHaveProperty('minSdk');
 
             const routes = new Map<string, FakeRoute>([
                 [

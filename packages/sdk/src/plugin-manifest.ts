@@ -195,6 +195,21 @@ export const PluginVersionSchema = z
     .string()
     .regex(/^\d+\.\d+\.\d+$/, 'version is major.minor.patch');
 
+/** The first sdk whose core reads `minSdk`: an older core refuses a manifest carrying the key (its
+ * schema is strict), and a core with it already has every older feature, so a lower value can
+ * only lock out cores that would have loaded the plugin (SETTINGS-65). */
+export const MIN_SDK_FLOOR = '0.14.0';
+
+function atLeastFloor(version: string): boolean {
+    const have = version.split('.').map(Number);
+    const floor = MIN_SDK_FLOOR.split('.').map(Number);
+    for (let i = 0; i < 3; i++) {
+        const d = (have[i] ?? 0) - (floor[i] ?? 0);
+        if (d !== 0) return d > 0;
+    }
+    return true;
+}
+
 /** The release zip a published manifest names: its URL (absolute, or relative to the URL the
  * player gave for the manifest, as `gameslate-plugin build --release` writes it) and its sha256. */
 export const PluginBundleSchema = z.object({
@@ -217,7 +232,10 @@ export const PluginManifestSchema = z
         /** the oldest core sdk whose features the plugin uses, declared only when it uses one
          * added in that version (never stamped by the builder); an older core refuses the plugin
          * (SETTINGS-65, 66) */
-        minSdk: PluginVersionSchema.optional(),
+        minSdk: PluginVersionSchema.refine(
+            atLeastFloor,
+            `minSdk is for features added in ${MIN_SDK_FLOOR} or later: a lower one only locks out cores that would load the plugin`,
+        ).optional(),
         /** the live code (packs and memory sources), run in the core's sandbox */
         code: CodeFile,
         /** asset extractors, run in the core's sandbox by extraction jobs */
