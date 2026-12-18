@@ -96,6 +96,12 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
 
 ## Sharing the tree with agents
 
+- **At most three agents at once, and one full check at a time.** The dev machine has 11 GB.
+  Every brief says so, and says to wait while the load average is above 16 before a full check
+  (`yarn check`, `check-and-commit`, `release-plugins`, `ui:demo`). Why: on 2026-12-17 about
+  twelve agents ran at once, the load reached 35-47, memory ran out, and every
+  `check-and-commit` failed on sandbox time budgets until the agents stopped checking and handed
+  their work back to be landed one by one.
 - **The core is owned by this project's Claude session.** An agent from outside it (another tool,
   or an agent briefed for a plugin repo, as Gemini was on gameslate-ps1 until 2026-12-14) works in its own repo.
   A core change it needs arrives as a branch (`<topic>-core`), never a commit on `main`; the owner
