@@ -12,6 +12,15 @@ setlocal
 set "HERE=%~dp0"
 if "%~1"=="--hidden" goto hidden
 if not exist "%HERE%app\gameslate.mjs" goto noapp
+rem A GameSlate already on the port is opened in the browser, not started twice (TRAY-14):
+rem 0 opened it, 10 nothing is there, 11 another program holds the port, 12 no answer to tell by.
+set "GAMESLATE_APP_DIR=%HERE:~0,-1%"
+"%HERE%app\node\node.exe" "%HERE%app\gameslate.mjs" open
+set "OPEN=%ERRORLEVEL%"
+if "%OPEN%"=="0" exit /b 0
+if "%OPEN%"=="11" goto portheld
+if "%OPEN%"=="12" goto portheld
+if not "%OPEN%"=="10" goto nocheck
 start "" "%SystemRoot%\System32\conhost.exe" --headless "%SystemRoot%\System32\cmd.exe" /d /c ""%~f0" --hidden"
 if errorlevel 1 goto nohidden
 exit /b 0
@@ -19,6 +28,17 @@ exit /b 0
 :nohidden
 echo Windows wouldn't start GameSlate without a window (conhost.exe --headless). Tell us,
 echo with your Windows version (Settings, System, About).
+pause
+exit /b 1
+
+:portheld
+rem `open` said what it found on the port
+pause
+exit /b 1
+
+:nocheck
+echo GameSlate couldn't check whether it's already running, or open it (exit code %OPEN%): the
+echo lines above say why. Tell us, with them.
 pause
 exit /b 1
 

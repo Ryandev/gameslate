@@ -12,6 +12,7 @@ import type {
 import type { AccessPolicy } from './access.js';
 import { GameObjectiveRules, loadGameObjectives } from './game-objectives.js';
 import { handleHttp, handleUpgrade, listeningPort, type HttpContext } from './http-routes.js';
+import { hostIdentity } from './host-names.js';
 import { LaunchWrapperIpc, type WrapperMessage } from './ipc-server.js';
 import type { KnownWrapper } from './launch-descent.js';
 import { newLiveSession } from './live-session.js';
@@ -172,15 +173,7 @@ export class GameSlateDaemon {
 
     constructor(opts: DaemonOptions) {
         this.opts = opts;
-        const hostname = os
-            .hostname()
-            .replace(/[^a-zA-Z0-9-]/g, '-')
-            .toLowerCase();
-        this.policy = {
-            hostname,
-            mdnsFqdn: `gameslate-${hostname}.local`,
-            extraHosts: opts.extraHosts ?? [],
-        };
+        this.policy = { ...hostIdentity(os.hostname()), extraHosts: opts.extraHosts ?? [] };
         this.store = new PlayerStore(opts.configDir);
         this.ipc = new LaunchWrapperIpc(opts.ipcSocketPath, {
             onMessage: msg => this.handleIpcMessage(msg),

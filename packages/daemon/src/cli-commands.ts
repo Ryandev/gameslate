@@ -4,12 +4,13 @@ import type { ScreenUrls } from './mdns.js';
 /* What `gameslate <subcommand>` does, and what it prints, apart from the CLI's start-up (cli.ts
  * runs on import, so this is the part a test can reach). */
 
-const COMMANDS = ['daemon', 'status', 'run', 'extract-assets', 'drive'] as const;
+const COMMANDS = ['daemon', 'status', 'open', 'run', 'extract-assets', 'drive'] as const;
 export type Command = (typeof COMMANDS)[number];
 
 export const USAGE = `Usage: gameslate [command]
   daemon            serve the web app and stream game state (the default)
   status            print the links to open on a phone
+  open              open the GameSlate running on this computer in the browser
   run -- <game>     run a game under the launch wrapper
   extract-assets <game> [--input <file> ... | --input-dir <folder>] [--out-dir <folder>]
   drive <command>   drive an emulator for verification (gameslate drive --help)`;

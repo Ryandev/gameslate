@@ -13,14 +13,20 @@ import { RESTART_TO_UPDATE } from './updates/tester-updater.js';
  * its commands do, and the page a click opens.
  */
 
-/** Opens `page` in this computer's browser. explorer.exe answers 1 even when it opened the page:
- * only a failure to start it is said. */
+/** Opens `page` in this computer's browser, and hands `started` whether its program started.
+ * explorer.exe answers 1 even when it opened the page: only a failure to start it is said. */
 export function openPage(
     page: { program: string; url: string },
     log: (line: string) => void,
+    started: (ok: boolean) => void = () => {},
 ): void {
     log(`  Opening ${page.url} in this computer's browser`);
-    execFile(page.program, [page.url], () => {}).on('error', e => log(`[open] ${e.message}`));
+    execFile(page.program, [page.url], () => {})
+        .on('spawn', () => started(true))
+        .on('error', e => {
+            log(`[open] ${e.message}`);
+            started(false);
+        });
 }
 
 interface TrayHooks {

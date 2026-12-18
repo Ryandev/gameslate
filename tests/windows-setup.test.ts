@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { OPEN_EXIT } from '../packages/daemon/src/running-copy.js';
 import { RESTART_TO_UPDATE } from '../packages/daemon/src/updates/tester-updater.js';
 import { crlf } from '../tools/package-windows-tester.mjs';
 
@@ -240,6 +241,41 @@ describe('the launcher and the README', () => {
         expect(lines.filter(l => /^start /i.test(l))).toHaveLength(1);
     });
 
+    it('TRAY-14: before it starts GameSlate, GameSlate.cmd opens one already running, and stops in its window when another program holds the port', () => {
+        const lines = LAUNCHER.split(/\r?\n/);
+        const start = lines.findIndex(l => /^start /i.test(l));
+        const open = lines.indexOf('"%HERE%app\\node\\node.exe" "%HERE%app\\gameslate.mjs" open');
+        expect(open).toBeGreaterThan(
+            lines.indexOf('if not exist "%HERE%app\\gameslate.mjs" goto noapp'),
+        );
+        /* the log `open` writes is in the folder it's told */
+        expect(lines.indexOf('set "GAMESLATE_APP_DIR=%HERE:~0,-1%"')).toBeLessThan(open);
+        expect(lines.slice(open + 1, open + 7)).toEqual([
+            'set "OPEN=%ERRORLEVEL%"',
+            `if "%OPEN%"=="${OPEN_EXIT.opened}" exit /b 0`,
+            `if "%OPEN%"=="${OPEN_EXIT.other}" goto portheld`,
+            `if "%OPEN%"=="${OPEN_EXIT.unanswered}" goto portheld`,
+            `if not "%OPEN%"=="${OPEN_EXIT.nothing}" goto nocheck`,
+            lines[start],
+        ]);
+        /* an opened GameSlate's exit is no restart */
+        expect(OPEN_EXIT.opened).not.toBe(RESTART_TO_UPDATE);
+        /* `open` said what holds the port; the window waits for a key */
+        const held = lines.indexOf(':portheld');
+        expect(lines.slice(held + 1, held + 4)).toEqual([
+            'rem `open` said what it found on the port',
+            'pause',
+            'exit /b 1',
+        ]);
+        const failed = lines.indexOf(':nocheck');
+        expect(lines.slice(failed + 1, failed + 5).join('\n')).toMatch(
+            /^echo GameSlate couldn't check whether it's already running, or open it \(exit code %OPEN%\)[\s\S]*\npause\nexit \/b 1$/,
+        );
+        expect(README).toMatch(
+            /Double-clicking GameSlate\.cmd again while GameSlate runs opens it in your browser/,
+        );
+    });
+
     it('TRAY-11: the hidden copy writes everything to GameSlate.log, keeping the start before, and never waits on a key', () => {
         const lines = LAUNCHER.split(/\r?\n/);
         const hidden = lines.indexOf(':hidden');
@@ -258,11 +294,11 @@ describe('the launcher and the README', () => {
         expect(pauses.every(i => i < hidden)).toBe(true);
     });
 
-    it("TRAY-12: CI starts the zip's GameSlate.cmd on Windows, reads the tray's menu back, chooses Restart in it, posts Restart and Quit to its window, and exits a Node with the tray up", () => {
+    it("TRAY-12, TRAY-14: CI starts the zip's GameSlate.cmd on Windows, reads the tray's menu back, chooses Restart in it, posts Restart and Quit to its window, double-clicks it again while it runs and on a held port, and exits a Node with the tray up", () => {
         const ci = fs.readFileSync(path.join(DIR, '../../.github/workflows/ci.yml'), 'utf8');
         const job = ci.slice(ci.indexOf('\n  windows:\n'), ci.indexOf('\n  windows-launcher:\n'));
         expect(job).toMatch(
-            /node tools\/windows-tray-check\.mjs --koffi "\$\(cygpath -w "\$dir\/app\/koffi\.node"\)" \\\n\s+--port auto --start "\$\(cygpath -w "\$dir"\)" --home "\$\(cygpath -w "\$home"\)" \\\n\s+--status 'Waiting for a game' menu menu-at-icon menu-restart restart quit exit\n/,
+            /node tools\/windows-tray-check\.mjs --koffi "\$\(cygpath -w "\$dir\/app\/koffi\.node"\)" \\\n\s+--port auto --start "\$\(cygpath -w "\$dir"\)" --home "\$\(cygpath -w "\$home"\)" \\\n\s+--status 'Waiting for a game' menu menu-at-icon menu-restart restart second quit held exit\n/,
         );
         expect(job.indexOf('windows-tray-check')).toBeGreaterThan(
             job.indexOf('yarn package:windows'),

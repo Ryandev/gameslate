@@ -6,7 +6,7 @@
  * did: Restart leaves one GameSlate listening on the port, a new process; Quit leaves none, and no
  * window. Run by CI's Windows job on the unpacked zip, and by hand on a laptop:
  *   node tools/windows-tray-check.mjs --koffi <koffi.node> --port <n|auto> [--start <unpacked folder>
- *     --home <folder>] [--status "<status line>"] menu restart quit
+ *     --home <folder>] [--status "<status line>"] menu restart second quit held
  * With --start it runs the folder's GameSlate.cmd (as a double-click does) with that home folder
  * and GAMESLATE_OPEN_PAGE=0, so no browser opens. Never touches another GameSlate: only the
  * window for its port, and only the processes it started stop.
@@ -65,13 +65,14 @@ async function freePort() {
     return String(port);
 }
 
-function startGameSlate(dir, port, home) {
-    const child = spawn(
+function runLauncher(dir, port, home) {
+    return spawn(
         path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'cmd.exe'),
         ['/d', '/s', '/c', `""${path.join(dir, 'GameSlate.cmd')}""`],
         {
             windowsVerbatimArguments: true,
-            stdio: 'ignore',
+            /* stdin from nowhere: a `pause` in the launcher returns at once */
+            stdio: ['ignore', 'pipe', 'pipe'],
             env: {
                 ...process.env,
                 GAMESLATE_PORT: String(port),
@@ -81,12 +82,93 @@ function startGameSlate(dir, port, home) {
             },
         },
     );
+}
+
+/* GameSlate.cmd run to its end, as a double-click does: its exit code and what its window said */
+function launcherRun(dir, port, home) {
+    const child = runLauncher(dir, port, home);
+    let said = '';
+    child.stdout.on('data', d => (said += d));
+    child.stderr.on('data', d => (said += d));
+    /* on exit, not close: the hidden copy `start` makes inherits the pipes and outlives it */
+    const ended = Promise.all(
+        [child.stdout, child.stderr].map(s => new Promise(r => s.once('end', r))),
+    );
     return new Promise((resolve, reject) => {
         child.once('error', reject);
-        child.once('exit', code =>
-            code === 0 ? resolve() : reject(new Error(`GameSlate.cmd exited ${code}`)),
-        );
+        child.once('exit', async code => {
+            await Promise.race([ended, new Promise(r => setTimeout(r, 2000))]);
+            child.stdout.destroy();
+            child.stderr.destroy();
+            resolve({ code, said });
+        });
     });
+}
+
+async function startGameSlate(dir, port, home) {
+    const { code, said } = await launcherRun(dir, port, home);
+    if (code !== 0) throw new Error(`GameSlate.cmd exited ${code}: ${said}`);
+}
+
+const startsIn = log => fs.readFileSync(log, 'utf8').split('GameSlate is starting (').length - 1;
+
+/* GameSlate.cmd double-clicked again while GameSlate runs: it names the running one (CI sets
+ * GAMESLATE_OPEN_PAGE=0, so no browser) and starts nothing: the same process alone listens, the
+ * same tray window, and no new start in GameSlate.log */
+async function checkSecond({ u, title, port }, o, hwnd) {
+    const { pid } = u.pidOf(hwnd);
+    const dir = path.resolve(o.start);
+    const log = path.join(dir, 'GameSlate.log');
+    const starts = startsIn(log);
+    const { code, said } = await launcherRun(dir, port, path.resolve(o.home));
+    if (code !== 0 || !said.includes(`GameSlate is already running on port ${port}`)) {
+        throw new Error(`TRAY-14: a second GameSlate.cmd exited ${code}, saying: ${said}`);
+    }
+    /* a hidden copy started by mistake would show within this */
+    await new Promise(r => setTimeout(r, 5000));
+    const listening = listenersOn(port);
+    const window = u.findWindow(TRAY_CLASS, title);
+    if (JSON.stringify(listening) !== JSON.stringify([pid]) || u.pidOf(window).pid !== pid) {
+        throw new Error(
+            `TRAY-14: after a second GameSlate.cmd, ${port} is listened on by ${listening}, the tray is ${u.pidOf(window).pid}, not only ${pid}`,
+        );
+    }
+    if (startsIn(log) !== starts)
+        throw new Error('TRAY-14: a second GameSlate.cmd started GameSlate again (GameSlate.log)');
+    console.log(
+        `ok   TRAY-14: a second GameSlate.cmd named the running GameSlate and started nothing: ${pid} alone listens on ${port}, one tray window`,
+    );
+    return hwnd;
+}
+
+/* GameSlate.cmd on a port another program holds: its window says so and it stops, starting
+ * nothing, and GameSlate.log says it too */
+async function checkHeld(o, u) {
+    const dir = path.resolve(o.start ?? o.dir);
+    const held = net.createServer(socket => socket.end('not GameSlate\r\n'));
+    await new Promise(r => held.listen(0, '127.0.0.1', r));
+    const { port } = held.address();
+    try {
+        const { code, said } = await launcherRun(dir, port, path.resolve(o.home));
+        const want = `another program holds its port, ${port}`;
+        /* `pause`'s own prompt is in Windows' language: the exit code and the message tell the branch */
+        if (code !== 1 || !said.includes(want)) {
+            throw new Error(
+                `TRAY-14: GameSlate.cmd on a held port exited ${code}, saying: ${said}`,
+            );
+        }
+        if (!fs.readFileSync(path.join(dir, 'GameSlate.log'), 'utf8').includes(want)) {
+            throw new Error("TRAY-14: GameSlate.log doesn't say the port is held");
+        }
+        if (u.findWindow(TRAY_CLASS, `GameSlate on port ${port}`) !== 0n) {
+            throw new Error('TRAY-14: GameSlate started its tray on a held port');
+        }
+        console.log(
+            `ok   TRAY-14: GameSlate.cmd on a held port (${port}) said so, in its window and the log, and started nothing`,
+        );
+    } finally {
+        await new Promise(r => held.close(r));
+    }
 }
 
 /* the menu as a right-click opens it, read back, then closed unchosen; opened again while its
@@ -306,6 +388,11 @@ async function runStep(on, o, step, hwnd) {
             return checkRestart(on, hwnd, 'menu');
         case 'quit':
             await checkQuit(on, hwnd);
+            return hwnd;
+        case 'second':
+            return checkSecond(on, o, hwnd);
+        case 'held':
+            await checkHeld(o, on.u);
             return hwnd;
         case 'exit':
             checkExit(path.resolve(o.start ?? o.dir), path.resolve(o.koffi));

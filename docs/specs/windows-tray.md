@@ -15,6 +15,9 @@ the browser page stays the only real UI. The tray is a way in, and a way to rest
 - **No "Start with Windows" item.**
 - **On the first run**, GameSlate opens the laptop's own browser by itself. Under #17's pairing
   (not built yet), that browser becomes the primary device.
+- **Double-clicking `GameSlate.cmd` while GameSlate runs opens GameSlate in the browser**
+  (2026-12-18): before, the second copy found the port taken and said so only in the log, so the
+  tester saw nothing happen.
 - **"Reset pairing…"** comes later, with #17, and isn't built now (#17's 2026-12-12 design already
   says Windows gets a tray app for its reset).
 - **Built with koffi** (already GameSlate's, `docs/specs/windows-memory.md`): user32 and shell32
@@ -32,7 +35,26 @@ the browser page stays the only real UI. The tray is a way in, and a way to rest
   over Node starting the daemon detached: a detached Node has no console, so the `cmd.exe` that
   must stay to swap updates (a running build's folder can't be moved) would give the daemon a
   new, visible one. What the player sees: the double-click's console flashes open and shut (the
-  time `cmd.exe` takes to run one `start`), then the icon appears when GameSlate is up.
+  time Node takes to ask the port, below, and `cmd.exe` to run one `start`), then the icon
+  appears when GameSlate is up.
+- **A second double-click** (TRAY-14): before it starts the hidden copy, the visible one runs
+  `gameslate open`, which asks GameSlate's port on 127.0.0.1 for `/api/hostnames`. Only a
+  GameSlate answers that with this computer's own names (the route the web app already uses to
+  find GameSlate by name), so no new route. A GameSlate there is opened in the browser as the
+  tray's Open does, and the copy exits 0 (never 75, which `GameSlate.cmd` takes as "start
+  again"), starting nothing: no second daemon, no second icon. A refused connection starts
+  GameSlate as before. An answer that proves it isn't GameSlate (another web server, a program
+  that doesn't speak HTTP) is said in the window, which waits for a key as the launcher's other
+  failed starts do, and in `GameSlate.log`; so is no answer in 10 s (or a dropped connection),
+  said as that and not as another program, since a busy or restarting GameSlate gives it too. A
+  browser that won't start stops the window as well. Asked in the visible copy, not the hidden one: the hidden copy moves
+  `GameSlate.log` aside first, and the running GameSlate still writes it. A log Windows won't
+  let it write (a GameSlate from the same folder, on another port, holds it open: measured on the
+  laptop) is said in the window under the message. GameSlate listens only
+  once its plugins are loaded, so a double-click while it is still starting (before its icon
+  appears) finds the port free and starts a second copy, whose daemon fails to listen, as before,
+  in the log: still one GameSlate, but no browser opens. Linux is unchanged: the gaming PC's daemon runs under systemd, which never
+  starts two, and nothing there runs `gameslate open`.
 - **The message loop** runs on a worker thread of its own (`tray-worker.ts`), which owns the
   hidden window and blocks in `GetMessageW`: the daemon's event loop never waits on it, nor on a
   menu held open (`TrackPopupMenu` runs a loop of its own, so a timer pump on the daemon's thread
@@ -99,6 +121,17 @@ the browser page stays the only real UI. The tray is a way in, and a way to rest
   (`tools/windows-tray-check.mjs`). The binding itself makes a window, takes a posted command and
   ends its loop (`tray-user32.test.ts`, with CI's koffi.node and the zip's).
 
+- **TRAY-14** Double-clicking `GameSlate.cmd` while a GameSlate answers on its port opens that
+  GameSlate's page in the default browser (TRAY-02's address) and starts nothing more: one
+  daemon, one icon, and an exit no launcher takes as a crash or a restart. When another program
+  holds the port, the double-click's window says so (the port, what answered) and waits for a
+  key, and `GameSlate.log` says the same; nothing starts. A GameSlate is told from another program
+  by its own answer to `/api/hostnames` (this computer's names), never by the port alone; no
+  answer in time is said as no answer ("if GameSlate's icon is in the tray, it may be busy"),
+  never as another program. A browser that won't start keeps the window open, saying so. CI's
+  Windows job double-clicks the zip's `GameSlate.cmd` again while it runs and once on a port a
+  throwaway listener holds (`tools/windows-tray-check.mjs`, steps `second` and `held`).
+
 _TRAY-13 (not built: comes with #17's pairing) The menu offers "Reset pairing…", which returns the
 PC to unclaimed when the primary device is lost._
 
@@ -109,7 +142,8 @@ Nothing new leaves the laptop. What crosses a boundary:
 | What | Controlled by | Goes to, through |
 |---|---|---|
 | The status line's game name | the plugin's manifest (its game's title) | the tray's menu on this laptop's screen, as text (`AppendMenuW`), never run or opened |
-| The page Open and the first run open | the core (the daemon's own LAN address, as WINDOWS-13) | the laptop's browser, through `explorer.exe`; never a URL from a plugin or the network |
+| The page Open, the first run and a second double-click open | the core (the daemon's own LAN address, as WINDOWS-13) | the laptop's browser, through `explorer.exe`; never a URL from a plugin or the network |
+| A second double-click's question, and what answered it (TRAY-14) | the core asks: a GET of `/api/hostnames` on 127.0.0.1, carrying nothing; any program on the port answers | the answer only decides "GameSlate or not": the page opened is the core's own address, never one from the answer. A program that isn't GameSlate has its HTTP status, or the names it sent (at most 16 KiB read), written as text in the window and `GameSlate.log` |
 | Messages to the tray's window | any program running as the player (Windows lets one post to another's window) | Open, Restart or Quit: what the player could do by hand; the window takes no data, only the three menu ids |
 | `GameSlate.log` | the daemon's output: plugin text (hostile: a plugin may write what it read into an error), folder paths with the user name | GameSlate's own folder (never readable by plugins: WINDOWS-07), and whoever the tester sends it to, by hand; the README says it holds plugins' messages and paths, and that sending only the lines about the problem is fine |
 
@@ -121,7 +155,6 @@ Nothing new leaves the laptop. What crosses a boundary:
 
 ## Not in this slice
 
-"Reset pairing…" (TRAY-13, #17); start at login (decided against: no "Start with Windows" item);
-a second double-click while GameSlate runs finds the port taken and stops, saying so in the log
-only (it could open the page instead); a notification when the icon is first hidden under the ^
+"Reset pairing…" (TRAY-13, #17); start at login (decided against: no "Start with Windows" item); a
+notification when the icon is first hidden under the ^
 arrow.

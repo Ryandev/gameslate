@@ -50,6 +50,7 @@ import { startTesterUpdates } from './updates/tester-updater.js';
 import type { Tray } from './tray.js';
 import { isTrayWorker, runTrayWorker } from './tray-worker.js';
 import { openPage, startWindowsTray } from './windows-tray.js';
+import { openRunningCopy } from './running-copy.js';
 import { schedulePluginUpdates } from './install/update-timers.js';
 
 declare const __GAMESLATE_VERSION__: string | undefined;
@@ -292,6 +293,8 @@ async function runWrapped(
     });
 }
 
+const sayLine = (line: string) => console.log(line);
+
 /* the start lines in the console, and the page opened when the launcher asks (WINDOWS-13) */
 function announceStart(
     port: number,
@@ -341,6 +344,7 @@ async function main() {
         process.exit(sub.exit);
     }
     if (sub === 'drive') process.exit(await runDrive(args.slice(1)));
+    if (sub === 'open') process.exit(await openRunningCopy(paths.port, TESTER.appDir, sayLine));
     /* where a plugin's failures go: the daemon's problem log, or a wrapper's link to it; the
      * other commands keep none (docs/specs/reports.md) */
     const problems = problemsFor(sub, paths, CORE_VERSION);

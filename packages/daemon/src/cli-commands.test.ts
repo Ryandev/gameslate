@@ -7,6 +7,7 @@ describe('gameslate <command>', () => {
         [[], 'daemon'],
         [['daemon'], 'daemon'],
         [['status'], 'status'],
+        [['open'], 'open'],
         [['run', '--', 'retroarch'], 'run'],
         [['extract-assets', 'doom'], 'extract-assets'],
         [['drive', 'peek'], 'drive'],
