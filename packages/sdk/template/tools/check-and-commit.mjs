@@ -52,22 +52,20 @@ export function parseArgs(argv) {
 }
 
 /**
- * Runs the check, then commits `paths`; `run` returns a command's exit status, `readTree` the
- * tree the commit will have (undefined when it can't tell: then the hook runs in full), `onDisk`
- * whether a path is in the working tree.
+ * Runs the check, then commits `paths`; `run` returns a command's exit status, `git.readTree` the
+ * tree the commit will have on `base` (a commit; HEAD as it is now when omitted), undefined when
+ * it can't tell: then the hook runs in full. `git.readHead` is HEAD's commit (undefined before
+ * the first), `onDisk` whether a path is in the working tree.
  */
-export function checkAndCommit({ message, paths }, run, readTree, onDisk) {
-    const tree = readTree(paths);
+export function checkAndCommit({ message, paths }, run, { readTree, readHead }, onDisk) {
+    const head = readHead();
+    /* on the commit read, so a commit landing between the two reads can't skew the comparison */
+    const tree = readTree(paths, head);
     const check = run('yarn', ['run', 'check'], { [COMMIT_PATHS_ENV]: paths.join('\n') });
     if (check !== 0)
         return { committed: false, reason: `yarn run check exited ${check}: nothing committed` };
-    /* a file edited while the check ran would go in unchecked: the core's hook doesn't run the
-     * check again (2026-12-15, 9165325 took an edit made during its check) */
     if (tree !== undefined && readTree(paths) !== tree)
-        return {
-            committed: false,
-            reason: 'the named files changed during the check: nothing committed',
-        };
+        return { committed: false, reason: whatChanged(paths, tree, head, { readTree, readHead }) };
     /*
      * New files need adding; a deleted one can't be (git add fails on a removal already staged,
      * 2026-12-07), and `git commit -- <path>` records its removal from HEAD anyway
@@ -80,6 +78,32 @@ export function checkAndCommit({ message, paths }, run, readTree, onDisk) {
     const commit = run('git', ['commit', '-m', message, '--', ...paths], env);
     if (commit !== 0) return { committed: false, reason: `git commit exited ${commit}` };
     return { committed: true };
+}
+
+/* with no HEAD to compare (none yet, or git failed), the two causes can't be told apart */
+export const UNTOLD_CHANGE =
+    "the tree to commit changed during the check, and with no HEAD read on both sides it can't " +
+    'tell whether the named files or HEAD moved: nothing committed';
+
+/*
+ * Why the tree to commit isn't the one checked. A file edited while the check ran would go in
+ * unchecked: the core's hook doesn't run the check again (2026-12-15, 9165325 took an edit made
+ * during its check). When only HEAD moved (another agent committed during the check), the named
+ * files are as checked, but committing them on the new HEAD makes a tree no check saw: commits
+ * that leave the named paths alone can still break them (a renamed export they import). So it
+ * refuses that too, and says so plainly rather than blaming the files (2026-12-17).
+ */
+function whatChanged(paths, tree, head, { readTree, readHead }) {
+    const now = readHead();
+    if (head === undefined || now === undefined) return UNTOLD_CHANGE;
+    if (now !== head && readTree(paths, head) === tree)
+        return (
+            `HEAD moved during the check (${head.slice(0, 8)} to ${now.slice(0, 8)}), ` +
+            'by commits made elsewhere; the named files are unchanged, but the commit would ' +
+            'join them to a tree the check never saw: nothing committed. Run it again to check ' +
+            'them on the new HEAD.'
+        );
+    return 'the named files changed during the check: nothing committed';
 }
 
 /** A child's exit status; one ended by a signal (status null) or never started is a failure. */
@@ -105,22 +129,32 @@ export function inheritedRunner(spawn) {
     };
 }
 
+/** HEAD's commit id; undefined before the first commit or when git fails. */
+export function readHead(spawn) {
+    const head = spawn('git', ['rev-parse', '--verify', '-q', 'HEAD'], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        encoding: 'utf8',
+    });
+    return exitStatus(head) === 0 ? String(head.stdout).trim() : undefined;
+}
+
 /**
- * The tree `git commit -- <paths>` would make now: HEAD (none before the first commit) plus the
- * paths as they are on disk, built in a throwaway index so the real one is untouched. Undefined
- * when any step fails.
+ * The tree `git commit -- <paths>` would make on `base` (HEAD as it is now when omitted; none
+ * before the first commit): the base plus the paths as they are on disk, built in a throwaway
+ * index so the real one is untouched. Undefined when any step fails.
  */
-export function readCommitTree(paths, spawn) {
+export function readCommitTree(paths, spawn, base) {
     const dir = mkdtempSync(join(tmpdir(), 'check-and-commit-'));
     const env = { ...process.env, GIT_INDEX_FILE: join(dir, 'index') };
     const git = args =>
         spawn('git', args, { stdio: ['ignore', 'pipe', 'pipe'], encoding: 'utf8', env });
     try {
         /* a repository's first commit has no HEAD: it starts from the empty tree */
-        const hasHead = exitStatus(git(['rev-parse', '--verify', '-q', 'HEAD'])) === 0;
-        const base = hasHead ? ['HEAD'] : ['--empty'];
+        const hasHead =
+            base !== undefined || exitStatus(git(['rev-parse', '--verify', '-q', 'HEAD'])) === 0;
+        const from = hasHead ? [base ?? 'HEAD'] : ['--empty'];
         for (const args of [
-            ['read-tree', ...base],
+            ['read-tree', ...from],
             ['add', '--', ...paths],
         ])
             if (exitStatus(git(args)) !== 0) return undefined;
@@ -164,8 +198,9 @@ function main(argv) {
         console.error(parsed);
         process.exit(2);
     }
-    const readTree = paths => readCommitTree(paths, spawnSync);
-    const result = checkAndCommit(parsed, inheritedRunner(spawnSync), readTree, existsSync);
+    const readTree = (paths, base) => readCommitTree(paths, spawnSync, base);
+    const git = { readTree, readHead: () => readHead(spawnSync) };
+    const result = checkAndCommit(parsed, inheritedRunner(spawnSync), git, existsSync);
     if (!result.committed) {
         console.error(result.reason);
         process.exit(1);

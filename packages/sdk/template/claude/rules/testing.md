@@ -75,6 +75,9 @@ gameslate-shipofharkinian's `187a239` carried a lint error the next check caught
 pick this up from the template by hand, like the tool itself.
 It refuses to commit when the named files changed while the check ran: the core's hook doesn't
 check again, so on 2026-12-15 an edit made during a check went into `9165325` unchecked.
+It refuses too when only HEAD moved (another agent committed during the check), and says so: the
+named files are as checked, but on the new HEAD they make a tree no check saw. Run it again. Why
+(2026-12-17): it used to blame "the named files" for that, which sent agents looking for edits.
 
 ## Never weaken tests
 
