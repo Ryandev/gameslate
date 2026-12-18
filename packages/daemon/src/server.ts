@@ -9,15 +9,15 @@ import type {
     ServerWsMessage,
     SessionEvent,
 } from '@gameslate/sdk';
-import type { AccessPolicy } from './access.js';
+import { accessPolicy, type AccessPolicy } from './access.js';
 import { GameObjectiveRules, loadGameObjectives } from './game-objectives.js';
 import { serveOn, type HttpContext } from './http-routes.js';
-import { hostIdentity } from './host-names.js';
 import { LaunchWrapperIpc, type WrapperMessage } from './ipc-server.js';
 import type { KnownWrapper } from './launch-descent.js';
 import { newLiveSession } from './live-session.js';
 import { getPrimaryLanIp, screenUrls, type ScreenUrls } from './mdns.js';
-import { daemonNetwork, phoneLink, type NetworkAccess } from './network-access.js';
+import { daemonNetwork, type NetworkAccess } from './network-access.js';
+import type { PcNames } from './tls/https-service.js';
 import { NO_MISSION_LABELS } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
 import type { PluginControl } from './plugin-control.js';
@@ -59,6 +59,8 @@ export interface DaemonOptions {
     network: { saved: boolean; fixed: boolean };
     /** the mDNS responder (a test's stand-in records its starts and stops) */
     startMdns?: (fqdn: string, getIp: () => string | null) => () => void;
+    /** the PC's https name and address (a test's stand-in for `daemonHttps`'s) */
+    pcNames?: () => Promise<PcNames>;
 }
 
 /*
@@ -189,7 +191,7 @@ export class GameSlateDaemon {
 
     constructor(opts: DaemonOptions) {
         this.opts = opts;
-        this.policy = { ...hostIdentity(os.hostname()), extraHosts: opts.extraHosts ?? [] };
+        this.policy = accessPolicy(os.hostname(), opts.extraHosts, () => this.network.httpsName);
         this.store = new PlayerStore(opts.configDir);
         this.ipc = new LaunchWrapperIpc(opts.ipcSocketPath, {
             onMessage: msg => this.handleIpcMessage(msg),
@@ -212,7 +214,6 @@ export class GameSlateDaemon {
         this.network = daemonNetwork(opts, {
             serve: server => serveOn(server, { ...serving, context: () => this.httpContext() }),
             mdnsFqdn: this.policy.mdnsFqdn,
-            link: () => phoneLink(this.getScreenUrls()),
         });
     }
 
@@ -283,6 +284,7 @@ export class GameSlateDaemon {
             seq: this.live.seq,
             disc: this.discStatus,
             network: this.network,
+            https: this.network.httpsFacts(this.policy.hostname),
         };
     }
 

@@ -1,17 +1,22 @@
 import type http from 'node:http';
+import tls from 'node:tls';
 import { allowedHosts, hostOf, interfaceAddresses, isAllowedHost } from './host-allowlist.js';
+import { hostIdentity } from './host-names.js';
 import { isLoopbackAddress } from './listeners.js';
 
 /**
- * Who the daemon answers to: fixed for the daemon's life. There is no pairing token: GameSlate is
- * served over plain http, where a token crosses the Wi-Fi in the clear, so any screen on the home
- * network may view and change (decided 2026-12-12, docs/architecture.md "Security").
+ * Who the daemon answers to. There is no pairing yet: any screen on the home network may view
+ * and change, over https on the network and plain http on loopback (docs/specs/pairing.md, #17;
+ * the http-only decision of 2026-12-12 in docs/architecture.md is replaced on the network).
  */
 export interface AccessPolicy {
     hostname: string;
     mdnsFqdn: string;
     /** Host names to answer to besides this machine's own (`GAMESLATE_ALLOWED_HOSTS`). */
     extraHosts: readonly string[];
+    /** The https name avahi publishes, when it isn't `<hostname>.local` (`chimeraos-2.local`
+     * after another PC took the name: tls/https-name.ts), or null before https starts. */
+    httpsName?: () => string | null;
 }
 
 /** Printed under the links (`gameslate status`, the daemon's start): what plain http means. */
@@ -23,10 +28,25 @@ export const UNSECURED_NOTICE =
 /** The refusal for a change sent from another site's page (`fromOwnPage`). */
 export const CROSS_ORIGIN = "refused: changes are taken only from GameSlate's own page";
 
+/** The daemon's policy: this machine's names from its host name, the player's extra hosts, and
+ * the https name as it is now. */
+export function accessPolicy(
+    systemHostname: string,
+    extraHosts: readonly string[] | undefined,
+    httpsName: () => string | null,
+): AccessPolicy {
+    return { ...hostIdentity(systemHostname), extraHosts: extraHosts ?? [], httpsName };
+}
+
+const publishedName = (policy: AccessPolicy): string[] => {
+    const name = policy.httpsName?.() ?? null;
+    return name === null ? [] : [name];
+};
+
 /** Whether the request names this machine (see host-allowlist.ts). */
 export function allowsHost(policy: AccessPolicy, req: http.IncomingMessage): boolean {
     const hosts = allowedHosts(
-        [policy.hostname, `${policy.hostname}.local`, policy.mdnsFqdn],
+        [policy.hostname, `${policy.hostname}.local`, policy.mdnsFqdn, ...publishedName(policy)],
         interfaceAddresses(),
         policy.extraHosts,
     );
@@ -40,15 +60,20 @@ export function allowsHost(policy: AccessPolicy, req: http.IncomingMessage): boo
  * POST or WebSocket, so a site posting to the PC (or upgrading to /ws) is refused here; a site
  * that rebinds its own name to the PC's address is refused by `allowsHost`.
  */
-export function fromOwnPage(req: http.IncomingMessage): boolean {
+export function fromOwnPage(req: Pick<http.IncomingMessage, 'headers' | 'socket'>): boolean {
     const origin = req.headers.origin;
     const hostHeader = req.headers.host;
     if (!origin || !hostHeader) return true;
+    let page: URL;
     try {
-        return new URL(origin).host === hostHeader;
+        page = new URL(origin);
     } catch {
         return false;
     }
+    /* Over TLS, only the https page itself (PAIRING-25): the http landing page on the same host
+     * and port is another origin, and the browser sends it the same cookies. */
+    if (req.socket instanceof tls.TLSSocket && page.protocol !== 'https:') return false;
+    return page.host === hostHeader;
 }
 
 /* Headers a proxy adds to what it forwards. A proxy on the PC itself (`tailscale serve`)

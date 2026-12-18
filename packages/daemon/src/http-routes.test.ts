@@ -132,6 +132,7 @@ beforeAll(async () => {
         seq: 7,
         disc: () => null,
         network: { routes: () => [] },
+        https: { httpsName: null, authority: null, hostname: 'pc' },
     };
     server = http.createServer((req, res) => handleHttp(ctx, req, res));
     await new Promise<void>(r => server?.listen(0, '127.0.0.1', r));
@@ -329,8 +330,15 @@ describe('/api/packs', () => {
 
 /* Called directly, not through a server: a throw out of the handler fails the test here, where on
  * the daemon it would be an uncaught exception that takes the process down. */
+/** A socket that says it is this computer's loopback, as the PC's own page's is. */
+function loopbackSocket(): net.Socket {
+    const socket = new net.Socket();
+    Object.defineProperty(socket, 'remoteAddress', { value: '127.0.0.1' });
+    return socket;
+}
+
 function answerDirectly(target: string): { status: number; type: unknown; body: string } {
-    const req = new http.IncomingMessage(new net.Socket());
+    const req = new http.IncomingMessage(loopbackSocket());
     req.method = 'GET';
     req.url = target;
     req.headers = { host: '127.0.0.1:4310' };

@@ -1,5 +1,5 @@
 import http from 'node:http';
-import type net from 'node:net';
+import net from 'node:net';
 
 /*
  * The addresses GameSlate listens on (docs/specs/network-access.md). Off, only the loopback
@@ -7,7 +7,16 @@ import type net from 'node:net';
  * On, every IPv4 address, as before the switch, and IPv6 loopback. One http.Server per address,
  * each fully set up (timeouts, upgrades), so switching closes one and opens another while the
  * readers and every loopback connection carry on.
+ *
+ * https shares the port (PAIRING-01): each connection's first byte tells a TLS handshake (0x16)
+ * from http, and the connection goes to the https server or the address's http server.
  */
+
+/** A TLS record's first byte when it carries a handshake: every TLS connection starts so. */
+export const TLS_HANDSHAKE_BYTE = 0x16;
+/** A connection that sends nothing in this long is closed: until its first byte it belongs to
+ * no server, so no server's timeouts hold it. */
+const FIRST_BYTE_TIMEOUT_MS = 30_000;
 
 const LOOPBACK_V4 = '127.0.0.1';
 const LOOPBACK_V6 = '::1';
@@ -37,8 +46,41 @@ export function isNoIpv6(address: string, e: unknown): boolean {
     return address === LOOPBACK_V6 && typeof code === 'string' && NO_IPV6.has(code);
 }
 
+/** Hands a new connection to the server its first byte calls for: the https server for a TLS
+ * handshake, else `plain`. A TLS connection with no https server (the switch off) is closed. */
+export function routeByFirstByte(
+    socket: net.Socket,
+    plain: net.Server,
+    secure: () => net.Server | null,
+    firstByteTimeoutMs = FIRST_BYTE_TIMEOUT_MS,
+): void {
+    /* a reset before the first byte would otherwise be an uncaught error */
+    socket.on('error', () => socket.destroy());
+    socket.setTimeout(firstByteTimeoutMs, () => socket.destroy());
+    socket.once('data', (chunk: Buffer) => {
+        socket.setTimeout(0);
+        socket.pause();
+        socket.unshift(chunk);
+        if (chunk[0] !== TLS_HANDSHAKE_BYTE) {
+            plain.emit('connection', socket);
+            socket.resume();
+            return;
+        }
+        const tlsServer = secure();
+        if (tlsServer === null) return void socket.destroy();
+        /* left paused: the TLS socket reads what is buffered itself, on the next tick, and a
+         * resume here would let the handshake's first bytes flow past it */
+        tlsServer.emit('connection', socket);
+    });
+}
+
+interface Listening {
+    front: net.Server;
+    http: http.Server;
+}
+
 export class Listeners {
-    private readonly servers = new Map<string, http.Server>();
+    private readonly servers = new Map<string, Listening>();
     private readonly sockets = new Set<net.Socket>();
     private boundPort: number | null = null;
 
@@ -46,11 +88,13 @@ export class Listeners {
      * @param setup gives each new server its request and upgrade handlers
      * @param port the configured port; 0 asks the system for one (tests), then every address
      *   takes the port the first was given
+     * @param secure the https server TLS connections go to, or null while there is none
      */
     constructor(
         private readonly setup: (server: http.Server) => void,
         private readonly port: number,
         private readonly log: (line: string) => void,
+        private readonly secure: () => net.Server | null = () => null,
     ) {}
 
     /** The port listened on. Throws before the first listen. */
@@ -67,7 +111,8 @@ export class Listeners {
     async listenOn(addresses: readonly string[]): Promise<void> {
         for (const [address, server] of this.servers) {
             if (addresses.includes(address)) continue;
-            server.close();
+            server.front.close();
+            server.http.close();
             this.servers.delete(address);
         }
         for (const address of addresses) {
@@ -88,8 +133,9 @@ export class Listeners {
         const closing = [...this.servers.values()].map(
             server =>
                 new Promise<void>(resolve => {
-                    server.closeAllConnections();
-                    server.close(() => resolve());
+                    server.http.closeAllConnections();
+                    server.http.close();
+                    server.front.close(() => resolve());
                 }),
         );
         this.servers.clear();
@@ -98,11 +144,12 @@ export class Listeners {
     }
 
     private async open(address: string): Promise<void> {
-        const server = http.createServer();
-        this.setup(server);
-        server.on('connection', socket => {
+        const plain = http.createServer();
+        this.setup(plain);
+        const server = net.createServer(socket => {
             this.sockets.add(socket);
             socket.on('close', () => this.sockets.delete(socket));
+            routeByFirstByte(socket, plain, this.secure);
         });
         const port = this.boundPort ?? this.port;
         try {
@@ -124,6 +171,9 @@ export class Listeners {
         this.boundPort = bound.port;
         /* a listening server's later error (rare) is logged, never an uncaught throw */
         server.on('error', e => this.log(`[gameslate] the server on ${address}: ${e.message}`));
-        this.servers.set(address, server);
+        /* the http server never listens itself (the front does), so it is told: that starts its
+         * checks of slow requests and idle sockets, as listening would */
+        plain.emit('listening');
+        this.servers.set(address, { front: server, http: plain });
     }
 }

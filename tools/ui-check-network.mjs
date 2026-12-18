@@ -31,8 +31,8 @@ async function measureShare(share) {
     });
 }
 
-/** NETWORK-09, 10, 13: off, Share is the switch and its note, no QR code; on, the QR code's link
- * is the PC's network link, not this page's localhost; off again, the QR code goes; a refusal
+/** NETWORK-09, 10, 13, PAIRING-05: off, Share is the switch and its note, no QR code; on, the
+ * QR code's link is the landing page on the PC's .local name, not this page's localhost; off again, the QR code goes; a refusal
  * reads in the warning red. */
 export async function checkNetworkSwitch(page, game, expect) {
     const card = page.locator('.settings-card', {
@@ -84,11 +84,12 @@ export async function checkNetworkSwitch(page, game, expect) {
     const sheet = page.getByRole('dialog', { name: 'Share with another device' });
     await sheet.waitFor();
     const url = (await sheet.locator('.share-url').textContent())?.trim() ?? '';
+    /* never this page's localhost: the landing page on the PC's .local name */
     expect(
         game,
-        /^http:\/\//.test(url) && !/localhost|127\.0\.0\.1|\[::1\]/.test(url),
-        `the QR code's link is "${url}", not the PC's network link`,
-    ); /* NETWORK-10 */
+        /^http:\/\/[a-z0-9.-]+\.local:\d+\/$/.test(url),
+        `the QR code's link is "${url}", not the landing page on the PC's .local name`,
+    ); /* NETWORK-10, PAIRING-05 */
     /* its ✕, not Escape: Escape leaves Settings too */
     await sheet.getByRole('button', { name: 'Close' }).click();
 

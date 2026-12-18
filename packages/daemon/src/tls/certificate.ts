@@ -96,6 +96,17 @@ for (const [network, prefix] of [
 ] as const) {
     PRIVATE_ADDRESSES.addSubnet(network, prefix, 'ipv6');
 }
+/** Whether a certificate may hold this address: a home network's (RFC 1918, link-local,
+ * loopback, IPv6 unique local). */
+export function isHomeAddress(address: string): boolean {
+    return PRIVATE_ADDRESSES.check(address, isIPv4(address) ? 'ipv4' : 'ipv6');
+}
+
+/** Whether a certificate may hold this name: a `.local` name of letters, digits and hyphens. */
+export function isLocalDnsName(name: string): boolean {
+    return name.length <= MAX_DNS_NAME_CHARS && LOCAL_DNS_NAME.test(name);
+}
+
 /* The authority's name, shown in iOS's Certificate Trust Settings. Plain enough that Node's
  * `subject` gives it back unescaped as `CN=<name>` (it escapes a leading or trailing space), which is how signing rebuilds the issuer. */
 const AUTHORITY_NAME = /^[A-Za-z0-9]([A-Za-z0-9 .-]*[A-Za-z0-9.-])?$/;
@@ -289,7 +300,7 @@ function checkServerRequest({
     const [commonName] = dnsNames;
     if (commonName === undefined) throw new Error('a certificate needs at least one DNS name');
     for (const dnsName of dnsNames) {
-        if (dnsName.length > MAX_DNS_NAME_CHARS || !LOCAL_DNS_NAME.test(dnsName))
+        if (!isLocalDnsName(dnsName))
             throw new Error(`not a .local name a certificate can hold: ${dnsName}`);
     }
     if (commonName.length > MAX_COMMON_NAME_CHARS) {
@@ -299,7 +310,7 @@ function checkServerRequest({
     }
     for (const address of ipAddresses) {
         ipAddressBytes(address);
-        if (!PRIVATE_ADDRESSES.check(address, isIPv4(address) ? 'ipv4' : 'ipv6'))
+        if (!isHomeAddress(address))
             throw new Error(`not a private address a certificate can hold: ${address}`);
     }
     if (!Number.isInteger(validDays) || validDays < 1 || validDays > MAX_VALID_DAYS) {

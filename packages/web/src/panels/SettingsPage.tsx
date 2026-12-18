@@ -109,7 +109,7 @@ export function SettingsPage(props: SettingsPageProps) {
     const { isOpen, toggle } = useOpenSections(props.connStatus, props.isGameRunning, aiNeedsLimit);
     const [showQr, setShowQr] = useState(false);
     const { network, set: setNetwork } = useNetwork();
-    const shareTo = shareLink(network.view, window.location);
+    const shareTo = shareLink(network.view);
     /* a sheet closed by the switch going off doesn't open again by itself when it's back on */
     useEffect(() => {
         if (shareTo === null) setShowQr(false);

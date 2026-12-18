@@ -1,6 +1,8 @@
 import fs from 'node:fs';
 import http from 'node:http';
+import https from 'node:https';
 import os from 'node:os';
+import tls from 'node:tls';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket, { WebSocketServer } from 'ws';
@@ -44,20 +46,42 @@ const PROXY_HEADERS: Array<Record<string, string>> = [
 
 type Answer = { status: number; body: string };
 
+/* The name a test's PC publishes (a stand-in for avahi's), and the certificate a phone trusts:
+ * the network's app is https (PAIRING-01), its plain http only the landing page (PAIRING-03). */
+const HTTPS_NAME = 'gamingpc.local';
+/** The settings folder of the daemon the phone trusts: the latest started. */
+let phoneTrusts = '';
+/** GameSlate's certificate, read when asked: it is made when the switch first turns on. */
+function phoneTls(): { ca?: string; servername: string } {
+    const file = path.join(phoneTrusts, 'tls', 'authority.pem');
+    return fs.existsSync(file)
+        ? { ca: fs.readFileSync(file, 'utf8'), servername: HTTPS_NAME }
+        : { servername: HTTPS_NAME };
+}
+
 function request(
     address: string,
     port: number,
-    opts: { method?: string; path: string; body?: string; headers?: Record<string, string> },
+    opts: {
+        method?: string;
+        path: string;
+        body?: string;
+        headers?: Record<string, string>;
+        /** over TLS, trusting the daemon's own certificate */
+        secure?: boolean;
+    },
 ): Promise<Answer> {
     return new Promise((resolve, reject) => {
         const host = address.includes(':') ? `[${address}]` : address;
-        const req = http.request(
+        const send = opts.secure ? https.request : http.request;
+        const req = send(
             {
                 host: address,
                 port,
                 method: opts.method ?? 'GET',
                 path: opts.path,
                 agent: false,
+                ...(opts.secure ? phoneTls() : {}),
                 headers: { host: `${host}:${port}`, ...opts.headers },
             },
             res => {
@@ -79,10 +103,12 @@ const turn = (address: string, port: number, lan: boolean, headers?: Record<stri
         headers: { 'content-type': 'application/json', ...headers },
     });
 
-/** Whether `address` answers at all: a refused connection is false. */
+/** Whether `address` answers the app: a refused connection is false. The network's is over
+ * TLS. */
 async function answers(address: string, port: number): Promise<boolean> {
     try {
-        return (await request(address, port, { path: '/healthz' })).status === 200;
+        const secure = address === LAN;
+        return (await request(address, port, { path: '/healthz', secure })).status === 200;
     } catch (e) {
         if (e instanceof Error && 'code' in e && e.code === 'ECONNREFUSED') return false;
         throw e;
@@ -91,7 +117,10 @@ async function answers(address: string, port: number): Promise<boolean> {
 
 function openSocket(address: string, port: number): Promise<WebSocket> {
     return new Promise((resolve, reject) => {
-        const ws = new WebSocket(`ws://${address}:${port}/ws`);
+        const ws =
+            address === LAN
+                ? new WebSocket(`wss://${address}:${port}/ws`, phoneTls())
+                : new WebSocket(`ws://${address}:${port}/ws`);
         ws.on('open', () => resolve(ws));
         ws.on('error', reject);
     });
@@ -114,6 +143,19 @@ function stillAnswers(ws: WebSocket): Promise<boolean> {
     });
 }
 
+/** A TLS handshake to this computer's loopback, trusting anything: whether it completes. */
+function loopbackHandshake(port: number): Promise<'handshake' | 'closed'> {
+    return new Promise(resolve => {
+        const socket = tls.connect({ host: '127.0.0.1', port, rejectUnauthorized: false });
+        socket.once('secureConnect', () => {
+            socket.destroy();
+            resolve('handshake');
+        });
+        socket.once('error', () => resolve('closed'));
+        socket.once('close', () => resolve('closed'));
+    });
+}
+
 const running: Array<{ daemon: GameSlateDaemon; tmp: string }> = [];
 
 async function startDaemon(opts: { saved?: boolean; fixed?: boolean; tmp?: string } = {}) {
@@ -129,8 +171,10 @@ async function startDaemon(opts: { saved?: boolean; fixed?: boolean; tmp?: strin
             mdns.starts++;
             return () => mdns.stops++;
         },
+        pcNames: () => Promise.resolve({ httpsName: HTTPS_NAME, ip: LAN }),
     });
     await daemon.start();
+    phoneTrusts = tmp;
     running.push({ daemon, tmp });
     return { daemon, port: daemon.port, mdns, tmp };
 }
@@ -143,6 +187,17 @@ afterEach(async () => {
 });
 
 describe('the network switch, off (the default)', () => {
+    it('PAIRING-01: makes no certificate, and closes a TLS handshake even on loopback', async () => {
+        const { port, tmp } = await startDaemon();
+        expect(await loopbackHandshake(port)).toBe('closed');
+        expect(fs.existsSync(path.join(tmp, 'tls'))).toBe(false);
+        expect(await answers('127.0.0.1', port)).toBe(true);
+        /* and no certificate to download (PAIRING-30) */
+        const crt = await request('127.0.0.1', port, { path: '/gameslate.crt' });
+        expect(crt.status).toBe(404);
+        expect(crt.body).not.toMatch(/BEGIN|PRIVATE/);
+    });
+
     it('NETWORK-01: answers this computer on IPv4 and IPv6 loopback, and refuses the network', async () => {
         const { port } = await startDaemon();
         expect(await answers('127.0.0.1', port)).toBe(true);
@@ -187,7 +242,9 @@ describe('turning it on', () => {
         expect(await answers(LAN, port)).toBe(true);
         expect(await answers('::1', port)).toBe(true);
         /* a phone is told it isn't the PC (NETWORK-10) */
-        const seen = JSON.parse((await request(LAN, port, { path: '/api/network' })).body);
+        const seen = JSON.parse(
+            (await request(LAN, port, { path: '/api/network', secure: true })).body,
+        );
         expect(seen).toMatchObject({ lan: true, here: false });
         const saved = JSON.parse(fs.readFileSync(path.join(tmp, 'config.json'), 'utf8'));
         expect(saved.lanAccess).toBe(true);
@@ -295,16 +352,19 @@ describe('turning it on', () => {
 });
 
 describe('turning it off', () => {
-    it('NETWORK-04: from another device answers, then closes every network connection and refuses new ones', async () => {
+    it('NETWORK-04, PAIRING-03: from another device, over plain http too, answers, then closes every network connection and refuses new ones', async () => {
         const { port, tmp } = await startDaemon({ saved: true });
         const phone = await openSocket(LAN, port);
         const local = await openSocket('127.0.0.1', port);
+        expect(await loopbackHandshake(port)).toBe('handshake');
         const res = await turn(LAN, port, false);
         expect(res.status).toBe(200);
         expect(JSON.parse(res.body)).toMatchObject({ lan: false, link: null });
         await closed(phone);
         expect(await answers(LAN, port)).toBe(false);
         expect(await answers('127.0.0.1', port)).toBe(true);
+        /* TLS is answered only while on (PAIRING-01), though the https server is kept */
+        expect(await loopbackHandshake(port)).toBe('closed');
         expect(await stillAnswers(local)).toBe(true);
         const saved = JSON.parse(fs.readFileSync(path.join(tmp, 'config.json'), 'utf8'));
         expect(saved.lanAccess).toBe(false);
@@ -439,12 +499,16 @@ async function switchWith(o: {
     listenOn?: (addresses: readonly string[]) => Promise<void>;
     save?: (lan: boolean) => void;
     lan?: boolean;
+    fixed?: boolean;
+    /** https's start: resolves unless a test makes it fail */
+    httpsStart?: () => Promise<void>;
 }) {
     const listened: Array<readonly string[]> = [];
     const saved: boolean[] = [];
+    const https = { starts: 0, stops: 0 };
     const access = new NetworkAccess({
         saved: o.lan ?? false,
-        fixed: false,
+        fixed: o.fixed ?? false,
         listeners: {
             listenOn: async addresses => {
                 listened.push(addresses);
@@ -453,6 +517,15 @@ async function switchWith(o: {
             closeOutsideLoopback: () => undefined,
             close: () => Promise.resolve(),
             listeningPort: 0,
+        },
+        https: {
+            start: async () => {
+                https.starts++;
+                await o.httpsStart?.();
+            },
+            stop: () => void https.stops++,
+            httpsName: 'gamingpc.local',
+            facts: hostname => ({ httpsName: 'gamingpc.local', authority: null, hostname }),
         },
         save: lan => {
             saved.push(lan);
@@ -470,7 +543,7 @@ async function switchWith(o: {
     await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
     const address = server.address();
     const port = typeof address === 'object' && address ? address.port : 0;
-    return { access, listened, saved, port, server };
+    return { access, listened, saved, port, server, https };
 }
 
 describe('when a listener or the save fails', () => {
@@ -490,6 +563,47 @@ describe('when a listener or the save fails', () => {
         expect(s.listened.at(-1)).toEqual(listenAddresses(false));
         expect(s.saved).toEqual([true, false]);
         expect(s.access.isOn).toBe(false);
+        /* https's minute checks stop with it */
+        expect(s.https).toEqual({ starts: 1, stops: 1 });
+    });
+
+    it("PAIRING-01: turning on where https can't start refuses, listens on the network not at all, and saves nothing", async () => {
+        const s = await switchWith({
+            httpsStart: () => Promise.reject(new Error("GameSlate's certificate is half there")),
+        });
+        const res = await turn('127.0.0.1', s.port, true);
+        s.server.close();
+        expect(res.status).toBe(500);
+        expect(JSON.parse(res.body).error).toBe(
+            "GameSlate couldn't make its https certificate: GameSlate's certificate is half there",
+        );
+        expect(s.listened).toEqual([]);
+        expect(s.saved).toEqual([]);
+        expect(s.access.isOn).toBe(false);
+    });
+
+    it("PAIRING-01: started saved on where https can't start, listens on this computer only and says why", async () => {
+        const s = await switchWith({
+            lan: true,
+            httpsStart: () => Promise.reject(new Error('unreadable')),
+        });
+        await s.access.start();
+        s.server.close();
+        expect(s.listened).toEqual([listenAddresses(false)]);
+        expect(s.access.isOn).toBe(false);
+        expect(s.access.view(fromPc).problem).toBe(
+            "GameSlate couldn't start https, so other devices can't connect: unreadable",
+        );
+    });
+
+    it("PAIRING-01: kept on by the service where https can't start, the start fails", async () => {
+        const s = await switchWith({
+            fixed: true,
+            httpsStart: () => Promise.reject(new Error('unreadable')),
+        });
+        await expect(s.access.start()).rejects.toThrow('unreadable');
+        s.server.close();
+        expect(s.listened).toEqual([]);
     });
 
     it("NETWORK-04: turning off shuts the network out even when the switch can't be saved, and says so", async () => {

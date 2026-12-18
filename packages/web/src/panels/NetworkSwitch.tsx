@@ -15,15 +15,12 @@ export interface NetworkRead {
 export const NETWORK_SWITCH_LABEL = 'Let other devices on this network connect';
 const UNREAD = "The PC didn't say whether other devices may connect.";
 
-/** The link another device opens, or null while none can (NETWORK-10): on the PC itself (its
- * socket, as the PC judged it) the PC's network link, since `localhost` is no address for a
- * phone; on another device the page's own address. */
-export function shareLink(
-    view: NetworkAccessResponse | undefined,
-    location: Pick<Location, 'origin' | 'pathname'>,
-): string | null {
+/** The link another device opens, or null while none can (NETWORK-10, PAIRING-05): the PC's own,
+ * the landing page on its one https name, on the PC and on every other device alike: a device
+ * that hasn't installed GameSlate's certificate can't open this page's https address. */
+export function shareLink(view: NetworkAccessResponse | undefined): string | null {
     if (view === undefined || !view.lan) return null;
-    return view.here ? view.link : `${location.origin}${location.pathname}`;
+    return view.link;
 }
 
 /** The switch, asked of the PC when Settings opens; `set` sends a change and takes the answer

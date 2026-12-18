@@ -16,7 +16,7 @@ const OFF: NetworkAccessResponse = {
 const ON: NetworkAccessResponse = {
     lan: true,
     fixed: false,
-    link: 'http://192.168.1.20:4310/',
+    link: 'http://chimeraos.local:4310/',
     pcOs: 'windows',
     here: true,
     problem: null,
@@ -26,16 +26,10 @@ const read = (view: NetworkAccessResponse, error: string | null = null): Network
     error,
 });
 
-/* `local`: whether the PC judged the asking connection its own (`here`); the page's address is
- * the one such a page would have */
+/* `local`: whether the PC judged the asking connection its own (`here`) */
 function share(network: NetworkRead, local: boolean, set = vi.fn()) {
     const view = network.view && { ...network.view, here: local };
-    const link = shareLink(
-        view,
-        local
-            ? { origin: 'http://localhost:4310', pathname: '/' }
-            : { origin: 'http://pc.local:4310', pathname: '/' },
-    );
+    const link = shareLink(view);
     const r = render(
         <ShareSection
             onShowQr={() => undefined}
@@ -82,14 +76,14 @@ describe('Share with another device, while other devices may not connect', () =>
 describe('Share with another device, while other devices may connect', () => {
     it("NETWORK-10: on the PC, the QR code and the link are the PC's network link, not localhost", () => {
         const r = share(read(ON), true);
-        expect(r.link).toBe('http://192.168.1.20:4310/');
+        expect(r.link).toBe('http://chimeraos.local:4310/');
         expect(r.button('Show QR code')).toBeDefined();
         expect(r.button('Copy link')).toBeDefined();
         expect(r.container.querySelector('.chk.on')).not.toBeNull();
     });
 
-    it('NETWORK-10: on another device, its own address', () => {
-        expect(share(read(ON), false).link).toBe('http://pc.local:4310/');
+    it("NETWORK-10, PAIRING-05: on another device, the PC's link too, not the page's own https address", () => {
+        expect(share(read(ON), false).link).toBe(ON.link);
     });
 
     it('NETWORK-13: keeps the note under the switch, and the Windows line only on Windows', () => {

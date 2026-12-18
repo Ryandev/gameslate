@@ -35,8 +35,9 @@ a switch in Settings → Share with another device.
   page draws the PC's network link, which the PC gives. A tester whose browser had the page on
   the network address (the WINDOWS-13 of before) finds its page settings, AI key included, on
   that address, not on localhost: they're set again once.
-- **Pairing (#17) is the switch's next step.** On, every device that can connect may view and
-  change (SETTINGS-23). Pairing would let a device in only once the PC approves it; the switch
+- **Pairing (#17) is the switch's next step.** Since 2026-12-18 the network gets https and a
+  landing page (`pairing.md`, PAIRING-01..05); pairing itself isn't built. On, every device that
+  can connect may view and change (SETTINGS-23). Pairing would let a device in only once the PC approves it; the switch
   stays the outer gate (no listener on the network at all while off), and turning it on stays a
   PC-only act, so a pairing approval would be the same kind of loopback-only route.
 
@@ -101,11 +102,13 @@ address.
   PC should have and couldn't open (it says so at every `GET /api/network` until a change
   listens again), and turning off where the switch can't be saved still shuts the network out
   and says it will be on again at the next start.
-- **NETWORK-10** While the switch is on, the QR code and Copy link carry, on a page opened on the
-  PC itself (`localhost`, `127.x`, `[::1]`), the PC's network link as the PC gives it (its
-  network address, else its `.local` name), never `localhost`; on another device, the address
-  that device opened. "On the PC itself" is the PC's judgement of the asking request
-  (`isThisComputer`, NETWORK-03: `here` in the answer), not the page's address.
+- **NETWORK-10** While the switch is on, the QR code and Copy link carry the PC's network link
+  as the PC gives it, never `localhost`, on a page opened on the PC itself (`localhost`, `127.x`,
+  `[::1]`) and on another device alike. Since 2026-12-18 that link is the landing page on the
+  PC's one https name (PAIRING-05, #17), where it used to be the network address, and another
+  device used to share the address it had opened, which on https a new device can't open yet.
+  "On the PC itself" is the PC's judgement of the asking request (`isThisComputer`, NETWORK-03:
+  `here` in the answer), not the page's address.
 - **NETWORK-11** The tray's Open GameSlate, a second launch (`gameslate open`) and the first
   start's page open `http://localhost:<port>/` in the PC's browser, which answers whether or not
   other devices may connect.

@@ -1,4 +1,6 @@
+import type { EventEmitter } from 'node:events';
 import type http from 'node:http';
+import os from 'node:os';
 import { finished } from 'node:stream/promises';
 import {
     NetworkAccessBodySchema,
@@ -9,9 +11,14 @@ import { CROSS_ORIGIN, fromOwnPage, isThisComputer, type AskingRequest } from '.
 import { readRequestBody } from './boundaries.js';
 import { saveLanAccess } from './daemon-config.js';
 import { isLoopbackAddress, Listeners, listenAddresses } from './listeners.js';
-import { getPrimaryLanIp, startMdnsResponder, type ScreenUrls } from './mdns.js';
+import { getPrimaryLanIp, startMdnsResponder } from './mdns.js';
 import type { Route } from './routes.js';
 import type { DaemonOptions } from './server.js';
+import { wallClockMs } from '@gameslate/sources';
+import { CertificateStore } from './tls/certificate-store.js';
+import { findAvahiName, keptAvahiName, runCommand } from './tls/https-name.js';
+import { HttpsService } from './tls/https-service.js';
+import type { HttpsFacts } from './tls/landing-routes.js';
 
 /*
  * Settings → Share with another device's "Let other devices on this network connect"
@@ -44,29 +51,63 @@ export function fixedOnByEnv(env: Readonly<Record<string, string | undefined>>):
 
 const MAX_BODY_CHARS = 100;
 
-/** The one link a phone opens: by the LAN IP when there is one, else by the mDNS name. */
-export function phoneLink(urls: ScreenUrls): string {
-    return urls.lanUrl ?? urls.mdnsUrl;
+/** The link another device opens (PAIRING-05): the landing page on the one https name, plain
+ * http, which every device can open before it has GameSlate's certificate. Throws before https
+ * has started, which is before the network is let in. */
+export function landingLink(httpsName: string | null, port: number): string {
+    if (httpsName === null) throw new Error("there is no link yet: https hasn't started");
+    return `http://${httpsName}:${port}/`;
 }
 
-/** The daemon's switch: its listeners on `opts.port`, each server given `serve`, saved in
- * `opts.configDir`, answering mDNS for `mdnsFqdn` while on. */
+/** The daemon's https (PAIRING-01): its certificates in `opts.configDir`, its name avahi's or
+ * GameSlate's own (https-name.ts), each request given to `serve`. */
+export function daemonHttps(
+    opts: Pick<DaemonOptions, 'configDir' | 'pcNames'>,
+    daemon: { serve: (server: EventEmitter) => void; mdnsFqdn: string },
+): HttpsService {
+    const avahi = keptAvahiName(() => findAvahiName(runCommand));
+    const names =
+        opts.pcNames ??
+        (async () => ({
+            httpsName: (await avahi()) ?? daemon.mdnsFqdn,
+            ip: getPrimaryLanIp(),
+        }));
+    return new HttpsService({
+        store: new CertificateStore({
+            configDir: opts.configDir,
+            systemHostname: os.hostname(),
+            now: wallClockMs,
+        }),
+        mdnsFqdn: daemon.mdnsFqdn,
+        names,
+        setup: daemon.serve,
+        log: line => console.warn(line),
+    });
+}
+
+/** The daemon's switch: its listeners on `opts.port`, each server given `serve`, TLS
+ * connections to `https`, saved in `opts.configDir`, answering mDNS for `mdnsFqdn` while on. */
 export function daemonNetwork(
-    opts: Pick<DaemonOptions, 'port' | 'configDir' | 'network' | 'startMdns'>,
-    daemon: { serve: (server: http.Server) => void; mdnsFqdn: string; link: () => string },
+    opts: Pick<DaemonOptions, 'port' | 'configDir' | 'network' | 'startMdns' | 'pcNames'>,
+    daemon: { serve: (server: EventEmitter) => void; mdnsFqdn: string },
 ): NetworkAccess {
+    const https = daemonHttps(opts, daemon);
     const startMdns = opts.startMdns ?? startMdnsResponder;
     const log = (line: string) => console.warn(line);
-    return new NetworkAccess({
+    /* TLS is answered only while other devices may connect: off, a handshake is closed */
+    const secure = () => (access.isOn ? https.secureServer : null);
+    const access: NetworkAccess = new NetworkAccess({
         saved: opts.network.saved,
         fixed: opts.network.fixed,
-        listeners: new Listeners(daemon.serve, opts.port, log),
+        listeners: new Listeners(daemon.serve, opts.port, log, secure),
+        https,
         save: lan => saveLanAccess(opts.configDir, lan),
         startMdns: () => startMdns(daemon.mdnsFqdn, getPrimaryLanIp),
-        link: daemon.link,
+        link: () => landingLink(https.httpsName, access.port),
         platform: process.platform,
         log,
     });
+    return access;
 }
 
 /** What the switch needs of the listeners (listeners.ts; a test's stand-in fails on cue). */
@@ -81,11 +122,14 @@ export interface NetworkAccessOptions {
     /** kept on by the service (`fixedOnByEnv`) */
     fixed: boolean;
     listeners: SwitchListeners;
+    /** https for the network (PAIRING-01): started before the network is listened on, its
+     * minute checks stopped when it's shut out */
+    https: Pick<HttpsService, 'start' | 'stop' | 'httpsName' | 'facts'>;
     /** saves the switch; throws when it can't (`saveLanAccess`) */
     save: (lan: boolean) => void;
     /** starts the mDNS responder; returns its stop */
     startMdns: () => () => void;
-    /** the address a phone opens (the PC's network address, else its .local name) */
+    /** the address a phone opens (`landingLink`) */
     link: () => string;
     platform: NodeJS.Platform;
     log: (line: string) => void;
@@ -107,6 +151,16 @@ export class NetworkAccess {
         this.lan = opts.fixed || opts.saved;
     }
 
+    /** The one https name (PAIRING-05), or null before https first starts. */
+    get httpsName(): string | null {
+        return this.opts.https.httpsName;
+    }
+
+    /** What the routes need of https (tls/landing-routes.ts). */
+    httpsFacts(hostname: string): HttpsFacts {
+        return this.opts.https.facts(hostname);
+    }
+
     /** Whether other devices may connect now. */
     get isOn(): boolean {
         return this.lan;
@@ -114,8 +168,24 @@ export class NetworkAccess {
 
     /** Listens as the switch says (NETWORK-01, 02), and answers mDNS only while on (NETWORK-07). */
     async start(): Promise<void> {
+        if (this.lan) await this.startHttpsOrStayLocal();
         await this.opts.listeners.listenOn(listenAddresses(this.lan));
         if (this.lan) this.stopMdns = this.opts.startMdns();
+    }
+
+    /* A saved switch whose https can't start (a GameSlate's certificate that can't be read)
+     * starts on this computer only and says why at every answer, so the PC's own page can
+     * still be opened. A PC kept on by its service has no page of its own: its start fails. */
+    private async startHttpsOrStayLocal(): Promise<void> {
+        try {
+            await this.opts.https.start();
+        } catch (e) {
+            if (this.opts.fixed) throw e;
+            const why = e instanceof Error ? e.message : String(e);
+            this.lan = false;
+            this.problem = `GameSlate couldn't start https, so other devices can't connect: ${why}`;
+            this.opts.log(`[gameslate] ${this.problem}`);
+        }
     }
 
     /** The port listened on. Throws before the first listen. */
@@ -125,6 +195,7 @@ export class NetworkAccess {
 
     /** Stops mDNS, stops listening and ends every connection. */
     async close(): Promise<void> {
+        this.opts.https.stop();
         this.stopMdns?.();
         this.stopMdns = null;
         await this.opts.listeners.close();
@@ -205,6 +276,16 @@ export class NetworkAccess {
     }
 
     private async turnOn(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
+        /* https first: the network is never let in over http alone (PAIRING-01) */
+        try {
+            await this.opts.https.start();
+        } catch (e) {
+            const why = e instanceof Error ? e.message : String(e);
+            this.opts.log(`[gameslate] couldn't make the https certificate: ${why}`);
+            return reply(res, 500, {
+                error: `GameSlate couldn't make its https certificate: ${why}`,
+            });
+        }
         this.opts.save(true);
         try {
             await this.opts.listeners.listenOn(listenAddresses(true));
@@ -213,6 +294,7 @@ export class NetworkAccess {
             /* the network address couldn't be listened on (another program holds the port
              * there): back to this computer only, listening first, and said */
             const why = e instanceof Error ? e.message : String(e);
+            this.opts.https.stop();
             await this.listenOrSay(false);
             this.opts.save(false);
             this.opts.log(`[gameslate] couldn't listen on the network: ${why}`);
@@ -231,6 +313,7 @@ export class NetworkAccess {
         this.lan = false;
         this.stopMdns?.();
         this.stopMdns = null;
+        this.opts.https.stop();
         let saveFailed: string | null = null;
         try {
             this.opts.save(false);

@@ -8,8 +8,10 @@ change what the PC runs or reads: installing, updating or removing plugins, buil
 updates. The **primary** device pairs the others. A loopback page (the PC's own browser) is the
 PC itself: it always may. Issue #17.
 
-Only the certificate maker is built (PAIRING-28 and PAIRING-29, not yet wired). Every other
-criterion is in italics until it is built with its test (`README.md`).
+Built: the certificate maker (PAIRING-28, 29), https on GameSlate's port and the landing page
+(PAIRING-01..03, 05, 30, 32..34), and the Origin rule on TLS (PAIRING-25). Pairing itself
+(claiming, devices, keys, what needs a paired device) is not. Every other criterion is in
+italics until it is built with its test (`README.md`).
 
 ## Decided (the maintainer, 2026-12-12, #17)
 
@@ -209,6 +211,46 @@ criterion is in italics until it is built with its test (`README.md`).
   - `/api/jobs/start` and `/api/jobs/cancel` (map builds);
   - every POST under `/api/updates/`;
   - the pairing routes.
+
+## Decided here (2026-12-18, building https and the landing page, for review)
+
+Where the criteria left a choice open, the simplest was taken:
+
+- **The https name comes from avahi itself.** GameSlate asks avahi over D-Bus
+  (`busctl --system call org.freedesktop.Avahi / org.freedesktop.Avahi.Server GetHostNameFqdn`)
+  every minute, so its rename to `chimeraos-2.local` is noticed. Where there is no avahi to ask
+  (Windows, macOS, a Linux without it), the https name is GameSlate's own `gameslate-<pc>.local`.
+  Once avahi has given a name, avahi gone (restarting) or not answering in 5 seconds, or a name
+  a certificate can't hold, fails that minute's check, said in the log, and the name and
+  certificate in use stay, so devices aren't moved to the other name and back. Settings doesn't
+  say a failed check yet; the log does. The address is the one the start-up lines already give
+  (`getPrimaryLanIp`). An address outside a home network's ranges is left out of the server
+  certificate, which still serves both names.
+- **Network http is told from loopback by the connection's socket alone**, as NETWORK-11's
+  loopback always was: a loopback socket gets the whole app over http, whatever its Host or
+  proxy headers. So a proxy on the PC (`tailscale serve`) still reaches the app over its own
+  transport, as before #17; that tier waits on its own design (above).
+- **TLS is answered only while the switch is on.** Off, a TLS handshake is closed even on
+  loopback, and nothing makes a certificate.
+- **The files:** `tls/authority.pem` and `.key`, `tls/server.pem` and `.key` in the settings
+  folder, each written 0600 through a new file moved into place. A GameSlate's certificate that
+  can't be read, or is half there, stops the switch turning on, and says to restore it or remove
+  the folder (saved on, GameSlate starts on this computer only and Settings says why; kept on by
+  the service, the start fails): it is never remade quietly, since every iPhone and iPad would have to install it
+  again. A server certificate that can't be read is remade. `<date made>` is the PC's own date.
+- **The landing page is one page the daemon writes**, with its style and script inline and
+  allowed by hash in its own policy, not part of the web app's build: network http then serves
+  no file of the app at all. GameSlate's certificate is at `/gameslate.crt`, the probe image at
+  `/tls-probe.png`. The page's text names no game and no plugin.
+- **The landing page has no pictures yet.** PAIRING-31's "a picture each" is PAIRING-37, not
+  built: they need screenshots from a real iPhone and iPad.
+- **The landing page continues to the one https name** whatever name it was opened on (the
+  server certificate holds no other), and by address to the same address. Over network http
+  only a GET is sent on to the landing page; anything else is refused there.
+- **The Share link is the PC's on every device** (PAIRING-05): a device on https by the name
+  shares the landing link too, not its own https address, which a new device can't open yet.
+  Until PAIRING-36's "If that doesn't open" line, a device that can't resolve `.local` (Android
+  with a VPN on, Firefox for Android) needs the IP typed by hand.
 
 ## What this replaces (sweep it in the same change that builds it)
 
@@ -475,7 +517,7 @@ PAIRING-21):
 
 ### https and the landing page (`packages/daemon/src/tls/`, `landing/`)
 
-- _PAIRING-01 (not built: #17) While other devices may connect, GameSlate answers https on its
+- **PAIRING-01** While other devices may connect, GameSlate answers https on its
   port, with a server certificate (PAIRING-29) signed by GameSlate's certificate (PAIRING-28),
   both made on the PC the first time they're needed:
   - GameSlate's certificate is named `GameSlate on <pc> <date made>` (`GameSlate on chimeraos
@@ -491,31 +533,31 @@ PAIRING-21):
   TLS 1.2 or later, and on 1.2 only ECDHE key exchange, so a recorded session can't be read
   later with the key (the server certificate's keyEncipherment would otherwise allow plain RSA
   key exchange). A TLS handshake trusting only GameSlate's certificate succeeds to the `.local`
-  name, and a TLS 1.1 or an RSA-key-exchange-only client is refused._
-- _PAIRING-02 (not built: #17) Both private keys are kept in GameSlate's settings folder,
+  name, and a TLS 1.1 or an RSA-key-exchange-only client is refused.
+- **PAIRING-02** Both private keys are kept in GameSlate's settings folder,
   readable only by the player's account (`0600` on Linux). Neither appears in a log, a report
   or an answer. The server certificate is remade, with a new key, when its published `.local`
   name changes (avahi's rename to `chimeraos-2.local` is noticed within a minute), when the PC's
   IP changes (noticed within a minute), and 30 days before it expires. Remaking it never
-  changes GameSlate's certificate, so no device installs anything again._
-- _PAIRING-03 (not built: #17) Over the network, http answers only the landing page, its own
+  changes GameSlate's certificate, so no device installs anything again.
+- **PAIRING-03** Over the network, http answers only the landing page, its own
   files, GameSlate's certificate (PAIRING-30), and `POST /api/network` with `{ "lan": false }`
   (turning the switch off, NETWORK-04). Any other path redirects to the landing page, and `/ws`
-  is refused. On loopback, http answers the whole app as today (NETWORK-11)._
-- _PAIRING-04 (not built: #17) The landing page, titled "Set up this device", says why it
-  matters (other devices on the Wi-Fi can't read what GameSlate sends or install plugins) and
+  is refused. On loopback, http answers the whole app as today (NETWORK-11).
+- **PAIRING-04** The landing page, titled "Set up this device", says why it
+  matters (other devices on the Wi-Fi can't read what GameSlate sends) and
   gives the steps for this device (PAIRING-31, PAIRING-32, PAIRING-34). It ends with a
   "Continue to the secure app" button to the https link. On a device that already trusts
   GameSlate's certificate, or went past the warning before, the page goes straight on to https
-  (PAIRING-33)._
-- _PAIRING-30 (not built: #17) "Download GameSlate's certificate" on the landing page serves
+  (PAIRING-33). (Its "or install plugins" waits on pairing: PAIRING-16.)
+- **PAIRING-30** "Download GameSlate's certificate" on the landing page serves
   GameSlate's certificate, and only it (never a key, never the server certificate), as DER with
   `Content-Type: application/x-x509-ca-cert`, `Content-Disposition: attachment;
   filename="gameslate-<pc>.crt"` and `Cache-Control: no-store`, over http and https alike. A
   test reads it back with `X509Certificate` and finds it equal to the one that signed the server
-  certificate, and finds no `PRIVATE KEY` in the answer._
-- _PAIRING-31 (not built: #17) On an iPhone or iPad the certificate is required, and the
-  landing page shows these steps, numbered, with a picture each:
+  certificate, and finds no `PRIVATE KEY` in the answer.
+- **PAIRING-31** On an iPhone or iPad the certificate is required, and the
+  landing page shows these steps, numbered (their pictures are PAIRING-37):
   1. Tap "Download GameSlate's certificate". When Safari asks to allow a configuration profile
      download, tap Allow, then Close.
   2. Open Settings and tap Profile Downloaded, near the top. Check it is "GameSlate on `<pc>`
@@ -528,23 +570,26 @@ PAIRING-21):
 
   It offers no "continue past the warning" on these devices, since "visit this website" does
   nothing on iPadOS 16 (#17's spike). It says "If Safari warns about the certificate, step 3
-  isn't done yet." Opened by IP, it shows PAIRING-36's note instead of the steps._
-- _PAIRING-32 (not built: #17) On Android and on a computer, the landing page leads with
+  isn't done yet." (Opened by IP, it shows PAIRING-36's note instead of the steps, when that
+  is built.)
+- _PAIRING-37 (not built: they need screenshots from a real iPhone and iPad) Each of
+  PAIRING-31's steps has a picture of the screen it names._
+- **PAIRING-32** On Android and on a computer, the landing page leads with
   "Continue to the secure app", and says the browser will warn once: in Chrome, "Your
   connection is not private", then Advanced, then "Proceed to `<name>` (unsafe)". Below that,
   under "Stop the warning coming back", it offers "Download GameSlate's certificate" with the
   steps to install and trust it on Android, Windows and macOS, and says Firefox needs its own
-  setting to use it. (Picked over requiring it, as on iPhone: see "Decided here".)_
-- _PAIRING-33 (not built: #17) While it shows, the landing page tries to load a small image
+  setting to use it. (Picked over requiring it, as on iPhone: see "Decided here".)
+- **PAIRING-33** While it shows, the landing page tries to load a small image
   from the https address every 2 seconds. When one loads (the device trusts GameSlate's
   certificate, or keeps an exception from going past the warning), the page goes on to the
   https app by itself, as Continue does. It says "If nothing happens after 'visit this website',
   come back here: this page goes on as soon as the secure address works." A test serves the
-  image only once a flag is set and finds the page waiting before and gone on after._
-- _PAIRING-34 (not built: #17) The landing page picks the steps from the device it's opened on:
+  image only once a flag is set and finds the page waiting before and gone on after.
+- **PAIRING-34** The landing page picks the steps from the device it's opened on:
   iPhone and iPad (an iPad that reports itself as a Mac, with a touch screen, included),
   Android, or a computer. "Not this device? Show the steps for: iPhone or iPad · Android ·
-  Computer" switches them._
+  Computer" switches them.
 - _PAIRING-35 (not built: #17) GameSlate's certificate is remade only by `gameslate certificate
   reset` on the PC (through loopback; it asks "y/N" unless given `--yes`). That makes a new
   GameSlate's certificate and server certificate, deletes the old key, and says: every device
@@ -553,12 +598,12 @@ PAIRING-21):
   Remove Profile). Reset pairing (PAIRING-18) doesn't touch the certificates. When GameSlate's
   certificate has less time left than a new server certificate needs, `gameslate status` and the
   start-up lines say so and name this command, and the server certificate isn't remade past it._
-- _PAIRING-05 (not built: #17) Share's QR code and Copy link carry the landing link on the
+- **PAIRING-05** Share's QR code and Copy link carry the landing link on the
   system's one https name (`http://<name>:<port>/`): avahi's published name on Linux,
-  `gameslate-<pc>.local` on Windows. Add a device's QR code uses the same name. On the PC's own
+  `gameslate-<pc>.local` on Windows. On the PC's own
   page they still give the network link, never `localhost` (as NETWORK-10). https opened on the
   PC's other `.local` name redirects to the same path on the one name; https by IP isn't
-  redirected (PAIRING-36)._
+  redirected (PAIRING-36). (Add a device's QR code uses the same name: PAIRING-11.)
 - _PAIRING-36 (not built: #17) Under the QR code, Share says "If that doesn't open, use
   http://`<ip>`:`<port>`/" (192.168.1.250 in an example). The landing page opened by IP:
   - on an iPhone or iPad, says "On iPhone and iPad, GameSlate works only by its name" with the
@@ -612,12 +657,12 @@ PAIRING-21):
   Test rows: a network socket with a Host of `localhost`; a loopback socket with a `.local`
   Host; a loopback socket carrying each proxy header; a loopback socket with a foreign Host; and
   a loopback socket with a foreign Origin. Each is refused what only the PC may do._
-- _PAIRING-25 (not built: #17) Over TLS, a change (a POST) or a `wss` upgrade is taken only with
+- **PAIRING-25** Over TLS, a change (a POST) or a `wss` upgrade is taken only with
   no Origin, or an Origin exactly `https://<host>[:port]`, scheme included. An Origin of
-  `http://<same host>:<port>`, as the http landing page sends, is refused, cookie or not. The
-  device cookie is named `__Host-gameslate-device` and set with `Secure`, `HttpOnly`,
-  `SameSite=Strict`, `Path=/` and no `Domain`._
-- _PAIRING-26 (not built: #17) Pairing codes and device secrets are at least 128 bits from
+  `http://<same host>:<port>`, as the http landing page sends, is refused, cookie or not.
+- _PAIRING-26 (not built: #17) The device cookie is named `__Host-gameslate-device` and set
+  with `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/` and no `Domain` (moved here from
+  PAIRING-25 on 2026-12-18, with the rest of pairing's secrets). Pairing codes and device secrets are at least 128 bits from
   `crypto.randomBytes`, and are checked in constant time against the stored hash. Wrong code
   spends from one address are slowed after a few tries. Claiming or spending a code always sets
   a new secret, and never adopts a cookie the browser already sent._
@@ -665,7 +710,9 @@ PAIRING-21):
   - `/api/jobs/start` and `/api/jobs/cancel`;
   - every POST under `/api/updates/`;
   - the pairing routes except claiming and spending a code (which of those only the primary
-    may use: PAIRING-27)._
+    may use: PAIRING-27).
+
+  The landing page's "why it matters" (PAIRING-04) then adds "or install plugins"._
 - _PAIRING-17 (not built: #17) On an unpaired device, Settings shows plugin installs, updates,
   switches and map builds unavailable, under "Only a paired device can change plugins or build
   maps. The primary device can add this one." It offers no button that would be refused._

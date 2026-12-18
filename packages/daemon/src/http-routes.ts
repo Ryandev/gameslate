@@ -1,3 +1,4 @@
+import type { EventEmitter } from 'node:events';
 import type http from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { WebSocket, WebSocketServer } from 'ws';
@@ -13,6 +14,14 @@ import type { ProblemRoutes } from './problem-routes.js';
 import { findRoute, type Route } from './routes.js';
 import type { NetworkAccess } from './network-access.js';
 import type { UpdateRoutes } from './updates/update-routes.js';
+import {
+    certificateRoutes,
+    landingRoutes,
+    oneNameLocation,
+    sendToLanding,
+    wayOf,
+    type HttpsFacts,
+} from './tls/landing-routes.js';
 
 /** What an HTTP request is answered from: read afresh per request, since packs, the registry
  * and the plugin control are swapped in while the daemon runs. */
@@ -33,6 +42,8 @@ export interface HttpContext {
     disc: () => DiscStatus | null;
     /** Settings' network switch's routes (network-access.ts) */
     network: Pick<NetworkAccess, 'routes'>;
+    /** the https name and GameSlate's certificate (tls/), null until https first starts */
+    https: HttpsFacts;
 }
 
 /** The request's path as the URL parser normalizes it, or null when it can't parse (`//[`, a
@@ -68,7 +79,8 @@ function upgradeChecked(
     onConnection: (ws: WebSocket) => void,
 ): void {
     const { req, socket, head } = upgrade;
-    if (pathnameOf(req) !== '/ws') {
+    /* the live socket is the app's: never over the network's plain http (PAIRING-03) */
+    if (pathnameOf(req) !== '/ws' || wayOf(req) === 'network-http') {
         socket.destroy();
         return;
     }
@@ -87,12 +99,13 @@ function upgradeChecked(
 }
 
 /**
- * Gives one address's server (listeners.ts) the daemon's requests and WebSocket upgrades. While
- * the switch is off, a connection from the network is closed unanswered: one can arrive only in
- * the moment before the network's listener closes (NETWORK-04).
+ * Gives a server (an address's http server, or the https server: listeners.ts) the daemon's
+ * requests and WebSocket upgrades. While the switch is off, a connection from the network is
+ * closed unanswered: one can arrive only in the moment before the network's listener closes
+ * (NETWORK-04).
  */
 export function serveOn(
-    server: http.Server,
+    server: EventEmitter,
     daemon: {
         network: () => Pick<NetworkAccess, 'admits'>;
         context: () => HttpContext;
@@ -100,7 +113,7 @@ export function serveOn(
         ws: WsHost;
     },
 ): void {
-    server.on('request', (req, res) => {
+    server.on('request', (req: http.IncomingMessage, res: http.ServerResponse) => {
         if (!daemon.network().admits(req.socket)) return void req.socket.destroy();
         handleHttp(daemon.context(), req, res);
     });
@@ -125,6 +138,7 @@ export function routesFor(ctx: HttpContext): Route[] {
         ...hostRoutes(hostNamesFor(hostname, mdnsFqdn)),
         { path: '/healthz', handle: (_req, res) => serveHealth(ctx, res) },
         { method: 'GET', path: '/api/disc', handle: (_req, res) => serveDisc(ctx, res) },
+        ...certificateRoutes(ctx.https),
         ...fileRoutes(ctx.localAssetsDir, ctx.registry),
     ];
 }
@@ -146,12 +160,37 @@ export function handleHttp(
     }
     const pathname = (req.url ?? '/').split('?')[0] ?? '/';
     try {
+        const way = wayOf(req);
+        if (way === 'network-http') return answerNetworkHttp(ctx, req, res, pathname);
+        const moved =
+            way === 'tls' && req.method === 'GET' ? oneNameLocation(ctx.https, req) : null;
+        if (moved !== null) {
+            res.writeHead(302, { Location: moved, 'Cache-Control': 'no-store' });
+            res.end();
+            return;
+        }
         const found = findRoute(routesFor(ctx), req.method, pathname);
         if (found) found.route.handle(req, res, found.rest);
         else serveWebApp(req, res, ctx.webDistDir, pathname);
     } catch (e) {
         answerFailedRoute(req, res, e);
     }
+}
+
+/* Plain http from the network (PAIRING-03): the landing page, GameSlate's certificate and
+ * turning the switch off; anything else goes to the landing page. */
+function answerNetworkHttp(
+    ctx: HttpContext,
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    pathname: string,
+): void {
+    const switchOff = ctx.network
+        .routes()
+        .filter(r => r.method === 'POST' && r.path === '/api/network');
+    const found = findRoute(landingRoutes(ctx.https, switchOff), req.method, pathname);
+    if (found) found.route.handle(req, res, found.rest);
+    else sendToLanding(req, res);
 }
 
 /* A route that throws is a bug to see in the log, not a way for any LAN device to stop the
