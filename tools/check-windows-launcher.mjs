@@ -49,12 +49,27 @@ function makeBuild(dir, name) {
     fs.writeFileSync(path.join(dir, 'gameslate.mjs'), buildScript(name));
 }
 
+/*
+ * One temp folder holds a run's tester folders, each with its own GameSlate.exe (about 87 MB). A
+ * passing run removes it; a failing one keeps it to look at and says where. Why: until 2026-12-18
+ * every run left its folders behind, and a laptop that ran it during the tray work held 10 GB.
+ */
+export function makeRunFolder(tmp = os.tmpdir()) {
+    const root = fs.mkdtempSync(path.join(tmp, 'gs-launcher-'));
+    return {
+        root,
+        folder: () => fs.mkdtempSync(path.join(root, 'run-')),
+        finish(passed) {
+            if (passed) fs.rmSync(root, { recursive: true, force: true });
+        },
+    };
+}
+
+let run = null;
+
 /* a fresh tester folder: the launcher, app = "old", and update\next = "new" when `staged` */
 function testerFolder(staged) {
-    const top = path.join(
-        fs.mkdtempSync(path.join(os.tmpdir(), 'gs-launcher-')),
-        'GameSlate-9.9.9 (1)',
-    );
+    const top = path.join(run.folder(), 'GameSlate-9.9.9 (1)');
     fs.mkdirSync(top, { recursive: true });
     fs.copyFileSync(
         path.join(REPO, 'deploy/windows/GameSlate.cmd'),
@@ -117,6 +132,20 @@ function expect(what, got, want) {
 
 function main() {
     if (process.platform !== 'win32') throw new Error('runs on Windows only (cmd.exe)');
+    run = makeRunFolder();
+    try {
+        checkLauncher();
+    } finally {
+        run.finish(failures.length === 0);
+    }
+    if (failures.length > 0) {
+        console.error(`\n${failures.length} failed:\n${failures.join('\n')}`);
+        console.error(`its tester folders are kept in ${run.root}`);
+        process.exit(1);
+    }
+}
+
+function checkLauncher() {
     let top = testerFolder(false);
     let r = launch(top, [0]);
     expect('UPDATES-16: no update: the build runs once', r.log, ['old']);
@@ -192,11 +221,6 @@ function main() {
         fs.existsSync(path.join(top, 'update', 'next', 'gameslate.mjs')),
         true,
     );
-
-    if (failures.length > 0) {
-        console.error(`\n${failures.length} failed:\n${failures.join('\n')}`);
-        process.exit(1);
-    }
 }
 
-main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) main();
