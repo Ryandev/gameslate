@@ -17,6 +17,7 @@ import type { KnownWrapper } from './launch-descent.js';
 import { newLiveSession } from './live-session.js';
 import { getPrimaryLanIp, screenUrls, type ScreenUrls } from './mdns.js';
 import { daemonNetwork, type NetworkAccess } from './network-access.js';
+import { daemonPairing, type Pairing } from './pairing.js';
 import type { PcNames } from './tls/https-service.js';
 import { NO_MISSION_LABELS } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
@@ -35,7 +36,7 @@ import {
     type ViewsSchedule,
     type ViewsTarget,
 } from './views.js';
-import { broadcastTo, countOpenClients, type WsHost } from './ws-session.js';
+import { broadcastTo, closeAllClients, countOpenClients, type WsHost } from './ws-session.js';
 import { wallClockMs } from '@gameslate/sources';
 import type { ProblemLog } from './problem-log.js';
 import type { ProblemRoutes } from './problem-routes.js';
@@ -84,6 +85,8 @@ export class GameSlateDaemon {
         maxPayload: MAX_CLIENT_FRAME_BYTES,
     });
     private readonly network: NetworkAccess;
+    /** the devices that may change what the PC runs or reads (docs/specs/pairing.md) */
+    private readonly pairing: Pairing;
     private readonly ipc: LaunchWrapperIpc;
     private bridgeStateEnricher: ((gameId: string, state: GameState) => GameState) | null = null;
     private wrapperListener: (() => void) | null = null;
@@ -211,6 +214,7 @@ export class GameSlateDaemon {
             stateOf: gameId => (this.live.activeGameId === gameId ? this.live.currentState : null),
             broadcast: msg => this.broadcast(msg),
         };
+        this.pairing = daemonPairing(opts.configDir, () => this.network);
         const serving = { network: () => this.network, wss: this.wss, ws: this.wsHost };
         this.network = daemonNetwork(opts, {
             serve: server => serveOn(server, { ...serving, context: () => this.httpContext() }),
@@ -258,14 +262,7 @@ export class GameSlateDaemon {
         if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
         if (this.viewsSchedule.timer) clearTimeout(this.viewsSchedule.timer);
         this.broadcast({ type: 'daemon:shutdown', timestamp: wallClockMs() });
-        for (const ws of this.clients) {
-            try {
-                ws.close();
-            } catch {
-                /* Shutting down: a socket that is already closed needs nothing more. */
-            }
-        }
-        this.clients.clear();
+        closeAllClients(this.clients);
         await this.ipc.stop();
         await this.network.close();
     }
@@ -287,6 +284,7 @@ export class GameSlateDaemon {
             disc: this.discStatus,
             network: this.network,
             https: this.network.httpsFacts(this.policy.hostname),
+            pairing: this.pairing,
         };
     }
 

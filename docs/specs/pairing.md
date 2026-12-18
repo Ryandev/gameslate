@@ -9,10 +9,10 @@ updates. The **primary** is the PC's own browser (a loopback page): it pairs the
 always may. No device on the network manages devices. Issue #17.
 
 Built: the certificate maker (PAIRING-28, 29), https on GameSlate's port and the landing page
-(PAIRING-01..03, 05, 30, 32..34), the address fallback (PAIRING-36), and the Origin rule on TLS
-(PAIRING-25). Pairing itself
-(devices, keys, what needs a paired device) is not. Every other criterion is in
-italics until it is built with its test (`README.md`).
+(PAIRING-01..05, 30, 32..34), the address fallback (PAIRING-36), the Origin rule on TLS
+(PAIRING-25), and pairing from the PC's own page: Add a device, the Devices list, Remove,
+Reset, the cookie, and what needs a paired device (PAIRING-10..18, 21..23, 26, 27). Every other
+criterion is in italics until it is built with its test (`README.md`).
 
 ## Decided (the maintainer, 2026-12-12, #17)
 
@@ -279,6 +279,12 @@ Where the criteria left a choice open, the simplest was taken:
 (`docs/architecture.md`) is replaced over the network by this spec. On loopback it stands:
 plain http, no key. Its "trusts the home network" threat model and its "Accepted until #17"
 paragraph go too. Sweep:
+
+_Swept with pairing (2026-12-18): `architecture.md`'s paragraphs and diagram, SETTINGS-04, 22 and
+23 and their tests, network-access's paragraph, README's step 4, `cli-commands.ts`, the review
+lens, the `security-audit` skill and the template's skill (its sync to the plugin repos is
+separate). Left: `windows-tray.md` (with TRAY-13), SETTINGS-08 and 29 (with PAIRING-38),
+NETWORK-09, 10 and 14, and the live ui-check tools._
 
 - `docs/architecture.md`: those three paragraphs, the CSP header it quotes, and "LAN HTTP/WS"
   in the diagram. The C3 table (http vs Tailscale) and the "Optional Secure Tier" in the diagram
@@ -552,11 +558,12 @@ PAIRING-21):
   (turning the switch off, NETWORK-04). Any other path redirects to the landing page, and `/ws`
   is refused. On loopback, http answers the whole app as today (NETWORK-11).
 - **PAIRING-04** The landing page, titled "Set up this device", says why it
-  matters (other devices on the Wi-Fi can't read what GameSlate sends) and
+  matters (other devices on the Wi-Fi can't read what GameSlate sends or install plugins on
+  the PC, PAIRING-16) and
   gives the steps for this device (PAIRING-31, PAIRING-32, PAIRING-34). It ends with a
   "Continue to the secure app" button to the https link. On a device that already trusts
   GameSlate's certificate, or went past the warning before, the page goes straight on to https
-  (PAIRING-33). (Its "or install plugins" waits on pairing: PAIRING-16.)
+  (PAIRING-33).
 - **PAIRING-30** "Download GameSlate's certificate" on the landing page serves
   GameSlate's certificate, and only it (never a key, never the server certificate), as DER with
   `Content-Type: application/x-x509-ca-cert`, `Content-Disposition: attachment;
@@ -636,7 +643,7 @@ PAIRING-21):
 - _PAIRING-07, PAIRING-08 and PAIRING-09 (claiming the PC from the network, its 10-minute
   window, and the PCs that never claim) are withdrawn and their ids stay unused: the PC's own
   browser is the primary on every system (the maintainer, 2026-12-18)._
-- _PAIRING-10 (not built: #17) A page whose connection is the PC itself can do all of the
+- **PAIRING-10** A page whose connection is the PC itself can do all of the
   following, with no key:
   - everything a paired device can;
   - everything the primary can, which only the PC can: Add a device, the Devices list, Remove,
@@ -652,25 +659,25 @@ PAIRING-21):
 
   Test rows: a network socket with a Host of `localhost`; a loopback socket with a `.local`
   Host; a loopback socket carrying each proxy header; a loopback socket with a foreign Host; and
-  a loopback socket with a foreign Origin. Each is refused what only the PC may do._
+  a loopback socket with a foreign Origin. Each is refused what only the PC may do.
 - **PAIRING-25** Over TLS, a change (a POST) or a `wss` upgrade is taken only with
   no Origin, or an Origin exactly `https://<host>[:port]`, scheme included. An Origin of
   `http://<same host>:<port>`, as the http landing page sends, is refused, cookie or not.
-- _PAIRING-26 (not built: #17) The device cookie is named `__Host-gameslate-device` and set
+- **PAIRING-26** The device cookie is named `__Host-gameslate-device` and set
   with `Secure`, `HttpOnly`, `SameSite=Strict`, `Path=/` and no `Domain` (moved here from
   PAIRING-25 on 2026-12-18, with the rest of pairing's secrets). Pairing codes and device secrets are at least 128 bits from
   `crypto.randomBytes`, and are checked in constant time against the stored hash. Wrong code
   spends from one address are slowed after a few tries. A device on https by IP (PAIRING-36)
   keeps its cookie and settings on that address, and pairs again if the IP changes. Spending a code always sets a new
-  secret, and never adopts a cookie the browser already sent._
-- _PAIRING-27 (not built: #17) Add a device, the Devices list, Remove, Cancel and Reset are
+  secret, and never adopts a cookie the browser already sent.
+- **PAIRING-27** Add a device, the Devices list, Remove, Cancel and Reset are
   refused unless the request comes from the PC's own page (PAIRING-10): no device on the
   network manages devices, paired or not (the maintainer, 2026-12-18). A test has one row each
-  for an unpaired device, a paired device, and the PC, against each route._
+  for an unpaired device, a paired device, and the PC, against each route.
 
 ### Adding and removing devices
 
-- _PAIRING-11 (not built: #17) The PC's own page shows "Add a device" in
+- **PAIRING-11** The PC's own page shows "Add a device" in
   Settings → Share with another device. It shows a QR code of the https link with a new pairing
   code, valid 5 minutes, and says: "Set up the new device first: open <landing link> on it and
   follow the steps, installing GameSlate's certificate, even where it's offered rather than
@@ -678,23 +685,23 @@ PAIRING-21):
   middle: see Risks.) The landing link is the one Share gives (PAIRING-05),
   never carrying the code. Opening the link pairs that device with its own key, and the code is spent. A
   spent, cancelled or expired code pairs nothing, and the page says "This pairing code has expired
-  or was used. Ask for a new one on the PC."_
-- _PAIRING-12 (not built: #17) The pairing code never reaches the PC over http. It is in the https
+  or was used. Ask for a new one on the PC."
+- **PAIRING-12** The pairing code never reaches the PC over http. It is in the https
   link's fragment, and the app sends it to the PC over https, then takes it out of the address
-  bar._
-- _PAIRING-13 (not built: #17) The Devices list on the PC's own page lists each paired device:
+  bar.
+- **PAIRING-13** The Devices list on the PC's own page lists each paired device:
   - its name (the core's summary of its browser, such as "iPad · Safari");
   - "Last seen" (a time, or "Connected now").
 
-  Below them, each pending code with its minutes left and Cancel._
-- _PAIRING-14 (not built: #17) Remove cuts the device off at once. Its open connections close,
-  and its next change is refused. Its next visit finds it unpaired, viewing only._
-- _PAIRING-15 (not built: #17) A paired device's key renews on each visit. One that hasn't
-  connected in 400 days, a browser limit, is unpaired, and the Devices list drops it._
+  Below them, each pending code with its minutes left and Cancel.
+- **PAIRING-14** Remove cuts the device off at once. Its open connections close,
+  and its next change is refused. Its next visit finds it unpaired, viewing only.
+- **PAIRING-15** A paired device's key renews on each visit. One that hasn't
+  connected in 400 days, a browser limit, is unpaired, and the Devices list drops it.
 
 ### What needs a paired device
 
-- _PAIRING-16 (not built: #17) An unpaired device on https may view everything, and may change
+- **PAIRING-16** An unpaired device on https may view everything, and may change
   pins, notes, the spotlight and what other screens show, report its own page's problems, and turn
   the network switch off (NETWORK-04). These are refused to it with "Only a paired device can do
   this" (no WebSocket message does any of them today, and a future one that does is refused the
@@ -704,19 +711,19 @@ PAIRING-21):
   - every POST under `/api/updates/`;
   - the pairing routes except spending a code (the rest only the PC may use: PAIRING-27).
 
-  The landing page's "why it matters" (PAIRING-04) then adds "or install plugins"._
-- _PAIRING-17 (not built: #17) On an unpaired device, Settings shows plugin installs, updates,
+  The landing page's "why it matters" (PAIRING-04) says so: "or install plugins on your PC".
+- **PAIRING-17** On an unpaired device, Settings shows plugin installs, updates,
   switches and map builds unavailable, under "Only a paired device can change plugins or build
   maps. Add this device from GameSlate on the PC: Settings → Share with another device → Add a
-  device." It offers no button that would be refused._
+  device." It offers no button that would be refused.
 
 ### Reset
 
-- _PAIRING-18 (not built: #17) "Reset pairing…" on the PC's own page, in the tray (TRAY-13) and
+- **PAIRING-18** "Reset pairing…" on the PC's own page, in the tray (TRAY-13) and
   as `gameslate pairing reset` (on the PC, through loopback) asks first. Then it removes every
   paired device and pending code and closes their connections. The PC's own browser stays the
   primary. The tray's item asks in a Windows message box. The command asks "y/N" unless given
-  `--yes`._
+  `--yes`.
 - _PAIRING-19 (not built: a shortcut has no window to ask in or answer from, under gamescope; the
   maintainer's 2026-12-12 "Steam shortcut … now" waits on a way to confirm with the controller)
   A Steam shortcut "Reset GameSlate pairing", added by `install-chimeraos.sh`, resets as
@@ -735,7 +742,7 @@ PAIRING-21):
   The fingerprint shows on the PC's own Share page too, beside "Optional: compare this with
   the installed certificate's details on your device". It is a check, not a step: the landing
   page's steps don't ask for it, and it never shows there._
-- _PAIRING-21 (not built: #17) Under the link and the QR code, and in the start-up lines, the
+- **PAIRING-21** Under the link and the QR code, and in the start-up lines, the
   app says: "The connection is encrypted. On a device that installed GameSlate's certificate,
   your browser checks it's really your PC. On one that went past the warning instead, it
   can't: that keeps out other people on your Wi-Fi who are only looking, not someone set on
@@ -743,13 +750,14 @@ PAIRING-21):
   device that trusts it would trust any site the PC signs for. Any device on your Wi-Fi can see what GameSlate shows and change pins and notes; only
   devices you pair can install plugins or build maps. If your browser warns about the
   certificate again when you didn't change anything, don't continue. Your AI key is never sent
-  to the PC." This replaces SETTINGS-22._
-- _PAIRING-22 (not built: #17) The device secret, pairing codes and both certificates' private
-  keys never appear in the journal, `GameSlate.log`, a problem report or any answer but the one that
-  sets the cookie._
-- _PAIRING-23 (not built: #17) An old link's `#token=` is still stripped and a saved token
+  to the PC." This replaces SETTINGS-22.
+- **PAIRING-22** The device secret, pairing codes and both certificates' private
+  keys never appear in the journal, `GameSlate.log`, a problem report or any answer but their
+  own: a code only in Add a device's answer to the PC, a secret only in the answer that sets the
+  cookie.
+- **PAIRING-23** An old link's `#token=` is still stripped and a saved token
   dropped, and an old app's `{type:'auth', token}` is still taken and ignored (from SETTINGS-23,
-  retired). Neither pairs anything._
+  retired). Neither pairs anything.
 
 ### Chat on https
 

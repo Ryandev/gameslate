@@ -5,7 +5,9 @@ import { IconQr } from '../icons.js';
 import type { LlmSettings } from '../ai-settings.js';
 import type { UsageRecord } from '../llm-usage.js';
 import { DiscLine, type DiscRead } from './DiscLine.js';
-import { AddressFallback, CopyLinkButton, UnsecuredNote } from './ShareSheet.js';
+import type { PairingApi } from '../hooks/usePairing.js';
+import { PairingSection } from './PairingSection.js';
+import { AddressFallback, CopyLinkButton, SecurityNote } from './ShareSheet.js';
 import { NetworkSwitch, type NetworkRead } from './NetworkSwitch.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { OptionToggle } from './PanelChrome.js';
@@ -29,6 +31,8 @@ export interface SettingsPageProps {
     chatOptions: ChatOptions;
     onChangeChatOptions: (next: ChatOptions) => void;
     plugins: PluginsApi;
+    /** who this page is to the PC (docs/specs/pairing.md) */
+    pairing: PairingApi;
     /** the game's spoiler level and reveals (SPOILERS-01, SPOILERS-14) */
     spoilers: SpoilerSettings;
 }
@@ -68,6 +72,8 @@ export function ShareSection(props: {
     link: string | null;
     /** the same by the PC's address (`shareAddressLink`) */
     addressLink: string | null;
+    /** who this page is to the PC, and on the PC its devices (PAIRING-11..18) */
+    pairing: PairingApi;
 }) {
     const { link } = props;
     return (
@@ -87,7 +93,8 @@ export function ShareSection(props: {
                         <CopyLinkButton url={link} />
                     </div>
                     <AddressFallback link={props.addressLink} />
-                    <UnsecuredNote />
+                    <PairingSection api={props.pairing} />
+                    <SecurityNote />
                 </>
             )}
         </div>

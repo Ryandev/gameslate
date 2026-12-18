@@ -1,5 +1,6 @@
 import fs from 'node:fs';
-import type { IncomingMessage } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import createDebug from 'debug';
 import type { CustomMapPin, GameState } from '@gameslate/sdk';
 import {
     CustomMapPinSchema,
@@ -128,6 +129,19 @@ export function wsFrameText(raw: WebSocket.RawData): string {
 export type RequestBody = { kind: 'text'; text: string } | { kind: 'too-large' };
 
 /** The request body as text, or too-large once it passes maxChars (the rest is not read). */
+const debugBodies = createDebug('gameslate:boundaries');
+
+/** The answer to a body that never arrived whole (the client reset the connection mid-body):
+ * the request ends there, never as an unhandled rejection that stops the daemon. */
+export function abortedBody(res: ServerResponse): (e: unknown) => void {
+    return e => {
+        debugBodies('request body aborted: %s', e instanceof Error ? e.message : String(e));
+        if (res.headersSent) return;
+        res.writeHead(400, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+        res.end(JSON.stringify({ error: 'the request body did not arrive' }));
+    };
+}
+
 export function readRequestBody(req: IncomingMessage, maxChars: number): Promise<RequestBody> {
     return new Promise((resolve, reject) => {
         let body = '';

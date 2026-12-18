@@ -61,10 +61,11 @@ You need a Linux PC (x86-64), and the phone on the same network.
    then prints the link to open on your phone (`http://<pc>:4310/`; `gameslate status` prints
    it again). A PC with no browser of its own (ChimeraOS) sets
    `GAMESLATE_NETWORK_ACCESS=always`, as the `gameslate.service` below does, so phones can always
-   connect. The connection is unsecured
-   plain http: anyone on your local network or Wi-Fi can open it, see what GameSlate shows and
-   change it (pins, plugins, map builds), and a plugin installed from here can read files on the
-   PC. Your AI key stays in your phone's browser and is never
+   connect. A phone opens the link once, installs GameSlate's certificate as the page says, and
+   then uses GameSlate over https. Any device on your Wi-Fi can see what GameSlate shows and
+   change pins and notes; only a device you add from GameSlate on this PC (Settings → Share with
+   another device → Add a device, or `gameslate pairing` in a terminal on the PC) can install
+   plugins or build maps. Your AI key stays in your phone's browser and is never
    sent to the PC. Pages from other websites can't change anything. The daemon answers only to the PC's own names (`<pc>`, `<pc>.local`) and
    addresses; list any other name you reach it by in `GAMESLATE_ALLOWED_HOSTS` (comma separated).
    To start it at login, copy `gameslate.service` into `~/.config/systemd/user/` and run

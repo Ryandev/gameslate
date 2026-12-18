@@ -201,14 +201,14 @@ commands (`netcmd.md`) still take a named disc.
 | The installer itself | our CI's build: the zip's files, Inno Setup pinned by sha256 (its compiler installed fresh from the checked download every build) | testers: the release's, built in a job that installs no dependency, from the release's zip; the CI run's artifact (`GameSlate-Setup-<image>`) is for the maintainer's own tries only, as it is built in a job that has run every dependency, so its sha256 vouches for nothing. Not Authenticode-signed, nor covered by the update manifest's signature (updates install the zip) |
 | The folders searched for a disc | the plugin's manifest (hostile) | judged by the core's folder rule before any read (DISC-01): a plugin naming `~/.ssh` or `AppData` is refused at load as before (SETTINGS-43); nothing new is readable |
 | What is read in a folder | the files there (the player's, a download's, or anything running as the player) | a `.cue`'s text up to 64 KiB, `SYSTEM.CNF` and the boot EXE through the PS1 disc parser that already reads named discs; a found `.cue`'s track only inside its own folder (DISC-06); the whole image (its sha1) only for the one disc kept |
-| The disc found: game, file name, folder | the core, from the player's files | every screen on the network (SETTINGS-23: every device may view): the file name and the folder as `~/…`, as the cog already names game folders and build inputs; the full path goes to the log only |
+| The disc found: game, file name, folder | the core, from the player's files | every screen on the network (PAIRING-16: every device may view): the file name and the folder as `~/…`, as the cog already names game folders and build inputs; the full path goes to the log only |
 | `GAMESLATE_DISC`, `GAMESLATE_NETCMD_DISC` | the player's account environment | the daemon, as before |
 | The uninstaller's stop | the installer's own code | a WM_COMMAND Quit posted to GameSlate's tray window (what the tray menu's Quit does), only to windows owned by the install folder's own `app\GameSlate.exe` (its exact image path); then only those processes ended |
 
 - **No path from a browser.** The proposed "choose a folder or file" step isn't built: Settings
-  only says where to put the disc (DISC-03). Today every device on the network may change
-  settings (SETTINGS-23), so a route taking a path would let any of them make GameSlate read a
-  path on the PC; the message alone needs none. If choosing is built later (#23), it is refused
+  only says where to put the disc (DISC-03). Every device on the network may change pins
+  and notes (PAIRING-16), and every paired one plugins and builds, so a route taking a path would
+  let any of them make GameSlate read a path on the PC; the message alone needs none. If choosing is built later (#23), it is refused
   from any device but this PC's own browser, by the connection's address, never a header, and
   the path still goes through the folder rule.
 - **The search reads more files than before**, all in folders a plugin could already build maps

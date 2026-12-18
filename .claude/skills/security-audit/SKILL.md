@@ -97,8 +97,8 @@ Where: `packages/sdk/src/host/quickjs-guest.ts`, `live-sandbox.ts`, `asset-sandb
   throw out of the daemon or `gameslate run` (each is dropped and logged), and a folder linked
   to an SD card must only be left out of the build folders, not refuse the plugin.
 - **The build pin.** A manifest with no `builds` (`inspect.ts`): what does it match?
-- **Install by URL.** `plugin-control.ts`, `install/`: any device on the network may install
-  (no token, decided 2026-12-12), so what consent is shown, whether new permissions on update ask again, whether a release's
+- **Install by URL.** `plugin-control.ts`, `install/`: the PC and any device it paired may
+  install (PAIRING-16), so what consent is shown, whether new permissions on update ask again, whether a release's
   bundle is checked against the manifest's sha256, whether zip entries can be symlinks or escape
   the folder, and whether the URL check refuses every private range (IPv6 too: `::/96`,
   `64:ff9b::/96`, `2002::/16`).
@@ -109,14 +109,20 @@ throwaway test in the scratchpad that loads a guest which tries `fetch`, `requir
 
 ### 2. Daemon HTTP and WebSocket routes (what any device on the Wi-Fi can ask for)
 
-The threat model **trusts the home network** (decided 2026-12-12, `docs/architecture.md` "Honest
-Trust Model"): over plain http a pairing token could be read off the Wi-Fi, so there is none, and
-any LAN device may view and change. Don't report "a LAN device can change X" as a finding; report
-what reaches *past* the home network, or what a web page in the player's browser can do.
+The threat model (decided 2026-12-18, `docs/specs/pairing.md`, `docs/architecture.md`): the
+PC's own page (a loopback socket, a loopback Host, no proxy header) may do anything; the network
+gets https, any device on it may view and change pins and notes, and only a device the PC paired
+may change plugins, builds and updates (`needsPairedDevice` in `pairing.ts`, PAIRING-16). Report a
+change route an unpaired device reaches, a pairing route a device reaches (PAIRING-27), a
+device secret or code that leaves in a log or another answer (PAIRING-22), what reaches *past*
+the home network, and what a web page in the player's browser can do. "A LAN device can change a
+pin" is not a finding.
 
 Where: `packages/daemon/src/access.ts` (`fromOwnPage`, `allowsHost`), `host-allowlist.ts`, `http-routes.ts`
 (`routesFor`), `routes.ts`, `file-routes.ts` (static files, CSP), `static-files.ts`,
-`pack-routes.ts`, `server.ts`, `ws-session.ts`, `ipc-server.ts`, `daemon-config.ts`.
+`pack-routes.ts`, `server.ts`, `ws-session.ts`, `ipc-server.ts`, `daemon-config.ts`, and
+pairing's `pairing.ts` (who asks: `askerOf`; what needs a paired device) and `pairing-store.ts`
+(codes, hashed secrets, the throttle).
 
 - **Every route's guard.** List each route with the check it runs (`allowsHost` on all,
   `fromOwnPage` on every change and the WebSocket upgrade). Write down exactly what any LAN device
@@ -224,7 +230,7 @@ Probe: the history, not just the tree, by each key's shape (`-G` takes a regex; 
 a literal): `git log --all --oneline -G 'sk-ant-[A-Za-z0-9_-]{20,}'`, and the same for
 `npm_[A-Za-z0-9]{36}`, `gh[pousr]_[A-Za-z0-9]{36}`, `AIza[0-9A-Za-z_-]{35}`, `sk-or-v1-[0-9a-f]{64}`,
 `sk-(proj-)?[A-Za-z0-9_-]{40,}`; `git check-ignore -v .env.local .env.agent`. Check nothing
-the daemon prints to the journal on start is a secret (the links and the unsecured notice only).
+the daemon prints to the journal on start is a secret (the links and the PAIRING-21 notice only; never a pairing code or device secret).
 
 ### 6. Supply chain
 

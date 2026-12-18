@@ -144,7 +144,9 @@ describe('the landing page', () => {
     it('PAIRING-04: is titled "Set up this device", says why, and continues to the https link', () => {
         openAs(UA.windows, 0);
         expect(document.querySelector('h1')?.textContent).toBe('Set up this device');
-        expect(shown()).toContain("other devices on your Wi-Fi can't read what it sends");
+        expect(shown()).toContain(
+            "other devices on your Wi-Fi can't read what it sends or install plugins on your PC.",
+        );
         const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('a.continue'));
         expect(links.length).toBeGreaterThan(0);
         for (const link of links) expect(link.getAttribute('href')).toBe(`https://${HOST}/`);

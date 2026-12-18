@@ -13,6 +13,7 @@ import type { PluginControl } from './plugin-control.js';
 import type { ProblemRoutes } from './problem-routes.js';
 import { findRoute, type Route } from './routes.js';
 import type { NetworkAccess } from './network-access.js';
+import { ONLY_PAIRED, deviceCookie, needsPairedDevice, type Pairing } from './pairing.js';
 import type { UpdateRoutes } from './updates/update-routes.js';
 import type { UninstallRoutes } from './uninstall.js';
 import {
@@ -47,6 +48,8 @@ export interface HttpContext {
     network: Pick<NetworkAccess, 'routes'>;
     /** the https name and GameSlate's certificate (tls/), null until https first starts */
     https: HttpsFacts;
+    /** who may change what the PC runs or reads (pairing.ts) */
+    pairing: Pairing;
 }
 
 /** The request's path as the URL parser normalizes it, or null when it can't parse (`//[`, a
@@ -122,7 +125,10 @@ export function serveOn(
     });
     server.on('upgrade', (req: http.IncomingMessage, socket: Duplex, head: Buffer) => {
         if (!daemon.network().admits(req.socket)) return void socket.destroy();
-        handleUpgrade(daemon.context().policy, daemon.wss, { req, socket, head }, ws =>
+        const context = daemon.context();
+        /* a paired device's live socket is kept, to close when it's removed (PAIRING-14) */
+        context.pairing.askerOf(req);
+        handleUpgrade(context.policy, daemon.wss, { req, socket, head }, ws =>
             handleWsConnection(daemon.ws, ws),
         );
     });
@@ -139,6 +145,7 @@ export function routesFor(ctx: HttpContext): Route[] {
         ...ctx.updates.routes(),
         ...ctx.uninstall.routes(),
         ...ctx.network.routes(),
+        ...ctx.pairing.routes(),
         ...hostRoutes(hostNamesFor(hostname, mdnsFqdn)),
         { path: '/healthz', handle: (_req, res) => serveHealth(ctx, res) },
         { method: 'GET', path: '/api/disc', handle: (_req, res) => serveDisc(ctx, res) },
@@ -173,6 +180,18 @@ export function handleHttp(
             res.end();
             return;
         }
+        /* every request asks who it's from: a paired device's connection is kept to close at
+         * Remove (PAIRING-14), and a change only a paired device may make is refused here,
+         * whichever route would take it (PAIRING-16) */
+        const asker = ctx.pairing.askerOf(req);
+        if (needsPairedDevice(req.method, pathname) && asker.kind === 'unpaired') {
+            res.writeHead(403, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+            res.end(JSON.stringify({ error: ONLY_PAIRED }));
+            return;
+        }
+        /* every answer renews a paired device's cookie, so one in use outlives the browser's
+         * 400-day cap without opening Settings (PAIRING-15) */
+        if (asker.kind === 'paired') res.setHeader('Set-Cookie', deviceCookie(asker.secret));
         const found = findRoute(routesFor(ctx), req.method, pathname);
         if (found) found.route.handle(req, res, found.rest);
         else serveWebApp(req, res, ctx.webDistDir, pathname);

@@ -9,7 +9,7 @@
 - **SETTINGS-03** Sections start closed, except Connection when the PC or game isn't connected;
   the sections left open are remembered on that device. _(the maintainer, 2026-12-09)_
 - _SETTINGS-04 (an unpaired screen is warned in Connection and in Plugins) is withdrawn and its id
-  stays unused: there is no pairing any more (SETTINGS-23; the maintainer, 2026-12-12)._
+  stays unused: pairing came back on 2026-12-18 with its own criteria (`pairing.md`, PAIRING-17)._
 - **SETTINGS-05** Each plugin is its own dark card. The plugin of the game being played comes
   first, open, tagged "Playing"; one plugin is open at a time. _(the maintainer, 2026-12-09)_
 - **SETTINGS-06** A game's folder is shown only when the game has more than one.
@@ -74,19 +74,12 @@
   OpenRouter) always talks to its provider's own address, whatever the device has stored, so
   stored or carried settings can't send the key somewhere the player can't see. _(security audit,
   2026-12-12, H1)_
-- **SETTINGS-22** Under the link and under the QR code (Share with another device, and its
-  pop-up) the app says plainly that the connection is unsecured: anyone on your local network or
-  Wi-Fi can see what GameSlate shows and change it (pins, plugins, map builds), and a plugin
-  installed from here can read files on the PC; the AI key is never sent to the PC. The daemon's
-  start-up lines and `gameslate status` say the same under the links.
-  _(the maintainer, 2026-12-12: GameSlate stays http only, docs/architecture.md "Security"; the
-  plugin sentence until #17)_
-- **SETTINGS-23** No pairing token anywhere: no screen is asked for one or told it isn't paired,
-  every screen on the network may view and change (build maps, plugins, pins) once the PC lets
-  other devices connect (`network-access.md`), and an old link's
-  `#token=` is stripped from the address and any token a device saved is dropped.
-  _(the maintainer, 2026-12-12: over plain http a token can be read off the Wi-Fi, so it made no
-  device trustworthy)_
+- _SETTINGS-22 (the "unsecured" notice under the links) is withdrawn and its id stays unused:
+  PAIRING-21 replaced its text on 2026-12-18, when the network got https (`pairing.md`)._
+- _SETTINGS-23 (no pairing token anywhere; every screen may change plugins and builds) is
+  withdrawn and its id stays unused: pairing came back over https on 2026-12-18 (`pairing.md`).
+  An old link's `#token=` is still stripped and an old app's `auth` still ignored (PAIRING-23),
+  and only the PC or a paired device may change plugins, builds and updates (PAIRING-16)._
 - **SETTINGS-24** One door for the AI key: a single web module reads the key and the stored AI
   settings and attaches the key to requests; Settings edits it only through that module, and the
   lint refuses the key or the storage entry in any other file. _(the maintainer, 2026-12-12)_

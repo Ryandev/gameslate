@@ -40,10 +40,10 @@ function stubFetch(routes: Record<string, { status: number; body: unknown }>) {
     return calls;
 }
 
-async function mount(open: boolean): Promise<{ api: () => PluginsApi }> {
+async function mount(open: boolean, mayChange = true): Promise<{ api: () => PluginsApi }> {
     let latest: PluginsApi | null = null;
     function Probe() {
-        latest = usePlugins(open);
+        latest = usePlugins(open, mayChange);
         return null;
     }
     render(<Probe />);
@@ -65,8 +65,9 @@ describe('usePlugins', () => {
         ]);
     });
 
-    /* SETTINGS-23: no pairing token since 2026-12-12, on reads or changes */
-    it('SETTINGS-23: sends no token, on the list or a change', async () => {
+    /* PAIRING-23: no pairing token since 2026-12-12: a paired device's key is its HttpOnly
+     * cookie, which the page never sees */
+    it('PAIRING-23: sends no token, on the list or a change', async () => {
         const calls = stubFetch({ '/api/plugins': { status: 200, body: empty } });
         await mount(true);
         expect(calls.length).toBeGreaterThan(1);
@@ -86,6 +87,13 @@ describe('usePlugins', () => {
             );
         });
         expect(api().error).toBeNull();
+    });
+
+    it('PAIRING-17: an unpaired device reads the list but never asks for the check, which it would be refused', async () => {
+        const calls = stubFetch({ '/api/plugins': { status: 200, body: empty } });
+        await mount(true, false);
+        expect(calls.map(c => c.url)).toContain('/api/plugins');
+        expect(calls.filter(c => c.url === '/api/plugins/check')).toEqual([]);
     });
 
     it('does not check while the cog is closed', async () => {

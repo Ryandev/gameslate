@@ -16,6 +16,7 @@ import {
 import { isWarning, statusWords, updatesUsable } from '../updates.js';
 import { CORE_VERSION } from '../version.js';
 import { OptionToggle } from './PanelChrome.js';
+import { UNPAIRED_NOTE } from './PairingSection.js';
 
 export type UpdateAction =
     | { route: 'switch'; body: z.infer<typeof UpdateSwitchBodySchema> }
@@ -90,8 +91,11 @@ export function UpdatesSection(props: {
     view: UpdaterView;
     error: string | null;
     act: (action: UpdateAction) => void;
+    /** the PC or a paired device (PAIRING-16); undefined while the PC hasn't said */
+    mayChange: boolean | undefined;
 }) {
     const { view, act } = props;
+    const mayChange = props.mayChange === true;
     const status = view.status;
     const usable = updatesUsable(status);
     const staged = view.staged;
@@ -100,9 +104,11 @@ export function UpdatesSection(props: {
     const notes = 'notes' in status ? status : stagedLine ? staged : null;
     return (
         <div className="settings-section updates-section">
+            {props.mayChange === false && <p className="plugin-job-note">{UNPAIRED_NOTE}</p>}
             {usable && (
                 <OptionToggle
                     label="Check for updates and install them"
+                    disabled={!mayChange}
                     checked={view.on}
                     onToggle={() => act({ route: 'switch', body: { on: !view.on } })}
                 />
@@ -128,7 +134,7 @@ export function UpdatesSection(props: {
                 )}
             </div>
             <AsksAndNotes status={status} notes={notes} />
-            {usable && <UpdateButtons status={status} act={act} />}
+            {usable && mayChange && <UpdateButtons status={status} act={act} />}
         </div>
     );
 }

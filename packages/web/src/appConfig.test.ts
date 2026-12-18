@@ -34,7 +34,7 @@ describe('isStaleHash', () => {
         expect(localStorage.getItem('gameslate.panels')).toBeNull();
     });
 
-    it("SETTINGS-23: strips an old pairing link's #token= and drops a saved token", () => {
+    it("PAIRING-23: strips an old pairing link's #token= and drops a saved token", () => {
         localStorage.setItem('gameslate.pairingToken', 'abc123');
         history.replaceState(null, '', '/#token=abc123');
         applyInitialUrl();

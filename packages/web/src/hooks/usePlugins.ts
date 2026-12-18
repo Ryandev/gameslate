@@ -48,7 +48,9 @@ async function readError(resp: Response): Promise<string> {
     return message || `HTTP ${resp.status}`;
 }
 
-export function usePlugins(open: boolean): PluginsApi {
+/** The cog's plugins; `open` polls them, and `mayChange` (the PC or a paired device,
+ * PAIRING-16) re-reads every manifest URL when the cog opens, which only they may ask for. */
+export function usePlugins(open: boolean, mayChange: boolean): PluginsApi {
     const [data, setData] = useState<PluginsResponse | null>(null);
     /* a failed poll clears with the next good one; a failed action stays until the next action */
     const [pollError, setPollError] = useState<string | null>(null);
@@ -110,8 +112,8 @@ export function usePlugins(open: boolean): PluginsApi {
     );
 
     useEffect(() => {
-        if (open) void post('/api/plugins/check', {});
-    }, [open, post]);
+        if (open && mayChange) void post('/api/plugins/check', {});
+    }, [open, mayChange, post]);
 
     return {
         data,

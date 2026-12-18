@@ -7,6 +7,7 @@ import { useActorNotes } from '../actorNotes.js';
 import type { CompletionContext, CompletionRequest } from '../completion.js';
 import { runCompletion } from '../completion.js';
 import { useCarriedSettings } from './useCarriedSettings.js';
+import { usePairingLink } from './usePairingLink.js';
 import { useChat } from './useChat.js';
 import { useDevicePrefs } from './useDevicePrefs.js';
 import { useLiveSession } from './useLiveSession.js';
@@ -81,6 +82,7 @@ function useCore() {
     const { toastMsg, flashToast } = useToast();
     /* before the prefs: they read what a carry link stored */
     useCarriedSettings(flashToast);
+    usePairingLink(flashToast);
     const prefs = useDevicePrefs();
     const shell = useShellState();
     const live = useLiveSession();

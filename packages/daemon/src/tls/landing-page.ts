@@ -164,7 +164,7 @@ export function landingPage(facts: LandingPageFacts): string {
 <body data-secure="${secure}"${named} data-state="waiting">
 <main>
 <h1>Set up this device</h1>
-<p>GameSlate talks to your devices over a secure connection, so other devices on your Wi-Fi can't read what it sends.</p>
+<p>GameSlate talks to your devices over a secure connection, so other devices on your Wi-Fi can't read what it sends or install plugins on your PC.</p>
 
 ${namedHost === null ? appleSteps(name, download, goOn) : appleByName(namedHost)}
 

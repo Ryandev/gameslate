@@ -1,0 +1,510 @@
+import fs from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import WebSocket from 'ws';
+import { GameSlateDaemon } from './server.js';
+import net from 'node:net';
+import tls from 'node:tls';
+import { CODE_REFUSED, ONLY_PAIRED, ONLY_PC, Pairing, needsPairedDevice } from './pairing.js';
+import { DEVICE_COOKIE, PairingStore } from './pairing-store.js';
+
+/*
+ * Pairing against a running daemon with other devices let in (PAIRING-10..18, 22, 26, 27). A
+ * connection to this machine's own network address comes from that address, not loopback: the
+ * test's stand-in for a phone. The PC is a loopback connection with a loopback Host.
+ */
+
+/* Not a budget: two RSA 2048 keys are made at the start, which takes seconds on a loaded
+ * machine. */
+const START_TIMEOUT_MS = 60_000;
+
+function networkAddress(): string {
+    for (const addrs of Object.values(os.networkInterfaces())) {
+        for (const a of addrs ?? []) if (a.family === 'IPv4' && !a.internal) return a.address;
+    }
+    throw new Error('these tests need a network address on this machine (none is up)');
+}
+const LAN = networkAddress();
+const HTTPS_NAME = 'gamingpc.local';
+const IPAD =
+    'Mozilla/5.0 (iPad; CPU OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1';
+
+let daemon: GameSlateDaemon;
+let tmp: string;
+let port: number;
+let authorityPem: string;
+/* everything the daemon writes to its console while the tests run (PAIRING-22) */
+const logged: string[] = [];
+
+beforeAll(async () => {
+    for (const level of ['log', 'warn', 'error', 'info', 'debug'] as const) {
+        vi.spyOn(console, level).mockImplementation((...args: unknown[]) => {
+            logged.push(args.map(String).join(' '));
+        });
+    }
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-pairing-'));
+    fs.writeFileSync(path.join(tmp, 'index.html'), '<!doctype html><p>the app</p>');
+    daemon = new GameSlateDaemon({
+        port: 0,
+        webDistDir: tmp,
+        configDir: tmp,
+        ipcSocketPath: path.join(tmp, 's.sock'),
+        network: { saved: true, fixed: false },
+        startMdns: () => () => undefined,
+        pcNames: () => Promise.resolve({ httpsName: HTTPS_NAME, ip: LAN }),
+    });
+    await daemon.start();
+    port = daemon.port;
+    authorityPem = fs.readFileSync(path.join(tmp, 'tls', 'authority.pem'), 'utf8');
+}, START_TIMEOUT_MS);
+
+afterAll(async () => {
+    await daemon.stop();
+    vi.restoreAllMocks();
+    fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+type Answer = { status: number; headers: http.IncomingHttpHeaders; body: string };
+
+interface Ask {
+    path: string;
+    method?: string;
+    headers?: Record<string, string>;
+    body?: object;
+}
+
+function collect(resolve: (a: Answer) => void) {
+    return (res: http.IncomingMessage) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () =>
+            resolve({
+                status: res.statusCode ?? 0,
+                headers: res.headers,
+                body: Buffer.concat(chunks).toString(),
+            }),
+        );
+    };
+}
+
+const bodyOf = (ask: Ask) => (ask.body === undefined ? undefined : JSON.stringify(ask.body));
+const methodOf = (ask: Ask) => ask.method ?? (ask.body === undefined ? 'GET' : 'POST');
+
+/** The PC's own page: plain http on loopback, with a loopback Host. */
+function fromPc(ask: Ask, host = `localhost:${port}`): Promise<Answer> {
+    return new Promise((resolve, reject) => {
+        http.request(
+            {
+                host: '127.0.0.1',
+                port,
+                method: methodOf(ask),
+                path: ask.path,
+                agent: false,
+                headers: { host, 'content-type': 'application/json', ...ask.headers },
+            },
+            collect(resolve),
+        )
+            .on('error', reject)
+            .end(bodyOf(ask));
+    });
+}
+
+/** A device on the network over https by the one name; `cookie` is its device cookie. */
+function fromDevice(ask: Ask, cookie?: string): Promise<Answer> {
+    return new Promise((resolve, reject) => {
+        https
+            .request(
+                {
+                    host: LAN,
+                    servername: HTTPS_NAME,
+                    port,
+                    ca: authorityPem,
+                    method: methodOf(ask),
+                    path: ask.path,
+                    agent: false,
+                    headers: {
+                        host: `${HTTPS_NAME}:${port}`,
+                        'content-type': 'application/json',
+                        'user-agent': IPAD,
+                        ...(cookie === undefined ? {} : { cookie }),
+                        ...ask.headers,
+                    },
+                },
+                collect(resolve),
+            )
+            .on('error', reject)
+            .end(bodyOf(ask));
+    });
+}
+
+const json = (a: Answer): unknown => JSON.parse(a.body);
+
+/** A new code from the PC: its id and the code in its link's fragment. */
+async function newCode(): Promise<{ id: string; code: string; link: string }> {
+    const made = await fromPc({ path: '/api/pairing/add', body: {} });
+    expect(made.status).toBe(200);
+    const { id, link } = json(made) as { id: string; link: string };
+    const code = /#pair=(.+)$/.exec(link)?.[1];
+    if (code === undefined) throw new Error(`no code in ${link}`);
+    return { id, code, link };
+}
+
+/** Pairs a device: the cookie its browser would send back. */
+async function pairDevice(): Promise<{ cookie: string; setCookie: string }> {
+    const { code } = await newCode();
+    const paired = await fromDevice({ path: '/api/pairing/pair', body: { code } });
+    expect(paired.status).toBe(200);
+    const setCookie = paired.headers['set-cookie']?.[0] ?? '';
+    return { cookie: setCookie.split(';')[0] ?? '', setCookie };
+}
+
+/** A paired device's live socket: by address, naming the certificate's name for TLS and the
+ * Host, as a device would. */
+async function openLive(cookie: string): Promise<WebSocket> {
+    const options: object = {
+        ca: authorityPem,
+        servername: HTTPS_NAME,
+        headers: { host: `${HTTPS_NAME}:${port}`, cookie },
+    };
+    const ws = new WebSocket(`wss://${LAN}:${port}/ws`, options);
+    await new Promise<void>((resolve, reject) => {
+        ws.once('open', () => resolve());
+        ws.once('error', reject);
+    });
+    return ws;
+}
+
+/** A body that never arrives whole: a request declaring more than it sends, then reset. */
+function abortedPost(route: string, viaTls: boolean): Promise<void> {
+    return new Promise(resolve => {
+        const options = {
+            host: viaTls ? LAN : '127.0.0.1',
+            port,
+            method: 'POST',
+            path: route,
+            agent: false,
+            headers: {
+                host: viaTls ? `${HTTPS_NAME}:${port}` : `localhost:${port}`,
+                'content-type': 'application/json',
+                'content-length': '100',
+            },
+            ...(viaTls ? { servername: HTTPS_NAME, ca: authorityPem } : {}),
+        };
+        const req = (viaTls ? https : http).request(options);
+        req.on('error', () => undefined);
+        req.on('close', () => resolve());
+        req.write('{"c');
+        setTimeout(() => req.destroy(), 50);
+    });
+}
+
+const devicesOnPc = async () =>
+    (json(await fromPc({ path: '/api/pairing' })) as { devices: { id: string }[] }).devices;
+
+describe('Add a device', () => {
+    it("PAIRING-11, 12: the PC's code is in the https link's fragment, and pairs a device once", async () => {
+        const { code, link } = await newCode();
+        expect(link).toBe(`https://${HTTPS_NAME}:${port}/#pair=${code}`);
+        const made = await fromPc({ path: '/api/pairing' });
+        expect(json(made)).toMatchObject({ asker: 'pc' });
+        const first = await fromDevice({ path: '/api/pairing/pair', body: { code } });
+        expect(first.status).toBe(200);
+        expect(json(first)).toEqual({ asker: 'paired', name: 'iPad · Safari' });
+        const again = await fromDevice({ path: '/api/pairing/pair', body: { code } });
+        expect(again.status).toBe(403);
+        expect(json(again)).toEqual({ error: CODE_REFUSED });
+    });
+
+    it('PAIRING-26: the cookie is __Host-, Secure, HttpOnly, SameSite=Strict, Path=/, no Domain', async () => {
+        const { setCookie } = await pairDevice();
+        const [pair, ...attributes] = setCookie.split(/;\s*/);
+        expect(pair).toMatch(/^__Host-gameslate-device=[A-Za-z0-9_-]{43}$/);
+        expect(attributes).toEqual(
+            expect.arrayContaining(['Secure', 'HttpOnly', 'SameSite=Strict', 'Path=/']),
+        );
+        expect(setCookie).not.toMatch(/Domain=/i);
+    });
+
+    it('PAIRING-26: a pairing always sets a new secret, never the cookie the device sent', async () => {
+        const { cookie } = await pairDevice();
+        const { code } = await newCode();
+        const again = await fromDevice({ path: '/api/pairing/pair', body: { code } }, cookie);
+        expect(again.status).toBe(200);
+        const fresh = again.headers['set-cookie']?.[0]?.split(';')[0];
+        expect(fresh).toMatch(/^__Host-gameslate-device=[A-Za-z0-9_-]{43}$/);
+        expect(fresh).not.toBe(cookie);
+    });
+
+    it('PAIRING-12: a code is never taken over plain http, not even from the PC', async () => {
+        const { code } = await newCode();
+        const res = await fromPc({ path: '/api/pairing/pair', body: { code } });
+        expect(res.status).toBe(403);
+        expect(res.headers['set-cookie']).toBeUndefined();
+        /* the refused try didn't spend it */
+        const paired = await fromDevice({ path: '/api/pairing/pair', body: { code } });
+        expect(paired.status).toBe(200);
+    });
+
+    it('PAIRING-13: the PC lists the device by name, with when it was last seen, and its pending codes', async () => {
+        await fromPc({ path: '/api/pairing/reset', body: {} });
+        await pairDevice();
+        const { id } = await newCode();
+        const view = json(await fromPc({ path: '/api/pairing' }));
+        expect(view).toMatchObject({
+            asker: 'pc',
+            devices: [{ name: 'iPad · Safari', lastSeen: expect.any(Number) }],
+            pending: [{ id, expiresInS: expect.any(Number) }],
+        });
+        /* exact on the store's own clock (pairing-store.test.ts); here, real time passes */
+        const left = (view as { pending: { expiresInS: number }[] }).pending[0]?.expiresInS ?? 0;
+        expect(left).toBeGreaterThan(0);
+        expect(left).toBeLessThanOrEqual(300);
+    });
+});
+
+describe('who manages devices (PAIRING-27)', () => {
+    const managing: readonly Ask[] = [
+        { path: '/api/pairing/add', body: {} },
+        { path: '/api/pairing/cancel', body: { id: '0000000000000000' } },
+        { path: '/api/pairing/remove', body: { id: '0000000000000000' } },
+        { path: '/api/pairing/reset', body: {} },
+    ];
+
+    it.each(managing)('refuses $path to an unpaired device and to a paired one', async ask => {
+        const { cookie } = await pairDevice();
+        const before = (await devicesOnPc()).length;
+        for (const device of [undefined, cookie]) {
+            const res = await fromDevice(ask, device);
+            expect(res.status).toBe(403);
+            expect(json(res)).toEqual({ error: ONLY_PC });
+        }
+        expect(await devicesOnPc()).toHaveLength(before);
+    });
+
+    it('lists the devices to the PC only', async () => {
+        const { cookie } = await pairDevice();
+        expect(json(await fromDevice({ path: '/api/pairing' }, cookie))).toEqual({
+            asker: 'paired',
+            name: 'iPad · Safari',
+        });
+        expect(json(await fromDevice({ path: '/api/pairing' }))).toEqual({ asker: 'unpaired' });
+        expect(json(await fromPc({ path: '/api/pairing' }))).toMatchObject({ asker: 'pc' });
+    });
+});
+
+/* The Host leg (a loopback socket naming the PC's .local name or address) is refused before
+ * here by the Host allowlist in this test's daemon; `isThisComputer`'s own table holds it
+ * (network-access.test.ts). */
+describe('the PC is a loopback socket, a loopback Host and no proxy header (PAIRING-10)', () => {
+    it.each([
+        [
+            'a loopback socket with a proxy header',
+            { 'x-forwarded-for': '192.168.1.40' },
+            null,
+            ONLY_PC,
+        ],
+        [
+            'a loopback socket with a Tailscale header',
+            { 'tailscale-user-login': 'x' },
+            null,
+            ONLY_PC,
+        ],
+        ['a loopback socket with a foreign Origin', { origin: 'https://evil.example' }, null, null],
+        ['a loopback socket with a foreign Host', {}, `evil.example:${port}`, null],
+    ])('%s is refused what only the PC may do', async (_, headers, host, error) => {
+        const res = await fromPc(
+            { path: '/api/pairing/add', body: {}, headers },
+            host ?? `localhost:${port}`,
+        );
+        expect(res.status).toBe(403);
+        /* refused as not the PC, not by an earlier check that would hide a broken one */
+        if (error !== null) expect(res.body).toBe(JSON.stringify({ error }));
+        expect(await fromPc({ path: '/api/pairing' })).toMatchObject({ status: 200 });
+    });
+
+    it('a network socket naming localhost is refused', async () => {
+        const res = await fromDevice({
+            path: '/api/pairing/add',
+            body: {},
+            headers: { host: `localhost:${port}` },
+        });
+        expect(res.status).toBe(403);
+        expect(json(res)).toEqual({ error: ONLY_PC });
+    });
+});
+
+describe('what needs a paired device (PAIRING-16)', () => {
+    const changes: readonly Ask[] = [
+        { path: '/api/plugins/feature', body: { pluginId: 'none', feature: 'live', on: true } },
+        { path: '/api/plugins/install', body: {} },
+        { path: '/api/jobs/start', body: {} },
+        { path: '/api/jobs/cancel', body: {} },
+        { path: '/api/updates/check', body: {} },
+    ];
+
+    it.each(changes)(
+        '$path is refused to an unpaired device, and passes for a paired one and the PC',
+        async ask => {
+            const refused = await fromDevice(ask);
+            expect(refused.status).toBe(403);
+            expect(json(refused)).toEqual({ error: ONLY_PAIRED });
+            const { cookie } = await pairDevice();
+            const paired = await fromDevice(ask, cookie);
+            expect(paired.body).not.toContain(ONLY_PAIRED);
+            expect((await fromPc(ask)).body).not.toContain(ONLY_PAIRED);
+        },
+    );
+
+    it.each([
+        ['GET', '/api/plugins', false],
+        ['POST', '/api/plugins/check', true],
+        ['POST', '/api/updates/accept', true],
+        ['POST', '/api/jobs/start', true],
+        ['POST', '/api/jobs/cancel', true],
+        ['POST', '/api/network', false],
+        ['POST', '/api/problems/report', false],
+        ['POST', '/api/pairing/pair', false],
+    ])('%s %s needs a paired device: %s', (method, pathname, needs) => {
+        expect(needsPairedDevice(method, pathname)).toBe(needs);
+    });
+
+    it("a paired device's cookie over plain http counts for nothing", async () => {
+        const { cookie } = await pairDevice();
+        const res = await new Promise<Answer>((resolve, reject) => {
+            http.request(
+                {
+                    host: LAN,
+                    port,
+                    method: 'POST',
+                    path: '/api/jobs/start',
+                    agent: false,
+                    headers: { host: `${HTTPS_NAME}:${port}`, cookie },
+                },
+                collect(resolve),
+            )
+                .on('error', reject)
+                .end('{}');
+        });
+        /* network http answers only the landing page: never the change */
+        expect(res.status).not.toBe(200);
+        expect(res.body).not.toContain('"state"');
+    });
+});
+
+describe('Remove and Reset', () => {
+    it("PAIRING-14: Remove closes the device's open connection at once, and its next change is refused", async () => {
+        const { cookie } = await pairDevice();
+        const ws = await openLive(cookie);
+        const closed = new Promise<void>(resolve => ws.once('close', () => resolve()));
+        const listed = (
+            json(await fromDevice({ path: '/api/pairing' }, cookie)) as {
+                name: string;
+            }
+        ).name;
+        expect(listed).toBe('iPad · Safari');
+        const devices = await devicesOnPc();
+        const id = devices[0]?.id;
+        for (const d of devices) await fromPc({ path: '/api/pairing/remove', body: { id: d.id } });
+        expect(id).toBeDefined();
+        await closed;
+        const after = await fromDevice({ path: '/api/jobs/cancel', body: {} }, cookie);
+        expect(json(after)).toEqual({ error: ONLY_PAIRED });
+        expect(json(await fromDevice({ path: '/api/pairing' }, cookie))).toEqual({
+            asker: 'unpaired',
+        });
+    });
+
+    it('PAIRING-18: Reset unpairs every device, closes their connections and cancels every code', async () => {
+        const a = await pairDevice();
+        const b = await pairDevice();
+        const { code } = await newCode();
+        const ws = await openLive(a.cookie);
+        const closed = new Promise<void>(resolve => ws.once('close', () => resolve()));
+        expect((await fromPc({ path: '/api/pairing/reset', body: {} })).status).toBe(200);
+        await closed;
+        for (const { cookie } of [a, b])
+            expect(json(await fromDevice({ path: '/api/pairing' }, cookie))).toEqual({
+                asker: 'unpaired',
+            });
+        const late = await fromDevice({ path: '/api/pairing/pair', body: { code } });
+        expect(late.status).toBe(403);
+        expect(await devicesOnPc()).toEqual([]);
+    });
+});
+
+describe('secrets (PAIRING-22)', () => {
+    it('the code and the device secret are in no log and in no answer but the one that sets the cookie', async () => {
+        const { code } = await newCode();
+        const paired = await fromDevice({ path: '/api/pairing/pair', body: { code } });
+        const secret = paired.headers['set-cookie']?.[0]?.split(';')[0]?.split('=')[1] ?? '';
+        expect(secret).toHaveLength(43);
+        const seen = [
+            await fromPc({ path: '/api/pairing' }),
+            await fromDevice({ path: '/api/pairing' }, `__Host-gameslate-device=${secret}`),
+        ].map(a => a.body);
+        for (const text of [...logged, ...seen, paired.body]) {
+            expect(text).not.toContain(code);
+            expect(text).not.toContain(secret);
+        }
+        expect(fs.readFileSync(path.join(tmp, 'pairing.json'), 'utf8')).not.toContain(secret);
+    });
+});
+
+/* Network http reaches only the landing page, so this is held here, on Pairing itself: a
+ * `Secure` cookie can only arrive over plain http from a rewritten page. */
+describe('who is asking (PAIRING-26)', () => {
+    it('a paired cookie counts over TLS only, never over plain http from the network', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-asker-'));
+        const store = new PairingStore({ configDir: dir, now: () => 0, monotonic: () => 0 });
+        const pairing = new Pairing({ store, links: () => null });
+        const spent = store.spendCode(store.addCode().code, '192.168.1.250', IPAD);
+        if (spent.kind !== 'paired') throw new Error(`not paired: ${spent.kind}`);
+        const headers = { host: `${HTTPS_NAME}:4310`, cookie: `${DEVICE_COOKIE}=${spent.secret}` };
+        const plain = new net.Socket();
+        Object.defineProperty(plain, 'remoteAddress', { value: '192.168.1.250' });
+        const secure = new tls.TLSSocket(new net.Socket());
+        Object.defineProperty(secure, 'remoteAddress', { value: '192.168.1.250' });
+        expect(pairing.askerOf({ headers, socket: plain })).toEqual({ kind: 'unpaired' });
+        expect(pairing.askerOf({ headers, socket: secure })).toMatchObject({ kind: 'paired' });
+        plain.destroy();
+        secure.destroy();
+        fs.rmSync(dir, { recursive: true, force: true });
+    });
+});
+
+describe('the cookie renews with use (PAIRING-15)', () => {
+    it("every answer to a paired device renews its cookie for 400 days, and nobody else's", async () => {
+        const { cookie } = await pairDevice();
+        const read = await fromDevice({ path: '/' }, cookie);
+        expect(read.status).toBe(200);
+        const renewed = read.headers['set-cookie']?.[0] ?? '';
+        expect(renewed.split(';')[0]).toBe(cookie);
+        expect(renewed).toContain('Max-Age=34560000');
+        expect((await fromDevice({ path: '/' })).headers['set-cookie']).toBeUndefined();
+        expect((await fromPc({ path: '/' })).headers['set-cookie']).toBeUndefined();
+    });
+});
+
+describe('a body that never arrives', () => {
+    it('is answered or dropped, and GameSlate keeps running, on every pairing route', async () => {
+        const crashes: unknown[] = [];
+        const record = (e: unknown) => crashes.push(e);
+        process.on('unhandledRejection', record);
+        for (const [route, viaTls] of [
+            ['/api/pairing/pair', true],
+            ['/api/pairing/add', false],
+            ['/api/pairing/reset', false],
+            ['/api/plugins/feature', false],
+        ] as const)
+            await abortedPost(route, viaTls);
+        /* the server sees each reset a moment after the client does: room for it, then a
+         * request of its own behind them */
+        await new Promise(resolve => setTimeout(resolve, 500));
+        expect((await fromPc({ path: '/api/pairing' })).status).toBe(200);
+        process.off('unhandledRejection', record);
+        expect(crashes).toEqual([]);
+    });
+});

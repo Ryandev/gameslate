@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import type { JobStatus, MapsBuilder, MapsBuilt, PluginView } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
@@ -6,6 +6,7 @@ import { mapsAreOlder, olderMapsNote } from '../mapsCode.js';
 import { OptionToggle } from './PanelChrome.js';
 import { CreditsDropdown } from './PluginCredits.js';
 import { AddPlugin, InstalledControls } from './PluginInstall.js';
+import { UNPAIRED_NOTE } from './PairingSection.js';
 
 /*
  * Settings' Plugins section: a card per installed plugin, one open at a time, with its feature switches
@@ -28,7 +29,12 @@ export function jobSummary(job: JobStatus): string {
     return `${FINISHED_LABEL[job.state]}: ${job.built} built${upToDate}, ${job.failed} failed`;
 }
 
+/* Whether this page may change plugins and build maps (PAIRING-16, 17): a page that may not is
+ * offered no button the PC would refuse. */
+const MayChange = createContext(false);
+
 function JobProgress(props: { job: JobStatus; onCancel: () => void }) {
+    const mayChange = useContext(MayChange);
     const { job } = props;
     const pct = job.total > 0 ? Math.round((job.done / job.total) * 100) : 0;
     const finished = job.state !== 'running';
@@ -36,7 +42,7 @@ function JobProgress(props: { job: JobStatus; onCancel: () => void }) {
         <div className="plugin-job" aria-live="polite">
             <div className="plugin-job-line">
                 <span>{jobSummary(job)}</span>
-                {!finished && (
+                {!finished && mayChange && (
                     <button type="button" className="text-link-btn" onClick={props.onCancel}>
                         Cancel
                     </button>
@@ -184,6 +190,7 @@ function GameMaps(props: {
     api: PluginsApi;
 }) {
     const { game, job, builds, api } = props;
+    const mayChange = useContext(MayChange);
     const older = olderMapsNote(game.maps, props.installed);
     const ours = job?.gameId === game.id ? job : null;
     const running = job?.state === 'running';
@@ -224,15 +231,17 @@ function GameMaps(props: {
                         {game.sources.length > 1 && (
                             <span className="plugin-source-folder">{folder}</span>
                         )}
-                        <BuildButton
-                            game={game}
-                            working={
-                                isRow(builds.starting, game.id, folder) ||
-                                (running && ours?.folder === folder)
-                            }
-                            blocked={builds.starting !== null || running}
-                            onBuild={() => builds.build(game.id, folder)}
-                        />
+                        {mayChange && (
+                            <BuildButton
+                                game={game}
+                                working={
+                                    isRow(builds.starting, game.id, folder) ||
+                                    (running && ours?.folder === folder)
+                                }
+                                blocked={builds.starting !== null || running}
+                                onBuild={() => builds.build(game.id, folder)}
+                            />
+                        )}
                     </div>
                     {builds.failed && isRow(builds.failed, game.id, folder) && (
                         <p className="plugin-job-note is-error" role="alert">
@@ -272,6 +281,7 @@ function PluginBlock(props: {
     onOpen: (open: boolean) => void;
 }) {
     const { plugin, job, api, installError } = props;
+    const mayChange = useContext(MayChange);
     const { live, assets } = plugin.features;
     const ref = useScrolledIntoView<HTMLDetailsElement>(props.open);
     const games = assets.on ? shownGames(plugin, job) : [];
@@ -295,6 +305,7 @@ function PluginBlock(props: {
                     <OptionToggle
                         label="Read the live game (position, items, progress)"
                         checked={live.on}
+                        disabled={!mayChange}
                         onToggle={() => void api.setFeature(plugin.id, 'live', !live.on)}
                     />
                 )}
@@ -302,6 +313,7 @@ function PluginBlock(props: {
                     <OptionToggle
                         label="Build maps from your game files"
                         checked={assets.on}
+                        disabled={!mayChange}
                         onToggle={() => void api.setFeature(plugin.id, 'assets', !assets.on)}
                     />
                 )}
@@ -320,7 +332,7 @@ function PluginBlock(props: {
                 ))}
                 <CreditsDropdown plugin={plugin} />
                 {/* with the install record damaged, whether this is a preset is unknown */}
-                {installError ? null : plugin.installed ? (
+                {installError || !mayChange ? null : plugin.installed ? (
                     <InstalledControls id={plugin.id} info={plugin.installed} api={api} />
                 ) : (
                     <button
@@ -373,49 +385,60 @@ function SectionNotes({ data, error }: Pick<PluginsApi, 'data' | 'error'>) {
     );
 }
 
-export function PluginsSection(props: { api: PluginsApi; gameId?: string | null }) {
+export function PluginsSection(props: {
+    api: PluginsApi;
+    gameId?: string | null;
+    /** the PC or a paired device (PAIRING-16); undefined while the PC hasn't said */
+    mayChange: boolean | undefined;
+}) {
     const { data, error } = props.api;
     const builds = useBuildStarts(props.api);
     const { openId, setOpenId } = useOpenPlugin(data, props.gameId);
     const plugins = playingFirst(data?.plugins ?? [], props.gameId);
+    const mayChange = props.mayChange === true;
     return (
-        <div className="settings-section">
-            <SectionNotes data={data} error={error} />
-            {plugins.map(p => (
-                <PluginBlock
-                    key={p.id}
-                    playing={plays(p, props.gameId)}
-                    open={openId === p.id}
-                    onOpen={o => setOpenId(o ? p.id : null)}
-                    plugin={p}
-                    job={data?.job ?? null}
-                    api={props.api}
-                    installError={data?.installError ?? null}
-                    builds={builds}
-                />
-            ))}
-            {data?.hidden.map(h => (
-                <div key={h.id} className="plugin-job-line">
-                    <span className="plugin-job-note">
-                        Hidden: {h.name} {h.version}
-                    </span>
-                    <button
-                        type="button"
-                        className="text-link-btn"
-                        onClick={() => void props.api.setHidden(h.id, false)}
-                    >
-                        Show
-                    </button>
-                </div>
-            ))}
-            {data?.refused.map((r, i) => (
-                /* two folders may share a name: the list has no other key */
-                <p key={i} className="plugin-job-note is-error">
-                    Not loaded: {r.name}
-                    {r.version ? ` ${r.version}` : ''}: {r.reason}
-                </p>
-            ))}
-            {data && !data.installError && <AddPlugin api={props.api} />}
-        </div>
+        <MayChange.Provider value={mayChange}>
+            <div className="settings-section">
+                {props.mayChange === false && <p className="plugin-job-note">{UNPAIRED_NOTE}</p>}
+                <SectionNotes data={data} error={error} />
+                {plugins.map(p => (
+                    <PluginBlock
+                        key={p.id}
+                        playing={plays(p, props.gameId)}
+                        open={openId === p.id}
+                        onOpen={o => setOpenId(o ? p.id : null)}
+                        plugin={p}
+                        job={data?.job ?? null}
+                        api={props.api}
+                        installError={data?.installError ?? null}
+                        builds={builds}
+                    />
+                ))}
+                {data?.hidden.map(h => (
+                    <div key={h.id} className="plugin-job-line">
+                        <span className="plugin-job-note">
+                            Hidden: {h.name} {h.version}
+                        </span>
+                        {mayChange && (
+                            <button
+                                type="button"
+                                className="text-link-btn"
+                                onClick={() => void props.api.setHidden(h.id, false)}
+                            >
+                                Show
+                            </button>
+                        )}
+                    </div>
+                ))}
+                {data?.refused.map((r, i) => (
+                    /* two folders may share a name: the list has no other key */
+                    <p key={i} className="plugin-job-note is-error">
+                        Not loaded: {r.name}
+                        {r.version ? ` ${r.version}` : ''}: {r.reason}
+                    </p>
+                ))}
+                {data && !data.installError && mayChange && <AddPlugin api={props.api} />}
+            </div>
+        </MayChange.Provider>
     );
 }

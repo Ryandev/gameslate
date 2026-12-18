@@ -1,6 +1,7 @@
 import dns from 'node:dns/promises';
 import os from 'node:os';
 import path from 'node:path';
+import readline from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { isMainThread, workerData } from 'node:worker_threads';
 import { gamePatterns, parseExtractArgs, runExtractJob } from './assets/extract-cli.js';
@@ -15,6 +16,7 @@ import { hiddenPresets } from './install/install-files.js';
 import { PluginInstaller } from './install/installer.js';
 import { publicOnlyFetch } from './install/public-host.js';
 import { runDrive } from '@gameslate/drive';
+import { runPairing } from './pairing-cli.js';
 import { runLaunchWrapper, type WrapperProblems } from './launch-wrapper.js';
 import { recordCrash } from './crash-record.js';
 import { attachProblems, DAEMON_BUNDLE, daemonProblems, problemsFor } from './daemon-problems.js';
@@ -294,6 +296,18 @@ async function runWrapped(
 
 const sayLine = (line: string) => console.log(line);
 
+/* one question on the terminal (`gameslate pairing reset`) */
+async function ask(question: string): Promise<string> {
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    try {
+        return await rl.question(question);
+    } finally {
+        rl.close();
+    }
+}
+
+const PAIRING_IO = { fetch, ask, say: sayLine };
+
 /* `gameslate status`: the links, as the saved switch and the service's setting have them */
 function printStatus(options: ConstructorParameters<typeof GameSlateDaemon>[0]): void {
     const daemon = new GameSlateDaemon(options);
@@ -355,6 +369,7 @@ async function main() {
     }
     if (sub === 'drive') process.exit(await runDrive(args.slice(1)));
     if (sub === 'open') process.exit(await openRunningCopy(paths.port, TESTER.appDir, sayLine));
+    if (sub === 'pairing') process.exit(await runPairing(args.slice(1), paths.port, PAIRING_IO));
     /* where a plugin's failures go: the daemon's problem log, or a wrapper's link to it; the
      * other commands keep none (docs/specs/reports.md) */
     const problems = problemsFor(sub, paths, CORE_VERSION);

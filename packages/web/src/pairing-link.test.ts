@@ -1,0 +1,55 @@
+import { describe, expect, it, vi } from 'vitest';
+import { spendPairingCode, takePairingCode } from './pairing-link.js';
+
+const REFUSED = 'This pairing code has expired or was used. Ask for a new one on the PC.';
+
+const at = (hash: string) => ({ hash, pathname: '/', search: '?r=1' });
+
+describe('takePairingCode', () => {
+    it("PAIRING-12: takes the code out of the address bar at once, keeping the page's path", () => {
+        const hist = { replaceState: vi.fn() };
+        expect(takePairingCode(at('#pair=AAAA'), hist)).toBe('AAAA');
+        expect(hist.replaceState).toHaveBeenCalledWith(null, '', '/?r=1');
+    });
+
+    it('leaves an address with no code alone', () => {
+        const hist = { replaceState: vi.fn() };
+        expect(takePairingCode(at('#carry=x'), hist)).toBeNull();
+        expect(takePairingCode(at(''), hist)).toBeNull();
+        expect(hist.replaceState).not.toHaveBeenCalled();
+    });
+});
+
+describe('spendPairingCode', () => {
+    const answer = (status: number, body: unknown) =>
+        vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { status })));
+
+    it('PAIRING-12: sends the code in the body of a POST to its own origin, never in the URL', async () => {
+        const send = answer(200, { asker: 'paired', name: 'iPad · Safari' });
+        expect(await spendPairingCode('AAAA', send)).toEqual({
+            kind: 'paired',
+            name: 'iPad · Safari',
+        });
+        const [url, init] = send.mock.calls[0] as unknown as [string, RequestInit];
+        expect(url).toBe('/api/pairing/pair');
+        expect(init.method).toBe('POST');
+        expect(init.body).toBe('{"code":"AAAA"}');
+    });
+
+    it("PAIRING-11: a spent or expired code says the PC's words", async () => {
+        const send = answer(403, { error: REFUSED });
+        expect(await spendPairingCode('AAAA', send)).toEqual({ kind: 'refused', reason: REFUSED });
+    });
+
+    it('says what went wrong when the PC can’t be reached, or answers without words', async () => {
+        const down = vi.fn(() => Promise.reject(new Error('Failed to fetch')));
+        expect(await spendPairingCode('AAAA', down)).toEqual({
+            kind: 'refused',
+            reason: "The PC couldn't be reached: Failed to fetch",
+        });
+        expect(await spendPairingCode('AAAA', answer(429, null))).toEqual({
+            kind: 'refused',
+            reason: 'The PC answered 429.',
+        });
+    });
+});

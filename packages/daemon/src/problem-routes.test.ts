@@ -12,6 +12,7 @@ import { PackCatalog } from './pack-views.js';
 import { ProblemLog } from './problem-log.js';
 import { pageRecord, PROBLEM_LOG_UNREADABLE, ProblemRoutes } from './problem-routes.js';
 import { UpdateRoutes } from './updates/update-routes.js';
+import { noPairing } from './testing/pairing.js';
 
 /* The problem routes through the whole request handler (REPORTS-20), and the page's record. */
 
@@ -92,6 +93,7 @@ beforeAll(async () => {
         disc: () => null,
         network: { routes: () => [] },
         https: { httpsName: null, authority: null, hostname: 'pc' },
+        pairing: noPairing(tmp),
     };
     server = http.createServer((req, res) => handleHttp(ctx, req, res));
     await new Promise<void>(r => server?.listen(0, '127.0.0.1', r));

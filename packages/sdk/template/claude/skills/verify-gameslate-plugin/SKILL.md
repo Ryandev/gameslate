@@ -616,8 +616,8 @@ room, a counter shown under the wrong label, a menu reported as gameplay. Open b
 them with the game's screen. Write down anything odd as a finding, even if the JSON passed.
 
 At the moment, `verify` also screenshots the web app's tabs when the spec has `ui`: the page's
-URL (`"ui": "http://localhost:4310/"` opens Map, Inventory, Missions and Ref in turn; there is no
-pairing token since GameSlate 2026-12-12) or `{ "url": …, "tabs": ["Inventory"] }`. Look at
+URL (`"ui": "http://localhost:4310/"` opens Map, Inventory, Missions and Ref in turn; `localhost`
+is the PC's own page, which needs no pairing) or `{ "url": …, "tabs": ["Inventory"] }`. Look at
 each: the counters, the item lit in a grid, the mission list, the map's arrow against the game's
 minimap. To see extracted maps, run the daemon with `GAMESLATE_LOCAL_ASSETS_DIR`; a registry entry
 not deployed yet comes with the plugin build (`GAMESLATE_PLUGINS_DIR` pointing at your `dist/`).

@@ -11,6 +11,7 @@ import { SpoilerSection } from './SpoilerSection.js';
 import { DiscLine, useDisc } from './DiscLine.js';
 import { UpdatesSection, UpdatesUnread, useUpdates } from './UpdatesSection.js';
 import { UninstallSection } from './UninstallSection.js';
+import { mayChangeOf } from '../hooks/usePairing.js';
 import { updateBadge } from '../updates.js';
 import {
     AiSection,
@@ -129,6 +130,7 @@ export function SettingsPage(props: SettingsPageProps) {
     const plugins = props.plugins.data?.plugins;
     /* only the tester's build has an updater (UPDATES-08) */
     const updates = useUpdates();
+    const mayChange = mayChangeOf(props.pairing.view);
     const card = (id: SectionId, title: string, badge: string | undefined, body: ReactNode) => (
         <SettingsCard
             id={id}
@@ -163,19 +165,17 @@ export function SettingsPage(props: SettingsPageProps) {
                 'plugins',
                 'Plugins',
                 plugins === undefined ? undefined : String(plugins.length),
-                <PluginsSection api={props.plugins} gameId={props.gameId} />,
+                <PluginsSection api={props.plugins} gameId={props.gameId} mayChange={mayChange} />,
             )}
             {card(
                 'share',
                 'Share with another device',
                 undefined,
                 <ShareSection
+                    {...share}
                     onShowQr={() => share.setShowQr(true)}
                     disc={disc}
-                    network={share.network}
-                    setNetwork={share.setNetwork}
-                    link={share.link}
-                    addressLink={share.addressLink}
+                    pairing={props.pairing}
                 />,
             )}
             {card(
@@ -192,7 +192,7 @@ export function SettingsPage(props: SettingsPageProps) {
                 <AiSection {...props} />,
             )}
             {card('reading', 'How to read GameSlate', undefined, <ReadingKeySection />)}
-            {updatesCard(updates, card)}
+            {updatesCard(updates, card, mayChange)}
             {card('about', 'About', undefined, <AboutSection plugins={plugins} />)}
             {card('uninstall', 'Uninstall GameSlate', undefined, <UninstallSection />)}
         </div>
@@ -204,6 +204,7 @@ export function SettingsPage(props: SettingsPageProps) {
 function updatesCard(
     updates: ReturnType<typeof useUpdates>,
     card: (id: 'updates', title: string, badge: string | undefined, body: ReactNode) => ReactNode,
+    mayChange: boolean | undefined,
 ): ReactNode {
     const { data, error } = updates;
     if (data === null)
@@ -215,6 +216,6 @@ function updatesCard(
         'updates',
         'Updates',
         updateBadge(data.status),
-        <UpdatesSection view={data} error={error} act={updates.act} />,
+        <UpdatesSection view={data} error={error} act={updates.act} mayChange={mayChange} />,
     );
 }

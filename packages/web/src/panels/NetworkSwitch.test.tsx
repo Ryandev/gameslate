@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NetworkAccessResponse } from '@gameslate/sdk';
+import { pairingApi } from '../testing/pairing.js';
 import { render } from '../testing/render.js';
 import {
     NETWORK_SWITCH_LABEL,
@@ -45,6 +46,7 @@ function share(network: NetworkRead, local: boolean, set = vi.fn()) {
             setNetwork={set}
             link={link}
             addressLink={shareAddressLink(view)}
+            pairing={pairingApi()}
         />,
     );
     return { ...r, set, link };

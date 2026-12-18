@@ -1,0 +1,57 @@
+import { PairingViewSchema } from '@gameslate/sdk';
+
+/*
+ * Opening Add a device's link (PAIRING-11, 12): the code is in the link's fragment, which the
+ * browser never sends. The page takes it out of the address bar at once, so it isn't shared on
+ * or kept in the history, and sends it to the PC over https.
+ */
+
+const PAIR_PARAM = 'pair';
+
+/** What the page says once it has tried the code. */
+export type PairingOutcome = { kind: 'paired'; name: string } | { kind: 'refused'; reason: string };
+
+/** The code a `#pair=…` link carries, taken out of the address bar; null when there is none. */
+export function takePairingCode(
+    loc: Pick<Location, 'hash' | 'pathname' | 'search'>,
+    hist: Pick<History, 'replaceState'>,
+): string | null {
+    const code = new URLSearchParams(loc.hash.replace(/^#/, '')).get(PAIR_PARAM);
+    if (code === null) return null;
+    hist.replaceState(null, '', loc.pathname + loc.search);
+    return code;
+}
+
+/** The words a refusal comes with: the PC's own, or what went wrong reaching it. */
+const reasonOf = async (res: Response): Promise<string> => {
+    const body: unknown = await res.json().catch(() => null);
+    if (body && typeof body === 'object' && 'error' in body && typeof body.error === 'string')
+        return body.error;
+    return `The PC answered ${res.status}.`;
+};
+
+/** Sends the code to the PC; the device cookie comes back with the answer, out of the page's
+ * reach (HttpOnly). */
+export async function spendPairingCode(
+    code: string,
+    send: typeof fetch = fetch,
+): Promise<PairingOutcome> {
+    let res: Response;
+    try {
+        res = await send('/api/pairing/pair', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code }),
+        });
+    } catch (e) {
+        return {
+            kind: 'refused',
+            reason: `The PC couldn't be reached: ${e instanceof Error ? e.message : String(e)}`,
+        };
+    }
+    if (!res.ok) return { kind: 'refused', reason: await reasonOf(res) };
+    const view = PairingViewSchema.parse(await res.json());
+    if (view.asker !== 'paired')
+        return { kind: 'refused', reason: 'The PC didn’t pair this device.' };
+    return { kind: 'paired', name: view.name };
+}

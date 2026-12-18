@@ -8,6 +8,7 @@ import { render } from '../testing/render.js';
 import { renderHook } from '../testing/renderHook.js';
 import { REFUSAL_WORDS, statusWords, updateBadge } from '../updates.js';
 import { CORE_VERSION } from '../version.js';
+import { UNPAIRED_NOTE } from './PairingSection.js';
 import { UpdatesSection, useUpdates, type UpdateAction } from './UpdatesSection.js';
 
 type View = UpdaterView;
@@ -22,13 +23,27 @@ const view = (status: UpdateStatus, on = true): View => ({
 
 function section(v: View) {
     const acts: UpdateAction[] = [];
-    const r = render(<UpdatesSection view={v} error={null} act={a => acts.push(a)} />);
+    const r = render(<UpdatesSection mayChange view={v} error={null} act={a => acts.push(a)} />);
     return { ...r, acts };
 }
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe('UpdatesSection', () => {
+    it('PAIRING-17: an unpaired device sees the status, a switch it cannot change and no button, and why', () => {
+        const acts: UpdateAction[] = [];
+        const v = view({ kind: 'up-to-date' }, false);
+        const s = render(
+            <UpdatesSection mayChange={false} view={v} error={null} act={a => acts.push(a)} />,
+        );
+        expect(s.text()).toContain('Up to date.');
+        expect(s.text()).toContain(UNPAIRED_NOTE);
+        expect(s.button(/Check for updates and install them/)?.disabled).toBe(true);
+        expect(s.button('Check now')).toBeUndefined();
+        expect(s.button('Install now')).toBeUndefined();
+        expect(acts).toEqual([]);
+    });
+
     it('UPDATES-08: the switch says what it does and sends the other state; Check now and Install now ask the PC', () => {
         const s = section(view({ kind: 'up-to-date' }, false));
         expect(s.text()).toContain(`This PC runs GameSlate 2.4.0; this page runs ${CORE_VERSION}.`);

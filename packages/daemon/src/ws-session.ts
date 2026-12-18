@@ -55,6 +55,18 @@ export function broadcastTo(
     }
 }
 
+/** Closes every screen's socket and forgets them, at shutdown. */
+export function closeAllClients(clients: Set<WebSocket>): void {
+    for (const ws of clients) {
+        try {
+            ws.close();
+        } catch {
+            /* Shutting down: a socket that is already closed needs nothing more. */
+        }
+    }
+    clients.clear();
+}
+
 export function countOpenClients(clients: ReadonlySet<WebSocket>): number {
     let n = 0;
     for (const ws of clients) {

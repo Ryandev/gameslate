@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { UNSECURED_NOTICE } from './access.js';
+import { SECURITY_NOTICE } from '@gameslate/sdk';
 import { commandOf, linkLines, pageToOpen, startupNotices, USAGE } from './cli-commands.js';
 
 describe('gameslate <command>', () => {
@@ -22,12 +22,13 @@ describe('gameslate <command>', () => {
         });
     });
 
-    it('SETTINGS-23: `pair` says there is no pairing, and where the links are', () => {
+    it('PAIRING-18: the old `pair` names `gameslate pairing` and `gameslate pairing reset`', () => {
         const result = commandOf(['pair']);
         expect(result).toMatchObject({ exit: 2 });
-        expect(typeof result === 'string' ? '' : result.message).toMatch(
-            /no pairing since 2026-12-12.*`gameslate status` prints the links/,
+        expect(typeof result === 'string' ? '' : result.message).toBe(
+            '`gameslate pairing` adds a device, and `gameslate pairing reset` removes them all.',
         );
+        expect(commandOf(['pairing'])).toBe('pairing');
     });
 });
 
@@ -42,17 +43,18 @@ describe('the links printed by status and at start', () => {
         expect(lines).not.toContain('pc.local');
     });
 
-    it('SETTINGS-22: come with the notice that anyone on the network can use them', () => {
+    it('PAIRING-21: come with what the connection protects and what it does not', () => {
         const lines = linkLines(URLS, true, 4310);
         expect(lines.join('\n')).toContain('http://192.168.1.20:4310/');
         expect(lines.join('\n')).toContain('http://pc.local:4310/');
-        expect(lines).toContain(`  ${UNSECURED_NOTICE}`);
-        expect(UNSECURED_NOTICE).toContain(
-            'change it (pins, plugins, map builds), and a plugin installed from here can read files on the PC.',
+        expect(lines).toContain(`  ${SECURITY_NOTICE}`);
+        /* the spec's words, written out: the one constant feeds Settings and these lines */
+        expect(SECURITY_NOTICE).toBe(
+            "The connection is encrypted. On a device that installed GameSlate's certificate, your browser checks it's really your PC. On one that went past the warning instead, it can't: that keeps out other people on your Wi-Fi who are only looking, not someone set on getting in. Install the certificate only from your own Wi-Fi, and only on your own devices: a device that trusts it would trust any site the PC signs for. Any device on your Wi-Fi can see what GameSlate shows and change pins and notes; only devices you pair can install plugins or build maps. If your browser warns about the certificate again when you didn't change anything, don't continue. Your AI key is never sent to the PC.",
         );
     });
 
-    it('SETTINGS-23: an old GAMESLATE_REQUIRE_TOKEN gets a line saying it does nothing', () => {
+    it('PAIRING-23: an old GAMESLATE_REQUIRE_TOKEN gets a line saying it does nothing', () => {
         expect(startupNotices({ GAMESLATE_REQUIRE_TOKEN: '1' })).toEqual([
             expect.stringMatching(/GAMESLATE_REQUIRE_TOKEN has no effect/),
         ]);

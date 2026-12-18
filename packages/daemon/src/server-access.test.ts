@@ -170,28 +170,28 @@ function startDaemon() {
     };
 }
 
-describe('any screen on the home network', () => {
+describe('this computer, and any screen for pins', () => {
     const d = startDaemon();
     beforeAll(() => d.start());
     afterAll(() => d.stop());
 
-    it('SETTINGS-23: reads the plugin list and gets the live state with no token', async () => {
+    it('PAIRING-10: this computer reads the plugin list and gets the live state with no key', async () => {
         expect((await request(d.port, { path: '/api/plugins' })).status).toBe(200);
         expect(await greeted(d.port)).toBe(true);
     });
 
-    it('SETTINGS-23: makes a change over HTTP with no token', async () => {
+    it('PAIRING-10: this computer makes a change only a paired device may, with no key', async () => {
         const res = await request(d.port, { method: 'POST', path: '/api/jobs/cancel' });
         expect(res.status).toBe(200);
     });
 
-    it('SETTINGS-23: marks a pin done over the WebSocket, and every screen is told', async () => {
+    it('PAIRING-16: marks a pin done over the WebSocket with no key, and every screen is told', async () => {
         expect(await sendChange(d.port, [], PIN_DONE, 'ui:completedPins')).toEqual([
             expect.objectContaining({ type: 'ui:completedPins', completedPins: { g: ['k'] } }),
         ]);
     });
 
-    it('SETTINGS-23: sets the spotlight and adds a custom pin', async () => {
+    it('PAIRING-16: sets the spotlight and adds a custom pin with no key', async () => {
         const spotlight = { type: 'spotlight', landmarkId: 'l1' };
         expect(await sendChange(d.port, [], spotlight, 'ui:spotlight')).toEqual([
             expect.objectContaining({ type: 'ui:spotlight', target: { landmarkId: 'l1' } }),
@@ -204,7 +204,7 @@ describe('any screen on the home network', () => {
     });
 
     /* a tab left open across the update still sends its token first (phones keep the old app) */
-    it("SETTINGS-23: takes an old app's auth message without a word, and its change after it", async () => {
+    it("PAIRING-23: takes an old app's auth message without a word, and its change after it", async () => {
         const oldAuth = { type: 'auth', token: 'abc123abc123', lastSessionId: 's', lastSeq: 3 };
         const done = { ...PIN_DONE, pinKey: 'old-app' };
         expect(await sendChange(d.port, [oldAuth], done, 'ui:completedPins')).toEqual([

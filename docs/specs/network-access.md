@@ -36,10 +36,10 @@ a switch in Settings → Share with another device.
   the network address (the WINDOWS-13 of before) finds its page settings, AI key included, on
   that address, not on localhost: they're set again once.
 - **Pairing (#17) is the switch's next step.** Since 2026-12-18 the network gets https and a
-  landing page (`pairing.md`, PAIRING-01..05); pairing itself isn't built. On, every device that
-  can connect may view and change (SETTINGS-23). Pairing would let a device in only once the PC approves it; the switch
-  stays the outer gate (no listener on the network at all while off), and turning it on stays a
-  PC-only act, so a pairing approval would be the same kind of loopback-only route.
+  landing page (`pairing.md`, PAIRING-01..05), and pairing: on, every device that can connect may
+  view and change pins and notes, and only a device the PC paired may change plugins, builds and
+  updates (PAIRING-16). The switch stays the outer gate (no listener on the network at all while
+  off), and turning it on stays a PC-only act, as adding a device is (PAIRING-27).
 
 ## What leaves the PC (`security-design.md`)
 

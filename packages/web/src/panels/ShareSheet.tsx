@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { IconClose, IconCopy } from '../icons.js';
+import { SECURITY_NOTICE } from '@gameslate/sdk';
 import { encodeQrMatrix } from '../qr.js';
 
 /** Copies the share link (`shareLink`: this app, with no token or setup in it); says "Copied"
@@ -27,15 +28,10 @@ export function CopyLinkButton(props: { url: string }) {
     );
 }
 
-/** What plain http means, said under every link to this app (SETTINGS-22). */
-export function UnsecuredNote() {
-    return (
-        <p className="qr-help share-unsecured">
-            This connection is unsecured: anyone on your local network or Wi-Fi can see what
-            GameSlate shows and change it (pins, plugins, map builds), and a plugin installed from
-            here can read files on the PC. Your AI key is never sent to the PC.
-        </p>
-    );
+/** What the connection protects and what it doesn't, under every link to this app (PAIRING-21,
+ * which replaced SETTINGS-22 on 2026-12-18). */
+export function SecurityNote() {
+    return <p className="qr-help share-security">{SECURITY_NOTICE}</p>;
 }
 
 /** The landing page by address, under the link (PAIRING-36): for a device that can't resolve
@@ -49,15 +45,24 @@ export function AddressFallback(props: { link: string | null }) {
     );
 }
 
-function QrCode(props: { url: string; modules: boolean[][] }) {
-    const { modules } = props;
+/** A QR code of `url`; nothing when the URL is too long for one (the link is still shown). */
+export function QrCode(props: { url: string }) {
+    const { url } = props;
+    const modules = useMemo(() => {
+        try {
+            return encodeQrMatrix(url);
+        } catch {
+            return null;
+        }
+    }, [url]);
+    if (modules === null) return null;
     const size = modules.length + 6;
     return (
         <svg
             className="share-qr"
             viewBox={`-3 -3 ${size} ${size}`}
             role="img"
-            aria-label={`QR code for ${props.url}`}
+            aria-label={`QR code for ${url}`}
             shapeRendering="crispEdges"
         >
             <rect x="-3" y="-3" width={size} height={size} fill="#FCFBF8" rx="2" />
@@ -79,16 +84,7 @@ export function ShareSheet(props: {
     addressLink: string | null;
     onClose: () => void;
 }) {
-    const { url } = props;
-    /* a URL too long for a QR code can't be drawn as one; the link is still there to copy */
-    const modules = useMemo(() => {
-        try {
-            return encodeQrMatrix(url);
-        } catch {
-            return null;
-        }
-    }, [url]);
-    const { onClose } = props;
+    const { url, onClose } = props;
     useEffect(() => {
         const onKey = (ev: KeyboardEvent) => {
             if (ev.key === 'Escape') onClose();
@@ -115,10 +111,10 @@ export function ShareSheet(props: {
                         <IconClose />
                     </button>
                 </div>
-                {modules && <QrCode url={url} modules={modules} />}
+                <QrCode url={url} />
                 <p className="share-url">{url}</p>
                 <AddressFallback link={props.addressLink} />
-                <UnsecuredNote />
+                <SecurityNote />
                 <CopyLinkButton url={url} />
             </section>
         </div>

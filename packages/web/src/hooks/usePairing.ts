@@ -1,0 +1,112 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+    PairingCodeSchema,
+    PairingViewSchema,
+    type PairingCode,
+    type PairingView,
+} from '@gameslate/sdk';
+import { usePlugins, type PluginsApi } from './usePlugins.js';
+
+/*
+ * Pairing as Settings sees it (docs/specs/pairing.md): who this page is to the PC, and on the
+ * PC's own page its devices, pending codes and the code just made.
+ */
+
+/* the PC's own page asks again this often while Settings is open: a device that pairs or a code
+ * that runs out shows without a reload */
+const PC_POLL_MS = 5000;
+
+export interface PairingApi {
+    /** undefined until the PC answers */
+    view: PairingView | undefined;
+    /** why the last read or change failed, in the PC's words when it said them */
+    error: string | null;
+    /** the code Add a device made, until it's closed */
+    code: PairingCode | null;
+    add: () => void;
+    closeCode: () => void;
+    cancel: (id: string) => void;
+    remove: (id: string) => void;
+    reset: () => void;
+}
+
+/** Whether this page may change what the PC runs or reads (PAIRING-16): the PC itself or a
+ * paired device. Undefined while unknown: never shown as "not paired". */
+export function mayChangeOf(view: PairingView | undefined): boolean | undefined {
+    return view === undefined ? undefined : view.asker !== 'unpaired';
+}
+
+const reasonOf = async (res: Response): Promise<string> => {
+    const body: unknown = await res.json().catch(() => null);
+    if (body && typeof body === 'object' && 'error' in body && typeof body.error === 'string')
+        return body.error;
+    return `HTTP ${res.status}`;
+};
+
+async function ask(url: string, body?: object): Promise<unknown> {
+    const res = await fetch(
+        url,
+        body === undefined
+            ? { cache: 'no-store' }
+            : {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(body),
+              },
+    );
+    if (!res.ok) throw new Error(await reasonOf(res));
+    const json: unknown = await res.json();
+    return json;
+}
+
+export function usePairing(): PairingApi {
+    const [view, setView] = useState<PairingView | undefined>(undefined);
+    const [error, setError] = useState<string | null>(null);
+    const [code, setCode] = useState<PairingCode | null>(null);
+    const fail = useCallback((e: unknown) => {
+        setError(e instanceof Error ? e.message : String(e));
+    }, []);
+    const show = useCallback((json: unknown) => {
+        const next = PairingViewSchema.parse(json);
+        setView(next);
+        setError(null);
+        /* the code on screen goes once it's spent, cancelled or expired (it leaves `pending`) */
+        if (next.asker === 'pc')
+            setCode(c => (c !== null && next.pending.some(p => p.id === c.id) ? c : null));
+    }, []);
+    const read = useCallback(() => ask('/api/pairing').then(show).catch(fail), [show, fail]);
+    const onPc = view?.asker === 'pc';
+    useEffect(() => {
+        void read();
+        if (!onPc) return undefined;
+        const timer = window.setInterval(() => void read(), PC_POLL_MS);
+        return () => window.clearInterval(timer);
+    }, [read, onPc]);
+    const change = (route: string, body: object) =>
+        void ask(`/api/pairing/${route}`, body).then(show).catch(fail);
+    return {
+        view,
+        error,
+        code,
+        add: () =>
+            void ask('/api/pairing/add', {})
+                .then(json => {
+                    setCode(PairingCodeSchema.parse(json));
+                    setError(null);
+                    return read();
+                })
+                .catch(fail),
+        closeCode: () => setCode(null),
+        cancel: id => change('cancel', { id }),
+        remove: id => change('remove', { id }),
+        reset: () => change('reset', {}),
+    };
+}
+
+/** Settings' pairing, and its plugins, which re-reads every manifest when the cog opens only
+ * for the PC or a paired device (PAIRING-16). */
+export function usePairedPlugins(): { pairing: PairingApi; plugins: PluginsApi } {
+    const pairing = usePairing();
+    const plugins = usePlugins(true, mayChangeOf(pairing.view) === true);
+    return { pairing, plugins };
+}

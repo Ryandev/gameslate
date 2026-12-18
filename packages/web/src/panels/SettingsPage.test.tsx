@@ -1,10 +1,11 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { NetworkAccessResponse, UpdatesResponse } from '@gameslate/sdk';
+import { SECURITY_NOTICE, type NetworkAccessResponse, type UpdatesResponse } from '@gameslate/sdk';
 import { STORAGE_KEYS } from '../appConfig.js';
 import { settingsForKind } from '../ai-settings.js';
 import { emptyUsage } from '../llm-usage.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
+import { pairingApi } from '../testing/pairing.js';
 import { render, spokenText } from '../testing/render.js';
 import { SettingsPage, type SettingsPageProps } from './SettingsPage.js';
 
@@ -23,6 +24,9 @@ const plugins: PluginsApi = {
     setAutoUpdate: vi.fn(async () => {}),
 };
 
+/* the PC's own page with nothing paired */
+const pairing = pairingApi();
+
 function settings(over: Partial<SettingsPageProps> = {}) {
     const props: SettingsPageProps = {
         titleStrip: null,
@@ -39,6 +43,7 @@ function settings(over: Partial<SettingsPageProps> = {}) {
         chatOptions: { hintTier: 1, drawMapTrails: false },
         onChangeChatOptions: () => undefined,
         plugins,
+        pairing,
         spoilers: {
             gameTitle: 'Doom',
             level: 'left',
@@ -248,7 +253,7 @@ describe('SettingsPage', () => {
         expect(heads(settings({ connStatus: 'offline' }))[0]).toEqual(['Connection', 'true']);
     });
 
-    it('SETTINGS-23: asks for no token and speaks of no pairing, offline or connected', () => {
+    it('PAIRING-23: asks for no token, and the PC with the network off speaks of no pairing, offline or connected', () => {
         for (const connStatus of ['offline', 'live'] as const) {
             localStorage.clear();
             const r = settings({ connStatus });
@@ -321,11 +326,8 @@ describe('SettingsPage', () => {
         expect(r.container.querySelector('[role="dialog"]')).toBeNull();
     });
 
-    it('SETTINGS-22: says under the link, and under the QR code, that anyone on the network can see and change it', async () => {
-        const words =
-            'This connection is unsecured: anyone on your local network or Wi-Fi can see what ' +
-            'GameSlate shows and change it (pins, plugins, map builds), and a plugin installed from ' +
-            'here can read files on the PC. Your AI key is never sent to the PC.';
+    it('PAIRING-21: says under the link, and under the QR code, what the connection protects and what it does not', async () => {
+        const words = SECURITY_NOTICE;
         const r = await sharing();
         r.click(r.button(/^Share/));
         const share = r.container.querySelector('#settings-share');
@@ -334,9 +336,7 @@ describe('SettingsPage', () => {
         const sheet = r.container.querySelector('[role="dialog"]');
         const shown = [...(sheet?.children ?? [])].map(c => c.className);
         /* under the QR code and the link it shows */
-        expect(shown.indexOf('qr-help share-unsecured')).toBeGreaterThan(
-            shown.indexOf('share-url'),
-        );
+        expect(shown.indexOf('qr-help share-security')).toBeGreaterThan(shown.indexOf('share-url'));
         expect(sheet?.textContent?.replace(/\s+/g, ' ')).toContain(words);
     });
 

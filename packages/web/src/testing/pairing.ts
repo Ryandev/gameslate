@@ -1,0 +1,20 @@
+import { vi } from 'vitest';
+import type { PairingView } from '@gameslate/sdk';
+import type { PairingApi } from '../hooks/usePairing.js';
+
+/** Pairing as Settings sees it, seen as `view` (the PC's own page with nothing paired unless
+ * told), with every action a spy. */
+export function pairingApi(over: Partial<PairingApi> = {}): PairingApi {
+    const view: PairingView = { asker: 'pc', devices: [], pending: [] };
+    return {
+        view,
+        error: null,
+        code: null,
+        add: vi.fn(),
+        closeCode: vi.fn(),
+        cancel: vi.fn(),
+        remove: vi.fn(),
+        reset: vi.fn(),
+        ...over,
+    };
+}

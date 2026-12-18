@@ -18,6 +18,7 @@ type PluginControlOptions = ConstructorParameters<typeof PluginControl>[0];
 import { PluginSettings } from './plugin-settings.js';
 import { posixHost } from './folder-host.js';
 import { UpdateRoutes } from './updates/update-routes.js';
+import { noPairing } from './testing/pairing.js';
 
 /* What each route answers, method and headers included, through the whole request handler: the
  * host check, the route table and the web app behind it. */
@@ -134,6 +135,7 @@ beforeAll(async () => {
         disc: () => null,
         network: { routes: () => [] },
         https: { httpsName: null, authority: null, hostname: 'pc' },
+        pairing: noPairing(tmp),
     };
     server = http.createServer((req, res) => handleHttp(ctx, req, res));
     await new Promise<void>(r => server?.listen(0, '127.0.0.1', r));
@@ -457,8 +459,8 @@ describe('the host routes', () => {
     });
 });
 
-/* SETTINGS-23: with no token, the Origin check is what keeps another site's page from changing
- * anything, so a POST route added without it fails here */
+/* The Origin check is what keeps another site's page in the player's own browser, the PC's
+ * included, from changing anything, so a POST route added without it fails here */
 describe('every change route', () => {
     it('refuses a page from another site, the routes for plugins added by URL among them', async () => {
         const installer = new PluginInstaller({

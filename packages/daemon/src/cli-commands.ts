@@ -1,23 +1,24 @@
-import { UNSECURED_NOTICE } from './access.js';
+import { SECURITY_NOTICE } from '@gameslate/sdk';
 import type { ScreenUrls } from './mdns.js';
 
 /* What `gameslate <subcommand>` does, and what it prints, apart from the CLI's start-up (cli.ts
  * runs on import, so this is the part a test can reach). */
 
-const COMMANDS = ['daemon', 'status', 'open', 'run', 'extract-assets', 'drive'] as const;
+const COMMANDS = ['daemon', 'status', 'open', 'pairing', 'run', 'extract-assets', 'drive'] as const;
 export type Command = (typeof COMMANDS)[number];
 
 export const USAGE = `Usage: gameslate [command]
   daemon            serve the web app and stream game state (the default)
   status            print the links to open on a phone
   open              open the GameSlate running on this computer in the browser
+  pairing [reset]   add a device that may install plugins and build maps, or remove them all
   run -- <game>     run a game under the launch wrapper
   extract-assets <game> [--input <file> ... | --input-dir <folder>] [--out-dir <folder>]
   drive <command>   drive an emulator for verification (gameslate drive --help)`;
 
-/* `pair` printed a pairing link until 2026-12-12; someone may still type it */
+/* `pair` printed a pairing token's link until 2026-12-12; someone may still type it */
 const REMOVED: Readonly<Record<string, string>> = {
-    pair: 'There is no pairing since 2026-12-12: every screen on your network can open GameSlate. `gameslate status` prints the links.',
+    pair: '`gameslate pairing` adds a device, and `gameslate pairing reset` removes them all.',
 };
 
 /** The command `args` names, or what to print and exit 2 with (an unknown one never starts a
@@ -29,8 +30,8 @@ export function commandOf(args: readonly string[]): Command | { exit: 2; message
     return { exit: 2, message: REMOVED[sub] ?? `Unknown command "${sub}".\n${USAGE}` };
 }
 
-/** The links to open on a phone, and the notice that anyone on the network can use them
- * (SETTINGS-22): printed by `status` and when the daemon starts. While other devices may not
+/** The links to open on a phone, and what the connection protects and what it doesn't
+ * (PAIRING-21): printed by `status` and when the daemon starts. While other devices may not
  * connect (NETWORK-01), this computer's link instead, and where the switch is (NETWORK-12). */
 export function linkLines(urls: ScreenUrls, lan: boolean, port: number): string[] {
     if (!lan)
@@ -41,7 +42,7 @@ export function linkLines(urls: ScreenUrls, lan: boolean, port: number): string[
     return [
         `  Open on a phone: ${urls.lanUrl ?? urls.mdnsUrl}`,
         `  mDNS alias:      ${urls.mdnsUrl}`,
-        `  ${UNSECURED_NOTICE}`,
+        `  ${SECURITY_NOTICE}`,
     ];
 }
 

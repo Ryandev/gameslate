@@ -17,7 +17,7 @@ import { readMapsBuilt, recordText } from './assets/build-record.js';
 import { runOutcome, type AssetJob, type JobEvent } from './assets/job.js';
 import { MANIFEST } from './assets/writer.js';
 import { startAssetJob, type RunningJob } from './assets/job-worker.js';
-import { readRequestBody } from './boundaries.js';
+import { abortedBody, readRequestBody } from './boundaries.js';
 import { CROSS_ORIGIN, fromOwnPage } from './access.js';
 import type { PcGameFolders } from './game-folders.js';
 import { offeredFolders, readableInputs, unofferedFolders } from './input-folders.js';
@@ -422,7 +422,7 @@ export class PluginControl {
             } catch (e) {
                 replyNoStore(res, 400, { error: e instanceof Error ? e.message : String(e) });
             }
-        });
+        }, abortedBody(res));
     }
 
     private onEvent(status: JobStatus, e: JobEvent): void {

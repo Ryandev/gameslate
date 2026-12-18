@@ -17,7 +17,7 @@ import {
 } from './app-props.js';
 import { ChatPanel } from './panels/ChatPanel.js';
 import { CollectiblesSheet } from './panels/CollectiblesSheet.js';
-import { usePlugins } from './hooks/usePlugins.js';
+import { usePairedPlugins } from './hooks/usePairing.js';
 import { SettingsPage } from './panels/SettingsPage.js';
 import { InventoryPanel } from './panels/InventoryPanel.js';
 import { MissionsPanel } from './panels/MissionsPanel.js';
@@ -83,9 +83,10 @@ function SpoilerQuestionSlot({ m }: { m: AppModel }) {
 
 function SettingsSlot({ m, titleStrip }: { m: AppModel; titleStrip: ReactNode }) {
     const { prefs, live, gameId, stayAwakeOn, toggleStayAwake, manifest, pack } = m;
-    const plugins = usePlugins(true);
+    const access = usePairedPlugins();
     return (
         <SettingsPage
+            {...access}
             titleStrip={titleStrip}
             connStatus={live.connStatus}
             isGameRunning={live.isGameRunning}
@@ -99,7 +100,6 @@ function SettingsSlot({ m, titleStrip }: { m: AppModel; titleStrip: ReactNode })
             aiUsage={prefs.aiUsage}
             chatOptions={prefs.chatOptions}
             onChangeChatOptions={prefs.setChatOptions}
-            plugins={plugins}
             spoilers={spoilerSettingsOf(m)}
         />
     );

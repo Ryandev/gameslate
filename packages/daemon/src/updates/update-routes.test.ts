@@ -10,6 +10,7 @@ import { fakeFetch } from '../testing/plugin-release.js';
 import { newKey, presetManifest } from '../testing/tester-release.js';
 import { UpdateRoutes } from './update-routes.js';
 import { Updater } from './updater.js';
+import { noPairing } from '../testing/pairing.js';
 
 let tmp = '';
 let server: http.Server | null = null;
@@ -59,6 +60,7 @@ async function serve(withUpdater: boolean, o: { noKey?: boolean } = {}) {
         disc: () => null,
         network: { routes: () => [] },
         https: { httpsName: null, authority: null, hostname: 'pc' },
+        pairing: noPairing(tmp),
     };
     server = http.createServer((req, res) => handleHttp(ctx, req, res));
     await new Promise<void>(r => server?.listen(0, '127.0.0.1', r));

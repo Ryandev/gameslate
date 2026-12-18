@@ -21,11 +21,11 @@
 │  gameslate daemon (systemd --user, fixed port :4310, mDNS `gameslate-<host>.local`)     │
 │  • Verifies target by ELF/PE `build-id` allowlist (never SteamAppId alone)              │
 │  • Serves hashed static SPA (<100 KB) + strict CSP + bundled fallback `/registry/`      │
-│  • HTTP and WebSocket `/ws`: Host allowlist + Origin; no token (trusts the home network) │
+│  • https + `wss` (own CA) and Host allowlist + Origin; plugins and builds: paired only  │
 │  • No AI relay: chat goes from each phone straight to its AI (since 2026-12-12)         │
 └───────────────────────────────┬─────────────────────────────────────────────────────────┘
-                                │ LAN HTTP/WS (`http://gameslate-<host>.local:4310`)
-                                │ or Optional Secure Tier (`https://<host>.<tailnet>.ts.net`)
+                                │ LAN https/wss (`https://gameslate-<host>.local:4310`),
+                                │ set up from the http landing page on the same port
                                 ▼
 ┌─────────────────────────────────────── Phone Browser ───────────────────────────────────┐
 │  • Its own AI key and settings in localStorage; chat calls that AI directly            │
@@ -53,9 +53,10 @@ removed; a leftover `llm.json` gets a one-line notice at startup. A Claude subsc
 subscription credentials (code.claude.com/docs/en/legal-and-compliance, read 2026-12-12), so the
 Claude Code identity line the proxy sent went with it (docs/github-issues.md, issue #2).
 
-- **The key stays on the device.** The daemon never sees it, **but** on the default LAN HTTP tier
-  the PC serves the JavaScript application that reads `localStorage`, so the PC account and the
-  home network are inside the trust boundary.
+- **The key stays on the device.** The daemon never sees it, **but** the PC serves the
+  JavaScript application that reads `localStorage`, so the PC account is inside the trust
+  boundary; so is the home network for a device that went past the certificate warning instead
+  of installing GameSlate's certificate (`docs/specs/pairing.md`, Risks).
 - **Usage** is the provider's own figure where it reports one (OpenRouter, LiteLLM), and the
   device's count of each reply's tokens otherwise, with per-day and per-month limits in tokens.
 - **Limits are per device.** A type that charges sends nothing until this device has a daily or
@@ -65,46 +66,44 @@ Claude Code identity line the proxy sent went with it (docs/github-issues.md, is
   provider-side cap each setup page recommends (SETTINGS-31) is what covers all devices.
 
 Therefore:
-- The gaming PC user account and local home Wi-Fi are inside the trust boundary (or users can enable the Tailscale HTTPS tier for TLS transport).
+- The gaming PC user account is inside the trust boundary, and the home Wi-Fi for what any device may do: view, and change pins and notes. Plugins, map builds and updates need the PC itself or a device it paired (`docs/specs/pairing.md`).
 - Release builds publish the release tarball's SHA-256 (`release.yml`). The app's scripts and styles are served same-origin by the daemon from that tarball, under a CSP of `script-src 'self'` (`packages/daemon/src/file-routes.ts`), so there are no Subresource Integrity (SRI) attributes: SRI guards a file fetched from another origin, and whoever could change the daemon's files could change `index.html`'s hashes with them (security audit 2026-12-12, L4).
 - Every request and WebSocket upgrade checks the `Host` header against this machine's names (against DNS rebinding), and every change (a POST, a WebSocket upgrade) refuses a cross-site `Origin`; a request with no `Origin` (any non-browser client) passes that check (`packages/daemon/src/access.ts`).
 
-**Decided (the maintainer, 2026-12-12): GameSlate stays http only, with no pairing token.** Over
-plain http a token crosses the Wi-Fi in the clear: anyone on the network who can reach the daemon
-can also read the token off the wire, so it never made a device trustworthy, it only made setup
-harder (a link to keep, an address per token, a "this screen isn't paired" state). The token is
-gone everywhere: the daemon's config (an old `config.json`'s `pairingToken` is read without error
-and dropped on the next write), the `changes`/`everything` scopes and `GAMESLATE_REQUIRE_TOKEN`,
-the `#token=` in the links the daemon prints, the web app's stored token (an old one is deleted
-and an old link's `#token=` stripped) and its pairing UI. An app from before the change still
-sends `{type:'auth', token}` first; the daemon accepts and ignores it (no protocol bump).
+**Decided (the maintainer, 2026-12-12): no pairing token over plain http.** A token crossing the
+Wi-Fi in the clear never made a device trustworthy, so it went everywhere: the daemon's config (an
+old `config.json`'s `pairingToken` is read without error and dropped on the next write), the
+`changes`/`everything` scopes and `GAMESLATE_REQUIRE_TOKEN` (a start-up line says it does
+nothing), the `#token=` in the links, and the web app's stored token (an old one is deleted and an
+old link's `#token=` stripped). An app from before the change still sends `{type:'auth', token}`
+first; the daemon accepts and ignores it (PAIRING-23). Its "GameSlate stays http only" half is
+replaced on the network by https and pairing (2026-12-18, `docs/specs/pairing.md`).
 
-**The threat model is now "trusts the home network", once the player lets it in.** Since
-2026-12-18 GameSlate answers only the computer it runs on until Settings → Share with another
-device's "Let other devices on this network connect" is turned on, from that computer only
-(`docs/specs/network-access.md`; the gaming PC's service keeps it on). With it on, any device on
-the LAN or Wi-Fi can see
-the live game state, the player's pins and notes, the hostname and the plugin list, and can change
-them: pins and what other screens show, plugin switches, installing a plugin from a URL and
-building maps. Settings says so under the link and the QR code (SETTINGS-22), and so do the
-daemon's start-up lines and `gameslate status`. What still matters is the browser side, which http
-doesn't change:
+**The threat model: the PC trusts itself, and devices it paired.** GameSlate answers only the
+computer it runs on until Settings → Share with another device's "Let other devices on this
+network connect" is turned on, from that computer only (`docs/specs/network-access.md`; the
+gaming PC's service keeps it on). Other devices then reach it over https on the same port, with a
+certificate the PC's own certificate authority signs, installed from the http landing page
+(`docs/specs/pairing.md`). Any device on the LAN or Wi-Fi can see the live game state, the
+player's pins and notes, the hostname and the plugin list, and change pins and what other screens
+show. Only the PC itself (a loopback page) and a device it **paired** may change what the PC runs
+or reads: plugins, map builds and updates (PAIRING-16). The PC's own page pairs a device with a
+one-time code in an https link's fragment; the device gets a `__Host-` cookie, and the PC keeps
+only its hash (`packages/daemon/src/pairing*.ts`). No device on the network manages devices
+(PAIRING-27). Settings says what this protects under the link and the QR code (PAIRING-21), and
+so do the daemon's start-up lines and `gameslate status`. The browser side still matters:
 
 - **The `Origin` check** keeps a website open in the player's own browser from posting to the PC
-  or opening `/ws` (a cross-site form, fetch or WebSocket always sends its `Origin`); the `Host`
-  allowlist stops a site that rebinds its own name to the PC's address.
+  or opening `/ws` (a cross-site form, fetch or WebSocket always sends its `Origin`; over TLS it
+  must be the https page's own, PAIRING-25); the `Host` allowlist stops a site that rebinds its
+  own name to the PC's address.
 - **The CSP** (`script-src 'self'`, no inline or third-party script) and registry and plugin text
   rendered as text, never HTML.
 - **The AI key stays in the browser** and is never sent to the PC (SETTINGS-17); the PC relays no
   chat.
-- **Plugins stay sandboxed** (QuickJS, offered folders only), since anyone on the network may
-  install one, and **the folders they may be offered are game folders only** (below).
-
-**Accepted until [#17](https://github.com/Ryandev/gameslate/issues/17)** (the maintainer,
-2026-12-12): any device on the network may install a plugin and start a map build, and a plugin
-installed that way can read the folders it is offered, files on the PC. The security review of
-2026-12-12 found it; #17 brings device trust back for these (https and a token). Until then the
-notice under the links says so (SETTINGS-22).
+- **Plugins stay sandboxed** (QuickJS, offered folders only), and **the folders they may be
+  offered are game folders only** (below), since a paired device's owner, or a plugin's author,
+  isn't trusted with the player's files.
 
 **Decided (the maintainer, 2026-12-12, #17, before https): a plugin may read game folders
 only** (SETTINGS-40..43), so a plugin installed from the network reaches game data, not the
@@ -230,6 +229,10 @@ Browser `localStorage` and `IndexedDB` are partitioned by `scheme://host:port`:
 3. **Settings across origins:** moving from the IP address to the `.local` name carries the device's settings in the new address's fragment, which never reaches the server and is stripped from the address bar on arrival (`hostSwitch.ts`). The AI key is not among them (SETTINGS-27): it is typed again on the new address, and Settings says so. There is no export file: a new phone gets its AI key typed in Settings → Chat AI.
 
 ### Insecure Context (`http://`) vs Optional Secure Context (`https://` via Tailscale) (`C3`)
+Since 2026-12-18 other devices use https on the LAN (`docs/specs/pairing.md`), and the PC's own
+page stays on loopback http. The Tailscale tier below is unsupported under pairing until it has a
+design of its own.
+
 | Capability | Default LAN Tier (`http://<host>:4310`) | Optional Tailscale Tier (`https://<host>.<tailnet>.ts.net`) |
 |---|---|---|
 | Setup friction | Zero (scan QR on home Wi-Fi) | `tailscale serve` (one command if user uses Tailscale) |

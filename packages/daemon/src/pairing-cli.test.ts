@@ -1,0 +1,86 @@
+import { describe, expect, it, vi } from 'vitest';
+import { runPairing, type PairingCliIo } from './pairing-cli.js';
+
+/* `gameslate pairing` against a stand-in for the running GameSlate (PAIRING-10, 18). */
+
+const CODE = {
+    id: 'c1',
+    link: 'https://chimeraos.local:4310/#pair=AAAAAAAAAAAAAAAAAAAAAA',
+    landingLink: 'http://chimeraos.local:4310/',
+    expiresInS: 300,
+};
+const RESET = { asker: 'pc', devices: [], pending: [] };
+
+function io(answers: Record<string, { status: number; body: unknown }>, typed = '') {
+    const lines: string[] = [];
+    const asked: string[] = [];
+    const fetch = vi.fn((url: URL | string) => {
+        const route = new URL(url).pathname;
+        const answer = answers[route];
+        if (answer === undefined) return Promise.reject(new Error('connect ECONNREFUSED'));
+        return Promise.resolve(
+            new Response(JSON.stringify(answer.body), { status: answer.status }),
+        );
+    });
+    const deps: PairingCliIo = {
+        fetch: fetch as unknown as typeof globalThis.fetch,
+        ask: q => {
+            asked.push(q);
+            return Promise.resolve(typed);
+        },
+        say: line => lines.push(line),
+    };
+    return { deps, lines, asked, fetch };
+}
+
+describe('gameslate pairing', () => {
+    it("PAIRING-10: adds a device through this computer's loopback, and prints the landing link, then the code's link", async () => {
+        const t = io({ '/api/pairing/add': { status: 200, body: CODE } });
+        expect(await runPairing([], 4310, t.deps)).toBe(0);
+        expect(String(t.fetch.mock.calls[0]?.[0])).toBe('http://localhost:4310/api/pairing/add');
+        expect(t.lines.join('\n')).toContain(`open ${CODE.landingLink} and follow the steps`);
+        expect(t.lines.join('\n')).toContain(`Then open this link on it: ${CODE.link}`);
+        expect(t.lines[0]).toContain('for 5 minutes');
+    });
+
+    it("says GameSlate's own refusal, or that nothing answered", async () => {
+        const refused = io({
+            '/api/pairing/add': {
+                status: 409,
+                body: { error: 'Turn on "Let other devices on this network connect" first.' },
+            },
+        });
+        expect(await runPairing([], 4310, refused.deps)).toBe(1);
+        expect(refused.lines).toEqual([
+            'Turn on "Let other devices on this network connect" first.',
+        ]);
+        const down = io({});
+        expect(await runPairing([], 4310, down.deps)).toBe(1);
+        expect(down.lines[0]).toMatch(
+            /didn't answer on this computer's port 4310: connect ECONNREFUSED/,
+        );
+    });
+
+    it('PAIRING-18: reset asks y/N first, and does nothing on no', async () => {
+        const no = io({ '/api/pairing/reset': { status: 200, body: RESET } }, 'n');
+        expect(await runPairing(['reset'], 4310, no.deps)).toBe(1);
+        expect(no.asked[0]).toMatch(/\[y\/N\] $/);
+        expect(no.fetch).not.toHaveBeenCalled();
+        const yes = io({ '/api/pairing/reset': { status: 200, body: RESET } }, 'y');
+        expect(await runPairing(['reset'], 4310, yes.deps)).toBe(0);
+        expect(yes.fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('PAIRING-18: reset --yes asks nothing', async () => {
+        const t = io({ '/api/pairing/reset': { status: 200, body: RESET } });
+        expect(await runPairing(['reset', '--yes'], 4310, t.deps)).toBe(0);
+        expect(t.asked).toEqual([]);
+        expect(t.lines).toEqual(['Every paired device and pending code is removed.']);
+    });
+
+    it('anything else prints the usage and exits 2', async () => {
+        const t = io({});
+        expect(await runPairing(['list'], 4310, t.deps)).toBe(2);
+        expect(t.lines[0]).toMatch(/^Usage: gameslate pairing/);
+    });
+});

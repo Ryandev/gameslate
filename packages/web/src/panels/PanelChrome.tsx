@@ -83,9 +83,20 @@ export function InlineOptions(props: { title: string; onClose: () => void; child
 }
 
 /** A labelled on/off row with a check box. */
-export function OptionToggle(props: { label: string; checked: boolean; onToggle: () => void }) {
+export function OptionToggle(props: {
+    label: string;
+    checked: boolean;
+    onToggle: () => void;
+    /** shown as it is, but can't be changed here (PAIRING-17) */
+    disabled?: boolean;
+}) {
     return (
-        <button type="button" className="opt-row-btn" onClick={props.onToggle}>
+        <button
+            type="button"
+            className="opt-row-btn"
+            onClick={props.onToggle}
+            disabled={props.disabled}
+        >
             <span>{props.label}</span>
             <span className={`chk ${props.checked ? 'on' : ''}`}>
                 {props.checked ? <IconCheck /> : null}

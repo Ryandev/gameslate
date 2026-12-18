@@ -435,7 +435,7 @@ describe('isLoopbackAddress', () => {
     });
 });
 
-describe('isThisComputer', () => {
+describe('isThisComputer: a loopback socket, a loopback Host, no proxy header (PAIRING-10)', () => {
     const asking = (remoteAddress: string | undefined, headers: Record<string, string>) => ({
         socket: { remoteAddress },
         headers,
