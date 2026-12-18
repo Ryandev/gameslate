@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { PluginManifestSchema, type PluginManifest } from '@gameslate/sdk';
+import { minSdkProblem, PluginManifestSchema, type PluginManifest } from '@gameslate/sdk';
 import { privateHostProblem } from './public-host.js';
 import { readZip, topFolder, type ZipFile } from './zip.js';
 
@@ -98,7 +98,11 @@ export async function download(
 
 export function parseManifest(raw: unknown, what: string): PluginManifest {
     const parsed = PluginManifestSchema.safeParse(raw);
-    if (parsed.success) return parsed.data;
+    if (parsed.success) {
+        const tooNew = minSdkProblem(parsed.data);
+        if (tooNew) throw new Error(`${what}: ${parsed.data.id} ${tooNew}`);
+        return parsed.data;
+    }
     const issues = parsed.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ');
     throw new Error(`${what} isn't a valid plugin manifest: ${issues}`);
 }

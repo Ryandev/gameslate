@@ -24,6 +24,7 @@ export * from './bytes.js';
 export * from './yaz0.js';
 export * from './navigation.js';
 export * from './plugin-manifest.js';
+export * from './min-sdk.js';
 export * from './plugin-credits.js';
 export * from './host-names.js';
 export * from './game-folders.js';

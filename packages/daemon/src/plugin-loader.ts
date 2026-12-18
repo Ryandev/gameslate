@@ -3,6 +3,7 @@ import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import {
     declaredPinCategories,
+    minSdkProblem,
     type DeclaredPinCategories,
     type GameManifest,
     type GamePack,
@@ -139,6 +140,8 @@ function loadOne(
     candidate: Candidate,
     opts: LoadOptions,
 ): InspectedPlugin | string {
+    const tooNew = minSdkProblem(candidate.manifest);
+    if (tooNew) return tooNew;
     const inspected = inspectPlugin(quickJs, candidate.dir, candidate.manifest, opts);
     if (typeof inspected === 'string') return inspected;
     const headerOnly = headerOnlyWarning(headerOnlyGames(candidate.manifest, PLATFORMS));

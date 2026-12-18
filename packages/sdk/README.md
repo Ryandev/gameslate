@@ -97,6 +97,13 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x`, `0.6.x`, `0.7.x`, `0.8.x`, `0.9.x`, `0.10.x`, `0.11.x`, `0.12.x` and `0.13.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.14.0**: a manifest may carry `minSdk`, the oldest core sdk a plugin needs, and a core
+  refuses a plugin whose `minSdk` is newer than its own sdk, at install and at every load, with
+  the reason in the cog (`minSdkProblem`, `SDK_VERSION`; SETTINGS-65..68). Set it only when the
+  plugin uses a feature marked here with a version ("requires `@gameslate/sdk` ^x.y.z"), such as
+  0.4.9's `toLayer`; never the sdk you build with, which would make every older core refuse a
+  plugin that uses nothing new. It protects only cores that have this check, and a core older than
+  0.14.0 refuses a manifest that carries `minSdk` at all (its schema is strict).
 - **0.13.2**: a counter that says "Pack error" says why in two parts (`PackFault`): `fault`, what's
   wrong with the value ("1.5 isn't whole milliseconds"), which the core shows under the counter's
   label, and `reason`, the fault after the counter's id, for the hover. `readCounterView`'s
