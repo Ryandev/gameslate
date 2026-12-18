@@ -11,6 +11,7 @@ import {
     type PluginProblem,
 } from '../index.js';
 import { loadQuickJs, PluginSandbox, SANDBOX_LIMITS } from './live-sandbox.js';
+import { stillClock } from './testing/still-clock.js';
 
 /*
  * Problem records from the live sandbox (docs/specs/reports.md): the core classifies a plugin's
@@ -77,14 +78,6 @@ const memory = (): GameMemory => ({
 
 const okState = `return JSON.stringify(${JSON.stringify(state)});`;
 
-/*
- * A clock that never moves, for the tests not about time: on the real clock a heavy call (an
- * 8 MB string, ten 16 MB reads) ran past twice the 250 ms budget in a loaded check and was
- * recorded over time as well, and the read budget's window could pass mid-test (2026-12-16 and
- * 17). Over time has its own tests below, each on a clock it steps. On this clock the interrupt
- * never fires: a guest here must end by itself.
- */
-const stillClock = () => 0;
 /* the ten 16 MB reads took up to 9 s in a loaded check, and an 8 MB answer up to 4 s: room, not
  * a budget */
 const HEAVY_CALL_TIMEOUT_MS = 60_000;

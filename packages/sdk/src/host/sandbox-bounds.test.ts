@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { Bytes, STATE_LIMITS } from '../index.js';
 import type { GameMemory } from '../plugin/index.js';
 import { commandLineForGuest, loadQuickJs, PluginSandbox, SANDBOX_LIMITS } from './live-sandbox.js';
+import { stillClock } from './testing/still-clock.js';
 
 /*
  * SETTINGS-51 (security audit 2026-12-12, M2): what a plugin may emit and read is bounded. Over
@@ -91,7 +92,8 @@ function open(
     const lines: string[] = [];
     const sandbox = new PluginSandbox(quickJs, code, 'demo', {
         log: l => lines.push(l),
-        ...(opts.now ? { now: opts.now } : {}),
+        /* the size limits aren't about time: a heavy call isn't also over time on a loaded machine */
+        now: opts.now ?? stillClock,
     });
     const plugin = sandbox.module(sandbox.describe());
     const [source] = plugin.sources;

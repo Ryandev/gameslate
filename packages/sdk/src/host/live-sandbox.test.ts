@@ -4,6 +4,7 @@ import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { UNREAD_POSITION_LOG } from '../plugin/index.js';
 import { loadQuickJs, PluginSandbox, SANDBOX_LIMITS } from './live-sandbox.js';
+import { stillClock } from './testing/still-clock.js';
 import { addModule, paletteModule } from './testing/wasm-modules.js';
 
 /*
@@ -160,7 +161,8 @@ describe('PluginSandbox', () => {
                 '[new Uint8Array(__gsHost.read(h, "4096", 2)).join(","), __gsHost.resolveSymbol(h, "players"), mem.moduleBase, mem.commandLine.length].join("|")',
             ),
         );
-        const { state: got, sandbox } = poll(code);
+        /* the file's first call, slow in a loaded check: not a test of time */
+        const { state: got, sandbox } = poll(code, memory(), stillClock);
         expect(got?.locationId).toBe('0,1|4660|4194304|2');
         const [source] = sandbox.module(sandbox.describe()).sources;
         expect(source?.supportedBuildIds.get('abc')).toEqual({ region: 'any' });
