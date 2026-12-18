@@ -471,6 +471,11 @@ read it.** Why: on macOS a launcher can't read a signed game it starts, and re-s
 won't let GameSlate read a game as it stands, the game is read through a channel it or its
 emulator offers (RetroArch's command interface, #20, or a port's own state output), or not at all.
 
+**Decided (the maintainer, 2026-12-18): GameSlate supports Linux and Windows only; macOS is
+ruled out.** No macOS build, installer, reader or startup fix is planned (#22 and #41 closed).
+Why: a Mac can't read a game as it stands (above), and the route left (RetroArch's network
+commands, #20) brings an unauthenticated port and a setup step for too few players.
+
 ## Tooling for plugin authors
 
 - **Decided (the maintainer, 2026-12-12): the plugin template stays in the core**, in
@@ -539,8 +544,8 @@ emulator offers (RetroArch's command interface, #20, or a port's own state outpu
   Linux as on Windows: the rule judges folders, not file names.
 - **RetroArch's command port**, which the netcmd route needs on, listens on every network in
   RetroArch 1.22.2 with no authentication (`docs/adversarial-review.md` M11). Windows no longer
-  uses the route (WINMEM-12); macOS, where it is the planned way in, will need the port
-  protected before it starts there.
+  uses the route (WINMEM-12), and macOS, where it was the planned way in, is ruled out
+  (2026-12-18).
 - **A problem report can carry a few chosen bits** (`docs/specs/reports.md`, #27, #37). A report
   holds only core-made fields, but a plugin chooses how it fails: its kind, its game among its
   manifest's, the hook it trips, an invalid state's shape and the line it throws from, under 40
