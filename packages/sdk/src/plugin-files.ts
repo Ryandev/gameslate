@@ -1,0 +1,136 @@
+import type { PluginManifest } from './plugin-manifest.js';
+
+/*
+ * The files a plugin's asset code reads, as its manifest declares them (FILES-01..03,
+ * docs/specs/plugin-files.md): patterns relative to the folder the player picks, a file name
+ * or one folder name and a file name, with `*` the only wildcard. Pure: the daemon lists the
+ * folders and hands over only what matches.
+ */
+
+/** The most patterns one input location lists (FILES-01). */
+export const MAX_FILE_PATTERNS = 20;
+/** The longest file name part of a pattern, and the most `*` in it (FILES-02). */
+export const MAX_FILE_PATTERN_NAME = 64;
+export const MAX_PATTERN_STARS = 3;
+
+/* a subfolder as `subfolders` takes it: a plain name not starting with `.` */
+const FOLDER_PART = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
+/* a file name part: the same characters and `*`, not starting with `.` */
+const NAME_PART = /^[A-Za-z0-9_*-][A-Za-z0-9_.*-]*$/;
+/* a name Windows opens as a device whatever follows its first dot (`nul.txt`) */
+const DEVICE = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])$/i;
+
+/* why one part of a pattern is a name Windows can't open as written, or null */
+function windowsNameProblem(part: string): string | null {
+    if (part.endsWith('.')) return 'a name ending in "." (Windows drops it)';
+    if (DEVICE.test(part.split('.')[0] ?? '')) return "a device's name on Windows";
+    return null;
+}
+
+/** Why `pattern` isn't one a manifest may declare (FILES-02), or null. */
+export function filePatternProblem(pattern: string): string | null {
+    const parts = pattern.split('/');
+    if (parts.length > 2) return 'reaches more than one folder down';
+    const [folder, name] = parts.length === 2 ? parts : [undefined, parts[0]];
+    if (name === undefined || name === '') return 'names no file';
+    if (folder !== undefined && !FOLDER_PART.test(folder))
+        return 'its folder is not a plain name (letters, digits, "_", "." and "-", not starting with ".")';
+    if (!NAME_PART.test(name))
+        return 'its file name holds something other than letters, digits, "_", ".", "-" and "*", or starts with "."';
+    if (name.length > MAX_FILE_PATTERN_NAME)
+        return `its file name is longer than ${MAX_FILE_PATTERN_NAME} characters`;
+    if ([...name].filter(c => c === '*').length > MAX_PATTERN_STARS)
+        return `more than ${MAX_PATTERN_STARS} "*"`;
+    if (name.includes('**')) return 'two "*" side by side';
+    for (const part of [folder, name]) {
+        const problem = part === undefined ? null : windowsNameProblem(part);
+        if (problem) return problem;
+    }
+    return null;
+}
+
+/** A location's file declarations in either form: `files` (FILES-01), or the older
+ * `subfolders` and `extensions` (FILES-12). */
+export type DeclaresFiles = Pick<
+    PluginManifest['games'][number]['inputs'][number],
+    'files' | 'subfolders' | 'extensions'
+>;
+
+/** The patterns a location declares: its `files`, or what its `subfolders` and `extensions`
+ * already say (`*.z64` at the top and `<sub>/*.z64` in each subfolder; `*` and `<sub>/*` when
+ * it names no types), FILES-12. */
+export function declaredFiles(location: DeclaresFiles): string[] {
+    if (location.files) return [...location.files];
+    const names = location.extensions?.map(e => `*${e}`) ?? ['*'];
+    const folders = ['', ...(location.subfolders ?? []).map(s => `${s}/`)];
+    return folders.flatMap(f => names.map(n => `${f}${n}`));
+}
+
+/** The subfolders a set of patterns reaches into, each once, in the order first named. */
+export function patternSubfolders(patterns: readonly string[]): string[] {
+    const subs = patterns.flatMap(p => {
+        const slash = p.indexOf('/');
+        return slash < 0 ? [] : [p.slice(0, slash)];
+    });
+    return [...new Set(subs)];
+}
+
+/* Letter case folded for A-Z alone, as patterns hold ASCII only: a Unicode fold would let the
+ * Kelvin sign match `k` (FILES-03). */
+const foldAscii = (s: string): string => s.replace(/[A-Z]/g, c => c.toLowerCase());
+
+/* A pattern split into its folder ('' at the top), as written since it is opened as written,
+ * and its name, case-folded. */
+function splitPattern(pattern: string): { folder: string; name: string } {
+    const slash = pattern.indexOf('/');
+    return slash < 0
+        ? { folder: '', name: foldAscii(pattern) }
+        : { folder: pattern.slice(0, slash), name: foldAscii(pattern.slice(slash + 1)) };
+}
+
+/* whether `name` (lower-cased) is matched whole by `glob` (lower-cased, `*` any run) */
+function globMatches(glob: string, name: string): boolean {
+    const pieces = glob.split('*');
+    const first = pieces[0] ?? '';
+    const last = pieces[pieces.length - 1] ?? '';
+    if (pieces.length === 1) return name === glob;
+    if (!name.startsWith(first) || name.length < first.length + last.length) return false;
+    if (!name.endsWith(last)) return false;
+    let at = first.length;
+    const end = name.length - last.length;
+    for (const piece of pieces.slice(1, -1)) {
+        const found = name.indexOf(piece, at);
+        if (found < 0 || found + piece.length > end) return false;
+        at = found + piece.length;
+    }
+    return true;
+}
+
+/** Whether a file named `name`, at the top of the picked folder (`folder` '') or in its
+ * subfolder `folder` (as the pattern writes it), is one `patterns` declare: its whole name, in
+ * any letter case of A-Z, and never a hidden file (FILES-03). */
+export function declaresFile(patterns: readonly string[], folder: string, name: string): boolean {
+    if (name.startsWith('.')) return false;
+    const lower = foldAscii(name);
+    return patterns.some(p => {
+        const s = splitPattern(p);
+        return s.folder === folder && globMatches(s.name, lower);
+    });
+}
+
+/** Whether a pattern's name ends in a `*`, so it takes files of any type (`*`, `a*`, `*.*`). */
+export const takesAnyType = (pattern: string): boolean => pattern.endsWith('*');
+
+/** Whether there are patterns and each names a type or a name (none ends in `*`), so the
+ * location says which files it wants and gets the larger file limit (FILES-03, SETTINGS-52). */
+export function patternsNameTheirFiles(patterns: readonly string[]): boolean {
+    return patterns.length > 0 && !patterns.some(takesAnyType);
+}
+
+/** Why a list of patterns can't be a location's `files`, or null: two that name one folder in
+ * different letter case would open it twice on Windows. */
+export function filePatternsProblem(patterns: readonly string[]): string | null {
+    const subs = patternSubfolders(patterns);
+    const folded = new Set(subs.map(foldAscii));
+    return folded.size === subs.length ? null : 'names one subfolder in two letter cases';
+}

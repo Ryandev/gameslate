@@ -20,52 +20,54 @@ never-readable folders (SETTINGS-40..43, WINDOWS-01..09), Windows' moved folders
 account data wherever Steam is. The design comment's own ids (WINDOWS-21..28) were taken since by
 `windows.md` for other things, so the criteria here are `FILES-`.
 
-Nothing here is built yet. Every criterion is in italics until its slice lands.
+Built in slices: a criterion is in italics, marked not built, until its slice lands.
 
 ## Criteria
 
 ### The declaration (`packages/sdk/src/plugin-files.ts`, `plugin-manifest.ts`, `packages/daemon/src/input-folders.ts`)
 
-- _FILES-01 (not built: #38) Each of a game's input locations in a plugin's manifest may list
+- **FILES-01** Each of a game's input locations in a plugin's manifest may list
   the files its asset code reads, as `files`: patterns relative to the folder the player picks,
   such as `*.z64`, `shipofharkinian.json` or `mods/*.o2r`. A build hands the asset code only the
   plain files that match a pattern of the location it builds from, and never a link (as today,
-  SETTINGS-52). `files` lists 1 to 20 patterns. (the maintainer, 2026-12-17, #38)_
-- _FILES-02 (not built: #38) A pattern is a file name, or one folder name, a `/` and a file name,
-  and nothing else:_
-  - _the folder name is a plain name as `subfolders` takes today (ASCII letters, digits, `_`,
+  SETTINGS-52). `files` lists 1 to 20 patterns. (the maintainer, 2026-12-17, #38)
+- **FILES-02** A pattern is a file name, or one folder name, a `/` and a file name,
+  and nothing else:
+  - the folder name is a plain name as `subfolders` takes today (ASCII letters, digits, `_`,
     `.` and `-`, not starting with `.`), so a pattern reaches the picked folder and one level
-    of named subfolders, never deeper and never out of it;_
-  - _the file name holds ASCII letters, digits, `_`, `.`, `-` and `*`, at most 64 characters,
-    at most three `*` and never two side by side, and doesn't start with `.`;_
-  - _`*` stands for any run of characters within the name, empty included. Nothing else is a
-    wildcard: no `?`, `[ ]`, `{ }`, `\`, `~`, `..`, `:` or space;_
-  - _a pattern Windows couldn't open as written is refused on every system: a name ending in `.`,
-    or a device's name (`NUL`, `com1.txt`), as WINDOWS-04 refuses them in folders._
+    of named subfolders, never deeper and never out of it;
+  - the file name holds ASCII letters, digits, `_`, `.`, `-` and `*`, at most 64 characters,
+    at most three `*` and never two side by side, and doesn't start with `.`;
+  - `*` stands for any run of characters within the name, empty included. Nothing else is a
+    wildcard: no `?`, `[ ]`, `{ }`, `\`, `~`, `..`, `:` or space;
+  - a pattern Windows couldn't open as written is refused on every system: a name ending in `.`,
+    or a device's name (`NUL`, `com1.txt`), as WINDOWS-04 refuses them in folders.
+  - two patterns naming one subfolder in different letter case (`mods/…`, `Mods/…`) are
+    refused: Windows would open it twice.
 
-  _A manifest breaking this is refused when it's built (`gameslate-plugin validate`), installed
+  A manifest breaking this is refused when it's built (`gameslate-plugin validate`), installed
   and loaded, saying which pattern and why. (the safe subset, chosen here: one level and `*`
-  alone keep a pattern readable in plain words, FILES-06)_
-- _FILES-03 (not built: #38) A file matches a pattern by its whole name, the folder part and
-  the name part each in any letter case of A to Z (no other character is folded), on Linux
-  and Windows alike: `Game.Z64` matches `*.z64`, `MODS/a.o2r` matches `mods/*.o2r`. A pattern
+  alone keep a pattern readable in plain words, FILES-06)
+- **FILES-03** A file matches a pattern by its whole name, in any letter case of A
+  to Z (no other character is folded), on Linux and Windows alike: `Game.Z64` matches `*.z64`.
+  The folder part is opened as written, and judged where it leads (FILES-15), so on Linux
+  `mods/*.o2r` doesn't reach a folder named `MODS`, as `subfolders` doesn't today. A pattern
   with no `/` matches files at the top of the picked folder; `mods/*.o2r` matches files at the
   top of its `mods` folder. A file whose name starts with `.` is never handed over, whatever
   the patterns say; on Windows a file's hidden attribute isn't read, so only this rule applies
-  there. The limits of SETTINGS-52 count only the files that match. The larger file limit
-  (64 GiB) is for a location none of whose patterns is a bare `*` (`*` or `mods/*`): a pattern
-  that names a type or a name says which files it wants, as `extensions` did._
-- _FILES-04 (not built: #38) `gameslate extract-assets` prints what the game's plugin declares,
-  in FILES-06's words, before it builds. `--input-dir` hands over only the files there that
+  there. The limits of SETTINGS-52 count only the files that match. The larger file limit (64 GiB) is for a location none of whose patterns ends in `*` (`*`, `mods/*`, `game*`, `*.*`): a pattern that ends in a type or a name says which files it wants, as `extensions` did.
+- **FILES-04** `gameslate extract-assets --input-dir` hands over only the files there that
   match a pattern of any of the game's locations, with the larger limit only when none of
-  those is a bare `*`. A file named with `--input` is matched by its own name against the name
+  those ends in `*`. A file named with `--input` is matched by its own name against the name
   part of every pattern (it's in no picked folder); one that matches none is refused, naming
   the file and saying the plugin doesn't list it, and nothing the player named is dropped
-  quietly. The command is the player's own, on the PC, so it asks no consent (FILES-09)._
-- _FILES-05 (not built: #38) A manifest's folder (`~/…`) holding a control character, a Unicode
+  quietly. A game whose plugin lists no files takes none: the command says the plugin lists no
+  files it reads for it. The command is the player's own, on the PC, so it asks no consent
+  (FILES-09); it prints the lines it reads by (FILES-06).
+- **FILES-05** A manifest's folder (`~/…`) holding a control character, a Unicode
   format character (bidi, zero-width) or a line or paragraph separator is refused when it's
   built, installed and loaded, as a credit's text is (SETTINGS-53): a folder is shown to the
-  player in FILES-06's lines._
+  player in FILES-06's lines.
 
 ### What the player sees (`packages/sdk/src/plugin-files.ts`, `packages/daemon/src/install/`, `packages/web/src/panels/`)
 
@@ -78,7 +80,8 @@ Nothing here is built yet. Every criterion is in italics until its slice lands.
   pattern reads "files named like <pattern>". Lines reading "every file" come first, then
   lines naming a file by its name, then the rest, so a broad grant isn't buried. Under the
   lines, one sentence says what they're for: "Read, to build maps, from the folder you pick:".
-  The plugin's own `label` for a location isn't part of them._
+  The plugin's own `label` for a location isn't part of them. `gameslate extract-assets` prints
+  the same lines before it builds._
 - _FILES-07 (not built: #38) A grant is one folder and one pattern a plugin's manifest pairs:
   `~/Games/ShipOfHarkinan` with `mods/*.o2r`. The grants the player accepted are kept per
   plugin in one place, GameSlate's own config folder (never readable, SETTINGS-41 and
@@ -124,14 +127,15 @@ Nothing here is built yet. Every criterion is in italics until its slice lands.
 
 ### Plugins already out there (`packages/sdk/src/plugin-manifest.ts`)
 
-- _FILES-12 (not built: #38) A location without `files` keeps working through the current
+- **FILES-12** A location without `files` keeps working through the current
   contract (5): its declaration is what its `subfolders` and `extensions` already say, `*.z64`
   for each type at the folder's top and `<sub>/*.z64` in each named subfolder, or `*` and
-  `<sub>/*` when it names no types. It is shown, accepted and handed over as if it had written
-  those patterns, except that hidden files are left out (FILES-03; no pinned plugin reads one)
+  `<sub>/*` when it names no types. Everywhere GameSlate reads a declaration (handing files
+  over, the disc search, and the lines the player is shown once FILES-06 is built) it is read
+  as if it had written those patterns, except that hidden files are left out (FILES-03; no pinned plugin reads one)
   and the cap of 20 applies only to `files` as written. A location giving `files` together
   with `subfolders` or `extensions` is refused. A plugin using `files` declares `minSdk` 0.15.0
-  for the record; what refuses it on an older core is that core's strict schema (SETTINGS-65)._
+  for the record; what refuses it on an older core is that core's strict schema (SETTINGS-65).
 - _FILES-13 (not built: #38) The first GameSlate with these criteria asks once for every plugin:
   no grant is recorded yet, so each plugin's next build asks (FILES-09), and a plugin added by
   URL lists its file lines at its next update. That's the point of it: each player sees the
@@ -143,16 +147,16 @@ Nothing here is built yet. Every criterion is in italics until its slice lands.
 
 ### The folder rule still comes first (`packages/daemon/src/game-folders.ts`, `disc-search.ts`)
 
-- _FILES-15 (not built: #38) A declaration only narrows. The picked folder and every subfolder
+- **FILES-15** A declaration only narrows. The picked folder and every subfolder
   a pattern names (`mods` in `mods/*.o2r`) are judged by the folder rule (SETTINGS-40..43,
-  WINDOWS-01..09, FILES-17..21) as `subfolders` are today, before any file in them is matched,
+  WINDOWS-01..09, and FILES-17..21 once built) as `subfolders` are today, before any file in them is matched,
   and a refused folder stays refused whatever the patterns say or the player accepted. A Wine
   prefix's registry files are left out as SETTINGS-41 says even when a pattern matches them,
-  and hidden files as FILES-03 says._
-- _FILES-16 (not built: #38) GameSlate's own disc search (DISC-01) looks only among the files a
-  location declares: its patterns ending in a disc's type (`.cue`, `.bin`, `.iso`, `.img`), and
-  a bare `*` taken as each of those types in its folder. On Windows it looks nowhere while
-  FILES-19's "Can't tell" state lasts._
+  and hidden files as FILES-03 says.
+- **FILES-16** GameSlate's own disc search (DISC-01) looks only among the files a location
+  declares: its patterns ending in a disc's type (`.cue`, `.bin`, `.iso`, `.img`), a bare `*`
+  taken as each of those types in its folder, and any other pattern ending in `*` with what it
+  matches kept to those types.
 
 ### Windows' own folders where Windows says they are (`packages/daemon/src/windows-folders.ts`)
 
@@ -188,7 +192,7 @@ Nothing here is built yet. Every criterion is in italics until its slice lands.
 - _FILES-19 (not built: #38) The lookup runs when GameSlate starts and before each map build,
   with a 10-second limit; the build waits for it and the cog's lists use the last answer.
   Until a first answer, and whenever the last one failed, no folder is offered to any plugin
-  for map builds, and the cog says once under Plugins "Can't tell where Windows keeps your own
+  for map builds, the disc search (FILES-16) looks nowhere, and the cog says once under Plugins "Can't tell where Windows keeps your own
   files, so no folder is offered for map builds: <reason>". The reason comes from a fixed list
   (PowerShell didn't start, it took too long, it was blocked by a policy, it ended with code
   N, its answer couldn't be read, it named a place that isn't a folder path); PowerShell's own
@@ -234,8 +238,8 @@ Nothing here is built yet. Every criterion is in italics until its slice lands.
 - **FILES-03, limits:** a folder of 4,097 files of which 4,096 match isn't over the limit; a 5
   GiB sparse file passes `*.iso` and fails `*`.
 - **FILES-04:** `extract-cli.test.ts`: `--input retroarch.cfg` is refused naming it; `--input
-  /x/hd.o2r` passes `mods/*.o2r`; `--input-dir` hands only matching files; the printed lines
-  come first.
+  /x/hd.o2r` passes `mods/*.o2r`; `--input-dir` hands only matching files; a game listing no
+  files takes none. FILES-06: the printed lines come first.
 - **FILES-06:** a table of manifests to lines, each pattern kind, a subfolder, a folder outside
   the home, the order (every file, then names, then the rest).
 - **FILES-07..11:** the daemon: a job for a plugin with an unaccepted grant is refused, then

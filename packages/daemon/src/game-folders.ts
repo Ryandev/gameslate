@@ -3,9 +3,11 @@ import path from 'node:path';
 import createDebug from 'debug';
 import {
     forbiddenFolderProblem,
+    declaredFiles,
     GAME_FOLDERS_IN_HOME,
     isWithin,
     judgeFolder,
+    patternSubfolders,
     STEAM_GAMES_IN_LIBRARY,
     type FolderVerdict,
     type GameFolderRoots,
@@ -291,7 +293,7 @@ export function judgeInputFolder(
 export function pluginFolderProblem(manifest: PluginManifest, pc: PcGameFolders): string | null {
     for (const input of manifest.games.flatMap(g => g.inputs)) {
         for (const folder of input.folders) {
-            const judged = judgeInputFolder(folder, input.subfolders ?? [], pc);
+            const judged = judgeInputFolder(folder, patternSubfolders(declaredFiles(input)), pc);
             if (judged.verdict === 'forbidden') return judged.reason;
         }
     }

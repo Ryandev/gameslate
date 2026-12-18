@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { homeFolderProblem } from './game-folders.js';
-import { CREDIT_NAME_MAX, plainText, PluginCreditsSchema } from './plugin-credits.js';
+import { CREDIT_NAME_MAX, NOT_PLAIN, plainText, PluginCreditsSchema } from './plugin-credits.js';
+import { filePatternProblem, filePatternsProblem, MAX_FILE_PATTERNS } from './plugin-files.js';
 
 /*
  * A plugin's manifest (docs/plugin-architecture.md): who it is, which contract it speaks, the
@@ -40,9 +41,12 @@ const Id = PluginIdSchema;
 /* a file next to the manifest, never a path out of the plugin's folder */
 const FileName = z.string().regex(/^[A-Za-z0-9_][A-Za-z0-9_.-]*$/, 'a plain file name');
 
-/* A game folder under the player's home (`~/...`): SETTINGS-40, 41. */
+/* A game folder under the player's home (`~/...`): SETTINGS-40, 41. It is shown to the player
+ * in the lines of what a plugin reads, so it is one plain line (FILES-05). */
 const HomeFolder = z.string().superRefine((p, ctx) => {
-    const problem = homeFolderProblem(p);
+    const problem = NOT_PLAIN.test(p)
+        ? 'a folder holding a control, format or line-break character'
+        : homeFolderProblem(p);
     if (problem) ctx.addIssue({ code: 'custom', message: problem });
 });
 
@@ -68,8 +72,30 @@ const InputLocation = z
             .min(1)
             .max(20)
             .optional(),
+        /** the files its asset code reads, relative to the picked folder (`*.z64`,
+         * `shipofharkinian.json`, `mods/*.o2r`): the only ones a build hands it, and what the
+         * player is shown (FILES-01, 02). Replaces `subfolders` and `extensions`, which still
+         * declare the same thing (FILES-12) */
+        files: z
+            .array(
+                z.string().superRefine((p, ctx) => {
+                    const problem = filePatternProblem(p);
+                    if (problem) ctx.addIssue({ code: 'custom', message: `${p}: ${problem}` });
+                }),
+            )
+            .min(1)
+            .max(MAX_FILE_PATTERNS)
+            .superRefine((ps, ctx) => {
+                const problem = filePatternsProblem(ps);
+                if (problem) ctx.addIssue({ code: 'custom', message: problem });
+            })
+            .optional(),
     })
-    .strict();
+    .strict()
+    .refine(l => !l.files || (l.subfolders === undefined && l.extensions === undefined), {
+        message: 'a location lists its files, or its subfolders and extensions, not both',
+        path: ['files'],
+    });
 
 export const Sha256Schema = z.string().regex(/^[0-9a-f]{64}$/, 'a sha256 in lower-case hex');
 const Sha256 = Sha256Schema;
@@ -200,11 +226,15 @@ export const PluginVersionSchema = z
  * only lock out cores that would have loaded the plugin (SETTINGS-65). */
 export const MIN_SDK_FLOOR = '0.14.0';
 
-function atLeastFloor(version: string): boolean {
+const atLeastFloor = (version: string): boolean => atLeast(version, MIN_SDK_FLOOR);
+
+/* whether major.minor.patch `version` is `floor` or later; no version is not */
+function atLeast(version: string | undefined, floor: string): boolean {
+    if (version === undefined) return false;
     const have = version.split('.').map(Number);
-    const floor = MIN_SDK_FLOOR.split('.').map(Number);
+    const want = floor.split('.').map(Number);
     for (let i = 0; i < 3; i++) {
-        const d = (have[i] ?? 0) - (floor[i] ?? 0);
+        const d = (have[i] ?? 0) - (want[i] ?? 0);
         if (d !== 0) return d > 0;
     }
     return true;
@@ -301,7 +331,18 @@ export const PluginManifestSchema = z
     .superRefine((m, ctx) => {
         const problem = buildKindProblem(m.sdkApi, m.games);
         if (problem) ctx.addIssue({ code: 'custom', message: problem, path: ['games'] });
+        const usesFiles = m.games.some(g => g.inputs.some(i => i.files !== undefined));
+        if (usesFiles && !atLeast(m.minSdk, FILES_SDK))
+            ctx.addIssue({
+                code: 'custom',
+                message: `a location listing its files needs minSdk ${FILES_SDK} or later`,
+                path: ['minSdk'],
+            });
     });
+
+/** The sdk whose core first reads a location's `files` (FILES-12). */
+export const FILES_SDK = '0.15.0';
+
 export type PluginManifest = z.infer<typeof PluginManifestSchema>;
 
 /* Contract 5 builds say their kind; a contract-4 manifest's can't, since a core of its time

@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { discMessage, type PluginManifest } from '@gameslate/sdk';
 import type { ConsoleImage, Platform } from '@gameslate/sources';
 import type { PinnedSource } from './build-pins.js';
-import { cueProblem, DiscSearch, discStatusOf } from './disc-search.js';
+import { cueProblem, DiscSearch, discPatterns, discStatusOf } from './disc-search.js';
 import { gameFolderRoots, type PcGameFolders } from './game-folders.js';
 
 /*
@@ -275,5 +275,81 @@ describe("a found cue's tracks (DISC-06)", () => {
         expect(s.look(games, [reader('g')]).kind).toBe('none');
         write('Games/PSX/Game.bin', `DISC:${BUILD}`);
         expect(s.look(games, [reader('g')])).toMatchObject({ kind: 'found', disc: { file: cue } });
+    });
+});
+
+describe('the disc search with files', () => {
+    it('FILES-16: looks only among the files a location declares', () => {
+        write('Games/PSX/Top.bin', `DISC:${BUILD}`);
+        write('Games/PSX/Top.cue', 'FILE "Top.bin" BINARY\n');
+        write('Games/PSX/discs/Game.bin', `DISC:${BUILD}`);
+        const cue = write('Games/PSX/discs/Game.cue', 'FILE "Game.bin" BINARY\n');
+        const { s } = search();
+        const declared = {
+            id: 'g',
+            title: 'Title of g',
+            inputs: [{ label: 'g', folders: ['~/Games/PSX'], files: ['discs/*.cue', 'notes.txt'] }],
+        } as unknown as Game;
+        expect(s.look([declared], [reader('g')])).toMatchObject({
+            kind: 'found',
+            disc: { file: cue },
+        });
+    });
+
+    it('FILES-16: a location declaring no disc type is not searched, nor named as a place for one', () => {
+        fs.mkdirSync(path.join(home, 'Games', 'N64'), { recursive: true });
+        write('Games/N64/Game.bin', `DISC:${BUILD}`);
+        const { s } = search();
+        const declared = {
+            id: 'g',
+            title: 'Title of g',
+            inputs: [{ label: 'g', folders: ['~/Games/N64'], files: ['*.z64', '*.bin.txt'] }],
+        } as unknown as Game;
+        expect(s.look([declared], [reader('g')])).toEqual({
+            kind: 'none',
+            folders: [],
+            notRead: [],
+        });
+        expect(identified).toEqual([]);
+    });
+
+    it('FILES-16: a name ending in * is searched, kept to the disc types', () => {
+        write('Games/PSX/Game.bin', `DISC:${BUILD}`);
+        const cue = write('Games/PSX/Game.cue', 'FILE "Game.bin" BINARY\n');
+        write('Games/PSX/Game.txt', `DISC:${OTHER}`);
+        const { s } = search();
+        const declared = {
+            id: 'g',
+            title: 'Title of g',
+            inputs: [{ label: 'g', folders: ['~/Games/PSX'], files: ['Game*'] }],
+        } as unknown as Game;
+        expect(s.look([declared], [reader('g')])).toMatchObject({
+            kind: 'found',
+            disc: { file: cue },
+        });
+        expect(identified.some(f => f.endsWith('.txt'))).toBe(false);
+    });
+});
+
+describe('discPatterns', () => {
+    /* #38: the disc search looks only among the files a location declares */
+    it('FILES-16: keeps the declared patterns a disc can be, and reads a bare * as each disc type', () => {
+        expect(discPatterns(['*.bin', '*.CUE', 'game.iso', '*.z64', 'notes.txt'])).toEqual([
+            '*.bin',
+            '*.CUE',
+            'game.iso',
+        ]);
+        expect(discPatterns(['*', 'discs/*'])).toEqual([
+            '*.cue',
+            '*.bin',
+            '*.iso',
+            '*.img',
+            'discs/*.cue',
+            'discs/*.bin',
+            'discs/*.iso',
+            'discs/*.img',
+        ]);
+        expect(discPatterns(['*.z64'])).toEqual([]);
+        expect(discPatterns(['Game*', '*.*'])).toEqual(['Game*', '*.*']);
     });
 });

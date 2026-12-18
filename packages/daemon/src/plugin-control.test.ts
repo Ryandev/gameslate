@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
+    declaredFiles,
     PluginManifestSchema,
     MapsBuiltResponseSchema,
     PluginsResponseSchema,
@@ -12,7 +13,7 @@ import { recordRun } from './assets/build-record.js';
 import type { JobResult } from './assets/job.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { assetJobFor, PluginControl, registryInputsFor } from './plugin-control.js';
-import { gameFolderRoots } from './game-folders.js';
+import { gameFolderRoots, pluginFolderProblem } from './game-folders.js';
 import {
     folderInputs,
     MAX_INPUT_FILE_BYTES,
@@ -804,10 +805,11 @@ describe('folderInputs', () => {
         fs.mkdirSync(path.join(dir, 'saves'));
         for (const f of ['oot.o2r', 'mods/hd.o2r', 'saves/file1.sav'])
             fs.writeFileSync(path.join(dir, f), '');
-        expect(folderInputs(dir, ['mods', 'gone']).map(f => path.relative(dir, f))).toEqual([
-            path.join('mods', 'hd.o2r'),
-            'oot.o2r',
-        ]);
+        expect(
+            folderInputs(dir, declaredFiles({ subfolders: ['mods', 'gone'] })).map(f =>
+                path.relative(dir, f),
+            ),
+        ).toEqual([path.join('mods', 'hd.o2r'), 'oot.o2r']);
     });
 
     /* review 2026-12-12: Lutris's default prefix is the game's own folder, and its registry
@@ -822,10 +824,9 @@ describe('folderInputs', () => {
             fs.mkdirSync(path.join(dir, marker));
             for (const f of [...regs, 'game.exe', 'data.pak'])
                 fs.writeFileSync(path.join(dir, f), '');
-            expect(folderInputs(dir, []).map(f => path.basename(f))).toEqual([
-                'data.pak',
-                'game.exe',
-            ]);
+            expect(
+                folderInputs(dir, declaredFiles({ subfolders: [] })).map(f => path.basename(f)),
+            ).toEqual(['data.pak', 'game.exe']);
         },
     );
 
@@ -833,10 +834,11 @@ describe('folderInputs', () => {
     it('takes no inputs from a named subfolder that is a file', () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-inputs-'));
         for (const f of ['user.reg', 'game.z64']) fs.writeFileSync(path.join(dir, f), '');
-        expect(folderInputs(dir, ['user.reg']).map(f => path.basename(f))).toEqual([
-            'game.z64',
-            'user.reg',
-        ]);
+        expect(
+            folderInputs(dir, declaredFiles({ subfolders: ['user.reg'] })).map(f =>
+                path.basename(f),
+            ),
+        ).toEqual(['game.z64', 'user.reg']);
     });
 
     it.skipIf(process.getuid?.() === 0)(
@@ -864,9 +866,12 @@ describe('folderInputs', () => {
         for (const f of ['game.Z64', 'notes.txt', 'mods/hack.n64', 'mods/key.pem'])
             fs.writeFileSync(path.join(dir, f), '');
         expect(
-            folderInputs(dir, ['mods'], ['.z64', '.n64']).map(f => path.relative(dir, f)),
+            folderInputs(
+                dir,
+                declaredFiles({ subfolders: ['mods'], extensions: ['.z64', '.n64'] }),
+            ).map(f => path.relative(dir, f)),
         ).toEqual(['game.Z64', path.join('mods', 'hack.n64')]);
-        expect(folderInputs(dir, ['mods'])).toHaveLength(4);
+        expect(folderInputs(dir, declaredFiles({ subfolders: ['mods'] }))).toHaveLength(4);
     });
 
     it('SETTINGS-52: a build reads only the types its location names', () => {
@@ -886,7 +891,11 @@ describe('folderInputs', () => {
         fs.writeFileSync(path.join(outside, 'id_ed25519'), 'secret');
         fs.writeFileSync(path.join(dir, 'game.z64'), '');
         fs.symlinkSync(path.join(outside, 'id_ed25519'), path.join(dir, 'key.z64'));
-        expect(folderInputs(dir, [], ['.z64']).map(f => path.basename(f))).toEqual(['game.z64']);
+        expect(
+            folderInputs(dir, declaredFiles({ subfolders: [], extensions: ['.z64'] })).map(f =>
+                path.basename(f),
+            ),
+        ).toEqual(['game.z64']);
     });
 
     it(
@@ -896,12 +905,18 @@ describe('folderInputs', () => {
             fs.mkdirSync(dir, { recursive: true });
             for (let i = 0; i < MAX_INPUT_FILES; i++)
                 fs.writeFileSync(path.join(dir, `${i}.bin`), '');
-            expect(folderInputs(dir, [])).toHaveLength(MAX_INPUT_FILES);
+            expect(folderInputs(dir, declaredFiles({ subfolders: [] }))).toHaveLength(
+                MAX_INPUT_FILES,
+            );
             fs.writeFileSync(path.join(dir, 'one-more.bin'), '');
-            expect(() => folderInputs(dir, [])).toThrow(/more than 4096/);
+            expect(() => folderInputs(dir, declaredFiles({ subfolders: [] }))).toThrow(
+                /more than 4096/,
+            );
             /* files of other types don't count */
             fs.renameSync(path.join(dir, 'one-more.bin'), path.join(dir, 'one-more.txt'));
-            expect(folderInputs(dir, [], ['.bin'])).toHaveLength(MAX_INPUT_FILES);
+            expect(
+                folderInputs(dir, declaredFiles({ subfolders: [], extensions: ['.bin'] })),
+            ).toHaveLength(MAX_INPUT_FILES);
             fs.renameSync(path.join(dir, 'one-more.txt'), path.join(dir, 'one-more.bin'));
 
             /* review 2026-12-13: with another folder holding inputs, the one over the limit was
@@ -933,10 +948,12 @@ describe('folderInputs', () => {
         /* sparse: no disk used */
         fs.writeFileSync(path.join(dir, 'mods', 'hd.o2r'), '');
         fs.truncateSync(path.join(dir, 'mods', 'hd.o2r'), 23 * 1024 ** 3);
-        expect(folderInputs(dir, ['mods'], ['.o2r', '.otr'])).toEqual([
-            path.join(dir, 'mm.o2r'),
-            path.join(dir, 'mods', 'hd.o2r'),
-        ]);
+        expect(
+            folderInputs(
+                dir,
+                declaredFiles({ subfolders: ['mods'], extensions: ['.o2r', '.otr'] }),
+            ),
+        ).toEqual([path.join(dir, 'mm.o2r'), path.join(dir, 'mods', 'hd.o2r')]);
     });
 
     /* review of 6387e83 (2026-12-16): 64 GiB for every plugin was more than one that never said
@@ -946,7 +963,7 @@ describe('folderInputs', () => {
         fs.mkdirSync(path.join(dir, 'mods'), { recursive: true });
         fs.writeFileSync(path.join(dir, 'mods', 'hd.o2r'), '');
         fs.truncateSync(path.join(dir, 'mods', 'hd.o2r'), MAX_INPUT_FILE_BYTES);
-        expect(folderInputs(dir, ['mods'])).toHaveLength(1);
+        expect(folderInputs(dir, declaredFiles({ subfolders: ['mods'] }))).toHaveLength(1);
         fs.truncateSync(path.join(dir, 'mods', 'hd.o2r'), MAX_INPUT_FILE_BYTES + 1);
         const read = readableInputs(
             '~/Games/port',
@@ -954,7 +971,7 @@ describe('folderInputs', () => {
             pcFolders(),
         );
         expect(read).toBe(
-            '~/Games/port: hd.o2r is over 4 GiB, too big for a plugin that declares no file types (declaring them in its manifest raises the limit to 64 GiB)',
+            "~/Games/port: hd.o2r is over 4 GiB, too big for a plugin that doesn't say which files it reads there (naming their types or names in its manifest raises the limit to 64 GiB)",
         );
         expect(
             readableInputs(
@@ -976,10 +993,14 @@ describe('folderInputs', () => {
         /* sparse: no disk used */
         fs.writeFileSync(path.join(dir, 'data.pak'), '');
         fs.truncateSync(path.join(dir, 'data.pak'), MAX_TYPED_INPUT_FILE_BYTES);
-        expect(folderInputs(dir, [], ['.pak', '.img'])).toHaveLength(1);
+        expect(
+            folderInputs(dir, declaredFiles({ subfolders: [], extensions: ['.pak', '.img'] })),
+        ).toHaveLength(1);
         fs.writeFileSync(path.join(dir, 'disk.img'), '');
         fs.truncateSync(path.join(dir, 'disk.img'), MAX_TYPED_INPUT_FILE_BYTES + 1);
-        expect(() => folderInputs(dir, [], ['.pak', '.img'])).toThrow(/disk\.img is over 64 GiB/);
+        expect(() =>
+            folderInputs(dir, declaredFiles({ subfolders: [], extensions: ['.pak', '.img'] })),
+        ).toThrow(/disk\.img is over 64 GiB/);
         const read = readableInputs(
             '~/Games/g',
             { label: 'Files', folders: ['~/Games/g'], extensions: ['.pak', '.img'] },
@@ -987,13 +1008,89 @@ describe('folderInputs', () => {
         );
         expect(read).toBe('~/Games/g: disk.img is over 64 GiB, too big for a game file');
         /* not a type the location takes: not counted */
-        expect(folderInputs(dir, [], ['.pak'])).toHaveLength(1);
+        expect(
+            folderInputs(dir, declaredFiles({ subfolders: [], extensions: ['.pak'] })),
+        ).toHaveLength(1);
+    });
+
+    /* #38, decided 2026-12-17: a game folder can hold a portable emulator's settings beside the
+     * game; a plugin gets only the files it declares, never a hidden one or a link */
+    it('FILES-01, FILES-03: hands over exactly the files the patterns declare', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-inputs-'));
+        const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-outside-'));
+        fs.writeFileSync(path.join(outside, 'x.z64'), '');
+        for (const d of ['mods/deep', 'other'])
+            fs.mkdirSync(path.join(dir, d), { recursive: true });
+        for (const f of [
+            'game.Z64',
+            'retroarch.cfg',
+            '.hidden.z64',
+            'mods/a.o2r',
+            'mods/deep/b.o2r',
+            'other/c.o2r',
+        ])
+            fs.writeFileSync(path.join(dir, f), '');
+        fs.symlinkSync(path.join(outside, 'x.z64'), path.join(dir, 'l.z64'));
+        const rel = (patterns: string[]) =>
+            folderInputs(dir, patterns).map(f => path.relative(dir, f));
+        expect(rel(['*.z64', 'mods/*.o2r'])).toEqual(['game.Z64', path.join('mods', 'a.o2r')]);
+        expect(rel(['*'])).toEqual(['game.Z64', 'retroarch.cfg']);
+        expect(rel(['mods/*.O2R'])).toEqual([path.join('mods', 'a.o2r')]);
+        /* the folder is opened as written: Linux tells MODS from mods (FILES-03) */
+        expect(rel(['MODS/*.o2r'])).toEqual([]);
+        expect(rel(['retroarch.cfg'])).toEqual(['retroarch.cfg']);
+    });
+
+    it('FILES-03: the limits count only the files that match', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-inputs-'));
+        fs.writeFileSync(path.join(dir, 'disk.iso'), '');
+        fs.truncateSync(path.join(dir, 'disk.iso'), MAX_INPUT_FILE_BYTES + 1);
+        fs.writeFileSync(path.join(dir, 'notes.txt'), '');
+        expect(folderInputs(dir, ['*.iso'])).toEqual([path.join(dir, 'disk.iso')]);
+        expect(() => folderInputs(dir, ['*'])).toThrow(/disk\.iso is over 4 GiB/);
+        expect(() => folderInputs(dir, ['*.iso', 'mods/*'])).toThrow(/disk\.iso is over 4 GiB/);
+    });
+
+    it('FILES-15: a prefix root keeps its registry files from a pattern that matches them', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-pfx-'));
+        fs.mkdirSync(path.join(dir, 'drive_c'));
+        for (const f of ['user.reg', 'game.exe']) fs.writeFileSync(path.join(dir, f), '');
+        expect(folderInputs(dir, ['*.reg', 'user.reg'])).toEqual([]);
+        expect(folderInputs(dir, ['*']).map(f => path.basename(f))).toEqual(['game.exe']);
+    });
+
+    it('FILES-15: a subfolder a pattern names is judged by the folder rule, as subfolders are', () => {
+        fs.mkdirSync(path.join(home, '.ssh'));
+        fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
+        fs.symlinkSync(path.join(home, '.ssh'), path.join(home, 'Games', 'g', 'keys'));
+        const manifest = PluginManifestSchema.parse({
+            id: 'p',
+            name: 'P',
+            version: '1.0.0',
+            sdkApi: 5,
+            minSdk: '0.15.0',
+            code: { file: 'live.js', sha256: '0'.repeat(64) },
+            assets: { file: 'assets.js', sha256: '0'.repeat(64) },
+            games: [
+                {
+                    id: 'g',
+                    title: 'G',
+                    inputs: [{ label: 'G', folders: ['~/Games/g'], files: ['*.bin', 'keys/*'] }],
+                },
+            ],
+        });
+        expect(pluginFolderProblem(manifest, pcFolders())).toMatch(/SSH keys/);
+        const location = manifest.games[0]?.inputs[0];
+        if (!location) throw new Error('no location');
+        expect(readableInputs('~/Games/g', location, pcFolders())).toMatch(/SSH keys/);
     });
 
     it('keeps a .reg file in a folder that is no prefix', () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-inputs-'));
         fs.writeFileSync(path.join(dir, 'settings.reg'), '');
-        expect(folderInputs(dir, []).map(f => path.basename(f))).toEqual(['settings.reg']);
+        expect(
+            folderInputs(dir, declaredFiles({ subfolders: [] })).map(f => path.basename(f)),
+        ).toEqual(['settings.reg']);
     });
 });
 

@@ -1,7 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import createDebug from 'debug';
-import type { PluginManifest } from '@gameslate/sdk';
+import {
+    declaredFiles,
+    declaresFile,
+    patternsNameTheirFiles,
+    patternSubfolders,
+    type PluginManifest,
+} from '@gameslate/sdk';
 import {
     expandHome,
     judgeInputFolder,
@@ -53,10 +59,11 @@ const gib = (bytes: number) => `${bytes / 1024 ** 3} GiB`;
 export class InputLimitError extends Error {}
 
 /* A folder's plain files (never links: one leading out of the folder isn't the game's), less a
- * prefix root's registry, and only those of a type the location takes when it names some. A
- * named subfolder that is no folder (`subfolders: ["user.reg"]`) holds no inputs; one that
- * can't be listed throws an UnreadablePath, whose full path stays out of what screens see. */
-function filesIn(d: string, extensions: readonly string[] | undefined): string[] {
+ * prefix root's registry, and only those the location's patterns declare for it (`sub` is the
+ * subfolder they name it by, '' for the picked folder itself, FILES-01..03). A named subfolder
+ * that is no folder (`mods/x` with a file `mods`) holds no inputs; one that can't be listed
+ * throws an UnreadablePath, whose full path stays out of what screens see. */
+function filesIn(d: string, sub: string, patterns: readonly string[]): string[] {
     const stat = fs.statSync(d, { throwIfNoEntry: false });
     if (!stat) return [];
     if (!stat.isDirectory()) {
@@ -70,11 +77,12 @@ function filesIn(d: string, extensions: readonly string[] | undefined): string[]
         throw new UnreadablePath(d, e instanceof Error && 'code' in e ? String(e.code) : String(e));
     }
     const prefix = isPrefixRoot(entries.map(e => e.name));
-    const takes = (name: string) =>
-        !extensions || extensions.includes(path.extname(name).toLowerCase());
     return entries
         .filter(
-            e => e.isFile() && takes(e.name) && !(prefix && e.name.toLowerCase().endsWith('.reg')),
+            e =>
+                e.isFile() &&
+                declaresFile(patterns, sub, e.name) &&
+                !(prefix && e.name.toLowerCase().endsWith('.reg')),
         )
         .map(e => path.join(d, e.name));
 }
@@ -92,25 +100,27 @@ function checkLimits(files: readonly string[], typed: boolean): void {
         throw new InputLimitError(
             typed
                 ? `${path.basename(f)} is over ${gib(limit)}, too big for a game file`
-                : `${path.basename(f)} is over ${gib(limit)}, too big for a plugin that declares no file types (declaring them in its manifest raises the limit to ${gib(MAX_TYPED_INPUT_FILE_BYTES)})`,
+                : `${path.basename(f)} is over ${gib(limit)}, too big for a plugin that doesn't say which files it reads there (naming their types or names in its manifest raises the limit to ${gib(MAX_TYPED_INPUT_FILE_BYTES)})`,
         );
     }
 }
 
-/** A picked folder's files, and those of the subfolders its plugin names (missing ones
- * skipped): only those of the types in `extensions` when given. Throws an InputLimitError over
- * MAX_INPUT_FILES, or over MAX_INPUT_FILE_BYTES (MAX_TYPED_INPUT_FILE_BYTES with `extensions`). */
-export function folderInputs(
-    dir: string,
-    subfolders: readonly string[],
-    extensions?: readonly string[],
-): string[] {
-    const files = [dir, ...subfolders.map(s => path.join(dir, s))]
-        .flatMap(d => filesIn(d, extensions))
-        .sort();
-    checkLimits(files, extensions !== undefined);
+/** A picked folder's files, and those of the subfolders its patterns name (missing ones
+ * skipped), that the patterns declare (FILES-01..03). Throws an InputLimitError over
+ * MAX_INPUT_FILES, or over MAX_INPUT_FILE_BYTES (MAX_TYPED_INPUT_FILE_BYTES when every pattern
+ * names a type or a name). */
+export function folderInputs(dir: string, patterns: readonly string[]): string[] {
+    const files = [
+        ...filesIn(dir, '', patterns),
+        ...patternSubfolders(patterns).flatMap(s => filesIn(path.join(dir, s), s, patterns)),
+    ].sort();
+    checkLimits(files, patternsNameTheirFiles(patterns));
     return files;
 }
+
+/** The subfolders a location's files reach into, which the folder rule judges with it. */
+export const locationSubfolders = (location: InputLocation): string[] =>
+    patternSubfolders(declaredFiles(location));
 
 /* the location's folders that exist here, each with its verdict */
 function judgedFolders(location: InputLocation, pc: PcGameFolders) {
@@ -118,7 +128,7 @@ function judgedFolders(location: InputLocation, pc: PcGameFolders) {
         .filter(f => fs.existsSync(expandHome(f, pc.homePath)))
         .map(folder => ({
             folder,
-            judged: judgeInputFolder(folder, location.subfolders ?? [], pc),
+            judged: judgeInputFolder(folder, locationSubfolders(location), pc),
         }));
 }
 
@@ -126,7 +136,7 @@ function judgedFolders(location: InputLocation, pc: PcGameFolders) {
  * extensions. */
 function holdsInputs(location: InputLocation, dir: string): boolean {
     try {
-        return folderInputs(dir, location.subfolders ?? [], location.extensions).length > 0;
+        return folderInputs(dir, declaredFiles(location)).length > 0;
     } catch (e) {
         /* over a limit it holds inputs, too many: offered, so picking it says why */
         if (e instanceof InputLimitError) return true;
@@ -173,14 +183,14 @@ export function readableInputs(
     location: InputLocation,
     pc: PcGameFolders,
 ): ReadableInputs | string {
-    const subfolders = location.subfolders ?? [];
+    const subfolders = locationSubfolders(location);
     const judged = judgeInputFolder(folder, subfolders, pc);
     if (judged.verdict !== 'game') return judged.reason;
     const listed = [judged.dir, ...subfolders.map(s => path.join(judged.dir, s))];
     try {
         return {
             dir: judged.dir,
-            inputs: folderInputs(judged.dir, subfolders, location.extensions),
+            inputs: folderInputs(judged.dir, declaredFiles(location)),
             checkedDirs: Object.fromEntries(listed.map(d => [d, pc.host.realFolder(d)])),
         };
     } catch (e) {

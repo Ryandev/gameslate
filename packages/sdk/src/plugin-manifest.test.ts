@@ -4,8 +4,12 @@ import {
     downloadInputName,
     downloadUrlProblem,
     isCoreInput,
+    FILES_SDK,
+    MIN_SDK_FLOOR,
     PluginManifestSchema,
 } from './plugin-manifest.js';
+import { SDK_VERSION } from './min-sdk.js';
+import { compareVersions } from './plugin-permissions.js';
 import { homeFolderProblem } from './game-folders.js';
 
 /* Review fix: a sandboxed plugin can read every file in a folder it offers and show it in what it
@@ -118,6 +122,65 @@ describe('the manifest', () => {
         ).toEqual([]);
         for (const bad of [['z64'], ['.Z64'], []])
             expect(issues(manifest({}, { inputs: [{ ...rom, extensions: bad }] }))).not.toEqual([]);
+    });
+
+    it('FILES-01, FILES-02: takes the files an input declares, and refuses a pattern outside the subset', () => {
+        const rom = { label: 'ROM', folders: ['~/Games/soh'] };
+        const files = ['shipofharkinian.json', '*.o2r', 'mods/*.o2r'];
+        const top = { minSdk: FILES_SDK };
+        const parsed = PluginManifestSchema.parse(manifest(top, { inputs: [{ ...rom, files }] }));
+        expect(parsed.games[0]?.inputs[0]?.files).toEqual(files);
+        expect(issues(manifest(top, { inputs: [{ ...rom, files: ['mods/deep/*.o2r'] }] }))).toEqual(
+            [expect.stringContaining('mods/deep/*.o2r: reaches more than one folder down')],
+        );
+        expect(issues(manifest(top, { inputs: [{ ...rom, files: [] }] }))).not.toEqual([]);
+        const many = Array.from({ length: 21 }, (_, i) => `f${i}.bin`);
+        expect(issues(manifest(top, { inputs: [{ ...rom, files: many }] }))).not.toEqual([]);
+        expect(issues(manifest(top, { inputs: [{ ...rom, files: many.slice(0, 20) }] }))).toEqual(
+            [],
+        );
+    });
+
+    it('FILES-12: this core reads files, so its sdk is at least the one they need', () => {
+        expect(compareVersions(FILES_SDK, SDK_VERSION)).toBeLessThanOrEqual(0);
+        /* the release that first reads them, newer than any core minSdk can name without them */
+        expect(FILES_SDK).toBe('0.15.0');
+        expect(compareVersions(MIN_SDK_FLOOR, FILES_SDK)).toBe(-1);
+    });
+
+    it('FILES-12: a plugin listing its files declares the sdk that reads them', () => {
+        const inputs = [{ label: 'Port', folders: ['~/Games/soh'], files: ['*.o2r'] }];
+        expect(issues(manifest({}, { inputs }))).toEqual([
+            expect.stringContaining(`needs minSdk ${FILES_SDK}`),
+        ]);
+        expect(issues(manifest({ minSdk: '0.14.0' }, { inputs }))).toEqual([
+            expect.stringContaining(`needs minSdk ${FILES_SDK}`),
+        ]);
+        expect(issues(manifest({ minSdk: FILES_SDK }, { inputs }))).toEqual([]);
+        expect(issues(manifest({ minSdk: '1.0.0' }, { inputs }))).toEqual([]);
+    });
+
+    it.each([
+        '~/Games/a\tb',
+        '~/Games/a\nb',
+        '~/Games/a\u202eb',
+        '~/Games/a\u200bb',
+        '~/Games/a\u2028b',
+    ])(
+        'FILES-05: refuses a folder holding a control, format or separator character (%j)',
+        folder => {
+            expect(issues(manifest({}, { inputs: [{ label: 'L', folders: [folder] }] }))).toEqual([
+                expect.stringContaining('control, format or line-break'),
+            ]);
+        },
+    );
+
+    it('FILES-12: refuses files beside subfolders or extensions', () => {
+        const rom = { label: 'ROM', folders: ['~/Games/soh'], files: ['*.o2r'] };
+        for (const old of [{ subfolders: ['mods'] }, { extensions: ['.o2r'] }])
+            expect(
+                issues(manifest({ minSdk: FILES_SDK }, { inputs: [{ ...rom, ...old }] })),
+            ).toEqual([expect.stringContaining('not both')]);
     });
 
     it('takes downloads, each read as downloads/<id>', () => {

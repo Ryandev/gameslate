@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isMainThread, workerData } from 'node:worker_threads';
-import { declaredExtensions, parseExtractArgs, runExtractJob } from './assets/extract-cli.js';
+import { gamePatterns, parseExtractArgs, runExtractJob } from './assets/extract-cli.js';
 import { isAssetBuilderWorker, runAssetBuilderWorker } from './assets/builder-worker.js';
 import { isAssetJobWorker, runAssetJobWorker } from './assets/job-worker.js';
 import type { AssetJob } from './assets/job.js';
@@ -130,10 +130,7 @@ function extractInputs(
 ):
     | (Pick<AssetJob, 'inputs' | 'inputRoot' | 'checkedDirs' | 'pick'> & { outDir?: string })
     | string {
-    const subfolders = game.inputs.flatMap(i => i.subfolders ?? []);
-    const given = args.length
-        ? parseExtractArgs(args, subfolders, declaredExtensions(game.inputs))
-        : null;
+    const given = args.length ? parseExtractArgs(args, gamePatterns(game.inputs)) : null;
     if (typeof given === 'string') return given;
     if (given?.inputs.length) return given;
     const offered = offeredInputs(

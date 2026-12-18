@@ -95,8 +95,18 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x`, `0.6.x`, `0.7.x`, `0.8.x`, `0.9.x`, `0.10.x`, `0.11.x`, `0.12.x` and `0.13.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.15.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.15.0**: an input location may list the files its asset code reads, `files`: patterns
+  relative to the folder the player picks (`*.z64`, `shipofharkinian.json`, `mods/*.o2r`), one
+  folder level, `*` the only wildcard (`filePatternProblem`, `declaredFiles`, `declaresFile`;
+  FILES-01..03). A build hands the asset code only the files that match, never a hidden one;
+  `subfolders` and `extensions` still say the same thing (`*.z64`, `mods/*.z64`) and can't be
+  given beside `files`. A manifest using `files` must declare `minSdk: "0.15.0"`. Don't move a
+  plugin to `files` until a GameSlate with 0.15.0 has reached the players: an older core's
+  strict schema refuses the key, so its update screen can only say it can't read the manifest
+  (`docs/specs/plugin-files.md`). A manifest's folder holding a control, format or line-break
+  character is refused (FILES-05).
 - **0.14.0**: a manifest may carry `minSdk`, the oldest core sdk a plugin needs, and a core
   refuses a plugin whose `minSdk` is newer than its own sdk, at install and at every load, with
   the reason in the cog (`minSdkProblem`, `SDK_VERSION`; SETTINGS-65..68). Set it only when the

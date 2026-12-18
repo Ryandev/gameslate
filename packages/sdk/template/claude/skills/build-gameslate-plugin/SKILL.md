@@ -160,6 +160,14 @@ Each manifest game has:
   | N64 | gameslate-n64's list: `~/ROMs/n64`, `~/roms/n64`, `~/Emulation/roms/n64`, `~/retrodeck/roms/n64`, `~/.local/share/chimera/content/n64` (ChimeraOS) | `['.z64', '.v64', '.n64']` |
   | PS1 | the same front-ends' PS1 folders; check ChimeraOS's PS1 content folder's name on the PC before shipping it (no plugin lists one yet) | the types your extractor reads (a `.bin` track, an `.iso`, a `.cue` it follows to its track) |
 
+  Since sdk 0.15.0 a location may say exactly which files it reads, `files` (`*.z64`,
+  `shipofharkinian.json`, `mods/*.o2r`: one folder level, `*` the only wildcard), in place of
+  `subfolders` and `extensions`. The player is shown these lines before a build reads anything
+  (FILES-06..09, decided by the maintainer 2026-12-17, #38: "the plugin should declare which
+  files it will read"), so name the narrowest set the extractor needs: a settings file by its
+  name, never `*.json` or `*`. A manifest using `files` declares `minSdk: "0.15.0"`; wait to
+  switch until a GameSlate with sdk 0.15.0 has shipped to the players.
+
   `extensions` is what your extractor reads, not what launches the game: the core identifies a
   running PS1 game from the disc image on the emulator's command line (`.cue`, `.m3u`, `.bin`,
   `.img`, `.iso`), a separate list.

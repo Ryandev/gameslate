@@ -2,17 +2,21 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { declaredExtensions, exitCodeOf, parseExtractArgs } from './extract-cli.js';
+import { exitCodeOf, gamePatterns, parseExtractArgs } from './extract-cli.js';
 import { MAX_INPUT_FILE_BYTES } from '../input-folders.js';
 
 describe('parseExtractArgs', () => {
     /* Review fix: an empty or mistyped folder fell through to the plugin's offered folder. */
     it('refuses a folder with no files instead of building from somewhere else', () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-cli-'));
-        expect(parseExtractArgs(['--input-dir', dir])).toBe(`no files in ${dir}`);
-        expect(parseExtractArgs(['--input-dir', path.join(dir, 'typo')])).toMatch(/no files in/);
+        expect(parseExtractArgs(['--input-dir', dir], ['*'])).toBe(
+            `no files in ${dir} that the plugin reads (*)`,
+        );
+        expect(parseExtractArgs(['--input-dir', path.join(dir, 'typo')], ['*'])).toMatch(
+            /no files in/,
+        );
         fs.writeFileSync(path.join(dir, 'game.o2r'), '');
-        expect(parseExtractArgs(['--input-dir', dir])).toMatchObject({
+        expect(parseExtractArgs(['--input-dir', dir], ['*'])).toMatchObject({
             inputs: [path.join(dir, 'game.o2r')],
             pick: 'folder',
         });
@@ -24,11 +28,11 @@ describe('parseExtractArgs', () => {
         try {
             fs.writeFileSync(path.join(dir, 'disk.img'), '');
             fs.truncateSync(path.join(dir, 'disk.img'), MAX_INPUT_FILE_BYTES + 1);
-            expect(parseExtractArgs(['--input-dir', dir])).toBe(
-                `${dir} disk.img is over 4 GiB, too big for a plugin that declares no file types (declaring them in its manifest raises the limit to 64 GiB)`,
+            expect(parseExtractArgs(['--input-dir', dir], ['*'])).toBe(
+                `${dir} disk.img is over 4 GiB, too big for a plugin that doesn't say which files it reads there (naming their types or names in its manifest raises the limit to 64 GiB)`,
             );
             /* the game's declared types: only those, up to 64 GiB */
-            expect(parseExtractArgs(['--input-dir', dir], [], ['.img'])).toMatchObject({
+            expect(parseExtractArgs(['--input-dir', dir], ['*.img'])).toMatchObject({
                 inputs: [path.join(dir, 'disk.img')],
             });
         } finally {
@@ -36,28 +40,79 @@ describe('parseExtractArgs', () => {
         }
     });
 
-    it('SETTINGS-52: takes the types the game declares only when every location declares some', () => {
+    it("FILES-04: a folder given takes what any of the game's locations declares", () => {
         const at = (extensions?: string[]) => ({
             label: 'L',
             folders: ['~/g'],
             ...(extensions ? { extensions } : {}),
         });
-        expect(declaredExtensions([at(['.o2r', '.json']), at(['.z64', '.o2r'])])).toEqual([
-            '.o2r',
-            '.json',
-            '.z64',
+        expect(gamePatterns([at(['.o2r', '.json']), at(['.z64', '.o2r'])])).toEqual([
+            '*.o2r',
+            '*.json',
+            '*.z64',
         ]);
-        expect(declaredExtensions([at(['.o2r']), at()])).toBeUndefined();
-        expect(declaredExtensions([])).toBeUndefined();
+        expect(gamePatterns([at(['.o2r']), at()])).toEqual(['*.o2r', '*']);
+        expect(
+            gamePatterns([{ label: 'L', folders: ['~/g'], files: ['a.json', 'mods/*.o2r'] }]),
+        ).toEqual(['a.json', 'mods/*.o2r']);
+        expect(gamePatterns([])).toEqual([]);
+    });
+
+    it('FILES-04: a folder given hands over only the declared files', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-cli-'));
+        try {
+            fs.mkdirSync(path.join(dir, 'mods'));
+            for (const f of ['soh.json', 'retroarch.cfg', 'mods/a.o2r', 'mods/b.txt'])
+                fs.writeFileSync(path.join(dir, f), '');
+            expect(
+                parseExtractArgs(['--input-dir', dir], ['soh.json', 'mods/*.o2r']),
+            ).toMatchObject({
+                inputs: [path.join(dir, 'mods', 'a.o2r'), path.join(dir, 'soh.json')],
+            });
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+
+    it("FILES-04: refuses a file given that the plugin doesn't list, naming it", () => {
+        const patterns = ['*.z64', 'mods/*.o2r'];
+        expect(parseExtractArgs(['--input', '/x/retroarch.cfg'], patterns)).toBe(
+            "/x/retroarch.cfg: the plugin doesn't list this file among those it reads (*.z64, mods/*.o2r)",
+        );
+        expect(
+            parseExtractArgs(['--input', '/x/Game.Z64', '--input', '/y/hd.o2r'], patterns),
+        ).toEqual({ inputs: ['/x/Game.Z64', '/y/hd.o2r'], pick: 'files', outDir: undefined });
+        expect(parseExtractArgs(['--input', '/x/.hidden.z64'], patterns)).toMatch(/doesn't list/);
+    });
+
+    it('FILES-04: a game whose plugin lists no files takes none, and says so', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-cli-'));
+        try {
+            fs.writeFileSync(path.join(dir, 'a.bin'), '');
+            for (const args of [
+                ['--input', '/x/a.bin'],
+                ['--input-dir', dir],
+            ])
+                expect(parseExtractArgs(args, [])).toBe(
+                    'the plugin lists no files it reads for this game, so none can be given',
+                );
+            /* an output folder alone still builds from the folders the plugin offers */
+            expect(parseExtractArgs(['--out-dir', '/tmp/out'], [])).toMatchObject({ inputs: [] });
+            expect(parseExtractArgs(['--input-dir', dir], ['*.z64'])).toBe(
+                `no files in ${dir} that the plugin reads (*.z64)`,
+            );
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
     });
 
     it('takes an output folder on its own, leaving the inputs to the offered folder', () => {
-        expect(parseExtractArgs(['--out-dir', '/tmp/out'])).toEqual({
+        expect(parseExtractArgs(['--out-dir', '/tmp/out'], ['*'])).toEqual({
             inputs: [],
             pick: 'folder',
             outDir: '/tmp/out',
         });
-        expect(parseExtractArgs([])).toMatch(/usage/);
+        expect(parseExtractArgs([], ['*'])).toMatch(/usage/);
     });
 });
 

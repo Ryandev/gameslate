@@ -1,6 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { isWithin, type DiscStatus, type PluginManifest } from '@gameslate/sdk';
+import {
+    declaredFiles,
+    isWithin,
+    takesAnyType,
+    patternSubfolders,
+    type DiscStatus,
+    type PluginManifest,
+} from '@gameslate/sdk';
 import type { Platform } from '@gameslate/sources';
 import type { PinnedSource } from './build-pins.js';
 import { judgeInputFolder, shown, unreadableText, type PcGameFolders } from './game-folders.js';
@@ -15,6 +22,20 @@ import { folderInputs } from './input-folders.js';
 
 /** The disc image types searched: never an `.m3u`, whose entries could name any path. */
 export const DISC_EXTENSIONS: readonly string[] = ['.cue', '.bin', '.iso', '.img'];
+
+const isDiscFile = (name: string): boolean =>
+    DISC_EXTENSIONS.includes(path.extname(name).toLowerCase());
+
+/** The declared patterns a disc can be among (FILES-16): those ending in a disc's type, a bare
+ * `*` taken as each disc type in its folder, and any other name ending in `*` as written, whose
+ * files are then kept to the disc types. */
+export function discPatterns(patterns: readonly string[]): string[] {
+    return patterns.flatMap(p => {
+        const slash = p.lastIndexOf('/') + 1;
+        if (p.slice(slash) === '*') return DISC_EXTENSIONS.map(e => `${p.slice(0, slash)}*${e}`);
+        return takesAnyType(p) || isDiscFile(p) ? [p] : [];
+    });
+}
 /* a .cue is a few lines; the PS1 parser reads no more (psx-process.ts) */
 const MAX_CUE_BYTES = 65536;
 /* the most folders named where a disc goes */
@@ -121,12 +142,10 @@ export class DiscSearch {
             const readers = plugins.filter(p => p.gameId === game.id);
             if (readers.length === 0) continue;
             for (const input of game.inputs) {
-                const types = (input.extensions ?? DISC_EXTENSIONS)
-                    .map(e => e.toLowerCase())
-                    .filter(e => DISC_EXTENSIONS.includes(e));
-                if (types.length === 0) continue;
+                const patterns = discPatterns(declaredFiles(input));
+                if (patterns.length === 0) continue;
                 for (const folder of input.folders)
-                    this.searchFolder({ folder, input, types, game, readers }, pc, into);
+                    this.searchFolder({ folder, patterns, game, readers }, pc, into);
             }
         }
         /* each problem said in the log once, and again only after it went away */
@@ -148,17 +167,16 @@ export class DiscSearch {
     private searchFolder(
         at: {
             folder: string;
-            input: Game['inputs'][number];
-            types: readonly string[];
+            patterns: readonly string[];
             game: Game;
             readers: readonly PinnedSource[];
         },
         pc: PcGameFolders,
         into: SearchInto,
     ): void {
-        const judged = judgeInputFolder(at.folder, at.input.subfolders ?? [], pc);
+        const judged = judgeInputFolder(at.folder, patternSubfolders(at.patterns), pc);
         if (judged.verdict !== 'game') return;
-        const files = this.filesIn(judged.dir, at.input.subfolders ?? [], at.types, pc);
+        const files = this.filesIn(judged.dir, at.patterns, pc);
         if ('unreadable' in files) {
             into.notRead.push({ name: shown(judged.dir, pc.homePath), why: 'unreadable' });
             into.lines.add(files.unreadable);
@@ -178,12 +196,11 @@ export class DiscSearch {
      * listed, or is over the build limits, is a folder the search couldn't read */
     private filesIn(
         dir: string,
-        subfolders: readonly string[],
-        types: readonly string[],
+        patterns: readonly string[],
         pc: PcGameFolders,
     ): { files: string[] } | { unreadable: string } {
         try {
-            const files = folderInputs(dir, subfolders, types);
+            const files = folderInputs(dir, patterns).filter(isDiscFile);
             const cue = (f: string) => path.extname(f).toLowerCase() === '.cue';
             return { files: [...files.filter(cue), ...files.filter(f => !cue(f))] };
         } catch (e) {

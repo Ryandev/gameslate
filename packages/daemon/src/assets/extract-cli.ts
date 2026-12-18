@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util';
-import type { InputPick, PluginManifest } from '@gameslate/sdk';
+import path from 'node:path';
+import { declaredFiles, declaresFile, type InputPick, type PluginManifest } from '@gameslate/sdk';
 import { runOutcome, type AssetJob, type JobEvent, type JobResult } from './job.js';
 import { folderInputs, InputLimitError } from '../input-folders.js';
 import { startAssetJob } from './job-worker.js';
@@ -18,22 +19,41 @@ export interface ExtractRequest {
     outDir: string | undefined;
 }
 
-/** The file types a folder given on the command line takes: it's none of the manifest's
- * locations, so it takes their declared types only when every location declares some (one that
- * declares none takes any file, SETTINGS-52). */
-export function declaredExtensions(
-    locations: PluginManifest['games'][number]['inputs'],
-): string[] | undefined {
-    if (locations.length === 0 || !locations.every(l => l.extensions)) return undefined;
-    return [...new Set(locations.flatMap(l => l.extensions ?? []))];
+/** The files a folder given on the command line hands over: it's none of the manifest's
+ * locations, so it takes what any of them declares (FILES-04). */
+export function gamePatterns(locations: PluginManifest['games'][number]['inputs']): string[] {
+    return [...new Set(locations.flatMap(l => declaredFiles(l)))];
 }
 
-/** `subfolders`: the game's (its plugin's manifest), whose files a folder's inputs include;
- * `extensions`: the file types it declares, when every location declares them (SETTINGS-52). */
+/* Whether a file named on the command line is one the game's patterns declare by its name,
+ * wherever it sits: it's in no picked folder, so any pattern's name part may take it. */
+const namedFileDeclared = (patterns: readonly string[], file: string): boolean =>
+    patterns.some(p => declaresFile([p.slice(p.lastIndexOf('/') + 1)], '', path.basename(file)));
+
+/* A folder given: its declared files, never another folder's (a typo would quietly build from
+ * somewhere else). */
+function folderRequest(
+    dir: string,
+    patterns: readonly string[],
+    outDir: string | undefined,
+): ExtractRequest | string {
+    let inputs: string[];
+    try {
+        inputs = folderInputs(dir, patterns);
+    } catch (e) {
+        if (e instanceof InputLimitError) return `${dir} ${e.message}`;
+        throw e;
+    }
+    if (inputs.length === 0)
+        return `no files in ${dir} that the plugin reads (${patterns.join(', ')})`;
+    return { inputs, inputRoot: dir, pick: 'folder', outDir };
+}
+
+/** `patterns`: the files the game's plugin declares (FILES-04): the only ones a folder given
+ * hands over, and the only names a file given may have. */
 export function parseExtractArgs(
     args: readonly string[],
-    subfolders: readonly string[] = [],
-    extensions?: readonly string[],
+    patterns: readonly string[],
 ): ExtractRequest | string {
     const { values } = parseArgs({
         args: args.filter(a => a !== '--'),
@@ -49,22 +69,17 @@ export function parseExtractArgs(
     const dir = values['input-dir'] ?? values['wad-dir'];
     const outDir = values['out-dir'];
     if (dir && files.length) return 'give files or a folder, not both';
-    if (dir) {
-        /* never fall back to another folder: a typo would quietly build from somewhere else */
-        let inputs: string[];
-        try {
-            inputs = folderInputs(dir, subfolders, extensions);
-        } catch (e) {
-            if (e instanceof InputLimitError) return `${dir} ${e.message}`;
-            throw e;
-        }
-        if (inputs.length === 0) return `no files in ${dir}`;
-        return { inputs, inputRoot: dir, pick: 'folder', outDir };
-    }
+    if ((dir || files.length) && patterns.length === 0)
+        return 'the plugin lists no files it reads for this game, so none can be given';
+    if (dir) return folderRequest(dir, patterns, outDir);
     /* only an output folder: the inputs are the folder the plugin offers */
     if (files.length === 0 && outDir) return { inputs: [], pick: 'folder', outDir };
     if (files.length === 0)
         return 'usage: extract-assets <game> --input <file> ... | --input-dir <folder>';
+    /* refused, never dropped: the player named it */
+    const undeclared = files.find(f => !namedFileDeclared(patterns, f));
+    if (undeclared !== undefined)
+        return `${undeclared}: the plugin doesn't list this file among those it reads (${patterns.join(', ')})`;
     return { inputs: files, pick: 'files', outDir };
 }
 
