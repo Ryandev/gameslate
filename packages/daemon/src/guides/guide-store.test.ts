@@ -146,6 +146,7 @@ describe('a guide that redirects (GUIDES-07)', () => {
                     name: 'n',
                     url: 'https://ign.com/g',
                     frame: 'unknown',
+                    icon: false,
                     via: ['https://*.com'],
                 },
             ],

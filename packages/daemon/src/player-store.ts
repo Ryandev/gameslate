@@ -81,6 +81,24 @@ export class PlayerStore {
         writePrivateFile(this.dir, this.files.custom, JSON.stringify(next, null, 2) + '\n');
     }
 
+    /** A guide's icon, as the daemon made it, or null. `id` is a guide's (a safe file name). */
+    guideIcon(id: string): Buffer | null {
+        try {
+            return fs.readFileSync(path.join(this.dir, 'guide-icons', `${id}.png`));
+        } catch {
+            return null;
+        }
+    }
+
+    setGuideIcon(id: string, png: Buffer): void {
+        const dir = path.join(this.dir, 'guide-icons');
+        writePrivateFile(dir, path.join(dir, `${id}.png`), png);
+    }
+
+    removeGuideIcon(id: string): void {
+        fs.rmSync(path.join(this.dir, 'guide-icons', `${id}.png`), { force: true });
+    }
+
     /** A guide list is what the player typed: when the file can't be read whole, it is kept
      * beside itself as `guides.json.unreadable` before the next save writes the file again, so
      * nothing is lost without a trace. A copy already there is never written over: a different

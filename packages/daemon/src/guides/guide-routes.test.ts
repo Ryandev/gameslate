@@ -15,6 +15,8 @@ import { UpdateRoutes } from '../updates/update-routes.js';
 import { z } from 'zod';
 import { GuideRoutes } from './guide-routes.js';
 import { GuideSchema } from './guide-store.js';
+import { decodePng } from './icon/png-decode.js';
+import { makeIco, makePng } from './icon/png-fixtures.js';
 
 /* The guide routes through the whole request handler (GUIDES-10, GUIDES-16). */
 
@@ -77,6 +79,7 @@ const guideOf = (r: Reply) => z.object({ guide: GuideSchema }).parse(bodyOf(r)).
 const listOf = (r: Reply) =>
     z.object({ guides: z.record(z.string(), z.array(GuideSchema)) }).parse(bodyOf(r)).guides;
 const errorOf = (r: Reply) => z.object({ error: z.string() }).parse(bodyOf(r)).error;
+const FAVICON = 'https://www.ign.com/favicon.ico';
 const GUIDE = { gameId: 'oot', url: 'https://www.ign.com/wikis/ocarina-of-time', name: 'IGN' };
 
 function mount(checkFetch: FetchFn | null = fakeFetch): void {
@@ -140,14 +143,15 @@ describe('POST /api/guides', () => {
             name: 'IGN',
             url: GUIDE.url,
             frame: 'allowed',
+            icon: false,
         });
-        expect(asked).toEqual([GUIDE.url]);
+        expect(asked).toEqual([GUIDE.url, FAVICON]);
         expect(listOf(await request('/api/guides')).oot).toHaveLength(1);
     });
 
     it('GUIDES-10: asks the site at the address it keeps, never the text typed', async () => {
         await post('/api/guides', { ...GUIDE, url: `  ${GUIDE.url}#chapter-2 ` });
-        expect(asked).toEqual([GUIDE.url]);
+        expect(asked).toEqual([GUIDE.url, FAVICON]);
         expect(store.guides.oot?.[0]?.url).toBe(GUIDE.url);
     });
 
@@ -291,9 +295,9 @@ describe('two saves at once', () => {
         await listen();
         const a = post('/api/guides', { ...GUIDE, url: 'https://example.org/a' });
         const b = post('/api/guides', { ...GUIDE, url: 'https://example.org/b' });
-        for (let i = 0; i < 200 && releases.length < 2; i++)
+        for (let i = 0; i < 200 && releases.length < 4; i++)
             await new Promise(r => setTimeout(r, 10));
-        expect(releases).toHaveLength(2);
+        expect(releases).toHaveLength(4); /* each save asks the site's page and its favicon */
         releases.forEach(release => release());
         expect([(await a).status, (await b).status]).toEqual([200, 200]);
         expect(store.guides.oot?.map(g => g.url).sort()).toEqual([
@@ -353,6 +357,131 @@ describe('what the page may frame now', () => {
     });
 });
 
+describe('a guide’s icon', () => {
+    const png = (side = 32) =>
+        makePng({ width: side, height: side, raw: Buffer.alloc((side * 4 + 1) * side, 0) });
+    const iconAnswer =
+        (bytes: Buffer, status = 200) =>
+        (url: string) =>
+            url === FAVICON
+                ? new Response(new Uint8Array(bytes), { status })
+                : new Response('ok', { status: 200 });
+
+    it('GUIDES-12: is made from the site’s favicon, kept, and served as a 64-pixel PNG from our own origin', async () => {
+        answer = iconAnswer(png());
+        const guide = guideOf(await post('/api/guides', GUIDE));
+        expect(guide.icon).toBe(true);
+        const r = await new Promise<{ status: number; type: string | undefined; bytes: Buffer }>(
+            resolve => {
+                http.get(
+                    {
+                        host: '127.0.0.1',
+                        port,
+                        path: `/api/guides/icon/${guide.id}`,
+                        headers: { host: `127.0.0.1:${port}` },
+                    },
+                    res => {
+                        const parts: Buffer[] = [];
+                        res.on('data', (c: Buffer) => parts.push(c));
+                        res.on('end', () =>
+                            resolve({
+                                status: res.statusCode ?? 0,
+                                type: res.headers['content-type'],
+                                bytes: Buffer.concat(parts),
+                            }),
+                        );
+                    },
+                );
+            },
+        );
+        expect([r.status, r.type]).toEqual([200, 'image/png']);
+        const decoded = decodePng(r.bytes);
+        expect(decoded.ok && [decoded.image.width, decoded.image.height]).toEqual([64, 64]);
+        expect(r.bytes.equals(png())).toBe(false);
+    });
+
+    it('GUIDES-12: is taken from an ICO that holds a PNG', async () => {
+        answer = iconAnswer(makeIco([{ side: 32, data: png() }]));
+        expect(guideOf(await post('/api/guides', GUIDE)).icon).toBe(true);
+    });
+
+    it.each([
+        ['a page, not an image', iconAnswer(Buffer.from('<html>nope</html>'))],
+        ['a missing favicon', iconAnswer(Buffer.from('x'), 404)],
+        ['a file past the size limit', iconAnswer(Buffer.alloc(300 * 1024, 1))],
+        ['an icon that is not square', iconAnswer(makePng({ width: 4, height: 2 }))],
+    ])('GUIDES-12: a guide whose site gives %s has no icon, and is still saved', async (_, a) => {
+        answer = a;
+        const guide = guideOf(await post('/api/guides', GUIDE));
+        expect(guide.icon).toBe(false);
+        expect((await request(`/api/guides/icon/${guide.id}`)).status).toBe(404);
+    });
+
+    it.each([
+        ['http://www.ign.com/favicon.ico'],
+        ['https://192.168.1.5/favicon.ico'],
+        ['https://nas.local/favicon.ico'],
+    ])('GUIDES-12: a favicon redirected to %s is not fetched', async location => {
+        answer = url =>
+            url === FAVICON
+                ? new Response('', { status: 302, headers: { location } })
+                : new Response('ok');
+        const guide = guideOf(await post('/api/guides', GUIDE));
+        expect(guide.icon).toBe(false);
+        expect(asked).not.toContain(location);
+    });
+
+    it('GUIDES-12: a favicon that says it is past the size limit is refused before it is read', async () => {
+        answer = url =>
+            url === FAVICON
+                ? new Response(new Uint8Array(png()), { headers: { 'content-length': '999999' } })
+                : new Response('ok');
+        expect(guideOf(await post('/api/guides', GUIDE)).icon).toBe(false);
+    });
+
+    it('GUIDES-12: follows a redirect on the same site to the icon', async () => {
+        answer = url =>
+            url === FAVICON
+                ? new Response('', { status: 301, headers: { location: '/assets/icon.png' } })
+                : url === 'https://www.ign.com/assets/icon.png'
+                  ? new Response(new Uint8Array(png()))
+                  : new Response('ok');
+        expect(guideOf(await post('/api/guides', GUIDE)).icon).toBe(true);
+    });
+
+    it('GUIDES-12: is asked for at a save only, at /favicon.ico of the site the player gave', async () => {
+        await post('/api/guides', GUIDE);
+        await request('/api/guides');
+        expect(asked).toEqual([GUIDE.url, FAVICON]);
+    });
+
+    it.each(['nope', '../guides', '..%2Fguides.json', 'a/b', ''])(
+        'GUIDES-12: asks for %j and finds nothing',
+        async id => {
+            await post('/api/guides', GUIDE);
+            expect((await request(`/api/guides/icon/${id}`)).status).toBe(404);
+        },
+    );
+
+    it('GUIDES-12: is removed with its guide', async () => {
+        answer = iconAnswer(png());
+        const guide = guideOf(await post('/api/guides', GUIDE));
+        expect(store.guideIcon(guide.id)).not.toBeNull();
+        await post('/api/guides/remove', { gameId: 'oot', id: guide.id });
+        expect(store.guideIcon(guide.id)).toBeNull();
+        expect((await request(`/api/guides/icon/${guide.id}`)).status).toBe(404);
+    });
+
+    it("GUIDES-12: is not served to another site's page", async () => {
+        answer = iconAnswer(png());
+        const guide = guideOf(await post('/api/guides', GUIDE));
+        const r = await request(`/api/guides/icon/${guide.id}`, {
+            headers: { origin: 'https://evil.example' },
+        });
+        expect(r.status).toBe(403);
+    });
+});
+
 describe('the page it serves', () => {
     it('GUIDES-16: allows a frame from a saved guide, and from nothing else', async () => {
         expect((await request('/')).csp).not.toContain('frame-src');
@@ -374,7 +503,13 @@ describe('the saved file', () => {
     });
 
     const kept = () => `${file()}.unreadable`;
-    const GOOD = { id: 'a', name: 'Good', url: 'https://example.org/a', frame: 'allowed' as const };
+    const GOOD = {
+        id: 'a',
+        name: 'Good',
+        url: 'https://example.org/a',
+        frame: 'allowed' as const,
+        icon: false,
+    };
 
     it('GUIDES-10: drops, saying why, a guide that no longer passes the address rules, and keeps the file as it was', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});

@@ -176,6 +176,7 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'GET /api/guides': 'anyone',
             'POST /api/guides': 'paired',
             'POST /api/guides/remove': 'paired',
+            'GET /api/guides/icon/…': 'anyone',
             'GET /api/hostnames': 'anyone',
             'GET /api/ping': 'anyone',
             'ANY /healthz': 'anyone',

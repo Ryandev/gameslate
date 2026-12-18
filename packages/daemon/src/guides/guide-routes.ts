@@ -6,6 +6,7 @@ import { readRequestBody } from '../boundaries.js';
 import type { FetchFn } from '../install/fetch-plugin.js';
 import type { Route } from '../routes.js';
 import { checkFraming, type FrameCheck } from './frame-check.js';
+import { fetchGuideIcon } from './icon/icon-fetch.js';
 import { GUIDE_URL_MAX_CHARS, parseGuideUrl } from './guide-url.js';
 import { addGuide, guideFrameOrigins, removeGuide, type Guides } from './guide-store.js';
 
@@ -16,8 +17,10 @@ import { addGuide, guideFrameOrigins, removeGuide, type Guides } from './guide-s
  *   POST /api/guides          { gameId, url, name? }: checks the address, asks the site once
  *                             whether it can be framed, saves; answers the guide and the list
  *   POST /api/guides/remove   { gameId, id }
- * The one request that leaves the PC is the frame check, to the address the player gave, through
- * the fetch it was handed (the public-only one): never from a saved value the player didn't type.
+ *   GET  /api/guides/icon/<id>  the site's icon as the PC made it (a 64-pixel PNG), or 404
+ * The requests that leave the PC are the frame check and the icon (the site's /favicon.ico), at a
+ * save only, to the address the player gave, through the fetch it was handed (the public-only
+ * one): never from a saved value the player didn't type.
  */
 
 const MAX_BODY_CHARS = GUIDE_URL_MAX_CHARS + 600;
@@ -36,6 +39,9 @@ const RemoveBodySchema = z
 export interface GuideStore {
     guides: Guides;
     setGuides(next: Guides): void;
+    guideIcon(id: string): Buffer | null;
+    setGuideIcon(id: string, png: Buffer): void;
+    removeGuideIcon(id: string): void;
 }
 
 export class GuideRoutes {
@@ -71,6 +77,13 @@ export class GuideRoutes {
                 who: 'paired',
                 handle: (req, res) => this.remove(req, res),
             },
+            {
+                method: 'GET',
+                path: '/api/guides/icon/',
+                who: 'anyone',
+                prefix: true,
+                handle: (req, res, rest) => this.icon(req, res, rest),
+            },
         ];
     }
 
@@ -98,15 +111,20 @@ export class GuideRoutes {
                 '-',
             );
             if (!dry.ok) return reply(res, 400, { error: dry.problem });
-            const { verdict, via } = await this.frameOf(parsed.url);
+            const [{ verdict, via }, icon] = await Promise.all([
+                this.frameOf(parsed.url),
+                this.checkFetch ? fetchGuideIcon(this.checkFetch, parsed.origin) : null,
+            ]);
             /* the list as it is now: another save may have landed while the site was asked */
+            const id = this.makeId();
             const added = addGuide(
                 this.store.guides,
                 body.gameId,
-                { url: parsed.url, frame: verdict, via, ...named },
-                this.makeId(),
+                { url: parsed.url, frame: verdict, via, icon: icon !== null, ...named },
+                id,
             );
             if (!added.ok) return reply(res, 400, { error: added.problem });
+            if (icon) this.store.setGuideIcon(id, icon);
             this.store.setGuides(added.guides);
             reply(res, 200, { guide: added.guide, ...this.listing() });
         });
@@ -117,8 +135,25 @@ export class GuideRoutes {
             const next = removeGuide(this.store.guides, body.gameId, body.id);
             if (next === null) return reply(res, 404, { error: 'no such guide' });
             this.store.setGuides(next);
+            this.store.removeGuideIcon(body.id);
             reply(res, 200, this.listing());
         });
+    }
+
+    /* an <img> of GameSlate's own page: only a saved guide's icon, and only the PNG the PC made */
+    private icon(req: http.IncomingMessage, res: http.ServerResponse, id: string): void {
+        if (!fromOwnPage(req)) return reply(res, 403, { error: CROSS_ORIGIN });
+        const known = Object.values(this.store.guides)
+            .flat()
+            .some(g => g.id === id && g.icon);
+        const png = known && /^[A-Za-z0-9_-]{1,80}$/.test(id) ? this.store.guideIcon(id) : null;
+        if (png === null) return reply(res, 404, { error: 'no such icon' });
+        res.writeHead(200, {
+            'Content-Type': 'image/png',
+            'Content-Length': png.length,
+            'Cache-Control': 'no-cache',
+        });
+        res.end(png);
     }
 
     private frameOf(url: string): Promise<FrameCheck> {
