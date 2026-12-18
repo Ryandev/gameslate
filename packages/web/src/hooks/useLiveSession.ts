@@ -255,7 +255,8 @@ function useLinkStatus() {
     );
     return {
         status: {
-            connStatus,
+            /* a page that can't read the PC isn't showing a live link, whatever the socket says */
+            connStatus: pageIsStale ? ('offline' as const) : connStatus,
             connectedClients,
             isGameRunning,
             unsupportedGame,

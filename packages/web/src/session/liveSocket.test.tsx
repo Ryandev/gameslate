@@ -31,7 +31,9 @@ const validPatch = {
 };
 const { timestamp: _omitted, ...patchWithoutTimestamp } = validPatch;
 
-function open() {
+const disposers: Array<() => void> = [];
+
+function open(log: (...args: unknown[]) => void = vi.fn()) {
     const sink = {
         setConnStatus: vi.fn(),
         bumpRegistrySync: vi.fn(),
@@ -55,7 +57,9 @@ function open() {
         onSocket: () => undefined,
         onDisconnected: () => undefined,
         onIncompatible,
+        log,
     });
+    disposers.push(dispose);
     return { sink, onIncompatible, dispose };
 }
 
@@ -64,36 +68,55 @@ describe('openLiveSocket rejected messages', () => {
         vi.stubGlobal('WebSocket', FakeSocket);
     });
     afterEach(() => {
+        for (const dispose of disposers.splice(0)) dispose();
         vi.unstubAllGlobals();
     });
 
-    it('SHELL-19: a patch missing its timestamp is not applied, and one alone shows nothing', () => {
-        const { sink, onIncompatible, dispose } = open();
-        FakeSocket.last.receive(patchWithoutTimestamp);
+    it('SHELL-19: a patch missing its timestamp is not applied, is logged by type and path (never its payload), and one alone shows nothing', () => {
+        const log = vi.fn();
+        const { sink, onIncompatible } = open(log);
+        FakeSocket.last.receive({ ...patchWithoutTimestamp, secret: 'hunter2' });
         expect(sink.applyPatch).not.toHaveBeenCalled();
         expect(onIncompatible).not.toHaveBeenCalled();
-        dispose();
+        expect(log).toHaveBeenCalledOnce();
+        const logged = JSON.stringify(log.mock.calls);
+        expect(logged).toContain('state:patch');
+        expect(logged).toContain('timestamp');
+        expect(logged).not.toContain('hunter2');
+        expect(log.mock.calls[0]).toContain(1);
+    });
+
+    it('SHELL-20: two rejected patches say nothing, the third says the page is out of date', () => {
+        const { onIncompatible } = open();
+        FakeSocket.last.receive(patchWithoutTimestamp);
+        FakeSocket.last.receive(patchWithoutTimestamp);
+        expect(onIncompatible).not.toHaveBeenCalled();
+        FakeSocket.last.receive(patchWithoutTimestamp);
+        expect(onIncompatible).toHaveBeenCalledOnce();
+    });
+
+    it('SHELL-20: a rejected game:stopped says it at once', () => {
+        const { onIncompatible } = open();
+        FakeSocket.last.receive({ type: 'game:stopped' });
+        expect(onIncompatible).toHaveBeenCalledOnce();
     });
 
     it('SHELL-20: a rejected hello says the page is out of date', () => {
-        const { onIncompatible, dispose } = open();
+        const { onIncompatible } = open();
         FakeSocket.last.receive({ type: 'hello' });
         expect(onIncompatible).toHaveBeenCalledOnce();
-        dispose();
     });
 
     it('SHELL-20: three messages that are not JSON say it too', () => {
-        const { onIncompatible, dispose } = open();
+        const { onIncompatible } = open();
         for (let i = 0; i < 3; i++) FakeSocket.last.receive('not json');
         expect(onIncompatible).toHaveBeenCalledOnce();
-        dispose();
     });
 
     it('SHELL-20: a valid message still applies and says nothing', () => {
-        const { sink, onIncompatible, dispose } = open();
+        const { sink, onIncompatible } = open();
         FakeSocket.last.receive(validPatch);
         expect(onIncompatible).not.toHaveBeenCalled();
         expect(sink.applyPatch).toHaveBeenCalledOnce();
-        dispose();
     });
 });

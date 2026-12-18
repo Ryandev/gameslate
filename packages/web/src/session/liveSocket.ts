@@ -18,6 +18,8 @@ export interface LiveSocketOptions {
     onDisconnected: () => void;
     /** The daemon sent messages this page can't take: it's older than the PC's GameSlate. */
     onIncompatible: () => void;
+    /** Where a rejected message is logged (default: `debug('gameslate:live')`). */
+    log?: (...args: unknown[]) => void;
 }
 
 function socketUrl(): string {
@@ -51,7 +53,7 @@ function parseMessage(data: unknown): Parsed {
  */
 export function openLiveSocket(opts: LiveSocketOptions): () => void {
     const cursor: ConnCursor = { sessionId: '', lastSeq: 0, backoffMs: INITIAL_BACKOFF_MS };
-    const rejects = createRejectTracker(opts.onIncompatible);
+    const rejects = createRejectTracker(opts.onIncompatible, opts.log);
     let ws: WebSocket | null = null;
     let disposed = false;
     let reconnectTimer: number | null = null;

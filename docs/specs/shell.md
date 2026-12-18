@@ -55,7 +55,10 @@
 - **SHELL-19** A live message from the PC that this page can't take (not JSON, or failing its
   schema) is never dropped silently: it is logged through `debug` (`gameslate:live`) with its type
   and the first schema issue's path, never its payload, and counted. _(#30, 2026-12-18)_
-- **SHELL-20** When a `hello` or `state:full` is rejected, or the third rejected message of the
-  page's life arrives, the page says "This page doesn't understand the PC's GameSlate (updated?).
-  Reload the page." until it is reloaded. It never reloads itself (`gaming-pc.md`: no reload bar,
-  decided 2026-12-12), and one stray message (a patch) alone shows nothing. _(#30, 2026-12-18)_
+- **SHELL-20** When a rejected live message is one that doesn't heal itself (any known type but
+  `state:patch` and `heartbeat`: the daemon sends those once, so the page would stay wrong), or the
+  third rejected message of the page's life arrives (non-JSON, unknown types and patches count
+  towards that), the page says "This page doesn't understand the PC's GameSlate (updated?).
+  Reload the page." until it is reloaded, and the link no longer shows as connected. It never
+  reloads itself (`gaming-pc.md`: no reload bar, decided 2026-12-12), and one stray patch,
+  heartbeat, non-JSON or unknown message alone shows nothing. _(#30, 2026-12-18)_
