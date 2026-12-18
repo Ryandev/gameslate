@@ -21,6 +21,9 @@ describe("koffi's native file", () => {
         expect(tool).toContain("['cnoke.cjs', '-P', '.', '-D', 'src/koffi', '--release']");
         expect(tool).not.toMatch(/'--prebuild'/);
         expect(tool).toContain("CC: 'cl', CXX: 'cl'");
+        /* a run from Git Bash: cnoke takes MSYSTEM for MinGW and links node.dll (koffi-v3.5.1's
+         * first release run, 2026-12-18) */
+        expect(tool).toContain("!== 'MSYSTEM'");
         expect(tool).toContain("the build is koffi's prebuilt file");
         expect(tool).toContain('GetCurrentProcessId');
     });

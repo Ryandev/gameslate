@@ -39,7 +39,10 @@ function msvcEnvironment() {
     const env = {};
     for (const line of out.split(/\r?\n/)) {
         const at = line.indexOf('=');
-        if (at > 0) env[line.slice(0, at)] = line.slice(at + 1);
+        /* Git Bash's MSYSTEM makes cnoke take MinGW's road (link node.dll), which MSVC can't */
+        if (at > 0 && line.slice(0, at).toUpperCase() !== 'MSYSTEM') {
+            env[line.slice(0, at)] = line.slice(at + 1);
+        }
     }
     return { ...env, CC: 'cl', CXX: 'cl' };
 }
