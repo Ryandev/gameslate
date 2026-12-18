@@ -234,5 +234,12 @@
   the label stays beside its value), always shown: small, in the muted ink, readable on the card
   (4.5:1), wrapping inside the card on a phone however long the reason; the hover title stays. The reason is the plugin's text, so it is shown on the page only: nothing a
   problem report or a page problem is built from can reach it (REPORTS-01, REPORTS-18).
+  The line says what is wrong with the value ("1.5 isn't whole milliseconds"), not the
+  counter's id: the card's label names the counter, and the id stays in the hover title for
+  the pack's author. A card that opens a checklist, named for a screen reader by its checklist,
+  is described by its "Pack error" and the line. A card beside a taller one keeps its count and
+  label at its top, as its neighbours do. The offline check measures the line on the
+  counter row's card and on an Items card, plain and opening a checklist.
+  _(review notes, #40)_
   _(the maintainer, 2026-12-17, asked whether a Pack error should explain itself on a phone, a
   line underneath or tap to see: "1, a line underneath")_

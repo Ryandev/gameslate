@@ -27,7 +27,7 @@ import {
     type SlotGridLayout,
     type SlotGridSpoilers,
 } from './inventory-spoilers.js';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { IconClose } from '../icons.js';
 import type { GuideContext } from '../guide-context.js';
@@ -35,7 +35,7 @@ import type { AskGuide, IconUrl } from './common.js';
 import { DoneMark, InlineUnknownCount, PinAction, UnknownMark } from './GuideBits.js';
 import { EntryDetails } from './EntryDetails.js';
 import { slotGridColumns } from './slot-columns.js';
-import { CounterIcon, CounterLabelRow, CounterPackReason } from './CounterIcon.js';
+import { CounterIcon, CounterLabelRow, CounterPackReason, packErrorIds } from './CounterIcon.js';
 import { Slot, slotCount, slotsHeld } from './SlotTile.js';
 
 export interface InventoryLayoutsProps {
@@ -55,7 +55,7 @@ export interface InventoryLayoutsProps {
 
 /* Unread is unknown, not none (a dash read as "none"); a value the pack's own format can't show
  * is the pack's fault, not "not tracked". */
-function CounterValue({ reading }: { reading: CounterReading }) {
+function CounterValue({ reading, id }: { reading: CounterReading; id: string }) {
     switch (reading.kind) {
         case 'shown':
             return <span className="counter-val">{reading.view.text}</span>;
@@ -63,7 +63,7 @@ function CounterValue({ reading }: { reading: CounterReading }) {
             return <UnknownMark size={22} className="counter-val is-untracked" />;
         case 'malformed':
             return (
-                <span className="counter-val is-pack-error" title={reading.reason}>
+                <span id={id} className="counter-val is-pack-error" title={reading.reason}>
                     Pack error
                 </span>
             );
@@ -87,6 +87,7 @@ function CounterCards({
         return set !== undefined && checklistSets.has(set.id);
     };
     const { scope } = useSpoilers();
+    const cardsId = useId();
     const whole = counterLayoutSpoilerView(scope, layout, catalogue, state);
     if (whole === 'withheld') return null;
     if (whole === 'masked') return <UnseenRow revealKey={spoilerKey.layout(layout.id)} />;
@@ -104,7 +105,7 @@ function CounterCards({
                 <span>{layout.title}</span>
             </div>
             <div className="sq-upgrades-grid">
-                {shown.map(id => {
+                {shown.map((id, at) => {
                     const counter = catalogue.counters.find(c => c.id === id);
                     if (!counter) return null;
                     /* SPOILERS-18: a card kept back is a "?" with its Reveal, no label or count */
@@ -112,17 +113,18 @@ function CounterCards({
                     const reading = readCounterView(counter, state);
                     const icon = iconUrl(counter.icon);
                     const tappable = opensChecklist(id);
+                    const ids = packErrorIds(`${cardsId}-${at}`);
                     const body = (
                         <>
                             <div className="counter-top-row">
-                                <CounterValue reading={reading} />
+                                <CounterValue reading={reading} id={ids.value} />
                                 {/* an unread value's picture is greyed: in full colour it reads as a
                                     value (F-Zero X's "1ST" on an untracked Place, ITEMS-14) */}
                                 <CounterIcon src={icon} muted={reading.kind !== 'shown'} />
                             </div>
                             <CounterLabelRow label={counter.label} opens={tappable} />
                             {reading.kind === 'malformed' && (
-                                <CounterPackReason reason={reading.reason} />
+                                <CounterPackReason id={ids.reason} fault={reading.fault} />
                             )}
                         </>
                     );
@@ -132,6 +134,9 @@ function CounterCards({
                             type="button"
                             className="sq-upgrade-card is-tappable"
                             aria-label={`${counter.label} checklist`}
+                            aria-describedby={
+                                reading.kind === 'malformed' ? ids.describedBy : undefined
+                            }
                             onClick={() => onOpenCounter(id)}
                         >
                             {body}

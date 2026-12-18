@@ -2,7 +2,7 @@ import type { GameState, SpoilerLevel } from '@gameslate/sdk';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { stubGuide } from '../testing/guide.js';
 import { describe, expect, it, vi } from 'vitest';
-import { render, spokenText } from '../testing/render.js';
+import { render, spokenDescription, spokenText } from '../testing/render.js';
 import { packData, state } from '../testing/fixtures.js';
 import { InventoryLayouts } from './InventoryLayouts.js';
 
@@ -224,7 +224,7 @@ describe('InventoryLayouts', () => {
         expect(cards).toEqual([
             [
                 ['counter-top-row', 'counter-bottom-row', 'counter-pack-reason'],
-                "record: 16.5 isn't whole milliseconds",
+                "16.5 isn't whole milliseconds",
             ],
             [['counter-top-row', 'counter-bottom-row'], null],
         ]);
@@ -865,5 +865,74 @@ describe('ITEMS-41: a counter card opens the checklist it names', () => {
         ]);
         buttons.forEach(b => b.click());
         expect(opened).toEqual(['explored', 'here']);
+    });
+
+    /* ITEMS-46: the button's aria-label names it, which hides the text inside it */
+    it('ITEMS-46: a card that opens a checklist is described by its Pack error and why, and only that card', () => {
+        const { container } = render(
+            underSpoilers(
+                <InventoryLayouts
+                    catalogue={
+                        packData({
+                            counters: [
+                                { id: 'best', label: 'Best', format: 'duration' },
+                                { id: 'rooms', label: 'Rooms', max: 9 },
+                                { id: 'share', label: 'Share', format: 'percent', max: 'cap' },
+                            ],
+                            collectibles: [
+                                {
+                                    id: 'r',
+                                    title: 'Rooms',
+                                    noun: 'Room',
+                                    counter: 'rooms',
+                                    entries: [],
+                                },
+                                {
+                                    id: 'b',
+                                    title: 'Bests',
+                                    noun: 'Best',
+                                    counter: 'best',
+                                    entries: [],
+                                },
+                                {
+                                    id: 's',
+                                    title: 'Shares',
+                                    noun: 'Share',
+                                    counter: 'share',
+                                    entries: [],
+                                },
+                            ],
+                            inventoryLayouts: [
+                                {
+                                    kind: 'counters',
+                                    id: 'c',
+                                    title: 'Castle',
+                                    counters: ['best', 'rooms', 'share'],
+                                },
+                            ],
+                        }).catalogue
+                    }
+                    state={state({ counters: { best: 1.5, rooms: 3, share: 2, cap: -4 } })}
+                    iconUrl={() => null}
+                    onAsk={noop}
+                    onOpenCounter={noop}
+                    guide={stubGuide()}
+                    checklistSets={new Set(['r', 'b', 's'])}
+                    hideFound={false}
+                />,
+                scopeAt('all'),
+            ),
+        );
+        const buttons = [
+            ...container.querySelectorAll<HTMLButtonElement>('button.sq-upgrade-card'),
+        ];
+        expect(
+            buttons.map(b => [b.getAttribute('aria-label'), spokenDescription(b, container)]),
+        ).toEqual([
+            ['Best checklist', "Pack error 1.5 isn't whole milliseconds"],
+            ['Rooms checklist', null],
+            /* each card is described by its own fault, not the first card's */
+            ['Share checklist', "Pack error a total of -4 can't give a percent"],
+        ]);
     });
 });

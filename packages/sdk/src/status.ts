@@ -164,9 +164,22 @@ export interface CounterView {
  * its own format can't show (plugin state isn't schema-checked at the daemon, boundaries.ts).
  */
 export type CounterReading =
-    | { kind: 'shown'; view: CounterView }
-    | { kind: 'unread' }
-    | { kind: 'malformed'; reason: string };
+    { kind: 'shown'; view: CounterView } | { kind: 'unread' } | ({ kind: 'malformed' } & PackFault);
+
+/**
+ * Why a counter's value is a pack's fault: `fault` says what's wrong with the value, for the
+ * player under the counter's own label (ITEMS-46); `reason` is the fault after the counter's id,
+ * for the pack's author on hover.
+ */
+export interface PackFault {
+    fault: string;
+    reason: string;
+}
+
+const packFault = (counter: CatalogueCounter, fault: string): PackFault => ({
+    fault,
+    reason: `${counter.id}: ${fault}`,
+});
 
 export function readCounterView(counter: CatalogueCounter, state: GameState): CounterReading {
     const value = readCounter(state, counter.id);
@@ -180,14 +193,18 @@ export function readCounterView(counter: CatalogueCounter, state: GameState): Co
     if (counter.format === 'duration') {
         return isDuration(value)
             ? { kind: 'shown', view: { value, text: formatDuration(value), max } }
-            : { kind: 'malformed', reason: `${counter.id}: ${value} isn't whole milliseconds` };
+            : { kind: 'malformed', ...packFault(counter, `${value} isn't whole milliseconds`) };
     }
     if (counter.format === 'percent') {
         /* no max declared: the value is already a 0..1 share. A max of 0 is a real state (no
          * magic meter yet) with no share to show; a negative one no game has. */
         const of = counter.max === undefined ? 1 : max;
         if (of === null || of === 0) return { kind: 'unread' };
-        if (!(of > 0)) return { kind: 'malformed', reason: `${counter.id}: a percent of ${of}` };
+        if (!(of > 0))
+            return {
+                kind: 'malformed',
+                ...packFault(counter, `a total of ${of} can't give a percent`),
+            };
         return {
             kind: 'shown',
             view: {
@@ -313,8 +330,9 @@ export interface CounterRowView {
     /** the counter it shows, for a `count` cell (opens the collectible set it totals) */
     counter: string | undefined;
     /** why the pack's value can't be shown, when `value` says "Pack error": drawn as the Items
-     * card draws it, in the error colour with this as its title (ITEMS-39) */
-    packError?: string;
+     * card draws it, in the error colour, its reason on hover (ITEMS-39) and its fault on a line
+     * under it (ITEMS-46) */
+    packError?: PackFault;
 }
 
 /* a percent or a time as its card draws it ("200.6%"), a count as two digits; undefined when its
@@ -323,7 +341,7 @@ function countText(
     counter: CatalogueCounter,
     state: GameState,
     value: number,
-): { text: string; packError?: string } | undefined {
+): { text: string; packError?: PackFault } | undefined {
     if (counter.format === undefined || counter.format === 'number')
         return { text: String(value).padStart(COUNT_DIGITS, '0') };
     const reading = readCounterView(counter, state);
@@ -334,7 +352,10 @@ function countText(
             return undefined;
         case 'malformed':
             /* the pack's fault, in the Items card's words */
-            return { text: PACK_ERROR_TEXT, packError: reading.reason };
+            return {
+                text: PACK_ERROR_TEXT,
+                packError: { fault: reading.fault, reason: reading.reason },
+            };
     }
 }
 

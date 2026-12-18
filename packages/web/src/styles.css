@@ -3712,6 +3712,11 @@ select {
     width: 100%;
     cursor: pointer;
     position: relative;
+    /* a button centres its content: beside a taller card (one saying why it's a Pack error) the
+     * count and label would drift down from their neighbours' (ITEMS-46, review-ui) */
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
 }
 
 /* ITEMS-13: the arrow sits in the label's row, centred under the icon */

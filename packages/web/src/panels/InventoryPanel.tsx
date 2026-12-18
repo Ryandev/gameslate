@@ -6,7 +6,9 @@ import {
     type GameManifest,
     type PackData,
     type GameState,
+    type PackFault,
 } from '@gameslate/sdk';
+import { useId } from 'react';
 import type { InventoryOptions } from '../appConfig.js';
 import { humanizeId } from '../appConfig.js';
 import { itemsShownElsewhere, makeIconUrl } from '../widgets/common.js';
@@ -15,7 +17,12 @@ import { VitalsStrip } from '../widgets/VitalsStrip.js';
 import type { Vital } from '../vitals.js';
 import type { PanelChromeProps } from './PanelChrome.js';
 import { OptionTogglesPopover } from './PanelChrome.js';
-import { CounterIcon, CounterLabelRow, CounterPackReason } from '../widgets/CounterIcon.js';
+import {
+    CounterIcon,
+    CounterLabelRow,
+    CounterPackReason,
+    packErrorIds,
+} from '../widgets/CounterIcon.js';
 import { UnknownMark } from '../widgets/GuideBits.js';
 import { counterSpoilerView } from '../widgets/inventory-spoilers.js';
 import { RevealButton, UnseenMark, useSpoilers } from '../widgets/Spoilers.js';
@@ -28,8 +35,8 @@ export interface InventoryCounter {
     iconId?: string;
     /** the catalogue counter it shows: opens the collectible set that counter totals */
     counterId?: string;
-    /** why `value` says "Pack error" (ITEMS-39) */
-    packError?: string;
+    /** why `value` says "Pack error" (ITEMS-39, ITEMS-46) */
+    packError?: PackFault;
 }
 
 interface InventoryPanelProps extends PanelChromeProps {
@@ -75,10 +82,10 @@ function optionRows(pack: PackData | undefined): Array<readonly [InventoryOption
 
 /* ITEMS-39: a pack's fault in the error colour, its reason on hover and on a line under it
  * (ITEMS-46), as Items' cards draw it (widgets/InventoryLayouts.tsx) */
-function CounterValue({ counter: c }: { counter: InventoryCounter }) {
+function CounterValue({ counter: c, id }: { counter: InventoryCounter; id: string }) {
     if (c.packError !== undefined)
         return (
-            <div className="counter-val is-pack-error" title={c.packError}>
+            <div id={id} className="counter-val is-pack-error" title={c.packError.reason}>
                 {c.value}
             </div>
         );
@@ -93,14 +100,17 @@ function CounterCell(props: {
 }) {
     const { counter: c, iconSrc, sheetSet } = props;
     const className = `counter-cell ${sheetSet ? 'is-tappable' : ''}`;
+    const ids = packErrorIds(useId());
     const body = (
         <>
             <div className="counter-top-row">
-                <CounterValue counter={c} />
+                <CounterValue counter={c} id={ids.value} />
                 <CounterIcon src={iconSrc} muted={c.muted} />
             </div>
             <CounterLabelRow label={c.label} opens={Boolean(sheetSet)} />
-            {c.packError !== undefined && <CounterPackReason reason={c.packError} />}
+            {c.packError !== undefined && (
+                <CounterPackReason id={ids.reason} fault={c.packError.fault} />
+            )}
         </>
     );
     if (!sheetSet) return <div className={className}>{body}</div>;
@@ -109,6 +119,7 @@ function CounterCell(props: {
             className={className}
             type="button"
             aria-label={`${sheetSet.noun} checklist`}
+            aria-describedby={c.packError !== undefined ? ids.describedBy : undefined}
             onClick={() => props.onOpenSheet(sheetSet.id)}
         >
             {body}

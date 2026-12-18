@@ -97,6 +97,11 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x`, `0.6.x`, `0.7.x`, `0.8.x`, `0.9.x`, `0.10.x`, `0.11.x`, `0.12.x` and `0.13.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.13.2**: a counter that says "Pack error" says why in two parts (`PackFault`): `fault`, what's
+  wrong with the value ("1.5 isn't whole milliseconds"), which the core shows under the counter's
+  label, and `reason`, the fault after the counter's id, for the hover. `readCounterView`'s
+  `malformed` reading carries both, and `counterRowViews`' `packError` is now that object, not
+  the reason string (ITEMS-46). Nothing a plugin uses changes.
 - **0.13.1**: `isChipWithheld(level, chip, state, ctx?)`, the core's own rule for whether a spoiler
   level holds back one of a pack's chat chips (below level 3, until its `revealWhen` holds;
   SPOILERS-26), so a pack's spoiler tests ask the core's question rather than copy it. The

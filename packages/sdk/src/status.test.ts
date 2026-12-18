@@ -438,11 +438,19 @@ describe('durations', () => {
         expect(readCounterView(counter, { ...base, counters }).kind).toBe(kind);
     });
 
-    it('says why a counter is malformed', () => {
+    /* ITEMS-46: the player reads the fault under the counter's label; its id is for the hover */
+    it('says why a counter is malformed: the fault alone for the player, after its id for the author', () => {
         const record = { id: 'record', label: 'Record', format: 'duration' as const };
         expect(readCounterView(record, { ...base, counters: { record: 16.5 } })).toEqual({
             kind: 'malformed',
+            fault: "16.5 isn't whole milliseconds",
             reason: "record: 16.5 isn't whole milliseconds",
+        });
+        const share = { id: 'share', label: 'Share', format: 'percent' as const, max: 'cap' };
+        expect(readCounterView(share, { ...base, counters: { share: 2, cap: -4 } })).toEqual({
+            kind: 'malformed',
+            fault: "a total of -4 can't give a percent",
+            reason: "share: a total of -4 can't give a percent",
         });
     });
 });
@@ -595,7 +603,7 @@ describe('counter row', () => {
         const problems = (counters: Record<string, number>) =>
             counterRowViews(formatted, { ...base, counters }).map(c => c.packError);
         expect(problems({ best: 1.5, keys: 0 })).toEqual([
-            "best: 1.5 isn't whole milliseconds",
+            { fault: "1.5 isn't whole milliseconds", reason: "best: 1.5 isn't whole milliseconds" },
             undefined,
         ]);
         expect(problems({ best: 1500 })).toEqual([undefined]);

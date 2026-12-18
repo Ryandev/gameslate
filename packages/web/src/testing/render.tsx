@@ -25,6 +25,21 @@ export function spokenText(node: Node): string {
     return [...node.childNodes].map(spokenText).join('');
 }
 
+/** An element's description as a screen reader gets it: the text of the elements its
+ * `aria-describedby` names, found in `root` (a detached render has no document to look them up
+ * in), joined by spaces; null when it names none. */
+export function spokenDescription(el: Element, root: ParentNode): string | null {
+    const ids = el.getAttribute('aria-describedby')?.split(/\s+/).filter(Boolean) ?? [];
+    if (ids.length === 0) return null;
+    return ids
+        .map(id => {
+            const target = root.querySelector(`[id="${id}"]`);
+            if (!target) throw new Error(`aria-describedby names "${id}", which isn't rendered`);
+            return spokenText(target).trim();
+        })
+        .join(' ');
+}
+
 export function render(ui: ReactElement): {
     container: HTMLElement;
     /** the button whose text is or matches `name` */

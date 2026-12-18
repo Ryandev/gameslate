@@ -3,7 +3,7 @@ import type { GameState, PackData } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { inventoryCountersFor } from '../inventoryCounters.js';
 import { packData, state } from '../testing/fixtures.js';
-import { render, spokenText } from '../testing/render.js';
+import { render, spokenDescription, spokenText } from '../testing/render.js';
 import type { Vital } from '../vitals.js';
 import { InventoryPanel } from './InventoryPanel.js';
 import { EVERYTHING_SCOPE, type SpoilerScope } from '../spoiler-scope.js';
@@ -354,7 +354,7 @@ it('ITEMS-46: says why a Pack error is one on a line at the foot of its card, an
         [
             'Best',
             ['counter-top-row', 'counter-bottom-row', 'counter-pack-reason'],
-            "best: 1.5 isn't whole milliseconds",
+            "1.5 isn't whole milliseconds",
         ],
         ['Keys', ['counter-top-row', 'counter-bottom-row'], null],
     ]);
@@ -551,4 +551,35 @@ it("ITEMS-41: a counters card opens the sheet of the checklist it names, not onl
     );
     container.querySelector<HTMLButtonElement>('button.sq-upgrade-card')?.click();
     expect(opened).toEqual(['rooms']);
+});
+
+it('ITEMS-46: a cell that opens a checklist is described by its Pack error and why, and only that cell', () => {
+    const pack = packData({
+        counters: [
+            { id: 'best', label: 'Best', format: 'duration' },
+            { id: 'coins', label: 'Coins' },
+        ],
+        collectibles: [
+            { id: 'b', title: 'Bests', noun: 'Best', counter: 'best', entries: [] },
+            { id: 'c', title: 'Coins', noun: 'Coin', counter: 'coins', entries: [] },
+        ],
+        counterRow: [
+            { kind: 'count', counter: 'best' },
+            { kind: 'count', counter: 'coins' },
+        ],
+    });
+    const container = mountCounterRow(
+        pack,
+        state({ inventory: [], counters: { best: 1.5, coins: 3 } }),
+        new Set(['b', 'c']),
+        EVERYTHING_SCOPE,
+    );
+    const cells = [...container.querySelectorAll('.counters-grid button.counter-cell')].map(b => [
+        b.getAttribute('aria-label'),
+        spokenDescription(b, container),
+    ]);
+    expect(cells).toEqual([
+        ['Best checklist', "Pack error 1.5 isn't whole milliseconds"],
+        ['Coin checklist', null],
+    ]);
 });
