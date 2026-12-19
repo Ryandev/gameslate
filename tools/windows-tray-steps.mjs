@@ -16,7 +16,6 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const WM_COMMAND = 0x0111;
 /* MessageBoxW's buttons, as WM_COMMAND ids to its dialog */
-const IDOK = 1;
 const IDYES = 6;
 const IDNO = 7;
 /* tray-menu.ts: MENU_IDS['reset-pairing'] and RESET_PAIRING_QUESTION, and TrayCommands' log line */
@@ -113,7 +112,11 @@ export async function checkResetPairingFails(u, hwnd, { log, home }, waitFor) {
                 `TRAY-13: GameSlate.log holds ${failed() - before} failed resets, not 1`,
             );
         }
-        u.post(box, WM_COMMAND, BigInt(IDOK), 0n);
+        /* its one button, by the id the box gives it: an MB_OK box's OK isn't IDOK (it answers
+         * Esc too), and a WM_COMMAND of IDOK left it open on both runners (CI, 2026-12-19) */
+        const ok = u.defaultButtonOf(box);
+        if (ok === null) throw new Error("TRAY-13: the failure's box has no default button");
+        u.post(box, WM_COMMAND, BigInt(ok), 0n);
         await waitFor(
             "the failure's box to close",
             () => u.dialogsOf(thread).length === 0,
