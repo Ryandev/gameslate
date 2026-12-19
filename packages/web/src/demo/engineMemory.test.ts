@@ -27,6 +27,11 @@ describe('the engine memory the plugin reads', () => {
         expect(m.isValidRange(0n, 64)).toBe(true);
         expect(m.isValidRange(1n, 64)).toBe(false);
     });
+    it('DEMO-05: a read of exactly the cap succeeds and one byte more is refused, in a memory big enough for both', () => {
+        const big = new EngineMemory(() => new Uint8Array(MAX_ENGINE_READ + 16), info);
+        expect(big.read(0n, MAX_ENGINE_READ)?.length).toBe(MAX_ENGINE_READ);
+        expect(big.read(0n, MAX_ENGINE_READ + 1)).toBeNull();
+    });
     it("DEMO-05: a global's address is the build's own, and an unknown one is null", () => {
         const m = memory();
         expect(m.resolveSymbol('players')).toBe(16n);

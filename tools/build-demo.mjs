@@ -89,12 +89,38 @@ const NOTICES = {
 for (const [from, to] of Object.entries(NOTICES)) {
     fs.copyFileSync(path.join(ROOT, 'tools/demo-notices', from), path.join(LICENCES, to));
 }
-/* the engine, when one was built (tools/demo-engine/build.sh <checkout> <folder>): its folder is
- * `GAMESLATE_ENGINE_DIR`. Without it the page says the engine is not part of this build. */
+/* the engine, when one was built (tools/demo-engine/ci-build.sh): its folder is
+ * `GAMESLATE_ENGINE_DIR`. Without it the page says the engine is not part of this build.
+ * What runs in the page's origin is not taken on the engine job's word: the frame's own files
+ * (index.html with its policy, shell.js, shell.css) come from this checkout, and from the job
+ * only the two pinned files, engine.json (its symbols steer the plugin's reads, so its two
+ * hashes are checked against PINNED too) and the source offered beside them (served, not run). */
 const engineDir = process.env.GAMESLATE_ENGINE_DIR;
 if (engineDir) {
-    fs.cpSync(path.join(engineDir, 'engine'), path.join(OUT, 'engine'), { recursive: true });
-    console.log(`engine -> ${path.join(OUT, 'engine')}`);
+    const ENGINE_SRC = path.join(ROOT, 'tools/demo-engine');
+    const pinned = Object.fromEntries(
+        fs
+            .readFileSync(path.join(ENGINE_SRC, 'PINNED'), 'utf8')
+            .split('\n')
+            .map(line => line.split('='))
+            .filter(parts => parts.length === 2),
+    );
+    const fromJob = path.join(engineDir, 'engine');
+    const info = JSON.parse(fs.readFileSync(path.join(fromJob, 'engine.json'), 'utf8'));
+    if (info.wasmSha256 !== pinned.wasm_sha256 || info.jsSha256 !== pinned.js_sha256) {
+        throw new Error('engine.json does not name the pinned build (tools/demo-engine/PINNED)');
+    }
+    const to = path.join(OUT, 'engine');
+    fs.mkdirSync(to, { recursive: true });
+    for (const name of ['websockets-doom.wasm', 'websockets-doom.js', 'engine.json']) {
+        fs.copyFileSync(path.join(fromJob, name), path.join(to, name));
+    }
+    fs.cpSync(path.join(fromJob, 'source'), path.join(to, 'source'), { recursive: true });
+    fs.copyFileSync(path.join(ENGINE_SRC, 'shell.template'), path.join(to, 'index.html'));
+    for (const name of ['shell.js', 'shell.css']) {
+        fs.copyFileSync(path.join(ENGINE_SRC, name), path.join(to, name));
+    }
+    console.log(`engine -> ${to}`);
 }
 const r = spawnSync(
     process.execPath,

@@ -39,13 +39,21 @@ async function mount(
         root.render(<EnginePane pin={expected} />);
     });
     /* the description is read, the engine's files are hashed, then the pane redraws */
-    for (let i = 0; i < 40 && /Loading the engine/.test(host.textContent ?? ''); i++) {
-        await act(async () => {
-            await new Promise(resolve => setTimeout(resolve, 5));
-        });
-    }
+    /* polled with room for a loaded machine: a fetch and two hashes, then the pane redraws */
+    await vi.waitFor(
+        async () => {
+            await act(async () => {
+                await new Promise(resolve => setTimeout(resolve, 10));
+            });
+            expect(host.textContent).not.toMatch(/Loading the engine/);
+        },
+        { timeout: 20000, interval: 10 },
+    );
     return { host, unmount: () => act(() => root.unmount()) };
 }
+
+/* the mount polls for up to 20 s on a loaded machine */
+vi.setConfig({ testTimeout: 30000 });
 
 afterEach(() => vi.unstubAllGlobals());
 

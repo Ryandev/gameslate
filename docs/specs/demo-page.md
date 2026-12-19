@@ -163,7 +163,10 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
 - **DEMO-04** The page refuses an engine whose wasm sha256 or JS glue sha256 is not the pinned
   one (`engineBuild.ts`, which a test holds equal to `tools/demo-engine/PINNED`): the description
   must name both and the two files the page fetches must hash to them. A refused engine gets no
-  frame and the page says why. The engine job fails when its build is not the pin.
+  frame and the page says why. This is a consistency check of what the site serves, not a
+  boundary against whoever can change the site (they can change the app too); the engine job
+  fails when its build is not the pin, and the Pages build takes the frame's own files (its page
+  with the policy, `shell.js`, `shell.css`) from the checkout, never from the engine job.
 - **DEMO-05** What the plugin's live code is given of the engine is `EngineMemory`: reads are
   bounded (whole numbers, inside the memory, at most 1 MiB), are copies the plugin cannot write
   through, and a global's address is the build's own (`engine.json`'s `symbols`, from the link
