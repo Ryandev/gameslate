@@ -120,6 +120,9 @@ It refuses too when only HEAD moved (another agent committed during the check), 
 named files are as checked, but on the new HEAD they make a tree no check saw. Run it again. Why
 (2026-12-17): it used to blame "the named files" for that, which sent agents looking for edits.
 
+In the core, `yarn check-and-commit` (like `yarn check`, `ui:demo` and `release-plugins`) first
+waits for a quiet machine (`tools/wait-for-quiet.mjs`, `unattended-work.md`); `--no-wait` skips it.
+
 After a push, read the CI run's result (`gh run list --limit 1`, or `gh run watch`), in the core
 and in a plugin repo: CI runs with `CI` and `FORCE_COLOR` set, which the local check doesn't, so a
 test can pass here and fail there. Why: from 2026-12-12 08:20 to 12-13 15:35 the core's CI failed
