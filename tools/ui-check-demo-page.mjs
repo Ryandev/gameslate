@@ -27,6 +27,11 @@ const TYPES = {
     '.woff2': 'font/woff2',
 };
 
+/* the page is served below a folder, as GitHub Pages serves a project site: an address that
+ * climbs out of it (an absolute /fonts/..) finds nothing here, as it would not there */
+const SUBPATH = '/gameslate/';
+const engineBuilt = fs.existsSync(path.join(DIST, 'engine/engine.json'));
+
 const failures = [];
 const expect = (ok, message) => {
     if (!ok) failures.push(message);
@@ -34,9 +39,15 @@ const expect = (ok, message) => {
 
 function serve() {
     const server = http.createServer((req, res) => {
-        const rel = new URL(req.url ?? '/', 'http://x').pathname;
-        const file = path.join(DIST, rel === '/' ? 'index.html' : rel);
-        if (!file.startsWith(DIST) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+        const url = new URL(req.url ?? '/', 'http://x').pathname;
+        const rel = url.startsWith(SUBPATH) ? url.slice(SUBPATH.length - 1) : null;
+        const file = rel === null ? DIST : path.join(DIST, rel === '/' ? 'index.html' : rel);
+        if (
+            rel === null ||
+            !file.startsWith(DIST) ||
+            !fs.existsSync(file) ||
+            fs.statSync(file).isDirectory()
+        ) {
             res.writeHead(404).end();
             return;
         }
@@ -54,7 +65,11 @@ async function openAt(browser, base, viewport, seen) {
     page.on('pageerror', e => seen.errors.push(e.message));
     page.on('console', m => {
         /* a refused request or blocked script is a console error naming the policy */
-        if (m.type() === 'error') seen.errors.push(m.text());
+        if (m.type() !== 'error') return;
+        /* the one 404 a build with no engine is allowed: the engine's own description */
+        const url = m.location().url;
+        const noEngineJson = !engineBuilt && url.endsWith('/engine/engine.json');
+        if (!(noEngineJson && /404/.test(m.text()))) seen.errors.push(`${m.text()} ${url}`);
     });
     await page.goto(base);
     await page
@@ -75,7 +90,25 @@ async function boxes(page) {
 }
 
 const server = await serve();
-const base = `http://127.0.0.1:${server.address().port}/`;
+const base = `http://127.0.0.1:${server.address().port}${SUBPATH}`;
+
+/* the built page is the demo's, and the real app's is not (nothing of the demo ships into it) */
+const html = fs.readFileSync(path.join(DIST, 'index.html'), 'utf8');
+expect(
+    /assets\/[^"']*\.js/.test(html) && /demo-shell/.test(html),
+    'dist-demo/index.html is not the demo page',
+);
+expect(
+    /<head>\s*<meta http-equiv="Content-Security-Policy"/.test(html),
+    'DEMO-08: the demo page has no policy as the first element of its head',
+);
+const realIndex = path.join(ROOT, 'packages/web/dist/index.html');
+if (fs.existsSync(realIndex)) {
+    expect(
+        !/demo-shell|Content-Security-Policy/.test(fs.readFileSync(realIndex, 'utf8')),
+        "the real app's index.html carries the demo's page or policy",
+    );
+}
 const browser = await chromium.launch();
 try {
     const seen = { requests: [], errors: [] };
@@ -117,10 +150,7 @@ try {
     expect(foreign.length === 0, `DEMO-08: requests left the page's origin: ${foreign.join(', ')}`);
     const policy = seen.errors.filter(e => /Content Security Policy/i.test(e));
     expect(policy.length === 0, `DEMO-08: the page's own policy refused something: ${policy[0]}`);
-    expect(
-        seen.errors.filter(e => !/404/.test(e)).length === 0,
-        `the page logged errors: ${seen.errors.join(' | ')}`,
-    );
+    expect(seen.errors.length === 0, `the page logged errors: ${seen.errors.join(' | ')}`);
 } finally {
     await browser.close();
     server.close();

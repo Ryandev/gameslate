@@ -70,7 +70,19 @@ Each is the maintainer's to overturn; the reasons are here so it is cheap to.
 
 The Pages workflow (DEMO-11) does not deploy before the notices (DEMO-10) are in the build: until
 then `dist-demo` holds only the recording's route bodies, not the licence files, and nothing is
-published.
+published. The page check (`tools/ui-check-demo-page.mjs`) runs on every pull request in `ci.yml`
+(without the engine) as well as before a deploy, served below a folder as Pages serves it.
+
+Pages is not turned on before DEMO-06 (the chat's key field hidden): a key pasted into the chat
+settings would be stored on the shared github.io origin.
+
+## Doom facts in the demo's code
+
+`packages/web/src/demo` names Freedoom, Chocolate Doom, E1M1, the 35 tics/s of full speed and
+Chocolate Doom's default keys (`touchControls.ts`). The page is a Doom demo by decision (2026-12-13),
+so a demo-only entry may know the one game it shows; nothing outside `src/demo/` does, and the
+real app's code stays game-agnostic. Recorded as a design call; moving them into `engine.json`
+would only move the names.
 
 ## Fields that leave the browser
 

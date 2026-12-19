@@ -3,6 +3,28 @@ import { loadEngineInfo, type EngineState } from './engineInfo.js';
 import { FULL_SPEED_TICS, ticsFromEngine } from './engineMessages.js';
 import { keyEvent, TOUCH_KEYS, type TouchKey } from './touchControls.js';
 
+function TouchPad(props: { press: (k: TouchKey, type: 'keydown' | 'keyup') => void }) {
+    const { press } = props;
+    return (
+        <div className="demo-touch" role="group" aria-label="Touch controls">
+            {TOUCH_KEYS.map(k => (
+                <button
+                    key={k.id}
+                    type="button"
+                    className="demo-touch-key"
+                    data-key={k.id}
+                    onPointerDown={() => press(k, 'keydown')}
+                    onPointerUp={() => press(k, 'keyup')}
+                    onPointerCancel={() => press(k, 'keyup')}
+                    onPointerLeave={e => e.buttons > 0 && press(k, 'keyup')}
+                >
+                    {k.label}
+                </button>
+            ))}
+        </div>
+    );
+}
+
 /** The engine beside the app: Freedoom in Chocolate Doom, its tic rate, touch controls, notices. */
 export function EnginePane() {
     const frame = useRef<HTMLIFrameElement>(null);
@@ -61,22 +83,7 @@ export function EnginePane() {
                     ? 'Engine speed: no reading yet'
                     : `Engine speed: ${tics} of ${FULL_SPEED_TICS} tics/s`}
             </p>
-            <div className="demo-touch" role="group" aria-label="Touch controls">
-                {TOUCH_KEYS.map(k => (
-                    <button
-                        key={k.id}
-                        type="button"
-                        className="demo-touch-key"
-                        data-key={k.id}
-                        onPointerDown={() => press(k, 'keydown')}
-                        onPointerUp={() => press(k, 'keyup')}
-                        onPointerCancel={() => press(k, 'keyup')}
-                        onPointerLeave={e => e.buttons > 0 && press(k, 'keyup')}
-                    >
-                        {k.label}
-                    </button>
-                ))}
-            </div>
+            {engine.state === 'ready' && <TouchPad press={press} />}
             <p className="demo-notices">
                 Freedoom is free software under the BSD licence:{' '}
                 <a href="licences/COPYING-freedoom.txt">notice</a>. The engine, Chocolate Doom for

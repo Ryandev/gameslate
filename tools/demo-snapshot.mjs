@@ -109,6 +109,8 @@ export function writeSnapshot(data, out, who) {
 }
 
 const TEXT_TYPE = /^(text\/|application\/(json|xml)|image\/svg\+xml)/;
+/* the daemon serves some text files as octet-stream; the file's own name says what they are */
+const TEXT_FILE = /\.(txt|md|json|svg)$/i;
 
 async function record(base, p) {
     const r = await fetch(base + p);
@@ -116,7 +118,8 @@ async function record(base, p) {
     const etag = r.headers.get('etag');
     const contentType = r.headers.get('content-type') ?? 'application/octet-stream';
     /* a body goes through text: a binary one would be mangled, so it is refused, not recorded */
-    if (!TEXT_TYPE.test(contentType)) throw new Error(`${p}: ${contentType} is not a text body`);
+    if (!TEXT_TYPE.test(contentType) && !TEXT_FILE.test(p))
+        throw new Error(`${p}: ${contentType} is not a text body`);
     const body = await r.text();
     return {
         status: r.status,
