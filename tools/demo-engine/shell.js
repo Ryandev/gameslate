@@ -9,7 +9,7 @@
  * sends the next click to this frame, not to the page, so the page could not take the keyboard
  * back with a click outside (DEMO-31). The game is played with the keyboard and the buttons, not
  * a mouse, so the request is answered with nothing. */
-window.Element.prototype.requestPointerLock = function () {};
+// MUT
 var statusLine = document.getElementById('status');
 var say = function (text) {
     statusLine.textContent = text;
