@@ -108,7 +108,9 @@ export class PlayerStore {
                 if (fs.readFileSync(kept).equals(bytes)) return;
             }
         }
-        throw new Error(`${file} could not be read and ${MAX_UNREADABLE_COPIES} copies are kept already`);
+        throw new Error(
+            `${file} could not be read and ${MAX_UNREADABLE_COPIES} copies are kept already`,
+        );
     }
 
     /** Throws when the file can't be written: the guide was not kept, and the route says so. */
