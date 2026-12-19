@@ -90,11 +90,16 @@ describe('starting the demo page', () => {
             await new Promise(resolve => setTimeout(resolve, 0));
         });
         expect(document.getElementById('app')?.textContent).toContain('Building the map');
+        /* DEMO-29: busy and out of reach while it builds */
+        expect(document.querySelector('#app [inert][aria-busy=true]')).not.toBeNull();
         await act(async () => {
             finish({});
             await started;
         });
         expect(document.getElementById('app')?.textContent).not.toContain('Building the map');
+        /* DEMO-29: done, the outline, the bar and the warning are gone */
+        expect(document.querySelector('#app [inert]')).toBeNull();
+        expect(document.querySelector('#app [role=progressbar]')).toBeNull();
     });
 
     it('DEMO-03: a recording that cannot be read is thrown, for the page to say so', async () => {

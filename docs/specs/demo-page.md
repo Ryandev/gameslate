@@ -219,6 +219,8 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   the demo's game (everything shown, the level a demo should show) before the app starts, unless the
   visitor has already chosen. Found on the first run of the page check on a Linux runner (Pages run
   50513220405): the question hides the whole page body until answered, so the map never drew.
+- **DEMO-28** A short, plain note above the game says it contains cartoon violence (Freedoom, rated by its makers like the original Doom). Nothing to click through: the game is there at once.
+- **DEMO-29** While the map builds, the app's place holds a dimmed outline of the app that is `inert` and `aria-busy`, the plain warning ("Building the map in your browser: this can take up to a minute, longer on a phone") and a progress bar. The Worker reports no stages, so the bar is an estimate: it eases towards 95%, never reaches 100% before the build is done, and past the usual minute the page says "This may take longer". When the build is done the outline, the warning and the bar are gone and the app is usable; on failure the bar is replaced by the reason and the outline stays inert. Gap: stage messages from the Worker (reading the WAD, building geometry) are not built.
 - **DEMO-14** Touch buttons (move, turn, fire, use, run, menu) press Chocolate Doom's default keys in the engine's frame, and let go on release. Unit-tested; not tried on a real iPad.
 
 ## The app's fetches, for the static build
