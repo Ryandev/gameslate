@@ -70,9 +70,19 @@ describe("a new plugin's own check", () => {
         expect(out).toContain('verify-specs.test.ts');
     }, 300_000);
 
+    /* core and plugin checks share the machine: each waits for the others and holds the marker */
+    it('waits for a quiet machine before its full check, as the core does', () => {
+        const s = scripts(scaffold());
+        /* `run`: under Yarn 1, in a CI without the packageManager pin, it still runs the script */
+        expect(s.check).toBe('node tools/wait-for-quiet.mjs -- yarn run check:run');
+        expect(s['check-and-commit']).toBe(
+            'node tools/wait-for-quiet.mjs -- node tools/check-and-commit.mjs',
+        );
+    });
+
     it('runs support in its check, and support is in the release too', () => {
         const dir = scaffold();
-        expect(scripts(dir).check).toMatch(/&& yarn support$/);
+        expect(scripts(dir)['check:run']).toMatch(/&& yarn support$/);
         expect(scripts(dir).support).toBe('gameslate-plugin support plugin --built dist/demo');
         const release = fs.readFileSync(path.join(dir, '.github/workflows/release.yml'), 'utf8');
         expect(release).toContain('- run: yarn run check');

@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 /*
  * Waits until the machine is quiet enough for a full check, then runs it: the 1-minute load
- * average below a ceiling (16, unattended-work.md), and no other full check running anywhere on
- * the machine. A running check is known by the marker file it holds, live only while its own
- * process is; nothing here scans `ps`, so it can never match itself. Why: on 2026-12-18 an
- * agent's own wait loop stalled for 80 minutes on a `pgrep -f` that matched its own command line.
+ * average below a ceiling (16, `unattended-work.md` (in the core repo)), and no other full check
+ * running anywhere on the machine. A running check is known by the marker file it holds, live
+ * only while its own process is; nothing here scans `ps`, so it can never match itself. Why: on
+ * 2026-12-18 an agent's own wait loop stalled for 80 minutes on a `pgrep -f` that matched its
+ * own command line.
  *
  *   node tools/wait-for-quiet.mjs [--max-load <n>] [--timeout-min <n>] [-- <command> <arg>...]
  *
@@ -17,6 +18,10 @@
  * every worktree and plugin repo loads the same memory. Not `os.tmpdir()` on Linux, which
  * follows TMPDIR, and agents' shells set it differently; not XDG_RUNTIME_DIR, which on this WSL
  * names a folder that doesn't exist (2026-12-19).
+ *
+ * The same file is the core's `tools/wait-for-quiet.mjs` and the plugin template's, so a plugin
+ * repo's check and the core's hold the same markers and wait for each other; the template test
+ * fails when they differ.
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';

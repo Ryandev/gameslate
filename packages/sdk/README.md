@@ -97,6 +97,11 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` to `0.15.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.15.1**: a new plugin's `yarn run check` and `check-and-commit` first wait for a quiet
+  machine (`tools/wait-for-quiet.mjs`, the core's own copy): no other GameSlate full check running,
+  the core's or a plugin's, and the load average below 16. An existing plugin copies the tool and
+  wraps its two scripts by hand. The core's messages gain the https certificate check
+  (`AuthorityCheckSchema`, `authorityText`), `foldersError` and the disc status `cant-tell`.
 - **0.15.0**: an input location may list the files its asset code reads, `files`: patterns
   relative to the folder the player picks (`*.z64`, `shipofharkinian.json`, `mods/*.o2r`), one
   folder level, `*` the only wildcard (`filePatternProblem`, `declaredFiles`, `declaresFile`;

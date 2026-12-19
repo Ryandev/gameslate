@@ -226,6 +226,10 @@ describe('the plugin template', { timeout: 30_000 }, () => {
         ['tools/check-and-commit.mjs', 'tools/check-and-commit.mjs'],
         ['tools/check-and-commit.d.mts', 'tools/check-and-commit.d.mts'],
         ['plugin/check-and-commit.test.ts', 'tests/check-and-commit.test.ts'],
+        /* full checks wait for a quiet machine, holding the same markers as the core's */
+        ['tools/wait-for-quiet.mjs', 'tools/wait-for-quiet.mjs'],
+        ['tools/wait-for-quiet.d.mts', 'tools/wait-for-quiet.d.mts'],
+        ['plugin/wait-for-quiet.test.ts', 'tests/wait-for-quiet.test.ts'],
         /* acceptance criteria tied to their tests, in plugin repos as in the core */
         ['tools/spec-trace.mjs', 'tools/spec-trace.mjs'],
         /* the dependency audit, in plugin repos as in the core */
@@ -249,7 +253,9 @@ describe('the plugin template', { timeout: 30_000 }, () => {
             fs.readFileSync(path.join(ROOT, core), 'utf8'),
         );
         const pkg = fs.readFileSync(path.join(dir, 'package.json'), 'utf8');
-        expect(pkg).toContain('"check-and-commit": "node tools/check-and-commit.mjs"');
+        expect(pkg).toContain(
+            '"check-and-commit": "node tools/wait-for-quiet.mjs -- node tools/check-and-commit.mjs"',
+        );
         /* under Yarn 1 `yarn check` runs no tests; the pin keeps CI and agents on Yarn 4 */
         expect(pkg).toMatch(/"packageManager": "yarn@4\./);
     });
@@ -357,7 +363,7 @@ describe('the plugin template', { timeout: 30_000 }, () => {
         const pkg = z
             .object({ scripts: z.record(z.string(), z.string()) })
             .parse(JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')));
-        expect(pkg.scripts.check).toContain('yarn lint:caps');
+        expect(pkg.scripts['check:run']).toContain('yarn lint:caps');
         /* Plug'n'Play repos (gameslate-n64 among them) have no node_modules/.bin: ESLint runs
          * through its API, which resolves under PnP as under node_modules. */
         expect(fs.readFileSync(path.join(dir, 'tools/lint-caps.mjs'), 'utf8')).not.toContain(

@@ -106,8 +106,9 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   (`tools/wait-for-quiet.mjs`): until the 1-minute load average is below 16 and no other of them
   is running anywhere on the machine, any worktree, saying why every few minutes, and giving up
   after two hours. Each holds a marker (`/tmp/gameslate-full-checks-<uid>/<pid>.json`) while it
-  runs. `--no-wait` skips the wait, still holding the marker. Anything else heavy (a plugin
-  repo's check, `yarn verify`'s build) waits through it: `yarn wait-for-quiet -- <command>`, or
+  runs. `--no-wait` skips the wait, still holding the marker. A plugin repo's `yarn run check`
+  and `check-and-commit` wait and hold the same way (its copy of the tool, from the sdk template).
+  Anything else heavy (`yarn verify`'s build) waits through it: `yarn wait-for-quiet -- <command>`, or
   plain `yarn wait-for-quiet` to only wait. Never write your own wait loop, and never wait on
   `pgrep -f`: it matches the shell whose command line holds the pattern, so the loop waits on
   itself. Why: on 2026-12-18 an agent's `pgrep -f` wait stalled for 80 minutes on its own

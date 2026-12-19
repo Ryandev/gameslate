@@ -474,7 +474,7 @@ describe('the command line', () => {
         expect(status).toBe(5);
         const seen = shown(out);
         expect(seen.markers).toHaveLength(1);
-        expect(seen.holder).toBe(seen.markers[0].replace('.json', ''));
+        expect(seen.holder).toBe(seen.markers[0]?.replace('.json', ''));
         expect(out).not.toContain('waiting');
         /* released at the end */
         expect(fs.readdirSync(dir)).toEqual([]);

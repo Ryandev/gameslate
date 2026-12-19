@@ -120,8 +120,13 @@ It refuses too when only HEAD moved (another agent committed during the check), 
 named files are as checked, but on the new HEAD they make a tree no check saw. Run it again. Why
 (2026-12-17): it used to blame "the named files" for that, which sent agents looking for edits.
 
-In the core, `yarn check-and-commit` (like `yarn check`, `ui:demo` and `release-plugins`) first
-waits for a quiet machine (`tools/wait-for-quiet.mjs`, `unattended-work.md`); `--no-wait` skips it.
+`yarn run check` and `check-and-commit` first wait for a quiet machine (`tools/wait-for-quiet.mjs`,
+the same file in the core and every plugin repo): until the 1-minute load average is below 16 and
+no other full check, the core's or a plugin's, runs anywhere on the machine, saying why while it
+waits. `--no-wait` skips the wait and still holds the marker the others wait on. In the core,
+`ui:demo`, `release-plugins` and `verify` wait too. Never write your own wait loop. Why: on
+2026-12-17 about twelve agents' checks ran at once, memory ran out and every check failed on
+sandbox time budgets; on 2026-12-18 an agent's `pgrep -f` wait loop matched its own command line.
 
 After a push, read the CI run's result (`gh run list --limit 1`, or `gh run watch`), in the core
 and in a plugin repo: CI runs with `CI` and `FORCE_COLOR` set, which the local check doesn't, so a
