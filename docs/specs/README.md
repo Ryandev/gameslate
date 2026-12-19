@@ -52,5 +52,5 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [uninstall.md](uninstall.md) | `UNINSTALL-`: uninstalling GameSlate from its own page in Settings |
 | [updates.md](updates.md) | `UPDATES-`: signed tester builds, and the updater that checks them |
 | [theme.md](theme.md) | `THEME-`: game skins, colours and contrast |
-| [demo-page.md](demo-page.md) | `DEMO-`: the live demo page on GitHub Pages (#24; seam built, page not) |
+| [demo-page.md](demo-page.md) | `DEMO-`: the live demo page on GitHub Pages (#24; seam and static build built, page not) |
 | [reports.md](reports.md) | `REPORTS-`: the problems the PC records, and the report the tester sends |

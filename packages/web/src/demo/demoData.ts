@@ -1,0 +1,30 @@
+import { ServerWsMessageSchema } from '@gameslate/sdk';
+import { z } from 'zod';
+
+/*
+ * What the demo build answers instead of the PC (docs/specs/demo-page.md): the daemon's own
+ * answers to the requests the app makes, recorded once at build time (tools/demo-snapshot.mjs)
+ * from the real daemon with the real plugin, and the first messages of its live line.
+ */
+
+export const DemoRouteSchema = z.object({
+    status: z.number().int().min(200).max(599),
+    contentType: z.string(),
+    /** the response's `ETag`, when the daemon sent one (the app compares it) */
+    etag: z.string().optional(),
+    body: z.string(),
+});
+export type DemoRoute = z.infer<typeof DemoRouteSchema>;
+
+export const DemoDataSchema = z.object({
+    /** by path, no query */
+    routes: z.record(z.string(), DemoRouteSchema),
+    /** what the live line says on opening, in order (each checked against the app's own schema) */
+    messages: z.array(ServerWsMessageSchema),
+});
+export type DemoData = z.infer<typeof DemoDataSchema>;
+
+/** Parses the snapshot; one bad route or message fails the whole page (fail loud). */
+export function parseDemoData(raw: unknown): DemoData {
+    return DemoDataSchema.parse(raw);
+}

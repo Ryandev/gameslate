@@ -82,7 +82,7 @@ describe('the app icons drawn from icon.svg', () => {
         expect(html).toContain('<link rel="icon" type="image/svg+xml" href="/icon.svg" />');
         const manifest = read('packages/web/public/manifest.webmanifest').toString('utf8');
         expect(JSON.parse(manifest).icons).toEqual([
-            expect.objectContaining({ src: '/icon.svg', type: 'image/svg+xml' }),
+            expect.objectContaining({ src: 'icon.svg', type: 'image/svg+xml' }),
         ]);
     });
 

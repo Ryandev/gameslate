@@ -5,10 +5,11 @@ import { CORE_VERSION, SOURCE_URL } from '../version.js';
 import { hasCredits, PluginCreditList } from './PluginCredits.js';
 import { ProblemsBlock, useProblems } from './ProblemReport.js';
 
-/* the fonts' licence, shipped with them (packages/web/public/fonts/) */
-const FONTS_LICENCE_URL = '/fonts/OFL.txt';
+/* the fonts' licence, shipped with them (packages/web/public/fonts/); below the page's base, which
+ * is `/` on the PC and a subfolder on GitHub Pages (the demo) */
+const FONTS_LICENCE_URL = `${import.meta.env.BASE_URL}fonts/OFL.txt`;
 /* the licences of the npm packages bundled into the app, written by the build (vite.config.ts) */
-const APP_LICENCES_URL = '/THIRD_PARTY_LICENSES.txt';
+const APP_LICENCES_URL = `${import.meta.env.BASE_URL}THIRD_PARTY_LICENSES.txt`;
 
 export function AboutSection(props: {
     plugins: readonly PluginView[] | undefined;

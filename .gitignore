@@ -44,3 +44,4 @@ docs/local/
 release/
 # guides and saves read for fact-checking, and drafts built from them: local only (data-licensing.md)
 private/
+dist-demo/
