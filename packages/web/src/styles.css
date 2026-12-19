@@ -5443,6 +5443,12 @@ select {
 .fm-panel-tabs::-webkit-scrollbar {
     display: none;
 }
+/* the + sits beside the cog, outside the scrolling row: it is on screen however many guides there are */
+.fm-topbar-end {
+    min-width: 94px;
+    gap: 6px;
+    flex-shrink: 0;
+}
 /* the logo keeps a little room, so many guides squeeze the tab row and never the logo away */
 .fm-topbar-logo {
     flex: 1 1 0;

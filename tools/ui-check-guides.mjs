@@ -57,11 +57,12 @@ function checkTabs(bar, game, expect) {
             `a guide control is ${Math.round(t.width)}x${Math.round(t.height)} px`,
         );
     if (bar.add && bar.cog) {
-        const clear = bar.add.right <= bar.cog.left + 1 || bar.add.left >= bar.cog.right - 1;
+        /* measured as the page loads, before anything scrolls: beside the cog, left of it, on screen */
+        const clear = bar.add.right <= bar.cog.left + 1 && bar.add.left >= 0;
         expect(
             game,
-            clear,
-            `the + (${Math.round(bar.add.left)}-${Math.round(bar.add.right)}) sits under the cog (${Math.round(bar.cog.left)}-${Math.round(bar.cog.right)})`,
+            clear && bar.add.right <= bar.viewport,
+            `the + (${Math.round(bar.add.left)}-${Math.round(bar.add.right)}) is not clear of the cog (${Math.round(bar.cog.left)}-${Math.round(bar.cog.right)}) on a ${bar.viewport}px screen`,
         );
     }
     expect(game, bar.logoWidth >= TOUCH_PX - 1, `the logo has ${bar.logoWidth}px at 360px`);
@@ -77,8 +78,6 @@ export async function checkGuides(page, game, expect) {
             };
             const tabs = [...document.querySelectorAll('[data-panel-tab^="guide:"]')];
             const add = document.querySelector('[data-add-guide]');
-            /* the row scrolls sideways: the + is reached by scrolling it into view */
-            add?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
             const cog = document.querySelector('[data-panel-tab="settings"]');
             const logo = document.querySelector('.fm-topbar-logo');
             return {

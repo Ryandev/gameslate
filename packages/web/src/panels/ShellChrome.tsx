@@ -139,6 +139,8 @@ export function TopBar(props: TopBarProps) {
                 {props.guides.map(g => (
                     <GuideTab key={g.id} guide={g} current={current} onSelect={props.onSelect} />
                 ))}
+            </nav>
+            <div className="fm-topbar-end">
                 <button
                     type="button"
                     className="fm-guide-add"
@@ -148,8 +150,6 @@ export function TopBar(props: TopBarProps) {
                 >
                     +
                 </button>
-            </nav>
-            <div className="fm-topbar-end">
                 <button
                     type="button"
                     className={`tool-btn icon-only fm-topbar-cog ${current === 'settings' ? 'active' : ''}`}

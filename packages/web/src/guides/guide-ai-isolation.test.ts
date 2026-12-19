@@ -33,8 +33,11 @@ function reachableFrom(file: string): Set<string> {
     for (let f = todo.pop(); f !== undefined; f = todo.pop()) {
         const text = fs.readFileSync(f, 'utf8');
         for (const m of text.matchAll(/(?:from|import)\s*\(?\s*['"](\.[^'"]*)['"]/g)) {
-            const next = m[1] === undefined ? null : resolveImport(f, m[1]);
-            if (next !== null && !seen.has(next)) {
+            const spec = m[1];
+            if (spec === undefined || /\.(css|json|svg|png|webp|woff2?)$/.test(spec)) continue;
+            const next = resolveImport(f, spec);
+            if (next === null) throw new Error(`${f} imports ${spec}, which is no source file`);
+            if (!seen.has(next)) {
                 seen.add(next);
                 todo.push(next);
             }
@@ -77,9 +80,19 @@ describe('guides stay out of the AI', () => {
         expect(seen.sort()).toEqual([path.join('guides', 'g.ts'), 'mid.ts']);
     });
 
-    it('GUIDES-15: only the shell imports the guides’ code, not the chat panel', () => {
-        const chat = files.filter(f => /panels\/(ChatPanel|AiHelp|AiSection)\.tsx$/.test(f));
-        expect(chat.length).toBe(3);
-        for (const f of chat) expect(fs.readFileSync(f, 'utf8')).not.toMatch(/guides\//);
+    it('GUIDES-15: the shell reaches the guides’ code, so the walk can tell (positive control)', () => {
+        const seen = [...reachableFrom(path.join(SRC, 'App.tsx'))];
+        expect(seen.some(r => r.startsWith(`${GUIDES}${path.sep}`))).toBe(true);
+    });
+
+    it('GUIDES-15: the chat panel and the AI settings reach no guide code, through any chain', () => {
+        const chat = files.filter(f =>
+            /panels\/(ChatPanel|AiHelp|AiSection|AiUsage)\.tsx$/.test(f),
+        );
+        expect(chat.length).toBe(4);
+        for (const f of chat)
+            expect([...reachableFrom(f)].filter(r => r.startsWith(`${GUIDES}${path.sep}`))).toEqual(
+                [],
+            );
     });
 });
