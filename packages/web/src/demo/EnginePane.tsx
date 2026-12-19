@@ -8,6 +8,7 @@ import {
 } from './engineMessages.js';
 import { engineBridge } from './engineBridge.js';
 import { LiveStatusLine } from './LiveStatusLine.js';
+import { PlayPanel, useReleaseOnOutsidePress } from './PlayPanel.js';
 import { useEngineState } from './useEngineState.js';
 import type { EngineState } from './engineInfo.js';
 import { keyEvent, TOUCH_KEYS, type TouchKey } from './touchControls.js';
@@ -24,27 +25,6 @@ function EngineNote(props: { engine: EngineState }) {
             {engine.state === 'refused' &&
                 `The engine was not started: ${engine.message}. The page reads one build of it only.`}
         </p>
-    );
-}
-
-function PlayPanel(props: { focused: boolean; started: boolean; onStart: () => void }) {
-    return (
-        <div className="demo-play">
-            <button
-                type="button"
-                className="demo-start"
-                data-testid="start-playing"
-                onClick={props.onStart}
-                disabled={props.started}
-            >
-                {props.started ? 'Playing' : 'Start playing'}
-            </button>
-            <p className="demo-keys" data-testid="keyboard-hint" data-focused={props.focused}>
-                {props.focused
-                    ? 'The keyboard is on the game: W A S D or the arrows move, E or Space use, Ctrl fire, Shift run, 1-7 weapons, Esc menu. Click outside the game to give the keyboard back.'
-                    : 'Not playing yet: the game shows its title and demos. Press Start playing, or click the game to use the keyboard.'}
-            </p>
-        </div>
     );
 }
 
@@ -77,7 +57,6 @@ export function EnginePane(props: { pin?: EnginePin }) {
     const engine = useEngineState(pin);
     const [tics, setTics] = useState<number | null>(null);
     const [focused, setFocused] = useState(false);
-    const [started, setStarted] = useState(false);
 
     useEffect(() => {
         const onMessage = (ev: MessageEvent): void => {
@@ -94,8 +73,12 @@ export function EnginePane(props: { pin?: EnginePin }) {
     /* the engine starts on its title screen and plays its demo reels; a new game only on this */
     const start = (): void => {
         frame.current?.contentWindow?.postMessage(START_MESSAGE, window.location.origin);
-        setStarted(true);
+        /* the keys go to the game now, without another click */
+        frame.current?.focus();
+        frame.current?.contentWindow?.focus();
     };
+
+    useReleaseOnOutsidePress(frame);
 
     const press = (k: TouchKey, type: 'keydown' | 'keyup'): void => {
         frame.current?.contentDocument?.dispatchEvent(keyEvent(k, type));
@@ -124,7 +107,7 @@ export function EnginePane(props: { pin?: EnginePin }) {
                 <EngineNote engine={engine} />
             )}
             {engine.state === 'ready' && (
-                <PlayPanel focused={focused} started={started} onStart={start} />
+                <PlayPanel focused={focused} ready={tics !== null} onStart={start} />
             )}
             <p className="demo-readout" aria-live="off" data-testid="tics">
                 {tics === null

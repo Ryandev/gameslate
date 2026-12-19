@@ -90,7 +90,8 @@ var KEYS = {
 var REMAP = { KeyW: 'ArrowUp', KeyS: 'ArrowDown', KeyA: 'Comma', KeyD: 'Period', KeyE: 'Space' };
 var GAME_KEYS =
     /^(Arrow(Up|Down|Left|Right)|Space|Enter|Escape|Control(Left|Right)|Shift(Left|Right)|Digit[1-7])$/;
-var held = {};
+var held = {}; /* source key code -> the engine key it stands for */
+var holds = {}; /* engine key -> how many keys the visitor holds on it */
 
 function send(type, code) {
     var k = KEYS[code];
@@ -118,11 +119,22 @@ function onKey(type) {
             if (type === 'keydown') {
                 if (held[e.code]) return;
                 held[e.code] = to;
-                send('keydown', to);
+                holds[to] = (holds[to] || 0) + 1;
+                if (holds[to] === 1) send('keydown', to);
             } else if (held[e.code]) {
-                send('keyup', held[e.code]);
-                delete held[e.code];
+                release(e.code);
             }
+            return;
+        }
+        /* a real arrow held with W: W's release must not let go of it */
+        if (KEYS[e.code])
+            holds[e.code] = Math.max(
+                0,
+                (holds[e.code] || 0) + (type === 'keydown' ? (e.repeat ? 0 : 1) : -1),
+            );
+        /* Tab leaves the game (a keyboard user is never trapped): the engine does not get it */
+        if (e.code === 'Tab') {
+            e.stopImmediatePropagation();
             return;
         }
         /* the keys the engine reads itself: keep them from scrolling or moving the page */
@@ -139,11 +151,15 @@ function focusMessage(focused) {
         window.location.origin,
     );
 }
+function release(code) {
+    var to = held[code];
+    delete held[code];
+    holds[to] = Math.max(0, (holds[to] || 0) - 1);
+    if (holds[to] === 0) send('keyup', to);
+}
 function releaseHeld() {
-    Object.keys(held).forEach(function (code) {
-        send('keyup', held[code]);
-        delete held[code];
-    });
+    Object.keys(held).forEach(release);
+    holds = {};
 }
 window.addEventListener('focus', function () {
     focusMessage(true);

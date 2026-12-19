@@ -168,6 +168,20 @@ async function attractThenStart(page) {
         undefined,
         { timeout: MAP_MS },
     );
+    /* and still there some seconds of readings later: a game that starts late by itself is caught */
+    const readings = Number(await liveAttr(page, 'data-readings'));
+    await page
+        .waitForFunction(
+            n =>
+                Number(
+                    document
+                        .querySelector('[data-testid=live-status]')
+                        ?.getAttribute('data-readings'),
+                ) >= n,
+            readings + 12,
+            { timeout: 30000 },
+        )
+        .catch(() => {});
     expect(
         (await liveAttr(page, 'data-location')) === 'title',
         `DEMO-30: before Start playing the game is not at its title screen (${await liveAttr(page, 'data-location')})`,
@@ -218,9 +232,21 @@ async function keyboardMovesPlayer(page) {
     await page.keyboard.up('w');
     await page.waitForTimeout(600);
     const after = await liveAttr(page, 'data-position');
+    const distance = (a, b) => {
+        const [ax, ay] = (a ?? 'NaN,NaN').split(',').map(Number);
+        const [bx, by] = (b ?? 'NaN,NaN').split(',').map(Number);
+        return Math.hypot(bx - ax, by - ay);
+    };
+    /* a second and a half of W is a walk of several hundred units: far more than a nudge */
     expect(
-        before !== null && after !== null && before !== after,
-        `DEMO-31: W did not move the player (${before} -> ${after})`,
+        distance(before, after) > 100,
+        `DEMO-31: W did not walk the player (${before} -> ${after})`,
+    );
+    /* and the key let go: the player stands still after the release */
+    await page.waitForTimeout(800);
+    expect(
+        distance(after, await liveAttr(page, 'data-position')) < 5,
+        `DEMO-31: the player kept walking after W was let go (${after} -> ${await liveAttr(page, 'data-position')})`,
     );
     /* the focus moves to a link on the page (a click on bare page may not move it in every browser) */
     await page.getByRole('link', { name: 'Install GameSlate' }).focus();

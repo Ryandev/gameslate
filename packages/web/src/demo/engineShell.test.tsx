@@ -48,6 +48,8 @@ beforeEach(() => {
     vi.useFakeTimers();
 });
 afterEach(() => {
+    /* nothing held or focused carries over to the next row */
+    window.dispatchEvent(new Event('blur'));
     vi.useRealTimers();
 });
 
@@ -59,7 +61,7 @@ describe("the engine frame's script", () => {
         expect(calls[0]).not.toContain('-skill');
     });
 
-    it('DEMO-30: only its own page can ask it to start, and then it walks the menu with Enter', () => {
+    it('DEMO-30: only its own page can ask it to start, and then it walks the menu: Enter pressed and let go four times, 350 ms apart', () => {
         const ask = (source: unknown, origin: string) =>
             window.dispatchEvent(
                 new MessageEvent('message', {
@@ -73,13 +75,22 @@ describe("the engine frame's script", () => {
         vi.advanceTimersByTime(3000);
         expect(sent).toEqual([]);
         ask(window.parent, window.location.origin);
+        const log = () => sent.map(s => (s.type[3] === 'd' ? 'down' : 'up')).join(' ');
+        vi.advanceTimersByTime(349);
+        expect(log()).toBe('');
+        vi.advanceTimersByTime(1);
+        expect(log()).toBe('down');
+        vi.advanceTimersByTime(59);
+        expect(log()).toBe('down');
+        vi.advanceTimersByTime(1);
+        expect(log()).toBe('down up');
+        vi.advanceTimersByTime(1400 - 410);
+        expect(log()).toBe('down up down up down up down');
+        vi.advanceTimersByTime(60);
+        expect(log()).toBe('down up down up down up down up');
         vi.advanceTimersByTime(3000);
-        expect(sent.filter(s => s.type === 'keydown').map(s => s.code)).toEqual([
-            'Enter',
-            'Enter',
-            'Enter',
-            'Enter',
-        ]);
+        expect(log()).toBe('down up down up down up down up');
+        expect(new Set(sent.map(s => s.code))).toEqual(new Set(['Enter']));
     });
 
     it.each([
@@ -124,5 +135,53 @@ describe("the engine frame's script", () => {
         expect(posted.at(-1)).toEqual({ type: 'gameslate-demo:focus', focused: false });
         window.dispatchEvent(new Event('focus'));
         expect(posted.at(-1)).toEqual({ type: 'gameslate-demo:focus', focused: true });
+    });
+
+    it('DEMO-31: the raw W, S, A, D and E never reach the engine (only what they stand for does)', () => {
+        const raw: string[] = [];
+        const spy = (e: KeyboardEvent) => {
+            if (Reflect.get(e, 'gameslateSent') !== true) raw.push(e.code);
+        };
+        /* added after the script's own capture listener on window: it must have stopped them */
+        document.addEventListener('keydown', spy);
+        for (const code of ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyE'])
+            document.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true }));
+        document.removeEventListener('keydown', spy);
+        expect(raw).toEqual([]);
+    });
+
+    it('DEMO-31: Tab leaves the game: the engine does not get it and the browser is not stopped from moving the focus', () => {
+        const raw: string[] = [];
+        const spy = (e: KeyboardEvent) => void raw.push(e.code);
+        document.addEventListener('keydown', spy);
+        const tab = new KeyboardEvent('keydown', { code: 'Tab', bubbles: true, cancelable: true });
+        document.dispatchEvent(tab);
+        document.removeEventListener('keydown', spy);
+        expect(tab.defaultPrevented).toBe(false);
+        expect(raw).toEqual([]);
+    });
+
+    it('DEMO-31: Esc goes to the engine (its menu) and does not give the keyboard back', () => {
+        const esc = new KeyboardEvent('keydown', {
+            code: 'Escape',
+            bubbles: true,
+            cancelable: true,
+        });
+        document.dispatchEvent(esc);
+        expect(posted).toEqual([]);
+    });
+
+    it('DEMO-31: a press on the game takes its focus', () => {
+        const canvas = document.getElementById('canvas');
+        canvas?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        expect(document.activeElement).toBe(canvas);
+    });
+
+    it('DEMO-31: W held with the real Up arrow: letting go of W does not let go of the arrow', () => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { code: 'ArrowUp', bubbles: true }));
+        document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', bubbles: true }));
+        document.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW', bubbles: true }));
+        expect(sent.filter(s => s.type === 'keyup')).toEqual([]);
+        document.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowUp', bubbles: true }));
     });
 });

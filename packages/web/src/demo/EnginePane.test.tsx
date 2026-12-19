@@ -171,19 +171,83 @@ describe('the engine pane', () => {
         refused.unmount();
     });
 
-    it('DEMO-30: the page offers Start playing, which asks the frame (only) to start a new game, once', async () => {
+    const tic = (host: HTMLElement) =>
+        act(() => {
+            window.dispatchEvent(
+                new MessageEvent('message', {
+                    data: { type: 'gameslate-demo:tics', tics: 35 },
+                    origin: window.location.origin,
+                    source: host.querySelector('iframe')?.contentWindow,
+                }),
+            );
+        });
+
+    it('DEMO-30: Start playing waits until the engine is running, then asks the frame (only) to start a new game and puts the keys on it', async () => {
         const { host, unmount } = await mount(200);
-        const frameWindow = host.querySelector('iframe')?.contentWindow;
-        if (!frameWindow) throw new Error('no engine frame');
+        const frame = host.querySelector('iframe');
+        const frameWindow = frame?.contentWindow;
+        if (!frame || !frameWindow) throw new Error('no engine frame');
         const asked = vi.spyOn(frameWindow, 'postMessage');
-        const button = host.querySelector<HTMLButtonElement>('[data-testid=start-playing]');
-        expect(button?.textContent).toBe('Start playing');
-        act(() => button?.click());
+        const focusFrame = vi.spyOn(frame, 'focus');
+        /* jsdom has no window focus: the call is the point */
+        const focusWindow = vi.spyOn(frameWindow, 'focus').mockImplementation(() => undefined);
+        const button = () => host.querySelector<HTMLButtonElement>('[data-testid=start-playing]');
+        expect(button()?.disabled).toBe(true);
+        tic(host);
+        expect(button()?.textContent).toBe('Start playing');
+        act(() => button()?.click());
         expect(asked).toHaveBeenCalledExactlyOnceWith(
             { type: 'gameslate-demo:start' },
             window.location.origin,
         );
-        expect(button?.disabled).toBe(true);
+        expect(focusFrame).toHaveBeenCalledOnce();
+        expect(focusWindow).toHaveBeenCalledOnce();
+        expect(button()?.textContent).toBe('Starting…');
+        expect(button()?.disabled).toBe(true);
+        /* started, but the frame has not said it has the keyboard */
+        expect(host.querySelector('[data-testid=keyboard-hint]')?.textContent).toBe(
+            'Click the game to use the keyboard.',
+        );
+        unmount();
+    });
+
+    it('DEMO-30: once the app reads a level the button says Playing, and it is back when the game returns to its title screen', async () => {
+        const { host, unmount } = await mount(200);
+        tic(host);
+        const button = () => host.querySelector<HTMLButtonElement>('[data-testid=start-playing]');
+        const reading = (locationId: string) =>
+            act(() =>
+                engineBridge.setStatus({
+                    state: 'running',
+                    readings: 1,
+                    last: { locationId, x: 0, y: 0 },
+                }),
+            );
+        reading('freedoom1.e1m1');
+        expect([button()?.textContent, button()?.disabled]).toEqual(['Playing', true]);
+        reading('title');
+        expect([button()?.textContent, button()?.disabled]).toEqual(['Start playing', false]);
+        unmount();
+    });
+
+    it('DEMO-31: a press anywhere outside the game takes the keyboard back from it; one on the game does not', async () => {
+        const { host, unmount } = await mount(200);
+        const frame = host.querySelector('iframe');
+        if (!frame) throw new Error('no engine frame');
+        const blur = vi.spyOn(frame, 'blur');
+        const outside = document.createElement('p');
+        document.body.append(outside);
+        frame.focus();
+        expect(document.activeElement).toBe(frame);
+        act(() => {
+            frame.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+        });
+        expect(blur).not.toHaveBeenCalled();
+        act(() => {
+            outside.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+        });
+        expect(blur).toHaveBeenCalledOnce();
+        outside.remove();
         unmount();
     });
 
@@ -202,7 +266,7 @@ describe('the engine pane', () => {
                 window.dispatchEvent(new MessageEvent('message', init));
             });
         expect(hint()?.getAttribute('data-focused')).toBe('false');
-        expect(hint()?.textContent).toContain('click the game');
+        expect(hint()?.textContent).toContain('Click it to play');
         const on = { type: 'gameslate-demo:focus', focused: true };
         post({ data: on, origin: window.location.origin, source: window });
         post({ data: on, origin: 'https://evil.example', source: frameWindow });
@@ -210,7 +274,8 @@ describe('the engine pane', () => {
         post({ data: on, origin: window.location.origin, source: frameWindow });
         expect(hint()?.getAttribute('data-focused')).toBe('true');
         expect(hint()?.textContent).toMatch(/W A S D/);
-        expect(hint()?.textContent).toMatch(/click outside/i);
+        expect(hint()?.textContent).toMatch(/click outside or press tab/i);
+        expect(hint()?.textContent).toMatch(/esc is the game menu/i);
         post({
             data: { type: 'gameslate-demo:focus', focused: false },
             origin: window.location.origin,
