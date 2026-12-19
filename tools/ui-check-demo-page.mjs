@@ -242,13 +242,19 @@ async function dragMap(page) {
         window.addEventListener('mousemove', () => (seen.move += 1), true);
         window.addEventListener('mouseup', () => (seen.up += 1), true);
     });
+    await page.mouse.move(5, 5);
     await page.mouse.move(marker.x, marker.y);
+    await page.waitForTimeout(500);
     const afterMove = await page.evaluate(
         m => ({
             move: window.__mouseSeen.move,
             lock: String(document.pointerLockElement?.tagName),
             focus: document.hasFocus(),
-            top: String(document.elementFromPoint(m.x, m.y)?.className),
+            top: document
+                .elementsFromPoint(m.x, m.y)
+                .slice(0, 4)
+                .map(el => `${el.tagName}.${String(el.className.baseVal ?? el.className)}`),
+            frames: document.querySelectorAll('iframe').length,
             vis: [window.innerWidth, window.innerHeight, window.scrollX, window.scrollY],
         }),
         marker,
@@ -256,6 +262,7 @@ async function dragMap(page) {
     await page.mouse.down();
     await page.mouse.move(marker.x + 60, marker.y + 40, { steps: 8 });
     await page.mouse.up();
+    await page.waitForTimeout(500);
     const after = await mapAt(page);
     expect(
         before &&
