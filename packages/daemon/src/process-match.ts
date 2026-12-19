@@ -1,12 +1,9 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import type { ReaderReason } from '@gameslate/sdk';
 import {
-    findMappedPeExecutables,
-    parseProcMaps,
+    currentOs,
     PLATFORMS,
-    readCommandLine,
-    readElfBuildId,
+    processesOf,
     type ConsoleImage,
     type GamePlugin,
     type Platform,
@@ -249,10 +246,10 @@ function matchNative(
     plugins: readonly PinnedSource[],
     platforms: readonly Platform[],
 ): PluginMatch | null {
-    const procExe = `/proc/${pid}/exe`;
+    const processes = processesOf(currentOs());
     return matchElfProgram(
-        path.basename(fs.readlinkSync(procExe)),
-        () => readElfBuildId(procExe),
+        path.basename(processes.exePath(pid)),
+        () => processes.executableBuildId(pid),
         plugins,
         platforms,
     );
@@ -283,20 +280,19 @@ export function matchElfProgram(
     return null;
 }
 
-/** A mapped PE image, as `findMappedPeExecutables` reports one. */
+/** A mapped PE image, as the OS's `mappedPeExecutables` reports one. */
 export interface MappedImage {
     exePath: string;
     pe: { buildId: string | null };
 }
 
-/* Wine / Proton: PE64 `.exe` images mapped into the process (`/proc/<pid>/maps`). */
+/* Wine / Proton: PE64 `.exe` images mapped into the process (the process's memory mappings). */
 function matchMappedPe(
     pid: number,
     plugins: readonly PinnedSource[],
     platforms: readonly Platform[],
 ): PluginMatch {
-    const mapsText = fs.readFileSync(`/proc/${pid}/maps`, 'utf8');
-    return matchPeImages(findMappedPeExecutables(parseProcMaps(mapsText)), plugins, platforms);
+    return matchPeImages(processesOf(currentOs()).mappedPeExecutables(pid), plugins, platforms);
 }
 
 /** The plugin that verified one of a process's mapped PE images, skipping Wine's own programs
@@ -328,8 +324,9 @@ export function matchPeImages(
 /** A process's arguments with relative paths resolved against its own working directory, not
  * the daemon's (`cd ~/roms && gopher64 oot.z64`). */
 export function argumentsAsPaths(pid: number): string[] {
-    const cwd = fs.readlinkSync(`/proc/${pid}/cwd`);
-    return readCommandLine(pid).map(arg => path.resolve(cwd, arg));
+    const processes = processesOf(currentOs());
+    const cwd = processes.workingDirectory(pid);
+    return processes.commandLine(pid).map(arg => path.resolve(cwd, arg));
 }
 
 export function matchPluginForPid(

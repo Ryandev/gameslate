@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GamePlugin } from '@gameslate/sdk/plugin';
 import { openPluginSession, type MemoryReader } from '../../memory.js';
+import { osFor } from '../../os/current.js';
 import type { MemoryRegion } from '../common/console-memory.js';
 import { LiveCopyPicker, SAMPLE_GAP_MS } from '../common/live-copy.js';
 import { MemorySearches, searchJob } from '../common/ram-search.js';
@@ -342,7 +343,7 @@ describe('openPluginSession for a PlayStation game', () => {
         const identified = platform.identify(['retroarch', '/roms/game.bin']);
         if (!identified) throw new Error('not identified');
         /* the search has only started: no session yet, and the reader is closed */
-        expect(openPluginSession(plugin, reader, identified)).toBeNull();
+        expect(openPluginSession(plugin, reader, identified, osFor('linux'))).toBeNull();
         expect(sharedReadableRegions).toHaveBeenCalled();
         expect(close).toHaveBeenCalled();
     });

@@ -5,6 +5,7 @@ import path from 'node:path';
 import type { GameMemory, GamePlugin } from '@gameslate/sdk/plugin';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { openPluginSession, type MemoryReader } from '../../memory.js';
+import { osFor } from '../../os/current.js';
 import { createPs3Platform, ps3GameFiles } from './ps3-platform.js';
 import { FakeRpcs3, fakeParamSfo, fakePs3GameSfo } from './testing/ps3-fakes.js';
 
@@ -314,7 +315,7 @@ describe('openPluginSession for a PlayStation 3 game', () => {
         };
         const image = platformWith(new Map([[SFO, fakePs3GameSfo()]])).identify(['rpcs3', EBOOT]);
         if (!image) throw new Error('not identified');
-        expect(openPluginSession(plugin, reader, image)).not.toBeNull();
+        expect(openPluginSession(plugin, reader, image, osFor('linux'))).not.toBeNull();
         expect(refreshMappings).toHaveBeenCalledTimes(1);
         const attached = captured.memory;
         expect(attached?.read(0x10010n, 4)?.data).toEqual(Buffer.of(0, 2, 0, 0x15));

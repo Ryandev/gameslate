@@ -1,11 +1,10 @@
-import fs from 'node:fs';
 import type { GameState } from '@gameslate/sdk';
 import {
-    LinuxProcMemoryReader,
+    currentOs,
     monotonicMs,
     openPluginSession,
     type PluginSession,
-    readCommandLine,
+    processesOf,
 } from '@gameslate/sources';
 import type { PinnedSource } from './build-pins.js';
 import type { ImageHashes } from './image-hashes.js';
@@ -251,17 +250,16 @@ export class DirectAttach {
 
     /** Process ids owned by this user, excluding GameSlate's own processes and kernel threads. */
     private ownProcessIds(): number[] {
-        return fs.readdirSync('/proc').flatMap(entry => {
-            if (!/^\d+$/.test(entry)) return [];
-            const pid = Number(entry);
+        const processes = processesOf(currentOs());
+        return processes.listPids().flatMap(pid => {
             if (pid === process.pid || pid <= 2) return [];
             try {
-                if (this.myUid >= 0 && fs.statSync(`/proc/${pid}`).uid !== this.myUid) return [];
+                if (this.myUid >= 0 && processes.ownerUid(pid) !== this.myUid) return [];
             } catch {
-                /* The process exited between readdir and stat. */
+                /* The process exited between listing and stat. */
                 return [];
             }
-            if (isGameSlateProcess(readCommandLine(pid), process.argv[1])) return [];
+            if (isGameSlateProcess(processes.commandLine(pid), process.argv[1])) return [];
             return [pid];
         });
     }
@@ -276,7 +274,7 @@ export class DirectAttach {
         if (plugin?.gameId !== gameId) return false;
         const startTime = this.readStat(pid)?.startTime;
         if (startTime === undefined) return false;
-        const reader = LinuxProcMemoryReader.open(pid, peExePath);
+        const reader = processesOf(currentOs()).openMemory(pid, peExePath);
         if (!reader) return false;
         let created: ReturnType<typeof openPluginSession>;
         try {

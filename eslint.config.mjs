@@ -34,6 +34,79 @@ const CONSOLE_NAME_RULES = [
     `TemplateElement[value.raw=${CONSOLE_NAME}]`,
 ].map(selector => ({ selector, message: CONSOLE_NAME_MESSAGE }));
 
+/* The OS layer (docs/os.md): each operating system's own code sits in its folder under os/, behind
+ * the `Os` interface (os/os.ts). Nothing else names an OS's folder (the daemon asks currentOs()),
+ * an OS's folder never imports another's, and only os/linux/ names /proc. */
+const OS_DIR = 'packages/sources/src/os';
+const OS_FOLDERS = fs
+    .readdirSync(new URL(OS_DIR, import.meta.url), { withFileTypes: true })
+    .filter(entry => entry.isDirectory())
+    .map(entry => entry.name);
+const OS_FOLDER_GLOBS = OS_FOLDERS.map(folder => `**/os/${folder}/**`);
+const OS_FOLDER_MESSAGE =
+    "An operating system's folder under os/ is reached only through the Os interface (os/os.ts, currentOs()): never import it (docs/os.md).";
+const OS_FOLDER_IMPORT = { group: OS_FOLDER_GLOBS, message: OS_FOLDER_MESSAGE };
+function otherOsImportPatterns(own) {
+    const message = `An OS's folder never imports another OS's folder: move what ${own} and the other share behind the Os interface or into a shared module (docs/os.md).`;
+    return [
+        {
+            regex: `(^|/)(${OS_FOLDERS.filter(other => other !== own).join('|')})/`,
+            message,
+        },
+        { regex: '^@gameslate/sources(/consoles)?$', message: BARREL_MESSAGE_OS },
+        { regex: '^(\\.\\./)+(index|consoles)\\.js$', message: BARREL_MESSAGE_OS },
+    ];
+}
+const BARREL_MESSAGE_OS =
+    "An OS's folder imports the generic sources and the sdk, not the package's barrels (docs/os.md).";
+function otherOsDynamicImportRules(own) {
+    const others = OS_FOLDERS.filter(other => other !== own).join('|');
+    const message = `An OS's folder never imports another OS's folder, dynamically or not (docs/os.md).`;
+    return [
+        { selector: `ImportExpression > Literal[value=/(^|\\/)(${others})\\//]`, message },
+        {
+            selector: `ImportExpression > Literal[value=/(^|\\/)os\\//]`,
+            message: OS_FOLDER_MESSAGE,
+        },
+    ];
+}
+/* a dynamic import of an OS's folder is as refused as a static one, from outside os/ */
+const OS_DYNAMIC_IMPORT_RULES = [
+    `ImportExpression > Literal[value=/(^|\\/)os\\/(${OS_FOLDERS.join('|')})\\//]`,
+    `ImportExpression TemplateElement[value.raw=/(^|\\/)os\\/(${OS_FOLDERS.join('|')})\\//]`,
+].map(selector => ({ selector, message: OS_FOLDER_MESSAGE }));
+const PROC_MESSAGE =
+    'Only os/linux/ names /proc: ask the Os interface (os/os.ts, processesOf(currentOs())) (docs/os.md).';
+const PROC_RULES = ['Literal[value=/\\/proc\\//]', 'TemplateElement[value.raw=/\\/proc\\//]'].map(
+    selector => ({ selector, message: PROC_MESSAGE }),
+);
+/* The daemon names no operating system: what differs per OS is a member of Os. Files below still
+ * branch on process.platform (the follow-ups in docs/os.md); only this list may, it only shrinks
+ * (tests/os-lint.test.ts fails for a file that no longer needs its place), and a new file never
+ * joins it. */
+const OS_NAME_DEBT = [
+    'packages/daemon/src/cli-commands.ts',
+    'packages/daemon/src/cli.ts',
+    'packages/daemon/src/daemon-paths.ts',
+    'packages/daemon/src/daemon-problems.ts',
+    'packages/daemon/src/game-folders.ts',
+    'packages/daemon/src/ipc-server.ts',
+    'packages/daemon/src/mdns.ts',
+    'packages/daemon/src/netcmd-exposure.ts',
+    'packages/daemon/src/network-access.ts',
+    'packages/daemon/src/own-readers.ts',
+    'packages/daemon/src/running-copy.ts',
+    'packages/daemon/src/server.ts',
+    'packages/daemon/src/uninstall.ts',
+    'packages/daemon/src/windows-tray.ts',
+];
+const OS_NAME_MESSAGE =
+    'The daemon never names an operating system: add what differs to the Os interface and ask currentOs() (docs/os.md).';
+const OS_NAME_RULES = [
+    "MemberExpression[object.name='process'][property.name='platform']",
+    'Literal[value=/^(win32|darwin|linux)$/]',
+].map(selector => ({ selector, message: OS_NAME_MESSAGE }));
+
 /* The AI key has one door, ai-settings.ts (SETTINGS-24, docs/architecture.md "The AI key"): no
  * other web file reads `apiKey` or the settings' storage entry, so every request carrying the key
  * goes through the destination check there. */
@@ -326,7 +399,30 @@ export default tseslint.config(
             'packages/sources/src/*.ts',
             `${PLATFORMS_DIR}/common/**`,
         ],
-        rules: { 'no-restricted-syntax': ['error', GAME_ID_RULE, ...CONSOLE_NAME_RULES] },
+        rules: {
+            'no-restricted-syntax': [
+                'error',
+                GAME_ID_RULE,
+                ...CONSOLE_NAME_RULES,
+                ...PROC_RULES,
+                ...OS_DYNAMIC_IMPORT_RULES,
+            ],
+        },
+    },
+    {
+        /* ...nor an operating system, but for the files still to move (OS_NAME_DEBT) */
+        files: ['packages/daemon/src/**'],
+        ignores: ['**/*.test.ts', ...OS_NAME_DEBT],
+        rules: {
+            'no-restricted-syntax': [
+                'error',
+                GAME_ID_RULE,
+                ...CONSOLE_NAME_RULES,
+                ...PROC_RULES,
+                ...OS_DYNAMIC_IMPORT_RULES,
+                ...OS_NAME_RULES,
+            ],
+        },
     },
     {
         files: ['packages/sources/src/*.ts', `${PLATFORMS_DIR}/common/**`],
@@ -356,7 +452,13 @@ export default tseslint.config(
                 'error',
                 { patterns: platformImportRules(own) },
             ],
-            'no-restricted-syntax': ['error', GAME_ID_RULE, ...dynamicImportRules(own)],
+            'no-restricted-syntax': [
+                'error',
+                GAME_ID_RULE,
+                ...PROC_RULES,
+                ...OS_DYNAMIC_IMPORT_RULES,
+                ...dynamicImportRules(own),
+            ],
         },
     })),
     ...DRIVE_BLOCKS.flatMap(blocks => blocks.source),
@@ -380,6 +482,42 @@ export default tseslint.config(
         },
     },
     {
+        /* Nothing outside os/ imports an operating system's folder (docs/os.md): the barrel
+         * re-exports the Windows readers the daemon binds directly until they sit behind Os. */
+        files: ['packages/daemon/src/**', 'packages/sources/src/**', 'packages/drive/src/**'],
+        ignores: ['**/*.test.ts', `${OS_DIR}/**`, 'packages/sources/src/index.ts'],
+        rules: { 'no-restricted-imports': ['error', { patterns: [OS_FOLDER_IMPORT] }] },
+    },
+    ...OS_FOLDERS.map(own => ({
+        files: [`${OS_DIR}/${own}/**`],
+        ignores: ['**/*.test.ts'],
+        rules: {
+            '@typescript-eslint/no-restricted-imports': [
+                'error',
+                { patterns: [...otherOsImportPatterns(own), ...CONSOLE_FOLDER_IMPORT_RULES] },
+            ],
+            'no-restricted-syntax': [
+                'error',
+                GAME_ID_RULE,
+                ...CONSOLE_NAME_RULES,
+                ...otherOsDynamicImportRules(own),
+                ...(own === 'linux' ? [] : PROC_RULES),
+            ],
+        },
+    })),
+    {
+        /* os.ts and current.ts: the interface and its picker know no console either */
+        files: [`${OS_DIR}/*.ts`],
+        ignores: ['**/*.test.ts'],
+        rules: {
+            '@typescript-eslint/no-restricted-imports': [
+                'error',
+                { patterns: CONSOLE_FOLDER_IMPORT_RULES },
+            ],
+            'no-restricted-syntax': ['error', GAME_ID_RULE, ...CONSOLE_NAME_RULES, ...PROC_RULES],
+        },
+    },
+    {
         /* Emulator driving is a developer tool: only the CLI's `drive` subcommand reaches it, never
          * the server (architecture.md). */
         files: ['packages/daemon/src/**'],
@@ -389,7 +527,10 @@ export default tseslint.config(
                 'error',
                 {
                     paths: [{ name: '@gameslate/drive', message: DRIVE_ONLY_FROM_CLI }],
-                    patterns: [{ group: ['**/drive/src/**'], message: DRIVE_ONLY_FROM_CLI }],
+                    patterns: [
+                        { group: ['**/drive/src/**'], message: DRIVE_ONLY_FROM_CLI },
+                        OS_FOLDER_IMPORT,
+                    ],
                 },
             ],
         },

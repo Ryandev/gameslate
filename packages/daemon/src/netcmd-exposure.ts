@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
-import fs from 'node:fs';
 import path from 'node:path';
+import { currentOs, processesOf } from '@gameslate/sources';
 
 /*
  * Whether RetroArch's command port is open to the network (NETCMD-18). RetroArch 1.22.2 binds it
@@ -69,11 +69,7 @@ export async function portExposure(port: number): Promise<PortExposure> {
         );
         return windowsPortExposure(tables.join('\n'), port);
     }
-    /* a kernel without IPv6 has no udp6; one without its IPv4 table can't be read at all */
-    if (!fs.existsSync('/proc/net/udp')) throw new Error('/proc/net/udp is not there');
-    const tables = ['/proc/net/udp', '/proc/net/udp6'].flatMap(file =>
-        fs.existsSync(file) ? [fs.readFileSync(file, 'utf8')] : [],
-    );
+    const tables = processesOf(currentOs()).udpSocketTables();
     return linuxPortExposure(tables, port);
 }
 

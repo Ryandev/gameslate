@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseProcMaps, readableRegionsOf, sharedReadableRegionsOf } from './memory.js';
+import { parseProcMaps, readableRegionsOf, sharedReadableRegionsOf } from './proc-memory.js';
 
 /* lines from RetroArch's maps on the gaming PC, 2026-12-05, running Mario Tennis */
 const MAPS = `

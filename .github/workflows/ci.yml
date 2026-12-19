@@ -136,7 +136,7 @@ jobs:
       - name: Build koffi.node from source and read a process through it
         run: |
           node tools/build-koffi.mjs "$RUNNER_TEMP/koffi-ci/koffi.node"
-          GAMESLATE_KOFFI_NODE="$RUNNER_TEMP/koffi-ci/koffi.node" yarn vitest run packages/sources/src/windows-kernel32.test.ts packages/daemon/src/tray-user32.test.ts
+          GAMESLATE_KOFFI_NODE="$RUNNER_TEMP/koffi-ci/koffi.node" yarn vitest run packages/sources/src/os/windows/windows-kernel32.test.ts packages/daemon/src/tray-user32.test.ts
 
       - name: Build and pack the tester's zip
         run: |
@@ -180,7 +180,7 @@ jobs:
       - name: Read a process through the zip's koffi.node
         run: |
           app="$(ls -d "$(cygpath -u "$RUNNER_TEMP")"/gameslate-zip/GameSlate-*)/app"
-          GAMESLATE_KOFFI_NODE="$(cygpath -w "$app/koffi.node")" yarn vitest run packages/sources/src/windows-kernel32.test.ts packages/daemon/src/tray-user32.test.ts
+          GAMESLATE_KOFFI_NODE="$(cygpath -w "$app/koffi.node")" yarn vitest run packages/sources/src/os/windows/windows-kernel32.test.ts packages/daemon/src/tray-user32.test.ts
 
       # the installer, from the zip, with the pinned Inno Setup; installed silently into a folder
       # of its own, run with a home folder and port of its own, and uninstalled

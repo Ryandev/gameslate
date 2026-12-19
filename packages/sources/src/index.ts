@@ -1,4 +1,4 @@
-/* The generic sources layer: ELF/PE parsing, /proc memory reads (and Windows' through koffi), the consoles read inside
+/* The generic sources layer: ELF/PE parsing, the OS layer (os/: /proc memory reads on Linux, Windows' through koffi), the consoles read inside
  * emulators (only through the Platform interface and PLATFORMS; each console's own modules are
  * `@gameslate/sources/consoles/<id>`, for drive and tests), PNG encoding, and the GamePlugin contract.
  * Game-specific sources live in the plugin repos, each listed in its plugin's live.ts. */
@@ -6,8 +6,10 @@ export * from './clock.js';
 export * from './elf.js';
 export * from './pe.js';
 export * from './memory.js';
-export * from './windows-memory.js';
-export * from './windows-kernel32.js';
+export * from './os/current.js';
+export * from './os/os.js';
+export * from './os/windows/windows-memory.js';
+export * from './os/windows/windows-kernel32.js';
 export * from './png.js';
 /* the plugin contract lives in the sdk (what plugins build against); re-exported for the core */
 export * from '@gameslate/sdk/plugin';
