@@ -205,6 +205,16 @@ function refuse(res: http.ServerResponse, route: Route, error: string): void {
     res.end(JSON.stringify(route.refusal ? route.refusal(error) : { error }));
 }
 
+/** What plain http from the network answers (PAIRING-03): the landing page, GameSlate's
+ * certificate and turning the switch off, of the switch's routes no other (the certificate
+ * reset is the PC's alone, PAIRING-35). */
+export function networkHttpRoutes(ctx: Pick<HttpContext, 'network' | 'https'>): Route[] {
+    const switchOff = ctx.network
+        .routes()
+        .filter(r => r.method === 'POST' && r.path === '/api/network');
+    return landingRoutes(ctx.https, switchOff);
+}
+
 /* Plain http from the network (PAIRING-03): the landing page, GameSlate's certificate and
  * turning the switch off; anything else goes to the landing page. */
 function answerNetworkHttp(
@@ -213,10 +223,7 @@ function answerNetworkHttp(
     res: http.ServerResponse,
     pathname: string,
 ): void {
-    const switchOff = ctx.network
-        .routes()
-        .filter(r => r.method === 'POST' && r.path === '/api/network');
-    const found = findRoute(landingRoutes(ctx.https, switchOff), req.method, pathname);
+    const found = findRoute(networkHttpRoutes(ctx), req.method, pathname);
     if (!found) return sendToLanding(req, res);
     /* never a paired device here (its cookie counts over TLS only), so only `anyone` passes */
     const refusal = refusalFor(found.route.who, ctx.pairing.askerOf(req));

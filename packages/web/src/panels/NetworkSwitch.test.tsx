@@ -35,6 +35,7 @@ const ON: NetworkAccessResponse = {
 const AUTHORITY = {
     fingerprint: '0A1B 2C3D 4E5F 6071 8293 A4B5 C6D7 E8F9 0A1B 2C3D 4E5F 6071 8293 A4B5 C6D7 E8F9',
     validUntil: '2046-12-13',
+    endsEarly: false,
 };
 const read = (view: NetworkAccessResponse, error: string | null = null): NetworkRead => ({
     view,

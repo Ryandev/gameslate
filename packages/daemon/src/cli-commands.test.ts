@@ -8,6 +8,7 @@ describe('gameslate <command>', () => {
         [['daemon'], 'daemon'],
         [['status'], 'status'],
         [['open'], 'open'],
+        [['certificate', 'reset'], 'certificate'],
         [['run', '--', 'retroarch'], 'run'],
         [['extract-assets', 'doom'], 'extract-assets'],
         [['drive', 'peek'], 'drive'],
@@ -43,12 +44,13 @@ const OFF: NetworkAccessResponse = {
 const FINGERPRINT = Array.from({ length: 16 }, (_, i) =>
     (0xa0b0 + i).toString(16).toUpperCase(),
 ).join(' ');
+const AUTHORITY_CHECK = { fingerprint: FINGERPRINT, validUntil: '2046-12-13', endsEarly: false };
 const ON: NetworkAccessResponse = {
     lan: true,
     link: 'http://chimeraos.local:4310/',
     addressLink: 'http://192.168.1.250:4310/',
     secureLink: 'https://chimeraos.local:4310/',
-    authority: { fingerprint: FINGERPRINT, validUntil: '2046-12-13' },
+    authority: AUTHORITY_CHECK,
     checkProblem: null,
     fixed: false,
     pcOs: 'other',
@@ -100,6 +102,20 @@ describe('the lines printed by status and at start', () => {
             "GameSlate couldn't check this PC's secure address just now, so it keeps using https://chimeraos.local:4310/. It tries again every minute.";
         expect(statusLines({ ...ON, checkProblem: words }, PC, 4310)).toContain(`  ${words}`);
         expect(statusLines(ON, PC, 4310).join('\n')).not.toContain("couldn't check");
+    });
+
+    it("PAIRING-35: say when GameSlate's certificate ends before a new server certificate would, naming the command, and nothing while it doesn't", () => {
+        const ending = { ...ON, authority: { ...AUTHORITY_CHECK, endsEarly: true } };
+        const lines = statusLines(ending, PC, 4310);
+        const line =
+            "  GameSlate's certificate ends on 2046-12-13, sooner than a new server certificate would: after that day no device can open the secure app. Make a new one with `gameslate certificate reset` on this PC; every device then installs it again.";
+        /* under the certificate's own line */
+        expect(lines.indexOf(line)).toBe(
+            lines.indexOf(
+                `  GameSlate's certificate: SHA-256 ${FINGERPRINT}, valid until 2046-12-13`,
+            ) + 1,
+        );
+        expect(statusLines(ON, PC, 4310).join('\n')).not.toContain('certificate reset');
     });
 
     it('PAIRING-21: come with what the connection protects and what it does not', () => {

@@ -637,14 +637,41 @@ PAIRING-21):
   iPhone and iPad (an iPad that reports itself as a Mac, with a touch screen, included),
   Android, or a computer. "Not this device? Show the steps for: iPhone or iPad · Android ·
   Computer" switches them.
-- _PAIRING-35 (not built: #17) GameSlate's certificate is remade only by `gameslate certificate
-  reset` on the PC (through loopback; it asks "y/N" unless given `--yes`). That makes a new
-  GameSlate's certificate and server certificate, deletes the old key, and says: every device
-  will warn until it installs the new certificate, and should remove the old one (on iPhone and
-  iPad: Settings → General → VPN & Device Management, the old "GameSlate on `<pc>` `<date>`",
-  Remove Profile). Reset pairing (PAIRING-18) doesn't touch the certificates. When GameSlate's
-  certificate has less time left than a new server certificate needs, `gameslate status` and the
-  start-up lines say so and name this command, and the server certificate isn't remade past it._
+- **PAIRING-35** GameSlate's certificate is remade only by `gameslate certificate reset` on the
+  PC. The command asks the GameSlate running on this computer through loopback, as `gameslate
+  pairing reset` does, and only the PC itself may ask (`isThisComputer`, as the pairing routes):
+  never a device on the network, paired or not, nor a page of another site. It asks "Make a new
+  GameSlate's certificate? Every device will warn about GameSlate until it installs the new one.
+  [y/N]" unless given `--yes`; anything but yes changes nothing. Then the running GameSlate makes
+  a new GameSlate's certificate and a new server certificate it signs (only GameSlate's
+  certificate while https hasn't started: the old server certificate is deleted first, and a new
+  one is made at the next start), and moves each new file, written 0600, over the old one, so the
+  old keys are gone from the settings folder and no copy or half-written file is left. A write
+  that fails leaves the old ones whole and says so; a move that fails partway says the folder is
+  only partly replaced and to run the command again; a new certificate the running GameSlate
+  can't serve says to restart it. A reset also clears the "couldn't start https" problem a
+  certificate that couldn't be read left on Share.
+  **The running server serves the new server certificate to every new connection at once, with
+  no restart** (decided here, 2026-12-19); a connection already open keeps the old one until it
+  closes. The command prints the new certificate's name, fingerprint and end date, that the old
+  key is deleted from GameSlate's settings folder, then: every phone, tablet and computer will
+  warn about GameSlate until it installs the new certificate (with the landing link while other
+  devices may connect), and should remove the old one, by its name, since until then it trusts
+  anything signed with the old key: on iPhone and iPad, Settings → General → VPN & Device
+  Management, the old "GameSlate on `<pc>` `<date>`", Remove Profile; on Android, Windows and
+  macOS, from the certificates it was trusted in. When the old certificate's file can't be read
+  it says so, with why, and names "the old GameSlate certificate"; when there was none, it says
+  no device has one to remove; when the new one has the same name (made the same day), it says
+  to remove the one whose SHA-256 differs. An answer it can't read (another version's) says the
+  certificate may have been remade and that `gameslate status` shows the one in use. Reset
+  pairing (PAIRING-18) doesn't touch the certificates. When GameSlate's certificate has less time
+  left than a new server certificate needs (825 days from an hour before the clock), `gameslate
+  status` and the start-up lines say, under its fingerprint: "GameSlate's certificate ends on
+  `<date>`, sooner than a new server certificate would: after that day no device can open the
+  secure app. Make a new one with `gameslate certificate reset` on this PC; every device then
+  installs it again." A server certificate is then signed only up to GameSlate's certificate's
+  end, kept through its last 30 days rather than remade every minute, and refused, naming the
+  command, once less than a day is left.
 - **PAIRING-05** Share's QR code and Copy link carry the landing link on the
   system's one https name (`http://<name>:<port>/`): avahi's published name on Linux,
   `gameslate-<pc>.local` on Windows. On the PC's own

@@ -1,10 +1,9 @@
-import { X509Certificate } from 'node:crypto';
 import https from 'node:https';
 import type { SecureContextOptions } from 'node:tls';
 import createDebug from 'debug';
 import type { AuthorityCheck } from '@gameslate/sdk';
-import { fingerprintOf } from './certificate.js';
 import type { CertificateStore, ServerCredentials, ServerIdentity } from './certificate-store.js';
+import type { CertificateReset } from './certificate-reset.js';
 import { serverIdentity } from './https-name.js';
 import type { HttpsFacts } from './landing-routes.js';
 
@@ -97,12 +96,41 @@ export class HttpsService {
     /** GameSlate's certificate's fingerprint and end date, to compare with a device's
      * (PAIRING-20), or null before `start`. */
     findAuthorityCheck(): AuthorityCheck | null {
-        const der = this.opts.store.findAuthorityDer();
-        if (der === null) return null;
+        const check = this.opts.store.findAuthorityCheck();
+        if (check === null) return null;
         return {
-            fingerprint: fingerprintOf(der),
-            validUntil: new X509Certificate(der).validToDate.toISOString().slice(0, 10),
+            fingerprint: check.fingerprint,
+            validUntil: check.validUntil,
+            endsEarly: check.endsEarly,
         };
+    }
+
+    /**
+     * `gameslate certificate reset` (PAIRING-35): a new GameSlate's certificate, and a new
+     * server certificate for the names in use, which the running server hands every new
+     * connection from now on, with no restart. A connection already open keeps the old one
+     * until it closes. The new certificate as a device lists and checks it, and what it
+     * replaced. Throws the store's refusals (certificate-store.ts), and says when the new one
+     * is made but not served.
+     */
+    resetCertificate(): Omit<CertificateReset, 'landing'> {
+        const reset = this.opts.store.resetAuthority(this.identity);
+        const { name, fingerprint } = reset.made;
+        this.opts.log(
+            `[gameslate] made a new GameSlate's certificate, ${name}; its fingerprint is ${fingerprint}`,
+        );
+        try {
+            if (this.server !== null)
+                this.server.setSecureContext({
+                    ...TLS_SETTINGS,
+                    ...this.opts.store.serverCredentials(),
+                });
+        } catch (e) {
+            throw new Error(
+                `GameSlate made its new certificate, but the running GameSlate couldn't serve it (${e instanceof Error ? e.message : String(e)}). Restart GameSlate.`,
+            );
+        }
+        return reset;
     }
 
     /** GameSlate's certificate as DER with its name (PAIRING-30), or null before `start`. */

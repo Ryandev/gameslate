@@ -11,7 +11,7 @@ const ON: NetworkAccessResponse = {
     link: 'http://chimeraos.local:4310/',
     addressLink: null,
     secureLink: 'https://chimeraos.local:4310/',
-    authority: { fingerprint: FINGERPRINT, validUntil: '2046-12-13' },
+    authority: { fingerprint: FINGERPRINT, validUntil: '2046-12-13', endsEarly: false },
     checkProblem: null,
     fixed: true,
     pcOs: 'other',

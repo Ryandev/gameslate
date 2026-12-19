@@ -13,6 +13,7 @@ import { isLoopbackAddress, isNoIpv6, listenAddresses } from './listeners.js';
 import { newLiveSession } from './live-session.js';
 import { NO_MISSION_LABELS } from './mission-labels.js';
 import { addressLink, fixedOnByEnv, NETWORK_ACCESS_ENV, NetworkAccess } from './network-access.js';
+import type { CertificateReset } from './tls/certificate-reset.js';
 import { PackCatalog } from './pack-views.js';
 import { PlayerStore } from './player-store.js';
 import { GameSlateDaemon } from './server.js';
@@ -505,7 +506,7 @@ const KEYGEN_TIMEOUT_MS = 60_000;
 /** A stand-in for GameSlate's certificate's check (PAIRING-20). */
 const FINGERPRINT =
     'AAAA BBBB CCCC DDDD EEEE FFFF 0000 1111 2222 3333 4444 5555 6666 7777 8888 9999';
-const AUTHORITY = { fingerprint: FINGERPRINT, validUntil: '2046-12-13' };
+const AUTHORITY = { fingerprint: FINGERPRINT, validUntil: '2046-12-13', endsEarly: false };
 
 /* The switch with listeners that fail on cue, behind a bare server that routes only it. */
 async function switchWith(o: {
@@ -518,6 +519,8 @@ async function switchWith(o: {
     addressLink?: string | null;
     /** whether https's last minute check failed (PAIRING-39) */
     checkFailed?: () => boolean;
+    /** `gameslate certificate reset`'s (PAIRING-35) */
+    resetCertificate?: () => Omit<CertificateReset, 'landing'>;
 }) {
     const listened: Array<readonly string[]> = [];
     const saved: boolean[] = [];
@@ -546,6 +549,10 @@ async function switchWith(o: {
                 return o.checkFailed?.() ?? false;
             },
             findAuthorityCheck: () => AUTHORITY,
+            resetCertificate: () => {
+                if (o.resetCertificate === undefined) throw new Error('not used in this test');
+                return o.resetCertificate();
+            },
         },
         save: lan => {
             saved.push(lan);
@@ -616,6 +623,28 @@ describe('when a listener or the save fails', () => {
         expect(s.access.view(fromPc).problem).toBe(
             "GameSlate couldn't start https, so other devices can't connect: unreadable",
         );
+    });
+
+    it("PAIRING-35: a certificate reset clears the https start's problem, and gives the landing link only while on", async () => {
+        const made: Omit<CertificateReset, 'landing'> = {
+            made: { name: 'GameSlate on gamingpc 2026-12-19', ...AUTHORITY },
+            replaced: { kind: 'unreadable', why: 'unreadable' },
+        };
+        const s = await switchWith({
+            lan: true,
+            httpsStart: () => Promise.reject(new Error('unreadable')),
+            resetCertificate: () => made,
+        });
+        await s.access.start();
+        s.server.close();
+        expect(s.access.view(fromPc).problem).toMatch(/couldn't start https/);
+        expect(s.access.resetCertificate()).toEqual({ ...made, landing: null });
+        expect(s.access.view(fromPc).problem).toBeNull();
+        /* while on, the landing link a device opens to install the new one */
+        const on = await switchWith({ lan: true, resetCertificate: () => made });
+        await on.access.start();
+        on.server.close();
+        expect(on.access.resetCertificate().landing).toBe('http://192.168.1.20:4310/');
     });
 
     it("PAIRING-01: kept on by the service where https can't start, the start fails", async () => {

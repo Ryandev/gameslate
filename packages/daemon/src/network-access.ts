@@ -19,6 +19,7 @@ import { wallClockMs } from '@gameslate/sources';
 import { CertificateStore } from './tls/certificate-store.js';
 import { findAvahiName, keptAvahiName, runCommand } from './tls/https-name.js';
 import { HttpsService } from './tls/https-service.js';
+import { certificateResetRoutes, type CertificateReset } from './tls/certificate-reset.js';
 import type { HttpsFacts } from './tls/landing-routes.js';
 
 /*
@@ -150,7 +151,13 @@ export interface NetworkAccessOptions {
      * minute checks stopped when it's shut out */
     https: Pick<
         HttpsService,
-        'start' | 'stop' | 'httpsName' | 'facts' | 'checkFailed' | 'findAuthorityCheck'
+        | 'start'
+        | 'stop'
+        | 'httpsName'
+        | 'facts'
+        | 'checkFailed'
+        | 'findAuthorityCheck'
+        | 'resetCertificate'
     >;
     /** saves the switch; throws when it can't (`saveLanAccess`) */
     save: (lan: boolean) => void;
@@ -174,6 +181,9 @@ export class NetworkAccess {
     /* an address GameSlate should listen on and couldn't: said by every answer until a change
      * listens again */
     private problem: string | null = null;
+    /* the problem is https's start's (a GameSlate's certificate that can't be read), which a
+     * reset clears (PAIRING-35) */
+    private problemIsHttps = false;
     /* one listener change at a time: a request is checked before it joins, so a slow or
      * refused one never holds up the PC's own */
     private changing: Promise<void> = Promise.resolve();
@@ -215,6 +225,7 @@ export class NetworkAccess {
             const why = e instanceof Error ? e.message : String(e);
             this.lan = false;
             this.problem = `GameSlate couldn't start https, so other devices can't connect: ${why}`;
+            this.problemIsHttps = true;
             this.opts.log(`[gameslate] ${this.problem}`);
         }
     }
@@ -277,6 +288,16 @@ export class NetworkAccess {
         return check;
     }
 
+    /** `gameslate certificate reset` (PAIRING-35): new certificates, served at once, and the
+     * landing link a device opens to install the new one while other devices may connect. */
+    resetCertificate(): CertificateReset {
+        const reset = this.opts.https.resetCertificate();
+        /* the certificate https couldn't start with is replaced: the switch can be turned on */
+        if (this.problemIsHttps) this.problem = null;
+        this.problemIsHttps = false;
+        return { ...reset, landing: this.lan ? this.opts.link() : null };
+    }
+
     routes(): Route[] {
         return [
             {
@@ -303,6 +324,8 @@ export class NetworkAccess {
                     });
                 },
             },
+            /* only the PC, through loopback (tls/certificate-reset.ts) */
+            ...certificateResetRoutes(() => this.resetCertificate()),
         ];
     }
 
@@ -350,6 +373,7 @@ export class NetworkAccess {
         try {
             await this.opts.listeners.listenOn(listenAddresses(true));
             this.problem = null;
+            this.problemIsHttps = false;
         } catch (e) {
             /* the network address couldn't be listened on (another program holds the port
              * there): back to this computer only, listening first, and said */
@@ -400,8 +424,10 @@ export class NetworkAccess {
         try {
             await this.opts.listeners.listenOn(listenAddresses(lan));
             this.problem = null;
+            this.problemIsHttps = false;
         } catch (e) {
             const why = e instanceof Error ? e.message : String(e);
+            this.problemIsHttps = false;
             this.problem = `GameSlate couldn't listen on ${lan ? 'the network' : 'this computer'}: ${why}. Restart GameSlate.`;
             this.opts.log(`[gameslate] ${this.problem}`);
         }

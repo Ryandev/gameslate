@@ -1,5 +1,6 @@
 import {
     SECURITY_NOTICE,
+    authorityEndingText,
     authorityText,
     type NetworkAccessResponse,
     type PairingView,
@@ -8,7 +9,16 @@ import {
 /* What `gameslate <subcommand>` does, and what it prints, apart from the CLI's start-up (cli.ts
  * runs on import, so this is the part a test can reach). */
 
-const COMMANDS = ['daemon', 'status', 'open', 'pairing', 'run', 'extract-assets', 'drive'] as const;
+const COMMANDS = [
+    'daemon',
+    'status',
+    'open',
+    'pairing',
+    'certificate',
+    'run',
+    'extract-assets',
+    'drive',
+] as const;
 export type Command = (typeof COMMANDS)[number];
 
 export const USAGE = `Usage: gameslate [command]
@@ -16,6 +26,7 @@ export const USAGE = `Usage: gameslate [command]
   status            where GameSlate stands: its links, certificate and paired devices
   open              open the GameSlate running on this computer in the browser
   pairing [reset]   add a device that may install plugins and build maps, or remove them all
+  certificate reset make a new GameSlate's certificate: every device then installs it again
   run -- <game>     run a game under the launch wrapper
   extract-assets <game> [--input <file> ... | --input-dir <folder>] [--out-dir <folder>]
   drive <command>   drive an emulator for verification (gameslate drive --help)`;
@@ -40,7 +51,8 @@ export type PcPairing = Extract<PairingView, { asker: 'pc' }>;
 const NOT_THE_PC = 'GameSlate didn’t take this as the PC itself.';
 
 /** Where GameSlate stands, printed by `status` and when the daemon starts (PAIRING-20): while
- * other devices may connect, the links they open, GameSlate's certificate to compare, the
+ * other devices may connect, the links they open, GameSlate's certificate to compare (and,
+ * when it ends before a new server certificate would, that it needs remaking: PAIRING-35), the
  * devices, a failed minute check (PAIRING-39) and what the connection protects (PAIRING-21).
  * While they can't (NETWORK-01), this computer's link instead, and where the switch is
  * (NETWORK-12). Throws on an answer meant for another device: it has no fingerprint. */
@@ -60,6 +72,7 @@ export function statusLines(
         ...(network.addressLink === null ? [] : [`  If that doesn't open: ${network.addressLink}`]),
         `  The secure app: ${network.secureLink}`,
         `  ${authorityText(network.authority)}`,
+        ...(network.authority.endsEarly ? [`  ${authorityEndingText(network.authority)}`] : []),
         `  ${devicesLine(pairing)}`,
         ...(network.checkProblem === null ? [] : [`  ${network.checkProblem}`]),
         `  ${SECURITY_NOTICE}`,

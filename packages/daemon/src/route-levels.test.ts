@@ -6,7 +6,13 @@ import WebSocket, { WebSocketServer } from 'ws';
 import { ClientWsMessageSchema } from '@gameslate/sdk';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { FileGrants } from './file-grants.js';
-import { handleHttp, routesFor, serveOn, type HttpContext } from './http-routes.js';
+import {
+    handleHttp,
+    networkHttpRoutes,
+    routesFor,
+    serveOn,
+    type HttpContext,
+} from './http-routes.js';
 import { InstallRoutes } from './install/install-routes.js';
 import { PluginInstaller } from './install/installer.js';
 import { newLiveSession } from './live-session.js';
@@ -19,7 +25,6 @@ import { ProblemRoutes } from './problem-routes.js';
 import type { Route, Who } from './routes.js';
 import { noPairing } from './testing/pairing.js';
 import { emptyPluginControl } from './testing/plugin-control.js';
-import { landingRoutes } from './tls/landing-routes.js';
 import { UninstallRoutes } from './uninstall.js';
 import { UpdateRoutes } from './updates/update-routes.js';
 import { WS_MESSAGE_WHO, type WsHost } from './ws-session.js';
@@ -98,6 +103,9 @@ function networkAccess(): NetworkAccess {
             httpsName: null,
             facts: hostname => ({ httpsName: null, authority: null, hostname }),
             checkFailed: false,
+            resetCertificate: () => {
+                throw new Error('not used in this test');
+            },
             findAuthorityCheck: () => null,
         },
         save: () => undefined,
@@ -154,6 +162,7 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'POST /api/uninstall': 'pc',
             'GET /api/network': 'anyone',
             'POST /api/network': 'anyone',
+            'POST /api/certificate/reset': 'pc',
             'GET /api/pairing': 'anyone',
             'POST /api/pairing/add': 'pc',
             'POST /api/pairing/cancel': 'pc',
@@ -174,8 +183,7 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
 
     it("network http's few routes too (PAIRING-03)", () => {
         const ctx = fullContext();
-        const switchOff = ctx.network.routes().filter(r => r.method === 'POST');
-        expect(levelsOf(landingRoutes(ctx.https, switchOff))).toEqual({
+        expect(levelsOf(networkHttpRoutes(ctx))).toEqual({
             'GET /': 'anyone',
             'GET /gameslate.crt': 'anyone',
             'POST /api/network': 'anyone',

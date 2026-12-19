@@ -26,6 +26,9 @@ export const AuthorityCheckSchema = z
         fingerprint: z.string().regex(/^([0-9A-F]{4} ){15}[0-9A-F]{4}$/),
         /** the day it ends, `YYYY-MM-DD` (UTC) */
         validUntil: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        /** it ends before a new server certificate would, so the secure address stops working
+         * on `validUntil` unless the player makes a new one (PAIRING-35) */
+        endsEarly: z.boolean(),
     })
     .strict();
 export type AuthorityCheck = z.infer<typeof AuthorityCheckSchema>;
@@ -34,6 +37,16 @@ export type AuthorityCheck = z.infer<typeof AuthorityCheckSchema>;
  * `gameslate status` (PAIRING-20). */
 export function authorityText(check: AuthorityCheck): string {
     return `GameSlate's certificate: SHA-256 ${check.fingerprint}, valid until ${check.validUntil}`;
+}
+
+/** What to run when GameSlate's certificate must be remade (PAIRING-35). */
+export const CERTIFICATE_RESET_ADVICE =
+    'Make a new one with `gameslate certificate reset` on this PC; every device then installs it again.';
+
+/** What `gameslate status` and the start-up lines say when GameSlate's certificate ends
+ * before a new server certificate would (PAIRING-35), naming the command that remakes it. */
+export function authorityEndingText(check: AuthorityCheck): string {
+    return `GameSlate's certificate ends on ${check.validUntil}, sooner than a new server certificate would: after that day no device can open the secure app. ${CERTIFICATE_RESET_ADVICE}`;
 }
 
 /** GET /api/network, and the answer to POST /api/network: whether other devices on the network

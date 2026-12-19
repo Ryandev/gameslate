@@ -1,7 +1,6 @@
 import dns from 'node:dns/promises';
 import os from 'node:os';
 import path from 'node:path';
-import readline from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { isMainThread, workerData } from 'node:worker_threads';
 import { extractInputs, readsText, runExtractJob } from './assets/extract-cli.js';
@@ -16,8 +15,6 @@ import { hiddenPresets } from './install/install-files.js';
 import { PluginInstaller } from './install/installer.js';
 import { publicOnlyFetch } from './install/public-host.js';
 import { runDrive } from '@gameslate/drive';
-import { runPairing } from './pairing-cli.js';
-import { runStatus } from './status-cli.js';
 import { runLaunchWrapper, type WrapperProblems } from './launch-wrapper.js';
 import { recordCrash } from './crash-record.js';
 import { attachProblems, DAEMON_BUNDLE, daemonProblems, problemsFor } from './daemon-problems.js';
@@ -39,6 +36,7 @@ import {
 import { loadQuickJs } from '@gameslate/sdk/host';
 import { loadOrCreateDaemonConfig } from './daemon-config.js';
 import { GameSlateDaemon } from './server.js';
+import { runLoopbackCommand } from './loopback-commands.js';
 import { fixedOnByEnv } from './network-access.js';
 import {
     commandOf,
@@ -55,7 +53,6 @@ import { startTesterUpdates } from './updates/tester-updater.js';
 import type { Tray } from './tray.js';
 import { isTrayWorker, runTrayWorker } from './tray-worker.js';
 import { openPage, startWindowsTray } from './windows-tray.js';
-import { openRunningCopy } from './running-copy.js';
 import { schedulePluginUpdates } from './install/update-timers.js';
 
 declare const __GAMESLATE_VERSION__: string | undefined;
@@ -63,6 +60,8 @@ declare const __GAMESLATE_VERSION__: string | undefined;
 const CORE_VERSION = typeof __GAMESLATE_VERSION__ === 'string' ? __GAMESLATE_VERSION__ : 'dev';
 /* the tester's build: started by GameSlate.cmd, which names the folder it was unpacked to */
 const TESTER = { appDir: process.env.GAMESLATE_APP_DIR, installed: CORE_VERSION };
+/* where `open`, `status`, `pairing` and `certificate` print (loopback-commands.ts) */
+const TERMINAL = { appDir: TESTER.appDir, say: (line: string) => console.log(line) };
 
 /* a plugin's download gives up after */
 const FETCH_TIMEOUT_MS = 60 * 1000;
@@ -272,20 +271,6 @@ async function runWrapped(
     });
 }
 
-const sayLine = (line: string) => console.log(line);
-
-/* one question on the terminal (`gameslate pairing reset`) */
-async function ask(question: string): Promise<string> {
-    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-    try {
-        return await rl.question(question);
-    } finally {
-        rl.close();
-    }
-}
-
-const PAIRING_IO = { fetch, ask, say: sayLine };
-
 /* the start lines in the console, and the page opened when the launcher asks (WINDOWS-13) */
 function announceStart(
     port: number,
@@ -362,9 +347,8 @@ async function main() {
         process.exit(sub.exit);
     }
     if (sub === 'drive') process.exit(await runDrive(args.slice(1)));
-    if (sub === 'open') process.exit(await openRunningCopy(paths.port, TESTER.appDir, sayLine));
-    if (sub === 'pairing') process.exit(await runPairing(args.slice(1), paths.port, PAIRING_IO));
-    if (sub === 'status') process.exit(await runStatus(paths.port, { fetch, say: sayLine }));
+    const asked = await runLoopbackCommand(sub, args.slice(1), paths.port, TERMINAL);
+    if (asked !== null) process.exit(asked);
     /* where a plugin's failures go: the daemon's problem log, or a wrapper's link to it; the
      * other commands keep none (docs/specs/reports.md) */
     const problems = problemsFor(sub, paths, CORE_VERSION);
