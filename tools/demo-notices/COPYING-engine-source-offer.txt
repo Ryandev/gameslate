@@ -1,22 +1,30 @@
 Source offer for the game engine on this page
 
 The engine on this page is Chocolate Doom built for WebAssembly: the fork cloudflare/doom-wasm
-(https://github.com/cloudflare/doom-wasm), pinned at commit 65e0d3ae, itself a port of
-Chocolate Doom, with SDL2, SDL2_mixer, SDL2_net and libogg/libvorbis as built by Emscripten.
-It is free software under the GNU General Public License, version 2 (GPL-2.0.txt, beside this
-file), and its authors' notices come with it.
+(https://github.com/cloudflare/doom-wasm), pinned at commit 65e0d3ae2ffa604155eebd96ed40da6567bd08f4,
+itself a port of Chocolate Doom. That engine is free software under the GNU General Public
+License, version 2 or later (GPL-2.0.txt, beside this file). Its authors' notices are served with
+it (engine/source/COPYING.md, AUTHORS.md and README.md).
 
-The complete corresponding source of the build you are running is offered:
-  - the fork's source at that commit, with the changes GameSlate makes to it, all in one patch
-    (engine/source/gameslate.patch): `boolean` is an int in every file, so the player's structure
-    has one size everywhere; the build flags drop the debug checks (SAFE_HEAP, the stack check)
-    and the source map; and two functions say the game's tic
-    count (gs_tics, for the speed readout) and which function marks a map object
-    (gs_mobj_thinker),
-  - the build script, the generated config.h, and the Emscripten version used (3.1.74),
-all published in the GameSlate repository (https://github.com/Ryandev/gameslate) under
-tools/demo-engine/ (added with the engine build), and copied beside the engine on this site (engine/source/) when the build
-that made this page included an engine. If this page shows no engine, none is distributed with it.
+The wasm also contains libraries that are not under the GPL, each under its own licence, served in
+engine/source/licences/: SDL2, SDL2_mixer and SDL2_net (zlib), libogg and libvorbis (BSD),
+Emscripten's runtime and its libc, musl (MIT).
+
+The complete corresponding source of the build you are running is offered, from this site, in
+engine/source/ (the build that made this page included an engine; if this page shows none, none is
+distributed with it):
+  - the upstream source itself at that commit (doom-wasm-<commit>.tar.gz), so this offer does not
+    depend on the fork's repository,
+  - the changes GameSlate makes to it, all in one patch (gameslate.patch, which dates each change):
+    `boolean` is an int in every file, so the player's structure has one size everywhere; the
+    build flags drop the debug checks (SAFE_HEAP, the stack check) and the source map; and two
+    functions say the game's tic count (gs_tics, for the speed readout) and which function marks a
+    map object (gs_mobj_thinker),
+  - the build scripts (build.sh, ci-build.sh, build-twice.sh), the generated config.h, the pinned
+    hashes of the result (PINNED), and the Emscripten version (3.1.74) with the emsdk commit
+    (SOURCE.txt),
+and the same files are published in the GameSlate repository (https://github.com/Ryandev/gameslate)
+under tools/demo-engine/.
 
 GameSlate itself, which reads the engine's memory from this page and draws the map beside it, is
 a separate program under the MIT licence; it does not link the engine's code.

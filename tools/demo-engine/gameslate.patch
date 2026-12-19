@@ -1,25 +1,37 @@
+This is a patch to cloudflare/doom-wasm (a port of Chocolate Doom), which is free software under
+the GNU General Public License, version 2 or later: this patch is a work based on it and is
+distributed under the same terms (the licence text is COPYING.md in the source beside it, and
+GPL-2.0.txt on this site). `patch` ignores this text.
+
+Changes made by GameSlate (the files each hunk changes also say so, with the date):
+  2026-12-19  configure.ac     the emscripten flags: no source map, no SAFE_HEAP, no stack-overflow check
+  2026-12-19  src/doomtype.h   `boolean` is an int in every file, so the player's structure has one size
+  2026-12-19  src/d_loop.c     adds gs_tics(), the game's tic count, for the page's speed readout
+  2026-12-19  src/doom/p_tick.c  adds gs_mobj_thinker(), the function that marks a map object
+
 diff --git a/configure.ac b/configure.ac
-index ae1320b..0c4554d 100644
+index ae1320b..0d22291 100644
 --- a/configure.ac
 +++ b/configure.ac
-@@ -115,7 +115,7 @@ AS_IF([test "x$with_libpng" != xno], [
+@@ -115,7 +115,8 @@ AS_IF([test "x$with_libpng" != xno], [
  
  # TODO: We currently link everything against libraries that don't need it.
  # Use the specific library CFLAGS/LIBS variables instead of setting them here.
 -EMFLAGS="-gsource-map -s INVOKE_RUN=1 -s USE_SDL=2 -s USE_SDL_MIXER=2 -s LEGACY_GL_EMULATION=0 -s USE_SDL_NET=2 -s ASSERTIONS=0 -s WASM=1 -s ALLOW_MEMORY_GROWTH=0 -s FORCE_FILESYSTEM=1 -s EXTRA_EXPORTED_RUNTIME_METHODS=[['FS','ccall']] -s SAFE_HEAP=1 -s EXIT_RUNTIME=1 -s STACK_OVERFLOW_CHECK=1 -s PROXY_POSIX_SOCKETS=0 -s USE_PTHREADS=0 -s PROXY_TO_PTHREAD=0 -s TOTAL_MEMORY=64MB -s ERROR_ON_UNDEFINED_SYMBOLS=0 -s ASYNCIFY -O3 --source-map-base /"
++# GameSlate (2026-12-19): changed: no source map, and no SAFE_HEAP or stack-overflow check.
 +EMFLAGS="-s INVOKE_RUN=1 -s USE_SDL=2 -s USE_SDL_MIXER=2 -s LEGACY_GL_EMULATION=0 -s USE_SDL_NET=2 -s ASSERTIONS=0 -s WASM=1 -s ALLOW_MEMORY_GROWTH=0 -s FORCE_FILESYSTEM=1 -s EXTRA_EXPORTED_RUNTIME_METHODS=[['FS','ccall']] -s EXIT_RUNTIME=1 -s PROXY_POSIX_SOCKETS=0 -s USE_PTHREADS=0 -s PROXY_TO_PTHREAD=0 -s TOTAL_MEMORY=64MB -s ERROR_ON_UNDEFINED_SYMBOLS=0 -s ASYNCIFY -O3"
  
  CFLAGS="$CFLAGS $SDL_CFLAGS ${SAMPLERATE_CFLAGS:-} ${PNG_CFLAGS:-} $EMFLAGS"
  LDFLAGS="$LDFLAGS $SDL_LIBS ${SAMPLERATE_LIBS:-} ${PNG_LIBS:-} $EMFLAGS -lwebsocket.js"
 diff --git a/src/d_loop.c b/src/d_loop.c
-index e5f3a3c..c20e351 100644
+index e5f3a3c..45dddaf 100644
 --- a/src/d_loop.c
 +++ b/src/d_loop.c
 @@ -81,6 +81,12 @@ static int recvtic;
  
  int gametic;
  
-+/* GameSlate: the demo page reads the tic count to show the engine's speed */
++/* GameSlate (2026-12-19): added. The demo page reads the tic count to show the engine's speed */
 +EMSCRIPTEN_KEEPALIVE int gs_tics(void)
 +{
 +    return gametic;
@@ -29,7 +41,7 @@ index e5f3a3c..c20e351 100644
  // This is used for -timedemo mode.
  
 diff --git a/src/doom/p_tick.c b/src/doom/p_tick.c
-index 5a93b80..8072d88 100644
+index 5a93b80..b3d926a 100644
 --- a/src/doom/p_tick.c
 +++ b/src/doom/p_tick.c
 @@ -18,6 +18,8 @@
@@ -45,7 +57,7 @@ index 5a93b80..8072d88 100644
  
  int	leveltime;
  
-+// GameSlate: a thinker is a map object when its function is this (a function's "address" in
++// GameSlate (2026-12-19): added. A thinker is a map object when its function is this (a function's "address" in
 +// WebAssembly is its table index, which only the running program can say)
 +EMSCRIPTEN_KEEPALIVE int gs_mobj_thinker(void)
 +{
@@ -56,7 +68,7 @@ index 5a93b80..8072d88 100644
  // THINKERS
  // All thinkers should be allocated by Z_Malloc
 diff --git a/src/doomtype.h b/src/doomtype.h
-index 9947a07..c7633e9 100644
+index 9947a07..e90cec2 100644
 --- a/src/doomtype.h
 +++ b/src/doomtype.h
 @@ -100,21 +100,11 @@
@@ -64,7 +76,7 @@ index 9947a07..c7633e9 100644
  #include <inttypes.h>
  
 -#if defined(__cplusplus) || defined(__bool_true_false_are_defined)
-+// GameSlate: one type, an int, in every file. Upstream makes boolean a bool in files that include
++// GameSlate (2026-12-19): changed. One type, an int, in every file. Upstream makes boolean a bool in files that include
 +// <stdbool.h> and an enum in the rest, so a structure had two sizes (player_t, read from outside).
 +#include <stdbool.h>
  

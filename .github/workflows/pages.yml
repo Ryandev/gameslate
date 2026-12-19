@@ -17,7 +17,49 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The engine is built in a job of its own, with nothing to publish and no permission but
+  # reading: the toolchain it downloads (Emscripten, Node) runs here, not in the job that builds
+  # the page and uploads the site. Only the engine's files cross, checked against PINNED.
+  engine:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout gameslate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # a build is kept by the hash of what makes it (tools/demo-engine/, which holds the pins):
+      # a push that does not touch the engine takes it from here and builds nothing
+      - name: Look for this engine's build
+        id: cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/engine-out/engine
+          key: engine-${{ hashFiles('tools/demo-engine/**') }}
+
+      - name: Install the engine's build tools
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: sudo apt-get update && sudo apt-get install -y autoconf automake libtool pkg-config
+
+      # Chocolate Doom for WebAssembly from its pinned source, twice, the two the same bytes and the
+      # pinned ones
+      - name: Build the engine
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: tools/demo-engine/ci-build.sh "$RUNNER_TEMP/engine-work" "$RUNNER_TEMP/engine-out"
+
+      - name: Check the engine is the pinned build
+        run: tools/demo-engine/verify-engine.sh "$RUNNER_TEMP/engine-out/engine"
+
+      - name: Hand the engine on
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: engine
+          path: ${{ runner.temp }}/engine-out/engine
+          if-no-files-found: error
+
   build:
+    needs: engine
     # a manual run from another branch builds nothing
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -42,13 +84,15 @@ jobs:
       - name: Build the app, the daemon and the plugins
         run: yarn build
 
-      # the engine: Chocolate Doom for WebAssembly, built from its pinned source (twice, and
-      # the two must match byte for byte), tools/demo-engine/
-      - name: Install the engine's build tools
-        run: sudo apt-get update && sudo apt-get install -y autoconf automake libtool pkg-config
+      # the engine, from the job above: checked again against PINNED here, not taken on its word
+      - name: Take the engine from the engine job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: engine
+          path: ${{ runner.temp }}/engine-out/engine
 
-      - name: Build the engine
-        run: tools/demo-engine/ci-build.sh "$RUNNER_TEMP/engine-work" "$RUNNER_TEMP/engine-out"
+      - name: Check the engine is the pinned build
+        run: tools/demo-engine/verify-engine.sh "$RUNNER_TEMP/engine-out/engine"
 
       - name: Build the demo page
         run: yarn build:demo

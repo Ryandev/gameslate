@@ -7,6 +7,11 @@ var say = function (text) {
     statusLine.textContent = text;
 };
 
+/* the frame's own policy forbids an inline handler, so the right-click menu is stopped here */
+document.getElementById('canvas').addEventListener('contextmenu', function (e) {
+    e.preventDefault();
+});
+
 var Module = {
     noInitialRun: true,
     canvas: document.getElementById('canvas'),
@@ -39,13 +44,20 @@ var Module = {
         /* global callMain */
         callMain(['-iwad', 'freedoom1.wad', '-window', '-nogui', '-nomusic']);
         var last = 0;
+        var lastAt = Date.now();
         setInterval(function () {
             var now = Module._gs_tics();
+            var at = Date.now();
+            /* per second of wall clock: a hidden tab slows its timers, and an interval can be
+             * many seconds long */
+            var seconds = (at - lastAt) / 1000;
+            var rate = seconds > 0 ? Math.round((now - last) / seconds) : 0;
             window.parent.postMessage(
-                { type: 'gameslate-demo:tics', tics: Math.max(0, now - last) },
+                { type: 'gameslate-demo:tics', tics: Math.min(1000, Math.max(0, rate)) },
                 window.location.origin,
             );
             last = now;
+            lastAt = at;
         }, 1000);
     },
 };

@@ -11,7 +11,7 @@
         <link rel="stylesheet" href="shell.css" />
     </head>
     <body>
-        <canvas id="canvas" tabindex="0" oncontextmenu="return false"></canvas>
+        <canvas id="canvas" tabindex="0"></canvas>
         <p id="status" role="status">Loading the engine…</p>
         <script src="shell.js"></script>
         <script src="websockets-doom.js"></script>

@@ -6,8 +6,10 @@
 #
 # Needs emcc 3.1.74 on PATH (source emsdk_env.sh first), autoconf, automake and pkg-config.
 # Writes <output>/ : the page (index.html, shell.js, shell.css), the engine
-# (websockets-doom.js, .wasm), engine.json (the wasm's sha256), and source/ (what the GPL source
-# offer points at). Nothing is downloaded here; the checkout is the caller's.
+# (websockets-doom.js, .wasm), engine.json (the wasm's sha256 and where the engine's globals
+# are), and source/ (the complete corresponding source the GPL source offer points at: the
+# upstream tree at the pinned commit, the patch, the scripts, config.h, the notices of the engine
+# and of each library built into it). Nothing is downloaded here; the checkout is the caller's.
 set -euo pipefail
 
 PINNED=65e0d3ae
@@ -36,14 +38,12 @@ git -C "$checkout" archive HEAD | tar -x -C "$work"
 # no debug info and no path of this machine in the build: the source is "/src" in anything the compiler records
 export CFLAGS="-g0 -ffile-prefix-map=$work=/src"
 export LDFLAGS="-g0 -Wl,-Map=$work/engine.map"
-# the ports (SDL2 and the rest) are built by emcc from its own cache: the same rule for them
-# SDL2 and the rest are built by emcc into its cache, and SDL records the path of its own source
-# files (assertion messages) in the wasm: the cache goes at one fixed path, so the same inputs give
-# the same bytes. (The path differs between macOS, where /tmp is /private/tmp, and Linux: a wasm
-# is the same on one kind of machine; the CI's Linux build is the one the site ships and pins.)
+# SDL2 and the rest (the ports) are built by emcc into its cache, and SDL records the path of its
+# own source files (assertion messages) in the wasm: the cache goes at one fixed path, so the same
+# inputs give the same bytes, and that path (never the machine's own) is the only /tmp path in it.
 export EM_CACHE="${GAMESLATE_ENGINE_CACHE:-/tmp/gameslate-engine-emcache}"
 cache="$EM_CACHE"
-export EMCC_CFLAGS="-ffile-prefix-map=$cache=/emcache -ffile-prefix-map=$EMSDK=/emsdk -ffile-prefix-map=$work=/src"
+export EMCC_CFLAGS="-ffile-prefix-map=$cache=/emcache -ffile-prefix-map=${EMSDK:-/nonexistent}=/emsdk -ffile-prefix-map=$work=/src"
 export SOURCE_DATE_EPOCH=0
 (
   cd "$work"
@@ -57,22 +57,57 @@ mkdir -p "$out/engine/source"
 cp "$work/src/websockets-doom.js" "$work/src/websockets-doom.wasm" "$out/engine/"
 cp "$here/shell.template" "$out/engine/index.html"
 cp "$here/shell.js" "$here/shell.css" "$out/engine/"
-cp "$here/gameslate.patch" "$here/build.sh" "$here/shell.template" "$here/shell.js" "$here/shell.css" "$out/engine/source/"
+# the complete corresponding source (GPL-2 section 3): the upstream tree at the pinned commit
+# itself, so the offer stands if the fork's repository goes, and everything that builds it
+git -C "$checkout" archive --format=tar HEAD | gzip -n > "$out/engine/source/doom-wasm-$head.tar.gz"
+cp "$here/gameslate.patch" "$here/build.sh" "$here/ci-build.sh" "$here/build-twice.sh" "$here/PINNED" \
+  "$here/shell.template" "$here/shell.js" "$here/shell.css" "$out/engine/source/"
 cp "$work/config.h" "$out/engine/source/config.h"
-sha="$(shasum -a 256 "$out/engine/websockets-doom.wasm" | cut -d' ' -f1)"
-# where the engine keeps the globals GameSlate reads: from the linker's map, so nothing is guessed
-symbols=""
-for name in players consoleplayer gamestate gameskill gameepisode gamemap leveltime totalkills \
-  totalitems totalsecret sectors numsectors menuactive demoplayback thinkercap gametic; do
-  addr="$(awk -v n="$name" 'NF==4 && $2=="0" && $4==n { print $1 }' "$work/engine.map")"
-  [ "$(printf '%s\n' "$addr" | wc -l)" -eq 1 ] && [ -n "$addr" ] || { echo "no single address for $name in the link map" >&2; exit 1; }
-  symbols="$symbols\"$name\":$((16#$addr)),"
+# the engine's own notices (GPL-2 section 1: each copy carries its notices), from the checkout
+for f in COPYING.md AUTHORS.md README.md; do
+  [ -f "$checkout/$f" ] || { echo "the checkout has no $f" >&2; exit 1; }
+  cp "$checkout/$f" "$out/engine/source/$f"
 done
-printf '{"wasmSha256":"%s","sourceOffer":"engine/source/SOURCE.txt","symbols":{%s}}\n' "$sha" "${symbols%,}" > "$out/engine/engine.json"
+# the libraries linked in are not GPL: their own licences, from where emcc built them (the cache)
+# and from the toolchain (Emscripten's runtime, and its libc, musl)
+mkdir -p "$out/engine/source/licences"
+licence() { # <label> <file>
+  [ -f "$2" ] || { echo "no licence file for $1 at $2" >&2; exit 1; }
+  cp "$2" "$out/engine/source/licences/$1"
+}
+port() { # <label> <port folder> <file name>
+  f="$(find "$cache/ports/$2" -maxdepth 2 -name "$3" | sort | head -1)"
+  licence "$1" "$f"
+}
+port SDL2-LICENSE.txt sdl2 LICENSE.txt
+port SDL2_mixer-LICENSE.txt sdl2_mixer LICENSE.txt
+port SDL2_net-COPYING.txt sdl2_net COPYING.txt
+port libogg-COPYING ogg COPYING
+port libvorbis-COPYING vorbis COPYING
+licence Emscripten-LICENSE "${EMSDK:?emsdk_env.sh was not sourced}/upstream/emscripten/LICENSE"
+licence musl-COPYRIGHT "$EMSDK/upstream/emscripten/system/lib/libc/musl/COPYRIGHT"
+sha="$(shasum -a 256 "$out/engine/websockets-doom.wasm" | cut -d' ' -f1)"
+# where the engine keeps its global data, from the linker's map, so nothing is guessed: every
+# global with one address (the plugin picks the names its offsets use, and checks them against
+# this build's sha256; the build names none of them)
+symbols="$(awk 'NF==4 && $2=="0" && $4 ~ /^[A-Za-z_][A-Za-z0-9_]*$/ { n[$4]++; a[$4]=$1 }
+  END { for (k in n) if (n[k]==1) printf "%s %s\n", k, a[k] }' "$work/engine.map" | LC_ALL=C sort |
+  while read -r name addr; do printf '"%s":%d,' "$name" "$((16#$addr))"; done)"
+[ -n "$symbols" ] || { echo "the link map has no symbols" >&2; exit 1; }
+js_sha="$(shasum -a 256 "$out/engine/websockets-doom.js" | cut -d' ' -f1)"
+printf '{"wasmSha256":"%s","jsSha256":"%s","sourceOffer":"engine/source/SOURCE.txt","symbols":{%s}}\n' "$sha" "$js_sha" "${symbols%,}" > "$out/engine/engine.json"
+emsdk_commit="$(git -C "$EMSDK" rev-parse HEAD 2>/dev/null || echo 'not recorded (emsdk is not a checkout here)')"
 cat > "$out/engine/source/SOURCE.txt" <<TXT
 This engine is cloudflare/doom-wasm (https://github.com/cloudflare/doom-wasm), commit $head,
-a port of Chocolate Doom, under the GNU GPL version 2. The source is that commit plus
-gameslate.patch (beside this file), built by build.sh with Emscripten $EMSCRIPTEN. The config.h
-the build generated is here too. The wasm's sha256 is $sha.
+a port of Chocolate Doom, under the GNU GPL version 2 or later (COPYING.md, AUTHORS.md and
+README.md of that source are beside this file). The source is that commit (doom-wasm-$head.tar.gz,
+beside this file: the tree itself) plus gameslate.patch, built by build.sh, which ci-build.sh
+runs (build-twice.sh builds it twice and compares), with Emscripten $EMSCRIPTEN from emsdk commit
+$emsdk_commit. The config.h the build generated is here too. The wasm's sha256 is $sha; the JS
+glue's is $js_sha (PINNED holds both, and a build that gives others is refused).
+
+The wasm also contains libraries that are not GPL: SDL2 (zlib), SDL2_mixer (zlib), SDL2_net (zlib),
+libogg and libvorbis (BSD), Emscripten's runtime (MIT) and its libc, musl (MIT). Their licences
+are in licences/ beside this file.
 TXT
 echo "wasm sha256: $sha"

@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
 # The engine build as CI runs it (and anyone can): fetches emsdk and doom-wasm at their pinned
-# commits, installs Emscripten 3.1.74, builds the engine twice from scratch and fails unless both
-# wasm files are byte for byte the same, then leaves the result in <output folder>/engine.
+# commits, installs Emscripten 3.1.74, builds the engine twice from scratch (build-twice.sh) and
+# fails unless both builds are byte for byte the same and are the pinned one (PINNED), then leaves
+# the result in <output folder>/engine.
 #
 #   tools/demo-engine/ci-build.sh <work folder> <output folder>
 #
-# Needs git, python3, autoconf, automake, libtool and pkg-config. Downloads are checked by the
-# commit they are at (and Emscripten checks its own packages against their hashes).
+# Needs git, python3, autoconf, automake, libtool and pkg-config. The sources are checked by the
+# commit they are at. The toolchain's binaries (emsdk's downloads) are not checked by a hash of
+# their own: the build's output is, against PINNED, so a toolchain that builds anything else is
+# refused (the site's page job takes the engine from here only after that check).
 set -euo pipefail
 
 EMSDK_COMMIT=7f4280111b8477703938110161e480c85229f710   # emscripten-core/emsdk
@@ -31,12 +34,4 @@ fetch https://github.com/cloudflare/doom-wasm.git "$DOOM_COMMIT" "$work/doom-was
 # shellcheck disable=SC1091
 source "$work/emsdk/emsdk_env.sh"
 
-for n in 1 2; do
-  rm -rf "${GAMESLATE_ENGINE_CACHE:-/tmp/gameslate-engine-emcache}"
-  "$here/build.sh" "$work/doom-wasm" "$work/out$n" | tail -1
-done
-a="$(shasum -a 256 "$work/out1/engine/websockets-doom.wasm" | cut -d' ' -f1)"
-b="$(shasum -a 256 "$work/out2/engine/websockets-doom.wasm" | cut -d' ' -f1)"
-[ "$a" = "$b" ] || { echo "two builds of the same source differ: $a, $b" >&2; exit 1; }
-cp -R "$work/out2/engine" "$out/engine"
-echo "engine wasm sha256: $a"
+"$here/build-twice.sh" "$here/build.sh" "$work/doom-wasm" "$work" "$out"
