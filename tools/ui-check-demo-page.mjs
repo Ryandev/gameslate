@@ -188,6 +188,12 @@ async function zoomUntilItHolds(page, zoomIn) {
     }
     const fitted = (await mapAt(page))?.[2] ?? 0;
     const tried = [];
+    /* what one press does over time: a zoom that is put back shows as a rise and a fall */
+    await zoomIn.click();
+    for (const ms of [30, 100, 300, 800]) {
+        await page.waitForTimeout(ms);
+        tried.push(`+${ms}ms:${(await mapAt(page))?.[2]}`);
+    }
     for (let attempt = 0; attempt < 6; attempt++) {
         for (let i = 0; i < 3; i++) await zoomIn.click();
         await page.waitForTimeout(400);
