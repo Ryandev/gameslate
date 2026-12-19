@@ -30,6 +30,17 @@ describe('the engine build is pinned', () => {
         expect(read('docs/specs/demo-page.md')).toContain(`Emscripten ${version}`);
     });
 
+    /* The page check's engine branch runs only where an engine is built (pages.yml): pull-request CI
+     * builds none. Pages failed once (2026-12-19) on a screenshot taken to /dev/null, which
+     * Playwright cannot type from its name. Held here, where every pull request runs it. */
+    it('DEMO-12: the page check takes its screenshot only when asked for, to a path with an extension', () => {
+        const check = read('tools/ui-check-demo-page.mjs');
+        expect(check).not.toMatch(/devNull|\/dev\/null/);
+        expect(check).toMatch(
+            /if \(process\.env\.GAMESLATE_DEMO_SHOT\) \{\s*await [\w.]+\.screenshot\(\{ path: process\.env\.GAMESLATE_DEMO_SHOT \}\)/,
+        );
+    });
+
     it("DEMO-04: the page's pin is the two hashes PINNED holds", () => {
         const pinned = read('tools/demo-engine/PINNED');
         expect(ENGINE_PIN).toEqual({
