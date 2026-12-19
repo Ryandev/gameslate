@@ -35,7 +35,7 @@ git -C "$checkout" archive HEAD | tar -x -C "$work"
 
 # no debug info and no path of this machine in the build: the source is "/src" in anything the compiler records
 export CFLAGS="-g0 -ffile-prefix-map=$work=/src"
-export LDFLAGS="-g0"
+export LDFLAGS="-g0 -Wl,-Map=$work/engine.map"
 # the ports (SDL2 and the rest) are built by emcc from its own cache: the same rule for them
 # SDL2 and the rest are built by emcc into its cache, and SDL records the path of its own source
 # files (assertion messages) in the wasm: the cache goes at one fixed path, so the same inputs give
@@ -60,7 +60,15 @@ cp "$here/shell.js" "$here/shell.css" "$out/engine/"
 cp "$here/gameslate.patch" "$here/build.sh" "$here/shell.template" "$here/shell.js" "$here/shell.css" "$out/engine/source/"
 cp "$work/config.h" "$out/engine/source/config.h"
 sha="$(shasum -a 256 "$out/engine/websockets-doom.wasm" | cut -d' ' -f1)"
-printf '{"wasmSha256":"%s","sourceOffer":"engine/source/SOURCE.txt"}\n' "$sha" > "$out/engine/engine.json"
+# where the engine keeps the globals GameSlate reads: from the linker's map, so nothing is guessed
+symbols=""
+for name in players consoleplayer gamestate gameskill gameepisode gamemap leveltime totalkills \
+  totalitems totalsecret sectors numsectors menuactive demoplayback thinkercap gametic; do
+  addr="$(awk -v n="$name" 'NF==4 && $2=="0" && $4==n { print $1 }' "$work/engine.map")"
+  [ "$(printf '%s\n' "$addr" | wc -l)" -eq 1 ] && [ -n "$addr" ] || { echo "no single address for $name in the link map" >&2; exit 1; }
+  symbols="$symbols\"$name\":$((16#$addr)),"
+done
+printf '{"wasmSha256":"%s","sourceOffer":"engine/source/SOURCE.txt","symbols":{%s}}\n' "$sha" "${symbols%,}" > "$out/engine/engine.json"
 cat > "$out/engine/source/SOURCE.txt" <<TXT
 This engine is cloudflare/doom-wasm (https://github.com/cloudflare/doom-wasm), commit $head,
 a port of Chocolate Doom, under the GNU GPL version 2. The source is that commit plus

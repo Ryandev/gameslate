@@ -28,6 +28,33 @@ index e5f3a3c..c20e351 100644
  // When set to true, a single tic is run each time TryRunTics() is called.
  // This is used for -timedemo mode.
  
+diff --git a/src/doom/p_tick.c b/src/doom/p_tick.c
+index 5a93b80..8072d88 100644
+--- a/src/doom/p_tick.c
++++ b/src/doom/p_tick.c
+@@ -18,6 +18,8 @@
+ //
+ 
+ 
++#include <emscripten.h>
++
+ #include "z_zone.h"
+ #include "p_local.h"
+ 
+@@ -26,6 +28,13 @@
+ 
+ int	leveltime;
+ 
++// GameSlate: a thinker is a map object when its function is this (a function's "address" in
++// WebAssembly is its table index, which only the running program can say)
++EMSCRIPTEN_KEEPALIVE int gs_mobj_thinker(void)
++{
++    return (int) P_MobjThinker;
++}
++
+ //
+ // THINKERS
+ // All thinkers should be allocated by Z_Malloc
 diff --git a/src/doomtype.h b/src/doomtype.h
 index 9947a07..c7633e9 100644
 --- a/src/doomtype.h

@@ -6,6 +6,9 @@ export const EngineInfoSchema = z.object({
     wasmSha256: z.string().regex(/^[0-9a-f]{64}$/),
     /** where the GPL-2 source for this build is offered */
     sourceOffer: z.string(),
+    /** where the engine keeps the globals the plugin reads (byte addresses in its memory), from the
+     * build's link map */
+    symbols: z.record(z.string(), z.number().int().nonnegative()).optional(),
 });
 export type EngineInfo = z.infer<typeof EngineInfoSchema>;
 

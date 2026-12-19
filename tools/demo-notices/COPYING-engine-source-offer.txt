@@ -10,8 +10,9 @@ The complete corresponding source of the build you are running is offered:
   - the fork's source at that commit, with the changes GameSlate makes to it, all in one patch
     (engine/source/gameslate.patch): `boolean` is an int in every file, so the player's structure
     has one size everywhere; the build flags drop the debug checks (SAFE_HEAP, the stack check)
-    and the source map; and one function, gs_tics(), returns the game's tic count for the speed
-    readout,
+    and the source map; and two functions say the game's tic
+    count (gs_tics, for the speed readout) and which function marks a map object
+    (gs_mobj_thinker),
   - the build script, the generated config.h, and the Emscripten version used (3.1.74),
 all published in the GameSlate repository (https://github.com/Ryandev/gameslate) under
 tools/demo-engine/ (added with the engine build), and copied beside the engine on this site (engine/source/) when the build
