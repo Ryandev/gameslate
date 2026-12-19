@@ -163,3 +163,29 @@ body {
     margin: 0 0 8px;
     font-size: 13px;
 }
+.demo-play {
+    display: grid;
+    gap: 8px;
+    margin: 8px 0;
+}
+.demo-start {
+    padding: 12px 18px;
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--ink-on-accent, #111);
+    font: 600 16px var(--font-body, system-ui);
+    cursor: pointer;
+}
+.demo-start:disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+.demo-keys {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+}
+.demo-keys[data-focused='true'] {
+    color: var(--accent-text, var(--ink));
+}

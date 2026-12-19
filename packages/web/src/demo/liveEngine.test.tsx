@@ -162,11 +162,35 @@ describe('the live line of a page with an engine', () => {
         const transport = liveEngineTransport(recorded, () => r)();
         collect(transport);
         await vi.advanceTimersByTimeAsync(300);
-        expect(engineBridge.status()).toEqual({ state: 'running', readings: 1 });
+        expect(engineBridge.status()).toEqual({
+            state: 'running',
+            readings: 1,
+            last: { locationId: 'e1m1', x: 0, y: 0 },
+        });
         await vi.advanceTimersByTimeAsync(250);
         expect(engineBridge.status()).toEqual({ state: 'failed', message: 'over-time: stopped' });
         await vi.advanceTimersByTimeAsync(250);
-        expect(engineBridge.status()).toEqual({ state: 'running', readings: 2 });
+        expect(engineBridge.status()).toEqual({
+            state: 'running',
+            readings: 2,
+            last: { locationId: 'e1m1', x: 0, y: 0 },
+        });
+        transport.close();
+    });
+
+    it('DEMO-23: a reading with no position says where it is and no position', async () => {
+        vi.useFakeTimers();
+        engineBridge.setStatus({ state: 'recorded' });
+        const title = { ...at(100), locationId: 'title', position: null };
+        const r = run([{ state: title, views: null }]);
+        const transport = liveEngineTransport(recorded, () => r)();
+        collect(transport);
+        await vi.advanceTimersByTimeAsync(300);
+        expect(engineBridge.status()).toEqual({
+            state: 'running',
+            readings: 1,
+            last: { locationId: 'title', x: null, y: null },
+        });
         transport.close();
     });
 

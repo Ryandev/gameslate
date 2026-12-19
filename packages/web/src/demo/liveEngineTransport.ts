@@ -92,7 +92,16 @@ class LiveEngineTransport implements LiveTransport {
         if (!reading) return;
         if (problem === null) {
             this.readings += 1;
-            engineBridge.setStatus({ state: 'running', readings: this.readings });
+            const at = reading.state.position;
+            engineBridge.setStatus({
+                state: 'running',
+                readings: this.readings,
+                last: {
+                    locationId: reading.state.locationId,
+                    x: at?.x ?? null,
+                    y: at?.y ?? null,
+                },
+            });
         }
         this.sendState(reading.state);
         if (reading.views) this.sendViews(reading.views);

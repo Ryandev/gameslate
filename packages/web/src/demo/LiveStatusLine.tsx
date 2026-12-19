@@ -10,6 +10,12 @@ export function LiveStatusLine() {
             aria-live="off"
             data-testid="live-status"
             data-readings={status.state === 'running' ? status.readings : undefined}
+            data-location={status.state === 'running' ? status.last?.locationId : undefined}
+            data-position={
+                status.state === 'running' && status.last
+                    ? `${status.last.x},${status.last.y}`
+                    : undefined
+            }
         >
             {status.state === 'running' && 'The app is reading the game live.'}
             {status.state === 'recorded' && 'The app shows a recording of the game.'}

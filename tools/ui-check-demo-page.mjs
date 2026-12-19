@@ -13,6 +13,12 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import {
+    attractThenStart,
+    configure,
+    dragMap,
+    keyboardMovesPlayer,
+} from './ui-check-demo-interactions.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'packages/web/dist-demo');
@@ -154,102 +160,7 @@ async function openAt(browser, base, viewport, seen) {
     return page;
 }
 
-/* the map's own left/top, which is where a pan shows */
-const mapAt = page =>
-    page.evaluate(() => {
-        const vp = document.querySelector('.map-stage .map-viewport');
-        return vp
-            ? [parseFloat(vp.style.left), parseFloat(vp.style.top), parseFloat(vp.style.width)]
-            : null;
-    });
-
-const liveAttr = (page, name) =>
-    page
-        .getByTestId('live-status')
-        .getAttribute(name, { timeout: 1000 })
-        .catch(() => null);
-
-async function zoomUntilItHolds(page, zoomIn) {
-    /* the live line's first readings replace what the app holds and put its camera back: wait for
-     * them, and press again until the zoom is seen to hold (a runner is slower than a laptop) */
-    if (engineBuilt && liveBuilt) {
-        await page
-            .waitForFunction(
-                () =>
-                    Number(
-                        document
-                            .querySelector('[data-testid=live-status]')
-                            ?.getAttribute('data-readings'),
-                    ) >= 3,
-                undefined,
-                { timeout: 60000 },
-            )
-            .catch(() => {});
-    }
-    const fitted = (await mapAt(page))?.[2] ?? 0;
-    /* pressed in the page, not with the pointer: on some layouts the stage is wider than the
-     * window and the button is off its edge (the layout is its own matter) */
-    const tried = [];
-    for (let attempt = 0; attempt < 6; attempt++) {
-        for (let i = 0; i < 3; i++) await zoomIn.evaluate(b => b.click());
-        await page.waitForTimeout(400);
-        const now = await mapAt(page);
-        tried.push(`${now?.[2]}@${await liveAttr(page, 'data-readings')}`);
-        if ((now?.[2] ?? 0) > fitted * 1.5) break;
-    }
-    expect(
-        ((await mapAt(page))?.[2] ?? 0) > fitted * 1.5,
-        `MAP-42: the map did not zoom in (width from ${fitted}: ${tried.join(', ')})`,
-    );
-}
-
-async function dragMap(page) {
-    /* zoomed in (the whole map fits at 1x, so there is nothing to pan until then) */
-    const zoomIn = page.getByRole('button', { name: /zoom in|^\+$/i }).last();
-    await zoomUntilItHolds(page, zoomIn);
-    const marker = await page.evaluate(() => {
-        const stage = document.querySelector('.map-stage')?.getBoundingClientRect();
-        if (!stage) return null;
-        for (const el of document.querySelectorAll('.map-stage .map-landmark')) {
-            const r = el.getBoundingClientRect();
-            const x = r.x + r.width / 2;
-            const y = r.y + r.height / 2;
-            const inside =
-                x > stage.x + 60 &&
-                x < Math.min(stage.right, window.innerWidth) - 60 &&
-                y > stage.y + 120 &&
-                y < stage.bottom - 120;
-            if (inside && document.elementFromPoint(x, y)?.closest('.map-landmark') === el)
-                return { x, y };
-        }
-        return null;
-    });
-    const zoomed = await mapAt(page);
-    expect(
-        marker !== null,
-        `MAP-42: no marker on the zoomed map to drag from (map at ${JSON.stringify(zoomed)})`,
-    );
-    if (!marker) return dumpPage(page, 'no-marker');
-    const before = await mapAt(page);
-    /* the engine's frame holds the pointer on some browsers (it asks when the game starts): while
-     * it does every mouse event goes to the frame and the page sees none, so give it back */
-    for (const f of page.frames())
-        await f.evaluate(() => document.exitPointerLock()).catch(() => {});
-    await page.mouse.move(marker.x, marker.y);
-    await page.mouse.down();
-    await page.mouse.move(marker.x + 60, marker.y + 40, { steps: 8 });
-    await page.mouse.up();
-    await page.waitForTimeout(500);
-    const after = await mapAt(page);
-    expect(
-        before &&
-            after &&
-            Math.abs(after[0] - before[0] - 60) < 2 &&
-            Math.abs(after[1] - before[1] - 40) < 2,
-        `MAP-42: a mouse drag from a marker did not move the map (${JSON.stringify([before, after])})`,
-    );
-    if (failures.length > 0) await dumpPage(page, 'drag');
-}
+configure({ expect, dumpPage, failures, engineBuilt, liveBuilt });
 
 async function boxes(page) {
     const engine = await page.locator('.demo-engine').boundingBox();
@@ -309,6 +220,7 @@ try {
         ),
         'DEMO-29: no build warning under the app',
     );
+    if (engineBuilt && liveBuilt) await attractThenStart(wide);
     await wide
         .getByText('E1M1: OUTER PRISON')
         .waitFor({ timeout: MAP_MS })
@@ -328,6 +240,7 @@ try {
             .count()) === 0,
         'DEMO-29: the building state is still on the page after the map is drawn',
     );
+    if (engineBuilt && liveBuilt) await keyboardMovesPlayer(wide);
     /* MAP-42: a real mouse drag that starts on a marker moves the zoomed map */
     await dragMap(wide);
     const side = await boxes(wide);

@@ -27,8 +27,41 @@ describe('the live status line', () => {
         expect(line?.getAttribute('data-readings')).toBe(
             status.state === 'running' ? String(status.readings) : null,
         );
+        /* where the player is, said only while reading live and only when the reading has it */
+        expect(line?.getAttribute('data-location')).toBeNull();
+        expect(line?.getAttribute('data-position')).toBeNull();
         act(() => engineBridge.setStatus({ state: 'recorded' }));
         expect(line?.textContent).toBe('The app shows a recording of the game.');
         act(() => root.unmount());
     });
+
+    it.each([
+        [
+            'a place and a position',
+            { locationId: 'freedoom1.e1m1', x: -416, y: 0 },
+            'freedoom1.e1m1',
+            '-416,0',
+        ],
+        [
+            'a place and no position',
+            { locationId: 'title', x: null, y: null },
+            'title',
+            'null,null',
+        ],
+    ])(
+        'DEMO-30: while reading live the line says %s as data',
+        (_name, last, location, position) => {
+            engineBridge.setStatus({ state: 'running', readings: 1, last });
+            const host = document.createElement('div');
+            const root = createRoot(host);
+            act(() => root.render(<LiveStatusLine />));
+            const line = host.querySelector('[data-testid=live-status]');
+            expect(line?.getAttribute('data-location')).toBe(location);
+            expect(line?.getAttribute('data-position')).toBe(position);
+            act(() => engineBridge.setStatus({ state: 'failed', message: 'x' }));
+            expect(line?.getAttribute('data-location')).toBeNull();
+            expect(line?.getAttribute('data-position')).toBeNull();
+            act(() => root.unmount());
+        },
+    );
 });
