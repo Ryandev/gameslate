@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { DemoFooter } from './DemoFooter.js';
 import { DemoIntro, INSTALL_URL, RELEASES_URL } from './DemoIntro.js';
 
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
@@ -20,10 +21,26 @@ function mount(film: boolean) {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('the demo page intro', () => {
-    it('DEMO-24: it links how to install GameSlate and the latest release', () => {
+    it('DEMO-24: it links how to install GameSlate and the latest release (in the footer)', () => {
         const { host, unmount } = mount(false);
         const hrefs = [...host.querySelectorAll('a')].map(a => a.getAttribute('href'));
-        expect(hrefs).toEqual([INSTALL_URL, RELEASES_URL]);
+        expect(hrefs).toEqual(['#game', INSTALL_URL]);
+        const foot = document.createElement('div');
+        const root = createRoot(foot);
+        act(() => root.render(<DemoFooter />));
+        expect([...foot.querySelectorAll('a')].map(a => a.getAttribute('href'))).toContain(
+            RELEASES_URL,
+        );
+        act(() => root.unmount());
+        unmount();
+    });
+
+    it('DEMO-26: it says what GameSlate is and what to do, in a hero and three steps', () => {
+        const { host, unmount } = mount(false);
+        expect(host.querySelector('h1')?.textContent).toMatch(/second screen/i);
+        expect([...host.querySelectorAll('.demo-steps li strong')].map(e => e.textContent)).toEqual(
+            ['Play', 'Watch', 'Install'],
+        );
         unmount();
     });
 

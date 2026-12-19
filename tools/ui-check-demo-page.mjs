@@ -197,10 +197,13 @@ try {
     await wide.getByTestId('map-build').waitFor({ timeout: 20000 });
     const early = await wide.evaluate(() => ({
         note: document.querySelector('[data-testid=content-note]')?.textContent ?? '',
-        /* the first thing in the game's section, so above the frame and its controls */
-        noteFirst:
-            document.querySelector('.demo-engine')?.firstElementChild ===
-            document.querySelector('[data-testid=content-note]'),
+        /* before the game's stage in the document, so above the frame and its controls */
+        noteFirst: !!(
+            document
+                .querySelector('[data-testid=content-note]')
+                ?.compareDocumentPosition(document.querySelector('.demo-stage') ?? document.body) &
+            window.Node.DOCUMENT_POSITION_FOLLOWING
+        ),
         outline: !!document.querySelector('#app [inert][aria-busy=true]'),
         bar: document.querySelector('#app [role=progressbar]')?.getAttribute('aria-valuenow'),
         warning: document.querySelector('#app')?.textContent ?? '',
@@ -246,8 +249,11 @@ try {
     const side = await boxes(wide);
     /* DEMO-13 */
     expect(
-        side.app.x >= side.engine.x + side.engine.width - 1 && side.app.width > 300,
-        `DEMO-13: at 1100px the engine and the app are not side by side (${JSON.stringify(side)})`,
+        side.app.y >= side.engine.y + side.engine.height - 1 &&
+            side.app.width > 300 &&
+            side.app.width <= 880 &&
+            Math.abs(side.app.x + side.app.width / 2 - 550) < 2,
+        `DEMO-13: at 1100px the app is not a centred column below the game (${JSON.stringify(side)})`,
     );
     if (fs.existsSync(path.join(DIST, 'engine/engine.json'))) {
         /* the engine runs: its frame reports tics (DEMO-12), so something is being played */

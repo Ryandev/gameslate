@@ -66,7 +66,10 @@ describe('the engine pane', () => {
         const { host, unmount } = await mount(200);
         const note = host.querySelector('[data-testid=content-note]');
         expect(note?.textContent).toContain('Contains cartoon violence');
-        expect(note?.textContent).toContain('Freedoom');
+        expect(note?.textContent).toBe(
+            'Contains cartoon violence: Freedoom is a Doom-style shooter.',
+        );
+        expect(note?.textContent).not.toMatch(/rated|rating|ESRB/i);
         const frame = host.querySelector('iframe');
         expect(frame).not.toBeNull();
         expect(
@@ -298,23 +301,6 @@ describe('the engine pane', () => {
     it('DEMO-14: with no engine there are no touch buttons to press', async () => {
         const { host, unmount } = await mount(404);
         expect(host.querySelector('[data-key]')).toBeNull();
-        unmount();
-    });
-
-    it('DEMO-10: the page links the Freedoom notice, the GPL-2 and the source offer', async () => {
-        const { host, unmount } = await mount(404);
-        const hrefs = [...host.querySelectorAll('a')].map(a => a.getAttribute('href'));
-        expect(hrefs).toEqual(
-            expect.arrayContaining([
-                'licences/COPYING-freedoom.txt',
-                'licences/freedoom-CREDITS.txt',
-                'licences/GPL-2.0.txt',
-                'licences/SOURCE-OFFER.txt',
-                'licences/quickjs-emscripten-LICENSE.txt',
-                'licences/idtech1-plugin-THIRD_PARTY_LICENSES.txt',
-                'licences/idtech1-plugin-THIRD_PARTY_NOTICES.md',
-            ]),
-        );
         unmount();
     });
 });

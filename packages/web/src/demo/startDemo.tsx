@@ -7,6 +7,7 @@ import { LiveTransportContext } from '../session/liveTransportContext.js';
 import { parseDemoData, type DemoData, type DemoRoute } from './demoData.js';
 import { createDemoFetch } from './demoFetch.js';
 import { installDemoImages } from './demoImages.js';
+import { DemoFooter } from './DemoFooter.js';
 import { seedDemoSpoilers } from './demoSpoilers.js';
 import { DemoIntro } from './DemoIntro.js';
 import { EnginePane } from './EnginePane.js';
@@ -49,12 +50,24 @@ export async function startDemo(deps: DemoDeps): Promise<void> {
     );
     const rootElement = document.getElementById('app');
     if (!rootElement) throw new Error('index.html is missing the #app mount element');
-    const enginePane = document.getElementById('engine-pane');
-    if (!enginePane) throw new Error('index.html is missing the #engine-pane mount element');
-    createRoot(enginePane).render(
+    const mount = (id: string): HTMLElement => {
+        const el = document.getElementById(id);
+        if (!el) throw new Error(`index.html is missing the #${id} mount element`);
+        return el;
+    };
+    createRoot(mount('demo-top')).render(
         <StrictMode>
             <DemoIntro film={data.hero === true} />
+        </StrictMode>,
+    );
+    createRoot(mount('engine-pane')).render(
+        <StrictMode>
             <EnginePane />
+        </StrictMode>,
+    );
+    createRoot(mount('demo-foot')).render(
+        <StrictMode>
+            <DemoFooter />
         </StrictMode>,
     );
     const appRoot = createRoot(rootElement);

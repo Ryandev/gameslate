@@ -32,7 +32,8 @@ let dataStatus = 200;
 
 beforeEach(() => {
     dataStatus = 200;
-    document.body.innerHTML = '<div id="engine-pane"></div><div id="app"></div>';
+    document.body.innerHTML =
+        '<div id="demo-top"></div><div id="engine-pane"></div><div id="app"></div><div id="demo-foot"></div>';
     realFetch = vi.fn((url: string) =>
         Promise.resolve(
             url === 'demo-data.json'
