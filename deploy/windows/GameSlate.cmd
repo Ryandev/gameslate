@@ -87,7 +87,7 @@ echo GameSlate is starting (%DATE% %TIME%).
 if "%KEPT%"=="no" echo The last start's log couldn't be kept as GameSlate.previous.log: this log goes on from it.
 
 :start
-if not exist "%HERE%update\trial" goto swapcheck
+goto swapcheck
 rem a trial left from a start the launcher didn't see end (a shutdown, a sign-out)
 echo An update's first start didn't finish last time.
 call :putback
@@ -97,7 +97,6 @@ if exist "%HERE%update\next\gameslate.mjs" call :swap
 "%HERE%app\GameSlate.exe"
 set "CODE=%ERRORLEVEL%"
 set "GAMESLATE_OPEN_PAGE=%OPEN_LATER%"
-if exist "%HERE%update\trial" goto trialfailed
 if not "%CODE%"=="75" goto stopped
 echo.
 echo GameSlate is starting again (%DATE% %TIME%).
