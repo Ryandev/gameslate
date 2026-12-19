@@ -28,6 +28,10 @@ describe('contentSecurityPolicy', () => {
         ['https:'],
         ['not a url'],
         ['https://a.example https://b.example'],
+        ['https://a.example;sandbox'],
+        ['https://*.com'],
+        ['https://x.com,frame-ancestors'],
+        ['https://a.example:8443'],
     ])('GUIDES-06: a saved value %j cannot add a source or a directive', bad => {
         const csp = contentSecurityPolicy([bad, 'https://ok.example']);
         expect(csp).toBe(contentSecurityPolicy(['https://ok.example']));

@@ -1,4 +1,4 @@
-import { parseGuideUrl } from './guide-url.js';
+import { isGuideOrigin, parseGuideUrl } from './guide-url.js';
 
 /*
  * The guides players saved, per game (#29, GUIDES-04..06). Pure, like pin-store.ts: each
@@ -10,6 +10,8 @@ export interface Guide {
     /** what the tab is called: the player's own words, or the site's name */
     name: string;
     url: string;
+    /** the other origins its frame passes through (redirects), for the page's `frame-src` */
+    via?: string[];
 }
 export type Guides = Record<string, Guide[]>;
 
@@ -25,7 +27,7 @@ export type GuideChange =
 export function addGuide(
     guides: Guides,
     gameId: string,
-    input: { name?: string; url: string },
+    input: { name?: string; url: string; via?: string[] },
     id: string,
 ): GuideChange {
     const gid = gameId.trim();
@@ -33,7 +35,10 @@ export function addGuide(
         return { ok: false, problem: 'the game is not named' };
     const parsed = parseGuideUrl(input.url);
     if (!parsed.ok) return parsed;
-    const name = (input.name ?? '').trim() || new URL(parsed.url).hostname.replace(/^www\./, '');
+    /* the default is the site's host, cut to the limit: a long host is not a name the player typed */
+    const name =
+        (input.name ?? '').trim() ||
+        new URL(parsed.url).hostname.replace(/^www\./, '').slice(0, GUIDE_NAME_MAX_CHARS);
     if (name.length > GUIDE_NAME_MAX_CHARS)
         return { ok: false, problem: `the name is longer than ${GUIDE_NAME_MAX_CHARS} characters` };
     /* the name is drawn as text and read aloud as a label: no markup, no control characters */
@@ -44,7 +49,8 @@ export function addGuide(
         return { ok: false, problem: 'that guide is already saved for this game' };
     if (list.length >= MAX_GUIDES_PER_GAME)
         return { ok: false, problem: `a game has at most ${MAX_GUIDES_PER_GAME} guides` };
-    const guide: Guide = { id, name, url: parsed.url };
+    const via = (input.via ?? []).filter(isGuideOrigin);
+    const guide: Guide = { id, name, url: parsed.url, ...(via.length > 0 ? { via } : {}) };
     return { ok: true, guides: { ...guides, [gid]: [...list, guide] }, guide };
 }
 
@@ -65,6 +71,7 @@ export function guideFrameOrigins(guides: Guides): string[] {
         for (const g of list) {
             const parsed = parseGuideUrl(g.url);
             if (parsed.ok) origins.add(parsed.origin);
+            for (const o of g.via ?? []) if (isGuideOrigin(o)) origins.add(o);
         }
     }
     return [...origins].sort();

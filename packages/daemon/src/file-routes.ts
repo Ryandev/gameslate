@@ -1,6 +1,7 @@
 import type http from 'node:http';
 import path from 'node:path';
 import type { Route } from './routes.js';
+import { isGuideOrigin } from './guides/guide-url.js';
 import {
     ifNoneMatchHas,
     mimeTypeFor,
@@ -25,16 +26,10 @@ export const AI_PROVIDER_ORIGINS = [
 ] as const;
 
 /** The page's CSP: closed to frames except the origins of the guides the player saved (#29,
- * GUIDES-10). Only an https origin as `new URL` writes it gets in, so a saved value can't add a
- * directive or a source of its own. */
+ * GUIDES-10). Only an https origin on a plain web name gets in (`isGuideOrigin`), so a saved
+ * value can't add a directive or a source of its own. */
 export function contentSecurityPolicy(frameOrigins: readonly string[] = []): string {
-    const frames = frameOrigins.filter(o => {
-        try {
-            return new URL(o).origin === o && o.startsWith('https://');
-        } catch {
-            return false;
-        }
-    });
+    const frames = frameOrigins.filter(isGuideOrigin);
     return [
         "default-src 'self'",
         "script-src 'self'",

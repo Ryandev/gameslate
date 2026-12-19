@@ -107,3 +107,43 @@ describe('guideFrameOrigins', () => {
         expect(guideFrameOrigins({})).toEqual([]);
     });
 });
+
+describe('a guide that redirects (GUIDES-07)', () => {
+    it('GUIDES-07: keeps the origins its frame passes through, and frame-src has them all', () => {
+        const r = addGuide(
+            {},
+            'oot',
+            { url: 'https://ign.com/g', via: ['https://www.ign.com'] },
+            'a',
+        );
+        if (!r.ok) throw new Error(r.problem);
+        expect(guideFrameOrigins(r.guides)).toEqual(['https://ign.com', 'https://www.ign.com']);
+    });
+
+    it('GUIDES-07: a redirect origin that is not a plain https origin is dropped, not framed', () => {
+        const r = addGuide(
+            {},
+            'oot',
+            {
+                url: 'https://ign.com/g',
+                via: ['https://a.com;sandbox', 'http://x.com', 'https://www.ign.com'],
+            },
+            'a',
+        );
+        if (!r.ok) throw new Error(r.problem);
+        expect(r.guide.via).toEqual(['https://www.ign.com']);
+        const stored: Guides = {
+            oot: [{ id: 'a', name: 'n', url: 'https://ign.com/g', via: ['https://*.com'] }],
+        };
+        expect(guideFrameOrigins(stored)).toEqual(['https://ign.com']);
+    });
+});
+
+describe('the default name', () => {
+    it('GUIDES-03: a host longer than a name may be is cut to the limit, not refused', () => {
+        const host = `${'a'.repeat(60)}.example.com`;
+        const r = addGuide({}, 'oot', { url: `https://${host}/g` }, 'a');
+        expect(r).toMatchObject({ ok: true });
+        if (r.ok) expect(r.guide.name).toBe(host.slice(0, GUIDE_NAME_MAX_CHARS));
+    });
+});

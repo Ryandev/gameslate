@@ -40,8 +40,19 @@ export function frameVerdictOf(headers: Headers): 'allowed' | 'refused' {
     return 'allowed';
 }
 
+export interface FrameCheck {
+    verdict: FrameVerdict;
+    /** the origins the frame passes through after the typed address: the browser checks the
+     * page's `frame-src` on each redirect, so a guide that redirects (ign.com to www.ign.com)
+     * needs them too (GUIDES-07) */
+    via: string[];
+}
+
 /** Asks the site, following its redirects (each hop held to the guide-address rules). */
-export async function checkFraming(fetchFn: FetchFn, url: string): Promise<FrameVerdict> {
+export async function checkFraming(fetchFn: FetchFn, url: string): Promise<FrameCheck> {
+    const via: string[] = [];
+    const typed = new URL(url).origin;
+    const done = (verdict: FrameVerdict): FrameCheck => ({ verdict, via });
     let at = url;
     try {
         for (let hops = 0; hops <= MAX_REDIRECTS; hops++) {
@@ -49,19 +60,20 @@ export async function checkFraming(fetchFn: FetchFn, url: string): Promise<Frame
             await resp.body?.cancel();
             if (resp.status >= 300 && resp.status < 400) {
                 const location = resp.headers.get('location');
-                if (!location) return 'unknown';
+                if (!location) return done('unknown');
                 const next = parseGuideUrl(new URL(location, at).href);
-                if (!next.ok) return 'unknown';
+                if (!next.ok) return done('unknown');
                 at = next.url;
+                if (next.origin !== typed && !via.includes(next.origin)) via.push(next.origin);
                 continue;
             }
-            return resp.status >= 200 && resp.status < 300
-                ? frameVerdictOf(resp.headers)
-                : 'unknown';
+            return done(
+                resp.status >= 200 && resp.status < 300 ? frameVerdictOf(resp.headers) : 'unknown',
+            );
         }
     } catch {
         /* the site didn't answer: not a refusal */
-        return 'unknown';
+        return done('unknown');
     }
-    return 'unknown';
+    return done('unknown');
 }

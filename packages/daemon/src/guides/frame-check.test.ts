@@ -44,15 +44,14 @@ const fetchOf =
     };
 
 describe('checkFraming', () => {
+    const verdictOf = async (f: FetchFn, u: string) => (await checkFraming(f, u)).verdict;
+
     const URL1 = 'https://example.org/guide';
 
     it('GUIDES-07: reads the verdict from a successful reply', async () => {
-        expect(await checkFraming(fetchOf({ [URL1]: reply(200) }), URL1)).toBe('allowed');
+        expect(await verdictOf(fetchOf({ [URL1]: reply(200) }), URL1)).toBe('allowed');
         expect(
-            await checkFraming(
-                fetchOf({ [URL1]: reply(200, { 'x-frame-options': 'DENY' }) }),
-                URL1,
-            ),
+            await verdictOf(fetchOf({ [URL1]: reply(200, { 'x-frame-options': 'DENY' }) }), URL1),
         ).toBe('refused');
     });
 
@@ -60,14 +59,12 @@ describe('checkFraming', () => {
         'GUIDES-08: a %i is unknown, never refused',
         async status => {
             const r = reply(status, { 'x-frame-options': 'DENY' });
-            expect(await checkFraming(fetchOf({ [URL1]: r }), URL1)).toBe('unknown');
+            expect(await verdictOf(fetchOf({ [URL1]: r }), URL1)).toBe('unknown');
         },
     );
 
     it('GUIDES-08: a request that fails is unknown', async () => {
-        expect(await checkFraming(fetchOf({ [URL1]: new Error('timed out') }), URL1)).toBe(
-            'unknown',
-        );
+        expect(await verdictOf(fetchOf({ [URL1]: new Error('timed out') }), URL1)).toBe('unknown');
     });
 
     it('GUIDES-09: follows a redirect and judges where it ends', async () => {
@@ -75,25 +72,58 @@ describe('checkFraming', () => {
             [URL1]: reply(302, { location: '/moved' }),
             'https://example.org/moved': reply(200, { 'x-frame-options': 'SAMEORIGIN' }),
         });
-        expect(await checkFraming(fetchFn, URL1)).toBe('refused');
+        expect(await verdictOf(fetchFn, URL1)).toBe('refused');
     });
 
     it.each(['http://example.org/plain', 'https://192.168.1.5/inside', 'https://nas.local/inside'])(
         'GUIDES-09: a redirect to %s is unknown, and is not fetched',
         async location => {
-            const fetchFn = fetchOf({ [URL1]: reply(301, { location }) });
-            expect(await checkFraming(fetchFn, URL1)).toBe('unknown');
+            const asked: string[] = [];
+            /* answering the private hop with a page that allows framing: following it would give
+             * `allowed`, so only the rule that stops the hop gives `unknown` */
+            const fetchFn: FetchFn = url => {
+                asked.push(url);
+                return Promise.resolve(url === URL1 ? reply(301, { location }) : reply(200));
+            };
+            expect(await verdictOf(fetchFn, URL1)).toBe('unknown');
+            expect(asked).toEqual([URL1]);
         },
     );
 
     it('GUIDES-09: a redirect with no Location, and a loop, are unknown', async () => {
-        expect(await checkFraming(fetchOf({ [URL1]: reply(302) }), URL1)).toBe('unknown');
+        expect(await verdictOf(fetchOf({ [URL1]: reply(302) }), URL1)).toBe('unknown');
         let calls = 0;
         const loop: FetchFn = () => {
             calls += 1;
             return Promise.resolve(reply(302, { location: URL1 }));
         };
-        expect(await checkFraming(loop, URL1)).toBe('unknown');
+        expect(await verdictOf(loop, URL1)).toBe('unknown');
         expect(calls).toBe(6);
+    });
+
+    it('GUIDES-07: a redirect to another origin is kept, for the page to allow it in its frame', async () => {
+        const fetchFn = fetchOf({
+            'https://ign.com/guides': reply(301, { location: 'https://www.ign.com/guides' }),
+            'https://www.ign.com/guides': reply(302, { location: '/guides/en' }),
+            'https://www.ign.com/guides/en': reply(200),
+        });
+        const r = await checkFraming(fetchFn, 'https://ign.com/guides');
+        expect(r).toEqual({ verdict: 'allowed', via: ['https://www.ign.com'] });
+    });
+
+    it('GUIDES-07: a redirect that stays on the origin adds nothing', async () => {
+        const fetchFn = fetchOf({
+            [URL1]: reply(302, { location: '/moved' }),
+            'https://example.org/moved': reply(200),
+        });
+        expect((await checkFraming(fetchFn, URL1)).via).toEqual([]);
+    });
+
+    it('GUIDES-08: a CSP with no frame-ancestors does not hide X-Frame-Options DENY', async () => {
+        const r = reply(200, {
+            'content-security-policy': "default-src 'self'; img-src *",
+            'x-frame-options': 'DENY',
+        });
+        expect(await verdictOf(fetchOf({ [URL1]: r }), URL1)).toBe('refused');
     });
 });

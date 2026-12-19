@@ -8,8 +8,9 @@ headers); the AI chat never reads a guide; nothing is bundled or committed.
 ## What is built: the daemon's half
 
 - **GUIDES-01** A guide address is https, on a public name: not an IP address or name on the home
-  network, not carrying a user name or password, not on another port. Anything else is refused
-  with a reason the player can read. _(#29: the page is https, so a browser won't frame plain
+  network, not carrying a user name or password, not on another port, and a plain web name
+  (letters, digits and hyphens in dot-separated labels: `;`, `,` and `*` are refused, since a
+  host goes into the page's policy). Anything else is refused with a reason the player can read. _(#29: the page is https, so a browser won't frame plain
   http; a frame must not reach the player's own network)_
 - **GUIDES-02** An address is kept as the page would use it, without its `#` part, and is at most
   2048 characters; an empty one, or one that isn't a web address, is refused. _(#29)_
@@ -25,7 +26,9 @@ headers); the AI chat never reads a guide; nothing is bundled or committed.
   player saved")_
 - **GUIDES-07** A site that says it can't be framed (a CSP `frame-ancestors` that lists no open
   source, or `X-Frame-Options: DENY` or `SAMEORIGIN`) is `refused`; one that says nothing, or
-  allows any parent, is `allowed`. A CSP's `frame-ancestors` decides when there is one. _(#29,
+  allows any parent, is `allowed`. A CSP's `frame-ancestors` decides when there is one. A
+  redirect to another origin (ign.com to www.ign.com) is followed, and that origin is kept with
+  the guide so the page may frame it too: the browser checks `frame-src` on each redirect. _(#29,
   checked on five real sites 2026-12-13)_
 - **GUIDES-08** A check that fails (no answer, a timeout, a 403 from bot protection, any reply
   that isn't a success) is `unknown`, never `refused`: the tab tries the frame, and "Open in
