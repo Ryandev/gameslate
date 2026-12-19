@@ -410,6 +410,10 @@ describe('the saved file', () => {
         fs.writeFileSync(file(), '{ broken again');
         new PlayerStore(configDir);
         expect(fs.readFileSync(kept(), 'utf8')).toBe('{ broken');
+        /* ...it is kept under a name of its own, and the same bad file read again is not kept twice */
+        expect(fs.readFileSync(`${kept()}.1`, 'utf8')).toBe('{ broken again');
+        new PlayerStore(configDir);
+        expect(fs.existsSync(`${kept()}.2`)).toBe(false);
     });
 
     it('GUIDES-10: a clean file leaves no copy', () => {

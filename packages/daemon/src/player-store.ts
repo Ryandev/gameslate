@@ -45,6 +45,8 @@ export function sessionReader(gameId: string, reader: StateReader, packs: PackCa
  * What the daemon keeps for the player across restarts, in ~/.config/gameslate (owner-only):
  * pins marked done, custom map notes, and the last game state (shown before a game starts).
  */
+const MAX_UNREADABLE_COPIES = 20;
+
 export class PlayerStore {
     completedPins: CompletedPins;
     customPins: CustomPins;
@@ -80,23 +82,33 @@ export class PlayerStore {
     }
 
     /** A guide list is what the player typed: when the file can't be read whole, it is kept
-     * beside itself as `guides.json.unreadable` (never over an earlier copy) before the next
-     * save writes the file again, so nothing is lost without a trace. */
+     * beside itself as `guides.json.unreadable` before the next save writes the file again, so
+     * nothing is lost without a trace. A copy already there is never written over: a different
+     * file goes to `.unreadable.1`, `.2`, ... and one the same as a copy is not kept twice. */
     private readGuides(): Guides {
         const file = this.files.guides;
         const read = readPersistedJson(file, GuidesFileSchema);
         if (read !== undefined && read.dropped.length === 0) return read.guides;
         if (!fs.existsSync(file)) return {};
-        const kept = `${file}.unreadable`;
-        try {
-            fs.copyFileSync(file, kept, fs.constants.COPYFILE_EXCL);
-            console.warn(`[gameslate] Kept ${file} as ${kept}: not every guide could be read`);
-        } catch (e) {
-            if (!(e instanceof Error && 'code' in e && e.code === 'EEXIST')) throw e;
-            console.warn(`[gameslate] ${kept} is already there: left as it was`);
-        }
+        this.keepUnreadable(file);
         for (const why of read?.dropped ?? []) console.warn(`[gameslate] Dropped a guide: ${why}`);
         return read?.guides ?? {};
+    }
+
+    private keepUnreadable(file: string): void {
+        const bytes = fs.readFileSync(file);
+        for (let n = 0; n < MAX_UNREADABLE_COPIES; n++) {
+            const kept = n === 0 ? `${file}.unreadable` : `${file}.unreadable.${n}`;
+            try {
+                fs.copyFileSync(file, kept, fs.constants.COPYFILE_EXCL);
+                console.warn(`[gameslate] Kept ${file} as ${kept}: not every guide could be read`);
+                return;
+            } catch (e) {
+                if (!(e instanceof Error && 'code' in e && e.code === 'EEXIST')) throw e;
+                if (fs.readFileSync(kept).equals(bytes)) return;
+            }
+        }
+        throw new Error(`${file} could not be read and ${MAX_UNREADABLE_COPIES} copies are kept already`);
     }
 
     /** Throws when the file can't be written: the guide was not kept, and the route says so. */
