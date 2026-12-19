@@ -5480,3 +5480,6 @@ select {
     flex: none;
     white-space: nowrap;
 }
+.plugin-add .plugin-job-line .fm-input {
+    min-width: 0;
+}

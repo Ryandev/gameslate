@@ -59,7 +59,7 @@ const api = (): PluginsApi => {
 };
 
 /* chooses a photo in the hidden input, then lets the decode settle */
-async function choose(container: HTMLElement, pixels: (f: Blob) => Promise<Pixels>) {
+async function choose(container: HTMLElement, _pixels: (f: Blob) => Promise<Pixels>) {
     const input = container.querySelector<HTMLInputElement>('input[type="file"]');
     if (!input) throw new Error('no file input');
     const file = new File(['x'], 'photo.jpg', { type: 'image/jpeg' });
@@ -68,7 +68,6 @@ async function choose(container: HTMLElement, pixels: (f: Blob) => Promise<Pixel
         input.dispatchEvent(new Event('change', { bubbles: true }));
         await new Promise(r => setTimeout(r, 0));
     });
-    return pixels;
 }
 const field = (c: HTMLElement) => c.querySelector<HTMLInputElement>('input[type="url"]');
 
@@ -151,6 +150,7 @@ describe('the camera button beside Look up', () => {
             'file:///etc/passwd',
             'mailto:a@b.c',
             'just words',
+            'https://example.com/a\nb',
             '',
             `https://example.com/${'a'.repeat(2000)}`,
         ]) {
@@ -175,6 +175,31 @@ describe('the camera button beside Look up', () => {
         const btn = r.container.querySelector('.plugin-qr-btn');
         expect(btn?.getAttribute('aria-label')).toBe('Scan a QR code');
         expect(btn?.parentElement).toBe(field(r.container)?.parentElement);
+    });
+
+    it('SETTINGS-81: a decoder that throws on odd pixels says only the plain sentence', async () => {
+        const odd: Pixels = { data: new Uint8ClampedArray(3), width: 5, height: 5 };
+        const p = () => Promise.resolve(odd);
+        const { r } = setup(p);
+        await choose(r.container, p);
+        expect(r.text()).toContain(UNREADABLE);
+        expect(r.text()).not.toMatch(/Malformed|length|Uint8/i);
+    });
+
+    it('SETTINGS-81: a failed scan leaves an open preview as it was', async () => {
+        let photo = qrPixels(URL_TEXT);
+        const next = () => Promise.resolve(photo);
+        const { r } = setup(next);
+        await choose(r.container, next);
+        await act(async () => {
+            r.button('Look up')?.click();
+            await Promise.resolve();
+        });
+        expect(r.container.querySelector('.plugin-preview')).not.toBeNull();
+        photo = blank();
+        await choose(r.container, next);
+        expect(r.text()).toContain(NO_QR);
+        expect(r.container.querySelector('.plugin-preview')).not.toBeNull();
     });
 
     it('SETTINGS-83: the decoder reads the pixels it is given', async () => {
