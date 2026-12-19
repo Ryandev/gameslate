@@ -90,7 +90,19 @@ export async function keyboardMovesPlayer(page) {
                 () => true,
                 () => false,
             );
-    expect((await hint()) === 'false', 'DEMO-31: the keyboard is on the game before any click');
+    /* Start playing put the keyboard on the game (no second click needed) */
+    expect(await becomes('true'), 'DEMO-31: Start playing did not put the keyboard on the game');
+    /* a click outside takes it back: a real click on bare page (the page blurs the frame itself, a
+     * browser does not move the focus out of a frame for a click on something that cannot take it);
+     * a browser that gave the engine the pointer sends no click to the page, so give that back */
+    for (const f of page.frames())
+        await f.evaluate(() => document.exitPointerLock()).catch(() => {});
+    await page.getByRole('heading', { name: 'GameSlate, in your browser' }).click();
+    expect(await becomes('false'), 'DEMO-31: a click outside did not give the keyboard back');
+    expect(
+        (await hint()) === 'false',
+        'DEMO-31: the keyboard is on the game after a click outside',
+    );
     /* a real click into the frame, near its top-left corner (the canvas fills the frame's width) */
     await page.locator('iframe.demo-engine-frame').click({ position: { x: 60, y: 40 } });
     expect(await becomes('true'), 'DEMO-31: a click on the game did not take the keyboard');
@@ -98,7 +110,7 @@ export async function keyboardMovesPlayer(page) {
     await page.keyboard.down('w');
     await page.waitForTimeout(1500);
     await page.keyboard.up('w');
-    await page.waitForTimeout(600);
+    await page.waitForTimeout(1500);
     const after = await liveAttr(page, 'data-position');
     const distance = (a, b) => {
         const [ax, ay] = (a ?? 'NaN,NaN').split(',').map(Number);
@@ -110,19 +122,21 @@ export async function keyboardMovesPlayer(page) {
         distance(before, after) > 100,
         `DEMO-31: W did not walk the player (${before} -> ${after})`,
     );
-    /* and the key let go: the player stands still after the release */
+    /* and the key let go: once it has coasted to a stop, the player stands still */
     await page.waitForTimeout(800);
+    const later = await liveAttr(page, 'data-position');
     expect(
-        distance(after, await liveAttr(page, 'data-position')) < 5,
-        `DEMO-31: the player kept walking after W was let go (${after} -> ${await liveAttr(page, 'data-position')})`,
+        distance(after, later) < 5,
+        `DEMO-31: the player kept walking after W was let go (${after} -> ${later})`,
     );
-    /* a real click on bare page gives the keyboard back (the page blurs the frame itself: the browser
-     * does not move the focus out of a frame for a click on something that cannot take it); a
-     * browser that granted the engine the pointer sends no click to the page, so give that back */
-    for (const f of page.frames())
-        await f.evaluate(() => document.exitPointerLock()).catch(() => {});
+    /* a click on the game takes the keyboard again */
+    await page.locator('iframe.demo-engine-frame').click({ position: { x: 60, y: 40 } });
+    expect(await becomes('true'), 'DEMO-31: a click on the game did not take the keyboard');
     await page.getByRole('heading', { name: 'GameSlate, in your browser' }).click();
-    expect(await becomes('false'), 'DEMO-31: a click outside did not give the keyboard back');
+    expect(
+        await becomes('false'),
+        'DEMO-31: a second click outside did not give the keyboard back',
+    );
 }
 
 export async function zoomUntilItHolds(page, zoomIn) {
