@@ -138,6 +138,14 @@ built with its test (`README.md`).
 - **The Tailscale tier is unsupported under pairing until it has its own design.** That is the
   "optional secure tier" in `architecture.md`, C3: `tailscale serve` on the PC. Its requests
   carry the proxy headers, so they count as a network device that isn't paired.
+- **Decided (the maintainer, 2026-12-19): the network switch keeps listening on every network
+  the PC is on, a VPN's included.** On, GameSlate takes every IPv4 address (NETWORK-02), so a
+  device on the PC's tailnet reaches the landing page. It can't use the secure app: the
+  certificate names only private home-network addresses and `.local` names (`certificate.ts`),
+  and a tailnet's `100.64.0.0/10` address is neither, nor does `.local` resolve over it. So a VPN
+  device sees that GameSlate runs and can open the landing page, nothing more, and can change
+  nothing without pairing. Asked "every network, or the home network only?", the maintainer:
+  "every network would be easier". Remote use stays the Tailscale tier's own design.
 - **On a PC several people sign in to, every program any of them runs reaches loopback.** So
   any of them is "the PC". This is the trust boundary NETWORK-03 already has: GameSlate is the
   player's own PC. It is said here, not fixed.
