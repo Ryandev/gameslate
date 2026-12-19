@@ -8,6 +8,8 @@ yarn.lock
 *.md
 tests/fixtures
 tools/fixtures
+# signed byte for byte (UPDATES-02): reformatting breaks the signature
+deploy/update-keys
 coverage
 # agent worktrees (Claude Code isolation) are whole copies of the repo, checked in their own tree
 .claude/worktrees

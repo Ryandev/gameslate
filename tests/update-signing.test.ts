@@ -511,6 +511,16 @@ describe('release-manifest.mjs sign', () => {
 });
 
 describe('the built-in root key', () => {
+    it('UPDATES-02: the formatter skips the signed key files, whose signature covers their exact bytes', async () => {
+        const { getFileInfo } = await import('prettier');
+        const ignorePath = path.join(REPO, '.prettierignore');
+        for (const name of ['root.json', 'release-key.json', 'release-key.json.sig'])
+            expect(
+                (await getFileInfo(path.join(REPO, 'deploy/update-keys', name), { ignorePath }))
+                    .ignored,
+                name,
+            ).toBe(true);
+    });
     it('UPDATES-07: root.json holds null or a 32-byte key; anything else fails the build', () => {
         expect(
             readRootKey(fs.readFileSync(path.join(REPO, 'deploy/update-keys/root.json'), 'utf8')),

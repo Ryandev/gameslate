@@ -169,7 +169,8 @@ From then on, only builds that the root key's chain signs are installed.
   `gameslate-release-key-v1` for a statement and `gameslate-update-manifest-v1` for a manifest.
   So a manifest's signature never verifies as a statement's, nor the other way round. A
   signature file names its key by id (the first 16 hex digits of the sha256 of the raw public
-  key). A signature by any other key is refused.
+  key). A signature by any other key is refused. The formatter never touches
+  `deploy/update-keys/` (`.prettierignore`): reformatting a signed file breaks its signature.
 
 ### The release (`.github/workflows/release.yml`, `tools/release-manifest.mjs`)
 
