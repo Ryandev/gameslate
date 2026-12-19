@@ -439,6 +439,15 @@ function run(file: string, args: string[], env: NodeJS.ProcessEnv = process.env)
 
 const keyThere = () => run('reg.exe', ['query', UNINSTALL_KEY]) === 0;
 
+/* stops the folder's own GameSlate.exe, by its exact path, as the uninstaller does */
+function stopIn(dir: string): void {
+    execFileSync('powershell.exe', [
+        '-NoProfile',
+        '-Command',
+        `Get-Process GameSlate -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq '${path.join(dir, 'app', 'GameSlate.exe')}' } | Stop-Process -Force`,
+    ]);
+}
+
 /* the folder's own GameSlate.exe processes, by their exact path (as the uninstaller finds them) */
 function nodesOf(dir: string): string {
     return execFileSync('powershell.exe', [
@@ -682,6 +691,124 @@ describe.runIf(LIVE)(
                             env,
                         );
                     fs.rmSync(work, { recursive: true, force: true });
+                }
+            },
+        );
+        it(
+            'UPDATES-27, UPDATES-21, UPDATES-25: a staged build that exits at once is put back by the real launcher and recorded by the real daemon, and the next start runs the version installed',
+            { timeout: 600_000 },
+            async () => {
+                const work = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-put-back-'));
+                const dir = path.join(work, 'GameSlate');
+                const home = path.join(work, 'home');
+                fs.mkdirSync(home);
+                const port = await freePort();
+                const env = {
+                    ...process.env,
+                    USERPROFILE: home,
+                    GAMESLATE_PORT: String(port),
+                    GAMESLATE_OPEN_PAGE: '0',
+                    GAMESLATE_DISC: '',
+                    GAMESLATE_NETCMD_DISC: '',
+                };
+                const update = path.join(dir, 'update');
+                const start = () =>
+                    spawn('cmd.exe', ['/d', '/c', path.join(dir, 'GameSlate.cmd')], {
+                        env,
+                        cwd: dir,
+                        stdio: 'ignore',
+                        detached: true,
+                    }).unref();
+                const state = (): unknown =>
+                    JSON.parse(fs.readFileSync(path.join(update, 'state.json'), 'utf8'));
+                const said = () => fs.readFileSync(path.join(dir, 'GameSlate.log'), 'utf8');
+                try {
+                    expect(
+                        run(
+                            INSTALLER ?? '',
+                            ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', `/DIR=${dir}`],
+                            env,
+                        ),
+                    ).toBe(0);
+                    const installed = fs.readFileSync(path.join(dir, 'app', 'gameslate.mjs'));
+                    /* a build the updater handed over (UPDATES-15) that exits at once */
+                    const sha = 'a'.repeat(64);
+                    const staged = { version: '99.0.0', manifestSha256: sha, notes: 'Broken.' };
+                    fs.mkdirSync(path.join(update, 'next'), { recursive: true });
+                    fs.copyFileSync(
+                        path.join(dir, 'app', 'GameSlate.exe'),
+                        path.join(update, 'next', 'GameSlate.exe'),
+                    );
+                    fs.writeFileSync(
+                        path.join(update, 'next', 'gameslate.mjs'),
+                        'process.exit(3);\n',
+                    );
+                    fs.writeFileSync(
+                        path.join(update, 'state.json'),
+                        JSON.stringify({
+                            format: 1,
+                            on: true,
+                            statement: null,
+                            lastCheckAt: null,
+                            outcome: { kind: 'ready', version: '99.0.0', notes: 'Broken.' },
+                            staged,
+                            handedOver: sha,
+                            newestRun: null,
+                            holdThrough: null,
+                        }),
+                    );
+
+                    start();
+                    expect(await answers(port, START_BUDGET_MS)).toBe(true);
+                    expect(fs.readFileSync(path.join(dir, 'app', 'gameslate.mjs'))).toEqual(
+                        installed,
+                    );
+                    expect(
+                        await waitFor(
+                            () => !fs.existsSync(path.join(update, 'put-back')),
+                            START_BUDGET_MS,
+                        ),
+                    ).toBe(true);
+                    expect(state()).toMatchObject({
+                        on: true,
+                        outcome: { kind: 'put-back', version: '99.0.0' },
+                        staged: null,
+                        holdThrough: '99.0.0',
+                    });
+                    for (const left of ['trial', 'failed', 'next', 'previous'])
+                        expect(fs.existsSync(path.join(update, left)), left).toBe(false);
+                    expect(said()).toMatch(/The update didn't start \(exit code 3,/);
+                    expect(said()).toMatch(/The build before it was put back\./);
+
+                    /* stopped, and started again: the version installed, no trial, nothing put back */
+                    stopIn(dir);
+                    expect(await waitFor(() => nodesOf(dir) === '0')).toBe(true);
+                    start();
+                    expect(await answers(port, START_BUDGET_MS)).toBe(true);
+                    expect(fs.readFileSync(path.join(dir, 'app', 'gameslate.mjs'))).toEqual(
+                        installed,
+                    );
+                    expect(said()).not.toMatch(
+                        /The update didn't start|The build before it was put back/,
+                    );
+                    expect(state()).toMatchObject({
+                        outcome: { kind: 'put-back', version: '99.0.0' },
+                        holdThrough: '99.0.0',
+                    });
+                    stopIn(dir);
+                } finally {
+                    if (keyThere())
+                        run(
+                            path.join(dir, 'unins000.exe'),
+                            ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/REMOVEDATA'],
+                            env,
+                        );
+                    fs.rmSync(work, {
+                        recursive: true,
+                        force: true,
+                        maxRetries: 10,
+                        retryDelay: 500,
+                    });
                 }
             },
         );

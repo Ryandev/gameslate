@@ -8,6 +8,8 @@ rem writes everything to GameSlate.log here, the start before kept as GameSlate.
 rem (TRAY-11). A build the PC checked waits in update\next; it is swapped in here, before
 rem GameSlate starts, because a running build's files can't be replaced (docs/specs/updates.md,
 rem UPDATES-16). Exit code 75 means "start again": an update to install, or the tray's Restart.
+rem A swapped-in build's first start is a trial (update\trial), which its daemon ends by answering
+rem its own /healthz; if its process ends first, the build before it is put back (UPDATES-21).
 rem No ( ) block holds a path: a folder named "GameSlate-2.4.0 (1)" would end it early.
 rem --open (the installer's shortcuts and its last page, docs/specs/windows-installer.md,
 rem INSTALLER-04): open GameSlate's page in the browser on this start too, not only the first.
@@ -80,10 +82,17 @@ echo GameSlate is starting (%DATE% %TIME%).
 if "%KEPT%"=="no" echo The last start's log couldn't be kept as GameSlate.previous.log: this log goes on from it.
 
 :start
+if not exist "%HERE%update\trial" goto swapcheck
+rem a trial left from a start the launcher didn't see end (a shutdown, a sign-out)
+echo An update's first start didn't finish last time.
+call :putback
+if errorlevel 1 goto putbackstopped
+:swapcheck
 if exist "%HERE%update\next\gameslate.mjs" call :swap
 "%HERE%app\GameSlate.exe"
 set "CODE=%ERRORLEVEL%"
 set "GAMESLATE_OPEN_PAGE=%OPEN_LATER%"
+if exist "%HERE%update\trial" goto trialfailed
 if not "%CODE%"=="75" goto stopped
 echo.
 echo GameSlate is starting again (%DATE% %TIME%).
@@ -93,6 +102,62 @@ goto start
 echo.
 echo GameSlate has stopped (exit code %CODE%, %DATE% %TIME%).
 exit /b %CODE%
+
+rem The build swapped in ended before it answered: no time limit, so a slow start is never one
+:trialfailed
+echo.
+echo The update didn't start (exit code %CODE%, %DATE% %TIME%).
+call :putback
+if errorlevel 1 goto putbackstopped
+goto start
+
+:putbackstopped
+echo GameSlate has stopped (%DATE% %TIME%).
+exit /b 1
+
+rem Puts update\previous back in place of the build in app, which goes to update\failed, and
+rem leaves update\put-back for the build before to record (UPDATES-21, 25). Moves only these
+rem folders, by these names. Fails (1) with nothing started when app can't be moved aside.
+:putback
+if exist "%HERE%update\previous\gameslate.mjs" goto putbackaside
+del /q "%HERE%update\trial" >nul 2>nul
+echo There's no build before it to put back (no update\previous): GameSlate starts the one in app.
+exit /b 0
+:putbackaside
+rem a build an earlier put back left (the daemon removes it); if it's held, app goes inside it
+if exist "%HERE%update\failed" rd /s /q "%HERE%update\failed"
+set "TRIES=0"
+:moveaside
+move "%HERE%app" "%HERE%update\failed" >nul 2>nul
+if not errorlevel 1 goto putbacknote
+set /a TRIES+=1
+if %TRIES% geq 3 goto putbackwaits
+ping -n 2 127.0.0.1 >nul
+goto moveaside
+:putbacknote
+rem written before the move back, so a build put back by hand still records it
+type nul > "%HERE%update\put-back"
+if errorlevel 1 echo update\put-back couldn't be written: Settings won't say the update was put back.
+set "TRIES=0"
+:moveprevious
+move "%HERE%update\previous" "%HERE%app" >nul 2>nul
+if not errorlevel 1 goto putbackdone
+set /a TRIES+=1
+if %TRIES% geq 3 goto putbacklost
+ping -n 2 127.0.0.1 >nul
+goto moveprevious
+:putbackdone
+del /q "%HERE%update\trial" >nul 2>nul
+echo The build before it was put back.
+exit /b 0
+:putbackwaits
+echo The build before it couldn't be put back: the update's folder (app) couldn't be moved aside.
+echo GameSlate tries again at its next start.
+exit /b 1
+rem No window to pause in: the next double-click says what to do (noapp)
+:putbacklost
+echo The build before it couldn't be put back. Rename update\previous to app in GameSlate's folder.
+exit /b 1
 
 rem Puts update\next in place of app, keeping app as update\previous. Any step that fails
 rem leaves a build that runs in app.
@@ -130,5 +195,8 @@ exit 1
 echo The update waits: the running build couldn't be moved aside.
 exit /b 1
 :swapdone
+rem the new build's first start is a trial until its daemon answers (UPDATES-21, 24)
+type nul > "%HERE%update\trial"
+if errorlevel 1 echo update\trial couldn't be written: if this update doesn't start, put update\previous back by hand.
 echo Installed the update.
 exit /b 0

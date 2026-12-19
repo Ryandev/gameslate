@@ -92,6 +92,9 @@ export const UpdateStatusSchema = z.discriminatedUnion('kind', [
     z.object({ kind: z.literal('discarded'), version: PluginVersionSchema }).strict(),
     /* a staged build was handed to the launcher but this build is still the one running */
     z.object({ kind: z.literal('install-failed'), version: PluginVersionSchema }).strict(),
+    /* the launcher put the build before back: this version didn't start, and is held (UPDATES-25,
+     * 26); null when the record named none, and the switch was turned off instead */
+    z.object({ kind: z.literal('put-back'), version: PluginVersionSchema.nullable() }).strict(),
     z.object({ kind: z.literal('refused'), reason: UpdateRefusalSchema }).strict(),
     z.object({ kind: z.literal('failed'), reason: UpdateFailureSchema }).strict(),
 ]);

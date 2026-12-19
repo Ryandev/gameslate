@@ -105,8 +105,12 @@ Updates
   now). Each check tells GitHub this laptop's internet address. A plugin update that asks to
   read more waits for your yes.
 - An update replaces the app folder in GameSlate's folder only. The build before it is kept in
-  update\previous: to go back, turn Updates off, quit GameSlate, rename app to app-broken and
-  update\previous to app.
+  update\previous. If the new build doesn't start, GameSlate puts the build before it back by
+  itself, and Settings, Updates says "GameSlate <version> didn't start, so the version before
+  it was put back." That version won't install by itself again; Install now tries it again.
+  GameSlate.log says what happened.
+- To go back from an update that starts but doesn't work for you: turn Updates off, quit
+  GameSlate, rename app to app-broken and update\previous to app.
 - A newer installer can be run over this one: it stops GameSlate, keeps your data and settings,
   and replaces the app.
 

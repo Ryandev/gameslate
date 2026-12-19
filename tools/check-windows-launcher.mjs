@@ -2,8 +2,9 @@
 /*
  * Runs deploy/windows/GameSlate.cmd on Windows over a made-up tester folder (docs/specs/updates.md,
  * UPDATES-16): the launcher's hidden copy (GameSlate.cmd --hidden, TRAY-01) swaps a staged build
- * in before starting, starts again only on exit code 75, leaves the running build in place when it can't move it, and works in a folder whose
- * name holds a space and parentheses. The "builds" are a GameSlate.exe made from this Node as the
+ * in before starting, starts again only on exit code 75, leaves the running build in place when it
+ * can't move it, puts the build before back when a swapped-in build ends before it answers
+ * (UPDATES-21, 27), and works in a folder whose name holds a space and parentheses. The "builds" are a GameSlate.exe made from this Node as the
  * zip's is (tools/windows-exe.mjs, WINDOWS-27), beside a script that logs which build ran and exits
  * with the next code from codes.txt. CI's `windows-launcher` job runs it.
  */
@@ -16,11 +17,18 @@ import { seaBlob, seaExe } from './windows-exe.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-/* a build that logs its name and exits with the next code in codes.txt (0 when none is left) */
-const buildScript = name => `import fs from 'node:fs';
+/*
+ * A build that logs its name and exits with the next code in codes.txt (0 when none is left).
+ * It notes in trials.txt when it starts on a trial (update\trial there), and ends the trial as
+ * the real daemon does once it answers /healthz (UPDATES-24), unless it's `broken`.
+ */
+const buildScript = (name, { broken = false } = {}) => `import fs from 'node:fs';
 import path from 'node:path';
 const top = process.env.GAMESLATE_APP_DIR;
 fs.appendFileSync(path.join(top, 'log.txt'), '${name}\\n');
+const trial = path.join(top, 'update', 'trial');
+if (fs.existsSync(trial)) fs.appendFileSync(path.join(top, 'trials.txt'), '${name}\\n');
+${broken ? '' : 'fs.rmSync(trial, { force: true });'}
 const codes = fs.existsSync(path.join(top, 'codes.txt'))
     ? fs.readFileSync(path.join(top, 'codes.txt'), 'utf8').split('\\n').filter(Boolean)
     : [];
@@ -43,10 +51,10 @@ function gameSlateExe() {
     return exe;
 }
 
-function makeBuild(dir, name) {
+function makeBuild(dir, name, opts) {
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'GameSlate.exe'), gameSlateExe());
-    fs.writeFileSync(path.join(dir, 'gameslate.mjs'), buildScript(name));
+    fs.writeFileSync(path.join(dir, 'gameslate.mjs'), buildScript(name, opts));
 }
 
 /*
@@ -69,7 +77,8 @@ export function makeRunFolder(tmp = os.tmpdir()) {
 
 let run = null;
 
-/* a fresh tester folder: the launcher, app = "old", and update\next = "new" when `staged` */
+/* a fresh tester folder: the launcher, app = "old", and update\next = "new" when `staged` is
+ * true, or a broken build of that name when it's a name */
 function testerFolder(staged) {
     const top = path.join(run.folder(), 'GameSlate-9.9.9 (1)');
     fs.mkdirSync(top, { recursive: true });
@@ -78,7 +87,8 @@ function testerFolder(staged) {
         path.join(top, 'GameSlate.cmd'),
     );
     makeBuild(path.join(top, 'app'), 'old');
-    if (staged) makeBuild(path.join(top, 'update', 'next'), 'new');
+    if (staged === true) makeBuild(path.join(top, 'update', 'next'), 'new');
+    else if (staged) makeBuild(path.join(top, 'update', 'next'), staged, { broken: true });
     return top;
 }
 
@@ -120,6 +130,10 @@ function launchHolding(top, held, codes) {
     }
 }
 
+const linesOf = file =>
+    fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim().split('\n') : [];
+const trialsIn = top => linesOf(path.join(top, 'trials.txt'));
+const there = (top, rel) => fs.existsSync(path.join(top, rel));
 const buildIn = (top, rel) =>
     fs.readFileSync(path.join(top, rel, 'gameslate.mjs'), 'utf8').match(/'(\w+)\\n'/)?.[1];
 const previousIs = top => buildIn(top, path.join('update', 'previous'));
@@ -138,6 +152,8 @@ function main() {
     run = makeRunFolder();
     try {
         checkLauncher();
+        checkPutBack();
+        checkPutBackAtStart();
     } finally {
         run.finish(failures.length === 0);
     }
@@ -223,6 +239,121 @@ function checkLauncher() {
         'UPDATES-16: the staged build is still there',
         fs.existsSync(path.join(top, 'update', 'next', 'gameslate.mjs')),
         true,
+    );
+}
+
+/* UPDATES-21, 27: a swapped-in build that ends before it answers is put back */
+function checkPutBack() {
+    let top = testerFolder('broken');
+    let r = launch(top, [1, 0]);
+    expect(
+        'UPDATES-21: a staged build that exits at once is put back, and the build before starts',
+        [r.log, appIs(top), r.status],
+        [['broken', 'old'], 'old', 0],
+    );
+    expect('UPDATES-21: it ran as a trial', trialsIn(top), ['broken']);
+    expect(
+        'UPDATES-21: put-back written, trial gone, the build that failed kept in update\\failed',
+        [there(top, 'update/put-back'), there(top, 'update/trial'), buildIn(top, 'update/failed')],
+        [true, false, 'broken'],
+    );
+    expect(
+        'UPDATES-21: and says so in GameSlate.log',
+        [
+            /The update didn't start \(exit code 1,/.test(r.out),
+            /The build before it was put back\./.test(r.out),
+        ],
+        [true, true],
+    );
+    r = launch(top, [0]);
+    expect(
+        'UPDATES-21: the next start runs the build before',
+        [r.log.at(-1), appIs(top)],
+        ['old', 'old'],
+    );
+
+    top = testerFolder(true);
+    r = launch(top, [0]);
+    expect(
+        'UPDATES-21: a build that ends its trial and then stops stays',
+        [
+            r.log,
+            appIs(top),
+            trialsIn(top),
+            there(top, 'update/put-back'),
+            there(top, 'update/trial'),
+        ],
+        [['new'], 'new', ['new'], false, false],
+    );
+
+    top = testerFolder('broken');
+    r = launch(top, [75, 0]);
+    expect(
+        'UPDATES-21: a build that exits 75 before it answers is put back, not started again',
+        [r.log, appIs(top)],
+        [['broken', 'old'], 'old'],
+    );
+}
+
+/* UPDATES-21, 27: a trial a start finds, and a put back that can't be done */
+function checkPutBackAtStart() {
+    let top = testerFolder(false);
+    fs.renameSync(path.join(top, 'app'), path.join(top, 'stash'));
+    makeBuild(path.join(top, 'app'), 'new');
+    fs.mkdirSync(path.join(top, 'update'), { recursive: true });
+    fs.renameSync(path.join(top, 'stash'), path.join(top, 'update', 'previous'));
+    fs.writeFileSync(path.join(top, 'update', 'trial'), '');
+    let r = launch(top, [0]);
+    expect(
+        'UPDATES-21: a start that finds a trial puts back before it starts anything',
+        [r.log, appIs(top), there(top, 'update/put-back'), buildIn(top, 'update/failed')],
+        [['old'], 'old', true, 'new'],
+    );
+
+    top = testerFolder(false);
+    fs.mkdirSync(path.join(top, 'update'), { recursive: true });
+    fs.writeFileSync(path.join(top, 'update', 'trial'), '');
+    r = launch(top, [0]);
+    expect(
+        'UPDATES-21: a trial with no update\\previous is only removed',
+        [
+            r.log,
+            there(top, 'update/trial'),
+            there(top, 'update/put-back'),
+            /no build before it/.test(r.out),
+        ],
+        [['old'], false, false, true],
+    );
+
+    top = testerFolder(false);
+    makeBuild(path.join(top, 'update', 'previous'), 'before');
+    fs.writeFileSync(path.join(top, 'update', 'trial'), '');
+    r = launchHolding(top, path.join(top, 'app'), [0]);
+    expect(
+        'UPDATES-21: an app that can’t be moved aside starts nothing and keeps the trial',
+        [
+            r.log,
+            r.status,
+            there(top, 'update/trial'),
+            appIs(top),
+            /couldn't be moved aside/.test(r.out),
+        ],
+        [[], 1, true, 'old', true],
+    );
+
+    top = testerFolder(false);
+    makeBuild(path.join(top, 'update', 'previous'), 'before');
+    fs.writeFileSync(path.join(top, 'update', 'trial'), '');
+    r = launchHolding(top, path.join(top, 'update', 'previous'), [0]);
+    expect(
+        'UPDATES-21: a build before that can’t be moved back starts nothing and says to rename it by hand',
+        [
+            r.log,
+            r.status,
+            there(top, 'update/put-back'),
+            /Rename update\\previous to app/.test(r.out),
+        ],
+        [[], 1, true, true],
     );
 }
 

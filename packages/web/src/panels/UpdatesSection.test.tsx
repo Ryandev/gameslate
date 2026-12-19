@@ -59,6 +59,24 @@ describe('UpdatesSection', () => {
         ]);
     });
 
+    it('UPDATES-26: a build put back says which version didn’t start, in the warning colour, with Install now to try it again', () => {
+        const s = section(view({ kind: 'put-back', version: '2.5.0' }));
+        const line = s.container.querySelector('.update-warning');
+        expect(line?.textContent).toBe(
+            "GameSlate 2.5.0 didn't start, so the version before it was put back. It won't install by itself again: Install now tries it again.",
+        );
+        expect(updateBadge({ kind: 'put-back', version: '2.5.0' })).toBe('Put back');
+        s.click(s.button('Install now'));
+        expect(s.acts).toEqual([{ route: 'install', body: {} }]);
+        s.unmount();
+
+        const unnamed = section(view({ kind: 'put-back', version: null }, false));
+        expect(unnamed.container.querySelector('.update-warning')?.textContent).toBe(
+            "An update didn't start, so the version before it was put back. Updates were turned off so it doesn't install again.",
+        );
+        expect(updateBadge({ kind: 'put-back', version: null })).toBe('Put back');
+    });
+
     it('UPDATES-07, 20: with no key or an unreadable record there is no switch, only the reason', () => {
         for (const [kind, said] of [
             ['no-key', 'Updates are off: this build has no update key.'],

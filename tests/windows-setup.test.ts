@@ -276,7 +276,7 @@ describe('the launcher and the README', () => {
         expect(README).not.toMatch(/Run with PowerShell"\. It asks/);
     });
 
-    it('WINDOWS-20: the README says what it does, each change and its undo, the disc, no BIOS, unsigned, updates off until turned on, logs', () => {
+    it('WINDOWS-20: the README says what it does, each change and its undo, the disc, no BIOS, unsigned, updates off until turned on, a build that didn’t start put back (UPDATES-26), logs', () => {
         for (const said of [
             /second screen/,
             /Setup-GameSlate\.cmd -Undo/,
@@ -293,6 +293,8 @@ describe('the launcher and the README', () => {
             /Updates are off until you turn them on/,
             /tells GitHub this laptop's internet address/,
             /rename app to app-broken and update\\previous to app/,
+            /puts the build before it back by\s+itself/,
+            /didn't start, so the version before\s+it was put back\./,
             /user name/,
             /group is "GameSlate"/,
         ])

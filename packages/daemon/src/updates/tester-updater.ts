@@ -3,6 +3,7 @@ import { PluginVersionSchema } from '@gameslate/sdk';
 import { wallClockMs } from '@gameslate/sources';
 import type { FetchFn } from '../install/fetch-plugin.js';
 import type { GameSlateDaemon } from '../server.js';
+import { askHealth, confirmStart } from './put-back.js';
 import { rootKeyOf } from './signed-files.js';
 import { UpdateRoutes } from './update-routes.js';
 import { Updater } from './updater.js';
@@ -71,5 +72,13 @@ export function startTesterUpdates(
         throw new Error(`a tester build needs a release version, not "${build.installed}"`);
     const restart = () => void shutdown(RESTART_TO_UPDATE);
     const opts = { appDir, installed: installed.data, daemon, fetch, restart, rootKey };
-    return [testerUpdater(opts).timer];
+    const { timer } = testerUpdater(opts);
+    /* the daemon listens by now: its answer confirms an update's first start (UPDATES-24) */
+    void confirmStart({
+        updateDir: path.join(appDir, 'update'),
+        ask: () => askHealth(daemon.port),
+        wait: ms => new Promise(resolve => setTimeout(resolve, ms).unref()),
+        log: line => console.error(line),
+    });
+    return [timer];
 }

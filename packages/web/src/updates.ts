@@ -47,6 +47,10 @@ export function statusWords(status: UpdateStatus): string {
             return `Updates are off, so the downloaded GameSlate ${status.version} was discarded. Nothing will install.`;
         case 'install-failed':
             return `GameSlate ${status.version} didn't install, so this PC still runs the version before it. Close any window open in GameSlate's folder, then tap Install now.`;
+        case 'put-back':
+            return status.version === null
+                ? "An update didn't start, so the version before it was put back. Updates were turned off so it doesn't install again."
+                : `GameSlate ${status.version} didn't start, so the version before it was put back. It won't install by itself again: Install now tries it again.`;
         case 'refused':
             return `Update refused: ${REFUSAL_WORDS[status.reason]}. Nothing was installed.`;
         case 'failed':
@@ -63,6 +67,7 @@ export const isWarning = (status: UpdateStatus): boolean =>
     status.kind === 'refused' ||
     status.kind === 'failed' ||
     status.kind === 'install-failed' ||
+    status.kind === 'put-back' ||
     status.kind === 'state-unreadable';
 
 /** The closed card's badge: only a state that wants the tester, else none. */
@@ -75,6 +80,8 @@ export function updateBadge(status: UpdateStatus): string | undefined {
         case 'install-failed':
         case 'failed':
             return 'Failed';
+        case 'put-back':
+            return 'Put back';
         case 'refused':
             return 'Refused';
         case 'available':

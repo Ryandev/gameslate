@@ -1001,3 +1001,140 @@ describe('Updater: its saved state', () => {
         expect(s.make().view().on).toBe(true);
     });
 });
+
+describe('Updater: a build the launcher put back (UPDATES-25, 26)', () => {
+    /* what GameSlate.cmd leaves after putting back the build it swapped in (UPDATES-21) */
+    function launcherPutBack(s: World) {
+        fs.rmSync(path.join(s.updateDir, 'next'), { recursive: true, force: true });
+        fs.mkdirSync(path.join(s.updateDir, 'failed'));
+        fs.writeFileSync(path.join(s.updateDir, 'failed', 'gameslate.mjs'), '/* 2.4.0 */\n');
+        fs.writeFileSync(path.join(s.updateDir, 'put-back'), '');
+    }
+    const left = (s: World) =>
+        ['put-back', 'failed'].filter(e => fs.existsSync(path.join(s.updateDir, e)));
+
+    it('UPDATES-25, 26: one that crashed before it recorded itself is named, held from the daily check, and said until a newer one', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        await checkAfterStart(s, updater);
+        expect(s.restarts).toHaveLength(1);
+        launcherPutBack(s);
+        const back = s.make();
+        expect(back.view()).toMatchObject({
+            on: true,
+            status: { kind: 'put-back', version: '2.4.0' },
+            staged: null,
+        });
+        expect(left(s)).toEqual([]);
+        await checkAfterStart(s, back);
+        await back.checkNow();
+        expect(back.view().status).toEqual({ kind: 'put-back', version: '2.4.0' });
+        expect(s.staged()).toBe(false);
+        expect(s.restarts).toHaveLength(1);
+        /* a later start still holds it, though the note is gone */
+        const later = s.make();
+        await checkAfterStart(s, later);
+        expect(later.view().status).toEqual({ kind: 'put-back', version: '2.4.0' });
+        expect(s.staged()).toBe(false);
+        s.publish(testerRelease('2.4.1'));
+        await later.checkNow();
+        expect(later.view().status).toMatchObject({ kind: 'ready', version: '2.4.1' });
+    });
+
+    it('UPDATES-25: one that recorded itself before it stopped answering is named from the newest version run', async () => {
+        const s = setup({ installed: '2.4.0' });
+        s.make();
+        launcherPutBack(s);
+        const back = new Updater({
+            updateDir: s.updateDir,
+            appPluginsDir: path.join(appDir, 'app', 'plugins'),
+            installed: '2.3.0',
+            rootKey: s.root.publicKey,
+            fetch: s.net.fetch,
+            fetchZip: s.net.fetch,
+            now: () => s.clock.now,
+            isGameRead: () => false,
+            restart: () => s.restarts.push(0),
+        });
+        expect(back.view().status).toEqual({ kind: 'put-back', version: '2.4.0' });
+        back.setOn(true);
+        s.publish(testerRelease('2.4.0'));
+        s.clock.now += FIRST_CHECK_AFTER_MS;
+        await back.tick();
+        expect(s.staged()).toBe(false);
+        expect(s.restarts).toEqual([]);
+    });
+
+    it('UPDATES-25: one the launcher swapped in at a start, never handed over, is held too', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        /* staged while a game was read, then GameSlate quit: the next start swaps it in */
+        s.game.read = true;
+        await checkAfterStart(s, updater);
+        expect(s.restarts).toEqual([]);
+        launcherPutBack(s);
+        const back = s.make();
+        expect(back.view().status).toEqual({ kind: 'put-back', version: '2.4.0' });
+        s.game.read = false;
+        await checkAfterStart(s, back);
+        expect(s.staged()).toBe(false);
+        expect(s.restarts).toEqual([]);
+    });
+
+    it('UPDATES-25: Install now still installs the version put back', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        await checkAfterStart(s, updater);
+        launcherPutBack(s);
+        const back = s.make();
+        await back.installNow();
+        expect(s.staged()).toBe(true);
+        expect(s.restarts).toHaveLength(2);
+    });
+
+    it('UPDATES-25, 26: with no version the record names, the switch goes off and says so', () => {
+        const s = setup();
+        const first = s.make();
+        first.setOn(true);
+        launcherPutBack(s);
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        try {
+            const back = s.make();
+            expect(back.view()).toMatchObject({
+                on: false,
+                status: { kind: 'put-back', version: null },
+            });
+        } finally {
+            error.mockRestore();
+        }
+        expect(left(s)).toEqual([]);
+    });
+
+    it('UPDATES-25: a record the disk won’t write keeps the launcher’s note for the next start', () => {
+        const s = setup();
+        switchedOn(s);
+        launcherPutBack(s);
+        fs.mkdirSync(path.join(s.updateDir, 'state.json.new'));
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        try {
+            const back = s.make();
+            expect(back.view().status).toMatchObject({ kind: 'failed' });
+        } finally {
+            error.mockRestore();
+        }
+        expect(left(s)).toEqual(['put-back', 'failed']);
+        fs.rmdirSync(path.join(s.updateDir, 'state.json.new'));
+        const again = s.make();
+        expect(left(s)).toEqual([]);
+        expect(again.view().status.kind).toBe('put-back');
+    });
+
+    it('UPDATES-25: a start with no note says nothing of a put back, and removes a build left in update\\failed', () => {
+        const s = setup();
+        s.make();
+        fs.mkdirSync(path.join(s.updateDir, 'failed'));
+        const again = s.make();
+        expect(again.view().status).toEqual({ kind: 'not-checked' });
+        expect(left(s)).toEqual([]);
+    });
+});

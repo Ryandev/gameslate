@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -30,9 +31,9 @@ beforeEach(() => {
 afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 /* the parts of the daemon the updater touches; `game` is what activeGame() answers */
-function fakeDaemon(game: { id: string | null } = { id: null }) {
-    const daemon = { updates: new UpdateRoutes(null), activeGame: () => game.id };
-    /* a test double: only these two members are read */
+function fakeDaemon(game: { id: string | null } = { id: null }, port = 0) {
+    const daemon = { updates: new UpdateRoutes(null), activeGame: () => game.id, port };
+    /* a test double: only these members are read */
     return daemon as unknown as GameSlateDaemon;
 }
 
@@ -131,6 +132,39 @@ describe('startTesterUpdates, wired to the daemon and the launcher', () => {
             expect(codes).toEqual([RESTART_TO_UPDATE]);
         } finally {
             for (const t of timers) clearInterval(t);
+        }
+    });
+
+    it('UPDATES-24: an update’s first start is confirmed by the daemon’s own /healthz, which removes update/trial', async () => {
+        const asked: string[] = [];
+        const server = http.createServer((req, res) => {
+            asked.push(`${req.headers.host ?? ''}${req.url ?? ''}`);
+            res.writeHead(req.url === '/healthz' ? 200 : 404);
+            res.end();
+        });
+        await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+        const address = server.address();
+        const port = typeof address === 'object' && address ? address.port : 0;
+        const trial = path.join(tmp, 'update', 'trial');
+        fs.mkdirSync(path.dirname(trial), { recursive: true });
+        fs.writeFileSync(trial, '');
+        const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+        const timers = startTesterUpdates(
+            { appDir: tmp, installed: '2.3.0' },
+            fakeDaemon({ id: null }, port),
+            () => fakeFetch(new Map()).fetch,
+            () => Promise.resolve(),
+        );
+        try {
+            /* room for a loaded machine: polled, not a fixed wait */
+            for (let i = 0; i < 200 && fs.existsSync(trial); i++)
+                await new Promise(r => setTimeout(r, 50));
+            expect(fs.existsSync(trial)).toBe(false);
+            expect(asked).toEqual([`127.0.0.1:${port}/healthz`]);
+        } finally {
+            for (const t of timers) clearInterval(t);
+            log.mockRestore();
+            server.close();
         }
     });
 });

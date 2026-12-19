@@ -15,6 +15,7 @@ import {
     UpdateRefused,
     type UpdateManifest,
 } from './signed-files.js';
+import { clearPutBack, wasPutBack } from './put-back.js';
 import {
     checkZip,
     hasStaged,
@@ -116,6 +117,10 @@ export class Updater {
         }
         const s = { ...this.state };
         const installed = this.opts.installed;
+        /* named before the lines below clear what names it */
+        const putBack = wasPutBack(this.opts.updateDir)
+            ? { version: versionPutBack(s, installed) }
+            : null;
         if (s.newestRun !== null && compareVersions(s.newestRun, installed) > 0)
             s.holdThrough = s.newestRun;
         else s.newestRun = installed;
@@ -136,7 +141,9 @@ export class Updater {
                 s.outcome = { kind: 'install-failed', version: staged.version };
             }
         }
+        if (putBack) recordPutBack(s, putBack.version);
         this.save(s);
+        clearPutBack(this.opts.updateDir, line => console.error(line));
     }
 
     private save(next: UpdateState): void {
@@ -328,6 +335,18 @@ export class Updater {
         });
     }
 
+    /* what a check that stages nothing says: a put back stays said while the daily check finds
+     * that version, or an older (UPDATES-26) */
+    private notStaged(mode: CheckMode, version: string, notes: string): UpdateStatus {
+        const said = this.state.outcome;
+        const putBack =
+            mode === 'auto' &&
+            said.kind === 'put-back' &&
+            said.version !== null &&
+            compareVersions(version, said.version) <= 0;
+        return putBack ? said : { kind: 'available', version, notes };
+    }
+
     private switchedOff(mode: CheckMode): boolean {
         return mode === 'auto' && !this.state.on;
     }
@@ -356,7 +375,7 @@ export class Updater {
             this.state.holdThrough !== null &&
             compareVersions(version, this.state.holdThrough) <= 0;
         if (mode === 'look' || (mode === 'auto' && held))
-            return { kind: 'available', version, notes };
+            return this.notStaged(mode, version, notes);
         /* the switch went off while this check ran: it downloads and stages nothing (UPDATES-23) */
         if (this.switchedOff(mode)) return this.offOutcome(version, notes);
         const zip = await fetchReleaseFile(this.opts.fetchZip, zipUrl(version), manifest.zip.size);
@@ -393,6 +412,25 @@ function outcomeOf(e: unknown): UpdateStatus {
     const code = e instanceof Error && 'code' in e ? e.code : undefined;
     const disk = typeof code === 'string' && DISK_CODES.has(code);
     return { kind: 'failed', reason: disk ? 'disk' : 'internal' };
+}
+
+/* the version that didn't start: the newest above this one that the record names (UPDATES-25) */
+function versionPutBack(s: UpdateState, installed: string): string | null {
+    const named = [s.staged?.version, s.newestRun].filter(
+        (v): v is string => v !== undefined && v !== null && compareVersions(v, installed) > 0,
+    );
+    return named.reduce<string | null>((a, b) => newer(a, b), null);
+}
+
+/* held, so no check stages it by itself; with no version to hold, nothing installs by itself */
+function recordPutBack(s: UpdateState, version: string | null): void {
+    if (version === null) {
+        console.error(
+            "[updates] the launcher put the build before back, but the record names no newer version: updates are turned off so it doesn't install again",
+        );
+        s.on = false;
+    } else s.holdThrough = newer(s.holdThrough, version);
+    s.outcome = { kind: 'put-back', version };
 }
 
 const newer = (a: string | null, b: string): string =>
