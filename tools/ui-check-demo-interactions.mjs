@@ -71,6 +71,13 @@ export async function attractThenStart(page) {
     );
 }
 
+/* The engine's frame holds the pointer on some browsers (it asks when a click lands on the game):
+ * while it does, every mouse event goes to the frame and the page sees none. */
+export async function givePointerBack(page) {
+    for (const f of page.frames())
+        await f.evaluate(() => document.exitPointerLock()).catch(() => {});
+}
+
 /* DEMO-31: a click on the game takes the keyboard, W moves the player (the app's reading moves),
  * a click outside gives it back */
 export async function keyboardMovesPlayer(page) {
@@ -95,8 +102,7 @@ export async function keyboardMovesPlayer(page) {
     /* a click outside takes it back: a real click on bare page (the page blurs the frame itself, a
      * browser does not move the focus out of a frame for a click on something that cannot take it);
      * a browser that gave the engine the pointer sends no click to the page, so give that back */
-    for (const f of page.frames())
-        await f.evaluate(() => document.exitPointerLock()).catch(() => {});
+    await givePointerBack(page);
     await page.getByRole('heading', { name: 'GameSlate, in your browser' }).click();
     expect(await becomes('false'), 'DEMO-31: a click outside did not give the keyboard back');
     expect(
@@ -201,10 +207,7 @@ export async function dragMap(page) {
     );
     if (!marker) return dumpPage(page, 'no-marker');
     const before = await mapAt(page);
-    /* the engine's frame holds the pointer on some browsers (it asks when the game starts): while
-     * it does every mouse event goes to the frame and the page sees none, so give it back */
-    for (const f of page.frames())
-        await f.evaluate(() => document.exitPointerLock()).catch(() => {});
+    await givePointerBack(page);
     await page.mouse.move(marker.x, marker.y);
     await page.mouse.down();
     await page.mouse.move(marker.x + 60, marker.y + 40, { steps: 8 });
