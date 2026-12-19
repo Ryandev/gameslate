@@ -235,6 +235,15 @@ describe('the engine pane', () => {
         const frame = host.querySelector('iframe');
         if (!frame) throw new Error('no engine frame');
         const blur = vi.spyOn(frame, 'blur');
+        /* a click on the game leaves its canvas focused inside the frame */
+        const doc = frame.contentDocument;
+        if (!doc) throw new Error('no frame document');
+        doc.open();
+        doc.write('<button id="canvas">game</button>');
+        doc.close();
+        const inside = doc.getElementById('canvas');
+        inside?.focus();
+        expect(frame.contentDocument?.activeElement).toBe(inside);
         const outside = document.createElement('p');
         document.body.append(outside);
         frame.focus();
@@ -247,6 +256,7 @@ describe('the engine pane', () => {
             outside.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
         });
         expect(blur).toHaveBeenCalledOnce();
+        expect(frame.contentDocument?.activeElement).not.toBe(inside);
         outside.remove();
         unmount();
     });

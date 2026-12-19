@@ -18,7 +18,15 @@ export function useReleaseOnOutsidePress(frame: RefObject<HTMLIFrameElement | nu
         const away = (e: PointerEvent): void => {
             const f = frame.current;
             if (!f || (e.target instanceof Node && f.contains(e.target))) return;
-            if (document.activeElement === f) f.blur();
+            if (document.activeElement !== f) return;
+            /* what stands focused inside the frame (the canvas, after a click on it) lets go too:
+             * blurring the frame element alone leaves it there */
+            /* not `instanceof`: the frame's elements belong to the frame's own realm */
+            const inner: unknown = f.contentDocument?.activeElement;
+            if (typeof inner === 'object' && inner !== null && 'blur' in inner) {
+                Reflect.apply(Reflect.get(inner, 'blur'), inner, []);
+            }
+            f.blur();
         };
         document.addEventListener('pointerdown', away, true);
         return () => document.removeEventListener('pointerdown', away, true);
