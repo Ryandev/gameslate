@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useState, type RefObject } from 'react';
 import type { InstalledInfo, PluginPermission, PluginPreview } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { OptionToggle } from './PanelChrome.js';
 import { FileLines } from './PluginFiles.js';
+import type { Pixels } from './qr.js';
+import { QrButton, useScan } from './QrButton.js';
 
 /*
  * The cog's parts for plugins added by URL: the "Add plugin" field with the confirmation of what
@@ -75,7 +77,55 @@ function PreviewCard(props: {
     );
 }
 
-export function AddPlugin(props: { api: PluginsApi }) {
+/** The field, the camera button and Look up. */
+function UrlRow(props: {
+    url: string;
+    busy: boolean;
+    lookUpRef: RefObject<HTMLButtonElement | null>;
+    onUrl: (value: string) => void;
+    onLookUp: () => void;
+    onPhoto: (photo: Blob) => void;
+}) {
+    return (
+        <form
+            className="plugin-job-line"
+            onSubmit={e => {
+                e.preventDefault();
+                props.onLookUp();
+            }}
+        >
+            <input
+                className="fm-input"
+                type="url"
+                aria-label="Plugin manifest URL"
+                placeholder="https://github.com/…/releases/latest/download/manifest.json"
+                value={props.url}
+                disabled={props.busy}
+                onChange={e => props.onUrl(e.currentTarget.value)}
+            />
+            <QrButton disabled={props.busy} onPhoto={props.onPhoto} />
+            {/* the click looks up directly; Enter in the field submits the form */}
+            <button
+                ref={props.lookUpRef}
+                type="submit"
+                className="spot-action-btn"
+                disabled={props.busy || props.url.trim() === ''}
+                onClick={e => {
+                    e.preventDefault();
+                    props.onLookUp();
+                }}
+            >
+                Look up
+            </button>
+        </form>
+    );
+}
+
+export function AddPlugin(props: {
+    api: PluginsApi;
+    /** the photo's pixels; tests pass their own (no canvas there) */
+    pixels?: (file: Blob) => Promise<Pixels>;
+}) {
     const { api } = props;
     const [url, setUrl] = useState('');
     const [preview, setPreview] = useState<PluginPreview | null>(null);
@@ -97,6 +147,15 @@ export function AddPlugin(props: { api: PluginsApi }) {
         run(async () => {
             setPreview(await api.preview(url.trim()));
         });
+    const { lookUpButton, scan } = useScan(
+        busy,
+        run,
+        address => {
+            setUrl(address);
+            setPreview(null);
+        },
+        props.pixels,
+    );
     const install = (p: PluginPreview) =>
         run(async () => {
             await api.install(p.url, p.sha256);
@@ -108,38 +167,17 @@ export function AddPlugin(props: { api: PluginsApi }) {
             <div className="sec-kicker">
                 <span>Add plugin</span>
             </div>
-            <form
-                className="plugin-job-line"
-                onSubmit={e => {
-                    e.preventDefault();
-                    void lookUp();
+            <UrlRow
+                url={url}
+                busy={busy}
+                lookUpRef={lookUpButton}
+                onUrl={value => {
+                    setUrl(value);
+                    setPreview(null);
                 }}
-            >
-                <input
-                    className="fm-input"
-                    type="url"
-                    aria-label="Plugin manifest URL"
-                    placeholder="https://github.com/…/releases/latest/download/manifest.json"
-                    value={url}
-                    disabled={busy}
-                    onChange={e => {
-                        setUrl(e.currentTarget.value);
-                        setPreview(null);
-                    }}
-                />
-                {/* the click looks up directly; Enter in the field submits the form */}
-                <button
-                    type="submit"
-                    className="spot-action-btn"
-                    disabled={busy || url.trim() === ''}
-                    onClick={e => {
-                        e.preventDefault();
-                        void lookUp();
-                    }}
-                >
-                    Look up
-                </button>
-            </form>
+                onLookUp={() => void lookUp()}
+                onPhoto={photo => void scan(photo)}
+            />
             {busy && <p className="plugin-job-note">Working…</p>}
             {problem && <p className="plugin-job-note is-error">{problem}</p>}
             {preview && (

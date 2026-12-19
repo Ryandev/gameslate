@@ -5466,3 +5466,17 @@ select {
         );
     }
 }
+/* the camera button beside Look up: a 44px touch area (SETTINGS-82) */
+.plugin-qr-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+}
+.plugin-add .plugin-job-line .spot-action-btn {
+    flex: none;
+    white-space: nowrap;
+}
