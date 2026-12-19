@@ -24,14 +24,13 @@
 - **SHELL-10** Only a page's own content scrolls; the document itself never scrolls.
   _(the maintainer, 2026-12-09)_
 - **SHELL-11** The offer to switch to the PC's `.local` name goes away once dismissed (×) or acted on
-  (Check), and isn't made again on that screen. _(the maintainer, 2026-12-08; its "until then it
-  may cover the tabs" is replaced by SHELL-21, 2026-12-19)_
-- **SHELL-21** The offer to switch to the `.local` name never covers the bar: it sits under it, as
-  a row in the page, so the logo, every tab and the cog can be tapped while it shows, at 360 to
-  390 px wide too. It is drawn in the theme's own colours, its Check and × at least 44 px.
-  _(found live on a Pixel, 2026-12-19: the offer, cream on the dark theme, covered the logo, every
-  tab and the cog until it was dismissed; this replaces the maintainer's 2026-12-08 "it may cover
-  the tabs" and awaits their confirmation)_
+  (Check), and isn't made again on that screen. Until then it may cover the tabs: decided, the
+  maintainer, 2026-12-08 (`docs/ui-polish-notes.md`).
+- **SHELL-21** The offer to switch to the `.local` name sits at the top, over the bar's tabs, until
+  it is dismissed or acted on (SHELL-11), its × on screen and tappable at 360 to 390 px wide. It is
+  drawn in the theme's own colours, its Check and × at least 44 px. _(the maintainer, 2026-12-08,
+  confirmed 2026-12-19: "i was happy it hid every tab/row"; the theme's colours and 44 px buttons
+  found live on a Pixel, 2026-12-19, where it was cream on the dark theme)_
 - **SHELL-22** The offer waits while a pop-up is open (the first-visit spoiler question, adding a
   guide): it shows once the pop-up closes, never on top of it. _(found live on a Pixel,
   2026-12-19: it showed over the spoiler question)_
@@ -42,8 +41,8 @@
   clock) shows on Items alone, under its title, and on no other page, Settings and the Map
   included (MAP-09). The one
   exception is a warning that must show on every page (no connection, no game, a game or pack
-  that can't be read), and the one-time offer of the `.local` name until it is dismissed or acted
-  on (SHELL-21). _(the maintainer, 2026-12-10: "I dont want stuff pinned underneath the
+  that can't be read). The one-time `.local` offer is not pinned: it sits over the bar until
+  dismissed (SHELL-21). _(the maintainer, 2026-12-10: "I dont want stuff pinned underneath the
   header bar")_
 - **SHELL-16** The tab you're on sits on a quiet plate: easy to find, never brighter than an icon
   in the theme's trim colour beside it. _(the maintainer, 2026-12-11: "just go easy on the

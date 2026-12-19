@@ -1,9 +1,9 @@
 import type { HostSwitchState } from './hooks/useHostSwitch.js';
 
 /**
- * The offer to move to the .local name, and how the check went: a row under the bar, never over
- * it (SHELL-21). Nothing when hidden, and nothing while a pop-up (the spoiler question) is open:
- * it waits for it to close (SHELL-22).
+ * The offer to move to the .local name, and how the check went: at the top, over the bar's tabs,
+ * until it's dismissed or acted on (SHELL-21). Nothing when hidden, and nothing while a pop-up
+ * (the spoiler question, adding a guide) is open: it waits for it to close (SHELL-22).
  */
 export function HostSwitchToast({
     state,

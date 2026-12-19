@@ -4,8 +4,8 @@
  *   - SHELL-22: on a first visit it never shows while the spoiler question is open (the names
  *     are answered while it is), and shows once Continue closes it; it goes while a guide is
  *     being added and comes back after
- *   - SHELL-21: it sits under the bar, never over it: a tap at the centre of the logo, a tab or
- *     the cog never lands on it; it is drawn on the theme's surface, its text readable, its
+ *   - SHELL-21: it sits at the top, over the bar's tabs (a tap at a tab's centre lands on it), its
+ *     × on screen and reachable; it is drawn on the theme's surface, its text readable, its
  *     Check and × 44 px or more
  *   - SHELL-11: Check on a name this device can't reach says so and stays; × takes it away
  *   - THEME-09: the browser's bar is the page's background, the game's theme's included
@@ -20,7 +20,8 @@ import { contrast, channels } from './css-colour.mjs';
 
 /* an address on no network here: only this check's routes answer for it */
 const LAN_IP = '192.168.250.7';
-const PC_NAME = 'gameslate-pc.local';
+/* long, as a PC's name can be: it must wrap and leave the × on screen (SHELL-21) */
+const PC_NAME = 'gameslate-living-room-gaming-pc.local';
 const UNREACHABLE = `${PC_NAME} isn't reachable from this device. Staying on the IP address.`;
 const WIDTHS = [360, 390];
 const MIN_TOUCH_PX = 44;
@@ -129,9 +130,11 @@ async function checkAt(browser, { width, port, label, outDir, engine, expect }) 
 
 const overlapped = page => page.evaluate(() => window.__offerOverPopUp);
 
-/* SHELL-22: adding a guide is a pop-up too; the offer is back once it's cancelled */
+/* SHELL-22: adding a guide is a pop-up too; the offer is back once it's cancelled. At phone
+ * widths the offer covers the bar's + (SHELL-21), so the click goes to it directly, as a tap on a
+ * tablet, where the + sits clear of the offer, would */
 async function checkAddGuide(page, offer, label, expect) {
-    await page.locator('[data-add-guide]').click();
+    await page.locator('[data-add-guide]').dispatchEvent('click');
     const adding = page.locator('[role="dialog"].guide-add');
     await adding.waitFor({ timeout: WAIT_MS });
     expect(label, !(await overlapped(page)), 'the offer showed over adding a guide'); /* SHELL-22 */
@@ -139,30 +142,37 @@ async function checkAddGuide(page, offer, label, expect) {
     await offer.waitFor({ timeout: WAIT_MS });
 }
 
-/* where the offer and the bar's parts are, what a tap at each part's centre reaches, and the
- * browser bar's colour beside the page's */
+/* where the offer and the bar are, which tabs a tap at their centre finds the offer over, whether
+ * its × is on screen and reached by a tap, and the browser bar's colour beside the page's */
 function offerLayout(page) {
     return page.evaluate(() => {
         const offer = document.querySelector('.host-switch-toast');
         const bar = document.querySelector('.fm-topbar');
-        const parts = [...bar.querySelectorAll('.fm-topbar-logo, button')];
+        const close = offer.querySelector('.host-switch-close');
         const style = window.getComputedStyle(offer);
         const box = el => el.getBoundingClientRect();
+        const hitAtCentre = el => {
+            const r = box(el);
+            return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        };
+        const x = close && box(close);
         return {
             offerTop: box(offer).top,
+            barTop: box(bar).top,
             barBottom: box(bar).bottom,
-            /* every part of the bar on screen: a tap at its centre reaches it, not the offer */
-            covered: parts
+            tabs: bar.querySelectorAll('.fm-tab').length,
+            /* the tabs on screen whose centre a tap finds the offer over */
+            covered: [...bar.querySelectorAll('.fm-tab')]
                 .filter(el => box(el).width > 0 && box(el).right <= window.innerWidth)
-                .filter(el => {
-                    const r = box(el);
-                    const hit = document.elementFromPoint(
-                        r.left + r.width / 2,
-                        r.top + r.height / 2,
-                    );
-                    return hit !== null && offer.contains(hit);
-                })
-                .map(el => el.getAttribute('aria-label') ?? el.className),
+                .filter(el => offer.contains(hitAtCentre(el))).length,
+            hasClose: close !== null,
+            closeOnScreen:
+                x !== null &&
+                x.left >= 0 &&
+                x.top >= 0 &&
+                x.right <= window.innerWidth &&
+                x.bottom <= window.innerHeight,
+            closeReached: close !== null && close.contains(hitAtCentre(close)),
             barColour: document.querySelector('meta[name="theme-color"]')?.content ?? 'none',
             appBg: window
                 .getComputedStyle(document.documentElement)
@@ -188,10 +198,17 @@ function expectLayout(label, n, expect) {
     /* SHELL-21 */
     expect(
         label,
-        n.offerTop >= n.barBottom - 0.5,
-        `the offer starts ${n.offerTop}px, over the bar ending ${n.barBottom}px`,
+        n.offerTop >= n.barTop && n.offerTop < n.barBottom,
+        `the offer starts at ${n.offerTop}px, not over the bar (${n.barTop}-${n.barBottom}px)`,
     );
-    expect(label, n.covered.length === 0, `the offer covers the bar's ${n.covered.join(', ')}`);
+    expect(
+        label,
+        n.tabs > 0 && n.covered > 0,
+        `a tap at a tab's centre finds the offer over ${n.covered} of ${n.tabs} tabs`,
+    );
+    expect(label, n.hasClose, 'it has no ×');
+    expect(label, n.closeOnScreen, 'its × is off the screen');
+    expect(label, n.closeReached, 'a tap at its × reaches something else');
     expect(
         label,
         channels(n.ground).join() === channels(n.surface).join(),

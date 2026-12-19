@@ -13,7 +13,7 @@
  *     last game marked "Last played"
  *   - every game: a plugin's credits in its card's Credits dropdown and in About (SETTINGS-53)
  *   - Ship of Harkinian: the spoiler levels' question, each level, a Reveal (ui-check-spoilers)
- *   - the first game: the .local offer under the bar, after the spoiler question (ui-check-host-switch)
+ *   - the first game: the .local offer over the tabs, after the spoiler question (ui-check-host-switch)
  * Screenshots land in `.harness/demo-*.png`.
  */
 

@@ -4171,31 +4171,43 @@ select {
     font-variant-numeric: tabular-nums;
 }
 
-/* The once-per-origin offer to move from an IP address to the .local name (hostSwitch.ts): a row
- * under the bar in the page's flow, so it never covers the logo, the tabs or the cog (SHELL-21),
- * in the theme's own colours, as the banners beside it */
+/* The once-per-origin offer to move from an IP address to the .local name (hostSwitch.ts): at the
+ * top, over the bar's tabs, until it's dismissed or acted on (SHELL-21, decided 2026-12-08), in the
+ * theme's own colours */
 .host-switch-toast {
+    position: fixed;
+    /* centred on the safe area, not the screen, so a notch on one side covers neither end */
+    left: calc(50% + (env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) / 2);
+    top: calc(env(safe-area-inset-top, 0px) + 12px);
+    transform: translateX(-50%);
+    width: min(
+        440px,
+        calc(100vw - 24px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px))
+    );
     display: flex;
     align-items: center;
     gap: 8px;
-    flex-shrink: 0;
-    padding: 0 max(4px, env(safe-area-inset-right, 4px)) 0
-        max(14px, env(safe-area-inset-left, 14px));
+    padding: 0 4px 0 12px;
     background: var(--surface);
-    border-bottom: 1px solid var(--border);
+    /* the surface is close to the bar's own colour: the edge is what sets it apart */
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm);
     color: var(--ink);
     font-size: 13px;
     line-height: 1.35;
     overflow-wrap: anywhere;
+    box-shadow: var(--pop-shadow);
+    z-index: 60;
 }
 .host-switch-toast p {
     margin: 8px 0;
     flex: 1;
+    /* a long name wraps rather than pushing the × off the screen, where the offer could not be
+     * closed and would hide the tabs for good */
+    min-width: 0;
 }
 .host-switch-toast strong {
     color: var(--ink-strong);
-    /* the name is what the player recognises: kept whole on its line */
-    white-space: nowrap;
 }
 .host-switch-check {
     flex: none;
