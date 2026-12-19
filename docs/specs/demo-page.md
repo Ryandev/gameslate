@@ -215,6 +215,10 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
 - **DEMO-11** The Pages workflow runs on main only, with read-only permissions by default (the deploy job alone adds Pages), every action pinned by sha, and no secrets.
 - **DEMO-12** The page shows the engine's tics per second against full speed (35), or "no reading yet", so a slow device is visible. Speed on real devices is unmeasured.
 - **DEMO-13** The engine and the app sit side by side on a laptop or iPad width and stacked (engine first) on a phone.
+- **DEMO-27** The page opens straight onto the map: the app's first-open spoiler question is answered for
+  the demo's game (everything shown, the level a demo should show) before the app starts, unless the
+  visitor has already chosen. Found on the first run of the page check on a Linux runner (Pages run
+  50513220405): the question hides the whole page body until answered, so the map never drew.
 - **DEMO-14** Touch buttons (move, turn, fire, use, run, menu) press Chocolate Doom's default keys in the engine's frame, and let go on release. Unit-tested; not tried on a real iPad.
 
 ## The app's fetches, for the static build

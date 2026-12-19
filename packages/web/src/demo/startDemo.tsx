@@ -7,6 +7,7 @@ import { LiveTransportContext } from '../session/liveTransportContext.js';
 import { parseDemoData, type DemoData, type DemoRoute } from './demoData.js';
 import { createDemoFetch } from './demoFetch.js';
 import { installDemoImages } from './demoImages.js';
+import { seedDemoSpoilers } from './demoSpoilers.js';
 import { DemoIntro } from './DemoIntro.js';
 import { EnginePane } from './EnginePane.js';
 import { MapBuildStatus } from './MapBuildStatus.js';
@@ -66,6 +67,14 @@ export async function startDemo(deps: DemoDeps): Promise<void> {
         log('the map could not be built: %s', message);
         appRoot.render(<MapBuildStatus error={message} />);
         return;
+    }
+    const first = data.messages.find(m => m.type === 'state:full');
+    if (first && 'gameId' in first) {
+        try {
+            seedDemoSpoilers(window.localStorage, first.gameId);
+        } catch {
+            /* no storage at all: the question shows */
+        }
     }
     const transport = (await deps.liveTransport?.(data)) ?? staticTransport(data.messages);
     appRoot.render(

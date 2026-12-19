@@ -195,6 +195,11 @@ try {
     const drew = await wide.getByText('E1M1: OUTER PRISON').count();
     expect(drew > 0, "DEMO-03, DEMO-16: the app did not draw the recorded session's map");
     if (drew === 0) await dumpPage(wide, 'map-not-drawn');
+    /* DEMO-27: nothing stands over the map (the first-open spoiler question hides the whole page body) */
+    expect(
+        (await wide.locator('[role=dialog]').count()) === 0,
+        'DEMO-27: a dialog stands over the map (the spoiler question was not answered for the demo)',
+    );
     const side = await boxes(wide);
     /* DEMO-13 */
     expect(
