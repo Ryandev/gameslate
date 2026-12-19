@@ -38,6 +38,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [missions.md](missions.md) | `MISSIONS-`: missions and the walkthrough |
 | [quest.md](quest.md) | `QUEST-`: the reference page (Quest in a skinned game) |
 | [chat.md](chat.md) | `CHAT-`: the chat page and its suggested questions |
+| [guides.md](guides.md) | `GUIDES-`: the player's own guide tab |
 | [settings.md](settings.md) | `SETTINGS-`: Settings and plugins |
 | [spoilers.md](spoilers.md) | `SPOILERS-`: the per-game spoiler level, every page's "?" and Reveal, the chat's filter |
 | [netcmd.md](netcmd.md) | `NETCMD-`: reading a game through RetroArch's network commands (macOS's route; not started on Windows) |

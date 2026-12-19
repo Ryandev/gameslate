@@ -1,6 +1,7 @@
 import type http from 'node:http';
 import path from 'node:path';
 import type { Route } from './routes.js';
+import { isGuideOrigin } from './guides/guide-url.js';
 import {
     ifNoneMatchHas,
     mimeTypeFor,
@@ -24,23 +25,32 @@ export const AI_PROVIDER_ORIGINS = [
     'https://openrouter.ai',
 ] as const;
 
-export const STRICT_CSP = [
-    "default-src 'self'",
-    "script-src 'self'",
-    "style-src 'self' 'unsafe-inline'",
-    "font-src 'self'",
-    "img-src 'self' data: blob:",
-    "media-src 'self' data: blob:",
-    /* https only to the four providers with a fixed address (SETTINGS-29). http: stays open, and
-     * ws:/wss: with it, for a server of the player's own on the LAN (LiteLLM, Ollama, LM Studio,
-     * any address: the PC never learns the device's settings), which is plain http there. Since
-     * 2026-12-18 only the PC's own page (plain http on loopback) can reach one: the browser lets
-     * a phone's https page call no http server (PAIRING-38, docs/specs/pairing.md) */
-    `connect-src 'self' ws: wss: http: ${AI_PROVIDER_ORIGINS.join(' ')}`,
-    "object-src 'none'",
-    "base-uri 'none'",
-    "frame-ancestors 'none'",
-].join('; ');
+/** The page's CSP: closed to frames except the origins of the guides the player saved (#29,
+ * GUIDES-10). Only an https origin on a plain web name gets in (`isGuideOrigin`), so a saved
+ * value can't add a directive or a source of its own. */
+export function contentSecurityPolicy(frameOrigins: readonly string[] = []): string {
+    const frames = frameOrigins.filter(isGuideOrigin);
+    return [
+        "default-src 'self'",
+        "script-src 'self'",
+        "style-src 'self' 'unsafe-inline'",
+        "font-src 'self'",
+        "img-src 'self' data: blob:",
+        "media-src 'self' data: blob:",
+        /* https only to the four providers with a fixed address (SETTINGS-29). http: stays open, and
+         * ws:/wss: with it, for a server of the player's own on the LAN (LiteLLM, Ollama, LM Studio,
+         * any address: the PC never learns the device's settings), which is plain http there. Since
+         * 2026-12-18 only the PC's own page (plain http on loopback) can reach one: the browser lets
+         * a phone's https page call no http server (PAIRING-38, docs/specs/pairing.md) */
+        `connect-src 'self' ws: wss: http: ${AI_PROVIDER_ORIGINS.join(' ')}`,
+        "object-src 'none'",
+        "base-uri 'none'",
+        "frame-ancestors 'none'",
+        ...(frames.length > 0 ? [`frame-src 'self' ${frames.join(' ')}`] : []),
+    ].join('; ');
+}
+
+export const STRICT_CSP = contentSecurityPolicy();
 
 /**
  * The CSP on every `/registry/` and `/local-assets/` answer: files a plugin's code or data made,
