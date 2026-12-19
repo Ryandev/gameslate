@@ -22,47 +22,52 @@ export type Condition =
     | { any: Condition[] }
     | { not: Condition };
 
-export const ConditionSchema: z.ZodType<Condition> = z.lazy(() =>
-    z.union([
-        z.object({ has: z.string().min(1) }).strict(),
-        z.object({ flag: z.string().min(1) }).strict(),
-        z
-            .object({
-                bit: z
-                    .object({
-                        set: z.string().min(1),
-                        index: z.number().int().nonnegative(),
-                        mask: z.number().int().min(1).max(255),
-                    })
-                    .strict(),
-            })
-            .strict(),
-        z
-            .object({
-                byte: z
-                    .object({
-                        set: z.string().min(1),
-                        index: z.number().int().nonnegative(),
-                        eq: z.number().int().min(0).max(255),
-                    })
-                    .strict(),
-            })
-            .strict(),
-        z
-            .object({
-                counter: z.string().min(1),
-                gte: z.number().optional(),
-                lte: z.number().optional(),
-            })
-            .strict(),
-        z.object({ mission: z.string().min(1) }).strict(),
-        z.object({ at: z.string().min(1) }).strict(),
-        z.object({ difficulty: z.string().min(1) }).strict(),
-        z.object({ variant: z.string().min(1) }).strict(),
-        z.object({ all: z.array(ConditionSchema).min(1) }).strict(),
-        z.object({ any: z.array(ConditionSchema).min(1) }).strict(),
-        z.object({ not: ConditionSchema }).strict(),
-    ]),
+/* Built once: z.lazy calls its getter on every parse, so a union built inside it was rebuilt for
+ * each condition parsed, nested ones included. Reading SotN's map manifest held the daemon's
+ * event loop for 1.4 s (profiled on the gaming PC, 2026-12-19). */
+let conditionUnion: z.ZodType<Condition> | undefined;
+export const ConditionSchema: z.ZodType<Condition> = z.lazy(
+    () =>
+        (conditionUnion ??= z.union([
+            z.object({ has: z.string().min(1) }).strict(),
+            z.object({ flag: z.string().min(1) }).strict(),
+            z
+                .object({
+                    bit: z
+                        .object({
+                            set: z.string().min(1),
+                            index: z.number().int().nonnegative(),
+                            mask: z.number().int().min(1).max(255),
+                        })
+                        .strict(),
+                })
+                .strict(),
+            z
+                .object({
+                    byte: z
+                        .object({
+                            set: z.string().min(1),
+                            index: z.number().int().nonnegative(),
+                            eq: z.number().int().min(0).max(255),
+                        })
+                        .strict(),
+                })
+                .strict(),
+            z
+                .object({
+                    counter: z.string().min(1),
+                    gte: z.number().optional(),
+                    lte: z.number().optional(),
+                })
+                .strict(),
+            z.object({ mission: z.string().min(1) }).strict(),
+            z.object({ at: z.string().min(1) }).strict(),
+            z.object({ difficulty: z.string().min(1) }).strict(),
+            z.object({ variant: z.string().min(1) }).strict(),
+            z.object({ all: z.array(ConditionSchema).min(1) }).strict(),
+            z.object({ any: z.array(ConditionSchema).min(1) }).strict(),
+            z.object({ not: ConditionSchema }).strict(),
+        ])),
 );
 
 /**

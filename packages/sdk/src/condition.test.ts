@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 import type { Condition, ConditionResult } from './condition.js';
 import { collectReferences, ConditionSchema, evaluate } from './condition.js';
 import { GameStateSchema, type GameState } from './types.js';
@@ -156,5 +157,17 @@ describe('collectReferences', () => {
             variants: ['randomizer'],
             flags: ['is_adult'],
         });
+    });
+});
+
+describe('ConditionSchema', () => {
+    /* z.lazy calls its getter on every parse: a schema built inside it is rebuilt per condition,
+     * which held the daemon's loop 1.4 s on a large map manifest (2026-12-19) */
+    it('builds its union once, however many conditions it parses', () => {
+        expect(ConditionSchema).toBeInstanceOf(z.ZodLazy);
+        if (!(ConditionSchema instanceof z.ZodLazy)) return;
+        const first: unknown = ConditionSchema.schema;
+        ConditionSchema.parse({ all: [{ has: 'a' }, { not: { flag: 'b' } }] });
+        expect(ConditionSchema.schema).toBe(first);
     });
 });
