@@ -76,6 +76,8 @@ export async function attractThenStart(page) {
 export async function givePointerBack(page) {
     for (const f of page.frames())
         await f.evaluate(() => document.exitPointerLock()).catch(() => {});
+    /* it lets go a moment later, not at once */
+    await page.waitForTimeout(500);
 }
 
 /* DEMO-31: a click on the game takes the keyboard, W moves the player (the app's reading moves),
