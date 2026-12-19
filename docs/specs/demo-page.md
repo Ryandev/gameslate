@@ -172,16 +172,14 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   through, and a global's address is the build's own (`engine.json`'s `symbols`, from the link
   map), never found by scanning.
 - **DEMO-06** The AI chat is off: the chat panel and Settings → Chat AI say so and offer no
-  question box, no suggested questions, no setup links and no field for a key. Nothing else in the
-  app changes; outside the demo page the chat is as it was.
+  question box, no suggested questions, no setup links and no field for a key, so no key is ever
+  stored on the shared origin. Nothing else in the app changes; outside the demo page the chat is as it was.
 - **DEMO-24** The page links how to install GameSlate and the latest release. A film slot
   (`hero/hero.mp4`, from `GAMESLATE_HERO_VIDEO` at build) appears only when the build has one, with
   no autoplay and no preload; a build without one shows no slot, as it is built until a film is
   supplied.
 - _DEMO-23 (not built: needs the plugin's wasm32 reader released) The plugin's live code runs in
   the SDK's sandbox over `EngineMemory` and its state reaches the app on the live line._
-- _DEMO-06 (not built: the page) The chat is off in the demo, its suggested questions shown as
-  examples, and Settings shows no key field, so no key is ever stored._
 - **DEMO-07** The plugin's own asset code can build a place's map from the engine's WAD with no
   disk: the files it would write to the PC's folder are written to memory instead, the same
   files, under the same read limits, built by the same holding of assets that wait on another
