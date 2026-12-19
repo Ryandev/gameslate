@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import type { MutableRefObject } from 'react';
 import type { Camera3DAngles } from '../map-projection.js';
 import { useLatest } from './useLatest.js';
-import { CONTROL_SELECTOR, closestFromEvent } from './stageTargets.js';
+import { CONTROL_SELECTOR, MARKER_SELECTOR, closestFromEvent } from './stageTargets.js';
 import { onMouseDown, onMouseMove, onMouseUp } from './mapMouseGestures.js';
 
 /*
@@ -67,6 +67,7 @@ interface GestureState {
     touchOnOverlay: boolean;
     mouseDown: boolean;
     mouseMoved: boolean;
+    mouseOnMarker: boolean;
     mouseStartX: number;
     mouseStartY: number;
     orbitMouseDown: boolean;
@@ -270,7 +271,7 @@ function bareTapPoint(g: GestureState, e: TouchEvent): Touch | null {
     if (g.movedDuringTouch || g.longPressed || e.changedTouches.length !== 1 || !t) return null;
     return closestFromEvent(
         e,
-        `${CONTROL_SELECTOR}, .panel-config-pop, .spot-popover, .map-landmark`,
+        `${CONTROL_SELECTOR}, .panel-config-pop, .spot-popover, ${MARKER_SELECTOR}`,
     )
         ? null
         : t;
@@ -354,6 +355,7 @@ export function useMapGestures(env: GestureEnv): void {
             touchOnOverlay: false,
             mouseDown: false,
             mouseMoved: false,
+            mouseOnMarker: false,
             mouseStartX: 0,
             mouseStartY: 0,
             orbitMouseDown: false,

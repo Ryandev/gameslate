@@ -27,6 +27,7 @@ export function onMouseDown(ctx: GestureCtx, e: MouseEvent): void {
     if (e.button !== 0 || env.camRef.current.zoom <= 1.02) return;
     g.mouseDown = true;
     g.mouseMoved = false;
+    g.mouseOnMarker = onMarker;
     g.lastX = e.clientX;
     g.lastY = e.clientY;
     g.mouseStartX = e.clientX;
@@ -53,10 +54,16 @@ export function onMouseMove(ctx: GestureCtx, e: MouseEvent): void {
     const c = env.camRef.current;
     const dx = e.clientX - g.lastX;
     const dy = e.clientY - g.lastY;
-    if (Math.hypot(dx, dy) > 2 && c.follow) c.follow = false;
-    if (Math.hypot(e.clientX - g.mouseStartX, e.clientY - g.mouseStartY) > DRAG_PX) {
+    if (g.mouseOnMarker && !g.mouseMoved) {
+        /* a press on a marker is a click until it has moved further than a shaky hand does; the
+         * pan then catches up from where the press began */
+        if (Math.hypot(e.clientX - g.mouseStartX, e.clientY - g.mouseStartY) <= DRAG_PX) return;
         g.mouseMoved = true;
+        ctx.stage.classList.add('is-dragging');
+        const held = document.activeElement;
+        if (held instanceof HTMLElement && held.matches(MARKER_SELECTOR)) held.blur();
     }
+    if (Math.hypot(dx, dy) > 2 && c.follow) c.follow = false;
     const clamped = env.clampPan(c.zoom, c.panX + dx, c.panY + dy);
     c.panX = clamped.panX;
     c.panY = clamped.panY;
@@ -74,10 +81,10 @@ export function onMouseUp(ctx: GestureCtx): void {
     if (g.mouseDown) {
         g.mouseDown = false;
         env.syncHudState();
-        /* a drag that began on a marker must not also press it */
-        if (g.mouseMoved) {
-            g.mouseMoved = false;
-            swallowNextClick(ctx.stage);
-        }
+        ctx.stage.classList.remove('is-dragging');
+        /* a drag that began on a marker must not also press it (one on the bare map ends in its
+         * click as before, which closes an open card) */
+        if (g.mouseMoved && g.mouseOnMarker) swallowNextClick(ctx.stage);
+        g.mouseMoved = false;
     }
 }
