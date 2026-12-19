@@ -1,29 +1,12 @@
 import fs from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import {
-    procStatFromText,
-    readProcStat,
-    wrapperOf,
-    type KnownWrapper,
-    type ProcStat,
-} from './launch-descent.js';
+import { readProcStat, wrapperOf, type KnownWrapper, type ProcStat } from './launch-descent.js';
+import type * as Sources from '@gameslate/sources';
 
-/* /proc/<pid>/stat with the fields descent reads: pid, comm, state, ppid … starttime (field 22) */
-const statLine = (pid: number, comm: string, ppid: number, startTime: number) =>
-    `${pid} (${comm}) S ${ppid} ${pid} ${pid} 0 -1 4194560 ${Array(12).fill(0).join(' ')} ${startTime} 0 0`;
-
-describe('procStatFromText', () => {
-    it.each([
-        [statLine(1234, 'wine64', 1200, 9876), { ppid: 1200, startTime: '9876' }],
-        /* a command name may hold spaces and parentheses */
-        [statLine(77, 'Game (Proton) x', 5, 42), { ppid: 5, startTime: '42' }],
-        ['broken', null],
-        ['9 (x) S notanumber', null],
-        /* cut short before the start time */
-        ['9 (x) S 1 9 9 0', null],
-    ])('%j → %j', (text, want) => {
-        expect(procStatFromText(text)).toEqual(want);
-    });
+/* these tests drive the Linux code paths (a fake or the real /proc), whatever OS runs them */
+vi.mock('@gameslate/sources', async importOriginal => {
+    const actual = await importOriginal<typeof Sources>();
+    return { ...actual, currentOs: () => actual.osFor('linux') };
 });
 
 describe('readProcStat', () => {

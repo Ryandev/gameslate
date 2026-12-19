@@ -8,6 +8,8 @@ The maintainer, 2026-12-11: "we need a discussion around splitting logic per pla
 just src/n64.ts [so] we have a structure and it's clear how to add/extend without breaking
 existing code".
 
+The OS layer (Linux, Windows, macOS) is the same split one level down: `docs/os.md`.
+
 ## What stays as decided
 
 The core keeps **platform shims** (decided 2026-11-28, `plugin-architecture.md` § Platforms): a

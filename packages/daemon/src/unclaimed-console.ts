@@ -1,9 +1,9 @@
 import createDebug from 'debug';
 import {
-    LinuxProcMemoryReader,
+    currentOs,
     PLATFORMS,
+    processesOf,
     processMemoryOf,
-    readCommandLine,
     type ConsoleImage,
     type ConsoleMemory,
     type Platform,
@@ -42,12 +42,13 @@ export interface UnclaimedConsoleDeps {
 }
 
 function openProcess(pid: number): OpenedProcess | null {
-    const reader = LinuxProcMemoryReader.open(pid);
+    const processes = processesOf(currentOs());
+    const reader = processes.openMemory(pid);
     if (!reader) return null;
     return {
         mem: processMemoryOf(reader),
-        memPath: `/proc/${pid}/mem`,
-        commandLine: readCommandLine(pid),
+        memPath: processes.memoryFile(pid),
+        commandLine: processes.commandLine(pid),
         close: () => reader.close(),
     };
 }

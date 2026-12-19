@@ -102,10 +102,10 @@ describe("koffi's native file", () => {
         const job = ci.slice(ci.indexOf('\n  windows:\n'));
         const order = [
             'node tools/build-koffi.mjs',
-            'GAMESLATE_KOFFI_NODE="$RUNNER_TEMP/koffi-ci/koffi.node" yarn vitest run packages/sources/src/windows-kernel32.test.ts',
+            'GAMESLATE_KOFFI_NODE="$RUNNER_TEMP/koffi-ci/koffi.node" yarn vitest run packages/sources/src/os/windows/windows-kernel32.test.ts',
             'yarn package:windows',
             'node tools/windows-smoke.mjs',
-            '$app/koffi.node")" yarn vitest run packages/sources/src/windows-kernel32.test.ts',
+            '$app/koffi.node")" yarn vitest run packages/sources/src/os/windows/windows-kernel32.test.ts',
         ].map(s => job.indexOf(s));
         expect(order.every(i => i > 0)).toBe(true);
         expect([...order].sort((a, b) => a - b)).toEqual(order);

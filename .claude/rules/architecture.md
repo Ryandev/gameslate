@@ -11,7 +11,7 @@ Full design: `docs/architecture-v3.md`. This file is the short "where does it go
 | Path | What lives there | May depend on |
 |---|---|---|
 | `packages/sdk` | Pure TS + zod: `GameState` v2, `Condition` + evaluator, `Catalogue`/`GamePack` types, map types. No I/O, no DOM, no Node APIs. | zod, debug |
-| `packages/sources` | Ways to obtain state: `/proc` memory reader, seqlock sampling, ELF/PE build ids, launch-wrapper protocol, the consoles read inside emulators (`src/platforms/`: N64, PS1, and what they share in `common/`), PNG encoding | sdk |
+| `packages/sources` | Ways to obtain state: the OS layer (`src/os/<os>/`: Linux's `/proc` reader, Windows' kernel32 reader, behind `Os`), seqlock sampling, ELF/PE build ids, launch-wrapper protocol, the consoles read inside emulators (`src/platforms/`: N64, PS1, and what they share in `common/`), PNG encoding | sdk |
 | `packages/drive` | Developer tooling: driving emulators for verification (`gameslate drive …`: TAS replays, attract demos, peek, press, find, codes). The daemon's CLI dispatches to it; the server never imports it (an ESLint error outside `cli.ts`). Split like `platforms/`: `src/<console>/` per console, `common/` shared, commands in `src/*.ts` | sdk, sources |
 | `packages/daemon` | Generic server: WebSocket, static files, registry, local-assets, CLI (no AI relay: chat runs in the browser) | sdk, sources, drive (only `cli.ts`, for the `drive` subcommand; plugins are loaded at runtime from `dist/plugins/`) |
 | `packages/web` | React app: shell, panels, generic widgets | sdk only: pack data from `/api/packs/<id>`, computed views from `pack:views` |
@@ -48,6 +48,12 @@ releases pinned in `plugins.lock.json` into `dist/plugins/<id>/`, plus any built
   it never edits another console's folder, and what two consoles share goes to `platforms/common/`
   first (`docs/platforms.md`, decided 2026-12-11). The daemon loops over `PLATFORMS`; ESLint stops a
   platform importing another's folder and the daemon naming a console.
+- Anything that differs per operating system (listing or reading a process, `/proc`, a runtime
+  folder, an IPC endpoint) → a member of `Os` (`packages/sources/src/os/os.ts`) and one folder per OS
+  (`os/linux/`, `os/windows/`, `os/macos/`); an OS's folder never edits or imports another's
+  (`docs/os.md`, #28). The daemon asks `currentOs()` and never names an OS; ESLint refuses an OS
+  folder's import, `/proc` outside `os/linux/`, and `process.platform` or `'win32'` in the daemon
+  (but for the files on `OS_NAME_DEBT`, which only shrinks). "Platform" always means a console.
 - A new daemon HTTP route → an entry in its module's `Route[]` (`packages/daemon/src/routes.ts`),
   listed in `routesFor` (`http-routes.ts`); never a branch in the request handler.
 - A one-off script → `tools/` (TypeScript or `.mjs`; no new Python).

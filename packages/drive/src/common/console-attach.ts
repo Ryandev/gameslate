@@ -1,11 +1,10 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import type { Bytes } from '@gameslate/sdk';
 import {
-    LinuxProcMemoryReader,
+    currentOs,
     PLATFORMS,
+    processesOf,
     processMemoryOf,
-    readCommandLine,
     type ConsoleImage,
     type ConsoleMemory,
     type Platform,
@@ -39,21 +38,22 @@ export async function openConsole(
     pid: number,
 ): Promise<{ memory: ConsoleMemory; close: () => void }> {
     /* relative paths are the emulator's own, not ours (`cd ~/roms && retroarch cc.cue`) */
-    const cwd = fs.readlinkSync(`/proc/${pid}/cwd`);
-    const commandLine = readCommandLine(pid);
+    const processes = processesOf(currentOs());
+    const cwd = processes.workingDirectory(pid);
+    const commandLine = processes.commandLine(pid);
     const image = consoleImageOf(
         pid,
         commandLine.map(arg => path.resolve(cwd, arg)),
         PLATFORMS,
     );
-    const reader = LinuxProcMemoryReader.open(pid);
+    const reader = processes.openMemory(pid);
     if (!reader) throw new Error(`can't read process ${pid}`);
     /* as the daemon attaches (openPluginSession); each platform guards its own search against
      * what the rw-s collapse joins */
     const mem = processMemoryOf(reader);
     try {
         for (let i = 0; i < ATTACH_TRIES; i++) {
-            const memory = image.attach(mem, commandLine, { memPath: `/proc/${pid}/mem` });
+            const memory = image.attach(mem, commandLine, { memPath: processes.memoryFile(pid) });
             if (memory) return { memory, close: () => reader.close() };
             await new Promise(resolve => setTimeout(resolve, ATTACH_RETRY_MS));
         }

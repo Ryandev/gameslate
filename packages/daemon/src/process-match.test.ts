@@ -30,12 +30,17 @@ import {
 
 /* The process scan runs on the daemon's event loop for every process of the player's: it reads
  * build ids alone, never a symbol table (node's takes about 0.35 s). A parse here is a failure. */
-vi.mock('@gameslate/sources', async importOriginal => ({
-    ...(await importOriginal<typeof sources>()),
-    parseElfFile: () => {
-        throw new Error('the process scan parsed a whole ELF file');
-    },
-}));
+vi.mock('@gameslate/sources', async importOriginal => {
+    const actual = await importOriginal<typeof sources>();
+    return {
+        ...actual,
+        /* these tests drive the Linux code paths, whatever OS runs them */
+        currentOs: () => actual.osFor('linux'),
+        parseElfFile: () => {
+            throw new Error('the process scan parsed a whole ELF file');
+        },
+    };
+});
 
 /* hashes kept in memory only; a test that saves them names its own file */
 const memoryHashes = () => new ImageHashes({ file: null, log: () => {} });

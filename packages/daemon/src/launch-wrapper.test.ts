@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { GameState } from '@gameslate/sdk';
 import type { GamePlugin } from '@gameslate/sources';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { IpcMessageSchema } from './boundaries.js';
 import { LaunchWrapperIpc } from './ipc-server.js';
 import { ImageHashes } from './image-hashes.js';
@@ -14,6 +14,13 @@ import {
     runLaunchWrapper,
     WrapperProblems,
 } from './launch-wrapper.js';
+import type * as Sources from '@gameslate/sources';
+
+/* these tests drive the Linux code paths (a fake or the real /proc), whatever OS runs them */
+vi.mock('@gameslate/sources', async importOriginal => {
+    const actual = await importOriginal<typeof Sources>();
+    return { ...actual, currentOs: () => actual.osFor('linux') };
+});
 
 describe('descendantPids', () => {
     it('walks the whole tree breadth first (Proton: steam → reaper → wine → game)', () => {

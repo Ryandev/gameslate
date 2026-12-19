@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { memoryJob, MemorySearches } from './platforms/common/ram-search.js';
+import { memoryJob, MemorySearches } from '../../platforms/common/ram-search.js';
 import { loadKernel32 } from './windows-kernel32.js';
 import { emulatorProcesses, WindowsProcessMemory } from './windows-memory.js';
 

@@ -5,6 +5,13 @@ import type { PinnedSource } from './build-pins.js';
 import { ImageHashes } from './image-hashes.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DirectAttach } from './direct-attach.js';
+import type * as Sources from '@gameslate/sources';
+
+/* these tests drive the Linux code paths (a fake or the real /proc), whatever OS runs them */
+vi.mock('@gameslate/sources', async importOriginal => {
+    const actual = await importOriginal<typeof Sources>();
+    return { ...actual, currentOs: () => actual.osFor('linux') };
+});
 
 const plugin: PinnedSource = {
     gameId: 'g',

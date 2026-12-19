@@ -1,6 +1,7 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import createDebug from 'debug';
+import { currentOs } from '../../os/current.js';
+import { processesOf } from '../../os/os.js';
 import { fileSha1 } from '../common/file-sha1.js';
 import { readFileStart } from '../common/file-start.js';
 import type { ConsoleImage, Platform } from '../platform.js';
@@ -78,7 +79,7 @@ const reasonOf = (e: unknown) =>
           ? e.message
           : String(e);
 
-const readEnvironFile = (pid: number) => fs.readFileSync(`/proc/${pid}/environ`, 'utf8');
+const readEnvironFile = (pid: number) => processesOf(currentOs()).environment(pid);
 
 function readSfoFile(filePath: string): Uint8Array | null {
     const bytes = readFileStart(filePath, MAX_SFO_BYTES + 1);

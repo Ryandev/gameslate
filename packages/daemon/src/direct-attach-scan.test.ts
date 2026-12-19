@@ -3,6 +3,7 @@ import type { GameState } from '@gameslate/sdk';
 import type { PinnedSource } from './build-pins.js';
 import { ImageHashes } from './image-hashes.js';
 import type * as Consoles from '@gameslate/sources/consoles';
+import type * as Sources from '@gameslate/sources';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { KnownWrapper, ProcStat } from './launch-descent.js';
 
@@ -38,19 +39,27 @@ vi.mock('./process-match.js', () => ({
 }));
 const actual = await vi.importActual<typeof Consoles>('@gameslate/sources/consoles');
 const { n64Platform, psxPlatform } = actual;
+const sources = await vi.importActual<typeof Sources>('@gameslate/sources');
 vi.mock('@gameslate/sources', () => ({
     /* the clock the scans are spaced by, as the module has it; the fake timers move it */
     monotonicMs: () => performance.now(),
-    readCommandLine: (pid: number) =>
-        pid === 103
-            ? ['node', process.argv[1], 'run', '--', 'emu', 'game.z64']
-            : ['emu', 'game.z64'],
-    LinuxProcMemoryReader: {
-        open: (pid: number) => {
-            opened.push(pid);
-            return { pid };
+    /* the real Linux process table over the fake /proc above, but for the arguments and the
+     * reader */
+    currentOs: () => ({
+        id: 'linux',
+        processes: {
+            ...sources.processesOf(sources.osFor('linux')),
+            commandLine: (pid: number) =>
+                pid === 103
+                    ? ['node', process.argv[1], 'run', '--', 'emu', 'game.z64']
+                    : ['emu', 'game.z64'],
+            openMemory: (pid: number) => {
+                opened.push(pid);
+                return { pid };
+            },
         },
-    },
+    }),
+    processesOf: (os: { processes: unknown }) => os.processes,
     openPluginSession: (_p: unknown, reader: { pid: number }) => {
         if (failsToOpen.has(reader.pid)) throw new Error("the game's RAM is in 2 places");
         return { poll: () => fresh, close: () => void closed.push(reader.pid) };

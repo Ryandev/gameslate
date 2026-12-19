@@ -1,4 +1,4 @@
-import type { MemoryRegion, ProcessMemory } from './platforms/common/console-memory.js';
+import type { MemoryRegion, ProcessMemory } from '../../platforms/common/console-memory.js';
 
 /*
  * Reading an emulator's memory on Windows, as /proc/<pid>/mem is read on Linux

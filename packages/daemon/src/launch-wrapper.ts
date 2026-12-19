@@ -1,17 +1,17 @@
 import { spawn } from 'node:child_process';
-import fs from 'node:fs';
 import net from 'node:net';
 import { plainPluginText, type GameState, type ProblemRecord } from '@gameslate/sdk';
 import {
-    LinuxProcMemoryReader,
+    currentOs,
     openPluginSession,
+    processesOf,
     type GamePlugin,
     type PluginSession,
     type ConsoleImage,
+    type MemoryReader,
 } from '@gameslate/sources';
 import type { IpcMessage } from './boundaries.js';
 import type { PackProvider } from './pack-views.js';
-import { procStatFromText } from './launch-descent.js';
 import { matchPluginForPid } from './process-match.js';
 import type { PinnedSource } from './build-pins.js';
 import type { ImageHashes } from './image-hashes.js';
@@ -52,23 +52,17 @@ export function descendantPids(rootPid: number, children: ReadonlyMap<number, nu
 
 function readChildrenMap(): Map<number, number[]> {
     const children = new Map<number, number[]>();
-    let entries: string[];
+    const { processes } = currentOs();
+    if (!processes) return children;
+    let pids: number[];
     try {
-        entries = fs.readdirSync('/proc');
+        pids = processes.listPids();
     } catch {
-        /* No /proc (not Linux): no descendants to find. */
+        /* The process table can't be listed: no descendants to find. */
         return children;
     }
-    for (const entry of entries) {
-        if (!/^\d+$/.test(entry)) continue;
-        const pid = Number(entry);
-        let ppid: number | null;
-        try {
-            ppid = procStatFromText(fs.readFileSync(`/proc/${pid}/stat`, 'utf8'))?.ppid ?? null;
-        } catch {
-            /* The process exited mid-scan. */
-            continue;
-        }
+    for (const pid of pids) {
+        const ppid = processes.parentPid(pid);
         if (ppid === null) continue;
         children.set(ppid, [...(children.get(ppid) ?? []), pid]);
     }
@@ -205,7 +199,7 @@ class WrappedGame {
     }
 
     private poll(): void {
-        if (this.pid !== null && !fs.existsSync(`/proc/${this.pid}`)) {
+        if (this.pid !== null && !processesOf(currentOs()).isRunning(this.pid)) {
             this.stop();
             return;
         }
@@ -221,7 +215,7 @@ class WrappedGame {
      */
     private open(
         plugin: PinnedSource,
-        reader: LinuxProcMemoryReader,
+        reader: MemoryReader,
         emulated: ConsoleImage | undefined,
     ): PluginSession | null {
         try {
@@ -248,7 +242,7 @@ class WrappedGame {
                 this.link.send({ type: 'bridge:unsupported', detail: unsupportedDetail });
             else if (!plugin) this.unclaimed.check(pid);
             if (!plugin) continue;
-            const reader = LinuxProcMemoryReader.open(pid, peExePath);
+            const reader = processesOf(currentOs()).openMemory(pid, peExePath);
             if (!reader) continue;
             const created = this.open(plugin, reader, emulated);
             if (!created) continue;

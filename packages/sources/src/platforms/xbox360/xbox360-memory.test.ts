@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProcessMemory } from '../common/console-memory.js';
-import { parseProcMaps, sharedReadableRegionsOf } from '../../memory.js';
+import { parseProcMaps, sharedReadableRegionsOf } from '../../os/linux/proc-memory.js';
 import { RAM_NOT_FOUND_MS } from '../common/ram-locator.js';
 import { MemorySearches } from '../common/ram-search.js';
 import { readXex } from './xex.js';
