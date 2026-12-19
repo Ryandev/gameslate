@@ -21,7 +21,7 @@ jobs:
   # reading: the toolchain it downloads (Emscripten, Node) runs here, not in the job that builds
   # the page and uploads the site. Only the engine's files cross, checked against PINNED.
   engine:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout gameslate
@@ -63,7 +63,7 @@ jobs:
   # Only four files cross, checked against tools/demo-plugin/PINNED, and the commit must be on the
   # plugin repository's main (build.sh).
   plugin:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout gameslate
@@ -91,8 +91,9 @@ jobs:
 
   build:
     needs: [engine, plugin]
-    # a manual run from another branch builds nothing
-    if: github.ref == 'refs/heads/main'
+    # a manual run from another branch builds and checks the page (to try a change before it is
+    # on main) but deploys nothing: the deploy job below is main only
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout gameslate
@@ -148,6 +149,17 @@ jobs:
       # says, a missing notice, or an app that never reads the running game
       - name: Check the demo page
         run: node tools/ui-check-demo-page.mjs
+        env:
+          GAMESLATE_CHECK_OUT: ${{ runner.temp }}/demo-check-out
+
+      # what the page showed when the check failed: a picture, and its console, errors and Workers
+      - name: Keep what the page showed
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: demo-check-failure
+          path: ${{ runner.temp }}/demo-check-out
+          if-no-files-found: ignore
 
       - name: Set up Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
