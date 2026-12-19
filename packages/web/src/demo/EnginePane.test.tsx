@@ -110,6 +110,7 @@ describe('the engine pane', () => {
         expect(hrefs).toEqual(
             expect.arrayContaining([
                 'licences/COPYING-freedoom.txt',
+                'licences/freedoom-CREDITS.txt',
                 'licences/GPL-2.0.txt',
                 'licences/SOURCE-OFFER.txt',
             ]),

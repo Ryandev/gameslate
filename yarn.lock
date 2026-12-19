@@ -817,6 +817,7 @@ __metadata:
   resolution: "@gameslate/web@workspace:packages/web"
   dependencies:
     "@gameslate/sdk": "workspace:*"
+    "@jitl/quickjs-wasmfile-release-sync": "npm:0.31.0"
     "@types/debug": "npm:^4"
     "@types/qrcode": "npm:^1.5.6"
     "@types/react": "npm:^19"
@@ -825,6 +826,7 @@ __metadata:
     debug: "npm:^4"
     jsqr: "npm:1.4.0"
     qrcode: "npm:1.5.4"
+    quickjs-emscripten-core: "npm:0.31.0"
     react: "npm:^19"
     react-dom: "npm:^19"
     vite: "npm:^6.4.6"

@@ -86,7 +86,8 @@ export function EnginePane() {
             {engine.state === 'ready' && <TouchPad press={press} />}
             <p className="demo-notices">
                 Freedoom is free software under the BSD licence:{' '}
-                <a href="licences/COPYING-freedoom.txt">notice</a>. The engine, Chocolate Doom for
+                <a href="licences/COPYING-freedoom.txt">notice</a>,{' '}
+                <a href="licences/freedoom-CREDITS.txt">credits</a>. The engine, Chocolate Doom for
                 WebAssembly, is GPL-2: <a href="licences/GPL-2.0.txt">licence</a>,{' '}
                 <a href="licences/SOURCE-OFFER.txt">source offer</a>. GameSlate is MIT:{' '}
                 <a href="https://github.com/Ryandev/gameslate">source</a>. This page sends nothing

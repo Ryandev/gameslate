@@ -32,6 +32,9 @@ const TYPES = {
 const SUBPATH = '/gameslate/';
 const engineBuilt = fs.existsSync(path.join(DIST, 'engine/engine.json'));
 
+/* the map is built in the browser from the WAD (DEMO-07): seconds, longer on a loaded machine */
+/* longer than the page's own limit (buildMap.ts, 180 s): a stuck build says its own reason */
+const MAP_MS = 200000;
 const failures = [];
 const expect = (ok, message) => {
     if (!ok) failures.push(message);
@@ -61,7 +64,7 @@ function serve() {
 
 async function openAt(browser, base, viewport, seen) {
     const page = await browser.newPage({ viewport });
-    page.on('request', r => seen.requests.push(r.url()));
+    page.context().on('request', r => seen.requests.push(r.url()));
     page.on('pageerror', e => seen.errors.push(e.message));
     page.on('console', m => {
         /* a refused request or blocked script is a console error naming the policy */
@@ -74,7 +77,7 @@ async function openAt(browser, base, viewport, seen) {
     await page.goto(base);
     await page
         .getByText('Everything the guide knows')
-        .click({ timeout: 15000 })
+        .click({ timeout: MAP_MS })
         .catch(() => {});
     await page
         .getByRole('button', { name: 'Continue' })
@@ -115,7 +118,7 @@ try {
     const wide = await openAt(browser, base, { width: 1100, height: 800 }, seen);
     await wide
         .getByText('E1M1: OUTER PRISON')
-        .waitFor({ timeout: 15000 })
+        .waitFor({ timeout: MAP_MS })
         .catch(() => {});
     const drew = await wide.getByText('E1M1: OUTER PRISON').count();
     expect(drew > 0, "DEMO-03, DEMO-16: the app did not draw the recorded session's map");
@@ -134,7 +137,14 @@ try {
             !/https?:/.test(csp),
         'DEMO-08: the page has no policy of its own origin only',
     );
-    for (const f of ['COPYING-freedoom.txt', 'GPL-2.0.txt', 'SOURCE-OFFER.txt']) {
+    for (const f of [
+        'COPYING-freedoom.txt',
+        'freedoom-CREDITS.txt',
+        'freedoom-CREDITS-MUSIC.txt',
+        'GPL-2.0.txt',
+        'SOURCE-OFFER.txt',
+        'idtech1-plugin-THIRD_PARTY_LICENSES.txt',
+    ]) {
         const r = await wide.request.get(new URL(`licences/${f}`, base).href);
         expect(r.status() === 200, `DEMO-10: licences/${f} is not served`);
     }

@@ -1,0 +1,68 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import debug from 'debug';
+import { App } from '../App.js';
+import { LiveTransportContext } from '../session/liveTransportContext.js';
+import { parseDemoData, type DemoData, type DemoRoute } from './demoData.js';
+import { createDemoFetch } from './demoFetch.js';
+import { installDemoImages } from './demoImages.js';
+import { EnginePane } from './EnginePane.js';
+import { MapBuildStatus } from './MapBuildStatus.js';
+import { staticTransport } from './staticTransport.js';
+
+const log = debug('gameslate:demo');
+
+export interface DemoDeps {
+    /** the page's own `fetch`, before the demo replaces it */
+    realFetch: typeof fetch;
+    /** builds the game's map from its own files (DEMO-07) */
+    buildLocalMap(data: DemoData): Promise<Record<string, DemoRoute>>;
+}
+
+/**
+ * Starts the demo page: the recording, the engine pane, the map's building state, then the app.
+ * A failure to read the page's own data throws (the caller shows it); a map that could not be
+ * built is shown on the page in the app's place and is not thrown, or the caller's generic
+ * message would overwrite it before the page drew it.
+ */
+export async function startDemo(deps: DemoDeps): Promise<void> {
+    const response = await deps.realFetch('demo-data.json');
+    if (!response.ok) throw new Error(`demo-data.json: HTTP ${response.status}`);
+    const data = parseDemoData(await response.json());
+    window.fetch = createDemoFetch({
+        routes: data.routes,
+        origin: window.location.origin,
+        fallback: deps.realFetch,
+        onUnanswered: (method, path) => log('not in the demo: %s %s', method, path),
+    });
+    installDemoImages(data.routes, window.location.origin, path =>
+        log('not in the demo: image %s', path),
+    );
+    const rootElement = document.getElementById('app');
+    if (!rootElement) throw new Error('index.html is missing the #app mount element');
+    const enginePane = document.getElementById('engine-pane');
+    if (!enginePane) throw new Error('index.html is missing the #engine-pane mount element');
+    createRoot(enginePane).render(
+        <StrictMode>
+            <EnginePane />
+        </StrictMode>,
+    );
+    const appRoot = createRoot(rootElement);
+    appRoot.render(<MapBuildStatus error={null} />);
+    try {
+        /* the page's own answers, filled in place: the fetch and image stand-ins hold this object */
+        Object.assign(data.routes, await deps.buildLocalMap(data));
+    } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        log('the map could not be built: %s', message);
+        appRoot.render(<MapBuildStatus error={message} />);
+        return;
+    }
+    appRoot.render(
+        <StrictMode>
+            <LiveTransportContext.Provider value={staticTransport(data.messages)}>
+                <App />
+            </LiveTransportContext.Provider>
+        </StrictMode>,
+    );
+}
