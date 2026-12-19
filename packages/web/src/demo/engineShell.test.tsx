@@ -42,6 +42,14 @@ beforeAll(() => {
     m._gs_tics = () => 0;
     m.onRuntimeInitialized();
 });
+it('DEMO-31: the engine library cannot lock the pointer: asking for it is answered with nothing', () => {
+    const canvas = document.getElementById('canvas');
+    if (!canvas) throw new Error('no canvas');
+    /* a stand-in page has no lock of its own, so a function here is the shell's */
+    expect(typeof canvas.requestPointerLock).toBe('function');
+    expect(canvas.requestPointerLock()).toBeUndefined();
+});
+
 beforeEach(() => {
     sent = [];
     posted = [];

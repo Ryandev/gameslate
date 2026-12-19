@@ -71,23 +71,6 @@ export async function attractThenStart(page) {
     );
 }
 
-/* The engine's frame holds the pointer on some browsers (it asks when a click lands on the game):
- * while it does, every mouse event goes to the frame and the page sees none. */
-export async function givePointerBack(page) {
-    for (const f of page.frames()) {
-        /* and is not asked again: the engine's library asks on every click on the game, and a
-         * browser that grants it would send the next click to the frame, not the page */
-        await f
-            .evaluate(() => {
-                window.Element.prototype.requestPointerLock = () => {};
-                document.exitPointerLock();
-            })
-            .catch(() => {});
-    }
-    /* it lets go a moment later, not at once */
-    await page.waitForTimeout(500);
-}
-
 /* DEMO-31: a click on the game takes the keyboard, W moves the player (the app's reading moves),
  * a click outside gives it back */
 export async function keyboardMovesPlayer(page) {
@@ -111,8 +94,7 @@ export async function keyboardMovesPlayer(page) {
     expect(await becomes('true'), 'DEMO-31: Start playing did not put the keyboard on the game');
     /* a click outside takes it back: a real click on bare page (the page blurs the frame itself, a
      * browser does not move the focus out of a frame for a click on something that cannot take it);
-     * a browser that gave the engine the pointer sends no click to the page, so give that back */
-    await givePointerBack(page);
+     * nothing here holds the pointer for the game: a click outside is a click on the page */
     await page.getByRole('heading', { level: 1 }).click();
     expect(await becomes('false'), 'DEMO-31: a click outside did not give the keyboard back');
     expect(
@@ -122,6 +104,13 @@ export async function keyboardMovesPlayer(page) {
     /* a real click into the frame, near its top-left corner (the canvas fills the frame's width) */
     await page.locator('iframe.demo-engine-frame').click({ position: { x: 60, y: 40 } });
     expect(await becomes('true'), 'DEMO-31: a click on the game did not take the keyboard');
+    /* and the game did not lock the pointer (a lock sends the next click to the frame, so the
+     * click outside below would never reach the page) */
+    const locked = await page.evaluate(() => {
+        const d = document.querySelector('iframe.demo-engine-frame')?.contentDocument;
+        return d?.pointerLockElement?.tagName ?? null;
+    });
+    expect(locked === null, `DEMO-31: a click on the game locked the pointer (${locked})`);
     const before = await liveAttr(page, 'data-position');
     await page.keyboard.down('w');
     await page.waitForTimeout(1500);
@@ -229,7 +218,6 @@ export async function dragMap(page) {
     );
     if (!marker) return dumpPage(page, 'no-marker');
     const before = await mapAt(page);
-    await givePointerBack(page);
     await page.mouse.move(marker.x, marker.y);
     await page.mouse.down();
     await page.mouse.move(marker.x + 60, marker.y + 40, { steps: 8 });
