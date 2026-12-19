@@ -48,7 +48,7 @@ export async function startDemo(deps: DemoDeps): Promise<void> {
     if (!enginePane) throw new Error('index.html is missing the #engine-pane mount element');
     createRoot(enginePane).render(
         <StrictMode>
-            <DemoIntro />
+            <DemoIntro film={data.hero === true} />
             <EnginePane />
         </StrictMode>,
     );

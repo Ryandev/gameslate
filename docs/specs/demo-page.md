@@ -173,10 +173,10 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   map), never found by scanning.
 - **DEMO-06** The AI chat is off: the chat panel and Settings → Chat AI say so and offer no
   question box, no suggested questions, no setup links and no field for a key, so no key is ever
-  stored on the shared origin. Nothing else in the app changes; outside the demo page the chat is as it was.
+  stored on the shared origin; the app's ask buttons (inventory, missions, the map) post nothing either. Nothing else in the app changes; outside the demo page the chat is as it was.
 - **DEMO-24** The page links how to install GameSlate and the latest release. A film slot
   (`hero/hero.mp4`, from `GAMESLATE_HERO_VIDEO` at build) appears only when the build has one, with
-  no autoplay and no preload; a build without one shows no slot, as it is built until a film is
+  no autoplay and no preload, and the page's data says whether there is one so no request is made to find out; a build without one shows no slot, as it is built until a film is
   supplied.
 - _DEMO-23 (not built: needs the plugin's wasm32 reader released) The plugin's live code runs in
   the SDK's sandbox over `EngineMemory` and its state reaches the app on the live line._

@@ -5,6 +5,8 @@ import type { CompletionRequest, CompletionResult } from '../completion.js';
 import type { ChatDeps } from './useChat.js';
 import { useChat } from './useChat.js';
 import { renderHook } from '../testing/renderHook.js';
+import { createRoot } from 'react-dom/client';
+import { ChatOffContext } from '../chatOff.js';
 
 function setup(complete: ChatDeps['complete']) {
     const gameIdRef = { current: 'g' as string | null };
@@ -186,5 +188,31 @@ describe('useChat', () => {
             undefined,
             undefined,
         ]);
+    });
+
+    it('DEMO-06: with the chat off every ask does nothing: no turn, no completion', async () => {
+        const complete = vi.fn(() => Promise.resolve(reply('x')));
+        const { deps } = setup(complete);
+        const box: { ask?: ReturnType<typeof useChat>['askCompanion']; turns: number } = {
+            turns: 0,
+        };
+        function Probe() {
+            const chat = useChat(deps);
+            box.ask = chat.askCompanion;
+            box.turns = chat.chatTurns.length;
+            return null;
+        }
+        const root = createRoot(document.createElement('div'));
+        act(() =>
+            root.render(
+                <ChatOffContext.Provider value="off">
+                    <Probe />
+                </ChatOffContext.Provider>,
+            ),
+        );
+        await act(() => box.ask?.('where now?') ?? Promise.resolve());
+        expect(box.turns).toBe(0);
+        expect(complete).not.toHaveBeenCalled();
+        act(() => root.unmount());
     });
 });

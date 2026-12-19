@@ -37,17 +37,21 @@ const chatProps = {
 };
 
 describe('the AI chat in the demo page', () => {
-    it('DEMO-06: the chat says it is off, with no question box, no suggested question and no setup links', () => {
-        const r = render(
-            <ChatOffContext.Provider value={WHY}>
-                <ChatPanel {...chatProps} />
-            </ChatOffContext.Provider>,
-        );
-        expect(r.container.querySelector('[data-testid=chat-off]')?.textContent).toBe(WHY);
-        expect(r.container.querySelector('.composer-input')).toBeNull();
-        expect(r.container.querySelector('.prompt-row button')).toBeNull();
-        expect(r.container.querySelector('.no-ai-options')).toBeNull();
-    });
+    /* the demo has no key, so the real page's aiReady is false: the setup links must not show then either */
+    it.each([true, false])(
+        'DEMO-06: the chat says it is off (aiReady %s), with no question box, no suggested question and no setup links',
+        aiReady => {
+            const r = render(
+                <ChatOffContext.Provider value={WHY}>
+                    <ChatPanel {...chatProps} aiReady={aiReady} />
+                </ChatOffContext.Provider>,
+            );
+            expect(r.container.querySelector('[data-testid=chat-off]')?.textContent).toBe(WHY);
+            expect(r.container.querySelector('.composer-input')).toBeNull();
+            expect(r.container.querySelector('.prompt-row button')).toBeNull();
+            expect(r.container.querySelector('.no-ai-options')).toBeNull();
+        },
+    );
 
     it('DEMO-06: Settings -> Chat AI is a note too: no key field to paste into', () => {
         const r = render(
