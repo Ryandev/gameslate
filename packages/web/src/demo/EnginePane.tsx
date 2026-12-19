@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { loadEngineInfo, type EngineState } from './engineInfo.js';
+import { ENGINE_PIN, type EnginePin } from './engineBuild.js';
 import { FULL_SPEED_TICS, ticsFromEngine } from './engineMessages.js';
+import { useEngineState } from './useEngineState.js';
 import { keyEvent, TOUCH_KEYS, type TouchKey } from './touchControls.js';
 
 function TouchPad(props: { press: (k: TouchKey, type: 'keydown' | 'keyup') => void }) {
@@ -26,20 +27,11 @@ function TouchPad(props: { press: (k: TouchKey, type: 'keydown' | 'keyup') => vo
 }
 
 /** The engine beside the app: Freedoom in Chocolate Doom, its tic rate, touch controls, notices. */
-export function EnginePane() {
+export function EnginePane(props: { pin?: EnginePin }) {
+    const pin = props.pin ?? ENGINE_PIN;
     const frame = useRef<HTMLIFrameElement>(null);
-    const [engine, setEngine] = useState<EngineState>({ state: 'loading' });
+    const engine = useEngineState(pin);
     const [tics, setTics] = useState<number | null>(null);
-
-    useEffect(() => {
-        let cancelled = false;
-        void loadEngineInfo(window.fetch.bind(window)).then(s => {
-            if (!cancelled) setEngine(s);
-        });
-        return () => {
-            cancelled = true;
-        };
-    }, []);
 
     useEffect(() => {
         const onMessage = (ev: MessageEvent): void => {
@@ -76,6 +68,8 @@ export function EnginePane() {
                         'The game engine is not part of this build of the demo: the page shows a recorded session of Freedoom, E1M1.'}
                     {engine.state === 'broken' &&
                         `The engine could not be started: ${engine.message}`}
+                    {engine.state === 'refused' &&
+                        `The engine was not started: ${engine.message}. The page reads one build of it only.`}
                 </p>
             )}
             <p className="demo-readout" aria-live="off" data-testid="tics">

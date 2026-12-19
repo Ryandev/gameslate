@@ -10,7 +10,6 @@
  */
 import fs from 'node:fs';
 import http from 'node:http';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -141,7 +140,9 @@ try {
             /Engine speed: [1-9]\d* of/.test(reading),
             `DEMO-12: the engine reported no tics (${reading})`,
         );
-        await wide.screenshot({ path: process.env.GAMESLATE_DEMO_SHOT ?? os.devNull });
+        if (process.env.GAMESLATE_DEMO_SHOT) {
+            await wide.screenshot({ path: process.env.GAMESLATE_DEMO_SHOT });
+        }
     }
     const csp = await wide
         .locator('meta[http-equiv="Content-Security-Policy"]')

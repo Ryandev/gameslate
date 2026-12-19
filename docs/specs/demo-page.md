@@ -160,10 +160,16 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   browser run one copy of the sandbox, its budgets and its read checks, not two that drift. Plugin
   WebAssembly runs only where a watchdog can stop a runaway module (Node's); a host without one
   refuses it, loudly.
-- _DEMO-04 (not built: the page) The page refuses to read an engine whose wasm sha256 or JS glue
-  sha256 isn't the pinned one, and says why on screen._
-- _DEMO-05 (not built: the page) The plugin's live code reads the engine only through
-  `readMemory`, inside the SDK's sandbox._
+- **DEMO-04** The page refuses an engine whose wasm sha256 or JS glue sha256 is not the pinned
+  one (`engineBuild.ts`, which a test holds equal to `tools/demo-engine/PINNED`): the description
+  must name both and the two files the page fetches must hash to them. A refused engine gets no
+  frame and the page says why. The engine job fails when its build is not the pin.
+- **DEMO-05** What the plugin's live code is given of the engine is `EngineMemory`: reads are
+  bounded (whole numbers, inside the memory, at most 1 MiB), are copies the plugin cannot write
+  through, and a global's address is the build's own (`engine.json`'s `symbols`, from the link
+  map), never found by scanning.
+- _DEMO-23 (not built: needs the plugin's wasm32 reader released) The plugin's live code runs in
+  the SDK's sandbox over `EngineMemory` and its state reaches the app on the live line._
 - _DEMO-06 (not built: the page) The chat is off in the demo, its suggested questions shown as
   examples, and Settings shows no key field, so no key is ever stored._
 - **DEMO-07** The plugin's own asset code can build a place's map from the engine's WAD with no

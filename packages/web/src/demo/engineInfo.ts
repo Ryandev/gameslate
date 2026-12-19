@@ -4,6 +4,8 @@ import { z } from 'zod';
 export const EngineInfoSchema = z.object({
     /** sha256 of the engine's wasm: the build the plugin's offsets were verified against */
     wasmSha256: z.string().regex(/^[0-9a-f]{64}$/),
+    /** sha256 of the engine's JS glue, which runs in the page's origin */
+    jsSha256: z.string().regex(/^[0-9a-f]{64}$/),
     /** where the GPL-2 source for this build is offered */
     sourceOffer: z.string(),
     /** where the engine keeps the globals the plugin reads (byte addresses in its memory), from the
@@ -16,6 +18,8 @@ export type EngineState =
     | { state: 'loading' }
     | { state: 'absent' }
     | { state: 'broken'; message: string }
+    /** a wasm that is not the build the page reads: shown, and no frame is made */
+    | { state: 'refused'; message: string }
     | { state: 'ready'; info: EngineInfo };
 
 /**
