@@ -3,15 +3,29 @@ import { parseDemoData } from './demoData.js';
 
 describe('the demo snapshot', () => {
     it('DEMO-03: a message the app would not take fails the whole snapshot', () => {
-        expect(() => parseDemoData({ routes: {}, messages: [{ type: 'hello' }] })).toThrow();
+        expect(() =>
+            parseDemoData({
+                gameId: 'g',
+                pluginId: 'p',
+                routes: {},
+                messages: [{ type: 'hello' }],
+            }),
+        ).toThrow();
     });
     it('DEMO-03: a route with no status fails the snapshot', () => {
         expect(() =>
-            parseDemoData({ routes: { '/api/x': { contentType: 'a', body: '' } }, messages: [] }),
+            parseDemoData({
+                gameId: 'g',
+                pluginId: 'p',
+                routes: { '/api/x': { contentType: 'a', body: '' } },
+                messages: [],
+            }),
         ).toThrow();
     });
     it('DEMO-03: a well-formed snapshot parses', () => {
         const data = parseDemoData({
+            gameId: 'g',
+            pluginId: 'p',
             routes: { '/api/x': { status: 200, contentType: 'a', body: '{}' } },
             messages: [],
         });

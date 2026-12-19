@@ -78,6 +78,8 @@ function demoPage(): Plugin {
 export default defineConfig(({ mode }) => ({
     plugins: [react(), thirdPartyLicences(), ...(mode === 'demo' ? [demoPage()] : [])],
     ...(mode === 'demo' ? { base: './' } : {}),
+    /* the demo's extraction Worker is a module (it imports the sdk's core) */
+    worker: { format: 'es' },
     /* the core's version, shown in Settings → About (src/version.ts) */
     define: { __GAMESLATE_VERSION__: JSON.stringify(coreVersion()) },
     build: {

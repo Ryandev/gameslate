@@ -19,7 +19,6 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const GAME = 'doom';
 /** The one plugin the demo runs (the page lists only this one). */
 export const DEMO_PLUGIN = 'idtech1';
-const FIXTURE = path.join(ROOT, 'tools/fixtures/doom-freedoom');
 /* the placeholder the page shows for the PC's name */
 const DEMO_HOSTNAME = 'demo';
 /* the messages of the daemon's opening, in the order the page replays them */
@@ -163,8 +162,15 @@ async function main(out) {
     try {
         const base = `http://127.0.0.1:${port}`;
         const routes = {};
-        for (const p of routePaths(GAME, listFiles(FIXTURE))) routes[p] = await record(base, p);
-        const data = { routes, messages: await openingMessages(base) };
+        /* the map is not recorded: the page builds it from the game's WAD (DEMO-07) */
+        for (const p of routePaths(GAME, [])) routes[p] = await record(base, p);
+        /* which game's map the page builds, and with which plugin (DEMO-07) */
+        const data = {
+            gameId: GAME,
+            pluginId: DEMO_PLUGIN,
+            routes,
+            messages: await openingMessages(base),
+        };
         writeSnapshot(data, out, {
             hostnames: [os.hostname()],
             userNames: [os.userInfo().username],

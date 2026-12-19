@@ -9,7 +9,10 @@ import { parseDemoData } from './demoData.js';
 import { createDemoFetch } from './demoFetch.js';
 import './demo.css';
 import { installDemoImages } from './demoImages.js';
+import { buildMap } from './buildMap.js';
 import { EnginePane } from './EnginePane.js';
+import { MapBuildStatus } from './MapBuildStatus.js';
+import quickJsWasm from '@jitl/quickjs-wasmfile-release-sync/wasm?url';
 import { staticTransport } from './staticTransport.js';
 
 /*
@@ -42,13 +45,46 @@ async function start(): Promise<void> {
             <EnginePane />
         </StrictMode>,
     );
-    createRoot(rootElement).render(
+    const appRoot = createRoot(rootElement);
+    appRoot.render(<MapBuildStatus error={null} />);
+    try {
+        /* the page's own answers, filled in place: the fetch and image stand-ins hold this object */
+        Object.assign(data.routes, await buildLocalMap(realFetch, data.gameId, data.pluginId));
+    } catch (e) {
+        appRoot.render(<MapBuildStatus error={e instanceof Error ? e.message : String(e)} />);
+        throw e;
+    }
+    appRoot.render(
         <StrictMode>
             <LiveTransportContext.Provider value={staticTransport(data.messages)}>
                 <App />
             </LiveTransportContext.Provider>
         </StrictMode>,
     );
+}
+
+/** The game's map, built here from its own WAD by the plugin's asset code (DEMO-07). */
+async function buildLocalMap(get: typeof fetch, gameId: string, pluginId: string) {
+    const [code, wad] = await Promise.all([
+        get('plugin/assets.js').then(r =>
+            r.ok ? r.text() : Promise.reject(new Error(`plugin/assets.js: HTTP ${r.status}`)),
+        ),
+        get('game/freedoom1.wad').then(r =>
+            r.ok
+                ? r.arrayBuffer()
+                : Promise.reject(new Error(`game/freedoom1.wad: HTTP ${r.status}`)),
+        ),
+    ]);
+    const worker = new Worker(new URL('./extractWorker.ts', import.meta.url), { type: 'module' });
+    return buildMap(worker, {
+        pluginCode: code,
+        pluginId,
+        gameId,
+        wad,
+        wadName: 'freedoom1.wad',
+        /* the Worker's own address is below assets/: give it a whole one */
+        quickJsWasm: new URL(quickJsWasm, document.baseURI).href,
+    });
 }
 
 start().catch((e: unknown) => {

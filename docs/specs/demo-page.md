@@ -129,6 +129,11 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   daemon's own folders, refusals or errors are in it (it is published on a public page). Nothing is
   written when it is refused.
 - **DEMO-19** A build without an engine says so on the page and shows no frame; an engine description that is malformed, or a failed read of it, is shown as broken, never as absent.
+- **DEMO-21** While the map is built in the visitor's browser (a Worker the page can stop, over
+  the game's WAD and the plugin's own asset code, no more than 180 s) the page says it is building
+  the map and counts seconds. A build that fails, builds nothing, replies out of shape or runs out
+  of time shows why instead of the app: a map half built is never shown as built. Pictures are
+  stored PNG (no deflate in the page); WebP is not built in the demo.
 - **DEMO-20** The extraction core a page imports (`@gameslate/sdk/assets-core`: the sandbox, the
   writer, the memory store, `extractToStore`) reaches no Node module, so the daemon and the
   browser run one copy of the sandbox, its budgets and its read checks, not two that drift. Plugin

@@ -32,6 +32,8 @@ const TYPES = {
 const SUBPATH = '/gameslate/';
 const engineBuilt = fs.existsSync(path.join(DIST, 'engine/engine.json'));
 
+/* the map is built in the browser from the WAD (DEMO-07): seconds, longer on a loaded machine */
+const MAP_MS = 150000;
 const failures = [];
 const expect = (ok, message) => {
     if (!ok) failures.push(message);
@@ -61,7 +63,7 @@ function serve() {
 
 async function openAt(browser, base, viewport, seen) {
     const page = await browser.newPage({ viewport });
-    page.on('request', r => seen.requests.push(r.url()));
+    page.context().on('request', r => seen.requests.push(r.url()));
     page.on('pageerror', e => seen.errors.push(e.message));
     page.on('console', m => {
         /* a refused request or blocked script is a console error naming the policy */
@@ -74,7 +76,7 @@ async function openAt(browser, base, viewport, seen) {
     await page.goto(base);
     await page
         .getByText('Everything the guide knows')
-        .click({ timeout: 15000 })
+        .click({ timeout: MAP_MS })
         .catch(() => {});
     await page
         .getByRole('button', { name: 'Continue' })
@@ -115,7 +117,7 @@ try {
     const wide = await openAt(browser, base, { width: 1100, height: 800 }, seen);
     await wide
         .getByText('E1M1: OUTER PRISON')
-        .waitFor({ timeout: 15000 })
+        .waitFor({ timeout: MAP_MS })
         .catch(() => {});
     const drew = await wide.getByText('E1M1: OUTER PRISON').count();
     expect(drew > 0, "DEMO-03, DEMO-16: the app did not draw the recorded session's map");

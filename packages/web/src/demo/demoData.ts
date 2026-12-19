@@ -14,9 +14,15 @@ export const DemoRouteSchema = z.object({
     etag: z.string().optional(),
     body: z.string(),
 });
-export type DemoRoute = z.infer<typeof DemoRouteSchema>;
+/** A recorded answer, or one the page built itself (a picture is bytes, not text). */
+export type DemoRoute = Omit<z.infer<typeof DemoRouteSchema>, 'body'> & {
+    body: string | Uint8Array<ArrayBuffer>;
+};
 
 export const DemoDataSchema = z.object({
+    /** the game and plugin whose map the page builds in the browser */
+    gameId: z.string(),
+    pluginId: z.string(),
     /** by path, no query */
     routes: z.record(z.string(), DemoRouteSchema),
     /** what the live line says on opening, in order (each checked against the app's own schema) */
