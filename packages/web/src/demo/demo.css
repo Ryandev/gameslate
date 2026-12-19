@@ -79,6 +79,9 @@ a {
     margin: 22px 0 0;
 }
 .demo-btn {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
     padding: 10px 18px;
     border: 1px solid var(--accent);
     border-radius: 999px;
@@ -183,7 +186,7 @@ a {
 }
 .demo-strip {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: 10px;
     max-width: 760px;
     margin: 14px auto 0;
@@ -247,7 +250,10 @@ a {
     border-radius: 16px;
     background: var(--app-bg);
 }
-@media (max-width: 780px) {
+@media (max-width: 880px) {
+    #demo-shell {
+        padding: 0 16px 16px;
+    }
     .demo-device {
         padding: 8px;
         border-radius: 28px;
@@ -256,6 +262,21 @@ a {
         height: min(760px, 100dvh - 64px);
         border-radius: 20px;
     }
+}
+/* the page's body text settings are the page's; the app keeps its own (DEMO-06) */
+#app {
+    font-size: initial;
+    line-height: normal;
+}
+/* the map's tools are one row that does not wrap; in a phone-width frame they would run past the
+ * screen, so they may wrap onto a second row */
+#demo-shell .map-bar-bottom .panel-tools {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+/* the app sizes its spot card from the window (100vw); its screen is the frame's, not the window's */
+#demo-shell .spot-popover {
+    width: min(350px, calc(100% - 28px));
 }
 #demo-shell .fm-shell {
     width: 100%;

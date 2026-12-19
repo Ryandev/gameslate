@@ -304,4 +304,17 @@ describe('the engine pane', () => {
         expect(host.querySelector('[data-key]')).toBeNull();
         unmount();
     });
+
+    it('DEMO-13: the strip says what is on screen only when the engine is there to see', async () => {
+        const present = await mount(200);
+        expect(present.host.querySelector('.demo-strip')?.textContent).toContain(
+            'What you are seeing',
+        );
+        present.unmount();
+        const absent = await mount(404);
+        expect(absent.host.querySelector('.demo-strip')?.textContent).not.toContain(
+            'A real game engine',
+        );
+        absent.unmount();
+    });
 });
