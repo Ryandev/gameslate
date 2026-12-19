@@ -31,6 +31,7 @@ const TYPES = {
 /* the page is served below a folder, as GitHub Pages serves a project site: an address that
  * climbs out of it (an absolute /fonts/..) finds nothing here, as it would not there */
 const SUBPATH = '/gameslate/';
+const heroBuilt = fs.existsSync(path.join(DIST, 'hero/hero.mp4'));
 const engineBuilt = fs.existsSync(path.join(DIST, 'engine/engine.json'));
 
 /* the map is built in the browser from the WAD (DEMO-07): seconds, longer on a loaded machine */
@@ -73,7 +74,11 @@ async function openAt(browser, base, viewport, seen) {
         /* the one 404 a build with no engine is allowed: the engine's own description */
         const url = m.location().url;
         const noEngineJson = !engineBuilt && url.endsWith('/engine/engine.json');
-        if (!(noEngineJson && /404/.test(m.text()))) seen.errors.push(`${m.text()} ${url}`);
+        /* and the film's probe when the build has none (a designed-for state, DEMO-24) */
+        const noFilm = !heroBuilt && url.endsWith('/hero/hero.mp4');
+        if (!((noEngineJson || noFilm) && /404/.test(m.text()))) {
+            seen.errors.push(`${m.text()} ${url}`);
+        }
     });
     await page.goto(base);
     await page
