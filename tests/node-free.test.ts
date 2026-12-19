@@ -48,6 +48,8 @@ describe('the node-free extraction core', () => {
     it('DEMO-20: nothing reachable from its entry imports a Node module or an unlisted package', () => {
         const { files, packages } = walk(ENTRY);
         expect(files.length).toBeGreaterThan(8);
+        /* the live-code sandbox is part of the core too */
+        expect(files).toContain('packages/sdk/src/host/live-sandbox-core.ts');
         const bad = packages.filter(p => NODE.has(p) || !ALLOWED_PACKAGES.has(p));
         expect(bad).toEqual([]);
     });

@@ -1,6 +1,6 @@
 import { PluginIdSchema } from '../plugin-manifest.js';
 import { BuildIdSchema, PluginProblemSchema, type PluginProblem } from '../problems.js';
-import type { PluginFault } from './quickjs-guest.js';
+import type { PluginFault } from './quickjs-guest-core.js';
 
 /*
  * The live sandbox's problem records (docs/specs/reports.md): a classified fault, with the game
