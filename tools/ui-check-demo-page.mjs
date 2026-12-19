@@ -154,6 +154,53 @@ async function openAt(browser, base, viewport, seen) {
     return page;
 }
 
+/* the map's own left/top, which is where a pan shows */
+const mapAt = page =>
+    page.evaluate(() => {
+        const vp = document.querySelector('.map-stage .map-viewport');
+        return vp ? [parseFloat(vp.style.left), parseFloat(vp.style.top)] : null;
+    });
+
+async function dragMap(page) {
+    /* zoomed in (the whole map fits at 1x, so there is nothing to pan until then) */
+    const zoomIn = page.getByRole('button', { name: /zoom in|^\+$/i }).last();
+    for (let i = 0; i < 3; i++) await zoomIn.click();
+    const marker = await page.evaluate(() => {
+        const stage = document.querySelector('.map-stage')?.getBoundingClientRect();
+        if (!stage) return null;
+        for (const el of document.querySelectorAll('.map-stage .map-landmark')) {
+            const r = el.getBoundingClientRect();
+            const x = r.x + r.width / 2;
+            const y = r.y + r.height / 2;
+            const inside =
+                x > stage.x + 60 &&
+                x < stage.right - 60 &&
+                y > stage.y + 120 &&
+                y < stage.bottom - 120;
+            if (inside && document.elementFromPoint(x, y)?.closest('.map-landmark') === el)
+                return { x, y };
+        }
+        return null;
+    });
+    const zoomed = await mapAt(page);
+    expect(marker !== null, `MAP-42: no marker on the zoomed map to drag from (map at ${JSON.stringify(zoomed)})`);
+    if (!marker) return dumpPage(page, 'no-marker');
+    const before = await mapAt(page);
+    await page.mouse.move(marker.x, marker.y);
+    await page.mouse.down();
+    await page.mouse.move(marker.x + 60, marker.y + 40, { steps: 8 });
+    await page.mouse.up();
+    const after = await mapAt(page);
+    expect(
+        before &&
+            after &&
+            Math.abs(after[0] - before[0] - 60) < 2 &&
+            Math.abs(after[1] - before[1] - 40) < 2,
+        `MAP-42: a mouse drag from a marker did not move the map (${JSON.stringify([before, after])})`,
+    );
+    if (failures.length > 0) await dumpPage(page, 'drag');
+}
+
 async function boxes(page) {
     const engine = await page.locator('.demo-engine').boundingBox();
     const app = await page.locator('#app').boundingBox();
@@ -231,6 +278,8 @@ try {
             .count()) === 0,
         'DEMO-29: the building state is still on the page after the map is drawn',
     );
+    /* MAP-42: a real mouse drag that starts on a marker moves the zoomed map */
+    await dragMap(wide);
     const side = await boxes(wide);
     /* DEMO-13 */
     expect(

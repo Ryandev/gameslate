@@ -3,6 +3,7 @@ import type { MutableRefObject } from 'react';
 import type { Camera3DAngles } from '../map-projection.js';
 import { useLatest } from './useLatest.js';
 import { CONTROL_SELECTOR, closestFromEvent } from './stageTargets.js';
+import { onMouseDown, onMouseMove, onMouseUp } from './mapMouseGestures.js';
 
 /*
  * The map's touch and mouse gestures: one-finger pan when zoomed, two-finger pinch zoom (twist to
@@ -65,10 +66,13 @@ interface GestureState {
     longPressed: boolean;
     touchOnOverlay: boolean;
     mouseDown: boolean;
+    mouseMoved: boolean;
+    mouseStartX: number;
+    mouseStartY: number;
     orbitMouseDown: boolean;
 }
 
-interface GestureCtx {
+export interface GestureCtx {
     g: GestureState;
     stage: HTMLDivElement;
     env: () => GestureEnv;
@@ -318,64 +322,6 @@ function onTouchEnd(ctx: GestureCtx, e: TouchEvent): void {
     }
 }
 
-function onMouseDown(ctx: GestureCtx, e: MouseEvent): void {
-    const { g } = ctx;
-    const env = ctx.env();
-    if (closestFromEvent(e, `${CONTROL_SELECTOR}, .panel-config-pop, .spot-popover`)) return;
-    if ((e.button === 0 && e.shiftKey) || e.button === 1) {
-        if (!env.gesturesEnabledRef.current) return;
-        g.orbitMouseDown = true;
-        g.lastX = e.clientX;
-        g.lastY = e.clientY;
-        return;
-    }
-    if (e.button !== 0 || env.camRef.current.zoom <= 1.02) return;
-    g.mouseDown = true;
-    g.lastX = e.clientX;
-    g.lastY = e.clientY;
-}
-
-function onMouseMove(ctx: GestureCtx, e: MouseEvent): void {
-    const { g } = ctx;
-    const env = ctx.env();
-    if (g.orbitMouseDown) {
-        const dx = e.clientX - g.lastX;
-        const dy = e.clientY - g.lastY;
-        g.lastX = e.clientX;
-        g.lastY = e.clientY;
-        const nextYaw = (((env.angles3dRef.current.yawDeg + dx * 0.45) % 360) + 360) % 360;
-        const nextPitch = env.hasMeshRef.current
-            ? Math.max(30, Math.min(90, env.angles3dRef.current.pitchDeg + dy * 0.35))
-            : env.angles3dRef.current.pitchDeg;
-        env.angles3dRef.current = { yawDeg: nextYaw, pitchDeg: nextPitch };
-        env.setAngles3d(env.angles3dRef.current);
-        return;
-    }
-    if (!g.mouseDown) return;
-    const c = env.camRef.current;
-    const dx = e.clientX - g.lastX;
-    const dy = e.clientY - g.lastY;
-    if (Math.hypot(dx, dy) > 2 && c.follow) c.follow = false;
-    const clamped = env.clampPan(c.zoom, c.panX + dx, c.panY + dy);
-    c.panX = clamped.panX;
-    c.panY = clamped.panY;
-    g.lastX = e.clientX;
-    g.lastY = e.clientY;
-    env.applyCameraDom();
-}
-
-function onMouseUp(ctx: GestureCtx): void {
-    const { g } = ctx;
-    const env = ctx.env();
-    if (g.orbitMouseDown) {
-        g.orbitMouseDown = false;
-    }
-    if (g.mouseDown) {
-        g.mouseDown = false;
-        env.syncHudState();
-    }
-}
-
 function onWheel(ctx: GestureCtx, e: WheelEvent): void {
     const env = ctx.env();
     if (closestFromEvent(e, '.panel-config-pop, .spot-popover')) return;
@@ -407,6 +353,9 @@ export function useMapGestures(env: GestureEnv): void {
             longPressed: false,
             touchOnOverlay: false,
             mouseDown: false,
+            mouseMoved: false,
+            mouseStartX: 0,
+            mouseStartY: 0,
             orbitMouseDown: false,
         };
         const ctx: GestureCtx = { g, stage, env: () => envRef.current };

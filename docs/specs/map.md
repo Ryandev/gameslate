@@ -239,3 +239,4 @@
   a plugin's own tests) refuses a level that repeats the one above it (neighbours, any case, spaces ignored), a floor
   whose list doesn't start with its place's and go deeper, and a floor whose own level is
   another floor's level above. _(#18)_
+- **MAP-42** With a mouse, a press that starts on a marker (a landmark or pin, which is a button laid over the map) drags the map like a press on the bare map, once the map is zoomed in; the click that ends such a drag does not press the marker, and a press that does not move still does. Found on the demo page, where the map is covered in markers and a mouse drag mostly began on one and did nothing (#24). At the full-map zoom there is nothing to pan, and a drag still does nothing there; touch is unchanged.

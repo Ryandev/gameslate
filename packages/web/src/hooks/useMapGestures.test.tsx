@@ -37,7 +37,7 @@ function setup() {
         bareTapRef: { current: bareTap },
     };
     const hook = renderHook(() => useMapGestures(env));
-    return { stage, openNote, bareTap, hook };
+    return { stage, openNote, bareTap, hook: Object.assign(hook, { env }) };
 }
 
 describe('useMapGestures long-press', () => {
@@ -83,6 +83,71 @@ describe('useMapGestures long-press', () => {
         vi.advanceTimersByTime(1000);
         expect(openNote).not.toHaveBeenCalled();
         expect(bareTap).toHaveBeenCalledExactlyOnceWith(spot.x, spot.y);
+        hook.unmount();
+    });
+});
+
+describe('useMapGestures mouse drag', () => {
+    afterEach(() => document.body.replaceChildren());
+
+    function drag(start: HTMLElement, by: { x: number; y: number }): void {
+        start.dispatchEvent(
+            new MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 100, clientY: 100 }),
+        );
+        window.dispatchEvent(
+            new MouseEvent('mousemove', {
+                bubbles: true,
+                clientX: 100 + by.x,
+                clientY: 100 + by.y,
+            }),
+        );
+        window.dispatchEvent(
+            new MouseEvent('mouseup', { bubbles: true, clientX: 100 + by.x, clientY: 100 + by.y }),
+        );
+    }
+
+    function zoomed() {
+        const s = setup();
+        s.stage.innerHTML =
+            '<button class="map-landmark" id="pin"></button><button id="tool"></button>';
+        return s;
+    }
+
+    it('MAP-42: a mouse drag that starts on a marker pans a zoomed map, and its click does not press the marker', () => {
+        const { stage, hook } = zoomed();
+        hook.env.camRef.current.zoom = 2;
+        const pressed = vi.fn();
+        stage.addEventListener('click', pressed);
+        const pin = stage.querySelector<HTMLElement>('#pin');
+        if (!pin) throw new Error('no pin');
+        drag(pin, { x: 40, y: 30 });
+        expect(hook.env.camRef.current.panX).toBe(40);
+        expect(hook.env.camRef.current.panY).toBe(30);
+        pin.click();
+        expect(pressed).not.toHaveBeenCalled();
+        hook.unmount();
+    });
+
+    it('MAP-42: a press on a marker that does not move is still a press', () => {
+        const { stage, hook } = zoomed();
+        hook.env.camRef.current.zoom = 2;
+        const pressed = vi.fn();
+        stage.addEventListener('click', pressed);
+        const pin = stage.querySelector<HTMLElement>('#pin');
+        if (!pin) throw new Error('no pin');
+        drag(pin, { x: 0, y: 0 });
+        pin.click();
+        expect(pressed).toHaveBeenCalledOnce();
+        hook.unmount();
+    });
+
+    it('MAP-42: a press on a tool button (not a marker) does not drag the map', () => {
+        const { stage, hook } = zoomed();
+        hook.env.camRef.current.zoom = 2;
+        const tool = stage.querySelector<HTMLElement>('#tool');
+        if (!tool) throw new Error('no tool');
+        drag(tool, { x: 40, y: 30 });
+        expect(hook.env.camRef.current.panX).toBe(0);
         hook.unmount();
     });
 });

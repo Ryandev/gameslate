@@ -11,3 +11,16 @@ export function closestFromEvent(
 ): Element | null {
     return e.target instanceof Element ? e.target.closest(selector) : null;
 }
+
+/** The map's markers (landmarks, pins): buttons laid over the map, which a drag may start on. */
+export const MARKER_SELECTOR = '.map-landmark';
+/** A press that moves this far is a drag, not a click. */
+export const DRAG_PX = 4;
+
+/** The click that ends a drag must not press what the drag began on. If none follows (the
+ * release was elsewhere), a later click is not eaten. */
+export function swallowNextClick(stage: HTMLElement): void {
+    const swallow = (e: Event): void => e.stopPropagation();
+    stage.addEventListener('click', swallow, { capture: true, once: true });
+    window.setTimeout(() => stage.removeEventListener('click', swallow, true), 50);
+}
