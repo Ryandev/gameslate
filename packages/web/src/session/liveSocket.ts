@@ -10,10 +10,28 @@ const WATCHDOG_INTERVAL_MS = 2000;
 /** The daemon heartbeats every couple of seconds; this much silence means a dead socket. */
 const SILENCE_LIMIT_MS = 5500;
 
+/**
+ * What the page needs of the line to the daemon: a WebSocket is one, and so is an in-page source
+ * (the browser demo's engine reader). A transport reports its own close through `onclose`
+ * (`close()` ends it); one that goes quiet is closed by the silence watchdog.
+ */
+export type LiveTransport = Pick<
+    WebSocket,
+    'readyState' | 'send' | 'close' | 'onopen' | 'onclose' | 'onmessage'
+>;
+
+/** Opens one transport; called again on every reconnect. */
+export type LiveTransportFactory = () => LiveTransport;
+
+/** The `readyState` of an open transport (the same number as `WebSocket.OPEN`). */
+export const TRANSPORT_OPEN = 1;
+
 export interface LiveSocketOptions {
     sink: Omit<LiveSink, 'send'>;
+    /** Opens the line to the daemon; the default is the page's own `/ws`. */
+    transport?: LiveTransportFactory;
     /** Called with each new socket (and null on dispose) so callers can send on it. */
-    onSocket: (ws: WebSocket | null) => void;
+    onSocket: (ws: LiveTransport | null) => void;
     /** The connection dropped. */
     onDisconnected: () => void;
     /** The daemon sent messages this page can't take: it's older than the PC's GameSlate. */
@@ -26,6 +44,8 @@ function socketUrl(): string {
     const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     return `${proto}//${window.location.host}/ws`;
 }
+
+const webSocketTransport: LiveTransportFactory = () => new WebSocket(socketUrl());
 
 type Parsed =
     { ok: true; message: ServerWsMessage } | { ok: false; type: string | null; path: string };
@@ -54,16 +74,30 @@ function parseMessage(data: unknown): Parsed {
 export function openLiveSocket(opts: LiveSocketOptions): () => void {
     const cursor: ConnCursor = { sessionId: '', lastSeq: 0, backoffMs: INITIAL_BACKOFF_MS };
     const rejects = createRejectTracker(opts.onIncompatible, opts.log);
-    let ws: WebSocket | null = null;
+    let ws: LiveTransport | null = null;
     let disposed = false;
     let reconnectTimer: number | null = null;
     let lastMessageAt = Date.now();
     const sink: LiveSink = { ...opts.sink, send: payload => ws?.send(JSON.stringify(payload)) };
 
+    /* once per transport: its own `onclose` and the watchdog may both report it */
+    const closed = (socket: LiveTransport): void => {
+        if (disposed || ws !== socket) return;
+        ws = null;
+        opts.onDisconnected();
+        const delay = Math.min(
+            MAX_BACKOFF_MS,
+            cursor.backoffMs + Math.random() * RECONNECT_JITTER_MS,
+        );
+        cursor.backoffMs = Math.min(MAX_BACKOFF_MS, cursor.backoffMs * BACKOFF_GROWTH);
+        reconnectTimer = window.setTimeout(connect, delay);
+    };
+    const open = opts.transport ?? webSocketTransport;
+
     const connect = (): void => {
         if (disposed) return;
         opts.sink.setConnStatus('connecting');
-        const socket = new WebSocket(socketUrl());
+        const socket = open();
         ws = socket;
         opts.onSocket(socket);
         socket.onopen = () => {
@@ -75,26 +109,20 @@ export function openLiveSocket(opts: LiveSocketOptions): () => void {
             if (parsed.ok) handleServerMessage(parsed.message, cursor, sink);
             else rejects.reject(parsed.type, parsed.path);
         };
-        socket.onclose = () => {
-            if (disposed) return;
-            opts.onDisconnected();
-            const delay = Math.min(
-                MAX_BACKOFF_MS,
-                cursor.backoffMs + Math.random() * RECONNECT_JITTER_MS,
-            );
-            cursor.backoffMs = Math.min(MAX_BACKOFF_MS, cursor.backoffMs * BACKOFF_GROWTH);
-            reconnectTimer = window.setTimeout(connect, delay);
-        };
+        socket.onclose = () => closed(socket);
     };
 
     connect();
     const watchdogTimer = window.setInterval(() => {
-        if (ws?.readyState === WebSocket.OPEN && Date.now() - lastMessageAt > SILENCE_LIMIT_MS) {
-            ws.close();
+        if (ws?.readyState === TRANSPORT_OPEN && Date.now() - lastMessageAt > SILENCE_LIMIT_MS) {
+            const silent = ws;
+            silent.close();
+            /* a transport that never says it closed (an in-page source) would never reconnect */
+            closed(silent);
         }
     }, WATCHDOG_INTERVAL_MS);
     const onWake = (): void => {
-        if (document.visibilityState !== 'visible' || ws?.readyState === WebSocket.OPEN) return;
+        if (document.visibilityState !== 'visible' || ws?.readyState === TRANSPORT_OPEN) return;
         if (reconnectTimer) clearTimeout(reconnectTimer);
         connect();
     };

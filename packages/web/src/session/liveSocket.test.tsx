@@ -121,3 +121,89 @@ describe('openLiveSocket rejected messages', () => {
         expect(sink.applyPatch).toHaveBeenCalledOnce();
     });
 });
+
+/** An in-page source: it never reports its own close, as the browser demo's engine reader may not. */
+class QuietTransport {
+    static made: QuietTransport[] = [];
+    readyState = 1;
+    onopen: (() => void) | null = null;
+    onclose: (() => void) | null = null;
+    onmessage: ((ev: { data: string }) => void) | null = null;
+    send = vi.fn();
+    close = vi.fn();
+    constructor() {
+        QuietTransport.made.push(this);
+    }
+}
+
+function openOn(transport: () => QuietTransport) {
+    const sink = {
+        setConnStatus: vi.fn(),
+        bumpRegistrySync: vi.fn(),
+        bumpGuides: vi.fn(),
+        setGameRunning: vi.fn(),
+        setUnsupportedGame: vi.fn(),
+        setConnectedClients: vi.fn(),
+        adoptSession: vi.fn(),
+        setPackViews: vi.fn(),
+        mergeEvents: vi.fn(),
+        appendEvent: vi.fn(),
+        showSpotlight: vi.fn(),
+        showTrail: vi.fn(),
+        setCompletedPins: vi.fn(),
+        setCustomPins: vi.fn(),
+        applyPatch: vi.fn(),
+        currentGameId: () => 'g',
+    } satisfies LiveSocketOptions['sink'];
+    const onDisconnected = vi.fn();
+    const dispose = openLiveSocket({
+        sink,
+        transport,
+        onSocket: () => undefined,
+        onDisconnected,
+        onIncompatible: vi.fn(),
+    });
+    disposers.push(dispose);
+    return { sink, onDisconnected };
+}
+
+describe('openLiveSocket transport', () => {
+    beforeEach(() => {
+        QuietTransport.made = [];
+        vi.useFakeTimers();
+        /* a page that reached for /ws would build this: it must not */
+        vi.stubGlobal('WebSocket', function Forbidden() {
+            throw new Error('the page opened /ws although a transport was given');
+        });
+    });
+    afterEach(() => {
+        for (const dispose of disposers.splice(0)) dispose();
+        vi.unstubAllGlobals();
+        vi.useRealTimers();
+    });
+
+    it('DEMO-01: an in-page transport replaces /ws, and its messages reach the sink', () => {
+        const { sink } = openOn(() => new QuietTransport());
+        expect(QuietTransport.made).toHaveLength(1);
+        QuietTransport.made[0]?.onmessage?.({ data: JSON.stringify(validPatch) });
+        /* the patch's session is not the cursor's yet: it asks for a resync instead */
+        expect(sink.applyPatch).toHaveBeenCalledOnce();
+    });
+
+    it('DEMO-02: a transport that goes silent and never reports its close is closed and reopened', () => {
+        const { onDisconnected } = openOn(() => new QuietTransport());
+        vi.advanceTimersByTime(6_000);
+        const first = QuietTransport.made[0];
+        expect(first?.close).toHaveBeenCalledOnce();
+        expect(onDisconnected).toHaveBeenCalledOnce();
+        vi.advanceTimersByTime(2_000);
+        expect(QuietTransport.made.length).toBeGreaterThan(1);
+    });
+
+    it('DEMO-02: a close reported by the transport as well as by the watchdog reconnects once', () => {
+        const { onDisconnected } = openOn(() => new QuietTransport());
+        vi.advanceTimersByTime(6_000);
+        QuietTransport.made[0]?.onclose?.();
+        expect(onDisconnected).toHaveBeenCalledOnce();
+    });
+});

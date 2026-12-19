@@ -1,5 +1,7 @@
 import { act } from 'react';
+import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LiveTransportContext } from '../session/liveTransportContext.js';
 import { renderHook } from '../testing/renderHook.js';
 import { useLiveSession } from './useLiveSession.js';
 
@@ -35,5 +37,28 @@ describe('useLiveSession stale page', () => {
         act(() => FakeSocket.last.onmessage?.({ data: JSON.stringify({ type: 'state:patch' }) }));
         expect(hook.result.current.pageIsStale).toBe(false);
         hook.unmount();
+    });
+});
+
+describe('useLiveSession transport', () => {
+    it('DEMO-01: the transport the page provides is opened instead of /ws', () => {
+        const opened = vi.fn(() => new FakeSocket() as never);
+        vi.stubGlobal('WebSocket', function Forbidden() {
+            throw new Error('opened /ws');
+        });
+        function Probe() {
+            useLiveSession();
+            return null;
+        }
+        const root = createRoot(document.createElement('div'));
+        act(() =>
+            root.render(
+                <LiveTransportContext.Provider value={opened}>
+                    <Probe />
+                </LiveTransportContext.Provider>,
+            ),
+        );
+        expect(opened).toHaveBeenCalledOnce();
+        act(() => root.unmount());
     });
 });
