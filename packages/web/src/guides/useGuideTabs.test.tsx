@@ -52,7 +52,7 @@ describe('useGuideTabs', () => {
                     r(new Response(JSON.stringify({ guides: { oot: [OTHER] }, frameOrigins: [] })));
             });
         });
-        const h = renderHook(() => useGuideTabs('oot'));
+        const h = renderHook(() => useGuideTabs('oot', 0));
         await flush();
         act(() => h.result.current.openGuide('g1'));
         let pending: Promise<boolean> = Promise.resolve(false);
