@@ -1,5 +1,5 @@
 import type { MemoryRegion, ProcessMemory } from '../../platforms/common/console-memory.js';
-import type { OpenRefused, ProcessEntry } from '../os.js';
+import type { ProcessEntry } from '../os.js';
 
 /*
  * Reading an emulator's memory on Windows, as /proc/<pid>/mem is read on Linux
@@ -77,6 +77,11 @@ function isReadable(region: RegionInfo): boolean {
     );
 }
 
+/** Windows refused to open the process, with GetLastError's code. */
+export interface OpenFailed {
+    refused: number;
+}
+
 /** GetLastError's code for a process running with more rights than GameSlate (as administrator). */
 export const ERROR_ACCESS_DENIED = 5;
 
@@ -102,7 +107,7 @@ export class WindowsProcessMemory implements ProcessMemory {
      * other executable: the caller lists emulators first, so another is a bug, never a process to
      * read.
      */
-    static open(k32: Kernel32, entry: ProcessEntry): WindowsProcessMemory | OpenRefused {
+    static open(k32: Kernel32, entry: ProcessEntry): WindowsProcessMemory | OpenFailed {
         if (!isEmulatorExecutable(entry.exeName)) {
             throw new Error(`${entry.exeName} isn't an emulator GameSlate reads`);
         }

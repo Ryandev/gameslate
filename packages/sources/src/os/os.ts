@@ -1,6 +1,5 @@
 import type { MemoryReader } from '../memory.js';
 import type { PeBinaryInfo } from '../pe.js';
-import type { ProcessMemory } from './process-memory.js';
 
 /*
  * Everything in the core that is one operating system's own: how another process is listed and
@@ -39,9 +38,10 @@ export interface OsProcesses {
     list(): ProcessEntry[];
     /** every process id; throws when the process table can't be listed */
     listPids(): number[];
-    /** a known emulator's memory for reading only, or the OS's refusal; throws for any other
-     * program (Windows, WINMEM-02) */
-    openProcessMemory(pid: number): OpenedProcessMemory | OpenRefused;
+    /** the running programs GameSlate may open as emulators, by the OS's own rule and never this
+     * process: Windows by executable name (WINMEM-02); Linux has none (it finds an emulator by
+     * its command line, in the platform's identify) */
+    emulators(): ProcessEntry[];
     /** the user id that owns the process; throws when it is gone */
     ownerUid(pid: number): number;
     isRunning(pid: number): boolean;
@@ -65,8 +65,10 @@ export interface OsProcesses {
     /** the file a worker reads the process's memory from */
     memoryFile(pid: number): string;
     /** a reader over the process's memory (its own program, or the PE a Wine process maps:
-     * `preferredPePath`); null when it can't be read (gone, or not ours) */
-    openMemory(pid: number, preferredPePath?: string): MemoryReader | null;
+     * `preferredPePath`), or why the OS refused. Windows opens a known emulator for reading only
+     * (WINMEM-02) and throws for any other program; what its reader has no source for (an
+     * image's symbols) throws `OsUnsupportedError` too. */
+    openMemory(pid: number, preferredPePath?: string): MemoryReader | OpenRefused;
     /** the kernel's text tables of UDP sockets (IPv4 first, then IPv6 where there is one) */
     udpSocketTables(): string[];
 }
@@ -81,17 +83,11 @@ export interface ProcessEntry {
     exeName: string;
 }
 
-/** The OS refused to open the process, with its error code (Windows' GetLastError). */
+/** The OS refused to open the process: why, in terms every OS shares, and its own error code. */
 export interface OpenRefused {
-    refused: number;
-}
-
-/** A process's memory as a console's RAM search reads it, and how to let go of it. */
-export interface OpenedProcessMemory extends ProcessMemory {
-    readonly pid: number;
-    /** whether the process still runs */
-    running(): boolean;
-    close(): void;
+    refused: 'gone' | 'access-denied' | 'failed';
+    /** the OS's own code for it (Windows' GetLastError), when it gave one */
+    code?: number;
 }
 
 /** An OS can't answer a question about a process: said, never answered with nothing, because

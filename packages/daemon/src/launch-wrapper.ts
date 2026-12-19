@@ -244,7 +244,7 @@ class WrappedGame {
             else if (!plugin) this.unclaimed.check(pid);
             if (!plugin) continue;
             const reader = processesOf(currentOs()).openMemory(pid, peExePath);
-            if (!reader) continue;
+            if ('refused' in reader) continue;
             const created = this.open(plugin, reader, emulated);
             if (!created) continue;
             this.pid = pid;

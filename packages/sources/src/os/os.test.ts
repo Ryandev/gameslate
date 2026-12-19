@@ -85,7 +85,8 @@ const WINDOWS: Table = {
     listPids: 'answers',
     parentPid: 'answers',
     isRunning: 'answers',
-    openProcessMemory: 'answers',
+    emulators: 'answers',
+    openMemory: 'answers',
     ownerUid: 'unsupported',
     exePath: 'unsupported',
     commandLine: 'unsupported',
@@ -95,7 +96,6 @@ const WINDOWS: Table = {
     executableBuildId: 'unsupported',
     mappedPeExecutables: 'unsupported',
     memoryFile: 'unsupported',
-    openMemory: 'unsupported',
     udpSocketTables: 'unsupported',
 };
 const LINUX: Table = {
@@ -103,7 +103,7 @@ const LINUX: Table = {
     listPids: 'answers',
     parentPid: 'answers',
     isRunning: 'answers',
-    openProcessMemory: 'unsupported',
+    emulators: 'unsupported',
     ownerUid: 'answers',
     exePath: 'answers',
     commandLine: 'answers',

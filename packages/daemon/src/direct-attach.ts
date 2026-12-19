@@ -275,7 +275,7 @@ export class DirectAttach {
         const startTime = this.readStat(pid)?.startTime;
         if (startTime === undefined) return false;
         const reader = processesOf(currentOs()).openMemory(pid, peExePath);
-        if (!reader) return false;
+        if ('refused' in reader) return false;
         let created: ReturnType<typeof openPluginSession>;
         try {
             created = openPluginSession(plugin, reader, emulated);

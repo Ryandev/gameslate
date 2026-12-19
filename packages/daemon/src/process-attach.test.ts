@@ -4,6 +4,7 @@ import {
     osFor,
     RamNotFoundError,
     type Os,
+    type OpenRefused,
     type OsProcesses,
     type ConsoleImage,
     type ConsoleMemory,
@@ -69,6 +70,14 @@ function platformFor(results: Map<number, AttachResult[]>) {
     return { platform, calls };
 }
 
+/* Windows' codes for a refused open, as the OS layer says them */
+const refusalFor = (code: number): OpenRefused =>
+    code === 5
+        ? { refused: 'access-denied', code }
+        : code === 87
+          ? { refused: 'gone', code }
+          : { refused: 'failed', code };
+
 /* running emulators, by pid, each opened as a fake */
 function emulatorsOf(entries: ProcessEntry[], refused = new Map<number, number>()) {
     const opened: Array<OpenEmulator & { closed: boolean; alive: boolean }> = [];
@@ -76,7 +85,7 @@ function emulatorsOf(entries: ProcessEntry[], refused = new Map<number, number>(
         list: () => entries,
         open: entry => {
             const code = refused.get(entry.pid);
-            if (code !== undefined) return { refused: code };
+            if (code !== undefined) return refusalFor(code);
             const emulator = {
                 pid: entry.pid,
                 closed: false,
@@ -433,9 +442,10 @@ function fakeOs(entries: ProcessEntry[]) {
         listPids: () => entries.map(e => e.pid),
         parentPid: () => null,
         isRunning: () => true,
-        openProcessMemory: pid => {
+        emulators: () => entries.filter(e => e.exeName !== 'chrome.exe' && e.pid !== process.pid),
+        openMemory: pid => {
             opened.push(pid);
-            return { refused: 5 };
+            return { refused: 'access-denied', code: 5 };
         },
         ownerUid: refuse('ownerUid'),
         exePath: refuse('exePath'),
@@ -446,7 +456,6 @@ function fakeOs(entries: ProcessEntry[]) {
         executableBuildId: refuse('executableBuildId'),
         mappedPeExecutables: refuse('mappedPeExecutables'),
         memoryFile: refuse('memoryFile'),
-        openMemory: refuse('openMemory'),
         udpSocketTables: refuse('udpSocketTables'),
     };
     const bound = { count: 0 };
@@ -470,7 +479,7 @@ describe("the Windows reader's emulators come from the OS's process view", () =>
         const access = osEmulators(os);
         expect(bound.count).toBe(1);
         expect(access.list()).toEqual([RETROARCH, DUCKSTATION]);
-        expect(access.open(RETROARCH)).toEqual({ refused: 5 });
+        expect(access.open(RETROARCH)).toEqual({ refused: 'access-denied', code: 5 });
         expect(opened).toEqual([40]);
     });
 
