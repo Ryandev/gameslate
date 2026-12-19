@@ -1,9 +1,16 @@
 import { useSyncExternalStore } from 'react';
 import { engineBridge } from './engineBridge.js';
+import { loadSteps } from './loadSteps.js';
 
-/** Where the app's numbers come from right now: said on the page, so a failed reading is not silent. */
+/**
+ * Where the app's numbers come from right now: said on the page, so a failed reading is not
+ * silent. "A recording" only once the page has chosen it: before, the loading bar says what is
+ * happening (DEMO-32).
+ */
 export function LiveStatusLine() {
     const status = useSyncExternalStore(engineBridge.subscribe, engineBridge.status);
+    const steps = useSyncExternalStore(loadSteps.subscribe, loadSteps.get);
+    const recording = steps.live === 'skipped';
     return (
         <p
             className="demo-readout"
@@ -18,7 +25,7 @@ export function LiveStatusLine() {
             }
         >
             {status.state === 'running' && 'The app is reading the game live.'}
-            {status.state === 'recorded' && 'The app shows a recording of the game.'}
+            {recording && status.state === 'recorded' && 'The app shows a recording of the game.'}
             {status.state === 'failed' &&
                 `The live reading stopped (${status.message}): the app shows the last thing it read, or the recording.`}
         </p>

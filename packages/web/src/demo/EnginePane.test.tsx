@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EnginePin } from './engineBuild.js';
 import { engineBridge } from './engineBridge.js';
 import { EnginePane } from './EnginePane.js';
-import { TOUCH_KEYS } from './touchControls.js';
+import { loadSteps } from './loadSteps.js';
 
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -59,6 +59,7 @@ vi.setConfig({ testTimeout: 30000 });
 afterEach(() => {
     vi.unstubAllGlobals();
     engineBridge.publish(null);
+    loadSteps.reset();
 });
 
 describe('the engine pane', () => {
@@ -94,39 +95,6 @@ describe('the engine pane', () => {
         unmount();
     });
 
-    it('DEMO-12: the engine speed reads "no reading yet" until the engine reports', async () => {
-        const { host, unmount } = await mount(200);
-        expect(host.querySelector('[data-testid=tics]')?.textContent).toContain('no reading yet');
-        unmount();
-    });
-
-    it("DEMO-12: the engine frame's tic message shows \"N of 35\"; another window's, another origin's and another shape do not", async () => {
-        const { host, unmount } = await mount(200);
-        const readout = () => host.querySelector('[data-testid=tics]')?.textContent;
-        const frameWindow = host.querySelector('iframe')?.contentWindow;
-        const post = (init: MessageEventInit) =>
-            act(() => {
-                window.dispatchEvent(new MessageEvent('message', init));
-            });
-        const good = { type: 'gameslate-demo:tics', tics: 31 };
-        post({ data: good, origin: window.location.origin, source: window });
-        post({ data: good, origin: 'https://evil.example', source: frameWindow });
-        post({
-            data: { type: 'other', tics: 31 },
-            origin: window.location.origin,
-            source: frameWindow,
-        });
-        post({
-            data: { ...good, tics: 5000 },
-            origin: window.location.origin,
-            source: frameWindow,
-        });
-        expect(readout()).toContain('no reading yet');
-        post({ data: good, origin: window.location.origin, source: frameWindow });
-        expect(readout()).toBe('Engine speed: 31 of 35 tics/s');
-        unmount();
-    });
-
     it.each([
         ['an HTTP error', 500, 'oops'],
         ['a malformed description', 200, '{"wasmSha256":"short"}'],
@@ -138,25 +106,6 @@ describe('the engine pane', () => {
         expect(host.textContent).not.toContain('not part of this build');
         unmount();
     });
-
-    it.each(TOUCH_KEYS.map(k => [k.id, k.code] as const))(
-        'DEMO-14: the %s button presses %s in the engine frame, and releasing lets go',
-        async (id, code) => {
-            const { host, unmount } = await mount(200);
-            const doc = host.querySelector('iframe')?.contentDocument;
-            if (!doc) throw new Error('no engine frame');
-            const seen: string[] = [];
-            doc.addEventListener('keydown', e => seen.push(`down ${e.code}`));
-            doc.addEventListener('keyup', e => seen.push(`up ${e.code}`));
-            const button = host.querySelector(`[data-key=${id}]`);
-            act(() => {
-                button?.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
-                button?.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
-            });
-            expect(seen).toEqual([`down ${code}`, `up ${code}`]);
-            unmount();
-        },
-    );
 
     it("DEMO-23: when the engine's frame has loaded the page publishes its window and the verified build for the live line, and for a refused engine nothing", async () => {
         const ok = await mount(200);
@@ -299,22 +248,80 @@ describe('the engine pane', () => {
         unmount();
     });
 
-    it('DEMO-14: with no engine there are no touch buttons to press', async () => {
-        const { host, unmount } = await mount(404);
-        expect(host.querySelector('[data-key]')).toBeNull();
+    it('DEMO-32: the engine step is through at the frame\'s first report; no engine is "not in this build", a refused one failed', async () => {
+        const ok = await mount(200);
+        expect(loadSteps.get().engine).toBe('working');
+        /* another window's report does not count */
+        act(() => {
+            window.dispatchEvent(
+                new MessageEvent('message', {
+                    data: { type: 'gameslate-demo:tics', tics: 35 },
+                    origin: window.location.origin,
+                    source: window,
+                }),
+            );
+        });
+        expect(loadSteps.get().engine).toBe('working');
+        tic(ok.host);
+        expect(loadSteps.get().engine).toBe('done');
+        ok.unmount();
+        loadSteps.reset();
+        const absent = await mount(404);
+        expect(loadSteps.get().engine).toBe('skipped');
+        absent.unmount();
+        loadSteps.reset();
+        const refused = await mount(200, { ...PIN, jsSha256: 'b'.repeat(64) });
+        expect(loadSteps.get().engine).toBe('failed');
+        refused.unmount();
+    });
+
+    it("DEMO-33: the Sound button starts off, and only it turns the game's sound on and off, by a message to the frame alone; a press on the game sends nothing", async () => {
+        const { host, unmount } = await mount(200);
+        const frame = host.querySelector('iframe');
+        const frameWindow = frame?.contentWindow;
+        if (!frame || !frameWindow) throw new Error('no engine frame');
+        const asked = vi.spyOn(frameWindow, 'postMessage');
+        const toPage = vi.spyOn(window, 'postMessage');
+        const sound = () => host.querySelector<HTMLButtonElement>('[data-testid=sound]');
+        expect(sound()?.getAttribute('aria-pressed')).toBe('false');
+        expect(sound()?.textContent).toMatch(/^Sound\s*off$/);
+        act(() => {
+            frame.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+            frame.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        });
+        expect(asked).not.toHaveBeenCalled();
+        act(() => sound()?.click());
+        expect(asked).toHaveBeenCalledExactlyOnceWith(
+            { type: 'gameslate-demo:sound', on: true },
+            window.location.origin,
+        );
+        expect(sound()?.getAttribute('aria-pressed')).toBe('true');
+        expect(sound()?.textContent).toMatch(/^Sound\s*on$/);
+        act(() => sound()?.click());
+        expect(asked).toHaveBeenLastCalledWith(
+            { type: 'gameslate-demo:sound', on: false },
+            window.location.origin,
+        );
+        expect(sound()?.getAttribute('aria-pressed')).toBe('false');
+        /* the button's name stays the same: its state is aria-pressed, not its words */
+        expect(sound()?.querySelector('[aria-hidden=true].demo-sound-state')).not.toBeNull();
+        expect(toPage).not.toHaveBeenCalled();
         unmount();
     });
 
-    it('DEMO-13: the strip says what is on screen only when the engine is there to see', async () => {
-        const present = await mount(200);
-        expect(present.host.querySelector('.demo-strip')?.textContent).toContain(
-            'What you are seeing',
+    it("DEMO-33: a frame that loads (again) is told the button's state", async () => {
+        const { host, unmount } = await mount(200);
+        const frame = host.querySelector('iframe');
+        const frameWindow = frame?.contentWindow;
+        if (!frame || !frameWindow) throw new Error('no engine frame');
+        const asked = vi.spyOn(frameWindow, 'postMessage');
+        act(() => {
+            frame.dispatchEvent(new Event('load'));
+        });
+        expect(asked).toHaveBeenLastCalledWith(
+            { type: 'gameslate-demo:sound', on: false },
+            window.location.origin,
         );
-        present.unmount();
-        const absent = await mount(404);
-        expect(absent.host.querySelector('.demo-strip')?.textContent).not.toContain(
-            'A real game engine',
-        );
-        absent.unmount();
+        unmount();
     });
 });

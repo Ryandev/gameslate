@@ -3,7 +3,8 @@
  * is GPL-2.0-or-later (see the source offer, licences/SOURCE-OFFER.txt).
  *
  * The engine's page: loads the game's WAD from the site (../game/), starts the engine and tells
- * the page around it how many game tics ran in the last second (DEMO-12). Nothing else leaves it.
+ * the page around it how many game tics ran in the last second (the sign it runs, DEMO-32) and
+ * whether it has the keyboard. Nothing else leaves it.
  */
 /* The engine's library asks the browser to lock the pointer when a click lands on the game. A lock
  * sends the next click to this frame, not to the page, so the page could not take the keyboard
@@ -11,6 +12,36 @@
  * a mouse, so the request is answered with nothing. */
 window.Element.prototype.requestPointerLock = function () {};
 var statusLine = document.getElementById('status');
+
+/*
+ * The game's sound (#86): off until the page's Sound button turns it on, never by a tap or a
+ * click on the game. The engine's SDL resumes its AudioContext on the visitor's first gesture
+ * anywhere, so a suspended context is not enough: every context the engine makes plays through a
+ * gain of its own, which only the page's message sets. Wrapped before the engine's script runs.
+ */
+var soundOn = false;
+var soundGains = []; /* read by the page check, which sees what visitors hear */
+var RealAudioContext = window.AudioContext || window.webkitAudioContext;
+if (RealAudioContext) {
+    var GatedAudioContext = function (options) {
+        var ctx = new RealAudioContext(options);
+        var gain = ctx.createGain();
+        gain.gain.value = soundOn ? 1 : 0;
+        gain.connect(ctx.destination);
+        /* the engine connects to `destination`: give it the gate, not the speakers */
+        Object.defineProperty(ctx, 'destination', { value: gain });
+        soundGains.push(gain);
+        return ctx;
+    };
+    window.AudioContext = GatedAudioContext;
+    window.webkitAudioContext = GatedAudioContext;
+}
+function setSound(on) {
+    soundOn = on;
+    soundGains.forEach(function (gain) {
+        gain.gain.value = on ? 1 : 0;
+    });
+}
 var say = function (text) {
     statusLine.textContent = text;
 };
@@ -53,7 +84,9 @@ var Module = {
         /* onto the title screen, not into a level (DEMO-30): left alone, the game plays its own
          * title and demo reels; a new game starts only on the page's Start button (below) or a
          * visitor's own keys */
-        callMain(['-iwad', 'freedoom1.wad', '-window', '-nogui', '-nomusic']);
+        /* -nograbmouse: the engine never locks the pointer, so a click outside the game always
+         * reaches the page and gives the keyboard back (DEMO-31) */
+        callMain(['-iwad', 'freedoom1.wad', '-window', '-nogui', '-nomusic', '-nograbmouse']);
         var last = 0;
         var lastAt = Date.now();
         setInterval(function () {
@@ -190,9 +223,14 @@ document.getElementById('canvas').addEventListener('mousedown', function () {
 });
 
 /* Start (DEMO-30): the page asks, and the menu is walked: New Game, the first episode, the
- * default skill. Only the page that holds this frame is heard. */
+ * default skill. Sound (DEMO-33): the page's button turns it on or off. Only the page that holds
+ * this frame is heard. */
 window.addEventListener('message', function (e) {
     if (e.source !== window.parent || e.origin !== window.location.origin) return;
+    if (e.data && e.data.type === 'gameslate-demo:sound' && typeof e.data.on === 'boolean') {
+        setSound(e.data.on);
+        return;
+    }
     if (!e.data || e.data.type !== 'gameslate-demo:start') return;
     var presses = 0;
     var timer = setInterval(function () {

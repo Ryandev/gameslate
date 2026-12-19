@@ -11,7 +11,8 @@ import { DemoFooter } from './DemoFooter.js';
 import { seedDemoSpoilers } from './demoSpoilers.js';
 import { DemoIntro } from './DemoIntro.js';
 import { EnginePane } from './EnginePane.js';
-import { MapBuildStatus } from './MapBuildStatus.js';
+import { loadSteps } from './loadSteps.js';
+import { DemoLoading, MapBuildStatus } from './MapBuildStatus.js';
 import { staticTransport } from './staticTransport.js';
 import type { LiveTransportFactory } from '../session/liveSocket.js';
 
@@ -71,6 +72,7 @@ export async function startDemo(deps: DemoDeps): Promise<void> {
         </StrictMode>,
     );
     const appRoot = createRoot(rootElement);
+    loadSteps.set('map', 'working');
     appRoot.render(<MapBuildStatus error={null} />);
     try {
         /* the page's own answers, filled in place: the fetch and image stand-ins hold this object */
@@ -78,15 +80,20 @@ export async function startDemo(deps: DemoDeps): Promise<void> {
     } catch (e) {
         const message = e instanceof Error ? e.message : String(e);
         log('the map could not be built: %s', message);
+        loadSteps.set('map', 'failed');
         appRoot.render(<MapBuildStatus error={message} />);
         return;
     }
+    loadSteps.set('map', 'done');
     try {
         seedDemoSpoilers(window.localStorage, data.gameId);
     } catch {
         /* no storage at all: the question shows */
     }
-    const transport = (await deps.liveTransport?.(data)) ?? staticTransport(data.messages);
+    const live = await deps.liveTransport?.(data);
+    /* the live step is through at the app's first reading (DEMO-32); the recording needs none */
+    loadSteps.set('live', live ? 'working' : 'skipped');
+    const transport = live ?? staticTransport(data.messages);
     appRoot.render(
         <StrictMode>
             <ChatOffContext.Provider value={CHAT_OFF}>
@@ -94,6 +101,7 @@ export async function startDemo(deps: DemoDeps): Promise<void> {
                     <App />
                 </LiveTransportContext.Provider>
             </ChatOffContext.Provider>
+            <DemoLoading />
         </StrictMode>,
     );
 }

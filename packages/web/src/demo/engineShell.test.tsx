@@ -23,12 +23,32 @@ function trusted(type: string, code: string): KeyboardEvent {
     return new KeyboardEvent(type, { code, bubbles: true, cancelable: true });
 }
 
+/* a stand-in for the browser's AudioContext: what the engine's sound is connected to */
+interface FakeNode {
+    connectedTo: unknown[];
+    connect: (to: unknown) => void;
+}
+class FakeAudioContext {
+    readonly destination = { speakers: true };
+    resume = vi.fn(() => Promise.resolve());
+    createGain(): FakeNode & { gain: { value: number } } {
+        const node = {
+            gain: { value: 1 },
+            connectedTo: [] as unknown[],
+            connect: (to: unknown) => void node.connectedTo.push(to),
+        };
+        return node;
+    }
+}
+
 /* the script is run once (it adds its listeners to the page); each test starts with nothing seen */
 beforeAll(() => {
     document.body.innerHTML = '<canvas id="canvas" tabindex="0"></canvas><p id="status"></p>';
     Object.assign(window, {
         callMain: (args: string[]) => calls.push(args),
         fetch: () => new Promise(() => undefined),
+        /* the browser's own, which the script wraps before the engine makes one */
+        AudioContext: FakeAudioContext,
     });
     vi.spyOn(window.parent, 'postMessage').mockImplementation(m => void posted.push(m));
     const seen = (e: KeyboardEvent) => {
@@ -67,6 +87,45 @@ describe("the engine frame's script", () => {
         expect(calls[0]).toContain('freedoom1.wad');
         expect(calls[0]).not.toContain('-warp');
         expect(calls[0]).not.toContain('-skill');
+    });
+
+    it('DEMO-31: the engine is started without grabbing the mouse, so it never locks the pointer', () => {
+        expect(calls[0]).toContain('-nograbmouse');
+    });
+
+    it("DEMO-33: every sound context the engine makes plays through a gate that starts shut; only its own page's message opens and shuts it, and a press or a key on the game does not", () => {
+        const Made = Reflect.get(window, 'AudioContext') as new () => {
+            destination: { gain?: { value: number }; connectedTo?: unknown[] };
+            resume: () => Promise<void>;
+        };
+        expect(Made).not.toBe(FakeAudioContext);
+        const ctx = new Made();
+        const gate = ctx.destination;
+        expect(gate.connectedTo).toEqual([{ speakers: true }]);
+        expect(gate.gain?.value).toBe(0);
+        /* what the engine's SDL does on a gesture: resume the context. Still silent. */
+        document.getElementById('canvas')?.dispatchEvent(new MouseEvent('mousedown'));
+        document.dispatchEvent(trusted('keydown', 'Enter'));
+        void ctx.resume();
+        expect(gate.gain?.value).toBe(0);
+        const ask = (on: unknown, source: unknown, origin: string) =>
+            window.dispatchEvent(
+                new MessageEvent('message', {
+                    data: { type: 'gameslate-demo:sound', on },
+                    source: source as MessageEventSource,
+                    origin,
+                }),
+            );
+        ask(true, {}, window.location.origin);
+        ask(true, window.parent, 'https://evil.example');
+        ask('yes', window.parent, window.location.origin);
+        expect(gate.gain?.value).toBe(0);
+        ask(true, window.parent, window.location.origin);
+        expect(gate.gain?.value).toBe(1);
+        /* a context made later starts as the page last said */
+        expect(new Made().destination.gain?.value).toBe(1);
+        ask(false, window.parent, window.location.origin);
+        expect(gate.gain?.value).toBe(0);
     });
 
     it('DEMO-30: only its own page can ask it to start, and then it walks the menu: Enter pressed and let go four times, 350 ms apart', () => {

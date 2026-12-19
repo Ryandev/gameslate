@@ -33,13 +33,67 @@ export function useReleaseOnOutsidePress(frame: RefObject<HTMLIFrameElement | nu
     }, [frame]);
 }
 
+/** A speaker, with sound waves when on and a cross when off. */
+function SpeakerIcon(props: { on: boolean }) {
+    return (
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+            <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor" />
+            {props.on ? (
+                <path
+                    d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                />
+            ) : (
+                <path
+                    d="M16 9l6 6M22 9l-6 6"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                />
+            )}
+        </svg>
+    );
+}
+
+/**
+ * The game's sound (DEMO-33): a toggle of its own, off to start with. Its name stays "Sound";
+ * whether it is on is its pressed state, its icon and the word beside it.
+ */
+export function SoundButton(props: { on: boolean; onToggle: () => void }) {
+    return (
+        <button
+            type="button"
+            className="demo-sound"
+            data-testid="sound"
+            aria-pressed={props.on}
+            onClick={props.onToggle}
+        >
+            <SpeakerIcon on={props.on} />
+            <span>Sound</span>
+            <span className="demo-sound-state" aria-hidden="true">
+                {props.on ? 'on' : 'off'}
+            </span>
+        </button>
+    );
+}
+
 /**
  * Start playing, and what the keyboard is doing. The game starts on its title screen; the button
  * walks its menu to a new game. It is there once the engine is running (before that its keys are
  * not heard), says "Starting…" while the menu is walked and "Playing" in a level, and is back
  * when the game returns to its title screen (End Game, say).
  */
-export function PlayPanel(props: { focused: boolean; ready: boolean; onStart: () => void }) {
+export function PlayPanel(props: {
+    focused: boolean;
+    ready: boolean;
+    onStart: () => void;
+    soundOn: boolean;
+    onSound: () => void;
+}) {
     const status = useSyncExternalStore(engineBridge.subscribe, engineBridge.status);
     const location = status.state === 'running' ? status.last?.locationId : undefined;
     const playing = location !== undefined && location !== 'title';
@@ -57,18 +111,21 @@ export function PlayPanel(props: { focused: boolean; ready: boolean; onStart: ()
     const label = playing ? 'Playing' : starting ? 'Starting…' : 'Start playing';
     return (
         <div className="demo-play">
-            <button
-                type="button"
-                className="demo-start"
-                data-testid="start-playing"
-                onClick={() => {
-                    setStarting(true);
-                    props.onStart();
-                }}
-                disabled={!props.ready || playing || starting}
-            >
-                {label}
-            </button>
+            <div className="demo-play-row">
+                <button
+                    type="button"
+                    className="demo-start"
+                    data-testid="start-playing"
+                    onClick={() => {
+                        setStarting(true);
+                        props.onStart();
+                    }}
+                    disabled={!props.ready || playing || starting}
+                >
+                    {label}
+                </button>
+                <SoundButton on={props.soundOn} onToggle={props.onSound} />
+            </div>
             <p className="demo-keys" data-testid="keyboard-hint" data-focused={props.focused}>
                 {keyboardHint(props.focused, playing || starting)}
             </p>

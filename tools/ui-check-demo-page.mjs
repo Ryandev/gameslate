@@ -2,8 +2,9 @@
 /**
  * The browser demo page, checked offline (docs/specs/demo-page.md): serves
  * packages/web/dist-demo, opens it at a laptop and a phone width in Chromium, and fails on:
- * a request that leaves the page's own origin or is refused by its policy (DEMO-08), the engine
- * and the app not side by side or not stacked (DEMO-13), a notice that isn't served (DEMO-10),
+ * a request that leaves the page's own origin or is refused by its policy (DEMO-08), the game
+ * and the app not together at 1440, 1100 and 390 px (DEMO-13), a loading bar that is not the real
+ * steps (DEMO-32), sound that a click turns on (DEMO-33), a notice that isn't served (DEMO-10),
  * the app not drawing the recorded session (DEMO-03, DEMO-16).
  *
  *   yarn build && yarn build:demo && node tools/ui-check-demo-page.mjs
@@ -13,13 +14,20 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { checkHero, checkLayout, checkPhoneMap } from './ui-check-demo-layout.mjs';
 import {
     attractThenStart,
     configure,
     dragMap,
     keyboardMovesPlayer,
 } from './ui-check-demo-interactions.mjs';
+import {
+    checkPhone,
+    checkPhoneMap,
+    checkSideBySide,
+    checkSound,
+    checkStackedTablet,
+    configureLayout,
+} from './ui-check-demo-layout.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'packages/web/dist-demo');
@@ -108,7 +116,7 @@ async function dumpPage(page, name) {
                 document.querySelector('[data-testid=live-status]')?.getAttribute('data-readings'),
             ),
             ask('live', () => document.querySelector('[data-testid=live-status]')?.textContent),
-            ask('tics', () => document.querySelector('[data-testid=tics]')?.textContent),
+            ask('loading', () => document.querySelector('[data-testid=demo-loading]')?.innerText),
         ]),
     );
 
@@ -135,14 +143,9 @@ async function openAt(browser, base, viewport, seen) {
         w.on('close', () => note(`worker closed ${w.url()}`));
     });
     page.context().on('request', r => seen.requests.push(r.url()));
-    /* the engine's frame asks for the pointer when the game starts; a headless browser says no (an
-     * uncaught rejection naming no address), so it is allowed only in a build that has an engine */
-    const pointerLock = text =>
-        engineBuilt &&
-        /^The root document of this element is not valid for pointer lock/.test(text);
-    page.on('pageerror', e => {
-        if (!pointerLock(e.message)) seen.errors.push(e.message);
-    });
+    /* a pointer lock the engine asks for is refused in a headless browser with an error: the
+     * engine is started not to ask (DEMO-31), so that error fails the check like any other */
+    page.on('pageerror', e => seen.errors.push(e.message));
     page.on('console', m => {
         /* a refused request or blocked script is a console error naming the policy */
         if (m.type() !== 'error') return;
@@ -153,7 +156,6 @@ async function openAt(browser, base, viewport, seen) {
          * page then shows the recording, as designed) */
         const noLive = !liveBuilt && url.endsWith('/plugin/live.js');
         if ((noEngineJson || noLive) && /404/.test(m.text())) return;
-        if (pointerLock(m.text())) return;
         seen.errors.push(`${m.text()} ${url}`);
     });
     await page.goto(base);
@@ -161,7 +163,19 @@ async function openAt(browser, base, viewport, seen) {
     return page;
 }
 
-configure({ expect, dumpPage, failures });
+configure({ expect, dumpPage, failures, engineBuilt, liveBuilt });
+configureLayout({ expect });
+
+/* the map drawn (the recording's level, or the live one after Start playing) */
+async function mapDrawn(page) {
+    if (engineBuilt && liveBuilt) await attractThenStart(page);
+    await page
+        .getByText('E1M1: OUTER PRISON')
+        .first()
+        .waitFor({ timeout: MAP_MS })
+        .catch(() => {});
+    return page.getByText('E1M1: OUTER PRISON').count();
+}
 
 const server = await serve();
 const base = `http://127.0.0.1:${server.address().port}${SUBPATH}`;
@@ -186,7 +200,7 @@ if (fs.existsSync(realIndex)) {
 const browser = await chromium.launch();
 try {
     const seen = { requests: [], errors: [] };
-    const wide = await openAt(browser, base, { width: 1100, height: 800 }, seen);
+    const wide = await openAt(browser, base, { width: 1440, height: 900 }, seen);
     /* DEMO-28 and DEMO-29: at once, before the map exists, the note is above the game and the
      * app's place is busy and out of reach, with the warning and a bar that is not full */
     /* one snapshot, taken in the page the moment the building state is there (a build that ends
@@ -207,9 +221,12 @@ try {
                     ) & window.Node.DOCUMENT_POSITION_FOLLOWING
                 ),
                 busy: !!document.querySelector('#app [aria-busy=true] [inert]'),
-                bar: document
-                    .querySelector('#app [role=progressbar]')
-                    ?.getAttribute('data-progress'),
+                bar: ['aria-valuenow', 'aria-valuemax'].map(
+                    a => document.querySelector('#app [role=progressbar]')?.getAttribute(a) ?? null,
+                ),
+                steps: [...document.querySelectorAll('#app [data-step]')].map(
+                    li => `${li.getAttribute('data-step')}:${li.getAttribute('data-state')}`,
+                ),
                 warning: document.querySelector('#app')?.textContent ?? '',
                 /* the outline can be seen: at full strength and not the colour it stands on */
                 outlineOpacity: outline ? window.getComputedStyle(outline).opacity : null,
@@ -233,9 +250,10 @@ try {
             early.blockColour !== early.pageColour,
         `DEMO-29: the outline of the app cannot be seen (${JSON.stringify([early.outlineOpacity, early.blockColour, early.pageColour])})`,
     );
+    /* DEMO-32: the bar counts real steps, three, not all through while the map builds */
     expect(
-        typeof early.bar === 'string' && early.bar !== '' && Number(early.bar) < 100,
-        `DEMO-29: no progress bar below 100 while the map builds (${early.bar})`,
+        early.bar[1] === '3' && Number(early.bar[0]) < 3 && early.steps.includes('map:working'),
+        `DEMO-32: no loading bar of the real steps while the map builds (${JSON.stringify(early)})`,
     );
     expect(
         /Building the map in your browser: this can take up to a minute, longer on a phone/.test(
@@ -244,12 +262,7 @@ try {
         'DEMO-29: no build warning under the app',
     );
     if (failures.length > 0) await dumpPage(wide, 'building-state');
-    if (engineBuilt && liveBuilt) await attractThenStart(wide);
-    await wide
-        .getByText('E1M1: OUTER PRISON')
-        .waitFor({ timeout: MAP_MS })
-        .catch(() => {});
-    const drew = await wide.getByText('E1M1: OUTER PRISON').count();
+    const drew = await mapDrawn(wide);
     expect(drew > 0, "DEMO-03, DEMO-16: the app did not draw the recorded session's map");
     if (drew === 0) await dumpPage(wide, 'map-not-drawn');
     /* DEMO-27: nothing stands over the map (the first-open spoiler question hides the whole page body) */
@@ -257,32 +270,31 @@ try {
         (await wide.locator('[role=dialog]').count()) === 0,
         'DEMO-27: a dialog stands over the map (the spoiler question was not answered for the demo)',
     );
-    /* DEMO-29: built, the outline, the warning and the bar are gone */
+    /* DEMO-29: built, the outline and the busy region are gone */
     expect(
-        (await wide
-            .locator(
-                '#app [inert], #app [role=progressbar], #app [aria-busy], [data-testid=map-build]',
-            )
-            .count()) === 0,
+        (await wide.locator('#app [inert], #app [aria-busy], [data-testid=map-build]').count()) ===
+            0,
         'DEMO-29: the building state is still on the page after the map is drawn',
     );
+    /* DEMO-32: and once the app has its line (live: its first reading), the loading bar too */
+    await wide
+        .locator('[data-testid=demo-loading]')
+        .waitFor({ state: 'detached', timeout: 60000 })
+        .catch(() => {});
+    expect(
+        (await wide.locator('[data-testid=demo-loading], #app [role=progressbar]').count()) === 0,
+        `DEMO-32: the loading bar is still there after the app is live (${await wide
+            .locator('[data-testid=demo-loading]')
+            .innerText()
+            .catch(() => '')})`,
+    );
     if (engineBuilt && liveBuilt) await keyboardMovesPlayer(wide);
+    if (engineBuilt) await checkSound(wide);
     /* MAP-42: a real mouse drag that starts on a marker moves the zoomed map */
     await dragMap(wide);
-    /* DEMO-13, DEMO-06, DEMO-24, DEMO-26: the column, the frame, the scroll, the hero */
-    await checkLayout(wide, expect, 1100);
-    await checkHero(wide, expect);
-    if (fs.existsSync(path.join(DIST, 'engine/engine.json'))) {
-        /* the engine runs: its frame reports tics (DEMO-12), so something is being played */
-        await wide
-            .getByText(/Engine speed: [1-9]\d* of/)
-            .waitFor({ timeout: 60000 })
-            .catch(() => {});
-        const reading = await wide.getByTestId('tics').innerText();
-        expect(
-            /Engine speed: [1-9]\d* of/.test(reading),
-            `DEMO-12: the engine reported no tics (${reading})`,
-        );
+    await wide.evaluate(() => window.scrollTo(0, 0));
+    await checkSideBySide(wide);
+    if (engineBuilt) {
         if (fs.existsSync(path.join(DIST, 'plugin/live.js'))) {
             /* the plugin's live code reads the engine (DEMO-23) */
             await wide
@@ -338,20 +350,21 @@ try {
         const r = await wide.request.get(new URL(`licences/${f}`, base).href);
         expect(r.status() === 200, `DEMO-10: licences/${f} is not served`);
     }
-    const phone = await openAt(browser, base, { width: 390, height: 800 }, seen);
-    await checkLayout(phone, expect, 390);
-    if (engineBuilt && liveBuilt) {
-        /* the map only draws once the game is being played */
-        await phone.getByTestId('start-playing').click({ timeout: MAP_MS });
-    }
-    await phone.waitForSelector('.map-stage .map-landmark', { timeout: MAP_MS }).catch(() => {});
-    await checkPhoneMap(phone, expect);
-    /* the frame's phone treatment runs up to 880px: an iPad in portrait is not given the wide one */
-    const tablet = await openAt(browser, base, { width: 820, height: 800 }, seen);
-    const bezel = await tablet.evaluate(
-        () => window.getComputedStyle(document.querySelector('.demo-device')).paddingLeft,
-    );
-    expect(bezel === '8px', `DEMO-13: at 820px the device has the wide frame (padding ${bezel})`);
+    const tablet = await openAt(browser, base, { width: 1100, height: 800 }, seen);
+    await checkStackedTablet(tablet);
+    await tablet.close();
+    /* the frame's phone treatment runs up to 880px: an iPad in portrait gets the thin one */
+    const portrait = await openAt(browser, base, { width: 820, height: 1180 }, seen);
+    const bezel = await portrait
+        .locator('.demo-device')
+        .evaluate(d => window.getComputedStyle(d).paddingLeft);
+    /* DEMO-13 */
+    expect(bezel === '6px', `DEMO-13: at 820px the device has the wide frame (padding ${bezel})`);
+    await portrait.close();
+    const phone = await openAt(browser, base, { width: 390, height: 844 }, seen);
+    await checkPhone(phone);
+    if ((await mapDrawn(phone)) > 0) await checkPhoneMap(phone);
+    else expect(false, 'DEMO-13: at 390px the app did not draw the map');
     const foreign = [...new Set(seen.requests.map(u => new URL(u)))]
         .filter(u => !['data:', 'blob:'].includes(u.protocol) && u.origin !== new URL(base).origin)
         .map(u => u.origin);

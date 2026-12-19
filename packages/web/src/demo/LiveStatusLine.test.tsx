@@ -1,14 +1,30 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { engineBridge, type LiveStatus } from './engineBridge.js';
 import { LiveStatusLine } from './LiveStatusLine.js';
+import { loadSteps } from './loadSteps.js';
 
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
 
-afterEach(() => engineBridge.setStatus({ state: 'recorded' }));
+beforeEach(() => loadSteps.set('live', 'skipped'));
+afterEach(() => {
+    engineBridge.setStatus({ state: 'recorded' });
+    loadSteps.reset();
+});
 
 describe('the live status line', () => {
+    it('DEMO-32: before the page has chosen its line it does not say "a recording" (the loading bar says what is happening)', () => {
+        loadSteps.reset();
+        const host = document.createElement('div');
+        const root = createRoot(host);
+        act(() => root.render(<LiveStatusLine />));
+        expect(host.textContent).toBe('');
+        act(() => loadSteps.set('live', 'skipped'));
+        expect(host.textContent).toBe('The app shows a recording of the game.');
+        act(() => root.unmount());
+    });
+
     it.each<[string, LiveStatus, string]>([
         ['a recording', { state: 'recorded' }, 'The app shows a recording of the game.'],
         ['reading live', { state: 'running', readings: 3 }, 'The app is reading the game live.'],

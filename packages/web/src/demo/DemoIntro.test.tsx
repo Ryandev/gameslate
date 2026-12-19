@@ -24,7 +24,7 @@ describe('the demo page intro', () => {
     it('DEMO-24: it links how to install GameSlate and the latest release (in the footer)', () => {
         const { host, unmount } = mount(false);
         const hrefs = [...host.querySelectorAll('a')].map(a => a.getAttribute('href'));
-        expect(hrefs).toEqual(['#game', INSTALL_URL]);
+        expect(hrefs).toEqual([INSTALL_URL]);
         const foot = document.createElement('div');
         const root = createRoot(foot);
         act(() => root.render(<DemoFooter />));
@@ -35,12 +35,14 @@ describe('the demo page intro', () => {
         unmount();
     });
 
-    it('DEMO-26: it says what GameSlate is and what to do, in a hero and three steps', () => {
+    it('DEMO-26: a short header says what the page shows, with no steps or second call to scroll for', () => {
         const { host, unmount } = mount(false);
-        expect(host.querySelector('h1')?.textContent).toMatch(/second screen/i);
-        expect([...host.querySelectorAll('.demo-steps li strong')].map(e => e.textContent)).toEqual(
-            ['Play', 'Watch', 'Install'],
+        expect(host.querySelector('h1')?.textContent).toBe(
+            'Play the game, watch the app follow it',
         );
+        expect(host.textContent).toMatch(/GameSlate app/);
+        expect(host.querySelector('ol, ul')).toBeNull();
+        expect(host.querySelectorAll('a')).toHaveLength(1);
         unmount();
     });
 

@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
 /*
- * What the engine frame tells the page. The engine's wrapper posts its tic rate once a second;
+ * What the engine frame tells the page. The engine's wrapper posts its tic rate once a second
+ * (the page shows no speed: the first message is the sign the engine runs, DEMO-32);
  * the page takes a message only from its own frame's window and its own origin (DEMO-09), and
  * only this one shape.
  */
@@ -21,6 +22,9 @@ const FocusSchema = z.object({
 /** What the page sends the frame (the frame answers only its own parent): start a new game. */
 export const START_MESSAGE = { type: 'gameslate-demo:start' } as const;
 
+/** And turn the game's sound on or off (DEMO-33): only this, never a tap on the game. */
+export const soundMessage = (on: boolean) => ({ type: 'gameslate-demo:sound', on }) as const;
+
 export interface EngineMessageEvent {
     origin: string;
     source: unknown;
@@ -37,9 +41,6 @@ export function ticsFromEngine(
     const parsed = TicsSchema.safeParse(ev.data);
     return parsed.success ? parsed.data.tics : undefined;
 }
-
-/** Doom runs 35 tics a second; less than this much of that reads as slow to the player. */
-export const FULL_SPEED_TICS = 35;
 
 /** Whether the keyboard is on the game when `ev` is the frame's focus message; else `undefined`. */
 export function focusFromEngine(

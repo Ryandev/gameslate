@@ -41,16 +41,21 @@ const CSP = [
     "form-action 'none'",
 ].join('; ');
 
-/* the demo page's frame (docs/specs/demo-page.md, DEMO-13): one centred column, the game, then the
- * companion app in a device frame; the pieces in React mount into the first, second and last */
+/* the demo page's frame (docs/specs/demo-page.md, DEMO-13): a short header, then the game and the
+ * companion app together (side by side on a wide screen, stacked tightly on a narrower one), then
+ * the footer; the pieces in React mount into the header, the game's place and the footer */
 const DEMO_SHELL = `<div id="demo-shell">
 <div id="demo-top"></div>
+<div class="demo-views">
 <div id="engine-pane"></div>
 <section class="demo-companion" id="companion" aria-labelledby="companion-title">
-<h2 id="companion-title" class="demo-h2">The companion app, reading it live</h2>
-<p class="demo-cap">The same app you would run on a phone or a tablet beside your game. It reads the game on this page and sends nothing anywhere.</p>
+<div class="demo-col-head">
+<h2 id="companion-title" class="demo-h2">The GameSlate app</h2>
+<p class="demo-cap">Reading the game live, as it would on a phone or tablet beside your PC. It sends nothing anywhere.</p>
+</div>
 <div class="demo-device"><div class="demo-screen"><div id="app"></div></div></div>
 </section>
+</div>
 <div id="demo-foot"></div>
 </div>`;
 
