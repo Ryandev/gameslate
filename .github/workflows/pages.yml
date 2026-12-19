@@ -94,10 +94,16 @@ jobs:
       - name: Check the engine is the pinned build
         run: tools/demo-engine/verify-engine.sh "$RUNNER_TEMP/engine-out/engine"
 
+      # the plugin that reads the engine, from the commit pinned in tools/demo-plugin/COMMIT
+      # (first-party repository, public, no secret); the released plugin cannot read it yet
+      - name: Build the plugin from its pinned commit
+        run: tools/demo-plugin/build.sh "$RUNNER_TEMP/plugin-work"
+
       - name: Build the demo page
         run: yarn build:demo
         env:
           GAMESLATE_ENGINE_DIR: ${{ runner.temp }}/engine-out
+          GAMESLATE_DEMO_PLUGIN_DIR: ${{ runner.temp }}/plugin-work/plugin/dist/idtech1
 
       - name: Install the browser the page check uses
         run: yarn playwright install --with-deps chromium

@@ -18,10 +18,15 @@ const OUT = path.join(ROOT, 'packages/web/dist-demo');
 /* the plugin's asset code, as `yarn build` fetched it (its release is checked against
  * plugins.lock.json's sha256 there): the page runs it in a Worker to build the map (DEMO-07) */
 fs.mkdirSync(path.join(OUT, 'plugin'), { recursive: true });
-fs.copyFileSync(
-    path.join(ROOT, `dist/plugins/${DEMO_PLUGIN}/assets.js`),
-    path.join(OUT, 'plugin/assets.js'),
-);
+/* `GAMESLATE_DEMO_PLUGIN_DIR` names a build of the plugin made from a pinned commit of its
+ * repository (CI does this, docs/specs/demo-page.md): its live code reads the engine, so the app
+ * is live. Without it the released plugin's asset code builds the map and the page shows the
+ * recording of the game, which it says. */
+const pluginDir = process.env.GAMESLATE_DEMO_PLUGIN_DIR ?? path.join(ROOT, 'dist/plugins/idtech1');
+fs.copyFileSync(path.join(pluginDir, 'assets.js'), path.join(OUT, 'plugin/assets.js'));
+if (process.env.GAMESLATE_DEMO_PLUGIN_DIR) {
+    fs.copyFileSync(path.join(pluginDir, 'live.js'), path.join(OUT, 'plugin/live.js'));
+}
 
 /* Freedoom 0.13.0 (BSD, notice below), pinned by the sha256 of its release archive, the same pin
  * the plugin's repo uses. Never committed; `GAMESLATE_FREEDOOM_ZIP` names a copy already

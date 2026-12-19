@@ -155,8 +155,8 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   notices ship with it: the upstream source tarball at the pinned commit, the patch (marked as
   GPL, each change dated), the build scripts, `config.h`, the emsdk commit, the engine's own
   `COPYING`, `AUTHORS` and `README`, and the licence of each library built in.
-- **DEMO-20** The extraction core a page imports (`@gameslate/sdk/assets-core`: the sandbox, the
-  writer, the memory store, `extractToStore`) reaches no Node module, so the daemon and the
+- **DEMO-20** The extraction core a page imports (`@gameslate/sdk/assets-core`: the sandboxes for
+  asset code and for live code, the writer, the memory store, `extractToStore`) reaches no Node module, so the daemon and the
   browser run one copy of the sandbox, its budgets and its read checks, not two that drift. Plugin
   WebAssembly runs only where a watchdog can stop a runaway module (Node's); a host without one
   refuses it, loudly.
@@ -178,8 +178,17 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   (`hero/hero.mp4`, from `GAMESLATE_HERO_VIDEO` at build) appears only when the build has one, with
   no autoplay and no preload, and the page's data says whether there is one so no request is made to find out; a build without one shows no slot, as it is built until a film is
   supplied.
-- _DEMO-23 (not built: needs the plugin's wasm32 reader released) The plugin's live code runs in
-  the SDK's sandbox over `EngineMemory` and its state reaches the app on the live line._
+- **DEMO-23** The plugin's live code runs in the SDK's QuickJS sandbox (the node-free
+  `live-sandbox-core`, the code the daemon runs) over `EngineMemory`, and its state and views reach
+  the app on the live line as the daemon would send them. A build whose plugin has no live code
+  keeps the recording, and the page says so; a start that fails says why on the page and is not
+  retried quietly. Where the plugin build comes from: the released plugin has no reader for the
+  engine yet, so the Pages build takes the plugin from a **pinned commit** of its repository
+  (`tools/demo-plugin/COMMIT`, a full sha): CI checks that commit out (first-party repository,
+  by sha, no secret), builds it with the repository's own `yarn build`, and `build:demo` copies its
+  `live.js` and `assets.js` into the site (`GAMESLATE_DEMO_PLUGIN_DIR`). That is a build-time fetch;
+  the visitor's browser makes no request beyond its own origin. Moving the pin to a release is a
+  one-line change once the maintainer has published and pinned one.
 - **DEMO-07** The plugin's own asset code can build a place's map from the engine's WAD with no
   disk: the files it would write to the PC's folder are written to memory instead, the same
   files, under the same read limits, built by the same holding of assets that wait on another

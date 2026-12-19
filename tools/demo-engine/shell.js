@@ -42,7 +42,19 @@ var Module = {
         say('');
         /* emscripten defines callMain in the page it makes */
         /* global callMain */
-        callMain(['-iwad', 'freedoom1.wad', '-window', '-nogui', '-nomusic']);
+        /* straight into the first level, on Hurt Me Plenty: the app has a map to follow at once */
+        callMain([
+            '-iwad',
+            'freedoom1.wad',
+            '-window',
+            '-nogui',
+            '-nomusic',
+            '-warp',
+            '1',
+            '1',
+            '-skill',
+            '3',
+        ]);
         var last = 0;
         var lastAt = Date.now();
         setInterval(function () {

@@ -13,6 +13,8 @@ export class EngineMemory {
     constructor(
         private readonly memory: () => Uint8Array,
         private readonly info: EngineInfo,
+        /** values the engine itself reports (a function's table index), by the name the plugin asks */
+        private readonly reported: Readonly<Record<string, number>> = {},
     ) {}
 
     readonly commandLine: readonly string[] = ['-iwad', 'freedoom1.wad'];
@@ -40,7 +42,7 @@ export class EngineMemory {
 
     /** where the build's linker put a global (engine.json), or null: never found by scanning */
     resolveSymbol(name: string): bigint | null {
-        const address = this.info.symbols?.[name];
+        const address = this.reported[name] ?? this.info.symbols?.[name];
         return address === undefined ? null : BigInt(address);
     }
 

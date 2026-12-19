@@ -11,6 +11,7 @@ import { DemoIntro } from './DemoIntro.js';
 import { EnginePane } from './EnginePane.js';
 import { MapBuildStatus } from './MapBuildStatus.js';
 import { staticTransport } from './staticTransport.js';
+import type { LiveTransportFactory } from '../session/liveSocket.js';
 
 const log = debug('gameslate:demo');
 const CHAT_OFF =
@@ -21,6 +22,9 @@ export interface DemoDeps {
     realFetch: typeof fetch;
     /** builds the game's map from its own files (DEMO-07) */
     buildLocalMap(data: DemoData): Promise<Record<string, DemoRoute>>;
+    /** the app's line: with the plugin's live code in the build it reads the running engine; when
+     * this is absent or answers null the recording stays */
+    liveTransport?(data: DemoData): Promise<LiveTransportFactory | null>;
 }
 
 /**
@@ -63,10 +67,11 @@ export async function startDemo(deps: DemoDeps): Promise<void> {
         appRoot.render(<MapBuildStatus error={message} />);
         return;
     }
+    const transport = (await deps.liveTransport?.(data)) ?? staticTransport(data.messages);
     appRoot.render(
         <StrictMode>
             <ChatOffContext.Provider value={CHAT_OFF}>
-                <LiveTransportContext.Provider value={staticTransport(data.messages)}>
+                <LiveTransportContext.Provider value={transport}>
                     <App />
                 </LiveTransportContext.Provider>
             </ChatOffContext.Provider>

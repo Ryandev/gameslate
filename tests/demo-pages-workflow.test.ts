@@ -117,4 +117,22 @@ describe('the demo page workflow', () => {
         expect(mutated).not.toBe(text);
         expect(problems(mutated).length).toBeGreaterThan(0);
     });
+
+    it('DEMO-23: the plugin is built from one full commit sha of its own repository, before the page', () => {
+        const commit = fs
+            .readFileSync(path.resolve(import.meta.dirname, '../tools/demo-plugin/COMMIT'), 'utf8')
+            .trim();
+        expect(commit).toMatch(/^[0-9a-f]{40}$/);
+        const script = fs.readFileSync(
+            path.resolve(import.meta.dirname, '../tools/demo-plugin/build.sh'),
+            'utf8',
+        );
+        expect(script).toMatch(/github\.com\/Ryandev\/gameslate-idtech1/);
+        expect(script).toMatch(/is not at/);
+        expect(text.indexOf('tools/demo-plugin/build.sh')).toBeGreaterThan(-1);
+        expect(text.indexOf('tools/demo-plugin/build.sh')).toBeLessThan(
+            text.indexOf('yarn build:demo'),
+        );
+        expect(text).toMatch(/GAMESLATE_DEMO_PLUGIN_DIR/);
+    });
 });

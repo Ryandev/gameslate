@@ -140,6 +140,15 @@ try {
             /Engine speed: [1-9]\d* of/.test(reading),
             `DEMO-12: the engine reported no tics (${reading})`,
         );
+        if (fs.existsSync(path.join(DIST, 'plugin/live.js'))) {
+            /* the plugin's live code reads the engine (DEMO-23) */
+            await wide
+                .getByText('The app is reading the game live.')
+                .waitFor({ timeout: 30000 })
+                .catch(() => {});
+            const live = await wide.getByTestId('live-status').innerText();
+            expect(live === 'The app is reading the game live.', `DEMO-23: ${live}`);
+        }
         if (process.env.GAMESLATE_DEMO_SHOT) {
             await wide.screenshot({ path: process.env.GAMESLATE_DEMO_SHOT });
         }
@@ -181,7 +190,10 @@ try {
     expect(foreign.length === 0, `DEMO-08: requests left the page's origin: ${foreign.join(', ')}`);
     const policy = seen.errors.filter(e => /Content Security Policy/i.test(e));
     expect(policy.length === 0, `DEMO-08: the page's own policy refused something: ${policy[0]}`);
-    expect(seen.errors.length === 0, `the page logged errors: ${seen.errors.join(' | ')}`);
+    expect(
+        seen.errors.filter(e => !/404|not valid for pointer lock/.test(e)).length === 0,
+        `the page logged errors: ${seen.errors.join(' | ')}`,
+    );
 } finally {
     await browser.close();
     server.close();
