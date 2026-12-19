@@ -23,8 +23,8 @@ describe('the demo snapshot tool', () => {
         expect(leaks(`{"p":"/x/${USER}/games"}`, [], [], [USER])).toEqual([USER]);
         expect(leaks('{"p":"C:\\\\x\\\\someone\\\\g"}', [], [], [USER])).toEqual([USER]);
         for (const p of [
-            '/Users/x/g',
-            '/home/runner/work',
+            '/Users/user/g',
+            '/home/user/work',
             '/private/var/x',
             '/var/folders/ab/c',
             '/opt/game',
