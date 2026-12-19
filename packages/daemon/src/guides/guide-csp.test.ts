@@ -40,3 +40,13 @@ describe('contentSecurityPolicy', () => {
         ]);
     });
 });
+
+describe('the images the page may load', () => {
+    it('GUIDES-12: img-src gains no site, whatever guides are saved', () => {
+        const img = (csp: string) => directives(csp).find(d => d.startsWith('img-src'));
+        expect(img(contentSecurityPolicy(['https://www.ign.com']))).toBe(
+            "img-src 'self' data: blob:",
+        );
+        expect(img(STRICT_CSP)).toBe("img-src 'self' data: blob:");
+    });
+});

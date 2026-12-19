@@ -81,6 +81,36 @@ export class PlayerStore {
         writePrivateFile(this.dir, this.files.custom, JSON.stringify(next, null, 2) + '\n');
     }
 
+    /** A guide's icon, as the daemon made it, or null when there is none. `id` is a guide's (a safe
+     * file name). Any other failure to read it throws: a file there that can't be read is not
+     * the same as no icon. */
+    guideIcon(id: string): Buffer | null {
+        try {
+            return fs.readFileSync(path.join(this.dir, 'guide-icons', `${id}.png`));
+        } catch (e) {
+            if (e instanceof Error && 'code' in e && e.code === 'ENOENT') return null;
+            throw e;
+        }
+    }
+
+    /** Throws when the icon can't be written; the save then goes on without one. */
+    setGuideIcon(id: string, png: Buffer): void {
+        const dir = path.join(this.dir, 'guide-icons');
+        writePrivateFileOrThrow(dir, path.join(dir, `${id}.png`), png);
+    }
+
+    /** An icon left behind harms nothing (its guide is gone, so nothing asks for it), so a failure
+     * to remove one is said in the log and the removal that already happened stands. */
+    removeGuideIcon(id: string): void {
+        try {
+            fs.rmSync(path.join(this.dir, 'guide-icons', `${id}.png`), { force: true });
+        } catch (e) {
+            console.error(
+                `[gameslate] Could not remove the icon of guide ${id}: ${e instanceof Error ? e.message : String(e)}`,
+            );
+        }
+    }
+
     /** A guide list is what the player typed: when the file can't be read whole, it is kept
      * beside itself as `guides.json.unreadable` before the next save writes the file again, so
      * nothing is lost without a trace. A copy already there is never written over: a different

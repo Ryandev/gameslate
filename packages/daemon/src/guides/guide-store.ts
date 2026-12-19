@@ -16,7 +16,8 @@ const NAME_CHARS = /^[^\p{Cc}<>]+$/u;
 
 /** A saved guide, as kept on disk and sent to the screens. */
 export const GuideSchema = z.object({
-    id: z.string().min(1).max(80),
+    /* also a file name (the icon's): a charset a path can't get out of */
+    id: z.string().regex(/^[A-Za-z0-9_-]{1,80}$/),
     /** what the tab is called: the player's own words, or the site's name */
     name: z.string().min(1).max(GUIDE_NAME_MAX_CHARS).regex(NAME_CHARS),
     url: z.string().refine(u => parseGuideUrl(u).ok, 'not a guide address'),
@@ -24,6 +25,8 @@ export const GuideSchema = z.object({
     frame: z.enum(['allowed', 'refused', 'unknown']).default('unknown'),
     /** the other origins its frame passes through (redirects), for the page's `frame-src` */
     via: z.array(z.string().refine(isGuideOrigin)).max(5).optional(),
+    /** whether the PC kept the site's icon (GUIDES-12); the tab shows a letter when not */
+    icon: z.boolean().default(false),
 });
 export type Guide = z.infer<typeof GuideSchema>;
 export type Guides = Record<string, Guide[]>;
@@ -36,7 +39,7 @@ export type GuideChange =
 export function addGuide(
     guides: Guides,
     gameId: string,
-    input: { name?: string; url: string; frame?: FrameVerdict; via?: string[] },
+    input: { name?: string; url: string; frame?: FrameVerdict; icon?: boolean; via?: string[] },
     id: string,
 ): GuideChange {
     const gid = gameId.trim();
@@ -64,6 +67,7 @@ export function addGuide(
         url: parsed.url,
         frame: input.frame ?? 'unknown',
         ...(via.length > 0 ? { via } : {}),
+        icon: input.icon ?? false,
     };
     return { ok: true, guides: { ...guides, [gid]: [...list, guide] }, guide };
 }

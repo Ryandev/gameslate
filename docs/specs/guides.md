@@ -48,6 +48,19 @@ headers); the AI chat never reads a guide; nothing is bundled or committed.
   out with a line saying why, and the file is first kept beside itself as `guides.json.unreadable`
   (never over an earlier copy), so a list the player typed is never lost silently. A save that
   can't be written answers an error and changes nothing. _(#29)_
+
+- **GUIDES-12** A guide's icon is made once, when the guide is saved, by the PC: the site's
+  `/favicon.ico` (nothing else is asked, and no page is read for a `<link>`), through the same
+  public-only fetch and held to GUIDES-01 at every redirect, taken only if it is a PNG or an ICO
+  holding one, square, and re-encoded as a 64-pixel PNG made from its pixels alone (the site's
+  bytes, text chunks and all, are never kept or served). It is served from GameSlate's own
+  address to GameSlate's own page, and `img-src` gains no site. A site with no icon, or one that
+  can't be read, leaves the guide without one, and its tab shows a letter. _(#29: "decoded and
+  re-encoded as PNG, and served from our own origin")_
+- **GUIDES-19** An icon file is read only if it is exactly what it says: at most 256 KB and 512
+  pixels a side, not interlaced, its data the size its header gives (a file that inflates to more
+  is refused, not inflated), every chunk and palette entry inside the file. Anything else is
+  refused with its reason. _(#29)_
 - **GUIDES-16** The page's `frame-src` follows the saved guides: a guide saved or removed changes
   the policy the next page load is served with (GUIDES-06), and every list, save and removal
   answer carries `frameOrigins`, what the page may frame now, because a page already open keeps
@@ -59,8 +72,6 @@ headers); the AI chat never reads a guide; nothing is bundled or committed.
   open, without a reload; today a screen reads the list when it loads._
 - _GUIDES-11 (not built: design calls) The header's last tab shows the site's icon, the name as
   its label, and the guide in a sandboxed frame with a bar (Back, Reload, Open in browser)._
-- _GUIDES-12 (not built: icon fetch) The icon is fetched once by the PC, re-encoded as PNG and
-  served from our own origin; `img-src` gains no third party._
 - _GUIDES-13 (not built: the panel) The frame's sandbox is `allow-scripts allow-same-origin
   allow-popups allow-forms`, never `allow-top-navigation`, with `referrerpolicy="no-referrer"`._
 - _GUIDES-14 (not built: the panel) A refused site opens in the browser from its tab, never as a
