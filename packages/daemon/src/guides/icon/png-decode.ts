@@ -21,6 +21,10 @@ const DEPTHS: Record<number, readonly number[]> = {
     6: [8, 16],
 };
 
+/** zlib's inflate, as far as the decoder uses it: a test stands in a recording one to prove what
+ * cap the decoder gives it. */
+export type Inflate = (data: Uint8Array, options: { maxOutputLength: number }) => Uint8Array;
+
 export type DecodeResult = { ok: true; image: Rgba } | { ok: false; problem: string };
 
 export const isPng = (bytes: Uint8Array): boolean =>
@@ -106,6 +110,23 @@ function sampleOf(row: Uint8Array, index: number, depth: number): number {
     return (byte >> shift) & ((1 << depth) - 1);
 }
 
+/** A sample as the file holds it, all 16 bits of one included: what a colour key is compared to. */
+function fullSampleOf(row: Uint8Array, index: number, depth: number): number {
+    if (depth !== 16) return sampleOf(row, index, depth);
+    return ((row[index * 2] ?? 0) << 8) | (row[index * 2 + 1] ?? 0);
+}
+
+/** The colour a grey or RGB image draws clear (its `tRNS`): one value per channel, as 16 bits. */
+function colourKeyOf(h: Header, chunk: Uint8Array | undefined): number[] | null {
+    if (!chunk) return null;
+    const want = h.colorType === 0 ? 2 : h.colorType === 2 ? 6 : 0;
+    if (want === 0 || chunk.length !== want) return null;
+    return Array.from(
+        { length: want / 2 },
+        (_, i) => ((chunk[i * 2] ?? 0) << 8) | (chunk[i * 2 + 1] ?? 0),
+    );
+}
+
 /** One pixel as [r, g, b, a], from its samples (`s(i)`: sample i of the pixel). */
 function pixelOf(
     h: Header,
@@ -147,6 +168,7 @@ function toPixels(
     if (h.colorType === 3 && (!palette || palette.length % 3 !== 0))
         return 'the palette is missing';
     const alphas = chunks.find(c => c.type === 'tRNS')?.data;
+    const key = colourKeyOf(h, alphas);
     const channels = CHANNELS[h.colorType] ?? 1;
     const pixels = new Uint8Array(h.width * h.height * 4);
     for (let y = 0; y < h.height; y++) {
@@ -154,13 +176,15 @@ function toPixels(
         for (let x = 0; x < h.width; x++) {
             const px = pixelOf(h, i => sampleOf(row, x * channels + i, h.depth), palette, alphas);
             if (px === null) return 'a pixel names a missing colour';
+            /* a grey or RGB pixel of exactly the key colour is clear */
+            if (key?.every((k, i) => fullSampleOf(row, x * channels + i, h.depth) === k)) px[3] = 0;
             pixels.set(px, (y * h.width + x) * 4);
         }
     }
     return pixels;
 }
 
-export function decodePng(bytes: Uint8Array): DecodeResult {
+export function decodePng(bytes: Uint8Array, inflate: Inflate = inflateSync): DecodeResult {
     if (bytes.length > ICON_MAX_FILE_BYTES) return fail('the file is too large');
     if (!isPng(bytes)) return fail('it is not a PNG');
     const chunks = readChunks(bytes);
@@ -174,7 +198,7 @@ export function decodePng(bytes: Uint8Array): DecodeResult {
     let raw: Uint8Array;
     try {
         /* the cap is the size the header promises: a bomb is refused, not inflated */
-        raw = inflateSync(idat, { maxOutputLength: expected });
+        raw = inflate(idat, { maxOutputLength: expected });
     } catch {
         return fail('the image data is not the size its header says');
     }

@@ -32,12 +32,10 @@ async function readCapped(resp: Response, max: number): Promise<Uint8Array | nul
     return Buffer.concat(parts);
 }
 
-/**
- * The icon of the site at `origin` as the PNG the daemon keeps (GUIDES-12), or null: asked once,
- * when the guide is saved, through the public-only fetch, each redirect held to the guide-address
- * rules. A site with no icon, or one that can't be read, leaves the guide with none.
- */
-export async function fetchGuideIcon(fetchFn: FetchFn, origin: string): Promise<Buffer | null> {
+/** What the site's `/favicon.ico` answered, or null: asked through the fetch it was handed, each
+ * redirect held to the guide-address rules, the body capped. A site that doesn't answer is
+ * expected, so a failure of the request is null; only that, never what is done with the bytes. */
+async function downloadIcon(fetchFn: FetchFn, origin: string): Promise<Uint8Array | null> {
     let at = `${origin}${ICON_PATH}`;
     try {
         for (let hops = 0; hops <= MAX_REDIRECTS; hops++) {
@@ -54,14 +52,24 @@ export async function fetchGuideIcon(fetchFn: FetchFn, origin: string): Promise<
                 await resp.body?.cancel();
                 return null;
             }
-            const bytes = await readCapped(resp, ICON_MAX_FILE_BYTES);
-            if (bytes === null) return null;
-            const icon = iconFromBytes(bytes);
-            if (!icon.ok) log('no icon for %s: %s', new URL(origin).host, icon.problem);
-            return icon.ok ? icon.png : null;
+            return await readCapped(resp, ICON_MAX_FILE_BYTES);
         }
     } catch {
         /* the site didn't answer: it has no icon here */
     }
     return null;
+}
+
+/**
+ * The icon of the site at `origin` as the PNG the daemon keeps (GUIDES-12), or null: asked once,
+ * when the guide is saved. A site with no icon, or one whose file isn't a usable picture, leaves
+ * the guide without one. A throw from the decoder is a bug and is not caught here: the save
+ * fails loudly and the log shows it, instead of every site quietly getting a letter tile.
+ */
+export async function fetchGuideIcon(fetchFn: FetchFn, origin: string): Promise<Buffer | null> {
+    const bytes = await downloadIcon(fetchFn, origin);
+    if (bytes === null) return null;
+    const icon = iconFromBytes(bytes);
+    if (!icon.ok) log('no icon for %s: %s', new URL(origin).host, icon.problem);
+    return icon.ok ? icon.png : null;
 }

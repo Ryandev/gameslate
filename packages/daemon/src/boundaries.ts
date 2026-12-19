@@ -142,7 +142,11 @@ export function readPersistedJson<T>(
 
 /** Like `writePrivateFile`, but a failure throws: for data the player typed, where a route must
  * answer that it was not kept rather than 200. */
-export function writePrivateFileOrThrow(dir: string, file: string, text: string): void {
+export function writePrivateFileOrThrow(
+    dir: string,
+    file: string,
+    text: string | Uint8Array,
+): void {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     fs.writeFileSync(file, text, { mode: 0o600 });
 }

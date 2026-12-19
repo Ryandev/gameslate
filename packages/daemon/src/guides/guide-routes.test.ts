@@ -455,13 +455,76 @@ describe('a guide’s icon', () => {
         expect(asked).toEqual([GUIDE.url, FAVICON]);
     });
 
-    it.each(['nope', '../guides', '..%2Fguides.json', 'a/b', ''])(
-        'GUIDES-12: asks for %j and finds nothing',
+    it.each(['nope', '../secret', '..%2Fsecret', '../../secret', 'a/b', ''])(
+        'GUIDES-12: asks for %j and gets no file, though a file of that name is there to be found',
         async id => {
+            answer = iconAnswer(png());
             await post('/api/guides', GUIDE);
+            /* a PNG one folder up from guide-icons, where "../secret" would reach it */
+            fs.writeFileSync(path.join(configDir, 'secret.png'), png());
+            fs.writeFileSync(path.join(configDir, 'guide-icons', 'a.png'), png());
             expect((await request(`/api/guides/icon/${id}`)).status).toBe(404);
         },
     );
+
+    it('GUIDES-12: a file in the icons folder is served only for a saved guide that has an icon', async () => {
+        /* no icon at the site: the guide is saved with icon:false */
+        answer = iconAnswer(Buffer.from('<html></html>'));
+        const guide = guideOf(await post('/api/guides', GUIDE));
+        expect(guide.icon).toBe(false);
+        fs.mkdirSync(path.join(configDir, 'guide-icons'), { recursive: true });
+        fs.writeFileSync(path.join(configDir, 'guide-icons', `${guide.id}.png`), png());
+        expect((await request(`/api/guides/icon/${guide.id}`)).status).toBe(404);
+        /* and a file for an id no guide has */
+        fs.writeFileSync(path.join(configDir, 'guide-icons', 'stranger.png'), png());
+        expect((await request('/api/guides/icon/stranger')).status).toBe(404);
+    });
+
+    it('GUIDES-12: a guide whose icon cannot be written is saved without one, never with a broken one', async () => {
+        const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+        answer = iconAnswer(png());
+        /* a file where the icons folder must be: the write fails */
+        fs.writeFileSync(path.join(configDir, 'guide-icons'), 'in the way');
+        const saved = await post('/api/guides', GUIDE);
+        expect(saved.status).toBe(200);
+        expect(guideOf(saved).icon).toBe(false);
+        expect(store.guides.oot?.[0]?.icon).toBe(false);
+        expect(err).toHaveBeenCalled();
+    });
+
+    it('GUIDES-12: a save refused after its icon was kept leaves no icon file behind', async () => {
+        /* two saves of one address at once: both pass the early check, one is kept, the other is
+         * refused as a duplicate once the site has answered, and its icon must not stay */
+        const releases: Array<() => void> = [];
+        await close();
+        mount((url: string) => {
+            asked.push(url);
+            return new Promise(resolve => releases.push(() => resolve(iconAnswer(png())(url))));
+        });
+        await listen();
+        const a = post('/api/guides', GUIDE);
+        const b = post('/api/guides', GUIDE);
+        for (let i = 0; i < 200 && releases.length < 4; i++)
+            await new Promise(r => setTimeout(r, 10));
+        releases.forEach(release => release());
+        expect([(await a).status, (await b).status].sort()).toEqual([200, 400]);
+        const kept = (store.guides.oot ?? []).filter(g => g.icon).map(g => `${g.id}.png`);
+        expect(kept).toHaveLength(1);
+        expect(fs.readdirSync(path.join(configDir, 'guide-icons'))).toEqual(kept);
+    }, 15_000);
+
+    it('GUIDES-12: a removal still answers when the icon file cannot be removed', async () => {
+        const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+        answer = iconAnswer(png());
+        const guide = guideOf(await post('/api/guides', GUIDE));
+        vi.spyOn(store, 'removeGuideIcon').mockImplementation(() => {
+            console.error('could not remove');
+        });
+        const removed = await post('/api/guides/remove', { gameId: 'oot', id: guide.id });
+        expect(removed.status).toBe(200);
+        expect(store.guides.oot).toBeUndefined();
+        expect(err).toHaveBeenCalled();
+    });
 
     it('GUIDES-12: is removed with its guide', async () => {
         answer = iconAnswer(png());

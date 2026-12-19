@@ -1,8 +1,8 @@
-import { deflateSync } from 'node:zlib';
+import { deflateSync, inflateSync } from 'node:zlib';
 import { encodePng } from '@gameslate/sources';
 import { describe, expect, it } from 'vitest';
 import { chunk, filteredRows, makePng, rawRows, SIGNATURE } from './png-fixtures.js';
-import { decodePng, ICON_MAX_FILE_BYTES, ICON_MAX_SIDE } from './png-decode.js';
+import { decodePng, ICON_MAX_FILE_BYTES, ICON_MAX_SIDE, type Inflate } from './png-decode.js';
 
 const pixelsOf = (bytes: Uint8Array) => {
     const r = decodePng(bytes);
@@ -90,6 +90,90 @@ describe('decodePng reads each colour format', () => {
     });
 });
 
+describe('decodePng: more formats and filters', () => {
+    it.each([1, 2, 3, 4])('GUIDES-19: RGB 8-bit under filter %i', filter => {
+        const rows = [
+            [10, 20, 30, 40, 50, 60],
+            [70, 80, 90, 100, 110, 120],
+        ];
+        const png = makePng({
+            width: 2,
+            height: 2,
+            colorType: 2,
+            raw: filteredRows(rows, filter, 3),
+        });
+        expect(pixelsOf(png)).toEqual([
+            10, 20, 30, 255, 40, 50, 60, 255, 70, 80, 90, 255, 100, 110, 120, 255,
+        ]);
+    });
+
+    it.each([1, 2, 3, 4])('GUIDES-19: 16-bit RGBA under filter %i', filter => {
+        const rows = [
+            [200, 1, 100, 2, 50, 3, 25, 4],
+            [10, 9, 20, 8, 30, 7, 40, 6],
+        ];
+        const png = makePng({ width: 1, height: 2, depth: 16, raw: filteredRows(rows, filter, 8) });
+        expect(pixelsOf(png)).toEqual([200, 100, 50, 25, 10, 20, 30, 40]);
+    });
+
+    it.each([1, 2, 3, 4])('GUIDES-19: 1-bit grey under filter %i', filter => {
+        const rows = [[0b10100000], [0b01010000]];
+        const png = makePng({
+            width: 4,
+            height: 2,
+            colorType: 0,
+            depth: 1,
+            raw: filteredRows(rows, filter, 1),
+        });
+        const white = [255, 255, 255, 255];
+        const black = [0, 0, 0, 255];
+        expect(pixelsOf(png)).toEqual([
+            ...white,
+            ...black,
+            ...white,
+            ...black,
+            ...black,
+            ...white,
+            ...black,
+            ...white,
+        ]);
+    });
+
+    it('GUIDES-19: a grey pixel of the colour key is clear, the rest solid', () => {
+        const png = makePng({
+            width: 2,
+            height: 1,
+            colorType: 0,
+            trns: [0, 77],
+            raw: rawRows([[77, 78]]),
+        });
+        expect(pixelsOf(png)).toEqual([77, 77, 77, 0, 78, 78, 78, 255]);
+    });
+
+    it('GUIDES-19: an RGB pixel of the colour key is clear only when all three match', () => {
+        const png = makePng({
+            width: 3,
+            height: 1,
+            colorType: 2,
+            trns: [0, 10, 0, 20, 0, 30],
+            raw: rawRows([[10, 20, 30, 10, 20, 31, 11, 20, 30]]),
+        });
+        expect(pixelsOf(png)).toEqual([10, 20, 30, 0, 10, 20, 31, 255, 11, 20, 30, 255]);
+    });
+
+    it('GUIDES-19: a 16-bit colour key compares all 16 bits', () => {
+        const png = makePng({
+            width: 2,
+            height: 1,
+            colorType: 0,
+            depth: 16,
+            trns: [0x12, 0x34],
+            raw: rawRows([[0x12, 0x34, 0x12, 0x35]]),
+        });
+        expect(pixelsOf(png)).toEqual([0x12, 0x12, 0x12, 0, 0x12, 0x12, 0x12, 255]);
+    });
+});
+
 describe('decodePng refuses what it cannot read exactly', () => {
     const ok = () => makePng({ width: 2, height: 2 });
 
@@ -119,7 +203,20 @@ describe('decodePng refuses what it cannot read exactly', () => {
         expect(problemOf(makePng({ width: 1, height: 1, colorType: 5 }))).toMatch(/colour format/);
     });
 
-    it('GUIDES-19: a decompression bomb is refused, not inflated', () => {
+    it('GUIDES-19: the inflate is held to exactly the size the header promises, whatever the image', () => {
+        const caps: number[] = [];
+        const recording: Inflate = (data, options) => {
+            caps.push(options.maxOutputLength);
+            return inflateSync(data, options);
+        };
+        /* RGBA 3x2: (3*4+1)*2; grey 1-bit 9x3: (2+1)*3; RGB 16-bit 2x2: (12+1)*2 */
+        decodePng(makePng({ width: 3, height: 2 }), recording);
+        decodePng(makePng({ width: 9, height: 3, colorType: 0, depth: 1 }), recording);
+        decodePng(makePng({ width: 2, height: 2, colorType: 2, depth: 16 }), recording);
+        expect(caps).toEqual([26, 9, 26]);
+    });
+
+    it('GUIDES-19: a decompression bomb is refused, and what stops it is that cap', () => {
         const header = Buffer.alloc(13);
         header.writeUInt32BE(2, 0);
         header.writeUInt32BE(2, 4);
@@ -128,11 +225,16 @@ describe('decodePng refuses what it cannot read exactly', () => {
         const bomb = Buffer.concat([
             SIGNATURE,
             chunk('IHDR', header),
-            chunk('IDAT', deflateSync(Buffer.alloc(200 * 1024 * 1024))),
+            chunk('IDAT', deflateSync(Buffer.alloc(8 * 1024 * 1024))),
             chunk('IEND', new Uint8Array(0)),
         ]);
         expect(bomb.length).toBeLessThan(ICON_MAX_FILE_BYTES);
         expect(problemOf(bomb)).toMatch(/size its header says/);
+        /* the same bytes through an inflate with no cap are far past the header's size: the
+         * decoder's own check on the result, a second line, also refuses them */
+        const uncapped: Inflate = data => inflateSync(data);
+        const r = decodePng(bomb, uncapped);
+        expect(r.ok).toBe(false);
     });
 
     it('GUIDES-19: image data too short or too long for the header', () => {

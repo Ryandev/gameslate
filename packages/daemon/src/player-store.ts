@@ -81,22 +81,34 @@ export class PlayerStore {
         writePrivateFile(this.dir, this.files.custom, JSON.stringify(next, null, 2) + '\n');
     }
 
-    /** A guide's icon, as the daemon made it, or null. `id` is a guide's (a safe file name). */
+    /** A guide's icon, as the daemon made it, or null when there is none. `id` is a guide's (a safe
+     * file name). Any other failure to read it throws: a file there that can't be read is not
+     * the same as no icon. */
     guideIcon(id: string): Buffer | null {
         try {
             return fs.readFileSync(path.join(this.dir, 'guide-icons', `${id}.png`));
-        } catch {
-            return null;
+        } catch (e) {
+            if (e instanceof Error && 'code' in e && e.code === 'ENOENT') return null;
+            throw e;
         }
     }
 
+    /** Throws when the icon can't be written; the save then goes on without one. */
     setGuideIcon(id: string, png: Buffer): void {
         const dir = path.join(this.dir, 'guide-icons');
-        writePrivateFile(dir, path.join(dir, `${id}.png`), png);
+        writePrivateFileOrThrow(dir, path.join(dir, `${id}.png`), png);
     }
 
+    /** An icon left behind harms nothing (its guide is gone, so nothing asks for it), so a failure
+     * to remove one is said in the log and the removal that already happened stands. */
     removeGuideIcon(id: string): void {
-        fs.rmSync(path.join(this.dir, 'guide-icons', `${id}.png`), { force: true });
+        try {
+            fs.rmSync(path.join(this.dir, 'guide-icons', `${id}.png`), { force: true });
+        } catch (e) {
+            console.error(
+                `[gameslate] Could not remove the icon of guide ${id}: ${e instanceof Error ? e.message : String(e)}`,
+            );
+        }
     }
 
     /** A guide list is what the player typed: when the file can't be read whole, it is kept

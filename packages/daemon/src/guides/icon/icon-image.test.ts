@@ -50,6 +50,32 @@ describe('pngOfIco', () => {
     });
 });
 
+describe('pngOfIco: sizes and limits', () => {
+    const pngAt = (side: number) => solid(side, [1, 2, 3, 255]);
+
+    it('GUIDES-19: an entry whose width byte is 0 is 256 wide, the largest', () => {
+        const small = pngAt(16);
+        const big = pngAt(32);
+        /* the second entry says 0: 256 pixels, so it wins though its file is not larger */
+        const ico = makeIco([
+            { side: 100, data: small },
+            { side: 256, data: big },
+        ]);
+        expect(Buffer.from(pngOfIco(ico) ?? []).equals(big)).toBe(true);
+    });
+
+    it('GUIDES-19: reads at most 32 entries: a PNG in the 33rd is not looked for', () => {
+        const filler = Buffer.concat([Buffer.from([40, 0, 0, 0]), Buffer.alloc(8)]);
+        const entries = (pngIndex: number) =>
+            Array.from({ length: 33 }, (_, i) => ({
+                side: 16,
+                data: i === pngIndex ? pngAt(16) : filler,
+            }));
+        expect(pngOfIco(makeIco(entries(31)))).not.toBeNull();
+        expect(pngOfIco(makeIco(entries(32)))).toBeNull();
+    });
+});
+
 describe('iconFromBytes', () => {
     const decoded = (png: Buffer) => {
         const r = decodePng(png);

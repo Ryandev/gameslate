@@ -117,15 +117,23 @@ export class GuideRoutes {
             ]);
             /* the list as it is now: another save may have landed while the site was asked */
             const id = this.makeId();
+            const kept = icon !== null && this.keepIcon(id, icon);
             const added = addGuide(
                 this.store.guides,
                 body.gameId,
-                { url: parsed.url, frame: verdict, via, icon: icon !== null, ...named },
+                { url: parsed.url, frame: verdict, via, icon: kept, ...named },
                 id,
             );
-            if (!added.ok) return reply(res, 400, { error: added.problem });
-            if (icon) this.store.setGuideIcon(id, icon);
-            this.store.setGuides(added.guides);
+            if (!added.ok) {
+                this.store.removeGuideIcon(id);
+                return reply(res, 400, { error: added.problem });
+            }
+            try {
+                this.store.setGuides(added.guides);
+            } catch (e) {
+                this.store.removeGuideIcon(id);
+                throw e;
+            }
             reply(res, 200, { guide: added.guide, ...this.listing() });
         });
     }
@@ -154,6 +162,18 @@ export class GuideRoutes {
             'Cache-Control': 'no-cache',
         });
         res.end(png);
+    }
+
+    /** Keeps the icon; false when it can't be written: the guide is then saved with no icon, never
+     * one its tab would draw as a broken picture. */
+    private keepIcon(id: string, png: Buffer): boolean {
+        try {
+            this.store.setGuideIcon(id, png);
+            return true;
+        } catch (e) {
+            console.error(`[gameslate] Could not keep the icon of guide ${id}:`, e);
+            return false;
+        }
     }
 
     private frameOf(url: string): Promise<FrameCheck> {
