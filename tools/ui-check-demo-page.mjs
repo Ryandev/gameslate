@@ -64,8 +64,45 @@ function serve() {
     return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
+/* Everything the page did, kept so a failure on a machine nobody can see (a CI runner) says what
+ * the page showed: every console message, page error, refused request and Worker, in order. */
+const trail = [];
+const note = line => trail.push(`${((Date.now() - STARTED) / 1000).toFixed(1)}s ${line}`);
+const STARTED = Date.now();
+const OUT_DIR = process.env.GAMESLATE_CHECK_OUT ?? path.join(ROOT, 'check-out');
+
+/* writes what the page shows and the trail, and a picture, to OUT_DIR (CI uploads it on failure) */
+async function dumpPage(page, name) {
+    fs.mkdirSync(OUT_DIR, { recursive: true });
+    const visible = await page
+        .evaluate(() => ({
+            map: document.querySelector('#app')?.innerText?.slice(0, 600) ?? null,
+            live: document.querySelector('[data-testid=live-status]')?.textContent ?? null,
+            tics: document.querySelector('[data-testid=tics]')?.textContent ?? null,
+            engine: document.querySelector('.demo-engine')?.getAttribute('data-engine') ?? null,
+        }))
+        .catch(e => ({ error: String(e) }));
+    fs.writeFileSync(
+        path.join(OUT_DIR, `${name}.txt`),
+        `${JSON.stringify(visible, null, 2)}\n\n${trail.join('\n')}\n`,
+    );
+    await page.screenshot({ path: path.join(OUT_DIR, `${name}.png`) }).catch(() => {});
+    console.error(`what the page shows (${name}): ${JSON.stringify(visible)}`);
+    console.error(`the last of its trail:\n${trail.slice(-25).join('\n')}`);
+}
+
 async function openAt(browser, base, viewport, seen) {
     const page = await browser.newPage({ viewport });
+    page.on('console', m => note(`console ${m.type()}: ${m.text()} ${m.location().url}`));
+    page.on('pageerror', e => note(`pageerror: ${e.message}`));
+    page.on('requestfailed', r => note(`request failed: ${r.url()} ${r.failure()?.errorText}`));
+    page.on('response', r => {
+        if (r.status() >= 400) note(`HTTP ${r.status()} ${r.url()}`);
+    });
+    page.on('worker', w => {
+        note(`worker started ${w.url()}`);
+        w.on('close', () => note(`worker closed ${w.url()}`));
+    });
     page.context().on('request', r => seen.requests.push(r.url()));
     /* the engine's frame asks for the pointer when the game starts; a headless browser says no (an
      * uncaught rejection naming no address), so it is allowed only in a build that has an engine */
@@ -136,6 +173,7 @@ try {
         .catch(() => {});
     const drew = await wide.getByText('E1M1: OUTER PRISON').count();
     expect(drew > 0, "DEMO-03, DEMO-16: the app did not draw the recorded session's map");
+    if (drew === 0) await dumpPage(wide, 'map-not-drawn');
     const side = await boxes(wide);
     /* DEMO-13 */
     expect(
@@ -226,6 +264,11 @@ try {
     server.close();
 }
 if (failures.length > 0) {
+    fs.mkdirSync(OUT_DIR, { recursive: true });
+    fs.writeFileSync(
+        path.join(OUT_DIR, 'failures.txt'),
+        `${failures.join('\n')}\n\n${trail.join('\n')}\n`,
+    );
     console.error(failures.map(f => `FAIL ${f}`).join('\n'));
     process.exit(1);
 }

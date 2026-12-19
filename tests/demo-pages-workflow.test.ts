@@ -9,12 +9,15 @@ const text = fs.readFileSync(
 );
 
 const MAIN_ONLY = "github.ref == 'refs/heads/main'";
+/* building and checking (not deploying) may also be run by hand from any branch, to try a change */
+const MAIN_OR_MANUAL =
+    "github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'";
 
 interface Job {
     if?: string;
     permissions?: unknown;
     needs?: string[] | string;
-    steps?: Array<{ uses?: string; run?: string }>;
+    steps?: Array<{ uses?: string; run?: string; if?: string }>;
 }
 interface Workflow {
     on?: unknown;
@@ -24,7 +27,8 @@ interface Workflow {
 
 function jobProblems(name: string, job: Job): string[] {
     const found: string[] = [];
-    if (job.if !== MAIN_ONLY) found.push(`job ${name} is not main only`);
+    const wanted = name === 'deploy' ? MAIN_ONLY : MAIN_OR_MANUAL;
+    if (job.if !== wanted) found.push(`job ${name} does not run only where it should (${wanted})`);
     const expected = name === 'deploy' ? { pages: 'write', 'id-token': 'write' } : undefined;
     if (JSON.stringify(job.permissions) !== JSON.stringify(expected)) {
         found.push(`job ${name} has permissions ${JSON.stringify(job.permissions)}`);
@@ -117,6 +121,15 @@ describe('the demo page workflow', () => {
         const mutated = mutate(text);
         expect(mutated).not.toBe(text);
         expect(problems(mutated).length).toBeGreaterThan(0);
+    });
+
+    it('DEMO-11: a failed page check keeps what the page showed, as an artifact', () => {
+        const wf = parse(text) as Workflow;
+        const keep = (wf.jobs?.build?.steps ?? []).find(step =>
+            step.uses?.includes('upload-artifact'),
+        );
+        expect(keep).toBeDefined();
+        expect(keep?.if).toBe('failure()');
     });
 
     it('DEMO-23: the plugin is built in its own read-only job, its four files cross and are checked against PINNED before the page is built', () => {
