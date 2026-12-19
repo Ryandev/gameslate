@@ -26,7 +26,9 @@ Each is the maintainer's to overturn; the reasons are here so it is cheap to.
   its memory, plus a second site to host. What the iframe buys is a separate document: the
   engine's globals, canvas and keyboard focus stay its own. What it doesn't buy is a thread: both
   share the main thread, as in the spike (35 tics/s held in WebKit; Chromium dipped only while
-  screenshots read pixels back). The page shows a tic readout so a slow device says so (DEMO-12).
+  screenshots read pixels back). A Worker with an OffscreenCanvas would give the engine its own
+  thread; noted as a later option, not built (the page would then receive copies of memory, not
+  read it). The page shows a tic readout so a slow device says so (DEMO-12).
 - **The web app is the page, not a second iframe.** It is the real build of `packages/web`, with an
   in-page transport instead of `/ws` (DEMO-01) and an in-page answer for each fetch the app makes
   (DEMO-03).
@@ -94,9 +96,18 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   given one, it opens that and never the page's own `/ws`.
 - **DEMO-02** An in-page source that goes quiet is closed and reopened (the 5.5 s silence watchdog
   reconnects it even if it never reports its own close), and a close reported twice reconnects once.
-- _DEMO-03 (not built: the static build) The demo build answers every fetch the app makes from the
-  page itself: the pack, the registry, the maps; anything the app asks that the demo has no answer for
-  is shown as "not in the demo", never an empty success._
+- **DEMO-03** The demo build answers every read the app makes of the PC from the page itself (the
+  pack, the registry, the plugin list and the maps, recorded from the real daemon at build time);
+  a path the demo has no answer for, and every write, is answered 501 "not in the demo", never an
+  empty success.
+- **DEMO-15** The demo page's own `fetch` (the app's) refuses a request to any other origin: nothing
+  is sent by the app. The engine frame has its own `fetch` and is held by its CSP instead (DEMO-08).
+- **DEMO-16** The demo opens with the recorded session (state, pack views, map), and its line
+  heartbeats, so the silence watchdog never drops it.
+- **DEMO-17** A picture of the PC's files loads from the snapshot's own bytes (`<img>` doesn't go
+  through `fetch`); one the snapshot lacks is said and left broken, not sent anywhere.
+- **DEMO-18** The recording is refused if it names the build computer, its user or a user folder
+  (it is published on a public page).
 - _DEMO-04 (not built: the page) The page refuses to read an engine whose wasm sha256 or JS glue
   sha256 isn't the pinned one, and says why on screen._
 - _DEMO-05 (not built: the page) The plugin's live code reads the engine only through
