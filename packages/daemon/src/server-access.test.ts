@@ -136,7 +136,9 @@ function startDaemon() {
                 dropped: [],
                 homePath: tmp,
                 host: posixHost,
+                buildFoldersProblem: null,
             }),
+            refreshFolders: () => Promise.resolve(),
             loaded: {
                 plugins: [],
                 packs: [],

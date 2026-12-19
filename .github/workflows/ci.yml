@@ -117,11 +117,13 @@ jobs:
         run: Get-CimInstance Win32_OperatingSystem | Format-List Caption, Version, BuildNumber
 
       # game-folders.ts on Windows is tested by windows-folders.test.ts (it judges through the
-      # Windows host); game-folders.test.ts is the Linux rule on a Linux disk, and runs above
+      # Windows host); game-folders.test.ts is the Linux rule on a Linux disk, and runs above.
+      # windows-known-folders.test.ts asks this Windows' own PowerShell where Documents and Steam
+      # are, and reads its answer (docs/specs/plugin-files.md, FILES-17..20)
       - name: Windows folder rules and the setup script, on Windows
         env:
           GAMESLATE_WINDOWS_LIVE: '1'
-        run: yarn vitest run packages/daemon/src/windows-folders.test.ts tests/windows-setup.test.ts
+        run: yarn vitest run packages/daemon/src/windows-folders.test.ts packages/daemon/src/windows-known-folders.test.ts packages/daemon/src/steam-installs.test.ts tests/windows-setup.test.ts
 
       # the network switch's listeners on Windows: loopback only, then every address, then back,
       # while this computer's connections stay (docs/specs/network-access.md, NETWORK-01..07)

@@ -2,7 +2,15 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { exitCodeOf, readsText, gamePatterns, parseExtractArgs } from './extract-cli.js';
+import { posixHost } from '../folder-host.js';
+import { gameFolderRoots } from '../game-folders.js';
+import {
+    exitCodeOf,
+    extractInputs,
+    readsText,
+    gamePatterns,
+    parseExtractArgs,
+} from './extract-cli.js';
 import { MAX_INPUT_FILE_BYTES } from '../input-folders.js';
 
 describe('parseExtractArgs', () => {
@@ -113,6 +121,41 @@ describe('parseExtractArgs', () => {
             outDir: '/tmp/out',
         });
         expect(parseExtractArgs([], ['*'])).toMatch(/usage/);
+    });
+});
+
+describe('extractInputs', () => {
+    it("FILES-19: offers no folder while the system can't say where the player's own files are; a folder given still builds", () => {
+        const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-cli-')));
+        try {
+            fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
+            fs.writeFileSync(path.join(home, 'Games', 'g', 'a.z64'), '');
+            const game = {
+                id: 'g',
+                title: 'G',
+                inputs: [{ label: 'ROM', folders: ['~/Games/g'], files: ['*.z64'] }],
+                downloads: [],
+                builds: [],
+            };
+            const roots = (problem: string | null) =>
+                gameFolderRoots(home, () => {}, {
+                    ...posixHost,
+                    buildFoldersProblem: () => problem,
+                });
+            expect(extractInputs(game, [], roots('no answer'))).toBe('no answer');
+            expect(extractInputs(game, [], roots(null))).toMatchObject({
+                inputs: [path.join(home, 'Games', 'g', 'a.z64')],
+            });
+            expect(
+                extractInputs(
+                    game,
+                    ['--input-dir', path.join(home, 'Games', 'g')],
+                    roots('no answer'),
+                ),
+            ).toMatchObject({ inputs: [path.join(home, 'Games', 'g', 'a.z64')] });
+        } finally {
+            fs.rmSync(home, { recursive: true, force: true });
+        }
     });
 });
 

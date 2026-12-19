@@ -569,6 +569,7 @@ describe('work a removed device started (PAIRING-41)', () => {
             log: () => {},
             downloads: { fileFor: () => Promise.reject(new Error('no downloads here')) },
             gameFolders: () => gameFolderRoots(home, () => {}),
+            refreshFolders: () => Promise.resolve(),
             /* a build that runs until it's cancelled */
             startAssetJob: () => {
                 workerStarted();

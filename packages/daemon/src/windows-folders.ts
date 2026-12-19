@@ -1,7 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { NeverReadable } from '@gameslate/sdk';
-import { codeOf, UnreadablePath, type FolderHost } from './folder-host.js';
+import { codeOf, listOrNone, UnreadablePath, type FolderHost } from './folder-host.js';
+import {
+    cantTellText,
+    lookupFailureText,
+    thisPcKnownFolders,
+    type KnownFoldersState,
+} from './windows-known-folders.js';
 
 /*
  * The folder rule on Windows (WINDOWS-01..09, docs/specs/windows.md): Windows resolves a path
@@ -20,6 +26,11 @@ export interface WindowsFs {
     linkTarget(p: string): string | null;
     /** whether anything is at `p` (lstat, links not followed) */
     exists(p: string): boolean;
+    /** the names in folder `p`, or null when there's no folder there (nothing, or a file);
+     * throws when it can't be listed */
+    list(p: string): string[] | null;
+    /** a text file's contents; throws with Node's error code */
+    readText(p: string): string;
 }
 
 export const nodeWindowsFs: WindowsFs = {
@@ -30,6 +41,8 @@ export const nodeWindowsFs: WindowsFs = {
         return stat?.isSymbolicLink() ? fs.readlinkSync(p) : null;
     },
     exists: p => fs.lstatSync(p, { throwIfNoEntry: false }) !== undefined,
+    list: listOrNone,
+    readText: p => fs.readFileSync(p, 'utf8'),
 };
 
 const win = path.win32;
@@ -158,8 +171,19 @@ const LOCAL_BROWSERS = [
     'librewolf',
 ];
 /* the player's own files: never game folders, and often moved out of the profile to another
- * drive (OneDrive, or a drive a game folder may lead to) */
-const KNOWN_FOLDERS = ['Documents', 'Desktop', 'Downloads', 'Pictures', 'OneDrive'];
+ * drive (OneDrive, or a drive a game folder may lead to). The defaults are listed whatever
+ * Windows says, so the list never shrinks (FILES-17). */
+const KNOWN_FOLDERS = [
+    'Documents',
+    'Desktop',
+    'Downloads',
+    'Pictures',
+    'Music',
+    'Videos',
+    'OneDrive',
+];
+const ONEDRIVE_VARIABLES = ['OneDrive', 'OneDriveConsumer', 'OneDriveCommercial'];
+const OWN_FILES = 'your own files';
 const ROAMING_BROWSERS = ['Opera Software', 'Mozilla', 'librewolf'];
 
 type Env = Readonly<Record<string, string | undefined>>;
@@ -170,17 +194,29 @@ const placesOf = (fallback: string, value: string | undefined): string[] => [
     ...new Set([fallback, ...(value !== undefined && isWindowsPath(value) ? [value] : [])]),
 ];
 
-/** Steam's own folders, where its installer puts it. */
-export function windowsSteamInstalls(env: Env): string[] {
+/* what Windows' lookup found (FILES-17, 20); nothing before it answers */
+const knownOf = (known: KnownFoldersState) =>
+    known.kind === 'known' ? known.folders : { ownFiles: [], steam: [] };
+
+/** Steam's own folders: where its installer puts it, and where the registry says it is
+ * (FILES-20). */
+export function windowsSteamInstalls(env: Env, known: KnownFoldersState): string[] {
     return [
-        ...placesOf('C:\\Program Files (x86)', env['ProgramFiles(x86)']),
-        ...placesOf('C:\\Program Files', env.ProgramFiles),
-    ].map(p => win.join(p, 'Steam'));
+        ...[
+            ...placesOf('C:\\Program Files (x86)', env['ProgramFiles(x86)']),
+            ...placesOf('C:\\Program Files', env.ProgramFiles),
+        ].map(p => win.join(p, 'Steam')),
+        ...knownOf(known).steam.map(p => win.normalize(p)),
+    ];
 }
 
-/** Windows' never-readable places for the home folder `home` (WINDOWS-05..07), as written;
- * the closest name first, since the rule says the first that matches. */
-export function windowsNeverReadable(home: string, env: Env): NeverReadable[] {
+/** Windows' never-readable places for the home folder `home` (WINDOWS-05..07, FILES-17, 20),
+ * as written; the closest name first, since the rule says the first that matches. */
+export function windowsNeverReadable(
+    home: string,
+    env: Env,
+    known: KnownFoldersState,
+): NeverReadable[] {
     const at = (base: string, rel: string, what: string) => ({ folder: win.join(base, rel), what });
     const roaming = placesOf(win.join(home, 'AppData', 'Roaming'), env.APPDATA);
     const local = placesOf(win.join(home, 'AppData', 'Local'), env.LOCALAPPDATA);
@@ -193,10 +229,14 @@ export function windowsNeverReadable(home: string, env: Env): NeverReadable[] {
         ...roaming.map(r => at(r, 'gnupg', 'your GnuPG keys')),
         at(home, 'AppData', APP_DATA),
         ...[...roaming, ...local].map(folder => ({ folder, what: APP_DATA })),
-        ...KNOWN_FOLDERS.map(f => at(home, f, 'your own files')),
-        ...(env.OneDrive !== undefined && isWindowsPath(env.OneDrive)
-            ? [{ folder: env.OneDrive, what: 'your own files' }]
-            : []),
+        ...KNOWN_FOLDERS.map(f => at(home, f, OWN_FILES)),
+        ...ONEDRIVE_VARIABLES.flatMap(v => {
+            const value = env[v];
+            return value !== undefined && isWindowsPath(value)
+                ? [{ folder: value, what: OWN_FILES }]
+                : [];
+        }),
+        ...knownOf(known).ownFiles.map(folder => ({ folder, what: OWN_FILES })),
         ...(env.GAMESLATE_APP_DIR !== undefined && isWindowsPath(env.GAMESLATE_APP_DIR)
             ? [{ folder: env.GAMESLATE_APP_DIR, what: "GameSlate's own files" }]
             : []),
@@ -205,7 +245,7 @@ export function windowsNeverReadable(home: string, env: Env): NeverReadable[] {
         at(home, '.config\\gameslate', "GameSlate's own settings"),
         at(home, '.local\\share\\gameslate', "GameSlate's own data"),
         at(home, '.cache\\gameslate', "GameSlate's own data"),
-        ...windowsSteamInstalls(env).flatMap(s => [
+        ...windowsSteamInstalls(env, known).flatMap(s => [
             at(s, 'config', STEAM_LOGINS),
             at(s, 'userdata', STEAM_LOGINS),
         ]),
@@ -236,16 +276,28 @@ export function windowsNamedProblem(rule: string): string | null {
     return null;
 }
 
-/** The folder rule's view of Windows. */
-export function windowsHost(env: Env, wfs: WindowsFs = nodeWindowsFs): FolderHost {
+/** The folder rule's view of Windows, with Windows' last answer on where the player's own
+ * files and Steam are (FILES-17..20). */
+export function windowsHost(
+    env: Env,
+    wfs: WindowsFs = nodeWindowsFs,
+    known: () => KnownFoldersState = () => thisPcKnownFolders.current(),
+): FolderHost {
     return {
         realFolder: folder => windowsRealFolder(folder, wfs),
         ruleForm: windowsRuleForm,
         join: (...parts) => win.join(...parts),
-        steamInstalls: () => windowsSteamInstalls(env),
-        neverReadable: home => windowsNeverReadable(home, env),
+        parentOf: p => win.dirname(p),
+        list: p => wfs.list(p),
+        readText: p => wfs.readText(p),
+        steamInstalls: () => windowsSteamInstalls(env, known()),
+        neverReadable: home => windowsNeverReadable(home, env, known()),
         namedProblem: windowsNamedProblem,
         manifestProblem: windowsManifestProblem,
+        buildFoldersProblem: () => {
+            const answer = known();
+            return answer.kind === 'known' ? null : cantTellText(lookupFailureText(answer.failure));
+        },
     };
 }
 

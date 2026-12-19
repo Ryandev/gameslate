@@ -65,6 +65,7 @@ function api(over: Partial<PluginsApi> = {}): PluginsApi {
             hidden: [],
             refused: [],
             installError: null,
+            foldersError: null,
         },
         error: null,
         setFeature: vi.fn(async () => {}),
@@ -99,7 +100,14 @@ describe('PluginsSection', () => {
             credits: [{ name: 'Freedoom project', for: 'the demo levels' }],
         };
         const a = api({
-            data: { plugins: [credited], job: null, hidden: [], refused: [], installError: null },
+            data: {
+                plugins: [credited],
+                job: null,
+                hidden: [],
+                refused: [],
+                installError: null,
+                foldersError: null,
+            },
         });
         const r = render(<PluginsSection mayChange api={a} />);
         const dropdown = r.container.querySelector(
@@ -118,6 +126,7 @@ describe('PluginsSection', () => {
                 hidden: [],
                 refused: [],
                 installError: null,
+                foldersError: null,
             },
         });
         const r = render(<PluginsSection mayChange api={a} />);
@@ -149,6 +158,7 @@ describe('PluginsSection', () => {
                         hidden: [],
                         refused: [],
                         installError: null,
+                        foldersError: null,
                     },
                 })}
             />,
@@ -175,6 +185,7 @@ describe('PluginsSection', () => {
                         hidden: [],
                         refused: [],
                         installError: null,
+                        foldersError: null,
                     },
                 })}
             />,
@@ -199,6 +210,7 @@ describe('PluginsSection', () => {
                                 hidden: [],
                                 refused: [],
                                 installError: null,
+                                foldersError: null,
                             },
                         })}
                     />,
@@ -227,6 +239,7 @@ describe('PluginsSection: which plugin is open', () => {
                 hidden: [],
                 refused: [],
                 installError: null,
+                foldersError: null,
             },
         });
     const blocks = (r: ReturnType<typeof render>) => [
@@ -284,6 +297,7 @@ const data = (plugins: PluginView[], over: Partial<PluginsResponse> = {}): Plugi
     hidden: [],
     refused: [],
     installError: null,
+    foldersError: null,
     ...over,
 });
 
@@ -425,6 +439,16 @@ describe('PluginsSection: building maps', () => {
                 'Maps built with idTech 1 0.0.9, not the installed 0.1.0: rebuild to update them.',
             );
             expect(r.text()).toContain('No game files found in the usual places.');
+            /* FILES-19: no folder offered to any game says why once, not "no files" per game */
+            const cantTell = render(
+                <PluginsSection
+                    mayChange
+                    api={withGames([game({ ...none, maps: older(earlier) })], {
+                        foldersError: 'Can’t tell',
+                    })}
+                />,
+            );
+            expect(cantTell.text()).not.toContain('No game files found');
             /* a record that can't be read is a problem shown there too, not hidden */
             const unreadable = { state: 'unknown', reason: 'EACCES', code: null } as const;
             const u = render(
@@ -842,6 +866,18 @@ describe('PluginsSection: plugins added by URL', () => {
         );
         expect(r.text()).toContain('Not loaded: pd 0.2.0: n64 already provides perfect-dark');
         expect(r.text()).toContain('Not loaded: broken: invalid manifest: id Required');
+    });
+
+    it('FILES-19: says once, above the plugins, why no folder is offered for map builds', () => {
+        const why =
+            "Can't tell where Windows keeps your own files, so no folder is offered for map builds: it took too long";
+        const r = render(
+            <PluginsSection mayChange api={api({ data: data([plugin], { foldersError: why }) })} />,
+        );
+        expect(r.text().split(why)).toHaveLength(2);
+        expect(
+            render(<PluginsSection mayChange api={api({ data: data([plugin]) })} />).text(),
+        ).not.toContain("Can't tell");
     });
 
     it("says why plugins can't be added while the install record is damaged", () => {

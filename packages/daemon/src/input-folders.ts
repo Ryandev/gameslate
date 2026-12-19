@@ -7,6 +7,7 @@ import {
     patternsNameTheirFiles,
     patternSubfolders,
     type PluginManifest,
+    type PluginView,
 } from '@gameslate/sdk';
 import {
     expandHome,
@@ -122,8 +123,10 @@ export function folderInputs(dir: string, patterns: readonly string[]): string[]
 export const locationSubfolders = (location: InputLocation): string[] =>
     patternSubfolders(declaredFiles(location));
 
-/* the location's folders that exist here, each with its verdict */
+/* the location's folders that exist here, each with its verdict; none while no folder may be
+ * offered (FILES-19, said once for every plugin, not per folder) */
 function judgedFolders(location: InputLocation, pc: PcGameFolders) {
+    if (pc.buildFoldersProblem !== null) return [];
     return location.folders
         .filter(f => fs.existsSync(expandHome(f, pc.homePath)))
         .map(folder => ({
@@ -169,6 +172,21 @@ export function unofferedFolders(
     );
 }
 
+/** A game's folders for the cog: those offered, with their location's label, and those that
+ * exist but aren't offered, with why. A folder can exist and hold none of the game's files
+ * (EmuDeck's placeholder folders): it's offered only while no other folder holds any. */
+export function gameFolderChoices(
+    game: PluginManifest['games'][number],
+    pc: PcGameFolders,
+): Pick<PluginView['games'][number], 'sources' | 'unoffered'> {
+    return {
+        sources: game.inputs.flatMap(input =>
+            offeredFolders(input, pc).map(folder => ({ label: input.label, folder })),
+        ),
+        unoffered: game.inputs.flatMap(input => unofferedFolders(input, pc)),
+    };
+}
+
 /** What a job reads from an offered folder: its real path, its files, and where each folder
  * they're listed from led when checked; or why a job may not read it. */
 export interface ReadableInputs {
@@ -183,6 +201,7 @@ export function readableInputs(
     location: InputLocation,
     pc: PcGameFolders,
 ): ReadableInputs | string {
+    if (pc.buildFoldersProblem !== null) return pc.buildFoldersProblem;
     const subfolders = locationSubfolders(location);
     const judged = judgeInputFolder(folder, subfolders, pc);
     if (judged.verdict !== 'game') return judged.reason;

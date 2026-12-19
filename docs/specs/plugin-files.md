@@ -152,7 +152,7 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
 
 - **FILES-15** A declaration only narrows. The picked folder and every subfolder
   a pattern names (`mods` in `mods/*.o2r`) are judged by the folder rule (SETTINGS-40..43,
-  WINDOWS-01..09, and FILES-17..21 once built) as `subfolders` are today, before any file in them is matched,
+  WINDOWS-01..09, FILES-17..21) as `subfolders` are today, before any file in them is matched,
   and a refused folder stays refused whatever the patterns say or the player accepted. A Wine
   prefix's registry files are left out as SETTINGS-41 says even when a pattern matches them,
   and hidden files as FILES-03 says.
@@ -163,7 +163,7 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
 
 ### Windows' own folders where Windows says they are (`packages/daemon/src/windows-folders.ts`)
 
-- _FILES-17 (not built: #38, issue point 2) On Windows the player's Documents, Desktop,
+- **FILES-17** On Windows the player's Documents, Desktop,
   Downloads, Pictures, Music and Videos are never readable where Windows says they are, nor
   any folder holding one: a Documents moved to `D:\Docs` by Explorer's Location tab, by
   OneDrive's folder backup (a work one too, `OneDrive - <Org>`) or by policy is refused as "your
@@ -172,13 +172,13 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   `~\OneDrive`, `%OneDrive%` and, new, `%OneDriveConsumer%` and `%OneDriveCommercial%`, so the
   list never shrinks. A plugin asking for a folder in or above one is refused as for any
   never-readable place (SETTINGS-43); so is a game folder leading to a drive whose root holds
-  one (`D:\` when Downloads is `D:\Downloads`, as WINDOWS-07 already refuses a drive's root)._
-- _FILES-18 (not built: #38) GameSlate asks Windows through Windows' own PowerShell:_
-  - _the program is `<SystemRoot>\System32\WindowsPowerShell\v1.0\powershell.exe` by its full
+  one (`D:\` when Downloads is `D:\Downloads`, as WINDOWS-07 already refuses a drive's root).
+- **FILES-18** GameSlate asks Windows through Windows' own PowerShell:
+  - the program is `<SystemRoot>\System32\WindowsPowerShell\v1.0\powershell.exe` by its full
     path (never a `PATH` search, which on Windows looks in the working folder first), with
     `-NoProfile -NonInteractive -NoLogo`, no input, and a fixed command passed as
-    `-EncodedCommand` (Base64 of its UTF-16LE text), holding no path or text of anyone's;_
-  - _the command calls only .NET, never a cmdlet, so no module is loaded from `PSModulePath`
+    `-EncodedCommand` (Base64 of its UTF-16LE text), holding no path or text of anyone's;
+  - the command calls only .NET, never a cmdlet, so no module is loaded from `PSModulePath`
     (which includes the player's Documents): `[Environment]::GetFolderPath` for Desktop,
     MyDocuments, MyPictures, MyMusic and MyVideos, which asks the Shell itself
     (`SHGetFolderPath`, so a move, a OneDrive backup or a policy redirect is followed and
@@ -186,45 +186,55 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
     `[Microsoft.Win32.Registry]` reads its value under the player's `User Shell Folders` key
     (`{374DE290-123F-4565-9164-39C4925E467B}`), expanded by
     `[Environment]::ExpandEnvironmentVariables`; and the same class reads Steam's two values
-    (FILES-20);_
-  - _it prints its answer as Base64 of UTF-8 JSON, so no console code page can garble a
-    non-ASCII user name (`C:\Users\Usuário`); the daemon checks it with zod;_
-  - _an empty value (a folder Windows doesn't have) adds nothing; a share (`\\server\docs`)
-    adds nothing and the log says so, since shares are never read (WINDOWS-04); any other
-    value that isn't a drive path fails the lookup._
-- _FILES-19 (not built: #38) The lookup runs when GameSlate starts and before each map build,
+    (FILES-20);
+  - it prints its answer as Base64 of UTF-8 JSON, so no console code page can garble a
+    non-ASCII user name (`C:\Users\Usuário`); the daemon checks it with zod;
+  - an empty value (a folder Windows doesn't have) adds nothing; a local device path to a
+    drive (`\\?\D:\Docs`, `\\.\D:\Docs`) is that drive path; a share (`\\server\docs`)
+    adds nothing and the log says so, since shares are never read (WINDOWS-04), except one that
+    may lead back to this PC's own disks (`\\?\UNC\…`, `\\localhost\D$\…`,
+    `\\127.0.0.1\…`), which fails the lookup, as any other value that isn't a drive path
+    does.
+- **FILES-19** The lookup runs when GameSlate starts and before each map build,
   with a 10-second limit; the build waits for it and the cog's lists use the last answer.
   Until a first answer, and whenever the last one failed, no folder is offered to any plugin
-  for map builds, the disc search (FILES-16) looks nowhere, and the cog says once under Plugins "Can't tell where Windows keeps your own
+  for map builds, the disc search (FILES-16) looks nowhere and its line says the same reason, and the cog says once under Plugins "Can't tell where Windows keeps your own
   files, so no folder is offered for map builds: <reason>". The reason comes from a fixed list
-  (PowerShell didn't start, it took too long, it was blocked by a policy, it ended with code
-  N, its answer couldn't be read, it named a place that isn't a folder path); PowerShell's own
+  (it hasn't answered yet, PowerShell didn't start, it took too long, it was blocked by a
+  policy, it ended with code N, its answer couldn't be read, it named a place that isn't a
+  folder path, GameSlate's own check failed); PowerShell's own
   text and every path go to the log only. Plugins still load and read live games; no plugin
-  is refused for it. The next start or build tries again. On Linux and macOS no lookup runs._
+  is refused for it. The next start or build tries again, and so does the cog's Plugins list
+  while there's no answer, so a slow first start doesn't keep the cog from offering folders
+  until GameSlate restarts; the cog says nothing else about the game's folders meanwhile (no
+  "No game files found"). `gameslate run`, the launch wrapper, doesn't wait for it. On Linux
+  and macOS no lookup runs.
 
 ### Steam wherever it is (`packages/daemon/src/windows-folders.ts`, `game-folders.ts`)
 
-- _FILES-20 (not built: #38, issue point 3) On Windows, Steam's installs also include the ones
+- **FILES-20** On Windows, Steam's installs also include the ones
   the registry names, read by FILES-18's lookup: `SteamPath` under the player's
   `Software\Valve\Steam` and `InstallPath` under `SOFTWARE\WOW6432Node\Valve\Steam`, beside
   the Program Files defaults. Each one's `config` and `userdata`, and the install folder itself
   (an exact match, not what's below it, since its `ssfn` login files sit at its top), are
   never readable, whatever it's named and on any drive. Its `steamapps\libraryfolders.vdf`
-  adds libraries; one that's missing, damaged or can't be read adds none and is logged, as for
-  Steam's default install. A game's folder in `steamapps\common`, and any folder inside it,
+  adds libraries; one that's missing adds none, and one that's damaged or can't be read adds
+  none and is logged, as for Steam's default install. A game's folder in `steamapps\common`, and any folder inside it,
   stays a game folder, also when Steam is installed straight into `D:\Games`. No value (no
-  Steam) adds nothing; a share adds nothing._
-- _FILES-21 (not built: #38) On Linux and Windows a folder is a Steam install wherever it is and
+  Steam) adds nothing; a share adds nothing.
+- **FILES-21** On Linux and Windows a folder is a Steam install wherever it is and
   whatever it's named when it holds `config/loginusers.vdf` or `config/config.vdf`, or holds
   `steam.exe`, `steamcmd.exe` or `steam.sh` beside a `config` folder, names matched in any
-  letter case. The folder judged and every folder above it, up to the home folder or the
-  drive's root, are checked. Such an install, and its `config` and `userdata`, are refused as
-  "Steam's settings and logins"; its `steamapps/common/<game>`, and any folder inside one,
-  stays a game folder (Doom's `~/.local/share/Steam/steamapps/common/Ultimate Doom/rerelease`
+  letter case. A folder the rule would read (a game folder, or a subfolder a pattern names in
+  one) and every folder above it, up to the home folder or the drive's root, are checked; a
+  folder elsewhere isn't offered anyway, and isn't checked. Such an install, and everything in
+  it but its games (its `config` and `userdata`, and its logs, caches and app manifests, which
+  name the account), are refused as "Steam's settings and logins"; its
+  `steamapps/common/<game>`, and any folder inside one, stays a game folder (Doom's `~/.local/share/Steam/steamapps/common/Ultimate Doom/rerelease`
   among them). A check that can't be made (no permission, a part that can't be read) refuses
   the folder as "can't be read", never passes it. On Linux this only adds refusals: Steam's
   own install is already found through `~/.steam`, and this catches a copy or an old install
-  under `~/Games`._
+  under `~/Games`.
 
 ## Tests
 
@@ -345,6 +355,10 @@ Where the decision left a choice open, the simplest was taken:
   route if that changes.
 - **Steam recognised by its files on Linux too** (FILES-21): a general rule, and it only adds
   refusals.
+- **Only a folder the rule would read is checked for Steam's files** (FILES-21, building slice
+  4): the check lists every folder above it, and a folder elsewhere (an SD card a link leads to)
+  is never read, so checking it only cost a listing of each folder above, on every judgement and
+  every disc search. A refusal there would change "not offered" to "refused" and nothing read.
 
 ## Not in this spec
 

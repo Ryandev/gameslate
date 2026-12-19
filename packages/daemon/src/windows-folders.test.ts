@@ -1,4 +1,3 @@
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { posixHost } from './folder-host.js';
 import {
@@ -8,6 +7,7 @@ import {
     shown,
     type PcGameFolders,
 } from './game-folders.js';
+import { fakeDisk } from './testing/fake-windows-disk.js';
 import {
     windowsHost,
     windowsNamedProblem,
@@ -17,58 +17,7 @@ import {
     type WindowsFs,
 } from './windows-folders.js';
 
-const win = path.win32;
 const HOME = 'C:\\Users\\Bob';
-
-/* A made-up Windows disk: folders and files as Windows spells them, links and junctions (by
- * where they lead), short names, and folders that can't be opened. Names match in any case, as
- * NTFS does; resolving gives each part's own spelling and long name, as Windows' final path. */
-function fakeDisk(opts: {
-    folders: string[];
-    files?: string[];
-    links?: Record<string, string>;
-    shortNames?: Record<string, string>;
-    denied?: string[];
-}): WindowsFs {
-    const ancestors = (p: string): string[] =>
-        win.dirname(p) === p ? [] : [win.dirname(p), ...ancestors(win.dirname(p))];
-    const folders = [...opts.folders, ...opts.folders.flatMap(ancestors)];
-    const all = [...folders, ...(opts.files ?? []), ...Object.keys(opts.links ?? {})];
-    const key = (p: string) => win.normalize(p).toLowerCase();
-    const exact = new Map(all.map(p => [key(p), win.normalize(p)]));
-    const links = new Map(Object.entries(opts.links ?? {}).map(([k, v]) => [key(k), v]));
-    const shorts = new Map(Object.entries(opts.shortNames ?? {}).map(([k, v]) => [key(k), v]));
-    const denied = new Set((opts.denied ?? []).map(key));
-    const fail = (code: string) => Object.assign(new Error(code), { code });
-    const realpath = (p: string, depth = 0): string => {
-        if (depth > 70) throw fail('ELOOP');
-        const [drive, ...parts] = win
-            .normalize(p)
-            .split('\\')
-            .filter(s => s !== '');
-        let cur = `${(drive ?? '').toUpperCase()}\\`;
-        for (const part of parts) {
-            let next = win.join(cur, part);
-            next = shorts.get(key(next)) ?? next;
-            if (denied.has(key(next))) throw fail('EPERM');
-            const target = links.get(key(next));
-            if (target !== undefined) {
-                cur = realpath(win.resolve(cur, target), depth + 1);
-                continue;
-            }
-            const found = exact.get(key(next));
-            if (found === undefined) throw fail('ENOENT');
-            cur = found;
-        }
-        return cur;
-    };
-    return {
-        realpath: p => realpath(p),
-        isFolder: p => folders.some(f => key(f) === key(p)),
-        linkTarget: p => links.get(key(p)) ?? null,
-        exists: p => exact.has(key(p)) || links.has(key(p)),
-    };
-}
 
 const DISK = {
     folders: [

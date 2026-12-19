@@ -278,6 +278,31 @@ describe("a found cue's tracks (DISC-06)", () => {
     });
 });
 
+describe("the disc search when Windows can't say where the player's own files are", () => {
+    it('FILES-16, FILES-19: searches nowhere, and says why in the log once', () => {
+        write('Games/PSX/Game.bin', `DISC:${BUILD}`);
+        write('Games/PSX/Game.cue', 'FILE "Game.bin" BINARY\n');
+        const lines: string[] = [];
+        const discs = new DiscSearch({ platforms: [fakeConsole], log: l => lines.push(l) });
+        const cantTell = { ...gameFolderRoots(home, () => {}), buildFoldersProblem: 'no answer' };
+        const games = [game('g', ['~/Games/PSX'])];
+        const look = discs.look(games, [reader('g')], cantTell);
+        expect(look).toEqual({ kind: 'cant-tell', reason: 'no answer' });
+        /* the screens say why, never "no game folder" */
+        expect(discMessage(discStatusOf(look, cantTell))).toBe('no answer');
+        discs.look(games, [reader('g')], cantTell);
+        expect(identified).toEqual([]);
+        expect(lines).toEqual(['Looking for a disc: no answer']);
+        expect(
+            discs.look(
+                games,
+                [reader('g')],
+                gameFolderRoots(home, () => {}),
+            ).kind,
+        ).toBe('found');
+    });
+});
+
 describe('the disc search with files', () => {
     it('FILES-16: looks only among the files a location declares', () => {
         write('Games/PSX/Top.bin', `DISC:${BUILD}`);

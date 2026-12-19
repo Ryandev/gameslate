@@ -65,7 +65,9 @@ export interface NotRead {
 export type DiscLook =
     | { kind: 'found'; disc: FoundDisc }
     | { kind: 'none'; folders: string[]; notRead: NotRead[] }
-    | { kind: 'several'; files: string[] };
+    | { kind: 'several'; files: string[] }
+    /* no search: where the player's own files are isn't known yet (FILES-19) */
+    | { kind: 'cant-tell'; reason: string };
 
 /* every FILE line of a cue sheet, quoted or not: each must pass, whichever the parser reads */
 const FILE_LINE = /^\s*FILE\s+(?:"([^"]*)"|(\S+))/gim;
@@ -138,19 +140,15 @@ export class DiscSearch {
     /** One search over `games`, for the discs `plugins` read, in `pc`'s game folders. */
     look(games: readonly Game[], plugins: readonly PinnedSource[], pc: PcGameFolders): DiscLook {
         const into: SearchInto = { found: new Map(), notRead: [], suggested: [], lines: new Set() };
-        for (const game of games) {
-            const readers = plugins.filter(p => p.gameId === game.id);
-            if (readers.length === 0) continue;
-            for (const input of game.inputs) {
-                const patterns = discPatterns(declaredFiles(input));
-                if (patterns.length === 0) continue;
-                for (const folder of input.folders)
-                    this.searchFolder({ folder, patterns, game, readers }, pc, into);
-            }
-        }
+        /* nowhere while Windows hasn't said where the player's own files are (FILES-16, 19) */
+        if (pc.buildFoldersProblem !== null)
+            into.lines.add(`Looking for a disc: ${pc.buildFoldersProblem}`);
+        else this.searchGames(games, plugins, pc, into);
         /* each problem said in the log once, and again only after it went away */
         for (const line of into.lines) if (!this.said.has(line)) this.o.log(line);
         this.said = into.lines;
+        if (pc.buildFoldersProblem !== null)
+            return { kind: 'cant-tell', reason: pc.buildFoldersProblem };
         const discs = [...into.found.values()];
         const [only] = discs;
         if (only && discs.length === 1) return { kind: 'found', disc: only };
@@ -161,6 +159,25 @@ export class DiscSearch {
             folders: suggestedFolders(into.suggested, pc),
             notRead: into.notRead,
         };
+    }
+
+    /* every declared folder of the games `plugins` read */
+    private searchGames(
+        games: readonly Game[],
+        plugins: readonly PinnedSource[],
+        pc: PcGameFolders,
+        into: SearchInto,
+    ): void {
+        for (const game of games) {
+            const readers = plugins.filter(p => p.gameId === game.id);
+            if (readers.length === 0) continue;
+            for (const input of game.inputs) {
+                const patterns = discPatterns(declaredFiles(input));
+                if (patterns.length === 0) continue;
+                for (const folder of input.folders)
+                    this.searchFolder({ folder, patterns, game, readers }, pc, into);
+            }
+        }
     }
 
     /* one declared folder, if the folder rule offers it as a game folder */
@@ -327,5 +344,7 @@ export function discStatusOf(look: DiscLook, pc: Pick<PcGameFolders, 'homePath'>
             };
         case 'several':
             return { kind: 'several', files: look.files };
+        case 'cant-tell':
+            return look;
     }
 }

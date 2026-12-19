@@ -27,6 +27,13 @@ export interface FolderHost {
      * in any case, case-folded (WINDOWS-02). */
     ruleForm(real: string): string;
     join(...parts: string[]): string;
+    /** the folder holding `p`, or `p` itself at a root */
+    parentOf(p: string): string;
+    /** The names in folder `p`, or null when nothing, or no folder, is there. Throws an
+     * UnreadablePath when it can't be listed. */
+    list(p: string): string[] | null;
+    /** A text file's contents (Steam's library list); throws with Node's error code. */
+    readText(p: string): string;
     /** Steam's installs, as written: their libraries' games are game folders */
     steamInstalls(home: string): string[];
     /** The never-readable places, as written (SETTINGS-41, WINDOWS-05..07). */
@@ -36,6 +43,9 @@ export interface FolderHost {
     namedProblem(rule: string): string | null;
     /** Why a manifest's folder or subfolder, as written, can't be read here, or null. */
     manifestProblem(written: string): string | null;
+    /** Why no folder may be offered for map builds now, or null: on Windows, until Windows has
+     * said where the player's own files are (FILES-19). */
+    buildFoldersProblem(): string | null;
 }
 
 /* Linux follows at most 40 links in one path (ELOOP) */
@@ -53,6 +63,18 @@ function lstatOrNone(p: string): fs.Stats | undefined {
     } catch (e) {
         if (codeOf(e) === 'ENOENT') return undefined;
         throw new UnreadablePath(p, codeOf(e));
+    }
+}
+
+/** The names in folder `p` (links followed), or null when nothing, or no folder, is there;
+ * throws an UnreadablePath when it can't be listed. */
+export function listOrNone(p: string): string[] | null {
+    try {
+        return fs.readdirSync(p);
+    } catch (e) {
+        const code = codeOf(e);
+        if (code === 'ENOENT' || code === 'ENOTDIR') return null;
+        throw new UnreadablePath(p, code);
     }
 }
 
@@ -86,8 +108,12 @@ export const posixHost: FolderHost = {
     realFolder,
     ruleForm: real => real,
     join: (...parts) => path.posix.join(...parts),
+    parentOf: p => path.posix.dirname(p),
+    list: listOrNone,
+    readText: p => fs.readFileSync(p, 'utf8'),
     steamInstalls: home => STEAM_INSTALLS_IN_HOME.map(s => path.posix.join(home, s)),
     neverReadable: neverReadableIn,
     namedProblem: () => null,
     manifestProblem: () => null,
+    buildFoldersProblem: () => null,
 };

@@ -215,6 +215,7 @@ describe('records from a plugin the daemon loads', () => {
                 dropped: [],
                 homePath: '/home/user',
                 host: posixHost,
+                buildFoldersProblem: null,
             },
         });
         expect(problems).toEqual([

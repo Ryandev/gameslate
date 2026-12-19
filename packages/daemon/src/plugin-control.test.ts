@@ -21,7 +21,8 @@ import { recordRun } from './assets/build-record.js';
 import type { JobResult } from './assets/job.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { assetJobFor, PluginControl, registryInputsFor } from './plugin-control.js';
-import { gameFolderRoots, pluginFolderProblem } from './game-folders.js';
+import { gameFolderRoots, pluginFolderProblem, type PcGameFolders } from './game-folders.js';
+import { cantTellText } from './windows-known-folders.js';
 import {
     folderInputs,
     MAX_INPUT_FILE_BYTES,
@@ -60,6 +61,9 @@ function control(
         manifest?: Record<string, unknown>;
         /* false: the player hasn't said yes to the plugin's files (FILES-09) */
         filesAccepted?: false;
+        /* this PC's folders, and asking again before a build (FILES-19) */
+        gameFolders?: () => PcGameFolders;
+        refreshFolders?: () => Promise<void>;
     } = {},
 ) {
     const configDir = path.join(home, '.config');
@@ -91,7 +95,8 @@ function control(
         onLiveSources: opts.onLiveSources ?? (() => {}),
         onAssetsUpdated: opts.onAssetsUpdated ?? (() => {}),
         log: opts.log ?? (() => {}),
-        gameFolders: () => pcFolders(),
+        gameFolders: opts.gameFolders ?? (() => pcFolders()),
+        refreshFolders: opts.refreshFolders ?? (() => Promise.resolve()),
     });
 }
 
@@ -468,6 +473,101 @@ describe('PluginControl: the files a plugin reads', () => {
     });
 });
 
+describe("PluginControl while the system can't say where the player's own files are", () => {
+    const CANT_TELL = cantTellText('it took too long');
+
+    it('FILES-19: says so once in the listing, offers no folder and builds nothing', async () => {
+        fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
+        const c = control({
+            gameFolders: () => ({ ...pcFolders(), buildFoldersProblem: CANT_TELL }),
+        });
+        c.setFeature('demo', 'assets', true);
+        expect(c.startJob('g', '~/Games/g')).toBe(CANT_TELL);
+        expect(c.currentJob()).toBeNull();
+        const server = routeServer(c.routes());
+        await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+        const port = (server.address() as { port: number }).port;
+        try {
+            const body = PluginsResponseSchema.parse(
+                await (await fetch(`http://127.0.0.1:${port}/api/plugins`)).json(),
+            );
+            expect(body.foldersError).toBe(CANT_TELL);
+            expect(body.plugins[0]?.games[0]).toMatchObject({ sources: [], unoffered: [] });
+            /* the plugin is still there, its switches as they were */
+            expect(body.plugins[0]?.features.assets.on).toBe(true);
+        } finally {
+            server.close();
+        }
+        expect(control().list()[0]?.games[0]?.sources).not.toEqual([]);
+    });
+
+    it('FILES-19: the listing asks again while there is no answer, and offers folders once there is', async () => {
+        fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
+        let problem: string | null = CANT_TELL;
+        let asked = 0;
+        const c = control({
+            gameFolders: () => ({ ...pcFolders(), buildFoldersProblem: problem }),
+            refreshFolders: () => {
+                asked++;
+                problem = null;
+                return Promise.resolve();
+            },
+        });
+        const server = routeServer(c.routes());
+        await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+        const port = (server.address() as { port: number }).port;
+        const look = async () =>
+            PluginsResponseSchema.parse(
+                await (await fetch(`http://127.0.0.1:${port}/api/plugins`)).json(),
+            );
+        try {
+            expect((await look()).foldersError).toBe(CANT_TELL);
+            expect(asked).toBe(1);
+            const again = await look();
+            expect(again.foldersError).toBeNull();
+            expect(again.plugins[0]?.games[0]?.sources).not.toEqual([]);
+            /* with an answer, the listing asks nothing */
+            expect(asked).toBe(1);
+        } finally {
+            server.close();
+        }
+    });
+
+    it('FILES-19: a build asks again first, and starts once there is an answer', async () => {
+        fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
+        let problem: string | null = CANT_TELL;
+        const asked: string[] = [];
+        const c = control({
+            gameFolders: () => ({ ...pcFolders(), buildFoldersProblem: problem }),
+            refreshFolders: async () => {
+                asked.push('refresh');
+                await settle();
+                problem = answers.shift() ?? null;
+            },
+        });
+        const answers: Array<string | null> = [CANT_TELL, null];
+        c.setFeature('demo', 'assets', true);
+        const server = routeServer(c.routes());
+        await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+        const port = (server.address() as { port: number }).port;
+        const start = () =>
+            fetch(`http://127.0.0.1:${port}/api/jobs/start`, {
+                method: 'POST',
+                body: JSON.stringify({ gameId: 'g', folder: '~/Games/g' }),
+            });
+        try {
+            const refused = await start();
+            expect(refused.status).toBe(409);
+            expect(await refused.json()).toEqual({ error: CANT_TELL });
+            expect((await start()).status).toBe(200);
+            expect(asked).toEqual(['refresh', 'refresh']);
+            expect(c.currentJob()).toMatchObject({ gameId: 'g' });
+        } finally {
+            server.close();
+        }
+    });
+});
+
 describe('PluginControl maps status', () => {
     const outDir = () => path.join(home, 'local-assets', 'g');
     const WHOLE = { outcome: 'done', built: 1, replacedAll: true } as const;
@@ -669,6 +769,7 @@ describe('PluginControl jobs', () => {
             onAssetsUpdated: () => {},
             log: () => {},
             gameFolders: () => pcFolders(),
+            refreshFolders: () => Promise.resolve(),
             startAssetJob: (_entry, job) => {
                 named.push(job.namedInputs);
                 return { done: new Promise(() => {}), cancel: () => {} };
@@ -702,6 +803,7 @@ describe('PluginControl jobs', () => {
             onAssetsUpdated: () => {},
             log: () => {},
             gameFolders: () => pcFolders(),
+            refreshFolders: () => Promise.resolve(),
             /* a job still running: two assets taken, one of them finished */
             startAssetJob: (_entry, _job, hooks) => {
                 hooks.onEvent({ kind: 'listed', total: 3, notes: [] });
@@ -855,6 +957,7 @@ describe('PluginControl jobs with downloads', () => {
             onAssetsUpdated: () => {},
             log: () => {},
             gameFolders: () => pcFolders(),
+            refreshFolders: () => Promise.resolve(),
             startAssetJob: (_entry, job) => {
                 jobs.push({ namedInputs: job.namedInputs, pinCategories: job.pinCategories });
                 return {
@@ -978,7 +1081,11 @@ describe('folderInputs', () => {
             fs.chmodSync(path.join(home, 'Games', 'g'), 0o000);
             try {
                 const read = readableInputs('~/Games/g', location, pc);
-                expect(read).toBe("~/Games/g: can't be read: ~/Games/g (EACCES)");
+                /* judged again as it's read: the Steam check lists it first (FILES-21), so it's
+                 * refused there, before any file is listed */
+                expect(read).toBe(
+                    "asks to read ~/Games/g, which can't be read: ~/Games/g (EACCES)",
+                );
                 expect(JSON.stringify(read)).not.toContain(os.tmpdir());
             } finally {
                 fs.chmodSync(path.join(home, 'Games', 'g'), 0o755);

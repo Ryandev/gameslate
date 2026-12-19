@@ -24,7 +24,7 @@ import type { ProblemLog } from './problem-log.js';
 import { ImageHashes } from './image-hashes.js';
 import { localMissionLabels } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
-import { gameFolderRoots } from './game-folders.js';
+import { gameFolderRoots, refreshKnownFolders } from './game-folders.js';
 import { assetJobFor, PluginControl } from './plugin-control.js';
 import { FileGrants } from './file-grants.js';
 import { PluginSettings } from './plugin-settings.js';
@@ -193,6 +193,7 @@ function pluginControl(
         downloads: downloadCache(paths),
         log: line => console.error(line),
         gameFolders: () => gameFolderRoots(os.homedir(), line => console.error(line)),
+        refreshFolders: () => refreshKnownFolders(),
         ...hooks,
     });
 }
@@ -321,6 +322,14 @@ function startDirectAttach(
     return setInterval(() => direct.pollTick(), DIRECT_POLL_MS);
 }
 
+/* this PC's game folders as GameSlate starts: on Windows, once Windows has said where the
+ * player's own files are, before any folder is judged (FILES-19). The launch wrapper builds
+ * nothing and starts with every game, so it doesn't wait for Windows. */
+async function startingFolders(sub: string) {
+    if (sub !== 'run') await refreshKnownFolders();
+    return gameFolderRoots(os.homedir(), line => console.error(line));
+}
+
 async function main() {
     const paths = daemonPaths({
         env: process.env,
@@ -348,7 +357,7 @@ async function main() {
         log: line => console.error(line),
         onProblem: problems.add,
         isHidden: hiddenPresets(paths.installedRoot, savedHidden(paths)),
-        gameFolders: gameFolderRoots(os.homedir(), line => console.error(line)),
+        gameFolders: await startingFolders(sub),
     });
 
     if (sub === 'run') process.exit(await runWrapped(args, paths, plugins, problems.wrapper));

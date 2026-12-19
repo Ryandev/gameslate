@@ -112,6 +112,7 @@ export function extractInputs(
     const given = args.length ? parseExtractArgs(args, gamePatterns(game.inputs)) : null;
     if (typeof given === 'string') return given;
     if (given?.inputs.length) return given;
+    if (pc.buildFoldersProblem !== null) return pc.buildFoldersProblem;
     const offered = offeredInputs(game, pc);
     if (!offered)
         return `None of the folders the plugin offers for ${game.id} exist; give --input-dir.`;

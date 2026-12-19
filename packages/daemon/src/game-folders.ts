@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import createDebug from 'debug';
 import {
@@ -15,7 +14,9 @@ import {
     type PluginManifest,
 } from '@gameslate/sdk';
 import { codeOf, posixHost, UnreadablePath, type FolderHost } from './folder-host.js';
+import { steamInstallProblem } from './steam-installs.js';
 import { isWindowsPath, windowsHost, windowsShown } from './windows-folders.js';
+import { thisPcKnownFolders } from './windows-known-folders.js';
 
 export { realFolder, UnreadablePath, type FolderHost } from './folder-host.js';
 
@@ -39,6 +40,9 @@ export interface PcGameFolders extends GameFolderRoots {
     homePath: string;
     /** how this system resolves and names paths (folder-host.ts) */
     host: FolderHost;
+    /** why no folder is offered for map builds now (Windows hasn't said where the player's own
+     * files are, FILES-19), or null */
+    buildFoldersProblem: string | null;
 }
 
 const debug = createDebug('gameslate:folders');
@@ -50,6 +54,11 @@ export const hostFolders = (
     platform: NodeJS.Platform = process.platform,
     env: NodeJS.ProcessEnv = process.env,
 ): FolderHost => (platform === 'win32' ? windowsHost(env) : posixHost);
+
+/** Asks Windows again where the player's own files and Steam are (FILES-19): at the start and
+ * before each map build. Nothing to ask elsewhere. */
+export const refreshKnownFolders = (platform: NodeJS.Platform = process.platform): Promise<void> =>
+    platform === 'win32' ? thisPcKnownFolders.refresh() : Promise.resolve();
 
 /** The library paths in Steam's `libraryfolders.vdf` (a KeyValues text file; keys match in any
  * case). */
@@ -75,7 +84,7 @@ function vdfLibraries(
         const file = host.join(install, d, 'libraryfolders.vdf');
         let text: string;
         try {
-            text = fs.readFileSync(file, 'utf8');
+            text = host.readText(file);
         } catch (e) {
             if (codeOf(e) === 'ENOENT') return [];
             drop(file, `can't be read (${codeOf(e)})`);
@@ -143,6 +152,7 @@ export function gameFolderRoots(
         dropped,
         homePath: home,
         host,
+        buildFoldersProblem: host.buildFoldersProblem(),
     };
 }
 
@@ -236,6 +246,23 @@ function judgeRule(folder: string, pc: PcGameFolders): FolderVerdict {
     return named ? { verdict: 'forbidden', reason: named } : judged;
 }
 
+/* a refusal when a game folder, resolved, is a Steam install found by its files, or its logins
+ * (FILES-21); a check that can't be made refuses it. Only a folder that would be read is
+ * checked: one elsewhere isn't offered anyway, and checking it would list every folder above an
+ * SD card's on every judgement. */
+function steamVerdict(real: string, named: string, pc: PcGameFolders): InputFolderVerdict | null {
+    try {
+        const why = steamInstallProblem(real, pc.homePath, pc.host);
+        return why ? { verdict: 'forbidden', reason: `asks to read ${named}: ${why}` } : null;
+    } catch (e) {
+        debug('%s: %s', real, message(e));
+        return {
+            verdict: 'forbidden',
+            reason: `asks to read ${named}, which ${unreadableText(e, pc.homePath)}`,
+        };
+    }
+}
+
 /* the verdict on one folder the plugin asks for, as the system writes it */
 function judgeAsked(asked: string, pc: PcGameFolders): InputFolderVerdict {
     const { homePath, host } = pc;
@@ -252,8 +279,9 @@ function judgeAsked(asked: string, pc: PcGameFolders): InputFolderVerdict {
     }
     const [ruleAsked, ruleReal] = [host.ruleForm(asked), host.ruleForm(real)];
     const judged = judgeRule(ruleReal, pc);
-    if (judged.verdict === 'game') return { verdict: 'game', dir: real };
     const via = ruleReal === ruleAsked ? '' : `, a link to ${shown(real, homePath)}`;
+    if (judged.verdict === 'game')
+        return steamVerdict(real, `${named}${via}`, pc) ?? { verdict: 'game', dir: real };
     const dropped =
         judged.verdict === 'elsewhere' ? droppedFor(ruleAsked, ruleReal, pc) : undefined;
     if (dropped)

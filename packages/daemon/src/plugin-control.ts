@@ -22,7 +22,7 @@ import { startAssetJob, type RunningJob } from './assets/job-worker.js';
 import { abortedBody, readRequestBody } from './boundaries.js';
 import { CROSS_ORIGIN, fromOwnPage } from './access.js';
 import type { PcGameFolders } from './game-folders.js';
-import { offeredFolders, readableInputs, unofferedFolders } from './input-folders.js';
+import { gameFolderChoices, readableInputs } from './input-folders.js';
 import { REVIEW_FIRST, type FileGrants } from './file-grants.js';
 import type { InstallRoutes } from './install/install-routes.js';
 import type { PluginInstaller } from './install/installer.js';
@@ -76,6 +76,8 @@ export interface PluginControlOptions {
     downloads: Pick<DownloadCache, 'fileFor'>;
     /** the game folders on this PC, as a job starts (SETTINGS-40..43) */
     gameFolders: () => PcGameFolders;
+    /** asks the system again where the player's own files are, before a build (FILES-19) */
+    refreshFolders: () => Promise<void>;
     /** the files the player let each plugin read (FILES-07) */
     fileGrants: FileGrants;
     /** plugins added by URL, and their routes (absent: the cog can't add plugins) */
@@ -138,10 +140,9 @@ export class PluginControl {
         });
     }
 
-    list(): PluginView[] {
+    list(pc: PcGameFolders = this.opts.gameFolders()): PluginView[] {
         const { loaded } = this;
         const { settings } = this.opts;
-        const pc = this.opts.gameFolders();
         return loaded.plugins.map(({ manifest, dir }) => {
             const ids = new Set(manifest.games.map(g => g.id));
             const hasAssets = manifest.games.some(g => loaded.assets.has(g.id));
@@ -167,7 +168,7 @@ export class PluginControl {
                     id: g.id,
                     title: g.title,
                     ...(loaded.assets.has(g.id)
-                        ? this.foldersFor(g, pc)
+                        ? gameFolderChoices(g, pc)
                         : { sources: [], unoffered: [] }),
                     maps: this.mapsBuilt(g.id),
                 })),
@@ -234,13 +235,15 @@ export class PluginControl {
         if (filesProblem) return filesProblem;
         const game = owner.games.find(g => g.id === gameId);
         if (!game) return `nothing extracts assets for ${gameId}`;
+        const pc = this.opts.gameFolders();
+        if (pc.buildFoldersProblem !== null) return pc.buildFoldersProblem;
         const location = game.inputs.find(i => i.folders.includes(folder));
-        const folders = this.foldersFor(game, this.opts.gameFolders());
+        const folders = gameFolderChoices(game, pc);
         const unoffered = folders.unoffered.find(u => u.folder === folder);
         if (unoffered) return unoffered.reason;
         if (!location || !folders.sources.some(s => s.folder === folder))
             return 'that folder is not offered';
-        const readable = readableInputs(folder, location, this.opts.gameFolders());
+        const readable = readableInputs(folder, location, pc);
         if (typeof readable === 'string') return readable;
         const { dir, inputs, checkedDirs } = readable;
         const status: JobStatus = {
@@ -322,13 +325,15 @@ export class PluginControl {
     /** The cog's plugin and job routes, and those for plugins added by URL when the cog can add
      * them. */
     routes(): Route[] {
-        const posts: Record<string, (body: unknown) => string | null> = {
+        const posts: Record<string, (body: unknown) => Promise<string | null> | string | null> = {
             '/api/plugins/feature': body => {
                 const r = FeatureRequestSchema.parse(body);
                 return this.setFeature(r.pluginId, r.feature, r.on);
             },
-            '/api/jobs/start': body => {
+            /* the build waits for the system's answer on the player's own files (FILES-19) */
+            '/api/jobs/start': async body => {
                 const r = JobRequestSchema.parse(body);
+                await this.opts.refreshFolders();
                 return this.startJob(r.gameId, r.folder);
             },
             '/api/jobs/cancel': () => {
@@ -400,9 +405,13 @@ export class PluginControl {
      * remove it in the release after the one that dropped pairing (by then such tabs have
      * reloaded). The current app ignores it. */
     private listing(): PluginsResponse & { paired: true } {
+        const pc = this.opts.gameFolders();
+        /* no answer yet, or a failed one: asked again, for the cog's next look (FILES-19) */
+        if (pc.buildFoldersProblem !== null) void this.opts.refreshFolders();
         return {
             paired: true,
-            plugins: this.list(),
+            plugins: this.list(pc),
+            foldersError: pc.buildFoldersProblem,
             job: this.currentJob(),
             hidden: this.loaded.hidden.map(({ manifest: m }) => ({
                 id: m.id,
@@ -418,17 +427,17 @@ export class PluginControl {
     private answerPost(
         req: http.IncomingMessage,
         res: http.ServerResponse,
-        post: (body: unknown) => string | null,
+        post: (body: unknown) => Promise<string | null> | string | null,
         maxChars = MAX_BODY_CHARS,
     ): void {
         if (!fromOwnPage(req)) {
             replyNoStore(res, 403, { error: CROSS_ORIGIN });
             return;
         }
-        void readRequestBody(req, maxChars).then(body => {
+        void readRequestBody(req, maxChars).then(async body => {
             if (body.kind === 'too-large') return replyNoStore(res, 413, { error: 'too large' });
             try {
-                const problem = post(body.text ? JSON.parse(body.text) : {});
+                const problem = await post(body.text ? JSON.parse(body.text) : {});
                 replyNoStore(
                     res,
                     problem ? 409 : 200,
@@ -467,19 +476,5 @@ export class PluginControl {
 
     private ownerOf(gameId: string): PluginManifest | undefined {
         return this.loaded.plugins.find(p => p.manifest.games.some(g => g.id === gameId))?.manifest;
-    }
-
-    private foldersFor(
-        game: PluginManifest['games'][number],
-        pc: PcGameFolders,
-    ): Pick<PluginView['games'][number], 'sources' | 'unoffered'> {
-        /* a folder can exist and hold none of the game's files (EmuDeck's placeholder folders):
-         * it's offered only while no other folder holds any (offeredFolders) */
-        return {
-            sources: game.inputs.flatMap(input =>
-                offeredFolders(input, pc).map(folder => ({ label: input.label, folder })),
-            ),
-            unoffered: game.inputs.flatMap(input => unofferedFolders(input, pc)),
-        };
     }
 }

@@ -171,6 +171,9 @@ export const PluginsResponseSchema = z.object({
     /** why plugins can't be added, updated or removed right now (the daemon's install record is
      * damaged), or null */
     installError: z.string().nullable(),
+    /** why no folder is offered for map builds to any plugin now (on Windows, until Windows has
+     * said where the player's own files are: FILES-19), or null */
+    foldersError: z.string().nullable(),
 });
 export type PluginsResponse = z.infer<typeof PluginsResponseSchema>;
 
@@ -226,6 +229,8 @@ export const DiscStatusSchema = z.discriminatedUnion('kind', [
         otherVersions: z.array(z.string()),
     }),
     z.object({ kind: z.literal('several'), files: z.array(z.string()) }),
+    /** no search yet: why GameSlate can't tell which folders it may look in (FILES-19) */
+    z.object({ kind: z.literal('cant-tell'), reason: z.string() }),
 ]);
 export type DiscStatus = z.infer<typeof DiscStatusSchema>;
 
@@ -265,5 +270,7 @@ export function discMessage(status: DiscStatus): string {
             return [noDiscMessage(status.folders), ...notReadMessages(status)].join(' ');
         case 'several':
             return `GameSlate found more than one game disc: ${status.files.join(', ')}. Keep one in the game folders.`;
+        case 'cant-tell':
+            return status.reason;
     }
 }

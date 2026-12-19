@@ -95,6 +95,9 @@ describe('the Windows CI job', () => {
         expect(job).toMatch(/GAMESLATE_WINDOWS_LIVE: '1'/);
         for (const test of [
             'packages/daemon/src/windows-folders.test.ts',
+            /* FILES-18: Windows' own PowerShell asked where the player's own files are */
+            'packages/daemon/src/windows-known-folders.test.ts',
+            'packages/daemon/src/steam-installs.test.ts',
             'tests/windows-setup.test.ts',
         ])
             expect(job).toContain(test);

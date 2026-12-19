@@ -157,6 +157,7 @@ const GAME_FOLDERS = {
     dropped: [],
     homePath: '/home/user',
     host: posixHost,
+    buildFoldersProblem: null,
 };
 
 describe('loadPlugins', () => {

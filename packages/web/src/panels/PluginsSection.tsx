@@ -148,7 +148,8 @@ function GameMaps(props: {
                     Not offered: {u.reason}
                 </p>
             ))}
-            {game.sources.length === 0 && (
+            {/* while no folder is offered to any game (FILES-19) the section says why, once */}
+            {game.sources.length === 0 && !api.data?.foldersError && (
                 <p className="plugin-job-note">
                     {/* a command, in the body font (THEME-06: monospace is for versions and paths), unquoted so it copies whole */}
                     No game files found in the usual places. Build them on the PC with: gameslate
@@ -297,6 +298,7 @@ function SectionNotes({ data, error }: Pick<PluginsApi, 'data' | 'error'>) {
             {!data && !error && <p className="plugin-job-note">Loading…</p>}
             {data?.plugins.length === 0 && <p className="plugin-job-note">No plugins installed.</p>}
             {data?.installError && <p className="plugin-job-note is-error">{data.installError}</p>}
+            {data?.foldersError && <p className="plugin-job-note is-error">{data.foldersError}</p>}
         </>
     );
 }

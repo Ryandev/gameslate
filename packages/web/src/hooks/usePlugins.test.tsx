@@ -3,7 +3,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
 import { usePlugins, type PluginsApi } from './usePlugins.js';
 
-const empty = { plugins: [], job: null, hidden: [], refused: [], installError: null };
+const empty = {
+    plugins: [],
+    job: null,
+    hidden: [],
+    refused: [],
+    installError: null,
+    foldersError: null,
+};
 const preview = {
     url: 'https://example.com/manifest.json',
     kind: 'manifest',

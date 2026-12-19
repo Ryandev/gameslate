@@ -1,0 +1,13 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`the lookup (FILES-18) > the command calls .NET only: no cmdlet, no alias, no path or text of anyone’s 1`] = `
+"$ErrorActionPreference = 'Stop'
+function J($v) { $o = '"'; foreach ($c in ([string]$v).ToCharArray()) { $o += '\\u' + ([int]$c).ToString('x4') }; $o + '"' }
+function V($key, $name) { if ($null -eq $key) { return '' }; $x = $key.GetValue($name); if ($null -eq $x) { return '' }; [string]$x }
+$shell = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\User Shell Folders')
+$downloads = [Environment]::ExpandEnvironmentVariables((V $shell '{374DE290-123F-4565-9164-39C4925E467B}'))
+$steamUser = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\\Valve\\Steam')
+$steamMachine = [Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SOFTWARE\\WOW6432Node\\Valve\\Steam')
+$json = '{"desktop":' + (J ([Environment]::GetFolderPath('Desktop'))) + ',"documents":' + (J ([Environment]::GetFolderPath('MyDocuments'))) + ',"pictures":' + (J ([Environment]::GetFolderPath('MyPictures'))) + ',"music":' + (J ([Environment]::GetFolderPath('MyMusic'))) + ',"videos":' + (J ([Environment]::GetFolderPath('MyVideos'))) + ',"downloads":' + (J $downloads) + ',"steamPath":' + (J (V $steamUser 'SteamPath')) + ',"steamInstallPath":' + (J (V $steamMachine 'InstallPath')) + '}'
+[Console]::Out.Write([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($json)))"
+`;

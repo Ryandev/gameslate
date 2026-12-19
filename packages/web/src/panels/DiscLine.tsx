@@ -58,7 +58,10 @@ export function DiscLine({
             <p className="disc-line">The PC didn&apos;t say which game disc it reads.</p>
         ) : null;
     const problem =
-        disc.kind === 'none' || disc.kind === 'several' || (disc.kind === 'named' && !disc.there);
+        disc.kind === 'none' ||
+        disc.kind === 'several' ||
+        disc.kind === 'cant-tell' ||
+        (disc.kind === 'named' && !disc.there);
     if ((show === 'problems') !== problem) return null;
     return (
         <p className={`disc-line${problem ? ' disc-line-problem' : ''}`} role="status">
