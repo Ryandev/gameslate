@@ -70,8 +70,9 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
   2026-12-16 the "numbers are fine" ruling (`data-licensing.md`) left gameslate-gamecube's
   "names no amount" test blocking digits, and an agent wrote vaguer text around it ("a second
   batch" for 40 Joy Pendants) until `71ea43c`.
-- Commits: `type(scope): description`, straight to `main` (no remotes yet), with the
-  co-author line from the session.
+- Commits: `type(scope): description`, straight to `main`, with the co-author line from the
+  session. Commit messages and release notes (a `v*` tag's message, which the tester reads):
+  `.claude/rules/commits-and-releases.md`.
 
 ## The gaming PC
 
