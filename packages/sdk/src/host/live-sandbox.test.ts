@@ -210,7 +210,6 @@ describe('PluginSandbox', () => {
         const sandbox = new PluginSandbox(quickJs, code, 'demo', {
             log: l => lines.push(l),
             now: stillClock,
-            callMs: 300,
             wasm: [{ file: 'spin.wasm', bytes: spinModule() }],
         });
         const [source] = sandbox.module(sandbox.describe()).sources;
