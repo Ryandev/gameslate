@@ -24,19 +24,21 @@ Consoles (`platforms/<console>/`) sit on top: they ask the OS layer for a proces
 interface Os { id: 'linux' | 'windows'; processes: OsProcesses; ownReader; bind() }
 interface OsProcesses {
     list /* pid, parent, program name: the process table, opening none */, listPids, parentPid,
-    isRunning, openProcessMemory /* a known emulator's memory, read-only (Windows) */,
+    isRunning, emulators /* programs GameSlate may open as emulators (Windows) */,
     ownerUid, exePath, commandLine, workingDirectory, environment, stat /* parent + start time */,
     executableBuildId, mappedPeExecutables /* Wine/Proton */, memoryFile,
-    openMemory /* a MemoryReader over the process (Linux) */, udpSocketTables
+    openMemory /* a MemoryReader over the process, or why the OS refused (both) */, udpSocketTables
 }
 ```
 
 Both OSes have a process view (`docs/specs/os-processes.md`, OSPROC-). What an OS can't answer
 throws `OsUnsupportedError`, naming the OS, the operation and why; it never answers with nothing.
-Windows answers `list`, `listPids`, `parentPid`, `isRunning` and `openProcessMemory` (known
+Windows answers `list`, `listPids`, `parentPid`, `isRunning`, `emulators` and `openMemory` (known
 emulators only, WINMEM-02) and refuses the rest: they need a process opened, which GameSlate does
-for emulators' memory only. Linux answers all but `openProcessMemory` (it reads through
-`openMemory`). A test makes every operation either answered or on that list.
+for emulators' memory only. Linux answers all but `emulators` (an emulator is found by its command
+line). One reader shape serves both: `openMemory` gives a `MemoryReader` or a refusal
+(`gone`, `access-denied`, `failed`); a Windows emulator's reader refuses by name what it has no
+source for (its image's regions, symbols, a range check). A test makes every operation either answered or on that list.
 
 `startOs({ koffiPath })` picks the OS once at start (the daemon gives Windows the path of
 `koffi.node`, bound on first use); `currentOs()` after. `findProcesses` and `childrenOf` search
@@ -80,18 +82,11 @@ ESLint (`eslint.config.mjs`, `tests/os-lint.test.ts` proves each rule fires):
 4. **Folders** (`game-folders.ts` in the daemon, the sdk's `game-folders.ts` and
    `host/asset-sandbox.ts`): the never-readable lists per OS and `O_NOFOLLOW`'s equivalent. The sdk
    is published, so this one needs a publish.
-5. **Windows behind `Os.processes`**, mostly done: the daemon's emulator reader (`process-attach.ts`)
-   gets its processes from the current OS and binds no kernel32 call, and `own-readers.ts` left
-   `OS_NAME_DEBT` by asking `Os.ownReader`, not by renaming the check. Not done:
-   - `process-attach.ts` still takes `isEmulatorExecutable` and Windows' error codes from the
-     Windows module through the barrel, so `osEmulators` uses Windows' `.exe` list and would find
-     nothing on Linux (it only runs on Windows).
-   - The tray (`tray-window.ts`, user32 and shell32 through `loadKoffi`) is not a process question.
-   - The Windows reader is `ProcessMemory` (regions and reads), not a `MemoryReader`, so
-     `openMemory` is refused on Windows and `openProcessMemory` on Linux until one reader shape
-     serves both.
-   - Each Windows question takes a fresh Toolhelp snapshot: fine for the one reader that asks,
-     quadratic if a launch wrapper ever ran there (it doesn't; it is Linux only).
+5. ~~**Windows behind `Os.processes`**~~ Done (#79, and one reader shape: `OSPROC-10` to `13`). The
+   daemon's emulator reader (`process-attach.ts`) names no kernel32 call, executable or Windows
+   error number; `own-readers.ts` asks `Os.ownReader`. Left: the tray (`tray-window.ts`, user32 and
+   shell32 through `loadKoffi`) is not a process question; each Windows question takes a fresh
+   Toolhelp snapshot, quadratic only for a launch wrapper, which is Linux only.
 6. **drive** (`headless-emulator.ts`, `pc-host.ts`, `psx/*`, `common/ram-dump.ts`): still names
    `/proc` and GNU tools; developer tooling, not the daemon's path.
 7. **Deploy and tools** (`deploy/*`, `deploy-chimeraos.mjs`, `pc.mjs`, `ui-check.mjs`): developer

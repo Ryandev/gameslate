@@ -8,7 +8,6 @@ export * from './pe.js';
 export * from './memory.js';
 export * from './os/current.js';
 export * from './os/os.js';
-export * from './os/windows/windows-memory.js';
 export * from './os/windows/windows-kernel32.js';
 export * from './png.js';
 /* the plugin contract lives in the sdk (what plugins build against); re-exported for the core */

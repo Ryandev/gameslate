@@ -47,7 +47,7 @@ export async function openConsole(
         PLATFORMS,
     );
     const reader = processes.openMemory(pid);
-    if (!reader) throw new Error(`can't read process ${pid}`);
+    if ('refused' in reader) throw new Error(`can't read process ${pid}`);
     /* as the daemon attaches (openPluginSession); each platform guards its own search against
      * what the rw-s collapse joins */
     const mem = processMemoryOf(reader);

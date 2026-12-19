@@ -76,14 +76,12 @@ describe('Windows behind Os.processes', () => {
 
     it('OSPROC-04: opens a known emulator for reading, and no other program', () => {
         const { processes, calls } = windows();
-        const opened = processes.openProcessMemory(200);
+        const opened = processes.openMemory(200);
         expect('refused' in opened).toBe(false);
         expect(calls.open).toEqual([200]);
         /* an ordinary program, a helper of the emulator, a system process */
         for (const pid of [300, 201, 4]) {
-            expect(() => processes.openProcessMemory(pid)).toThrow(
-                /isn't an emulator GameSlate reads/,
-            );
+            expect(() => processes.openMemory(pid)).toThrow(/isn't an emulator GameSlate reads/);
         }
         expect(calls.open).toEqual([200]);
     });
@@ -93,21 +91,47 @@ describe('Windows behind Os.processes', () => {
             [...TABLE, { pid: 999, parentPid: 100, exeName: 'retroarch.exe' }],
             999,
         );
-        expect(() => processes.openProcessMemory(999)).toThrow(/GameSlate's own process/);
+        expect(() => processes.openMemory(999)).toThrow(/GameSlate's own process/);
         expect(calls.open).toEqual([]);
     });
 
     it("OSPROC-04: a process that exited since the list is refused with Windows' code, not thrown", () => {
         const { processes, calls } = windows();
-        expect(processes.openProcessMemory(5555)).toEqual({ refused: ERROR_INVALID_PARAMETER });
+        expect(processes.openMemory(5555)).toEqual({
+            refused: 'gone',
+            code: ERROR_INVALID_PARAMETER,
+        });
         expect(calls.open).toEqual([]);
     });
 
-    it("OSPROC-04: keeps Windows' refusal when it won't open the emulator", () => {
+    it.each([
+        [5, { refused: 'access-denied', code: 5 }],
+        [87, { refused: 'gone', code: 87 }],
+        [31, { refused: 'failed', code: 31 }],
+    ] as const)("OSPROC-11: Windows' error %i is said as %j", (code, said) => {
         const fake = fakeKernel32();
         fake.k32.openProcess = () => 0n;
+        fake.k32.lastError = () => code;
         const { processes } = createWindowsOs(() => fake.k32, 999);
-        expect(processes.openProcessMemory(200)).toEqual({ refused: 5 });
+        expect(processes.openMemory(200)).toEqual(said);
+    });
+
+    it('OSPROC-04: a Wine PE path is refused by name: it names an image in a Linux process', () => {
+        const { processes, calls } = windows();
+        expect(() => processes.openMemory(200, '/x/game.exe')).toThrow(OsUnsupportedError);
+        expect(calls.open).toEqual([]);
+    });
+
+    it('OSPROC-12: the emulators are the known programs by name, never GameSlate itself', () => {
+        const { processes } = windows(
+            [
+                ...TABLE,
+                { pid: 400, parentPid: 100, exeName: 'duckstation-qt-x64-ReleaseLTCG.exe' },
+                { pid: 999, parentPid: 100, exeName: 'retroarch.exe' },
+            ],
+            999,
+        );
+        expect(processes.emulators().map(e => e.pid)).toEqual([200, 400]);
     });
 
     it.each<[string, (p: OsProcesses) => unknown]>([
@@ -120,7 +144,6 @@ describe('Windows behind Os.processes', () => {
         ['executableBuildId', p => p.executableBuildId(200)],
         ['mappedPeExecutables', p => p.mappedPeExecutables(200)],
         ['memoryFile', p => p.memoryFile(200)],
-        ['openMemory', p => p.openMemory(200)],
         ['udpSocketTables', p => p.udpSocketTables()],
     ])(
         'OSPROC-05: %s is refused by name, never answered with nothing, and opens nothing',
@@ -136,6 +159,65 @@ describe('Windows behind Os.processes', () => {
             expect(error).toMatchObject({ os: 'windows', operation });
             expect(String(error)).toMatch(new RegExp(`windows can't ${operation}: .{10,}`));
             expect(calls.open).toEqual([]);
+        },
+    );
+});
+
+/* an emulator with one readable region at 0x1000..0x3000 and bytes counting up from the address */
+function emulatorKernel32() {
+    const { k32, calls } = fakeKernel32();
+    k32.queryRegion = (_h, at) =>
+        at === 0n ? { base: 0x1000n, size: 0x2000n, state: 0x1000, protect: 0x04 } : null;
+    k32.lastError = () => ERROR_INVALID_PARAMETER;
+    k32.readMemory = (_h, address, target) => {
+        target.forEach((_, i) => (target[i] = Number(address + BigInt(i)) & 0xff));
+        return target.length;
+    };
+    let alive = true;
+    k32.exitCode = () => (alive ? 259 : 0);
+    return { k32, calls, exit: () => (alive = false) };
+}
+
+function openedReader(fake = emulatorKernel32()) {
+    const { processes } = createWindowsOs(() => fake.k32, 999);
+    const reader = processes.openMemory(200);
+    if ('refused' in reader) throw new Error('refused');
+    return { reader, ...fake };
+}
+
+describe('a Windows emulator as the OS-neutral reader', () => {
+    it('OSPROC-10: gives its regions, with no shared-mapping identity', () => {
+        const { reader } = openedReader();
+        expect(reader.readableRegions()).toEqual([{ start: 0x1000n, end: 0x3000n }]);
+        expect(reader.sharedReadableRegions()).toEqual([{ start: 0x1000n, end: 0x3000n }]);
+        expect(reader.pid).toBe(200);
+        expect(reader.buildId).toBeNull();
+    });
+
+    it('OSPROC-10: reads bytes as a Buffer, and null when Windows read fewer', () => {
+        const { reader, k32 } = openedReader();
+        expect(reader.read(0x1002n, 3)).toEqual(Buffer.from([2, 3, 4]));
+        k32.readMemory = () => 1;
+        expect(reader.read(0x1002n, 3)).toBeNull();
+    });
+
+    it('OSPROC-10: knows whether the process runs, and lets go of its handle', () => {
+        const { reader, exit, calls } = openedReader();
+        expect(reader.running()).toBe(true);
+        exit();
+        expect(reader.running()).toBe(false);
+        reader.close();
+        expect(calls.close).toBe(1);
+        expect(() => reader.read(0x1000n, 1)).toThrow(/handle is closed/);
+    });
+
+    it.each(['isValidRange', 'resolveSymbol', 'imageRegions'] as const)(
+        'OSPROC-10: %s is refused by name, never answered with nothing',
+        operation => {
+            const { reader } = openedReader();
+            const ask: unknown = Reflect.get(reader, operation);
+            if (typeof ask !== 'function') throw new Error(`${operation} isn't a function`);
+            expect(() => void Reflect.apply(ask, reader, [0x1000n, 4])).toThrow(OsUnsupportedError);
         },
     );
 });

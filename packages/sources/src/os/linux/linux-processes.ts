@@ -104,11 +104,11 @@ function list(): ProcessEntry[] {
 export const linuxProcesses: OsProcesses = {
     list,
     listPids,
-    openProcessMemory: () => {
+    emulators: () => {
         throw new OsUnsupportedError(
             'linux',
-            'openProcessMemory',
-            'Linux reads a process through openMemory, a reader with symbols and mappings',
+            'emulators',
+            "an emulator is found by its command line (a platform's identify), not by its name",
         );
     },
     ownerUid: pid => fs.statSync(`/proc/${pid}`).uid,
@@ -123,6 +123,7 @@ export const linuxProcesses: OsProcesses = {
     mappedPeExecutables: (pid): MappedPeExecutable[] =>
         findMappedPeExecutables(parseProcMaps(fs.readFileSync(procPath(pid, 'maps'), 'utf8'))),
     memoryFile: pid => procPath(pid, 'mem'),
-    openMemory: (pid, preferredPePath) => LinuxProcMemoryReader.open(pid, preferredPePath),
+    openMemory: (pid, preferredPePath) =>
+        LinuxProcMemoryReader.open(pid, preferredPePath) ?? { refused: 'failed' },
     udpSocketTables: readUdpTables,
 };

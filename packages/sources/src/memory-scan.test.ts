@@ -27,6 +27,7 @@ describe('GameMemory.scan', () => {
                     ? code.subarray(at, at + length)
                     : null;
             },
+            running: () => true,
             close: () => undefined,
         };
         const memory = gameMemoryOf(reader);

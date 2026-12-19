@@ -36,6 +36,8 @@ export interface MemoryReader {
     readableRegions(): Array<{ start: bigint; end: bigint }>;
     /** as `readableRegions`, with each `rw-s` region's backing file and offset */
     sharedReadableRegions(): MemoryRegion[];
+    /** whether the process still runs */
+    running(): boolean;
     close(): void;
 }
 

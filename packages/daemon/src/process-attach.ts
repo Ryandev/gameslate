@@ -1,11 +1,8 @@
 import {
-    ERROR_ACCESS_DENIED,
-    ERROR_INVALID_PARAMETER,
-    findProcesses,
-    isEmulatorExecutable,
     monotonicMs,
     PLATFORMS,
     processesOf,
+    processMemoryOf,
     RamNotFoundError,
     type ConsoleImage,
     type ConsoleMemory,
@@ -59,9 +56,17 @@ export function osEmulators(os: Os): EmulatorAccess {
     os.bind();
     const processes = processesOf(os);
     return {
-        list: () =>
-            findProcesses(processes, p => p.pid !== process.pid && isEmulatorExecutable(p.exeName)),
-        open: entry => processes.openProcessMemory(entry.pid),
+        list: () => processes.emulators(),
+        open: entry => {
+            const reader = processes.openMemory(entry.pid);
+            if ('refused' in reader) return reader;
+            return {
+                pid: reader.pid,
+                ...processMemoryOf(reader),
+                running: () => reader.running(),
+                close: () => reader.close(),
+            };
+        },
     };
 }
 
@@ -219,12 +224,12 @@ export class ProcessAttach {
         const opened = this.host.emulators.open(entry);
         if ('refused' in opened) {
             /* gone between the list and the open: nothing to say */
-            if (opened.refused === ERROR_INVALID_PARAMETER) return null;
-            if (opened.refused === ERROR_ACCESS_DENIED) {
+            if (opened.refused === 'gone') return null;
+            if (opened.refused === 'access-denied') {
                 return `${gameId}: ${entry.exeName} runs as administrator, so GameSlate can't read it. Start it as yourself (not "Run as administrator").`;
             }
             this.record('attach-failed', undefined);
-            return `${gameId}: Windows wouldn't open ${entry.exeName} for reading (error ${opened.refused})`;
+            return `${gameId}: Windows wouldn't open ${entry.exeName} for reading (error ${opened.code ?? 'unknown'})`;
         }
         this.opened.set(entry.pid, opened);
         return opened;

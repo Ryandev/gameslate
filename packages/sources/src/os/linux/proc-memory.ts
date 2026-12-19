@@ -250,6 +250,10 @@ export class LinuxProcMemoryReader implements MemoryReader {
         }
     }
 
+    running(): boolean {
+        return fs.existsSync(`/proc/${this.pid}`);
+    }
+
     close(): void {
         if (this.fd !== null) {
             try {

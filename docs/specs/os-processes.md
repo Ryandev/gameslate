@@ -24,17 +24,15 @@ code names neither `/proc` nor kernel32.
 - **OSPROC-03** A process is found by its program's name, and its children are the processes whose
   parent it is, both from `list()`, the same on both OSes. A process that isn't there has no
   parent: `parentPid` is null, `isRunning` is false.
-- **OSPROC-04** On Windows `openProcessMemory(pid)` opens a known emulator for reading only, and
-  gives Windows' error code when it refuses (the emulator runs as administrator, or exited between
-  listing and opening). Any other program, and GameSlate's own process, is refused by throwing,
-  before Windows is called.
+- **OSPROC-04** On Windows `openMemory(pid)` opens a known emulator for reading only, and says why
+  when it refuses (OSPROC-11). Any other program, GameSlate's own process, and a Wine PE path
+  (which names an image in a Linux process) are refused by throwing, before Windows is called.
 - **OSPROC-05** What an OS can't do throws `OsUnsupportedError`, naming the OS, the operation and
   why. On Windows: another process's owner, program path, arguments, working directory,
-  environment, parent-and-start-time record, build id, mapped PE images, memory file, a symbol
-  reader and the UDP tables (each needs a process opened, or a Linux-only table; WINMEM-02 opens
-  emulators only). On Linux: `openProcessMemory` (Linux reads a process through `openMemory`).
-  Every operation of the interface is either answered or in this list: a new one fails the test
-  until it is classified.
+  environment, parent-and-start-time record, build id, mapped PE images, memory file and the UDP
+  tables (each needs a process opened, or a Linux-only table; WINMEM-02 opens emulators only). On
+  Linux: `emulators` (an emulator is found by its command line). Every operation of the interface
+  is either answered or in this list: a new one fails the test until it is classified.
 - **OSPROC-06** The daemon's Windows reader gets its emulators from the current OS's process view
   (listed by name, never itself, opened by id), and binds no kernel32 call of its own.
 - **OSPROC-07** Windows' kernel32 is bound when the daemon starts its Windows reader (`Os.bind()`,
@@ -49,6 +47,20 @@ code names neither `/proc` nor kernel32.
   on an ordinary program, is refused.
 - **OSPROC-09** The daemon asks the OS how a disc's game is read (`Os.ownReader`), and names no OS
   to decide it: the lint rule refuses `'windows'` as it does `'win32'`.
+
+- **OSPROC-10** One method opens a process's memory on both OSes: `openMemory(pid)` gives a
+  `MemoryReader` (its regions, reads, whether the process runs, close) or a refusal. A Windows
+  emulator's reader answers those the same way; what it has no source for (its program image's
+  regions, symbol lookup, a range check) throws `OsUnsupportedError`, never an empty answer.
+- **OSPROC-11** A refusal says why in terms every OS shares: `gone` (the process exited),
+  `access-denied` (it runs with more rights, as administrator) or `failed`, with the OS's own code
+  when it gave one. The daemon holds no Windows error number.
+- **OSPROC-12** The running programs GameSlate may open as emulators come from the OS
+  (`emulators()`): on Windows by executable name and never GameSlate itself (WINMEM-02); on Linux
+  there is none, and it says so. The daemon names no executable.
+- **OSPROC-13** Linux reads as before: a process opened through `openMemory` gives the same regions,
+  reads, build id and symbols, and a process that can't be opened gives `failed`, where it gave
+  null.
 
 ## Security design (`.claude/rules/security-design.md`)
 

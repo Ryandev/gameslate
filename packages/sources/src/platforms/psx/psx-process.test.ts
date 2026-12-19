@@ -322,6 +322,7 @@ describe('openPluginSession for a PlayStation game', () => {
                 throw new Error('a PSX search must keep the shared-mapping identity');
             },
             sharedReadableRegions,
+            running: () => true,
             close,
         };
         const plugin: GamePlugin = {

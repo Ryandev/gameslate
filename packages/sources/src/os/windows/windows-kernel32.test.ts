@@ -134,17 +134,17 @@ describe.runIf(LIVE)('the OS layer through koffi (GAMESLATE_KOFFI_NODE)', () => 
                 expect(childrenOf(processes, process.pid).map(p => p.pid)).toContain(child.pid);
                 expect(processes.parentPid(child.pid ?? 0)).toBe(process.pid);
                 expect(processes.isRunning(child.pid ?? 0)).toBe(true);
-                const opened = processes.openProcessMemory(child.pid ?? 0);
+                const opened = processes.openMemory(child.pid ?? 0);
                 if ('refused' in opened) throw new Error(`refused (error ${opened.refused})`);
                 try {
                     expect(opened.running()).toBe(true);
-                    expect(opened.regions().length).toBeGreaterThan(0);
+                    expect(opened.readableRegions().length).toBeGreaterThan(0);
                 } finally {
                     opened.close();
                 }
                 /* this process, and an ordinary program, are never opened */
-                expect(() => processes.openProcessMemory(process.pid)).toThrow(/own process/);
-                expect(() => processes.openProcessMemory(4)).toThrow(/isn't an emulator/);
+                expect(() => processes.openMemory(process.pid)).toThrow(/own process/);
+                expect(() => processes.openMemory(4)).toThrow(/isn't an emulator/);
                 child.kill();
                 await exited;
                 await vi.waitFor(() => {

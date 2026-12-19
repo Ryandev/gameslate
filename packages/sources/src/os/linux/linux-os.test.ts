@@ -28,14 +28,32 @@ describe('Linux behind Os.processes', () => {
         expect(linuxOs.processes.isRunning(2 ** 23)).toBe(false);
     });
 
-    it('OSPROC-05: Linux reads a process through openMemory, and refuses openProcessMemory by name', () => {
+    it('OSPROC-05: Linux reads a process through openMemory, and refuses emulators by name', () => {
         let error: unknown;
         try {
-            linuxOs.processes.openProcessMemory(1);
+            linuxOs.processes.emulators();
         } catch (e) {
             error = e;
         }
         expect(error).toBeInstanceOf(OsUnsupportedError);
-        expect(error).toMatchObject({ os: 'linux', operation: 'openProcessMemory' });
+        expect(error).toMatchObject({ os: 'linux', operation: 'emulators' });
+    });
+
+    it('OSPROC-13: a process that cannot be opened is a refusal, where it was null', () => {
+        expect(linuxOs.processes.openMemory(2 ** 23)).toEqual({ refused: 'failed' });
+    });
+
+    it.runIf(onLinux)('OSPROC-13: this process opens as the reader it always was', () => {
+        const reader = linuxOs.processes.openMemory(process.pid);
+        if ('refused' in reader) throw new Error('refused');
+        try {
+            expect(reader.pid).toBe(process.pid);
+            expect(reader.buildId).toMatch(/^[0-9a-f]+$/);
+            expect(reader.readableRegions().length).toBeGreaterThan(0);
+            expect(reader.sharedReadableRegions().length).toBeGreaterThan(0);
+            expect(reader.running()).toBe(true);
+        } finally {
+            reader.close();
+        }
     });
 });

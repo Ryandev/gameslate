@@ -44,7 +44,7 @@ export interface UnclaimedConsoleDeps {
 function openProcess(pid: number): OpenedProcess | null {
     const processes = processesOf(currentOs());
     const reader = processes.openMemory(pid);
-    if (!reader) return null;
+    if ('refused' in reader) return null;
     return {
         mem: processMemoryOf(reader),
         memPath: processes.memoryFile(pid),

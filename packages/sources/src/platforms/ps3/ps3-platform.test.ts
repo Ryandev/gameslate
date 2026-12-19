@@ -299,6 +299,7 @@ describe('openPluginSession for a PlayStation 3 game', () => {
                 throw new Error("a PS3's guest is found in shared memory");
             },
             sharedReadableRegions: () => fake.regions(),
+            running: () => true,
             close: () => {},
         };
         const captured: { memory?: GameMemory } = {};
