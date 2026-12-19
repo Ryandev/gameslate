@@ -1,4 +1,4 @@
-import type { Os } from '../os.js';
+import type { LinuxOs } from '../os.js';
 import { linuxProcesses } from './linux-processes.js';
 
-export const linuxOs: Os = { id: 'linux', processes: linuxProcesses };
+export const linuxOs: LinuxOs = { id: 'linux', processes: linuxProcesses };

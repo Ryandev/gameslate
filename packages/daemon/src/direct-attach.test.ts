@@ -7,7 +7,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DirectAttach } from './direct-attach.js';
 import type * as Sources from '@gameslate/sources';
 
-/* these tests drive the Linux code paths (a fake or the real /proc), whatever OS runs them */
+/* these tests drive the Linux code paths (a fake or the real /proc): the barrel's currentOs is
+ * pinned to Linux, so the daemon's own calls do; code inside sources that reads os/current
+ * directly is passed its OS where a test needs one */
 vi.mock('@gameslate/sources', async importOriginal => {
     const actual = await importOriginal<typeof Sources>();
     return { ...actual, currentOs: () => actual.osFor('linux') };

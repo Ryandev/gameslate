@@ -55,9 +55,9 @@ vi.mock('@gameslate/sources', () => ({
                     : ['emu', 'game.z64'],
             openMemory: (pid: number) => {
                 opened.push(pid);
-                return { pid };
+                return { pid } as never;
             },
-        },
+        } satisfies Partial<Sources.OsProcesses>,
     }),
     processesOf: (os: { processes: unknown }) => os.processes,
     openPluginSession: (_p: unknown, reader: { pid: number }) => {

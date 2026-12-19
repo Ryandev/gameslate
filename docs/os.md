@@ -2,7 +2,9 @@
 
 **#28 (the maintainer chose a ticket over a design doc, 2026-12-13).** The layer is called **OS**,
 because "platform" in the core already means a console (`docs/platforms.md`, the pattern this
-follows). Adding Windows (#21) or macOS (#22) then never edits the Linux code.
+follows). Windows work (#21) then never edits the Linux code.
+
+**Decided (the maintainer, 2026-12-18): GameSlate supports Linux and Windows only; macOS is ruled out** (`plugin-architecture.md`), so there is no `macos/` folder and `osFor('darwin')` throws.
 
 ## Layout
 
@@ -12,7 +14,6 @@ packages/sources/src/os/
   current.ts       osFor(platform), currentOs(): the one place that maps Node's platform to an OS
   linux/           /proc: maps, mem, exe, cmdline, stat, environ, the UDP tables
   windows/         kernel32 (koffi): Toolhelp32, VirtualQueryEx, ReadProcessMemory
-  macos/           no process view: it reads no other process's memory (decided 2026-12-12, #22)
 ```
 
 Consoles (`platforms/<console>/`) sit on top: they ask the OS layer for a process's memory
@@ -20,7 +21,7 @@ Consoles (`platforms/<console>/`) sit on top: they ask the OS layer for a proces
 `currentOs()` and uses what `Os` offers.
 
 ```ts
-interface Os { id: 'linux' | 'windows' | 'macos'; processes: OsProcesses | null }
+interface Os { id: 'linux'; processes: OsProcesses } | { id: 'windows'; processes: null }
 interface OsProcesses {
     listPids, ownerUid, isRunning, commandLine, exePath, workingDirectory, environment,
     stat /* parent + start time, for descent from a launch wrapper */, parentPid,
@@ -29,8 +30,9 @@ interface OsProcesses {
 }
 ```
 
-`processes` is `null` on an OS with no `/proc`-style view; `processesOf(os)` throws, naming the
-OS, for a caller that needs one. Tests that drive the Linux paths with a fake `/proc` pin the OS
+`Os` is a union, so "Linux has a process table" is a compile-time fact; Windows' `processes` is
+`null` until its kernel32 reader sits behind the interface, and `processesOf(os)` throws, naming
+the OS, for a caller that needs one (a launch wrapper off Linux is refused, not skipped). Tests that drive the Linux paths with a fake `/proc` pin the OS
 (`currentOs: () => actual.osFor('linux')`), so they pass on any machine.
 
 ## How it stays safe to extend
@@ -42,7 +44,7 @@ ESLint (`eslint.config.mjs`, `tests/os-lint.test.ts` proves each rule fires):
 - An OS's folder never imports another's, nor the package's barrels, statically or with `import()`.
 - Only `os/linux/` names `/proc`: the daemon, the generic sources, every console and the other OS
   folders are refused a string or template holding it.
-- The daemon names no OS (`process.platform`, `'win32'`, `'darwin'`, `'linux'`) except the files on
+- The daemon names no OS (`process.platform`, `'win32'`, `'linux'`) except the files on
   `OS_NAME_DEBT`. The list only shrinks: a test fails for a file on it that no longer names one, and
   a new file never joins it.
 
@@ -61,7 +63,7 @@ ESLint (`eslint.config.mjs`, `tests/os-lint.test.ts` proves each rule fires):
 
 1. **Where the daemon keeps things** (`daemon-paths.ts`, `ipc-server.ts`, `server.ts`): the
    runtime folder, the IPC endpoint (Unix socket or named pipe), config and data folders
-   (`%APPDATA%`, `~/Library/Application Support`), and the socket-path limit per OS.
+   (`%APPDATA%`), and the socket-path limit per OS.
 2. **Network** (`mdns.ts`, `network-access.ts`, `netcmd-exposure.ts`): which adapters count, the
    `pcOs` the switch reports, and the port-exposure probe (`netstat` on Windows).
 3. **Opening, starting and uninstalling** (`cli-commands.ts`, `cli.ts`, `running-copy.ts`,
@@ -78,5 +80,8 @@ ESLint (`eslint.config.mjs`, `tests/os-lint.test.ts` proves each rule fires):
 7. **Deploy and tools** (`deploy/*`, `deploy-chimeraos.mjs`, `pc.mjs`, `ui-check.mjs`): developer
    side, stay Linux until #23's tray and menu-bar apps replace them.
 
-Not in scope here: building Windows or macOS support itself (#21, #22), and the macOS test
-failures that need `/proc` or GNU tools (#28's comment: skip or make portable on non-Linux).
+Not in scope here: building Windows support itself (#21). Tests that need `/proc` or GNU tools
+fail on a Mac, which is unsupported (macOS findings on #28).
+
+One behaviour note: off Linux, a launch wrapper's hello now logs a handler error where it was
+skipped quietly; the outcome is the same (no descendants are read).

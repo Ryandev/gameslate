@@ -34,7 +34,7 @@ vi.mock('@gameslate/sources', async importOriginal => {
     const actual = await importOriginal<typeof sources>();
     return {
         ...actual,
-        /* these tests drive the Linux code paths, whatever OS runs them */
+        /* these tests drive the Linux code paths: the barrel's currentOs is pinned to Linux */
         currentOs: () => actual.osFor('linux'),
         parseElfFile: () => {
             throw new Error('the process scan parsed a whole ELF file');

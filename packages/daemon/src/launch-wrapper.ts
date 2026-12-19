@@ -52,8 +52,8 @@ export function descendantPids(rootPid: number, children: ReadonlyMap<number, nu
 
 function readChildrenMap(): Map<number, number[]> {
     const children = new Map<number, number[]>();
-    const { processes } = currentOs();
-    if (!processes) return children;
+    /* a wrapper runs only where there is a process table: another OS is refused, not skipped */
+    const processes = processesOf(currentOs());
     let pids: number[];
     try {
         pids = processes.listPids();

@@ -70,6 +70,11 @@ function otherOsDynamicImportRules(own) {
         },
     ];
 }
+/* a dynamic import of an OS's folder is as refused as a static one, from outside os/ */
+const OS_DYNAMIC_IMPORT_RULES = [
+    `ImportExpression > Literal[value=/(^|\\/)os\\/(${OS_FOLDERS.join('|')})\\//]`,
+    `ImportExpression TemplateElement[value.raw=/(^|\\/)os\\/(${OS_FOLDERS.join('|')})\\//]`,
+].map(selector => ({ selector, message: OS_FOLDER_MESSAGE }));
 const PROC_MESSAGE =
     'Only os/linux/ names /proc: ask the Os interface (os/os.ts, processesOf(currentOs())) (docs/os.md).';
 const PROC_RULES = ['Literal[value=/\\/proc\\//]', 'TemplateElement[value.raw=/\\/proc\\//]'].map(
@@ -395,7 +400,13 @@ export default tseslint.config(
             `${PLATFORMS_DIR}/common/**`,
         ],
         rules: {
-            'no-restricted-syntax': ['error', GAME_ID_RULE, ...CONSOLE_NAME_RULES, ...PROC_RULES],
+            'no-restricted-syntax': [
+                'error',
+                GAME_ID_RULE,
+                ...CONSOLE_NAME_RULES,
+                ...PROC_RULES,
+                ...OS_DYNAMIC_IMPORT_RULES,
+            ],
         },
     },
     {
@@ -408,6 +419,7 @@ export default tseslint.config(
                 GAME_ID_RULE,
                 ...CONSOLE_NAME_RULES,
                 ...PROC_RULES,
+                ...OS_DYNAMIC_IMPORT_RULES,
                 ...OS_NAME_RULES,
             ],
         },
@@ -444,6 +456,7 @@ export default tseslint.config(
                 'error',
                 GAME_ID_RULE,
                 ...PROC_RULES,
+                ...OS_DYNAMIC_IMPORT_RULES,
                 ...dynamicImportRules(own),
             ],
         },
@@ -479,15 +492,31 @@ export default tseslint.config(
         files: [`${OS_DIR}/${own}/**`],
         ignores: ['**/*.test.ts'],
         rules: {
-            'no-restricted-imports': ['error', { patterns: otherOsImportPatterns(own) }],
+            '@typescript-eslint/no-restricted-imports': [
+                'error',
+                { patterns: [...otherOsImportPatterns(own), ...CONSOLE_FOLDER_IMPORT_RULES] },
+            ],
             'no-restricted-syntax': [
                 'error',
                 GAME_ID_RULE,
+                ...CONSOLE_NAME_RULES,
                 ...otherOsDynamicImportRules(own),
                 ...(own === 'linux' ? [] : PROC_RULES),
             ],
         },
     })),
+    {
+        /* os.ts and current.ts: the interface and its picker know no console either */
+        files: [`${OS_DIR}/*.ts`],
+        ignores: ['**/*.test.ts'],
+        rules: {
+            '@typescript-eslint/no-restricted-imports': [
+                'error',
+                { patterns: CONSOLE_FOLDER_IMPORT_RULES },
+            ],
+            'no-restricted-syntax': ['error', GAME_ID_RULE, ...CONSOLE_NAME_RULES, ...PROC_RULES],
+        },
+    },
     {
         /* Emulator driving is a developer tool: only the CLI's `drive` subcommand reaches it, never
          * the server (architecture.md). */

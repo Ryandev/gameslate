@@ -4,12 +4,12 @@ import type { PeBinaryInfo } from '../pe.js';
 /*
  * Everything in the core that is one operating system's own: how another process is listed and
  * read, where the kernel keeps its tables. One folder per OS beside this file (`linux/`,
- * `windows/`, `macos/`), each building an `Os`; the daemon asks `currentOs()` once and never names
+ * `windows/`), each building an `Os`; the daemon asks `currentOs()` once and never names
  * an OS (docs/os.md). Consoles (`platforms/`) sit on top: they ask for a process's memory and
  * never touch `/proc` themselves.
  */
 
-export type OsId = 'linux' | 'windows' | 'macos';
+export type OsId = 'linux' | 'windows';
 
 /** A PE `.exe` mapped into a process (Wine and Proton run a game's Windows executable this way),
  * with where its `MZ` header sits. */
@@ -27,9 +27,9 @@ export interface ProcStat {
 }
 
 /**
- * Looking at other processes by pid, as `/proc` allows. An OS without it has `processes: null`
- * (macOS reads no other process's memory, decided 2026-12-12; Windows reads through its own
- * kernel32 reader, `os/windows/`). Each method throws, naming the process, when the kernel's
+ * Looking at other processes by pid, as `/proc` allows. Windows has no such view yet: it reads
+ * through its own kernel32 reader (`os/windows/`). GameSlate supports Linux and Windows only
+ * (decided 2026-12-18, docs/plugin-architecture.md). Each method throws, naming the process, when the kernel's
  * answer isn't one it writes, unless it says otherwise.
  */
 export interface OsProcesses {
@@ -64,13 +64,21 @@ export interface OsProcesses {
     udpSocketTables(): string[];
 }
 
-export interface Os {
-    id: OsId;
-    processes: OsProcesses | null;
+/** Linux has a process table: the type says so, so a caller that holds a `LinuxOs` needs no check. */
+export interface LinuxOs {
+    id: 'linux';
+    processes: OsProcesses;
 }
+
+export interface WindowsOs {
+    id: 'windows';
+    processes: null;
+}
+
+export type Os = LinuxOs | WindowsOs;
 
 /** The process view of an OS, or a loud error: the caller needs one this OS doesn't have. */
 export function processesOf(os: Os): OsProcesses {
-    if (!os.processes) throw new Error(`${os.id} has no way to inspect another process`);
-    return os.processes;
+    if (os.id === 'linux') return os.processes;
+    throw new Error(`${os.id} has no way to inspect another process`);
 }

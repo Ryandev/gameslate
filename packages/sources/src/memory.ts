@@ -93,12 +93,12 @@ export function openPluginSession(
     plugin: GamePlugin,
     reader: MemoryReader,
     emulated?: ConsoleImage,
-    os: Os = currentOs(),
+    os?: Os,
 ): PluginSession | null {
-    const processes = processesOf(os);
-    const commandLine = processes.commandLine(reader.pid);
     let session: PluginSession | null = null;
     try {
+        const processes = processesOf(os ?? currentOs());
+        const commandLine = processes.commandLine(reader.pid);
         const memory = emulated
             ? emulated.attach(processMemoryOf(reader), commandLine, {
                   memPath: processes.memoryFile(reader.pid),

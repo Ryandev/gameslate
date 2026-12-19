@@ -1,14 +1,18 @@
 import { linuxOs } from './linux/linux-os.js';
-import { macosOs } from './macos/macos-os.js';
 import type { Os } from './os.js';
 import { windowsOs } from './windows/windows-os.js';
 
-/** The OS for a Node platform name; throws for one the core has no folder for. */
+const BY_PLATFORM: ReadonlyMap<NodeJS.Platform, Os> = new Map<NodeJS.Platform, Os>([
+    ['linux', linuxOs],
+    ['win32', windowsOs],
+]);
+
+/** The OS for a Node platform name; throws for one GameSlate doesn't support (Linux and Windows
+ * only, decided 2026-12-18: docs/plugin-architecture.md). */
 export function osFor(platform: NodeJS.Platform): Os {
-    if (platform === 'linux') return linuxOs;
-    if (platform === 'win32') return windowsOs;
-    if (platform === 'darwin') return macosOs;
-    throw new Error(`GameSlate has no support for ${platform} (os/ holds linux, windows, macos)`);
+    const os = BY_PLATFORM.get(platform);
+    if (!os) throw new Error(`GameSlate supports Linux and Windows only, not ${platform}`);
+    return os;
 }
 
 let current: Os | null = null;

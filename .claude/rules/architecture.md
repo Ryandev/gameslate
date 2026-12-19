@@ -50,7 +50,7 @@ releases pinned in `plugins.lock.json` into `dist/plugins/<id>/`, plus any built
   platform importing another's folder and the daemon naming a console.
 - Anything that differs per operating system (listing or reading a process, `/proc`, a runtime
   folder, an IPC endpoint) → a member of `Os` (`packages/sources/src/os/os.ts`) and one folder per OS
-  (`os/linux/`, `os/windows/`, `os/macos/`); an OS's folder never edits or imports another's
+  (`os/linux/`, `os/windows/`; Linux and Windows only, macOS ruled out 2026-12-18); an OS's folder never edits or imports another's
   (`docs/os.md`, #28). The daemon asks `currentOs()` and never names an OS; ESLint refuses an OS
   folder's import, `/proc` outside `os/linux/`, and `process.platform` or `'win32'` in the daemon
   (but for the files on `OS_NAME_DEBT`, which only shrinks). "Platform" always means a console.
