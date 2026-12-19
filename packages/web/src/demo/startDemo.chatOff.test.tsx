@@ -1,0 +1,47 @@
+import { act } from 'react';
+import { ServerWsMessageSchema } from '@gameslate/sdk';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useChatOff } from '../chatOff.js';
+import type { DemoData } from './demoData.js';
+import { startDemo } from './startDemo.js';
+
+Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
+
+/* the page's own wiring of DEMO-06: whatever app it mounts reads the reason the chat is off */
+vi.mock('../App.js', () => ({
+    App: () => <p data-testid="chat-off-reason">{useChatOff() ?? 'chat is on'}</p>,
+}));
+vi.mock('./EnginePane.js', () => ({ EnginePane: () => null }));
+
+const hello = ServerWsMessageSchema.parse({
+    type: 'hello',
+    protocolVersion: 1,
+    sessionId: 's1',
+    seq: 1,
+    hostname: 'demo',
+    activeGameId: 'doom',
+    stateSchemaVersion: 1,
+    unsupportedBuild: null,
+    lastSession: null,
+});
+const data: DemoData = { gameId: 'doom', pluginId: 'p', inputs: [], routes: {}, messages: [hello] };
+const realFetchBefore = window.fetch.bind(window);
+
+beforeEach(() => {
+    document.body.innerHTML = '<div id="engine-pane"></div><div id="app"></div>';
+});
+afterEach(() => {
+    window.fetch = realFetchBefore;
+    document.body.innerHTML = '';
+});
+
+describe('the demo page and the AI chat', () => {
+    it('DEMO-06: the app the page mounts is told the chat is off, and why', async () => {
+        const realFetch = vi.fn(() => Promise.resolve(new Response(JSON.stringify(data))));
+        await act(async () => {
+            await startDemo({ realFetch, buildLocalMap: () => Promise.resolve({}) });
+        });
+        const reason = document.querySelector('[data-testid=chat-off-reason]')?.textContent;
+        expect(reason).toContain('The AI chat is off in the demo');
+    });
+});

@@ -7,6 +7,7 @@ import type { PanelChromeProps } from './PanelChrome.js';
 import { InlineOptions, OptionToggle } from './PanelChrome.js';
 import { LIMIT_NEEDED_MESSAGE } from '../ai-settings.js';
 import { NoAiNote } from './AiHelp.js';
+import { useChatOff } from '../chatOff.js';
 
 type ContextualPrompt = ContextualPromptChip;
 
@@ -223,6 +224,7 @@ function Composer(props: ChatPanelProps) {
 /** The AI companion: hint style, conversation, suggested prompts and the composer. */
 export function ChatPanel(props: ChatPanelProps) {
     const { turns, locationTitle } = props;
+    const chatOff = useChatOff();
     return (
         <section className="standalone-panel chat-panel">
             <div className="chat-feed" ref={props.chatLogRef}>
@@ -258,7 +260,7 @@ export function ChatPanel(props: ChatPanelProps) {
 
             <div className="chat-footer">
                 <div className="prompt-row">
-                    {props.contextualPrompts.map(chip => (
+                    {(chatOff !== null ? [] : props.contextualPrompts).map(chip => (
                         <button
                             key={chip.id}
                             type="button"
@@ -275,7 +277,11 @@ export function ChatPanel(props: ChatPanelProps) {
                         </button>
                     ))}
                 </div>
-                {!props.aiReady ? (
+                {chatOff !== null ? (
+                    <div className="no-ai-note" role="status" data-testid="chat-off">
+                        <p className="no-ai-title">{chatOff}</p>
+                    </div>
+                ) : !props.aiReady ? (
                     <NoAiNote onOpenSettings={props.onOpenSettings} />
                 ) : props.aiNeedsLimit ? (
                     <LimitNeededNote onOpenSettings={props.onOpenSettings} />

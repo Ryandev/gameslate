@@ -29,6 +29,8 @@ export const DemoDataSchema = z.object({
     routes: z.record(z.string(), DemoRouteSchema),
     /** what the live line says on opening, in order (each checked against the app's own schema) */
     messages: z.array(ServerWsMessageSchema),
+    /** the build has the page's short film (hero/hero.mp4): so the page asks for it only then */
+    hero: z.boolean().optional(),
 });
 export type DemoData = z.infer<typeof DemoDataSchema>;
 

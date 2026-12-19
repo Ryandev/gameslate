@@ -6,6 +6,7 @@ import { chatKeyForGame, DisplayTurnSchema, readSaved } from '../appConfig.js';
 import type { CompletionRequest, CompletionResult } from '../completion.js';
 import { errorText } from '../completion.js';
 import { cleanPersistedTurns } from '../llm.js';
+import { useChatOff } from '../chatOff.js';
 
 export interface ChatDeps {
     gameId: string | null;
@@ -102,8 +103,11 @@ export function useChat(deps: ChatDeps) {
     const activeGameId = () => deps.gameIdRef.current ?? deps.gameId;
     const stillOn = (gid: string | null) => deps.gameIdRef.current === gid;
     const stopper = useReplyStopper();
+    /* the demo page's chat is off (DEMO-06): every ask button in the app lands here, so none of them
+     * posts a turn that would point at a setup the page has no field for */
+    const chatOff = useChatOff();
 
-    const askCompanion: AskCompanion = async (promptText, opts = {}) => {
+    const ask: AskCompanion = async (promptText, opts = {}) => {
         const {
             tier: tierOverride,
             landmark: focusedLandmark,
@@ -161,6 +165,8 @@ export function useChat(deps: ChatDeps) {
             if (stopper.end(ctl)) setStreaming(false);
         }
     };
+
+    const askCompanion: AskCompanion = chatOff !== null ? () => Promise.resolve() : ask;
 
     /** Shows (and saves) a conversation without asking anything, then focuses the composer. */
     const showTurns = (turns: DisplayTurn[]) => {
