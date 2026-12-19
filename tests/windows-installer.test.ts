@@ -459,6 +459,29 @@ function nodesOf(dir: string): string {
         .trim();
 }
 
+/*
+ * Inno Setup runs the uninstaller's second phase from a copy, <TEMP>\is-*-uninstall.tmp\_unins.tmp.
+ * It deletes unins000.exe inside its file removal, before usPostUninstall, where GameSlate.iss's
+ * [Code] deletes the certificates and the data (Inno 7.1.1, Setup.Uninstall.pas), so unins000.exe
+ * gone is not the uninstall done. Just before that it creates _unins-done.tmp beside its copy and
+ * keeps it open, sharing only reads, until its process ends: Inno's own sign that it has ended.
+ */
+const uninstallerFolders = (temp: string) =>
+    fs.readdirSync(temp).filter(n => /^is-.+-uninstall\.tmp$/i.test(n));
+
+function uninstallerEnded(folder: string): boolean {
+    let fd: number;
+    try {
+        fd = fs.openSync(path.join(folder, '_unins-done.tmp'), 'r+');
+    } catch (e) {
+        /* still held open by the uninstaller */
+        if (e instanceof Error && 'code' in e && e.code === 'EBUSY') return false;
+        throw e;
+    }
+    fs.closeSync(fd);
+    return true;
+}
+
 /* a port the system says is free (tests/test-ports.test.ts: never a random draw) */
 function freePort(): Promise<number> {
     return new Promise((resolve, reject) => {
@@ -608,10 +631,15 @@ describe.runIf(LIVE)(
                 const dir = path.join(work, 'GameSlate');
                 const home = path.join(work, 'home');
                 const tls = path.join(home, '.config', 'gameslate', 'tls');
+                /* its own TEMP, so the uninstaller copy it waits for is this test's */
+                const temp = path.join(work, 'temp');
                 fs.mkdirSync(home);
+                fs.mkdirSync(temp);
                 const port = await freePort();
                 const env = {
                     ...process.env,
+                    TEMP: temp,
+                    TMP: temp,
                     USERPROFILE: home,
                     GAMESLATE_PORT: String(port),
                     GAMESLATE_OPEN_PAGE: '0',
@@ -656,6 +684,7 @@ describe.runIf(LIVE)(
                             stdio: 'ignore',
                         });
 
+                        const foldersBefore = uninstallerFolders(temp);
                         /* as GameSlate's own page on this PC sends it: loopback, a loopback Host,
                          * JSON, no Origin */
                         const page = await postUninstall(port, { keepData });
@@ -671,6 +700,14 @@ describe.runIf(LIVE)(
                         expect(fs.existsSync(path.join(dir, 'app'))).toBe(false);
                         expect(other.exitCode).toBeNull();
                         other.kill();
+                        /* the certificates and the data go after unins000.exe: read them once this
+                         * uninstall's copy, run from this test's TEMP, has ended */
+                        const ours = uninstallerFolders(temp).filter(
+                            n => !foldersBefore.includes(n),
+                        );
+                        expect(ours).toHaveLength(1);
+                        const copy = path.join(temp, String(ours[0]));
+                        expect(await waitFor(() => uninstallerEnded(copy), 120_000)).toBe(true);
                         expect(fs.existsSync(tls)).toBe(false);
                         if (keepData) {
                             for (const seed of seeds) expect(fs.existsSync(seed), seed).toBe(true);

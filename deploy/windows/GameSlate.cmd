@@ -15,6 +15,10 @@ rem --open (the installer's shortcuts and its last page, docs/specs/windows-inst
 rem INSTALLER-04): open GameSlate's page in the browser on this start too, not only the first.
 setlocal
 set "HERE=%~dp0"
+rem Each folder move is tried this many times, a second apart (about 30 s). The folder of a build
+rem that has just ended can stay held a few seconds more: on a CI runner 1 put back in 30 needed a
+rem 4th try, and with 3 a broken update stayed in place (2026-12-19, UPDATES-21).
+set "MOVE_TRIES=30"
 if "%~1"=="--hidden" goto hidden
 if "%~1"=="--hidden-open" goto hiddenopen
 set "HIDDEN=--hidden"
@@ -138,7 +142,7 @@ set "TRIES=0"
 move "%HERE%app" "%HERE%update\failed" >nul 2>nul
 if not errorlevel 1 goto putbacknote
 set /a TRIES+=1
-if %TRIES% geq 3 goto putbackwaits
+if %TRIES% geq %MOVE_TRIES% goto putbackwaits
 ping -n 2 127.0.0.1 >nul
 goto moveaside
 :putbacknote
@@ -149,7 +153,7 @@ set "TRIES=0"
 move "%HERE%update\previous" "%HERE%app" >nul 2>nul
 if not errorlevel 1 goto putbackdone
 set /a TRIES+=1
-if %TRIES% geq 3 goto putbacklost
+if %TRIES% geq %MOVE_TRIES% goto putbacklost
 ping -n 2 127.0.0.1 >nul
 goto moveprevious
 :putbackdone
@@ -182,7 +186,7 @@ set "TRIES=0"
 move "%HERE%app" "%HERE%update\previous" >nul 2>nul
 if not errorlevel 1 goto movenext
 set /a TRIES+=1
-if %TRIES% geq 3 goto swapwaits
+if %TRIES% geq %MOVE_TRIES% goto swapwaits
 ping -n 2 127.0.0.1 >nul
 goto moveapp
 :movenext
@@ -191,7 +195,7 @@ set "TRIES=0"
 move "%HERE%update\next" "%HERE%app" >nul 2>nul
 if not errorlevel 1 goto swapdone
 set /a TRIES+=1
-if %TRIES% geq 3 goto swapback
+if %TRIES% geq %MOVE_TRIES% goto swapback
 ping -n 2 127.0.0.1 >nul
 goto movenextagain
 :swapback
