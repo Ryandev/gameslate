@@ -74,8 +74,16 @@ export async function attractThenStart(page) {
 /* The engine's frame holds the pointer on some browsers (it asks when a click lands on the game):
  * while it does, every mouse event goes to the frame and the page sees none. */
 export async function givePointerBack(page) {
-    for (const f of page.frames())
-        await f.evaluate(() => document.exitPointerLock()).catch(() => {});
+    for (const f of page.frames()) {
+        /* and is not asked again: the engine's library asks on every click on the game, and a
+         * browser that grants it would send the next click to the frame, not the page */
+        await f
+            .evaluate(() => {
+                window.Element.prototype.requestPointerLock = () => {};
+                document.exitPointerLock();
+            })
+            .catch(() => {});
+    }
     /* it lets go a moment later, not at once */
     await page.waitForTimeout(500);
 }
