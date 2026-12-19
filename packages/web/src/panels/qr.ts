@@ -1,4 +1,7 @@
+import debug from 'debug';
 import jsQR from 'jsqr';
+
+const log = debug('gameslate:plugins');
 
 /*
  * Reads a QR code out of a photo, on this device: the photo is drawn to an off-screen canvas,
@@ -23,16 +26,23 @@ export function decodePixels(pixels: Pixels): string | null {
     const found = jsQR(pixels.data, pixels.width, pixels.height, {
         inversionAttempts: 'attemptBoth',
     });
-    return found === null || found.data === '' ? null : found.data;
+    return found === null ? null : found.data;
+}
+
+/** The size a photo is decoded at: its longest side at most MAX_SIDE, each side at least 1. */
+export function shrunkSize(width: number, height: number): { width: number; height: number } {
+    const scale = Math.min(1, MAX_SIDE / Math.max(width, height));
+    return {
+        width: Math.max(1, Math.round(width * scale)),
+        height: Math.max(1, Math.round(height * scale)),
+    };
 }
 
 /** The photo's pixels, shrunk to MAX_SIDE; rejects when the browser can't decode the file. */
 export async function photoPixels(file: Blob): Promise<Pixels> {
     const bitmap = await createImageBitmap(file);
     try {
-        const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-        const width = Math.max(1, Math.round(bitmap.width * scale));
-        const height = Math.max(1, Math.round(bitmap.height * scale));
+        const { width, height } = shrunkSize(bitmap.width, bitmap.height);
         const canvas = document.createElement('canvas');
         canvas.width = width;
         canvas.height = height;
@@ -55,7 +65,9 @@ export async function readQr(
     try {
         const text = decodePixels(await pixels(file));
         return text === null ? { kind: 'none' } : { kind: 'text', text };
-    } catch {
+    } catch (e) {
+        /* the player gets a plain sentence; the cause (no canvas, a bad buffer) is kept here */
+        log('QR read failed: %O', e);
         return { kind: 'unreadable' };
     }
 }

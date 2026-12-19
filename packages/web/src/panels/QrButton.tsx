@@ -2,10 +2,11 @@ import { useEffect, useRef } from 'react';
 import { planAddress, readQr, type Pixels, type QrReading } from './qr.js';
 
 /*
- * "Scan a QR code" beside Look up (issue #33). GameSlate is plain http on loopback, so a live
- * camera view isn't there: the file input's `capture` opens the phone's own camera for one photo
- * (a laptop gets a file picker) and the code is read out of it in the page. What it finds is the
- * QR maker's text: it fills the field and nothing more, the same as typing it.
+ * "Scan a QR code" beside Look up (issue #33). One photo through the file input's `capture` (a
+ * laptop gets a file picker): no camera permission to ask for and no live stream. A live
+ * `getUserMedia` scanner, possible now the network side is https, is a follow-up. The code is
+ * read out of the photo in the page. What it finds is the QR maker's text: it fills the field and
+ * nothing more, the same as typing it.
  */
 
 export const NOT_AN_ADDRESS = "That QR code isn't a plugin address.";
@@ -33,6 +34,7 @@ export function QrButton(props: { disabled: boolean; onPhoto: (photo: Blob) => v
                 type="button"
                 className="spot-action-btn plugin-qr-btn"
                 aria-label="Scan a QR code"
+                title="Scan a QR code"
                 disabled={props.disabled}
                 onClick={() => input.current?.click()}
             >
@@ -82,10 +84,15 @@ export function useScan(
             lookUpButton.current?.focus();
         }
     }, [busy]);
-    const scan = (photo: Blob) =>
-        run(async () => {
+    /* the picker can finish while a Look up runs: that photo is dropped (the button is disabled
+     * while busy, so this is only a picker opened before it) */
+    const scan = (photo: Blob) => {
+        if (busy) return Promise.resolve();
+        focusAfterScan.current = false;
+        return run(async () => {
             fill(await addressInPhoto(photo, pixels));
             focusAfterScan.current = true;
         });
+    };
     return { lookUpButton, scan };
 }

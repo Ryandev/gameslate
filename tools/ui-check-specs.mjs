@@ -13,6 +13,7 @@ import { forEachSubtab, openPanel, panelTabs } from './ui-check-nav.mjs';
 import { checkBar } from './ui-check-bar.mjs';
 import { checkGuides } from './ui-check-guides.mjs';
 import { checkLayout } from './ui-check-layout.mjs';
+import { checkQrButton } from './ui-check-qr.mjs';
 import { checkMarks } from './ui-check-marks.mjs';
 import { checkWhereLines } from './ui-check-facts.mjs';
 import { checkCounterRow } from './ui-check-counters.mjs';
@@ -373,6 +374,7 @@ export async function checkSpecs(page, game, expect) {
     await page.locator('[data-panel-tab="settings"]').first().click();
     await checkPage(page, { game, label: 'Settings', expect });
     await checkSettingsLevels(page, game, expect);
+    await checkQrButton(page, game, expect);
     await checkReportSheet(page, game, expect);
     await checkNetworkSwitch(page, game, expect);
     await checkDark(page, game, expect);

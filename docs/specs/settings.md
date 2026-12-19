@@ -401,7 +401,8 @@
   an emulator is read only through its platform's view of the game it runs. A game's own program
   mapped beside them still matches. _(#35)_
 - **SETTINGS-80** Beside Look up, a camera button ("Scan a QR code") opens the device's camera for
-  one photo (a file input with `capture`, so it works on plain http; a laptop gets a file picker).
+  one photo (a file input with `capture`; a laptop gets a file picker): no camera permission and no
+  live stream. A live `getUserMedia` scanner, possible now the network side is https, is a follow-up.
   The QR in the photo is read in the page: the photo is never uploaded or stored, and a decoded
   address fills the plugin field and moves focus to Look up. Nothing is fetched until the player
   presses Look up, and nothing installs without Install. The button exists only where the field
