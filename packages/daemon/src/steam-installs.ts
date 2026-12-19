@@ -1,4 +1,4 @@
-import type { FolderHost } from './folder-host.js';
+import { UnreadablePath, type FolderHost } from './folder-host.js';
 
 /*
  * A Steam install wherever it is and whatever it's named, by its own files (FILES-21,
@@ -24,7 +24,17 @@ function isSteamInstall(dir: string, host: FolderHost): boolean {
     return names
         .filter(n => n.toLowerCase() === 'config')
         .some(config => {
-            const inConfig = host.list(host.join(dir, config));
+            /* A `config` that can't be listed is judged a Steam install's: the stricter verdict,
+             * since only its games stay readable. GameSlate's own service makes Steam's config
+             * inaccessible on Linux (deploy/gameslate.service), which refused every Steam game
+             * folder (FILES-23). */
+            let inConfig: string[] | null;
+            try {
+                inConfig = host.list(host.join(dir, config));
+            } catch (e) {
+                if (e instanceof UnreadablePath) return true;
+                throw e;
+            }
             if (inConfig === null) return false;
             return hasProgram || inConfig.some(n => LOGIN_FILES.includes(n.toLowerCase()));
         });

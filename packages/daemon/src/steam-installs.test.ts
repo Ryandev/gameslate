@@ -92,6 +92,40 @@ describe.skipIf(process.platform === 'win32')('on Linux', () => {
     });
 
     it.skipIf(process.getuid?.() === 0)(
+        "FILES-23: Steam's config that can't be listed (as GameSlate's service makes it) leaves its games readable",
+        () => {
+            put('.local/share/Steam/config', 'config.vdf');
+            put('.local/share/Steam/steamapps/common/Ultimate Doom/rerelease');
+            const config = path.join(home, '.local/share/Steam/config');
+            fs.chmodSync(config, 0o000);
+            try {
+                expect(
+                    judged('~/.local/share/Steam/steamapps/common/Ultimate Doom/rerelease'),
+                ).toEqual({
+                    verdict: 'game',
+                    dir: path.join(
+                        home,
+                        '.local/share/Steam/steamapps/common/Ultimate Doom/rerelease',
+                    ),
+                });
+                put('Games/OldSteam/config', 'config.vdf');
+                put('Games/OldSteam/steamapps/common/G');
+                put('Games/OldSteam/logs');
+                fs.chmodSync(path.join(home, 'Games/OldSteam/config'), 0o000);
+                expect(judged('~/Games/OldSteam/steamapps/common/G').verdict).toBe('game');
+                expect(judged('~/Games/OldSteam/logs')).toMatchObject({
+                    verdict: 'forbidden',
+                    reason: expect.stringMatching(LOGINS),
+                });
+            } finally {
+                fs.chmodSync(config, 0o755);
+                if (fs.existsSync(path.join(home, 'Games/OldSteam/config')))
+                    fs.chmodSync(path.join(home, 'Games/OldSteam/config'), 0o755);
+            }
+        },
+    );
+
+    it.skipIf(process.getuid?.() === 0)(
         "a folder above that can't be listed refuses the folder",
         () => {
             put('Games/G');

@@ -250,6 +250,12 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   the folder as "can't be read", never passes it. On Linux this only adds refusals: Steam's
   own install is already found through `~/.steam`, and this catches a copy or an old install
   under `~/Games`.
+- **FILES-23** A `config` folder that can't be listed counts as a Steam install's (the
+  stricter verdict: only its games stay readable), so a check FILES-21 can't make there doesn't
+  refuse a game in its library. GameSlate's own service on Linux makes Steam's `config`
+  inaccessible (`deploy/gameslate.service`, `InaccessiblePaths`), and on 2026-12-19 the first
+  deploy with FILES-21 refused Doom's and TimeSplitters 2's plugins ("can't be read:
+  ~/.local/share/Steam/config (EACCES)"). A folder above that can't be listed still refuses.
 
 ## Tests
 
@@ -286,6 +292,9 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   same, also when its own yes fails to save; a damaged or unwritable record refuses the
   removal and the plugin stays; a built-in plugin back after the removal asks again; hiding
   keeps the yes.
+- **FILES-23:** `steam-installs.test.ts`: Steam's install with an unlistable `config`
+  (mode 0) leaves Doom's rerelease folder a game folder and refuses the install's top as
+  Steam's; the FILES-21 case of an unlistable folder above still refuses.
 - **FILES-12..13:** a contract-5 manifest's derived patterns, with and without `extensions`;
   a plugin installed by URL under the folder-only wording lists its file lines at its next
   update.
