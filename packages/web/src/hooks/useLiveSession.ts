@@ -2,7 +2,6 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'r
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import {
     CustomMapPinSchema,
-    GameStateSchema,
     SessionEventSchema,
     type ClientWsMessage,
     type GameState,
@@ -98,7 +97,6 @@ function sessionSink(s: SessionSetters, refs: SessionRefs): Omit<LiveSink, 'send
             s.setGameId(gameId);
             s.setGameState(state);
             localStorage.setItem(STORAGE_KEYS.lastGameId, gameId);
-            localStorage.setItem(STORAGE_KEYS.lastState, JSON.stringify(state));
         },
         setPackViews: (gameId, views) => s.setPackViews({ gameId, views }),
         mergeEvents: (gameId, incoming) =>
@@ -125,9 +123,7 @@ function sessionSink(s: SessionSetters, refs: SessionRefs): Omit<LiveSink, 'send
             }
             s.setGameState(prev => {
                 if (!prev) return prev;
-                const { stored, shown } = patchState(prev, patch, removed);
-                localStorage.setItem(STORAGE_KEYS.lastState, JSON.stringify(stored));
-                return shown;
+                return patchState(prev, patch, removed).shown;
             });
         },
         currentGameId: () => refs.gameIdRef.current,
@@ -140,15 +136,18 @@ function useGameSession() {
     const [gameId, setGameId] = useState<string | null>(() =>
         localStorage.getItem(STORAGE_KEYS.lastGameId),
     );
-    const [gameState, setGameState] = useState<GameState | null>(() =>
-        loadJson(STORAGE_KEYS.lastState, GameStateSchema.nullable(), null),
-    );
+    /* no game's state is kept across visits: with none live the app shows no game (SHELL-23); only
+     * its id is, for "Last played" (SHELL-25) */
+    const [gameState, setGameState] = useState<GameState | null>(null);
+    useEffect(() => {
+        localStorage.removeItem(STORAGE_KEYS.lastState);
+    }, []);
     const [events, setEvents] = useState<SessionEvent[]>(() =>
         gameId ? loadJson(eventsKeyForGame(gameId), SessionEventsSchema, []) : [],
     );
     const gameIdRef = useRef<string | null>(gameId);
-    const positionRef = useRef<Position3D | null>(gameState?.position ?? null);
-    const trailRef = useRef<Position3D[]>(gameState?.position ? [gameState.position] : []);
+    const positionRef = useRef<Position3D | null>(null);
+    const trailRef = useRef<Position3D[]>([]);
     useEffect(() => {
         gameIdRef.current = gameId;
         setEvents(gameId ? loadJson(eventsKeyForGame(gameId), SessionEventsSchema, []) : []);

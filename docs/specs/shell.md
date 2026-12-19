@@ -55,7 +55,39 @@
 - **SHELL-13** Tab icons are 28 px and in full colour whether or not their page is shown: with no
   names in the bar, the icons alone say which page is which. _(the maintainer, 2026-12-10)_
 - **SHELL-12** With no game running, the app says so and how to start one; it never presents
-  a game as being played when it isn't. _(the maintainer, 2026-12-06)_
+  a game as being played when it isn't. _(the maintainer, 2026-12-06; the screen it sits on is
+  SHELL-23, which replaces 2026-12-06's keeping the last game's state readable)_
+- **SHELL-23** With no game live the app uses the default (stock) theme, never the last game's
+  skin, logo, tab icons or tab names, and the body shows only the current message (SHELL-25):
+  none of the last game's pages, state or pack problems. The core keeps no game's state across
+  visits (only its id, for "Last played"). _(the maintainer, 2026-12-19, #74: "the app uses the
+  default (stock) theme, not the last game's skin", "the body shows only the current message";
+  replaces 2026-12-06's design (overnight items 55-56), which kept the last game's state readable
+  on purpose: "planning between missions isn't a requirement")_
+- **SHELL-24** With no game live every tab except Settings is disabled, the guide tabs and the +
+  and Chat's included: visible, named to a screen reader, `aria-disabled`, out of the tab order and
+  doing nothing when tapped, and still readable on the stock theme (at least 3:1 against the bar).
+  The five pages show, whatever the last game offered. _(the maintainer, 2026-12-19, #74: "every
+  tab except Settings is disabled, guide and chat tabs included")_
+- **SHELL-25** The message with no game live is, in the body's banner: "No game streaming. Launch a
+  game through GameSlate to start." with the "How to set up GameSlate" link, and "Last played:
+  <title>" where there is a last game. When the PC can't be reached (the link is down, or still
+  connecting after a status was known) it says "Can't reach GameSlate on your PC. Trying again…"
+  instead of that no-game line, since it can't tell whether a game runs, and keeps "Last played";
+  a page that can't read the PC leaves the saying to its own banner (SHELL-20). A page still
+  waiting for its first answer says nothing and shows the same stock, disabled screen. A game
+  running that GameSlate can't read keeps its own banner, in place of the no-game line.
+  _(the maintainer, 2026-12-19, #74; the unreachable case decided in #74's build)_
+- **SHELL-26** "Not live" is the stream status the status line already uses: connected and no
+  game running, or the link down. A streaming game is held through a reconnect: the link may be
+  down for 5 seconds, across the attempts' "connecting", before the screen counts the game as
+  gone, so a blip never flashes the no-game screen (overnight 2026-12-05 item 96); a daemon that
+  answers "no game" is believed at once. _(the maintainer, 2026-12-19, #74: "a reconnect blip
+  must not flash this screen")_
+- **SHELL-27** When a game starts its theme, tabs and page return, and when it stops the app
+  returns to the no-game screen, each without a reload. Settings, Build maps included, works as
+  usual in between, and stays open until a game starts, as no tab can leave it. _(the
+  maintainer, 2026-12-19, #74)_
 - **SHELL-18** A shortcut to GameSlate on an iPhone's or iPad's home screen shows the app's own
   icon: a 180 px PNG (`apple-touch-icon.png`, opaque, as iOS fills transparent corners black)
   drawn from `icon.svg` by `tools/make-app-icons.mjs`, never by hand; the SVG stays the favicon

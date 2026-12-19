@@ -82,7 +82,7 @@ async function routeUpstairs({ named = true, place }: { named?: boolean; place?:
     const positionRef = { current: ON_FLOOR_1 };
     const base: MapPanelProps = mapPanelProps({
         mapConfig: namedFloors(place),
-        ...(place ? { place: { title: place, lastPlayed: false } } : {}),
+        ...(place ? { place: { title: place } } : {}),
         localNavs: new Set(['f1', 'f2']),
         positionRef,
         yCoord: 0,

@@ -27,9 +27,13 @@ export function ShellBanners({
                 stream={stream}
                 connStatus={m.live.connStatus}
                 gameUnread={m.live.unsupportedGame !== null}
+                pageStale={m.live.pageIsStale}
                 lastPlayed={lastPlayed}
             />
-            <PackProblemBanner load={m.packLoad} assetProblems={m.assetProblems} />
+            {/* the last game's problems are not this screen's message (SHELL-23) */}
+            {stream === 'streaming' && (
+                <PackProblemBanner load={m.packLoad} assetProblems={m.assetProblems} />
+            )}
         </>
     );
 }

@@ -21,7 +21,7 @@ import { checkMapTilt, unmeasured } from './ui-check-tilt.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium, webkit, errors as playwrightErrors } from 'playwright';
+import { chromium, webkit } from 'playwright';
 import {
     checkLiveMarker,
     checkMapGestures,
@@ -34,6 +34,7 @@ import { checkLabelCollisions, checkPinAnchors, placeNamesUnreached } from './ui
 import { checkClockTicks, statusStripOnItems } from './ui-check-titles.mjs';
 import { DEMO_LOCAL_ASSETS } from './demo-games.mjs';
 import { demoPort, startDemo, stopDemo } from './demo-daemon.mjs';
+import { checkGameQuits } from './ui-check-no-game.mjs';
 import { checkScreens } from './ui-check-screens.mjs';
 import { checkMapsBuild } from './ui-check-maps-build.mjs';
 import { checkSpecs } from './ui-check-specs.mjs';
@@ -66,21 +67,6 @@ const marksReached = Object.fromEntries(REACHED.map(what => [what, 0]));
 const expect = (game, cond, msg) => {
     if (!cond) failures.push(`[${game}] ${msg}`);
 };
-
-/* No banner while the game streams; once it quits, "No game streaming" and the game as last played. */
-async function checkGameQuits(page, game, demo) {
-    expect(game, (await page.locator('.no-game').count()) === 0, 'no-game banner while live');
-    demo.kill('SIGUSR1');
-    try {
-        await page.waitForSelector('.no-game', { timeout: 5000 });
-    } catch (err) {
-        if (!(err instanceof playwrightErrors.TimeoutError)) throw err;
-        return expect(game, false, 'no "No game streaming" banner after the game quit');
-    }
-    const text = await page.locator('.no-game').innerText();
-    expect(game, text.includes('No game streaming.'), `no-game banner said "${text}"`);
-    expect(game, text.includes('Last played:'), `no-game banner said "${text}"`);
-}
 
 /* checklist marks and every entry's labelled facts, counted for the run's "reached" check */
 async function checkFacts(page, ctx, game) {
@@ -168,7 +154,7 @@ async function checkGame(browser, game, demo) {
         await checkLiveMarker(page, game, expect);
         await checkMapsBuild(page, game, expect, OUT_DIR);
     }
-    await checkGameQuits(page, game, demo);
+    await checkGameQuits(page, game, demo, expect);
 
     expect(game, errors.length === 0, `page errors: ${errors.join(' | ')}`);
     await ctx.close();

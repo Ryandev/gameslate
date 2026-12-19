@@ -44,14 +44,12 @@ describe('MapPanel on arrival', () => {
 
     it('MAP-01: names the place under its floor buttons (the maintainer, 2026-12-09)', () => {
         const r = render(
-            <MapPanel
-                {...props({ mapConfig: twoFloors(), place: { title: 'Street', lastPlayed: true } })}
-            />,
+            <MapPanel {...props({ mapConfig: twoFloors(), place: { title: 'Street' } })} />,
         );
         expect(
             r.container.querySelector('.map-floors-and-place ~ .map-place-row .map-place-caption')
                 ?.textContent,
-        ).toBe('Last played · Street');
+        ).toBe('Street');
     });
 
     it('MAP-37, MAP-38: floor buttons show a floor`s own level, the caption the level above it', () => {
@@ -70,7 +68,7 @@ describe('MapPanel on arrival', () => {
             <MapPanel
                 {...props({
                     mapConfig: { ...map, layers },
-                    place: { title: 'Wine Cellar', lastPlayed: false },
+                    place: { title: 'Wine Cellar' },
                 })}
             />,
         );
@@ -90,7 +88,7 @@ describe('MapPanel on arrival', () => {
             <MapPanel
                 {...props({
                     mapConfig: { ...map, layers },
-                    place: { title: 'Hangar', lastPlayed: false },
+                    place: { title: 'Hangar' },
                 })}
             />,
         );
@@ -116,9 +114,7 @@ describe('MapPanel on arrival', () => {
     });
 
     it('MAP-09: with no floor buttons, names the place in their corner, not a row below', () => {
-        const r = render(
-            <MapPanel {...props({ place: { title: 'Street', lastPlayed: false } })} />,
-        );
+        const r = render(<MapPanel {...props({ place: { title: 'Street' } })} />);
         expect(r.container.querySelectorAll('button.fl-btn')).toHaveLength(0);
         expect(
             r.container.querySelector('.map-floors-and-place > .map-place-caption')?.textContent,

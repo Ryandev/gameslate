@@ -1,0 +1,239 @@
+import { act, type ReactElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { LINK_GRACE_MS } from './NoGameBanner.js';
+import type { AppModel } from './hooks/useAppModel.js';
+import { render } from './testing/render.js';
+
+/*
+ * SHELL-23 to SHELL-27 through the whole shell: the App over a stand-in app model and stand-in
+ * pages, so what is held is what the shell decides from the link's state alone.
+ */
+
+const model = vi.hoisted(() => ({ current: undefined as AppModel | undefined }));
+vi.mock('./hooks/useAppModel.js', () => ({ useAppModel: () => model.current }));
+vi.mock('./guides/useGuideTabs.js', () => ({
+    useGuideTabs: () => ({
+        guides: [
+            { id: 'g1', name: 'IGN', url: 'https://ign.com/g', frame: 'allowed', icon: false },
+        ],
+        open: null,
+        openGuide: () => undefined,
+        adding: false,
+        setAdding: () => undefined,
+    }),
+}));
+vi.mock('./hooks/useHostSwitch.js', () => ({
+    useHostSwitch: () => ({
+        state: { kind: 'hidden' },
+        check: () => undefined,
+        dismiss: () => undefined,
+    }),
+}));
+vi.mock('./MapSlot.js', () => ({ MapSlot: () => <div data-testid="map-page">the map</div> }));
+vi.mock('./SpoilerSlots.js', () => ({
+    SpoilerQuestionSlot: () => <div data-testid="spoiler-question" />,
+    spoilerQuestionFor: () => null,
+    spoilerSettingsOf: () => ({}),
+}));
+vi.mock('./panels/SettingsPage.js', () => ({
+    SettingsPage: (p: { titleStrip: ReactElement }) => (
+        <main data-testid="settings-page">
+            {p.titleStrip}
+            <button type="button">Build maps</button>
+        </main>
+    ),
+}));
+vi.mock('./guides/GuideSlots.js', () => ({
+    GuideInFront: () => <main />,
+    GuideAddSlot: () => <div data-testid="guide-add" />,
+}));
+vi.mock('./hooks/usePairing.js', () => ({ usePairedPlugins: () => ({}) }));
+
+const { App } = await import('./App.js');
+
+const THEME = {
+    logo: 'logo',
+    tabIcons: { map: 'dungeon' },
+    tabTitles: { inventory: 'Items' },
+    colors: { appBg: '#123456' },
+};
+
+interface Link {
+    /** the last game's pack failed to load */
+    packError?: string;
+    conn: 'live' | 'offline' | 'connecting';
+    running: boolean;
+    settingsOpen?: boolean;
+}
+
+function modelFor(link: Link): AppModel {
+    const setActivePanel = vi.fn();
+    return {
+        toastMsg: null,
+        prefs: {},
+        gameId: 'zelda-ish',
+        gameState: { phase: 'in_stage' },
+        manifest: { title: 'The Game' },
+        pack: { title: 'The Game', theme: THEME, catalogue: { collectibles: [] } },
+        packViews: null,
+        packLoad: { error: link.packError ?? null, pack: null },
+        assetProblems: [],
+        pairingLink: { refused: null, dismiss: () => undefined, paired: false },
+        live: {
+            connStatus: link.conn,
+            isGameRunning: link.running,
+            unsupportedGame: null,
+            pageIsStale: false,
+            gameId: 'zelda-ish',
+            guidesTick: 0,
+        },
+        nav: {
+            enabledPanels: ['map', 'inventory'],
+            activePanel: 'map',
+            openPanelOptions: null,
+            setOpenPanelOptions: () => undefined,
+        },
+        shell: { showGlobalSettings: link.settingsOpen ?? false, setShowGlobalSettings: vi.fn() },
+        loc: { placeTitle: 'Forest' },
+        localAssets: { icons: new Set(['logo', 'dungeon']), imageExt: 'webp' },
+        setActivePanel,
+        openSettings: vi.fn(),
+    } as unknown as AppModel;
+}
+
+const STREAMING: Link = { conn: 'live', running: true };
+const NO_GAME: Link = { conn: 'live', running: false };
+
+describe('the shell with no game live', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        document.documentElement.removeAttribute('style');
+        document.head.innerHTML = '<meta name="theme-color" content="#stock">';
+    });
+    afterEach(() => vi.useRealTimers());
+
+    function shell(link: Link) {
+        model.current = modelFor(link);
+        const r = render(<App />);
+        const show = (next: Link) => {
+            model.current = modelFor(next);
+            r.rerender(<App />);
+        };
+        const root = r.container;
+        return {
+            r,
+            show,
+            tabs: () => [...root.querySelectorAll<HTMLElement>('.fm-panel-tabs button')],
+            text: () => root.textContent ?? '',
+        };
+    }
+    const bar = () => document.head.querySelector('meta')?.getAttribute('content');
+    const colour = () => document.documentElement.style.getPropertyValue('--app-bg');
+
+    it('SHELL-23: a streaming game shows its own theme, tabs and page; with none live the stock theme and the message alone show', () => {
+        const s = shell(STREAMING);
+        expect(colour()).toBe('#123456');
+        expect(bar()).toBe('#123456');
+        expect(s.r.container.querySelector('[data-testid="map-page"]')).not.toBeNull();
+        expect(s.r.container.querySelector('.fm-logo')).not.toBeNull();
+        expect(s.r.container.querySelector('[data-testid="spoiler-question"]')).not.toBeNull();
+        expect(s.tabs().map(t => t.getAttribute('aria-label'))).toEqual(['Map', 'Items', 'IGN']);
+
+        s.show(NO_GAME);
+        expect(colour()).toBe('');
+        expect(bar()).toBe('#stock');
+        expect(s.r.container.querySelector('[data-testid="map-page"]')).toBeNull();
+        expect(s.r.container.querySelector('.fm-logo')).toBeNull();
+        expect(s.r.container.querySelector('img.fm-tab-icon')).toBeNull();
+        expect(s.r.container.querySelector('[data-testid="guide-add"]')).toBeNull();
+        /* the stock names and all five pages, though the last game offered two */
+        expect(s.tabs().map(t => t.getAttribute('aria-label'))).toEqual([
+            'Map',
+            'Inventory',
+            'Missions',
+            'Ref',
+            'Chat',
+            'IGN',
+        ]);
+        expect(s.text()).toContain('No game streaming. Launch a game through GameSlate to start.');
+        expect(s.text()).toContain('How to set up GameSlate');
+        expect(s.text()).toContain('Last played: The Game');
+        expect(s.text()).not.toContain('Forest');
+        expect(s.r.container.querySelector('[data-testid="spoiler-question"]')).toBeNull();
+    });
+
+    it("SHELL-23: the last game's pack problems are not the message", () => {
+        const s = shell({ ...NO_GAME, packError: 'bad pack' });
+        expect(s.text()).not.toContain('bad pack');
+        s.show({ ...STREAMING, packError: 'bad pack' });
+        expect(s.text()).toContain('bad pack');
+    });
+
+    it('SHELL-24: every tab is disabled with no game live, Settings is not', () => {
+        const s = shell(NO_GAME);
+        expect(s.tabs().every(t => t.getAttribute('aria-disabled') === 'true')).toBe(true);
+        expect(s.tabs().every(t => t.tabIndex === -1)).toBe(true);
+        const cog = s.r.container.querySelector<HTMLElement>('.fm-topbar-cog');
+        expect(cog?.hasAttribute('aria-disabled')).toBe(false);
+        const open = (model.current as AppModel).openSettings;
+        s.r.click(s.tabs()[2]);
+        expect(open).not.toHaveBeenCalled();
+        s.r.click(cog ?? undefined);
+        expect(open).toHaveBeenCalled();
+    });
+
+    it('SHELL-27: Settings works as usual with no game live, Build maps included, over the stock theme', () => {
+        const s = shell({ ...NO_GAME, settingsOpen: true });
+        expect(s.r.container.querySelector('[data-testid="settings-page"]')).not.toBeNull();
+        expect(s.r.button('Build maps')).toBeDefined();
+        expect(colour()).toBe('');
+        expect(s.text()).toContain('No game streaming');
+    });
+
+    it('SHELL-27: a game that starts brings its theme and tabs back, and one that stops takes them away, with no reload', () => {
+        const s = shell(NO_GAME);
+        expect(colour()).toBe('');
+        s.show(STREAMING);
+        expect(colour()).toBe('#123456');
+        expect(s.tabs().every(t => !t.hasAttribute('aria-disabled'))).toBe(true);
+        expect(s.r.container.querySelector('[data-testid="map-page"]')).not.toBeNull();
+        expect(s.text()).not.toContain('No game streaming');
+        s.show(NO_GAME);
+        expect(colour()).toBe('');
+        expect(s.text()).toContain('No game streaming');
+        expect(s.r.container.querySelector('[data-testid="map-page"]')).toBeNull();
+    });
+
+    it("SHELL-26: a reconnect blip leaves the game on screen; a PC that stays unreachable doesn't", () => {
+        const s = shell(STREAMING);
+        s.show({ conn: 'offline', running: true });
+        act(() => {
+            vi.advanceTimersByTime(LINK_GRACE_MS - 1);
+        });
+        s.show({ conn: 'connecting', running: true });
+        expect(colour()).toBe('#123456');
+        expect(s.r.container.querySelector('[data-testid="map-page"]')).not.toBeNull();
+        s.show(STREAMING);
+        act(() => {
+            vi.advanceTimersByTime(LINK_GRACE_MS * 2);
+        });
+        expect(colour()).toBe('#123456');
+
+        s.show({ conn: 'offline', running: true });
+        act(() => {
+            vi.advanceTimersByTime(LINK_GRACE_MS);
+        });
+        expect(colour()).toBe('');
+        expect(s.text()).toContain("Can't reach GameSlate on your PC");
+        expect(s.text()).not.toContain('No game streaming');
+        expect(s.tabs().every(t => t.getAttribute('aria-disabled') === 'true')).toBe(true);
+    });
+
+    it('SHELL-25: before the first answer the screen claims nothing, in the stock theme', () => {
+        const s = shell({ conn: 'connecting', running: false });
+        expect(colour()).toBe('');
+        expect(s.text()).not.toContain('No game streaming');
+        expect(s.text()).not.toContain('Last played');
+        expect(s.tabs().every(t => t.getAttribute('aria-disabled') === 'true')).toBe(true);
+    });
+});

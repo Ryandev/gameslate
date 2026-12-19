@@ -1,7 +1,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PackTheme } from '@gameslate/sdk';
 import type { AppModel } from './hooks/useAppModel.js';
-import { contextNotInStrip, guideFor, logoOf, tabIconOf } from './app-props.js';
+import {
+    contextNotInStrip,
+    guideFor,
+    logoOf,
+    tabIconOf,
+    tabTitlesOf,
+    themeShown,
+} from './app-props.js';
 
 describe('ITEMS-09: contextNotInStrip', () => {
     it.each([
@@ -40,7 +47,7 @@ describe("the header's logo and tab icons come from the theme, once the player's
             { src: '/local-assets/game/icons/logo.webp', alt: 'A Game' },
         ],
     ] as const)('logo: %s', (_name, theme, built, out) => {
-        expect(logoOf(modelWith(theme, [...built]))).toEqual(out);
+        expect(logoOf(modelWith(theme, [...built]), true)).toEqual(out);
     });
 
     it("ITEMS-47: the logo and a tab's icon in the game's own image format", () => {
@@ -50,8 +57,8 @@ describe("the header's logo and tab icons come from the theme, once the player's
             'game',
             'png',
         );
-        expect(logoOf(png)?.src).toBe('/local-assets/game/icons/logo.png');
-        expect(tabIconOf(png)('inventory')).toBe('/local-assets/game/icons/sword.png');
+        expect(logoOf(png, true)?.src).toBe('/local-assets/game/icons/logo.png');
+        expect(tabIconOf(png, true)('inventory')).toBe('/local-assets/game/icons/sword.png');
     });
 
     it("ITEMS-47: the guide's pictures in the game's own image format", () => {
@@ -64,17 +71,42 @@ describe("the header's logo and tab icons come from the theme, once the player's
     });
 
     it('no logo with no game running', () => {
-        expect(logoOf(modelWith({ logo: 'logo' }, ['logo'], null))).toBeNull();
+        expect(logoOf(modelWith({ logo: 'logo' }, ['logo'], null), true)).toBeNull();
     });
 
     /* SHELL-05 */
     it("a tab's icon shows once built; a tab the theme names nothing for keeps the app's", () => {
         const icon = tabIconOf(
             modelWith({ tabIcons: { inventory: 'sword', missions: 'star' } }, ['sword']),
+            true,
         );
         expect(icon('inventory')).toBe('/local-assets/game/icons/sword.webp');
         expect(icon('missions')).toBeNull();
         expect(icon('map')).toBeNull();
+    });
+});
+
+describe('SHELL-23: with no game live the stock theme shows, whatever the last game left', () => {
+    const last = modelWith(
+        {
+            logo: 'logo',
+            tabIcons: { inventory: 'sword' },
+            tabTitles: { inventory: 'Items' },
+            colors: { appBg: '#123456' },
+        },
+        ['logo', 'sword'],
+    );
+    it("the game's logo, tab icons, tab names and colours all go", () => {
+        expect(logoOf(last, false)).toBeNull();
+        expect(tabIconOf(last, false)('inventory')).toBeNull();
+        expect(tabTitlesOf(last, false)).toEqual({});
+        expect(themeShown(last, false)).toBeUndefined();
+    });
+    it("and come back with the game's stream, from the same pack", () => {
+        expect(logoOf(last, true)?.alt).toBe('A Game');
+        expect(tabIconOf(last, true)('inventory')).toBe('/local-assets/game/icons/sword.webp');
+        expect(tabTitlesOf(last, true)).toEqual({ inventory: 'Items' });
+        expect(themeShown(last, true)?.colors?.appBg).toBe('#123456');
     });
 });
 

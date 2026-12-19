@@ -74,6 +74,7 @@ export const STORAGE_KEYS = {
     missionsOptions: 'gameslate.missionsOptions',
     chatOptions: 'gameslate.chatOptions',
     lastGameId: 'gameslate.lastGameId',
+    /* no longer written (SHELL-23); the page removes an old one */
     lastState: 'gameslate.lastState',
     completedPins: 'gameslate.completedPins',
     customPins: 'gameslate.customPins',

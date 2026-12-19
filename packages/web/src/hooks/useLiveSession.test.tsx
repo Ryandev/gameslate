@@ -41,6 +41,47 @@ describe('useLiveSession stale page', () => {
     });
 });
 
+describe('useLiveSession keeps no game', () => {
+    const STATE = {
+        phase: 'in_stage',
+        provenance: { source: 'ram', asOf: 0 },
+        locationId: 'temple',
+        position: { x: 0, y: 0, z: 0, headingDeg: 0 },
+        inventory: [],
+        objectives: {},
+        flags: {},
+    };
+    beforeEach(() => localStorage.clear());
+
+    it("SHELL-23: a game's state is neither restored from an old visit nor stored; its id is, for Last played", () => {
+        localStorage.setItem('gameslate.lastState', JSON.stringify(STATE));
+        localStorage.setItem('gameslate.lastGameId', 'old-game');
+        const hook = renderHook(() => useLiveSession());
+        expect(hook.result.current.gameState).toBeNull();
+        expect(hook.result.current.gameId).toBe('old-game');
+        expect(localStorage.getItem('gameslate.lastState')).toBeNull();
+        act(() =>
+            FakeSocket.last.onmessage?.({
+                data: JSON.stringify({
+                    type: 'state:full',
+                    sessionId: 's',
+                    seq: 1,
+                    timestamp: 1,
+                    gameId: 'new-game',
+                    stateSchemaVersion: 2,
+                    capabilities: [],
+                    state: STATE,
+                }),
+            }),
+        );
+        expect(hook.result.current.gameId).toBe('new-game');
+        expect(hook.result.current.gameState?.locationId).toBe('temple');
+        expect(localStorage.getItem('gameslate.lastGameId')).toBe('new-game');
+        expect(localStorage.getItem('gameslate.lastState')).toBeNull();
+        hook.unmount();
+    });
+});
+
 describe('useLiveSession transport', () => {
     it('DEMO-01: the transport the page provides is opened instead of /ws', () => {
         const opened = vi.fn((): LiveTransport => new FakeSocket());

@@ -84,17 +84,15 @@ export function MapSlot({ m, place }: { m: AppModel; place: Place }) {
             onAskAiAboutSpot={spot.askAiAboutSpot}
         />
     ) : (
-        <NoMap m={m} place={place} />
+        <NoMap m={m} />
     );
 }
 
 /** The map's place before a map exists for it: what's missing, and a nudge meanwhile. */
 export function NoMap({
     m,
-    place,
 }: {
     m: Pick<AppModel, 'gameState' | 'pack' | 'localAssets' | 'loc' | 'nudge' | 'registryStatus'>;
-    place: Place;
 }) {
     const { gameState, pack, localAssets, loc, nudge } = m;
     return (
@@ -103,7 +101,6 @@ export function NoMap({
             locationLabel={loc.locMeta?.name ?? gameState?.locationId}
             hasGame={gameState !== null}
             phase={gameState?.phase}
-            lastPlayed={place.lastPlayed}
             mapStatus={m.registryStatus}
             mapBuild={mapBuildFor(pack, localAssets.extraction)}
             nudgeCard={nudge.nudgeCard}
