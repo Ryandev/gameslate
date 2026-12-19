@@ -139,6 +139,11 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   the map and counts seconds. A build that fails, builds nothing, replies out of shape or runs out
   of time shows why instead of the app: a map half built is never shown as built. Pictures are
   stored PNG (no deflate in the page); WebP is not built in the demo.
+- **DEMO-22** The engine is built from source pinned by full commit (emsdk, doom-wasm) with
+  Emscripten 3.1.74, twice from an empty cache, and the build fails unless both wasm files are
+  identical; the wasm holds no path of the build machine. The one change set to the fork is
+  `tools/demo-engine/gameslate.patch`, named in the source offer. A pull request that touches the
+  build runs it (`engine.yml`); the Pages build runs it before the page.
 - **DEMO-20** The extraction core a page imports (`@gameslate/sdk/assets-core`: the sandbox, the
   writer, the memory store, `extractToStore`) reaches no Node module, so the daemon and the
   browser run one copy of the sandbox, its budgets and its read checks, not two that drift. Plugin

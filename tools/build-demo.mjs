@@ -89,6 +89,13 @@ const NOTICES = {
 for (const [from, to] of Object.entries(NOTICES)) {
     fs.copyFileSync(path.join(ROOT, 'tools/demo-notices', from), path.join(LICENCES, to));
 }
+/* the engine, when one was built (tools/demo-engine/build.sh <checkout> <folder>): its folder is
+ * `GAMESLATE_ENGINE_DIR`. Without it the page says the engine is not part of this build. */
+const engineDir = process.env.GAMESLATE_ENGINE_DIR;
+if (engineDir) {
+    fs.cpSync(path.join(engineDir, 'engine'), path.join(OUT, 'engine'), { recursive: true });
+    console.log(`engine -> ${path.join(OUT, 'engine')}`);
+}
 const r = spawnSync(
     process.execPath,
     [path.join(ROOT, 'tools/demo-snapshot.mjs'), path.join(OUT, 'demo-data.json')],

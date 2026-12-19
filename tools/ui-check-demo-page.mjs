@@ -10,6 +10,7 @@
  */
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
@@ -25,6 +26,7 @@ const TYPES = {
     '.png': 'image/png',
     '.txt': 'text/plain',
     '.woff2': 'font/woff2',
+    '.wasm': 'application/wasm',
 };
 
 /* the page is served below a folder, as GitHub Pages serves a project site: an address that
@@ -128,6 +130,19 @@ try {
         side.app.x >= side.engine.x + side.engine.width - 1 && side.app.width > 300,
         `DEMO-13: at 1100px the engine and the app are not side by side (${JSON.stringify(side)})`,
     );
+    if (fs.existsSync(path.join(DIST, 'engine/engine.json'))) {
+        /* the engine runs: its frame reports tics (DEMO-12), so something is being played */
+        await wide
+            .getByText(/Engine speed: [1-9]\d* of/)
+            .waitFor({ timeout: 60000 })
+            .catch(() => {});
+        const reading = await wide.getByTestId('tics').innerText();
+        expect(
+            /Engine speed: [1-9]\d* of/.test(reading),
+            `DEMO-12: the engine reported no tics (${reading})`,
+        );
+        await wide.screenshot({ path: process.env.GAMESLATE_DEMO_SHOT ?? os.devNull });
+    }
     const csp = await wide
         .locator('meta[http-equiv="Content-Security-Policy"]')
         .getAttribute('content');

@@ -1,0 +1,60 @@
+diff --git a/configure.ac b/configure.ac
+index ae1320b..0c4554d 100644
+--- a/configure.ac
++++ b/configure.ac
+@@ -115,7 +115,7 @@ AS_IF([test "x$with_libpng" != xno], [
+ 
+ # TODO: We currently link everything against libraries that don't need it.
+ # Use the specific library CFLAGS/LIBS variables instead of setting them here.
+-EMFLAGS="-gsource-map -s INVOKE_RUN=1 -s USE_SDL=2 -s USE_SDL_MIXER=2 -s LEGACY_GL_EMULATION=0 -s USE_SDL_NET=2 -s ASSERTIONS=0 -s WASM=1 -s ALLOW_MEMORY_GROWTH=0 -s FORCE_FILESYSTEM=1 -s EXTRA_EXPORTED_RUNTIME_METHODS=[['FS','ccall']] -s SAFE_HEAP=1 -s EXIT_RUNTIME=1 -s STACK_OVERFLOW_CHECK=1 -s PROXY_POSIX_SOCKETS=0 -s USE_PTHREADS=0 -s PROXY_TO_PTHREAD=0 -s TOTAL_MEMORY=64MB -s ERROR_ON_UNDEFINED_SYMBOLS=0 -s ASYNCIFY -O3 --source-map-base /"
++EMFLAGS="-s INVOKE_RUN=1 -s USE_SDL=2 -s USE_SDL_MIXER=2 -s LEGACY_GL_EMULATION=0 -s USE_SDL_NET=2 -s ASSERTIONS=0 -s WASM=1 -s ALLOW_MEMORY_GROWTH=0 -s FORCE_FILESYSTEM=1 -s EXTRA_EXPORTED_RUNTIME_METHODS=[['FS','ccall']] -s EXIT_RUNTIME=1 -s PROXY_POSIX_SOCKETS=0 -s USE_PTHREADS=0 -s PROXY_TO_PTHREAD=0 -s TOTAL_MEMORY=64MB -s ERROR_ON_UNDEFINED_SYMBOLS=0 -s ASYNCIFY -O3"
+ 
+ CFLAGS="$CFLAGS $SDL_CFLAGS ${SAMPLERATE_CFLAGS:-} ${PNG_CFLAGS:-} $EMFLAGS"
+ LDFLAGS="$LDFLAGS $SDL_LIBS ${SAMPLERATE_LIBS:-} ${PNG_LIBS:-} $EMFLAGS -lwebsocket.js"
+diff --git a/src/d_loop.c b/src/d_loop.c
+index e5f3a3c..c20e351 100644
+--- a/src/d_loop.c
++++ b/src/d_loop.c
+@@ -81,6 +81,12 @@ static int recvtic;
+ 
+ int gametic;
+ 
++/* GameSlate: the demo page reads the tic count to show the engine's speed */
++EMSCRIPTEN_KEEPALIVE int gs_tics(void)
++{
++    return gametic;
++}
++
+ // When set to true, a single tic is run each time TryRunTics() is called.
+ // This is used for -timedemo mode.
+ 
+diff --git a/src/doomtype.h b/src/doomtype.h
+index 9947a07..c7633e9 100644
+--- a/src/doomtype.h
++++ b/src/doomtype.h
+@@ -100,21 +100,11 @@
+ 
+ #include <inttypes.h>
+ 
+-#if defined(__cplusplus) || defined(__bool_true_false_are_defined)
++// GameSlate: one type, an int, in every file. Upstream makes boolean a bool in files that include
++// <stdbool.h> and an enum in the rest, so a structure had two sizes (player_t, read from outside).
++#include <stdbool.h>
+ 
+-// Use builtin bool type with C++.
+-
+-typedef bool boolean;
+-
+-#else
+-
+-typedef enum 
+-{
+-    false, 
+-    true
+-} boolean;
+-
+-#endif
++typedef int boolean;
+ 
+ typedef uint8_t byte;
+ typedef uint8_t pixel_t;

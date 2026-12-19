@@ -117,4 +117,28 @@ describe('the demo page workflow', () => {
         expect(mutated).not.toBe(text);
         expect(problems(mutated).length).toBeGreaterThan(0);
     });
+
+    it('DEMO-22: the engine is built from commits pinned in full, twice, and the builds must match', () => {
+        const script = fs.readFileSync(
+            path.resolve(import.meta.dirname, '../tools/demo-engine/ci-build.sh'),
+            'utf8',
+        );
+        expect(script).toMatch(/^EMSDK_COMMIT=[0-9a-f]{40}\b/m);
+        expect(script).toMatch(/^DOOM_COMMIT=[0-9a-f]{40}\b/m);
+        expect(script).toMatch(/two builds of the same source differ/);
+        const build = fs.readFileSync(
+            path.resolve(import.meta.dirname, '../tools/demo-engine/build.sh'),
+            'utf8',
+        );
+        expect(build).toMatch(/ffile-prefix-map/);
+        const engine = fs.readFileSync(
+            path.resolve(import.meta.dirname, '../.github/workflows/engine.yml'),
+            'utf8',
+        );
+        const uses = [...engine.matchAll(/^\s*(?:-\s*)?uses:\s*(\S+)/gm)].map(m => m[1] ?? '');
+        for (const u of uses) expect(u).toMatch(/^[\w.-]+\/[\w.-]+@[0-9a-f]{40}$/);
+        expect(engine).not.toMatch(/secrets\./);
+        expect(engine).toMatch(/^permissions:\n {2}contents: read\n/m);
+        expect(text).toMatch(/tools\/demo-engine\/ci-build\.sh/);
+    });
 });
