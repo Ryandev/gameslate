@@ -82,10 +82,19 @@ const errorOf = (r: Reply) => z.object({ error: z.string() }).parse(bodyOf(r)).e
 const FAVICON = 'https://www.ign.com/favicon.ico';
 const GUIDE = { gameId: 'oot', url: 'https://www.ign.com/wikis/ocarina-of-time', name: 'IGN' };
 
+let changes = 0;
+
 function mount(checkFetch: FetchFn | null = fakeFetch): void {
     pairing = noPairing(tmp);
     store = new PlayerStore(configDir);
-    const routes = new GuideRoutes(store, checkFetch ?? undefined, () => `g${++ids}`);
+    const routes = new GuideRoutes(
+        store,
+        checkFetch ?? undefined,
+        () => `g${++ids}`,
+        () => {
+            changes += 1;
+        },
+    );
     const webDistDir = path.join(tmp, 'web');
     const ctx: HttpContext = {
         policy: { hostname: 'testhost', mdnsFqdn: 'gameslate-testhost.local', extraHosts: [] },
@@ -354,6 +363,32 @@ describe('what the page may frame now', () => {
         expect((await request('/')).csp).toContain(
             "frame-src 'self' https://example.org https://www.example.org",
         );
+    });
+});
+
+describe('telling the other screens', () => {
+    beforeEach(() => {
+        changes = 0;
+    });
+
+    it('GUIDES-18: a saved guide is announced once, after it is kept', async () => {
+        await post('/api/guides', GUIDE);
+        expect(changes).toBe(1);
+        expect(store.guides.oot).toHaveLength(1);
+    });
+
+    it('GUIDES-18: a removed guide is announced', async () => {
+        const guide = guideOf(await post('/api/guides', GUIDE));
+        await post('/api/guides/remove', { gameId: 'oot', id: guide.id });
+        expect(changes).toBe(2);
+    });
+
+    it.each([
+        ['a refused address', '/api/guides', { gameId: 'oot', url: 'http://example.com' }],
+        ['a guide that is not there', '/api/guides/remove', { gameId: 'oot', id: 'nope' }],
+    ])('GUIDES-18: %s changes nothing, so announces nothing', async (_, route, body) => {
+        await post(route, body);
+        expect(changes).toBe(0);
     });
 });
 

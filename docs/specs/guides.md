@@ -80,8 +80,7 @@ headers); the AI chat never reads a guide; nothing is bundled or committed.
   in browser in the bar. _(#29)_
 - **GUIDES-15** No guide's text, address or name enters the AI's context: the chat and prompt
   code never import the guides' code. _(#29)_
-
-## Not built yet
-
-- _GUIDES-18 (not built: the live message) A guide saved on one screen reaches the others already
-  open, without a reload; today a screen reads the list when it loads._
+- **GUIDES-18** A guide saved or removed on one screen reaches the screens already open without a
+  reload: the PC sends every screen a `guides:changed` message that names nothing (no address,
+  name or id), and each screen reads the list again from the PC's own page. A save or removal
+  that changed nothing (a refused address, a guide that isn't there) sends nothing. _(#29)_

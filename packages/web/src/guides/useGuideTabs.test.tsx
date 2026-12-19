@@ -25,7 +25,7 @@ describe('useGuideTabs', () => {
                 ? json({ error: 'no such guide' }, 404)
                 : json({ guides: { oot: [] }, frameOrigins: [] });
         });
-        const h = renderHook(() => useGuideTabs('oot'));
+        const h = renderHook(() => useGuideTabs('oot', 0));
         await flush();
         act(() => h.result.current.openGuide('g1'));
         expect(h.result.current.open?.id).toBe('g1');
@@ -52,7 +52,7 @@ describe('useGuideTabs', () => {
                     r(new Response(JSON.stringify({ guides: { oot: [OTHER] }, frameOrigins: [] })));
             });
         });
-        const h = renderHook(() => useGuideTabs('oot'));
+        const h = renderHook(() => useGuideTabs('oot', 0));
         await flush();
         act(() => h.result.current.openGuide('g1'));
         let pending: Promise<boolean> = Promise.resolve(false);
@@ -69,7 +69,7 @@ describe('useGuideTabs', () => {
 
     it('GUIDES-11: opening the add box clears an earlier failure, and with no game it says why nothing can be added', async () => {
         vi.stubGlobal('fetch', () => json({ guides: {}, frameOrigins: [] }));
-        const h = renderHook(() => useGuideTabs(null));
+        const h = renderHook(() => useGuideTabs(null, 0));
         await flush();
         await act(async () => {
             await h.result.current.add('https://x.example.org', '');

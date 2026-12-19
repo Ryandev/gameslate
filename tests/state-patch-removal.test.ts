@@ -62,6 +62,7 @@ function screen(): { sink: LiveSink; current: () => GameState | null } {
     const sink: LiveSink = {
         setConnStatus: ignore,
         bumpRegistrySync: ignore,
+        bumpGuides: ignore,
         setGameRunning: ignore,
         setUnsupportedGame: ignore,
         setConnectedClients: ignore,

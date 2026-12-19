@@ -33,6 +33,8 @@ const FLOOR_BAND = 2;
 export interface LiveSink {
     setConnStatus: (status: ConnStatus) => void;
     bumpRegistrySync: () => void;
+    /** A guide was saved or removed: read the list again (GUIDES-18). */
+    bumpGuides: () => void;
     setGameRunning: (running: boolean) => void;
     /** A running game the daemon can't read, with the reason; null when there's none. */
     setUnsupportedGame: (detail: string | null) => void;
@@ -129,6 +131,8 @@ function onHello(msg: Hello, cursor: ConnCursor, sink: LiveSink): void {
     cursor.lastSeq = msg.seq;
     sink.setConnStatus('live');
     sink.bumpRegistrySync();
+    /* a screen that was away (a dropped socket, a phone asleep) missed any guides:changed */
+    sink.bumpGuides();
     sink.setGameRunning(Boolean(msg.activeGameId));
     sink.setUnsupportedGame(msg.unsupportedBuild ?? null);
     if (msg.connectedClients !== undefined)
@@ -187,13 +191,21 @@ function onOverlayMessage(msg: OverlayMessage, sink: LiveSink): void {
 
 type GameMessage = Extract<
     ServerWsMessage,
-    { type: 'game:unsupported' | 'game:stopped' | 'pack:views' | 'assets:updated' }
+    {
+        type:
+            | 'game:unsupported'
+            | 'game:stopped'
+            | 'pack:views'
+            | 'assets:updated'
+            | 'guides:changed';
+    }
 >;
 const GAME_TYPES: ReadonlySet<ServerWsMessage['type']> = new Set([
     'game:unsupported',
     'game:stopped',
     'pack:views',
     'assets:updated',
+    'guides:changed',
 ]);
 
 function isGameMessage(msg: ServerWsMessage): msg is GameMessage {
@@ -211,6 +223,8 @@ function onGameMessage(msg: GameMessage, sink: LiveSink): void {
             return sink.setPackViews(msg.gameId, msg.views);
         case 'assets:updated':
             return sink.bumpRegistrySync();
+        case 'guides:changed':
+            return sink.bumpGuides();
     }
 }
 

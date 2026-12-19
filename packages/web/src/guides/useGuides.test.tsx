@@ -171,4 +171,23 @@ describe('useGuides', () => {
         expect(h.result.current.addError).toBeNull();
         expect(h.result.current.guides).toEqual([IGN]);
     });
+
+    it('GUIDES-18: reads the list again when told another screen changed it', async () => {
+        let list = [IGN];
+        let reads = 0;
+        vi.stubGlobal('fetch', () => {
+            reads += 1;
+            return json({ guides: { oot: list }, frameOrigins: [] });
+        });
+        let tick = 0;
+        const h = renderHook(() => useGuides('oot', tick));
+        await flush();
+        expect(h.result.current.guides).toEqual([IGN]);
+        list = [IGN, { ...IGN, id: 'g2', name: 'Other' }];
+        tick = 1;
+        h.rerender();
+        await flush();
+        expect(reads).toBe(2);
+        expect(h.result.current.guides.map(g => g.id)).toEqual(['g1', 'g2']);
+    });
 });

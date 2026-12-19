@@ -68,6 +68,7 @@ interface SessionRefs {
 interface SessionSetters {
     setConnStatus: Dispatch<SetStateAction<ConnStatus>>;
     setRegistrySyncTick: Dispatch<SetStateAction<number>>;
+    setGuidesTick: Dispatch<SetStateAction<number>>;
     setIsGameRunning: (running: boolean) => void;
     setUnsupportedGame: (detail: string | null) => void;
     setConnectedClients: (count: number) => void;
@@ -85,6 +86,7 @@ function sessionSink(s: SessionSetters, refs: SessionRefs): Omit<LiveSink, 'send
     return {
         setConnStatus: s.setConnStatus,
         bumpRegistrySync: () => s.setRegistrySyncTick(t => t + 1),
+        bumpGuides: () => s.setGuidesTick(t => t + 1),
         setGameRunning: s.setIsGameRunning,
         setUnsupportedGame: s.setUnsupportedGame,
         setConnectedClients: s.setConnectedClients,
@@ -240,6 +242,7 @@ function useLinkStatus() {
     const [isGameRunning, setIsGameRunning] = useState(false);
     const [unsupportedGame, setUnsupportedGame] = useState<string | null>(null);
     const [registrySyncTick, setRegistrySyncTick] = useState(0);
+    const [guidesTick, setGuidesTick] = useState(0);
     const [pageIsStale, setPageIsStale] = useState(false);
     /* one object for the life of the screen: the socket effect depends on it */
     const setters = useMemo(
@@ -249,6 +252,7 @@ function useLinkStatus() {
             setIsGameRunning,
             setUnsupportedGame,
             setRegistrySyncTick,
+            setGuidesTick,
             setPageIsStale,
         }),
         [],
@@ -261,6 +265,7 @@ function useLinkStatus() {
             isGameRunning,
             unsupportedGame,
             registrySyncTick,
+            guidesTick,
             pageIsStale,
         },
         setters,

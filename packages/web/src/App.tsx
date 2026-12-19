@@ -355,7 +355,7 @@ export function App() {
         </>
     );
 
-    const guides = useGuideTabs(m.gameId);
+    const guides = useGuideTabs(m.gameId, m.live.guidesTick);
     const { currentPanel, page } = pageShown(
         nav.enabledPanels,
         nav.activePanel,
