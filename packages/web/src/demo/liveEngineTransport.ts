@@ -1,4 +1,10 @@
-import type { GameState, PackViews, ServerWsMessage } from '@gameslate/sdk';
+import {
+    diffGameState,
+    type GameState,
+    type PackViews,
+    type ServerWsMessage,
+} from '@gameslate/sdk';
+import { engineBridge } from './engineBridge.js';
 import type { LiveTransport, LiveTransportFactory } from '../session/liveSocket.js';
 import { TRANSPORT_OPEN } from '../session/liveSocket.js';
 import type { LiveRun } from './liveRunner.js';
@@ -22,8 +28,12 @@ class LiveEngineTransport implements LiveTransport {
     onclose: (() => void) | null = null;
     onmessage: ((ev: { data: unknown }) => void) | null = null;
     private timers: number[] = [];
+    private pollTimer: number | null = null;
     private seq: number;
     private lastViews = '';
+    /** the last state sent: later readings go out as what changed since, as the daemon does */
+    private sent: GameState | null = null;
+    private readings = 0;
 
     constructor(
         private readonly messages: readonly ServerWsMessage[],
@@ -42,6 +52,8 @@ class LiveEngineTransport implements LiveTransport {
     }
 
     private start(): void {
+        /* closed before it began (a StrictMode double mount): no timers to leave running */
+        if (this.readyState !== TRANSPORT_OPEN) return;
         for (const m of this.messages) this.deliver(m);
         this.timers.push(
             window.setInterval(
@@ -54,22 +66,63 @@ class LiveEngineTransport implements LiveTransport {
                     }),
                 HEARTBEAT_MS,
             ),
-            window.setInterval(() => this.tick(), LIVE_POLL_MS),
         );
+        this.pollTimer = window.setInterval(() => this.tick(), LIVE_POLL_MS);
     }
 
     private tick(): void {
         const run = this.getRun();
         if (!run) return;
-        const reading = run.poll();
+        let reading: ReturnType<LiveRun['poll']>;
+        try {
+            reading = run.poll();
+        } catch (e) {
+            /* a plugin that threw out of its reading is said on the page, and asked no more */
+            this.stop();
+            engineBridge.setStatus({
+                state: 'failed',
+                message: e instanceof Error ? e.message : String(e),
+            });
+            return;
+        }
+        const problem = run.takeProblem();
+        if (problem !== null) {
+            engineBridge.setStatus({ state: 'failed', message: problem });
+        }
         if (!reading) return;
+        if (problem === null) {
+            this.readings += 1;
+            engineBridge.setStatus({ state: 'running', readings: this.readings });
+        }
         this.sendState(reading.state);
         if (reading.views) this.sendViews(reading.views);
     }
 
+    /* the first reading, and one in another place, as a whole state; the rest as a patch of what
+     * changed (nothing when nothing did), so the app's trail grows and a still game costs nothing */
     private sendState(state: GameState): void {
+        const before = this.sent;
+        if (before === null || before.locationId !== state.locationId) {
+            this.seq += 1;
+            this.deliver({ ...this.template, seq: this.seq, timestamp: Date.now(), state });
+            this.sent = state;
+            return;
+        }
+        const { patch, removed, discrete, live } = diffGameState(before, state);
+        if (!discrete && !live) return;
+        const baseSeq = this.seq;
         this.seq += 1;
-        this.deliver({ ...this.template, seq: this.seq, timestamp: Date.now(), state });
+        this.deliver({
+            type: 'state:patch',
+            sessionId: this.template.sessionId,
+            seq: this.seq,
+            baseSeq,
+            timestamp: Date.now(),
+            gameId: this.template.gameId,
+            patch,
+            ...(removed.length > 0 ? { removed } : {}),
+        });
+        this.sent = state;
     }
 
     private sendViews(views: PackViews): void {
@@ -82,7 +135,14 @@ class LiveEngineTransport implements LiveTransport {
 
     send(): void {}
 
+    /* no more readings; the heartbeat goes on, or the app would take the line for dead and reopen it */
+    private stop(): void {
+        if (this.pollTimer !== null) clearInterval(this.pollTimer);
+        this.pollTimer = null;
+    }
+
     close(): void {
+        this.stop();
         for (const t of this.timers) clearInterval(t);
         this.readyState = CLOSED;
         this.onclose?.();

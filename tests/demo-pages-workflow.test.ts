@@ -13,7 +13,8 @@ const MAIN_ONLY = "github.ref == 'refs/heads/main'";
 interface Job {
     if?: string;
     permissions?: unknown;
-    steps?: Array<{ uses?: string }>;
+    needs?: string[] | string;
+    steps?: Array<{ uses?: string; run?: string }>;
 }
 interface Workflow {
     on?: unknown;
@@ -49,7 +50,7 @@ function problems(source: string): string[] {
         found.push('default permissions are not contents: read');
     }
     const jobs = wf.jobs ?? {};
-    if (JSON.stringify(Object.keys(jobs)) !== '["engine","build","deploy"]') {
+    if (JSON.stringify(Object.keys(jobs)) !== '["engine","plugin","build","deploy"]') {
         found.push(`jobs are ${Object.keys(jobs).join(', ')}`);
     }
     for (const [name, job] of Object.entries(jobs)) found.push(...jobProblems(name, job));
@@ -118,19 +119,18 @@ describe('the demo page workflow', () => {
         expect(problems(mutated).length).toBeGreaterThan(0);
     });
 
-    it('DEMO-23: the plugin is built from one full commit sha of its own repository, before the page', () => {
+    it('DEMO-23: the plugin is built in its own read-only job, its four files cross and are checked against PINNED before the page is built', () => {
         const commit = fs
             .readFileSync(path.resolve(import.meta.dirname, '../tools/demo-plugin/COMMIT'), 'utf8')
             .trim();
         expect(commit).toMatch(/^[0-9a-f]{40}$/);
-        const script = fs.readFileSync(
-            path.resolve(import.meta.dirname, '../tools/demo-plugin/build.sh'),
-            'utf8',
-        );
-        expect(script).toMatch(/github\.com\/Ryandev\/gameslate-idtech1/);
-        expect(script).toMatch(/is not at/);
-        expect(text.indexOf('tools/demo-plugin/build.sh')).toBeGreaterThan(-1);
-        expect(text.indexOf('tools/demo-plugin/build.sh')).toBeLessThan(
+        const wf = parse(text) as Workflow;
+        const names = (job: string) => (wf.jobs?.[job]?.steps ?? []).map(step => step.run ?? '');
+        expect(names('plugin').join('\n')).toContain('tools/demo-plugin/build.sh');
+        expect(names('build').join('\n')).not.toContain('tools/demo-plugin/build.sh');
+        expect(names('build').join('\n')).toContain('tools/demo-plugin/verify-plugin.sh');
+        expect(wf.jobs?.build).toMatchObject({ needs: ['engine', 'plugin'] });
+        expect(text.indexOf('tools/demo-plugin/verify-plugin.sh')).toBeLessThan(
             text.indexOf('yarn build:demo'),
         );
         expect(text).toMatch(/GAMESLATE_DEMO_PLUGIN_DIR/);

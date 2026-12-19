@@ -12,7 +12,10 @@ export interface RunningEngine {
 
 /** Whether the plugin is reading the engine: shown on the page, so a failure is never silent. */
 export type LiveStatus =
-    { state: 'recorded' } | { state: 'running' } | { state: 'failed'; message: string };
+    | { state: 'recorded' }
+    /** `readings`: how many the plugin has delivered to the app since it started */
+    | { state: 'running'; readings: number }
+    | { state: 'failed'; message: string };
 
 type Listener = () => void;
 

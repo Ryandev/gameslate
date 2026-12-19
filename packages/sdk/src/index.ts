@@ -1,4 +1,5 @@
 export * from './types.js';
+export * from './state-diff.js';
 export * from './registry.js';
 export * from './levels.js';
 export * from './logic.js';

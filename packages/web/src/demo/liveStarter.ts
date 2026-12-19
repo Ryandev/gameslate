@@ -1,14 +1,19 @@
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { engineBridge } from './engineBridge.js';
 import { engineMemoryOf } from './engineAccess.js';
-import { startLiveRun, type LiveRun } from './liveRunner.js';
+import { NotYetError, startLiveRun, type LiveRun } from './liveRunner.js';
 
 export interface LiveStarterOptions {
     fetchFn: typeof fetch;
     /** loads QuickJS (its wasm from the page's own origin) */
     loadQuickJs: () => Promise<QuickJSWASMModule>;
     log: (line: string) => void;
+    /** how long the plugin may keep finding the engine not set up yet before that is a failure */
+    startPatienceMs?: number;
+    now?: () => number;
 }
+
+const START_PATIENCE_MS = 20000;
 
 /**
  * Gets the plugin reading the engine once both are up. Returns null when this build has no live
@@ -26,19 +31,32 @@ export async function createLiveStarter(
     const quickJs = await opts.loadQuickJs();
     let run: LiveRun | null = null;
     let failed = false;
+    let firstTry: number | null = null;
+    const now = opts.now ?? Date.now;
+    const patience = opts.startPatienceMs ?? START_PATIENCE_MS;
+    const fail = (e: unknown): void => {
+        failed = true;
+        const message = e instanceof Error ? e.message : String(e);
+        opts.log(`live reading failed: ${message}`);
+        engineBridge.setStatus({ state: 'failed', message });
+    };
     return () => {
         if (run || failed) return run;
         const engine = engineBridge.current();
-        const memory = engine ? engineMemoryOf(engine) : null;
-        if (!memory) return null;
+        if (!engine) return null;
         try {
+            const memory = engineMemoryOf(engine);
+            if (!memory) return null;
+            firstTry ??= now();
             run = startLiveRun({ quickJs, code, memory, log: opts.log });
-            engineBridge.setStatus({ state: 'running' });
+            engineBridge.setStatus({ state: 'running', readings: 0 });
         } catch (e) {
-            failed = true;
-            const message = e instanceof Error ? e.message : String(e);
-            opts.log(`live reading failed: ${message}`);
-            engineBridge.setStatus({ state: 'failed', message });
+            /* the engine is up but has not set up what the plugin reads (a level is loading):
+             * asked again, for a while, then said */
+            if (e instanceof NotYetError && firstTry !== null && now() - firstTry < patience) {
+                return null;
+            }
+            fail(e);
         }
         return run;
     };

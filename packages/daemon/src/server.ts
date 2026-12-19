@@ -1,15 +1,16 @@
 import crypto from 'node:crypto';
 import os from 'node:os';
 import { WebSocketServer, type WebSocket } from 'ws';
-import type {
-    DiscStatus,
-    GameCapability,
-    GameManifest,
-    GameState,
-    NetworkAccessResponse,
-    PairingView,
-    ServerWsMessage,
-    SessionEvent,
+import {
+    diffGameState,
+    type DiscStatus,
+    type GameCapability,
+    type GameManifest,
+    type GameState,
+    type NetworkAccessResponse,
+    type PairingView,
+    type ServerWsMessage,
+    type SessionEvent,
 } from '@gameslate/sdk';
 import { accessPolicy, type AccessPolicy } from './access.js';
 import { GameObjectiveRules, loadGameObjectives } from './game-objectives.js';
@@ -26,7 +27,6 @@ import type { PluginControl } from './plugin-control.js';
 import { retiredLlmConfigNotice } from './retired-llm-config.js';
 import { PlayerStore, sessionReader, type KeptUnder } from './player-store.js';
 import { holdActorGap, type ActorField } from './actor-gap.js';
-import { diffGameState } from './state-diff.js';
 import {
     broadcastChangedViews,
     emitDiscreteEvents,

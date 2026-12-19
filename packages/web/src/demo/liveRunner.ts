@@ -1,6 +1,7 @@
 import { Bytes, packViewsFor, type GameState, type PackViews } from '@gameslate/sdk';
 import { PluginSandbox } from '@gameslate/sdk/assets-core';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
+import { DEMO_PLUGIN } from './demoPlugin.js';
 import type { EngineMemory } from './engineMemory.js';
 
 /**
@@ -11,8 +12,17 @@ import type { EngineMemory } from './engineMemory.js';
 export interface LiveRun {
     /** the plugin's reading of the game now, or null when this tick has none */
     poll(): { state: GameState; views: PackViews | null } | null;
+    /**
+     * What went wrong since the last call, or null: a limit the plugin broke or a fault of its
+     * own (the sandbox records them and answers null, which alone would look like "no reading").
+     * Asked after each poll, so the page can say why the app stopped following the game.
+     */
+    takeProblem(): string | null;
     dispose(): void;
 }
+
+/** The plugin could not start yet (the engine has not set up what it reads): worth asking again. */
+export class NotYetError extends Error {}
 
 export interface LiveRunOptions {
     quickJs: QuickJSWASMModule;
@@ -24,9 +34,13 @@ export interface LiveRunOptions {
 /** Starts the plugin over the engine; throws, with a reason, when it cannot (no silent fallback). */
 export function startLiveRun(opts: LiveRunOptions): LiveRun {
     const { memory, log } = opts;
-    const sandbox = new PluginSandbox(opts.quickJs, opts.code, 'idtech1', {
+    let problem: string | null = null;
+    const sandbox = new PluginSandbox(opts.quickJs, opts.code, DEMO_PLUGIN, {
         log,
-        onProblem: problem => log(`plugin problem: ${JSON.stringify(problem)}`),
+        onProblem: (found, said) => {
+            problem = `${found.kind}${said ? `: ${said}` : ''}`;
+            log(`plugin problem: ${JSON.stringify(found)}`);
+        },
     });
     try {
         const module = sandbox.module(sandbox.describe());
@@ -47,16 +61,28 @@ export function startLiveRun(opts: LiveRunOptions): LiveRun {
             resolveSymbol: name => memory.resolveSymbol(name),
             refreshMappings: () => undefined,
         });
-        if (!session)
-            throw new Error(
+        if (!session) {
+            throw new NotYetError(
                 'the plugin could not start over the engine (a global it needs is missing)',
             );
+        }
         const pack = module.packs.find(p => p.id === source.gameId);
         return {
             poll() {
                 const state = session.poll();
                 if (!state) return null;
-                return { state, views: pack ? packViewsFor(pack, state, {}) : null };
+                try {
+                    return { state, views: pack ? packViewsFor(pack, state, {}) : null };
+                } catch (e) {
+                    /* the good state is kept; the bad views are said */
+                    problem = `views: ${e instanceof Error ? e.message : String(e)}`;
+                    return { state, views: null };
+                }
+            },
+            takeProblem: () => {
+                const found = problem;
+                problem = null;
+                return found;
             },
             dispose: () => {
                 session.close();

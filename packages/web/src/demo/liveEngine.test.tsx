@@ -1,4 +1,5 @@
 import type { GameState, ServerWsMessage } from '@gameslate/sdk';
+import { loadQuickJs } from '@gameslate/sdk/host';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { engineBridge } from './engineBridge.js';
@@ -54,37 +55,89 @@ const full = {
 const views = { type: 'pack:views', gameId: 'doom', views: { facts: ['a'] } };
 const recorded = [hello, full, views] as unknown as ServerWsMessage[];
 
-function run(readings: Array<{ state: unknown; views: unknown } | null>): LiveRun {
+function run(
+    readings: Array<{ state: unknown; views: unknown } | null | Error>,
+    problems: Array<string | null> = [],
+): LiveRun {
     let i = 0;
+    let p = 0;
     return {
         poll: () => {
             const next = readings[i++] ?? null;
+            if (next instanceof Error) throw next;
             return next as ReturnType<LiveRun['poll']>;
         },
+        takeProblem: () => problems[p++] ?? null,
         dispose: () => undefined,
     };
 }
 
+const collect = (transport: ReturnType<ReturnType<typeof liveEngineTransport>>) => {
+    const seen: Array<Record<string, unknown>> = [];
+    transport.onmessage = ev => seen.push(JSON.parse(String(ev.data)) as Record<string, unknown>);
+    return seen;
+};
+const at = (health: number, x = 0): GameState =>
+    ({
+        phase: 'in_stage',
+        provenance: { source: 'ram', asOf: 0 },
+        locationId: 'e1m1',
+        position: { x, y: 0, z: 0, headingDeg: 0, roomId: 1 },
+        inventory: [],
+        objectives: {},
+        flags: {},
+        counters: { health },
+    }) as unknown as GameState;
+
 describe('the live line of a page with an engine', () => {
-    it("DEMO-23: the recording first, then the plugin's readings as state messages with rising seq; views only when they change", async () => {
+    it("DEMO-23: the recording first, then the plugin's first reading as a whole state and the rest as patches of what changed, with rising seq; views only when they change", async () => {
         vi.useFakeTimers();
-        const reading = (health: number, facts: string[]) => ({
-            state: { phase: 'in_stage', health } as unknown as GameState,
+        const reading = (state: GameState, facts: string[]) => ({
+            state,
             views: { facts, statusStrip: null, timelines: [] },
         });
-        const r = run([reading(100, ['x']), reading(90, ['x']), null, reading(80, ['y'])]);
+        const r = run([
+            reading(at(100), ['x']),
+            reading(at(90), ['x']),
+            null,
+            reading(at(90), ['x']),
+            reading(at(80, 5), ['y']),
+        ]);
         const transport = liveEngineTransport(recorded, () => r)();
-        const seen: Array<Record<string, unknown>> = [];
-        transport.onmessage = ev =>
-            seen.push(JSON.parse(String(ev.data)) as Record<string, unknown>);
+        const seen = collect(transport);
         await vi.advanceTimersByTimeAsync(0);
         expect(seen.map(m => m.type)).toEqual(['hello', 'state:full', 'pack:views']);
-        await vi.advanceTimersByTimeAsync(1100);
-        const states = seen.filter(m => m.type === 'state:full').slice(1);
-        expect(states.map(m => m.seq)).toEqual([3, 4, 5]);
-        expect(states.map(m => (m.state as { health: number }).health)).toEqual([100, 90, 80]);
-        /* the views changed twice in the readings ('x' first, then 'y'), not three times */
+        await vi.advanceTimersByTimeAsync(1300);
+        const live = seen.filter(m => m.type === 'state:full' || m.type === 'state:patch');
+        expect(live.map(m => m.type)).toEqual([
+            'state:full',
+            'state:full',
+            'state:patch',
+            'state:patch',
+        ]);
+        /* the second reading, one that only changed the counters (a live change), and a repeat
+         * that changed nothing and so sent nothing */
+        expect(live.slice(1).map(m => m.seq)).toEqual([3, 4, 5]);
+        expect(live[3]).toMatchObject({ baseSeq: 4, patch: { counters: { health: 80 } } });
+        /* the views changed once from the recording's, and once again ('y'), not each reading */
         expect(seen.filter(m => m.type === 'pack:views')).toHaveLength(3);
+        transport.close();
+    });
+
+    it('DEMO-23: a reading in another place is a whole state again, not a patch', async () => {
+        vi.useFakeTimers();
+        const other = { ...at(100), locationId: 'e1m2' };
+        const r = run([
+            { state: at(100), views: null },
+            { state: other, views: null },
+        ]);
+        const transport = liveEngineTransport(recorded, () => r)();
+        const seen = collect(transport);
+        await vi.advanceTimersByTimeAsync(700);
+        expect(seen.filter(m => m.type === 'state:full' || m.type === 'state:patch')).toHaveLength(
+            3,
+        );
+        expect(seen.filter(m => m.type === 'state:patch')).toHaveLength(0);
         transport.close();
     });
 
@@ -97,6 +150,58 @@ describe('the live line of a page with an engine', () => {
         await vi.advanceTimersByTimeAsync(2100);
         expect(seen).toEqual(['hello', 'state:full', 'pack:views', 'heartbeat']);
         transport.close();
+    });
+
+    it('DEMO-23: readings counted on the status line; a problem the plugin reports is said on the page, and a good reading after it clears it', async () => {
+        vi.useFakeTimers();
+        engineBridge.setStatus({ state: 'recorded' });
+        const r = run(
+            [{ state: at(100), views: null }, null, { state: at(90), views: null }],
+            [null, 'over-time: stopped', null],
+        );
+        const transport = liveEngineTransport(recorded, () => r)();
+        collect(transport);
+        await vi.advanceTimersByTimeAsync(300);
+        expect(engineBridge.status()).toEqual({ state: 'running', readings: 1 });
+        await vi.advanceTimersByTimeAsync(250);
+        expect(engineBridge.status()).toEqual({ state: 'failed', message: 'over-time: stopped' });
+        await vi.advanceTimersByTimeAsync(250);
+        expect(engineBridge.status()).toEqual({ state: 'running', readings: 2 });
+        transport.close();
+    });
+
+    it('DEMO-23: a plugin that throws out of its reading is said on the page, readings stop and the heartbeat goes on', async () => {
+        vi.useFakeTimers();
+        engineBridge.setStatus({ state: 'recorded' });
+        let polls = 0;
+        const r: LiveRun = {
+            poll: () => {
+                polls += 1;
+                throw new Error('the guest broke');
+            },
+            takeProblem: () => null,
+            dispose: () => undefined,
+        };
+        const transport = liveEngineTransport(recorded, () => r)();
+        const seen = collect(transport);
+        await vi.advanceTimersByTimeAsync(2600);
+        expect(engineBridge.status()).toEqual({ state: 'failed', message: 'the guest broke' });
+        expect(polls).toBe(1);
+        expect(seen.some(m => m.type === 'heartbeat')).toBe(true);
+        transport.close();
+    });
+
+    it('DEMO-23: a transport closed before it began starts nothing', async () => {
+        vi.useFakeTimers();
+        const transport = liveEngineTransport(recorded, () =>
+            run([{ state: at(1), views: null }]),
+        )();
+        const seen = collect(transport);
+        transport.close();
+        await vi.advanceTimersByTimeAsync(0);
+        /* no interval left running behind a closed transport */
+        expect(vi.getTimerCount()).toBe(0);
+        expect(seen).toEqual([]);
     });
 });
 
@@ -131,5 +236,94 @@ describe('starting the plugin over the engine', () => {
         engineBridge.setStatus({ state: 'recorded' });
         expect(getRun()).toBeNull();
         expect(engineBridge.status()).toEqual({ state: 'recorded' });
+    });
+
+    it('DEMO-23: an engine that throws when its memory is asked for is a failed start with its reason, not a quiet nothing', async () => {
+        const getRun = await starter(200);
+        if (!getRun) throw new Error('no starter');
+        const win = engineWindow({
+            get HEAPU8(): never {
+                throw new Error('the engine was aborted');
+            },
+            _gs_mobj_thinker: () => 3,
+        });
+        engineBridge.publish({ window: win, info });
+        expect(getRun()).toBeNull();
+        expect(engineBridge.status()).toEqual({
+            state: 'failed',
+            message: 'the engine was aborted',
+        });
+    });
+
+    it('DEMO-23: a plugin that cannot start yet is asked again for a while, then the failure is said', async () => {
+        const real = await loadQuickJs();
+        const code = `globalThis.__gs = { describe: () => ${JSON.stringify(
+            JSON.stringify({
+                id: 'idtech1',
+                packs: [],
+                sources: [
+                    {
+                        gameId: 'doom',
+                        stateSchemaVersion: 1,
+                        capabilities: ['location'],
+                        supportedBuildIds: [[info.wasmSha256, { region: 'any' }]],
+                        executableHints: ['doom'],
+                    },
+                ],
+            }),
+        )}, createSession: () => false, poll: () => null, closeSession: () => undefined, views: () => '{}' };`;
+        let clock = 1000;
+        const getRun = await createLiveStarter({
+            fetchFn: () => Promise.resolve(new Response(code)),
+            loadQuickJs: () => Promise.resolve(real),
+            log: () => undefined,
+            startPatienceMs: 5000,
+            now: () => clock,
+        });
+        if (!getRun) throw new Error('no starter');
+        engineBridge.publish({
+            window: engineWindow({ HEAPU8: new Uint8Array(64), _gs_mobj_thinker: () => 3 }),
+            info,
+        });
+        expect(getRun()).toBeNull();
+        clock += 4000;
+        expect(getRun()).toBeNull();
+        expect(engineBridge.status()).toEqual({ state: 'recorded' });
+        clock += 2000;
+        expect(getRun()).toBeNull();
+        expect(engineBridge.status().state).toBe('failed');
+    });
+
+    it('DEMO-23: a plugin that starts over the engine puts the page on "running"', async () => {
+        const real = await loadQuickJs();
+        const code = `globalThis.__gs = { describe: () => ${JSON.stringify(
+            JSON.stringify({
+                id: 'idtech1',
+                packs: [],
+                sources: [
+                    {
+                        gameId: 'doom',
+                        stateSchemaVersion: 1,
+                        capabilities: ['location'],
+                        supportedBuildIds: [[info.wasmSha256, { region: 'any' }]],
+                        executableHints: ['doom'],
+                    },
+                ],
+            }),
+        )}, createSession: () => true, poll: () => null, closeSession: () => undefined, views: () => '{}' };`;
+        const getRun = await createLiveStarter({
+            fetchFn: () => Promise.resolve(new Response(code)),
+            loadQuickJs: () => Promise.resolve(real),
+            log: () => undefined,
+        });
+        if (!getRun) throw new Error('no starter');
+        engineBridge.publish({
+            window: engineWindow({ HEAPU8: new Uint8Array(64), _gs_mobj_thinker: () => 3 }),
+            info,
+        });
+        const started = getRun();
+        expect(started).not.toBeNull();
+        expect(engineBridge.status()).toEqual({ state: 'running', readings: 0 });
+        started?.dispose();
     });
 });

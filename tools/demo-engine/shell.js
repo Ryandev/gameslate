@@ -1,4 +1,7 @@
 /*
+ * Part of GameSlate's demo page (MIT, docs/specs/demo-page.md). It runs beside the engine, which
+ * is GPL-2.0-or-later (see the source offer, licences/SOURCE-OFFER.txt).
+ *
  * The engine's page: loads the game's WAD from the site (../game/), starts the engine and tells
  * the page around it how many game tics ran in the last second (DEMO-12). Nothing else leaves it.
  */

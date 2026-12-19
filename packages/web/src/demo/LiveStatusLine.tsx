@@ -5,11 +5,16 @@ import { engineBridge } from './engineBridge.js';
 export function LiveStatusLine() {
     const status = useSyncExternalStore(engineBridge.subscribe, engineBridge.status);
     return (
-        <p className="demo-readout" aria-live="off" data-testid="live-status">
+        <p
+            className="demo-readout"
+            aria-live="off"
+            data-testid="live-status"
+            data-readings={status.state === 'running' ? status.readings : undefined}
+        >
             {status.state === 'running' && 'The app is reading the game live.'}
             {status.state === 'recorded' && 'The app shows a recording of the game.'}
             {status.state === 'failed' &&
-                `The live reading did not start (${status.message}): the app shows a recording.`}
+                `The live reading stopped (${status.message}): the app shows the last thing it read, or the recording.`}
         </p>
     );
 }

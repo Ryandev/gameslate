@@ -3,6 +3,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EnginePin } from './engineBuild.js';
+import { engineBridge } from './engineBridge.js';
 import { EnginePane } from './EnginePane.js';
 import { TOUCH_KEYS } from './touchControls.js';
 
@@ -55,7 +56,10 @@ async function mount(
 /* the mount polls for up to 20 s on a loaded machine */
 vi.setConfig({ testTimeout: 30000 });
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+    vi.unstubAllGlobals();
+    engineBridge.publish(null);
+});
 
 describe('the engine pane', () => {
     it('DEMO-19: with no engine in the build the page says so and offers no frame', async () => {
@@ -136,6 +140,23 @@ describe('the engine pane', () => {
         },
     );
 
+    it("DEMO-23: when the engine's frame has loaded the page publishes its window and the verified build for the live line, and for a refused engine nothing", async () => {
+        const ok = await mount(200);
+        expect(engineBridge.current()).toBeNull();
+        const frame = ok.host.querySelector('iframe');
+        act(() => {
+            frame?.dispatchEvent(new Event('load'));
+        });
+        expect(engineBridge.current()?.window).toBe(frame?.contentWindow);
+        expect(engineBridge.current()?.info.wasmSha256).toBe(PIN.wasmSha256);
+        ok.unmount();
+        engineBridge.publish(null);
+        const refused = await mount(200, { ...PIN, jsSha256: 'b'.repeat(64) });
+        expect(refused.host.querySelector('iframe')).toBeNull();
+        expect(engineBridge.current()).toBeNull();
+        refused.unmount();
+    });
+
     it('DEMO-14: with no engine there are no touch buttons to press', async () => {
         const { host, unmount } = await mount(404);
         expect(host.querySelector('[data-key]')).toBeNull();
@@ -152,6 +173,8 @@ describe('the engine pane', () => {
                 'licences/GPL-2.0.txt',
                 'licences/SOURCE-OFFER.txt',
                 'licences/quickjs-emscripten-LICENSE.txt',
+                'licences/idtech1-plugin-THIRD_PARTY_LICENSES.txt',
+                'licences/idtech1-plugin-THIRD_PARTY_NOTICES.md',
             ]),
         );
         unmount();

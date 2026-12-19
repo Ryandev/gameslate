@@ -1,4 +1,4 @@
-import type { GameState } from '@gameslate/sdk';
+import type { GameState } from './types.js';
 import { describe, expect, it } from 'vitest';
 import { diffGameState } from './state-diff.js';
 

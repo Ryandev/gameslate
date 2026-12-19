@@ -3,7 +3,7 @@ import {
     OptionalStateFieldSchema,
     type GameState,
     type OptionalStateField,
-} from '@gameslate/sdk';
+} from './types.js';
 
 /*
  * What changed between two samples of the same game in the same location, as the patch sent to
