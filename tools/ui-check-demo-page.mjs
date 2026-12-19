@@ -222,7 +222,8 @@ async function keyboardMovesPlayer(page) {
         before !== null && after !== null && before !== after,
         `DEMO-31: W did not move the player (${before} -> ${after})`,
     );
-    await page.getByRole('heading', { level: 1 }).click();
+    /* the focus moves to a link on the page (a click on bare page may not move it in every browser) */
+    await page.getByRole('link', { name: 'Install GameSlate' }).focus();
     expect(await becomes('false'), 'DEMO-31: a click outside did not give the keyboard back');
 }
 
