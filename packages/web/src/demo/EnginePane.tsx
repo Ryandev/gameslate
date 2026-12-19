@@ -84,8 +84,10 @@ export function EnginePane(props: { pin?: EnginePin }) {
                 <a href="licences/freedoom-CREDITS.txt">credits</a>. The engine, Chocolate Doom for
                 WebAssembly, is GPL-2: <a href="licences/GPL-2.0.txt">licence</a>,{' '}
                 <a href="licences/SOURCE-OFFER.txt">source offer</a>. GameSlate is MIT:{' '}
-                <a href="https://github.com/Ryandev/gameslate">source</a>. This page sends nothing
-                anywhere.
+                <a href="https://github.com/Ryandev/gameslate">source</a>. The sandbox that runs the
+                plugin is QuickJS, MIT:{' '}
+                <a href="licences/quickjs-emscripten-LICENSE.txt">licence</a>. This page sends
+                nothing anywhere.
             </p>
         </section>
     );

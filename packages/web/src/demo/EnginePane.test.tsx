@@ -151,6 +151,7 @@ describe('the engine pane', () => {
                 'licences/freedoom-CREDITS.txt',
                 'licences/GPL-2.0.txt',
                 'licences/SOURCE-OFFER.txt',
+                'licences/quickjs-emscripten-LICENSE.txt',
             ]),
         );
         unmount();

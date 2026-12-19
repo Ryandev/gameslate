@@ -158,6 +158,7 @@ try {
         'freedoom-CREDITS.txt',
         'freedoom-CREDITS-MUSIC.txt',
         'GPL-2.0.txt',
+        'quickjs-emscripten-LICENSE.txt',
         'SOURCE-OFFER.txt',
         'idtech1-plugin-THIRD_PARTY_LICENSES.txt',
     ]) {

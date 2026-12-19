@@ -80,6 +80,13 @@ for (const name of ['THIRD_PARTY_LICENSES.txt', 'THIRD_PARTY_NOTICES.md']) {
         path.join(LICENCES, `${DEMO_PLUGIN}-plugin-${name}`),
     );
 }
+/* QuickJS runs the plugin's code in the page (the sandbox, built to WebAssembly by
+ * quickjs-emscripten): its package's licence file carries the notices of quickjs-emscripten and of
+ * QuickJS itself, which the page ships and links (DEMO-10) */
+fs.copyFileSync(
+    path.join(ROOT, 'node_modules/@jitl/quickjs-wasmfile-release-sync/LICENSE'),
+    path.join(LICENCES, 'quickjs-emscripten-LICENSE.txt'),
+);
 /* served as GPL-2.0.txt and SOURCE-OFFER.txt: the repo's names carry COPYING, which the
  * tracked-documents check allows for licence texts */
 const NOTICES = {

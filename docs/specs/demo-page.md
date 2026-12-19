@@ -183,7 +183,7 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   build fetched by sha256 (`GAMESLATE_FREEDOOM1_WAD`; a run without it skips that one test). _Not built yet: the Worker._
 - **DEMO-08** No request leaves the demo page's origin, and every document the site serves (the page and the engine frame) carries a CSP `<meta>` allowing only its own origin, as the first element of its `<head>`; the page's own policy refuses nothing: checked in a browser at a laptop and a phone width.
 - **DEMO-09** The page acts on a message only from its own engine frame (window and origin), and only the tic-rate shape.
-- **DEMO-10** The page links the Freedoom BSD notice with its credits, the GPL-2 text and the engine's source offer, and the build serves them, with the Freedoom credits the notice refers to and the plugin's own third-party licences and notices (its asset code is served on the page).
+- **DEMO-10** The page links the Freedoom BSD notice with its credits, the GPL-2 text and the engine's source offer, and the build serves them, with the Freedoom credits the notice refers to and the plugin's own third-party licences and notices (its asset code is served on the page) and the QuickJS sandbox's licence (quickjs-emscripten and QuickJS, which the page ships).
 - **DEMO-11** The Pages workflow runs on main only, with read-only permissions by default (the deploy job alone adds Pages), every action pinned by sha, and no secrets.
 - **DEMO-12** The page shows the engine's tics per second against full speed (35), or "no reading yet", so a slow device is visible. Speed on real devices is unmeasured.
 - **DEMO-13** The engine and the app sit side by side on a laptop or iPad width and stacked (engine first) on a phone.
