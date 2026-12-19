@@ -54,6 +54,7 @@ function routine(header: string): string {
 }
 
 const setup = section('Setup');
+const LEFT_BEHIND = 'GameSlate-certificate-key-left-behind.txt';
 
 describe('the installer script', () => {
     it('INSTALLER-02: per user, no administrator prompt, into the programs folder, with the welcome page', () => {
@@ -186,16 +187,23 @@ describe('the installer script', () => {
         expect(deletes).toContain("DeleteFile(ExpandConstant('{app}\\GameSlate.log'))");
     });
 
-    it('INSTALLER-13: the certificates go on every uninstall, before and outside the data choice', () => {
+    it('INSTALLER-13, INSTALLER-14: the certificates go on every uninstall, before and outside the data choice, and a folder that stays is said', () => {
         const steps = routine('procedure CurUninstallStepChanged');
         const post = steps.slice(
             steps.indexOf('if CurUninstallStep <> usPostUninstall then Exit;'),
         );
-        const tls = post.indexOf(
-            "DelTree(ExpandConstant('{%USERPROFILE}\\.config\\gameslate\\tls'), True, True, True);",
-        );
-        expect(tls).toBeGreaterThan(0);
-        expect(tls).toBeLessThan(post.indexOf('if not KeepData then'));
+        const call = post.indexOf('RemoveCertificates();');
+        expect(call).toBeGreaterThan(0);
+        expect(call).toBeLessThan(post.indexOf('if not KeepData then'));
+        const remove = routine('procedure RemoveCertificates');
+        expect(remove).toContain('DelTree(Folder, True, True, True);');
+        expect(remove).toContain('{%USERPROFILE}\\.config\\gameslate\\tls');
+        /* the result of the delete is the folder itself, not DelTree's answer (a missing folder
+         * answers False too) */
+        expect(remove).toMatch(/if not DirExists\(Folder\) then/);
+        expect(remove).toContain(LEFT_BEHIND);
+        expect(remove).toMatch(/SaveStringToFile\(Note/);
+        expect(remove).toMatch(/SuppressibleMsgBox\(Text, mbError/);
     });
 
     it('UNINSTALL-03: the AppId the daemon finds its uninstaller by is the installer’s', () => {
@@ -709,6 +717,7 @@ describe.runIf(LIVE)(
                         const copy = path.join(temp, String(ours[0]));
                         expect(await waitFor(() => uninstallerEnded(copy), 120_000)).toBe(true);
                         expect(fs.existsSync(tls)).toBe(false);
+                        expect(fs.existsSync(path.join(home, LEFT_BEHIND))).toBe(false);
                         if (keepData) {
                             for (const seed of seeds) expect(fs.existsSync(seed), seed).toBe(true);
                         } else {
@@ -727,6 +736,63 @@ describe.runIf(LIVE)(
                             ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/REMOVEDATA'],
                             env,
                         );
+                    fs.rmSync(work, { recursive: true, force: true });
+                }
+            },
+        );
+        it(
+            'INSTALLER-14: a certificate folder another program holds open stays, and the uninstall says so in a note in the home folder; a later clean uninstall takes the note away',
+            { timeout: 600_000 },
+            async () => {
+                const work = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-held-tls-'));
+                const dir = path.join(work, 'GameSlate');
+                const home = path.join(work, 'home');
+                const tls = path.join(home, '.config', 'gameslate', 'tls');
+                const key = path.join(tls, 'authority.key');
+                const note = path.join(home, LEFT_BEHIND);
+                fs.mkdirSync(home);
+                const env = { ...process.env, USERPROFILE: home };
+                const silent = ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'];
+                let holder: ReturnType<typeof spawn> | undefined;
+                try {
+                    expect(run(INSTALLER ?? '', [...silent, `/DIR=${dir}`], env)).toBe(0);
+                    fs.mkdirSync(tls, { recursive: true });
+                    fs.writeFileSync(key, 'a key');
+                    /* a program that opened the key and lets no one delete it */
+                    holder = spawn(
+                        'powershell.exe',
+                        [
+                            '-NoProfile',
+                            '-Command',
+                            `$f = [IO.File]::Open('${key}', 'Open', 'Read', 'None'); Write-Output held; Start-Sleep -Seconds 600`,
+                        ],
+                        { stdio: ['ignore', 'pipe', 'ignore'] },
+                    );
+                    let said = '';
+                    holder.stdout?.on('data', (d: Buffer) => (said += d.toString()));
+                    expect(await waitFor(() => said.includes('held'), 60_000)).toBe(true);
+
+                    expect(run(path.join(dir, 'unins000.exe'), silent, env)).toBe(0);
+                    expect(await waitFor(() => !keyThere())).toBe(true);
+                    /* the key is still there, and the note names its folder */
+                    expect(fs.existsSync(key)).toBe(true);
+                    expect(await waitFor(() => fs.existsSync(note))).toBe(true);
+                    expect(fs.readFileSync(note, 'utf8')).toContain(tls);
+
+                    /* released, and installed and uninstalled again: gone, and the note with it */
+                    holder.kill();
+                    holder = undefined;
+                    expect(
+                        await waitFor(() => !fs.existsSync(path.join(dir, 'unins000.exe'))),
+                    ).toBe(true);
+                    expect(run(INSTALLER ?? '', [...silent, `/DIR=${dir}`], env)).toBe(0);
+                    expect(run(path.join(dir, 'unins000.exe'), silent, env)).toBe(0);
+                    expect(await waitFor(() => !fs.existsSync(tls))).toBe(true);
+                    expect(await waitFor(() => !fs.existsSync(note))).toBe(true);
+                } finally {
+                    holder?.kill();
+                    if (keyThere())
+                        run(path.join(dir, 'unins000.exe'), [...silent, '/REMOVEDATA'], env);
                     fs.rmSync(work, { recursive: true, force: true });
                 }
             },

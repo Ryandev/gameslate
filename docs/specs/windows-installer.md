@@ -135,6 +135,13 @@ used the zip to run the undo there before deleting the zip.
   certificate, `pairing.md`) whatever the data choice, from the Apps list and from GameSlate's
   own page (`uninstall.md`) alike: a kept data folder would keep a key every device that
   installed GameSlate's certificate trusts for any name (`pairing.md`, risk a).
+- **INSTALLER-14** When `tls\` is still there after the uninstaller deleted it (another program
+  holds a file in it open), the uninstaller says so rather than leave the key unannounced: an
+  uninstall the player runs from the Apps list shows a message naming the folder, and every
+  uninstall, silent ones too (GameSlate's own page runs one, `uninstall.md`), writes a note,
+  `GameSlate-certificate-key-left-behind.txt`, into the home folder naming the folder and why it
+  matters (the key is trusted by every device that installed GameSlate's certificate). A later
+  uninstall that does remove `tls\` deletes the note. The uninstall itself still finishes.
 
 ## Criteria: the disc, found by itself (`packages/daemon/src/disc-search.ts`)
 
