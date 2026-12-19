@@ -85,16 +85,11 @@ const PROC_RULES = ['Literal[value=/\\/proc\\//]', 'TemplateElement[value.raw=/\
  * (tests/os-lint.test.ts fails for a file that no longer needs its place), and a new file never
  * joins it. */
 const OS_NAME_DEBT = [
-    'packages/daemon/src/cli-commands.ts',
     'packages/daemon/src/cli.ts',
     'packages/daemon/src/daemon-paths.ts',
-    'packages/daemon/src/daemon-problems.ts',
     'packages/daemon/src/game-folders.ts',
     'packages/daemon/src/ipc-server.ts',
-    'packages/daemon/src/running-copy.ts',
     'packages/daemon/src/server.ts',
-    'packages/daemon/src/uninstall.ts',
-    'packages/daemon/src/windows-tray.ts',
 ];
 const OS_NAME_MESSAGE =
     'The daemon never names an operating system: add what differs to the Os interface and ask currentOs() (docs/os.md).';

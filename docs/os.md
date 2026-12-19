@@ -21,7 +21,7 @@ Consoles (`platforms/<console>/`) sit on top: they ask the OS layer for a proces
 `currentOs()` and uses what `Os` offers.
 
 ```ts
-interface Os { id: 'linux' | 'windows'; processes: OsProcesses; network: OsNetwork; ownReader; bind() }
+interface Os { id: 'linux' | 'windows'; processes: OsProcesses; network: OsNetwork; desktop: OsDesktop; ownReader; bind() }
 interface OsProcesses {
     list /* pid, parent, program name: the process table, opening none */, listPids, parentPid,
     isRunning, emulators /* programs GameSlate may open as emulators (Windows) */,
@@ -82,9 +82,11 @@ ESLint (`eslint.config.mjs`, `tests/os-lint.test.ts` proves each rule fires):
    addresses a phone is given, what the PC reports (`pcOs`) and the port-exposure probe (`/proc` on
    Linux, `netstat` by full path on Windows); `mdns.ts`, `network-access.ts` and `netcmd-exposure.ts`
    are off the debt list.
-3. **Opening, starting and uninstalling** (`cli-commands.ts`, `cli.ts`, `running-copy.ts`,
-   `windows-tray.ts`, `uninstall.ts`, `daemon-problems.ts`, `own-readers.ts`): the program that opens
-   a page, whether direct attach applies, the tray, how a copy is removed.
+3. ~~**Opening, starting and uninstalling**~~ Done but for `cli.ts` (`docs/specs/os-desktop.md`,
+   OSDESK-): `Os.desktop` answers the page opener, whether direct attach applies, the tray, the
+   page's uninstaller and the path separator; `cli-commands.ts`, `running-copy.ts`,
+   `windows-tray.ts`, `uninstall.ts` and `daemon-problems.ts` are off the debt list. `cli.ts` stays
+   until item 1 builds.
 4. **Folders** (`game-folders.ts` in the daemon, the sdk's `game-folders.ts` and
    `host/asset-sandbox.ts`): the never-readable lists per OS and `O_NOFOLLOW`'s equivalent. The sdk
    is published, so this one needs a publish.

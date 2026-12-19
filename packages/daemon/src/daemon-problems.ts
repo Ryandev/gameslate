@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ProblemRecord } from '@gameslate/sdk';
+import { currentOs } from '@gameslate/sources';
 import { recordCrashes, type DaemonBundle } from './crash-record.js';
 import type { DaemonPaths } from './daemon-paths.js';
 import { WrapperProblems } from './launch-wrapper.js';
@@ -58,7 +59,7 @@ export function attachProblems(
     webDistDir: string,
     coreVersion: string,
 ): ProblemLog {
-    const os = `${process.platform} ${process.arch}`;
+    const os = `${currentOs().desktop.platformName} ${process.arch}`;
     daemon.setProblems({ log, routes: new ProblemRoutes({ log, coreVersion, webDistDir, os }) });
     return log;
 }

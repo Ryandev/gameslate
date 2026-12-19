@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { loadKoffi } from '@gameslate/sources';
+import { currentOs, loadKoffi } from '@gameslate/sources';
 import { pageFor } from './cli-commands.js';
 import { besideBundle } from './own-readers.js';
 import { startTray, type Tray } from './tray.js';
@@ -45,7 +45,7 @@ export interface TrayHooks {
 /** What the tray's commands do in the daemon: Reset pairing is the daemon's own (TRAY-13). */
 export function trayCommands(port: number, hooks: TrayHooks): TrayCommands {
     return new TrayCommands({
-        openPage: () => openPage(pageFor(port, process.platform), hooks.log),
+        openPage: () => openPage(pageFor(port, currentOs().desktop), hooks.log),
         resetPairing: () => hooks.daemon.pairing.reset(),
         restart: () => void hooks.shutdown(RESTART_TO_UPDATE),
         quit: () => void hooks.shutdown(0),
@@ -60,7 +60,7 @@ export function startWindowsTray(
     port: number,
     hooks: TrayHooks,
 ): Tray | null {
-    if (process.platform !== 'win32' || appDir === undefined) return null;
+    if (!currentOs().desktop.tray || appDir === undefined) return null;
     const { log } = hooks;
     let post: ReturnType<typeof bindPostMessage> | null = null;
     return startTray({

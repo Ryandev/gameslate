@@ -1,3 +1,4 @@
+import type * as Sources from '@gameslate/sources';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -13,6 +14,16 @@ import {
     type PortHolder,
 } from './running-copy.js';
 import { GameSlateDaemon } from './server.js';
+
+/* the daemon asks the current OS about the desktop: pinned to the OS the tests run on, or Linux
+ * where there is none (a Mac, which GameSlate doesn't support) */
+vi.mock('@gameslate/sources', async importOriginal => {
+    const actual = await importOriginal<typeof Sources>();
+    return {
+        ...actual,
+        currentOs: () => actual.osFor(process.platform === 'win32' ? 'win32' : 'linux'),
+    };
+});
 
 const { hostname, mdnsFqdn } = hostIdentity(os.hostname());
 const OWN_NAMES = hostNamesFor(hostname, mdnsFqdn);

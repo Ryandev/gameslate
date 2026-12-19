@@ -1,0 +1,25 @@
+import { describe, expect, it } from 'vitest';
+import { linuxDesktop } from './linux-desktop.js';
+
+describe('Linux behind Os.desktop', () => {
+    it('OSDESK-01: opens a page with xdg-open', () => {
+        expect(linuxDesktop.pageOpener).toBe('xdg-open');
+    });
+
+    it('OSDESK-02: scans for games itself, by /proc', () => {
+        expect(linuxDesktop.directAttach).toBe(true);
+    });
+
+    it('OSDESK-03: has no tray', () => {
+        expect(linuxDesktop.tray).toBe(false);
+    });
+
+    it('OSDESK-04: cannot uninstall from the page, paths shown with /', () => {
+        expect(linuxDesktop.uninstallsFromPage).toBe(false);
+        expect(linuxDesktop.pathSeparator).toBe('/');
+    });
+
+    it('OSDESK-05: reports itself as Node names it: linux', () => {
+        expect(linuxDesktop.platformName).toBe('linux');
+    });
+});
