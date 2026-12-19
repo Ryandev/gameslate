@@ -34,19 +34,19 @@ describe('the headless button map', () => {
         ['xenia', 'A', 'z'],
         ['xenia', 'Stick Up', 'w'],
     ])('%s presses %s as %s', (emulator, button, key) => {
-        expect(buttonToPressKey(emulator, button)).toBe(key);
+        expect(buttonToPressKey(emulator, button, {})).toBe(key);
     });
 
     it('refuses a button the console lacks, naming the ones it has', () => {
-        expect(() => buttonToPressKey('rpcs3', 'A')).toThrow(
+        expect(() => buttonToPressKey('rpcs3', 'A', {})).toThrow(
             /"A" isn't a button of rpcs3 \(Cross, /,
         );
-        expect(() => buttonToPressKey('retroarch:dolphin', 'Cross')).toThrow(/Start/);
-        expect(() => buttonToPressKey('rpcs3', 'cross')).toThrow(/isn't a button/);
+        expect(() => buttonToPressKey('retroarch:dolphin', 'Cross', {})).toThrow(/Start/);
+        expect(() => buttonToPressKey('rpcs3', 'cross', {})).toThrow(/isn't a button/);
     });
 
     it('refuses an emulator it has no map for', () => {
-        expect(() => buttonsOf('retroarch:mupen64plus_next')).toThrow(
+        expect(() => buttonsOf('retroarch:mupen64plus_next', {})).toThrow(
             /no button map for "retroarch:mupen64plus_next"/,
         );
     });
@@ -64,17 +64,17 @@ describe('the headless button map', () => {
             ['Up', 'Down', 'Left', 'Right'].map(d => `${s} ${d}`),
         );
         for (const button of sticks) {
-            expect(buttonToPressKey('rpcs3', button), button).toBe(
-                buttonToPressKey('xenia', button),
+            expect(buttonToPressKey('rpcs3', button, {}), button).toBe(
+                buttonToPressKey('xenia', button, {}),
             );
             /* RPCS3's own setting: "Stick Up" is its "Left Stick Up" */
             expect(RPCS3_KEYS[button]?.setting, button).toBe(
                 button.startsWith('Right') ? button : `Left ${button}`,
             );
         }
-        expect(buttonsOf('retroarch:dolphin').filter(b => /^(Right )?Stick \w+$/.test(b))).toEqual(
-            sticks,
-        );
+        expect(
+            buttonsOf('retroarch:dolphin', {}).filter(b => /^(Right )?Stick \w+$/.test(b)),
+        ).toEqual(sticks);
     });
 
     it('gives every Xenia button an X key drive press can make and its own WinKey bind, no two the same', () => {
@@ -87,10 +87,15 @@ describe('the headless button map', () => {
         for (const k of keys) expect(k.winkey).toMatch(/^(?:[A-Z0-9]|0x[0-9A-F]{2})$/);
     });
 
-    it.each(['retroarch:dolphin', 'retroarch:flycast'])(
+    /* the left-stick pushes each map has: the GameCube's eight (its diagonals), the Dreamcast's
+     * four */
+    it.each([
+        ['retroarch:dolphin', 8],
+        ['retroarch:flycast', 4],
+    ])(
         'gives every %s button or stick push an input the network pad takes, no two the same',
-        emulator => {
-            const keys = buttonsOf(emulator).map(b => buttonToPressKey(emulator, b));
+        (emulator, sticks) => {
+            const keys = buttonsOf(emulator, {}).map(b => buttonToPressKey(emulator, b, {}));
             for (const key of keys) {
                 const input = padInput(key);
                 if (input?.kind === 'stick') {
@@ -103,9 +108,7 @@ describe('the headless button map', () => {
                     expect(key.slice(4) in PAD_BUTTONS).toBe(true);
                 }
             }
-            expect(keys.filter(k => k.startsWith('pad:LSTICK:'))).toHaveLength(
-                emulator === 'retroarch:dolphin' ? 8 : 4,
-            );
+            expect(keys.filter(k => k.startsWith('pad:LSTICK:'))).toHaveLength(sticks);
             expect(new Set(keys).size).toBe(keys.length);
         },
     );
@@ -122,6 +125,6 @@ describe('the headless button map', () => {
         ['Stick Down Left', { kind: 'stick', index: 0, x: -0.7071, y: 0.7071 }],
         ['Stick Down Right', { kind: 'stick', index: 0, x: 0.7071, y: 0.7071 }],
     ])('pushes the GameCube %s', (button, input) =>
-        expect(padInput(buttonToPressKey('retroarch:dolphin', button))).toEqual(input),
+        expect(padInput(buttonToPressKey('retroarch:dolphin', button, {}))).toEqual(input),
     );
 });

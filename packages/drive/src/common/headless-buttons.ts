@@ -176,22 +176,32 @@ const PRESS_KEYS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
     ),
 };
 
-/** The buttons `emulator` takes; throws naming the emulators known. */
-export function buttonsOf(emulator: string): readonly string[] {
-    const keys = PRESS_KEYS[emulator];
+/** Button maps by emulator, as `PRESS_KEYS` holds them: a console's own folder adds its maps
+ * (drive's `psx/`), since shared code never names a console (docs/platforms.md). */
+export type PressMaps = Readonly<Record<string, Readonly<Record<string, string>>>>;
+
+/** A map of a console's buttons onto the RetroPad, as `drive press` keys (`pad:<BUTTON>`). */
+export function retroPadKeys(pad: Readonly<Record<string, string>>): Record<string, string> {
+    return Object.fromEntries(Object.entries(pad).map(([b, k]) => [b, `pad:${k}`]));
+}
+
+/** The buttons `emulator` takes, from `PRESS_KEYS` and the consoles' `more`; throws naming the
+ * emulators known. */
+export function buttonsOf(emulator: string, more: PressMaps): readonly string[] {
+    const keys = PRESS_KEYS[emulator] ?? more[emulator];
     if (!keys)
         throw new Error(
-            `no button map for "${emulator}" (known: ${Object.keys(PRESS_KEYS).join(', ')}); add one in headless-buttons.ts`,
+            `no button map for "${emulator}" (known: ${[...Object.keys(PRESS_KEYS), ...Object.keys(more)].join(', ')}); add one in headless-buttons.ts or the console's drive folder`,
         );
     return Object.keys(keys);
 }
 
 /** The `drive press` key that presses `button` in `emulator` (an X keysym, or `pad:<BUTTON>`). */
-export function buttonToPressKey(emulator: string, button: string): string {
-    const key = PRESS_KEYS[emulator]?.[button];
+export function buttonToPressKey(emulator: string, button: string, more: PressMaps): string {
+    const key = (PRESS_KEYS[emulator] ?? more[emulator])?.[button];
     if (key === undefined)
         throw new Error(
-            `"${button}" isn't a button of ${emulator} (${buttonsOf(emulator).join(', ')})`,
+            `"${button}" isn't a button of ${emulator} (${buttonsOf(emulator, more).join(', ')})`,
         );
     return key;
 }

@@ -18,6 +18,7 @@ import {
 import { PC_ROOT } from './common/pc-host.js';
 import { importVms } from './dreamcast/headless-vmu.js';
 import { importGci } from './gamecube/headless-card.js';
+import { PSX_PRESS_MAPS } from './psx/psx-headless-pad.js';
 import { padInput, pressPad } from './common/retroarch-pad.js';
 import { parseStepsFile, parseStepsFlag } from './common/steps.js';
 import { X11Keyboard } from './common/x11-input.js';
@@ -102,11 +103,14 @@ function actions(shot: RecipeActions['shot']): RecipeActions {
     };
 }
 
+/** The consoles' own button maps, beside the emulators' in headless-buttons.ts. */
+const CONSOLE_PRESS_MAPS = { ...PSX_PRESS_MAPS };
+
 /** `headless press <emulator> "Cross, wait 2s, Circle 0.5s"`: steps without shots. */
 async function press(emulator: string | undefined, steps: string | undefined): Promise<number> {
     if (!emulator || !steps)
         throw new Error('usage: gameslate drive headless press <emulator> <steps>');
-    const parsed = parseHeadlessRecipe(parseStepsFlag(steps), emulator);
+    const parsed = parseHeadlessRecipe(parseStepsFlag(steps), emulator, CONSOLE_PRESS_MAPS);
     if (parsed.some(s => s.kind === 'shot')) throw new Error('press takes no shot: use a recipe');
     await runHeadlessRecipe(
         parsed,
@@ -126,6 +130,7 @@ async function recipe(args: readonly string[]): Promise<number> {
     const steps = parseHeadlessRecipe(
         parseStepsFile(fs.readFileSync(file, 'utf8'), file),
         emulator,
+        CONSOLE_PRESS_MAPS,
     );
     fs.mkdirSync(outDir, { recursive: true });
     fs.copyFileSync(file, path.join(outDir, 'recipe.steps'));

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { buttonToPressKey } from './headless-buttons.js';
+import { buttonToPressKey, type PressMaps } from './headless-buttons.js';
 import type { StepText } from './steps.js';
 
 /*
@@ -46,7 +46,7 @@ function label(text: string, step: StepText): string {
     return text;
 }
 
-function parseStep(step: StepText, emulator: string): HeadlessStep {
+function parseStep(step: StepText, emulator: string, more: PressMaps): HeadlessStep {
     const words = step.text.split(/\s+/);
     const [first = '', second] = words;
     const where = step.where;
@@ -66,7 +66,7 @@ function parseStep(step: StepText, emulator: string): HeadlessStep {
     const button = (hold === null ? words : words.slice(0, -1)).join(' ');
     let key: string;
     try {
-        key = buttonToPressKey(emulator, button);
+        key = buttonToPressKey(emulator, button, more);
     } catch (e) {
         throw new Error(
             `${where}: "${step.text}" isn't a step (wait, shot, or a button): ${String(e instanceof Error ? e.message : e)}`,
@@ -75,9 +75,14 @@ function parseStep(step: StepText, emulator: string): HeadlessStep {
     return { kind: 'press', button, key, holdMs: hold ?? DEFAULT_HOLD_MS, where };
 }
 
-/** A recipe's steps for `emulator`, every one checked before the run starts. */
-export function parseHeadlessRecipe(steps: readonly StepText[], emulator: string): HeadlessStep[] {
-    const parsed = steps.map(s => parseStep(s, emulator));
+/** A recipe's steps for `emulator`, every one checked before the run starts; `more` holds the
+ * consoles' own button maps (`PressMaps`). */
+export function parseHeadlessRecipe(
+    steps: readonly StepText[],
+    emulator: string,
+    more: PressMaps,
+): HeadlessStep[] {
+    const parsed = steps.map(s => parseStep(s, emulator, more));
     if (parsed.length === 0) throw new Error('the recipe has no steps');
     const labels = parsed.flatMap(s => (s.kind === 'shot' ? [s.label] : []));
     const twice = labels.find((l, i) => labels.indexOf(l) !== i);

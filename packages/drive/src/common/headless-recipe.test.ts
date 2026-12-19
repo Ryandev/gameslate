@@ -8,7 +8,7 @@ import {
 import { parseStepsFile, parseStepsFlag } from './steps.js';
 
 const parse = (text: string, emulator = 'rpcs3') =>
-    parseHeadlessRecipe(parseStepsFile(text, 'r.steps'), emulator);
+    parseHeadlessRecipe(parseStepsFile(text, 'r.steps'), emulator, {});
 
 describe('parseHeadlessRecipe', () => {
     it.each([
@@ -121,7 +121,7 @@ describe('runHeadlessRecipe', () => {
     it('stops at the first step that fails', async () => {
         const { actions, calls } = fakeRun();
         actions.shot = () => Promise.reject(new Error('no screenshot'));
-        const steps = parseHeadlessRecipe(parseStepsFlag('shot a, Cross'), 'rpcs3');
+        const steps = parseHeadlessRecipe(parseStepsFlag('shot a, Cross'), 'rpcs3', {});
         await expect(runHeadlessRecipe(steps, '/run', actions)).rejects.toThrow('no screenshot');
         expect(calls.some(c => c.includes('press x'))).toBe(false);
     });
