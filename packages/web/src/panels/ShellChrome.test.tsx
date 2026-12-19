@@ -1,3 +1,4 @@
+import type { Guide } from '../guides/guides.js';
 import { describe, expect, it } from 'vitest';
 import type { PanelId } from '../appConfig.js';
 import { render } from '../testing/render.js';
@@ -58,6 +59,7 @@ describe('TopBar', () => {
             logo?: { src: string; alt: string } | null;
             tabIconSrc?: (panel: PanelId) => string | null;
             titles?: Partial<Record<PanelId, string>>;
+            guides?: Guide[];
         } = {},
     ) => {
         const picked: string[] = [];
@@ -67,6 +69,8 @@ describe('TopBar', () => {
                 logo={opts.logo ?? null}
                 tabIconSrc={opts.tabIconSrc ?? (() => null)}
                 titles={opts.titles ?? {}}
+                guides={opts.guides ?? []}
+                onAddGuide={() => picked.push('add-guide')}
                 current={current}
                 onSelect={p => picked.push(p)}
                 onOpenSettings={() => picked.push('cog')}
@@ -134,5 +138,57 @@ describe('TopBar', () => {
 
     it('SHELL-08: holds only navigation: options live in each page', () => {
         expect(bar('map').b.querySelector('[aria-label$="panel options"]')).toBeNull();
+    });
+    const IGN: Guide = {
+        id: 'g1',
+        name: 'IGN',
+        url: 'https://www.ign.com/g',
+        frame: 'allowed',
+        icon: true,
+    };
+    const NL: Guide = {
+        id: 'g2',
+        name: 'nintendo life',
+        url: 'https://www.nintendolife.com/g',
+        frame: 'refused',
+        icon: false,
+    };
+
+    it('GUIDES-11: a guide’s tab follows the panels, then the +, named for the guide', () => {
+        const { b } = bar('map', { guides: [IGN, NL] });
+        const tabs = [...b.querySelectorAll('.fm-panel-tabs button')].map(
+            e => e.getAttribute('data-panel-tab') ?? 'add',
+        );
+        expect(tabs.slice(-3)).toEqual(['guide:g1', 'guide:g2', 'add']);
+        expect(b.querySelector('[data-panel-tab="guide:g2"]')?.getAttribute('aria-label')).toBe(
+            'nintendo life',
+        );
+        expect(b.querySelector('[data-add-guide]')?.getAttribute('aria-label')).toBe('Add a guide');
+    });
+
+    it('GUIDES-11: shows the site’s icon from the PC, or the name’s first letter on a tile', () => {
+        const { b } = bar('map', { guides: [IGN, NL] });
+        expect(b.querySelector('[data-panel-tab="guide:g1"] img')?.getAttribute('src')).toBe(
+            '/api/guides/icon/g1',
+        );
+        expect(b.querySelector('[data-panel-tab="guide:g1"] .fm-guide-letter')).toBeNull();
+        expect(b.querySelector('[data-panel-tab="guide:g2"] img')).toBeNull();
+        expect(b.querySelector('[data-panel-tab="guide:g2"] .fm-guide-letter')?.textContent).toBe(
+            'N',
+        );
+    });
+
+    it('GUIDES-11: a tap on a guide’s tab selects its page, the + asks to add, and the open one is current', () => {
+        const { r, b, picked } = bar('guide:g2', { guides: [IGN, NL] });
+        r.click(b.querySelector<HTMLElement>('[data-panel-tab="guide:g1"]') ?? undefined);
+        r.click(b.querySelector<HTMLElement>('[data-add-guide]') ?? undefined);
+        expect(picked).toEqual(['guide:g1', 'add-guide']);
+        expect(b.querySelector('[data-panel-tab="guide:g2"]')?.getAttribute('aria-current')).toBe(
+            'page',
+        );
+        expect(
+            b.querySelector('[data-panel-tab="guide:g1"]')?.getAttribute('aria-current'),
+        ).toBeNull();
+        expect(b.querySelector('[data-panel-tab="map"]')?.getAttribute('aria-current')).toBeNull();
     });
 });

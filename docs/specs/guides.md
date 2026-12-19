@@ -66,14 +66,22 @@ headers); the AI chat never reads a guide; nothing is bundled or committed.
   answer carries `frameOrigins`, what the page may frame now, because a page already open keeps
   the policy it was served with. _(#29)_
 
+- **GUIDES-11** The header's last tabs, after the panels, are the game's guides: each the site's
+  icon the PC kept (GUIDES-12) or, without one, the name's first letter on a tile, named for the
+  guide to a screen reader, then a "+" that opens a box (the address, an optional name, Add).
+  A guide's page is a thin bar (the site's name, Reload, Open in browser, Remove) over the guide
+  in a frame. Reload loads the guide again from its saved address: another site's frame is closed
+  to the page, so there is no Back (the maintainer approved the pictures on 2026-12-18; this
+  one change is to report). _(#29, design calls 1-3)_
+- **GUIDES-13** The frame's sandbox is `allow-scripts allow-same-origin allow-popups
+  allow-forms`, never `allow-top-navigation`, with `referrerpolicy="no-referrer"`. _(#29)_
+- **GUIDES-14** A site the PC found refuses being shown is never framed: its page is one note
+  and an Open in browser button. A site the check couldn't tell is tried in the frame, with Open
+  in browser in the bar. _(#29)_
+- **GUIDES-15** No guide's text, address or name enters the AI's context: the chat and prompt
+  code never import the guides' code. _(#29)_
+
 ## Not built yet
 
 - _GUIDES-18 (not built: the live message) A guide saved on one screen reaches the others already
   open, without a reload; today a screen reads the list when it loads._
-- _GUIDES-11 (not built: design calls) The header's last tab shows the site's icon, the name as
-  its label, and the guide in a sandboxed frame with a bar (Back, Reload, Open in browser)._
-- _GUIDES-13 (not built: the panel) The frame's sandbox is `allow-scripts allow-same-origin
-  allow-popups allow-forms`, never `allow-top-navigation`, with `referrerpolicy="no-referrer"`._
-- _GUIDES-14 (not built: the panel) A refused site opens in the browser from its tab, never as a
-  blank frame._
-- _GUIDES-15 (not built: the chat) No guide's text, address or name enters the AI's context._
