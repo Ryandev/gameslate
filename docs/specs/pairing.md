@@ -328,27 +328,22 @@ call a plain-http server; PAIRING-38's message at setup built 2026-12-19),
   `security-audit` skill (its trust model, and its lines on no token and the journal's links).
 - `tools/ui-check.mjs` and `tools/ui-check-network.mjs`. A live check against the PC over the
   network lands on the landing page, so it goes through an SSH tunnel to loopback, or a device
-  the check pairs from loopback. _`ui-check-network.mjs` is offline (the demo's PC, on
-  127.0.0.1) and needs nothing. Still to do, written down 2026-12-18:_
-  - _`tools/ui-check.mjs` opens `http://<PC's address>:4310/`, which on the network is now the
-    landing page by IP (PAIRING-03, 36), so it never reaches the app. Either open it through
-    `ssh -L <port>:127.0.0.1:4310 "$GAMESLATE_PC"` as `http://localhost:<port>/` (the PC's own
-    page: it then checks as the primary, which may do everything), or open
-    `https://<name>:4310/` in a browser context that trusts GameSlate's certificate (fetched
-    from the landing page's download, PAIRING-30, and given to Chromium) rather than
-    `ignoreHTTPSErrors`, so the check also proves the certificate. By IP it needs the server
-    certificate to hold the PC's home address (PAIRING-29), and `.local` needs mDNS on the dev
-    machine, which WSL doesn't give._
-  - _Its init script seeds the AI settings into `localStorage`, which is per origin: it must
-    seed the origin it opens. Its AI settings file must name one of the four fixed-address
-    providers: from https a self-hosted http server can't be reached (SETTINGS-29)._
-  - _Its checks only view and chat, which an unpaired device may (PAIRING-16). A live check of
-    plugin installs, updates or map builds would need a paired device: pair the check's
-    browser from loopback (Add a device's link, PAIRING-11) or run it as the PC over the
-    tunnel._
-  - _`tools/pc.mjs` (`yarn pc observe` and the fixture capture) opens
-    `ws://<PC's address>:4310/ws`, which plain http from the network refuses (PAIRING-03):
-    it needs `wss://` with GameSlate's certificate, or the same tunnel to loopback._
+  the check pairs from loopback. _Done 2026-12-19: `ui-check-network.mjs` is offline (the demo's
+  PC, on 127.0.0.1) and needs nothing. `tools/ui-check.mjs` and `tools/pc.mjs` (`yarn pc
+  observe`, the fixture capture) open the PC through `tools/pc-tunnel.mjs`: an
+  `ssh -L 127.0.0.1:<free port>:127.0.0.1:4310 "$GAMESLATE_PC" 'cat > /dev/null'` the tool
+  starts, waits on until ssh itself holds the local port (read from `/proc`, so a process that
+  took the free port first is never handed the page) and the PC's `/healthz` answers through it
+  (20 s), and stops by the child it started. ssh's stdin is a pipe from the check, so the tunnel
+  ends with the check however it ends, SIGKILL included: while it's open, anything on the dev
+  machine that reaches `127.0.0.1:<port>` is the PC to the daemon. They check as the PC's own
+  page (`http://127.0.0.1:<port>/`, `ws://…/ws`), which may do everything; the old network
+  address is gone, as it reaches only the landing page. The AI settings are
+  seeded by an init script, which runs on the tunnel's origin; that origin is plain http, so a
+  self-hosted AI server stays reachable from it. Not done: a check over
+  `https://<name>:4310/` that also proves the certificate (it needs the certificate given to
+  Chromium, and `.local` needs mDNS, which WSL doesn't give), and a check as a paired device
+  (pair the check's browser from loopback, PAIRING-11), for when a live check needs one._
 - The sdk template's `verify-gameslate-plugin` skill ("no pairing token since GameSlate
   2026-12-12"): it opens `localhost`, which stays open. Reword it and sync it with
   `yarn plugins:claude --write`.

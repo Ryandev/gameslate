@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 /**
  * End-to-End Live UI & AI Verification Script (`v2.3.0` Printed Field Manual UI):
- * Verifies against the gaming PC's daemon (`GAMESLATE_PC`, port 4310):
+ * Verifies against the gaming PC's daemon (`GAMESLATE_PC`, port 4310), opened as the PC's own page
+ * through an SSH tunnel to its loopback (pc-tunnel.mjs): on the network, plain http now serves
+ * only the landing page (PAIRING-03).
  * 1. Clean load (zero console/page/CSP errors) across Map, Inventory, and Chat panels.
  * 2. Map "Nudge" fast-mode (`claude-haiku-4-5`) response.
  * 3. Map-only Spot "Ask AI" inline response (`.spot-ai-reply`).
@@ -13,7 +15,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { requireLocalEnv, sshTargetHost } from './local-env.mjs';
+import { requireLocalEnv } from './local-env.mjs';
+import { openPcTunnel } from './pc-tunnel.mjs';
 import { openSettings } from './ui-check-nav.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -24,10 +27,12 @@ const HOST = requireLocalEnv(
     'GAMESLATE_PC',
     'the gaming PC as an ssh target, e.g. gamer@gaming-pc.local',
 );
-const HOST_IP = sshTargetHost(HOST);
 const PORT = Number(process.env.GAMESLATE_PORT ?? 4310);
 
-const baseUrl = `http://${HOST_IP}:${PORT}`;
+const tunnel = await openPcTunnel({ target: HOST, remotePort: PORT });
+/* every way out, a thrown step included, stops the ssh this run started */
+process.on('exit', tunnel.close);
+const baseUrl = tunnel.pageUrl.replace(/\/$/, '');
 
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({
@@ -37,7 +42,9 @@ const context = await browser.newContext({
     hasTouch: true,
 });
 /* Chat runs in the browser with the device's own AI (CHAT-03): the check's browser gets the
- * AI settings Settings → Chat AI would save, from a git-ignored file of the tester's. */
+ * AI settings Settings → Chat AI would save, from a git-ignored file of the tester's. The init
+ * script runs on every page this context opens, so it seeds the tunnel's origin; that origin is
+ * plain http on loopback, so a self-hosted http AI server is reachable from it too. */
 const aiSettingsFile = requireLocalEnv(
     'GAMESLATE_AI_SETTINGS_FILE',
     "a JSON file of the device's AI settings, as Settings → Chat AI saves them",
@@ -73,8 +80,7 @@ async function dismissHostSwitch() {
     if (await close.count()) await close.first().click();
 }
 
-// 1. Open all-panels view (an unpaired screen may view: PAIRING-16). Since 2026-12-18 this http
-// address on the network is the landing page, not the app: docs/specs/pairing.md's sweep list.
+// 1. Open all-panels view, as the PC's own page (the tunnel's far end is its loopback).
 await page.goto(`${baseUrl}/`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(800);
 
@@ -390,6 +396,7 @@ const phase = await page.evaluate(() => {
 });
 const onMenu = phase === 'menu' || phase === 'title';
 await browser.close();
+tunnel.close();
 
 const summary = {
     ok:

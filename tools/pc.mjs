@@ -24,7 +24,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
-import { requireLocalEnv, sshTargetHost } from './local-env.mjs';
+import { requireLocalEnv } from './local-env.mjs';
+import { openPcTunnel } from './pc-tunnel.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PLUGINS_DIR = path.join(ROOT, 'dist/plugins');
@@ -35,7 +36,6 @@ const HOST = requireLocalEnv(
     'GAMESLATE_PC',
     'the gaming PC as an ssh target, e.g. gamer@gaming-pc.local',
 );
-const HOST_IP = sshTargetHost(HOST);
 const DAEMON_PORT = Number(process.env.GAMESLATE_PORT ?? 4310);
 
 fs.mkdirSync(HARNESS_OUT_DIR, { recursive: true });
@@ -66,9 +66,21 @@ function ensureRemoteAgentSynced() {
     sshRun('chmod +x ~/.local/share/gameslate/harness-agent.py');
 }
 
+/* through an SSH tunnel to the PC's loopback: from the network, plain ws is refused (PAIRING-03) */
 async function fetchLiveWsSnapshot() {
-    return await new Promise(resolve => {
-        const ws = new WebSocket(`ws://${HOST_IP}:${DAEMON_PORT}/ws`);
+    const tunnel = await openPcTunnel({ target: HOST, remotePort: DAEMON_PORT });
+    try {
+        return await readWsSnapshot(tunnel.wsUrl);
+    } finally {
+        tunnel.close();
+    }
+}
+
+/* The tunnel has just seen the daemon answer, so a socket that fails or sends no hello is a
+ * fault, not "no game": it rejects. With a hello and no state in time, full stays null. */
+async function readWsSnapshot(wsUrl) {
+    return await new Promise((resolve, reject) => {
+        const ws = new WebSocket(wsUrl);
         let hello = null;
         let full = null;
         const timer = setTimeout(() => {
@@ -77,7 +89,8 @@ async function fetchLiveWsSnapshot() {
             } catch {
                 /* Already closed. */
             }
-            resolve({ hello, full });
+            if (hello === null) reject(new Error(`no hello from ${wsUrl} in 1.5 s`));
+            else resolve({ hello, full });
         }, 1500);
 
         ws.on('message', d => {
@@ -100,9 +113,9 @@ async function fetchLiveWsSnapshot() {
                 /* A frame that isn't JSON: wait for the next one. */
             }
         });
-        ws.on('error', () => {
+        ws.on('error', e => {
             clearTimeout(timer);
-            resolve({ hello: null, full: null });
+            reject(new Error(`the daemon's socket at ${wsUrl} failed: ${e.message}`));
         });
     });
 }
