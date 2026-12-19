@@ -36,7 +36,7 @@ const engineBuilt = fs.existsSync(path.join(DIST, 'engine/engine.json'));
 
 /* the map is built in the browser from the WAD (DEMO-07): seconds, longer on a loaded machine */
 /* longer than the page's own limit (buildMap.ts, 180 s): a stuck build says its own reason */
-const MAP_MS = 200000;
+const MAP_MS = 150000;
 const failures = [];
 const expect = (ok, message) => {
     if (!ok) failures.push(message);
@@ -77,6 +77,17 @@ async function dumpPage(page, name) {
     const visible = await page
         .evaluate(() => ({
             map: document.querySelector('#app')?.innerText?.slice(0, 600) ?? null,
+            appHtml: document.querySelector('#app')?.innerHTML?.slice(0, 2500) ?? null,
+            readings:
+                document
+                    .querySelector('[data-testid=live-status]')
+                    ?.getAttribute('data-readings') ?? null,
+            canvases: [...document.querySelectorAll('#app canvas')].map(
+                c => `${c.width}x${c.height}`,
+            ),
+            dialogs: [...document.querySelectorAll('[role=dialog]')].map(d =>
+                d.innerText.slice(0, 80),
+            ),
             live: document.querySelector('[data-testid=live-status]')?.textContent ?? null,
             tics: document.querySelector('[data-testid=tics]')?.textContent ?? null,
             engine: document.querySelector('.demo-engine')?.getAttribute('data-engine') ?? null,
