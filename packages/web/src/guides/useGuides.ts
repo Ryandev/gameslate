@@ -1,18 +1,31 @@
-import { useCallback, useEffect, useState } from 'react';
-import { GuideSchema, GuidesReplySchema, type Guide } from './guides.js';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
+import { framedByServedPage, GuideSchema, GuidesReplySchema, type Guide } from './guides.js';
 
 export interface GuidesApi {
     /** this game's guides, in the order saved; empty until the PC answers */
     guides: Guide[];
-    /** why the last change failed, in the PC's words */
-    error: string | null;
-    /** saves a guide; resolves to the saved guide, or null with `error` set */
+    /** why the list could not be read, in the PC's words */
+    listError: string | null;
+    /** why the last save failed, in the PC's words; cleared when the add box opens */
+    addError: string | null;
+    /** why the last removal failed, in the PC's words */
+    removeError: string | null;
+    clearErrors: () => void;
+    /** saves a guide; resolves to the saved guide, or null with `addError` set */
     add: (url: string, name: string) => Promise<Guide | null>;
-    remove: (id: string) => Promise<void>;
+    /** removes a guide; true once the PC has removed it */
+    remove: (id: string) => Promise<boolean>;
+    /** whether this guide's site is not yet allowed by the policy the page was served with, so its
+     * frame would stay blank until the page is loaded again (GUIDES-16) */
+    needsReload: (guide: Guide) => boolean;
 }
 
-const AddedSchema = z.object({ guide: GuideSchema, guides: GuidesReplySchema.shape.guides });
+const AddedSchema = z.object({
+    guide: GuideSchema,
+    guides: GuidesReplySchema.shape.guides,
+    frameOrigins: GuidesReplySchema.shape.frameOrigins,
+});
 
 async function ask(url: string, body?: object): Promise<unknown> {
     const res = await fetch(
@@ -36,54 +49,74 @@ async function ask(url: string, body?: object): Promise<unknown> {
     return json;
 }
 
+const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
 /** The guides saved for `gameId` (null: no game, so none), read from the PC (GUIDES-10). */
 export function useGuides(gameId: string | null): GuidesApi {
     const [all, setAll] = useState<Record<string, Guide[]>>({});
-    const [error, setError] = useState<string | null>(null);
-    const fail = useCallback((e: unknown) => {
-        setError(e instanceof Error ? e.message : String(e));
-    }, []);
+    const [listError, setListError] = useState<string | null>(null);
+    const [addError, setAddError] = useState<string | null>(null);
+    const [removeError, setRemoveError] = useState<string | null>(null);
+    /* what the page may frame, as the first read said: the policy this page was served with */
+    const served = useRef<string[] | null>(null);
 
     useEffect(() => {
         let live = true;
         ask('/api/guides')
             .then(json => {
-                if (live) setAll(GuidesReplySchema.parse(json).guides);
+                if (!live) return;
+                const reply = GuidesReplySchema.parse(json);
+                served.current ??= reply.frameOrigins;
+                setAll(reply.guides);
             })
             .catch((e: unknown) => {
-                if (live) fail(e);
+                if (live) setListError(messageOf(e));
             });
         return () => {
             live = false;
         };
-    }, [fail]);
+    }, []);
+
+    const clearErrors = useCallback(() => {
+        setAddError(null);
+        setRemoveError(null);
+    }, []);
 
     return {
         guides: gameId === null ? [] : (all[gameId] ?? []),
-        error,
+        listError,
+        addError,
+        removeError,
+        clearErrors,
+        needsReload: guide => served.current !== null && !framedByServedPage(guide, served.current),
         add: async (url, name) => {
-            if (gameId === null) return null;
+            if (gameId === null) {
+                setAddError('Open a game first: a guide belongs to a game.');
+                return null;
+            }
             try {
                 const done = AddedSchema.parse(
                     await ask('/api/guides', { gameId, url, ...(name.trim() ? { name } : {}) }),
                 );
                 setAll(done.guides);
-                setError(null);
+                setAddError(null);
                 return done.guide;
             } catch (e) {
-                fail(e);
+                setAddError(messageOf(e));
                 return null;
             }
         },
         remove: async id => {
-            if (gameId === null) return;
+            if (gameId === null) return false;
             try {
                 setAll(
                     GuidesReplySchema.parse(await ask('/api/guides/remove', { gameId, id })).guides,
                 );
-                setError(null);
+                setRemoveError(null);
+                return true;
             } catch (e) {
-                fail(e);
+                setRemoveError(messageOf(e));
+                return false;
             }
         },
     };

@@ -5312,8 +5312,9 @@ select {
     align-items: center;
     justify-content: center;
     font: 700 14px var(--font-heading);
-    color: var(--app-bg);
-    background: color-mix(in srgb, var(--trim) 60%, var(--muted));
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
 }
 .fm-guide-add {
     min-width: 44px;
@@ -5341,11 +5342,42 @@ select {
     align-items: center;
     gap: 8px;
     padding: 6px 10px;
+    flex-wrap: wrap;
     border-bottom: 1px solid color-mix(in srgb, var(--trim) 30%, transparent);
 }
+.guide-bar .tool-btn {
+    min-height: 44px;
+    min-width: 44px;
+}
+.guide-bar .guide-remove {
+    margin-left: auto;
+}
+.guide-bar .danger-btn {
+    border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+    color: var(--danger-text);
+}
+.guide-problem {
+    margin: 0;
+    padding: 6px 12px;
+    color: var(--danger-text);
+    font-size: 13px;
+}
+.guide-add label {
+    font-size: 13px;
+    color: var(--muted);
+}
+.guide-add-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+.guide-add-actions .tool-btn {
+    min-height: 44px;
+    min-width: 44px;
+}
 .guide-host {
-    flex: 1;
-    text-align: center;
+    flex: 1 1 8em;
+    text-align: left;
     color: var(--muted);
     font-size: 13px;
     overflow: hidden;

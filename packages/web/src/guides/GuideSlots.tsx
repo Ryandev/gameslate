@@ -7,7 +7,14 @@ import type { GuideTabs } from './useGuideTabs.js';
 /** The guide in front, or nothing when none is. */
 export function GuideInFront({ guides }: { guides: GuideTabs }) {
     const { open } = guides;
-    return open ? <GuidePage guide={open} onRemove={() => void guides.remove(open.id)} /> : null;
+    return open ? (
+        <GuidePage
+            guide={open}
+            needsReload={guides.needsReload(open)}
+            problem={guides.removeError ?? guides.listError}
+            onRemove={() => guides.remove(open.id)}
+        />
+    ) : null;
 }
 
 /** The box a "+" opens; a guide it saves comes to the front. */
@@ -17,7 +24,7 @@ export function GuideAddSlot(props: { guides: GuideTabs; gameTitle: string }) {
     return (
         <AddGuideDialog
             gameTitle={props.gameTitle}
-            error={guides.error}
+            error={guides.addError}
             onAdd={async (url, name) => {
                 const saved = await guides.add(url, name);
                 if (saved) guides.openGuide(saved.id);

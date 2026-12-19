@@ -2,6 +2,7 @@ import type { ComponentType } from 'react';
 import {
     isGuidePage,
     guideLetter,
+    guideHost,
     guideIconSrc,
     guidePageOf,
     type Guide,
@@ -74,7 +75,7 @@ function GuideTab(props: { guide: Guide; current: Page; onSelect: (page: Page) =
             type="button"
             className={`fm-tab fm-guide-tab ${props.current === page ? 'active' : ''}`}
             data-panel-tab={page}
-            aria-label={guide.name}
+            aria-label={guide.name || guideHost(guide.url)}
             aria-current={props.current === page ? 'page' : undefined}
             onClick={() => props.onSelect(page)}
         >
@@ -82,7 +83,7 @@ function GuideTab(props: { guide: Guide; current: Page; onSelect: (page: Page) =
                 <img className="fm-guide-icon" src={src} alt="" />
             ) : (
                 <span className="fm-guide-letter" aria-hidden="true">
-                    {guideLetter(guide.name)}
+                    {guideLetter(guide.name, guide.url)}
                 </span>
             )}
         </button>

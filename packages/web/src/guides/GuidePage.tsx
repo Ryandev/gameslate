@@ -8,9 +8,49 @@ import { GUIDE_SANDBOX, guideHost, opensInFrame, type Guide } from './guides.js'
  * the guide (another site's frame is closed to it), so Reload goes back to the saved address.
  */
 
-export function GuidePage({ guide, onRemove }: { guide: Guide; onRemove: () => void }) {
+/** Remove, asked twice: the first tap offers "Remove this guide" or "Keep", at the bar's far end. */
+function RemoveGuide({ onRemove }: { onRemove: () => Promise<boolean> }) {
+    const [sure, setSure] = useState(false);
+    const [removing, setRemoving] = useState(false);
+    const remove = async () => {
+        setRemoving(true);
+        const done = await onRemove();
+        if (!done) setRemoving(false);
+        setSure(false);
+    };
+    return sure ? (
+        <>
+            <button
+                type="button"
+                className="tool-btn danger-btn guide-remove"
+                disabled={removing}
+                onClick={() => void remove()}
+            >
+                Remove this guide
+            </button>
+            <button type="button" className="tool-btn" onClick={() => setSure(false)}>
+                Keep
+            </button>
+        </>
+    ) : (
+        <button type="button" className="tool-btn guide-remove" onClick={() => setSure(true)}>
+            Remove…
+        </button>
+    );
+}
+
+export function GuidePage(props: {
+    guide: Guide;
+    /** the page's policy, served before this guide was saved, doesn't allow its site yet */
+    needsReload?: boolean;
+    /** why the last removal (or the list) failed, shown here where it was tried */
+    problem?: string | null;
+    /** resolves true once the PC has removed it */
+    onRemove: () => Promise<boolean>;
+}) {
+    const { guide } = props;
     const [reloads, setReloads] = useState(0);
-    const inFrame = opensInFrame(guide);
+    const inFrame = opensInFrame(guide) && !props.needsReload;
     const openInBrowser = (
         <a
             className="tool-btn guide-open"
@@ -24,6 +64,9 @@ export function GuidePage({ guide, onRemove }: { guide: Guide; onRemove: () => v
     return (
         <main className="fm-main guide-page" data-guide-page={guide.id}>
             <div className="guide-bar">
+                <span className="guide-host" title={guide.name}>
+                    {guideHost(guide.url)}
+                </span>
                 {inFrame && (
                     <button
                         type="button"
@@ -33,12 +76,14 @@ export function GuidePage({ guide, onRemove }: { guide: Guide; onRemove: () => v
                         ↻ Reload
                     </button>
                 )}
-                <span className="guide-host">{guideHost(guide.url)}</span>
                 {inFrame && openInBrowser}
-                <button type="button" className="tool-btn guide-remove" onClick={onRemove}>
-                    Remove
-                </button>
+                <RemoveGuide onRemove={props.onRemove} />
             </div>
+            {props.problem && (
+                <p className="guide-problem" role="alert">
+                    {props.problem}
+                </p>
+            )}
             {inFrame ? (
                 <iframe
                     key={reloads}
@@ -50,7 +95,11 @@ export function GuidePage({ guide, onRemove }: { guide: Guide; onRemove: () => v
                 />
             ) : (
                 <div className="guide-refused">
-                    <p>This site doesn’t let other apps show it.</p>
+                    {props.needsReload ? (
+                        <p>Reload GameSlate to show this guide here.</p>
+                    ) : (
+                        <p>This site doesn’t let other apps show it.</p>
+                    )}
                     {openInBrowser}
                 </div>
             )}

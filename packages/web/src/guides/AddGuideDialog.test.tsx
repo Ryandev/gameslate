@@ -29,7 +29,7 @@ describe('the add-a-guide box', () => {
         );
         expect(container.querySelector('h2')?.textContent).toBe('Add a guide for TimeSplitters 2');
         expect(container.textContent).toContain('kept on this PC');
-        expect(container.querySelector('[aria-label="Guide address"]')).not.toBeNull();
+        expect(container.querySelector('input[type="url"]')).not.toBeNull();
     });
 
     it('GUIDES-11: Add stays off until there is an address, then sends the address and name and closes', async () => {
@@ -49,13 +49,10 @@ describe('the add-a-guide box', () => {
         const add = r.button('Add');
         expect(add?.disabled).toBe(true);
         type(
-            r.container.querySelector('[aria-label="Guide address"]') as HTMLInputElement,
+            r.container.querySelector('input[type="url"]') as HTMLInputElement,
             'https://www.ign.com/g',
         );
-        type(
-            r.container.querySelector('[aria-label="Name (optional)"]') as HTMLInputElement,
-            'IGN',
-        );
+        type(r.container.querySelector('input[type="text"]') as HTMLInputElement, 'IGN');
         expect(r.button('Add')?.disabled).toBe(false);
         submit(r.container.querySelector('form') as HTMLFormElement);
         await act(() => Promise.resolve());
@@ -73,10 +70,7 @@ describe('the add-a-guide box', () => {
                 onClose={() => (closed += 1)}
             />,
         );
-        type(
-            r.container.querySelector('[aria-label="Guide address"]') as HTMLInputElement,
-            'http://x.com',
-        );
+        type(r.container.querySelector('input[type="url"]') as HTMLInputElement, 'http://x.com');
         submit(r.container.querySelector('form') as HTMLFormElement);
         await act(() => Promise.resolve());
         expect(closed).toBe(0);

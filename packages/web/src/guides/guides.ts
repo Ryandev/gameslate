@@ -5,16 +5,38 @@ import { z } from 'zod';
  * and shown beside the game. The page reads the list from the PC and never makes up a guide.
  */
 
+/* what the PC sends is checked once here: the id becomes part of a path and a page name, and the
+ * address a frame's `src`, so neither is trusted as a bare string */
+const isHttpsAddress = (text: string): boolean => {
+    try {
+        return new URL(text).protocol === 'https:';
+    } catch {
+        return false;
+    }
+};
+
 export const GuideSchema = z.object({
-    id: z.string(),
-    name: z.string(),
-    url: z.string(),
+    id: z.string().regex(/^[A-Za-z0-9_-]{1,80}$/),
+    name: z.string().max(200),
+    url: z.string().refine(isHttpsAddress, 'a guide address is https'),
     frame: z.enum(['allowed', 'refused', 'unknown']),
     icon: z.boolean(),
+    /** the other origins its frame passes through (redirects) */
+    via: z.array(z.string()).max(5).optional(),
 });
 export type Guide = z.infer<typeof GuideSchema>;
 
-export const GuidesReplySchema = z.object({ guides: z.record(z.string(), z.array(GuideSchema)) });
+export const GuidesReplySchema = z.object({
+    guides: z.record(z.string(), z.array(GuideSchema)),
+    /** the origins the page may frame now; the page itself was served a policy that may be older */
+    frameOrigins: z.array(z.string()),
+});
+
+/** Whether the page's own policy, served when it loaded, lets this guide be framed: a guide saved
+ * since needs a reload first (`served`: the origins the page's first read named). */
+export function framedByServedPage(guide: Guide, served: readonly string[]): boolean {
+    return [new URL(guide.url).origin, ...(guide.via ?? [])].every(o => served.includes(o));
+}
 
 /** The frame's sandbox (GUIDES-13): the guide's own scripts, storage and forms work; it can't
  * navigate GameSlate's page (no `allow-top-navigation`). */
@@ -27,8 +49,10 @@ export const isGuidePage = (page: string): page is GuidePage => page.startsWith(
 export const guideIdOf = (page: GuidePage): string => page.slice('guide:'.length);
 
 /** The tab's letter tile when a site has no icon: the name's first letter. */
-export function guideLetter(name: string): string {
-    return Array.from(name.trim())[0]?.toUpperCase() ?? '?';
+export function guideLetter(name: string, url: string): string {
+    const first =
+        Array.from(name.trim())[0] ?? Array.from(new URL(url).host.replace(/^www\./, ''))[0];
+    return first?.toUpperCase() ?? '?';
 }
 
 /** What a page of a guide's bar shows for the address: the site's name alone, no path. */

@@ -21,10 +21,16 @@ export function useGuideTabs(gameId: string | null): GuideTabs {
         open: api.guides.find(g => g.id === openId) ?? null,
         openGuide,
         adding,
-        setAdding,
+        /* a fresh box shows no old failure */
+        setAdding: next => {
+            if (next) api.clearErrors();
+            setAdding(next);
+        },
+        /* the page closes only once the PC has removed the guide: a failure stays where it was seen */
         remove: async id => {
-            openGuide(null);
-            await api.remove(id);
+            const removed = await api.remove(id);
+            if (removed) openGuide(null);
+            return removed;
         },
     };
 }

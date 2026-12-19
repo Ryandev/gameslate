@@ -43,18 +43,20 @@ export function AddGuideDialog(props: {
                     Paste the address of a guide you want beside the game. It is kept on this PC, so
                     every screen has it.
                 </p>
+                <label htmlFor={`${id}-u`}>Address</label>
                 <input
+                    id={`${id}-u`}
                     type="url"
-                    aria-label="Guide address"
                     placeholder="https://"
                     value={url}
                     onChange={e => setUrl(e.target.value)}
                     autoFocus
                 />
+                <label htmlFor={`${id}-n`}>Name (optional)</label>
                 <input
+                    id={`${id}-n`}
                     type="text"
-                    aria-label="Name (optional)"
-                    placeholder="Name (optional)"
+                    placeholder="The site's name if left empty"
                     value={name}
                     onChange={e => setName(e.target.value)}
                 />
@@ -63,13 +65,18 @@ export function AddGuideDialog(props: {
                         {props.error}
                     </p>
                 )}
-                <button
-                    type="submit"
-                    className="tool-btn guide-add-go"
-                    disabled={busy || !url.trim()}
-                >
-                    {busy ? 'Checking the site…' : 'Add'}
-                </button>
+                <div className="guide-add-actions">
+                    <button type="button" className="tool-btn" onClick={props.onClose}>
+                        Cancel
+                    </button>
+                    <button
+                        type="submit"
+                        className="tool-btn guide-add-go"
+                        disabled={busy || !url.trim()}
+                    >
+                        {busy ? 'Checking the site…' : 'Add'}
+                    </button>
+                </div>
             </form>
         </div>
     );
