@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { limitMessage, limitState, type UsageRecord } from './llm-usage.js';
 import { isOwnNetworkAddress } from './own-network.js';
+import * as page from './secure-page.js';
 
 /*
  * Which AI the chat talks to, set per device in Settings → Chat AI and kept in its localStorage
@@ -382,7 +383,7 @@ export function keyDestinationProblem(
     if (e.apiKey.trim() && pageOrigin && portOf(target) === portOf(pageOrigin)) {
         return "Your AI key is never sent to the gaming PC: this AI's address is GameSlate's own. Change the address in Settings → Chat AI.";
     }
-    return null;
+    return page.mixedContentProblem(target, pageOrigin);
 }
 
 /* The https origins the page may reach (the CSP's connect-src, AI_PROVIDER_ORIGINS in the
@@ -403,9 +404,6 @@ function portOf(origin: string): string {
     const url = new URL(origin);
     return url.port || (url.protocol === 'https:' ? '443' : '80');
 }
-
-/* the page's origin, the gaming PC's; a test outside a browser has no page, so no origin to match */
-const pageOriginNow = (): string => (typeof location === 'undefined' ? '' : location.origin);
 
 /* The current API version, and the key as a Bearer token: https://platform.claude.com/docs/en/api/overview
  * (Bearer takes "an access token or a Developer API key"; x-api-key is the legacy fallback). */
@@ -435,8 +433,6 @@ export interface SpendCheck {
     now: Date;
 }
 
-const hostOfOrigin = (origin: string): string => (origin ? new URL(origin).hostname : '');
-
 /**
  * The headers a request that spends (a chat reply, the Test button) carries: refused, in plain
  * words, while it needs a limit and none is chosen, or once a limit is reached (SETTINGS-36),
@@ -447,9 +443,11 @@ export function spendingHeaders(
     s: LlmSettings,
     url: string,
     spend: SpendCheck,
-    pageOrigin: string = pageOriginNow(),
+    pageOrigin: string = page.pageOriginNow(),
 ): Record<string, string> {
-    if (!hasNeededLimit(s, hostOfOrigin(pageOrigin))) throw new Error(LIMIT_NEEDED_MESSAGE);
+    /* a server the page can't reach is said first: no limit would make it answer */
+    page.throwIfUnreachable(url, pageOrigin);
+    if (!hasNeededLimit(s, page.hostOfOrigin(pageOrigin))) throw new Error(LIMIT_NEEDED_MESSAGE);
     /* a reached limit's message always exists; 'near' only warns, in the reply */
     const state = limitState(spend.usage, s, spend.now);
     const stopped = state.status === 'reached' ? limitMessage(state) : null;
@@ -468,7 +466,7 @@ export function spendingHeaders(
 export function keyedHeaders(
     e: AiEndpoint,
     req: FreeRequest,
-    pageOrigin: string = pageOriginNow(),
+    pageOrigin: string = page.pageOriginNow(),
 ): Record<string, string> {
     if (!isFreeRequest(req)) {
         throw new Error(

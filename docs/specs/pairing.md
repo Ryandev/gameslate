@@ -116,7 +116,7 @@ built with its test (`README.md`).
   device can reach GameSlate to pair. Turning it on stays an act only the PC can do. Turning it
   off stays allowed from any device that can connect, paired or not, and it cuts every network
   connection (NETWORK-04).
-- **How a PC with no screen approves a device.** That comment left this "to settle when #17 is
+- **How the gaming PC approves a device.** That comment left this "to settle when #17 is
   designed". Settled by the maintainer on 2026-12-18 (above): the PC's own browser is the
   primary; on the gaming PC that is its browser on the TV, or `gameslate pairing` over SSH.
 - **A loopback page is the PC, and the PC is the primary.** It adds and removes devices,
@@ -292,7 +292,7 @@ lens, the `security-audit` skill and the template's skill (its sync to the plugi
 separate); `windows-tray.md` with TRAY-13. Swept after it (2026-12-18): SETTINGS-08 (the link
 opens the landing page) and 29 (http reached only from the PC's own page), NETWORK-09 and 14
 (what Share shows; NETWORK-10 already said it), Chat AI's help pages (a phone's https page can't
-call a plain-http server; PAIRING-38's message at setup is still to build),
+call a plain-http server; PAIRING-38's message at setup built 2026-12-19),
 `plugin-architecture.md`'s plugin routes, `updates.md`'s table, `plugin-files.md`'s accept, the
 `GAMESLATE_REQUIRE_TOKEN` start-up line, and the comments in `access.ts`, `file-routes.ts` and
 `game-folders.ts`. Left: the live checks, below._
@@ -898,10 +898,19 @@ PAIRING-21):
 
 ### Chat on https
 
-- _PAIRING-38 (not built: #17) On an https page, Chat AI's setup for LiteLLM, Ollama / LM Studio
-  or Other at an `http://` address says, in plain words, that this device can't reach a
-  plain-http server from the secure app, and that the PC's own browser still can. It doesn't
-  require the server to serve https, and nothing relays (the maintainer, 2026-12-18)._
+- **PAIRING-38** On an https page, when Chat AI's type is LiteLLM, Ollama / LM Studio or Other
+  and its saved address is plain `http://`, Settings → Chat AI says under the address, as the
+  address field's own note (not in red: the address may be the type's default): "This device
+  opens GameSlate securely (https), so it can't reach an AI server at an http:// address. Chat
+  with this server from GameSlate in the PC's own browser." Chat, Test, the model list and the
+  usage figures send nothing there. Chat says the same words, in place of a network error,
+  before the usage limit and the game's state; in Settings, Test answers "Not sent: see the note
+  under Address." and the model field shows no "No model list" line, so the words are said once.
+  The PC's own page (plain http on loopback) says nothing and sends as before, and so does an
+  https page whose address is the device's own loopback (`localhost`, `127.x.x.x`, `[::1]`),
+  which a browser counts as secure. It doesn't ask for an https address, which SETTINGS-29
+  refuses for a server of the player's own, and nothing relays (the maintainer, 2026-12-18: "I
+  don't run any self-hosted AI server, I wouldn't put that as a requirement (not yet anyway)").
 
 ## Not in this slice
 

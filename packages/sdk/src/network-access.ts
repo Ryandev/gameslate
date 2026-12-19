@@ -6,8 +6,7 @@ import { z } from 'zod';
  */
 
 const SwitchShape = {
-    /** set by how GameSlate was started (a PC with no screen of its own): the switch can't
-     * change it */
+    /** set by how GameSlate was started (the gaming PC's service): the switch can't change it */
     fixed: z.boolean(),
     /** the PC's system, for the one note that differs: Windows' firewall asks about Node */
     pcOs: z.enum(['windows', 'other']),

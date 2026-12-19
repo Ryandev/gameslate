@@ -129,6 +129,27 @@ describe('runCompletion without an AI to ask', () => {
         expect(fetchSpy).not.toHaveBeenCalled();
     });
 
+    it("PAIRING-38: from a secure (https) page, a plain-http server is said to be out of reach, before the limit and the game's state", async () => {
+        const fetchSpy = vi.fn();
+        vi.stubGlobal('fetch', fetchSpy);
+        vi.stubGlobal('location', { origin: 'https://pc.local:4311' });
+        /* no limit chosen and no game state: the address is still what stops it */
+        const own = {
+            ...settingsForKind('litellm', 'pc.local'),
+            baseUrl: 'http://192.168.1.9:4000/v1',
+            apiKey: 'k',
+            model: 'm',
+        };
+        const res = await runCompletion(ctx({ llmSettings: own, gameState: null }), req);
+        expect(res.cleanText).toBe(
+            "This device opens GameSlate securely (https), so it can't reach an AI server at an http:// address. Chat with this server from GameSlate in the PC's own browser.",
+        );
+        expect(fetchSpy).not.toHaveBeenCalled();
+        vi.stubGlobal('location', { origin: 'http://localhost:4310' });
+        const fromPc = await runCompletion(ctx({ llmSettings: own, gameState: null }), req);
+        expect(fromPc.cleanText).toBe('Set a usage limit in Settings → Chat AI to start chatting.');
+    });
+
     it('SETTINGS-36: a device that saved a key before limits were required stops until one is set', async () => {
         const fetchSpy = vi.fn();
         vi.stubGlobal('fetch', fetchSpy);

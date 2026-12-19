@@ -15,6 +15,7 @@ import {
     spendingHeaders,
     llmSettingsFromCarried,
 } from './ai-settings.js';
+import { insecureServerProblem } from './secure-page.js';
 import { chatRequest, testRequest } from './ai-protocols.js';
 import { addReplyUsage, emptyUsage } from './llm-usage.js';
 
@@ -230,6 +231,70 @@ describe('where the AI key may go', () => {
         expect(
             keyDestinationProblem(litellm, 'http://gamingpc.local:4000/v1/models', PAGE),
         ).toBeNull();
+    });
+
+    describe('PAIRING-38: from a secure (https) page', () => {
+        const SECURE = 'https://gamingpc.local:4311';
+        const SAYS =
+            "This device opens GameSlate securely (https), so it can't reach an AI server at an http:// address. Chat with this server from GameSlate in the PC's own browser.";
+        it.each([
+            ['litellm', 'http://192.168.1.9:4000/v1', 'http://192.168.1.9:4000/v1/models'],
+            ['local', 'http://gamingpc.local:11434/v1', 'http://gamingpc.local:11434/v1/models'],
+            [
+                'openai-compatible',
+                'http://ai.lan:8000/v1',
+                'http://ai.lan:8000/v1/chat/completions',
+            ],
+        ] as const)('%s at a plain-http address is refused, saying why', (kind, base, url) => {
+            expect(keyDestinationProblem(keyed(kind, base), url, SECURE)).toBe(SAYS);
+        });
+
+        it.each([
+            ['http://localhost:11434/v1', 'http://localhost:11434/v1/models'],
+            ['http://127.0.0.1:11434/v1', 'http://127.0.0.1:11434/v1/models'],
+            ['http://127.1.2.3:11434/v1', 'http://127.1.2.3:11434/v1/models'],
+            ['http://[::1]:11434/v1', 'http://[::1]:11434/v1/models'],
+        ])(
+            "the device's own loopback (%s) is allowed: a browser counts it as secure",
+            (base, url) => {
+                expect(keyDestinationProblem(keyed('local', base), url, SECURE)).toBeNull();
+            },
+        );
+
+        it.each([
+            'http://localhost.example.com:11434/v1/models',
+            'http://127.0.0.1.nip.io:11434/v1/models',
+            'http://ai.localhost:11434/v1/models',
+        ])('a name that only starts like loopback (%s) is refused', url => {
+            const base = url.replace(/\/models$/, '');
+            expect(keyDestinationProblem(keyed('local', base), url, SECURE)).toBe(SAYS);
+        });
+
+        it("the PC's own page, on plain http, still reaches the same server", () => {
+            const litellm = keyed('litellm', 'http://192.168.1.9:4000/v1');
+            expect(
+                keyDestinationProblem(litellm, 'http://192.168.1.9:4000/v1/models', PAGE),
+            ).toBeNull();
+            expect(
+                keyDestinationProblem(litellm, 'http://192.168.1.9:4000/v1/models', SECURE),
+            ).toBe(SAYS);
+        });
+
+        it('a provider on https is still allowed', () => {
+            expect(
+                keyDestinationProblem(keyed('openai'), 'https://api.openai.com/v1/models', SECURE),
+            ).toBeNull();
+        });
+
+        it("insecureServerProblem says it for the saved address, and nothing on the PC's own page", () => {
+            const litellm = keyed('litellm', 'http://192.168.1.9:4000/v1');
+            expect(insecureServerProblem(litellm, SECURE)).toBe(SAYS);
+            expect(insecureServerProblem(litellm, PAGE)).toBeNull();
+            expect(
+                insecureServerProblem(keyed('local', 'http://localhost:11434/v1'), SECURE),
+            ).toBeNull();
+            expect(insecureServerProblem(keyed('openai'), SECURE)).toBeNull();
+        });
     });
 
     describe('in the app, with no page origin passed', () => {

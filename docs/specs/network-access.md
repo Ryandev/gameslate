@@ -25,9 +25,10 @@ a switch in Settings → Share with another device.
 - **The gaming PC keeps it on by a daemon setting in its service unit**,
   `Environment=GAMESLATE_NETWORK_ACCESS=always` in `deploy/gameslate.service`, which both
   `yarn deploy:chimeraos` and `install-chimeraos.sh` copy. Chosen over a value the deploy writes
-  into the settings: ChimeraOS has no browser of its own, so a phone that turned a saved setting
-  off could never turn it back on; with the unit's setting the switch can't be turned off there,
-  and Settings says why. The release's `gameslate.service` (README, Install) is the same file: a
+  into the settings: on ChimeraOS the PC's own browser is the TV's (GNOME Web, not yet checked
+  under gamescope), so a phone that turned a saved setting off might find no way back on; with
+  the unit's setting the switch can't be turned off there, and Settings says why. The release's
+  `gameslate.service` (README, Install) is the same file: a
   Linux PC started by it is reachable from the network, as every Linux PC was before; one started
   by hand (`gameslate daemon`) follows the switch.
 - **The PC's own browser opens `http://localhost:<port>/`**: the tray's Open GameSlate, a second
@@ -119,11 +120,14 @@ address.
 - **NETWORK-13** The note under the switch, shown with the switch off and on: on Windows only,
   "Windows may ask whether to allow GameSlate on public and private networks. Choose Allow."; everywhere, "On public Wi-Fi (a café, a hotel, a train), anyone on that network could
   open GameSlate: turn this off there." It is light text on a dark plate.
-- **NETWORK-14** Kept on by the PC (NETWORK-08), Share says other devices can connect and that
-  the PC keeps it that way as it has no screen of its own, offers no switch, and shows the QR
-  code with the same lines as the switch turned on (NETWORK-09). Devices are still added only
-  from the PC's own page (PAIRING-10, 11: on the gaming PC, its browser on the TV, or
-  `gameslate pairing` over SSH; decided 2026-12-18, `pairing.md`).
+- **NETWORK-14** Kept on by the PC (NETWORK-08), Share says: "Other devices on this network can
+  connect: this PC keeps it that way, so a phone can't switch it off and lock itself out." It
+  doesn't say the PC has no screen or browser of its own: the PC's own browser is the primary
+  ("I think the primary device is the PC itself via the default browser", the maintainer,
+  2026-12-18, `pairing.md`). It offers no switch, and shows the QR code with the same lines as
+  the switch turned on (NETWORK-09). Devices are still added only from the PC's own page
+  (PAIRING-10, 11: on the gaming PC, its browser on the TV, or `gameslate pairing` over SSH;
+  decided 2026-12-18, `pairing.md`).
 - **NETWORK-15** Nothing adds a firewall rule for the phone: not the installer, nor the zip's
   setup script, whose normal run only offers back an earlier setup's RetroArch changes; its
   `-Undo` still removes the phone rules an earlier setup added (WINDOWS-19). Windows asks

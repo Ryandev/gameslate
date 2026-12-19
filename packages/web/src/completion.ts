@@ -21,6 +21,7 @@ import {
     settingsProblem,
     type LlmSettings,
 } from './ai-settings.js';
+import { insecureServerProblem } from './secure-page.js';
 import type { TokenUsage } from './ai-protocols.js';
 import { limitMessage, limitState, type ReplyEnd, type UsageRecord } from './llm-usage.js';
 import { sanitizeChatHistoryForLlm, stripTrailTagForDisplay } from './llm.js';
@@ -260,6 +261,9 @@ export async function runCompletion(
 ): Promise<CompletionResult> {
     const problem = settingsProblem(ctx.llmSettings);
     if (problem) return noAiReply(ctx, req, problem);
+    /* PAIRING-38: said first, in place of a network error: no limit or state would let it through */
+    const unreachable = insecureServerProblem(ctx.llmSettings);
+    if (unreachable) return { cleanText: unreachable, trail: null, actions: [] };
     /* SETTINGS-36: said here in the player's words; the request door refuses it anyway */
     if (!hasNeededLimit(ctx.llmSettings)) {
         return { cleanText: LIMIT_NEEDED_MESSAGE, trail: null, actions: [] };

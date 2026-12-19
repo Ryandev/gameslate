@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { settingsForKind, type LlmSettings } from './ai-settings.js';
 import { emptyUsage } from './llm-usage.js';
 import {
@@ -70,6 +70,45 @@ describe('ssePayload', () => {
         expect(() => ssePayload('data: {not json')).toThrow(
             "The AI sent a line that isn't JSON: {not json",
         );
+    });
+});
+
+describe('PAIRING-38: chat from a secure (https) page to a plain-http server', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('Chat, Test, the model list and the usage figures send nothing there and say why, not a network error', async () => {
+        vi.stubGlobal('location', { origin: 'https://pc.local:4311' });
+        const own = {
+            ...limited('litellm', HOST),
+            baseUrl: 'http://192.168.1.9:4000/v1',
+            apiKey: 'k',
+            model: 'm',
+        };
+        const fetchFn = fakeFetch(() => new Response('{}'));
+        const SAYS =
+            "This device opens GameSlate securely (https), so it can't reach an AI server at an http:// address. Chat with this server from GameSlate in the PC's own browser.";
+        await expect(ask(own, fetchFn)).rejects.toThrow(SAYS);
+        expect(await testConnection(own, SPEND, fetchFn)).toEqual({ ok: false, message: SAYS });
+        expect(await listModels(own, fetchFn)).toEqual({ kind: 'unlisted', reason: SAYS });
+        /* LiteLLM's usage figures come from the server itself (/key/info) */
+        expect(await fetchProviderUsage(own, fetchFn)).toEqual({
+            kind: 'unavailable',
+            reason: SAYS,
+        });
+        expect(fetchFn).not.toHaveBeenCalled();
+    });
+
+    it("the PC's own page, on plain http, sends to the same server", async () => {
+        vi.stubGlobal('location', { origin: 'http://localhost:4310' });
+        const own = {
+            ...limited('litellm', HOST),
+            baseUrl: 'http://192.168.1.9:4000/v1',
+            apiKey: 'k',
+            model: 'm',
+        };
+        const fetchFn = fakeFetch(() => Response.json({ data: [{ id: 'm' }] }));
+        expect(await listModels(own, fetchFn)).toEqual({ kind: 'listed', ids: ['m'] });
+        expect(fetchFn).toHaveBeenCalledTimes(1);
     });
 });
 

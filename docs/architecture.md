@@ -244,7 +244,7 @@ design of its own.
 - **Autostart:** Installed as `~/.config/systemd/user/gameslate.service` (`Restart=on-failure`, survives `frzr` updates in `$HOME`).
 - **TV link surface:** Ships a `"GameSlate"` Steam shortcut (via Chimera YAML) that displays the link as a crisp full-screen QR code + connection status on the TV, plus optional Home Assistant sensor integration.
 - **Clean Shutdown:** `SIGTERM` broadcasts `daemon:shutdown` over WebSocket before exit.
-- **Network:** the service unit sets `GAMESLATE_NETWORK_ACCESS=always`: the PC has no browser of its own, so it always lets other devices connect (`docs/specs/network-access.md`, NETWORK-08).
+- **Network:** the service unit sets `GAMESLATE_NETWORK_ACCESS=always`, so the PC always lets other devices connect (`docs/specs/network-access.md`, NETWORK-08). Its own browser is the TV's (GNOME Web, not yet checked under gamescope), so a phone that turned the switch off might find no way back on. The PC's own browser is still the primary (`docs/specs/pairing.md`, "Decided (the maintainer, 2026-12-18)": "I think the primary device is the PC itself via the default browser."): devices are added from it, or with `gameslate pairing` over SSH.
 - **Windows:** no firewall rule is added: GameSlate answers only the laptop until the player turns on "Let other devices on this network connect", when Windows asks itself (`docs/specs/network-access.md`; `M12`'s rule, then the zip's setup, until 2026-12-18).
 
 ---

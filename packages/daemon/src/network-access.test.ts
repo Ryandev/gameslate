@@ -382,6 +382,10 @@ describe('kept on by the service (GAMESLATE_NETWORK_ACCESS=always)', () => {
         expect(view).toMatchObject({ lan: true, fixed: true });
         const res = await turn(LAN, port, false);
         expect(res.status).toBe(409);
+        /* NETWORK-14: the PC's own browser is the primary (pairing.md, decided 2026-12-18) */
+        expect(JSON.parse(res.body)).toEqual({
+            error: 'this PC keeps the network on: its service setting says so',
+        });
         expect(await answers(LAN, port)).toBe(true);
     });
 

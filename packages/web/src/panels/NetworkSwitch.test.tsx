@@ -131,7 +131,11 @@ describe('Share with another device, while other devices may connect', () => {
     it('NETWORK-14: kept on by the PC, it says so, and offers no switch', () => {
         const r = share(read({ ...ON, fixed: true, pcOs: 'other' }), false);
         expect(r.button(NETWORK_SWITCH_LABEL)).toBeUndefined();
-        expect(r.text()).toContain('this PC keeps it that way');
+        expect(r.text()).toContain(
+            "Other devices on this network can connect: this PC keeps it that way, so a phone can't switch it off and lock itself out.",
+        );
+        /* the PC's own browser is the primary (pairing.md, decided 2026-12-18) */
+        expect(r.text()).not.toMatch(/no screen|no browser/);
         expect(r.button('Show QR code')).toBeDefined();
     });
 

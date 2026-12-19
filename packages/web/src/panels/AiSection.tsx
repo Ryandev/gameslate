@@ -14,6 +14,7 @@ import {
     type AiKind,
     type LlmSettings,
 } from '../ai-settings.js';
+import { insecureServerProblem } from '../secure-page.js';
 import {
     listModels,
     testConnection,
@@ -118,6 +119,8 @@ function AddressField(props: {
     value: string;
     onCommit: (next: string) => void;
     onDraft: (pending: PendingAddress) => void;
+    /** PAIRING-38: why this page can't reach the saved address, said under it */
+    unreachable: string | null;
 }) {
     const [draft, setDraft] = useState(props.value);
     const { value, onDraft } = props;
@@ -147,7 +150,13 @@ function AddressField(props: {
                 onKeyDown={e => {
                     if (e.key === 'Enter') commit();
                 }}
+                aria-describedby={props.unreachable === null ? undefined : 'ai-address-note'}
             />
+            {props.unreachable !== null && (
+                <span id="ai-address-note" className="ai-field-note ai-insecure-note" role="status">
+                    {props.unreachable}
+                </span>
+            )}
         </label>
     );
 }
@@ -187,6 +196,8 @@ function ConnectionFields(
 ) {
     const { llmSettings: s, onChangeLlmSettings: set, models } = props;
     const info = AI_KIND_INFO[s.kind];
+    /* PAIRING-38: said once, under the address; the model list's failure would repeat it */
+    const unreachable = insecureServerProblem(s);
     return (
         <>
             {info.editableAddress && (
@@ -194,8 +205,10 @@ function ConnectionFields(
                     value={s.baseUrl}
                     onCommit={baseUrl => set({ ...s, baseUrl })}
                     onDraft={props.onAddressDraft}
+                    unreachable={unreachable}
                 />
             )}
+
             {info.key !== 'none' && (
                 <label className="ai-field">
                     <span>{info.keyLabel}</span>
@@ -226,13 +239,24 @@ function ConnectionFields(
                     {models?.kind === 'listed' &&
                         models.ids.map(id => <option key={id} value={id} />)}
                 </datalist>
-                {models?.kind === 'unlisted' && (
+                {models?.kind === 'unlisted' && unreachable === null && (
                     <span className="ai-field-note">No model list: {models.reason}</span>
                 )}
             </label>
         </>
     );
 }
+
+/* PAIRING-38: Test's answer when the note under the address already says why */
+const NOT_SENT = 'Not sent: see the note under Address.';
+
+/** What Test's answer says: the note's words aren't said twice. */
+const testResultText = (result: TestResult, settings: LlmSettings): string =>
+    result.ok
+        ? 'Connected'
+        : result.message === insecureServerProblem(settings)
+          ? NOT_SENT
+          : result.message;
 
 /** SETTINGS-16: one short request, then "Connected" or the provider's own words. `commit`
  * hands on anything still being typed and gives the settings to test. A result is shown only
@@ -265,7 +289,7 @@ function TestRow(props: {
             </button>
             {typeof shown === 'object' && (
                 <span className={`ai-test-result ${shown.ok ? 'is-ok' : 'is-error'}`} role="status">
-                    {shown.ok ? 'Connected' : shown.message}
+                    {testResultText(shown, props.settings)}
                 </span>
             )}
         </div>

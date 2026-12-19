@@ -227,6 +227,47 @@ describe('the Chat AI section', () => {
         );
     });
 
+    describe('PAIRING-38: on a secure (https) page', () => {
+        afterEach(() => vi.unstubAllGlobals());
+        const SAYS =
+            "This device opens GameSlate securely (https), so it can't reach an AI server at an http:// address. Chat with this server from GameSlate in the PC's own browser.";
+        const own = { ...settingsForKind('litellm', HOST), baseUrl: 'http://192.168.1.9:4000/v1' };
+
+        it("a plain-http address says why it can't be reached, and Test says the same without sending", async () => {
+            vi.useFakeTimers();
+            vi.stubGlobal('location', { origin: 'https://gamingpc.local:4311', hostname: HOST });
+            const fetchFn = noFetch();
+            const r = setup(own, fetchFn);
+            /* the model list is asked for once the address settles: its refusal isn't said again */
+            await flush();
+            expect(r.container.querySelector('.ai-insecure-note')?.textContent).toBe(SAYS);
+            r.click(r.button('Test'));
+            await act(async () => {});
+            /* said once: Test points at the note rather than repeating it */
+            expect(r.container.querySelector('.ai-test-result')?.textContent).toBe(
+                'Not sent: see the note under Address.',
+            );
+            expect(r.field('Address')?.getAttribute('aria-describedby')).toBe('ai-address-note');
+            expect(r.text()).not.toContain('No model list');
+            expect(fetchFn).not.toHaveBeenCalled();
+        });
+
+        it("the note goes once the address is the device's own loopback", () => {
+            vi.stubGlobal('location', { origin: 'https://gamingpc.local:4311', hostname: HOST });
+            const r = setup(own);
+            expect(r.container.querySelector('.ai-insecure-note')?.textContent).toBe(SAYS);
+            type(r.field('Address'), 'http://localhost:4000/v1');
+            blur(r.field('Address'));
+            expect(r.container.querySelector('.ai-insecure-note')).toBeNull();
+        });
+
+        it("the PC's own page, on plain http, says nothing", () => {
+            vi.stubGlobal('location', { origin: 'http://localhost:4310', hostname: 'localhost' });
+            const r = setup(own);
+            expect(r.container.querySelector('.ai-insecure-note')).toBeNull();
+        });
+    });
+
     it('SETTINGS-18: a subscription key that could not carry over is explained until a new key is typed', () => {
         const r = setup({ ...settingsForKind('anthropic', HOST), keyNotCarried: 'subscription' });
         expect(r.container.querySelector('.ai-note')?.textContent).toMatch(

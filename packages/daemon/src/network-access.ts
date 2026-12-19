@@ -34,8 +34,9 @@ import type { HttpsFacts } from './tls/landing-routes.js';
  * Both from GameSlate's own page only (`fromOwnPage`), to this machine's names (`allowsHost`).
  */
 
-/** The service's setting that keeps the switch on: a PC whose only screens are other devices
- * (the gaming PC, `deploy/gameslate.service`). */
+/** The service's setting that keeps the switch on: the gaming PC, whose own browser is on the
+ * TV and not yet checked to open GameSlate, so a device that turned it off might find no way
+ * back on (`deploy/gameslate.service`). */
 export const NETWORK_ACCESS_ENV = 'GAMESLATE_NETWORK_ACCESS';
 const FIXED_ON = 'always';
 
@@ -317,7 +318,7 @@ export class NetworkAccess {
             });
         if (this.opts.fixed)
             return reply(res, 409, {
-                error: 'this PC keeps the network on: it has no screen of its own',
+                error: 'this PC keeps the network on: its service setting says so',
             });
         const change = this.changing.then(() => this.change(parsed.lan, req, res));
         this.changing = change.catch(() => undefined);

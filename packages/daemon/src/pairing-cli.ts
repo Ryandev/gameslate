@@ -4,7 +4,8 @@ import { localPage } from './cli-commands.js';
 /*
  * `gameslate pairing` on the PC (docs/specs/pairing.md, PAIRING-10, 18): Add a device, or Reset
  * pairing, by asking the GameSlate running on this computer through loopback, as the PC's own
- * page does. Over SSH it is how a PC with no browser of its own adds a phone.
+ * page does. Over SSH it is how the gaming PC adds a phone when its browser on the TV isn't at
+ * hand (decided 2026-12-18, pairing.md).
  */
 
 export interface PairingCliIo {

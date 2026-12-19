@@ -134,8 +134,10 @@ export function NetworkSwitch(props: { network: NetworkRead; set: (lan: boolean)
         return (
             <>
                 <p className="settings-plate network-fixed">
-                    Other devices on this network can connect: this PC keeps it that way, as it has
-                    no screen of its own.
+                    {/* not "no screen of its own": the PC's own browser is the primary (pairing.md,
+                        decided 2026-12-18) */}
+                    Other devices on this network can connect: this PC keeps it that way, so a phone
+                    can't switch it off and lock itself out.
                 </p>
                 {error}
             </>
