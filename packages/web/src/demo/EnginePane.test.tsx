@@ -304,21 +304,4 @@ describe('the engine pane', () => {
         expect(host.querySelector('[data-key]')).toBeNull();
         unmount();
     });
-
-    it('DEMO-10: the page links the Freedoom notice, the GPL-2 and the source offer', async () => {
-        const { host, unmount } = await mount(404);
-        const hrefs = [...host.querySelectorAll('a')].map(a => a.getAttribute('href'));
-        expect(hrefs).toEqual(
-            expect.arrayContaining([
-                'licences/COPYING-freedoom.txt',
-                'licences/freedoom-CREDITS.txt',
-                'licences/GPL-2.0.txt',
-                'licences/SOURCE-OFFER.txt',
-                'licences/quickjs-emscripten-LICENSE.txt',
-                'licences/idtech1-plugin-THIRD_PARTY_LICENSES.txt',
-                'licences/idtech1-plugin-THIRD_PARTY_NOTICES.md',
-            ]),
-        );
-        unmount();
-    });
 });

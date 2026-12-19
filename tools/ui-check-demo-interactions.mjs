@@ -113,7 +113,7 @@ export async function keyboardMovesPlayer(page) {
      * browser does not move the focus out of a frame for a click on something that cannot take it);
      * a browser that gave the engine the pointer sends no click to the page, so give that back */
     await givePointerBack(page);
-    await page.getByRole('heading', { name: 'GameSlate, in your browser' }).click();
+    await page.getByRole('heading', { level: 1 }).click();
     expect(await becomes('false'), 'DEMO-31: a click outside did not give the keyboard back');
     expect(
         (await hint()) === 'false',
@@ -148,7 +148,7 @@ export async function keyboardMovesPlayer(page) {
     /* a click on the game takes the keyboard again */
     await page.locator('iframe.demo-engine-frame').click({ position: { x: 60, y: 40 } });
     expect(await becomes('true'), 'DEMO-31: a click on the game did not take the keyboard');
-    await page.getByRole('heading', { name: 'GameSlate, in your browser' }).click();
+    await page.getByRole('heading', { level: 1 }).click();
     const gaveBack = await becomes('false');
     const holder = await page.evaluate(() => {
         const d = document.querySelector('iframe.demo-engine-frame')?.contentDocument;
@@ -203,6 +203,8 @@ export async function dragMap(page) {
     /* zoomed in (the whole map fits at 1x, so there is nothing to pan until then) */
     const zoomIn = page.getByRole('button', { name: /zoom in|^\+$/i }).last();
     await zoomUntilItHolds(page, zoomIn);
+    /* the app is below the game in the page: bring its map into the window to use the mouse on it */
+    await page.locator('.map-stage').scrollIntoViewIfNeeded();
     const marker = await page.evaluate(() => {
         const stage = document.querySelector('.map-stage')?.getBoundingClientRect();
         if (!stage) return null;
@@ -213,8 +215,8 @@ export async function dragMap(page) {
             const inside =
                 x > stage.x + 60 &&
                 x < Math.min(stage.right, window.innerWidth) - 60 &&
-                y > stage.y + 120 &&
-                y < stage.bottom - 120;
+                y > Math.max(stage.y, 0) + 120 &&
+                y < Math.min(stage.bottom, window.innerHeight) - 120;
             if (inside && document.elementFromPoint(x, y)?.closest('.map-landmark') === el)
                 return { x, y };
         }

@@ -28,7 +28,8 @@ const data: DemoData = { gameId: 'doom', pluginId: 'p', inputs: [], routes: {}, 
 const realFetchBefore = window.fetch.bind(window);
 
 beforeEach(() => {
-    document.body.innerHTML = '<div id="engine-pane"></div><div id="app"></div>';
+    document.body.innerHTML =
+        '<div id="demo-top"></div><div id="engine-pane"></div><div id="app"></div><div id="demo-foot"></div>';
 });
 afterEach(() => {
     window.fetch = realFetchBefore;

@@ -205,8 +205,12 @@ try {
             const outline = document.querySelector('[data-testid=app-outline]');
             return {
                 note: note?.textContent ?? '',
-                /* the first thing in the game's section, so above the frame and its controls */
-                noteFirst: document.querySelector('.demo-engine')?.firstElementChild === note,
+                /* before the game's stage in the document, so above the frame and its controls */
+                noteFirst: !!(
+                    note?.compareDocumentPosition(
+                        document.querySelector('.demo-stage') ?? document.body,
+                    ) & window.Node.DOCUMENT_POSITION_FOLLOWING
+                ),
                 busy: !!document.querySelector('#app [aria-busy=true] [inert]'),
                 bar: document
                     .querySelector('#app [role=progressbar]')
@@ -273,8 +277,11 @@ try {
     const side = await boxes(wide);
     /* DEMO-13 */
     expect(
-        side.app.x >= side.engine.x + side.engine.width - 1 && side.app.width > 300,
-        `DEMO-13: at 1100px the engine and the app are not side by side (${JSON.stringify(side)})`,
+        side.app.y >= side.engine.y + side.engine.height - 1 &&
+            side.app.width > 300 &&
+            side.app.width <= 880 &&
+            Math.abs(side.app.x + side.app.width / 2 - 550) < 2,
+        `DEMO-13: at 1100px the app is not a centred column below the game (${JSON.stringify(side)})`,
     );
     if (fs.existsSync(path.join(DIST, 'engine/engine.json'))) {
         /* the engine runs: its frame reports tics (DEMO-12), so something is being played */

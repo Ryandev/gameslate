@@ -50,7 +50,7 @@ function TouchPad(props: { press: (k: TouchKey, type: 'keydown' | 'keyup') => vo
     );
 }
 
-/** The engine beside the app: Freedoom in Chocolate Doom, its tic rate, touch controls, notices. */
+/** The game: Freedoom in Chocolate Doom in a framed stage, Start and the keyboard hint, what is on screen, touch controls. */
 export function EnginePane(props: { pin?: EnginePin }) {
     const pin = props.pin ?? ENGINE_PIN;
     const frame = useRef<HTMLIFrameElement>(null);
@@ -85,50 +85,56 @@ export function EnginePane(props: { pin?: EnginePin }) {
     };
 
     return (
-        <section className="demo-engine" aria-label="Freedoom, the game">
+        <section
+            className="demo-engine"
+            id="game"
+            aria-labelledby="game-title"
+            data-engine={engine.state}
+        >
+            <h2 id="game-title" className="demo-h2">
+                The game
+            </h2>
+            <p className="demo-cap">Freedoom, running in your browser.</p>
             <p className="demo-content-note" data-testid="content-note">
                 <strong>Contains cartoon violence</strong>: Freedoom is a Doom-style shooter.
             </p>
-            {engine.state === 'ready' ? (
-                <iframe
-                    ref={frame}
-                    className="demo-engine-frame"
-                    title="Freedoom in Chocolate Doom"
-                    src="engine/index.html"
-                    onLoad={() => {
-                        const win = frame.current?.contentWindow;
-                        if (win) engineBridge.publish({ window: win, info: engine.info });
-                    }}
-                    referrerPolicy="no-referrer"
-                    allow="fullscreen"
-                />
-            ) : (
-                <EngineNote engine={engine} />
-            )}
+            <div className="demo-stage">
+                {engine.state === 'ready' ? (
+                    <iframe
+                        ref={frame}
+                        className="demo-engine-frame"
+                        title="Freedoom in Chocolate Doom"
+                        src="engine/index.html"
+                        onLoad={() => {
+                            const win = frame.current?.contentWindow;
+                            if (win) engineBridge.publish({ window: win, info: engine.info });
+                        }}
+                        referrerPolicy="no-referrer"
+                        allow="fullscreen"
+                    />
+                ) : (
+                    <EngineNote engine={engine} />
+                )}
+            </div>
             {engine.state === 'ready' && (
                 <PlayPanel focused={focused} ready={tics !== null} onStart={start} />
             )}
-            <p className="demo-readout" aria-live="off" data-testid="tics">
-                {tics === null
-                    ? 'Engine speed: no reading yet'
-                    : `Engine speed: ${tics} of ${FULL_SPEED_TICS} tics/s`}
-            </p>
-            <LiveStatusLine />
+            <div className="demo-strip">
+                <div>
+                    <strong>What you are seeing</strong>A real game engine, built from its source.
+                </div>
+                <div>
+                    <p className="demo-readout" aria-live="off" data-testid="tics">
+                        {tics === null
+                            ? 'Engine speed: no reading yet'
+                            : `Engine speed: ${tics} of ${FULL_SPEED_TICS} tics/s`}
+                    </p>
+                </div>
+                <div>
+                    <LiveStatusLine />
+                </div>
+            </div>
             {engine.state === 'ready' && <TouchPad press={press} />}
-            <p className="demo-notices">
-                Freedoom is free software under the BSD licence:{' '}
-                <a href="licences/COPYING-freedoom.txt">notice</a>,{' '}
-                <a href="licences/freedoom-CREDITS.txt">credits</a>. The engine, Chocolate Doom for
-                WebAssembly, is GPL-2: <a href="licences/GPL-2.0.txt">licence</a>,{' '}
-                <a href="licences/SOURCE-OFFER.txt">source offer</a>. GameSlate is MIT:{' '}
-                <a href="https://github.com/Ryandev/gameslate">source</a>; the plugin that reads the
-                game carries code from other projects:{' '}
-                <a href="licences/idtech1-plugin-THIRD_PARTY_LICENSES.txt">licences</a>,{' '}
-                <a href="licences/idtech1-plugin-THIRD_PARTY_NOTICES.md">notices</a>. The sandbox
-                that runs the plugin is QuickJS, MIT:{' '}
-                <a href="licences/quickjs-emscripten-LICENSE.txt">licence</a>. This page sends
-                nothing anywhere.
-            </p>
         </section>
     );
 }

@@ -181,7 +181,7 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
 - **DEMO-06** The AI chat is off: the chat panel and Settings → Chat AI say so and offer no
   question box, no suggested questions, no setup links and no field for a key, so no key is ever
   stored on the shared origin; the app's ask buttons (inventory, missions, the map) post nothing either. Nothing else in the app changes; outside the demo page the chat is as it was.
-- **DEMO-24** The page links how to install GameSlate and the latest release. A film slot
+- **DEMO-24** The page links how to install GameSlate (in the hero) and the latest release (in the footer). A film slot
   (`hero/hero.mp4`, from `GAMESLATE_HERO_VIDEO` at build) appears only when the build has one, with
   no autoplay and no preload, and the page's data says whether there is one so no request is made to find out; a build without one shows no slot, as it is built until a film is
   supplied.
@@ -214,7 +214,8 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
 - **DEMO-10** The page links the Freedoom BSD notice with its credits, the GPL-2 text and the engine's source offer, and the build serves them, with the Freedoom credits the notice refers to and the plugin's own third-party licences and notices (its asset code is served on the page) and the QuickJS sandbox's licence (quickjs-emscripten and QuickJS, which the page ships).
 - **DEMO-11** The Pages workflow deploys from main only: the deploy job's `if`, and the `github-pages` environment, which allows only `main` (that policy is the real guard and lives in Settings, not in the repo). A manual run from any branch builds and checks the page without deploying, in a concurrency group of its own (it never cancels main's waiting deploy). Read-only permissions by default (the deploy job alone adds Pages), every action pinned by sha, and no secrets. A failed page check uploads what the page showed (a picture, its markup, console and Worker trail) from the folder the check writes to, kept 14 days.
 - **DEMO-12** The page shows the engine's tics per second against full speed (35), or "no reading yet", so a slow device is visible. Speed on real devices is unmeasured.
-- **DEMO-13** The engine and the app sit side by side on a laptop or iPad width and stacked (engine first) on a phone.
+- **DEMO-13** One centred column at every width, for a visitor who has never heard of GameSlate: the hero, then the game in a framed 4:3 stage (Start playing, the keyboard hint, a strip saying what is on screen, touch buttons on a touch device), then the companion app in a device frame (a tablet's width on a wide screen, the window's width on a phone), then a quiet footer. The engine is above the app on every width, and the app's own layout follows the window (its media queries). Replaces the earlier side-by-side layout; chosen by the maintainer (2026-12).
+- **DEMO-26** The hero says what GameSlate is (a second screen for the game you are playing), what to do ("Play the game" scrolls to the game) and offers install, with three steps: Play, Watch, Install. Nothing on it is a claim about the game beyond what the page shows.
 - **DEMO-27** The page opens straight onto the map: the app's first-open spoiler question is answered for
   the demo's game (everything shown, the level a demo should show) before the app starts, unless the
   visitor has already chosen. Found on the first run of the page check on a Linux runner (Pages run

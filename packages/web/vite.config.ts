@@ -41,6 +41,19 @@ const CSP = [
     "form-action 'none'",
 ].join('; ');
 
+/* the demo page's frame (docs/specs/demo-page.md, DEMO-13): one centred column, the game, then the
+ * companion app in a device frame; the pieces in React mount into the first, second and last */
+const DEMO_SHELL = `<div id="demo-shell">
+<div id="demo-top"></div>
+<div id="engine-pane"></div>
+<section class="demo-companion" id="companion" aria-labelledby="companion-title">
+<h2 id="companion-title" class="demo-h2">The companion app, reading it live</h2>
+<p class="demo-cap">The same app you would run on a phone or a tablet beside your game. It reads the game on this page and sends nothing anywhere.</p>
+<div class="demo-device"><div class="demo-screen"><div id="app"></div></div></div>
+</section>
+<div id="demo-foot"></div>
+</div>`;
+
 function demoPage(): Plugin {
     return {
         name: 'gameslate-demo-page',
@@ -55,13 +68,7 @@ function demoPage(): Plugin {
                 };
                 const page = html
                     .replace('/src/main.tsx', swap('/src/main.tsx', '/src/demo/main.tsx'))
-                    .replace(
-                        '<div id="app"></div>',
-                        swap(
-                            '<div id="app"></div>',
-                            '<div id="demo-shell"><div id="engine-pane"></div><div id="app"></div></div>',
-                        ),
-                    )
+                    .replace('<div id="app"></div>', swap('<div id="app"></div>', DEMO_SHELL))
                     .replace(
                         '<head>',
                         swap(
