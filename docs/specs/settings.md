@@ -400,3 +400,21 @@
   rest a platform names): whatever build id it pins, no plugin reads them as a whole process, and
   an emulator is read only through its platform's view of the game it runs. A game's own program
   mapped beside them still matches. _(#35)_
+- **SETTINGS-80** Beside Look up, a camera button ("Scan a QR code") opens the device's camera for
+  one photo (a file input with `capture`; a laptop gets a file picker): no camera permission and no
+  live stream. A live `getUserMedia` scanner, possible now the network side is https, is a follow-up.
+  The QR in the photo is read in the page: the photo is never uploaded or stored, and a decoded
+  address fills the plugin field and moves focus to Look up. Nothing is fetched until the player
+  presses Look up, and nothing installs without Install. The button exists only where the field
+  does (a device that may change plugins, PAIRING-17). _(#33)_
+- **SETTINGS-81** Text from a QR is hostile and takes the path a typed address takes. Text that
+  isn't an http(s) address of at most 2000 characters shows "That QR code isn't a plugin
+  address." and leaves the field and any preview as they were; an http address fills the field
+  and Look up refuses it as it does a typed one. A photo with no QR shows "No QR code found in
+  that photo. Try again, closer and in good light."; one the browser can't decode shows "Couldn't
+  read that photo. Try taking it again." Neither echoes the decoder's own text. _(#33)_
+- **SETTINGS-82** The camera button is a 44 px touch area, on the same row as the field and Look
+  up at phone width. _(#33)_
+- **SETTINGS-83** The decoder (jsQR, Apache-2.0, pinned, bundled, no CDN, no worker or eval, so
+  the CSP is unchanged) reads a photo shrunk to 1600 px on its longest side. _(#33, security
+  review)_

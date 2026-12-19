@@ -577,7 +577,7 @@ describe('PluginsSection: building maps', () => {
         expect(a.cancelJob).toHaveBeenCalled();
     });
 
-    it('PAIRING-17: offers an unpaired device no build, switch, install, Show or Cancel, and says why', () => {
+    it('PAIRING-17, SETTINGS-80: offers an unpaired device no build, switch, install, QR scan, Show or Cancel, and says why', () => {
         const api = withGames([alpha], busy);
         const r = render(<PluginsSection mayChange={false} api={api} />);
         expect(r.text()).toContain(UNPAIRED_NOTE);
@@ -586,6 +586,7 @@ describe('PluginsSection: building maps', () => {
         expect(switches.length).toBeGreaterThan(0);
         expect(switches.every(s => s.disabled)).toBe(true);
         expect(r.container.querySelector('.plugin-add')).toBeNull();
+        expect(r.container.querySelector('[aria-label="Scan a QR code"]')).toBeNull();
         /* both are still shown, only not offered */
         expect(r.text()).toContain('Hidden: Nintendo 64 1.0.0');
         expect(r.text()).toContain('Building 5 of 33');
