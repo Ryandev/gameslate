@@ -1,0 +1,135 @@
+# The live demo page (GitHub Pages)
+
+Freedoom running in the visitor's browser, with the real GameSlate web app beside it, live. No
+daemon, nothing to install (#24). The visitor sees what a phone beside a PC would show.
+
+Built in small slices; this file is written first and each slice turns its criteria from italic
+(not built) to bold with its test.
+
+## Decided (the maintainer)
+
+- **The game is Freedoom (BSD) in Chocolate Doom built for WebAssembly** (`cloudflare/doom-wasm`,
+  GPL-2) (2026-12-13, #24). Terra 2264 is parked.
+- **The AI chat is off by default**, its suggested questions shown as examples; the visitor's own
+  key would be required (2026-12-12, #24).
+- A 2026-12-13 spike proved the read: the engine's WASM memory, pinned by the wasm's sha256, the
+  plugin's real decoder, the real web app, a map built in the visitor's browser from the engine's
+  WAD (about 0.5 s). RAM matched `idmypos` in Chromium and WebKit.
+
+## Design calls made while building (2026-12-19, for the maintainer's review)
+
+Each is the maintainer's to overturn; the reasons are here so it is cheap to.
+
+- **One origin, the engine in a same-origin iframe.** Reading the player means reading the engine's
+  `HEAPU8` from the page. A cross-origin frame can't be read (and `SharedArrayBuffer` needs
+  response headers Pages can't send), so a separate origin would mean the engine posting copies of
+  its memory, plus a second site to host. What the iframe buys is a separate document: the
+  engine's globals, canvas and keyboard focus stay its own. What it doesn't buy is a thread: both
+  share the main thread, as in the spike (35 tics/s held in WebKit; Chromium dipped only while
+  screenshots read pixels back). The page shows a tic readout so a slow device says so (DEMO-12).
+- **The web app is the page, not a second iframe.** It is the real build of `packages/web`, with an
+  in-page transport instead of `/ws` (DEMO-01) and an in-page answer for each fetch the app makes
+  (DEMO-03).
+- **The seam is a transport, not a monkeypatched `WebSocket`.** `openLiveSocket` takes a
+  `LiveTransport` (a WebSocket-shaped object); the app's own build still opens `/ws`. Why: the
+  spike's patch of the global would also have caught any other socket on the page.
+- **A fake line reports its own close, and the watchdog doesn't trust it to.** The 5.5 s silence
+  watchdog closes a quiet transport and reconnects at once, whether or not that transport says it
+  closed (DEMO-02). Why: during an engine stall the spike's fake socket was closed and nothing
+  reconnected.
+- **The plugin's live code runs in the SDK's QuickJS sandbox**, the same one the daemon uses,
+  not in the page's own realm: it is hostile code (`security-design.md`). It gets `readMemory`
+  and nothing else; the page serves `readMemory` from bounded slices of the engine's memory.
+- **No fetch is left to `/api`.** The app's fetches are inventoried (below); each gets a static or
+  in-page answer or a visible "not in the demo" state. Never a silent fallback.
+- **The IWAD and the engine are fetched at build time and pinned by sha256**, never committed.
+  Freedoom is BSD: the Pages site hosts it with `COPYING-freedoom.txt`. The doom-wasm build is GPL-2:
+  the site hosts the exact corresponding source beside the wasm (a tarball of the pinned commit,
+  the patch, the build scripts, the generated `config.h`, the emscripten version and the emsdk
+  commit), not a link to upstream, so the offer stands if the upstream repository goes (the source
+  offer, DEMO-10).
+- **No request leaves the page's origin, no analytics, no fonts or scripts from a CDN.** Pages
+  can't send headers, so the page carries a `<meta>` CSP of `default-src 'self'` (with
+  `'wasm-unsafe-eval'` for the engine and QuickJS), and a build check fails on any other origin in
+  the built files (DEMO-08). A `<meta>` CSP covers only its own document, so every document the
+  site serves, the engine frame's included, carries it as the first element of its `<head>`
+  (DEMO-08). It does not limit navigation (`top.location`, `window.open`), and Pages can't send
+  `frame-ancestors`, so anyone may frame the page: both are accepted, since the page holds nothing
+  to steal (see the next call).
+- **The shared github.io origin is accepted, with nothing stored on it.** A project site lives at
+  `<owner>.github.io/gameslate/`, an origin shared with every other Pages site of the account (and
+  the root user site): `localStorage`, IndexedDB, and the CSP's `'self'` are shared with them, and
+  the root site could register a service worker over the demo. The page therefore stores nothing
+  secret: the AI chat is off and its key field is hidden, so no key is ever typed or kept (DEMO-06).
+  The alternative, a dedicated org or custom domain, is the maintainer's to choose before Pages is
+  turned on; nothing here needs it.
+
+## Fields that leave the browser
+
+None. The page sends nothing: not the position, not the state, not a counter. The live state goes
+from the engine's memory to the app inside the page. The one outbound path in the app that could
+take data away is the AI chat's request to a model provider. In the demo it sends nothing: the page's
+`fetch` refuses every origin but its own (DEMO-15), and the demo build hides Settings, Chat AI's key
+field, so no key is ever stored on the shared origin (DEMO-06). No field, to no receiver.
+
+## Threat cases
+
+- **A hostile plugin build** (the plugin is third-party code): runs in QuickJS with memory and time
+  limits, no host functions beyond `readMemory`, pinned by the hash the registry names (DEMO-05).
+- **A hostile or swapped engine frame** (same origin, so it has its own `fetch`, `XMLHttpRequest`,
+  `WebSocket` and `sendBeacon`, and can read the page's storage): the frame's own CSP `<meta>`
+  (DEMO-08), and the engine's JS glue is pinned by sha256 beside the wasm (DEMO-04).
+- **A wrong engine build**: the page refuses to read memory unless the wasm's sha256 is the one
+  the plugin's offsets were verified against (DEMO-04), per `fail-loud.md` (an unknown build is
+  never guessed at).
+- **A different WAD**: the visitor can't load one; the page serves only the pinned IWAD.
+- **A request to a third party** (a CDN, a font, an analytics script): blocked by the CSP and
+  caught at build (DEMO-08).
+- **A message from another window**: the page ignores `postMessage` from anywhere but its own
+  engine frame's origin and window (DEMO-09).
+
+## Criteria
+
+- **DEMO-01** The app can take its live state from an in-page source instead of the PC's `/ws`:
+  given one, it opens that and never the page's own `/ws`.
+- **DEMO-02** An in-page source that goes quiet is closed and reopened (the 5.5 s silence watchdog
+  reconnects it even if it never reports its own close), and a close reported twice reconnects once.
+- _DEMO-03 (not built: the static build) The demo build answers every fetch the app makes from the
+  page itself: the pack, the registry, the maps; anything the app asks that the demo has no answer for
+  is shown as "not in the demo", never an empty success._
+- _DEMO-04 (not built: the page) The page refuses to read an engine whose wasm sha256 or JS glue
+  sha256 isn't the pinned one, and says why on screen._
+- _DEMO-05 (not built: the page) The plugin's live code reads the engine only through
+  `readMemory`, inside the SDK's sandbox._
+- _DEMO-06 (not built: the page) The chat is off in the demo, its suggested questions shown as
+  examples, and Settings shows no key field, so no key is ever stored._
+- _DEMO-07 (not built: the asset writer) The map is built in the visitor's browser from the
+  engine's WAD and shown, with no file written to disk._
+- _DEMO-08 (not built: the page) No built file of the demo names an origin other than its own, and
+  every document the site serves (the page and the engine frame) carries a CSP allowing only its
+  own, as the first element of its `<head>`, checked at build._
+- _DEMO-09 (not built: the page) The page acts on a message only from its engine frame._
+- _DEMO-10 (not built: the Pages build) The site carries the Freedoom BSD notice, the GPL-2 text and
+  the engine's source offer, linked from the page._
+- _DEMO-11 (not built: the Pages workflow) The Pages workflow deploys only from main, with
+  least-privilege permissions, actions pinned by sha and no secrets._
+- _DEMO-12 (not built: the page) The page shows the engine's tics per second, so a slow device is
+  visible. Speed on real devices is unmeasured._
+- _DEMO-13 (not built: the page) The engine and the app sit side by side on a laptop or iPad and
+  stacked on a phone._
+- _DEMO-14 (not built: touch controls) An iPad can move, turn, fire and open doors from on-screen
+  controls (doom-wasm has none)._
+
+## The app's fetches, for the static build
+
+Found by `grep -rn "fetch(" packages/web/src`, 2026-12-19:
+
+| Fetch | Demo answer |
+|---|---|
+| `/api/packs/:id` | the pack JSON, static |
+| `/api/plugins` (and the install calls) | the one plugin, static; installing: "not in the demo" |
+| `/api/maps-built/:id`, `/local-assets/:id/*` | the browser asset writer's output (DEMO-07) |
+| `/api/network`, `/api/updates*`, `/api/disc`, `/api/uninstall`, `/healthz` | "not in the demo" |
+| `/api/problems*` | "not in the demo": nothing is recorded |
+| guides, pairing (`useGuides`, `usePairing`) | "not in the demo" |
+| the registry (`registryData.ts`) | static JSON beside the page |

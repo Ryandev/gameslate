@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import {
     CustomMapPinSchema,
@@ -21,7 +21,8 @@ import {
     patchState,
     pushTrailPoint,
 } from '../session/liveMessages.js';
-import { openLiveSocket } from '../session/liveSocket.js';
+import { openLiveSocket, TRANSPORT_OPEN, type LiveTransport } from '../session/liveSocket.js';
+import { LiveTransportContext } from '../session/liveTransportContext.js';
 
 /* A counter that changes on every send, so sending the same overlay again still re-shows it. */
 export type SpotlightState = { target: SpotlightTarget | null; seq: number } | null;
@@ -198,14 +199,14 @@ function useSharedMapState() {
 
 /** Sending to the daemon, and the overlay changes this screen makes and shares. */
 function overlayActions(
-    wsRef: MutableRefObject<WebSocket | null>,
+    wsRef: MutableRefObject<LiveTransport | null>,
     setSpotlight: Dispatch<SetStateAction<SpotlightState>>,
     setActiveTrail: Dispatch<SetStateAction<TrailState>>,
 ) {
     /** Sends when connected; otherwise the change stays on this screen only. */
     const send = (payload: ClientWsMessage) => {
         const ws = wsRef.current;
-        if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
+        if (ws && ws.readyState === TRANSPORT_OPEN) ws.send(JSON.stringify(payload));
     };
     const showSpotlight = (target: SpotlightTarget | null) => setSpotlight(bumpSpotlight(target));
     /** Shows a trail on every screen; clearing it clears the spotlight too. */
@@ -278,7 +279,8 @@ function useLinkStatus() {
  */
 export function useLiveSession() {
     const link = useLinkStatus();
-    const wsRef = useRef<WebSocket | null>(null);
+    const wsRef = useRef<LiveTransport | null>(null);
+    const transport = useContext(LiveTransportContext);
     const session = useGameSession();
     const shared = useSharedMapState();
     const { setGameId, setGameState, setPackViews, setEvents, gameIdRef, positionRef, trailRef } =
@@ -304,12 +306,14 @@ export function useLiveSession() {
         );
         return openLiveSocket({
             sink,
+            transport,
             onSocket: ws => (wsRef.current = ws),
             onDisconnected: () => link.setters.setConnStatus('offline'),
             onIncompatible: () => link.setters.setPageIsStale(true),
         });
-        /* every dependency is a stable setter or ref: the socket opens once */
+        /* every dependency is a stable setter or ref (the transport is chosen once): the socket opens once */
     }, [
+        transport,
         link.setters,
         setGameId,
         setGameState,
