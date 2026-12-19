@@ -194,24 +194,48 @@ try {
     const wide = await openAt(browser, base, { width: 1100, height: 800 }, seen);
     /* DEMO-28 and DEMO-29: at once, before the map exists, the note is above the game and the
      * app's place is busy and out of reach, with the warning and a bar that is not full */
-    await wide.getByTestId('map-build').waitFor({ timeout: 20000 });
-    const early = await wide.evaluate(() => ({
-        note: document.querySelector('[data-testid=content-note]')?.textContent ?? '',
-        /* the first thing in the game's section, so above the frame and its controls */
-        noteFirst:
-            document.querySelector('.demo-engine')?.firstElementChild ===
-            document.querySelector('[data-testid=content-note]'),
-        outline: !!document.querySelector('#app [inert][aria-busy=true]'),
-        bar: document.querySelector('#app [role=progressbar]')?.getAttribute('aria-valuenow'),
-        warning: document.querySelector('#app')?.textContent ?? '',
-    }));
+    /* one snapshot, taken in the page the moment the building state is there (a build that ends
+     * between two round trips cannot fail a correct page) */
+    const earlyHandle = await wide.waitForFunction(
+        () => {
+            const build = document.querySelector('[data-testid=map-build]');
+            if (!build) return null;
+            const note = document.querySelector('[data-testid=content-note]');
+            const block = document.querySelector('.demo-app-outline-map');
+            const outline = document.querySelector('[data-testid=app-outline]');
+            return {
+                note: note?.textContent ?? '',
+                /* the first thing in the game's section, so above the frame and its controls */
+                noteFirst: document.querySelector('.demo-engine')?.firstElementChild === note,
+                busy: !!document.querySelector('#app [aria-busy=true] [inert]'),
+                bar: document
+                    .querySelector('#app [role=progressbar]')
+                    ?.getAttribute('data-progress'),
+                warning: document.querySelector('#app')?.textContent ?? '',
+                /* the outline can be seen: at full strength and not the colour it stands on */
+                outlineOpacity: outline ? window.getComputedStyle(outline).opacity : null,
+                blockColour: block ? window.getComputedStyle(block).backgroundColor : null,
+                pageColour: window.getComputedStyle(document.body).backgroundColor,
+            };
+        },
+        undefined,
+        { timeout: 20000 },
+    );
+    const early = await earlyHandle.jsonValue();
     expect(
-        /Contains cartoon violence/.test(early.note) && early.noteFirst,
+        /^Contains cartoon violence/.test(early.note) && early.noteFirst,
         `DEMO-28: no cartoon-violence note above the game (${early.note})`,
     );
-    expect(early.outline, 'DEMO-29: the app is not inert and busy while the map builds');
+    expect(!/rated|rating/i.test(early.note), `DEMO-28: the note claims a rating (${early.note})`);
+    expect(early.busy, 'DEMO-29: the app is not inert inside a busy region while the map builds');
     expect(
-        early.bar !== undefined && Number(early.bar) < 100,
+        early.outlineOpacity === '1' &&
+            early.blockColour !== null &&
+            early.blockColour !== early.pageColour,
+        `DEMO-29: the outline of the app cannot be seen (${JSON.stringify([early.outlineOpacity, early.blockColour, early.pageColour])})`,
+    );
+    expect(
+        typeof early.bar === 'string' && early.bar !== '' && Number(early.bar) < 100,
         `DEMO-29: no progress bar below 100 while the map builds (${early.bar})`,
     );
     expect(
@@ -220,6 +244,7 @@ try {
         ),
         'DEMO-29: no build warning under the app',
     );
+    if (failures.length > 0) await dumpPage(wide, 'building-state');
     if (engineBuilt && liveBuilt) await attractThenStart(wide);
     await wide
         .getByText('E1M1: OUTER PRISON')
@@ -227,7 +252,7 @@ try {
         .catch(() => {});
     const drew = await wide.getByText('E1M1: OUTER PRISON').count();
     expect(drew > 0, "DEMO-03, DEMO-16: the app did not draw the recorded session's map");
-    if (failures.length > 0) await dumpPage(wide, 'map-not-drawn');
+    if (drew === 0) await dumpPage(wide, 'map-not-drawn');
     /* DEMO-27: nothing stands over the map (the first-open spoiler question hides the whole page body) */
     expect(
         (await wide.locator('[role=dialog]').count()) === 0,
@@ -236,7 +261,9 @@ try {
     /* DEMO-29: built, the outline, the warning and the bar are gone */
     expect(
         (await wide
-            .locator('#app [inert], #app [role=progressbar], [data-testid=map-build]')
+            .locator(
+                '#app [inert], #app [role=progressbar], #app [aria-busy], [data-testid=map-build]',
+            )
             .count()) === 0,
         'DEMO-29: the building state is still on the page after the map is drawn',
     );
