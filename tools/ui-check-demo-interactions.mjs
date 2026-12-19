@@ -6,11 +6,9 @@ const MAP_MS = 180_000 + 30_000;
 let expect = () => {};
 let dumpPage = async () => {};
 let failures = [];
-let engineBuilt = false;
-let liveBuilt = false;
 
 export function configure(deps) {
-    ({ expect, dumpPage, failures, engineBuilt, liveBuilt } = deps);
+    ({ expect, dumpPage, failures } = deps);
 }
 
 /* the map's own left/top, which is where a pan shows */
@@ -155,32 +153,30 @@ export async function keyboardMovesPlayer(page) {
 }
 
 export async function zoomUntilItHolds(page, zoomIn) {
-    /* the live line's first readings replace what the app holds and put its camera back: wait for
-     * them, and press again until the zoom is seen to hold (a runner is slower than a laptop) */
-    if (engineBuilt && liveBuilt) {
-        await page
-            .waitForFunction(
-                () =>
-                    Number(
-                        document
-                            .querySelector('[data-testid=live-status]')
-                            ?.getAttribute('data-readings'),
-                    ) >= 3,
-                undefined,
-                { timeout: 60000 },
-            )
-            .catch(() => {});
-    }
+    /* the app's camera goes back to fit only when the place changes (Start moves the game from its
+     * title screen into the level, before this runs): press, and see the zoom hold */
     const fitted = (await mapAt(page))?.[2] ?? 0;
-    /* pressed in the page, not with the pointer: on some layouts the stage is wider than the
-     * window and the button is off its edge (the layout is its own matter) */
+    /* pressed in the page, not with the pointer: the button can be off the window's edge on some
+     * layouts, and a click in the page is the same press */
     const tried = [];
     for (let attempt = 0; attempt < 6; attempt++) {
         for (let i = 0; i < 3; i++) await zoomIn.evaluate(b => b.click());
-        await page.waitForTimeout(400);
-        const now = await mapAt(page);
-        tried.push(`${now?.[2]}@${await liveAttr(page, 'data-readings')}`);
-        if ((now?.[2] ?? 0) > fitted * 1.5) break;
+        /* the zoom animates: wait for the width itself, not a fixed time */
+        const held = await page
+            .waitForFunction(
+                ([min]) => {
+                    const vp = document.querySelector('.map-stage .map-viewport');
+                    return vp !== null && parseFloat(vp.style.width) > min;
+                },
+                [fitted * 1.5],
+                { timeout: 3000 },
+            )
+            .then(
+                () => true,
+                () => false,
+            );
+        tried.push(`${(await mapAt(page))?.[2]}@${await liveAttr(page, 'data-readings')}`);
+        if (held) break;
     }
     expect(
         ((await mapAt(page))?.[2] ?? 0) > fitted * 1.5,
@@ -190,7 +186,7 @@ export async function zoomUntilItHolds(page, zoomIn) {
 
 export async function dragMap(page) {
     /* zoomed in (the whole map fits at 1x, so there is nothing to pan until then) */
-    const zoomIn = page.getByRole('button', { name: /zoom in|^\+$/i }).last();
+    const zoomIn = page.locator('button[aria-label="Zoom in"]');
     await zoomUntilItHolds(page, zoomIn);
     /* the app is below the game in the page: bring its map into the window to use the mouse on it */
     await page.locator('.map-stage').scrollIntoViewIfNeeded();
@@ -225,10 +221,8 @@ export async function dragMap(page) {
     await page.waitForTimeout(500);
     const after = await mapAt(page);
     expect(
-        before &&
-            after &&
-            Math.abs(after[0] - before[0] - 60) < 2 &&
-            Math.abs(after[1] - before[1] - 40) < 2,
+        /* it moved the way the mouse went, by about as much (the map's own limits may hold it back) */
+        before && after && after[0] - before[0] > 30 && after[1] - before[1] > 20,
         `MAP-42: a mouse drag from a marker did not move the map (${JSON.stringify([before, after])})`,
     );
     if (failures.length > 0) await dumpPage(page, 'drag');

@@ -28,6 +28,29 @@ function EngineNote(props: { engine: EngineState }) {
     );
 }
 
+/** What is on screen: what the game is (only when it is there), its speed, and what the app reads. */
+function ScreenStrip(props: { ready: boolean; tics: number | null }) {
+    return (
+        <div className="demo-strip">
+            {props.ready && (
+                <div>
+                    <strong>What you are seeing</strong>A real game engine, built from its source.
+                </div>
+            )}
+            <div>
+                <p className="demo-readout" aria-live="off" data-testid="tics">
+                    {props.tics === null
+                        ? 'Engine speed: no reading yet'
+                        : `Engine speed: ${props.tics} of ${FULL_SPEED_TICS} tics/s`}
+                </p>
+            </div>
+            <div>
+                <LiveStatusLine />
+            </div>
+        </div>
+    );
+}
+
 function TouchPad(props: { press: (k: TouchKey, type: 'keydown' | 'keyup') => void }) {
     const { press } = props;
     return (
@@ -119,21 +142,7 @@ export function EnginePane(props: { pin?: EnginePin }) {
             {engine.state === 'ready' && (
                 <PlayPanel focused={focused} ready={tics !== null} onStart={start} />
             )}
-            <div className="demo-strip">
-                <div>
-                    <strong>What you are seeing</strong>A real game engine, built from its source.
-                </div>
-                <div>
-                    <p className="demo-readout" aria-live="off" data-testid="tics">
-                        {tics === null
-                            ? 'Engine speed: no reading yet'
-                            : `Engine speed: ${tics} of ${FULL_SPEED_TICS} tics/s`}
-                    </p>
-                </div>
-                <div>
-                    <LiveStatusLine />
-                </div>
-            </div>
+            <ScreenStrip ready={engine.state === 'ready'} tics={tics} />
             {engine.state === 'ready' && <TouchPad press={press} />}
         </section>
     );

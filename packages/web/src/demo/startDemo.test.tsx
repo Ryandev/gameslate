@@ -63,6 +63,24 @@ describe('starting the demo page', () => {
         expect(document.querySelector('[role=dialog]')).toBeNull();
     });
 
+    it('DEMO-13: the page mounts its hero, the game section a hero button links to, and the footer with the release link and the notices', async () => {
+        await act(async () => {
+            await startDemo({
+                realFetch: realFetch as unknown as typeof fetch,
+                buildLocalMap: () => Promise.resolve({}),
+            });
+        });
+        /* "Play the game" links to #game: the id exists, on the game's section */
+        const play = document.querySelector('#demo-top a[href="#game"]');
+        expect(play?.textContent).toBe('Play the game');
+        expect(document.getElementById('game')?.tagName).toBe('SECTION');
+        const hrefs = [...document.querySelectorAll('#demo-foot a')].map(a =>
+            a.getAttribute('href'),
+        );
+        expect(hrefs).toContain('https://github.com/Ryandev/gameslate/releases/latest');
+        expect(hrefs).toContain('licences/COPYING-freedoom.txt');
+    });
+
     it("DEMO-21: a map that could not be built is shown in the app's place, and what the page drew is not overwritten", async () => {
         const logs: unknown[] = [];
         await act(async () => {

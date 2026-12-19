@@ -13,6 +13,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { checkHero, checkLayout, checkPhoneMap } from './ui-check-demo-layout.mjs';
 import {
     attractThenStart,
     configure,
@@ -160,13 +161,7 @@ async function openAt(browser, base, viewport, seen) {
     return page;
 }
 
-configure({ expect, dumpPage, failures, engineBuilt, liveBuilt });
-
-async function boxes(page) {
-    const engine = await page.locator('.demo-engine').boundingBox();
-    const app = await page.locator('#app').boundingBox();
-    return { engine, app };
-}
+configure({ expect, dumpPage, failures });
 
 const server = await serve();
 const base = `http://127.0.0.1:${server.address().port}${SUBPATH}`;
@@ -274,15 +269,9 @@ try {
     if (engineBuilt && liveBuilt) await keyboardMovesPlayer(wide);
     /* MAP-42: a real mouse drag that starts on a marker moves the zoomed map */
     await dragMap(wide);
-    const side = await boxes(wide);
-    /* DEMO-13 */
-    expect(
-        side.app.y >= side.engine.y + side.engine.height - 1 &&
-            side.app.width > 300 &&
-            side.app.width <= 880 &&
-            Math.abs(side.app.x + side.app.width / 2 - 550) < 2,
-        `DEMO-13: at 1100px the app is not a centred column below the game (${JSON.stringify(side)})`,
-    );
+    /* DEMO-13, DEMO-06, DEMO-24, DEMO-26: the column, the frame, the scroll, the hero */
+    await checkLayout(wide, expect, 1100);
+    await checkHero(wide, expect);
     if (fs.existsSync(path.join(DIST, 'engine/engine.json'))) {
         /* the engine runs: its frame reports tics (DEMO-12), so something is being played */
         await wide
@@ -350,11 +339,19 @@ try {
         expect(r.status() === 200, `DEMO-10: licences/${f} is not served`);
     }
     const phone = await openAt(browser, base, { width: 390, height: 800 }, seen);
-    const stacked = await boxes(phone);
-    expect(
-        stacked.app.y >= stacked.engine.y + stacked.engine.height - 1,
-        `DEMO-13: at 390px the app is not below the engine (${JSON.stringify(stacked)})`,
+    await checkLayout(phone, expect, 390);
+    if (engineBuilt && liveBuilt) {
+        /* the map only draws once the game is being played */
+        await phone.getByTestId('start-playing').click({ timeout: MAP_MS });
+    }
+    await phone.waitForSelector('.map-stage .map-landmark', { timeout: MAP_MS }).catch(() => {});
+    await checkPhoneMap(phone, expect);
+    /* the frame's phone treatment runs up to 880px: an iPad in portrait is not given the wide one */
+    const tablet = await openAt(browser, base, { width: 820, height: 800 }, seen);
+    const bezel = await tablet.evaluate(
+        () => window.getComputedStyle(document.querySelector('.demo-device')).paddingLeft,
     );
+    expect(bezel === '8px', `DEMO-13: at 820px the device has the wide frame (padding ${bezel})`);
     const foreign = [...new Set(seen.requests.map(u => new URL(u)))]
         .filter(u => !['data:', 'blob:'].includes(u.protocol) && u.origin !== new URL(base).origin)
         .map(u => u.origin);
