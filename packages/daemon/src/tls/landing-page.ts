@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 /*
- * The page another device gets over plain http (PAIRING-04, 31..34, docs/specs/pairing.md): the
+ * The page another device gets over plain http (PAIRING-04, 31..34, 46, docs/specs/pairing.md): the
  * steps to install and trust GameSlate's certificate on the device it's opened on, then on to
  * the https app. Everything is in this one answer (its style and script inline, allowed by hash
  * in its own policy), so network http serves nothing else of the app. It holds the core's own
@@ -14,6 +14,24 @@ export const CERTIFICATE_PATH = '/gameslate.crt';
 export const PROBE_PATH = '/tls-probe.png';
 /** How often the page tries the https address. */
 export const PROBE_EVERY_MS = 2000;
+/** How long the page says only "Checking this device…" before it shows the steps, when the
+ * first try hasn't answered (PAIRING-46): a `.local` name that doesn't resolve can hang. */
+export const CHECK_FOR_MS = 3000;
+
+/*
+ * The web app's stock dark theme (`packages/web/src/styles.css`, its first `:root`), so going on
+ * into the app doesn't flash from light to dark (PAIRING-46). Copies, as the daemon can't import
+ * the web app's CSS: `tests/landing-colours.test.ts` fails when they drift.
+ */
+export const LANDING_COLOURS = {
+    '--app-bg': '#121311',
+    '--surface': '#1f201c',
+    '--border-strong': '#4d4f45',
+    '--ink': '#ecebe4',
+    '--muted': '#a7a498',
+    '--accent': '#c8a24a',
+    '--ink-on-accent': '#160c0a',
+} as const;
 
 /*
  * What the page carries from this http address's storage to the https app (PAIRING-06), in the
@@ -48,7 +66,14 @@ export const CARRIED_AI_KINDS = [
 /* the providers of the shape saved before 2026-12-12, which never changes again */
 const LEGACY_AI_PROVIDERS = ['gemini', 'anthropic', 'openrouter'];
 
-/* Picks the steps for the device (PAIRING-34): iPadOS Safari reports itself as a Mac, so a Mac
+/* Runs in the head, before the body is read: it hides the steps behind "Checking this device…"
+ * (PAIRING-46) before anything is painted, and first arms the timer that shows them again, so a
+ * script that fails later still leaves the steps showing. Without it (scripts off, or blocked)
+ * nothing is hidden. The steps show when the first try fails or after CHECK_FOR_MS. Going on
+ * re-arms the timer, so the steps don't flash in while the next page loads; if the page is still
+ * here when it fires, going on failed, so the steps show and the next try or tap may go on again.
+ * The tries keep on until the page is left, a loaded one included.
+ * Picks the steps for the device (PAIRING-34): iPadOS Safari reports itself as a Mac, so a Mac
  * with a touch screen is an iPad. Then tries the https address every PROBE_EVERY_MS, and goes on
  * once it loads (PAIRING-33). Opened by address (PAIRING-36), each try asks the name's https
  * first and goes there when it loads, else the address's.
@@ -60,6 +85,25 @@ const LEGACY_AI_PROVIDERS = ['gemini', 'anthropic', 'openrouter'];
  * Plain ES5: it runs on any browser the steps are for. */
 const SCRIPT = `(function () {
   'use strict';
+  var root = document.documentElement;
+  var checking = true;
+  var armed = 0;
+  function reveal(why) {
+    if (!checking) return;
+    checking = false;
+    root.classList.remove('checking');
+    root.setAttribute('data-checked', why);
+  }
+  function arm() {
+    var mine = ++armed;
+    setTimeout(function () {
+      if (mine !== armed) return;
+      reveal('timed out');
+      gone = false;
+    }, ${CHECK_FOR_MS});
+  }
+  root.classList.add('checking');
+  arm();
   var CARRIED = ${JSON.stringify(CARRIED_STORAGE_KEYS)};
   var AI_KEY = ${JSON.stringify(AI_SETTINGS_KEY)};
   var SENT = ${JSON.stringify(CARRY_SENT_KEY)};
@@ -122,7 +166,8 @@ const SCRIPT = `(function () {
     }
     return any ? '#carry=' + encodeURIComponent(JSON.stringify(saved)) : '';
   }
-  /* once: a probe loading after Continue was tapped would replace the carry's navigation */
+  /* once at a time: a probe loading after Continue was tapped would replace the carry's
+   * navigation */
   var gone = false;
   /* replaced, not pushed: the history keeps no entry holding the fragment's settings */
   function goOn(address, loaded) {
@@ -131,83 +176,110 @@ const SCRIPT = `(function () {
     var store = storage();
     var hash = carryHash(store);
     document.body.setAttribute('data-state', 'continuing to ' + address);
+    arm();
     location.replace(address + hash);
     if (!loaded || store === null) return;
     store.removeItem(AI_KEY);
     if (hash !== '') store.setItem(SENT, '1');
   }
-  dropKey(storage());
-  var gos = document.querySelectorAll('[data-go]');
-  for (var g = 0; g < gos.length; g++) {
-    gos[g].addEventListener('click', function (event) {
-      event.preventDefault();
-      goOn(event.currentTarget.getAttribute('href'), false);
-    });
-  }
-  function deviceKindOf(ua, touchPoints) {
-    if (/iPhone|iPad|iPod/.test(ua)) return 'apple';
-    if (/Macintosh/.test(ua) && touchPoints > 1) return 'apple';
-    if (/Android/.test(ua)) return 'android';
-    return 'computer';
-  }
-  function show(kind) {
-    document.body.setAttribute('data-device', kind);
-    var parts = document.querySelectorAll('[data-for]');
-    for (var i = 0; i < parts.length; i++) {
-      parts[i].hidden = parts[i].getAttribute('data-for').split(' ').indexOf(kind) < 0;
-    }
-  }
-  var kind = deviceKindOf(navigator.userAgent, navigator.maxTouchPoints || 0);
-  show(kind);
-  var picks = document.querySelectorAll('[data-pick]');
-  for (var i = 0; i < picks.length; i++) {
-    picks[i].addEventListener('click', function (event) {
-      show(event.currentTarget.getAttribute('data-pick'));
-    });
-  }
-  var secure = document.body.getAttribute('data-secure');
-  var named = document.body.getAttribute('data-named');
-  var tries = 0;
-  function attempt(address, failed) {
-    var image = new Image();
-    image.onload = function () {
-      goOn(address, true);
-    };
-    image.onerror = failed;
-    image.src = address + '${PROBE_PATH.slice(1)}?try=' + tries;
-  }
-  function probe() {
-    if (gone) return;
-    tries += 1;
-    var wait = function () {
-      setTimeout(probe, ${PROBE_EVERY_MS});
-    };
-    if (named === null) attempt(secure, wait);
-    /* https by address never opens on iPadOS (#17's spike): only the name */
-    else if (kind === 'apple') attempt(named, wait);
-    else
-      attempt(named, function () {
-        attempt(secure, wait);
+  function start() {
+    dropKey(storage());
+    var gos = document.querySelectorAll('[data-go]');
+    for (var g = 0; g < gos.length; g++) {
+      gos[g].addEventListener('click', function (event) {
+        event.preventDefault();
+        goOn(event.currentTarget.getAttribute('href'), false);
       });
+    }
+    function deviceKindOf(ua, touchPoints) {
+      if (/iPhone|iPad|iPod/.test(ua)) return 'apple';
+      if (/Macintosh/.test(ua) && touchPoints > 1) return 'apple';
+      if (/Android/.test(ua)) return 'android';
+      return 'computer';
+    }
+    var picks = document.querySelectorAll('[data-pick]');
+    function show(kind) {
+      document.body.setAttribute('data-device', kind);
+      var parts = document.querySelectorAll('[data-for]');
+      for (var i = 0; i < parts.length; i++) {
+        parts[i].hidden = parts[i].getAttribute('data-for').split(' ').indexOf(kind) < 0;
+      }
+      for (var p = 0; p < picks.length; p++) {
+        picks[p].setAttribute('aria-pressed', String(picks[p].getAttribute('data-pick') === kind));
+      }
+    }
+    var kind = deviceKindOf(navigator.userAgent, navigator.maxTouchPoints || 0);
+    show(kind);
+    for (var i = 0; i < picks.length; i++) {
+      picks[i].addEventListener('click', function (event) {
+        show(event.currentTarget.getAttribute('data-pick'));
+      });
+    }
+    var secure = document.body.getAttribute('data-secure');
+    var named = document.body.getAttribute('data-named');
+    var tries = 0;
+    function attempt(address, failed) {
+      var image = new Image();
+      image.onload = function () {
+        goOn(address, true);
+        setTimeout(probe, ${PROBE_EVERY_MS});
+      };
+      image.onerror = failed;
+      image.src = address + '${PROBE_PATH.slice(1)}?try=' + tries;
+    }
+    function probe() {
+      tries += 1;
+      var wait = function () {
+        reveal('failed');
+        setTimeout(probe, ${PROBE_EVERY_MS});
+      };
+      if (named === null) attempt(secure, wait);
+      /* https by address never opens on iPadOS (#17's spike): only the name */
+      else if (kind === 'apple') attempt(named, wait);
+      else
+        attempt(named, function () {
+          attempt(secure, wait);
+        });
+    }
+    probe();
   }
-  probe();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
 })();`;
 
+const colourVariables = Object.entries(LANDING_COLOURS)
+    .map(([name, value]) => `${name}: ${value};`)
+    .join(' ');
+
+/* The steps show unless the script has marked the page as checking (PAIRING-46). */
 const STYLE = `
-:root { color-scheme: light dark; font-family: system-ui, sans-serif; line-height: 1.5; }
+:root { color-scheme: dark; ${colourVariables}
+  background: var(--app-bg); color: var(--ink); font-family: system-ui, sans-serif; line-height: 1.5; }
 body { margin: 0; padding: 1.5rem 1rem 3rem; }
 main { max-width: 36rem; margin: 0 auto; }
+a { color: var(--accent); }
 h1 { font-size: 1.6rem; margin: 0 0 0.5rem; }
 h2 { font-size: 1.15rem; margin: 2rem 0 0.5rem; }
 li { margin-bottom: 0.75rem; }
 .continue { display: block; text-align: center; padding: 0.9rem 1rem; margin: 1.25rem 0;
-  border-radius: 0.6rem; background: #1d5fd1; color: #fff; font-weight: 600;
+  border-radius: 0.6rem; background: var(--accent); color: var(--ink-on-accent); font-weight: 600;
   text-decoration: none; font-size: 1.1rem; }
 .download { display: inline-block; padding: 0.5rem 0.9rem; border-radius: 0.5rem;
-  border: 2px solid currentColor; font-weight: 600; }
+  border: 2px solid currentColor; font-weight: 600; text-decoration: none; }
 .pick { font-size: 0.95rem; margin-top: 2rem; }
-.pick button { font: inherit; padding: 0.5rem 0.6rem; min-height: 44px; }
-.note { opacity: 0.85; }
+.pick button { font: inherit; padding: 0.5rem 0.6rem; min-height: 44px; border-radius: 0.5rem;
+  background: var(--surface); color: var(--ink); border: 1px solid var(--muted); }
+.pick button[aria-pressed='true'] { background: var(--accent); color: var(--ink-on-accent);
+  border-color: var(--accent); }
+.note { color: var(--muted); }
+.check { display: none; }
+.checking main { display: none; }
+.checking .check { display: flex; align-items: center; justify-content: center; gap: 0.75rem;
+  min-height: 70vh; margin: 0; font-size: 1.1rem; }
+.spinner { width: 1.4rem; height: 1.4rem; border-radius: 50%; border: 3px solid var(--border-strong);
+  border-top-color: var(--accent); animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
 `;
 
 const sha256 = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
@@ -280,10 +352,13 @@ export function landingPage(facts: LandingPageFacts): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="${LANDING_COLOURS['--app-bg']}">
 <title>Set up this device · GameSlate</title>
 <style>${STYLE}</style>
+<script>${SCRIPT}</script>
 </head>
 <body data-secure="${secure}"${named} data-state="waiting">
+<p class="check" role="status"><span class="spinner" aria-hidden="true"></span>Checking this device…</p>
 <main>
 <h1>Set up this device</h1>
 <p>GameSlate talks to your devices over a secure connection, so other devices on your Wi-Fi can't read what it sends or install plugins on your PC.</p>
@@ -307,7 +382,6 @@ ${goOn}
 
 <p class="pick">Not this device? Show the steps for: <button type="button" data-pick="apple">iPhone or iPad</button> · <button type="button" data-pick="android">Android</button> · <button type="button" data-pick="computer">Computer</button></p>
 </main>
-<script>${SCRIPT}</script>
 </body>
 </html>
 `;

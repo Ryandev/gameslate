@@ -17,7 +17,8 @@ review of it asked for: a removed device dropping its buttons, work left running
 refused code kept on screen (PAIRING-40..42), and what the 2026-12-19 security audit asked
 for: who may use each route and message, written on each (PAIRING-43), the cookie renewed only
 by the app's who-am-I (PAIRING-15), plugins' files sandboxed (PAIRING-44), and a settings carry taken only by an address not
-used yet (PAIRING-45). Every other criterion is in italics until it is
+used yet (PAIRING-45), and the landing page checking the device before it shows the steps, in
+the app's colours (PAIRING-46). Every other criterion is in italics until it is
 built with its test (`README.md`).
 
 ## Decided (the maintainer, 2026-12-12, #17)
@@ -605,7 +606,7 @@ PAIRING-21):
   gives the steps for this device (PAIRING-31, PAIRING-32, PAIRING-34). It ends with a
   "Continue to the secure app" button to the https link. On a device that already trusts
   GameSlate's certificate, or went past the warning before, the page goes straight on to https
-  (PAIRING-33).
+  (PAIRING-33), without showing the steps first (PAIRING-46).
 - **PAIRING-30** "Download GameSlate's certificate" on the landing page serves
   GameSlate's certificate, and only it (never a key, never the server certificate), as DER with
   `Content-Type: application/x-x509-ca-cert`, `Content-Disposition: attachment;
@@ -636,15 +637,39 @@ PAIRING-21):
   steps to install and trust it on Android, Windows and macOS, and says Firefox needs its own
   setting to use it. (Picked over requiring it, as on iPhone: see "Decided here".)
 - **PAIRING-33** While it shows, the landing page tries to load a small image
-  from the https address every 2 seconds. When one loads (the device trusts GameSlate's
+  from the https address every 2 seconds, the first try as it opens (PAIRING-46). When one loads (the device trusts GameSlate's
   certificate, or keeps an exception from going past the warning), the page goes on to the
   https app by itself, as Continue does. It says "If nothing happens after 'visit this website',
   come back here: this page goes on as soon as the secure address works." A test serves the
   image only once a flag is set and finds the page waiting before and gone on after.
+- **PAIRING-46** On opening, the landing page says only "Checking this device…", with a
+  spinner, while its first try of the https address (PAIRING-33) runs. When it loads, the page
+  goes on to https with the steps never shown; when it fails, or hasn't answered in 3 seconds (a
+  `.local` name that doesn't resolve can hang), the steps show, and the tries every 2 seconds go
+  on as before. Opened by IP (PAIRING-36), the first try is the name and then the address (an
+  iPhone or iPad, the name only), and the steps (an iPhone's or iPad's note) show only when they
+  have all failed. Going on gives the next page another 3 seconds before the steps come back, so
+  they don't flash in while it loads; if the page is still there then, going on failed, so the
+  steps show and the next try that loads, or Continue, goes on again (the tries keep on until
+  the page is left). Without a script (scripts off,
+  or the script blocked) the page shows the steps and no checking line: they are hidden only by
+  its script, which runs in the page's head before its body is read, so they're never drawn
+  before the check, and which first sets the timer that shows them again, so a script that fails
+  later still shows them. The page is in the app's stock dark theme from its first paint, dark
+  only (no light scheme), with the browser's bar in its background colour: the page's
+  background, text, notes, links, the Continue button and the device buttons take the app's own
+  colours (`styles.css`), copied, as the daemon can't import the app's CSS, with a test that
+  fails when they drift, and each reads at 4.5:1 or better. Its policy is unchanged: the script
+  and style by hash, images from https only. _(the maintainer, 2026-12-19: "on load, we just
+  show a checking... or something with a spinner that tests if the redirect works & then
+  redirects otherwise it then loads in the instructions", and "Can we colour match too to the
+  stock theme, so its not a harsh white->dark colour flicker." Chosen over a permanent 301 or
+  HSTS, which would strand a device that doesn't trust the certificate yet, or any device after
+  a certificate reset.)_
 - **PAIRING-34** The landing page picks the steps from the device it's opened on:
   iPhone and iPad (an iPad that reports itself as a Mac, with a touch screen, included),
   Android, or a computer. "Not this device? Show the steps for: iPhone or iPad · Android ·
-  Computer" switches them.
+  Computer" switches them, the button of the steps showing marked in gold.
 - **PAIRING-35** GameSlate's certificate is remade only by `gameslate certificate reset` on the
   PC. The command asks the GameSlate running on this computer through loopback, as `gameslate
   pairing reset` does, and only the PC itself may ask (`isThisComputer`, as the pairing routes):

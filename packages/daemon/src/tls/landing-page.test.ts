@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { createHash } from 'node:crypto';
 import vm from 'node:vm';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LANDING_CSP, PROBE_EVERY_MS, landingPage } from './landing-page.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { CHECK_FOR_MS, LANDING_CSP, PROBE_EVERY_MS, landingPage } from './landing-page.js';
 
 /*
- * The landing page as a device runs it (PAIRING-04, 31..34): the served HTML's body is put in
- * the test's document and its script run as the browser would, with the device's user agent and
+ * The landing page as a device runs it (PAIRING-04, 31..34, 46): the served HTML's head and body
+ * are put in the test's document and its script run as the browser would, with the device's user agent and
  * touch points. The probe image (PAIRING-33) is a stand-in the test loads or fails on cue.
  */
 
@@ -44,17 +44,8 @@ function scriptOf(html: string): string {
 
 const ADDRESS_HOST = '192.168.1.250:4310';
 
-/** Opens the page as a device with this user agent and touch screen would; `byAddress`, as
- * opened at the PC's address (PAIRING-36). */
-function openAs(userAgent: string, maxTouchPoints: number, byAddress = false): void {
-    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent);
-    Object.defineProperty(navigator, 'maxTouchPoints', {
-        value: maxTouchPoints,
-        configurable: true,
-    });
-    vi.stubGlobal('Image', FakeImage);
-    probes = [];
-    const html = landingPage(
+const pageFor = (byAddress: boolean) =>
+    landingPage(
         byAddress
             ? {
                   authorityName: AUTHORITY,
@@ -69,12 +60,45 @@ function openAs(userAgent: string, maxTouchPoints: number, byAddress = false): v
                   namedHost: null,
               },
     );
+
+/** Puts the served page in the test's document, its style included, without running its
+ * script: as a browser with scripts off shows it. */
+function loadMarkup(html: string): void {
     const page = new DOMParser().parseFromString(html, 'text/html');
+    document.head.innerHTML = page.head.innerHTML;
     document.body.innerHTML = page.body.innerHTML;
     for (const attr of Array.from(page.body.attributes))
         document.body.setAttribute(attr.name, attr.value);
+}
+
+/** Opens the page as a device with this user agent and touch screen would; `byAddress`, as
+ * opened at the PC's address (PAIRING-36). */
+function openAs(userAgent: string, maxTouchPoints: number, byAddress = false): void {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(userAgent);
+    Object.defineProperty(navigator, 'maxTouchPoints', {
+        value: maxTouchPoints,
+        configurable: true,
+    });
+    vi.stubGlobal('Image', FakeImage);
+    probes = [];
+    const html = pageFor(byAddress);
+    loadMarkup(html);
     /* run as the page's own script: in the document's global scope, as a browser would */
     vm.runInThisContext(scriptOf(html));
+}
+
+/** What the page paints: "checking" (only the checking line) or "steps" (only the steps). */
+function painted(): 'checking' | 'steps' | 'both' | 'neither' {
+    const display = (selector: string) => {
+        const el = document.querySelector(selector);
+        if (el === null) throw new Error(`the page has no ${selector}`);
+        return getComputedStyle(el).display !== 'none';
+    };
+    const checking = display('.check');
+    const steps = display('main');
+    if (checking && steps) return 'both';
+    if (checking) return 'checking';
+    return steps ? 'steps' : 'neither';
 }
 
 /** What a device shows: the text of every part not hidden. */
@@ -91,11 +115,20 @@ const visibleKinds = () =>
         .filter(el => !el.hidden)
         .map(el => el.getAttribute('data-for'));
 
+/* every test on a fake clock: the page's timers close over the shared document, and a real one
+ * outliving its test would reveal the steps in another's */
+beforeEach(() => {
+    vi.useFakeTimers();
+});
+
 afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+    document.head.innerHTML = '';
     document.body.innerHTML = '';
+    document.documentElement.removeAttribute('class');
+    document.documentElement.removeAttribute('data-checked');
 });
 
 describe('the landing page', () => {
@@ -166,10 +199,17 @@ describe('the landing page', () => {
         expect(document.querySelector('.pick')?.textContent).toBe(
             'Not this device? Show the steps for: iPhone or iPad · Android · Computer',
         );
+        const pressed = () =>
+            Array.from(document.querySelectorAll('[data-pick][aria-pressed="true"]')).map(b =>
+                b.getAttribute('data-pick'),
+            );
+        expect(pressed()).toEqual(['apple']);
         document.querySelector<HTMLButtonElement>('[data-pick="computer"]')?.click();
         expect(visibleKinds()).toEqual(['android computer']);
+        expect(pressed()).toEqual(['computer']);
         document.querySelector<HTMLButtonElement>('[data-pick="apple"]')?.click();
         expect(visibleKinds()).toEqual(['apple']);
+        expect(pressed()).toEqual(['apple']);
     });
 
     it('PAIRING-33: waits while the https address fails, tries again every 2 seconds, and goes on once it loads', async () => {
@@ -263,5 +303,135 @@ describe('the landing page', () => {
         expect(document.body.getAttribute('data-state')).toBe(
             `continuing to https://${ADDRESS_HOST}/`,
         );
+    });
+
+    it('PAIRING-46: on opening, says only "Checking this device…" while the first try runs', () => {
+        vi.useFakeTimers();
+        openAs(UA.android, 5);
+        expect(painted()).toBe('checking');
+        expect(document.querySelector('.check')?.textContent).toBe('Checking this device…');
+        expect(document.querySelector('.check')?.getAttribute('role')).toBe('status');
+        expect(probes.map(p => p.src)).toEqual([`https://${HOST}/tls-probe.png?try=1`]);
+    });
+
+    it('PAIRING-46: when the first try loads, goes on to https without ever showing the steps', async () => {
+        vi.useFakeTimers();
+        openAs(UA.ipadAsMac, 5);
+        await vi.advanceTimersByTimeAsync(CHECK_FOR_MS - 1);
+        probes[0]?.onload?.();
+        expect(document.body.getAttribute('data-state')).toBe(`continuing to https://${HOST}/`);
+        expect(painted()).toBe('checking');
+        /* the next page has a whole bound to load before the steps would come back */
+        await vi.advanceTimersByTimeAsync(CHECK_FOR_MS - 1);
+        expect(painted()).toBe('checking');
+    });
+
+    it('PAIRING-46: when the first try fails, shows the steps at once and keeps trying', async () => {
+        vi.useFakeTimers();
+        openAs(UA.ipadAsMac, 5);
+        probes[0]?.onerror?.();
+        expect(painted()).toBe('steps');
+        expect(document.documentElement.getAttribute('data-checked')).toBe('failed');
+        await vi.advanceTimersByTimeAsync(PROBE_EVERY_MS);
+        expect(probes).toHaveLength(2);
+        probes[1]?.onload?.();
+        expect(document.body.getAttribute('data-state')).toBe(`continuing to https://${HOST}/`);
+    });
+
+    it("PAIRING-46: when the first try hasn't answered in 3 seconds, shows the steps", async () => {
+        vi.useFakeTimers();
+        openAs(UA.windows, 0);
+        await vi.advanceTimersByTimeAsync(CHECK_FOR_MS - 1);
+        expect(painted()).toBe('checking');
+        await vi.advanceTimersByTimeAsync(1);
+        expect(painted()).toBe('steps');
+        expect(document.documentElement.getAttribute('data-checked')).toBe('timed out');
+        expect(CHECK_FOR_MS).toBe(3000);
+        /* the try still under way goes on when it loads */
+        probes[0]?.onload?.();
+        expect(document.body.getAttribute('data-state')).toBe(`continuing to https://${HOST}/`);
+    });
+
+    it('PAIRING-46: shows the steps when going on never leaves the page', async () => {
+        vi.useFakeTimers();
+        openAs(UA.android, 5);
+        await vi.advanceTimersByTimeAsync(CHECK_FOR_MS - 1);
+        probes[0]?.onload?.();
+        /* the first bound's end doesn't cut the next page's load short */
+        await vi.advanceTimersByTimeAsync(1);
+        expect(painted()).toBe('checking');
+        await vi.advanceTimersByTimeAsync(CHECK_FOR_MS);
+        expect(painted()).toBe('steps');
+    });
+
+    it('PAIRING-46: once going on has failed, the next try that loads goes on again, and so does Continue', async () => {
+        openAs(UA.android, 5);
+        probes[0]?.onload?.();
+        /* the page is still here: going on failed */
+        await vi.advanceTimersByTimeAsync(CHECK_FOR_MS);
+        expect(painted()).toBe('steps');
+        document.body.setAttribute('data-state', 'still here');
+        /* the tries went on meanwhile: the next one to load goes on again */
+        expect(probes.map(p => p.src)).toEqual([
+            `https://${HOST}/tls-probe.png?try=1`,
+            `https://${HOST}/tls-probe.png?try=2`,
+        ]);
+        probes[1]?.onload?.();
+        expect(document.body.getAttribute('data-state')).toBe(`continuing to https://${HOST}/`);
+        /* that fails too: Continue still works */
+        await vi.advanceTimersByTimeAsync(CHECK_FOR_MS);
+        document.body.setAttribute('data-state', 'still here');
+        document.querySelector<HTMLAnchorElement>('[data-go]')?.click();
+        expect(document.body.getAttribute('data-state')).toBe(`continuing to https://${HOST}/`);
+    });
+
+    it('PAIRING-46: opened by address, checks the name and the address before showing the steps', () => {
+        vi.useFakeTimers();
+        openAs(UA.android, 5, true);
+        probes[0]?.onerror?.();
+        expect(painted()).toBe('checking');
+        probes[1]?.onerror?.();
+        expect(painted()).toBe('steps');
+    });
+
+    it("PAIRING-46: opened by address on an iPhone or iPad, shows PAIRING-36's note once the name fails", () => {
+        vi.useFakeTimers();
+        openAs(UA.ipadAsMac, 5, true);
+        expect(painted()).toBe('checking');
+        probes[0]?.onerror?.();
+        expect(painted()).toBe('steps');
+        expect(shown()).toContain('On iPhone and iPad, GameSlate works only by its name');
+    });
+
+    it('PAIRING-46: without its script, shows the steps and no checking line', () => {
+        loadMarkup(pageFor(false));
+        expect(painted()).toBe('steps');
+        expect(document.documentElement.hasAttribute('class')).toBe(false);
+    });
+
+    it('PAIRING-46: a script that fails after it started checking still shows the steps', async () => {
+        vi.useFakeTimers();
+        vi.stubGlobal(
+            'Image',
+            class {
+                constructor() {
+                    throw new Error('no images here');
+                }
+            },
+        );
+        const html = pageFor(false);
+        loadMarkup(html);
+        expect(() => {
+            vm.runInThisContext(scriptOf(html));
+        }).toThrow('no images here');
+        expect(painted()).toBe('checking');
+        await vi.advanceTimersByTimeAsync(CHECK_FOR_MS);
+        expect(painted()).toBe('steps');
+    });
+
+    it('PAIRING-46: hides the steps before the body is read', () => {
+        const html = pageFor(false);
+        expect(html.indexOf('<script>')).toBeLessThan(html.indexOf('<body'));
+        expect(html.indexOf('<script>')).toBeGreaterThan(html.indexOf('<style>'));
     });
 });

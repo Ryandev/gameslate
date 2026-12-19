@@ -3,7 +3,8 @@
  * the game): slot shapes at iPad size in Chrome and WebKit, a place's long floor list at phone and
  * iPad sizes in both, Report a problem's Copy on localhost and over plain http in both, the
  * approved screenshots, and (once a run) Settings → Uninstall GameSlate's cover, a refused
- * pairing link's banner and a plugin's own words in About's problem list.
+ * pairing link's banner, a plugin's own words in About's problem list, and the landing page's
+ * checking line (ui-check-landing.mjs, which needs no game).
  */
 
 import path from 'node:path';
@@ -13,6 +14,7 @@ import { checkFloorList } from './ui-check-floors.mjs';
 import { checkPluginWords, checkReportCopies } from './ui-check-reports.mjs';
 import { checkUninstallCovers } from './ui-check-uninstall.mjs';
 import { checkPairingRefused } from './ui-check-pairing-refused.mjs';
+import { checkLanding } from './ui-check-landing.mjs';
 
 /* games whose pages draw slots, checked at iPad size in both engines (ITEMS-06) */
 const SLOT_GAMES = new Set(['2ship2harkinian', 'ship-of-harkinian']);
@@ -67,6 +69,7 @@ async function checkHeldScreens({ browser, safari, game, port, expect, root, out
         coversChecked = true;
         await checkUninstallCovers({ chrome: browser, webkit: safari }, port, expect);
         await checkPairingRefused({ chrome: browser, webkit: safari }, port, expect);
+        await checkLanding({ chrome: browser.raw, webkit: safari.raw }, { expect, outDir });
         for (const [engine, b] of [
             ['chrome', browser],
             ['webkit', safari],
