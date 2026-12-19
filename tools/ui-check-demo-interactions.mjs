@@ -141,9 +141,19 @@ export async function keyboardMovesPlayer(page) {
     await page.locator('iframe.demo-engine-frame').click({ position: { x: 60, y: 40 } });
     expect(await becomes('true'), 'DEMO-31: a click on the game did not take the keyboard');
     await page.getByRole('heading', { name: 'GameSlate, in your browser' }).click();
+    const gaveBack = await becomes('false');
+    const holder = await page.evaluate(() => {
+        const d = document.querySelector('iframe.demo-engine-frame')?.contentDocument;
+        return {
+            top: document.activeElement?.tagName,
+            inner: d?.activeElement?.tagName,
+            innerHasFocus: d?.hasFocus(),
+            lock: d?.pointerLockElement?.tagName ?? null,
+        };
+    });
     expect(
-        await becomes('false'),
-        'DEMO-31: a second click outside did not give the keyboard back',
+        gaveBack,
+        `DEMO-31: a second click outside did not give the keyboard back (${JSON.stringify(holder)})`,
     );
 }
 
