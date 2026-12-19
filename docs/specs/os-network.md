@@ -1,0 +1,38 @@
+# The OS layer's network view (`Os.network`)
+
+What differs per OS about the network, behind the `Os` interface so the daemon names no OS
+(`docs/os.md`, #28 follow-up 2). `mdns.ts`, `network-access.ts` and `netcmd-exposure.ts` asked
+`process.platform`; they now ask `currentOs().network`. Behaviour is unchanged.
+
+## Decided
+
+- **GameSlate supports Linux and Windows only** (the maintainer, 2026-12-18,
+  `plugin-architecture.md`).
+- **Which adapter's address a phone is given** is WINDOWS-13 (`windows.md`): not a virtual, VPN or
+  link-local one on Windows; Linux leaves out loopback and the container bridges and tunnel.
+- **The page's Windows note** keys on `NetworkAccessResponse.pcOs` (`network-access.md`,
+  NETWORK-13): the wire value stays `'windows' | 'other'` (the sdk is published).
+- **RetroArch's command port is checked for exposure** (NETCMD-18), by `/proc/net/udp` on Linux
+  and Windows' own `netstat` by full path (IPv4 and IPv6 tables) on Windows. Windows never starts
+  the network commands now (WINMEM-12); the Windows probe stays as it was, tested.
+
+## Criteria
+
+- **OSNET-01** Each OS says which adapters' addresses a phone can be given (`isLanAddress`):
+  Linux leaves out `lo`, `docker*`, `podman*` and `tailscale*`; Windows those too, and its virtual
+  and VPN adapters by name and any 169.254 address. The first remaining outside IPv4 address is
+  the PC's (`primaryLanIp`), the same as before (WINDOWS-10, WINDOWS-13).
+- **OSNET-02** What the switch reports of the PC (`pcOs`) comes from the OS: `windows` on
+  Windows, `other` on Linux. The daemon names no OS to decide it.
+- **OSNET-03** Where RetroArch's command port is bound (`udpPortExposure`) is read the OS's own
+  way: Linux from the kernel's UDP tables, Windows from `netstat` run by its full path for IPv4
+  and IPv6; every interface is `network`, loopback only `loopback`, none `unbound`.
+- **OSNET-04** A port that can't be looked up is an error, never `unbound` (fail-loud): Windows
+  without `SystemRoot` rejects, naming it.
+- **OSNET-05** `mdns.ts`, `netcmd-exposure.ts` and `network-access.ts` name no OS: they are off
+  `OS_NAME_DEBT` (the lint test fails for a file left on it that no longer needs its place).
+
+## Not in this slice
+
+The tray (`windows-tray.ts`), opening a page and starting a copy (follow-up 3), and the sdk's
+`pcOs` values (a wire change needs a publish).

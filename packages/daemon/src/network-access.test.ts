@@ -6,6 +6,7 @@ import os from 'node:os';
 import tls from 'node:tls';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type * as Sources from '@gameslate/sources';
 import WebSocket, { WebSocketServer } from 'ws';
 import { CROSS_ORIGIN, isThisComputer } from './access.js';
 import { serveOn } from './http-routes.js';
@@ -188,6 +189,16 @@ afterEach(async () => {
     }
 });
 
+/* the daemon asks the current OS what the PC is: pinned to the OS the tests run on, or Linux
+ * where there is none (a Mac, which GameSlate doesn't support) */
+vi.mock('@gameslate/sources', async importOriginal => {
+    const actual = await importOriginal<typeof Sources>();
+    return {
+        ...actual,
+        currentOs: () => actual.osFor(process.platform === 'win32' ? 'win32' : 'linux'),
+    };
+});
+
 describe('the network switch, off (the default)', () => {
     it('PAIRING-01: makes no certificate, and closes a TLS handshake even on loopback', async () => {
         const { port, tmp } = await startDaemon();
@@ -229,6 +240,20 @@ describe('the network switch, off (the default)', () => {
             problem: null,
         });
     });
+});
+
+describe('what the PC is', () => {
+    it.each(['windows', 'other'] as const)(
+        'OSNET-02: the switch reports the PC as the OS says: %s',
+        async pcOs => {
+            const { port, server } = await switchWith({ pcOs });
+            const view = JSON.parse(
+                (await request('127.0.0.1', port, { path: '/api/network' })).body,
+            );
+            expect(view.pcOs).toBe(pcOs);
+            server.close();
+        },
+    );
 });
 
 describe('turning it on', () => {
@@ -517,6 +542,8 @@ async function switchWith(o: {
     /** https's start: resolves unless a test makes it fail */
     httpsStart?: () => Promise<void>;
     addressLink?: string | null;
+    /** what the OS says the PC is (`Os.network.pcOs`) */
+    pcOs?: 'windows' | 'other';
     /** whether https's last minute check failed (PAIRING-39) */
     checkFailed?: () => boolean;
     /** `gameslate certificate reset`'s (PAIRING-35) */
@@ -562,7 +589,7 @@ async function switchWith(o: {
         link: () => 'http://192.168.1.20:4310/',
         addressLink: () => o.addressLink ?? null,
         secureLink: () => 'https://gamingpc.local:4310/',
-        platform: 'linux',
+        pcOs: () => o.pcOs ?? 'other',
         log: () => undefined,
     });
     const server = http.createServer((req, res) => {

@@ -45,6 +45,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [windows-memory.md](windows-memory.md) | `WINMEM-`: reading an emulator's memory on Windows, through koffi |
 | [os-processes.md](os-processes.md) | `OSPROC-`: the OS layer's process view, and what an OS can't do (#28) |
 | [os-dirs.md](os-dirs.md) | `OSDIR-`: the OS layer's folders and IPC endpoint, and the Windows named pipe's ACL (#28, not built) |
+| [os-network.md](os-network.md) | `OSNET-`: the OS layer's network view: adapters, what the PC is, the port probe (#28) |
 | [network-access.md](network-access.md) | `NETWORK-`: who can connect, this computer or the network too (Settings' switch) |
 | [pairing.md](pairing.md) | `PAIRING-`: https on the network, the landing page, paired devices and the PC as the primary (#17; https and the landing page built, pairing not) |
 | [windows.md](windows.md) | `WINDOWS-`: game folders on Windows, and the tester's zip |

@@ -15,7 +15,7 @@ import { isLoopbackAddress, Listeners, listenAddresses } from './listeners.js';
 import { getPrimaryLanIp, startMdnsResponder } from './mdns.js';
 import type { Route } from './routes.js';
 import type { DaemonOptions } from './server.js';
-import { wallClockMs } from '@gameslate/sources';
+import { currentOs, wallClockMs, type OsNetwork } from '@gameslate/sources';
 import { CertificateStore } from './tls/certificate-store.js';
 import { findAvahiName, keptAvahiName, runCommand } from './tls/https-name.js';
 import { HttpsService } from './tls/https-service.js';
@@ -129,7 +129,7 @@ export function daemonNetwork(
         link: () => landingLink(https.httpsName, access.port),
         secureLink: () => secureLink(https.httpsName, access.port),
         addressLink: () => addressLink(https.address, access.port),
-        platform: process.platform,
+        pcOs: () => currentOs().network.pcOs,
         log,
     });
     return access;
@@ -169,7 +169,8 @@ export interface NetworkAccessOptions {
     addressLink: () => string | null;
     /** the https app (`secureLink`) */
     secureLink: () => string;
-    platform: NodeJS.Platform;
+    /** what the PC is, asked when the switch is shown (the OS is picked by then) */
+    pcOs: () => OsNetwork['pcOs'];
     log: (line: string) => void;
 }
 
@@ -263,7 +264,7 @@ export class NetworkAccess {
     private viewAs(here: boolean): NetworkAccessResponse {
         const shape = {
             fixed: this.opts.fixed,
-            pcOs: this.opts.platform === 'win32' ? ('windows' as const) : ('other' as const),
+            pcOs: this.opts.pcOs(),
             here,
             problem: this.problem,
         };

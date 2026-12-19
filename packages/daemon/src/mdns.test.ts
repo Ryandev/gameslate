@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { osFor } from '@gameslate/sources';
 import { decodeQName, mdnsAnswerFor, primaryLanIp } from './mdns.js';
 
 const NAME = 'gameslate-chimera.local';
@@ -69,7 +70,7 @@ describe('primaryLanIp', () => {
     };
 
     it("WINDOWS-13: on Windows, the Wi-Fi's address, never a virtual, VPN or link-local one", () => {
-        expect(primaryLanIp(windowsNets, 'win32')).toBe('192.168.1.23');
+        expect(primaryLanIp(windowsNets, osFor('win32').network)).toBe('192.168.1.23');
     });
 
     it('WINDOWS-10: on Linux the first outside address, as before', () => {
@@ -80,9 +81,11 @@ describe('primaryLanIp', () => {
                     docker0: [v4('172.17.0.1')],
                     wlan0: [v4('192.168.1.9')],
                 },
-                'linux',
+                osFor('linux').network,
             ),
         ).toBe('192.168.1.9');
-        expect(primaryLanIp({ 'vEthernet (x)': [v4('172.24.80.1')] }, 'linux')).toBe('172.24.80.1');
+        expect(primaryLanIp({ 'vEthernet (x)': [v4('172.24.80.1')] }, osFor('linux').network)).toBe(
+            '172.24.80.1',
+        );
     });
 });

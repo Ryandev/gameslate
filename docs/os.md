@@ -13,7 +13,7 @@ packages/sources/src/os/
   os.ts            the Os interface (OsProcesses: how another process is listed and read)
   current.ts       osFor(platform), currentOs(): the one place that maps Node's platform to an OS
   linux/           /proc: maps, mem, exe, cmdline, stat, environ, the UDP tables
-  windows/         kernel32 (koffi): Toolhelp32, VirtualQueryEx, ReadProcessMemory, behind Os.processes
+  windows/         kernel32 (koffi): Toolhelp32, VirtualQueryEx, ReadProcessMemory, behind Os.processes; netstat
 ```
 
 Consoles (`platforms/<console>/`) sit on top: they ask the OS layer for a process's memory
@@ -21,7 +21,7 @@ Consoles (`platforms/<console>/`) sit on top: they ask the OS layer for a proces
 `currentOs()` and uses what `Os` offers.
 
 ```ts
-interface Os { id: 'linux' | 'windows'; processes: OsProcesses; ownReader; bind() }
+interface Os { id: 'linux' | 'windows'; processes: OsProcesses; network: OsNetwork; ownReader; bind() }
 interface OsProcesses {
     list /* pid, parent, program name: the process table, opening none */, listPids, parentPid,
     isRunning, emulators /* programs GameSlate may open as emulators (Windows) */,
@@ -78,8 +78,10 @@ ESLint (`eslint.config.mjs`, `tests/os-lint.test.ts` proves each rule fires):
    (INSTALLER-08, UNINSTALL-10, WINDOWS-07), so nothing migrates and `%APPDATA%` is not used;
    Windows has no runtime folder. Open for the maintainer: whether a Windows daemon listens for
    launch wrappers at all (a named pipe with an ACL; the spec's pick is no, WINMEM-12).
-2. **Network** (`mdns.ts`, `network-access.ts`, `netcmd-exposure.ts`): which adapters count, the
-   `pcOs` the switch reports, and the port-exposure probe (`netstat` on Windows).
+2. ~~**Network**~~ Done (`docs/specs/os-network.md`, OSNET-): `Os.network` answers which adapters'
+   addresses a phone is given, what the PC reports (`pcOs`) and the port-exposure probe (`/proc` on
+   Linux, `netstat` by full path on Windows); `mdns.ts`, `network-access.ts` and `netcmd-exposure.ts`
+   are off the debt list.
 3. **Opening, starting and uninstalling** (`cli-commands.ts`, `cli.ts`, `running-copy.ts`,
    `windows-tray.ts`, `uninstall.ts`, `daemon-problems.ts`, `own-readers.ts`): the program that opens
    a page, whether direct attach applies, the tray, how a copy is removed.
