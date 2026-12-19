@@ -71,7 +71,7 @@ const KNOWN = (ownFiles: string[] = [], steam: string[] = []): KnownFoldersState
 });
 
 describe('the lookup (FILES-18)', () => {
-    it("runs Windows' own PowerShell by its full path, the fixed command, a 10-second limit", async () => {
+    it("runs Windows' own PowerShell by its full path, the fixed command, a 30-second limit", async () => {
         const { run, calls } = runnerOf(exited(printed({})));
         await lookUpKnownFolders(ENV, run, () => {});
         expect(calls).toEqual([
@@ -87,11 +87,30 @@ describe('the lookup (FILES-18)', () => {
                 timeoutMs: KNOWN_FOLDERS_TIMEOUT_MS,
             },
         ]);
-        expect(KNOWN_FOLDERS_TIMEOUT_MS).toBe(10_000);
+        expect(KNOWN_FOLDERS_TIMEOUT_MS).toBe(30_000);
         expect(LOOKUP_ARGS.at(-1)).toBe(LOOKUP_COMMAND);
         /* never a PATH search: no SystemRoot, no PowerShell */
         expect(powershellPath({})).toBeNull();
         expect(powershellPath({ SystemRoot: 'Windows' })).toBeNull();
+    });
+
+    /* a runner whose PowerShell takes `tookMs` to answer: stopped, as nodeRunner stops it, when
+     * that's over the limit it was given */
+    const startingIn =
+        (tookMs: number): Runner =>
+        (_program, _args, timeoutMs) =>
+            Promise.resolve(tookMs > timeoutMs ? { kind: 'timed-out' } : exited(printed({})));
+
+    it('the runner is given room for a cold PowerShell over 10 s; past 30 s fails closed (FILES-19, #77)', async () => {
+        /* GitHub's Windows runner took over 10 s once (#77); 2-6 s is usual there */
+        expect(await lookUpKnownFolders(ENV, startingIn(12_000), () => {})).toEqual(KNOWN());
+        expect(await lookUpKnownFolders(ENV, startingIn(29_999), () => {})).toEqual(KNOWN());
+        const lines: string[] = [];
+        expect(await lookUpKnownFolders(ENV, startingIn(30_001), l => lines.push(l))).toEqual({
+            kind: 'failed',
+            failure: { why: 'timed-out' },
+        });
+        expect(lines).toEqual(['[folders] PowerShell took over 30000 ms: stopped']);
     });
 
     it('the command calls .NET only: no cmdlet, no alias, no path or text of anyone’s', () => {
@@ -600,45 +619,67 @@ describe('the runner (FILES-19)', () => {
 });
 
 const LIVE = process.platform === 'win32' && process.env.GAMESLATE_WINDOWS_LIVE === '1';
+/* Room for a cold PowerShell on a loaded CI runner: these tests are about Windows' answer, not
+ * the production limit, which the injected runners above hold (testing.md, "Time under load") */
+const LIVE_ROOM_MS = 120_000;
+const LIVE_TEST_TIMEOUT_MS = 180_000;
+const roomyRunner: Runner = (program, args) => nodeRunner(program, args, LIVE_ROOM_MS);
 
 describe.runIf(LIVE)("Windows' own answer (GAMESLATE_WINDOWS_LIVE=1, on Windows)", () => {
-    it('Windows PowerShell answers, and its Documents is refused', async () => {
-        const lines: string[] = [];
-        const state = await lookUpKnownFolders(process.env, nodeRunner, l => lines.push(l));
-        if (state.kind !== 'known')
-            throw new Error(`${JSON.stringify(state)}\n${lines.join('\n')}`);
-        const docs = state.folders.ownFiles.find(f => fs.existsSync(f) && /Documents$/i.test(f));
-        if (!docs) throw new Error(`no Documents in ${JSON.stringify(state.folders)}`);
-        const pc = gameFolderRoots(
-            os.homedir(),
-            () => {},
-            windowsHost(process.env, undefined, () => state),
-        );
-        expect(pc.buildFoldersProblem).toBeNull();
-        expect(
-            pc.never.some(n => n.what === 'your own files' && pc.host.ruleForm(docs) === n.folder),
-        ).toBe(true);
-        expect(path.win32.isAbsolute(docs)).toBe(true);
-    }, 60_000);
+    it(
+        'Windows PowerShell answers, and its Documents is refused',
+        async () => {
+            const lines: string[] = [];
+            const started = performance.now();
+            const state = await lookUpKnownFolders(process.env, roomyRunner, l => lines.push(l));
+            /* how long this runner's cold start took, to see one creep towards the limit */
+            const tookMs = Math.round(performance.now() - started);
+            if (state.kind !== 'known')
+                throw new Error(`${JSON.stringify(state)} after ${tookMs} ms\n${lines.join('\n')}`);
+            const docs = state.folders.ownFiles.find(
+                f => fs.existsSync(f) && /Documents$/i.test(f),
+            );
+            if (!docs) throw new Error(`no Documents in ${JSON.stringify(state.folders)}`);
+            const pc = gameFolderRoots(
+                os.homedir(),
+                () => {},
+                windowsHost(process.env, undefined, () => state),
+            );
+            expect(pc.buildFoldersProblem).toBeNull();
+            expect(
+                pc.never.some(
+                    n => n.what === 'your own files' && pc.host.ruleForm(docs) === n.folder,
+                ),
+            ).toBe(true);
+            expect(path.win32.isAbsolute(docs)).toBe(true);
+        },
+        LIVE_TEST_TIMEOUT_MS,
+    );
 
-    it("the command's JSON strings carry any name whole: accents, CJK, a surrogate pair", async () => {
-        const name = 'C:\\Users\\Usuário\\文書 😀 "x"';
-        const literal = name.replace(/'/g, "''");
-        const script = `${JSON_STRING_FUNCTION}\n[Console]::Out.Write([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((J '${literal}'))))`;
-        const program = powershellPath(process.env);
-        if (program === null) throw new Error('no SystemRoot');
-        const ran = await nodeRunner(
-            program,
-            [
-                '-NoProfile',
-                '-NonInteractive',
-                '-NoLogo',
-                '-EncodedCommand',
-                Buffer.from(script, 'utf16le').toString('base64'),
-            ],
-            KNOWN_FOLDERS_TIMEOUT_MS,
-        );
-        if (ran.kind !== 'exited') throw new Error(ran.kind);
-        expect(JSON.parse(Buffer.from(ran.stdout.trim(), 'base64').toString('utf8'))).toBe(name);
-    }, 60_000);
+    it(
+        "the command's JSON strings carry any name whole: accents, CJK, a surrogate pair",
+        async () => {
+            const name = 'C:\\Users\\Usuário\\文書 😀 "x"';
+            const literal = name.replace(/'/g, "''");
+            const script = `${JSON_STRING_FUNCTION}\n[Console]::Out.Write([Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((J '${literal}'))))`;
+            const program = powershellPath(process.env);
+            if (program === null) throw new Error('no SystemRoot');
+            const ran = await nodeRunner(
+                program,
+                [
+                    '-NoProfile',
+                    '-NonInteractive',
+                    '-NoLogo',
+                    '-EncodedCommand',
+                    Buffer.from(script, 'utf16le').toString('base64'),
+                ],
+                LIVE_ROOM_MS,
+            );
+            if (ran.kind !== 'exited') throw new Error(ran.kind);
+            expect(JSON.parse(Buffer.from(ran.stdout.trim(), 'base64').toString('utf8'))).toBe(
+                name,
+            );
+        },
+        LIVE_TEST_TIMEOUT_MS,
+    );
 });

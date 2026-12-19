@@ -211,7 +211,13 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
     `\\127.0.0.1\…`), which fails the lookup, as any other value that isn't a drive path
     does.
 - **FILES-19** The lookup runs when GameSlate starts and before each map build,
-  with a 10-second limit; the build waits for it and the cog's lists use the last answer.
+  with a 30-second limit; the build waits for it and the cog's lists use the last answer. The
+  limit has room for Windows PowerShell's first start after boot on a slow or busy laptop (a
+  warm start answers in under half a second; a cold one on GitHub's Windows runners took 2-6 s,
+  and once over 10 s, #77). A failed lookup is asked again (below), but a timeout at GameSlate's
+  first start leaves the cog saying "it took too long" until then, which a cold start shouldn't.
+  The cost falls only on a PowerShell that hangs: the lookup holds GameSlate's start (before it
+  listens and its icon shows) and a map build for up to 30 seconds, then fails closed.
   Until a first answer, and whenever the last one failed, no folder is offered to any plugin
   for map builds, the disc search (FILES-16) looks nowhere and its line says the same reason, and the cog says once under Plugins "Can't tell where Windows keeps your own
   files, so no folder is offered for map builds: <reason>". The reason comes from a fixed list
@@ -308,10 +314,12 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   round-trips; one row per failure (spawn error, timeout, blocked by policy, exit 1, bad
   Base64, bad JSON, schema mismatch, a value that isn't a drive path), each giving the "Can't
   tell" state with its fixed reason, no path on screen, plugins still loaded; a later good
-  answer offers folders again; a share adds nothing and logs; `posixHost` never calls it. On
-  faked `WindowsFs`: `Documents: D:\Docs` refuses `D:\Docs` and a game folder linked to
-  `D:\Data` holding it; the defaults stay listed when Windows names others. CI's Windows images
-  run the real lookup and parse its answer.
+  answer offers folders again; a share adds nothing and logs; `posixHost` never calls it. The
+  limit, on an injected runner: a PowerShell answering in 12 s or 29.999 s is heard, one past
+  30 s gives "it took too long". On faked `WindowsFs`: `Documents: D:\Docs` refuses `D:\Docs`
+  and a game folder linked to `D:\Data` holding it; the defaults stay listed when Windows
+  names others. CI's Windows images run the real lookup and parse its answer, with two minutes'
+  room: that test is about Windows' answer, not the limit.
 - **FILES-20..21:** `SteamPath: d:/games/valve` refuses `D:\Games\Valve`, its `config` and
   `userdata`, keeps `D:\Games\Valve\steamapps\common\X`; Steam straight in `D:\Games` keeps
   `D:\Games\steamapps\common\X`; a damaged vdf adds nothing and logs; a faked fs with

@@ -12,8 +12,12 @@ import { codeOf } from './folder-host.js';
  * (FILES-19): the never-readable list would miss a moved Documents.
  */
 
-/** How long one lookup may take (FILES-19). */
-export const KNOWN_FOLDERS_TIMEOUT_MS = 10_000;
+/** How long one lookup may take (FILES-19). A warm start answers in under half a second, a
+ * cold one on GitHub's Windows runners took 2-6 s and once over 10 s (#77), and a tester's
+ * laptop at its first start after boot may be slower: room for that. The cost is paid only by
+ * a PowerShell that hangs, which still fails closed but holds GameSlate's start (and a build)
+ * this long before the cog says so. */
+export const KNOWN_FOLDERS_TIMEOUT_MS = 30_000;
 
 /* the most the answer may print: eight paths, each escaped six bytes a character, in Base64 */
 const MAX_ANSWER_CHARS = 256 * 1024;
