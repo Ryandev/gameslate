@@ -188,6 +188,19 @@ async function zoomUntilItHolds(page, zoomIn) {
     }
     const fitted = (await mapAt(page))?.[2] ?? 0;
     const tried = [];
+    tried.push(
+        await page.evaluate(() => {
+            const vps = [...document.querySelectorAll('.map-viewport')].map(
+                v => `${v.style.width}${v.closest('.map-stage') ? '' : '(no stage)'}`,
+            );
+            const btn = [...document.querySelectorAll('button[aria-label="Zoom in"]')].map(b => {
+                const r = b.getBoundingClientRect();
+                const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+                return `${Math.round(r.x)},${Math.round(r.y)} top=${top === b || b.contains(top) ? 'self' : top?.className}`;
+            });
+            return `viewports=${JSON.stringify(vps)} zoomIn=${JSON.stringify(btn)}`;
+        }),
+    );
     /* what one press does over time: a zoom that is put back shows as a rise and a fall */
     await zoomIn.click();
     for (const ms of [30, 100, 300, 800]) {
