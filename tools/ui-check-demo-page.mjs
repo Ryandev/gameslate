@@ -231,34 +231,11 @@ async function dragMap(page) {
     );
     if (!marker) return dumpPage(page, 'no-marker');
     const before = await mapAt(page);
-    /* what the page's own mouse events were, if the pan does not happen */
-    await page.evaluate(() => {
-        const seen = (window.__mouseSeen = { down: '', move: 0, up: 0 });
-        window.addEventListener(
-            'mousedown',
-            e => (seen.down = `${e.target?.className} ${e.button}`),
-            true,
-        );
-        window.addEventListener('mousemove', () => (seen.move += 1), true);
-        window.addEventListener('mouseup', () => (seen.up += 1), true);
-    });
-    await page.mouse.move(5, 5);
+    /* the engine's frame holds the pointer on some browsers (it asks when the game starts): while
+     * it does every mouse event goes to the frame and the page sees none, so give it back */
+    for (const f of page.frames())
+        await f.evaluate(() => document.exitPointerLock()).catch(() => {});
     await page.mouse.move(marker.x, marker.y);
-    await page.waitForTimeout(500);
-    const afterMove = await page.evaluate(
-        m => ({
-            move: window.__mouseSeen.move,
-            lock: String(document.pointerLockElement?.tagName),
-            focus: document.hasFocus(),
-            top: document
-                .elementsFromPoint(m.x, m.y)
-                .slice(0, 4)
-                .map(el => `${el.tagName}.${String(el.className.baseVal ?? el.className)}`),
-            frames: document.querySelectorAll('iframe').length,
-            vis: [window.innerWidth, window.innerHeight, window.scrollX, window.scrollY],
-        }),
-        marker,
-    );
     await page.mouse.down();
     await page.mouse.move(marker.x + 60, marker.y + 40, { steps: 8 });
     await page.mouse.up();
@@ -269,7 +246,7 @@ async function dragMap(page) {
             after &&
             Math.abs(after[0] - before[0] - 60) < 2 &&
             Math.abs(after[1] - before[1] - 40) < 2,
-        `MAP-42: a mouse drag from a marker did not move the map (${JSON.stringify([before, after])}; marker ${JSON.stringify(marker)}; after the move ${JSON.stringify(afterMove)}; the page saw ${JSON.stringify(await page.evaluate(() => window.__mouseSeen))})`,
+        `MAP-42: a mouse drag from a marker did not move the map (${JSON.stringify([before, after])}))`,
     );
     if (failures.length > 0) await dumpPage(page, 'drag');
 }
