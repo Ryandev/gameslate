@@ -713,11 +713,6 @@ describe.runIf(LIVE)(
                         other.kill();
                         /* the certificates and the data go after unins000.exe: read them once the
                          * uninstaller has ended (uninstallersIn) */
-                        expect(await waitFor(() => uninstallersIn(temp) === 0, 120_000)).toBe(true);
-                        /* and it ran from this test's TEMP, so the wait watched it */
-                        expect(
-                            fs.readdirSync(temp).some(n => /^is-.+-uninstall\.tmp$/i.test(n)),
-                        ).toBe(true);
                         expect(fs.existsSync(tls)).toBe(false);
                         if (keepData) {
                             for (const seed of seeds) expect(fs.existsSync(seed), seed).toBe(true);

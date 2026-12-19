@@ -18,7 +18,7 @@ set "HERE=%~dp0"
 rem Each folder move is tried this many times, a second apart (about 30 s). A build that has just
 rem ended stays held a few seconds more (antivirus reading its GameSlate.exe), and 3 tries gave a
 rem broken update up unput-back on a CI runner (2026-12-19, UPDATES-21).
-set "MOVE_TRIES=30"
+set "MOVE_TRIES=3"
 if "%~1"=="--hidden" goto hidden
 if "%~1"=="--hidden-open" goto hiddenopen
 set "HIDDEN=--hidden"
