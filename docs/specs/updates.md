@@ -138,6 +138,13 @@ From then on, only builds that the root key's chain signs are installed.
   compare with a local `yarn package:windows` before approving the sign job. _(code review 2026-12-17, security 1)_
 - **The check can be blocked.** A network that blocks GitHub stops updates; it can't install
   anything.
+- **A release can be held back.** Anything that ends a new build before it answers (a program
+  running as the tester posting Quit to the tray, or a bug that lets a plugin crash GameSlate
+  while plugins load) has it put back and held. It goes back one step only, to the build that
+  ran before; Settings says "Put back", and Install now installs it. _(code review 2026-12-19,
+  security 1)_
+- **A tester on a zip from before UPDATES-21** keeps the launcher that never marks a trial: no
+  update changes the launcher, so they get the put back only with a new zip or installer.
 - **Any program running as the tester can change `app` and `update` directly**, as it can change
   any file the tester owns. Signing guards the path from GitHub, not the laptop's own disk.
 
@@ -419,9 +426,11 @@ broken, not one that's hostile. So the signal that a start worked is the new bui
 its absence is a failure: a build too broken to clear the mark is put back.
 
 - **UPDATES-21** The launcher puts back a build that doesn't start:
-  - **A trial.** Right after it swaps a build in (UPDATES-16), and before it starts it, the
-    launcher writes `update\trial`. Only that build's daemon removes it, once it answers
-    (UPDATES-24).
+  - **A trial.** Before it moves anything for a swap (UPDATES-16), the launcher writes
+    `update\trial`; a mark it can't write leaves the update waiting, since a build swapped in
+    unmarked couldn't be put back. A swap that doesn't happen removes the mark again. The same
+    swap drops an `update\put-back` an earlier put back left (the build put back had its start
+    to record it). Only the new build's daemon removes the mark, once it answers (UPDATES-24).
   - **"Doesn't start"** means the build's process ended, with any exit code (75 and 0
     included), while `update\trial` is still there. There is no time limit, so a start slowed
     by a loaded laptop, however long it takes, is never taken for a failure. A build that hangs
@@ -435,10 +444,16 @@ its absence is a failure: a build too broken to clear the mark is put back.
   - **A start that finds `update\trial`** (the launcher itself was stopped during a trial: the
     laptop shut down or signed out) puts back the same way before it starts anything. With no
     `update\previous` there is nothing to put back: the mark is removed and the log says so.
+    A double-click that finds a mark starts the hidden copy at once, without asking `app`'s
+    build whether GameSlate runs (TRAY-14), since that build may be the one that can't start;
+    and with `app` already moved aside (a power cut mid put back) it finishes the put back
+    rather than saying `app` is missing.
   - **When a step fails:** if `app` can't be moved aside, nothing starts, the log says so, and
     `update\trial` stays for the next start to try again. If `update\previous` can't be moved
     to `app`, the log says to rename `update\previous` to `app` by hand, and nothing starts;
-    the next double-click says the same (`noapp`).
+    the next double-click says the same (`noapp`). A mark the launcher can't remove after
+    putting back stops it there, saying so, rather than take every later stop (Quit included)
+    for another failed start.
   - **What it touches:** only `app`, `update\previous`, `update\failed` and the two marks, by
     names written in the launcher. No path comes from a file, the network or a build. The only
     build it starts after putting back is the one that ran before the update, from `app`; it
@@ -446,42 +461,52 @@ its absence is a failure: a build too broken to clear the mark is put back.
 - **UPDATES-24** The tester's daemon, once it listens, asks its own `/healthz` on `127.0.0.1`.
   When that answers 200 it removes `update\trial`; none there is the ordinary start, and the
   daemon asks nothing. An answer that doesn't come is asked for again every 5 seconds while the
-  daemon runs; the first miss is logged. A mark the disk won't remove is logged as "update\trial
-  couldn't be removed: GameSlate will put the build before it back when it stops", and never
-  stops GameSlate.
+  daemon runs; each new reason is logged once. A mark the disk won't remove is tried again
+  every 5 seconds while the daemon runs, said once as "update\trial couldn't be removed, tried
+  again every 5 s; until it goes, GameSlate will put the build before it back when it stops",
+  and never stops GameSlate.
 - **UPDATES-25** The build put back records it at its start, from `update\put-back`:
-  - The version that didn't start is the newest above the running one of: the staged build the
-    record names, and the newest version that ever ran here. It is held (`holdThrough`), so no
+  - The version that didn't start is the staged build the record names, when it's above the
+    running one; else the newest version that ever ran here, when that's above it (it recorded
+    itself, then stopped before it answered). It is held (`holdThrough`, which only rises), so no
     check stages it by itself again (UPDATES-15). Only Install now, or a yes to its plugins,
     installs it. A later version installs by itself as before.
   - If the record names no version above the running one (a build staged when the record
-    couldn't be written, UPDATES-20 and 23), the Updates switch is turned off, so nothing
-    installs by itself.
+    couldn't be written, UPDATES-20 and 23), the Updates switch is turned off and anything in
+    `update\next` is removed, so nothing installs by itself. Turning the switch on again clears
+    the words that say it was turned off.
   - `update\put-back` is removed only after the record is written; a record the disk won't
-    write leaves it, for the next start to try again. Then `update\failed` is removed; a
-    refusal is logged and it's tried again at a later start.
+    write leaves it, for the next start to try again, while this run keeps the hold it found.
+    A note still there at a later start, already recorded, isn't recorded again. Then
+    `update\failed` is removed; a refusal is logged and it's tried again at a later start.
   - A put-back build reads the record the build that didn't start may have written. So a change
     to `state.json`'s shape keeps it readable by the release before it; otherwise the put-back
     build finds the record unreadable (UPDATES-20) and updates stay off until the tester looks.
+    A test lists the record's fields and outcome kinds, so changing them is a choice made with
+    this in mind.
 - **UPDATES-26** Settings → Updates says so, in the warning colour, with the badge "Put back":
   - "GameSlate <version> didn't start, so the version before it was put back. It won't install
     by itself again: Install now tries it again."
   - With no version to name (the switch turned off): "An update didn't start, so the version
     before it was put back. Updates were turned off so it doesn't install again."
 
-  It stays while the daily check finds that version or an older one; a newer version, a check
-  that fails, or a tap replaces it. The tray's status line names the game only (TRAY-04), so it
+  It stays while a check with the switch on (the daily one, or Check now) finds that version,
+  an older one or the installed one. A newer version, a check that fails, Install now, or
+  Check now with the switch off replaces it. The tray's status line names the game only (TRAY-04), so it
   says nothing of updates. The README says what the message means and what Install now does.
 - **UPDATES-27** The `windows-launcher` job runs the launcher over these cases
   (`tools/check-windows-launcher.mjs`): a staged build that exits at once is put back, with
   `update\put-back` written, `update\trial` gone and the build that failed in `update\failed`,
-  and the next start runs the build before; one that clears its mark and then exits stays; a
-  build that exits 75 before clearing its mark is put back, not started again; a start that
-  finds a mark puts back before it starts, and one with no `update\previous` only removes it;
-  an `app` that can't be moved aside starts nothing and keeps the mark. The `windows` job's
-  live installer test (`tests/windows-installer.test.ts`) installs GameSlate, stages a build
-  that exits at once, and checks the real launcher puts it back and the real daemon records
-  it, then that the next start runs the version installed.
+  and the next start runs the build before; one that clears its mark and then exits stays,
+  and an old put-back note goes with the swap; a build that exits 75 before clearing its mark
+  is put back, not started again; a start that finds a mark puts back before it starts, and
+  one with no `update\previous` only removes it; an `app` that can't be moved aside starts
+  nothing and keeps the mark; a build before that can't be moved back starts nothing, and the
+  next start finishes the put back. The `windows` job's live installer test
+  (`tests/windows-installer.test.ts`) installs GameSlate, stages a build that exits at once,
+  and checks the real launcher puts it back and the real daemon records it, then that the next
+  start runs the version installed; then it stages a copy of the installed build, and checks
+  the real daemon ends its trial and the copy stays.
 
 ### Not built yet
 

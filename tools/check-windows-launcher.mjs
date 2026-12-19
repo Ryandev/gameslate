@@ -134,11 +134,13 @@ const linesOf = file =>
     fs.existsSync(file) ? fs.readFileSync(file, 'utf8').trim().split('\n') : [];
 const trialsIn = top => linesOf(path.join(top, 'trials.txt'));
 const there = (top, rel) => fs.existsSync(path.join(top, rel));
+/* the build in a folder by its logged name; undefined when there's none, so a failed case says so */
 const buildIn = (top, rel) =>
-    fs.readFileSync(path.join(top, rel, 'gameslate.mjs'), 'utf8').match(/'(\w+)\\n'/)?.[1];
+    !fs.existsSync(path.join(top, rel, 'gameslate.mjs'))
+        ? undefined
+        : fs.readFileSync(path.join(top, rel, 'gameslate.mjs'), 'utf8').match(/'(\w+)\\n'/)?.[1];
 const previousIs = top => buildIn(top, path.join('update', 'previous'));
-const appIs = top =>
-    fs.readFileSync(path.join(top, 'app', 'gameslate.mjs'), 'utf8').match(/'(\w+)\\n'/)?.[1];
+const appIs = top => buildIn(top, 'app');
 
 const failures = [];
 function expect(what, got, want) {
@@ -245,6 +247,8 @@ function checkLauncher() {
 /* UPDATES-21, 27: a swapped-in build that ends before it answers is put back */
 function checkPutBack() {
     let top = testerFolder('broken');
+    /* a build an earlier put back left, which this one replaces */
+    makeBuild(path.join(top, 'update', 'failed'), 'stale');
     let r = launch(top, [1, 0]);
     expect(
         'UPDATES-21: a staged build that exits at once is put back, and the build before starts',
@@ -273,9 +277,11 @@ function checkPutBack() {
     );
 
     top = testerFolder(true);
+    /* a note an earlier put back's build couldn't remove: the swap drops it */
+    fs.writeFileSync(path.join(top, 'update', 'put-back'), '');
     r = launch(top, [0]);
     expect(
-        'UPDATES-21: a build that ends its trial and then stops stays',
+        'UPDATES-21: a build that ends its trial and then stops stays, an old put-back note gone',
         [
             r.log,
             appIs(top),
@@ -354,6 +360,17 @@ function checkPutBackAtStart() {
             /Rename update\\previous to app/.test(r.out),
         ],
         [[], 1, true, true],
+    );
+    expect(
+        'UPDATES-21: the build that failed is aside, and app is gone',
+        [there(top, 'app'), buildIn(top, 'update/failed')],
+        [false, 'old'],
+    );
+    r = launch(top, [0]);
+    expect(
+        'UPDATES-21: the next start, with app gone and a trial marked, puts the build before back',
+        [r.log, appIs(top), there(top, 'update/trial')],
+        [['before'], 'before', false],
     );
 }
 

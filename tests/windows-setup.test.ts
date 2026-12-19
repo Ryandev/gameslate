@@ -183,14 +183,21 @@ describe('the launcher and the README', () => {
         );
         /* the log `open` writes is in the folder it's told */
         expect(lines.indexOf('set "GAMESLATE_APP_DIR=%HERE:~0,-1%"')).toBeLessThan(open);
-        expect(lines.slice(open + 1, open + 7)).toEqual([
+        expect(lines.slice(open + 1, open + 8)).toEqual([
             'set "OPEN=%ERRORLEVEL%"',
             `if "%OPEN%"=="${OPEN_EXIT.opened}" exit /b 0`,
             `if "%OPEN%"=="${OPEN_EXIT.other}" goto portheld`,
             `if "%OPEN%"=="${OPEN_EXIT.unanswered}" goto portheld`,
             `if not "%OPEN%"=="${OPEN_EXIT.nothing}" goto nocheck`,
+            ':starthidden',
             lines[start],
         ]);
+        /* UPDATES-21: a build on its trial may be the one that can't answer `open`: the hidden
+         * copy starts at once, to put it back if it doesn't start */
+        expect(lines.indexOf('if exist "%HERE%update\\trial" goto starthidden')).toBeGreaterThan(
+            lines.indexOf('if not exist "%HERE%app\\GameSlate.exe" goto noapp'),
+        );
+        expect(lines.indexOf('if exist "%HERE%update\\trial" goto starthidden')).toBeLessThan(open);
         /* an opened GameSlate's exit is no restart */
         expect(OPEN_EXIT.opened).not.toBe(RESTART_TO_UPDATE);
         /* `open` said what holds the port; the window waits for a key */

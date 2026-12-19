@@ -695,7 +695,7 @@ describe.runIf(LIVE)(
             },
         );
         it(
-            'UPDATES-27, UPDATES-21, UPDATES-25: a staged build that exits at once is put back by the real launcher and recorded by the real daemon, and the next start runs the version installed',
+            'UPDATES-27, UPDATES-21, UPDATES-24, UPDATES-25: a staged build that exits at once is put back by the real launcher and recorded by the real daemon, the next start runs the version installed, and a staged build that starts ends its trial and stays',
             { timeout: 600_000 },
             async () => {
                 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-put-back-'));
@@ -721,7 +721,18 @@ describe.runIf(LIVE)(
                     }).unref();
                 const state = (): unknown =>
                     JSON.parse(fs.readFileSync(path.join(update, 'state.json'), 'utf8'));
-                const said = () => fs.readFileSync(path.join(dir, 'GameSlate.log'), 'utf8');
+                /* this start's lines: a launcher still closing may keep the last log going */
+                const said = () => {
+                    const log = fs.readFileSync(path.join(dir, 'GameSlate.log'), 'utf8');
+                    return log.slice(log.lastIndexOf('GameSlate is starting'));
+                };
+                const stopped = async () => {
+                    stopIn(dir);
+                    expect(await waitFor(() => nodesOf(dir) === '0')).toBe(true);
+                    expect(await waitFor(() => said().includes('GameSlate has stopped'))).toBe(
+                        true,
+                    );
+                };
                 try {
                     expect(
                         run(
@@ -781,8 +792,7 @@ describe.runIf(LIVE)(
                     expect(said()).toMatch(/The build before it was put back\./);
 
                     /* stopped, and started again: the version installed, no trial, nothing put back */
-                    stopIn(dir);
-                    expect(await waitFor(() => nodesOf(dir) === '0')).toBe(true);
+                    await stopped();
                     start();
                     expect(await answers(port, START_BUDGET_MS)).toBe(true);
                     expect(fs.readFileSync(path.join(dir, 'app', 'gameslate.mjs'))).toEqual(
@@ -795,7 +805,27 @@ describe.runIf(LIVE)(
                         outcome: { kind: 'put-back', version: '99.0.0' },
                         holdThrough: '99.0.0',
                     });
-                    stopIn(dir);
+                    await stopped();
+
+                    /* a build that starts: the real daemon ends its trial, and it stays (UPDATES-24) */
+                    fs.cpSync(path.join(dir, 'app'), path.join(update, 'next'), {
+                        recursive: true,
+                    });
+                    fs.writeFileSync(path.join(update, 'next', 'staged-copy.txt'), 'staged');
+                    start();
+                    expect(await answers(port, START_BUDGET_MS)).toBe(true);
+                    expect(fs.existsSync(path.join(dir, 'app', 'staged-copy.txt'))).toBe(true);
+                    expect(
+                        await waitFor(
+                            () => !fs.existsSync(path.join(update, 'trial')),
+                            START_BUDGET_MS,
+                        ),
+                    ).toBe(true);
+                    await stopped();
+                    expect(fs.existsSync(path.join(dir, 'app', 'staged-copy.txt'))).toBe(true);
+                    for (const left of ['trial', 'failed', 'put-back'])
+                        expect(fs.existsSync(path.join(update, left)), left).toBe(false);
+                    expect(said()).not.toMatch(/The update didn't start/);
                 } finally {
                     if (keyThere())
                         run(

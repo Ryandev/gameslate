@@ -16,6 +16,7 @@ import {
     type TesterRelease,
 } from '../testing/tester-release.js';
 import { UNREADABLE_ASK } from './staged-build.js';
+import { FIRST_STATE, writeUpdateState } from './update-state.js';
 import { CHECK_EVERY_MS, FIRST_CHECK_AFTER_MS, RETRY_FAILED_AFTER_MS, Updater } from './updater.js';
 
 let appDir = '';
@@ -1136,5 +1137,110 @@ describe('Updater: a build the launcher put back (UPDATES-25, 26)', () => {
         const again = s.make();
         expect(again.view().status).toEqual({ kind: 'not-checked' });
         expect(left(s)).toEqual([]);
+    });
+
+    /* a record as a start finds it, with the launcher's note beside it */
+    function recordWithNote(s: World, record: Partial<typeof FIRST_STATE>) {
+        writeUpdateState(s.updateDir, { ...FIRST_STATE, ...record });
+        fs.writeFileSync(path.join(s.updateDir, 'put-back'), '');
+    }
+    const staged = (version: string) => ({
+        version,
+        manifestSha256: 'a'.repeat(64),
+        notes: 'Notes.',
+    });
+
+    it('UPDATES-25: a hold above the newest version run survives the starts after it', async () => {
+        const s = setup();
+        recordWithNote(s, {
+            on: true,
+            newestRun: '2.4.0',
+            holdThrough: '2.4.0',
+            staged: staged('2.5.0'),
+            handedOver: 'a'.repeat(64),
+        });
+        expect(s.make().view().status).toEqual({ kind: 'put-back', version: '2.5.0' });
+        s.publish(testerRelease('2.5.0'));
+        const later = s.make();
+        await checkAfterStart(s, later);
+        expect(later.view().status).toEqual({ kind: 'put-back', version: '2.5.0' });
+        expect(s.staged()).toBe(false);
+        expect(s.restarts).toEqual([]);
+    });
+
+    it('UPDATES-25: the staged build is named, not a newer version that ran here before', () => {
+        const s = setup();
+        recordWithNote(s, {
+            on: true,
+            newestRun: '2.6.0',
+            staged: staged('2.4.0'),
+            handedOver: 'a'.repeat(64),
+        });
+        expect(s.make().view().status).toEqual({ kind: 'put-back', version: '2.4.0' });
+    });
+
+    it('UPDATES-25: a note the last start couldn’t remove is recorded once, keeping the version and the switch', () => {
+        const s = setup();
+        recordWithNote(s, { on: true, staged: staged('2.4.0'), handedOver: 'a'.repeat(64) });
+        /* a note the disk won't remove: a folder with a file in it */
+        fs.rmSync(path.join(s.updateDir, 'put-back'));
+        fs.mkdirSync(path.join(s.updateDir, 'put-back'));
+        fs.writeFileSync(path.join(s.updateDir, 'put-back', 'held'), '');
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        try {
+            expect(s.make().view()).toMatchObject({
+                on: true,
+                status: { kind: 'put-back', version: '2.4.0' },
+            });
+            expect(s.make().view()).toMatchObject({
+                on: true,
+                status: { kind: 'put-back', version: '2.4.0' },
+            });
+        } finally {
+            error.mockRestore();
+        }
+    });
+
+    it('UPDATES-26: the daily check finding that version, an older one or the installed one keeps it said; a look, or a failed check, replaces it', async () => {
+        const s = setup();
+        recordWithNote(s, { on: true, staged: staged('2.4.0'), handedOver: 'a'.repeat(64) });
+        const back = s.make();
+        const putBack = { kind: 'put-back', version: '2.4.0' };
+        for (const version of ['2.4.0', '2.3.5', '2.3.0']) {
+            s.publish(testerRelease(version));
+            await back.checkNow();
+            expect(back.view().status, version).toEqual(putBack);
+        }
+        s.routes.clear();
+        await back.checkNow();
+        expect(back.view().status).toMatchObject({ kind: 'failed' });
+
+        const t = setup();
+        recordWithNote(t, { on: true, staged: staged('2.4.0'), handedOver: 'a'.repeat(64) });
+        const off = t.make();
+        off.setOn(false);
+        t.publish(testerRelease('2.4.0'));
+        await off.checkNow();
+        expect(off.view().status).toMatchObject({ kind: 'available', version: '2.4.0' });
+    });
+
+    it('UPDATES-25: with no version to name, a build left in update/next goes too, and turning the switch on again clears the words', () => {
+        const s = setup();
+        recordWithNote(s, { on: true });
+        fs.mkdirSync(path.join(s.updateDir, 'next'));
+        fs.writeFileSync(path.join(s.updateDir, 'next', 'gameslate.mjs'), '/* unrecorded */\n');
+        const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+        try {
+            const back = s.make();
+            expect(back.view()).toMatchObject({
+                on: false,
+                status: { kind: 'put-back', version: null },
+            });
+            expect(s.staged()).toBe(false);
+            back.setOn(true);
+            expect(back.view()).toMatchObject({ on: true, status: { kind: 'not-checked' } });
+        } finally {
+            error.mockRestore();
+        }
     });
 });

@@ -79,6 +79,6 @@ export function startTesterUpdates(
         ask: () => askHealth(daemon.port),
         wait: ms => new Promise(resolve => setTimeout(resolve, ms).unref()),
         log: line => console.error(line),
-    });
+    }).catch((e: unknown) => console.error('[updates] confirming the start failed:', e));
     return [timer];
 }

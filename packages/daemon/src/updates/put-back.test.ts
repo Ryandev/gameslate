@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
     ASK_AGAIN_MS,
     askHealth,
+    clearPutBack,
     confirmStart,
     FAILED_DIR,
     PUT_BACK_FILE,
@@ -65,11 +66,11 @@ describe('confirmStart (UPDATES-24)', () => {
         expect(w.waits).toEqual([]);
     });
 
-    it('UPDATES-24: asks again every 5 seconds while it doesn’t answer, logging the first miss once, and keeps the trial till then', async () => {
+    it('UPDATES-24: asks again every 5 seconds while it doesn’t answer, saying the same reason once, and keeps the trial till then', async () => {
         fs.writeFileSync(trial(), '');
         const answers: HealthAnswer[] = [
             { ok: false, why: 'ECONNREFUSED' },
-            { ok: false, why: 'HTTP 503' },
+            { ok: false, why: 'ECONNREFUSED' },
             { ok: true },
         ];
         const w = world(answers);
@@ -88,16 +89,82 @@ describe('confirmStart (UPDATES-24)', () => {
         ]);
     });
 
-    it('UPDATES-24: a trial the disk won’t remove is said, and the start goes on', async () => {
+    it('UPDATES-24: a trial the disk won’t remove is said once and tried again until it goes', async () => {
+        /* a folder with a file in it: removing it as a file is refused */
         fs.mkdirSync(trial());
         fs.writeFileSync(path.join(trial(), 'held'), '');
         const w = world([{ ok: true }]);
-        expect(await confirmStart(w.opts)).toBe('not-removed');
-        expect(w.lines).toEqual([
+        let refusals = 0;
+        w.opts.wait = ms => {
+            w.waits.push(ms);
+            refusals += 1;
+            /* let go on the second refusal */
+            if (refusals === 2) {
+                fs.rmSync(trial(), { recursive: true });
+                fs.writeFileSync(trial(), '');
+            }
+            return Promise.resolve();
+        };
+        expect(await confirmStart(w.opts)).toBe('confirmed');
+        expect(fs.existsSync(trial())).toBe(false);
+        expect(w.waits).toEqual([ASK_AGAIN_MS, ASK_AGAIN_MS]);
+        expect(w.lines.filter(l => l.includes("couldn't be removed"))).toEqual([
             expect.stringContaining(
-                "update\\trial couldn't be removed: GameSlate will put the build before it back when it stops",
+                'until it goes, GameSlate will put the build before it back when it stops',
             ),
         ]);
+    });
+
+    it('UPDATES-24: each new reason /healthz didn’t answer is said once', async () => {
+        fs.writeFileSync(trial(), '');
+        const w = world([
+            { ok: false, why: 'ECONNREFUSED' },
+            { ok: false, why: 'ECONNREFUSED' },
+            { ok: false, why: 'HTTP 403' },
+            { ok: true },
+        ]);
+        await confirmStart(w.opts);
+        expect(w.lines.filter(l => l.includes("isn't confirmed yet"))).toEqual([
+            expect.stringContaining('ECONNREFUSED'),
+            expect.stringContaining('HTTP 403'),
+        ]);
+    });
+
+    it('UPDATES-24: a trial already gone when it answers is said, and nothing fails', async () => {
+        fs.writeFileSync(trial(), '');
+        const w = world([{ ok: true }]);
+        const ask = w.opts.ask;
+        w.opts.ask = () => {
+            fs.rmSync(trial());
+            return ask();
+        };
+        expect(await confirmStart(w.opts)).toBe('confirmed');
+        expect(w.lines).toEqual([expect.stringContaining('update\\trial was already gone')]);
+    });
+});
+
+describe('clearPutBack (UPDATES-25)', () => {
+    it('UPDATES-25: removes the note, then the build that didn’t start; a build the disk keeps is said and the start goes on', () => {
+        fs.writeFileSync(path.join(updateDir, PUT_BACK_FILE), '');
+        const locked = path.join(updateDir, FAILED_DIR, 'locked');
+        fs.mkdirSync(locked, { recursive: true });
+        fs.writeFileSync(path.join(locked, 'held.txt'), 'x');
+        fs.chmodSync(locked, 0o500);
+        const lines: string[] = [];
+        try {
+            clearPutBack(updateDir, line => lines.push(line));
+        } finally {
+            fs.chmodSync(locked, 0o700);
+        }
+        expect(fs.existsSync(path.join(updateDir, PUT_BACK_FILE))).toBe(false);
+        expect(lines).toEqual([
+            expect.stringContaining(
+                "update\\failed couldn't be removed yet; a later start tries again",
+            ),
+        ]);
+        clearPutBack(updateDir, line => lines.push(line));
+        expect(fs.existsSync(path.join(updateDir, FAILED_DIR))).toBe(false);
+        expect(lines).toHaveLength(1);
     });
 });
 
