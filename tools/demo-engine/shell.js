@@ -5,6 +5,11 @@
  * The engine's page: loads the game's WAD from the site (../game/), starts the engine and tells
  * the page around it how many game tics ran in the last second (DEMO-12). Nothing else leaves it.
  */
+/* The engine's library asks the browser to lock the pointer when a click lands on the game. A lock
+ * sends the next click to this frame, not to the page, so the page could not take the keyboard
+ * back with a click outside (DEMO-31). The game is played with the keyboard and the buttons, not
+ * a mouse, so the request is answered with nothing. */
+window.Element.prototype.requestPointerLock = function () {};
 var statusLine = document.getElementById('status');
 var say = function (text) {
     statusLine.textContent = text;
