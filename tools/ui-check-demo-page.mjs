@@ -13,6 +13,12 @@ import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import {
+    attractThenStart,
+    configure,
+    dragMap,
+    keyboardMovesPlayer,
+} from './ui-check-demo-interactions.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = path.join(ROOT, 'packages/web/dist-demo');
@@ -154,104 +160,7 @@ async function openAt(browser, base, viewport, seen) {
     return page;
 }
 
-const liveAttr = (page, name) =>
-    page
-        .getByTestId('live-status')
-        .getAttribute(name, { timeout: 1000 })
-        .catch(() => null);
-
-/* DEMO-30: the engine starts on the title screen and plays its reels; nothing starts a game until
- * Start playing is pressed, then the app reads the first level */
-async function attractThenStart(page) {
-    await page.waitForFunction(
-        () => document.querySelector('[data-testid=live-status]')?.getAttribute('data-location'),
-        undefined,
-        { timeout: MAP_MS },
-    );
-    /* and still there some seconds of readings later: a game that starts late by itself is caught */
-    const readings = Number(await liveAttr(page, 'data-readings'));
-    await page
-        .waitForFunction(
-            n =>
-                Number(
-                    document
-                        .querySelector('[data-testid=live-status]')
-                        ?.getAttribute('data-readings'),
-                ) >= n,
-            readings + 12,
-            { timeout: 30000 },
-        )
-        .catch(() => {});
-    expect(
-        (await liveAttr(page, 'data-location')) === 'title',
-        `DEMO-30: before Start playing the game is not at its title screen (${await liveAttr(page, 'data-location')})`,
-    );
-    await page.getByTestId('start-playing').click();
-    await page
-        .waitForFunction(
-            () =>
-                document
-                    .querySelector('[data-testid=live-status]')
-                    ?.getAttribute('data-location') === 'freedoom1.e1m1',
-            undefined,
-            { timeout: 60000 },
-        )
-        .catch(() => {});
-    expect(
-        (await liveAttr(page, 'data-location')) === 'freedoom1.e1m1',
-        `DEMO-30: after Start playing the app does not read the first level (${await liveAttr(page, 'data-location')})`,
-    );
-}
-
-/* DEMO-31: a click on the game takes the keyboard, W moves the player (the app's reading moves),
- * a click outside gives it back */
-async function keyboardMovesPlayer(page) {
-    const hint = () => page.getByTestId('keyboard-hint').getAttribute('data-focused');
-    /* the frame says so a moment after the focus moves, and a runner is slow */
-    const becomes = value =>
-        page
-            .waitForFunction(
-                v =>
-                    document
-                        .querySelector('[data-testid=keyboard-hint]')
-                        ?.getAttribute('data-focused') === v,
-                value,
-                { timeout: 5000 },
-            )
-            .then(
-                () => true,
-                () => false,
-            );
-    expect((await hint()) === 'false', 'DEMO-31: the keyboard is on the game before any click');
-    /* a real click into the frame, near its top-left corner (the canvas fills the frame's width) */
-    await page.locator('iframe.demo-engine-frame').click({ position: { x: 60, y: 40 } });
-    expect(await becomes('true'), 'DEMO-31: a click on the game did not take the keyboard');
-    const before = await liveAttr(page, 'data-position');
-    await page.keyboard.down('w');
-    await page.waitForTimeout(1500);
-    await page.keyboard.up('w');
-    await page.waitForTimeout(600);
-    const after = await liveAttr(page, 'data-position');
-    const distance = (a, b) => {
-        const [ax, ay] = (a ?? 'NaN,NaN').split(',').map(Number);
-        const [bx, by] = (b ?? 'NaN,NaN').split(',').map(Number);
-        return Math.hypot(bx - ax, by - ay);
-    };
-    /* a second and a half of W is a walk of several hundred units: far more than a nudge */
-    expect(
-        distance(before, after) > 100,
-        `DEMO-31: W did not walk the player (${before} -> ${after})`,
-    );
-    /* and the key let go: the player stands still after the release */
-    await page.waitForTimeout(800);
-    expect(
-        distance(after, await liveAttr(page, 'data-position')) < 5,
-        `DEMO-31: the player kept walking after W was let go (${after} -> ${await liveAttr(page, 'data-position')})`,
-    );
-    /* the focus moves to a link on the page (a click on bare page may not move it in every browser) */
-    await page.getByRole('link', { name: 'Install GameSlate' }).focus();
-    expect(await becomes('false'), 'DEMO-31: a click outside did not give the keyboard back');
-}
+configure({ expect, dumpPage, failures, engineBuilt, liveBuilt });
 
 async function boxes(page) {
     const engine = await page.locator('.demo-engine').boundingBox();
@@ -332,6 +241,8 @@ try {
         'DEMO-29: the building state is still on the page after the map is drawn',
     );
     if (engineBuilt && liveBuilt) await keyboardMovesPlayer(wide);
+    /* MAP-42: a real mouse drag that starts on a marker moves the zoomed map */
+    await dragMap(wide);
     const side = await boxes(wide);
     /* DEMO-13 */
     expect(
