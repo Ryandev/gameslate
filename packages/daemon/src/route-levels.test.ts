@@ -1,0 +1,423 @@
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import WebSocket, { WebSocketServer } from 'ws';
+import { ClientWsMessageSchema } from '@gameslate/sdk';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { FileGrants } from './file-grants.js';
+import { handleHttp, routesFor, serveOn, type HttpContext } from './http-routes.js';
+import { InstallRoutes } from './install/install-routes.js';
+import { PluginInstaller } from './install/installer.js';
+import { newLiveSession } from './live-session.js';
+import { NO_MISSION_LABELS } from './mission-labels.js';
+import { NetworkAccess } from './network-access.js';
+import { PackCatalog } from './pack-views.js';
+import { ONLY_PAIRED, ONLY_PC } from './pairing.js';
+import { ProblemLog } from './problem-log.js';
+import { ProblemRoutes } from './problem-routes.js';
+import type { Route, Who } from './routes.js';
+import { noPairing } from './testing/pairing.js';
+import { emptyPluginControl } from './testing/plugin-control.js';
+import { landingRoutes } from './tls/landing-routes.js';
+import { UninstallRoutes } from './uninstall.js';
+import { UpdateRoutes } from './updates/update-routes.js';
+import { WS_MESSAGE_WHO, type WsHost } from './ws-session.js';
+import { PlayerStore } from './player-store.js';
+
+/*
+ * Who may use each route and send each WebSocket message (PAIRING-16, 27). The tables below are
+ * the daemon's whole surface, every module present: a route or message added without its level
+ * written here fails, so none is open by default (the 2026-12-19 audit's Low 1).
+ */
+
+let tmp = '';
+
+/* every route the daemon serves, with every module that adds routes present */
+function fullContext(): HttpContext {
+    const installer = new PluginInstaller({
+        root: path.join(tmp, 'installed'),
+        fetch: () => Promise.reject(new Error('no network in this test')),
+        now: () => 0,
+        inspect: () => null,
+        loaded: () => [],
+        isRunning: () => false,
+        reload: async () => {},
+        selfUpdates: true,
+        fileGrants: new FileGrants(tmp, () => {}),
+    });
+    const webDistDir = path.join(tmp, 'web');
+    const log = new ProblemLog({
+        file: path.join(tmp, 'problems.json'),
+        coreVersion: '2.0.0',
+        log: () => {},
+    });
+    return {
+        policy: { hostname: 'testhost', mdnsFqdn: 'gameslate-testhost.local', extraHosts: [] },
+        webDistDir,
+        localAssetsDir: path.join(tmp, 'local'),
+        packs: new PackCatalog([], [], NO_MISSION_LABELS, new Map()),
+        registry: new Map(),
+        pluginControl: emptyPluginControl(tmp, {
+            installer,
+            routes: new InstallRoutes(installer, () => 0),
+        }),
+        problems: new ProblemRoutes({ log, coreVersion: '2.0.0', webDistDir, os: 'linux x64' }),
+        updates: new UpdateRoutes(null),
+        uninstall: new UninstallRoutes({
+            platform: 'linux',
+            home: tmp,
+            configDir: tmp,
+            findInstall: () => Promise.reject(new Error('not asked in this test')),
+            start: () => Promise.reject(new Error('not run in this test')),
+            log: () => {},
+        }),
+        activeGameId: null,
+        seq: 0,
+        disc: () => null,
+        network: networkAccess(),
+        https: { httpsName: null, authority: null, hostname: 'testhost' },
+        pairing: noPairing(tmp),
+    };
+}
+
+function networkAccess(): NetworkAccess {
+    const never = () => Promise.reject(new Error('not used in this test'));
+    return new NetworkAccess({
+        saved: false,
+        fixed: false,
+        listeners: {
+            listenOn: never,
+            closeOutsideLoopback: () => undefined,
+            close: () => Promise.resolve(),
+            listeningPort: 0,
+        },
+        https: {
+            start: never,
+            stop: () => undefined,
+            httpsName: null,
+            facts: hostname => ({ httpsName: null, authority: null, hostname }),
+            checkFailed: false,
+            findAuthorityCheck: () => null,
+        },
+        save: () => undefined,
+        startMdns: () => () => undefined,
+        link: () => 'http://192.168.1.20:4310/',
+        addressLink: () => null,
+        secureLink: () => 'https://gamingpc.local:4310/',
+        platform: 'linux',
+        log: () => undefined,
+    });
+}
+
+const levelsOf = (routes: readonly Route[]): Record<string, Who> =>
+    Object.fromEntries(
+        routes.map(r => [`${r.method ?? 'ANY'} ${r.path}${r.prefix ? '…' : ''}`, r.who]),
+    );
+
+beforeAll(() => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-route-levels-'));
+    fs.mkdirSync(path.join(tmp, 'web'));
+    fs.writeFileSync(path.join(tmp, 'web', 'index.html'), '<!doctype html><p>app</p>');
+});
+
+afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+describe('every route names who may use it (PAIRING-16, 27)', () => {
+    it('PAIRING-43: the whole table: a new route fails here until its level is written down', () => {
+        expect(levelsOf(routesFor(fullContext()))).toEqual({
+            'GET /api/packs/…': 'anyone',
+            'GET /api/plugins': 'anyone',
+            'GET /api/maps-built/…': 'anyone',
+            'GET /api/plugin-notices/…': 'anyone',
+            'POST /api/plugins/preview': 'paired',
+            'POST /api/plugins/install': 'paired',
+            'POST /api/plugins/update': 'paired',
+            'POST /api/plugins/rollback': 'paired',
+            'POST /api/plugins/remove': 'paired',
+            'POST /api/plugins/auto-update': 'paired',
+            'POST /api/plugins/hide': 'paired',
+            'POST /api/plugins/check': 'paired',
+            'POST /api/plugins/feature': 'paired',
+            'POST /api/jobs/start': 'paired',
+            'POST /api/jobs/cancel': 'paired',
+            'POST /api/plugins/files': 'paired',
+            'GET /api/problems': 'anyone',
+            'POST /api/problems/page': 'anyone',
+            'POST /api/problems/reported': 'anyone',
+            'GET /api/updates': 'anyone',
+            'POST /api/updates/switch': 'paired',
+            'POST /api/updates/check': 'paired',
+            'POST /api/updates/install': 'paired',
+            'POST /api/updates/accept': 'paired',
+            'GET /api/uninstall': 'anyone',
+            'POST /api/uninstall': 'pc',
+            'GET /api/network': 'anyone',
+            'POST /api/network': 'anyone',
+            'GET /api/pairing': 'anyone',
+            'POST /api/pairing/add': 'pc',
+            'POST /api/pairing/cancel': 'pc',
+            'POST /api/pairing/remove': 'pc',
+            'POST /api/pairing/reset': 'pc',
+            'POST /api/pairing/pair': 'anyone',
+            'OPTIONS /api/ping': 'anyone',
+            'GET /api/hostnames': 'anyone',
+            'GET /api/ping': 'anyone',
+            'ANY /healthz': 'anyone',
+            'GET /api/disc': 'anyone',
+            'GET /gameslate.crt': 'anyone',
+            'GET /tls-probe.png': 'anyone',
+            'ANY /local-assets/…': 'anyone',
+            'ANY /registry/…': 'anyone',
+        });
+    });
+
+    it("network http's few routes too (PAIRING-03)", () => {
+        const ctx = fullContext();
+        const switchOff = ctx.network.routes().filter(r => r.method === 'POST');
+        expect(levelsOf(landingRoutes(ctx.https, switchOff))).toEqual({
+            'GET /': 'anyone',
+            'GET /gameslate.crt': 'anyone',
+            'POST /api/network': 'anyone',
+        });
+    });
+});
+
+describe('the gate is the matched route, not its path', () => {
+    let server: http.Server;
+    let port = 0;
+    const made: Route[] = [];
+    const ok = (path: string, who: Who): Route => ({
+        method: 'POST',
+        path,
+        who,
+        handle: (_req, res) => {
+            res.writeHead(200).end('ran');
+        },
+    });
+
+    beforeAll(async () => {
+        made.push(
+            ok('/api/new/paired', 'paired'),
+            ok('/api/new/pc', 'pc'),
+            ok('/api/new/open', 'anyone'),
+            { ...ok('/api/new/shaped', 'pc'), refusal: error => ({ kind: 'refused', error }) },
+        );
+        const ctx: HttpContext = { ...fullContext(), network: { routes: () => made } };
+        server = http.createServer((req, res) => handleHttp(ctx, req, res));
+        await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+        const address = server.address();
+        port = typeof address === 'object' && address ? address.port : 0;
+    });
+
+    afterAll(() => server.close());
+
+    /* a loopback socket naming the machine's host name isn't the PC (PAIRING-10), and over
+     * plain http no cookie counts: an unpaired device */
+    const post = (target: string, host: string, extra: Record<string, string> = {}) =>
+        new Promise<{ status: number; body: string }>((resolve, reject) => {
+            const req = http.request(
+                {
+                    host: '127.0.0.1',
+                    port,
+                    method: 'POST',
+                    path: target,
+                    agent: false,
+                    headers: { host, ...extra },
+                },
+                res => {
+                    let body = '';
+                    res.on('data', (c: Buffer) => (body += c.toString('utf8')));
+                    res.on('end', () => resolve({ status: res.statusCode ?? 0, body }));
+                },
+            );
+            req.on('error', reject);
+            req.end('{}');
+        });
+
+    it.each([
+        ['/api/new/paired', { status: 403, body: JSON.stringify({ error: ONLY_PAIRED }) }],
+        ['/api/new/pc', { status: 403, body: JSON.stringify({ error: ONLY_PC }) }],
+        ['/api/new/open', { status: 200, body: 'ran' }],
+    ])('a new route %s is gated by its own level for an unpaired device', async (target, want) => {
+        expect(await post(target, `testhost:${port}`)).toEqual(want);
+    });
+
+    it('the level comes before the route: a page from another site is refused by it too', async () => {
+        const evil = { origin: 'http://evil.example' };
+        expect(await post('/api/new/paired', `testhost:${port}`, evil)).toEqual({
+            status: 403,
+            body: JSON.stringify({ error: ONLY_PAIRED }),
+        });
+    });
+
+    it('a route whose page reads another shape gets its refusal in that shape', async () => {
+        expect(await post('/api/new/shaped', `testhost:${port}`)).toEqual({
+            status: 403,
+            body: JSON.stringify({ kind: 'refused', error: ONLY_PC }),
+        });
+    });
+
+    /* the old gate answered 403 to any POST under /api/plugins/: now no route, no answer but 404 */
+    it("a path no route takes is the web app's 404, whoever asks", async () => {
+        expect(await post('/api/plugins/no-such-thing', `testhost:${port}`)).toEqual({
+            status: 404,
+            body: 'Not Found',
+        });
+    });
+
+    it.each([['/api/new/paired'], ['/api/new/pc'], ['/api/new/open']])(
+        'the PC may use %s',
+        async target => {
+            expect(await post(target, `localhost:${port}`)).toEqual({ status: 200, body: 'ran' });
+        },
+    );
+});
+
+describe("network http's routes are gated the same way (PAIRING-03)", () => {
+    /* a connection to this machine's own network address comes from that address: the test's
+     * stand-in for a phone on plain http */
+    const lan = Object.values(os.networkInterfaces())
+        .flat()
+        .find(a => a?.family === 'IPv4' && !a.internal)?.address;
+
+    it('the switch route marked for paired devices is refused there', async () => {
+        if (lan === undefined)
+            throw new Error('this test needs a network address on this machine (none is up)');
+        const address = lan;
+        const ran: string[] = [];
+        const marked: Route = {
+            method: 'POST',
+            path: '/api/network',
+            who: 'paired',
+            handle: (_req, res) => {
+                ran.push('switch');
+                res.writeHead(200).end();
+            },
+        };
+        const ctx: HttpContext = { ...fullContext(), network: { routes: () => [marked] } };
+        const server = http.createServer((req, res) => handleHttp(ctx, req, res));
+        await new Promise<void>(r => server.listen(0, address, r));
+        const bound = server.address();
+        const port = typeof bound === 'object' && bound ? bound.port : 0;
+        try {
+            const answer = await new Promise<{ status: number; body: string }>(
+                (resolve, reject) => {
+                    http.request(
+                        {
+                            host: address,
+                            port,
+                            method: 'POST',
+                            path: '/api/network',
+                            agent: false,
+                            headers: { host: `${address}:${port}` },
+                        },
+                        res => {
+                            let body = '';
+                            res.on('data', (c: Buffer) => (body += c.toString('utf8')));
+                            res.on('end', () => resolve({ status: res.statusCode ?? 0, body }));
+                        },
+                    )
+                        .on('error', reject)
+                        .end('{"lan":false}');
+                },
+            );
+            expect(answer).toEqual({
+                status: 403,
+                body: JSON.stringify({ error: ONLY_PAIRED }),
+            });
+            expect(ran).toEqual([]);
+        } finally {
+            server.close();
+        }
+    });
+});
+
+describe('every WebSocket message names who may send it (PAIRING-16)', () => {
+    const types = ClientWsMessageSchema.options.map(o => o.shape.type.value);
+
+    it('PAIRING-43: the whole table: a new message fails here until its level is written down', () => {
+        /* an old app's `auth` is ignored before any level (PAIRING-23) */
+        expect(Object.keys(WS_MESSAGE_WHO).sort()).toEqual(types.filter(t => t !== 'auth').sort());
+        /* pins, notes, the spotlight and the trail: any device may change what screens show */
+        expect(WS_MESSAGE_WHO).toEqual({
+            resync: 'anyone',
+            spotlight: 'anyone',
+            trail: 'anyone',
+            'pin:done': 'anyone',
+            'pin:resetGame': 'anyone',
+            'pin:custom:upsert': 'anyone',
+            'pin:custom:delete': 'anyone',
+        });
+    });
+
+    /* The daemon's own wiring (serveOn): the socket's asker is the upgrade's, and each
+     * message is checked against the host's table. Over loopback http, a Host naming the
+     * machine is an unpaired device, `localhost` the PC (PAIRING-10). */
+    async function liveSession(who: WsHost['messageWho']) {
+        const live = newLiveSession();
+        const sent: string[] = [];
+        const host: WsHost = {
+            live,
+            clients: new Set(),
+            policy: { hostname: 'testhost', mdnsFqdn: 'gameslate-testhost.local', extraHosts: [] },
+            store: new PlayerStore(tmp),
+            packs: () => new PackCatalog([], [], NO_MISSION_LABELS, new Map()),
+            broadcast: msg => void sent.push(msg.type),
+            messageWho: who,
+        };
+        const server = http.createServer();
+        const ctx = fullContext();
+        serveOn(server, {
+            network: () => ({ admits: () => true }),
+            context: () => ctx,
+            wss: new WebSocketServer({ noServer: true }),
+            ws: host,
+        });
+        await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+        const bound = server.address();
+        const port = typeof bound === 'object' && bound ? bound.port : 0;
+        const spotlightFrom = async (hostHeader: string) => {
+            const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, {
+                headers: { host: hostHeader },
+            });
+            await new Promise<void>((resolve, reject) => {
+                ws.once('open', () => resolve());
+                ws.once('error', reject);
+            });
+            ws.send(JSON.stringify({ type: 'spotlight', landmarkId: 'chest-1', label: 'Chest' }));
+            /* messages are handled in order: once the trail that follows is shared, the
+             * spotlight before it was taken or dropped */
+            const trails = sent.filter(t => t === 'ui:trail').length;
+            ws.send(JSON.stringify({ type: 'trail', trail: null }));
+            await vi.waitFor(
+                () => expect(sent.filter(t => t === 'ui:trail').length).toBe(trails + 1),
+                { timeout: 20_000 },
+            );
+            ws.close();
+        };
+        return { live, spotlightFrom, port, close: () => server.close() };
+    }
+
+    it('PAIRING-43: a message marked for paired devices is dropped from an unpaired one, and taken from the PC', async () => {
+        const s = await liveSession({ ...WS_MESSAGE_WHO, spotlight: 'paired' });
+        try {
+            await s.spotlightFrom(`testhost:${s.port}`);
+            expect(s.live.activeSpotlight).toBeNull();
+            await s.spotlightFrom(`localhost:${s.port}`);
+            expect(s.live.activeSpotlight).toMatchObject({ landmarkId: 'chest-1' });
+        } finally {
+            s.close();
+        }
+    });
+
+    it("today's table takes the spotlight from an unpaired device", async () => {
+        const s = await liveSession(WS_MESSAGE_WHO);
+        try {
+            await s.spotlightFrom(`testhost:${s.port}`);
+            expect(s.live.activeSpotlight).toMatchObject({ landmarkId: 'chest-1' });
+        } finally {
+            s.close();
+        }
+    });
+});

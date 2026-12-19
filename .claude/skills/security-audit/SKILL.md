@@ -112,7 +112,7 @@ throwaway test in the scratchpad that loads a guest which tries `fetch`, `requir
 The threat model (decided 2026-12-18, `docs/specs/pairing.md`, `docs/architecture.md`): the
 PC's own page (a loopback socket, a loopback Host, no proxy header) may do anything; the network
 gets https, any device on it may view and change pins and notes, and only a device the PC paired
-may change plugins, builds and updates (`needsPairedDevice` in `pairing.ts`, PAIRING-16). Report a
+may change plugins, builds and updates (each route's `who` and `WS_MESSAGE_WHO`, PAIRING-16, 43). Report a
 change route an unpaired device reaches, a pairing route a device reaches (PAIRING-27), a
 device secret or code that leaves in a log or another answer (PAIRING-22), what reaches *past*
 the home network, and what a web page in the player's browser can do. "A LAN device can change a

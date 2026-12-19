@@ -42,12 +42,14 @@ export class UpdateRoutes {
         const post = <T>(path: string, action: Action<T>): Route => ({
             method: 'POST',
             path,
+            who: 'paired',
             handle: (req, res) => this.answer(req, res, action),
         });
         return [
             {
                 method: 'GET',
                 path: '/api/updates',
+                who: 'anyone',
                 handle: (req, res) => this.answer(req, res, null),
             },
             post('/api/updates/switch', {

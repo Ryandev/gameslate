@@ -9,17 +9,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AccessPolicy } from './access.js';
 import { handleHttp, handleUpgrade, routesFor, type HttpContext } from './http-routes.js';
 import { CROSS_ORIGIN } from './access.js';
+import { PLUGIN_FILES_CSP } from './file-routes.js';
 import { NO_MISSION_LABELS } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
-import { PluginControl } from './plugin-control.js';
 import { InstallRoutes } from './install/install-routes.js';
 import { PluginInstaller } from './install/installer.js';
 
-type PluginControlOptions = ConstructorParameters<typeof PluginControl>[0];
-import { PluginSettings } from './plugin-settings.js';
-import { posixHost } from './folder-host.js';
 import { UpdateRoutes } from './updates/update-routes.js';
 import { noPairing } from './testing/pairing.js';
+import { emptyPluginControl } from './testing/plugin-control.js';
 
 /* What each route answers, method and headers included, through the whole request handler: the
  * host check, the route table and the web app behind it. */
@@ -69,44 +67,6 @@ function write(rel: string, text: string): void {
     fs.writeFileSync(file, text);
 }
 
-function pluginControl(install?: PluginControlOptions['install']): PluginControl {
-    return new PluginControl({
-        install,
-        gameFolders: () => ({
-            home: tmp,
-            folders: [],
-            steamLibraries: [],
-            never: [],
-            dropped: [],
-            homePath: tmp,
-            host: posixHost,
-            buildFoldersProblem: null,
-        }),
-        refreshFolders: () => Promise.resolve(),
-        loaded: {
-            plugins: [],
-            packs: [],
-            sources: [],
-            assets: new Map(),
-            registry: new Map(),
-            registryManifests: new Map(),
-            hidden: [],
-            refused: [],
-            sandboxes: new Map(),
-        },
-        settings: new PluginSettings(tmp),
-        fileGrants: new FileGrants(tmp, () => {}),
-        coreVersion: '2.0.0',
-        entryFile: '/not-run-by-these-tests',
-        localAssetsDir: path.join(tmp, 'local'),
-        downloads: { fileFor: () => Promise.reject(new Error('no downloads here')) },
-        onLiveSources: () => {},
-        onAssetsUpdated: () => {},
-        log: () => {},
-        startAssetJob: () => ({ done: new Promise(() => {}), cancel: () => {} }),
-    });
-}
-
 const policy = (): AccessPolicy => ({
     hostname: 'testhost',
     mdnsFqdn: 'gameslate-testhost.local',
@@ -130,7 +90,7 @@ beforeAll(async () => {
         localAssetsDir: path.join(tmp, 'local'),
         packs: new PackCatalog([], [], NO_MISSION_LABELS, new Map()),
         registry: new Map([['g', path.join(tmp, 'plugin/registry')]]),
-        pluginControl: pluginControl(),
+        pluginControl: emptyPluginControl(tmp),
         problems: null,
         updates: new UpdateRoutes(null),
         uninstall: { routes: () => [] },
@@ -212,16 +172,17 @@ describe('the web app', () => {
 });
 
 describe('/local-assets', () => {
-    it('serves a file to revalidate every time, by a weak ETag', async () => {
+    it('serves a file to revalidate every time, by a weak ETag, sandboxed (PAIRING-44)', async () => {
         const res = await request('/local-assets/g/icons/a.svg');
         expect(res.status).toBe(200);
         expect(res.body).toBe('<svg/>');
         expect(res.headers['cache-control']).toBe('no-cache');
         expect(res.headers['content-type']).toBe('image/svg+xml');
         expect(res.headers.etag).toMatch(/^W\/"[0-9a-f]+-[0-9a-f]+"$/);
+        expect(res.headers['content-security-policy']).toBe(PLUGIN_FILES_CSP);
     });
 
-    it('answers 304 to a device that has it, with the same caching headers', async () => {
+    it('answers 304 to a device that has it, with the same caching headers and sandbox (PAIRING-44)', async () => {
         const first = await request('/local-assets/g/icons/a.svg?r=3');
         const etag = String(first.headers.etag);
         const again = await request('/local-assets/g/icons/a.svg', {
@@ -232,6 +193,7 @@ describe('/local-assets', () => {
         expect(again.headers.etag).toBe(etag);
         expect(again.headers['cache-control']).toBe('no-cache');
         expect(again.headers['content-type']).toBe('image/svg+xml');
+        expect(again.headers['content-security-policy']).toBe(PLUGIN_FILES_CSP);
     });
 
     it.each([
@@ -275,11 +237,12 @@ describe('/local-assets without a folder for them', () => {
 });
 
 describe('/registry', () => {
-    it("serves a game's file from its plugin, revalidated every time", async () => {
+    it("PAIRING-44: serves a game's file from its plugin, revalidated every time, sandboxed", async () => {
         const res = await request('/registry/games/g/manifest.json?r=1');
         expect(res.status).toBe(200);
         expect(res.body).toBe('{"id":"g"}');
         expect(res.headers['cache-control']).toBe('no-cache');
+        expect(res.headers['content-security-policy']).toBe(PLUGIN_FILES_CSP);
     });
 
     it.each([
@@ -399,11 +362,17 @@ describe('a malformed percent-escape in the path', () => {
 });
 
 describe("the cog's plugin and job routes", () => {
-    it('lists plugins to anyone, never cached, always "paired" for an app from before 2026-12-12', async () => {
+    it('lists plugins to anyone, never cached', async () => {
         const res = await request('/api/plugins');
         expect(res.status).toBe(200);
         expect(res.headers['cache-control']).toBe('no-store');
-        expect(JSON.parse(res.body)).toMatchObject({ plugins: [], paired: true });
+        expect(JSON.parse(res.body)).toMatchObject({ plugins: [] });
+    });
+
+    /* it said `true` to every device, unpaired ones included (the 2026-12-19 audit's Note 4):
+     * who may change plugins is GET /api/pairing's answer */
+    it('says nothing of pairing', async () => {
+        expect(JSON.parse((await request('/api/plugins')).body)).not.toHaveProperty('paired');
     });
 
     it.each([['/api/jobs/cancel'], ['/api/jobs/start'], ['/api/plugins/feature']])(
@@ -480,7 +449,7 @@ describe('every change route', () => {
         });
         const withInstall: HttpContext = {
             ...ctx,
-            pluginControl: pluginControl({
+            pluginControl: emptyPluginControl(tmp, {
                 installer,
                 routes: new InstallRoutes(installer, () => 0),
             }),

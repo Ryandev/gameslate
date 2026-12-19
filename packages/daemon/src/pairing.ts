@@ -17,7 +17,7 @@ import {
     PairingStore,
     type PairedDevice,
 } from './pairing-store.js';
-import type { Route } from './routes.js';
+import type { Route, Who } from './routes.js';
 import { wayOf } from './tls/landing-routes.js';
 
 /*
@@ -31,7 +31,8 @@ import { wayOf } from './tls/landing-routes.js';
  *   POST /api/pairing/pair     { code } spend a code: sets the device cookie  over TLS only
  *
  * The PC is its own primary (the maintainer, 2026-12-18): no device on the network manages
- * devices (PAIRING-27). Every route is taken only from GameSlate's own page (`fromOwnPage`).
+ * devices (PAIRING-27): those routes are `who: 'pc'`, refused to the rest by `handleHttp`. Every
+ * route is taken only from GameSlate's own page (`fromOwnPage`).
  */
 
 /** Who a request comes from (PAIRING-10, 16): the PC itself, a paired device over TLS, or any
@@ -43,9 +44,8 @@ export type Asker =
 
 /** The refusal for a change only a paired device or the PC may make (PAIRING-16). */
 export const ONLY_PAIRED = 'Only a paired device can do this';
-/** The refusal for managing devices anywhere but the PC (PAIRING-27). */
-export const ONLY_PC =
-    'Only GameSlate on the PC itself can add or remove devices: open it in the PC’s browser.';
+/** The refusal for what only the PC may do: managing devices (PAIRING-27), uninstalling. */
+export const ONLY_PC = 'Only GameSlate on the PC itself can do this: open it in the PC’s browser.';
 /** A spent, cancelled, expired or wrong code (PAIRING-11). */
 export const CODE_REFUSED =
     'This pairing code has expired or was used. Ask for a new one on the PC.';
@@ -54,16 +54,17 @@ export const CODE_REFUSED =
 const COOKIE_MAX_AGE_S = DEVICE_LIFETIME_MS / 1000;
 const MAX_BODY_CHARS = 200;
 
-/** Whether a request changes what the PC runs or reads (PAIRING-16): every POST under
- * `/api/plugins/` and `/api/updates/`, and map builds. */
-export function needsPairedDevice(method: string | undefined, pathname: string): boolean {
-    if (method !== 'POST') return false;
-    return (
-        pathname.startsWith('/api/plugins/') ||
-        pathname.startsWith('/api/updates/') ||
-        pathname === '/api/jobs/start' ||
-        pathname === '/api/jobs/cancel'
-    );
+/** Why `asker` may not use a route or send a message marked `who`, or null when it may
+ * (PAIRING-16, 27). */
+export function refusalFor(who: Who, asker: Asker): string | null {
+    switch (who) {
+        case 'anyone':
+            return null;
+        case 'paired':
+            return asker.kind === 'unpaired' ? ONLY_PAIRED : null;
+        case 'pc':
+            return asker.kind === 'pc' ? null : ONLY_PC;
+    }
 }
 
 /** The device cookie's value in a Cookie header, or undefined. */
@@ -160,6 +161,8 @@ export class Pairing {
             {
                 method: 'GET',
                 path: '/api/pairing',
+                /* each asker gets its own answer (answerView) */
+                who: 'anyone',
                 handle: (req, res) => {
                     if (!fromOwnPage(req)) return reply(res, 403, { error: CROSS_ORIGIN });
                     this.answerView(req, res);
@@ -168,8 +171,11 @@ export class Pairing {
             ...Object.entries(pcOnly).map(([path, run]): Route => ({
                 method: 'POST',
                 path,
+                who: 'pc',
                 handle: (req, res) => {
                     if (!fromOwnPage(req)) return reply(res, 403, { error: CROSS_ORIGIN });
+                    /* `who` refused it already in the daemon; kept so a server that skips the
+                     * gate (a test's) still can't manage devices */
                     if (!isThisComputer(req)) return reply(res, 403, { error: ONLY_PC });
                     void this.withBody(req, res, body => run(body, res));
                 },
@@ -177,6 +183,8 @@ export class Pairing {
             {
                 method: 'POST',
                 path: '/api/pairing/pair',
+                /* how a device becomes paired: over TLS only, below */
+                who: 'anyone',
                 handle: (req, res) => {
                     if (!fromOwnPage(req)) return reply(res, 403, { error: CROSS_ORIGIN });
                     /* never over plain http: a page in the middle could read it (PAIRING-12) */
@@ -194,8 +202,15 @@ export class Pairing {
         const asker = this.askerOf(req);
         if (asker.kind === 'pc') return reply(res, 200, this.pcView());
         if (asker.kind === 'unpaired') return reply(res, 200, { asker: 'unpaired' });
-        /* its cookie is renewed with every answer (handleHttp, PAIRING-15) */
-        reply(res, 200, { asker: 'paired', name: asker.device.name });
+        /* the one answer that renews the cookie: never cached, and asked by the app on opening
+         * and on each reconnect (PAIRING-15, 40), so a device in use outlives the browser's
+         * 400-day cap */
+        reply(
+            res,
+            200,
+            { asker: 'paired', name: asker.device.name },
+            { 'Set-Cookie': deviceCookie(asker.secret) },
+        );
     }
 
     /** The devices and pending codes, as the PC's own page sees them. */

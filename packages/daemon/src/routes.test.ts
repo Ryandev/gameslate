@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { findRoute, type Route } from './routes.js';
 
-const route = (name: string, r: Omit<Route, 'handle'>): Route & { name: string } => ({
+const route = (name: string, r: Omit<Route, 'handle' | 'who'>): Route & { name: string } => ({
     ...r,
     name,
+    who: 'anyone',
     handle: () => {},
 });
 

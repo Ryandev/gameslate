@@ -13,7 +13,7 @@ import type { PluginControl } from './plugin-control.js';
 import type { ProblemRoutes } from './problem-routes.js';
 import { findRoute, type Route } from './routes.js';
 import type { NetworkAccess } from './network-access.js';
-import { ONLY_PAIRED, deviceCookie, needsPairedDevice, type Pairing } from './pairing.js';
+import { refusalFor, type Pairing } from './pairing.js';
 import type { UpdateRoutes } from './updates/update-routes.js';
 import type { UninstallRoutes } from './uninstall.js';
 import {
@@ -126,10 +126,11 @@ export function serveOn(
     server.on('upgrade', (req: http.IncomingMessage, socket: Duplex, head: Buffer) => {
         if (!daemon.network().admits(req.socket)) return void socket.destroy();
         const context = daemon.context();
-        /* a paired device's live socket is kept, to close when it's removed (PAIRING-14) */
-        context.pairing.askerOf(req);
+        /* a paired device's live socket is kept, to close when it's removed (PAIRING-14); each
+         * message is checked against who opened it (WS_MESSAGE_WHO) */
+        const asker = context.pairing.askerOf(req);
         handleUpgrade(context.policy, daemon.wss, { req, socket, head }, ws =>
-            handleWsConnection(daemon.ws, ws),
+            handleWsConnection(daemon.ws, ws, asker),
         );
     });
 }
@@ -147,8 +148,13 @@ export function routesFor(ctx: HttpContext): Route[] {
         ...ctx.network.routes(),
         ...ctx.pairing.routes(),
         ...hostRoutes(hostNamesFor(hostname, mdnsFqdn)),
-        { path: '/healthz', handle: (_req, res) => serveHealth(ctx, res) },
-        { method: 'GET', path: '/api/disc', handle: (_req, res) => serveDisc(ctx, res) },
+        { path: '/healthz', who: 'anyone', handle: (_req, res) => serveHealth(ctx, res) },
+        {
+            method: 'GET',
+            path: '/api/disc',
+            who: 'anyone',
+            handle: (_req, res) => serveDisc(ctx, res),
+        },
         ...certificateRoutes(ctx.https),
         ...fileRoutes(ctx.localAssetsDir, ctx.registry),
     ];
@@ -181,23 +187,22 @@ export function handleHttp(
             return;
         }
         /* every request asks who it's from: a paired device's connection is kept to close at
-         * Remove (PAIRING-14), and a change only a paired device may make is refused here,
-         * whichever route would take it (PAIRING-16) */
+         * Remove (PAIRING-14), and the route's `who` is enforced here, before it runs
+         * (PAIRING-16, 27) */
         const asker = ctx.pairing.askerOf(req);
-        if (needsPairedDevice(req.method, pathname) && asker.kind === 'unpaired') {
-            res.writeHead(403, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-            res.end(JSON.stringify({ error: ONLY_PAIRED }));
-            return;
-        }
-        /* every answer renews a paired device's cookie, so one in use outlives the browser's
-         * 400-day cap without opening Settings (PAIRING-15) */
-        if (asker.kind === 'paired') res.setHeader('Set-Cookie', deviceCookie(asker.secret));
         const found = findRoute(routesFor(ctx), req.method, pathname);
-        if (found) found.route.handle(req, res, found.rest);
-        else serveWebApp(req, res, ctx.webDistDir, pathname);
+        if (!found) return serveWebApp(req, res, ctx.webDistDir, pathname);
+        const refusal = refusalFor(found.route.who, asker);
+        if (refusal !== null) return refuse(res, found.route, refusal);
+        found.route.handle(req, res, found.rest);
     } catch (e) {
         answerFailedRoute(req, res, e);
     }
+}
+
+function refuse(res: http.ServerResponse, route: Route, error: string): void {
+    res.writeHead(403, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(route.refusal ? route.refusal(error) : { error }));
 }
 
 /* Plain http from the network (PAIRING-03): the landing page, GameSlate's certificate and
@@ -212,8 +217,11 @@ function answerNetworkHttp(
         .routes()
         .filter(r => r.method === 'POST' && r.path === '/api/network');
     const found = findRoute(landingRoutes(ctx.https, switchOff), req.method, pathname);
-    if (found) found.route.handle(req, res, found.rest);
-    else sendToLanding(req, res);
+    if (!found) return sendToLanding(req, res);
+    /* never a paired device here (its cookie counts over TLS only), so only `anyone` passes */
+    const refusal = refusalFor(found.route.who, ctx.pairing.askerOf(req));
+    if (refusal !== null) return refuse(res, found.route, refusal);
+    found.route.handle(req, res, found.rest);
 }
 
 /* A route that throws is a bug to see in the log, not a way for any LAN device to stop the

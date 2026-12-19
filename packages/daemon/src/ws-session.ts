@@ -1,3 +1,4 @@
+import createDebug from 'debug';
 import { WebSocket } from 'ws';
 import {
     ClientWsMessageSchema,
@@ -18,9 +19,30 @@ import {
     type CustomPins,
 } from './pin-store.js';
 import { usableLastSession, type PlayerStore } from './player-store.js';
+import { refusalFor, type Asker } from './pairing.js';
+import type { Who } from './routes.js';
 import { wallClockMs } from '@gameslate/sources';
 
+const debug = createDebug('gameslate:ws');
+
 export type ScreenMessage = Exclude<ClientWsMessage, { type: 'auth' }>;
+
+/**
+ * Who may send each message (PAIRING-16), as a route's `who`: every type is listed, so a new one
+ * is never open by default. Today each is open to any device that can connect: pins, the
+ * spotlight and the trail are what other screens show, which an unpaired device may change; a
+ * resync only sends this screen the state. An old app's `auth` is ignored before this
+ * (PAIRING-23).
+ */
+export const WS_MESSAGE_WHO: Readonly<Record<ScreenMessage['type'], Who>> = {
+    resync: 'anyone',
+    spotlight: 'anyone',
+    trail: 'anyone',
+    'pin:done': 'anyone',
+    'pin:resetGame': 'anyone',
+    'pin:custom:upsert': 'anyone',
+    'pin:custom:delete': 'anyone',
+};
 
 /** What a screen's session reads and changes: the daemon's own live record and stores. */
 export interface WsHost {
@@ -31,6 +53,8 @@ export interface WsHost {
     /** Read at use, since the plugins' packs are swapped in while the daemon runs. */
     packs(): PackCatalog;
     broadcast(msg: ServerWsMessage): void;
+    /** who may send each message: the daemon's is `WS_MESSAGE_WHO`, a test's its own */
+    messageWho?: Readonly<Record<ScreenMessage['type'], Who>>;
 }
 
 export function sendTo(ws: WebSocket, msg: ServerWsMessage): void {
@@ -204,8 +228,9 @@ function commitCustomPins(host: WsHost, next: CustomPins | null): void {
 }
 
 /** One screen's socket, from its welcome to its close. Its Origin was checked at the upgrade
- * (http-routes.ts), so it is GameSlate's own page: it views and changes at once. */
-export function handleWsConnection(host: WsHost, ws: WebSocket): void {
+ * (http-routes.ts), so it is GameSlate's own page. `asker` is who opened it: a device removed
+ * since has its socket closed (PAIRING-14), so it holds for the socket's life. */
+export function handleWsConnection(host: WsHost, ws: WebSocket, asker: Asker): void {
     const { clients } = host;
     clients.add(ws);
     sendWelcomeToClient(host, ws);
@@ -218,6 +243,8 @@ export function handleWsConnection(host: WsHost, ws: WebSocket): void {
             /* an app from before the token was dropped (a tab left open across the update) still
              * sends its token first; there is nothing to check it against, so it's ignored */
             if (msg.type === 'auth') return;
+            const refusal = refusalFor((host.messageWho ?? WS_MESSAGE_WHO)[msg.type], asker);
+            if (refusal !== null) return void debug('%s refused: %s', msg.type, refusal);
             handleClientMessage(host, ws, msg);
         } catch (e) {
             reportHandlerError('WebSocket message', e);

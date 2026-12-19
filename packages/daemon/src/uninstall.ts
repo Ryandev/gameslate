@@ -230,9 +230,18 @@ export class UninstallRoutes {
             {
                 method: 'GET',
                 path: '/api/uninstall',
+                /* answers `here: false` to any device but the PC */
+                who: 'anyone',
                 handle: (req, res) => void this.get(req, res),
             },
-            { method: 'POST', path: '/api/uninstall', handle: (req, res) => this.post(req, res) },
+            {
+                method: 'POST',
+                path: '/api/uninstall',
+                who: 'pc',
+                /* the page reads every answer as an UninstallPostResponse */
+                refusal: (error): UninstallRefusal => ({ kind: 'refused', error }),
+                handle: (req, res) => this.post(req, res),
+            },
         ];
     }
 

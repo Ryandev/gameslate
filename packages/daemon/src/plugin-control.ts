@@ -345,6 +345,7 @@ export class PluginControl {
             {
                 method: 'GET',
                 path: '/api/plugins',
+                who: 'anyone',
                 handle: (_req, res) => replyNoStore(res, 200, this.listing()),
             },
             {
@@ -352,6 +353,7 @@ export class PluginControl {
                 method: 'GET',
                 path: '/api/maps-built/',
                 prefix: true,
+                who: 'anyone',
                 handle: (_req, res, rest) => this.serveMapsBuilt(res, rest),
             },
             {
@@ -359,12 +361,14 @@ export class PluginControl {
                 method: 'GET',
                 path: '/api/plugin-notices/',
                 prefix: true,
+                who: 'anyone',
                 handle: (_req, res, rest) => this.serveNotices(res, rest),
             },
             ...(this.opts.install?.routes.routes() ?? []),
             ...Object.entries(posts).map(([pathname, post]): Route => ({
                 method: 'POST',
                 path: pathname,
+                who: 'paired',
                 handle: (req, res) => this.answerPost(req, res, post),
             })),
             {
@@ -372,6 +376,7 @@ export class PluginControl {
                  * (FILES-08) */
                 method: 'POST',
                 path: '/api/plugins/files',
+                who: 'paired',
                 handle: (req, res) =>
                     this.answerPost(
                         req,
@@ -401,15 +406,11 @@ export class PluginControl {
         sendNotices(res, entry?.dir ?? null);
     }
 
-    /* `paired` is for a tab opened before 2026-12-12, whose app requires it to read the list:
-     * remove it in the release after the one that dropped pairing (by then such tabs have
-     * reloaded). The current app ignores it. */
-    private listing(): PluginsResponse & { paired: true } {
+    private listing(): PluginsResponse {
         const pc = this.opts.gameFolders();
         /* no answer yet, or a failed one: asked again, for the cog's next look (FILES-19) */
         if (pc.buildFoldersProblem !== null) void this.opts.refreshFolders();
         return {
-            paired: true,
             plugins: this.list(pc),
             foldersError: pc.buildFoldersProblem,
             job: this.currentJob(),

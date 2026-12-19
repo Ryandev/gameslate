@@ -31,6 +31,7 @@ export function hostRoutes(names: readonly string[]): Route[] {
             /* Chrome's older Private Network Access preflight; harmless where it isn't sent. */
             method: 'OPTIONS',
             path: '/api/ping',
+            who: 'anyone',
             handle: (_req, res) => {
                 res.writeHead(204, {
                     'Access-Control-Allow-Origin': '*',
@@ -42,6 +43,7 @@ export function hostRoutes(names: readonly string[]): Route[] {
         {
             method: 'GET',
             path: '/api/hostnames',
+            who: 'anyone',
             handle: (_req, res) => {
                 res.writeHead(200, {
                     'Content-Type': 'application/json',
@@ -54,6 +56,7 @@ export function hostRoutes(names: readonly string[]): Route[] {
         {
             method: 'GET',
             path: '/api/ping',
+            who: 'anyone',
             handle: (_req, res) => {
                 res.writeHead(200, {
                     'Content-Type': 'application/json',

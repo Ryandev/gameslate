@@ -1,7 +1,11 @@
+import path from 'node:path';
 import { PluginManifestSchema } from '@gameslate/sdk';
 import type { PinnedSource } from '../build-pins.js';
 import { FileGrants } from '../file-grants.js';
+import { posixHost } from '../folder-host.js';
+import { PluginControl } from '../plugin-control.js';
 import type { LoadedPlugins } from '../plugin-loader.js';
+import { PluginSettings } from '../plugin-settings.js';
 
 /* A plugin with asset code, for tests of builds (plugin-control.test.ts, pairing.test.ts). */
 
@@ -78,4 +82,47 @@ export function grantsFor(configDir: string, l: LoadedPlugins): FileGrants {
     const grants = new FileGrants(configDir, () => {});
     for (const p of l.plugins) grants.acceptAll(p.manifest);
     return grants;
+}
+
+/** A plugin control with no plugin loaded, keeping its files in `dir`; with `install`, the routes
+ * for plugins added by URL too (http-routes.test.ts, route-levels.test.ts). */
+export function emptyPluginControl(
+    dir: string,
+    install?: ConstructorParameters<typeof PluginControl>[0]['install'],
+): PluginControl {
+    return new PluginControl({
+        install,
+        gameFolders: () => ({
+            home: dir,
+            folders: [],
+            steamLibraries: [],
+            never: [],
+            dropped: [],
+            homePath: dir,
+            host: posixHost,
+            buildFoldersProblem: null,
+        }),
+        refreshFolders: () => Promise.resolve(),
+        loaded: {
+            plugins: [],
+            packs: [],
+            sources: [],
+            assets: new Map(),
+            registry: new Map(),
+            registryManifests: new Map(),
+            hidden: [],
+            refused: [],
+            sandboxes: new Map(),
+        },
+        settings: new PluginSettings(dir),
+        fileGrants: new FileGrants(dir, () => {}),
+        coreVersion: '2.0.0',
+        entryFile: '/not-run-by-these-tests',
+        localAssetsDir: path.join(dir, 'local'),
+        downloads: { fileFor: () => Promise.reject(new Error('no downloads here')) },
+        onLiveSources: () => {},
+        onAssetsUpdated: () => {},
+        log: () => {},
+        startAssetJob: () => ({ done: new Promise(() => {}), cancel: () => {} }),
+    });
 }

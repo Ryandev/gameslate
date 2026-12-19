@@ -8,7 +8,7 @@ import { isLoopbackAddress } from './listeners.js';
  * Who the daemon answers to: its own names and addresses, and changes only from its own page.
  * Any screen on the home network may view and change pins and notes, over https on the network
  * and plain http on loopback; plugins, builds and updates need the PC or a device it paired
- * (`needsPairedDevice` in pairing.ts: pairing came back on 2026-12-18, docs/specs/pairing.md,
+ * (each route's `who`, routes.ts: pairing came back on 2026-12-18, docs/specs/pairing.md,
  * replacing on the network the http-only decision of 2026-12-12 in docs/architecture.md).
  */
 export interface AccessPolicy {

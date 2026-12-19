@@ -12,7 +12,9 @@ The threat model (`docs/architecture.md`, `docs/specs/pairing.md`, decided 2026-
 own page (loopback http) may do anything; over the network, GameSlate is https, any device may
 view and change pins and notes, and only a device the PC paired may change plugins, builds and
 updates (PAIRING-16). No device on the network manages devices (PAIRING-27). Look hard at a new
-POST route: does `needsPairedDevice` (`pairing.ts`) cover it, or is it one any device may take?
+route or WebSocket message: is its `who` (`Route.who` in `routes.ts`, `WS_MESSAGE_WHO` in
+`ws-session.ts`) right for what it changes, and did `route-levels.test.ts`'s table change with it
+(PAIRING-43)? A change marked `anyone` is a finding unless PAIRING-16 lists it.
 A device secret or pairing code logged or in any answer but its own (PAIRING-22) is a finding.
 The browser side still matters: the `Origin` check against other sites' pages and DNS rebinding
 (the `Host` allowlist), the CSP, the AI key staying in the browser, and the plugins' sandbox.

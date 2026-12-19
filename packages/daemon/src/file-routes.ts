@@ -42,6 +42,21 @@ export const STRICT_CSP = [
     "frame-ancestors 'none'",
 ].join('; ');
 
+/**
+ * The CSP on every `/registry/` and `/local-assets/` answer: files a plugin's code or data made,
+ * served from the PC's own origin. Opened as a page in their own right (an SVG's address), they
+ * run nothing and reach nothing: `sandbox` gives them an origin of their own, and only their
+ * own inline styles and pictures draw. Drawn by the app through `<img>` or read by `fetch`,
+ * the header doesn't apply. (The 2026-12-19 audit's Low 3: since pairing, a script on the PC's
+ * origin could add a device.)
+ */
+export const PLUGIN_FILES_CSP = [
+    'sandbox',
+    "default-src 'none'",
+    "img-src 'self' data:",
+    "style-src 'unsafe-inline'",
+].join('; ');
+
 /** A registry file (`games/<gameId>/…`) from the plugin that carries that game, or null. Rooted
  * at that plugin's `registry/`, so a path can't reach another plugin's files. */
 export function registryFile(registry: ReadonlyMap<string, string>, rel: string): string | null {
@@ -79,6 +94,7 @@ export function fileRoutes(
               {
                   path: '/local-assets/',
                   prefix: true,
+                  who: 'anyone',
                   handle: (req, res, rel) => serveLocalAsset(req, res, localAssetsDir, rel),
               },
           ]
@@ -89,8 +105,12 @@ export function fileRoutes(
             /* each game's map data, from the plugin that carries it (H11) */
             path: '/registry/',
             prefix: true,
+            who: 'anyone',
             handle: (req, res, rel) =>
-                serveFile(req, res, registryFile(registry, rel), { 'Cache-Control': 'no-cache' }),
+                serveFile(req, res, registryFile(registry, rel), {
+                    'Cache-Control': 'no-cache',
+                    'Content-Security-Policy': PLUGIN_FILES_CSP,
+                }),
         },
     ];
 }
@@ -119,12 +139,8 @@ function serveLocalAsset(
     rel: string,
 ): void {
     const file = safeStaticFile(root, rel);
-    if (!file) {
-        serveFile(req, res, null, {});
-        return;
-    }
-    const st = statOrNull(file);
-    if (!st) {
+    const st = file === null ? null : statOrNull(file);
+    if (file === null || st === null) {
         serveFile(req, res, null, {});
         return;
     }
@@ -133,13 +149,18 @@ function serveLocalAsset(
         res.writeHead(304, {
             'Content-Type': mimeTypeFor(file),
             'Cache-Control': 'no-cache',
+            'Content-Security-Policy': PLUGIN_FILES_CSP,
             ETag: etag,
             ...(variesByEncoding(file, st.size) ? { Vary: 'Accept-Encoding' } : {}),
         });
         res.end();
         return;
     }
-    serveFile(req, res, file, { 'Cache-Control': 'no-cache', ETag: etag });
+    serveFile(req, res, file, {
+        'Cache-Control': 'no-cache',
+        'Content-Security-Policy': PLUGIN_FILES_CSP,
+        ETag: etag,
+    });
 }
 
 /** What no route takes. The hash-routed SPA serves index.html only at `/`; unknown paths 404.

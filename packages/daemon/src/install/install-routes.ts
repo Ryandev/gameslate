@@ -88,6 +88,7 @@ export class InstallRoutes {
         return actions.map(([pathname, action]) => ({
             method: 'POST',
             path: pathname,
+            who: 'paired',
             handle: (req, res) => this.answer(req, res, action),
         }));
     }

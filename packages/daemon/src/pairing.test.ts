@@ -9,12 +9,15 @@ import WebSocket from 'ws';
 import { GameSlateDaemon } from './server.js';
 import net from 'node:net';
 import tls from 'node:tls';
-import { CODE_REFUSED, ONLY_PAIRED, ONLY_PC, Pairing, needsPairedDevice } from './pairing.js';
+import { CODE_REFUSED, ONLY_PAIRED, ONLY_PC, Pairing } from './pairing.js';
 import { DEVICE_COOKIE, PairingStore } from './pairing-store.js';
 import { gameFolderRoots } from './game-folders.js';
 import { PluginControl } from './plugin-control.js';
 import { PluginSettings } from './plugin-settings.js';
-import { grantsFor, loaded } from './testing/plugin-control.js';
+import { emptyPluginControl, grantsFor, loaded } from './testing/plugin-control.js';
+import { FileGrants } from './file-grants.js';
+import { InstallRoutes } from './install/install-routes.js';
+import { PluginInstaller } from './install/installer.js';
 
 /*
  * Pairing against a running daemon with other devices let in (PAIRING-10..18, 22, 26, 27). A
@@ -62,6 +65,8 @@ beforeAll(async () => {
     createDebug.enable('gameslate:*');
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-pairing-'));
     fs.writeFileSync(path.join(tmp, 'index.html'), '<!doctype html><p>the app</p>');
+    fs.mkdirSync(path.join(tmp, 'assets'));
+    fs.writeFileSync(path.join(tmp, 'assets', 'app-0123abcd.js'), 'void 0;');
     daemon = new GameSlateDaemon({
         port: 0,
         webDistDir: tmp,
@@ -72,6 +77,22 @@ beforeAll(async () => {
         pcNames: () => Promise.resolve({ httpsName: HTTPS_NAME, ip: LAN }),
     });
     await daemon.start();
+    /* the cog's routes, those for plugins added by URL among them, as the daemon's start-up
+     * gives them */
+    const installer = new PluginInstaller({
+        root: path.join(tmp, 'installed'),
+        fetch: () => Promise.reject(new Error('no network in this test')),
+        now: () => 0,
+        inspect: () => null,
+        loaded: () => [],
+        isRunning: () => false,
+        reload: async () => {},
+        selfUpdates: true,
+        fileGrants: new FileGrants(tmp, () => {}),
+    });
+    daemon.setPluginControl(
+        emptyPluginControl(tmp, { installer, routes: new InstallRoutes(installer, () => 0) }),
+    );
     port = daemon.port;
     authorityPem = fs.readFileSync(path.join(tmp, 'tls', 'authority.pem'), 'utf8');
 }, START_TIMEOUT_MS);
@@ -375,19 +396,6 @@ describe('what needs a paired device (PAIRING-16)', () => {
         },
     );
 
-    it.each([
-        ['GET', '/api/plugins', false],
-        ['POST', '/api/plugins/check', true],
-        ['POST', '/api/updates/accept', true],
-        ['POST', '/api/jobs/start', true],
-        ['POST', '/api/jobs/cancel', true],
-        ['POST', '/api/network', false],
-        ['POST', '/api/problems/report', false],
-        ['POST', '/api/pairing/pair', false],
-    ])('%s %s needs a paired device: %s', (method, pathname, needs) => {
-        expect(needsPairedDevice(method, pathname)).toBe(needs);
-    });
-
     it("a paired device's cookie over plain http counts for nothing", async () => {
         const { cookie } = await pairDevice();
         const res = await new Promise<Answer>((resolve, reject) => {
@@ -511,15 +519,38 @@ describe('who is asking (PAIRING-26)', () => {
 });
 
 describe('the cookie renews with use (PAIRING-15)', () => {
-    it("every answer to a paired device renews its cookie for 400 days, and nobody else's", async () => {
+    it("PAIRING-15: the app's who-am-I renews a paired device's cookie for 400 days, never cached, and nobody else's", async () => {
         const { cookie } = await pairDevice();
-        const read = await fromDevice({ path: '/' }, cookie);
+        const read = await fromDevice({ path: '/api/pairing' }, cookie);
         expect(read.status).toBe(200);
+        expect(read.headers['cache-control']).toBe('no-store');
         const renewed = read.headers['set-cookie']?.[0] ?? '';
         expect(renewed.split(';')[0]).toBe(cookie);
         expect(renewed).toContain('Max-Age=34560000');
-        expect((await fromDevice({ path: '/' })).headers['set-cookie']).toBeUndefined();
-        expect((await fromPc({ path: '/' })).headers['set-cookie']).toBeUndefined();
+        expect((await fromDevice({ path: '/api/pairing' })).headers['set-cookie']).toBeUndefined();
+        expect((await fromPc({ path: '/api/pairing' })).headers['set-cookie']).toBeUndefined();
+    });
+
+    /* a cache that keeps headers would keep the secret beside a public file (the 2026-12-19
+     * audit's Low 2) */
+    it.each([
+        ['the app', '/'],
+        ['a built asset, cached for a year', '/assets/app-0123abcd.js'],
+        ['a page that is not there', '/registry/nothing'],
+        ["GameSlate's certificate", '/gameslate.crt'],
+        ['the plugin list', '/api/plugins'],
+    ])('PAIRING-15: no other answer carries it: %s', async (_, target) => {
+        const { cookie } = await pairDevice();
+        const res = await fromDevice({ path: target }, cookie);
+        expect(res.status).not.toBe(403);
+        expect(res.headers['set-cookie']).toBeUndefined();
+    });
+
+    it('a change a paired device makes carries no cookie either', async () => {
+        const { cookie } = await pairDevice();
+        const res = await fromDevice({ path: '/api/jobs/cancel', body: {} }, cookie);
+        expect(res.status).toBe(200);
+        expect(res.headers['set-cookie']).toBeUndefined();
     });
 });
 

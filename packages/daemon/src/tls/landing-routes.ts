@@ -43,6 +43,7 @@ export function certificateRoutes(facts: HttpsFacts): Route[] {
         {
             method: 'GET',
             path: CERTIFICATE_PATH,
+            who: 'anyone',
             handle: (_req, res) => {
                 if (facts.authority === null) {
                     res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -60,6 +61,7 @@ export function certificateRoutes(facts: HttpsFacts): Route[] {
         {
             method: 'GET',
             path: PROBE_PATH,
+            who: 'anyone',
             handle: (_req, res) => {
                 res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'no-store' });
                 res.end(PROBE_PNG);
@@ -75,6 +77,7 @@ export function landingRoutes(facts: HttpsFacts, switchOff: readonly Route[]): R
         {
             method: 'GET',
             path: '/',
+            who: 'anyone',
             handle: (req, res) => serveLanding(facts, req, res),
         },
         ...certificateRoutes(facts).filter(r => r.path === CERTIFICATE_PATH),

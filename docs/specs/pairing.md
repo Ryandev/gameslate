@@ -14,7 +14,9 @@ Built: the certificate maker (PAIRING-28, 29), https on GameSlate's port and the
 Reset, the cookie, and what needs a paired device (PAIRING-10..18, 21..23, 26, 27), and where it
 stands, in `gameslate status`, the start-up lines and Share (PAIRING-20, 39), and what the
 review of it asked for: a removed device dropping its buttons, work left running, and a
-refused code kept on screen (PAIRING-40..42). Every other criterion is in italics until it is
+refused code kept on screen (PAIRING-40..42), and what the 2026-12-19 security audit asked
+for: who may use each route and message, written on each (PAIRING-43), the cookie renewed only
+by the app's who-am-I (PAIRING-15), and plugins' files sandboxed (PAIRING-44). Every other criterion is in italics until it is
 built with its test (`README.md`).
 
 ## Decided (the maintainer, 2026-12-12, #17)
@@ -160,7 +162,7 @@ built with its test (`README.md`).
     server sets is outside that cap.
 
   The cookie also goes with the `wss` upgrade with no new protocol. Browsers keep a cookie at
-  most 400 days, so the PC renews it on each visit.
+  most 400 days, so the PC renews it each time the app asks who it is (PAIRING-15).
 - **Secrets:**
   - pairing codes and device secrets are at least 128 bits from `crypto.randomBytes`;
   - they are compared in constant time;
@@ -765,8 +767,13 @@ PAIRING-21):
   though only its fragment changed. A code that pairs is said in a passing message, as
   before. (Decided here, 2026-12-18, from the pairing review: the refusal only flashed for
   2.2 seconds, so a player who looked up from the PC's screen a moment late saw nothing.)
-- **PAIRING-15** A paired device's key renews on each visit. One that hasn't
-  connected in 400 days, a browser limit, is unpaired, and the Devices list drops it.
+- **PAIRING-15** A paired device's key renews each time the app asks the PC who it is: on
+  opening, each time its live connection comes back, and when a link pairs it (PAIRING-40). That
+  answer (`GET /api/pairing`) is never cached, and it is the only one that renews the cookie: no
+  other answer carries it, a file cached for a year least of all. One that hasn't connected in
+  400 days, a browser limit, is unpaired, and the Devices list drops it. (Changed 2026-12-19,
+  from the security audit's Low 2: every answer renewed it, `public, immutable` assets
+  included, so a cache that keeps headers would keep the secret beside a public file.)
 
 ### What needs a paired device
 
@@ -779,6 +786,34 @@ PAIRING-21):
   - `/api/jobs/start` and `/api/jobs/cancel`;
   - every POST under `/api/updates/`;
   - the pairing routes except spending a code (the rest only the PC may use: PAIRING-27).
+
+  Who may use each, as the daemon marks it (PAIRING-43): **anyone** is any device that can
+  connect, **paired** a paired device or the PC, **PC** the PC itself (PAIRING-10).
+
+  | Route or message | Who |
+  |---|---|
+  | Every GET: packs, plugins, built maps, notices, problems, updates, uninstall (`here: false` to all but the PC), network (the fingerprint only to the PC), pairing (each asker its own answer), host names, ping, the disc, `/healthz`, the certificate, the probe, `/local-assets/`, `/registry/` | anyone |
+  | `POST /api/problems/page`, `/api/problems/reported` | anyone |
+  | `POST /api/network` (`{ lan: false }` from anyone; `{ lan: true }` only from the PC, by its body: NETWORK-10) | anyone |
+  | `POST /api/pairing/pair` (over TLS only, PAIRING-12) | anyone |
+  | WebSocket: `resync`, `spotlight`, `trail`, `pin:done`, `pin:resetGame`, `pin:custom:upsert`, `pin:custom:delete`, and an old app's `auth` (ignored, PAIRING-23) | anyone |
+  | Every POST under `/api/plugins/` (preview, install, update, rollback, remove, auto-update, hide, check, feature, files), `/api/jobs/start`, `/api/jobs/cancel` | paired |
+  | Every POST under `/api/updates/` (switch, check, install, accept) | paired |
+  | `POST /api/pairing/add`, `/cancel`, `/remove`, `/reset` | PC |
+  | `POST /api/uninstall` (UNINSTALL-) | PC |
+- **PAIRING-43** Every route and every WebSocket message says who may use it (anyone, paired,
+  or the PC), and the daemon refuses the rest on the route it matched, before the route runs: a
+  route a later change adds isn't open because its path is new. A message refused is dropped.
+  The level is checked before the route's own Origin check, so a refused device gets the
+  level's refusal, and a path no route takes goes to the web app's 404.
+  A test holds the whole table of PAIRING-16, so a route or message added without its level
+  written there fails. (Decided here, 2026-12-19, from the security audit's Low 1: the gate was
+  a list of path prefixes, and messages had none.)
+- **PAIRING-44** What a plugin's code or data made, served under `/local-assets/` and
+  `/registry/`, is sent with a policy that, if the file is opened as a page of its own, runs no
+  script and reaches nothing: `sandbox; default-src 'none'; img-src 'self' data:; style-src
+  'unsafe-inline'`. Maps and pictures still draw in the app. (Decided here, 2026-12-19, from the
+  security audit's Low 3: since pairing, a script on the PC's own origin could add a device.)
 
   The landing page's "why it matters" (PAIRING-04) says so: "or install plugins on your PC".
 - **PAIRING-17** On an unpaired device, Settings shows plugin installs, updates,
