@@ -110,7 +110,7 @@ export function levelProblems(locations: Readonly<Record<string, LocationMeta>>)
             if (!inPlace)
                 problems.push(`${at}: levels don't start with the place's levels and go deeper`);
         }
-        problems.push(...captionClashes(id, loc));
+        for (const clash of captionClashes(id, loc)) problems.push(clash);
     }
     return problems;
 }
