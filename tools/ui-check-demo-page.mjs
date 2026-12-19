@@ -246,7 +246,7 @@ async function dragMap(page) {
             after &&
             Math.abs(after[0] - before[0] - 60) < 2 &&
             Math.abs(after[1] - before[1] - 40) < 2,
-        `MAP-42: a mouse drag from a marker did not move the map (${JSON.stringify([before, after])}))`,
+        `MAP-42: a mouse drag from a marker did not move the map (${JSON.stringify([before, after])})`,
     );
     if (failures.length > 0) await dumpPage(page, 'drag');
 }
