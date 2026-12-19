@@ -193,11 +193,25 @@ async function attractThenStart(page) {
  * a click outside gives it back */
 async function keyboardMovesPlayer(page) {
     const hint = () => page.getByTestId('keyboard-hint').getAttribute('data-focused');
+    /* the frame says so a moment after the focus moves, and a runner is slow */
+    const becomes = value =>
+        page
+            .waitForFunction(
+                v =>
+                    document
+                        .querySelector('[data-testid=keyboard-hint]')
+                        ?.getAttribute('data-focused') === v,
+                value,
+                { timeout: 5000 },
+            )
+            .then(
+                () => true,
+                () => false,
+            );
     expect((await hint()) === 'false', 'DEMO-31: the keyboard is on the game before any click');
     /* a real click into the frame, near its top-left corner (the canvas fills the frame's width) */
     await page.locator('iframe.demo-engine-frame').click({ position: { x: 60, y: 40 } });
-    await page.waitForTimeout(300);
-    expect((await hint()) === 'true', 'DEMO-31: a click on the game did not take the keyboard');
+    expect(await becomes('true'), 'DEMO-31: a click on the game did not take the keyboard');
     const before = await liveAttr(page, 'data-position');
     await page.keyboard.down('w');
     await page.waitForTimeout(1500);
@@ -208,9 +222,8 @@ async function keyboardMovesPlayer(page) {
         before !== null && after !== null && before !== after,
         `DEMO-31: W did not move the player (${before} -> ${after})`,
     );
-    await page.mouse.click(5, 5);
-    await page.waitForTimeout(300);
-    expect((await hint()) === 'false', 'DEMO-31: a click outside did not give the keyboard back');
+    await page.getByRole('heading', { level: 1 }).click();
+    expect(await becomes('false'), 'DEMO-31: a click outside did not give the keyboard back');
 }
 
 async function boxes(page) {
