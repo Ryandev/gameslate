@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Finishes the browser demo in packages/web/dist-demo (`yarn build:demo`, after the web app's
+ * Finishes the browser demo in packages/web/dist-demo/demo (`yarn build:demo`, after the web app's
  * demo build): demo-data.json and the notices recorded from the real daemon (tools/demo-snapshot.mjs).
  * Needs `yarn build` first. docs/specs/demo-page.md.
  */
@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { DEMO_INPUTS, DEMO_PLUGIN } from './demo-snapshot.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = path.join(ROOT, 'packages/web/dist-demo');
+const OUT = path.join(ROOT, 'packages/web/dist-demo/demo');
 
 /* the plugin's asset code: the page runs it in a Worker to build the map (DEMO-07). `yarn build`
  * fetched the released plugin, each release checked against plugins.lock.json's sha256; that

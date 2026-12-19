@@ -2,7 +2,10 @@ import { useEffect, useState, useSyncExternalStore, type RefObject } from 'react
 import { engineBridge } from './engineBridge.js';
 
 /** The hint under the button: what the keyboard does, or how to get it (DEMO-30, DEMO-31). */
-export function keyboardHint(focused: boolean, busy: boolean): string {
+export function keyboardHint(focused: boolean, busy: boolean, touch = false): string {
+    /* no touch pad: on a phone the game is to watch, and playing needs a keyboard */
+    if (touch && !focused)
+        return 'Watch the demo here, or press Start playing; you play with a keyboard.';
     if (focused)
         return 'Keyboard on the game. Click outside or press Tab to give it back. W A S D or arrows move, E or Space use, Ctrl fire, Shift run, 1-7 weapons, Esc is the game menu.';
     if (busy) return 'Click the game to use the keyboard.';
@@ -59,6 +62,19 @@ function SpeakerIcon(props: { on: boolean }) {
     );
 }
 
+const COARSE = '(pointer: coarse)';
+/** Whether the visitor points with a finger, as the browser reports it (DEMO-31). */
+function useCoarsePointer(): boolean {
+    const [coarse, setCoarse] = useState(() => window.matchMedia(COARSE).matches);
+    useEffect(() => {
+        const query = window.matchMedia(COARSE);
+        const changed = (): void => setCoarse(query.matches);
+        query.addEventListener('change', changed);
+        return () => query.removeEventListener('change', changed);
+    }, []);
+    return coarse;
+}
+
 /**
  * The game's sound (DEMO-33): a toggle of its own, off to start with. Its name stays "Sound";
  * whether it is on is its pressed state, its icon and the word beside it.
@@ -109,12 +125,14 @@ export function PlayPanel(props: {
         return () => clearTimeout(timer);
     }, [starting, playing]);
     const label = playing ? 'Playing' : starting ? 'Starting…' : 'Start playing';
+    const coarse = useCoarsePointer();
     return (
         <div className="demo-play">
             <div className="demo-play-row">
                 <button
                     type="button"
                     className="demo-start"
+                    data-playing={playing}
                     data-testid="start-playing"
                     onClick={() => {
                         setStarting(true);
@@ -127,7 +145,7 @@ export function PlayPanel(props: {
                 <SoundButton on={props.soundOn} onToggle={props.onSound} />
             </div>
             <p className="demo-keys" data-testid="keyboard-hint" data-focused={props.focused}>
-                {keyboardHint(props.focused, playing || starting)}
+                {keyboardHint(props.focused, playing || starting, coarse)}
             </p>
         </div>
     );

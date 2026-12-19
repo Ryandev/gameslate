@@ -83,7 +83,12 @@ jobs:
         working-directory: gameslate
         run: yarn playwright install --with-deps chromium
 
-      - name: Check the demo page
+      # the front page's pictures of the app, taken from the demo just built (docs/specs/site.md)
+      - name: Take the front page's pictures
+        working-directory: gameslate
+        run: node tools/site-shots.mjs
+
+      - name: Check the demo page and the front page
         working-directory: gameslate
         run: node tools/ui-check-demo-page.mjs
 
@@ -92,7 +97,7 @@ jobs:
       - name: Run Vitest suite
         working-directory: gameslate
         env:
-          GAMESLATE_FREEDOOM1_WAD: ${{ github.workspace }}/gameslate/packages/web/dist-demo/game/freedoom1.wad
+          GAMESLATE_FREEDOOM1_WAD: ${{ github.workspace }}/gameslate/packages/web/dist-demo/demo/game/freedoom1.wad
         run: yarn test
 
   # The Windows tester's path on Windows itself (docs/specs/windows.md, WINDOWS-24): the daemon's

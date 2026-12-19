@@ -89,6 +89,15 @@ describe("the engine frame's script", () => {
         expect(calls[0]).not.toContain('-skill');
     });
 
+    it('DEMO-32: an engine that stops tells its page (only that it stopped), and says why in the frame', () => {
+        const onerror = Reflect.get(window, 'onerror') as (message: string) => void;
+        onerror('RuntimeError: unreachable');
+        expect(posted.at(-1)).toEqual({ type: 'gameslate-demo:stopped' });
+        expect(document.getElementById('status')?.textContent).toBe(
+            'The engine stopped: RuntimeError: unreachable',
+        );
+    });
+
     it('DEMO-31: the engine is started without grabbing the mouse, so it never locks the pointer', () => {
         expect(calls[0]).toContain('-nograbmouse');
     });

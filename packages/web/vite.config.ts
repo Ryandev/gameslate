@@ -23,8 +23,9 @@ function thirdPartyLicences(): Plugin {
 
 /* `vite build --mode demo`: the browser demo (docs/specs/demo-page.md), the same app with the demo
  * entry, in a folder of its own and with relative addresses (GitHub Pages serves a project site
- * below its name). */
-const DEMO_BUILD = { outDir: 'dist-demo' } as const;
+ * below its name). The demo is the site's `demo/`; the front page beside it is
+ * tools/build-site.mjs's (docs/specs/site.md). */
+const DEMO_BUILD = { outDir: 'dist-demo/demo' } as const;
 
 /* The demo's page is the app's own index.html with the demo's entry, shell and policy. */
 const CSP = [

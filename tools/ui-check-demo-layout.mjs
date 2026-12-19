@@ -211,6 +211,25 @@ export async function checkPhoneMap(page) {
 }
 
 /* the gates the engine's frame plays its sound through (tools/demo-engine/shell.js) */
+/* the button's message reaches the frame a task later: wait until every gate reads `value` */
+const gainsBecome = (page, value) =>
+    page
+        .frameLocator('iframe.demo-engine-frame')
+        .locator('body')
+        .evaluate(
+            (_, v) =>
+                new Promise(resolve => {
+                    const until = window.performance.now() + 5000;
+                    const look = () =>
+                        window.soundGains.every(g => g.gain.value === v) ||
+                        window.performance.now() > until
+                            ? resolve(undefined)
+                            : setTimeout(look, 50);
+                    look();
+                }),
+            value,
+        )
+        .catch(() => {});
 const gains = page =>
     page
         .frameLocator('iframe.demo-engine-frame')
@@ -221,6 +240,9 @@ const gains = page =>
  * change that, and the button turns it off again */
 export async function checkSound(page) {
     const sound = page.getByTestId('sound');
+    const box = await sound.boundingBox();
+    /* DEMO-33: a full tap height */
+    expect((box?.height ?? 0) >= 44, `DEMO-33: the Sound button is ${box?.height}px tall`);
     /* a click and a key on the game first: the engine makes its sound by then, and its library
      * resumes audio on that gesture */
     await page.locator('iframe.demo-engine-frame').click({ position: { x: 60, y: 40 } });
@@ -251,6 +273,7 @@ export async function checkSound(page) {
         `DEMO-33: a click on the game turned sound on, or it was on to start with (${clicked})`,
     );
     await sound.click();
+    await gainsBecome(page, 1);
     const on = await gains(page);
     /* DEMO-33 */
     expect(
@@ -260,6 +283,7 @@ export async function checkSound(page) {
         `DEMO-33: the Sound button did not turn the sound on (${on})`,
     );
     await sound.click();
+    await gainsBecome(page, 0);
     const off = await gains(page);
     /* DEMO-33 */
     expect(

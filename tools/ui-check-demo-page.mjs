@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /**
- * The browser demo page, checked offline (docs/specs/demo-page.md): serves
- * packages/web/dist-demo, opens it at a laptop and a phone width in Chromium, and fails on:
+ * The Pages site, checked offline: serves packages/web/dist-demo (the front page,
+ * docs/specs/site.md, and the demo in its demo/, docs/specs/demo-page.md), opens both at a laptop
+ * and a phone width in Chromium, and fails on the front page's rows (tools/ui-check-site.mjs) and:
  * a request that leaves the page's own origin or is refused by its policy (DEMO-08), the game
  * and the app not together at 1440, 1100 and 390 px (DEMO-13), a loading bar that is not the real
  * steps (DEMO-32), sound that a click turns on (DEMO-33), a notice that isn't served (DEMO-10),
  * the app not drawing the recorded session (DEMO-03, DEMO-16).
  *
- *   yarn build && yarn build:demo && node tools/ui-check-demo-page.mjs
+ *   yarn build && yarn build:demo && yarn site:shots && node tools/ui-check-demo-page.mjs
  */
 import fs from 'node:fs';
 import http from 'node:http';
@@ -28,9 +29,11 @@ import {
     checkStackedTablet,
     configureLayout,
 } from './ui-check-demo-layout.mjs';
+import { checkSite } from './ui-check-site.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const DIST = path.join(ROOT, 'packages/web/dist-demo');
+const SITE = path.join(ROOT, 'packages/web/dist-demo');
+const DIST = path.join(SITE, 'demo');
 const TYPES = {
     '.html': 'text/html',
     '.js': 'text/javascript',
@@ -62,10 +65,12 @@ function serve() {
     const server = http.createServer((req, res) => {
         const url = new URL(req.url ?? '/', 'http://x').pathname;
         const rel = url.startsWith(SUBPATH) ? url.slice(SUBPATH.length - 1) : null;
-        const file = rel === null ? DIST : path.join(DIST, rel === '/' ? 'index.html' : rel);
+        /* a folder's address is its index.html, as Pages serves it */
+        const file =
+            rel === null ? SITE : path.join(SITE, rel.endsWith('/') ? `${rel}index.html` : rel);
         if (
             rel === null ||
-            !file.startsWith(DIST) ||
+            !file.startsWith(SITE) ||
             !fs.existsSync(file) ||
             fs.statSync(file).isDirectory()
         ) {
@@ -178,13 +183,23 @@ async function mapDrawn(page) {
 }
 
 const server = await serve();
-const base = `http://127.0.0.1:${server.address().port}${SUBPATH}`;
+const siteBase = `http://127.0.0.1:${server.address().port}${SUBPATH}`;
+/* the demo, in its own folder (SITE-01) */
+const base = `${siteBase}demo/`;
 
 /* the built page is the demo's, and the real app's is not (nothing of the demo ships into it) */
 const html = fs.readFileSync(path.join(DIST, 'index.html'), 'utf8');
 expect(
     /assets\/[^"']*\.js/.test(html) && /demo-shell/.test(html),
-    'dist-demo/index.html is not the demo page',
+    'dist-demo/demo/index.html is not the demo page',
+);
+const front = fs.readFileSync(path.join(SITE, 'index.html'), 'utf8');
+/* SITE-04 */
+expect(
+    /^<!doctype html>\s*<html[^>]*>\s*<head>\s*<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'none';/i.test(
+        front,
+    ) && !/<script/i.test(front),
+    'SITE-04: the front page has no policy of its own origin and no script as the first element of its head',
 );
 expect(
     /<head>\s*<meta http-equiv="Content-Security-Policy"/.test(html),
@@ -350,6 +365,29 @@ try {
         const r = await wide.request.get(new URL(`licences/${f}`, base).href);
         expect(r.status() === 200, `DEMO-10: licences/${f} is not served`);
     }
+    for (const [width, height] of [
+        [1440, 900],
+        [390, 844],
+    ]) {
+        const site = await openAt(browser, siteBase, { width, height }, seen);
+        await checkSite(site, width, expect);
+        if (width === 390) {
+            /* SITE-01: the button opens the demo, and the demo's header comes back */
+            await site.getByTestId('try-demo').click();
+            await site.waitForURL(base, { timeout: 10000 }).catch(() => {});
+            expect(site.url() === base, `SITE-01: "Try the live demo" opened ${site.url()}`);
+            const back = await site.locator('.demo-kicker a').boundingBox();
+            /* SITE-01: on a phone it is the way back (About is hidden there): a full tap height */
+            expect(
+                (back?.height ?? 0) >= 44,
+                `SITE-01: the demo's way back is ${back?.height}px tall on a phone`,
+            );
+            await site.locator('.demo-kicker a').click();
+            await site.waitForURL(siteBase, { timeout: 10000 }).catch(() => {});
+            expect(site.url() === siteBase, `SITE-01: the demo's header link opened ${site.url()}`);
+        }
+        await site.close();
+    }
     const tablet = await openAt(browser, base, { width: 1100, height: 800 }, seen);
     await checkStackedTablet(tablet);
     await tablet.close();
@@ -368,6 +406,7 @@ try {
     const foreign = [...new Set(seen.requests.map(u => new URL(u)))]
         .filter(u => !['data:', 'blob:'].includes(u.protocol) && u.origin !== new URL(base).origin)
         .map(u => u.origin);
+    /* DEMO-08, SITE-04 */
     expect(foreign.length === 0, `DEMO-08: requests left the page's origin: ${foreign.join(', ')}`);
     const policy = seen.errors.filter(e => /Content Security Policy/i.test(e));
     expect(policy.length === 0, `DEMO-08: the page's own policy refused something: ${policy[0]}`);

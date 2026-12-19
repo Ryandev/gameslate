@@ -1,5 +1,8 @@
 import { HERO_VIDEO_PATH } from './heroVideo.js';
 
+/** The site's front page, which says what GameSlate is (docs/specs/site.md): the demo is in its
+ * `demo/` folder. */
+export const ABOUT_URL = '../';
 /** Where to get GameSlate: the README's install section, and the releases. */
 export const INSTALL_URL = 'https://github.com/Ryandev/gameslate#install';
 export const RELEASES_URL = 'https://github.com/Ryandev/gameslate/releases/latest';
@@ -13,7 +16,9 @@ export function DemoIntro(props: { film: boolean }) {
     return (
         <header className="demo-hero-block" aria-label="About this demo">
             <div className="demo-hero-text">
-                <p className="demo-kicker">GameSlate · live demo</p>
+                <p className="demo-kicker">
+                    <a href={ABOUT_URL}>GameSlate</a> · live demo
+                </p>
                 <h1 className="demo-title">Play the game, watch the app follow it</h1>
                 <p className="demo-lede">
                     Freedoom runs in your browser, and the GameSlate app beside it reads the game as
@@ -21,6 +26,9 @@ export function DemoIntro(props: { film: boolean }) {
                 </p>
             </div>
             <p className="demo-cta">
+                <a className="demo-btn demo-btn-ghost demo-about" href={ABOUT_URL}>
+                    About GameSlate
+                </a>
                 <a className="demo-btn" href={INSTALL_URL} rel="noopener noreferrer">
                     Install GameSlate
                 </a>

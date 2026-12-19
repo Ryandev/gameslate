@@ -19,6 +19,8 @@ const FocusSchema = z.object({
     focused: z.boolean(),
 });
 
+const StoppedSchema = z.object({ type: z.literal('gameslate-demo:stopped') });
+
 /** What the page sends the frame (the frame answers only its own parent): start a new game. */
 export const START_MESSAGE = { type: 'gameslate-demo:start' } as const;
 
@@ -51,4 +53,15 @@ export function focusFromEngine(
     if (ev.origin !== origin || frameWindow === null || ev.source !== frameWindow) return undefined;
     const parsed = FocusSchema.safeParse(ev.data);
     return parsed.success ? parsed.data.focused : undefined;
+}
+
+/** Whether `ev` is the frame saying its engine stopped or could not load its game (DEMO-32). Its
+ * own words stay in the frame, which shows them. */
+export function stoppedFromEngine(
+    ev: EngineMessageEvent,
+    frameWindow: unknown,
+    origin: string,
+): boolean {
+    if (ev.origin !== origin || frameWindow === null || ev.source !== frameWindow) return false;
+    return StoppedSchema.safeParse(ev.data).success;
 }

@@ -1,6 +1,8 @@
 /* The demo page check's two interactive parts (DEMO-30, DEMO-31, MAP-42): the keyboard and the
  * map drag, in a real browser. They report through the check's own `expect` and `dumpPage`. */
 
+import { contrast } from './css-colour.mjs';
+
 /* how long the map is given to be drawn, as in the check */
 const MAP_MS = 180_000 + 30_000;
 let expect = () => {};
@@ -66,6 +68,23 @@ export async function attractThenStart(page) {
     expect(
         (await liveAttr(page, 'data-location')) === 'freedoom1.e1m1',
         `DEMO-30: after Start playing the app does not read the first level (${await liveAttr(page, 'data-location')})`,
+    );
+    /* "Playing" is a status to read, not a faded control (#86's UI review) */
+    const playing = await page.getByTestId('start-playing').evaluate(el => {
+        const s = window.getComputedStyle(el);
+        return {
+            text: el.textContent,
+            ink: s.color,
+            ground: s.backgroundColor,
+            opacity: s.opacity,
+        };
+    });
+    /* DEMO-30 */
+    expect(
+        playing.text === 'Playing' &&
+            playing.opacity === '1' &&
+            contrast(playing.ink, playing.ground) >= 4.5,
+        `DEMO-30: the button in a level is not a readable "Playing" (${JSON.stringify(playing)})`,
     );
 }
 

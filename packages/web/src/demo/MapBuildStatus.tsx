@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
+import { DoneMark } from '../widgets/GuideBits.js';
 import { engineBridge } from './engineBridge.js';
 import {
     STEP_LABELS,
@@ -36,10 +37,22 @@ const CONNECTING = 'Connecting the app to the game…';
 /** Past the usual minute the map's sentence says so, once, rather than sit unchanged. */
 export const USUAL_BUILD_MS = 60_000;
 
-function stateWord(id: StepId, state: StepState): string {
-    if (state === 'skipped') return id === 'engine' ? 'not in this build' : 'showing a recording';
-    if (state === 'working') return 'in progress';
-    return state;
+/* A step's state is said once, on the right: the Missions tick when done, a word only where
+ * it is news (skipped, failed). In progress and waiting show as the row's ink; a reader hears it. */
+function StepMark({ id, state }: { id: StepId; state: StepState }) {
+    if (state === 'done') return <DoneMark />;
+    if (state === 'skipped')
+        return (
+            <span className="demo-step-state">
+                {id === 'engine' ? 'not in this build' : 'showing a recording'}
+            </span>
+        );
+    if (state === 'failed') return <span className="demo-step-state">failed</span>;
+    return (
+        <span className="demo-step-state visually-hidden">
+            {state === 'working' ? 'in progress' : 'waiting'}
+        </span>
+    );
 }
 
 /** The one sentence the page announces: it changes when a step does, never every second. */
@@ -94,9 +107,8 @@ export function DemoLoading() {
                         data-state={steps[id]}
                         data-settled={isSettled(steps[id])}
                     >
-                        <span className="demo-step-mark" aria-hidden="true" />
                         <span>{STEP_LABELS[id]}</span>
-                        <span className="demo-step-state">{stateWord(id, steps[id])}</span>
+                        <StepMark id={id} state={steps[id]} />
                     </li>
                 ))}
             </ol>

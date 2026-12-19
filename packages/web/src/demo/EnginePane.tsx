@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { ENGINE_PIN, type EnginePin } from './engineBuild.js';
-import { START_MESSAGE, focusFromEngine, soundMessage, ticsFromEngine } from './engineMessages.js';
+import {
+    START_MESSAGE,
+    focusFromEngine,
+    soundMessage,
+    stoppedFromEngine,
+    ticsFromEngine,
+} from './engineMessages.js';
 import { engineBridge } from './engineBridge.js';
 import { loadSteps } from './loadSteps.js';
 import { LiveStatusLine } from './LiveStatusLine.js';
@@ -24,13 +30,13 @@ function EngineNote(props: { engine: EngineState }) {
 }
 
 /** The engine's loading step (DEMO-32): through when its frame first reports, or when there is none. */
-function useEngineStep(engine: EngineState, running: boolean): void {
+function useEngineStep(engine: EngineState, running: boolean, stopped: boolean): void {
     useEffect(() => {
         if (engine.state === 'absent') loadSteps.set('engine', 'skipped');
-        else if (engine.state === 'broken' || engine.state === 'refused')
+        else if (engine.state === 'broken' || engine.state === 'refused' || stopped)
             loadSteps.set('engine', 'failed');
         else if (running) loadSteps.set('engine', 'done');
-    }, [engine.state, running]);
+    }, [engine.state, running, stopped]);
 }
 
 /** The game: Freedoom in Chocolate Doom in a framed stage, Start, Sound and the keyboard hint. */
@@ -39,15 +45,18 @@ export function EnginePane(props: { pin?: EnginePin }) {
     const frame = useRef<HTMLIFrameElement>(null);
     const engine = useEngineState(pin);
     const [running, setRunning] = useState(false);
+    /* the frame said its engine stopped (or never got its game): the step fails, not hangs */
+    const [stopped, setStopped] = useState(false);
     const [focused, setFocused] = useState(false);
     /* off until the visitor turns it on here: never on a tap on the game (DEMO-33) */
     const [soundOn, setSoundOn] = useState(false);
-    useEngineStep(engine, running);
+    useEngineStep(engine, running, stopped);
 
     useEffect(() => {
         const onMessage = (ev: MessageEvent): void => {
             const from = frame.current?.contentWindow ?? null;
             if (ticsFromEngine(ev, from, window.location.origin) !== undefined) setRunning(true);
+            if (stoppedFromEngine(ev, from, window.location.origin)) setStopped(true);
             const f = focusFromEngine(ev, from, window.location.origin);
             if (f !== undefined) setFocused(f);
         };

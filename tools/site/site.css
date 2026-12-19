@@ -1,0 +1,304 @@
+/*
+ * The page that sells GameSlate (docs/specs/site.md): the app's own stock theme (its variables are
+ * put above this sheet at build, from packages/web/src/styles.css) and fonts. No script.
+ */
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+html {
+    color-scheme: dark;
+}
+body {
+    margin: 0;
+    background:
+        radial-gradient(
+            1100px 520px at 50% -160px,
+            color-mix(in srgb, var(--accent) 13%, transparent),
+            transparent 70%
+        ),
+        var(--app-bg);
+    color: var(--ink);
+    font: 400 17px/1.6 var(--font-body);
+    -webkit-font-smoothing: antialiased;
+}
+a {
+    color: var(--accent-text);
+}
+a:focus-visible,
+.btn:focus-visible {
+    outline: 3px solid var(--accent-text);
+    outline-offset: 3px;
+}
+.skip {
+    position: absolute;
+    left: -9999px;
+}
+.skip:focus {
+    left: 16px;
+    top: 12px;
+    z-index: 10;
+    padding: 10px 14px;
+    background: var(--surface);
+}
+.wrap {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 0 24px;
+}
+
+/* the bar */
+.bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 64px;
+}
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    color: var(--ink);
+    font: 500 22px/1 var(--font-heading);
+    text-decoration: none;
+}
+.brand img {
+    width: 28px;
+    height: 28px;
+}
+.bar nav {
+    display: flex;
+    gap: 4px;
+}
+.bar nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+    color: var(--muted);
+    font-size: 15px;
+    text-decoration: none;
+}
+.bar nav a:hover {
+    color: var(--ink);
+}
+
+/* the hero */
+.hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    gap: 48px;
+    align-items: center;
+    /* block only: .wrap keeps the sides */
+    padding-block: 40px 56px;
+}
+.kicker {
+    margin: 0;
+    font: 600 13px/1.2 var(--font-body);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent-text);
+}
+h1 {
+    margin: 14px 0 16px;
+    font: 500 clamp(36px, 5vw, 58px) / 1.05 var(--font-heading);
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+}
+.lede {
+    margin: 0;
+    max-width: 560px;
+    font-size: 19px;
+    color: var(--muted);
+}
+.cta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin: 28px 0 0;
+}
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 48px;
+    padding: 12px 24px;
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--ink-on-accent);
+    font: 600 16px/1.2 var(--font-body);
+    text-decoration: none;
+}
+a.btn {
+    color: var(--ink-on-accent);
+}
+.btn-ghost,
+a.btn-ghost {
+    background: transparent;
+    color: var(--accent-text);
+    border-color: var(--accent-border);
+}
+.note {
+    margin: 14px 0 0;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+/* a picture of the app, in a phone's frame */
+.shot {
+    margin: 0;
+}
+.phone {
+    width: min(100%, 340px);
+    margin: 0 auto;
+    padding: 8px;
+    border: 1px solid var(--border-strong);
+    border-radius: 34px;
+    background: linear-gradient(#34352e, #222320);
+    box-shadow:
+        0 1px 0 rgb(255 255 255 / 5%) inset,
+        0 24px 50px -16px rgb(0 0 0 / 80%);
+}
+.phone img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 26px;
+    background: var(--app-bg);
+}
+.shot figcaption {
+    margin-top: 12px;
+    text-align: center;
+    font-size: 14px;
+    color: var(--muted);
+}
+
+/* the sections */
+section.wrap {
+    padding-top: 56px;
+    padding-bottom: 56px;
+    border-top: 1px solid var(--border-subtle);
+}
+h2 {
+    margin: 0 0 10px;
+    font: 500 clamp(28px, 3.4vw, 38px) / 1.15 var(--font-heading);
+    text-wrap: balance;
+}
+.intro {
+    margin: 0 0 32px;
+    max-width: 680px;
+    color: var(--muted);
+}
+h3 {
+    margin: 0 0 6px;
+    font: 600 18px/1.3 var(--font-body);
+    color: var(--ink-strong);
+}
+.cards {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.card {
+    padding: 20px 22px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+}
+.card p {
+    margin: 0;
+    font-size: 15.5px;
+    color: var(--muted);
+}
+.split {
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+    gap: 40px;
+    align-items: start;
+}
+.split .cards,
+.cards.two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+/* an odd card out spans the row rather than leave a hole */
+.cards > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+}
+
+/* getting it */
+.get {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+.get ol {
+    margin: 10px 0 0;
+    padding-left: 22px;
+    color: var(--muted);
+    font-size: 15.5px;
+}
+.get li + li {
+    margin-top: 6px;
+}
+code {
+    font: 400 0.92em var(--font-mono);
+    color: var(--ink);
+}
+
+/* the foot */
+footer {
+    padding: 32px 0 48px;
+    border-top: 1px solid var(--border-subtle);
+    font-size: 14px;
+    color: var(--muted);
+}
+footer p {
+    margin: 0 0 8px;
+}
+footer a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+}
+
+@media (max-width: 900px) {
+    .hero {
+        grid-template-columns: 1fr;
+        gap: 32px;
+        padding-block-start: 24px;
+    }
+    .cards {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .split {
+        grid-template-columns: 1fr;
+    }
+}
+@media (max-width: 640px) {
+    .wrap {
+        padding-inline: 18px;
+    }
+    .bar nav a.optional {
+        display: none;
+    }
+    .cards,
+    .split .cards,
+    .cards.two,
+    .get {
+        grid-template-columns: 1fr;
+    }
+    .cta .btn {
+        flex: 1 1 100%;
+    }
+    section.wrap {
+        padding-top: 40px;
+        padding-bottom: 40px;
+    }
+}

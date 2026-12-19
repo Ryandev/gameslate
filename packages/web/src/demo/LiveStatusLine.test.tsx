@@ -25,6 +25,19 @@ describe('the live status line', () => {
         act(() => root.unmount());
     });
 
+    it('DEMO-32: a live line whose engine failed says the app shows the recording, as the loading bar does', () => {
+        loadSteps.reset();
+        const host = document.createElement('div');
+        const root = createRoot(host);
+        act(() => root.render(<LiveStatusLine />));
+        act(() => {
+            loadSteps.set('live', 'working');
+            loadSteps.set('engine', 'failed');
+        });
+        expect(host.textContent).toBe('The app shows a recording of the game.');
+        act(() => root.unmount());
+    });
+
     it.each<[string, LiveStatus, string]>([
         ['a recording', { state: 'recorded' }, 'The app shows a recording of the game.'],
         ['reading live', { state: 'running', readings: 3 }, 'The app is reading the game live.'],

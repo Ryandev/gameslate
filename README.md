@@ -19,10 +19,13 @@ any Linux gaming PC.
 
 ## Try it in the browser
 
-A live demo (Freedoom beside the real app, no install) is built by
-[`.github/workflows/pages.yml`](.github/workflows/pages.yml) and published on GitHub Pages once
-the maintainer turns Pages on for the repository. It sends nothing anywhere. Its design and limits:
-[docs/specs/demo-page.md](docs/specs/demo-page.md). Build it yourself with `yarn build && yarn build:demo`.
+The project's site, [ryandev.github.io/gameslate](https://ryandev.github.io/gameslate/), says what
+GameSlate does, and its [live demo](https://ryandev.github.io/gameslate/demo/) runs Freedoom beside
+the real app, with nothing to install. Both are built by
+[`.github/workflows/pages.yml`](.github/workflows/pages.yml), send nothing anywhere, and are
+specified in [docs/specs/site.md](docs/specs/site.md) and
+[docs/specs/demo-page.md](docs/specs/demo-page.md). Build them yourself with
+`yarn build && yarn build:demo && yarn site:shots`.
 
 ## Games
 
@@ -133,7 +136,7 @@ yarn install
 yarn check      # typecheck, lint caps, prettier, tests
 yarn build      # dist/gameslate.mjs, the web app, the pinned plugins
 yarn ui:demo    # the app in a headless browser, against demo game sessions
-yarn build:demo # the browser demo page in packages/web/dist-demo (after yarn build)
+yarn build:demo # the site in packages/web/dist-demo, the demo in its demo/ (after yarn build)
 ```
 
 `CLAUDE.md` and `.claude/rules/` hold the project's working rules. The design is in

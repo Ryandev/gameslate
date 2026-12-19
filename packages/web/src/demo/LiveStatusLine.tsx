@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { engineBridge } from './engineBridge.js';
-import { loadSteps } from './loadSteps.js';
+import { loadSteps, shownSteps } from './loadSteps.js';
 
 /**
  * Where the app's numbers come from right now: said on the page, so a failed reading is not
@@ -10,7 +10,8 @@ import { loadSteps } from './loadSteps.js';
 export function LiveStatusLine() {
     const status = useSyncExternalStore(engineBridge.subscribe, engineBridge.status);
     const steps = useSyncExternalStore(loadSteps.subscribe, loadSteps.get);
-    const recording = steps.live === 'skipped';
+    /* as the loading bar shows it: a live line with no engine to read is the recording */
+    const recording = shownSteps(steps, status).live === 'skipped';
     return (
         <p
             className="demo-readout"

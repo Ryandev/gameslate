@@ -124,6 +124,27 @@ describe('the engine pane', () => {
         refused.unmount();
     });
 
+    it('DEMO-32: an engine that stops (its frame says so) fails the step rather than leave it waiting; another window cannot', async () => {
+        const { host, unmount } = await mount(200);
+        const stop = (source: unknown, origin: string) =>
+            act(() => {
+                window.dispatchEvent(
+                    new MessageEvent('message', {
+                        data: { type: 'gameslate-demo:stopped' },
+                        origin,
+                        source: source as MessageEventSource,
+                    }),
+                );
+            });
+        const frameWindow = host.querySelector('iframe')?.contentWindow;
+        stop(window, window.location.origin);
+        stop(frameWindow, 'https://evil.example');
+        expect(loadSteps.get().engine).toBe('working');
+        stop(frameWindow, window.location.origin);
+        expect(loadSteps.get().engine).toBe('failed');
+        unmount();
+    });
+
     const tic = (host: HTMLElement) =>
         act(() => {
             window.dispatchEvent(
@@ -220,6 +241,36 @@ describe('the engine pane', () => {
         unmount();
     });
 
+    it('DEMO-31: on a touch screen, with no touch pad, the hint says the game is to watch and is played with a keyboard', async () => {
+        vi.stubGlobal('matchMedia', (query: string) =>
+            Object.assign(new EventTarget(), {
+                matches: query === '(pointer: coarse)',
+                media: query,
+                onchange: null,
+                addListener: () => undefined,
+                removeListener: () => undefined,
+            }),
+        );
+        const { host, unmount } = await mount(200);
+        const hint = () => host.querySelector('[data-testid=keyboard-hint]');
+        expect(hint()?.textContent).toBe(
+            'Watch the demo here, or press Start playing; you play with a keyboard.',
+        );
+        expect(hint()?.textContent).not.toContain('Click it');
+        /* a phone with a keyboard attached that took the focus gets the keys */
+        act(() => {
+            window.dispatchEvent(
+                new MessageEvent('message', {
+                    data: { type: 'gameslate-demo:focus', focused: true },
+                    origin: window.location.origin,
+                    source: host.querySelector('iframe')?.contentWindow,
+                }),
+            );
+        });
+        expect(hint()?.textContent).toMatch(/W A S D/);
+        unmount();
+    });
+
     it("DEMO-31: the page says whether the keyboard is on the game, from the frame's own focus messages only", async () => {
         const { host, unmount } = await mount(200);
         const hint = () => host.querySelector('[data-testid=keyboard-hint]');
@@ -285,6 +336,8 @@ describe('the engine pane', () => {
         const sound = () => host.querySelector<HTMLButtonElement>('[data-testid=sound]');
         expect(sound()?.getAttribute('aria-pressed')).toBe('false');
         expect(sound()?.textContent).toMatch(/^Sound\s*off$/);
+        const crossed = () => sound()?.querySelector('svg path[d="M16 9l6 6M22 9l-6 6"]') ?? null;
+        expect(crossed()).not.toBeNull();
         act(() => {
             frame.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
             frame.dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -297,6 +350,8 @@ describe('the engine pane', () => {
         );
         expect(sound()?.getAttribute('aria-pressed')).toBe('true');
         expect(sound()?.textContent).toMatch(/^Sound\s*on$/);
+        /* the speaker is crossed out only while off */
+        expect(crossed()).toBeNull();
         act(() => sound()?.click());
         expect(asked).toHaveBeenLastCalledWith(
             { type: 'gameslate-demo:sound', on: false },

@@ -1,6 +1,7 @@
 name: Demo page
 
-# The live demo on GitHub Pages (docs/specs/demo-page.md): deployed from main only; a manual run
+# The site on GitHub Pages: the front page (docs/specs/site.md) and the live demo in demo/
+# (docs/specs/demo-page.md). Deployed from main only; a manual run
 # from any branch builds and checks the page without deploying (the deploy job is main only, and
 # the github-pages environment, set in Settings, allows only main: that is the real guard).
 # Enabling Pages (Settings -> Pages -> Source: GitHub Actions) is the maintainer's, not this file's.
@@ -148,9 +149,13 @@ jobs:
       - name: Install the browser the page check uses
         run: yarn playwright install --with-deps chromium
 
+      # the front page's pictures of the app, taken from the demo just built (docs/specs/site.md)
+      - name: Take the front page's pictures
+        run: node tools/site-shots.mjs
+
       # fails the deploy on a request that leaves the page's origin, a layout that is not as the spec
-      # says, a missing notice, or an app that never reads the running game
-      - name: Check the demo page
+      # says, a missing notice, or an app that never reads the running game; and the front page's
+      - name: Check the demo page and the front page
         run: node tools/ui-check-demo-page.mjs
         env:
           GAMESLATE_CHECK_OUT: ${{ runner.temp }}/demo-check-out

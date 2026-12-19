@@ -60,6 +60,13 @@ body {
     flex: 1 1 520px;
     min-width: 0;
 }
+/* on a phone this is the way back to the front page (About is hidden there): a full tap height */
+#demo-shell .demo-kicker a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: inherit;
+}
 .demo-kicker {
     margin: 0;
     font: 600 12px/1 var(--font-body);
@@ -190,6 +197,13 @@ body {
     opacity: 0.6;
     cursor: default;
 }
+/* "Playing" is a status to read, not a dead control: full contrast, off the gold */
+.demo-start[data-playing='true']:disabled {
+    opacity: 1;
+    border-color: var(--border-strong);
+    background: var(--surface);
+    color: var(--ink);
+}
 .demo-sound {
     display: inline-flex;
     align-items: center;
@@ -319,7 +333,8 @@ body {
 
 /* a phone: the header is the title and install only, so the app shows in the first screen */
 @media (max-width: 640px) {
-    .demo-lede {
+    .demo-lede,
+    .demo-about {
         display: none;
     }
     .demo-hero-block {
@@ -436,28 +451,14 @@ body {
     display: flex;
     align-items: center;
     gap: 8px;
+    min-height: 22px;
     color: var(--muted);
+}
+.demo-loading-steps .guide-mark {
+    margin-left: auto;
 }
 .demo-loading-steps li[data-state='working'] {
     color: var(--ink);
-}
-.demo-step-mark {
-    flex: none;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    border: 2px solid var(--border-strong);
-}
-li[data-state='working'] .demo-step-mark {
-    border-color: var(--accent);
-}
-li[data-state='done'] .demo-step-mark {
-    border-color: var(--secondary);
-    background: var(--secondary);
-}
-li[data-state='failed'] .demo-step-mark {
-    border-color: var(--danger);
-    background: var(--danger);
 }
 .demo-step-state {
     margin-left: auto;

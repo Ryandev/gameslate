@@ -45,6 +45,12 @@ function setSound(on) {
 var say = function (text) {
     statusLine.textContent = text;
 };
+/* the engine stopped, or never got its game: said here, and the page is told (only that), so its
+ * loading bar does not wait for a game that will not run (DEMO-32) */
+var stopped = function (text) {
+    say(text);
+    window.parent.postMessage({ type: 'gameslate-demo:stopped' }, window.location.origin);
+};
 
 /* the frame's own policy forbids an inline handler, so the right-click menu is stopped here */
 document.getElementById('canvas').addEventListener('contextmenu', function (e) {
@@ -73,7 +79,7 @@ var Module = {
                     Module.removeRunDependency('iwad');
                 })
                 .catch(function (e) {
-                    say('The game could not load: ' + e.message);
+                    stopped('The game could not load: ' + e.message);
                 });
         },
     ],
@@ -106,7 +112,7 @@ var Module = {
     },
 };
 window.onerror = function (message) {
-    say('The engine stopped: ' + message);
+    stopped('The engine stopped: ' + message);
 };
 
 /*

@@ -2,7 +2,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DemoFooter } from './DemoFooter.js';
-import { DemoIntro, INSTALL_URL, RELEASES_URL } from './DemoIntro.js';
+import { ABOUT_URL, DemoIntro, INSTALL_URL, RELEASES_URL } from './DemoIntro.js';
 
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -24,7 +24,7 @@ describe('the demo page intro', () => {
     it('DEMO-24: it links how to install GameSlate and the latest release (in the footer)', () => {
         const { host, unmount } = mount(false);
         const hrefs = [...host.querySelectorAll('a')].map(a => a.getAttribute('href'));
-        expect(hrefs).toEqual([INSTALL_URL]);
+        expect(hrefs).toEqual([ABOUT_URL, ABOUT_URL, INSTALL_URL]);
         const foot = document.createElement('div');
         const root = createRoot(foot);
         act(() => root.render(<DemoFooter />));
@@ -42,7 +42,16 @@ describe('the demo page intro', () => {
         );
         expect(host.textContent).toMatch(/GameSlate app/);
         expect(host.querySelector('ol, ul')).toBeNull();
-        expect(host.querySelectorAll('a')).toHaveLength(1);
+        expect(host.querySelectorAll('a')).toHaveLength(3);
+        unmount();
+    });
+
+    it('SITE-01: the header links back to the front page, the folder above the demo', () => {
+        const { host, unmount } = mount(false);
+        const about = [...host.querySelectorAll('a')].find(
+            a => a.textContent === 'About GameSlate',
+        );
+        expect(about?.getAttribute('href')).toBe('../');
         unmount();
     });
 

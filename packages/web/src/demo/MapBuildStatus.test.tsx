@@ -82,6 +82,12 @@ describe('the map-building state', () => {
         expect(stepState(host, 'engine')).toBe('working');
         expect(stepState(host, 'map')).toBe('working');
         expect(stepState(host, 'live')).toBe('waiting');
+        /* the map's sentence first; with the map through, the engine's */
+        act(() => loadSteps.set('map', 'done'));
+        expect(host.querySelector('[role=status]')?.textContent).toBe(
+            'Starting the game engine in your browser…',
+        );
+        act(() => loadSteps.set('map', 'working'));
         act(() => loadSteps.set('engine', 'done'));
         expect([value(), fill()]).toEqual(['1', '33%']);
         expect(bar(host)?.getAttribute('aria-valuetext')).toBe('1 of 3 steps done');
@@ -120,6 +126,30 @@ describe('the map-building state', () => {
             act(() => root.unmount());
         },
     );
+
+    it('DEMO-32: each step says its state once, on the right: the Missions tick when done, a word only when skipped or failed', () => {
+        const { host, root } = show(null);
+        act(() => {
+            loadSteps.set('engine', 'done');
+            loadSteps.set('live', 'working');
+        });
+        const row = (id: string) => host.querySelector(`[data-step=${id}]`);
+        expect(row('engine')?.querySelector('[role=img]')?.getAttribute('aria-label')).toBe('Done');
+        expect(row('engine')?.querySelector('.guide-mark.is-done')?.textContent).toBe('✓');
+        expect(row('engine')?.querySelector('.demo-step-state')).toBeNull();
+        /* in progress and waiting are the row's ink, said to a reader only */
+        expect(row('map')?.querySelector('.demo-step-state.visually-hidden')?.textContent).toBe(
+            'in progress',
+        );
+        expect(row('live')?.querySelector('[role=img]')).toBeNull();
+        act(() => loadSteps.set('live', 'failed'));
+        const failed = row('live')?.querySelector('.demo-step-state');
+        expect(failed?.textContent).toBe('failed');
+        expect(failed?.classList.contains('visually-hidden')).toBe(false);
+        /* one mark per row: no dot on the left as well */
+        expect(host.querySelector('.demo-step-mark')).toBeNull();
+        act(() => root.unmount());
+    });
 
     it('DEMO-32: a live reading that stopped settles the step as failed', () => {
         const { host, root } = show(null);

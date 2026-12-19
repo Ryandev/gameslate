@@ -90,9 +90,11 @@ export async function startDemo(deps: DemoDeps): Promise<void> {
     } catch {
         /* no storage at all: the question shows */
     }
+    /* the live step is under way while the reader loads, and through at the app's first reading
+     * (DEMO-32); the recording needs none */
+    if (deps.liveTransport) loadSteps.set('live', 'working');
     const live = await deps.liveTransport?.(data);
-    /* the live step is through at the app's first reading (DEMO-32); the recording needs none */
-    loadSteps.set('live', live ? 'working' : 'skipped');
+    if (!live) loadSteps.set('live', 'skipped');
     const transport = live ?? staticTransport(data.messages);
     appRoot.render(
         <StrictMode>
