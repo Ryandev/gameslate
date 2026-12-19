@@ -190,9 +190,10 @@ export function MapTopBar(props: {
     onToggleOptions: () => void;
 }) {
     const hasFloorButtons = props.floors.length > 1;
-    /* the level above the floor shown, where the pack gives levels (MAP-36); else the place */
+    /* the level above the floor shown, where the pack gives levels and the buttons are there to sit
+     * over it (MAP-37); else the place's own name, a lone floor's only name on the map */
     const shown = props.floors.find(f => f.id === props.activeFloorId);
-    const captionTitle = (shown && levelAbove(shown)) ?? props.place.title;
+    const captionTitle = (hasFloorButtons && shown && levelAbove(shown)) || props.place.title;
     const placeCaption = <PlaceCaption title={captionTitle} lastPlayed={props.place.lastPlayed} />;
     return (
         <div className={`map-bar-top ${hasFloorButtons ? '' : 'has-place-in-corner'}`}>

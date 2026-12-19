@@ -100,6 +100,8 @@ export interface SpotDeps {
     customPinsForLocation: CustomMapPin[];
     checkNotes: CheckNotes | null;
     locationTitle: string;
+    /** where a pin is, out of context: its own floor's levels, not the floor the player is on */
+    pinPlaceTitle: (lm: MapLandmark) => string;
     chatOptions: ChatOptions;
     complete: (req: CompletionRequest) => Promise<CompletionResult>;
     broadcastTrail: (trail: MapTrail | null) => void;
@@ -122,7 +124,7 @@ export function spotCard(deps: SpotDeps) {
             title,
             lm,
             customPin: lm ? deps.customPinsForLocation.find(cp => cp.id === lm.id) : undefined,
-            locationTitle: deps.locationTitle,
+            locationTitle: lm ? deps.pinPlaceTitle(lm) : deps.locationTitle,
             note: findCheckNote(deps.checkNotes, deps.spot.gameState?.locationId, lm),
             player: deps.spot.gameState?.position ?? null,
             ...(deps.world ? { world: deps.world } : {}),

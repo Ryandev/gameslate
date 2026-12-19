@@ -40,6 +40,15 @@ export function levelsHere(
     );
 }
 
+/** The levels that name a pin's place out of context: those of the floor that holds the pin. */
+export function levelsOfPin(
+    place: Named & Pick<LocationMeta, 'map'>,
+    pinId: string,
+): readonly string[] {
+    const floor = place.map?.layers.find(l => l.landmarks.some(lm => lm.id === pinId));
+    return levelsOf(place, floor);
+}
+
 /** The level a floor sits in (the one above its own), or undefined when it gives none. */
 export function levelAbove(floor: Levelled): string | undefined {
     return floor.levels && floor.levels.length >= 2 ? floor.levels.at(-2) : undefined;
@@ -61,10 +70,25 @@ function repeats(levels: readonly string[] | undefined): string | undefined {
     return undefined;
 }
 
+/* a floor's own level that another floor of the place names as the level above it */
+function captionClashes(id: string, loc: LocationMeta): string[] {
+    const layers = loc.map?.layers ?? [];
+    return layers.flatMap(a =>
+        layers.flatMap(b => {
+            const own = ownLevel(a);
+            const above = levelAbove(b);
+            return a !== b && own !== undefined && above !== undefined && same(own, above)
+                ? [`place ${id}: floor ${a.id}'s level "${own}" is the level above floor ${b.id}`]
+                : [];
+        }),
+    );
+}
+
 /**
  * What's wrong with the levels a game's places and floors give, one line each: a level that
- * repeats the one above it, and a floor whose list doesn't start with its place's. Empty when
- * there are none or all are well formed. A plugin's own tests can call it on its manifest.
+ * repeats the one above it, a floor whose list doesn't start with its place's and go deeper, and
+ * a floor whose own level is another floor's level above (so a caption would read like a button).
+ * Empty when there are none or all are well formed. A plugin's own tests can call it on its manifest.
  */
 export function levelProblems(locations: Readonly<Record<string, LocationMeta>>): string[] {
     const problems: string[] = [];
@@ -78,9 +102,15 @@ export function levelProblems(locations: Readonly<Record<string, LocationMeta>>)
             if (own !== undefined)
                 problems.push(`${at}: level "${own}" repeats the level above it`);
             const head = loc.levels;
-            if (head && layer.levels && !head.every((l, i) => layer.levels?.[i] === l))
-                problems.push(`${at}: levels don't start with the place's levels`);
+            const inPlace =
+                !head ||
+                !layer.levels ||
+                (layer.levels.length > head.length &&
+                    head.every((l, i) => same(l, layer.levels?.[i] ?? '')));
+            if (!inPlace)
+                problems.push(`${at}: levels don't start with the place's levels and go deeper`);
         }
+        problems.push(...captionClashes(id, loc));
     }
     return problems;
 }

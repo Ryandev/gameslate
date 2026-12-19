@@ -95,8 +95,18 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x` to `0.15.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.16.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.16.0**: a location and a map layer may carry `levels`, the names of where it is, broadest
+  first and its own level last (`["Lea Monde", "Wine Cellar", "Gallows"]`; at most 8 levels of 64
+  characters each): the Map's floor buttons show a floor's own level and the caption the level
+  above, and a place named without its map (the AI chat, Missions) is the whole list joined with
+  " › ". Optional: a plugin that gives none is unchanged, and an older core ignores `levels`.
+  `levelsOf`, `levelsHere`, `levelsOfPin`, `levelAbove`, `ownLevel` and `joinLevels` read them;
+  `levelProblems(locations)` lists a level that repeats the one above it, a floor whose list
+  doesn't start with its place's and go deeper, and a floor whose own level is another floor's
+  level above, and the core's registry check refuses a manifest that fails it. Test your extractor
+  with it.
 - **0.15.1**: a new plugin's `yarn run check` and `check-and-commit` first wait for a quiet
   machine (`tools/wait-for-quiet.mjs`, the core's own copy): no other GameSlate full check running,
   the core's or a plugin's, and the load average below 16. An existing plugin copies the tool and

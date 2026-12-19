@@ -69,6 +69,38 @@ describe('useLocationInfo levels', () => {
         hook.unmount();
     });
 
+    it("MAP-39: a pin's place is the floor that holds it, not the one the player is on", () => {
+        const [floor] = oneLayerMap([]).layers;
+        if (!floor) throw new Error('no floor');
+        const two: GameManifest = {
+            ...manifest,
+            locations: {
+                cellar: {
+                    name: 'Wine Cellar',
+                    levels: ['Lea Monde', 'Wine Cellar'],
+                    map: {
+                        viewBox: [100, 100],
+                        hysteresisMs: 0,
+                        layers: [
+                            { ...floor, levels: ['Lea Monde', 'Wine Cellar', 'Gallows'] },
+                            {
+                                ...floor,
+                                id: 'f2',
+                                landmarks: [...floor.landmarks, pin('chest')],
+                                levels: ['Lea Monde', 'Wine Cellar', 'Vault'],
+                            },
+                        ],
+                    },
+                },
+            },
+        };
+        const hook = renderHook(() => useLocationInfo(two, fixtureState({ locationId: 'cellar' })));
+        expect(hook.result.current.pinPlaceTitle(pin('chest'))).toBe(
+            'Lea Monde › Wine Cellar › Vault',
+        );
+        hook.unmount();
+    });
+
     it('MAP-40: a place with no levels is named as it always was', () => {
         const plain: GameManifest = {
             ...manifest,

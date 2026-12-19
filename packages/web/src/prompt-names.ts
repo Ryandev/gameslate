@@ -20,7 +20,7 @@ export const UNLISTED_AREA = "an area the game's map data doesn't list";
 /**
  * The area's registry name (with its act), or undefined when the registry doesn't list it. Out of
  * context, where the pack gives levels, the whole list: "Lea Monde › Wine Cellar › Gallows"
- * (MAP-36), ending at the floor the player is on when `position` says which.
+ * (MAP-39), ending at the floor the player is on when `position` says which.
  */
 export function findAreaName(
     manifest: GameManifest,

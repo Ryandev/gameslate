@@ -127,13 +127,25 @@ describe('CHAT-08: the prompt carries only what the pack names, capped', () => {
     });
 
     it('MAP-39: the AI is told where the player is by the whole list of levels', () => {
+        const base = oneLayerMap([]);
+        const [floor] = base.layers;
+        if (!floor) throw new Error('no floor');
         const levelled: GameManifest = {
             ...manifest,
             locations: {
                 temple: {
                     name: 'Temple',
-                    levels: ['Termina', 'Woodfall', 'Temple'],
-                    map: oneLayerMap([]),
+                    levels: ['Termina', 'Woodfall'],
+                    map: {
+                        ...base,
+                        layers: [
+                            {
+                                ...floor,
+                                yRange: [-5, 5],
+                                levels: ['Termina', 'Woodfall', 'Temple'],
+                            },
+                        ],
+                    },
                 },
             },
         };

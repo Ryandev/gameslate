@@ -119,6 +119,18 @@ describe('floor levels', () => {
         ).toEqual(['Stairwell', 'Roof']);
     });
 
+    it('MAP-37: two floors with one own level each say the level above too', () => {
+        expect(
+            floorButtonLabels(
+                [
+                    lv('F2 East', 'Keep', 'East Wing', 'Floor 2'),
+                    lv('F2 West', 'Keep', 'West Wing', 'Floor 2'),
+                ],
+                'Keep',
+            ),
+        ).toEqual(['East Wing › Floor 2', 'West Wing › Floor 2']);
+    });
+
     it('MAP-37: tags and messages name a floor as its button does', () => {
         expect(
             floorsNamedAsButtons(

@@ -98,6 +98,43 @@ describe('chips from counters declared by role', () => {
     });
 });
 
+describe('chips name the place by the levels of the floor the player is on', () => {
+    it('MAP-39: a chip says "Termina › Woodfall › Gallows", not the place alone', () => {
+        const [floor] = oneLayerMap([]).layers;
+        if (!floor) throw new Error('no floor');
+        const levelled: GameManifest = {
+            ...manifest('t_boss', 'Boss'),
+            locations: {
+                t_boss: {
+                    name: 'Boss',
+                    levels: ['Termina', 'Woodfall'],
+                    map: {
+                        viewBox: [100, 100],
+                        hysteresisMs: 0,
+                        layers: [
+                            {
+                                ...floor,
+                                yRange: [-5, 5],
+                                levels: ['Termina', 'Woodfall', 'Gallows'],
+                            },
+                        ],
+                    },
+                },
+            },
+        };
+        const chips = buildContextualChatPrompts({
+            pack,
+            manifest: levelled,
+            state: { ...state('t_boss', {}), position: { x: 0, y: 0, z: 0, headingDeg: 0 } },
+            chatCount: 0,
+            currentTier: 1,
+            categoryShown: () => true,
+            spoilers: EVERYTHING_SCOPE,
+        });
+        expect(chips.some(c => c.prompt.includes('Termina › Woodfall › Gallows'))).toBe(true);
+    });
+});
+
 describe('chips skip pins from a category the player does not show', () => {
     it.each(PIN_CATEGORY_CASES)('$name: offered $offered', c => {
         const target = pin('target', { kind: 'objective', ...c.category });

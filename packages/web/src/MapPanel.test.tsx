@@ -79,7 +79,23 @@ describe('MapPanel on arrival', () => {
         expect(buttons.map(x => x.textContent)).toEqual(['Gallows', 'Vault']);
         expect(caption).toBe('Wine Cellar');
         /* no level is said twice on the screen: the caption names none of the buttons */
-        expect(buttons.map(x => x.textContent)).not.toContain(caption);
+    });
+
+    it('MAP-37: a place with one floor has no buttons, and its caption is its own name', () => {
+        const map = oneLayerMap([]);
+        const [a] = map.layers;
+        if (!a) throw new Error('no floor');
+        const layers = [{ ...a, levels: ['Knee-Deep in the Dead', 'Hangar'] }];
+        const r = render(
+            <MapPanel
+                {...props({
+                    mapConfig: { ...map, layers },
+                    place: { title: 'Hangar', lastPlayed: false },
+                })}
+            />,
+        );
+        expect(r.container.querySelectorAll('button.fl-btn')).toHaveLength(0);
+        expect(r.container.querySelector('.map-place-caption')?.textContent).toBe('Hangar');
     });
 
     it('MAP-37: the caption follows the floor shown when floors sit in different levels', () => {

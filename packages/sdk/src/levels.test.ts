@@ -1,5 +1,15 @@
+import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { joinLevels, levelAbove, levelProblems, levelsHere, levelsOf, ownLevel } from './levels.js';
+import {
+    joinLevels,
+    levelAbove,
+    levelProblems,
+    levelsHere,
+    levelsOf,
+    levelsOfPin,
+    ownLevel,
+} from './levels.js';
+import { selectMapLayer } from './logic.js';
 import {
     GameManifestSchema,
     type GameManifest,
@@ -72,6 +82,14 @@ describe('levels in the registry', () => {
     it('MAP-36: an empty list or a blank level is refused', () => {
         expect(parsePlace({ levels: [] }).success).toBe(false);
         expect(parsePlace({ levels: ['Lea Monde', ''] }).success).toBe(false);
+        expect(parsePlace({ levels: ['Lea Monde', '   '] }).success).toBe(false);
+        expect(parsePlace({ levels: Array.from({ length: 9 }, (_, i) => `L${i}`) }).success).toBe(
+            false,
+        );
+        expect(parsePlace({ levels: ['x'.repeat(65)] }).success).toBe(false);
+        expect(parsePlace({ levels: [' Lea Monde '] }).data?.locations.cellar?.levels).toEqual([
+            'Lea Monde',
+        ]);
     });
 });
 
@@ -117,7 +135,35 @@ describe('levelProblems', () => {
             },
         });
         expect(levelProblems({ cellar: stray })).toEqual([
-            "place cellar, floor g: levels don't start with the place's levels",
+            "place cellar, floor g: levels don't start with the place's levels and go deeper",
+        ]);
+    });
+
+    it('MAP-41: a floor whose list is only its place list has no level of its own', () => {
+        const same = place({
+            levels: ['Lea Monde', 'Wine Cellar'],
+            map: {
+                viewBox: [10, 10],
+                hysteresisMs: 0,
+                layers: [layer('g', { levels: ['lea monde', 'wine cellar'] })],
+            },
+        });
+        expect(levelProblems({ cellar: same })).toHaveLength(1);
+    });
+
+    it('MAP-38: a floor whose own level is the level above another floor is a problem', () => {
+        const chapel = place({
+            map: {
+                viewBox: [10, 10],
+                hysteresisMs: 0,
+                layers: [
+                    layer('a', { levels: ['Lea Monde', 'Chapel'] }),
+                    layer('b', { levels: ['Lea Monde', 'chapel', 'Nave'] }),
+                ],
+            },
+        });
+        expect(levelProblems({ cellar: chapel })).toEqual([
+            `place cellar: floor a's level "Chapel" is the level above floor b`,
         ]);
     });
 
@@ -125,6 +171,17 @@ describe('levelProblems', () => {
         expect(levelProblems(loc({ levels: ['Lea Monde', 'Wine Cellar'] }))).toEqual([]);
         expect(levelProblems(loc({}))).toEqual([]);
         expect(levelProblems({ cellar: place({}) })).toEqual([]);
+    });
+});
+
+describe('the skill template', () => {
+    it('MAP-41: tells authors to give levels, not joined names', () => {
+        const skill = fs.readFileSync(
+            new URL('../template/claude/skills/build-gameslate-plugin/SKILL.md', import.meta.url),
+            'utf8',
+        );
+        expect(skill).toContain('Give a place and its floors `levels`, not one joined name');
+        expect(skill).toContain('levelProblems');
     });
 });
 
@@ -173,5 +230,49 @@ describe('reading levels', () => {
         expect(at(5)).toBe('Lea Monde › Wine Cellar › Gallows');
         expect(at(-5)).toBe('Lea Monde › Wine Cellar › Vault');
         expect(joinLevels(levelsHere(cellar, null))).toBe('Lea Monde › Wine Cellar');
+    });
+
+    it("MAP-39: the floor is the one the map's selection gives with no hesitation", () => {
+        const cellar = GameManifestSchema.parse(
+            manifest({
+                cellar: place({
+                    map: {
+                        viewBox: [10, 10],
+                        hysteresisMs: 500,
+                        layers: [
+                            layer('cellar', { yRange: [-10, 0], levels: ['A', 'Vault'] }),
+                            layer('gallows', { yRange: [1, 10], levels: ['A', 'Gallows'] }),
+                        ],
+                    },
+                }),
+            }),
+        ).locations.cellar;
+        if (!cellar?.map) throw new Error('no map');
+        for (const y of [-5, 5]) {
+            const position = { x: 0, y, z: 0, headingDeg: 0 };
+            const id = selectMapLayer(cellar.map, position, null, 0).layerId;
+            expect(joinLevels(levelsHere(cellar, position))).toBe(
+                joinLevels(cellar.map.layers.find(l => l.id === id)?.levels ?? []),
+            );
+        }
+    });
+
+    it('MAP-39: a pin is placed by the floor that holds it, not the one the player is on', () => {
+        const pin = { id: 'chest', label: 'Chest', world: [0, 0, 0] as [number, number, number] };
+        const cellar = place({
+            map: {
+                viewBox: [10, 10],
+                hysteresisMs: 0,
+                layers: [
+                    layer('cellar', { levels: ['A', 'Vault'] }),
+                    layer('gallows', {
+                        levels: ['A', 'Gallows'],
+                        landmarks: [...layer('x').landmarks, pin],
+                    }),
+                ],
+            },
+        });
+        expect(joinLevels(levelsOfPin(cellar, 'chest'))).toBe('A › Gallows');
+        expect(joinLevels(levelsOfPin(cellar, 'nowhere'))).toBe('Wine Cellar');
     });
 });

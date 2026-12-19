@@ -98,7 +98,12 @@ export type PlaceName = z.infer<typeof PlaceNameSchema>;
  * A place's or a floor's levels, broadest first, its own last (MAP-36, sdk 0.16.0). Optional:
  * a plugin that gives none keeps its names as they are.
  */
-export const LevelsSchema = z.array(z.string().min(1)).min(1);
+export const LEVELS_MAX = 8;
+export const LEVEL_MAX_CHARS = 64;
+export const LevelsSchema = z
+    .array(z.string().trim().min(1).max(LEVEL_MAX_CHARS))
+    .min(1)
+    .max(LEVELS_MAX);
 
 export const MapLayerSchema = z.object({
     id: z.string(),
@@ -118,7 +123,7 @@ export const MapLayerSchema = z.object({
     /** the names of the places it draws, as text over each (MAP-31, sdk 0.12.0) */
     placeNames: z.array(PlaceNameSchema).optional(),
     /** where the floor is, broadest first, its own level last ("Lea Monde", "Wine Cellar",
-     * "Gallows"); the floor's button shows the last and the caption the one above (MAP-36) */
+     * "Gallows"); the floor's button shows the last and the caption the one above (MAP-37) */
     levels: LevelsSchema.optional(),
 });
 export type MapLayer = z.infer<typeof MapLayerSchema>;
