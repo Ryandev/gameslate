@@ -12,6 +12,8 @@ import {
 import { zipEntries } from '../tools/package-windows-tester.mjs';
 import {
     buildManifest,
+    manifestNotes,
+    REHEARSAL_NOTES,
     MAX_MANIFEST_BYTES,
     signRelease,
     tagNotes,
@@ -358,6 +360,30 @@ describe('release-manifest.mjs build', () => {
         git('update-ref', 'refs/tags/v2.4.2', id);
         expect(tagNotes(repo, 'v2.4.2').trim()).toBe('Signed notes.');
     });
+
+    it('UPDATES-28: build takes the tag’s notes, or with --rehearsal fixed ones; nothing else', () => {
+        const git = (...args: string[]) =>
+            execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], {
+                cwd: repo,
+                stdio: 'pipe',
+            });
+        git('init', '-q');
+        git('commit', '-q', '--allow-empty', '-m', 'the commit message');
+        git('tag', '-a', 'v2.4.0', '-m', 'Fixes the map.');
+        expect(manifestNotes(repo, ['--tag', 'v2.4.0']).trim()).toBe('Fixes the map.');
+        expect(manifestNotes(repo, ['--rehearsal'])).toBe('Rehearsal build: not a release.');
+        for (const args of [
+            [],
+            ['--tag'],
+            ['--rehearsal', '--tag', 'v2.4.0'],
+            ['--rehearsal', 'x'],
+        ])
+            expect(() => manifestNotes(repo, args), args.join(' ')).toThrow(/usage:/);
+        /* the rehearsal's manifest: package.json's version, the stand-in notes */
+        builtRepo('2.4.0');
+        const m = JSON.parse(fs.readFileSync(buildManifest(repo, REHEARSAL_NOTES), 'utf8'));
+        expect(m).toMatchObject({ version: '2.4.0', notes: REHEARSAL_NOTES });
+    });
 });
 
 describe('release-manifest.mjs sign', () => {
@@ -483,6 +509,14 @@ describe('release-manifest.mjs sign', () => {
                 `update-manifest.json's ${field} isn't this checkout's`,
             );
         }
+        /* a rehearsal's manifest, even of this checkout (UPDATES-28) */
+        fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(good), notes: REHEARSAL_NOTES }));
+        expect(failure(dir, env)).toMatch(/is a rehearsal's \(its notes\): not signing it/);
+        fs.writeFileSync(
+            file,
+            JSON.stringify({ ...JSON.parse(good), notes: `${REHEARSAL_NOTES}\n` }),
+        );
+        expect(failure(dir, env)).toMatch(/is a rehearsal's/);
         fs.writeFileSync(file, 'not json');
         expect(failure(dir, env)).toMatch(/isn't JSON/);
         expect(fs.existsSync(`${file}.sig`)).toBe(false);

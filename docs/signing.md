@@ -40,6 +40,11 @@ publishes. The tag's message is the release notes. Before you approve, compare t
 in the vouch job's summary (not the build job's: a dependency it ran could print an honest hash beside a changed zip) with your own `yarn package:windows` of the same commit: the sign job
 vouches for whatever the build job wrote.
 
+A pull request or push to `main` that changes the release tooling runs a rehearsal of the same
+workflow (UPDATES-28): the build, installer and vouch jobs, with no tag, no signing and no
+release. A rehearsal never asks for the `release` environment, so an approval request for a run
+that isn't a `v*` tag's is a fault: reject it.
+
 ## Before the statement expires
 
 A release fails when the statement has under 30 days left. Sign a new one with the next serial

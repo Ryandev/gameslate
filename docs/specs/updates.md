@@ -226,6 +226,32 @@ From then on, only builds that the root key's chain signs are installed.
   - `update-manifest.json` and `update-manifest.json.sig`;
   - `release-key.json` and `release-key.json.sig`, the committed root-signed statement;
   - the Linux tarball, as before.
+- **UPDATES-28** The release workflow rehearses itself: a pull request to `main`, or a push to
+  `main`, that changes the release tooling (`release.yml`, `tools/package-*.mjs`,
+  `tools/release-manifest.mjs`, `tools/update-signing.mjs`, `tools/windows-exe.mjs`,
+  `deploy/windows/**` with the Node pin, `deploy/update-keys/**`, `plugins.lock.json`, which the
+  manifest names, and every file of the repo's those scripts import), or a manual run, runs the build, installer and vouch jobs for real. So a release
+  that would break is seen before anyone tags it. _(2026-12-19: v2.4.0 and v2.4.1 failed in
+  jobs that had never run)_
+  - Only a pushed `v*` tag is a release; the mode is read from the event, never from a job's
+    output, which a dependency the build job ran could write. The build job writes the event
+    expression out where it decides, rather than reading the workflow's `RELEASE`, which a
+    dependency could change for its later steps through `GITHUB_ENV`.
+  - A rehearsal runs the same steps as a release but for the tag's three: fetching the tag
+    object, the `vX.Y.Z`-matches-the-version check and the tag's notes. In their place, the
+    manifest takes `package.json`'s version and the fixed notes "Rehearsal build: not a
+    release." (`release-manifest.mjs build --rehearsal`), and the vouch job names the zip by the
+    manifest's version and heads its summary "Rehearsal: not a release". A release still runs
+    every tag check.
+  - The sign and publish jobs run only on a pushed `v*` tag (their `if:`), so a rehearsal never
+    asks for the `release` environment and never sees its secret; nothing else in the workflow
+    names the environment or a secret. The workflow has no `pull_request_target` and no
+    permissions beyond a release's.
+  - A rehearsal uploads only the build's files, as `rehearsal-not-a-release`, kept one day
+    (the installer and vouch jobs read them within the run); its installer is built but not
+    uploaded. A release's files keep their names.
+  - The signer refuses a manifest carrying the rehearsal's notes, so a rehearsal's build can't
+    be signed even by a mistake in the workflow.
 
 ### The built-in root key (`deploy/update-keys/root.json`, `scripts/bundle-daemon.mjs`)
 

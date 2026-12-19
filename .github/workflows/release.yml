@@ -3,15 +3,45 @@ name: Release
 # Tag vX.Y.Z (annotated, matching the root package.json) to publish gameslate-X.Y.Z.tar.gz, the
 # Windows tester's zip and its signed update manifest (docs/specs/updates.md, UPDATES-03..06), and
 # the Windows installer built from that zip (docs/specs/windows-installer.md, INSTALLER-11).
+#
+# Any other run is a rehearsal (UPDATES-28): a pull request or push to main that changes the
+# release tooling, or a manual run, runs the same build, installer and vouch jobs with the
+# package's version and stand-in notes, keeps the build's files a day under a rehearsal-* name (the installer's not at all), and
+# never reaches the sign or publish job. Only a pushed tag runs those (`if:` below), so the release
+# environment, and its key, is never asked for. Why: v2.4.0 and v2.4.1 failed in jobs that had
+# never run before a real tag (2026-12-19).
 on:
   push:
     tags: ['v*']
+    branches: [main]
+    # a tag's push runs whatever it changed: GitHub reads paths only for branches
+    paths: &release-tooling
+      - .github/workflows/release.yml
+      - tools/package-*.mjs
+      - tools/release-manifest.mjs
+      - tools/update-signing.mjs
+      - tools/windows-exe.mjs
+      - deploy/windows/**
+      - deploy/update-keys/**
+      # the manifest names the lock's plugins
+      - plugins.lock.json
+  pull_request:
+    branches: [main]
+    paths: *release-tooling
+  workflow_dispatch:
 
 # Four jobs (security audit 2026-12-12, L8; docs/specs/updates.md): `build` installs and runs every
 # dependency with a read-only token; `vouch` hashes what it made, apart from it; `sign` holds the release key and runs only the repo's own
 # signer, with no install; only `publish`, which installs and runs nothing of the repo's, may write.
 permissions:
   contents: read
+
+env:
+  # from the event alone, never a job's output: the build job runs every dependency, and one could
+  # write its outputs, or this variable for its own later steps (GITHUB_ENV), so the build job
+  # writes the expression out where it decides, as the sign and publish jobs' `if:` do (a job's
+  # `if:` can't read env). The installer and vouch jobs run nothing untrusted before reading it.
+  RELEASE: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') }}
 
 jobs:
   build:
@@ -24,6 +54,7 @@ jobs:
           fetch-depth: 0
       # checkout writes the tag as a lightweight one: fetch the tag object for its annotation
       - name: Fetch the tag itself
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         run: git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -31,6 +62,7 @@ jobs:
       - run: corepack enable
       - run: yarn install --immutable
       - name: Check the tag is vX.Y.Z and matches the version
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         run: |
           echo "$GITHUB_REF_NAME" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+'
           test "$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME#v}"
@@ -39,10 +71,18 @@ jobs:
       - run: yarn verify
       - run: node tools/package-release.mjs
       - run: yarn package:windows
-      - run: node tools/release-manifest.mjs build --tag "$GITHUB_REF_NAME"
+      - name: The manifest, with the tag's notes
+        if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+        run: node tools/release-manifest.mjs build --tag "$GITHUB_REF_NAME"
+      # no tag: package.json's version and fixed notes, which the signer refuses (UPDATES-28)
+      - name: The manifest, with a rehearsal's stand-in notes
+        if: ${{ !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) }}
+        run: node tools/release-manifest.mjs build --rehearsal
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release
+          name: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && 'release' || 'rehearsal-not-a-release' }}
+          # 0: the repository's default; a rehearsal's jobs read it within the hour
+          retention-days: ${{ !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) && 1 || 0 }}
           path: |
             release/gameslate-*.tar.gz
             release/gameslate-*.tar.gz.sha256
@@ -69,10 +109,13 @@ jobs:
           node-version: 24
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: release
+          name: ${{ env.RELEASE == 'true' && 'release' || 'rehearsal-not-a-release' }}
           path: release
       - run: node tools/package-windows-installer.mjs
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      # a rehearsal's installer is built, never offered: nothing reads it, and its file name is a
+      # release's
+      - if: env.RELEASE == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: installer
           path: |
@@ -89,19 +132,25 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: release
+          name: ${{ env.RELEASE == 'true' && 'release' || 'rehearsal-not-a-release' }}
           path: ${{ runner.temp }}/release
       - name: The manifest names this zip, and the hashes to compare
         working-directory: ${{ runner.temp }}/release
         run: |
-          zip="GameSlate-${GITHUB_REF_NAME#v}-windows.zip"
+          # a release names the zip by its tag; a rehearsal, which has none, by the manifest's version
+          if [ "$RELEASE" = true ]; then v="${GITHUB_REF_NAME#v}"
+          else v="$(jq -r .version update-manifest.json)"; fi
+          zip="GameSlate-$v-windows.zip"
           test "$(jq -r .zip.name update-manifest.json)" = "$zip"
           test "$(jq -r .zip.size update-manifest.json)" = "$(stat -c %s "$zip")"
           test "$(jq -r .zip.sha256 update-manifest.json)" = "$(sha256sum "$zip" | cut -d ' ' -f 1)"
+          if [ "$RELEASE" != true ]; then echo "Rehearsal: not a release" >> "$GITHUB_STEP_SUMMARY"; fi
           sha256sum "$zip" update-manifest.json >> "$GITHUB_STEP_SUMMARY"
 
   sign:
     needs: vouch
+    # only a pushed v* tag: a rehearsal never asks for the release environment (UPDATES-28)
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     # the release key lives only in this environment's secrets; it asks the maintainer to approve
     # each run (docs/signing.md)
@@ -137,6 +186,7 @@ jobs:
 
   publish:
     needs: [build, installer, sign]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write

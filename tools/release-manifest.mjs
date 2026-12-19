@@ -4,6 +4,8 @@
  * workflow:
  *   build --tag <vX.Y.Z>   after `yarn package:windows`: writes release/update-manifest.json for
  *                          the zip, with the tag's annotation as the release notes
+ *   build --rehearsal      the same with no tag (a rehearsal run of the workflow, UPDATES-28):
+ *                          package.json's version and REHEARSAL_NOTES, which the signer refuses
  *   sign <dir>             in the signing job: checks the committed release-key statement against
  *                          the built-in root key and the GAMESLATE_RELEASE_KEY secret, signs
  *                          <dir>/update-manifest.json (the build job's files, outside the
@@ -36,6 +38,10 @@ export const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
 /* a release under a statement about to expire would leave laptops unable to check */
 export const MIN_STATEMENT_DAYS_LEFT = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/* a rehearsal's stand-in for the tag's notes; a manifest carrying them is never signed */
+export const REHEARSAL_NOTES = 'Rehearsal build: not a release.';
+const USAGE =
+    'usage: release-manifest.mjs build --tag <vX.Y.Z> | build --rehearsal | sign <dir> --tag <vX.Y.Z>';
 
 const read = (root, rel) => fs.readFileSync(path.join(root, rel));
 
@@ -50,6 +56,14 @@ export function tagNotes(repoRoot, tag) {
         '--format=%(contents:subject)%0a%0a%(contents:body)',
         `refs/tags/${tag}`,
     ]);
+}
+
+/** The notes `build`'s arguments name: the tag's (`--tag <vX.Y.Z>`) or a rehearsal's (`--rehearsal`). */
+export function manifestNotes(repoRoot, args) {
+    const [flag, tag] = args;
+    if (args.length === 2 && flag === '--tag' && tag) return tagNotes(repoRoot, tag);
+    if (args.length === 1 && flag === '--rehearsal') return REHEARSAL_NOTES;
+    throw new Error(USAGE);
 }
 
 /** Writes release/update-manifest.json for the built zip; returns its path. */
@@ -81,6 +95,8 @@ export function checkManifestIsOurs(repoRoot, manifestBytes, tag) {
     }
     const { version } = JSON.parse(read(repoRoot, 'package.json').toString('utf8'));
     if (tag !== `v${version}`) throw new Error(`the tag ${tag} isn't package.json's v${version}`);
+    if (typeof m?.notes === 'string' && m.notes.trim() === REHEARSAL_NOTES)
+        throw new Error(`${MANIFEST} is a rehearsal's (its notes): not signing it`);
     const lock = JSON.parse(read(repoRoot, 'plugins.lock.json').toString('utf8'));
     const nodePin = readNodePin(read(repoRoot, 'deploy/windows/node.json').toString('utf8'));
     const expected = {
@@ -134,15 +150,12 @@ export function signRelease(repoRoot, dir, { env, nowMs, tag }) {
 function main(argv) {
     const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
     const [command, a, b, c] = argv;
-    if (command === 'build' && argv.length === 3 && a === '--tag' && b)
-        console.log(buildManifest(repoRoot, tagNotes(repoRoot, b)));
+    if (command === 'build')
+        console.log(buildManifest(repoRoot, manifestNotes(repoRoot, argv.slice(1))));
     else if (command === 'sign' && argv.length === 4 && a && b === '--tag' && c) {
         signRelease(repoRoot, a, { env: process.env, nowMs: Date.now(), tag: c });
         console.log(`signed ${MANIFEST}`);
-    } else
-        throw new Error(
-            'usage: release-manifest.mjs build --tag <vX.Y.Z> | sign <dir> --tag <vX.Y.Z>',
-        );
+    } else throw new Error(USAGE);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
