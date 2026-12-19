@@ -1,6 +1,8 @@
 name: Demo page
 
-# The live demo on GitHub Pages (docs/specs/demo-page.md): built and deployed from main only.
+# The live demo on GitHub Pages (docs/specs/demo-page.md): deployed from main only; a manual run
+# from any branch builds and checks the page without deploying (the deploy job is main only, and
+# the github-pages environment, set in Settings, allows only main: that is the real guard).
 # Enabling Pages (Settings -> Pages -> Source: GitHub Actions) is the maintainer's, not this file's.
 on:
   push:
@@ -11,9 +13,10 @@ on:
 permissions:
   contents: read
 
-# one deploy at a time; a newer push replaces one still waiting, never one running
+# one deploy at a time; a newer push replaces one still waiting, never one running. A run from
+# another branch has its own group: it must never cancel the deploy main is waiting on.
 concurrency:
-  group: pages
+  group: ${{ github.ref == 'refs/heads/main' && 'pages' || format('pages-{0}', github.ref) }}
   cancel-in-progress: false
 
 jobs:
@@ -160,6 +163,7 @@ jobs:
           name: demo-check-failure
           path: ${{ runner.temp }}/demo-check-out
           if-no-files-found: ignore
+          retention-days: 14
 
       - name: Set up Pages
         uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0

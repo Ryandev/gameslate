@@ -68,13 +68,10 @@ export async function startDemo(deps: DemoDeps): Promise<void> {
         appRoot.render(<MapBuildStatus error={message} />);
         return;
     }
-    const first = data.messages.find(m => m.type === 'state:full');
-    if (first && 'gameId' in first) {
-        try {
-            seedDemoSpoilers(window.localStorage, first.gameId);
-        } catch {
-            /* no storage at all: the question shows */
-        }
+    try {
+        seedDemoSpoilers(window.localStorage, data.gameId);
+    } catch {
+        /* no storage at all: the question shows */
     }
     const transport = (await deps.liveTransport?.(data)) ?? staticTransport(data.messages);
     appRoot.render(

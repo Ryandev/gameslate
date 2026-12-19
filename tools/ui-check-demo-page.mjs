@@ -35,8 +35,9 @@ const liveBuilt = fs.existsSync(path.join(DIST, 'plugin/live.js'));
 const engineBuilt = fs.existsSync(path.join(DIST, 'engine/engine.json'));
 
 /* the map is built in the browser from the WAD (DEMO-07): seconds, longer on a loaded machine */
-/* longer than the page's own limit (buildMap.ts, 180 s): a stuck build says its own reason */
-const MAP_MS = 150000;
+/* longer than the page's own limit (MAP_BUILD_LIMIT_MS in buildMap.ts, 180 s) and a margin: a
+ * stuck build says its own reason (DEMO-21) before this gives up */
+const MAP_MS = 180_000 + 30_000;
 const failures = [];
 const expect = (ok, message) => {
     if (!ok) failures.push(message);
@@ -66,6 +67,7 @@ function serve() {
 
 /* Everything the page did, kept so a failure on a machine nobody can see (a CI runner) says what
  * the page showed: every console message, page error, refused request and Worker, in order. */
+let lastPage = null;
 const trail = [];
 const note = line => trail.push(`${((Date.now() - STARTED) / 1000).toFixed(1)}s ${line}`);
 const STARTED = Date.now();
@@ -114,6 +116,7 @@ async function dumpPage(page, name) {
 
 async function openAt(browser, base, viewport, seen) {
     const page = await browser.newPage({ viewport });
+    lastPage = page;
     page.on('console', m => note(`console ${m.type()}: ${m.text()} ${m.location().url}`));
     page.on('pageerror', e => note(`pageerror: ${e.message}`));
     page.on('requestfailed', r => note(`request failed: ${r.url()} ${r.failure()?.errorText}`));
@@ -147,14 +150,7 @@ async function openAt(browser, base, viewport, seen) {
         seen.errors.push(`${m.text()} ${url}`);
     });
     await page.goto(base);
-    await page
-        .getByText('Everything the guide knows')
-        .click({ timeout: MAP_MS })
-        .catch(() => {});
-    await page
-        .getByRole('button', { name: 'Continue' })
-        .click({ timeout: 3000 })
-        .catch(() => {});
+    /* nothing here answers the app's spoiler question: the demo must (DEMO-27) */
     return page;
 }
 
@@ -194,7 +190,7 @@ try {
         .catch(() => {});
     const drew = await wide.getByText('E1M1: OUTER PRISON').count();
     expect(drew > 0, "DEMO-03, DEMO-16: the app did not draw the recorded session's map");
-    if (drew === 0) await dumpPage(wide, 'map-not-drawn');
+    if (failures.length > 0) await dumpPage(wide, 'map-not-drawn');
     /* DEMO-27: nothing stands over the map (the first-open spoiler question hides the whole page body) */
     expect(
         (await wide.locator('[role=dialog]').count()) === 0,
@@ -285,16 +281,21 @@ try {
     const policy = seen.errors.filter(e => /Content Security Policy/i.test(e));
     expect(policy.length === 0, `DEMO-08: the page's own policy refused something: ${policy[0]}`);
     expect(seen.errors.length === 0, `the page logged errors: ${seen.errors.join(' | ')}`);
+} catch (e) {
+    failures.push(`the check itself threw: ${e instanceof Error ? e.stack : String(e)}`);
+    await dumpPage(lastPage, 'threw').catch(() => {});
 } finally {
+    if (failures.length > 0) {
+        fs.mkdirSync(OUT_DIR, { recursive: true });
+        fs.writeFileSync(
+            path.join(OUT_DIR, 'failures.txt'),
+            `${failures.join('\n')}\n\n${trail.join('\n')}\n`,
+        );
+    }
     await browser.close();
     server.close();
 }
 if (failures.length > 0) {
-    fs.mkdirSync(OUT_DIR, { recursive: true });
-    fs.writeFileSync(
-        path.join(OUT_DIR, 'failures.txt'),
-        `${failures.join('\n')}\n\n${trail.join('\n')}\n`,
-    );
     console.error(failures.map(f => `FAIL ${f}`).join('\n'));
     process.exit(1);
 }

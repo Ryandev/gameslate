@@ -17,9 +17,16 @@ interface Job {
     if?: string;
     permissions?: unknown;
     needs?: string[] | string;
-    steps?: Array<{ uses?: string; run?: string; if?: string }>;
+    steps?: Array<{
+        uses?: string;
+        run?: string;
+        if?: string;
+        env?: Record<string, string>;
+        with?: Record<string, unknown>;
+    }>;
 }
 interface Workflow {
+    concurrency?: Record<string, unknown>;
     on?: unknown;
     permissions?: unknown;
     jobs?: Record<string, Job>;
@@ -123,13 +130,27 @@ describe('the demo page workflow', () => {
         expect(problems(mutated).length).toBeGreaterThan(0);
     });
 
-    it('DEMO-11: a failed page check keeps what the page showed, as an artifact', () => {
+    it('DEMO-11: a failed page check keeps what the page showed: the upload, after the check, takes the folder the check writes to', () => {
         const wf = parse(text) as Workflow;
-        const keep = (wf.jobs?.build?.steps ?? []).find(step =>
-            step.uses?.includes('upload-artifact'),
-        );
-        expect(keep).toBeDefined();
-        expect(keep?.if).toBe('failure()');
+        const steps = wf.jobs?.build?.steps ?? [];
+        const check = steps.findIndex(step => step.run?.includes('ui-check-demo-page'));
+        const keep = steps.findIndex(step => step.uses?.includes('upload-artifact'));
+        expect(check).toBeGreaterThanOrEqual(0);
+        expect(keep).toBeGreaterThan(check);
+        const out = steps[check]?.env?.GAMESLATE_CHECK_OUT;
+        expect(out).toBeTruthy();
+        expect(steps[keep]?.if).toBe('failure()');
+        expect(steps[keep]?.with?.path).toBe(out);
+        expect(steps[keep]?.with?.['retention-days']).toBe(14);
+    });
+
+    it("DEMO-11: a run from another branch has a concurrency group of its own, and main's deploys wait, never cancel", () => {
+        const wf = parse(text) as Workflow;
+        expect(wf.concurrency?.['cancel-in-progress']).toBe(false);
+        const group = String(wf.concurrency?.group);
+        /* evaluated as GitHub would: main gets 'pages', any other ref its own */
+        expect(group).toContain("github.ref == 'refs/heads/main' && 'pages'");
+        expect(group).toContain("format('pages-{0}', github.ref)");
     });
 
     it('DEMO-23: the plugin is built in its own read-only job, its four files cross and are checked against PINNED before the page is built', () => {

@@ -9,10 +9,15 @@ export function seedDemoSpoilers(
     storage: Pick<Storage, 'getItem' | 'setItem'>,
     gameId: string,
 ): void {
+    let saved: unknown = null;
     try {
-        const saved: unknown = JSON.parse(storage.getItem(SPOILERS_KEY) ?? 'null');
-        const have = SpoilerPrefsSchema.safeParse(saved);
-        if (have.success && gameId in have.data.games) return;
+        saved = JSON.parse(storage.getItem(SPOILERS_KEY) ?? 'null');
+    } catch {
+        /* not JSON: never saved */
+    }
+    const have = SpoilerPrefsSchema.safeParse(saved);
+    if (have.success && gameId in have.data.games) return;
+    try {
         const prefs: SpoilerPrefs = have.success
             ? {
                   ...have.data,

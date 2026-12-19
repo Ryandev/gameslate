@@ -20,6 +20,7 @@ describe('the demo answers the first-open spoiler question', () => {
         const prefs = read(s);
         expect(gameToAskAbout(prefs, 'doom', true)).toBeNull();
         expect(prefs.games.doom?.level).toBe('all');
+        expect(prefs.startLevel).toBe('all');
     });
 
     it("DEMO-27: a visitor's own choice for the game is kept", () => {
@@ -45,6 +46,17 @@ describe('the demo answers the first-open spoiler question', () => {
         expect(prefs.games.other?.level).toBe('left');
         expect(prefs.games.doom?.level).toBe('all');
     });
+
+    it.each([['not json {'], [JSON.stringify({ level: 'all' })]])(
+        'DEMO-27: a saved value that is not the settings (%s) counts as never saved',
+        bad => {
+            const s = store(bad);
+            seedDemoSpoilers(s, 'doom');
+            const prefs = read(s);
+            expect(prefs.startLevel).toBe('all');
+            expect(gameToAskAbout(prefs, 'doom', true)).toBeNull();
+        },
+    );
 
     it('DEMO-27: storage that refuses is not an error', () => {
         const refusing = {
