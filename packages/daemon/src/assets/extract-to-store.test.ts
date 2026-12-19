@@ -4,7 +4,7 @@ import path from 'node:path';
 import { loadQuickJs, BytesInputSet } from '@gameslate/sdk/host';
 import { LocalManifestSchema } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { extractToStore } from './extract-to-store.js';
+import { extractToStore, type ExtractRequest } from './extract-to-store.js';
 import { FsAssetStore, MemoryAssetStore } from './store.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
@@ -48,6 +48,119 @@ describe('an extraction with no disk', () => {
         expect(result.built).toBe(1);
         expect(result.failed).toEqual([{ id: 'bad', error: expect.stringContaining('malformed') }]);
         expect(store.list('navs')).toEqual(['a.json']);
+    });
+});
+
+const ADD_WASM = Uint8Array.from([
+    0, 97, 115, 109, 1, 0, 0, 0, 1, 7, 1, 96, 2, 127, 127, 1, 127, 3, 2, 1, 0, 7, 7, 1, 3, 97, 100,
+    100, 0, 0, 10, 9, 1, 7, 0, 32, 0, 32, 1, 106, 11,
+]);
+const GS3D_EMPTY = '[71, 83, 51, 68, 1, ...new Array(27).fill(0)]';
+
+/* a map ("m1") that links the atlas "c", which another asset ("atlas") builds */
+function atlasGuest(order: string[]): string {
+    return `
+globalThis.__gsAssets = {
+    games: () => ['g'],
+    listAssets: () => JSON.stringify({ assets: ${JSON.stringify(order)}.map(id => ({ id, label: id })), notes: [] }),
+    buildAsset: (gameId, id) => {
+        const bin = bytes => __gsAssetsHost.emitBinary(new Uint8Array(bytes).buffer);
+        if (id === 'm1') return JSON.stringify([{ kind: 'mesh', id: 'm1', data: bin(${GS3D_EMPTY}), atlas: 'c' }]);
+        if (id === 'broken') throw new Error('malformed');
+        return JSON.stringify([{ kind: 'image', id: 'c', width: 1, height: 1, pixels: bin([1, 2, 3, 255]) }]);
+    },
+};`;
+}
+
+async function run(code: string, store: MemoryAssetStore, extra: Partial<ExtractRequest> = {}) {
+    return extractToStore({
+        quickJs: await loadQuickJs(),
+        pluginId: 'p',
+        code,
+        gameId: 'g',
+        inputs: new BytesInputSet([{ name: 'in.bin', bytes: new Uint8Array([7]) }]),
+        pick: 'files',
+        store,
+        ...extra,
+    });
+}
+
+describe("an extraction with no disk: what the daemon's job does too", () => {
+    it.each([
+        ['the map listed first', ['m1', 'atlas']],
+        ['the atlas listed first', ['atlas', 'm1']],
+    ])('DEMO-07: %s, the map waits for the atlas and both are written', async (_n, order) => {
+        const store = new MemoryAssetStore();
+        const result = await run(atlasGuest(order), store);
+        expect(result.failed).toEqual([]);
+        expect(result.built).toBe(2);
+        expect(store.list('atlases')).toEqual(['c.png']);
+        expect(store.list('meshes')).toEqual(['m1.bin', 'm1.png']);
+    });
+
+    it('DEMO-07: a map whose atlas is never built fails with why, as the job says it', async () => {
+        const result = await run(atlasGuest(['m1']), new MemoryAssetStore());
+        expect(result.built).toBe(0);
+        expect(result.failed).toEqual([
+            {
+                id: 'm1',
+                error: 'm1: its atlas c was never written (no asset of this run wrote it)',
+            },
+        ]);
+        const broken = await run(atlasGuest(['m1', 'broken']), new MemoryAssetStore());
+        expect(broken.failed.map(f => f.error)).toEqual([
+            expect.stringContaining('malformed'),
+            'm1: its atlas c was never written (assets that failed this run: broken)',
+        ]);
+    });
+
+    it('DEMO-07: an asset that breaks a sandbox limit fails alone; the ones after it are built', async () => {
+        const code = GUEST.replace("['a', 'bad']", "['a', 'deep', 'c']").replace(
+            "if (id === 'bad') throw new Error('malformed');",
+            "if (id === 'deep') { const down = n => down(n + 1) + 1; down(0); }",
+        );
+        const store = new MemoryAssetStore();
+        const result = await run(code, store);
+        expect(result.failed.map(f => f.id)).toEqual(['deep']);
+        expect(result.built).toBe(2);
+        expect(store.list('navs')).toEqual(['a.json', 'c.json']);
+    });
+
+    it("DEMO-07: the plugin's WebAssembly is given to the asset code", async () => {
+        const code = GUEST.replace(
+            "notes: ['first byte ' + first",
+            "notes: ['sum ' + __gsWasm.call('add.wasm', 'add', first, 1)",
+        );
+        const result = await run(code, new MemoryAssetStore(), {
+            wasm: [{ file: 'add.wasm', bytes: ADD_WASM }],
+        });
+        expect(result.notes[0]).toMatch(/^sum 8/);
+    });
+
+    it('DEMO-07: a list that finds nothing writes nothing and leaves an earlier run alone', async () => {
+        const store = new MemoryAssetStore();
+        await run(GUEST, store);
+        const before = store.list('navs');
+        expect(before).toEqual(['a.json']);
+        const files = [...store.entries()].map(([name, bytes]) => [name, bytes.length]);
+        const empty = GUEST.replace("['a', 'bad']", '[]');
+        const result = await run(empty, store);
+        expect(result).toMatchObject({ built: 0, failed: [] });
+        expect([...store.entries()].map(([name, bytes]) => [name, bytes.length])).toEqual(files);
+    });
+
+    it('DEMO-07: the inputs are closed when the sandbox cannot be opened', async () => {
+        let closed = 0;
+        const inputs = new BytesInputSet([{ name: 'in.bin', bytes: new Uint8Array([7]) }]);
+        const close = inputs.close.bind(inputs);
+        inputs.close = () => {
+            closed += 1;
+            close();
+        };
+        await expect(
+            run('throw new Error("does not load")', new MemoryAssetStore(), { inputs }),
+        ).rejects.toThrow();
+        expect(closed).toBe(1);
     });
 });
 

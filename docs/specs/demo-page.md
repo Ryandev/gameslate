@@ -137,8 +137,10 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   examples, and Settings shows no key field, so no key is ever stored._
 - **DEMO-07** The plugin's own asset code can build a place's map from the engine's WAD with no
   disk: the files it would write to the PC's folder are written to memory instead, the same
-  files (checked against a run on disk with the real Doom extractor on Freedoom 1), under the same
-  read limits. _Not built yet: the Worker, and the writer and sandbox in a package the page can
+  files, under the same read limits, built by the same holding of assets that wait on another
+  and the same renewal of a sandbox that switched itself off as the daemon's job; the same files as a
+  run on disk with the real Doom extractor on Freedoom 1 are checked where `GAMESLATE_FREEDOOM1_WAD`
+  is set (locally and in the Pages build; the plain CI run skips it). _Not built yet: the Worker, and the writer and sandbox in a package the page can
   import (both still import Node modules)._
 - **DEMO-08** No request leaves the demo page's origin, and every document the site serves (the page and the engine frame) carries a CSP `<meta>` allowing only its own origin, as the first element of its `<head>`; the page's own policy refuses nothing: checked in a browser at a laptop and a phone width.
 - **DEMO-09** The page acts on a message only from its own engine frame (window and origin), and only the tic-rate shape.

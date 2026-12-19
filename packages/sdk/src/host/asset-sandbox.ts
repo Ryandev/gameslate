@@ -200,12 +200,21 @@ abstract class CheckedInputs<F extends CountedFile> implements AssetInputs {
     }
 }
 
-/** Input files held as bytes in memory (the browser demo's: the engine's own WAD). */
+/**
+ * Input files held as bytes in memory (the browser demo's: a game file the page already holds).
+ * `reserved`: names of the core's own inputs (as `named` for `InputSet`); a file may not take one.
+ */
 export class BytesInputSet extends CheckedInputs<CountedFile & { bytes: Uint8Array }> {
-    constructor(files: ReadonlyArray<{ name: string; bytes: Uint8Array }>) {
+    constructor(
+        files: ReadonlyArray<{ name: string; bytes: Uint8Array }>,
+        reserved: readonly string[] = [],
+    ) {
         super();
         const seen = new Set<string>();
         for (const { name, bytes } of files) {
+            if (reserved.includes(name)) {
+                throw new Error(`a file is named ${name}, one of the core's own inputs`);
+            }
             if (seen.has(name)) throw new Error(`two inputs are named ${name}`);
             seen.add(name);
             this.files.push({ name, bytes, size: bytes.length, readBytes: 0 });

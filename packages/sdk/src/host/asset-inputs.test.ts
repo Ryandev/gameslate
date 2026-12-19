@@ -42,4 +42,18 @@ describe('BytesInputSet', () => {
                 ]),
         ).toThrow(/two inputs are named a/);
     });
+
+    it("DEMO-07: a file may not take the name of one of the core's own inputs", () => {
+        const bytes = new Uint8Array(1);
+        expect(
+            () =>
+                new BytesInputSet(
+                    [{ name: 'registry/manifest.json', bytes }],
+                    ['registry/manifest.json'],
+                ),
+        ).toThrow(/one of the core's own inputs/);
+        expect(
+            () => new BytesInputSet([{ name: 'a', bytes }], ['registry/manifest.json']),
+        ).not.toThrow();
+    });
 });

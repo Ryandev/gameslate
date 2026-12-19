@@ -4,7 +4,7 @@ import path from 'node:path';
 /*
  * Where an extraction's files go. The writer (writer.ts) decides every name and checks every byte;
  * a store only keeps them, under paths relative to the game's folder with `/` separators
- * (`navs/e1m1.json`). The daemon's is a folder on disk; the browser demo's is memory
+ * (`navs/map01.json`). The daemon's is a folder on disk; the browser demo's is memory
  * (docs/specs/demo-page.md, DEMO-07).
  */
 export interface AssetStore {
@@ -25,8 +25,15 @@ export interface AssetStore {
 export class FsAssetStore implements AssetStore {
     constructor(private readonly root: string) {}
 
+    /* the writer only ever names a file by ids the schema has checked; this refuses anything that
+     * is not a plain relative path all the same, so a caller that forgot to check can't leave the
+     * folder */
     private at(file: string): string {
-        return path.join(this.root, ...file.split('/'));
+        const parts = file.split('/');
+        if (parts.some(p => p === '' || p === '.' || p === '..' || p.includes('\\'))) {
+            throw new Error(`not a file inside the folder: ${file}`);
+        }
+        return path.join(this.root, ...parts);
     }
 
     makeFolders(dirs: readonly string[]): void {
@@ -97,13 +104,19 @@ export class MemoryAssetStore implements AssetStore {
         return bytes === undefined ? undefined : new TextDecoder().decode(bytes);
     }
 
+    /**
+     * Another name for the same bytes. A copy of the reference, not a hard link: a file written
+     * to `from` later is not seen under `to`. The writer links a mesh after writing its atlas and
+     * writes both in one run, so a fresh store is consistent; a store reused across runs is not
+     * given the disk's guarantee.
+     */
     link(from: string, to: string): void {
         const bytes = this.files.get(from);
         if (bytes === undefined) throw new Error(`no file ${from} to link`);
         this.files.set(to, bytes);
     }
 
-    /** every file by path, for the page to serve */
+    /** every file by path, for the page to serve (the live buffers: a reader must not change them) */
     entries(): ReadonlyMap<string, Uint8Array> {
         return this.files;
     }
