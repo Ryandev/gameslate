@@ -460,28 +460,27 @@ function nodesOf(dir: string): string {
 }
 
 /*
- * The uninstaller's second phase still running from `temp`: Inno Setup copies the uninstaller to
- * <TEMP>\is-*-uninstall.tmp\_unins.tmp and runs it from there. It deletes unins000.exe inside
- * its file removal, before usPostUninstall, where GameSlate.iss's [Code] deletes the certificates
- * and the data (Inno 7.1.1, Setup.Uninstall.pas): unins000.exe gone is not the uninstall done.
+ * Inno Setup runs the uninstaller's second phase from a copy, <TEMP>\is-*-uninstall.tmp\_unins.tmp.
+ * It deletes unins000.exe inside its file removal, before usPostUninstall, where GameSlate.iss's
+ * [Code] deletes the certificates and the data (Inno 7.1.1, Setup.Uninstall.pas), so unins000.exe
+ * gone is not the uninstall done. Just before that it creates _unins-done.tmp beside its copy and
+ * keeps it open, sharing only reads, until its process ends: Inno's own sign that it has ended.
  */
-function uninstallersIn(temp: string): number {
-    /* TEMP as given (an 8.3 path on a runner: RUNNER~1) and resolved: the image's path is one */
-    const roots = [temp, fs.realpathSync.native(temp)].map(r => r.toLowerCase() + path.sep);
-    return execFileSync('powershell.exe', [
-        '-NoProfile',
-        '-Command',
-        `Get-CimInstance Win32_Process -Filter "Name = '_unins.tmp'" | ForEach-Object { $_.ExecutablePath }`,
-    ])
-        .toString()
-        .split(/\r?\n/)
-        .filter(Boolean)
-        .filter(exe => roots.some(root => exe.toLowerCase().startsWith(root))).length;
-}
-
-/* Inno's own folders for its uninstaller copies in `temp` (each run's stays behind it) */
 const uninstallerFolders = (temp: string) =>
     fs.readdirSync(temp).filter(n => /^is-.+-uninstall\.tmp$/i.test(n));
+
+function uninstallerEnded(folder: string): boolean {
+    let fd: number;
+    try {
+        fd = fs.openSync(path.join(folder, '_unins-done.tmp'), 'r+');
+    } catch (e) {
+        /* still held open by the uninstaller */
+        if (e instanceof Error && 'code' in e && e.code === 'EBUSY') return false;
+        throw e;
+    }
+    fs.closeSync(fd);
+    return true;
+}
 
 /* a port the system says is free (tests/test-ports.test.ts: never a random draw) */
 function freePort(): Promise<number> {
@@ -698,7 +697,8 @@ describe.runIf(LIVE)(
                             const t0 = performance.now();
                             while (fs.existsSync(unins) && performance.now() - t0 < 120_000)
                                 await new Promise(r => setTimeout(r, 5));
-                            console.log(`PROBE keepData ${keepData}: tls there when unins000.exe went: ${fs.existsSync(tls)}; uninstallers running: ${uninstallersIn(temp)}; folders: ${uninstallerFolders(temp).join(',')}`);
+                            const fresh = uninstallerFolders(temp).filter(n => !foldersBefore.includes(n));
+                            console.log(`PROBE keepData ${keepData}: at unins000.exe gone: tls there ${fs.existsSync(tls)}; uninstaller ended ${fresh.map(n => uninstallerEnded(path.join(temp, n))).join(',')}; tls there ${fs.existsSync(tls)}`);
                         }
                         expect(await waitFor(() => nodesOf(dir) === '0', 120_000)).toBe(true);
                         expect(await waitFor(() => !keyThere(), 120_000)).toBe(true);
@@ -708,14 +708,15 @@ describe.runIf(LIVE)(
                         expect(fs.existsSync(path.join(dir, 'app'))).toBe(false);
                         expect(other.exitCode).toBeNull();
                         other.kill();
-                        /* the certificates and the data go after unins000.exe: read them once the
-                         * uninstaller has ended (uninstallersIn) */
-                        expect(await waitFor(() => uninstallersIn(temp) === 0, 120_000)).toBe(true);
-                        /* and this uninstall's copy ran from this test's TEMP, so the wait watched it */
-                        expect(
-                            uninstallerFolders(temp).filter(n => !foldersBefore.includes(n)),
-                        ).toHaveLength(1);
-                        console.log(`PROBE keepData ${keepData}: after the wait, folders: ${uninstallerFolders(temp).join(',')}`);
+                        /* the certificates and the data go after unins000.exe: read them once this
+                         * uninstall's copy, run from this test's TEMP, has ended */
+                        const ours = uninstallerFolders(temp).filter(
+                            n => !foldersBefore.includes(n),
+                        );
+                        expect(ours).toHaveLength(1);
+                        const copy = path.join(temp, String(ours[0]));
+                        expect(await waitFor(() => uninstallerEnded(copy), 120_000)).toBe(true);
+                        console.log(`PROBE keepData ${keepData}: after the wait: tls there ${fs.existsSync(tls)}`);
                         expect(fs.existsSync(tls)).toBe(false);
                         if (keepData) {
                             for (const seed of seeds) expect(fs.existsSync(seed), seed).toBe(true);
