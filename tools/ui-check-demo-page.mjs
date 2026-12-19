@@ -35,8 +35,9 @@ const liveBuilt = fs.existsSync(path.join(DIST, 'plugin/live.js'));
 const engineBuilt = fs.existsSync(path.join(DIST, 'engine/engine.json'));
 
 /* the map is built in the browser from the WAD (DEMO-07): seconds, longer on a loaded machine */
-/* longer than the page's own limit (buildMap.ts, 180 s): a stuck build says its own reason */
-const MAP_MS = 200000;
+/* longer than the page's own limit (MAP_BUILD_LIMIT_MS in buildMap.ts, 180 s) and a margin: a
+ * stuck build says its own reason (DEMO-21) before this gives up */
+const MAP_MS = 180_000 + 30_000;
 const failures = [];
 const expect = (ok, message) => {
     if (!ok) failures.push(message);
@@ -64,8 +65,68 @@ function serve() {
     return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server)));
 }
 
+/* Everything the page did, kept so a failure on a machine nobody can see (a CI runner) says what
+ * the page showed: every console message, page error, refused request and Worker, in order. */
+let lastPage = null;
+const trail = [];
+const note = line => trail.push(`${((Date.now() - STARTED) / 1000).toFixed(1)}s ${line}`);
+const STARTED = Date.now();
+const OUT_DIR = process.env.GAMESLATE_CHECK_OUT ?? path.join(ROOT, 'check-out');
+
+/* writes what the page shows and the trail, and a picture, to OUT_DIR (CI uploads it on failure) */
+async function dumpPage(page, name) {
+    fs.mkdirSync(OUT_DIR, { recursive: true });
+    /* one small evaluation each, so a failing one does not hide the rest */
+    const ask = (key, fn) =>
+        page.evaluate(fn).then(
+            v => [key, v],
+            e => [key, `threw: ${e}`],
+        );
+    const visible = Object.fromEntries(
+        await Promise.all([
+            ask('map', () => document.querySelector('#app')?.innerText.slice(0, 600)),
+            ask('appHtml', () =>
+                (document.querySelector('#app .fm-topbar')?.nextElementSibling?.outerHTML ?? '')
+                    .replace(/<svg[\s\S]*?<\/svg>/g, '<svg/>')
+                    .slice(0, 3500),
+            ),
+            ask('imgs', () => document.querySelectorAll('#app img').length),
+            ask('canvases', () =>
+                [...document.querySelectorAll('#app canvas')].map(c => `${c.width}x${c.height}`),
+            ),
+            ask('dialogs', () =>
+                [...document.querySelectorAll('[role=dialog]')].map(d => d.innerText.slice(0, 80)),
+            ),
+            ask('readings', () =>
+                document.querySelector('[data-testid=live-status]')?.getAttribute('data-readings'),
+            ),
+            ask('live', () => document.querySelector('[data-testid=live-status]')?.textContent),
+            ask('tics', () => document.querySelector('[data-testid=tics]')?.textContent),
+        ]),
+    );
+
+    fs.writeFileSync(
+        path.join(OUT_DIR, `${name}.txt`),
+        `${JSON.stringify(visible, null, 2)}\n\n${trail.join('\n')}\n`,
+    );
+    await page.screenshot({ path: path.join(OUT_DIR, `${name}.png`) }).catch(() => {});
+    console.error(`what the page shows (${name}): ${JSON.stringify(visible)}`);
+    console.error(`the last of its trail:\n${trail.slice(-25).join('\n')}`);
+}
+
 async function openAt(browser, base, viewport, seen) {
     const page = await browser.newPage({ viewport });
+    lastPage = page;
+    page.on('console', m => note(`console ${m.type()}: ${m.text()} ${m.location().url}`));
+    page.on('pageerror', e => note(`pageerror: ${e.message}`));
+    page.on('requestfailed', r => note(`request failed: ${r.url()} ${r.failure()?.errorText}`));
+    page.on('response', r => {
+        if (r.status() >= 400) note(`HTTP ${r.status()} ${r.url()}`);
+    });
+    page.on('worker', w => {
+        note(`worker started ${w.url()}`);
+        w.on('close', () => note(`worker closed ${w.url()}`));
+    });
     page.context().on('request', r => seen.requests.push(r.url()));
     /* the engine's frame asks for the pointer when the game starts; a headless browser says no (an
      * uncaught rejection naming no address), so it is allowed only in a build that has an engine */
@@ -89,14 +150,7 @@ async function openAt(browser, base, viewport, seen) {
         seen.errors.push(`${m.text()} ${url}`);
     });
     await page.goto(base);
-    await page
-        .getByText('Everything the guide knows')
-        .click({ timeout: MAP_MS })
-        .catch(() => {});
-    await page
-        .getByRole('button', { name: 'Continue' })
-        .click({ timeout: 3000 })
-        .catch(() => {});
+    /* nothing here answers the app's spoiler question: the demo must (DEMO-27) */
     return page;
 }
 
@@ -136,6 +190,12 @@ try {
         .catch(() => {});
     const drew = await wide.getByText('E1M1: OUTER PRISON').count();
     expect(drew > 0, "DEMO-03, DEMO-16: the app did not draw the recorded session's map");
+    if (failures.length > 0) await dumpPage(wide, 'map-not-drawn');
+    /* DEMO-27: nothing stands over the map (the first-open spoiler question hides the whole page body) */
+    expect(
+        (await wide.locator('[role=dialog]').count()) === 0,
+        'DEMO-27: a dialog stands over the map (the spoiler question was not answered for the demo)',
+    );
     const side = await boxes(wide);
     /* DEMO-13 */
     expect(
@@ -221,7 +281,17 @@ try {
     const policy = seen.errors.filter(e => /Content Security Policy/i.test(e));
     expect(policy.length === 0, `DEMO-08: the page's own policy refused something: ${policy[0]}`);
     expect(seen.errors.length === 0, `the page logged errors: ${seen.errors.join(' | ')}`);
+} catch (e) {
+    failures.push(`the check itself threw: ${e instanceof Error ? e.stack : String(e)}`);
+    await dumpPage(lastPage, 'threw').catch(() => {});
 } finally {
+    if (failures.length > 0) {
+        fs.mkdirSync(OUT_DIR, { recursive: true });
+        fs.writeFileSync(
+            path.join(OUT_DIR, 'failures.txt'),
+            `${failures.join('\n')}\n\n${trail.join('\n')}\n`,
+        );
+    }
     await browser.close();
     server.close();
 }

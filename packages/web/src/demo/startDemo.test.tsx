@@ -2,6 +2,7 @@ import { act } from 'react';
 import { ServerWsMessageSchema } from '@gameslate/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DemoData } from './demoData.js';
+import { gameToAskAbout, SPOILERS_KEY, SpoilerPrefsSchema } from '../spoiler-prefs.js';
 import { startDemo } from './startDemo.js';
 
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
@@ -46,6 +47,21 @@ afterEach(() => {
 });
 
 describe('starting the demo page', () => {
+    it("DEMO-27: the app's first-open spoiler question is answered for the demo's game before the app starts", async () => {
+        window.localStorage.clear();
+        await act(async () => {
+            await startDemo({
+                realFetch: realFetch as unknown as typeof fetch,
+                buildLocalMap: () => Promise.resolve({}),
+            });
+        });
+        const saved: unknown = JSON.parse(window.localStorage.getItem(SPOILERS_KEY) ?? 'null');
+        const prefs = SpoilerPrefsSchema.parse(saved);
+        expect(gameToAskAbout(prefs, data.gameId, true)).toBeNull();
+        expect(prefs.games[data.gameId]?.level).toBe('all');
+        expect(document.querySelector('[role=dialog]')).toBeNull();
+    });
+
     it("DEMO-21: a map that could not be built is shown in the app's place, and what the page drew is not overwritten", async () => {
         const logs: unknown[] = [];
         await act(async () => {
