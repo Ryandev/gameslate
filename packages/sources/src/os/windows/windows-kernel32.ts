@@ -190,7 +190,19 @@ function queryRegion(fn: Calls, handle: bigint, address: bigint): RegionInfo | n
     };
 }
 
+/* koffi names a type once per loaded module: a second binding of the same module (the OS layer
+ * after a test's own reader) reuses the first */
+const bound = new WeakMap<KoffiModule, Kernel32>();
+
 function bindKernel32(koffi: KoffiModule): Kernel32 {
+    const known = bound.get(koffi);
+    if (known) return known;
+    const k32 = newKernel32(koffi);
+    bound.set(koffi, k32);
+    return k32;
+}
+
+function newKernel32(koffi: KoffiModule): Kernel32 {
     declareStructs(koffi);
     const fn = declareCalls(koffi);
     return {

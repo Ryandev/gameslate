@@ -100,6 +100,11 @@ describe.runIf(LIVE)('the reader through koffi (GAMESLATE_KOFFI_NODE)', () => {
 });
 
 describe.runIf(LIVE)('the OS layer through koffi (GAMESLATE_KOFFI_NODE)', () => {
+    it('OSPROC-07: the same koffi.node bound twice reuses the first binding', () => {
+        if (!KOFFI) throw new Error('GAMESLATE_KOFFI_NODE names a Windows koffi.node');
+        expect(loadKernel32(KOFFI)).toBe(loadKernel32(KOFFI));
+    });
+
     it(
         'OSPROC-08: lists, finds, opens and refuses real processes through Os.processes',
         async () => {
