@@ -103,3 +103,17 @@
   Reload the page." until it is reloaded, and the link no longer shows as connected. It never
   reloads itself (`gaming-pc.md`: no reload bar, decided 2026-12-12), and one stray patch,
   heartbeat, non-JSON or unknown message alone shows nothing. _(#30, 2026-12-18)_
+- **SHELL-28** A game on its title screen (its phase `title`: the title, a logo intro, an attract
+  demo playing a level) is never the player's progress. Screens show it live while it streams (the
+  Map follows a demo's player, the status strip shows the pack's text), but the PC keeps none of it
+  as the last session, and "Last played" (SHELL-25) names the game last played, from the PC and
+  from the device's own memory, never one only seen on its title; a game stopped on its title
+  leaves the one before named. When play goes back to the title, the state played last is the one
+  the PC keeps, and a file an older GameSlate kept from a title is not a last session. _(#86,
+  2026-12-19: gameslate-idtech1's attract-demo work reports Doom's demos as `title` at the demo's
+  map, and the core kept a demo's level as the last session played)_
+- **SHELL-29** Nothing that happens on the title screen is told as the player's: it sends no
+  "entered" event for its place, and no item gained or objective finished, so neither the
+  events a screen keeps nor the chat's recent events hold a demo's. Starting to play at the place
+  the title showed (a new game on the demo's level) enters that place; a title that lasts one
+  sample in play doesn't. _(#86, 2026-12-19)_

@@ -1,6 +1,6 @@
 import type { GameState, MapLayer, PlaceName } from '@gameslate/sdk';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
-import type { SpoilerScope } from './spoiler-scope.js';
+import { visitedPlaceOf, type SpoilerScope } from './spoiler-scope.js';
 import { useSpoilers } from './widgets/Spoilers.js';
 
 /*
@@ -18,9 +18,9 @@ import { useSpoilers } from './widgets/Spoilers.js';
 export function placeNamesToDraw(
     names: readonly PlaceName[],
     scope: Pick<SpoilerScope, 'level' | 'visited' | 'namesUnseen'>,
-    state: Pick<GameState, 'locationId'> | null,
+    state: Pick<GameState, 'phase' | 'locationId'> | null,
 ): PlaceName[] {
-    const here = state?.locationId;
+    const here = visitedPlaceOf(state);
     const drawn =
         scope.level === 'all'
             ? [...names]

@@ -2585,6 +2585,11 @@ the plugin repos) in the same change as the fix. The next game should not have t
   give the title a place id of its own (`title`, one that can't name a level), drop the demo's
   skill, and give any chip with no `when` a `{ not: { at: 'title' } }` so it doesn't ask about
   "the exit of title" (Doom, gameslate-idtech1, 2026-12-07).
+  A demo the Map should follow may keep its level, position and actors in the `title` phase:
+  since sdk 0.16.1 the core keeps nothing from a `title` state (no last session, no "entered"
+  event, no area visited, no item or objective; core #86), and playing on from that level enters
+  it. Its chips then need the pack's own demo flag in their `when` (`attract_demo`), as
+  `at: 'title'` no longer matches.
   Reading as the title covers `difficulty` and `variant` too: a quest id, clock or save type read
   from a save context that isn't the player's file is the demo's, so leave both fields out there
   (an absent one evaluates unknown), and make the views that take a day or phase from them (a

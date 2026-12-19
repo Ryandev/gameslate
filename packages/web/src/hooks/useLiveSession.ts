@@ -82,6 +82,14 @@ interface SessionSetters {
     setCustomPins: (pins: CustomPins) => void;
 }
 
+/** Remembers the game shown as this device's last played ("Last played", SHELL-25); a game only
+ * on its title (`GamePhaseSchema`) wasn't played, so the one before stays (SHELL-28). Leaving the
+ * title for play always comes as a full state, so a patch never has a game to remember. */
+function rememberLastPlayed(gameId: string, state: GameState): void {
+    if (state.phase === 'title') return;
+    localStorage.setItem(STORAGE_KEYS.lastGameId, gameId);
+}
+
 function sessionSink(s: SessionSetters, refs: SessionRefs): Omit<LiveSink, 'send'> {
     return {
         setConnStatus: s.setConnStatus,
@@ -96,7 +104,7 @@ function sessionSink(s: SessionSetters, refs: SessionRefs): Omit<LiveSink, 'send
             refs.gameIdRef.current = gameId;
             s.setGameId(gameId);
             s.setGameState(state);
-            localStorage.setItem(STORAGE_KEYS.lastGameId, gameId);
+            rememberLastPlayed(gameId, state);
         },
         setPackViews: (gameId, views) => s.setPackViews({ gameId, views }),
         mergeEvents: (gameId, incoming) =>
@@ -235,6 +243,21 @@ function useCleanMapPerLocation(
     }, [locationId, setSpotlight, setActiveTrail, trailRef, positionRef]);
 }
 
+/* A game stopped while on its title (SHELL-28): it wasn't played, so "Last played" names the
+ * game this device kept, as a reload would, and the title's state goes with it. */
+function useLastPlayedOnStop(isGameRunning: boolean, session: ReturnType<typeof useGameSession>) {
+    /* the game id's ref follows `setGameId` (useGameSession) */
+    const { gameState, setGameId, setGameState, positionRef, trailRef } = session;
+    const onTitle = gameState?.phase === 'title';
+    useEffect(() => {
+        if (isGameRunning || !onTitle) return;
+        positionRef.current = null;
+        trailRef.current = [];
+        setGameId(localStorage.getItem(STORAGE_KEYS.lastGameId));
+        setGameState(null);
+    }, [isGameRunning, onTitle, setGameId, setGameState, positionRef, trailRef]);
+}
+
 /** The link's own status: connected or not, how many screens, whether a game runs. */
 function useLinkStatus() {
     const [connStatus, setConnStatus] = useState<ConnStatus>('connecting');
@@ -287,6 +310,7 @@ export function useLiveSession() {
     const { setSpotlight, setActiveTrail, setCompletedPins, setCustomPins } = shared;
 
     useCleanMapPerLocation(session, shared);
+    useLastPlayedOnStop(link.status.isGameRunning, session);
 
     useEffect(() => {
         const sink = sessionSink(

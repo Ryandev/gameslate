@@ -17,6 +17,14 @@ import {
  * own facts and the names it would draw.
  */
 
+/** The place a state puts the player in, which counts as visited (SPOILERS-12); none on the
+ * title (`GamePhaseSchema`): an attract demo's level is no area visited (SPOILERS-30). */
+export function visitedPlaceOf(
+    state: Pick<GameState, 'phase' | 'locationId'> | null,
+): string | undefined {
+    return state && state.phase !== 'title' ? state.locationId : undefined;
+}
+
 export interface SpoilerScope {
     level: SpoilerLevel;
     /** location ids this device has seen the player in (SPOILERS-12) */
@@ -46,8 +54,9 @@ export interface SpoilerScopeInput {
  * always visited. */
 function unvisitedAreaNames(p: SpoilerScopeInput): string[] {
     if (!p.manifest) return [];
+    const here = visitedPlaceOf(p.state);
     return Object.entries(p.manifest.locations)
-        .filter(([id]) => !p.visited.has(id) && id !== p.state?.locationId)
+        .filter(([id]) => !p.visited.has(id) && id !== here)
         .map(([, loc]) => loc.name);
 }
 

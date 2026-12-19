@@ -206,6 +206,11 @@ export class SampleGate {
         return committedProgressOf(sample, previous, rules);
     }
 
+    /** Drops a held entry: a new game that starts on its title enters nothing to replay it into. */
+    forgetEntry(): void {
+        this.heldEntry = null;
+    }
+
     /** `committed`, or the entry's baseline rebuilt if the variant held on entering the location is
      * now confirmed different, so what changed since the entry is still announced; `state` is the
      * sample just admitted. */

@@ -13,6 +13,13 @@ export const GameCapabilitySchema = z.enum([
 ]);
 export type GameCapability = z.infer<typeof GameCapabilitySchema>;
 
+/**
+ * Where the game is. A `'title'`-phase state (the title screen, its attract demos, a logo intro)
+ * is never the player's progress, even when it carries a place, a position or counters (a demo
+ * playing a level): screens show it live, but the core keeps nothing from it. It isn't saved as
+ * the last session played, enters no place ("entered" events, the areas visited) and gains no
+ * item or objective.
+ */
 export const GamePhaseSchema = z.enum([
     'title',
     'menu',
@@ -64,6 +71,7 @@ export type DataProvenance = z.infer<typeof ProvenanceSchema>;
 
 /* bounded (state-limits.ts): the state goes to every viewer and into the AI prompt */
 export const GameStateSchema = z.object({
+    /** `'title'`: shown live, never kept as the player's progress (`GamePhaseSchema`) */
     phase: GamePhaseSchema,
     provenance: ProvenanceSchema,
     locationId: boundedId(),

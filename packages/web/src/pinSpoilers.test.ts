@@ -83,6 +83,12 @@ describe('SPOILERS-12: a pin at each level', () => {
         expect(view(pin('way', { kind: 'exit' }), 'left', { rules })).toBe('masked');
     });
 
+    it("SPOILERS-30: a door to the area an attract demo plays on the title isn't drawn", () => {
+        const demo = { ...here, phase: 'title' as const };
+        const c = { ...sc('found'), scope: scopeAt('found', { state: demo }), state: demo };
+        expect(pinSpoilerView(pin('stairs', { area: 'temple' }), 'temple', c)).toBe('withheld');
+    });
+
     it('SPOILERS-13: a revealed pin is drawn', () => {
         const boss = pin('boss', { revealWhen: { flag: 'seen' } });
         expect(view(boss, 'found', { reveals: ['pin:temple/boss'] })).toBe('shown');

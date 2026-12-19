@@ -25,15 +25,12 @@ import { NO_MISSION_LABELS } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
 import type { PluginControl } from './plugin-control.js';
 import { retiredLlmConfigNotice } from './retired-llm-config.js';
-import { PlayerStore, sessionReader, type KeptUnder } from './player-store.js';
+import { isTitle, PlayerStore, sessionReader, type KeptUnder } from './player-store.js';
 import { holdActorGap, type ActorField } from './actor-gap.js';
+import { PlayerProgress } from './player-progress.js';
 import {
     broadcastChangedViews,
-    emitDiscreteEvents,
-    noProgress,
-    SampleGate,
     unsentViewsSchedule,
-    type CommittedProgress,
     type ViewsSchedule,
     type ViewsTarget,
 } from './views.js';
@@ -82,10 +79,9 @@ export class GameSlateDaemon {
     private readonly guides: GuideRoutes;
     private readonly live = newLiveSession();
 
-    private readonly gate = new SampleGate();
+    private readonly progress = new PlayerProgress();
     /* Actor lists absent for one sample, shown from the sample before (actor-gap.ts) */
     private readonly actorGap = new Set<ActorField>();
-    private committed: CommittedProgress = noProgress();
 
     private readonly wss = new WebSocketServer({
         noServer: true,
@@ -313,9 +309,8 @@ export class GameSlateDaemon {
         const live = this.live;
         const prev = live.activeGameId === gameId ? live.currentState : null;
         const isNewGame = prev === null;
-        const isNewLocation = !isNewGame && prev.locationId !== nextState.locationId;
-
-        const sample = this.gate.admit(prev, nextState);
+        const { sample, leftTitle } = this.progress.admit(prev, nextState);
+        const isNewLocation = !isNewGame && (prev.locationId !== nextState.locationId || leftTitle);
         if (isNewGame || isNewLocation) {
             this.enterLocation(
                 { gameId, stateSchemaVersion, capabilities, isNewGame, now },
@@ -324,10 +319,14 @@ export class GameSlateDaemon {
             return;
         }
         const stabilizedState = holdActorGap(prev, sample, this.actorGap);
-        const rules = this.objectiveRules.of(gameId, stabilizedState);
-        this.committed = this.gate.settle(this.committed, stabilizedState, rules);
-        emitDiscreteEvents(this.committed, { gameId, state: stabilizedState, now, rules }, event =>
-            this.emitSessionEvent(event),
+        this.progress.settle(
+            {
+                gameId,
+                state: stabilizedState,
+                now,
+                rules: this.objectiveRules.of(gameId, stabilizedState),
+            },
+            event => this.emitSessionEvent(event),
         );
 
         const { patch, removed, discrete, live: liveChange } = diffGameState(prev, stabilizedState);
@@ -358,7 +357,8 @@ export class GameSlateDaemon {
         });
     }
 
-    /** A new game or location: reset per-stage UI, send the full state, log the stage. */
+    /** A new game or location: reset per-stage UI, send the full state, log the stage (not the
+     * title's: it is no place the player entered). */
     private enterLocation(
         entry: {
             gameId: string;
@@ -393,9 +393,9 @@ export class GameSlateDaemon {
         live.unsupportedBuild = null;
         this.store.keepSession(gameId, this.keptUnder, stabilizedState, true);
 
-        this.committed = this.gate.enter(
+        this.progress.enter(
             stabilizedState,
-            isNewGame ? undefined : this.committed,
+            isNewGame,
             this.objectiveRules.of(gameId, stabilizedState),
         );
 
@@ -416,6 +416,7 @@ export class GameSlateDaemon {
             discrete: true,
         });
 
+        if (isTitle(stabilizedState)) return;
         this.emitSessionEvent({
             id: crypto.randomBytes(6).toString('hex'),
             timestamp: now,

@@ -97,6 +97,13 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` to `0.16.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.16.1**: documents that a state in the `'title'` phase (the title screen, a logo intro, an
+  attract demo playing a level) is never the player's progress: screens show it live, with its
+  place and position, but the core keeps nothing from it. It isn't saved as the last session
+  played, sends no "entered" event (so its place is no area visited for spoilers) and gains no
+  item or objective; play starting at the place the title showed enters it. A plugin that follows
+  attract demos reports them as `'title'`; one whose title screen should count as play reports
+  another phase.
 - **0.16.0**: a location and a map layer may carry `levels`, the names of where it is, broadest
   first and its own level last (`["Lea Monde", "Wine Cellar", "Gallows"]`; at most 8 levels of 64
   characters each): the Map's floor buttons show a floor's own level and the caption the level

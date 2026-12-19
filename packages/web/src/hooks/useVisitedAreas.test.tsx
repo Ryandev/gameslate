@@ -1,4 +1,4 @@
-import type { SessionEvent } from '@gameslate/sdk';
+import type { GamePhase, SessionEvent } from '@gameslate/sdk';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { renderHook } from '../testing/renderHook.js';
 import {
@@ -7,6 +7,11 @@ import {
     useVisitedAreas,
     visitedKeyForGame,
 } from './useVisitedAreas.js';
+
+/* one list for every render, as the app's are: only the phase may make the hook re-run */
+const NO_EVENTS: SessionEvent[] = [];
+
+const at = (locationId: string, phase: GamePhase = 'in_stage') => ({ phase, locationId });
 
 const entered = (key: string, gameId = 'g'): SessionEvent => ({
     id: key,
@@ -24,17 +29,17 @@ describe('SPOILERS-12: the areas this device has seen the player in', () => {
             entered('elsewhere', 'other'),
             { ...entered('x'), kind: 'item_gained' as const },
         ];
-        expect(addVisited(['town'], 'temple', events, 'g')).toEqual(['town', 'temple', 'cave']);
+        expect(addVisited(['town'], at('temple'), events, 'g')).toEqual(['town', 'temple', 'cave']);
     });
 
     it('returns the same list when nothing is new, so nothing is saved again', () => {
         const visited = ['town', 'cave'];
-        expect(addVisited(visited, 'town', [entered('cave')], 'g')).toBe(visited);
+        expect(addVisited(visited, at('town'), [entered('cave')], 'g')).toBe(visited);
     });
 
     it('keeps at most MAX_VISITED_AREAS, forgetting the oldest, so a plugin cannot fill storage', () => {
         const full = Array.from({ length: MAX_VISITED_AREAS }, (_, i) => `area-${i}`);
-        const next = addVisited(full, 'new-place', [entered('newer')], 'g');
+        const next = addVisited(full, at('new-place'), [entered('newer')], 'g');
         expect(next).toHaveLength(MAX_VISITED_AREAS);
         expect(next.slice(-2)).toEqual(['new-place', 'newer']);
         expect(next).not.toContain('area-0');
@@ -49,21 +54,46 @@ describe('SPOILERS-12: the visited areas, per game on this device', () => {
     it("loads each game's own areas, and saves a new place under the game it's in", () => {
         localStorage.setItem(visitedKeyForGame('g'), JSON.stringify(['town']));
         let game = 'g';
-        let place: string | undefined = undefined;
+        let place: ReturnType<typeof at> | null = null;
         const hook = renderHook(() => useVisitedAreas(game, place, []));
         expect([...hook.result.current]).toEqual(['town']);
         game = 'h';
         hook.rerender();
         expect([...hook.result.current]).toEqual([]);
-        place = 'cave';
+        place = at('cave');
         hook.rerender();
         expect([...hook.result.current]).toEqual(['cave']);
         expect(JSON.parse(localStorage.getItem(visitedKeyForGame('h')) ?? '[]')).toEqual(['cave']);
         expect(JSON.parse(localStorage.getItem(visitedKeyForGame('g')) ?? '[]')).toEqual(['town']);
         game = 'g';
-        place = undefined;
+        place = null;
         hook.rerender();
         expect([...hook.result.current]).toEqual(['town']);
+        hook.unmount();
+    });
+});
+
+describe("SPOILERS-30: a place seen only on the title screen isn't visited", () => {
+    beforeEach(() => localStorage.clear());
+
+    it("an attract demo's level is not added, and the entered events still are", () => {
+        const visited = ['town'];
+        expect(addVisited(visited, at('e1m1', 'title'), [], 'g')).toBe(visited);
+        expect(addVisited(visited, at('e1m1', 'title'), [entered('cave')], 'g')).toEqual([
+            'town',
+            'cave',
+        ]);
+    });
+
+    it('the demo level is not saved; played there, it is', () => {
+        let place = at('e1m1', 'title');
+        const hook = renderHook(() => useVisitedAreas('g', place, NO_EVENTS));
+        expect([...hook.result.current]).toEqual([]);
+        expect(JSON.parse(localStorage.getItem(visitedKeyForGame('g')) ?? '[]')).toEqual([]);
+        place = at('e1m1', 'in_stage');
+        hook.rerender();
+        expect([...hook.result.current]).toEqual(['e1m1']);
+        expect(JSON.parse(localStorage.getItem(visitedKeyForGame('g')) ?? '[]')).toEqual(['e1m1']);
         hook.unmount();
     });
 });

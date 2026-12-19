@@ -47,6 +47,18 @@ describe('SPOILERS-07: the names a level keeps back', () => {
         },
     );
 
+    it('SPOILERS-30: the place an attract demo plays on the title is no area visited', () => {
+        const demo = { ...s, phase: 'title' as const };
+        const scope = scopeAt('left', {
+            catalogue,
+            state: demo,
+            manifest,
+            reveals: [],
+            visited: [],
+        });
+        expect(scope.namesUnseen('Inside the Forest Temple')).toBe(true);
+    });
+
     it('at level 3, nothing', () => {
         expect(at('all').namesUnseen('Use the Fairy Bow in the Shadow Cellar')).toBe(false);
     });

@@ -29,6 +29,21 @@ export type StateReader = PackProvider | 'loaded' | 'unknown';
 /** The build a session is kept under, or why none can be kept. */
 export type KeptUnder = PackProvider | { notKept: string };
 
+/** A title-phase state (the title screen, an attract demo) is never the player's progress
+ * (`GamePhaseSchema`): it is shown live, and nothing is kept from it. */
+export const isTitle = (state: GameState): boolean => state.phase === 'title';
+
+/* A daemon before #86 kept title states (an attract demo's level) as the last session: such a
+ * file holds no session played, so none is shown until the next play writes one (SHELL-28). */
+function playedSession(
+    saved: PersistedLastSession | null,
+    file: string,
+): PersistedLastSession | null {
+    if (!saved || !isTitle(saved.state)) return saved;
+    console.warn(`[gameslate] Ignoring ${file}: it holds a title screen, not a session played`);
+    return null;
+}
+
 /** The build a session of `gameId` is kept under, or why none can be kept: a session must be
  * shown later through the build that read it, and the loaded packs must have the game. */
 export function sessionReader(gameId: string, reader: StateReader, packs: PackCatalog): KeptUnder {
@@ -54,6 +69,8 @@ export class PlayerStore {
     guides: Guides;
     lastSession: PersistedLastSession | null;
     private lastSessionWriteAt = -Infinity;
+    /* the last session's latest state, held back by the write interval */
+    private sessionUnwritten = false;
     private staleReported: string | null = null;
     private notKeptReported: string | null = null;
     private readonly files: { session: string; completed: string; custom: string; guides: string };
@@ -65,8 +82,10 @@ export class PlayerStore {
             custom: path.join(dir, 'custom-pins.json'),
             guides: path.join(dir, 'guides.json'),
         };
-        this.lastSession =
-            readPersistedJson(this.files.session, PersistedLastSessionSchema) ?? null;
+        this.lastSession = playedSession(
+            readPersistedJson(this.files.session, PersistedLastSessionSchema) ?? null,
+            this.files.session,
+        );
         this.completedPins = readPersistedJson(this.files.completed, CompletedPinsFileSchema) ?? {};
         this.customPins = readPersistedJson(this.files.custom, CustomPinsFileSchema) ?? {};
         this.guides = this.readGuides();
@@ -152,18 +171,34 @@ export class PlayerStore {
 
     /** Remembers the latest state and the plugin build that read it; written at once when
      * `force`, else at most every 3 s. */
-    recordSession(gameId: string, plugin: PackProvider, state: GameState, force = false): void {
+    private recordSession(
+        gameId: string,
+        plugin: PackProvider,
+        state: GameState,
+        force: boolean,
+    ): void {
         this.notKeptReported = null;
         this.lastSession = { gameId, plugin: { ...plugin }, state, updatedAt: wallClockMs() };
-        const now = monotonicMs();
-        if (!force && now - this.lastSessionWriteAt < SESSION_WRITE_INTERVAL_MS) return;
-        this.lastSessionWriteAt = now;
+        this.sessionUnwritten = true;
+        if (!force && monotonicMs() - this.lastSessionWriteAt < SESSION_WRITE_INTERVAL_MS) return;
+        this.writeSession();
+    }
+
+    private writeSession(): void {
+        this.lastSessionWriteAt = monotonicMs();
+        this.sessionUnwritten = false;
         writePrivateFile(this.dir, this.files.session, JSON.stringify(this.lastSession) + '\n');
     }
 
     /** Records the state under the build that read it, or, when none can be kept, forgets the
-     * saved session: it is no longer the last one played (`sessionReader`). */
+     * saved session: it is no longer the last one played (`sessionReader`). A title-phase state
+     * (`isTitle`) changes neither: the session kept is the last one played, written now when
+     * `force` (play just left for the title) and the interval held its latest state back. */
     keepSession(gameId: string, reader: KeptUnder, state: GameState, force: boolean): void {
+        if (isTitle(state)) {
+            if (force && this.sessionUnwritten) this.writeSession();
+            return;
+        }
         if (!('notKept' in reader)) {
             this.recordSession(gameId, reader, state, force);
             return;
@@ -173,6 +208,7 @@ export class PlayerStore {
         this.notKeptReported = reader.notKept;
         console.error(`[gameslate] Not keeping the session: ${reader.notKept}`);
         this.lastSession = null;
+        this.sessionUnwritten = false;
         try {
             fs.rmSync(this.files.session, { force: true });
         } catch (e) {

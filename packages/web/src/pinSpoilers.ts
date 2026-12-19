@@ -13,7 +13,7 @@ import {
     type SpoilerView,
 } from '@gameslate/sdk';
 import { getLandmarkDoneState } from './llm.js';
-import type { SpoilerScope } from './spoiler-scope.js';
+import { visitedPlaceOf, type SpoilerScope } from './spoiler-scope.js';
 
 /*
  * What the game's spoiler level draws of a map pin (SPOILERS-12): drawn, a "?" pin with no label,
@@ -51,7 +51,8 @@ export function pinSpoilerView(
     const { scope, state } = c;
     const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
     const area = state ? findPinArea(ref, c.pinRules, state) : lm.area;
-    const unvisited = area !== undefined && area !== state?.locationId && !scope.visited.has(area);
+    const unvisited =
+        area !== undefined && area !== visitedPlaceOf(state) && !scope.visited.has(area);
     const found = pinFound(lm, c);
     const reveal = state ? findPinRevealWhen(ref, c.pinRules, state) : lm.revealWhen;
     const key = spoilerKey.pin(locationId, lm.id);

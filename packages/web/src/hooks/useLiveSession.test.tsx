@@ -1,9 +1,11 @@
 import { act } from 'react';
+import type { GameState, ServerWsMessage } from '@gameslate/sdk';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LiveTransport } from '../session/liveSocket.js';
 import { LiveTransportContext } from '../session/liveTransportContext.js';
 import { renderHook } from '../testing/renderHook.js';
+import { STORAGE_KEYS } from '../appConfig.js';
 import { useLiveSession } from './useLiveSession.js';
 
 class FakeSocket {
@@ -102,5 +104,75 @@ describe('useLiveSession transport', () => {
         );
         expect(opened).toHaveBeenCalledOnce();
         act(() => root.unmount());
+    });
+});
+
+describe("SHELL-28: this device's last played is never a game only on its title", () => {
+    beforeEach(() => localStorage.clear());
+
+    const played: GameState = {
+        phase: 'in_stage',
+        provenance: { source: 'ram', asOf: 0 },
+        locationId: 'town',
+        position: { x: 1, y: 0, z: 2, headingDeg: 0 },
+        objectives: {},
+        flags: {},
+    };
+    /* an attract demo: a place and a moving player, on the title */
+    const demo: GameState = { ...played, phase: 'title', locationId: 'e1m1' };
+    const receive = (msg: ServerWsMessage) =>
+        act(() => FakeSocket.last.onmessage?.({ data: JSON.stringify(msg) }));
+    const full = (gameId: string, state: GameState, seq: number): ServerWsMessage => ({
+        type: 'state:full',
+        sessionId: 's',
+        seq,
+        timestamp: 0,
+        gameId,
+        stateSchemaVersion: 2,
+        capabilities: [],
+        state,
+    });
+    const keptId = () => localStorage.getItem(STORAGE_KEYS.lastGameId);
+
+    it('a game on its title is shown live, and the game played before stays the one kept', () => {
+        const hook = renderHook(() => useLiveSession());
+        receive(full('g', played, 1));
+        expect(keptId()).toBe('g');
+        receive(full('h', demo, 2));
+        expect(hook.result.current.gameState).toEqual(demo);
+        expect(hook.result.current.gameId).toBe('h');
+        expect(keptId()).toBe('g');
+        receive(full('h', { ...demo, phase: 'in_stage' }, 3));
+        expect(keptId()).toBe('h');
+        hook.unmount();
+    });
+
+    it('a game stopped on its title names the game played before, and shows none of the title', () => {
+        const hook = renderHook(() => useLiveSession());
+        receive(full('g', played, 1));
+        receive(full('h', demo, 2));
+        receive({ type: 'game:stopped', sessionId: 's', seq: 3, timestamp: 0, gameId: 'h' });
+        expect(hook.result.current.gameId).toBe('g');
+        expect(hook.result.current.gameState).toBeNull();
+        /* the kept game is the current one for what arrives next, not the stopped title's */
+        const event = {
+            id: 'e',
+            timestamp: 0,
+            gameId: 'h',
+            kind: 'item_gained' as const,
+            key: 'x',
+        };
+        receive({ type: 'event', sessionId: 's', seq: 4, event });
+        expect(hook.result.current.events).toEqual([]);
+        hook.unmount();
+    });
+
+    it('a game stopped on its title, with nothing played kept, names no game', () => {
+        const hook = renderHook(() => useLiveSession());
+        receive(full('h', demo, 1));
+        receive({ type: 'game:stopped', sessionId: 's', seq: 2, timestamp: 0, gameId: 'h' });
+        expect(hook.result.current.gameId).toBeNull();
+        expect(hook.result.current.gameState).toBeNull();
+        hook.unmount();
     });
 });

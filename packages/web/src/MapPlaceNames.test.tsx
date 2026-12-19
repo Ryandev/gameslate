@@ -64,6 +64,13 @@ describe('MAP-31: place names on the map', () => {
         for (const n of NAMES) expect(pinTexts.join('|')).not.toContain(n.label);
     });
 
+    it("SPOILERS-30: the area an attract demo plays on the title isn't the player's own", () => {
+        const demo = { ...here, phase: 'title' as const };
+        const scope = scopeAt('left', { state: demo });
+        expect(placeNamesToDraw(NAMES, scope, demo).map(n => n.label)).not.toContain('Great Hall');
+        expect(placeNamesToDraw(NAMES, scope, here).map(n => n.label)).toContain('Great Hall');
+    });
+
     it('below level 3, keeps back a name with no area that names an area not visited', () => {
         const manifest = {
             locations: { temple: { name: 'Temple' }, rampart: { name: 'Rampart' } },

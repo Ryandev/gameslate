@@ -45,12 +45,12 @@ describe('PlayerStore', () => {
     it('throttles last-session writes unless forced', () => {
         vi.useFakeTimers();
         const store = fresh();
-        store.recordSession('g', plugin, state, true);
-        store.recordSession('g', plugin, { ...state, locationId: 'woods' });
+        store.keepSession('g', plugin, state, true);
+        store.keepSession('g', plugin, { ...state, locationId: 'woods' }, false);
         expect(store.lastSession?.state.locationId).toBe('woods');
         expect(new PlayerStore(dir).lastSession?.state.locationId).toBe('town');
         vi.advanceTimersByTime(3001);
-        store.recordSession('g', plugin, { ...state, locationId: 'woods' });
+        store.keepSession('g', plugin, { ...state, locationId: 'woods' }, false);
         expect(new PlayerStore(dir).lastSession?.state.locationId).toBe('woods');
     });
 
@@ -63,8 +63,8 @@ describe('PlayerStore', () => {
         vi.spyOn(Date, 'now').mockImplementation(() => (wall += 10_000));
         vi.spyOn(performance, 'now').mockImplementation(() => ++monotonic);
         const store = fresh();
-        store.recordSession('g', plugin, state, true);
-        store.recordSession('g', plugin, { ...state, locationId: 'woods' });
+        store.keepSession('g', plugin, state, true);
+        store.keepSession('g', plugin, { ...state, locationId: 'woods' }, false);
         expect(new PlayerStore(dir).lastSession?.state.locationId).toBe('town');
     });
 
@@ -72,8 +72,37 @@ describe('PlayerStore', () => {
     it('writes the first session unforced, just after start', () => {
         vi.spyOn(performance, 'now').mockReturnValue(1);
         const store = fresh();
-        store.recordSession('g', plugin, state);
+        store.keepSession('g', plugin, state, false);
         expect(new PlayerStore(dir).lastSession?.state.locationId).toBe('town');
+    });
+
+    it('SHELL-28: a title-phase state neither replaces the session played nor forgets it', () => {
+        const store = fresh();
+        const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        store.keepSession('g', plugin, state, true);
+        const title: GameState = { ...state, phase: 'title', locationId: 'demo-level' };
+        store.keepSession('g', plugin, title, true);
+        store.keepSession('h', { notKept: 'no loaded plugin provides h' }, title, true);
+        expect(store.lastSession?.state).toEqual(state);
+        expect(new PlayerStore(dir).lastSession?.state).toEqual(state);
+        expect(err).not.toHaveBeenCalled();
+    });
+
+    it('SHELL-28: a last session an older daemon kept from the title is not the last played', () => {
+        dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-store-'));
+        const title: GameState = { ...state, phase: 'title', locationId: 'demo-level' };
+        fs.writeFileSync(
+            path.join(dir, 'last-session.json'),
+            JSON.stringify({ gameId: 'g', plugin, state: title, updatedAt: 1 }),
+        );
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        expect(new PlayerStore(dir).lastSession).toBeNull();
+        expect(warn).toHaveBeenCalledOnce();
+        fs.writeFileSync(
+            path.join(dir, 'last-session.json'),
+            JSON.stringify({ gameId: 'g', plugin, state, updatedAt: 1 }),
+        );
+        expect(new PlayerStore(dir).lastSession?.state).toEqual(state);
     });
 
     it('a corrupt file starts that data empty (and says so)', () => {

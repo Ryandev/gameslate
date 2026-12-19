@@ -55,7 +55,7 @@ function useSpoilerScope(
     manifest: ReturnType<typeof useRegistryData>['manifest'],
 ): Spoilers {
     const { gameId, gameState } = live;
-    const visited = useVisitedAreas(gameId, gameState?.locationId, live.events);
+    const visited = useVisitedAreas(gameId, gameState, live.events);
     const { spoilers, updateSpoilers } = prefs;
     const level = gameId ? levelFor(spoilers, gameId) : spoilers.startLevel;
     const reveals = gameId ? revealsFor(spoilers, gameId) : NO_REVEALS;
