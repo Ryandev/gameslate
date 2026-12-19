@@ -154,6 +154,64 @@ async function openAt(browser, base, viewport, seen) {
     return page;
 }
 
+const liveAttr = (page, name) =>
+    page
+        .getByTestId('live-status')
+        .getAttribute(name, { timeout: 1000 })
+        .catch(() => null);
+
+/* DEMO-30: the engine starts on the title screen and plays its reels; nothing starts a game until
+ * Start playing is pressed, then the app reads the first level */
+async function attractThenStart(page) {
+    await page.waitForFunction(
+        () => document.querySelector('[data-testid=live-status]')?.getAttribute('data-location'),
+        undefined,
+        { timeout: MAP_MS },
+    );
+    expect(
+        (await liveAttr(page, 'data-location')) === 'title',
+        `DEMO-30: before Start playing the game is not at its title screen (${await liveAttr(page, 'data-location')})`,
+    );
+    await page.getByTestId('start-playing').click();
+    await page
+        .waitForFunction(
+            () =>
+                document
+                    .querySelector('[data-testid=live-status]')
+                    ?.getAttribute('data-location') === 'freedoom1.e1m1',
+            undefined,
+            { timeout: 60000 },
+        )
+        .catch(() => {});
+    expect(
+        (await liveAttr(page, 'data-location')) === 'freedoom1.e1m1',
+        `DEMO-30: after Start playing the app does not read the first level (${await liveAttr(page, 'data-location')})`,
+    );
+}
+
+/* DEMO-31: a click on the game takes the keyboard, W moves the player (the app's reading moves),
+ * a click outside gives it back */
+async function keyboardMovesPlayer(page) {
+    const hint = () => page.getByTestId('keyboard-hint').getAttribute('data-focused');
+    expect((await hint()) === 'false', 'DEMO-31: the keyboard is on the game before any click');
+    await page.frameLocator('iframe.demo-engine-frame').locator('canvas').click();
+    await page.waitForTimeout(300);
+    expect((await hint()) === 'true', 'DEMO-31: a click on the game did not take the keyboard');
+    const before = await liveAttr(page, 'data-position');
+    await page.keyboard.down('w');
+    await page.waitForTimeout(1500);
+    await page.keyboard.up('w');
+    await page.waitForTimeout(600);
+    const after = await liveAttr(page, 'data-position');
+    expect(
+        before !== null && after !== null && before !== after,
+        `DEMO-31: W did not move the player (${before} -> ${after})`,
+    );
+    await page.mouse.click(5, 5);
+    await page.waitForTimeout(300);
+    expect((await hint()) === 'false', 'DEMO-31: a click outside did not give the keyboard back');
+}
+
 async function boxes(page) {
     const engine = await page.locator('.demo-engine').boundingBox();
     const app = await page.locator('#app').boundingBox();
@@ -212,6 +270,7 @@ try {
         ),
         'DEMO-29: no build warning under the app',
     );
+    if (engineBuilt && liveBuilt) await attractThenStart(wide);
     await wide
         .getByText('E1M1: OUTER PRISON')
         .waitFor({ timeout: MAP_MS })
@@ -231,6 +290,7 @@ try {
             .count()) === 0,
         'DEMO-29: the building state is still on the page after the map is drawn',
     );
+    if (engineBuilt && liveBuilt) await keyboardMovesPlayer(wide);
     const side = await boxes(wide);
     /* DEMO-13 */
     expect(

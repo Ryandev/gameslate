@@ -171,6 +171,55 @@ describe('the engine pane', () => {
         refused.unmount();
     });
 
+    it('DEMO-30: the page offers Start playing, which asks the frame (only) to start a new game, once', async () => {
+        const { host, unmount } = await mount(200);
+        const frameWindow = host.querySelector('iframe')?.contentWindow;
+        if (!frameWindow) throw new Error('no engine frame');
+        const asked = vi.spyOn(frameWindow, 'postMessage');
+        const button = host.querySelector<HTMLButtonElement>('[data-testid=start-playing]');
+        expect(button?.textContent).toBe('Start playing');
+        act(() => button?.click());
+        expect(asked).toHaveBeenCalledExactlyOnceWith(
+            { type: 'gameslate-demo:start' },
+            window.location.origin,
+        );
+        expect(button?.disabled).toBe(true);
+        unmount();
+    });
+
+    it('DEMO-30: with no engine there is no Start button', async () => {
+        const { host, unmount } = await mount(404);
+        expect(host.querySelector('[data-testid=start-playing]')).toBeNull();
+        unmount();
+    });
+
+    it("DEMO-31: the page says whether the keyboard is on the game, from the frame's own focus messages only", async () => {
+        const { host, unmount } = await mount(200);
+        const hint = () => host.querySelector('[data-testid=keyboard-hint]');
+        const frameWindow = host.querySelector('iframe')?.contentWindow;
+        const post = (init: MessageEventInit) =>
+            act(() => {
+                window.dispatchEvent(new MessageEvent('message', init));
+            });
+        expect(hint()?.getAttribute('data-focused')).toBe('false');
+        expect(hint()?.textContent).toContain('click the game');
+        const on = { type: 'gameslate-demo:focus', focused: true };
+        post({ data: on, origin: window.location.origin, source: window });
+        post({ data: on, origin: 'https://evil.example', source: frameWindow });
+        expect(hint()?.getAttribute('data-focused')).toBe('false');
+        post({ data: on, origin: window.location.origin, source: frameWindow });
+        expect(hint()?.getAttribute('data-focused')).toBe('true');
+        expect(hint()?.textContent).toMatch(/W A S D/);
+        expect(hint()?.textContent).toMatch(/click outside/i);
+        post({
+            data: { type: 'gameslate-demo:focus', focused: false },
+            origin: window.location.origin,
+            source: frameWindow,
+        });
+        expect(hint()?.getAttribute('data-focused')).toBe('false');
+        unmount();
+    });
+
     it('DEMO-14: with no engine there are no touch buttons to press', async () => {
         const { host, unmount } = await mount(404);
         expect(host.querySelector('[data-key]')).toBeNull();

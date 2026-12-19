@@ -12,6 +12,15 @@ const TicsSchema = z.object({
     tics: z.number().int().min(0).max(1000),
 });
 
+const FocusSchema = z.object({
+    type: z.literal('gameslate-demo:focus'),
+    /** whether the engine's frame has the keyboard */
+    focused: z.boolean(),
+});
+
+/** What the page sends the frame (the frame answers only its own parent): start a new game. */
+export const START_MESSAGE = { type: 'gameslate-demo:start' } as const;
+
 export interface EngineMessageEvent {
     origin: string;
     source: unknown;
@@ -31,3 +40,14 @@ export function ticsFromEngine(
 
 /** Doom runs 35 tics a second; less than this much of that reads as slow to the player. */
 export const FULL_SPEED_TICS = 35;
+
+/** Whether the keyboard is on the game when `ev` is the frame's focus message; else `undefined`. */
+export function focusFromEngine(
+    ev: EngineMessageEvent,
+    frameWindow: unknown,
+    origin: string,
+): boolean | undefined {
+    if (ev.origin !== origin || frameWindow === null || ev.source !== frameWindow) return undefined;
+    const parsed = FocusSchema.safeParse(ev.data);
+    return parsed.success ? parsed.data.focused : undefined;
+}

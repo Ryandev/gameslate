@@ -14,7 +14,13 @@ export interface RunningEngine {
 export type LiveStatus =
     | { state: 'recorded' }
     /** `readings`: how many the plugin has delivered to the app since it started */
-    | { state: 'running'; readings: number }
+    | {
+          state: 'running';
+          readings: number;
+          /** the last reading's place and where the player stood: said on the page (as data
+           * attributes) so a check can see whether the app follows the player */
+          last?: { locationId: string; x: number | null; y: number | null };
+      }
     | { state: 'failed'; message: string };
 
 type Listener = () => void;

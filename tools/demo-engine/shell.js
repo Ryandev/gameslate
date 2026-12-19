@@ -45,19 +45,10 @@ var Module = {
         say('');
         /* emscripten defines callMain in the page it makes */
         /* global callMain */
-        /* straight into the first level, on Hurt Me Plenty: the app has a map to follow at once */
-        callMain([
-            '-iwad',
-            'freedoom1.wad',
-            '-window',
-            '-nogui',
-            '-nomusic',
-            '-warp',
-            '1',
-            '1',
-            '-skill',
-            '3',
-        ]);
+        /* onto the title screen, not into a level (DEMO-30): left alone, the game plays its own
+         * title and demo reels; a new game starts only on the page's Start button (below) or a
+         * visitor's own keys */
+        callMain(['-iwad', 'freedoom1.wad', '-window', '-nogui', '-nomusic']);
         var last = 0;
         var lastAt = Date.now();
         setInterval(function () {
@@ -79,3 +70,102 @@ var Module = {
 window.onerror = function (message) {
     say('The engine stopped: ' + message);
 };
+
+/*
+ * The keyboard (DEMO-31). Keys reach this page only while it has the focus: a click on the game
+ * takes it, a click outside (or anything else that moves the focus) gives it back. The engine
+ * already reads the arrows, Ctrl (fire), Space (use), Shift (run), 1-7 (weapons), Enter and Esc
+ * (the menu); W A S D and E are translated here to the keys it is bound to, so the engine itself
+ * is not patched. Keys this script sends itself are marked and not translated again.
+ */
+/* global KeyboardEvent */
+var KEYS = {
+    ArrowUp: { key: 'ArrowUp', keyCode: 38 },
+    ArrowDown: { key: 'ArrowDown', keyCode: 40 },
+    Comma: { key: ',', keyCode: 188 },
+    Period: { key: '.', keyCode: 190 },
+    Space: { key: ' ', keyCode: 32 },
+    Enter: { key: 'Enter', keyCode: 13 },
+};
+var REMAP = { KeyW: 'ArrowUp', KeyS: 'ArrowDown', KeyA: 'Comma', KeyD: 'Period', KeyE: 'Space' };
+var GAME_KEYS =
+    /^(Arrow(Up|Down|Left|Right)|Space|Enter|Escape|Control(Left|Right)|Shift(Left|Right)|Digit[1-7])$/;
+var held = {};
+
+function send(type, code) {
+    var k = KEYS[code];
+    var event = new KeyboardEvent(type, {
+        key: k.key,
+        code: code,
+        bubbles: true,
+        cancelable: true,
+    });
+    /* the legacy field the engine's SDL still reads is not settable by the constructor */
+    Object.defineProperty(event, 'keyCode', { value: k.keyCode });
+    Object.defineProperty(event, 'which', { value: k.keyCode });
+    /* marked, so this script does not translate its own keys again */
+    event.gameslateSent = true;
+    document.dispatchEvent(event);
+}
+
+function onKey(type) {
+    return function (e) {
+        if (e.gameslateSent) return;
+        var to = REMAP[e.code];
+        if (to) {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            if (type === 'keydown') {
+                if (held[e.code]) return;
+                held[e.code] = to;
+                send('keydown', to);
+            } else if (held[e.code]) {
+                send('keyup', held[e.code]);
+                delete held[e.code];
+            }
+            return;
+        }
+        /* the keys the engine reads itself: keep them from scrolling or moving the page */
+        if (GAME_KEYS.test(e.code)) e.preventDefault();
+    };
+}
+window.addEventListener('keydown', onKey('keydown'), true);
+window.addEventListener('keyup', onKey('keyup'), true);
+
+/* the page says whether the keyboard is on the game, and nothing sticks when it is given back */
+function focusMessage(focused) {
+    window.parent.postMessage(
+        { type: 'gameslate-demo:focus', focused: focused },
+        window.location.origin,
+    );
+}
+window.addEventListener('focus', function () {
+    focusMessage(true);
+});
+window.addEventListener('blur', function () {
+    Object.keys(held).forEach(function (code) {
+        send('keyup', held[code]);
+        delete held[code];
+    });
+    /* told as false, not asked: document.hasFocus() can still say true inside the blur event */
+    focusMessage(false);
+});
+document.getElementById('canvas').addEventListener('mousedown', function () {
+    document.getElementById('canvas').focus();
+});
+
+/* Start (DEMO-30): the page asks, and the menu is walked: New Game, the first episode, the
+ * default skill. Only the page that holds this frame is heard. */
+window.addEventListener('message', function (e) {
+    if (e.source !== window.parent || e.origin !== window.location.origin) return;
+    if (!e.data || e.data.type !== 'gameslate-demo:start') return;
+    var presses = 0;
+    var timer = setInterval(function () {
+        send('keydown', 'Enter');
+        setTimeout(function () {
+            send('keyup', 'Enter');
+        }, 60);
+        presses += 1;
+        if (presses >= 4) clearInterval(timer);
+    }, 350);
+});

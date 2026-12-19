@@ -162,11 +162,11 @@ describe('the live line of a page with an engine', () => {
         const transport = liveEngineTransport(recorded, () => r)();
         collect(transport);
         await vi.advanceTimersByTimeAsync(300);
-        expect(engineBridge.status()).toEqual({ state: 'running', readings: 1 });
+        expect(engineBridge.status()).toMatchObject({ state: 'running', readings: 1 });
         await vi.advanceTimersByTimeAsync(250);
         expect(engineBridge.status()).toEqual({ state: 'failed', message: 'over-time: stopped' });
         await vi.advanceTimersByTimeAsync(250);
-        expect(engineBridge.status()).toEqual({ state: 'running', readings: 2 });
+        expect(engineBridge.status()).toMatchObject({ state: 'running', readings: 2 });
         transport.close();
     });
 
