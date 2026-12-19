@@ -23,9 +23,9 @@ export function useReleaseOnOutsidePress(frame: RefObject<HTMLIFrameElement | nu
              * blurring the frame element alone leaves it there */
             /* not `instanceof`: the frame's elements belong to the frame's own realm */
             const inner: unknown = f.contentDocument?.activeElement;
-            if (typeof inner === 'object' && inner !== null && 'blur' in inner) {
-                Reflect.apply(Reflect.get(inner, 'blur'), inner, []);
-            }
+            const blurInner: unknown =
+                typeof inner === 'object' && inner !== null ? Reflect.get(inner, 'blur') : null;
+            if (typeof blurInner === 'function') Reflect.apply(blurInner, inner, []);
             f.blur();
         };
         document.addEventListener('pointerdown', away, true);
