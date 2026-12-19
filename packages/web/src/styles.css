@@ -215,6 +215,14 @@ select {
     background: color-mix(in srgb, var(--page-top) 13%, var(--app-bg));
     color: color-mix(in srgb, var(--page-top) 30%, white);
 }
+/* SHELL-24: with no game live a tab is dimmed but still readable (the muted ink at 70% on the
+ * stock theme's background stays above the 3:1 an icon needs; ui-check-no-game.mjs measures it), and out of reach of a finger */
+.fm-tab[aria-disabled='true'],
+.fm-guide-add[aria-disabled='true'] {
+    opacity: 0.7;
+    cursor: default;
+    pointer-events: none;
+}
 /* the narrowest phones: a little less room round each tab, so the logo still fits (SHELL-04) */
 @media (max-width: 370px) {
     .fm-topbar {

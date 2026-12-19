@@ -20,14 +20,10 @@ function model(): Parameters<typeof NoMap>[0]['m'] {
 }
 
 describe('NoMap', () => {
-    it.each([
-        [false, "On the game's title screen: the map shows once you're playing."],
-        [true, "No game is live: the map shows once you're playing."],
-    ])(
-        'MAP-35: the place shown as last played (%s) decides whether the title screen is said',
-        (lastPlayed, said) => {
-            const t = render(<NoMap m={model()} place={{ title: 'Menus', lastPlayed }} />);
-            expect(t.text()).toContain(said);
-        },
-    );
+    it('MAP-35: a game on its title screen says the map shows once you are playing', () => {
+        const t = render(<NoMap m={model()} />);
+        expect(t.text()).toContain(
+            "On the game's title screen: the map shows once you're playing.",
+        );
+    });
 });

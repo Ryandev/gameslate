@@ -43,7 +43,8 @@ export function sessionReader(gameId: string, reader: StateReader, packs: PackCa
 
 /**
  * What the daemon keeps for the player across restarts, in ~/.config/gameslate (owner-only):
- * pins marked done, custom map notes, and the last game state (shown before a game starts).
+ * pins marked done, custom map notes, and the last game's state (a page that opens with no game
+ * running learns which game was last played from it; it shows none of that game, SHELL-23).
  */
 const MAX_UNREADABLE_COPIES = 20;
 

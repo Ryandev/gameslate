@@ -76,7 +76,7 @@ function checkMeasured(m, { want, at, report }) {
             `${at}: the floor dropdown's touch area is ${Math.round(m.select.w)}x${Math.round(m.select.h)}`,
         );
     /* MAP-15 */
-    const place = m.place.replace(/^Last played · /, '');
+    const place = m.place;
     for (const label of [...m.buttons.map(b => b.text), ...(m.select?.options ?? [])]) {
         report(!repeatsPlace(label, place), `${at}: the floor "${label}" repeats the place's name`);
     }

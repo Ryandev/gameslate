@@ -51,7 +51,10 @@ export type Page = PanelId | 'settings' | GuidePage;
 
 interface TopBarProps {
     enabledPanels: readonly PanelId[];
-    current: Page;
+    /** the page in front; none while no game is live and Settings is shut (SHELL-23) */
+    current: Page | null;
+    /** no game is live: every tab but Settings shows disabled, readable and out of reach (SHELL-24) */
+    tabsDisabled: boolean;
     onSelect: (page: Page) => void;
     onOpenSettings: () => void;
     /** the game's logo (its pack's theme, extracted from the player's files) */
@@ -65,8 +68,19 @@ interface TopBarProps {
     onAddGuide: () => void;
 }
 
+/** A disabled tab is `aria-disabled`, out of the tab order and with no handler (SHELL-24): unlike
+ * the `disabled` attribute it stays in the accessibility tree, named and readable. */
+function disabledProps(disabled: boolean, onClick: () => void) {
+    return disabled ? { 'aria-disabled': true, tabIndex: -1 } : { onClick };
+}
+
 /** A guide's tab: the site's icon the PC kept, else the name's first letter on a tile. */
-function GuideTab(props: { guide: Guide; current: Page; onSelect: (page: Page) => void }) {
+function GuideTab(props: {
+    guide: Guide;
+    current: Page | null;
+    disabled: boolean;
+    onSelect: (page: Page) => void;
+}) {
     const { guide } = props;
     const page = guidePageOf(guide.id);
     const src = guideIconSrc(guide);
@@ -77,7 +91,7 @@ function GuideTab(props: { guide: Guide; current: Page; onSelect: (page: Page) =
             data-panel-tab={page}
             aria-label={guide.name || guideHost(guide.url)}
             aria-current={props.current === page ? 'page' : undefined}
-            onClick={() => props.onSelect(page)}
+            {...disabledProps(props.disabled, () => props.onSelect(page))}
         >
             {src ? (
                 <img className="fm-guide-icon" src={src} alt="" />
@@ -130,14 +144,20 @@ export function TopBar(props: TopBarProps) {
                             data-panel-tab={pid}
                             aria-label={name}
                             aria-current={current === pid ? 'page' : undefined}
-                            onClick={() => props.onSelect(pid)}
+                            {...disabledProps(props.tabsDisabled, () => props.onSelect(pid))}
                         >
                             <TabIcon panel={pid} gameIconSrc={props.tabIconSrc(pid)} />
                         </button>
                     );
                 })}
                 {props.guides.map(g => (
-                    <GuideTab key={g.id} guide={g} current={current} onSelect={props.onSelect} />
+                    <GuideTab
+                        key={g.id}
+                        guide={g}
+                        current={current}
+                        disabled={props.tabsDisabled}
+                        onSelect={props.onSelect}
+                    />
                 ))}
             </nav>
             <div className="fm-topbar-end">
@@ -146,7 +166,7 @@ export function TopBar(props: TopBarProps) {
                     className="fm-guide-add"
                     data-add-guide
                     aria-label="Add a guide"
-                    onClick={props.onAddGuide}
+                    {...disabledProps(props.tabsDisabled, props.onAddGuide)}
                 >
                     +
                 </button>
@@ -173,9 +193,6 @@ interface MapPlaceholderProps {
     /** the game's phase, when a game is running: on its title screen or in its menus there is no
      * place to map yet (MAP-35) */
     phase: GamePhase | undefined;
-    /** the state shown is the last played game's, not a live one (the status line's "(not
-     * live)"): its phase is where the game was, not where it is */
-    lastPlayed: boolean;
     /** whether this game's map data has loaded yet */
     mapStatus: RegistryStatus;
     /** whether this game's maps are built on the PC from the player's files, and if so whether
@@ -222,9 +239,6 @@ function placeholderText(p: MapPlaceholderProps): string {
         return "Couldn't load this game's map data from the registry. It tries again when the PC reconnects.";
     }
     if (p.nudgeCard) return p.nudgeCard.text;
-    const outOfPlay = p.phase === 'title' || p.phase === 'menu';
-    /* a last played game's phase is where it was: its menus' place is no map that's missing */
-    if (outOfPlay && p.lastPlayed) return "No game is live: the map shows once you're playing.";
     if (p.phase === 'title')
         return "On the game's title screen: the map shows once you're playing.";
     if (p.phase === 'menu') return "In the game's menus: the map shows once you're playing.";

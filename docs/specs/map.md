@@ -197,12 +197,11 @@
 - **MAP-35** While a live game is on its title screen or in its menus (its phase `title` or
   `menu`) and there is no map to show, the Map says so ("On the game's title screen: the map shows
   once you're playing."), never that a map of the place is missing or wasn't built. With no game
-  live (the status line's "Last played: … (not live)"), the last game's phase is where it was, not
-  where it is: the Map says "No game is live: the map shows once you're playing." instead,
-  neither where the game was nor that a map is missing. _(found live on the gaming PC, 2026-12-19:
+  live the Map isn't shown at all (SHELL-23). _(found live on the gaming PC, 2026-12-19:
   Symphony of the Night's title screen said "No map of "Menus" was built from your game files",
   which reads as a failed map build to a tester; amended the same day, found on a Pixel: with no
-  game running, the Map still said "On the game's title screen" from the last state)_
+  game running, the Map still said "On the game's title screen" from the last state, which
+  #74 settled by showing no page of the last game)_
 - **MAP-36** A place and a floor may carry `levels`: the names of where it is, broadest first, its
   own last (Vagrant Story's Gallows: "Lea Monde", "Wine Cellar", "Gallows"; Majora's Mask:
   "Termina", "Woodfall", "Woodfall Temple", "Floor 2"). No level has a kind (a Zelda floor is a

@@ -1,4 +1,4 @@
-import type { StatusStripView } from '@gameslate/sdk';
+import type { PackTheme, StatusStripView } from '@gameslate/sdk';
 import type { PanelId } from './appConfig.js';
 import { makeIconUrl } from './widgets/common.js';
 import type { GuideContext } from './guide-context.js';
@@ -30,15 +30,19 @@ export function lastPlayedOf(m: AppModel, stream: StreamStatus): string | null {
     return lastPlayedTitle({
         stream,
         gameId: m.gameId,
-        gameState: m.gameState,
         manifestTitle: m.manifest?.title,
         packTitle: m.pack?.title,
     });
 }
 
+/** The theme on screen: the game's while it streams, the stock one (none) otherwise (SHELL-23). */
+export function themeShown(m: AppModel, live: boolean): PackTheme | undefined {
+    return live ? m.pack?.theme : undefined;
+}
+
 /** The game's logo for the header, once the player's assets have it. */
-export function logoOf(m: AppModel): { src: string; alt: string } | null {
-    const id = m.pack?.theme?.logo;
+export function logoOf(m: AppModel, live: boolean): { src: string; alt: string } | null {
+    const id = themeShown(m, live)?.logo;
     const src = id
         ? makeIconUrl(m.live.gameId, m.localAssets.icons, m.localAssets.imageExt)(id)
         : null;
@@ -46,19 +50,19 @@ export function logoOf(m: AppModel): { src: string; alt: string } | null {
 }
 
 /** A tab's icon from the game's theme, once the player's assets have it. */
-export function tabIconOf(m: AppModel): (panel: PanelId) => string | null {
-    const icons = m.pack?.theme?.tabIcons ?? {};
+export function tabIconOf(m: AppModel, live: boolean): (panel: PanelId) => string | null {
+    const icons = themeShown(m, live)?.tabIcons ?? {};
     const url = makeIconUrl(m.live.gameId, m.localAssets.icons, m.localAssets.imageExt);
     return panel => url(icons[panel]);
 }
 
 /** The theme's names for the panels; a panel without one keeps the app's. */
-export function tabTitlesOf(m: AppModel): Partial<Record<PanelId, string>> {
-    return m.pack?.theme?.tabTitles ?? {};
+export function tabTitlesOf(m: AppModel, live: boolean): Partial<Record<PanelId, string>> {
+    return themeShown(m, live)?.tabTitles ?? {};
 }
 
 /** The place shown, as the map's corner names it. */
-export type Place = { title: string; lastPlayed: boolean };
+export type Place = { title: string };
 
 /**
  * The age, form or act to show with the meters, or '' when the pack's status strip, shown above

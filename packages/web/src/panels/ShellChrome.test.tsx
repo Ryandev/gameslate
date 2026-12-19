@@ -6,14 +6,13 @@ import { render } from '../testing/render.js';
 import { MapPlaceholder, mapBuildFor, TopBar, type MapBuild, type Page } from './ShellChrome.js';
 
 describe('MapPlaceholder', () => {
-    const text = (mapBuild: MapBuild, phase: GamePhase = 'in_stage', lastPlayed = false) =>
+    const text = (mapBuild: MapBuild, phase: GamePhase = 'in_stage') =>
         render(
             <MapPlaceholder
                 locationTitle="Forest"
                 locationLabel="Forest"
                 hasGame
                 phase={phase}
-                lastPlayed={lastPlayed}
                 mapStatus="ready"
                 mapBuild={mapBuild}
                 nudgeCard={null}
@@ -52,25 +51,6 @@ describe('MapPlaceholder', () => {
         },
     );
 
-    /* on 2026-12-19, with no game running, the status line said "Last played: Castlevania:
-     * Symphony of the Night (not live)" while the Map said "On the game's title screen" */
-    it.each(['title', 'menu'] as const)(
-        'MAP-35: a last played game left in the %s phase says no game is live, not where it was',
-        phase => {
-            for (const build of ['built', 'not-offered', 'unknown'] as const) {
-                const said = text(build, phase, true);
-                expect(said).toContain("No game is live: the map shows once you're playing.");
-                expect(said).not.toMatch(/title screen|menus|No map of|No floorplan/);
-            }
-        },
-    );
-
-    it('a last played game in play keeps the no-map text', () => {
-        expect(text('built', 'in_stage', true)).toContain(
-            'No map of "Forest" was built from your game files.',
-        );
-    });
-
     it('says no floorplan is registered for a game that builds none', () => {
         expect(text('not-offered')).toContain('No floorplan is registered for "Forest".');
     });
@@ -91,12 +71,13 @@ describe('mapBuildFor', () => {
 describe('TopBar', () => {
     const PANELS: readonly PanelId[] = ['map', 'inventory', 'missions', 'reference', 'chat'];
     const bar = (
-        current: Page,
+        current: Page | null,
         opts: {
             logo?: { src: string; alt: string } | null;
             tabIconSrc?: (panel: PanelId) => string | null;
             titles?: Partial<Record<PanelId, string>>;
             guides?: Guide[];
+            disabled?: boolean;
         } = {},
     ) => {
         const picked: string[] = [];
@@ -109,6 +90,7 @@ describe('TopBar', () => {
                 guides={opts.guides ?? []}
                 onAddGuide={() => picked.push('add-guide')}
                 current={current}
+                tabsDisabled={opts.disabled ?? false}
                 onSelect={p => picked.push(p)}
                 onOpenSettings={() => picked.push('cog')}
             />,
@@ -232,5 +214,30 @@ describe('TopBar', () => {
             b.querySelector('[data-panel-tab="guide:g1"]')?.getAttribute('aria-current'),
         ).toBeNull();
         expect(b.querySelector('[data-panel-tab="map"]')?.getAttribute('aria-current')).toBeNull();
+    });
+
+    it('SHELL-24: with no game live every tab but Settings is aria-disabled, unfocusable and does nothing, still named', () => {
+        const { r, b, picked } = bar(null, { guides: [IGN], disabled: true });
+        const tabs = [...b.querySelectorAll<HTMLElement>('.fm-tab, [data-add-guide]')];
+        /* the five panels, the guide and the + */
+        expect(tabs).toHaveLength(7);
+        for (const t of tabs) {
+            expect(t.getAttribute('aria-disabled')).toBe('true');
+            expect(t.tabIndex).toBe(-1);
+            expect(t.getAttribute('aria-label')).toBeTruthy();
+            r.click(t);
+        }
+        expect(picked).toEqual([]);
+        expect(b.querySelector('.fm-tab.active, [aria-current]')).toBeNull();
+        /* Settings stays a live button */
+        const cog = b.querySelector<HTMLElement>('.fm-topbar-cog');
+        expect(cog?.hasAttribute('aria-disabled')).toBe(false);
+        r.click(cog ?? undefined);
+        expect(picked).toEqual(['cog']);
+    });
+
+    it('SHELL-24: with a game live no tab is disabled', () => {
+        const { b } = bar('map', { guides: [IGN] });
+        expect(b.querySelector('[aria-disabled]')).toBeNull();
     });
 });

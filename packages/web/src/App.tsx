@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { useAppModel, type AppModel } from './hooks/useAppModel.js';
 
-import type { PanelId } from './appConfig.js';
+import { PANEL_ORDER, type PanelId } from './appConfig.js';
 
 import { MapSlot } from './MapSlot.js';
 import { showCellsOnMap } from './map-cell-lists.js';
@@ -11,6 +11,7 @@ import {
     guideFor,
     lastPlayedOf,
     logoOf,
+    themeShown,
     tabTitlesOf,
     tabIconOf,
     type Place,
@@ -265,14 +266,18 @@ function CollectibleSheetSlot({ m }: { m: AppModel }) {
     );
 }
 
-/** The panel in front and the page shown: with every panel hidden, Settings is the one page
+/** The panel in front and the page shown (none while no game is live): with every panel hidden, Settings is the one page
  * left, where they're turned back on. */
-function pageShown(
-    enabled: readonly PanelId[],
-    active: PanelId,
-    settingsOpen: boolean,
-    guide: { id: string } | null,
-) {
+function pageShown(p: {
+    enabled: readonly PanelId[];
+    active: PanelId;
+    settingsOpen: boolean;
+    guide: { id: string } | null;
+    live: boolean;
+}): { currentPanel: PanelId; page: Page | null } {
+    const { enabled, active, settingsOpen, guide, live } = p;
+    /* SHELL-23: with no game live no page of the game is in front: Settings, or the message alone */
+    if (!live) return { currentPanel: active, page: settingsOpen ? 'settings' : null };
     const currentPanel: PanelId = enabled.includes(active) ? active : (enabled[0] ?? 'map');
     const inFront: Page = guide ? guidePageOf(guide.id) : currentPanel;
     const page: Page = settingsOpen || enabled.length === 0 ? 'settings' : inFront;
@@ -284,7 +289,7 @@ function pageShown(
  * the pop-up (SPOILERS-03). */
 function PageBody(props: {
     m: AppModel;
-    page: Page;
+    page: Page | null;
     currentPanel: PanelId;
     chrome: PanelChromeProps;
     place: Place;
@@ -294,7 +299,10 @@ function PageBody(props: {
     const askSpoilersFor = spoilerQuestionFor(m);
     return (
         <SpoilersProvider value={m.spoilers}>
-            {page === 'settings' ? (
+            {page === null ? (
+                /* SHELL-23: no game live: the banners above say it; nothing of the game below */
+                <main className="fm-main" />
+            ) : page === 'settings' ? (
                 <SettingsSlot m={m} titleStrip={chrome.titleStrip} />
             ) : isGuidePage(page) ? (
                 <GuideInFront guides={guides} />
@@ -308,16 +316,16 @@ function PageBody(props: {
                     place={props.place}
                 />
             )}
-            <CollectibleSheetSlot m={m} />
+            {page !== null && <CollectibleSheetSlot m={m} />}
         </SpoilersProvider>
     );
 }
 
 /* SHELL-08: every page but the Map opens with its title, and its options there, first in the
  * page's own scrolling column; a guide's page has its own bar instead (GUIDES-11) */
-function TitleStrip({ m, page }: { m: AppModel; page: Page }) {
+function TitleStrip({ m, page, live }: { m: AppModel; page: Page | null; live: boolean }) {
     const { nav } = m;
-    if (page === 'map' || isGuidePage(page)) return null;
+    if (page === null || page === 'map' || isGuidePage(page)) return null;
     /* SHELL-14: a pack's status strip (MM's clock) is drawn on Items alone, under its title, never
      * pinned under the bar (the maintainer, 2026-12-10) */
     const strip = m.packViews?.statusStrip ?? null;
@@ -326,7 +334,7 @@ function TitleStrip({ m, page }: { m: AppModel; page: Page }) {
             <PageTitleStrip
                 openPanelOptions={nav.openPanelOptions}
                 setOpenPanelOptions={nav.setOpenPanelOptions}
-                title={pageTitle(page, tabTitlesOf(m))}
+                title={pageTitle(page, tabTitlesOf(m, live))}
                 optionsFor={
                     page !== 'settings' && PAGES_WITH_OPTIONS.has(page)
                         ? { id: page, label: TAB_LABEL[page] }
@@ -343,18 +351,21 @@ export function App() {
     const { toastMsg, nav, setActivePanel, loc, openSettings, shell } = m;
     const hostSwitch = useHostSwitch();
     const stream = useStreamStatus(m.live.connStatus, m.live.isGameRunning);
-    useApplyTheme(m.pack?.theme);
-    useBarColour(m.pack?.theme);
+    /* SHELL-23: the game's theme and tabs only while a game streams */
+    const live = stream === 'streaming';
+    useApplyTheme(themeShown(m, live));
+    useBarColour(themeShown(m, live));
     const toast = toastMsg && <div className="floating-toast">{toastMsg}</div>;
 
     const guides = useGuideTabs(m.gameId, m.live.guidesTick);
-    const { currentPanel, page } = pageShown(
-        nav.enabledPanels,
-        nav.activePanel,
-        shell.showGlobalSettings,
-        guides.open,
-    );
-    const titleStrip = <TitleStrip m={m} page={page} />;
+    const { currentPanel, page } = pageShown({
+        enabled: nav.enabledPanels,
+        active: nav.activePanel,
+        settingsOpen: shell.showGlobalSettings,
+        guide: guides.open,
+        live,
+    });
+    const titleStrip = <TitleStrip m={m} page={page} live={live} />;
     const chrome: PanelChromeProps = {
         openPanelOptions: nav.openPanelOptions,
         setOpenPanelOptions: nav.setOpenPanelOptions,
@@ -367,25 +378,26 @@ export function App() {
         if (!isGuidePage(next)) setActivePanel(next);
     };
     const lastPlayed = lastPlayedOf(m, stream);
-    const place: Place = { title: loc.placeTitle, lastPlayed: lastPlayed !== null };
+    const place: Place = { title: loc.placeTitle };
 
     return (
         <div className="fm-shell is-tabbed-shell">
             <TopBar
-                enabledPanels={nav.enabledPanels}
+                enabledPanels={live ? nav.enabledPanels : PANEL_ORDER}
                 current={page}
+                tabsDisabled={!live}
                 onSelect={select}
                 onOpenSettings={openSettings}
-                logo={logoOf(m)}
-                tabIconSrc={tabIconOf(m)}
-                titles={tabTitlesOf(m)}
+                logo={logoOf(m, live)}
+                tabIconSrc={tabIconOf(m, live)}
+                titles={tabTitlesOf(m, live)}
                 guides={guides.guides}
                 onAddGuide={() => guides.setAdding(true)}
             />
 
             <HostSwitchToast
                 state={hostSwitch.state}
-                popUpOpen={spoilerQuestionFor(m) !== null || guides.adding}
+                popUpOpen={(live && spoilerQuestionFor(m) !== null) || (live && guides.adding)}
                 onCheck={() => void hostSwitch.check()}
                 onDismiss={hostSwitch.dismiss}
             />
@@ -399,12 +411,14 @@ export function App() {
                 place={place}
                 guides={guides}
             />
-            <GuideAddSlot
-                guides={guides}
-                gameTitle={m.manifest?.title ?? m.pack?.title ?? 'this game'}
-            />
+            {live && (
+                <GuideAddSlot
+                    guides={guides}
+                    gameTitle={m.manifest?.title ?? m.pack?.title ?? 'this game'}
+                />
+            )}
             {toast}
-            <SpoilerQuestionSlot m={m} />
+            {live && <SpoilerQuestionSlot m={m} />}
         </div>
     );
 }

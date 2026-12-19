@@ -436,7 +436,9 @@ function frameFor(t) {
     return ts2Frame(t);
 }
 
+let quit = false;
 const emitFrame = () => {
+    if (quit) return;
     const t = held ? HOLD_T : tick * 0.12;
     if (!held) tick++;
     ipc.write(JSON.stringify(frameFor(t)) + '\n');
@@ -450,9 +452,9 @@ if (onceCheck) {
     process.exit(0);
 }
 
-const frameTimer = setInterval(emitFrame, 200);
-/* `ui:demo` checks the screen after the game quits: SIGUSR1 quits it, the daemon staying up */
+setInterval(emitFrame, 200);
+/* `ui:demo` checks the game quitting and starting again (SHELL-27): SIGUSR1 toggles it */
 process.on('SIGUSR1', () => {
-    clearInterval(frameTimer);
-    ipc.write(JSON.stringify({ type: 'bridge:stopped', gameId: frameFor(0).gameId }) + '\n');
+    if ((quit = !quit))
+        ipc.write(JSON.stringify({ type: 'bridge:stopped', gameId: frameFor(0).gameId }) + '\n');
 });

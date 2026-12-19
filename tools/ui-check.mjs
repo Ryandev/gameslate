@@ -388,11 +388,11 @@ await page.evaluate(() => {
 });
 /* On the title or file-select screen there is no map: the map steps can't run, so don't require them. */
 const phase = await page.evaluate(() => {
-    try {
-        return JSON.parse(localStorage.getItem('gameslate.lastState') ?? 'null')?.phase ?? null;
-    } catch {
-        return null;
-    }
+    /* the page keeps no game state (SHELL-23): the Map says where the game is (MAP-35) */
+    const text = document.body.innerText;
+    if (text.includes("On the game's title screen")) return 'title';
+    if (text.includes("In the game's menus")) return 'menu';
+    return null;
 });
 const onMenu = phase === 'menu' || phase === 'title';
 await browser.close();

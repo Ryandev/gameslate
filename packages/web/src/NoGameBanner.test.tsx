@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { act } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SETUP_URL } from './appConfig.js';
 import {
+    LINK_GRACE_MS,
     lastPlayedTitle,
     NoGameBanner,
     streamStatus,
@@ -9,18 +11,19 @@ import {
 } from './NoGameBanner.js';
 import { PlaceCaption } from './panels/PlaceCaption.js';
 import type { ConnStatus } from './session/liveMessages.js';
-import { state } from './testing/fixtures.js';
 import { render } from './testing/render.js';
 
 const NO_GAME =
     'No game streaming. Launch a game through GameSlate to start. How to set up GameSlate';
-const LAST_PLAYED = 'Last played: Test Game (not live)';
+const LAST_PLAYED = 'Last played: Test Game';
+const UNREACHABLE = "Can't reach GameSlate on your PC. Trying again…";
 
 const banner = (
     over: Partial<{
         connStatus: ConnStatus;
         gameRunning: boolean;
         gameUnread: boolean;
+        pageStale: boolean;
         lastPlayed: string | null;
     }> = {},
 ) => {
@@ -28,6 +31,7 @@ const banner = (
         connStatus: 'live' as const,
         gameRunning: false,
         gameUnread: false,
+        pageStale: false,
         lastPlayed: 'Test Game',
         ...over,
     };
@@ -36,6 +40,7 @@ const banner = (
             stream={streamStatus(p.connStatus, p.gameRunning)}
             connStatus={p.connStatus}
             gameUnread={p.gameUnread}
+            pageStale={p.pageStale}
             lastPlayed={p.lastPlayed}
         />
     );
@@ -57,7 +62,6 @@ describe('lastPlayedTitle', () => {
     const base: Parameters<typeof lastPlayedTitle>[0] = {
         stream: 'not-streaming',
         gameId: 'test-game',
-        gameState: state(),
         manifestTitle: 'Test Game',
         packTitle: 'Pack Title',
     };
@@ -76,18 +80,13 @@ describe('lastPlayedTitle', () => {
         ['nothing while the game streams', { ...base, stream: 'streaming' as const }, null],
         ['nothing while the status is unknown', { ...base, stream: 'unknown' as const }, null],
         ['nothing when no game is remembered', { ...base, gameId: null }, null],
-        [
-            'nothing when a game id is remembered but no state is on screen',
-            { ...base, gameState: null },
-            null,
-        ],
     ])('gives %s', (_, s, want) => {
         expect(lastPlayedTitle(s)).toBe(want);
     });
 });
 
 describe('NoGameBanner', () => {
-    it('SHELL-12: says no game streams, links the setup steps, and marks the last game as not live', () => {
+    it('SHELL-12: says no game streams, links the setup steps, and names the last game played', () => {
         const r = render(banner());
         expect(r.text()).toBe(NO_GAME + LAST_PLAYED);
         expect(r.container.querySelector('a')?.getAttribute('href')).toBe(SETUP_URL);
@@ -109,14 +108,23 @@ describe('NoGameBanner', () => {
         expect(render(banner({ gameUnread: true })).text()).toBe(LAST_PLAYED);
     });
 
-    it('marks the last game as not live while offline, without claiming no game streams', () => {
-        expect(render(banner({ connStatus: 'offline', gameRunning: true })).text()).toBe(
-            LAST_PLAYED,
+    it('SHELL-25: an unreachable PC says so, names the last game, and does not claim no game streams', () => {
+        for (const gameRunning of [true, false]) {
+            expect(render(banner({ connStatus: 'offline', gameRunning })).text()).toBe(
+                UNREACHABLE + LAST_PLAYED,
+            );
+        }
+        expect(render(banner({ connStatus: 'offline', lastPlayed: null })).text()).toBe(
+            UNREACHABLE,
         );
-        expect(render(banner({ connStatus: 'offline', gameRunning: false })).text()).toBe(
-            LAST_PLAYED,
-        );
-        expect(render(banner({ connStatus: 'offline', lastPlayed: null })).text()).toBe('');
+    });
+
+    it("SHELL-25: a page that can't read the PC leaves the saying to its own banner", () => {
+        expect(render(banner({ connStatus: 'offline', pageStale: true })).text()).toBe(LAST_PLAYED);
+    });
+
+    it('SHELL-25: names no last game when none was played', () => {
+        expect(render(banner({ lastPlayed: null })).text()).toBe(NO_GAME);
     });
 });
 
@@ -134,7 +142,6 @@ describe('useStreamStatus', () => {
         const lastPlayed = lastPlayedTitle({
             stream,
             gameId: 'test-game',
-            gameState: state(),
             manifestTitle: 'Test Game',
             packTitle: undefined,
         });
@@ -144,6 +151,7 @@ describe('useStreamStatus', () => {
                     stream={stream}
                     connStatus={conn}
                     gameUnread={false}
+                    pageStale={false}
                     lastPlayed={lastPlayed}
                 />
             </div>
@@ -161,12 +169,12 @@ describe('useStreamStatus', () => {
     it('keeps "Last played" through each reconnect attempt while offline', () => {
         const r = render(screen('connecting'));
         r.rerender(screen('offline'));
-        expect(r.text()).toBe(LAST_PLAYED);
+        expect(r.text()).toBe(UNREACHABLE + LAST_PLAYED);
         for (let attempt = 0; attempt < 3; attempt++) {
             r.rerender(screen('connecting'));
-            expect(r.text()).toBe(LAST_PLAYED);
+            expect(r.text()).toBe(UNREACHABLE + LAST_PLAYED);
             r.rerender(screen('offline'));
-            expect(r.text()).toBe(LAST_PLAYED);
+            expect(r.text()).toBe(UNREACHABLE + LAST_PLAYED);
         }
     });
 
@@ -177,15 +185,55 @@ describe('useStreamStatus', () => {
         expect(r.text()).toBe('');
         r.rerender(screen('live', false));
         expect(r.text()).toBe(NO_GAME + LAST_PLAYED);
-        /* only the daemon can say no game streams; the held status keeps the last game marked */
+        /* only the daemon can say no game streams; the held status keeps the last game named */
         r.rerender(screen('connecting'));
-        expect(r.text()).toBe(LAST_PLAYED);
+        expect(r.text()).toBe(UNREACHABLE + LAST_PLAYED);
+    });
+
+    describe('SHELL-26: a reconnect blip does not flash the no-game screen', () => {
+        beforeEach(() => vi.useFakeTimers());
+        afterEach(() => vi.useRealTimers());
+        const wait = (ms: number) =>
+            act(() => {
+                vi.advanceTimersByTime(ms);
+            });
+
+        it('holds a streaming game through a drop and its reconnect attempts', () => {
+            const r = render(screen('live', true));
+            r.rerender(screen('offline'));
+            wait(LINK_GRACE_MS - 1000);
+            r.rerender(screen('connecting'));
+            wait(500);
+            r.rerender(screen('offline'));
+            expect(held(r)).toBe('streaming');
+            expect(r.text()).toBe('');
+            r.rerender(screen('live', true));
+            wait(LINK_GRACE_MS * 2);
+            expect(held(r)).toBe('streaming');
+        });
+
+        it('gives up on the game once the link has been down for the grace, across attempts', () => {
+            const r = render(screen('live', true));
+            r.rerender(screen('offline'));
+            wait(LINK_GRACE_MS - 1000);
+            r.rerender(screen('connecting'));
+            wait(1000);
+            expect(held(r)).toBe('not-streaming');
+            r.rerender(screen('offline'));
+            expect(r.text()).toBe(UNREACHABLE + LAST_PLAYED);
+        });
+
+        it('believes the daemon at once when it says no game streams', () => {
+            const r = render(screen('live', true));
+            r.rerender(screen('live', false));
+            expect(held(r)).toBe('not-streaming');
+        });
     });
 
     it('clears "Last played" when the daemon comes back streaming a game', () => {
         const r = render(screen('offline'));
         r.rerender(screen('connecting'));
-        expect(r.text()).toBe(LAST_PLAYED);
+        expect(r.text()).toBe(UNREACHABLE + LAST_PLAYED);
         r.rerender(screen('live', true));
         expect(held(r)).toBe('streaming');
         expect(r.text()).toBe('');
@@ -193,12 +241,8 @@ describe('useStreamStatus', () => {
 });
 
 describe("the map's place caption", () => {
-    it('names the place, marked "Last played" when the game is not live', () => {
-        const caption = (r: ReturnType<typeof render>) =>
-            r.container.querySelector('.map-place-caption')?.textContent;
-        const r = render(<PlaceCaption title="Street" lastPlayed={false} />);
-        expect(caption(r)).toBe('Street');
-        r.rerender(<PlaceCaption title="Street" lastPlayed={true} />);
-        expect(caption(r)).toBe('Last played · Street');
+    it('SHELL-23: names the place alone: no game is shown as last played', () => {
+        const r = render(<PlaceCaption title="Street" />);
+        expect(r.container.querySelector('.map-place-caption')?.textContent).toBe('Street');
     });
 });

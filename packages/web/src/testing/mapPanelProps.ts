@@ -36,7 +36,7 @@ export function mapPanelProps(over: Partial<MapPanelProps> = {}): MapPanelProps 
         onChangeMapOptions: noop,
         optionsOpen: false,
         onToggleOptions: noop,
-        place: { title: 'Street', lastPlayed: false },
+        place: { title: 'Street' },
         onDismissNudgeCard: noop,
         onUpgradeNudge: noop,
         onClearOverlay: noop,

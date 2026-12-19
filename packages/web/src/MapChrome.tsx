@@ -194,7 +194,7 @@ export function MapTopBar(props: {
      * over it (MAP-37); else the place's own name, a lone floor's only name on the map */
     const shown = props.floors.find(f => f.id === props.activeFloorId);
     const captionTitle = (hasFloorButtons && shown && levelAbove(shown)) || props.place.title;
-    const placeCaption = <PlaceCaption title={captionTitle} lastPlayed={props.place.lastPlayed} />;
+    const placeCaption = <PlaceCaption title={captionTitle} />;
     return (
         <div className={`map-bar-top ${hasFloorButtons ? '' : 'has-place-in-corner'}`}>
             <div className="map-floors-and-place">

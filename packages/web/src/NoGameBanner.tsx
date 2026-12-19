@@ -1,5 +1,4 @@
-import type { GameState } from '@gameslate/sdk';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { SETUP_URL } from './appConfig.js';
 import type { ConnStatus } from './session/liveMessages.js';
 
@@ -21,53 +20,71 @@ export function streamStatus(connStatus: ConnStatus, gameRunning: boolean): Stre
     }
 }
 
+/** How long a dropped link may stay down before a streaming game counts as gone (SHELL-26). */
+export const LINK_GRACE_MS = 5000;
+
 /**
- * The stream status, held at the last known one while a reconnect attempt is connecting: offline,
- * each attempt passes through 'connecting', and the "Last played" line would blink off per attempt.
- * Unknown only until a first status is known.
+ * The stream status, held at the last known one while the link is not live. A reconnect blip
+ * (a dropped socket, each attempt passing through 'connecting') must not flash the no-game screen
+ * over a game: a streaming game is held for LINK_GRACE_MS of not being live, then counts as not
+ * streaming (the PC is unreachable). A daemon that answers "no game" is believed at once. Unknown
+ * only until a first status is known.
  */
 export function useStreamStatus(connStatus: ConnStatus, gameRunning: boolean): StreamStatus {
     const now = streamStatus(connStatus, gameRunning);
     const [known, setKnown] = useState<StreamStatus>('unknown');
-    if (now !== 'unknown' && now !== known) setKnown(now);
-    return now === 'unknown' ? known : now;
+    const [lapsed, setLapsed] = useState(false);
+    const away = connStatus !== 'live' && known === 'streaming';
+    useEffect(() => {
+        if (!away) {
+            setLapsed(false);
+            return;
+        }
+        const timer = setTimeout(() => setLapsed(true), LINK_GRACE_MS);
+        return () => clearTimeout(timer);
+    }, [away]);
+    const next: StreamStatus = away ? (lapsed ? 'not-streaming' : 'streaming') : now;
+    if (next !== 'unknown' && next !== known) setKnown(next);
+    return next === 'unknown' ? known : next;
 }
 
-/** The title of the game on screen when it isn't streaming (its last state); null otherwise. */
+/** The title of the last game played while none streams (SHELL-25); null otherwise. */
 export function lastPlayedTitle(s: {
     stream: StreamStatus;
-    /** the last game's id, remembered even when none of its state is on screen */
+    /** the last game's id, remembered across visits */
     gameId: string | null;
-    gameState: GameState | null;
     manifestTitle: string | undefined;
     packTitle: string | undefined;
 }): string | null {
-    if (!s.gameId || !s.gameState) return null;
-    if (s.stream !== 'not-streaming') return null;
+    if (!s.gameId || s.stream !== 'not-streaming') return null;
     return s.manifestTitle ?? s.packTitle ?? s.gameId;
 }
 
 /**
- * What the screen says when no game streams to it: that none does (the daemon may still miss a
- * game launched outside GameSlate, so it doesn't claim none runs), and that the game still on
- * screen is the one last played.
+ * What the screen says when no game streams to it (SHELL-25): that none does (the daemon may still
+ * miss a game launched outside GameSlate, so it doesn't claim none runs), or that the PC can't be
+ * reached, and the last game played.
  */
 export function NoGameBanner({
     stream,
     connStatus,
     gameUnread,
+    pageStale,
     lastPlayed,
 }: {
     stream: StreamStatus;
     connStatus: ConnStatus;
     /* a game runs that the daemon can't read: UnreadGameBanner says why */
     gameUnread: boolean;
-    /** the title of the game whose state is on screen, or null when none is */
+    /* the page can't read the PC: StalePageBanner says so, not that the PC is out of reach */
+    pageStale: boolean;
+    /** the title of the last game played, or null when there is none */
     lastPlayed: string | null;
 }) {
     if (stream !== 'not-streaming') return null;
     const noGame = connStatus === 'live' && !gameUnread;
-    if (!noGame && !lastPlayed) return null;
+    const unreachable = connStatus !== 'live' && !pageStale;
+    if (!noGame && !unreachable && !lastPlayed) return null;
     return (
         <div className="no-game" role="status">
             {noGame && (
@@ -78,7 +95,8 @@ export function NoGameBanner({
                     </a>
                 </p>
             )}
-            {lastPlayed && <p>Last played: {lastPlayed} (not live)</p>}
+            {unreachable && <p>Can't reach GameSlate on your PC. Trying again…</p>}
+            {lastPlayed && <p>Last played: {lastPlayed}</p>}
         </div>
     );
 }
