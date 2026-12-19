@@ -8,7 +8,7 @@ import {
     type Guide,
     type GuidePage,
 } from '../guides/guides.js';
-import type { ServedPackData } from '@gameslate/sdk';
+import type { GamePhase, ServedPackData } from '@gameslate/sdk';
 import type { PanelId } from '../appConfig.js';
 import {
     IconBook,
@@ -170,6 +170,9 @@ interface MapPlaceholderProps {
     /** the location's display name or id, when a game is running */
     locationLabel: string | undefined;
     hasGame: boolean;
+    /** the game's phase, when a game is running: on its title screen or in its menus there is no
+     * place to map yet (MAP-35) */
+    phase: GamePhase | undefined;
     /** whether this game's map data has loaded yet */
     mapStatus: RegistryStatus;
     /** whether this game's maps are built on the PC from the player's files, and if so whether
@@ -216,6 +219,9 @@ function placeholderText(p: MapPlaceholderProps): string {
         return "Couldn't load this game's map data from the registry. It tries again when the PC reconnects.";
     }
     if (p.nudgeCard) return p.nudgeCard.text;
+    if (p.phase === 'title')
+        return "On the game's title screen: the map shows once you're playing.";
+    if (p.phase === 'menu') return "In the game's menus: the map shows once you're playing.";
     return noMapText(p);
 }
 

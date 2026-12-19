@@ -194,3 +194,8 @@
   closes Map Options, as a tap on the map or a new note already did. _(found by the offline UI
   check, 2026-12-18: a pin's card opened beside Map Options, which covered its route's "Clear
   route")_
+- **MAP-35** While the game is on its title screen or in its menus (its phase `title` or `menu`)
+  and there is no map to show, the Map says so ("On the game's title screen: the map shows once
+  you're playing."), never that a map of the place is missing or wasn't built. _(found live on the
+  gaming PC, 2026-12-19: Symphony of the Night's title screen said "No map of "Menus" was built
+  from your game files", which reads as a failed map build to a tester)_

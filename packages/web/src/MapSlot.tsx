@@ -96,6 +96,7 @@ function NoMap({ m }: { m: AppModel }) {
             locationTitle={loc.locationTitle}
             locationLabel={loc.locMeta?.name ?? gameState?.locationId}
             hasGame={gameState !== null}
+            phase={gameState?.phase}
             mapStatus={m.registryStatus}
             mapBuild={mapBuildFor(pack, localAssets.extraction)}
             nudgeCard={nudge.nudgeCard}

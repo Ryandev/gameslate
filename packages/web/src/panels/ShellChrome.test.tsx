@@ -1,3 +1,4 @@
+import type { GamePhase } from '@gameslate/sdk';
 import type { Guide } from '../guides/guides.js';
 import { describe, expect, it } from 'vitest';
 import type { PanelId } from '../appConfig.js';
@@ -5,12 +6,13 @@ import { render } from '../testing/render.js';
 import { MapPlaceholder, mapBuildFor, TopBar, type MapBuild, type Page } from './ShellChrome.js';
 
 describe('MapPlaceholder', () => {
-    const text = (mapBuild: MapBuild) =>
+    const text = (mapBuild: MapBuild, phase: GamePhase = 'in_stage') =>
         render(
             <MapPlaceholder
                 locationTitle="Forest"
                 locationLabel="Forest"
                 hasGame
+                phase={phase}
                 mapStatus="ready"
                 mapBuild={mapBuild}
                 nudgeCard={null}
@@ -33,6 +35,21 @@ describe('MapPlaceholder', () => {
     it("claims nothing when it can't tell", () => {
         expect(text('unknown')).toContain('No map of "Forest" is loaded.');
     });
+
+    /* MAP-35: on 2026-12-19 SotN's title screen (place "Menus") said "No map of "Menus" was built
+     * from your game files", which read as a failed build */
+    it.each([
+        ['title', "On the game's title screen: the map shows once you're playing."],
+        ['menu', "In the game's menus: the map shows once you're playing."],
+    ] as const)(
+        'MAP-35: in the %s phase it says the map comes with play, not that one is missing',
+        (phase, said) => {
+            for (const build of ['built', 'not-offered', 'unknown'] as const) {
+                expect(text(build, phase)).toContain(said);
+                expect(text(build, phase)).not.toMatch(/No map of|No floorplan/);
+            }
+        },
+    );
 
     it('says no floorplan is registered for a game that builds none', () => {
         expect(text('not-offered')).toContain('No floorplan is registered for "Forest".');
