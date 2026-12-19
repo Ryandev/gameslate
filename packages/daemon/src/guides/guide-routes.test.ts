@@ -10,6 +10,7 @@ import { NO_MISSION_LABELS } from '../mission-labels.js';
 import { PackCatalog } from '../pack-views.js';
 import { PlayerStore } from '../player-store.js';
 import { noPairing } from '../testing/pairing.js';
+import { ONLY_PAIRED, type Pairing } from '../pairing.js';
 import { UpdateRoutes } from '../updates/update-routes.js';
 import { z } from 'zod';
 import { GuideRoutes } from './guide-routes.js';
@@ -23,12 +24,13 @@ let server: http.Server | null = null;
 let port = 0;
 let store: PlayerStore;
 let asked: string[] = [];
-let answer: () => Response = () => new Response('ok', { status: 200 });
+let answer: (url: string) => Response = () => new Response('ok', { status: 200 });
 let ids = 0;
+let pairing: Pairing;
 
 const fakeFetch: FetchFn = url => {
     asked.push(url);
-    return Promise.resolve(answer());
+    return Promise.resolve(answer(url));
 };
 
 type Reply = { status: number; body: string; csp: string };
@@ -78,6 +80,7 @@ const errorOf = (r: Reply) => z.object({ error: z.string() }).parse(bodyOf(r)).e
 const GUIDE = { gameId: 'oot', url: 'https://www.ign.com/wikis/ocarina-of-time', name: 'IGN' };
 
 function mount(checkFetch: FetchFn | null = fakeFetch): void {
+    pairing = noPairing(tmp);
     store = new PlayerStore(configDir);
     const routes = new GuideRoutes(store, checkFetch ?? undefined, () => `g${++ids}`);
     const webDistDir = path.join(tmp, 'web');
@@ -89,7 +92,7 @@ function mount(checkFetch: FetchFn | null = fakeFetch): void {
         registry: new Map(),
         pluginControl: null,
         problems: null,
-        pairing: noPairing(tmp),
+        pairing,
         guides: routes,
         updates: new UpdateRoutes(null),
         uninstall: { routes: () => [] },
@@ -253,6 +256,103 @@ describe('who may ask', () => {
     );
 });
 
+describe('before the site is asked', () => {
+    it.each([
+        ['a duplicate address', { ...GUIDE }],
+        ['a name too long', { ...GUIDE, url: 'https://example.org/other', name: 'x'.repeat(41) }],
+        ['a game with no name', { ...GUIDE, gameId: '   ' }],
+    ])('GUIDES-10: a save that must fail (%s) never contacts the site', async (_, body) => {
+        await post('/api/guides', GUIDE);
+        asked.length = 0;
+        const r = await post('/api/guides', body);
+        expect(r.status).toBe(400);
+        expect(asked).toEqual([]);
+    });
+
+    it('GUIDES-10: the 13th guide for a game never contacts the site', async () => {
+        for (let i = 0; i < 12; i++)
+            await post('/api/guides', { ...GUIDE, url: `https://example.org/${i}` });
+        asked.length = 0;
+        const r = await post('/api/guides', { ...GUIDE, url: 'https://example.org/13' });
+        expect(r.status).toBe(400);
+        expect(asked).toEqual([]);
+    });
+});
+
+describe('two saves at once', () => {
+    it('GUIDES-10: both are kept: the list is read again after the site answers', async () => {
+        const releases: Array<() => void> = [];
+        const slow: FetchFn = url => {
+            asked.push(url);
+            return new Promise(resolve => releases.push(() => resolve(new Response('ok'))));
+        };
+        await close();
+        mount(slow);
+        await listen();
+        const a = post('/api/guides', { ...GUIDE, url: 'https://example.org/a' });
+        const b = post('/api/guides', { ...GUIDE, url: 'https://example.org/b' });
+        for (let i = 0; i < 200 && releases.length < 2; i++)
+            await new Promise(r => setTimeout(r, 10));
+        expect(releases).toHaveLength(2);
+        releases.forEach(release => release());
+        expect([(await a).status, (await b).status]).toEqual([200, 200]);
+        expect(store.guides.oot?.map(g => g.url).sort()).toEqual([
+            'https://example.org/a',
+            'https://example.org/b',
+        ]);
+    }, 15_000);
+});
+
+describe('who may change the list', () => {
+    it('GUIDES-10: a device that is not paired may read the list but not save or remove, and no site is asked', async () => {
+        const saved = guideOf(await post('/api/guides', GUIDE));
+        asked.length = 0;
+        vi.spyOn(pairing, 'askerOf').mockReturnValue({ kind: 'unpaired' });
+        const add = await post('/api/guides', { ...GUIDE, url: 'https://example.org/other' });
+        const del = await post('/api/guides/remove', { gameId: 'oot', id: saved.id });
+        const list = await request('/api/guides');
+        expect([add.status, del.status, list.status]).toEqual([403, 403, 200]);
+        expect(add.body).toContain(ONLY_PAIRED);
+        expect(asked).toEqual([]);
+        expect(store.guides.oot).toHaveLength(1);
+    });
+});
+
+describe('what the page may frame now', () => {
+    it('GUIDES-16: every answer carries the origins the page is allowed to frame, redirects included', async () => {
+        answer = url =>
+            url === 'https://example.org/g'
+                ? new Response('', {
+                      status: 301,
+                      headers: { location: 'https://www.example.org/g' },
+                  })
+                : new Response('ok');
+        const saved = await post('/api/guides', { gameId: 'oot', url: 'https://example.org/g' });
+        const both = ['https://example.org', 'https://www.example.org'];
+        expect(JSON.parse(saved.body)).toMatchObject({ frameOrigins: both });
+        expect(JSON.parse((await request('/api/guides')).body)).toMatchObject({
+            frameOrigins: both,
+        });
+        const guide = guideOf(saved);
+        const removed = await post('/api/guides/remove', { gameId: 'oot', id: guide.id });
+        expect(JSON.parse(removed.body)).toMatchObject({ frameOrigins: [] });
+    });
+
+    it('GUIDES-16: the page it serves allows a redirect origin too', async () => {
+        answer = url =>
+            url === 'https://example.org/g'
+                ? new Response('', {
+                      status: 301,
+                      headers: { location: 'https://www.example.org/g' },
+                  })
+                : new Response('ok');
+        await post('/api/guides', { gameId: 'oot', url: 'https://example.org/g' });
+        expect((await request('/')).csp).toContain(
+            "frame-src 'self' https://example.org https://www.example.org",
+        );
+    });
+});
+
 describe('the page it serves', () => {
     it('GUIDES-16: allows a frame from a saved guide, and from nothing else', async () => {
         expect((await request('/')).csp).not.toContain('frame-src');
@@ -273,29 +373,80 @@ describe('the saved file', () => {
         if (process.platform !== 'win32') expect(fs.statSync(file()).mode & 0o077).toBe(0);
     });
 
-    it('GUIDES-10: drops, saying so, a guide that no longer passes the address rules', () => {
+    const kept = () => `${file()}.unreadable`;
+    const GOOD = { id: 'a', name: 'Good', url: 'https://example.org/a', frame: 'allowed' as const };
+
+    it('GUIDES-10: drops, saying why, a guide that no longer passes the address rules, and keeps the file as it was', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-        const good = { id: 'a', name: 'Good', url: 'https://example.org/a', frame: 'allowed' };
+        const text = JSON.stringify({
+            oot: [
+                GOOD,
+                { id: 'b', name: 'Plain', url: 'http://example.org/b' },
+                { id: 'c', name: 'Home', url: 'https://192.168.1.5/c' },
+                { id: 'd', name: '<b>x</b>', url: 'https://example.org/d' },
+            ],
+            mm: 'not a list',
+        });
+        fs.writeFileSync(file(), text);
+        expect(new PlayerStore(configDir).guides).toEqual({ oot: [GOOD] });
+        const said = warn.mock.calls.map(c => String(c[0])).join('\n');
+        expect(said).toContain('mm: not a list of guides');
+        expect(said.match(/Dropped a guide/g)).toHaveLength(4);
+        expect(fs.readFileSync(kept(), 'utf8')).toBe(text);
+    });
+
+    it('GUIDES-10: a file that is not JSON starts the guides empty, says so, and is kept; the next save leaves the copy alone', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        fs.writeFileSync(file(), '{ broken');
+        const store = new PlayerStore(configDir);
+        expect(store.guides).toEqual({});
+        expect(warn).toHaveBeenCalled();
+        expect(fs.readFileSync(kept(), 'utf8')).toBe('{ broken');
+        store.setGuides({ oot: [GOOD] });
+        expect(fs.readFileSync(kept(), 'utf8')).toBe('{ broken');
+        expect(JSON.parse(fs.readFileSync(file(), 'utf8'))).toEqual({ oot: [GOOD] });
+        /* a clean file leaves no copy, and a later bad read never overwrites the first copy */
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        fs.writeFileSync(file(), '{ broken again');
+        new PlayerStore(configDir);
+        expect(fs.readFileSync(kept(), 'utf8')).toBe('{ broken');
+    });
+
+    it('GUIDES-10: a clean file leaves no copy', () => {
+        fs.writeFileSync(file(), JSON.stringify({ oot: [GOOD] }));
+        expect(new PlayerStore(configDir).guides).toEqual({ oot: [GOOD] });
+        expect(fs.existsSync(kept())).toBe(false);
+    });
+
+    it('GUIDES-10: an id used twice, across games, keeps the first and drops the rest; a game past the limit is cut, saying so', () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        const many = Array.from({ length: 14 }, (_, i) => ({
+            id: `m${i}`,
+            name: `G${i}`,
+            url: `https://example.org/${i}`,
+            frame: 'allowed',
+        }));
         fs.writeFileSync(
             file(),
             JSON.stringify({
-                oot: [
-                    good,
-                    { id: 'b', name: 'Plain', url: 'http://example.org/b' },
-                    { id: 'c', name: 'Home', url: 'https://192.168.1.5/c' },
-                    { id: 'd', name: '<b>x</b>', url: 'https://example.org/d' },
-                ],
-                mm: 'not a list',
+                oot: [GOOD],
+                mm: [{ ...GOOD, url: 'https://example.org/z' }],
+                doom: many,
             }),
         );
-        expect(new PlayerStore(configDir).guides).toEqual({ oot: [good] });
-        expect(warn).toHaveBeenCalledTimes(3);
+        const guides = new PlayerStore(configDir).guides;
+        expect(guides.oot).toEqual([GOOD]);
+        expect(guides.mm).toBeUndefined();
+        expect(guides.doom).toHaveLength(12);
+        const said = warn.mock.calls.map(c => String(c[0])).join('\n');
+        expect(said).toContain('id a is used twice');
+        expect(said).toContain('more than 12 guides');
     });
 
-    it('GUIDES-10: a file that is not JSON starts the guides empty, and says so', () => {
-        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-        fs.writeFileSync(file(), '{ broken');
-        expect(new PlayerStore(configDir).guides).toEqual({});
-        expect(warn).toHaveBeenCalled();
+    it('GUIDES-10: a save that cannot be written throws and changes nothing the screens are told', () => {
+        const store = new PlayerStore(configDir);
+        fs.mkdirSync(file(), { recursive: true });
+        expect(() => store.setGuides({ oot: [GOOD] })).toThrow();
+        expect(store.guides).toEqual({});
     });
 });

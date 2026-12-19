@@ -5,13 +5,14 @@ import { CROSS_ORIGIN, fromOwnPage } from '../access.js';
 import { readRequestBody } from '../boundaries.js';
 import type { FetchFn } from '../install/fetch-plugin.js';
 import type { Route } from '../routes.js';
-import { checkFraming, type FrameVerdict } from './frame-check.js';
+import { checkFraming, type FrameCheck } from './frame-check.js';
 import { GUIDE_URL_MAX_CHARS, parseGuideUrl } from './guide-url.js';
 import { addGuide, guideFrameOrigins, removeGuide, type Guides } from './guide-store.js';
 
 /*
  * The guide routes (docs/specs/guides.md, GUIDES-10), from GameSlate's own page only:
- *   GET  /api/guides          every saved guide, by game
+ *   GET  /api/guides          every saved guide, by game, and `frameOrigins`: the origins the page
+ *                             is allowed to frame now (a page loaded earlier was served fewer)
  *   POST /api/guides          { gameId, url, name? }: checks the address, asks the site once
  *                             whether it can be framed, saves; answers the guide and the list
  *   POST /api/guides/remove   { gameId, id }
@@ -75,24 +76,39 @@ export class GuideRoutes {
 
     private list(req: http.IncomingMessage, res: http.ServerResponse): void {
         if (!fromOwnPage(req)) return reply(res, 403, { error: CROSS_ORIGIN });
-        reply(res, 200, { guides: this.store.guides });
+        reply(res, 200, this.listing());
+    }
+
+    /** The list and what the page may frame now (GUIDES-16). */
+    private listing(): { guides: Guides; frameOrigins: string[] } {
+        return { guides: this.store.guides, frameOrigins: this.frameOrigins() };
     }
 
     private add(req: http.IncomingMessage, res: http.ServerResponse): void {
         this.withBody(req, res, AddBodySchema, async body => {
             const parsed = parseGuideUrl(body.url);
             if (!parsed.ok) return reply(res, 400, { error: parsed.problem });
-            const frame = await this.frameOf(parsed.url);
+            const named = body.name ? { name: body.name } : {};
+            /* every check that doesn't need the site, before it is asked: a save that must fail
+             * (a duplicate, the 13th guide, a name too long) never contacts it */
+            const dry = addGuide(
+                this.store.guides,
+                body.gameId,
+                { url: parsed.url, ...named },
+                '-',
+            );
+            if (!dry.ok) return reply(res, 400, { error: dry.problem });
+            const { verdict, via } = await this.frameOf(parsed.url);
             /* the list as it is now: another save may have landed while the site was asked */
             const added = addGuide(
                 this.store.guides,
                 body.gameId,
-                { url: parsed.url, frame, ...(body.name ? { name: body.name } : {}) },
+                { url: parsed.url, frame: verdict, via, ...named },
                 this.makeId(),
             );
             if (!added.ok) return reply(res, 400, { error: added.problem });
             this.store.setGuides(added.guides);
-            reply(res, 200, { guide: added.guide, guides: this.store.guides });
+            reply(res, 200, { guide: added.guide, ...this.listing() });
         });
     }
 
@@ -101,12 +117,14 @@ export class GuideRoutes {
             const next = removeGuide(this.store.guides, body.gameId, body.id);
             if (next === null) return reply(res, 404, { error: 'no such guide' });
             this.store.setGuides(next);
-            reply(res, 200, { guides: this.store.guides });
+            reply(res, 200, this.listing());
         });
     }
 
-    private frameOf(url: string): Promise<FrameVerdict> {
-        return this.checkFetch ? checkFraming(this.checkFetch, url) : Promise.resolve('unknown');
+    private frameOf(url: string): Promise<FrameCheck> {
+        return this.checkFetch
+            ? checkFraming(this.checkFetch, url)
+            : Promise.resolve({ verdict: 'unknown', via: [] });
     }
 
     /* a changing route: own page only, a small JSON body checked once at the boundary */

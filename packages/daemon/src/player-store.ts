@@ -8,6 +8,7 @@ import {
     PersistedLastSessionSchema,
     readPersistedJson,
     writePrivateFile,
+    writePrivateFileOrThrow,
     type PersistedLastSession,
 } from './boundaries.js';
 import type { Guides } from './guides/guide-store.js';
@@ -65,7 +66,7 @@ export class PlayerStore {
             readPersistedJson(this.files.session, PersistedLastSessionSchema) ?? null;
         this.completedPins = readPersistedJson(this.files.completed, CompletedPinsFileSchema) ?? {};
         this.customPins = readPersistedJson(this.files.custom, CustomPinsFileSchema) ?? {};
-        this.guides = readPersistedJson(this.files.guides, GuidesFileSchema) ?? {};
+        this.guides = this.readGuides();
     }
 
     setCompletedPins(next: CompletedPins): void {
@@ -78,9 +79,30 @@ export class PlayerStore {
         writePrivateFile(this.dir, this.files.custom, JSON.stringify(next, null, 2) + '\n');
     }
 
+    /** A guide list is what the player typed: when the file can't be read whole, it is kept
+     * beside itself as `guides.json.unreadable` (never over an earlier copy) before the next
+     * save writes the file again, so nothing is lost without a trace. */
+    private readGuides(): Guides {
+        const file = this.files.guides;
+        const read = readPersistedJson(file, GuidesFileSchema);
+        if (read !== undefined && read.dropped.length === 0) return read.guides;
+        if (!fs.existsSync(file)) return {};
+        const kept = `${file}.unreadable`;
+        try {
+            fs.copyFileSync(file, kept, fs.constants.COPYFILE_EXCL);
+            console.warn(`[gameslate] Kept ${file} as ${kept}: not every guide could be read`);
+        } catch (e) {
+            if (!(e instanceof Error && 'code' in e && e.code === 'EEXIST')) throw e;
+            console.warn(`[gameslate] ${kept} is already there: left as it was`);
+        }
+        for (const why of read?.dropped ?? []) console.warn(`[gameslate] Dropped a guide: ${why}`);
+        return read?.guides ?? {};
+    }
+
+    /** Throws when the file can't be written: the guide was not kept, and the route says so. */
     setGuides(next: Guides): void {
+        writePrivateFileOrThrow(this.dir, this.files.guides, JSON.stringify(next, null, 2) + '\n');
         this.guides = next;
-        writePrivateFile(this.dir, this.files.guides, JSON.stringify(next, null, 2) + '\n');
     }
 
     /** Remembers the latest state and the plugin build that read it; written at once when

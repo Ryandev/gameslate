@@ -41,10 +41,17 @@ headers); the AI chat never reads a guide; nothing is bundled or committed.
   save is a request from GameSlate's own page, to this machine's own names, that checks the
   address (GUIDES-01), asks the site once whether it can be framed (GUIDES-07..09) and keeps
   the guide with what the site said; a remove, a list and a refusal of another site's page
-  complete it. A saved file is checked again when it is read: a guide that no longer passes
-  GUIDES-01 is dropped with a line saying so. _(#29)_
+  complete it. Saving and removing are for a paired device or the PC (PAIRING-16); reading is
+  for any device. Every check that doesn't need the site (a duplicate, the limit, the name) runs
+  before it is asked. A saved file is checked again when it is read: a guide that no longer
+  passes GUIDES-01, a game that isn't a list, an id used twice or a game past the limit is left
+  out with a line saying why, and the file is first kept beside itself as `guides.json.unreadable`
+  (never over an earlier copy), so a list the player typed is never lost silently. A save that
+  can't be written answers an error and changes nothing. _(#29)_
 - **GUIDES-16** The page's `frame-src` follows the saved guides: a guide saved or removed changes
-  the policy the next page load is served with (GUIDES-06). _(#29)_
+  the policy the next page load is served with (GUIDES-06), and every list, save and removal
+  answer carries `frameOrigins`, what the page may frame now, because a page already open keeps
+  the policy it was served with. _(#29)_
 
 ## Not built yet
 

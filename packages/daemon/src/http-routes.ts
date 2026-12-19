@@ -38,7 +38,7 @@ export interface HttpContext {
     /** the problem records' routes (docs/specs/reports.md) */
     problems: ProblemRoutes | null;
     /** the player's saved guides (docs/specs/guides.md): their routes, and the frames the page allows */
-    guides?: Pick<GuideRoutes, 'routes' | 'frameOrigins'> | null;
+    guides: Pick<GuideRoutes, 'routes' | 'frameOrigins'>;
     /** Settings → Updates' routes (docs/specs/updates.md) */
     updates: UpdateRoutes;
     /** Settings → Uninstall GameSlate's routes (docs/specs/uninstall.md) */
@@ -146,7 +146,7 @@ export function routesFor(ctx: HttpContext): Route[] {
         ...packRoutes(ctx.packs),
         ...(ctx.pluginControl?.routes() ?? []),
         ...(ctx.problems?.routes() ?? []),
-        ...(ctx.guides?.routes() ?? []),
+        ...ctx.guides.routes(),
         ...ctx.updates.routes(),
         ...ctx.uninstall.routes(),
         ...ctx.network.routes(),
@@ -196,7 +196,7 @@ export function handleHttp(
         const asker = ctx.pairing.askerOf(req);
         const found = findRoute(routesFor(ctx), req.method, pathname);
         if (!found) {
-            const csp = contentSecurityPolicy(ctx.guides?.frameOrigins() ?? []);
+            const csp = contentSecurityPolicy(ctx.guides.frameOrigins());
             return serveWebApp(req, res, ctx.webDistDir, { pathname, csp });
         }
         const refusal = refusalFor(found.route.who, asker);

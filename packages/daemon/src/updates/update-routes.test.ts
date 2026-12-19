@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { noGuides } from '../testing/guides.js';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -61,6 +62,7 @@ async function serve(withUpdater: boolean, o: { noKey?: boolean } = {}) {
         network: { routes: () => [] },
         https: { httpsName: null, authority: null, hostname: 'pc' },
         pairing: noPairing(tmp),
+        guides: noGuides,
     };
     server = http.createServer((req, res) => handleHttp(ctx, req, res));
     await new Promise<void>(r => server?.listen(0, '127.0.0.1', r));
