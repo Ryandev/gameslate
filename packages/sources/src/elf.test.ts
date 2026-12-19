@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { buildIdFromNotes, parseElfFile, symbolsFromTable, type ElfSymbol } from './elf.js';
+import { withBinaryFile, type BinaryReader } from './binary-file.js';
+import {
+    buildIdFromNotes,
+    elfBuildId,
+    parseElfFile,
+    readElfBuildId,
+    symbolsFromTable,
+    type ElfSymbol,
+} from './elf.js';
 
 function note(owner: string, type: number, desc: number[]): Buffer {
     const name = Buffer.from(owner + '\0');
@@ -59,4 +67,42 @@ describe('parseElfFile', () => {
         expect(parseElfFile('/proc/self/status')).toBeNull();
         expect(parseElfFile('/nonexistent')).toBeNull();
     });
+});
+
+/* The daemon's process scan identifies every process of the player's by build id, every 1.2 s, on
+ * its event loop. Parsing whole symbol tables there kept it busy for seconds a scan, so a static
+ * file stalled mid-response and /healthz went unanswered (2026-12-19, the security audit's 20 s
+ * stall at 393,216 bytes). */
+describe('readElfBuildId', () => {
+    it('gives the same build id as the full parse, and null where it does', () => {
+        const id = readElfBuildId(process.execPath);
+        expect(id).toMatch(/^([0-9a-f]{2})+$/);
+        expect(id).toBe(parseElfFile(process.execPath)?.buildId);
+        expect(readElfBuildId('/proc/self/status')).toBeNull();
+        expect(readElfBuildId('/nonexistent')).toBeNull();
+    }, 30_000);
+
+    it(
+        "reads the header, section table and notes, never node's symbol tables",
+        { timeout: 30_000 },
+        () => {
+            let bytesRead = 0;
+            const counted = (r: BinaryReader): BinaryReader => ({
+                read: (offset, size) => {
+                    bytesRead += size;
+                    return r.read(offset, size);
+                },
+                readAtLeast: (offset, size, minBytes) => {
+                    bytesRead += size;
+                    return r.readAtLeast(offset, size, minBytes);
+                },
+            });
+            const id = withBinaryFile(process.execPath, r => elfBuildId(counted(r)));
+            expect(id).not.toBeNull();
+            /* node's symbol tables are megabytes, so a read of them would pass the bound; its
+             * section names and notes are a few kilobytes */
+            expect(parseElfFile(process.execPath)?.symbols.size ?? 0).toBeGreaterThan(10_000);
+            expect(bytesRead).toBeLessThan(64 * 1024);
+        },
+    );
 });

@@ -129,27 +129,65 @@ function addSymbols(sections: SectionTable, sh: SectionHeader, into: Map<string,
     symbolsFromTable(sections.contents(sh), sections.contents(strings), sh.entsize, into);
 }
 
-function parseElf(r: BinaryReader): ElfBinaryInfo | null {
+/** An ELF64 file's header and section table, read without any section's contents. */
+interface ElfLayout {
+    isPie: boolean;
+    sections: SectionTable | null;
+    nameTable: Buffer;
+}
+
+function readLayout(r: BinaryReader): ElfLayout | null {
     const h = r.readAtLeast(0, ELF_HEADER_BYTES, ELF_HEADER_BYTES);
     if (!h || !isElf64Le(h)) return null;
     const isPie = h.readUInt16LE(16) === ET_DYN;
     const shoff = Number(h.readBigUInt64LE(40));
     const shentsize = h.readUInt16LE(58);
     const shnum = h.readUInt16LE(60);
-    const symbols = new Map<string, ElfSymbol>();
     if (shoff === 0 || shnum === 0 || shentsize < SECTION_HEADER_MIN_BYTES) {
-        return { isPie, buildId: null, symbols };
+        return { isPie, sections: null, nameTable: Buffer.alloc(0) };
     }
     const sections = new SectionTable(r, shoff, shentsize, shnum);
     const names = sections.header(h.readUInt16LE(62));
     const nameTable = names.size > 0 ? sections.contents(names) : Buffer.alloc(0);
+    return { isPie, sections, nameTable };
+}
+
+function buildIdOf({ sections, nameTable }: ElfLayout): string | null {
+    if (!sections) return null;
     let buildId: string | null = null;
-    for (let i = 0; i < shnum; i++) {
+    for (let i = 0; i < sections.count; i++) {
         const sh = sections.header(i);
         buildId = noteBuildId(sections, sh, cString(nameTable, sh.name), buildId) ?? buildId;
-        addSymbols(sections, sh, symbols);
     }
-    return { isPie, buildId, symbols };
+    return buildId;
+}
+
+function parseElf(r: BinaryReader): ElfBinaryInfo | null {
+    const layout = readLayout(r);
+    if (!layout) return null;
+    const symbols = new Map<string, ElfSymbol>();
+    const { sections } = layout;
+    for (let i = 0; sections && i < sections.count; i++) {
+        addSymbols(sections, sections.header(i), symbols);
+    }
+    return { isPie: layout.isPie, buildId: buildIdOf(layout), symbols };
+}
+
+/**
+ * The GNU build id alone: the header, the section table and the notes, never a symbol table.
+ * Identifying a process needs only this, and a symbol table is megabytes (node's: 130,000
+ * symbols, about 0.35 s to parse), read synchronously on the daemon's event loop. A file whose
+ * symbol table is corrupt still has a build id here, where `parseElfFile` gives null: attaching
+ * to it (`memory.ts`) still refuses.
+ */
+export function elfBuildId(r: BinaryReader): string | null {
+    const layout = readLayout(r);
+    return layout ? buildIdOf(layout) : null;
+}
+
+/** `elfBuildId` of a file; null for a file that isn't ELF64 or can't be read. */
+export function readElfBuildId(exePath: string): string | null {
+    return withBinaryFile(exePath, elfBuildId);
 }
 
 /**

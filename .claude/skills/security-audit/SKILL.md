@@ -27,9 +27,13 @@ CSP, memory reader, deploy). For a single diff, `/review` runs the same checklis
 3. Read-only: don't fix anything during the audit. Write the report, then propose fixes.
 4. Probes that start a daemon use a temporary `HOME`, never the real config, and stop it by its
    PID: `HOME=$(mktemp -d) GAMESLATE_PORT=0 GAMESLATE_SOCK=/tmp/gs-audit-$$.sock node
-   dist/gameslate.mjs serve`. The socket needs a short path (a Unix socket path over 108 bytes
+   dist/gameslate.mjs daemon`. The socket needs a short path (a Unix socket path over 108 bytes
    dies with `listen EINVAL`), and with port 0 the banner prints `:0`: read the real port from
-   `ss -ltnp | grep <pid>`. Give `curl` `-m 30`: a loaded daemon can take seconds to answer.
+   `ss -ltnp | grep <pid>`. Give `curl` `-m 30`: a loaded machine can slow a daemon down.
+   A daemon slow to answer `/healthz` on a quiet machine is a finding, not load: pause it
+   (`node --inspect=127.0.0.1:0`, then the inspector's `Debugger.pause`) and read the stack.
+   Why: on 2026-12-19 a 20 s stall of a static file, put down to load, was the process scan
+   parsing every node process's symbol tables on the event loop.
    Never point a probe at the gaming PC unless the maintainer asked: the audit doesn't need a
    game running.
 5. Never read `.env.agent`, `.env.local` values, `~/.config/gameslate/` or key files. Check that

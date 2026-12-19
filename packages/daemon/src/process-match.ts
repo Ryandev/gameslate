@@ -3,10 +3,10 @@ import path from 'node:path';
 import type { ReaderReason } from '@gameslate/sdk';
 import {
     findMappedPeExecutables,
-    parseElfFile,
     parseProcMaps,
     PLATFORMS,
     readCommandLine,
+    readElfBuildId,
     type ConsoleImage,
     type GamePlugin,
     type Platform,
@@ -252,7 +252,7 @@ function matchNative(
     const procExe = `/proc/${pid}/exe`;
     return matchElfProgram(
         path.basename(fs.readlinkSync(procExe)),
-        () => parseElfFile(procExe)?.buildId ?? null,
+        () => readElfBuildId(procExe),
         plugins,
         platforms,
     );

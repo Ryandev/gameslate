@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { BuildPin } from '@gameslate/sdk';
-import { PLATFORMS, type GamePlugin, type Platform } from '@gameslate/sources';
+import type * as sources from '@gameslate/sources';
+import { PLATFORMS, readElfBuildId, type GamePlugin, type Platform } from '@gameslate/sources';
 import {
     createN64Platform,
     createPsxPlatform,
@@ -26,6 +27,15 @@ import {
     matchPluginForPid,
     programMatch,
 } from './process-match.js';
+
+/* The process scan runs on the daemon's event loop for every process of the player's: it reads
+ * build ids alone, never a symbol table (node's takes about 0.35 s). A parse here is a failure. */
+vi.mock('@gameslate/sources', async importOriginal => ({
+    ...(await importOriginal<typeof sources>()),
+    parseElfFile: () => {
+        throw new Error('the process scan parsed a whole ELF file');
+    },
+}));
 
 /* hashes kept in memory only; a test that saves them names its own file */
 const memoryHashes = () => new ImageHashes({ file: null, log: () => {} });
@@ -555,9 +565,40 @@ describe('matchConsole', () => {
 
 /* Review fix: a relative ROM path was opened against the daemon's working directory, so an
  * emulator started from the ROM's folder was never matched. */
-/* the stand-in emulator is node itself, whose ~100 MB executable is read to identify it: seconds
- * under a loaded full check, past vitest's 5 s. Room, not a budget (testing.md, "Time under load"). */
+/* the stand-in emulator is node itself, started for each test: a loaded full check can take
+ * seconds over it. Room, not a budget (testing.md, "Time under load"). */
 describe('matchPluginForPid', { timeout: 30_000 }, () => {
+    /* 2026-12-19: each scan parsed every process's symbol tables on the event loop, for seconds
+     * at a time, and a static file stalled mid-response (the security audit's 20 s at 393,216
+     * bytes). */
+    it('identifies a native program by its build id without parsing its symbol tables', async () => {
+        const buildId = readElfBuildId(process.execPath);
+        expect(buildId).not.toBeNull();
+        const native = plugin(undefined, [buildId ?? ''], { kind: 'program' });
+        const program = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 10000)']);
+        try {
+            await new Promise(resolve => program.once('spawn', resolve));
+            const reads = vi.spyOn(fs, 'readSync');
+            try {
+                expect(matchPluginForPid(program.pid ?? 0, [native], memoryHashes()).plugin).toBe(
+                    native,
+                );
+                /* node's symbol tables are megabytes; its header, sections and notes kilobytes */
+                const bytesRead = reads.mock.results.reduce(
+                    (sum, r) =>
+                        sum + (r.type === 'return' && typeof r.value === 'number' ? r.value : 0),
+                    0,
+                );
+                expect(reads).toHaveBeenCalled();
+                expect(bytesRead).toBeLessThan(64 * 1024);
+            } finally {
+                reads.mockRestore();
+            }
+        } finally {
+            program.kill();
+        }
+    });
+
     it("finds a relative ROM path in the emulator's own working directory", async () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-roms-'));
         fs.writeFileSync(path.join(dir, 'game.z64'), romHead());
