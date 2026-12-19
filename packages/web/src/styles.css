@@ -601,6 +601,10 @@ select {
     cursor: grab;
 }
 
+.map-stage.is-dragging,
+.map-stage.is-dragging * {
+    cursor: grabbing;
+}
 .map-stage.is-zoomed:active {
     cursor: grabbing;
 }
