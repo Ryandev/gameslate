@@ -81,6 +81,43 @@ export async function checkResetPairing(u, hwnd, log, waitFor) {
     console.log('ok   TRAY-13: Yes resets pairing (GameSlate.log)');
 }
 
+const WM_CLOSE = 0x0010;
+const allClosed = (u, thread) => u.dialogsOf(thread).length === 0;
+
+/* What the boxes left on the tray's thread say, for a failure's message. */
+const boxesOn = (u, thread) =>
+    JSON.stringify(
+        u.dialogsOf(thread).map(d => ({
+            caption: u.textOf(d),
+            texts: u.childTexts(d, 'Static'),
+            buttons: u.childTexts(d, 'Button'),
+            defaultId: u.defaultButtonOf(d),
+        })),
+    );
+
+/* OK, pressed as a click sends it: its own id, read from the box (DM_GETDEFID). A WM_COMMAND
+ * of IDOK, then of that id, left it open on both runners (CI, 2026-12-19): if it stays, the
+ * failure names what is open and whether WM_CLOSE (Esc's way out) closes it, so the next run
+ * knows which a player's click is. */
+async function closeFailureBox(u, thread, box, waitFor) {
+    const ok = u.defaultButtonOf(box);
+    u.post(box, WM_COMMAND, BigInt(ok ?? 1), 0n);
+    try {
+        await waitFor("the failure's box to close", () => allClosed(u, thread), BOX_WAIT_MS);
+        return;
+    } catch {
+        const open = boxesOn(u, thread);
+        u.post(box, WM_CLOSE, 0n, 0n);
+        let byClose = true;
+        await waitFor('WM_CLOSE to close it', () => allClosed(u, thread), BOX_WAIT_MS).catch(
+            () => (byClose = false),
+        );
+        throw new Error(
+            `TRAY-13: the failure's box stayed open after WM_COMMAND ${ok ?? 1} (default id ${ok}): ${open}; WM_CLOSE ${byClose ? 'closed it' : 'left it open too'}`,
+        );
+    }
+}
+
 /** Yes with pairing.json unwritable (a folder in its place, which no rename replaces): the
  * reset fails, GameSlate.log says why, and the tray says it failed in a box of its own, in the
  * core's words only. `home` is GameSlate's home folder (its config is `.config/gameslate`). */
@@ -112,16 +149,7 @@ export async function checkResetPairingFails(u, hwnd, { log, home }, waitFor) {
                 `TRAY-13: GameSlate.log holds ${failed() - before} failed resets, not 1`,
             );
         }
-        /* its one button, by the id the box gives it: an MB_OK box's OK isn't IDOK (it answers
-         * Esc too), and a WM_COMMAND of IDOK left it open on both runners (CI, 2026-12-19) */
-        const ok = u.defaultButtonOf(box);
-        if (ok === null) throw new Error("TRAY-13: the failure's box has no default button");
-        u.post(box, WM_COMMAND, BigInt(ok), 0n);
-        await waitFor(
-            "the failure's box to close",
-            () => u.dialogsOf(thread).length === 0,
-            BOX_WAIT_MS,
-        );
+        await closeFailureBox(u, thread, box, waitFor);
     } finally {
         fs.rmSync(file, { recursive: true, force: true });
     }
