@@ -11,13 +11,7 @@ import type { PinnedSource } from './build-pins.js';
 import { directAttachOn } from './cli-commands.js';
 import { ImageHashes } from './image-hashes.js';
 import { LOOK_INTERVAL_MS, NetcmdAttach, netcmdSettings } from './netcmd-attach.js';
-import {
-    exposedPortWarning,
-    linuxPortExposure,
-    WINDOWS_NETSTAT_TABLES,
-    windowsNetstatPath,
-    windowsPortExposure,
-} from './netcmd-exposure.js';
+import { exposedPortWarning } from './netcmd-exposure.js';
 
 const BUILD = 'SLUS-00001.0badf00d';
 const DISC = '/home/user/Games/PSX/game.cue';
@@ -323,39 +317,5 @@ describe('the attach loop', () => {
         const quiet = attachWith(platformFor(() => Promise.resolve(memoryGiving([]))));
         await quiet.tick();
         expect(quiet.log.mock.calls.flat().join('\n')).not.toContain('[WARN]');
-    });
-});
-
-describe('where the port listens', () => {
-    it('NETCMD-18: reads /proc/net/udp: every interface, loopback only, or not bound', () => {
-        const table = (local: string) =>
-            `  sl  local_address rem_address   st\n   1: ${local} 00000000:0000 07\n`;
-        expect(linuxPortExposure([table('00000000:D83B')], 55355)).toBe('network');
-        expect(linuxPortExposure([table('0100007F:D83B')], 55355)).toBe('loopback');
-        expect(linuxPortExposure([table('0100007F:D83C')], 55355)).toBe('unbound');
-        expect(
-            linuxPortExposure(
-                [table('0100007F:D83B'), table('00000000000000000000000000000000:D83B')],
-                55355,
-            ),
-        ).toBe('network');
-    });
-
-    it("NETCMD-18: reads Windows' netstat the same way", () => {
-        const netstat = (local: string) =>
-            `\r\nActive Connections\r\n\r\n  Proto  Local Address  Foreign Address  State  PID\r\n  UDP    ${local}  *:*  4321\r\n`;
-        expect(windowsPortExposure(netstat('0.0.0.0:55355'), 55355)).toBe('network');
-        expect(windowsPortExposure(netstat('127.0.0.1:55355'), 55355)).toBe('loopback');
-        expect(windowsPortExposure(netstat('0.0.0.0:55356'), 55355)).toBe('unbound');
-        expect(windowsPortExposure(netstat('[::]:55355'), 55355)).toBe('network');
-    });
-
-    it("NETCMD-18: runs Windows' own netstat by its full path, for IPv4 and IPv6 both", () => {
-        /* a bare name is looked for in the working folder (the unpacked zip) before System32 */
-        expect(windowsNetstatPath({ SystemRoot: 'C:\\WINDOWS' })).toBe(
-            'C:\\WINDOWS\\System32\\netstat.exe',
-        );
-        expect(() => windowsNetstatPath({})).toThrow('SystemRoot is not set');
-        expect(WINDOWS_NETSTAT_TABLES).toEqual(['UDP', 'UDPv6']);
     });
 });

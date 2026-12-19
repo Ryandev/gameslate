@@ -115,7 +115,7 @@ function networkAccess(): NetworkAccess {
         link: () => 'http://192.168.1.20:4310/',
         addressLink: () => null,
         secureLink: () => 'https://gamingpc.local:4310/',
-        platform: 'linux',
+        pcOs: () => 'other',
         log: () => undefined,
     });
 }

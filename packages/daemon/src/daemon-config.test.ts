@@ -1,8 +1,19 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import type * as Sources from '@gameslate/sources';
+import { describe, expect, it, vi } from 'vitest';
 import { loadOrCreateDaemonConfig, saveLanAccess } from './daemon-config.js';
+
+/* the daemon asks the current OS about the network: pinned to the OS the tests run on, or Linux
+ * where there is none (a Mac, which GameSlate doesn't support) */
+vi.mock('@gameslate/sources', async importOriginal => {
+    const actual = await importOriginal<typeof Sources>();
+    return {
+        ...actual,
+        currentOs: () => actual.osFor(process.platform === 'win32' ? 'win32' : 'linux'),
+    };
+});
 
 describe('loadOrCreateDaemonConfig: the first run', () => {
     it("TRAY-07: is the start that makes GameSlate's settings; later starts aren't", () => {

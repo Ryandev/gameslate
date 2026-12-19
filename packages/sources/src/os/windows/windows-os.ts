@@ -1,6 +1,7 @@
 import type { Os } from '../os.js';
 import { loadKernel32 } from './windows-kernel32.js';
 import type { Kernel32 } from './windows-memory.js';
+import { windowsNetwork } from './windows-network.js';
 import { createWindowsProcesses } from './windows-processes.js';
 
 /** Windows, with its kernel32 bound by `kernel32` on `bind()` or the first process question. */
@@ -10,6 +11,7 @@ export function createWindowsOs(kernel32: () => Kernel32, ownPid: number = proce
     return {
         id: 'windows',
         processes: createWindowsProcesses(k32, ownPid),
+        network: windowsNetwork,
         ownReader: 'process-memory',
         bind: () => void k32(),
     };

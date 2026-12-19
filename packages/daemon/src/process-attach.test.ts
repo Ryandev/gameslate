@@ -462,6 +462,7 @@ function fakeOs(entries: ProcessEntry[]) {
     const os: Os = {
         id: 'windows',
         processes,
+        network: osFor('win32').network,
         ownReader: 'process-memory',
         bind: () => void bound.count++,
     };

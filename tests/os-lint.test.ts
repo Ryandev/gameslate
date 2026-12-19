@@ -42,9 +42,6 @@ const DEBT_AT_LANDING = [
     'packages/daemon/src/daemon-problems.ts',
     'packages/daemon/src/game-folders.ts',
     'packages/daemon/src/ipc-server.ts',
-    'packages/daemon/src/mdns.ts',
-    'packages/daemon/src/netcmd-exposure.ts',
-    'packages/daemon/src/network-access.ts',
     'packages/daemon/src/running-copy.ts',
     'packages/daemon/src/server.ts',
     'packages/daemon/src/uninstall.ts',
@@ -245,6 +242,14 @@ describe('the OS lint rules', () => {
         },
         LINT_TIMEOUT_MS,
     );
+
+    it('OSNET-05: the network files name no OS: none is on the debt list', () => {
+        const config = fs.readFileSync(path.join(root, 'eslint.config.mjs'), 'utf8');
+        const list = /const OS_NAME_DEBT = \[([^\]]*)\]/.exec(config)?.[1] ?? '';
+        for (const file of ['mdns', 'netcmd-exposure', 'network-access']) {
+            expect(list).not.toContain(`packages/daemon/src/${file}.ts`);
+        }
+    });
 
     it('keeps the debt list honest: it only shrinks, and every file on it still names an OS', () => {
         const config = fs.readFileSync(path.join(root, 'eslint.config.mjs'), 'utf8');

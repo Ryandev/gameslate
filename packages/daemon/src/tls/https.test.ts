@@ -1,3 +1,4 @@
+import type * as Sources from '@gameslate/sources';
 import { X509Certificate } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -5,13 +6,23 @@ import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import tls from 'node:tls';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { CROSS_ORIGIN } from '../access.js';
 import { hostIdentity } from '../host-names.js';
 import { GameSlateDaemon } from '../server.js';
 import { isHomeAddress } from './certificate.js';
 import { oneNameLocation, secureAddressFor } from './landing-routes.js';
+
+/* the daemon asks the current OS about the network: pinned to the OS the tests run on, or Linux
+ * where there is none (a Mac, which GameSlate doesn't support) */
+vi.mock('@gameslate/sources', async importOriginal => {
+    const actual = await importOriginal<typeof Sources>();
+    return {
+        ...actual,
+        currentOs: () => actual.osFor(process.platform === 'win32' ? 'win32' : 'linux'),
+    };
+});
 
 /*
  * https on GameSlate's port (PAIRING-01, 03, 05, 25, 30), against a running daemon with other

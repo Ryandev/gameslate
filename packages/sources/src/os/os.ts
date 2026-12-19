@@ -103,9 +103,28 @@ export class OsUnsupportedError extends Error {
     }
 }
 
+/** Where the RetroArch command port is bound: beyond this machine, to this machine only, or
+ * nowhere (NETCMD-18). */
+export type PortExposure = 'network' | 'loopback' | 'unbound';
+
+/** What differs per OS about the network (docs/specs/os-network.md). */
+export interface OsNetwork {
+    /** whether a phone on the Wi-Fi may be given this adapter's address as the PC's: Windows
+     * leaves out its virtual, VPN and link-local ones (WINDOWS-13), Linux its loopback and
+     * container bridges (the caller has already left out internal and non-IPv4 addresses) */
+    isLanAddress(adapter: string, address: string): boolean;
+    /** what the PC tells the page it is (the sdk's `NetworkAccessResponse.pcOs`, which the page
+     * shows its Windows note by) */
+    pcOs: 'windows' | 'other';
+    /** where UDP `port` is bound on this machine now: Linux reads the kernel's tables, Windows
+     * asks its own netstat by full path; rejects when it can't be read */
+    udpPortExposure(port: number): Promise<PortExposure>;
+}
+
 export interface Os {
     id: OsId;
     processes: OsProcesses;
+    network: OsNetwork;
     /** how the daemon reads the game disc the player named (WINMEM-12) */
     ownReader: 'process-memory' | 'network-commands';
     /** binds what the OS needs to answer, now: throws, naming what's missing, when it can't.
