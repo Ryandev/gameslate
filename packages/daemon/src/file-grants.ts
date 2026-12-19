@@ -142,14 +142,7 @@ export class FileGrants {
         if (shown.some(g => !current.has(fileGrantKey(g)))) return PLUGIN_CHANGED;
         const had = acceptedOf(loaded.file, manifest.id);
         const merged = [...had, ...unacceptedGrants(shown, had)];
-        try {
-            this.write({ accepted: { ...loaded.file.accepted, [manifest.id]: merged } });
-        } catch (e) {
-            /* the path is for the log only (FILES-07) */
-            this.log(`${GRANTS_UNWRITABLE} (${this.file}: ${errorText(e)})`);
-            return GRANTS_UNWRITABLE;
-        }
-        return null;
+        return this.save({ accepted: { ...loaded.file.accepted, [manifest.id]: merged } });
     }
 
     /** Records every grant of a manifest the player has just said yes to as a whole (an install
@@ -157,6 +150,29 @@ export class FileGrants {
     acceptAll(manifest: PluginManifest): void {
         const problem = this.accept(manifest, pluginFileGrants(manifest));
         if (problem) throw new Error(problem);
+    }
+
+    /** Forgets every grant recorded for a plugin id: its plugin is removed, or another is added
+     * by URL under its id (FILES-22).
+     * Throws while the record can't be read or written, so its caller changes nothing. */
+    forget(id: string): void {
+        const loaded = this.read();
+        if (loaded.kind === 'problem') throw new Error(loaded.reason);
+        if (!Object.hasOwn(loaded.file.accepted, id)) return;
+        const { [id]: _forgotten, ...rest } = loaded.file.accepted;
+        const problem = this.save({ accepted: rest });
+        if (problem) throw new Error(problem);
+    }
+
+    /* the record written, or why it wasn't, the path to the log only (FILES-07) */
+    private save(file: GrantsFile): string | null {
+        try {
+            this.write(file);
+        } catch (e) {
+            this.log(`${GRANTS_UNWRITABLE} (${this.file}: ${errorText(e)})`);
+            return GRANTS_UNWRITABLE;
+        }
+        return null;
     }
 
     /* a failed write throws: the player's yes would be lost, so accept() says so */

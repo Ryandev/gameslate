@@ -99,27 +99,42 @@ export function carryHash(storage: Pick<Storage, 'getItem'>): string {
     return `#${new URLSearchParams({ [CARRY_PARAM]: JSON.stringify(saved) }).toString()}`;
 }
 
-/** What a `#carry=…` did on arrival: brought nothing, was stored, or couldn't be read. */
-export type CarryResult = 'none' | 'stored' | 'unreadable';
+/** What a `#carry=…` did on arrival: brought nothing, was stored, was dropped because this
+ * address has settings of its own, or couldn't be read. */
+export type CarryResult = 'none' | 'stored' | 'kept' | 'unreadable';
 
-/** Stores the settings a `#carry=…` brought; false when the hash carries none. Throws, having
- * stored nothing, on a carry it can't read. */
-export function importCarried(hash: string, storage: Store, pageHost: string): boolean {
+/* Any setting a carry brings, already on this address: the player has used the app here. */
+function holdsCarriedSettings(storage: Pick<Storage, 'getItem'>): boolean {
+    return (
+        CARRIED_KEYS.some(key => storage.getItem(key) !== null) ||
+        carriedLlmSettings(storage) !== null
+    );
+}
+
+/** Stores the settings a `#carry=…` brought, only into an address holding none yet: any site
+ * can open a carry link, and one into an app in use would change how it shows (the hint tier
+ * among them) with no word from the player (PAIRING-45). Throws, having stored nothing, on a
+ * carry it can't read. */
+export function importCarried(
+    hash: string,
+    storage: Store,
+    pageHost: string,
+): Exclude<CarryResult, 'unreadable'> {
     const raw = new URLSearchParams(hash.replace(/^#/, '')).get(CARRY_PARAM);
-    if (raw === null) return false;
+    if (raw === null) return 'none';
+    const carried = CarriedSchema.parse(JSON.parse(raw));
+    if (holdsCarriedSettings(storage)) return 'kept';
     const {
         [AI_PARAM]: ai,
         [LEGACY_CARRIED_LLM_KEY]: legacyAi,
         [LEGACY_TOKEN_KEY]: _token,
         ...rest
-    } = CarriedSchema.parse(JSON.parse(raw));
+    } = carried;
     const aiRaw = ai ?? legacyAi;
     const llm = aiRaw === undefined ? null : llmSettingsFromCarried(aiRaw, pageHost);
     for (const [key, value] of Object.entries(rest)) storage.setItem(key, value);
-    /* AI settings already here (none to carry from here) stay, the key typed here with them: a
-     * carry (a landing page visited again, PAIRING-06) would put a keyless copy over them */
-    if (llm && carriedLlmSettings(storage) === null) saveLlmSettings(llm, storage);
-    return true;
+    if (llm) saveLlmSettings(llm, storage);
+    return 'stored';
 }
 
 /**
@@ -135,7 +150,7 @@ export function applyCarriedSettings(
 ): CarryResult {
     let result: CarryResult;
     try {
-        result = importCarried(loc.hash, storage, loc.hostname) ? 'stored' : 'none';
+        result = importCarried(loc.hash, storage, loc.hostname);
     } catch {
         /* a link from another version or hand-edited: the page starts with its own settings,
          * and the caller says so */
@@ -148,6 +163,9 @@ export function applyCarriedSettings(
 /** What the page says when a `#carry=…` couldn't be read. */
 export const CARRY_UNREADABLE =
     "The settings from the old address couldn't be read, so this page starts with its own.";
+
+/** What the page says when a `#carry=…` arrives at an address with settings of its own. */
+export const CARRY_KEPT = 'This address already has its own settings, so it keeps them.';
 
 /** Moves to a `#carry=…` address in place of this one, so the page left keeps no history entry
  * pointing at the fragment's settings. */

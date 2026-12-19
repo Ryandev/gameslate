@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { STORAGE_KEYS } from '../appConfig.js';
-import { CARRY_UNREADABLE } from '../hostSwitch.js';
+import { CARRY_KEPT, CARRY_UNREADABLE } from '../hostSwitch.js';
 import { renderHook } from '../testing/renderHook.js';
 import { useCarriedSettings } from './useCarriedSettings.js';
 import { useToast } from './useToast.js';
@@ -34,5 +34,16 @@ describe('arriving with a settings carry link', () => {
         const { result } = renderHook(useArrivalToast);
         expect(result.current).toBeNull();
         expect(localStorage.getItem(STORAGE_KEYS.activePanel)).toBe('map');
+    });
+
+    it('PAIRING-45: a link into an app already in use changes nothing, and the page says so', () => {
+        localStorage.setItem(STORAGE_KEYS.activePanel, 'items');
+        arriveAt(
+            `/#${new URLSearchParams({ carry: JSON.stringify({ [STORAGE_KEYS.activePanel]: 'map' }) })}`,
+        );
+        const { result } = renderHook(useArrivalToast);
+        expect(result.current).toBe(CARRY_KEPT);
+        expect(localStorage.getItem(STORAGE_KEYS.activePanel)).toBe('items');
+        expect(window.location.hash).toBe('');
     });
 });

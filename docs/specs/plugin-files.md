@@ -85,7 +85,8 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
 - **FILES-07** A grant is one folder and one pattern a plugin's manifest pairs:
   `~/Games/ShipOfHarkinan` with `mods/*.o2r`. The grants the player accepted are kept per
   plugin in one place, GameSlate's own config folder (never readable, SETTINGS-41 and
-  WINDOWS-07), whatever version they were accepted for, and that is the only record of them:
+  WINDOWS-07), whatever version they were accepted for, until the plugin goes (FILES-22), and
+  that is the only record of them:
   installing, an update's "Allow and update", "Review files" (FILES-09) and turning map
   building on (FILES-11) all write it, and the permissions kept for an install by URL no
   longer hold file lines. None yet means none accepted. A file that can't be read or doesn't
@@ -127,6 +128,20 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   at any time. Turning that switch on, or showing a hidden built-in plugin again, while any of
   its grants isn't accepted shows the lines with "Allow" first; "Cancel" leaves the switch
   off, or the plugin hidden.
+
+- **FILES-22** A yes belongs to the plugin it was given to. Removing a plugin added by URL
+  forgets the files the player let it read, and adding a plugin by URL records exactly the
+  lines its preview showed, dropping whatever its id was allowed before (a built-in plugin's, or
+  an earlier plugin's under the same id), before it is swapped in, so a yes that then can't be
+  saved leaves it covered by none (and one that fails to load leaves the earlier plugin asking
+  again). A plugin added from another URL under the id offers no rollback to the one it
+  replaced, which would run under the new one's URL and lines. So a later plugin under that id, and each of its
+  updates, asks for every file line itself, and a built-in plugin that comes back when the one
+  replacing it is removed asks again at its next build (FILES-09). Hiding a built-in plugin
+  keeps its yes: it can be shown again (FILES-11). A record that can't be read or written
+  refuses the removal before anything goes, saying why (FILES-07). (Decided here, 2026-12-19,
+  from the security audit's Note 1: the yes was kept per id, so a plugin from another URL under
+  a removed plugin's id could add that plugin's lines in an update that installed itself.)
 
 ### Plugins already out there (`packages/sdk/src/plugin-manifest.ts`)
 
@@ -265,6 +280,12 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   the shown grants and builds, Cancel posts nothing; the switch and Show ask first.
   `yarn ui:demo`: the card's lines, and the Review step on a demo plugin with an unaccepted
   grant (an offline check).
+- **FILES-22:** `installer.test.ts`: install, remove, the record holds nothing for the id; a
+  second install under that id from another manifest, its update adding the first one's line,
+  is held with that line in `wants`; an id allowed a line before an install by URL gets the
+  same, also when its own yes fails to save; a damaged or unwritable record refuses the
+  removal and the plugin stays; a built-in plugin back after the removal asks again; hiding
+  keeps the yes.
 - **FILES-12..13:** a contract-5 manifest's derived patterns, with and without `extensions`;
   a plugin installed by URL under the folder-only wording lists its file lines at its next
   update.

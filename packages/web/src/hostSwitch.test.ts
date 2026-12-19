@@ -108,7 +108,7 @@ describe('carrying settings to the new origin', () => {
             [ASKED_KEY]: '1',
         });
         const to = memoryStore();
-        expect(importCarried(carryHash(from), to, 'pc')).toBe(true);
+        expect(importCarried(carryHash(from), to, 'pc')).toBe('stored');
         const { [LLM]: ai, ...others } = to.all();
         expect(others).toEqual({ [STORAGE_KEYS.activePanel]: 'map' });
         expect(JSON.parse(ai ?? '{}')).toEqual(
@@ -123,7 +123,7 @@ describe('carrying settings to the new origin', () => {
     });
     it('does nothing for a hash without a carry', () => {
         const to = memoryStore();
-        expect(importCarried('#panels=map', to, 'pc')).toBe(false);
+        expect(importCarried('#panels=map', to, 'pc')).toBe('none');
         expect(to.all()).toEqual({});
     });
     it('refuses a carry with a key it does not move (it never writes arbitrary storage)', () => {
@@ -131,6 +131,49 @@ describe('carrying settings to the new origin', () => {
         const to = memoryStore();
         expect(() => importCarried(hash, to, 'pc')).toThrow();
         expect(to.all()).toEqual({});
+    });
+});
+
+/* The 2026-12-19 security audit's Note 3: any site can open a #carry= link to the app. */
+describe('a carry into an address with settings of its own (PAIRING-45)', () => {
+    const tier3 = `#carry=${encodeURIComponent(
+        JSON.stringify({ [STORAGE_KEYS.chatOptions]: '{"hintTier":3}' }),
+    )}`;
+
+    it.each([
+        ['a panel chosen', { [STORAGE_KEYS.activePanel]: 'map' }],
+        ['chat options', { [STORAGE_KEYS.chatOptions]: '{"hintTier":1}' }],
+        ['AI settings only', { [LLM]: JSON.stringify(settingsForKind('local', 'pc')) }],
+    ])(
+        'PAIRING-45: is dropped whole when the address holds %s',
+        (_, held: Record<string, string>) => {
+            const to = memoryStore(held);
+            expect(importCarried(tier3, to, 'pc')).toBe('kept');
+            expect(to.all()).toEqual(held);
+        },
+    );
+
+    it("PAIRING-45: a carry it can't read is said to be unreadable there too", () => {
+        const to = memoryStore({ [STORAGE_KEYS.activePanel]: 'map' });
+        expect(() => importCarried('#carry=%7Bnope', to, 'pc')).toThrow();
+        expect(to.all()).toEqual({ [STORAGE_KEYS.activePanel]: 'map' });
+    });
+
+    it('PAIRING-45: still arrives on an address that holds only caches', () => {
+        const to = memoryStore({ [STORAGE_KEYS.lastState]: '{}', [ASKED_KEY]: '1' });
+        expect(importCarried(tier3, to, 'pc')).toBe('stored');
+        expect(to.all()[STORAGE_KEYS.chatOptions]).toBe('{"hintTier":3}');
+    });
+
+    it('PAIRING-45: the address is tidied all the same', () => {
+        const replaceState = vi.fn<History['replaceState']>();
+        const result = applyCarriedSettings(
+            { hash: tier3, pathname: '/', search: '', hostname: 'pc' },
+            { replaceState },
+            memoryStore({ [STORAGE_KEYS.activePanel]: 'map' }),
+        );
+        expect(result).toBe('kept');
+        expect(replaceState).toHaveBeenCalledWith(null, '', '/');
     });
 });
 

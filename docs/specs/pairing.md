@@ -16,7 +16,8 @@ stands, in `gameslate status`, the start-up lines and Share (PAIRING-20, 39), an
 review of it asked for: a removed device dropping its buttons, work left running, and a
 refused code kept on screen (PAIRING-40..42), and what the 2026-12-19 security audit asked
 for: who may use each route and message, written on each (PAIRING-43), the cookie renewed only
-by the app's who-am-I (PAIRING-15), and plugins' files sandboxed (PAIRING-44). Every other criterion is in italics until it is
+by the app's who-am-I (PAIRING-15), plugins' files sandboxed (PAIRING-44), and a settings carry taken only by an address not
+used yet (PAIRING-45). Every other criterion is in italics until it is
 built with its test (`README.md`).
 
 ## Decided (the maintainer, 2026-12-12, #17)
@@ -674,7 +675,21 @@ PAIRING-21):
   set again once on the https app, as NETWORK's move to `localhost` already accepts. The landing
   page opened by IP (PAIRING-36) carries the IP address's settings the same way, to whichever
   https address it continues to. Carried AI settings never replace AI settings the https app
-  already holds (SETTINGS-27), so a carry again can't drop a key typed there.
+  already holds (SETTINGS-27), so a carry again can't drop a key typed there: since 2026-12-19
+  a carry into an address with any settings is taken not at all (PAIRING-45).
+- **PAIRING-45** A `#carry=` link is taken only by an address that holds none of the
+  settings it carries yet: none of the panel, map, items, missions and chat options, and no AI
+  settings. Arriving at one that holds any, it changes nothing, the address is tidied all the
+  same, and the page says "This address already has its own settings, so it keeps them." The
+  landing page's carry (PAIRING-06) and the name switch still arrive on an address not used
+  yet, which is the address they go to the first time. (Decided here, 2026-12-19, from the
+  security audit's Note 3: any site the player visits could open such a link and set the app's
+  display options over the player's own, the chat's hint tier included.) What it leaves: a
+  site could still set them on an address where no setting was ever changed, before the landing
+  page's carry gets there, and that carry would then be kept out; and an address used once
+  (a panel tapped) keeps out a later landing carry whole, its AI type and model with it, which
+  the landing page has by then deleted on http (PAIRING-24): they are chosen again in Settings.
+  Accepted: neither is a key or an address, and Settings shows each one to change back.
 - **PAIRING-24** The landing page takes the AI key out of that http address's storage
   as soon as it opens (it never travels, so it only waits there to be read), and once it has
   carried the settings to the https app, deletes the rest of the AI settings, so nothing of

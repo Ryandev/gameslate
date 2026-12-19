@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { FileGrants, GRANTS_DAMAGED } from '../file-grants.js';
+import { FileGrants, GRANTS_DAMAGED, GRANTS_UNWRITABLE } from '../file-grants.js';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -60,18 +60,18 @@ function setup(
     };
     reloadNow();
     const grants = new FileGrants(path.join(root, 'config'), () => {});
-    const make = () =>
-        new PluginInstaller({
-            root,
-            fetch: net.fetch,
-            now: () => 1000,
-            inspect: (dir, manifest) => opts.inspect?.(dir, manifest) ?? null,
-            loaded: () => loaded,
-            isRunning: games => games.some(g => world.running.includes(g)),
-            reload: () => Promise.resolve(reloadNow()),
-            selfUpdates: opts.selfUpdates ?? true,
-            fileGrants: grants,
-        });
+    const options = (): ConstructorParameters<typeof PluginInstaller>[0] => ({
+        root,
+        fetch: net.fetch,
+        now: () => 1000,
+        inspect: (dir, manifest) => opts.inspect?.(dir, manifest) ?? null,
+        loaded: () => loaded,
+        isRunning: games => games.some(g => world.running.includes(g)),
+        reload: () => Promise.resolve(reloadNow()),
+        selfUpdates: opts.selfUpdates ?? true,
+        fileGrants: grants,
+    });
+    const make = () => new PluginInstaller(options());
     const latest = (o: ReleaseOptions = {}) => {
         const release = makeRelease(o);
         const tag = `${BASE}/download/v${release.manifest.version}`;
@@ -94,6 +94,7 @@ function setup(
         net,
         world,
         make,
+        options,
         latest,
         installed: () => loaded.filter(p => p.dir.startsWith(root)),
     };
@@ -506,6 +507,131 @@ describe('PluginInstaller: updates', () => {
                 .info('demo', path.join(root, 'plugins/demo'))
                 ?.update?.wants.map(p => p.label),
         ).toEqual(['Read every file in ~/Games/Demo to build maps']);
+    });
+
+    /* The 2026-12-19 security audit's Note 1: a yes given to one plugin covered another later
+     * under the same id, so its update could add that file line and install itself. */
+    const wantsOfUpdate = (installer: PluginInstaller) =>
+        installer.info('demo', path.join(root, 'plugins/demo'))?.update?.wants.map(w => w.label);
+
+    it('FILES-22: removing a plugin forgets its files; one added later under its id asks for them again', async () => {
+        const s = setup();
+        const record = path.join(root, 'config', 'plugin-files.json');
+        const first = await installLatest(s, { folders: ['~/Games/Demo'] });
+        expect(fs.readFileSync(record, 'utf8')).toContain('~/Games/Demo');
+        await first.remove('demo');
+        expect(JSON.parse(fs.readFileSync(record, 'utf8'))).toEqual({ accepted: {} });
+        /* another plugin under the same id, reading elsewhere; its update adds the old line */
+        const second = await installLatest(s, { folders: ['~/Games/Other'] });
+        s.latest({ version: '1.1.0', folders: ['~/Games/Other', '~/Games/Demo'] });
+        await second.checkForUpdates();
+        expect(versionOn()).toBe('1.0.0');
+        expect(wantsOfUpdate(second)).toEqual(['Read every file in ~/Games/Demo to build maps']);
+    });
+
+    it("FILES-22: a plugin added by URL takes none of the files its id's earlier plugin was allowed", async () => {
+        const s = setup();
+        const grants = new FileGrants(path.join(root, 'config'), () => {});
+        /* a built-in plugin under the same id, its files allowed */
+        grants.acceptAll(makeRelease({ folders: ['~/Games/Demo'] }).manifest);
+        const installer = await installLatest(s, { folders: ['~/Games/Other'] });
+        s.latest({ version: '1.1.0', folders: ['~/Games/Other', '~/Games/Demo'] });
+        await installer.checkForUpdates();
+        expect(versionOn()).toBe('1.0.0');
+        expect(wantsOfUpdate(installer)).toEqual(['Read every file in ~/Games/Demo to build maps']);
+    });
+
+    it("FILES-22: a record that can't be read refuses the removal before anything goes", async () => {
+        const s = setup();
+        const installer = await installLatest(s, { folders: ['~/Games/Demo'] });
+        const record = path.join(root, 'config', 'plugin-files.json');
+        fs.writeFileSync(record, '{');
+        await expect(installer.remove('demo')).rejects.toThrow(GRANTS_DAMAGED);
+        expect(versionOn()).toBe('1.0.0');
+        expect(fs.readFileSync(record, 'utf8')).toBe('{');
+    });
+
+    it("FILES-22: a plugin added by URL whose yes can't be saved is covered by no earlier one", async () => {
+        const s = setup();
+        const grants = new FileGrants(path.join(root, 'config'), () => {});
+        grants.acceptAll(makeRelease({ folders: ['~/Games/Demo'] }).manifest);
+        s.latest({ folders: ['~/Games/Other'] });
+        const failing = new PluginInstaller({
+            ...s.options(),
+            fileGrants: {
+                findUnaccepted: m => grants.findUnaccepted(m),
+                getUnaccepted: m => grants.getUnaccepted(m),
+                forget: id => grants.forget(id),
+                problem: () => grants.problem(),
+                acceptAll: () => {
+                    throw new Error('disk full');
+                },
+            },
+        });
+        const preview = await failing.preview(LATEST);
+        await expect(failing.install(LATEST, preview.sha256)).rejects.toThrow(/weren't saved/);
+        expect(versionOn()).toBe('1.0.0');
+        expect(
+            JSON.parse(fs.readFileSync(path.join(root, 'config', 'plugin-files.json'), 'utf8')),
+        ).toEqual({
+            accepted: {},
+        });
+    });
+
+    it("FILES-22: a record that can't be written refuses the removal before anything goes", async () => {
+        const s = setup();
+        const installer = await installLatest(s, { folders: ['~/Games/Demo'] });
+        const config = path.join(root, 'config');
+        fs.chmodSync(config, 0o500);
+        try {
+            await expect(installer.remove('demo')).rejects.toThrow(GRANTS_UNWRITABLE);
+        } finally {
+            fs.chmodSync(config, 0o700);
+        }
+        expect(versionOn()).toBe('1.0.0');
+    });
+
+    it('FILES-22: a built-in plugin that comes back when the one replacing it is removed asks again', async () => {
+        const preset = makeRelease({ folders: ['~/Games/Demo'] }).manifest;
+        const s = setup({ others: [preset] });
+        const grants = new FileGrants(path.join(root, 'config'), () => {});
+        grants.acceptAll(preset);
+        const installer = await installLatest(s, { folders: ['~/Games/Demo'] });
+        await installer.remove('demo');
+        expect(grants.getUnaccepted(preset)).toHaveLength(1);
+    });
+
+    it('FILES-22: a plugin added from another URL under the id offers no rollback to the one it replaced', async () => {
+        const s = setup();
+        await installLatest(s, { folders: ['~/Games/Demo'] });
+        const other = 'https://github.com/x/gameslate-other/releases/latest/download/manifest.json';
+        const release = makeRelease({ version: '2.0.0', folders: ['~/Games/Other'] });
+        const tag = 'https://github.com/x/gameslate-other/releases/download/v2.0.0';
+        serve(s.routes, tag, release);
+        s.routes.set(
+            other,
+            JSON.stringify({
+                ...release.published,
+                bundle: {
+                    ...release.published.bundle,
+                    url: `${tag}/${release.published.bundle?.url}`,
+                },
+            }),
+        );
+        const installer = s.make();
+        const preview = await installer.preview(other);
+        await installer.install(other, preview.sha256);
+        expect(versionOn()).toBe('2.0.0');
+        await expect(installer.rollback('demo')).rejects.toThrow(/no earlier version/);
+    });
+
+    it('FILES-22: hiding a built-in plugin keeps the files it was allowed', async () => {
+        const preset = makeRelease({ id: 'n64', games: ['mk64'], folders: ['~/Games/N64'] });
+        const s = setup({ others: [preset.manifest] });
+        const grants = new FileGrants(path.join(root, 'config'), () => {});
+        grants.acceptAll(preset.manifest);
+        await s.make().setHidden('n64', true);
+        expect(grants.getUnaccepted(preset.manifest)).toEqual([]);
     });
 
     /* "Closing the sandbox" item 4: matching another process is a new permission */

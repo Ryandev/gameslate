@@ -77,12 +77,16 @@ export interface InstallerOptions {
     selfUpdates: boolean;
     /** the files the player let each plugin read: an update asks for those it adds, and an
      * install or update the player confirmed accepts its own (FILES-07, 10) */
-    fileGrants: Pick<FileGrants, 'findUnaccepted' | 'getUnaccepted' | 'acceptAll' | 'problem'>;
+    fileGrants: Pick<
+        FileGrants,
+        'findUnaccepted' | 'getUnaccepted' | 'acceptAll' | 'forget' | 'problem'
+    >;
 }
 
-/** `confirmed`: the player's tap on a zip whose files they were shown; `by-itself`: an
- * automatic update, which installs only when it asks for nothing new. */
-type HowInstalled = 'confirmed' | 'by-itself';
+/** `added`: installed from a URL whose preview the player confirmed; `confirmed`: an update
+ * whose files they were shown; `by-itself`: an automatic update, which installs only when it
+ * asks for nothing new. */
+type HowInstalled = 'added' | 'confirmed' | 'by-itself';
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -188,7 +192,7 @@ export class PluginInstaller {
                 zip,
                 fetched.kind === 'manifest' ? fetched.manifest : null,
                 { url: fetched.url, kind: fetched.kind, autoUpdate: previous?.autoUpdate ?? true },
-                'confirmed',
+                'added',
             );
         });
     }
@@ -222,10 +226,12 @@ export class PluginInstaller {
         });
     }
 
-    /** Deletes an installed plugin and the version kept for it. */
+    /** Deletes an installed plugin and the version kept for it, and forgets the files the
+     * player let it read (FILES-22): first, so a record that can't be written changes nothing. */
     remove(id: string): Promise<void> {
         return this.serial(async () => {
             this.entry(id);
+            this.opts.fileGrants.forget(id);
             removeFolders(this.opts.root, id);
             const { [id]: _removed, ...rest } = this.state.plugins;
             this.write({ ...this.state, plugins: rest });
@@ -371,7 +377,7 @@ export class PluginInstaller {
         how: HowInstalled,
     ): Promise<void> {
         /* a yes the record can't take is refused before anything changes (FILES-07) */
-        const recordProblem = how === 'confirmed' ? this.opts.fileGrants.problem() : null;
+        const recordProblem = how === 'by-itself' ? null : this.opts.fileGrants.problem();
         if (recordProblem) throw new Error(recordProblem);
         const files = readZip(zip);
         const manifest = zipManifest(files);
@@ -380,6 +386,9 @@ export class PluginInstaller {
         const others = this.opts.loaded().filter(p => p.manifest.id !== manifest.id);
         const claimed = claimProblem(manifest, others);
         if (claimed) throw new Error(claimed);
+        /* an earlier yes under this id never covers the plugin added now, not even when its own
+         * yes fails to save after the swap below: its builds then wait for a Review (FILES-22) */
+        if (how === 'added') this.opts.fileGrants.forget(manifest.id);
         const staged = unpackToStaging(this.opts.root, files, manifest.id);
         const before = this.state;
         const was = this.find(manifest.id);
@@ -398,8 +407,10 @@ export class PluginInstaller {
             sha256: sha256Of(zip),
             permissions: pluginPermissions(manifest, PERMISSION_CONTEXT),
             installedAt: this.opts.now(),
+            /* a version from another URL is kept only to undo a failed load, never to roll
+             * back to: it would run under this one's URL and file lines (FILES-22) */
             previous:
-                kept && was
+                kept && was && was.url === source.url
                     ? { version: was.version, sha256: was.sha256, permissions: was.permissions }
                     : null,
             skipVersion: null,
@@ -412,7 +423,7 @@ export class PluginInstaller {
             /* the player confirmed this zip, its file lines shown (FILES-10); one installing itself
              * asked for nothing new */
             log('installed %s %s from %s', manifest.id, manifest.version, source.url);
-            if (how === 'confirmed') this.recordYes(manifest);
+            if (how !== 'by-itself') this.recordYes(manifest);
             return;
         }
         undoSwapIn(this.opts.root, manifest.id, kept);
