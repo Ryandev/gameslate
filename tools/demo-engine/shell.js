@@ -139,17 +139,31 @@ function focusMessage(focused) {
         window.location.origin,
     );
 }
-window.addEventListener('focus', function () {
-    focusMessage(true);
-});
-window.addEventListener('blur', function () {
+function releaseHeld() {
     Object.keys(held).forEach(function (code) {
         send('keyup', held[code]);
         delete held[code];
     });
+}
+window.addEventListener('focus', function () {
+    focusMessage(true);
+});
+window.addEventListener('blur', function () {
+    releaseHeld();
     /* told as false, not asked: document.hasFocus() can still say true inside the blur event */
     focusMessage(false);
 });
+/* and asked now and then as well: a focus that leaves without an event (the page behind a
+ * dialog, a window switch) must not leave the page saying the keyboard is on the game */
+var lastFocused = false;
+setInterval(function () {
+    var now = document.hasFocus();
+    if (now !== lastFocused) {
+        lastFocused = now;
+        if (!now) releaseHeld();
+        focusMessage(now);
+    }
+}, 300);
 document.getElementById('canvas').addEventListener('mousedown', function () {
     document.getElementById('canvas').focus();
 });
