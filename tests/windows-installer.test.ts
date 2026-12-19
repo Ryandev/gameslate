@@ -464,10 +464,10 @@ function nodesOf(dir: string): string {
  * <TEMP>\is-*-uninstall.tmp\_unins.tmp and runs it from there. It deletes unins000.exe inside
  * its file removal, before usPostUninstall, where GameSlate.iss's [Code] deletes the certificates
  * and the data (Inno 7.1.1, Setup.Uninstall.pas): unins000.exe gone is not the uninstall done.
- * Each path is resolved, since a runner's TEMP is an 8.3 path (RUNNER~1) and an image's is not.
  */
 function uninstallersIn(temp: string): number {
-    const root = fs.realpathSync.native(temp).toLowerCase() + path.sep;
+    /* TEMP as given (an 8.3 path on a runner: RUNNER~1) and resolved: the image's path is one */
+    const roots = [temp, fs.realpathSync.native(temp)].map(r => r.toLowerCase() + path.sep);
     return execFileSync('powershell.exe', [
         '-NoProfile',
         '-Command',
@@ -476,16 +476,12 @@ function uninstallersIn(temp: string): number {
         .toString()
         .split(/\r?\n/)
         .filter(Boolean)
-        .filter(exe => {
-            try {
-                return fs.realpathSync.native(exe).toLowerCase().startsWith(root);
-            } catch (e) {
-                /* its image went with its process, between the listing and here: it has ended */
-                if (e instanceof Error && 'code' in e && e.code === 'ENOENT') return false;
-                throw e;
-            }
-        }).length;
+        .filter(exe => roots.some(root => exe.toLowerCase().startsWith(root))).length;
 }
+
+/* Inno's own folders for its uninstaller copies in `temp` (each run's stays behind it) */
+const uninstallerFolders = (temp: string) =>
+    fs.readdirSync(temp).filter(n => /^is-.+-uninstall\.tmp$/i.test(n));
 
 /* a port the system says is free (tests/test-ports.test.ts: never a random draw) */
 function freePort(): Promise<number> {
@@ -689,6 +685,7 @@ describe.runIf(LIVE)(
                             stdio: 'ignore',
                         });
 
+                        const foldersBefore = uninstallerFolders(temp);
                         /* as GameSlate's own page on this PC sends it: loopback, a loopback Host,
                          * JSON, no Origin */
                         const page = await postUninstall(port, { keepData });
@@ -701,7 +698,7 @@ describe.runIf(LIVE)(
                             const t0 = performance.now();
                             while (fs.existsSync(unins) && performance.now() - t0 < 120_000)
                                 await new Promise(r => setTimeout(r, 5));
-                            console.log(`PROBE keepData ${keepData}: tls there when unins000.exe went: ${fs.existsSync(tls)}; uninstallers running: ${uninstallersIn(temp)}`);
+                            console.log(`PROBE keepData ${keepData}: tls there when unins000.exe went: ${fs.existsSync(tls)}; uninstallers running: ${uninstallersIn(temp)}; folders: ${uninstallerFolders(temp).join(',')}`);
                         }
                         expect(await waitFor(() => nodesOf(dir) === '0', 120_000)).toBe(true);
                         expect(await waitFor(() => !keyThere(), 120_000)).toBe(true);
@@ -714,10 +711,11 @@ describe.runIf(LIVE)(
                         /* the certificates and the data go after unins000.exe: read them once the
                          * uninstaller has ended (uninstallersIn) */
                         expect(await waitFor(() => uninstallersIn(temp) === 0, 120_000)).toBe(true);
-                        /* and it ran from this test's TEMP, so the wait watched it */
+                        /* and this uninstall's copy ran from this test's TEMP, so the wait watched it */
                         expect(
-                            fs.readdirSync(temp).some(n => /^is-.+-uninstall\.tmp$/i.test(n)),
-                        ).toBe(true);
+                            uninstallerFolders(temp).filter(n => !foldersBefore.includes(n)),
+                        ).toHaveLength(1);
+                        console.log(`PROBE keepData ${keepData}: after the wait, folders: ${uninstallerFolders(temp).join(',')}`);
                         expect(fs.existsSync(tls)).toBe(false);
                         if (keepData) {
                             for (const seed of seeds) expect(fs.existsSync(seed), seed).toBe(true);
