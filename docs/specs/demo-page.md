@@ -129,6 +129,11 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   daemon's own folders, refusals or errors are in it (it is published on a public page). Nothing is
   written when it is refused.
 - **DEMO-19** A build without an engine says so on the page and shows no frame; an engine description that is malformed, or a failed read of it, is shown as broken, never as absent.
+- **DEMO-20** The extraction core a page imports (`@gameslate/sdk/assets-core`: the sandbox, the
+  writer, the memory store, `extractToStore`) reaches no Node module, so the daemon and the
+  browser run one copy of the sandbox, its budgets and its read checks, not two that drift. Plugin
+  WebAssembly runs only where a watchdog can stop a runaway module (Node's); a host without one
+  refuses it, loudly.
 - _DEMO-04 (not built: the page) The page refuses to read an engine whose wasm sha256 or JS glue
   sha256 isn't the pinned one, and says why on screen._
 - _DEMO-05 (not built: the page) The plugin's live code reads the engine only through
@@ -140,8 +145,7 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   files, under the same read limits, built by the same holding of assets that wait on another
   and the same renewal of a sandbox that switched itself off as the daemon's job; the same files as a
   run on disk with the real Doom extractor on Freedoom 1 are checked where `GAMESLATE_FREEDOOM1_WAD`
-  is set (locally and in the Pages build; the plain CI run skips it). _Not built yet: the Worker, and the writer and sandbox in a package the page can
-  import (both still import Node modules)._
+  is set (locally and in the Pages build; the plain CI run skips it). _Not built yet: the Worker._
 - **DEMO-08** No request leaves the demo page's origin, and every document the site serves (the page and the engine frame) carries a CSP `<meta>` allowing only its own origin, as the first element of its `<head>`; the page's own policy refuses nothing: checked in a browser at a laptop and a phone width.
 - **DEMO-09** The page acts on a message only from its own engine frame (window and origin), and only the tic-rate shape.
 - **DEMO-10** The page links the Freedoom BSD notice, the GPL-2 text and the engine's source offer, and the build serves all three.

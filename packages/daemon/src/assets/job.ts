@@ -16,7 +16,7 @@ import {
     type WasmFile,
 } from '@gameslate/sdk/host';
 import { recordRun, type AssetCode } from './build-record.js';
-import { heldFailure, waitsForParts, type Held } from './held.js';
+import { heldFailure, waitsForParts, type Held } from '@gameslate/sdk/assets-core';
 import { listedNavs, unjoinedNavs } from './nav-check.js';
 import { AssetStamps, runKey } from './stamps.js';
 import type { WebpEncoder } from './webp.js';

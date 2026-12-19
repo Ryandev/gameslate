@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { loadQuickJs, BytesInputSet } from '@gameslate/sdk/host';
+import { BytesInputSet, loadQuickJs } from '@gameslate/sdk/host';
 import { LocalManifestSchema } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { extractToStore, type ExtractRequest } from './extract-to-store.js';
+import { encodePng } from '@gameslate/sources';
+import { extractToStore, type ExtractRequest } from '@gameslate/sdk/assets-core';
 import { FsAssetStore, MemoryAssetStore } from './store.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
@@ -43,6 +44,7 @@ describe('an extraction with no disk', () => {
             inputs: new BytesInputSet([{ name: 'in.bin', bytes: new Uint8Array([7, 8, 9]) }]),
             pick: 'files',
             store,
+            encoders: { png: encodePng, webp: null },
         });
         expect(result.notes).toEqual(['first byte 7 of in.bin']);
         expect(result.built).toBe(1);
@@ -81,6 +83,7 @@ async function run(code: string, store: MemoryAssetStore, extra: Partial<Extract
         inputs: new BytesInputSet([{ name: 'in.bin', bytes: new Uint8Array([7]) }]),
         pick: 'files',
         store,
+        encoders: { png: encodePng, webp: null },
         ...extra,
     });
 }
@@ -177,6 +180,7 @@ describe.skipIf(!WAD || !fs.existsSync(PLUGIN))('the real Doom extractor in memo
             ]),
             pick: 'files',
             store,
+            encoders: { png: encodePng, webp: null },
         });
         expect(result.failed).toEqual([]);
         /* the fixture holds the first map only; the run builds them all. Its SVG is from before the
@@ -197,6 +201,7 @@ describe.skipIf(!WAD || !fs.existsSync(PLUGIN))('the real Doom extractor in memo
             ]),
             pick: 'files',
             store: new FsAssetStore(onDisk),
+            encoders: { png: encodePng, webp: null },
         });
         for (const f of ['maps/freedoom1.e1m1.svg', 'manifest.json', 'assets-manifest.json']) {
             expect(text(f)).toBe(fs.readFileSync(path.join(onDisk, f), 'utf8'));

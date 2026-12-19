@@ -1,15 +1,11 @@
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
-import type { AssetDescriptor, InputPick } from '@gameslate/sdk';
-import {
-    AssetSandbox,
-    errorText,
-    type AssetInputs,
-    type BuiltAsset,
-    type WasmFile,
-} from '@gameslate/sdk/host';
-import { heldFailure, waitsForParts, type Held } from './held.js';
-import type { AssetStore } from './store.js';
-import { AssetWriter } from './writer.js';
+import type { AssetDescriptor, InputPick } from '../index.js';
+import { heldFailure, waitsForParts, type Held } from './asset-held.js';
+import { AssetSandbox, type AssetInputs, type BuiltAsset } from './asset-sandbox-core.js';
+import type { AssetStore } from './asset-store.js';
+import { AssetWriter, type ImageEncoders } from './asset-writer.js';
+import { errorText } from './quickjs-guest-core.js';
+import type { WasmFile } from './wasm-core.js';
 
 /*
  * A whole extraction with no disk and no threads (the browser demo's, DEMO-07): the plugin's
@@ -34,6 +30,7 @@ export interface ExtractRequest {
     inputs: AssetInputs;
     pick: InputPick;
     store: AssetStore;
+    encoders: ImageEncoders;
     log?: (line: string) => void;
 }
 
@@ -92,7 +89,11 @@ export function extractToStore(req: ExtractRequest): ExtractResult {
         const result: ExtractResult = { built: 0, failed: [], notes };
         /* nothing recognised says nothing about what an earlier run built: not a complete run */
         if (assets.length === 0) return result;
-        const run: Run = { writer: new AssetWriter(req.store, req.gameId), result, held: [] };
+        const run: Run = {
+            writer: new AssetWriter(req.store, req.gameId, req.encoders),
+            result,
+            held: [],
+        };
         for (const asset of assets) {
             try {
                 const built = sandbox.build(req.gameId, asset.id);

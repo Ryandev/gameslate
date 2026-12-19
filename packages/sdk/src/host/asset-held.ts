@@ -1,11 +1,11 @@
-import { floorplanFile, type AssetDescriptor, type AssetOutputWire } from '@gameslate/sdk';
-import type { BuiltAsset } from '@gameslate/sdk/host';
-import type { AssetWriter } from './writer.js';
+import { floorplanFile, type AssetDescriptor, type AssetOutputWire } from '../index.js';
+import type { BuiltAsset } from './asset-sandbox-core.js';
+import type { AssetWriter } from './asset-writer.js';
 
 /*
  * An asset can link to an atlas, or draw a floorplan, that another asset writes. Assets are built
  * in any order (builder threads finish in any order), so one whose part isn't written yet is held
- * and written when the part is: the daemon's job (job.ts) and the browser demo's extraction
+ * and written when the part is: the daemon's job (job.ts) and the extraction with no disk
  * (extract-to-store.ts) hold the same way, from here.
  */
 
