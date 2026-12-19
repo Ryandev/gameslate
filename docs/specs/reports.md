@@ -225,6 +225,36 @@ release was installed when it failed, a few bits more for a plugin that updates 
   among them, reads at most 64 KiB of any one executable (`/proc/<pid>/exe`) and none whole:
   build ids from headers and notes, never a symbol table. _(the same stall: node's symbol tables took about 0.35 s a process)_
 
+### The plugin's own words, on the PC's own page (`packages/web/src/panels/ProblemReport.tsx`)
+
+- **REPORTS-26** On the PC's own page, Settings → About's problem list shows under a plugin's
+  problem what the plugin's code said when it threw (its error's message), the latest the daemon
+  was given for that problem, as one line above its status: "The plugin said: “<its words>”",
+  the label muted like the row's other details and the words in quotes, so they can't run on as
+  GameSlate's. A failed read says "The plugins' own words couldn't be read from the PC." The
+  PC's own page is `isThisComputer` (`packages/daemon/src/access.ts`: a loopback socket, a
+  loopback Host, no proxy header). A phone or tablet never gets it: it may be a guest's, and a plugin's text can carry
+  what it read from the game's process (`.claude/rules/security-design.md`).
+  - **Only the PC's route carries it:** `GET /api/problems/messages`, PC only (PAIRING-43),
+    answering `{ messages: [{ id, text }] }` keyed by the problem's id in `/api/problems`.
+    It is never in `/api/problems`, a record, the problem log's file, a report, the GitHub
+    link or the clipboard: a report built from the same records with a canary in the plugin's
+    message holds none of it.
+  - **Hostile text, shown plainly:** only the message of a plain throw (a thrown string, or an
+    error's string message; no stack). Never core-made text: an invalid state's, an interrupt's,
+    an engine limit's or a refused hook's message is the engine's or the core's, and a thrown
+    value with no text has none. The core turns every run of white space into one space, removes
+    control and formatting characters (bidirectional overrides, zero-width joiners), blank
+    fillers and lone surrogates, cuts a run of combining marks to its first (stacked marks draw
+    over the rows around), and keeps at most 300 characters, ending a longer one with "…". The
+    page shows it as plain text, never as Markdown, a link or HTML.
+  - **Kept in the daemon's memory only,** never written to disk: a restart forgets it (the PC's
+    log still has it). A launch wrapper sends it beside its `bridge:problem` record; an older
+    wrapper sends none, and the line is left out.
+  - _(#27 UI plan, 2026-12-13. #27's revised design said "on GameSlate's screens on the home
+    network"; narrowed to the PC's own page on 2026-12-19 because, since pairing (2026-12-18),
+    any device on the Wi-Fi may view Settings and only the PC is surely the player's.)_
+
 ### The routes (`packages/daemon/src/problem-routes.ts`)
 
 - **REPORTS-20** `GET /api/problems`, `POST /api/problems/page` and
@@ -243,5 +273,3 @@ release was installed when it failed, a few bits more for a plugin that updates 
 - _REPORTS-25 (not built: a design call, #27's UI plan) The panel of a game whose plugin stopped
   says so in one line with a Details link, and Settings has an "Offer to report problems"
   switch._
-- _REPORTS-26 (not built: #27's UI plan) The plugin's own error message is shown on the PC's
-  screens (never in a report); today it is in the PC's log only._

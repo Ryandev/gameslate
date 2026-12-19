@@ -2,15 +2,15 @@
  * The demo's screens in fresh browsers, before ui-check-demo.mjs's own run (which ends by quitting
  * the game): slot shapes at iPad size in Chrome and WebKit, a place's long floor list at phone and
  * iPad sizes in both, Report a problem's Copy on localhost and over plain http in both, the
- * approved screenshots, and (once a run) Settings → Uninstall GameSlate's cover and a refused
- * pairing link's banner.
+ * approved screenshots, and (once a run) Settings → Uninstall GameSlate's cover, a refused
+ * pairing link's banner and a plugin's own words in About's problem list.
  */
 
 import path from 'node:path';
 import { checkBaselines } from './ui-baselines.mjs';
 import { checkSlotGeometry } from './ui-check-slots.mjs';
 import { checkFloorList } from './ui-check-floors.mjs';
-import { checkReportCopies } from './ui-check-reports.mjs';
+import { checkPluginWords, checkReportCopies } from './ui-check-reports.mjs';
 import { checkUninstallCovers } from './ui-check-uninstall.mjs';
 import { checkPairingRefused } from './ui-check-pairing-refused.mjs';
 
@@ -67,5 +67,10 @@ async function checkHeldScreens({ browser, safari, game, port, expect, root, out
         coversChecked = true;
         await checkUninstallCovers({ chrome: browser, webkit: safari }, port, expect);
         await checkPairingRefused({ chrome: browser, webkit: safari }, port, expect);
+        for (const [engine, b] of [
+            ['chrome', browser],
+            ['webkit', safari],
+        ])
+            await checkPluginWords({ browser: b, engine, game, url, expect });
     }
 }

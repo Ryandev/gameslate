@@ -69,13 +69,15 @@ const CORRUPTED_GUESTS: QuickJsGuest[] = [];
  * A guest call that failed, as the core classified it (docs/specs/reports.md, REPORTS-10): the
  * kind comes from what the host saw (its interrupt, a hook it refused, the engine's own error
  * object), never from the error's text. The message is kept for the PC's log only; a problem
- * record takes the kind, the hook and the line.
+ * record takes the kind, the hook and the line. `said` is the message the guest threw with, for
+ * the PC's own page alone (REPORTS-26): never a record's.
  */
 export class PluginFault extends Error {
     constructor(
         message: string,
         readonly kind: PluginFaultKind,
         readonly detail: { hook?: HostHook; line?: number } = {},
+        readonly said?: string,
     ) {
         super(message);
     }
@@ -105,6 +107,29 @@ const engineLimit = (message: string | null): PluginFaultKind | undefined =>
 /* a QuickJS frame: `    at decode (gameslate-n64/live.js:142)`; the file and line in the last
  * parentheses, which the function name (the guest's to choose) can't close */
 const FRAME_AT_END = /\(([^()\n]*)\)\s*$/;
+
+/* What a guest threw: its message and stack as the PC's log shows them, and its own words, for
+ * the PC's page alone (REPORTS-26): a string it threw, or its error's string message; never
+ * `String()` of another value ("[object Object]" isn't anything it said). */
+function thrownParts(dumped: unknown): {
+    message: string;
+    stack: unknown;
+    words: string | undefined;
+} {
+    const message =
+        typeof dumped === 'object' && dumped !== null && 'message' in dumped
+            ? String(dumped.message)
+            : String(dumped);
+    if (typeof dumped !== 'object' || dumped === null)
+        return {
+            message,
+            stack: undefined,
+            words: typeof dumped === 'string' ? dumped : undefined,
+        };
+    const words =
+        'message' in dumped && typeof dumped.message === 'string' ? dumped.message : undefined;
+    return { message, stack: 'stack' in dumped ? dumped.stack : undefined, words };
+}
 
 export class QuickJsGuest {
     readonly vm: QuickJSContext;
@@ -201,7 +226,12 @@ export class QuickJsGuest {
                 slow !== null &&
                 !DISABLING_KINDS.has(caught.kind) &&
                 caught.kind !== 'over-read-budget'
-                    ? new PluginFault(`${caught.message}; ${slow}`, 'over-time', caught.detail)
+                    ? new PluginFault(
+                          `${caught.message}; ${slow}`,
+                          'over-time',
+                          caught.detail,
+                          caught.said,
+                      )
                     : caught;
             if (DISABLING_KINDS.has(fault.kind) && !this.disabled)
                 this.disable(fault.message, fault.kind);
@@ -348,14 +378,7 @@ export class QuickJsGuest {
         const engineMessage = this.engineErrorMessage(error);
         const dumped: unknown = this.vm.dump(error);
         error.dispose();
-        const message =
-            typeof dumped === 'object' && dumped !== null && 'message' in dumped
-                ? String(dumped.message)
-                : String(dumped);
-        const stack =
-            typeof dumped === 'object' && dumped !== null && 'stack' in dumped
-                ? dumped.stack
-                : undefined;
+        const { message, stack, words } = thrownParts(dumped);
         const line = this.topFrameLine(stack);
         const text = `${this.opts.name}: ${what}: ${message}`;
         /* a limit the host enforced first, then its interrupt (REPORTS-10) */
@@ -364,14 +387,21 @@ export class QuickJsGuest {
             (this.interruptFired ? 'over-time' : undefined) ??
             engineLimit(engineMessage) ??
             (this.refusedHook === null ? 'threw' : 'refused-hook-call');
-        return new PluginFault(text, kind, {
-            /* the hook's name is the core's own (install's global and key), so a name outside
-             * the list is a core bug, said loud */
-            ...(kind === 'refused-hook-call'
-                ? { hook: HostHookSchema.parse(this.refusedHook) }
-                : {}),
-            ...(line === undefined ? {} : { line }),
-        });
+        return new PluginFault(
+            text,
+            kind,
+            {
+                /* the hook's name is the core's own (install's global and key), so a name outside
+                 * the list is a core bug, said loud */
+                ...(kind === 'refused-hook-call'
+                    ? { hook: HostHookSchema.parse(this.refusedHook) }
+                    : {}),
+                ...(line === undefined ? {} : { line }),
+            },
+            /* only a plain throw is the plugin's own text: an interrupt's, an engine limit's or
+             * a refused hook's message is the engine's or the core's (REPORTS-26) */
+            kind === 'threw' ? words : undefined,
+        );
     }
 
     /* The message of an error the engine made (its prototype is the engine's InternalError's),

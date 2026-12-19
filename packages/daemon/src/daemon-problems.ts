@@ -43,9 +43,10 @@ export function problemsFor(
         daemonProblems.log = log;
         installCrashes(log, DAEMON_BUNDLE);
     }
-    const add = (record: ProblemRecord): void => {
-        if (sub === 'daemon') log.add(record);
-        else if (sub === 'run') wrapper.add(record);
+    /* `said`: a plugin's own words, for the PC's own page alone (REPORTS-26) */
+    const add = (record: ProblemRecord, said?: string): void => {
+        if (sub === 'daemon') log.add(record, said);
+        else if (sub === 'run') wrapper.add(record, said);
     };
     return { log, wrapper, add };
 }

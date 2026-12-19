@@ -469,7 +469,7 @@ export class GameSlateDaemon {
         } else if (msg.type === 'bridge:unsupported') {
             this.reportUnsupported(msg.detail);
         } else if (msg.type === 'bridge:problem') {
-            this.problems?.log.add(msg.record);
+            this.problems?.log.add(msg.record, msg.said);
         } else {
             this.ingestGameStopped(msg.gameId);
         }

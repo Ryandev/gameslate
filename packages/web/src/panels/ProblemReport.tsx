@@ -1,7 +1,11 @@
 /* Settings → About: the problems the PC recorded, and "Report a problem" (docs/specs/reports.md,
  * REPORTS-01..06). Nothing leaves the PC or this page until the tester taps Open or Copy. */
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { ProblemsResponseSchema, type ProblemsResponse } from '@gameslate/sdk';
+import {
+    ProblemMessagesResponseSchema,
+    ProblemsResponseSchema,
+    type ProblemsResponse,
+} from '@gameslate/sdk';
 import { IconClose, IconCopy } from '../icons.js';
 import {
     buildReport,
@@ -42,14 +46,53 @@ const sentence = (e: unknown): string => {
     return e instanceof Error && e.message === LOG_UNREADABLE ? LOG_UNREADABLE : UNREACHED;
 };
 
-/** The PC's records; null until they come (or when the PC can't be reached). */
-export function useProblems(): {
+/* said when the PC's page couldn't read the plugins' words: never mistaken for "they said none" */
+const WORDS_UNREAD = "The plugins' own words couldn't be read from the PC.";
+
+const NO_WORDS: ReadonlyMap<number, string> = new Map();
+
+/** Each plugin problem's own words by its id, asked for only on the PC's own page: the route
+ * refuses every other device (REPORTS-26). None elsewhere, and until they come; a failed read is
+ * said (the detail to the console). */
+function usePluginWords(onThePc: boolean): {
+    words: ReadonlyMap<number, string>;
+    wordsError: string | null;
+} {
+    const [words, setWords] = useState<ReadonlyMap<number, string>>(NO_WORDS);
+    const [wordsError, setWordsError] = useState<string | null>(null);
+    useEffect(() => {
+        if (!onThePc) return;
+        let stopped = false;
+        fetch('/api/problems/messages', { cache: 'no-store' })
+            .then(async r => {
+                if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                const { messages } = ProblemMessagesResponseSchema.parse(await r.json());
+                if (!stopped) setWords(new Map(messages.map(m => [m.id, m.text])));
+            })
+            .catch((e: unknown) => {
+                console.warn("[problems] the plugins' own words:", e);
+                if (!stopped) setWordsError(WORDS_UNREAD);
+            });
+        return () => {
+            stopped = true;
+        };
+    }, [onThePc]);
+    /* words read while this was the PC's page aren't shown once it isn't */
+    return onThePc ? { words, wordsError } : { words: NO_WORDS, wordsError: null };
+}
+
+/** The PC's records; null until they come (or when the PC can't be reached). On the PC's own
+ * page, the plugins' own words too (REPORTS-26). */
+export function useProblems(onThePc: boolean): {
     data: ProblemsResponse | null;
     error: string | null;
+    words: ReadonlyMap<number, string>;
+    wordsError: string | null;
     markReported: (ids: readonly number[]) => void;
 } {
     const [data, setData] = useState<ProblemsResponse | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const { words, wordsError } = usePluginWords(onThePc);
     useEffect(() => {
         let stopped = false;
         fetch('/api/problems', { cache: 'no-store' })
@@ -81,13 +124,17 @@ export function useProblems(): {
             })
             .catch((e: unknown) => setError(sentence(e)));
     }, []);
-    return { data, error, markReported };
+    return { data, error, words, wordsError, markReported };
 }
 
 /** The list (REPORTS-06) and the button that opens the report sheet. */
 export function ProblemsBlock(props: {
     data: ProblemsResponse | null;
     error: string | null;
+    /** a plugin problem's own words by its id: the PC's own page only (REPORTS-26) */
+    words: ReadonlyMap<number, string>;
+    /** why the words couldn't be read, on the PC's own page */
+    wordsError?: string | null;
     markReported: (ids: readonly number[]) => void;
 }) {
     const [open, setOpen] = useState(false);
@@ -96,6 +143,7 @@ export function ProblemsBlock(props: {
         <div className="about-problems">
             <span>Problems</span>
             {props.error && <p className="problem-help">{props.error}</p>}
+            {props.wordsError && <p className="problem-help">{props.wordsError}</p>}
             {/* not read yet, or not read at all, is never "none" */}
             {props.data === null ? (
                 !props.error && <p className="problem-help">Reading the PC's list…</p>
@@ -108,6 +156,16 @@ export function ProblemsBlock(props: {
                             <span className="problem-what">{problemWords(p.record)}</span>
                             {problemWhere(p.record) !== null && (
                                 <span className="problem-where">{problemWhere(p.record)}</span>
+                            )}
+                            {/* the plugin's text, hostile: a text node only, never markup or a
+                             * link; its label muted like the row's other details, its words in
+                             * quotes so they can't run on as GameSlate's, and above the status,
+                             * which is about the record, not the words (REPORTS-26) */}
+                            {p.record.source === 'plugin' && props.words.has(p.id) && (
+                                <span className="problem-said">
+                                    <span className="problem-said-label">The plugin said:</span> “
+                                    <bdi>{props.words.get(p.id)}</bdi>”
+                                </span>
                             )}
                             <span className="problem-status">{STATUS_WORDS[p.status]}</span>
                         </li>

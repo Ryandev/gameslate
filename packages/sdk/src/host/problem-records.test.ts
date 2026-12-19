@@ -6,6 +6,8 @@ import type { GameMemory } from '../plugin/index.js';
 import {
     GameStateSchema,
     HOST_HOOKS,
+    MAX_PLUGIN_SAID_CHARS,
+    plainPluginText,
     ProblemRecordSchema,
     schemaPathShape,
     type PluginProblem,
@@ -85,16 +87,20 @@ const HEAVY_CALL_TIMEOUT_MS = 60_000;
 /* Polls the guest `times` times; the problems it recorded and whether it was switched off. */
 function run(code: string, times = 1, now: () => number = stillClock) {
     const problems: PluginProblem[] = [];
+    const said: Array<string | undefined> = [];
     const lines: string[] = [];
     const sandbox = new PluginSandbox(quickJs, code, 'demo', {
         log: l => lines.push(l),
-        onProblem: p => problems.push(p),
+        onProblem: (p, words) => {
+            problems.push(p);
+            said.push(words);
+        },
         now,
     });
     const [source] = sandbox.module(sandbox.describe()).sources;
     const session = source?.createSession(memory());
     const states = Array.from({ length: times }, () => session?.poll());
-    return { problems, lines, states, sandbox };
+    return { problems, said, lines, states, sandbox };
 }
 
 /* the problems a pack's views recorded when they return what `viewsBody` returns */
@@ -136,6 +142,64 @@ function viewsProblems(viewsBody: string): PluginProblem[] {
 const asText = (problems: readonly PluginProblem[]) => JSON.stringify(problems);
 
 describe('problem records from the live sandbox', () => {
+    it("REPORTS-26: the message the plugin threw with goes beside the record, never in it; the core's own faults carry none", () => {
+        const thrown = run(guest(`throw new Error(${JSON.stringify(`${SECRET} ${HOME}`)});`));
+        expect(thrown.said).toEqual([`${SECRET} ${HOME}`]);
+        expect(asText(thrown.problems)).not.toContain(SECRET);
+        /* a thrown non-Error is its words too */
+        expect(run(guest(`throw 'plain words';`)).said).toEqual(['plain words']);
+        /* an invalid state is the core's finding: nothing the plugin said */
+        const invalid = run(guest(`return JSON.stringify({ phase: 'nonsense' });`));
+        expect(invalid.problems.map(p => p.kind)).toEqual(['invalid-state']);
+        expect(invalid.said).toEqual([undefined]);
+    });
+
+    it.each([
+        ['an endless loop (the engine says "interrupted")', 'for (;;) {}', 'over-time'],
+        [
+            'recursion past the stack (the engine says so)',
+            'const r = n => r(n + 1) + 1; return r(0);',
+            'stack-overflow',
+        ],
+        [
+            "a refused hook whose error the plugin rethrew (the core's words in it)",
+            `try { __gsHost.scan(h, "x"); } catch (e) { throw new Error(e.message); }`,
+            'refused-hook-call',
+        ],
+        ['a thrown object with no message', 'throw {};', 'threw'],
+        ['a thrown undefined', 'throw undefined;', 'threw'],
+        [
+            'a thrown Error whose message is not text',
+            'const e = new Error(); e.message = 42; throw e;',
+            'threw',
+        ],
+    ])("REPORTS-26: %s carries no words of the plugin's", (_what, body, kind) => {
+        let clock = 0;
+        const { problems, said } = run(guest(body), 1, () => ++clock);
+        expect(problems.map(p => p.kind)).toEqual([kind]);
+        expect(said).toEqual([undefined]);
+    });
+
+    it('REPORTS-26: a throw after running past twice its budget is over time, and keeps its words', () => {
+        let clock = 0;
+        let slow = false;
+        const said: Array<string | undefined> = [];
+        const sandbox = new PluginSandbox(
+            quickJs,
+            guest('throw new Error("too slow, sorry");'),
+            'demo',
+            {
+                log: () => undefined,
+                onProblem: (_p, words) => said.push(words),
+                now: () => (slow ? (clock += 2 * SANDBOX_LIMITS.callMs) : clock),
+            },
+        );
+        const session = sandbox.module(sandbox.describe()).sources[0]?.createSession(memory());
+        slow = true;
+        session?.poll();
+        expect(said).toEqual(['too slow, sorry']);
+    });
+
     it('REPORTS-09: keeps neither the message nor the stack of a hostile thrown object, and one line at most', () => {
         const forged = Array.from(
             { length: 500 },
@@ -460,5 +524,40 @@ describe('problem records from the live sandbox', () => {
         let clock = 0;
         const { problems } = run(guest('for (;;) {}'), 5, () => ++clock);
         expect(problems).toHaveLength(1);
+    });
+});
+
+describe("a plugin's words as the PC's page may show them (REPORTS-26)", () => {
+    it.each([
+        ['plain words', 'plain words'],
+        ['line one\nline two\r\n\tthree', 'line one line two three'],
+        ['right\u202Eleft \u2066isolate\u2069', 'rightleft isolate'],
+        ['zero\u200Bwidth \u200D joiner \uFEFF', 'zerowidth joiner'],
+        ['bell\u0007 and \u001b[31mred', 'bell and [31mred'],
+        ['  \n\t ', null],
+        ['\u202E', null],
+        ['<b>bold</b> [link](https://evil.example)', '<b>bold</b> [link](https://evil.example)'],
+        ['lone \uD800 surrogate', 'lone surrogate'],
+        ['stacked e\u0301\u0301\u0301\u0302 marks', 'stacked e\u0301 marks'],
+        ['blank \u3164\u115F\u1160\uFFA0fillers', 'blank fillers'],
+    ])('REPORTS-26: %j is shown as %j', (raw, shown) => {
+        expect(plainPluginText(raw)).toBe(shown);
+    });
+
+    it('REPORTS-26: keeps at most 300 characters, ending a longer one with "…", never splitting one', () => {
+        expect(plainPluginText('a'.repeat(MAX_PLUGIN_SAID_CHARS))).toBe('a'.repeat(300));
+        const long = plainPluginText('😀'.repeat(400));
+        expect(Array.from(long ?? '')).toHaveLength(300);
+        expect(long?.endsWith('😀…')).toBe(true);
+        /* plain already: the same text again */
+        expect(plainPluginText(long ?? '')).toBe(long);
+        for (const raw of [
+            `${'a'.repeat(298)}\u0301\u0301 b`,
+            ` \u200B \u0301\u200B\u0301 x \n`,
+            `${'é'.repeat(310)}`,
+        ]) {
+            const once = plainPluginText(raw);
+            expect(once === null ? null : plainPluginText(once)).toBe(once);
+        }
     });
 });

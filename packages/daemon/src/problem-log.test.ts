@@ -255,3 +255,36 @@ describe('ProblemLog', () => {
         ).toThrow();
     });
 });
+
+describe("a plugin's own words, kept beside the records (REPORTS-26)", () => {
+    const CANARY = 'CANARY-9e2c-SteamTicket';
+
+    it('REPORTS-26: kept in memory, plain, the latest for each record; never in the views or the file', () => {
+        const { log, writes, file } = newLog();
+        log.add(pluginRecord(1), `first ${CANARY}`);
+        /* the same record again: its latest words, with a bidi override and a line break gone */
+        log.add(pluginRecord(1), `latest‮ ${CANARY}\n\tat decode`);
+        log.add(pluginRecord(2));
+        const [two, one] = log.views();
+        expect(log.messages()).toEqual([{ id: one?.id, text: `latest ${CANARY} at decode` }]);
+        expect(two?.id).not.toBe(one?.id);
+        expect(JSON.stringify(log.views())).not.toContain('CANARY');
+        expect(writes.join('\n')).not.toContain('CANARY');
+        expect(fs.readFileSync(file, 'utf8')).not.toContain('CANARY');
+        /* a restart forgets them: the PC's log still has them */
+        expect(new ProblemLog({ file, coreVersion: '2.3.0', log: () => {} }).messages()).toEqual(
+            [],
+        );
+    });
+
+    it("REPORTS-26: a core record with words is refused, and a dropped record's words go with it", () => {
+        const { log } = newLog();
+        expect(() => log.add(pageRecord(1), CANARY)).toThrow(/page record/);
+        expect(log.views()).toEqual([]);
+        expect(log.messages()).toEqual([]);
+        for (let i = 1; i <= KEPT_PER_SOURCE + 5; i++) log.add(pluginRecord(i), `said ${i}`);
+        const kept = new Set(log.views().map(v => v.id));
+        expect(log.messages()).toHaveLength(KEPT_PER_SOURCE);
+        expect(log.messages().every(m => kept.has(m.id))).toBe(true);
+    });
+});

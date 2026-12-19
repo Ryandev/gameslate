@@ -4,8 +4,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { ProblemsResponseSchema } from '@gameslate/sdk';
+import { ProblemMessagesResponseSchema, ProblemsResponseSchema } from '@gameslate/sdk';
 import { CROSS_ORIGIN } from './access.js';
+import { ONLY_PC } from './pairing.js';
 import { handleHttp, type HttpContext } from './http-routes.js';
 import { NO_MISSION_LABELS } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
@@ -107,6 +108,7 @@ afterAll(async () => {
 
 const ROUTES: Array<[string, string, unknown]> = [
     ['GET', '/api/problems', undefined],
+    ['GET', '/api/problems/messages', undefined],
     ['POST', '/api/problems/page', { kind: 'uncaught-error' }],
     ['POST', '/api/problems/reported', { ids: [1] }],
 ];
@@ -245,5 +247,49 @@ describe("the page's record", () => {
                 kind: 'uncaught-error',
             });
         }
+    });
+});
+
+describe("a plugin's own words (REPORTS-26)", () => {
+    const CANARY = 'CANARY-4f1d-SteamTicket';
+
+    it("REPORTS-26: the PC's own page gets them by the problem's id; the list and the log's file never hold them", async () => {
+        log.add(
+            {
+                source: 'plugin',
+                plugin: { id: 'demo', version: '1.0.0', sdkApi: 5 },
+                problem: { kind: 'threw', gameId: 'game', line: 7 },
+            },
+            `${CANARY}: cannot read 'flags'\n    at decode (/home/user/x.js:1)`,
+        );
+        const list = await request('/api/problems');
+        const { problems } = ProblemsResponseSchema.parse(JSON.parse(list.body));
+        const id = problems.find(p => p.record.source === 'plugin')?.id;
+        expect(id).toBeDefined();
+        expect(list.body).not.toContain('CANARY');
+        expect(fs.readFileSync(path.join(tmp, 'problems.json'), 'utf8')).not.toContain('CANARY');
+
+        /* a loopback socket naming a loopback host: the PC itself */
+        const pc = await request('/api/problems/messages');
+        expect(pc.status).toBe(200);
+        expect(ProblemMessagesResponseSchema.parse(JSON.parse(pc.body))).toEqual({
+            messages: [
+                { id, text: `${CANARY}: cannot read 'flags' at decode (/home/user/x.js:1)` },
+            ],
+        });
+    });
+
+    it.each([
+        ["a device on the network (its Host is the PC's name)", 'testhost', {}],
+        [
+            'a proxy on the PC forwarding a device',
+            '127.0.0.1',
+            { 'x-forwarded-for': '192.168.1.20' },
+        ],
+    ])('REPORTS-26: %s is refused them', async (_who, host, headers) => {
+        const reply = await request('/api/problems/messages', {
+            headers: { ...headers, host: `${host}:${port}` },
+        });
+        expect(reply).toEqual({ status: 403, body: JSON.stringify({ error: ONLY_PC }) });
     });
 });

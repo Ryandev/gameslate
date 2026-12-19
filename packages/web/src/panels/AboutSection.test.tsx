@@ -22,7 +22,7 @@ const plugin = (id: string, notices: boolean, over: Partial<PluginView> = {}): P
 
 describe('Settings → About', () => {
     it('SETTINGS-20: says in one block of text what GameSlate is, its version, that it is free, where its source is, and who owns the games', () => {
-        const r = render(<AboutSection plugins={[]} />);
+        const r = render(<AboutSection plugins={[]} onThePc={false} />);
         expect(r.container.querySelectorAll('.settings-plate')).toHaveLength(1);
         const lines = [...r.container.querySelectorAll('.about-text > p')].map(c => c.textContent);
         expect(lines).toEqual([
@@ -52,6 +52,7 @@ describe('Settings → About', () => {
         const r = render(
             <AboutSection
                 plugins={[credited, plugin('doom', false), plugin('ps1', false, { author: 'Me' })]}
+                onThePc={false}
             />,
         );
         const links = [...r.container.querySelectorAll('.about-credits a')].map(a => [

@@ -147,8 +147,9 @@ export interface InspectOptions {
     /** the clock the sandboxes' budgets are kept by (milliseconds, monotonic by default); a test
      * passes its own */
     now?: () => number;
-    /** each failure of the plugin's live code, as a record (docs/specs/reports.md) */
-    onProblem?: (record: ProblemRecord) => void;
+    /** each failure of the plugin's live code, as a record (docs/specs/reports.md), and what
+     * the plugin's error said, for the PC's own page alone (REPORTS-26) */
+    onProblem?: (record: ProblemRecord, said?: string) => void;
 }
 
 function loadLive(
@@ -169,7 +170,10 @@ function loadLive(
         wasm,
         ...(now ? { now } : {}),
         ...(onProblem
-            ? { onProblem: problem => onProblem({ source: 'plugin', plugin, problem }) }
+            ? {
+                  onProblem: (problem, said) =>
+                      onProblem({ source: 'plugin', plugin, problem }, said),
+              }
             : {}),
     });
     try {

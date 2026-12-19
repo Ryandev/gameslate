@@ -5161,6 +5161,15 @@ select {
 .problem-help {
     margin: 0;
 }
+/* a plugin's own words (REPORTS-26): its text, so a long word wraps rather than widening About */
+.problem-said {
+    font-size: 12px;
+    line-height: 1.42;
+    overflow-wrap: anywhere;
+}
+.problem-said-label {
+    color: var(--muted);
+}
 .problem-note {
     display: flex;
     flex-direction: column;

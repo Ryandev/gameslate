@@ -10,9 +10,13 @@ const FONTS_LICENCE_URL = '/fonts/OFL.txt';
 /* the licences of the npm packages bundled into the app, written by the build (vite.config.ts) */
 const APP_LICENCES_URL = '/THIRD_PARTY_LICENSES.txt';
 
-export function AboutSection(props: { plugins: readonly PluginView[] | undefined }) {
+export function AboutSection(props: {
+    plugins: readonly PluginView[] | undefined;
+    /** whether this is the PC's own page, which alone sees a plugin's own words (REPORTS-26) */
+    onThePc: boolean;
+}) {
     const credited = (props.plugins ?? []).filter(hasCredits);
-    const problems = useProblems();
+    const problems = useProblems(props.onThePc);
     return (
         <div className="settings-section about-section">
             {/* one block of text, not a card per fact (the maintainer, 2026-12-12) */}

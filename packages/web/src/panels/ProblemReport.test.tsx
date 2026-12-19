@@ -42,15 +42,19 @@ function typeInto(el: HTMLTextAreaElement, text: string): void {
 
 afterEach(() => vi.restoreAllMocks());
 
+const NO_WORDS: ReadonlyMap<number, string> = new Map();
+
 /* the block as About draws it, with the PC's list fetched */
-function Block() {
-    const problems = useProblems();
+function Block(props: { onThePc?: boolean }) {
+    const problems = useProblems(props.onThePc ?? false);
     return <ProblemsBlock {...problems} />;
 }
 
 describe('Report a problem', () => {
     it('REPORTS-06: lists the recorded problems with what, where and whether they were reported', () => {
-        const r = render(<ProblemsBlock data={data} error={null} markReported={() => {}} />);
+        const r = render(
+            <ProblemsBlock data={data} error={null} words={NO_WORDS} markReported={() => {}} />,
+        );
         const rows = [...r.container.querySelectorAll('li')].map(li => li.textContent);
         expect(rows).toEqual([
             'Plugin ps1: it ran past its time budgetps1 · sotnleft out: enough of these went in already',
@@ -59,19 +63,27 @@ describe('Report a problem', () => {
     });
 
     it("REPORTS-06: before the PC answers, or when it can't be read, the list never says none", () => {
-        const reading = render(<ProblemsBlock data={null} error={null} markReported={() => {}} />);
+        const reading = render(
+            <ProblemsBlock data={null} error={null} words={NO_WORDS} markReported={() => {}} />,
+        );
         expect(reading.text()).toContain("Reading the PC's list");
         expect(reading.text()).not.toContain('None recorded');
         const failed = render(
             <ProblemsBlock
                 data={null}
                 error="The PC's problem list couldn't be read."
+                words={NO_WORDS}
                 markReported={() => {}}
             />,
         );
         expect(failed.text()).not.toContain('None recorded');
         const empty = render(
-            <ProblemsBlock data={{ ...data, problems: [] }} error={null} markReported={() => {}} />,
+            <ProblemsBlock
+                data={{ ...data, problems: [] }}
+                error={null}
+                words={NO_WORDS}
+                markReported={() => {}}
+            />,
         );
         expect(empty.text()).toContain('None recorded.');
     });
@@ -254,5 +266,110 @@ describe('Report a problem', () => {
             b => b.textContent,
         );
         expect(actions).toEqual(['Copy', 'Open on GitHub (sends this text to GitHub)']);
+    });
+});
+
+describe("a plugin's own words, on the PC's own page only (REPORTS-26)", () => {
+    const CANARY = 'CANARY-71b0-SteamTicket';
+    const HOSTILE = `${CANARY} <b>bold</b> [link](https://evil.example) <img src=x onerror=alert(1)>`;
+
+    /* the PC answering the list, and its words for the plugin's problem 3 */
+    const answer = (url: unknown) =>
+        Promise.resolve(
+            new Response(
+                JSON.stringify(
+                    url === '/api/problems/messages'
+                        ? { messages: [{ id: 3, text: HOSTILE }] }
+                        : data,
+                ),
+            ),
+        );
+
+    it('REPORTS-26: shows them under the plugin\'s problem as plain text, after "The plugin said:"; the report holds none of them', async () => {
+        const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(answer);
+        const r = render(<Block onThePc />);
+        await act(async () => {});
+        expect(fetchSpy.mock.calls.map(c => c[0]).sort()).toEqual([
+            '/api/problems',
+            '/api/problems/messages',
+        ]);
+        const [over, threw] = [...r.container.querySelectorAll('li')];
+        expect(threw?.querySelector('.problem-said')?.textContent).toBe(
+            `The plugin said: “${HOSTILE}”`,
+        );
+        /* above the status: "goes in the next report" is about the record, not the words */
+        expect([...(threw?.children ?? [])].map(c => c.className).slice(-2)).toEqual([
+            'problem-said',
+            'problem-status',
+        ]);
+        expect(over?.querySelector('.problem-said')).toBeNull();
+        /* text, not markup: no element the words could make */
+        expect(threw?.querySelector('b, a, img')).toBeNull();
+
+        r.click(r.button('Report a problem'));
+        const shown = r.container.querySelector<HTMLTextAreaElement>('textarea.problem-text');
+        expect(shown?.value).toContain('live.js line 12');
+        expect(shown?.value).not.toContain('CANARY');
+        const link = r.container.querySelector<HTMLAnchorElement>('a.tool-btn')?.href ?? '';
+        expect(link).not.toBe('');
+        expect(decodeURIComponent(link)).not.toContain('CANARY');
+        /* and the clipboard: Copy writes the shown report, none of the words */
+        const written = vi.fn((_text: string) => Promise.resolve());
+        vi.stubGlobal('isSecureContext', true);
+        vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: written } });
+        await act(async () => {
+            r.click(r.button('Copy'));
+            await Promise.resolve();
+        });
+        expect(written).toHaveBeenCalledWith(shown?.value);
+        expect(written.mock.calls.flat().join('')).not.toContain('CANARY');
+        vi.unstubAllGlobals();
+    });
+
+    it("REPORTS-26: words the PC couldn't give are said, and the list still shows", async () => {
+        vi.spyOn(console, 'warn').mockImplementation(() => {});
+        vi.spyOn(globalThis, 'fetch').mockImplementation(url =>
+            url === '/api/problems/messages'
+                ? Promise.resolve(new Response('{}', { status: 500 }))
+                : answer(url),
+        );
+        const r = render(<Block onThePc />);
+        await act(async () => {});
+        expect(r.container.querySelectorAll('li')).toHaveLength(2);
+        expect(r.text()).toContain("The plugins' own words couldn't be read from the PC.");
+        expect(r.text()).not.toContain('The plugin said');
+    });
+
+    it("REPORTS-26: words given for a core part's problem are never shown as a plugin's", () => {
+        const page: ProblemsResponse = {
+            ...data,
+            problems: [
+                {
+                    id: 9,
+                    status: 'new',
+                    day: '2026-12-19',
+                    count: 'once',
+                    record: { source: 'page', kind: 'uncaught-error' },
+                },
+            ],
+        };
+        const r = render(
+            <ProblemsBlock
+                data={page}
+                error={null}
+                words={new Map([[9, 'CANARY']])}
+                markReported={() => {}}
+            />,
+        );
+        expect(r.container.querySelector('.problem-said')).toBeNull();
+        expect(r.text()).not.toContain('CANARY');
+    });
+
+    it("REPORTS-26: a phone or tablet doesn't ask for them, and shows none", async () => {
+        const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(answer);
+        const r = render(<Block onThePc={false} />);
+        await act(async () => {});
+        expect(fetchSpy.mock.calls.map(c => c[0])).toEqual(['/api/problems']);
+        expect(r.text()).not.toContain('The plugin said');
     });
 });

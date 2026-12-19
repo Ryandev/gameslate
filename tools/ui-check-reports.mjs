@@ -163,3 +163,89 @@ async function checkReportCopy(browser, { engine, game, url, expect, c }) {
         await ctx.close();
     }
 }
+
+/* A plugin's problem, and its words: a canary, then a word longer than any phone is wide */
+const WORDS_CANARY = 'CANARY-5e8a-SteamTicket';
+/* plain objects: the sdk's problems.ts imports siblings Node can't load from source here; a
+ * stub the page's schema refuses fails the check as a missing line */
+const PLUGIN_PROBLEMS = {
+    coreVersion: 'dev',
+    os: 'linux x64',
+    problems: [
+        {
+            id: 3,
+            status: 'new',
+            record: {
+                source: 'plugin',
+                plugin: { id: 'demo', version: '1.0.0', sdkApi: 5 },
+                problem: { kind: 'threw', gameId: 'demo-game', line: 12 },
+            },
+        },
+    ],
+};
+const PLUGIN_WORDS = {
+    messages: [{ id: 3, text: `${WORDS_CANARY} ${'x'.repeat(250)}` }],
+};
+
+/** REPORTS-26: on the PC's own page (the demo's localhost), a plugin's words show under its
+ * problem, inside About's plate at a phone's width, and Copy puts the report without them on the
+ * clipboard. The PC's answers are stubbed: the demo's plugins don't fail. */
+export async function checkPluginWords({ browser, engine, game, url, expect }) {
+    const at = `${engine}, a plugin's own words:`;
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 780 } });
+    try {
+        if (ctx.browser()?.browserType().name() === 'chromium')
+            await ctx.grantPermissions(['clipboard-write']);
+        const page = await ctx.newPage();
+        const json = body => route =>
+            route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
+        await page.route('**/api/problems', json(PLUGIN_PROBLEMS));
+        await page.route('**/api/problems/messages', json(PLUGIN_WORDS));
+        await page.goto(url);
+        await page.waitForSelector('[data-panel-tab]');
+        await page.locator('[data-panel-tab="settings"]').first().click();
+        const about = page.locator('.settings-card', {
+            has: page.locator('.ref-acc-title', { hasText: /^About$/ }),
+        });
+        await about.locator('> .ref-acc-head').click();
+        const said = about.locator('.problem-said');
+        await said.waitFor({ timeout: 5000 }).catch(() => {});
+        const shown = await said.textContent().catch(() => null);
+        expect(
+            game,
+            shown === `The plugin said: “${PLUGIN_WORDS.messages[0].text}”`,
+            `${at} the row says ${JSON.stringify(shown)}`,
+        );
+        const box = await about.evaluate(el => {
+            const plate = el.querySelector('.about-text')?.getBoundingClientRect();
+            /* the words' own box: an inline box spans the text it holds, where the block line's
+             * box keeps its width while the text runs out of it */
+            const line = el.querySelector('.problem-said bdi')?.getBoundingClientRect();
+            return {
+                inside: plate && line ? line.right <= plate.right + 0.5 : false,
+                pageScrolls: document.documentElement.scrollWidth > window.innerWidth,
+            };
+        });
+        expect(
+            game,
+            box.inside && !box.pageScrolls,
+            `${at} the words run past About's plate or widen the page`,
+        );
+        await about.getByRole('button', { name: 'Report a problem' }).click();
+        const sheet = page.getByRole('dialog', { name: 'Report a problem' });
+        const report = await sheet.locator('textarea.problem-text').inputValue();
+        await sheet.getByRole('button', { name: 'Copy' }).click();
+        await sheet.locator('.problem-help[role="status"]').waitFor({ timeout: 5000 });
+        await page.keyboard.press('Escape');
+        const clipboard = await pasted(page);
+        expect(
+            game,
+            report.includes('live.js line 12') &&
+                clipboard === report &&
+                !clipboard.includes('CANARY'),
+            `${at} the copied report holds the plugin's words, or isn't the report`,
+        );
+    } finally {
+        await ctx.close();
+    }
+}

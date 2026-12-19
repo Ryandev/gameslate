@@ -193,7 +193,12 @@ export function SettingsPage(props: SettingsPageProps) {
             )}
             {card('reading', 'How to read GameSlate', undefined, <ReadingKeySection />)}
             {updatesCard(updates, card, mayChange)}
-            {card('about', 'About', undefined, <AboutSection plugins={plugins} />)}
+            {card(
+                'about',
+                'About',
+                undefined,
+                <AboutSection plugins={plugins} onThePc={props.pairing.view?.asker === 'pc'} />,
+            )}
             {card('uninstall', 'Uninstall GameSlate', undefined, <UninstallSection />)}
         </div>
     );

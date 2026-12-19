@@ -829,7 +829,7 @@ PAIRING-21):
 
   | Route or message | Who |
   |---|---|
-  | Every GET: packs, plugins, built maps, notices, problems, updates, uninstall (`here: false` to all but the PC), network (the fingerprint only to the PC), pairing (each asker its own answer), host names, ping, the disc, `/healthz`, the certificate, the probe, `/local-assets/`, `/registry/` | anyone |
+  | Every GET but `/api/problems/messages`: packs, plugins, built maps, notices, problems, updates, uninstall (`here: false` to all but the PC), network (the fingerprint only to the PC), pairing (each asker its own answer), host names, ping, the disc, `/healthz`, the certificate, the probe, `/local-assets/`, `/registry/` | anyone |
   | `POST /api/problems/page`, `/api/problems/reported` | anyone |
   | `POST /api/network` (`{ lan: false }` from anyone; `{ lan: true }` only from the PC, by its body: NETWORK-10) | anyone |
   | `POST /api/pairing/pair` (over TLS only, PAIRING-12) | anyone |
@@ -838,6 +838,7 @@ PAIRING-21):
   | Every POST under `/api/updates/` (switch, check, install, accept) | paired |
   | `POST /api/pairing/add`, `/cancel`, `/remove`, `/reset` | PC |
   | `POST /api/uninstall` (UNINSTALL-) | PC |
+  | `GET /api/problems/messages` (a plugin's own words, REPORTS-26) | PC |
 - **PAIRING-43** Every route and every WebSocket message says who may use it (anyone, paired,
   or the PC), and the daemon refuses the rest on the route it matched, before the route runs: a
   route a later change adds isn't open because its path is new. A message refused is dropped.

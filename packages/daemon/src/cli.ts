@@ -231,7 +231,7 @@ async function pluginInstaller(
             const loaded = await loadPlugins(paths.pluginDirs, {
                 coreVersion: CORE_VERSION,
                 log,
-                onProblem: record => problems.add(record),
+                onProblem: (record, said) => problems.add(record, said),
                 isHidden: hiddenPresets(paths.installedRoot, installer.hiddenIds()),
                 previous,
                 gameFolders: gameFolderRoots(os.homedir(), line => console.error(line)),

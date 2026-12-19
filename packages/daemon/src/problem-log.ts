@@ -2,9 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import {
+    plainPluginText,
     ProblemRecordSchema,
     ProblemStatusSchema,
     type ProblemRecord,
+    type ProblemMessagesResponse,
     type ProblemStatus,
     type ProblemView,
 } from '@gameslate/sdk';
@@ -15,6 +17,7 @@ import { readPersistedJson } from './boundaries.js';
  * cap decided as each is written (REPORTS-13). Only the first PLACES_PER_SOURCE distinct records
  * of a source can ever go in a report; the page's "reported" mark only changes what Settings
  * shows. Kept in one file in the config folder, written only when what it holds changes.
+ * A plugin's own words (REPORTS-26) are kept beside the records in memory only, never in the file.
  */
 
 /** records of one source that may ever go in reports (REPORTS-13) */
@@ -92,6 +95,8 @@ export class ProblemLog {
     readonly unreadable: boolean;
     private readonly today: () => string;
     private readonly write: (file: string, text: string) => void;
+    /* each plugin record's latest own words, by its id: in memory only, for the PC's own page */
+    private readonly said = new Map<number, string>();
 
     constructor(private readonly opts: ProblemLogOptions) {
         this.today = opts.today ?? utcToday;
@@ -105,18 +110,24 @@ export class ProblemLog {
         this.data = read ?? { nextId: 1, places: {}, problems: [] };
     }
 
-    /** Writes a record down: a new one takes a place under its source's cap while any is left. */
-    add(input: ProblemRecord): void {
+    /** Writes a record down: a new one takes a place under its source's cap while any is left.
+     * `said` is a plugin's own words, kept in memory for the PC's page (REPORTS-26). */
+    add(input: ProblemRecord, said?: string): void {
         const record = ProblemRecordSchema.parse(input);
+        /* only a plugin's code speaks for itself: words with a core record are a core bug */
+        if (said !== undefined && record.source !== 'plugin')
+            throw new Error(`a ${record.source} record came with a plugin's words`);
         if (this.unreadable) return;
         const signature = signatureOf(record);
         const source = sourceOf(record, this.opts.coreVersion);
         const day = this.today();
+        const words = said === undefined ? null : plainPluginText(said);
         /* the same record under another core version is that version's to place (REPORTS-13) */
         const known = this.data.problems.find(
             p => p.source === source && signatureOf(p.record) === signature,
         );
         if (known) {
+            if (words !== null) this.said.set(known.id, words);
             if (known.day === day && known.several) return;
             known.several = true;
             known.day = day;
@@ -126,8 +137,10 @@ export class ProblemLog {
         const reportable = taken < PLACES_PER_SOURCE;
         if (reportable) this.data.places[source] = taken + 1;
         const seq = this.data.problems.reduce((max, p) => Math.max(max, p.seq + 1), 0);
+        const id = this.data.nextId++;
+        if (words !== null) this.said.set(id, words);
         this.data.problems.push({
-            id: this.data.nextId++,
+            id,
             seq,
             source,
             record,
@@ -168,6 +181,15 @@ export class ProblemLog {
             );
     }
 
+    /** Each kept plugin record's latest own words, by its id: for the PC's own page only
+     * (REPORTS-26), never in `views()` or the file. */
+    messages(): ProblemMessagesResponse['messages'] {
+        return this.data.problems.flatMap(p => {
+            const text = this.said.get(p.id);
+            return text === undefined ? [] : [{ id: p.id, text }];
+        });
+    }
+
     /* drops past-the-cap records, then reported ones, oldest first, while a source holds too
      * many (never one still to report: a source has at most PLACES_PER_SOURCE of those); then,
      * while the log holds too many, the oldest still to report too, so the list never outgrows
@@ -179,6 +201,7 @@ export class ProblemLog {
                 .sort((a, b) => DROP_ORDER[a.status] - DROP_ORDER[b.status] || a.seq - b.seq);
         const drop = (p: Stored) => {
             this.data.problems = this.data.problems.filter(q => q !== p);
+            this.said.delete(p.id);
         };
         while (this.data.problems.filter(p => p.source === source).length > KEPT_PER_SOURCE) {
             const first = droppable(true)[0];

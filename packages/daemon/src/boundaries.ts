@@ -6,6 +6,7 @@ import {
     CustomMapPinSchema,
     GameCapabilitySchema,
     GameStateSchema,
+    PluginSaidSchema,
     ProblemRecordSchema,
 } from '@gameslate/sdk';
 import type WebSocket from 'ws';
@@ -217,10 +218,12 @@ export const IpcMessageSchema = z.discriminatedUnion('type', [
     z.object({ type: z.literal('bridge:unsupported'), detail: z.string().min(1) }),
     z.object({ type: z.literal('bridge:stopped'), gameId: z.string().min(1) }),
     /* a plugin's failure in the wrapper, as the wrapper's core recorded it: a plugin record only,
-     * no text (docs/specs/reports.md, REPORTS-16) */
+     * no text (docs/specs/reports.md, REPORTS-16); beside it, never in it, what the plugin's
+     * error said, plain, for the PC's own page (REPORTS-26) */
     z.object({
         type: z.literal('bridge:problem'),
         record: ProblemRecordSchema.refine(r => r.source === 'plugin', 'a plugin record'),
+        said: PluginSaidSchema.optional(),
     }),
     /* a wrapper's first message on each connection: the daemon reads only its descendants */
     z.object({ type: z.literal('bridge:hello'), pid: z.number().int().gt(1) }),

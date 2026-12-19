@@ -371,4 +371,37 @@ describe('SettingsPage', () => {
         ].find(h => h.textContent?.startsWith('This screen'));
         expect(awake?.querySelector('.ref-acc-badge')?.textContent).toBe('Awake');
     });
+
+    it.each([
+        ['the PC itself', pairingApi(), true],
+        [
+            'a paired device',
+            pairingApi({ view: { asker: 'paired', name: 'iPad · Safari' } }),
+            false,
+        ],
+        ['an unpaired device', pairingApi({ view: { asker: 'unpaired' } }), false],
+        ["a page the PC hasn't answered yet", pairingApi({ view: undefined }), false],
+    ])(
+        "REPORTS-26: About on %s asks for a plugin's own words only if it is the PC",
+        async (_who, asker, asks) => {
+            const fetched = vi.fn((_url: string) =>
+                Promise.resolve(new Response('{}', { status: 404 })),
+            );
+            vi.stubGlobal('fetch', fetched);
+            vi.spyOn(console, 'warn').mockImplementation(() => {});
+            const r = settings({ pairing: asker });
+            const about = [
+                ...r.container.querySelectorAll<HTMLButtonElement>(
+                    '.settings-card > .ref-acc-head',
+                ),
+            ].find(b => b.querySelector('.ref-acc-title')?.textContent === 'About');
+            if (about?.getAttribute('aria-expanded') === 'false') r.click(about);
+            await act(async () => {
+                await new Promise(resolve => setTimeout(resolve, 0));
+            });
+            const urls = fetched.mock.calls.map(c => c[0]);
+            expect(urls).toContain('/api/problems');
+            expect(urls.includes('/api/problems/messages')).toBe(asks);
+        },
+    );
 });

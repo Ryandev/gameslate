@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
-import type { GameState, ProblemRecord } from '@gameslate/sdk';
+import { plainPluginText, type GameState, type ProblemRecord } from '@gameslate/sdk';
 import {
     LinuxProcMemoryReader,
     openPluginSession,
@@ -75,6 +75,15 @@ function readChildrenMap(): Map<number, number[]> {
     return children;
 }
 
+/** A record the wrapper sends the daemon, and its plugin's own words beside it. */
+export type WrapperProblem = Omit<Extract<IpcMessage, { type: 'bridge:problem' }>, 'type'>;
+
+/** The IPC message that carries a record, and its plugin's words beside it, to the daemon. */
+export const problemMessage = (problem: WrapperProblem): IpcMessage => ({
+    type: 'bridge:problem',
+    ...problem,
+});
+
 /* distinct problems a wrapper sends in its life: a plugin failing every tick is one */
 const MAX_SENT_PROBLEMS = 100;
 
@@ -85,19 +94,22 @@ const MAX_SENT_PROBLEMS = 100;
  */
 export class WrapperProblems {
     private readonly seen = new Set<string>();
-    private readonly pending: ProblemRecord[] = [];
-    private send: ((record: ProblemRecord) => boolean) | null = null;
+    private readonly pending: WrapperProblem[] = [];
+    private send: ((problem: WrapperProblem) => boolean) | null = null;
 
-    add(record: ProblemRecord): void {
+    /** `said` is the plugin's error's own words, sent beside the record, plain, for the PC's page
+     * alone (REPORTS-26): the first a record was made with. */
+    add(record: ProblemRecord, said?: string): void {
         const signature = JSON.stringify(record);
         if (this.seen.has(signature) || this.seen.size >= MAX_SENT_PROBLEMS) return;
         this.seen.add(signature);
-        this.pending.push(record);
+        const words = said === undefined ? null : plainPluginText(said);
+        this.pending.push(words === null ? { record } : { record, said: words });
         this.flush();
     }
 
     /** Where records go: true once one is written to the daemon's socket. */
-    attach(send: (record: ProblemRecord) => boolean): void {
+    attach(send: (problem: WrapperProblem) => boolean): void {
         this.send = send;
         this.flush();
     }
@@ -287,7 +299,7 @@ export async function runLaunchWrapper(
     process.on('SIGINT', () => forwardSig('SIGINT'));
 
     const link = new DaemonLink(socketPath, () => problems.flush());
-    problems.attach(record => link.send({ type: 'bridge:problem', record }));
+    problems.attach(problem => link.send(problemMessage(problem)));
     const game = new WrappedGame(plugins, providers, link, hashes);
     const timer = setInterval(() => {
         link.keepConnected();

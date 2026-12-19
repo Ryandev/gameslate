@@ -6,6 +6,7 @@ import {
     PageProblemBodySchema,
     ReportedBodySchema,
     type PageProblemBody,
+    type ProblemMessagesResponse,
     type ProblemRecord,
     type ProblemsResponse,
 } from '@gameslate/sdk';
@@ -20,6 +21,7 @@ import type { Route } from './routes.js';
  *   GET  /api/problems            the records, as Settings lists them
  *   POST /api/problems/page       { kind, script?, at? }: the page's own failure, numbers only
  *   POST /api/problems/reported   { ids }: the tester opened or copied a report of these
+ *   GET  /api/problems/messages   the plugins' own words, by problem id: the PC only (REPORTS-26)
  * None returns or opens an issue link, and none sends anything off the PC (REPORTS-05): the page
  * builds the report from the tester's tap.
  */
@@ -75,6 +77,17 @@ export class ProblemRoutes {
                 handle: (req, res) => this.answer(req, res, null),
             },
             {
+                method: 'GET',
+                path: '/api/problems/messages',
+                /* a plugin's text may carry what it read: never to a phone, which may be a
+                 * guest's (REPORTS-26) */
+                who: 'pc',
+                handle: (req, res) =>
+                    this.answer(req, res, null, (): ProblemMessagesResponse => ({
+                        messages: this.opts.log.messages(),
+                    })),
+            },
+            {
                 method: 'POST',
                 path: '/api/problems/page',
                 /* a page's own problems, from any screen (PAIRING-16) */
@@ -98,11 +111,13 @@ export class ProblemRoutes {
         ];
     }
 
-    /* a GET answers the list; a POST runs its action on the checked body, then answers the list */
-    private answer<T>(
+    /* a GET answers `view` (the list unless it names another); a POST runs its action on the
+     * checked body, then answers the list */
+    private answer<T, V = ProblemsResponse>(
         req: http.IncomingMessage,
         res: http.ServerResponse,
         action: { schema: z.ZodType<T, z.ZodTypeDef, unknown>; run: (body: T) => void } | null,
+        view?: () => V,
     ): void {
         const reply = (status: number, body: unknown) => {
             res.writeHead(status, {
@@ -113,7 +128,7 @@ export class ProblemRoutes {
         };
         if (!fromOwnPage(req)) return reply(403, { error: CROSS_ORIGIN });
         if (this.opts.log.unreadable) return reply(503, { error: PROBLEM_LOG_UNREADABLE });
-        if (!action) return reply(200, this.response());
+        if (!action) return reply(200, view ? view() : this.response());
         void readRequestBody(req, MAX_BODY_CHARS).then(
             body => {
                 if (body.kind === 'too-large') return reply(413, { error: 'too large' });

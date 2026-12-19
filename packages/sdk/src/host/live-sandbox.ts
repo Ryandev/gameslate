@@ -135,7 +135,7 @@ export class PluginSandbox {
         number,
         { gameId: string; buildId: string | null; lastLog: string | null }
     >();
-    private readonly onProblem: (problem: PluginProblem) => void;
+    private readonly onProblem: (problem: PluginProblem, said?: string) => void;
     private nextHandle = 1;
     private readBudget = PluginSandbox.newReadBudget();
     /* each state's views, so a pack's three view accessors cost one call */
@@ -149,8 +149,10 @@ export class PluginSandbox {
             log: (line: string) => void;
             now?: () => number;
             wasm?: readonly WasmFile[];
-            /** each failure of the plugin's code, as a problem record (docs/specs/reports.md) */
-            onProblem?: (problem: PluginProblem) => void;
+            /** each failure of the plugin's code, as a problem record (docs/specs/reports.md),
+             * and what the plugin's own error said when it threw, for the PC's page alone
+             * (REPORTS-26): never put in the record */
+            onProblem?: (problem: PluginProblem, said?: string) => void;
         },
     ) {
         this.log = opts.log;
@@ -252,7 +254,7 @@ export class PluginSandbox {
     }
 
     private record(fault: PluginFault, at: ProblemContext, path?: string): void {
-        this.onProblem(problemOf(fault, at, path));
+        this.onProblem(problemOf(fault, at, path), fault.said);
     }
 
     private source(s: SandboxSource): GamePlugin {

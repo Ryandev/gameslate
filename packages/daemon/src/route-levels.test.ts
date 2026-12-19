@@ -151,6 +151,7 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'POST /api/jobs/cancel': 'paired',
             'POST /api/plugins/files': 'paired',
             'GET /api/problems': 'anyone',
+            'GET /api/problems/messages': 'pc',
             'POST /api/problems/page': 'anyone',
             'POST /api/problems/reported': 'anyone',
             'GET /api/updates': 'anyone',

@@ -12,7 +12,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { IpcMessageSchema } from './boundaries.js';
 import type { PinnedSource } from './build-pins.js';
 import { ImageHashes } from './image-hashes.js';
-import { WrapperProblems } from './launch-wrapper.js';
+import { problemMessage, WrapperProblems, type WrapperProblem } from './launch-wrapper.js';
 import { NetcmdAttach } from './netcmd-attach.js';
 
 /* Where problem records come from besides the sandbox (docs/specs/reports.md): the RetroArch
@@ -145,6 +145,31 @@ const record = (line: number): ProblemRecord => ({
 });
 
 describe("a launch wrapper's records", () => {
+    it("REPORTS-26: sends a record's plugin words beside it, plain, and the record without them when it threw none", () => {
+        const problems = new WrapperProblems();
+        const sent: unknown[] = [];
+        problems.attach(p => sent.push(problemMessage(p)) > 0);
+        problems.add(record(1), 'line one\n\u202Eline two');
+        problems.add(record(2));
+        /* words that clean to nothing: the record goes alone, never with words the daemon
+         * would refuse, losing the record */
+        problems.add(record(3), ' \u202E \n ');
+        expect(sent).toEqual([
+            { type: 'bridge:problem', record: record(1), said: 'line one line two' },
+            { type: 'bridge:problem', record: record(2) },
+            { type: 'bridge:problem', record: record(3) },
+        ]);
+        for (const message of sent) expect(IpcMessageSchema.safeParse(message).success).toBe(true);
+    });
+
+    it('REPORTS-26: the daemon refuses words a wrapper sent unplain or too long', () => {
+        for (const said of ['two\nlines', '\u202Eflipped', 'x'.repeat(301), ''])
+            expect(
+                IpcMessageSchema.safeParse({ type: 'bridge:problem', record: record(3), said })
+                    .success,
+            ).toBe(false);
+    });
+
     it('REPORTS-16: sends each distinct record once, queued until the daemon is there', () => {
         const problems = new WrapperProblems();
         problems.add(record(1));
@@ -152,7 +177,7 @@ describe("a launch wrapper's records", () => {
         problems.add(record(2));
         const sent: ProblemRecord[] = [];
         let connected = false;
-        problems.attach(r => connected && sent.push(r) > 0);
+        problems.attach(p => connected && sent.push(p.record) > 0);
         expect(sent).toEqual([]);
         connected = true;
         problems.flush();
@@ -177,7 +202,7 @@ describe("a launch wrapper's records", () => {
 });
 
 describe('records from a plugin the daemon loads', () => {
-    it("REPORTS-16: a failure in its load's calls is recorded with its pinned manifest's id, version and contract", async () => {
+    it("REPORTS-16, REPORTS-26: a failure in its load's calls is recorded with its pinned manifest's id, version and contract, its own words beside the record", async () => {
         const { loadPlugins } = await import('./plugin-loader.js');
         const { posixHost } = await import('./folder-host.js');
         const { createHash } = await import('node:crypto');
@@ -203,10 +228,14 @@ describe('records from a plugin the daemon loads', () => {
             }),
         );
         const problems: ProblemRecord[] = [];
+        const said: Array<string | undefined> = [];
         await loadPlugins([root], {
             coreVersion: '9.9.9',
             log: () => {},
-            onProblem: r => problems.push(r),
+            onProblem: (r, words) => {
+                problems.push(r);
+                said.push(words);
+            },
             gameFolders: {
                 home: '/home/user',
                 folders: [],
@@ -225,11 +254,12 @@ describe('records from a plugin the daemon loads', () => {
                 problem: { kind: 'threw' },
             },
         ]);
+        expect(said).toEqual(['C:/Users/user secret']);
     });
 });
 
 describe("the daemon's side of the records", () => {
-    it("REPORTS-16: a wrapper's record over the IPC socket goes in the daemon's log", async () => {
+    it("REPORTS-16, REPORTS-26: a wrapper's record over the IPC socket goes in the daemon's log, its plugin's words beside it", async () => {
         const { GameSlateDaemon } = await import('./server.js');
         const { ProblemLog } = await import('./problem-log.js');
         const { ProblemRoutes } = await import('./problem-routes.js');
@@ -261,11 +291,15 @@ describe("the daemon's side of the records", () => {
             const conn = net.createConnection(path.join(dir, 's.sock'));
             await new Promise<void>(r => conn.once('connect', () => r()));
             conn.write(JSON.stringify({ type: 'bridge:hello', pid: process.pid }) + '\n');
-            conn.write(JSON.stringify({ type: 'bridge:problem', record: record(7) }) + '\n');
+            conn.write(
+                JSON.stringify({ type: 'bridge:problem', record: record(7), said: 'boom CANARY' }) +
+                    '\n',
+            );
             for (let i = 0; i < 200 && log.views().length === 0; i++)
                 await new Promise(r => setTimeout(r, 10));
             conn.end();
             expect(log.views().map(v => v.record)).toEqual([record(7)]);
+            expect(log.messages().map(m => m.text)).toEqual(['boom CANARY']);
         } finally {
             await daemon.stop();
         }
@@ -276,7 +310,7 @@ describe("the daemon's side of the records", () => {
         ['run', 0, 'wrapper'],
         ['extract-assets', 0, 'nowhere'],
     ])(
-        "REPORTS-16, REPORTS-17: `%s` installs %i crash handler and sends a plugin's records to its %s",
+        "REPORTS-16, REPORTS-17, REPORTS-26: `%s` installs %i crash handler and sends a plugin's records, and their words, to its %s",
         async (sub, crashes, to) => {
             const { problemsFor } = await import('./daemon-problems.js');
             const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-problem-sub-'));
@@ -284,13 +318,16 @@ describe("the daemon's side of the records", () => {
             const problems = problemsFor(sub, { configDir: dir }, '2.3.0', log =>
                 installed.push(log),
             );
-            const sent: ProblemRecord[] = [];
-            problems.wrapper.attach(r => sent.push(r) > 0);
-            problems.add(record(1));
+            const sent: WrapperProblem[] = [];
+            problems.wrapper.attach(p => sent.push(p) > 0);
+            problems.add(record(1), 'boom');
             expect(installed).toHaveLength(crashes);
             expect(
                 problems.log.views().length > 0 ? 'log' : sent.length > 0 ? 'wrapper' : 'nowhere',
             ).toBe(to);
+            /* REPORTS-26: the plugin's words go the same way as its record */
+            const words = [...problems.log.messages().map(m => m.text), ...sent.map(p => p.said)];
+            expect(words).toEqual(to === 'nowhere' ? [] : ['boom']);
         },
     );
 });

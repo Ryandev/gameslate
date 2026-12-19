@@ -185,6 +185,58 @@ export const ProblemsResponseSchema = z
     .strict();
 export type ProblemsResponse = z.infer<typeof ProblemsResponseSchema>;
 
+/** The most characters of a plugin's own words the PC's page shows (REPORTS-26). */
+export const MAX_PLUGIN_SAID_CHARS = 300;
+
+/**
+ * A plugin's own words (its error's message) as the PC's own page may show them (REPORTS-26):
+ * white space runs made one space, control and formatting characters (bidirectional overrides,
+ * zero-width joiners), blank Hangul fillers and lone surrogates removed, a run of combining marks
+ * cut to its first, at most MAX_PLUGIN_SAID_CHARS characters with "…" ending a longer
+ * one. Null when nothing is left. The text stays hostile: it is shown as plain text only, and
+ * never goes in a record or a report.
+ */
+export function plainPluginText(text: string): string | null {
+    /* line breaks and tabs are space first, so stripping control characters joins no words */
+    const flat = text
+        .replace(/\s+/gu, ' ')
+        .replace(/[\p{Cc}\p{Cf}\p{Cs}\u115F\u1160\u3164\uFFA0]/gu, '')
+        /* one combining mark a letter: stacked ones draw over the rows around the line */
+        .replace(/(\p{M})\p{M}+/gu, '$1')
+        .replace(/ {2,}/g, ' ');
+    const chars = Array.from(flat.trim());
+    if (chars.length === 0) return null;
+    if (chars.length <= MAX_PLUGIN_SAID_CHARS) return chars.join('');
+    return `${chars
+        .slice(0, MAX_PLUGIN_SAID_CHARS - 1)
+        .join('')
+        .trimEnd()}…`;
+}
+
+/** A plugin's words as they cross to the daemon and the PC's page: already plain (REPORTS-26). */
+export const PluginSaidSchema = z
+    .string()
+    .min(1)
+    .refine(t => plainPluginText(t) === t, 'plain text, at most 300 characters');
+
+/** GET /api/problems/messages, the PC's own page only: each plugin problem's own words, by the
+ * problem's id in /api/problems (REPORTS-26). */
+export const ProblemMessagesResponseSchema = z
+    .object({
+        messages: z
+            .array(
+                z
+                    .object({
+                        id: z.number().int().min(1).max(Number.MAX_SAFE_INTEGER),
+                        text: PluginSaidSchema,
+                    })
+                    .strict(),
+            )
+            .max(100),
+    })
+    .strict();
+export type ProblemMessagesResponse = z.infer<typeof ProblemMessagesResponseSchema>;
+
 /** POST /api/problems/page: all the page may say about its own failure (REPORTS-18). */
 export const PageProblemBodySchema = z
     .object({
