@@ -158,13 +158,36 @@ async function openAt(browser, base, viewport, seen) {
 const mapAt = page =>
     page.evaluate(() => {
         const vp = document.querySelector('.map-stage .map-viewport');
-        return vp ? [parseFloat(vp.style.left), parseFloat(vp.style.top)] : null;
+        return vp
+            ? [parseFloat(vp.style.left), parseFloat(vp.style.top), parseFloat(vp.style.width)]
+            : null;
     });
 
 async function dragMap(page) {
     /* zoomed in (the whole map fits at 1x, so there is nothing to pan until then) */
     const zoomIn = page.getByRole('button', { name: /zoom in|^\+$/i }).last();
-    for (let i = 0; i < 3; i++) await zoomIn.click();
+    /* the live line's first readings replace what the app holds and put its camera back: wait for
+     * them, and press again until the zoom is seen to hold (a runner is slower than a laptop) */
+    if (engineBuilt && liveBuilt) {
+        await page
+            .waitForFunction(
+                () =>
+                    Number(
+                        document
+                            .querySelector('[data-testid=live-status]')
+                            ?.getAttribute('data-readings'),
+                    ) >= 3,
+                undefined,
+                { timeout: 60000 },
+            )
+            .catch(() => {});
+    }
+    const fitted = (await mapAt(page))?.[2] ?? 0;
+    for (let attempt = 0; attempt < 6; attempt++) {
+        for (let i = 0; i < 3; i++) await zoomIn.click();
+        await page.waitForTimeout(400);
+        if (((await mapAt(page))?.[2] ?? 0) > fitted * 1.5) break;
+    }
     const marker = await page.evaluate(() => {
         const stage = document.querySelector('.map-stage')?.getBoundingClientRect();
         if (!stage) return null;
@@ -183,7 +206,10 @@ async function dragMap(page) {
         return null;
     });
     const zoomed = await mapAt(page);
-    expect(marker !== null, `MAP-42: no marker on the zoomed map to drag from (map at ${JSON.stringify(zoomed)})`);
+    expect(
+        marker !== null,
+        `MAP-42: no marker on the zoomed map to drag from (map at ${JSON.stringify(zoomed)})`,
+    );
     if (!marker) return dumpPage(page, 'no-marker');
     const before = await mapAt(page);
     await page.mouse.move(marker.x, marker.y);
