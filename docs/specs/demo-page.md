@@ -44,24 +44,41 @@ Each is the maintainer's to overturn; the reasons are here so it is cheap to.
   in-page answer or a visible "not in the demo" state. Never a silent fallback.
 - **The IWAD and the engine are fetched at build time and pinned by sha256**, never committed.
   Freedoom is BSD: the Pages site hosts it with `COPYING-freedoom.txt`. The doom-wasm build is GPL-2:
-  the site hosts the fork's source reference, the build script, the generated `config.h` and the
-  emscripten version beside it (the source offer, DEMO-10).
+  the site hosts the exact corresponding source beside the wasm (a tarball of the pinned commit,
+  the patch, the build scripts, the generated `config.h`, the emscripten version and the emsdk
+  commit), not a link to upstream, so the offer stands if the upstream repository goes (the source
+  offer, DEMO-10).
 - **No request leaves the page's origin, no analytics, no fonts or scripts from a CDN.** Pages
   can't send headers, so the page carries a `<meta>` CSP of `default-src 'self'` (with
   `'wasm-unsafe-eval'` for the engine and QuickJS), and a build check fails on any other origin in
-  the built files (DEMO-08).
+  the built files (DEMO-08). A `<meta>` CSP covers only its own document, so every document the
+  site serves, the engine frame's included, carries it as the first element of its `<head>`
+  (DEMO-08). It does not limit navigation (`top.location`, `window.open`), and Pages can't send
+  `frame-ancestors`, so anyone may frame the page: both are accepted, since the page holds nothing
+  to steal (see the next call).
+- **The shared github.io origin is accepted, with nothing stored on it.** A project site lives at
+  `<owner>.github.io/gameslate/`, an origin shared with every other Pages site of the account (and
+  the root user site): `localStorage`, IndexedDB, and the CSP's `'self'` are shared with them, and
+  the root site could register a service worker over the demo. The page therefore stores nothing
+  secret: the AI chat is off and its key field is hidden, so no key is ever typed or kept (DEMO-06).
+  The alternative, a dedicated org or custom domain, is the maintainer's to choose before Pages is
+  turned on; nothing here needs it.
 
 ## Fields that leave the browser
 
 None. The page sends nothing: not the position, not the state, not a counter. The live state goes
 from the engine's memory to the app inside the page. The one outbound path in the app that could
-take data away is the AI chat's request to a model provider; it is off (DEMO-06) and needs a key
-the visitor pastes, so it is out of the page's default behaviour.
+take data away is the AI chat's request to a model provider. In the demo it sends nothing: the page's
+`fetch` refuses every origin but its own (DEMO-15), and the demo build hides Settings, Chat AI's key
+field, so no key is ever stored on the shared origin (DEMO-06). No field, to no receiver.
 
 ## Threat cases
 
 - **A hostile plugin build** (the plugin is third-party code): runs in QuickJS with memory and time
   limits, no host functions beyond `readMemory`, pinned by the hash the registry names (DEMO-05).
+- **A hostile or swapped engine frame** (same origin, so it has its own `fetch`, `XMLHttpRequest`,
+  `WebSocket` and `sendBeacon`, and can read the page's storage): the frame's own CSP `<meta>`
+  (DEMO-08), and the engine's JS glue is pinned by sha256 beside the wasm (DEMO-04).
 - **A wrong engine build**: the page refuses to read memory unless the wasm's sha256 is the one
   the plugin's offsets were verified against (DEMO-04), per `fail-loud.md` (an unknown build is
   never guessed at).
@@ -80,16 +97,17 @@ the visitor pastes, so it is out of the page's default behaviour.
 - _DEMO-03 (not built: the static build) The demo build answers every fetch the app makes from the
   page itself: the pack, the registry, the maps; anything the app asks that the demo has no answer for
   is shown as "not in the demo", never an empty success._
-- _DEMO-04 (not built: the page) The page refuses to read an engine whose wasm sha256 isn't the
-  pinned one, and says why on screen._
+- _DEMO-04 (not built: the page) The page refuses to read an engine whose wasm sha256 or JS glue
+  sha256 isn't the pinned one, and says why on screen._
 - _DEMO-05 (not built: the page) The plugin's live code reads the engine only through
   `readMemory`, inside the SDK's sandbox._
-- _DEMO-06 (not built: the page) The chat is off by default in the demo, its suggested questions
-  shown as examples._
+- _DEMO-06 (not built: the page) The chat is off in the demo, its suggested questions shown as
+  examples, and Settings shows no key field, so no key is ever stored._
 - _DEMO-07 (not built: the asset writer) The map is built in the visitor's browser from the
   engine's WAD and shown, with no file written to disk._
 - _DEMO-08 (not built: the page) No built file of the demo names an origin other than its own, and
-  the page's CSP allows only its own._
+  every document the site serves (the page and the engine frame) carries a CSP allowing only its
+  own, as the first element of its `<head>`, checked at build._
 - _DEMO-09 (not built: the page) The page acts on a message only from its engine frame._
 - _DEMO-10 (not built: the Pages build) The site carries the Freedoom BSD notice, the GPL-2 text and
   the engine's source offer, linked from the page._

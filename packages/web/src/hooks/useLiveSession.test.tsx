@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { LiveTransport } from '../session/liveSocket.js';
 import { LiveTransportContext } from '../session/liveTransportContext.js';
 import { renderHook } from '../testing/renderHook.js';
 import { useLiveSession } from './useLiveSession.js';
@@ -11,7 +12,7 @@ class FakeSocket {
     readyState = 1;
     onopen: (() => void) | null = null;
     onclose: (() => void) | null = null;
-    onmessage: ((ev: { data: string }) => void) | null = null;
+    onmessage: ((ev: { data: unknown }) => void) | null = null;
     constructor() {
         FakeSocket.last = this;
     }
@@ -42,7 +43,7 @@ describe('useLiveSession stale page', () => {
 
 describe('useLiveSession transport', () => {
     it('DEMO-01: the transport the page provides is opened instead of /ws', () => {
-        const opened = vi.fn(() => new FakeSocket() as never);
+        const opened = vi.fn((): LiveTransport => new FakeSocket());
         vi.stubGlobal('WebSocket', function Forbidden() {
             throw new Error('opened /ws');
         });

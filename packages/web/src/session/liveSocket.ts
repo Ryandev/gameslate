@@ -11,14 +11,20 @@ const WATCHDOG_INTERVAL_MS = 2000;
 const SILENCE_LIMIT_MS = 5500;
 
 /**
- * What the page needs of the line to the daemon: a WebSocket is one, and so is an in-page source
- * (the browser demo's engine reader). A transport reports its own close through `onclose`
- * (`close()` ends it); one that goes quiet is closed by the silence watchdog.
+ * What the page needs of the line to the daemon: a WebSocket is one (wrapped below), and so is an
+ * in-page source (the browser demo's engine reader). A plain interface of what the page uses, so
+ * an in-page source is not held to WebSocket's handler signatures. A transport reports its own
+ * close through `onclose` (`close()` ends it); one that goes quiet is closed by the silence
+ * watchdog.
  */
-export type LiveTransport = Pick<
-    WebSocket,
-    'readyState' | 'send' | 'close' | 'onopen' | 'onclose' | 'onmessage'
->;
+export interface LiveTransport {
+    readonly readyState: number;
+    send(data: string): void;
+    close(): void;
+    onopen: (() => void) | null;
+    onclose: (() => void) | null;
+    onmessage: ((ev: { data: unknown }) => void) | null;
+}
 
 /** Opens one transport; called again on every reconnect. */
 export type LiveTransportFactory = () => LiveTransport;
@@ -45,7 +51,24 @@ function socketUrl(): string {
     return `${proto}//${window.location.host}/ws`;
 }
 
-const webSocketTransport: LiveTransportFactory = () => new WebSocket(socketUrl());
+/** The daemon's own line: a WebSocket to the page's `/ws`, seen through the plain interface. */
+export function webSocketTransport(url: string = socketUrl()): LiveTransport {
+    const socket = new WebSocket(url);
+    const line: LiveTransport = {
+        get readyState() {
+            return socket.readyState;
+        },
+        send: data => socket.send(data),
+        close: () => socket.close(),
+        onopen: null,
+        onclose: null,
+        onmessage: null,
+    };
+    socket.onopen = () => line.onopen?.();
+    socket.onclose = () => line.onclose?.();
+    socket.onmessage = ev => line.onmessage?.({ data: ev.data });
+    return line;
+}
 
 type Parsed =
     { ok: true; message: ServerWsMessage } | { ok: false; type: string | null; path: string };
@@ -92,13 +115,15 @@ export function openLiveSocket(opts: LiveSocketOptions): () => void {
         cursor.backoffMs = Math.min(MAX_BACKOFF_MS, cursor.backoffMs * BACKOFF_GROWTH);
         reconnectTimer = window.setTimeout(connect, delay);
     };
-    const open = opts.transport ?? webSocketTransport;
+    const open = opts.transport ?? (() => webSocketTransport());
 
     const connect = (): void => {
         if (disposed) return;
         opts.sink.setConnStatus('connecting');
         const socket = open();
         ws = socket;
+        /* an in-page transport that is open when made never fires `onopen` */
+        lastMessageAt = Date.now();
         opts.onSocket(socket);
         socket.onopen = () => {
             lastMessageAt = Date.now();
