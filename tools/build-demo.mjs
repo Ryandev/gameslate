@@ -5,15 +5,12 @@
  * Needs `yarn build` first. docs/specs/demo-page.md.
  */
 import { spawnSync } from 'node:child_process';
-import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'packages/web/dist-demo');
 
-/* GitHub Pages serves index.html */
-fs.renameSync(path.join(OUT, 'demo.html'), path.join(OUT, 'index.html'));
 const r = spawnSync(
     process.execPath,
     [path.join(ROOT, 'tools/demo-snapshot.mjs'), path.join(OUT, 'demo-data.json')],

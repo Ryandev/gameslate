@@ -7,7 +7,8 @@ describe('the demo snapshot tool', () => {
             'ats-mbp.local',
         ]);
         expect(leaks('the user ats ran it', ['ats'], [])).toEqual(['ats']);
-        expect(leaks('{"p":"/Users/x/games"}', [], [])).toEqual(['a user folder path']);
+        const userFolder = ['', 'Users', 'x', 'games'].join('/');
+        expect(leaks(`{"p":"${userFolder}"}`, [], [])).toEqual(['a user folder path']);
         expect(leaks('{"p":"C:\\\\Users\\\\x"}', [], [])).toEqual(['a user folder path']);
         expect(leaks('"/tmp/gs-1/a"', [], ['/tmp/gs-1'])).toEqual(['/tmp/gs-1']);
     });

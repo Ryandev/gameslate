@@ -32,7 +32,7 @@ async function start(): Promise<void> {
         log('not in the demo: image %s', path),
     );
     const rootElement = document.getElementById('app');
-    if (!rootElement) throw new Error('demo.html is missing the #app mount element');
+    if (!rootElement) throw new Error('index.html is missing the #app mount element');
     createRoot(rootElement).render(
         <StrictMode>
             <LiveTransportContext.Provider value={staticTransport(data.messages)}>

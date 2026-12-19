@@ -24,10 +24,26 @@ function thirdPartyLicences(): Plugin {
 /* `vite build --mode demo`: the browser demo (docs/specs/demo-page.md), the same app with the demo
  * entry, in a folder of its own and with relative addresses (GitHub Pages serves a project site
  * below its name). */
-const DEMO_BUILD = { outDir: 'dist-demo', input: 'demo.html' } as const;
+const DEMO_BUILD = { outDir: 'dist-demo' } as const;
+
+/* The demo's page is the app's own index.html with the demo's entry. */
+function demoPage(): Plugin {
+    return {
+        name: 'gameslate-demo-page',
+        apply: 'build',
+        transformIndexHtml: {
+            order: 'pre',
+            handler(html) {
+                const page = html.replace('/src/main.tsx', '/src/demo/main.tsx');
+                if (page === html) throw new Error('the demo page found no entry in index.html');
+                return page;
+            },
+        },
+    };
+}
 
 export default defineConfig(({ mode }) => ({
-    plugins: [react(), thirdPartyLicences()],
+    plugins: [react(), thirdPartyLicences(), ...(mode === 'demo' ? [demoPage()] : [])],
     ...(mode === 'demo' ? { base: './' } : {}),
     /* the core's version, shown in Settings → About (src/version.ts) */
     define: { __GAMESLATE_VERSION__: JSON.stringify(coreVersion()) },
@@ -41,7 +57,6 @@ export default defineConfig(({ mode }) => ({
         /* positions only: the sources' text (ours, and the packages' without their licences beside
          * it) stays out of the maps */
         rollupOptions: {
-            ...(mode === 'demo' ? { input: DEMO_BUILD.input } : {}),
             output: { sourcemapExcludeSources: true },
         },
     },
