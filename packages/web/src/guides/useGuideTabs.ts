@@ -19,7 +19,11 @@ export function useGuideTabs(gameId: string | null, readAgain: number): GuideTab
     return {
         ...api,
         open: api.guides.find(g => g.id === openId) ?? null,
-        openGuide: setOpenId,
+        /* a failed removal is said on its own guide's page, and left behind with it (GUIDES-11) */
+        openGuide: id => {
+            if (id !== openId) api.clearErrors();
+            setOpenId(id);
+        },
         adding,
         /* a fresh box shows no old failure */
         setAdding: next => {

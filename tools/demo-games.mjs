@@ -17,3 +17,26 @@ export const DEMO_LOCAL_ASSETS = {
 export const DEMO_OLDER_MAPS = {
     '2ship2harkinian': '0.0.1',
 };
+
+/*
+ * Guides the demo PC has saved (GUIDES-10), for a game no demo plays: the daemon serves every
+ * page a `frame-src` with their origins (GUIDES-06), as it would on a player's PC, while the
+ * demo's own games show no guide tabs, so the approved screenshots stay as they are.
+ * `tools/ui-check-guides.mjs` lends them to the game in front and frames the first, whose page it
+ * answers offline, to prove the browser really loads a framed guide under that policy.
+ */
+export const DEMO_GUIDE_GAME = 'demo-guides-only';
+export const DEMO_FRAMED_GUIDE = {
+    id: 'gframed',
+    name: 'Framed guide',
+    url: 'https://framed.example.org/guide',
+    frame: 'allowed',
+    icon: false,
+};
+export const DEMO_REFUSED_GUIDE = {
+    id: 'grefused',
+    name: 'Refusing guide',
+    url: 'https://refused.example.org/guide',
+    frame: 'refused',
+    icon: false,
+};

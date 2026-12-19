@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { act } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
 import { GuidePage } from './GuidePage.js';
 import { GuideInFront } from './GuideSlots.js';
-import type { GuideTabs } from './useGuideTabs.js';
+import { useGuideTabs, type GuideTabs } from './useGuideTabs.js';
 import { GUIDE_SANDBOX, guideHost, guideLetter, opensInFrame, type Guide } from './guides.js';
 
 const guide = (over: Partial<Guide> = {}): Guide => ({
@@ -13,6 +14,43 @@ const guide = (over: Partial<Guide> = {}): Guide => ({
     icon: false,
     ...over,
 });
+
+afterEach(() => vi.unstubAllGlobals());
+
+const removeRefused = () =>
+    new Response(JSON.stringify({ error: 'no such guide' }), { status: 404 });
+
+/** The shell's guide page on the real hook, the PC listing guides a and b and answering a
+ * removal with `onRemove`. */
+async function renderShell(onRemove: () => Promise<Response>) {
+    const a = guide({ id: 'a', url: 'https://a.example.org/' });
+    const b = guide({ id: 'b', url: 'https://b.example.org/' });
+    vi.stubGlobal('fetch', (_u: string, init?: RequestInit) =>
+        init?.method === 'POST'
+            ? onRemove()
+            : Promise.resolve(
+                  new Response(JSON.stringify({ guides: { oot: [a, b] }, frameOrigins: [] })),
+              ),
+    );
+    let latest: GuideTabs | null = null;
+    function Shell() {
+        latest = useGuideTabs('oot', 0);
+        return <GuideInFront guides={latest} />;
+    }
+    const tabs = (): GuideTabs => {
+        if (latest === null) throw new Error('the shell did not render');
+        return latest;
+    };
+    const r = render(<Shell />);
+    await act(() => new Promise<void>(done => setTimeout(done, 0)));
+    if (tabs().guides.length !== 2) throw new Error('the guides were not listed');
+    return {
+        tabs,
+        open: (id: string) => act(() => tabs().openGuide(id)),
+        host: () => r.container.querySelector('.guide-host')?.textContent ?? null,
+        problem: () => r.container.querySelector('.guide-problem')?.textContent ?? null,
+    };
+}
 
 describe('a guide’s page', () => {
     it('GUIDES-13: frames the guide sandboxed, never allowed to navigate GameSlate, with no referrer', () => {
@@ -113,6 +151,41 @@ describe('a guide’s page', () => {
         expect(r.container.querySelector('.guide-remove.danger-btn')).not.toBeNull();
         r.rerender(<GuideInFront guides={tabs(guide({ id: 'b' }))} />);
         expect(r.container.querySelector('.guide-remove.danger-btn')).toBeNull();
+    });
+
+    it("GUIDES-11: a failed Remove is said on its own guide's page, and left behind when another opens", async () => {
+        const shell = await renderShell(() => Promise.resolve(removeRefused()));
+        shell.open('a');
+        await act(async () => {
+            await shell.tabs().remove('a');
+        });
+        expect(shell.problem()).toBe('no such guide');
+        shell.open('b');
+        expect(shell.host()).toBe('b.example.org');
+        expect(shell.problem()).toBeNull();
+        /* back on a, the old failure is not said again as if it were new */
+        shell.open('a');
+        expect(shell.host()).toBe('a.example.org');
+        expect(shell.problem()).toBeNull();
+    });
+
+    it('GUIDES-11: a Remove that fails after the player opened another guide is not said on that one', async () => {
+        let refuse: () => void = () => {};
+        const shell = await renderShell(
+            () => new Promise<Response>(done => (refuse = () => done(removeRefused()))),
+        );
+        shell.open('a');
+        let pending: Promise<boolean> = Promise.resolve(true);
+        act(() => {
+            pending = shell.tabs().remove('a');
+        });
+        shell.open('b');
+        await act(async () => {
+            refuse();
+            await pending;
+        });
+        expect(shell.host()).toBe('b.example.org');
+        expect(shell.problem()).toBeNull();
     });
 
     it('GUIDES-11: Keep steps back out of removing', () => {

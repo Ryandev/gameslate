@@ -6,16 +6,19 @@ import type { GuideTabs } from './useGuideTabs.js';
 
 /** The guide in front, or nothing when none is. */
 export function GuideInFront({ guides }: { guides: GuideTabs }) {
-    const { open } = guides;
-    return open ? (
+    const { open, removeError } = guides;
+    if (!open) return null;
+    /* another guide's failed removal belongs on that guide's page */
+    const removeProblem = removeError?.guideId === open.id ? removeError.message : null;
+    return (
         <GuidePage
             key={open.id}
             guide={open}
             needsReload={guides.needsReload(open)}
-            problem={guides.removeError ?? guides.listError}
+            problem={removeProblem ?? guides.listError}
             onRemove={() => guides.remove(open.id)}
         />
-    ) : null;
+    );
 }
 
 /** The box a "+" opens; a guide it saves comes to the front. */

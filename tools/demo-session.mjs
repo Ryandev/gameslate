@@ -22,7 +22,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeBuildRecord } from './demo-build-record.mjs';
-import { DEMO_LOCAL_ASSETS } from './demo-games.mjs';
+import {
+    DEMO_FRAMED_GUIDE,
+    DEMO_GUIDE_GAME,
+    DEMO_LOCAL_ASSETS,
+    DEMO_REFUSED_GUIDE,
+} from './demo-games.mjs';
 import { wwFrame } from './demo-frame-wind-waker.mjs';
 
 /* SIGUSR2 holds the demo at one moment (HOLD_T: in the Water Temple the arrow stands clear of
@@ -52,6 +57,14 @@ if (DEMO_LOCAL_ASSETS[gameArg]) {
     fs.cpSync(path.join(ROOT, DEMO_LOCAL_ASSETS[gameArg]), outDir, { recursive: true });
     writeBuildRecord(ROOT, outDir, gameArg);
 }
+
+/* the guides the demo PC has saved, where the daemon reads them at start (demo-games.mjs) */
+const configDir = path.join(tmpHome, '.config/gameslate');
+fs.mkdirSync(configDir, { recursive: true, mode: 0o700 });
+fs.writeFileSync(
+    path.join(configDir, 'guides.json'),
+    JSON.stringify({ [DEMO_GUIDE_GAME]: [DEMO_FRAMED_GUIDE, DEMO_REFUSED_GUIDE] }),
+);
 
 const daemon = spawn(process.execPath, [path.join(ROOT, 'dist/gameslate.mjs'), 'daemon'], {
     env: {

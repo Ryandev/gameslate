@@ -33,7 +33,7 @@ describe('useGuideTabs', () => {
             await h.result.current.remove('g1');
         });
         expect(h.result.current.open?.id).toBe('g1');
-        expect(h.result.current.removeError).toBe('no such guide');
+        expect(h.result.current.removeError).toEqual({ guideId: 'g1', message: 'no such guide' });
         fail = false;
         await act(async () => {
             await h.result.current.remove('g1');

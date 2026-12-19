@@ -9,8 +9,9 @@ export interface GuidesApi {
     listError: string | null;
     /** why the last save failed, in the PC's words; cleared when the add box opens */
     addError: string | null;
-    /** why the last removal failed, in the PC's words */
-    removeError: string | null;
+    /** why the last removal failed, in the PC's words, and the guide it was for: shown only on
+     * that guide's page, so a failure never follows the player to another guide */
+    removeError: RemoveError | null;
     clearErrors: () => void;
     /** saves a guide; resolves to the saved guide, or null with `addError` set */
     add: (url: string, name: string) => Promise<Guide | null>;
@@ -19,6 +20,11 @@ export interface GuidesApi {
     /** whether this guide's site is not yet allowed by the policy the page was served with, so its
      * frame would stay blank until the page is loaded again (GUIDES-16) */
     needsReload: (guide: Guide) => boolean;
+}
+
+export interface RemoveError {
+    guideId: string;
+    message: string;
 }
 
 const AddedSchema = z.object({
@@ -57,7 +63,7 @@ export function useGuides(gameId: string | null, readAgain = 0): GuidesApi {
     const [all, setAll] = useState<Record<string, Guide[]>>({});
     const [listError, setListError] = useState<string | null>(null);
     const [addError, setAddError] = useState<string | null>(null);
-    const [removeError, setRemoveError] = useState<string | null>(null);
+    const [removeError, setRemoveError] = useState<RemoveError | null>(null);
     /* what the page may frame, as the first read said: the policy this page was served with */
     const served = useRef<string[] | null>(null);
 
@@ -114,10 +120,11 @@ export function useGuides(gameId: string | null, readAgain = 0): GuidesApi {
                 setAll(
                     GuidesReplySchema.parse(await ask('/api/guides/remove', { gameId, id })).guides,
                 );
-                setRemoveError(null);
+                /* another guide's failure stays its own */
+                setRemoveError(prev => (prev?.guideId === id ? null : prev));
                 return true;
             } catch (e) {
-                setRemoveError(messageOf(e));
+                setRemoveError({ guideId: id, message: messageOf(e) });
                 return false;
             }
         },

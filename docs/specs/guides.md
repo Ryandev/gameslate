@@ -72,7 +72,9 @@ headers); the AI chat never reads a guide; nothing is bundled or committed.
   A guide's page is a thin bar (the site's name, Reload, Open in browser, Remove) over the guide
   in a frame. Reload loads the guide again from its saved address: another site's frame is closed
   to the page, so there is no Back (the maintainer approved the pictures on 2026-12-18; this
-  one change is to report). _(#29, design calls 1-3)_
+  one change is to report). A failed Remove says why on that guide's page only: opening another
+  guide leaves it behind, and a removal that fails after the player moved on is never said on
+  another guide's page. _(#29, design calls 1-3)_
 - **GUIDES-13** The frame's sandbox is `allow-scripts allow-same-origin allow-popups
   allow-forms`, never `allow-top-navigation`, with `referrerpolicy="no-referrer"`. _(#29)_
 - **GUIDES-14** A site the PC found refuses being shown is never framed: its page is one note

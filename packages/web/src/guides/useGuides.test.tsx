@@ -167,7 +167,7 @@ describe('useGuides', () => {
             done = await h.result.current.remove('g1');
         });
         expect(done).toBe(false);
-        expect(h.result.current.removeError).toBe('no such guide');
+        expect(h.result.current.removeError).toEqual({ guideId: 'g1', message: 'no such guide' });
         expect(h.result.current.addError).toBeNull();
         expect(h.result.current.guides).toEqual([IGN]);
     });
