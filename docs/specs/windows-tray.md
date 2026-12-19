@@ -147,8 +147,13 @@ the browser page stays the only real UI. The tray is a way in, and a way to rest
   page's Reset does; nothing is claimed, and the PC's own browser stays the primary (decided
   2026-12-18). No changes nothing, and so does GameSlate stopping while the box is open. A reset whose file can't be written
   changes nothing either: every device stays paired and connected. A second Reset while the box is open asks
-  nothing more. A box Windows won't show, or a reset that fails, is said in `GameSlate.log` and
-  resets nothing; GameSlate runs on.
+  nothing more. A box Windows won't show is said in `GameSlate.log` and resets nothing. A reset
+  that fails resets nothing and GameSlate runs on: why goes to `GameSlate.log`, and the tray
+  says so in a second message box, "Reset pairing": "Pairing couldn't be reset: see GameSlate's
+  log.", with OK. That box holds only those words of the core's, never the error's own text. A
+  second failure while it's open adds no box, only its line in the log. _(The failure's box
+  added 2026-12-18, a follow-up to the tray's reset: a player who pressed Yes saw nothing when
+  the reset failed.)_
 
 ## Security design (`.claude/rules/security-design.md`)
 
@@ -159,7 +164,7 @@ Nothing new leaves the laptop. What crosses a boundary:
 | The status line's game name | the plugin's manifest (its game's title) | the tray's menu on this laptop's screen, as text (`AppendMenuW`), never run or opened |
 | The page Open, the first run and a second double-click open | the core (`http://localhost:<port>/`, NETWORK-11) | the laptop's browser, through `explorer.exe`; never a URL from a plugin or the network |
 | A second double-click's question, and what answered it (TRAY-14) | the core asks: a GET of `/api/hostnames` on 127.0.0.1, carrying nothing; any program on the port answers | the answer only decides "GameSlate or not": the page opened is the core's own address, never one from the answer. A program that isn't GameSlate has its HTTP status, or the names it sent (at most 16 KiB read), written as text in the window and `GameSlate.log` |
-| Messages to the tray's window | any program running as the player (Windows lets one post to another's window) | Open, Restart, Reset pairing or Quit: what the player could do by hand; the window takes no data, only the four menu ids. Reset pairing, posted, still asks in its message box, which guards against a mistaken click, not against such a program: it can answer the box too |
+| Messages to the tray's window | any program running as the player (Windows lets one post to another's window) | Open, Restart, Reset pairing or Quit: what the player could do by hand; the window takes no data, only the four menu ids, and the daemon's "Reset pairing failed" (TRAY-13), which carries nothing either: posted by another program, it can show only the core's fixed message. Reset pairing, posted, still asks in its message box, which guards against a mistaken click, not against such a program: it can answer the box too |
 | `GameSlate.log` | the daemon's output: plugin text (hostile: a plugin may write what it read into an error), folder paths with the user name | GameSlate's own folder (never readable by plugins: WINDOWS-07), and whoever the tester sends it to, by hand; the README says it holds plugins' messages and paths, and that sending only the lines about the problem is fine |
 
 - **Anything a plugin controls is hostile.** A plugin's game title reaches the menu as text only,

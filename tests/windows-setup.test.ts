@@ -7,6 +7,7 @@ import { OPEN_EXIT } from '../packages/daemon/src/running-copy.js';
 import { RESTART_TO_UPDATE } from '../packages/daemon/src/updates/tester-updater.js';
 import {
     MENU_IDS,
+    RESET_PAIRING_FAILED,
     RESET_PAIRING_QUESTION,
     TrayCommands,
 } from '../packages/daemon/src/tray-menu.js';
@@ -249,6 +250,19 @@ describe('the launcher and the README', () => {
             log: line => logged.push(line),
         }).run('reset-pairing');
         expect(logged).toEqual([RESET.RESET_DONE]);
+        expect(RESET.RESET_FAILED_TEXT).toBe(RESET_PAIRING_FAILED.text);
+        expect(RESET_PAIRING_FAILED.caption).toBe(RESET.RESET_CAPTION);
+        logged.length = 0;
+        new TrayCommands({
+            openPage: () => {},
+            resetPairing: () => {
+                throw new Error('EPERM: rename');
+            },
+            restart: () => {},
+            quit: () => {},
+            log: line => logged.push(line),
+        }).run('reset-pairing');
+        expect(logged).toEqual([`${RESET.RESET_FAILED_LOGGED}EPERM: rename`]);
     });
 
     it('WINDOWS-21: Setup-GameSlate.cmd runs the setup past PowerShell\u2019s policy for unsigned scripts, for that run only', () => {

@@ -1,9 +1,10 @@
 /*
  * Steps of tools/windows-tray-check.mjs (docs/specs/windows-tray.md), Windows only: Reset pairing
  * (TRAY-13) posted to the tray's window as its menu item posts it, its message box read back,
- * then answered No (nothing is reset) and Yes (GameSlate.log says it's reset); and a Node with
- * the tray up exiting at once (TRAY-06). Reset's ids and texts are copies of tray-menu.ts' (a
- * tool runs no TypeScript); tests/windows-setup.test.ts fails when they drift.
+ * then answered No (nothing is reset) and Yes (GameSlate.log says it's reset), then Yes with the
+ * pairing file unwritable (the tray's message says it failed); and a Node with the tray up
+ * exiting at once (TRAY-06). Reset's ids and texts are copies of tray-menu.ts' (a tool runs no
+ * TypeScript); tests/windows-setup.test.ts fails when they drift.
  */
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -15,6 +16,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 const WM_COMMAND = 0x0111;
 /* MessageBoxW's buttons, as WM_COMMAND ids to its dialog */
+const IDOK = 1;
 const IDYES = 6;
 const IDNO = 7;
 /* tray-menu.ts: MENU_IDS['reset-pairing'] and RESET_PAIRING_QUESTION, and TrayCommands' log line */
@@ -23,12 +25,16 @@ export const RESET_CAPTION = 'Reset pairing';
 export const RESET_TEXT =
     'Remove every paired device and pending code? Each device would have to be added again.';
 export const RESET_DONE = '[tray] Reset pairing: every paired device and pending code is removed';
+/* tray-menu.ts: RESET_PAIRING_FAILED, and TrayCommands' log line's start */
+export const RESET_FAILED_TEXT = "Pairing couldn't be reset: see GameSlate's log.";
+export const RESET_FAILED_LOGGED = '[tray] Reset pairing failed: ';
 const BOX_WAIT_MS = 10_000;
 /* a reset by mistake after No would be logged within this */
 const NO_SETTLE_MS = 3000;
 const DONE_WAIT_MS = 30_000;
 
-/* Reset pairing asked for, its message box read back and answered with `button` */
+/* Reset pairing asked for, its message box read back and answered with `button`; resolves with
+ * the tray's thread once it's answered, before any box it leads to */
 async function answerReset(u, hwnd, button, waitFor) {
     const { thread } = u.pidOf(hwnd);
     u.post(hwnd, WM_COMMAND, BigInt(RESET_MENU_ID), 0n);
@@ -51,6 +57,12 @@ async function answerReset(u, hwnd, button, waitFor) {
     const preset = u.defaultButtonOf(box);
     if (preset !== IDNO) throw new Error(`TRAY-13: the message box's default is ${preset}, not No`);
     u.post(box, WM_COMMAND, BigInt(button), 0n);
+    return thread;
+}
+
+/* the same, waiting for every box on the tray's thread to go */
+async function answerResetAndClose(u, hwnd, button, waitFor) {
+    const thread = await answerReset(u, hwnd, button, waitFor);
     await waitFor('the message box to close', () => u.dialogsOf(thread).length === 0, BOX_WAIT_MS);
 }
 
@@ -58,16 +70,61 @@ async function answerReset(u, hwnd, button, waitFor) {
 export async function checkResetPairing(u, hwnd, log, waitFor) {
     const done = () => fs.readFileSync(log, 'utf8').split(RESET_DONE).length - 1;
     const before = done();
-    await answerReset(u, hwnd, IDNO, waitFor);
+    await answerResetAndClose(u, hwnd, IDNO, waitFor);
     await new Promise(r => setTimeout(r, NO_SETTLE_MS));
     if (done() !== before) throw new Error('TRAY-13: No in the message box reset pairing');
     console.log('ok   TRAY-13: Reset pairing asks in a message box, and No resets nothing');
-    await answerReset(u, hwnd, IDYES, waitFor);
+    await answerResetAndClose(u, hwnd, IDYES, waitFor);
     await waitFor(`"${RESET_DONE}" in GameSlate.log`, () => done() > before, DONE_WAIT_MS);
     /* a late reset from the No would show as a second line */
     await new Promise(r => setTimeout(r, NO_SETTLE_MS));
     if (done() !== before + 1) throw new Error(`TRAY-13: ${done() - before} resets for one Yes`);
     console.log('ok   TRAY-13: Yes resets pairing (GameSlate.log)');
+}
+
+/** Yes with pairing.json unwritable (a folder in its place, which no rename replaces): the
+ * reset fails, GameSlate.log says why, and the tray says it failed in a box of its own, in the
+ * core's words only. `home` is GameSlate's home folder (its config is `.config/gameslate`). */
+export async function checkResetPairingFails(u, hwnd, { log, home }, waitFor) {
+    const failed = () => fs.readFileSync(log, 'utf8').split(RESET_FAILED_LOGGED).length - 1;
+    const file = path.join(home, '.config', 'gameslate', 'pairing.json');
+    const before = failed();
+    fs.rmSync(file, { force: true });
+    fs.mkdirSync(file);
+    try {
+        const thread = await answerReset(u, hwnd, IDYES, waitFor);
+        /* the question may still be closing: the failure's box is told by its text */
+        const box = await waitFor(
+            'the message that Reset pairing failed',
+            () =>
+                u
+                    .dialogsOf(thread)
+                    .find(d => u.childTexts(d, 'Static').includes(RESET_FAILED_TEXT)) ?? null,
+            DONE_WAIT_MS,
+        );
+        const caption = u.textOf(box);
+        if (caption !== RESET_CAPTION) {
+            throw new Error(
+                `TRAY-13: the failure's box is titled "${caption}", not "${RESET_CAPTION}"`,
+            );
+        }
+        if (failed() !== before + 1) {
+            throw new Error(
+                `TRAY-13: GameSlate.log holds ${failed() - before} failed resets, not 1`,
+            );
+        }
+        u.post(box, WM_COMMAND, BigInt(IDOK), 0n);
+        await waitFor(
+            "the failure's box to close",
+            () => u.dialogsOf(thread).length === 0,
+            BOX_WAIT_MS,
+        );
+    } finally {
+        fs.rmSync(file, { recursive: true, force: true });
+    }
+    console.log(
+        "ok   TRAY-13: a reset that can't be written says so in a message box, and why in GameSlate.log",
+    );
 }
 
 /* a thread that runs the tray, in a Node that then exits at once: Node can't end a thread

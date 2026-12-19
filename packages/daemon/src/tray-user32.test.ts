@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadKoffi } from '@gameslate/sources';
-import { bigOf, bindTrayHost, numberOf } from './tray-user32.js';
+import { bigOf, bindTrayHost, MB_OK_WARNING, MB_YES_NO_QUESTION, numberOf } from './tray-user32.js';
 import { MENU_IDS, type TrayCommand } from './tray-menu.js';
 import { TrayWindow, WM_CLOSE, WM_COMMAND, WM_TRAY } from './tray-window.js';
 
@@ -25,6 +25,16 @@ describe("koffi's integers", () => {
         expect(numberOf(7n, 'a result')).toBe(7);
         expect(() => numberOf(2n ** 60n, 'a result')).toThrow('not an integer');
         expect(() => numberOf(-(2n ** 60n), 'a result')).toThrow('not an integer');
+    });
+});
+
+describe("Reset pairing's message boxes", () => {
+    /* MB_ICONWARNING 0x30, MB_SETFOREGROUND 0x10000, MB_TOPMOST 0x40000: a tray program isn't
+     * the foreground one, so without the last two a box could open behind the player's windows */
+    it('TRAY-13: the failure is OK with a warning, on top; the question adds Yes/No, No the default', () => {
+        expect(MB_OK_WARNING).toBe(0x30 | 0x10000 | 0x40000);
+        /* MB_YESNO 0x4, MB_DEFBUTTON2 0x100 */
+        expect(MB_YES_NO_QUESTION).toBe(0x30 | 0x10000 | 0x40000 | 0x4 | 0x100);
     });
 });
 

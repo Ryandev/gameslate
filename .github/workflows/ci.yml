@@ -158,7 +158,7 @@ jobs:
       # its right-click menu is opened and read back, and opens at the icon, Restart is chosen in
       # it with the arrow keys,
       # then Restart is posted to its window, Reset pairing is posted and its message box answered
-      # No then Yes, GameSlate.cmd is run again (it names the running one,
+      # No then Yes, then Yes with pairing.json unwritable (the failure's own box), GameSlate.cmd is run again (it names the running one,
       # starting nothing), Quit is posted, GameSlate.cmd is run on a port a listener holds, and a
       # Node with the tray up exits at once (docs/specs/windows-tray.md, TRAY-12, TRAY-13, TRAY-14)
       - name: The tray icon's menu, Restart, Reset pairing, a second double-click, Quit and a held port

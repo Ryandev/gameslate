@@ -1,6 +1,7 @@
 import {
     commandOfMenuId,
     MENU_IDS,
+    RESET_PAIRING_FAILED,
     RESET_PAIRING_QUESTION,
     trayMenu,
     type TrayCommand,
@@ -36,6 +37,8 @@ export interface TrayApi {
     /** MessageBoxW with Yes and No, No the default, owned by `hwnd`: the button pressed (IDYES,
      * IDNO), 0 when Windows showed none */
     askYesNo(hwnd: bigint, text: string, caption: string): number;
+    /** MessageBoxW with OK and a warning sign, owned by `hwnd`: 0 when Windows showed none */
+    warn(hwnd: bigint, text: string, caption: string): number;
     lastError(): number;
 }
 
@@ -53,6 +56,8 @@ const WM_USER = 0x0400;
 const WM_APP = 0x8000;
 /** The icon's own messages to the window (uCallbackMessage). */
 export const WM_TRAY = WM_APP + 1;
+/** The daemon's thread to the window: a Reset pairing the player said Yes to failed (TRAY-13). */
+export const WM_PAIRING_NOT_RESET = WM_APP + 2;
 /* NOTIFYICON_VERSION_4's events, in the low word of lParam */
 export const NIN_SELECT = WM_USER;
 export const NIN_KEYSELECT = WM_USER + 1;
@@ -82,6 +87,8 @@ export class TrayWindow {
     private asking = false;
     /* WM_CLOSE came (a Quit or Restart): it destroys an open question, which then answers 0 */
     private closing = false;
+    /* the message that Reset pairing failed is open: a second failure meanwhile adds no box */
+    private warning = false;
 
     constructor(
         private readonly api: TrayApi,
@@ -122,6 +129,9 @@ export class TrayWindow {
                 if (command) this.choose(command);
                 return 0n;
             }
+            case WM_PAIRING_NOT_RESET:
+                this.warnResetFailed();
+                return 0n;
             case WM_CLOSE:
                 this.closing = true;
                 if (this.shown && !this.api.removeIcon(this.o.hwnd)) {
@@ -137,6 +147,28 @@ export class TrayWindow {
             default:
                 return null;
         }
+    }
+
+    /* the core's words only (RESET_PAIRING_FAILED): the message carries no data, so another
+     * program posting it can show only this box */
+    private warnResetFailed(): void {
+        if (this.warning) {
+            this.o.log('[tray] Reset pairing failed again while its message was open');
+            return;
+        }
+        this.warning = true;
+        let shown: number;
+        try {
+            const { text, caption } = RESET_PAIRING_FAILED;
+            shown = this.api.warn(this.o.hwnd, text, caption);
+        } finally {
+            this.warning = false;
+        }
+        if (shown === 0 && this.closing) {
+            this.o.log(
+                '[tray] Reset pairing failed: GameSlate stopped before its message was closed',
+            );
+        } else if (shown === 0) this.failed('showed no message that Reset pairing failed');
     }
 
     private failed(what: string): void {

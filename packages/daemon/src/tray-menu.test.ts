@@ -102,7 +102,7 @@ describe('TrayCommands', () => {
 
     it('TRAY-13: Reset pairing resets and says so in the log, and GameSlate runs on', () => {
         const { commands, did } = commandsWith();
-        commands.run('reset-pairing');
+        expect(commands.run('reset-pairing')).toBe('done');
         commands.run('open');
         expect(did).toEqual([
             'reset-pairing',
@@ -111,11 +111,11 @@ describe('TrayCommands', () => {
         ]);
     });
 
-    it("TRAY-13: a Reset pairing that fails is said in the log, never as done, and doesn't stop GameSlate", () => {
+    it("TRAY-13: a Reset pairing that fails is said in the log, never as done, comes back as failed for the tray to say, and doesn't stop GameSlate", () => {
         const { commands, did } = commandsWith(() => {
             throw new Error('EACCES: pairing.json');
         });
-        commands.run('reset-pairing');
+        expect(commands.run('reset-pairing')).toBe('reset-failed');
         commands.run('open');
         expect(did).toEqual(['[tray] Reset pairing failed: EACCES: pairing.json', 'open']);
     });
@@ -123,7 +123,7 @@ describe('TrayCommands', () => {
     it('TRAY-13: once stopping, Reset pairing does nothing', () => {
         const { commands, did } = commandsWith();
         commands.run('quit');
-        commands.run('reset-pairing');
+        expect(commands.run('reset-pairing')).toBe('stopping');
         expect(did).not.toContain('reset-pairing');
         expect(did.at(-1)).toBe('[tray] reset-pairing: GameSlate is already stopping');
     });

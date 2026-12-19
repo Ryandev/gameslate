@@ -1,6 +1,6 @@
 import { Worker } from 'node:worker_threads';
 import { newStatusBuffer, writeStatus, type TrayCommands } from './tray-menu.js';
-import { WM_CLOSE } from './tray-window.js';
+import { WM_CLOSE, WM_PAIRING_NOT_RESET } from './tray-window.js';
 import { TrayMessageSchema, trayWorkerData, type TrayWorkerData } from './tray-worker.js';
 
 /*
@@ -49,6 +49,23 @@ export const trayWindowTitle = (port: number) => `GameSlate on port ${port}`;
 
 const newWorker = (entryFile: string, data: TrayWorkerData): TrayThread =>
     new Worker(entryFile, { workerData: data });
+
+/* the player said Yes in the tray's box, so the tray shows that it failed (TRAY-13); the reason
+ * is in the log already */
+function tellResetFailed(o: TrayOptions, hwnd: bigint | null): void {
+    try {
+        if (hwnd === null) {
+            o.log("[tray] the tray's window isn't up: it can't say Reset pairing failed");
+            return;
+        }
+        if (o.postMessage()(hwnd, WM_PAIRING_NOT_RESET, 0n, 0n)) return;
+        o.log("[tray] Windows didn't pass the tray's window that Reset pairing failed");
+    } catch (e) {
+        o.log(
+            `[tray] ${e instanceof Error ? e.message : String(e)}: the tray can't say Reset pairing failed`,
+        );
+    }
+}
 
 /** Starts the tray's thread. Never throws: a tray that fails is logged (TRAY-09). */
 export function startTray(o: TrayOptions): Tray {
@@ -99,7 +116,7 @@ export function startTray(o: TrayOptions): Tray {
         else if (m.type === 'ready') {
             hwnd = BigInt(m.hwnd);
             if (m.iconShown) o.log('[tray] GameSlate is in the tray');
-        } else o.commands.run(m.command);
+        } else if (o.commands.run(m.command) === 'reset-failed') tellResetFailed(o, hwnd);
     });
     thread.on('error', e =>
         o.log(

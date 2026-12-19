@@ -11,7 +11,7 @@ import {
     type TrayThread,
 } from './tray.js';
 import { readStatus, TrayCommands, type TrayCommand } from './tray-menu.js';
-import { WM_CLOSE } from './tray-window.js';
+import { WM_CLOSE, WM_PAIRING_NOT_RESET } from './tray-window.js';
 import { isTrayWorker, type TrayWorkerData } from './tray-worker.js';
 
 /*
@@ -127,6 +127,63 @@ describe('startTray', () => {
         t.thread.emit('message', { type: 'command', command: 'quit' });
         expect(t.ran).toEqual(['open', 'reset-pairing', 'quit']);
         expect(t.logs).toEqual(['[tray] GameSlate is in the tray', '[tray] hello']);
+    });
+
+    describe('TRAY-13: a Reset pairing the player said Yes to', () => {
+        const failing = () =>
+            new TrayCommands({
+                openPage: () => {},
+                resetPairing: () => {
+                    throw new Error('EACCES: pairing.json');
+                },
+                restart: () => {},
+                quit: () => {},
+                log: () => {},
+            });
+
+        it("that fails is told to the tray's window, which shows it; one that's done isn't", () => {
+            const done = trayWith();
+            done.thread.emit('message', { type: 'ready', hwnd: '4660', iconShown: true });
+            done.thread.emit('message', { type: 'command', command: 'reset-pairing' });
+            expect(done.ran).toEqual(['reset-pairing']);
+            expect(done.posted).toEqual([]);
+
+            const failed = trayWith({ commands: failing() });
+            failed.thread.emit('message', { type: 'ready', hwnd: '4660', iconShown: true });
+            failed.thread.emit('message', { type: 'command', command: 'reset-pairing' });
+            expect(failed.posted).toEqual([`4660 ${WM_PAIRING_NOT_RESET}`]);
+            expect(failed.logs).toEqual(['[tray] GameSlate is in the tray']);
+        });
+
+        it("that fails before the tray's window is up is said in the log as that", () => {
+            const early = trayWith({ commands: failing() });
+            early.thread.emit('message', { type: 'command', command: 'reset-pairing' });
+            expect(early.posted).toEqual([]);
+            expect(early.logs).toEqual([
+                "[tray] the tray's window isn't up: it can't say Reset pairing failed",
+            ]);
+        });
+
+        it("that fails, where Windows won't pass the message, is said in the log", () => {
+            const refused = trayWith({ commands: failing(), postMessage: () => () => false });
+            refused.thread.emit('message', { type: 'ready', hwnd: '4660', iconShown: false });
+            refused.thread.emit('message', { type: 'command', command: 'reset-pairing' });
+            expect(refused.logs).toEqual([
+                "[tray] Windows didn't pass the tray's window that Reset pairing failed",
+            ]);
+
+            const unbound = trayWith({
+                commands: failing(),
+                postMessage: () => {
+                    throw new Error("koffi couldn't load");
+                },
+            });
+            unbound.thread.emit('message', { type: 'ready', hwnd: '4660', iconShown: false });
+            unbound.thread.emit('message', { type: 'command', command: 'reset-pairing' });
+            expect(unbound.logs).toEqual([
+                "[tray] koffi couldn't load: the tray can't say Reset pairing failed",
+            ]);
+        });
     });
 
     it('TRAY-09: an unknown command or a malformed message is logged, not run', () => {

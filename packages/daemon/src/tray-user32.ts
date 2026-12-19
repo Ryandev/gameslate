@@ -78,9 +78,10 @@ const TPM_RIGHTBUTTON = 0x2;
 const TPM_BOTTOMALIGN = 0x20;
 const TPM_NONOTIFY = 0x80;
 const TPM_RETURNCMD = 0x100;
-/* Reset pairing's question: MB_YESNO, MB_ICONWARNING, MB_DEFBUTTON2 (No), and MB_SETFOREGROUND
- * with MB_TOPMOST, as a tray program isn't the foreground one */
-const MB_YES_NO_QUESTION = 0x4 | 0x30 | 0x100 | 0x10000 | 0x40000;
+/* Reset pairing's boxes: MB_ICONWARNING, and MB_SETFOREGROUND with MB_TOPMOST, as a tray program
+ * isn't the foreground one; its question adds MB_YESNO and MB_DEFBUTTON2 (No), its failure is MB_OK */
+export const MB_OK_WARNING = 0x30 | 0x10000 | 0x40000;
+export const MB_YES_NO_QUESTION = MB_OK_WARNING | 0x4 | 0x100;
 const WS_POPUP = 0x8000_0000;
 const WS_EX_TOOLWINDOW = 0x80;
 const IMAGE_ICON = 1;
@@ -287,6 +288,7 @@ function trayApi(fn: Calls, trayMessage: number): TrayApi {
         postQuitMessage: code => void fn.postQuitMessage(code),
         askYesNo: (hwnd, text, caption) =>
             numberOf(fn.messageBox(hwnd, text, caption, MB_YES_NO_QUESTION), 'a button id'),
+        warn: (h, text, title) => numberOf(fn.messageBox(h, text, title, MB_OK_WARNING), 'an id'),
         lastError: () => numberOf(fn.lastError(), 'an error code'),
     };
 }

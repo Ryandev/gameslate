@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { MENU_IDS, RESET_PAIRING_QUESTION, type TrayCommand } from './tray-menu.js';
+import {
+    MENU_IDS,
+    RESET_PAIRING_FAILED,
+    RESET_PAIRING_QUESTION,
+    type TrayCommand,
+} from './tray-menu.js';
 import {
     IDYES,
     NIN_KEYSELECT,
@@ -10,6 +15,7 @@ import {
     WM_CONTEXTMENU,
     WM_DESTROY,
     WM_NULL,
+    WM_PAIRING_NOT_RESET,
     WM_TRAY,
     type MenuEntry,
     type TrayApi,
@@ -33,6 +39,8 @@ function fakeApi(
         menu?: bigint;
         /** the message box's answers, in turn */
         asked?: number[];
+        /** what the failure's box answers: 1 (OK), or 0 when Windows showed none */
+        warned?: number;
     } = {},
 ) {
     const calls: string[] = [];
@@ -63,6 +71,10 @@ function fakeApi(
             const answer = asked.shift();
             if (answer === undefined) throw new Error('the test gave no answer for the question');
             return answer;
+        },
+        warn: (h, text, caption) => {
+            calls.push(`warn ${h} ${caption}: ${text}`);
+            return answers.warned ?? 1;
         },
         lastError: () => 1400,
     };
@@ -346,5 +358,70 @@ describe('Reset pairing… (TRAY-13, PAIRING-18)', () => {
         tray.handle(WM_COMMAND, BigInt(MENU_IDS.quit), 0n);
         expect(commands).toEqual(['quit']);
         expect(calls.some(c => c.startsWith('askYesNo'))).toBe(false);
+    });
+});
+
+describe('a Reset pairing that failed (TRAY-13)', () => {
+    const WARNING = `warn ${HWND} Reset pairing: Pairing couldn't be reset: see GameSlate's log.`;
+
+    it("says so in a message box with the core's own words, and nothing else", () => {
+        expect(RESET_PAIRING_FAILED).toEqual({
+            caption: 'Reset pairing',
+            text: "Pairing couldn't be reset: see GameSlate's log.",
+        });
+        const { api, calls } = fakeApi();
+        const { tray, commands, logs } = trayOn(api);
+        /* whatever another program posts with it, the box holds only the core's words */
+        expect(tray.handle(WM_PAIRING_NOT_RESET, 0xdeadn, 0xbeefn)).toBe(0n);
+        expect(calls).toEqual([WARNING]);
+        expect(commands).toEqual([]);
+        expect(logs).toEqual([]);
+    });
+
+    it("a box Windows won't show is said in the log", () => {
+        const { api } = fakeApi({ warned: 0 });
+        const { tray, logs } = trayOn(api);
+        tray.handle(WM_PAIRING_NOT_RESET, 0n, 0n);
+        expect(logs).toEqual([
+            '[tray] Windows showed no message that Reset pairing failed (error 1400)',
+        ]);
+    });
+
+    it('a second failure while its box is open adds no box, and is said in the log', () => {
+        const { api, calls } = fakeApi();
+        let tray: TrayWindow | null = null;
+        const reentering: TrayApi = {
+            ...api,
+            warn: (h, text, caption) => {
+                tray?.handle(WM_PAIRING_NOT_RESET, 0n, 0n);
+                return api.warn(h, text, caption);
+            },
+        };
+        const on = trayOn(reentering);
+        tray = on.tray;
+        tray.handle(WM_PAIRING_NOT_RESET, 0n, 0n);
+        expect(calls.filter(c => c === WARNING)).toHaveLength(1);
+        expect(on.logs).toEqual(['[tray] Reset pairing failed again while its message was open']);
+        /* closed, a later failure shows again */
+        tray.handle(WM_PAIRING_NOT_RESET, 0n, 0n);
+        expect(calls.filter(c => c === WARNING)).toHaveLength(2);
+    });
+
+    it('a box GameSlate closes as it stops is said as that, not as a Windows failure', () => {
+        const { api } = fakeApi({ warned: 0 });
+        let tray: TrayWindow | null = null;
+        const closing: TrayApi = {
+            ...api,
+            warn: (h, text, caption) => {
+                tray?.handle(WM_CLOSE, 0n, 0n);
+                return api.warn(h, text, caption);
+            },
+        };
+        const on = trayOn(closing);
+        tray = on.tray;
+        tray.handle(WM_PAIRING_NOT_RESET, 0n, 0n);
+        expect(on.logs).toEqual([
+            '[tray] Reset pairing failed: GameSlate stopped before its message was closed',
+        ]);
     });
 });

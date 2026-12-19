@@ -282,7 +282,13 @@ export class PairingStore {
         fs.mkdirSync(this.opts.configDir, { recursive: true });
         const fresh = `${this.file}.${process.pid}.new`;
         fs.writeFileSync(fresh, JSON.stringify({ devices }, null, 2), { mode: 0o600 });
-        fs.renameSync(fresh, this.file);
+        try {
+            fs.renameSync(fresh, this.file);
+        } catch (e) {
+            /* no copy of the devices' hashes left beside the file it couldn't replace */
+            fs.rmSync(fresh, { force: true });
+            throw e;
+        }
     }
 }
 

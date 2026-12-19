@@ -23,6 +23,17 @@ export const RESET_PAIRING_QUESTION = {
     text: 'Remove every paired device and pending code? Each device would have to be added again.',
 } as const;
 
+/** What the tray says when a reset the player said Yes to failed (TRAY-13): the core's own words
+ * only, as the error's may carry anything; why it failed is in GameSlate.log. */
+export const RESET_PAIRING_FAILED = {
+    caption: 'Reset pairing',
+    text: "Pairing couldn't be reset: see GameSlate's log.",
+} as const;
+
+/** What a command came to: done, refused as GameSlate stops, or a Reset pairing that failed,
+ * which the player must be told. */
+export type TrayOutcome = 'done' | 'stopping' | 'reset-failed';
+
 export type TrayMenuItem =
     | { kind: 'status'; label: string }
     | { kind: 'separator' }
@@ -99,41 +110,42 @@ export class TrayCommands {
         },
     ) {}
 
-    run(command: TrayCommand): void {
+    run(command: TrayCommand): TrayOutcome {
         if (this.stopping) {
             this.actions.log(`[tray] ${command}: GameSlate is already stopping`);
-            return;
+            return 'stopping';
         }
         switch (command) {
             case 'open':
                 this.actions.openPage();
-                return;
+                return 'done';
             case 'reset-pairing':
-                this.resetPairing();
-                return;
+                return this.resetPairing();
             case 'restart':
                 this.stopping = true;
                 this.actions.log('[tray] Restart GameSlate');
                 this.actions.restart();
-                return;
+                return 'done';
             case 'quit':
                 this.stopping = true;
                 this.actions.log('[tray] Quit GameSlate');
                 this.actions.quit();
-                return;
+                return 'done';
         }
     }
 
-    /* a store that can't be written is said in the log; it never stops GameSlate */
-    private resetPairing(): void {
+    /* a store that can't be written is said in the log, and to the player by the tray (tray.ts);
+     * it never stops GameSlate */
+    private resetPairing(): TrayOutcome {
         try {
             this.actions.resetPairing();
         } catch (e) {
             this.actions.log(
                 `[tray] Reset pairing failed: ${e instanceof Error ? e.message : String(e)}`,
             );
-            return;
+            return 'reset-failed';
         }
         this.actions.log('[tray] Reset pairing: every paired device and pending code is removed');
+        return 'done';
     }
 }

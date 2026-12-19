@@ -174,6 +174,18 @@ describe('Remove and Reset', () => {
         expect(s.store.spendCode(code, PHONE, IPAD).kind).toBe('paired');
     });
 
+    it("TRAY-13: a reset whose file can't be replaced leaves no new copy of it behind", () => {
+        const s = storeIn();
+        pairOne(s);
+        const file = path.join(s.configDir, 'pairing.json');
+        fs.rmSync(file);
+        /* a folder in its place: the new file is written, and no rename replaces a folder */
+        fs.mkdirSync(path.join(file, 'held'), { recursive: true });
+        expect(() => s.store.reset()).toThrow();
+        expect(fs.readdirSync(s.configDir)).toEqual(['pairing.json']);
+        expect(s.store.devices()).toHaveLength(1);
+    });
+
     it('fails loud on a paired-devices file it can’t read, never taking it as none', () => {
         const s = storeIn();
         fs.writeFileSync(path.join(s.configDir, 'pairing.json'), '{"devices": [{"id": 1}]}');

@@ -19,7 +19,7 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { checkOwnExe } from './windows-smoke.mjs';
 import { bindUser32, ICON_ID, listenersOn } from './windows-tray-user32.mjs';
-import { checkExit, checkResetPairing } from './windows-tray-steps.mjs';
+import { checkExit, checkResetPairing, checkResetPairingFails } from './windows-tray-steps.mjs';
 
 const TRAY_CLASS = 'GameSlateTray';
 /* room for a loaded runner: a cold start loads every plugin into its sandbox */
@@ -375,6 +375,12 @@ async function runStep(on, o, step, hwnd) {
             return checkRestart(on, hwnd, 'menu');
         case 'reset-pairing':
             await checkResetPairing(on.u, hwnd, path.resolve(o.start, 'GameSlate.log'), waitFor);
+            await checkResetPairingFails(
+                on.u,
+                hwnd,
+                { log: path.resolve(o.start, 'GameSlate.log'), home: path.resolve(o.home) },
+                waitFor,
+            );
             return hwnd;
         case 'quit':
             await checkQuit(on, hwnd);

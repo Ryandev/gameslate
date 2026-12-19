@@ -41,12 +41,22 @@ describe('trayCommands', () => {
 
     it("TRAY-13: Reset pairing resets the daemon's own pairing, and nothing else", () => {
         const w = wired();
-        w.commands.run('reset-pairing');
+        expect(w.commands.run('reset-pairing')).toBe('done');
         expect(w.reset).toHaveBeenCalledOnce();
         expect(w.shutdown).not.toHaveBeenCalled();
         expect(w.lines).toEqual([
             '[tray] Reset pairing: every paired device and pending code is removed',
         ]);
+    });
+
+    it("TRAY-13: a reset the daemon's pairing can't write comes back as failed, for the tray to say", () => {
+        const w = wired();
+        w.reset.mockImplementation(() => {
+            throw new Error('EPERM: rename pairing.json');
+        });
+        expect(w.commands.run('reset-pairing')).toBe('reset-failed');
+        expect(w.shutdown).not.toHaveBeenCalled();
+        expect(w.lines).toEqual(['[tray] Reset pairing failed: EPERM: rename pairing.json']);
     });
 
     it('TRAY-05, TRAY-06: Restart and Quit are the daemon’s shutdown, with the restart code for Restart', () => {
