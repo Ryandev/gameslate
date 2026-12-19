@@ -5,7 +5,8 @@ import type { WebSocket, WebSocketServer } from 'ws';
 import { handleWsConnection, type WsHost } from './ws-session.js';
 import type { DiscResponse, DiscStatus } from '@gameslate/sdk';
 import { allowsHost, fromOwnPage, type AccessPolicy } from './access.js';
-import { fileRoutes, serveWebApp } from './file-routes.js';
+import { contentSecurityPolicy, fileRoutes, serveWebApp } from './file-routes.js';
+import type { GuideRoutes } from './guides/guide-routes.js';
 import { hostNamesFor, hostRoutes } from './host-names.js';
 import { packRoutes } from './pack-routes.js';
 import type { PackCatalog } from './pack-views.js';
@@ -36,6 +37,8 @@ export interface HttpContext {
     pluginControl: PluginControl | null;
     /** the problem records' routes (docs/specs/reports.md) */
     problems: ProblemRoutes | null;
+    /** the player's saved guides (docs/specs/guides.md): their routes, and the frames the page allows */
+    guides: Pick<GuideRoutes, 'routes' | 'frameOrigins'>;
     /** Settings → Updates' routes (docs/specs/updates.md) */
     updates: UpdateRoutes;
     /** Settings → Uninstall GameSlate's routes (docs/specs/uninstall.md) */
@@ -143,6 +146,7 @@ export function routesFor(ctx: HttpContext): Route[] {
         ...packRoutes(ctx.packs),
         ...(ctx.pluginControl?.routes() ?? []),
         ...(ctx.problems?.routes() ?? []),
+        ...ctx.guides.routes(),
         ...ctx.updates.routes(),
         ...ctx.uninstall.routes(),
         ...ctx.network.routes(),
@@ -191,7 +195,10 @@ export function handleHttp(
          * (PAIRING-16, 27) */
         const asker = ctx.pairing.askerOf(req);
         const found = findRoute(routesFor(ctx), req.method, pathname);
-        if (!found) return serveWebApp(req, res, ctx.webDistDir, pathname);
+        if (!found) {
+            const csp = contentSecurityPolicy(ctx.guides.frameOrigins());
+            return serveWebApp(req, res, ctx.webDistDir, { pathname, csp });
+        }
         const refusal = refusalFor(found.route.who, asker);
         if (refusal !== null) return refuse(res, found.route, refusal);
         found.route.handle(req, res, found.rest);

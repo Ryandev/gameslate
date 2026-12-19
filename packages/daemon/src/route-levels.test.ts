@@ -29,6 +29,7 @@ import { UninstallRoutes } from './uninstall.js';
 import { UpdateRoutes } from './updates/update-routes.js';
 import { WS_MESSAGE_WHO, type WsHost } from './ws-session.js';
 import { PlayerStore } from './player-store.js';
+import { GuideRoutes } from './guides/guide-routes.js';
 
 /*
  * Who may use each route and send each WebSocket message (PAIRING-16, 27). The tables below are
@@ -83,6 +84,7 @@ function fullContext(): HttpContext {
         network: networkAccess(),
         https: { httpsName: null, authority: null, hostname: 'testhost' },
         pairing: noPairing(tmp),
+        guides: new GuideRoutes(new PlayerStore(tmp)),
     };
 }
 
@@ -171,6 +173,9 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'POST /api/pairing/reset': 'pc',
             'POST /api/pairing/pair': 'anyone',
             'OPTIONS /api/ping': 'anyone',
+            'GET /api/guides': 'anyone',
+            'POST /api/guides': 'paired',
+            'POST /api/guides/remove': 'paired',
             'GET /api/hostnames': 'anyone',
             'GET /api/ping': 'anyone',
             'ANY /healthz': 'anyone',

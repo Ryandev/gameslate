@@ -11,6 +11,7 @@ import {
 } from '@gameslate/sdk';
 import type WebSocket from 'ws';
 import { z } from 'zod';
+import { GuideSchema, MAX_GUIDES_PER_GAME, type Guide, type Guides } from './guides/guide-store.js';
 import { MAX_COMPLETED_PINS_PER_GAME, MAX_CUSTOM_PINS_PER_GAME } from './pin-store.js';
 
 /*
@@ -77,6 +78,46 @@ export const CustomPinsFileSchema = z.record(z.string(), z.unknown()).transform(
     return out;
 });
 
+/** The guides read from the file, and what was left out and why (GUIDES-10). */
+export interface GuidesRead {
+    guides: Guides;
+    dropped: string[];
+}
+
+/** The guides file: each guide is checked again as a new one is (a file edited by hand, or by an
+ * older build, can't put a plain-http or home-network address in a frame). One that fails, a game
+ * that isn't a list, a game past the limit and an id already used are left out and named in
+ * `dropped`, so the daemon can keep the file as it was before the next save overwrites it. */
+export const GuidesFileSchema = z
+    .record(z.string(), z.unknown())
+    .transform((byGame): GuidesRead => {
+        const guides: Guides = {};
+        const dropped: string[] = [];
+        const ids = new Set<string>();
+        for (const [gid, list] of Object.entries(byGame)) {
+            if (!Array.isArray(list)) {
+                dropped.push(`${gid}: not a list of guides`);
+                continue;
+            }
+            const valid: Guide[] = [];
+            for (const g of list) {
+                const r = GuideSchema.safeParse(g);
+                if (!r.success) {
+                    dropped.push(`${gid}: ${r.error.issues[0]?.message ?? 'invalid'}`);
+                } else if (ids.has(r.data.id)) {
+                    dropped.push(`${gid}: id ${r.data.id} is used twice`);
+                } else if (valid.length >= MAX_GUIDES_PER_GAME) {
+                    dropped.push(`${gid}: more than ${MAX_GUIDES_PER_GAME} guides`);
+                } else {
+                    ids.add(r.data.id);
+                    valid.push(r.data);
+                }
+            }
+            if (valid.length > 0) guides[gid] = valid;
+        }
+        return { guides, dropped };
+    });
+
 /**
  * Reads one of the daemon's own JSON files. Absent is expected (first run) and gives undefined;
  * a corrupt file is reported and also gives undefined, so the daemon starts with that data empty
@@ -97,6 +138,13 @@ export function readPersistedJson<T>(
         console.warn(`[gameslate] Ignoring ${file}: ${e instanceof Error ? e.message : String(e)}`);
     }
     return undefined;
+}
+
+/** Like `writePrivateFile`, but a failure throws: for data the player typed, where a route must
+ * answer that it was not kept rather than 200. */
+export function writePrivateFileOrThrow(dir: string, file: string, text: string): void {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    fs.writeFileSync(file, text, { mode: 0o600 });
 }
 
 /** Writes one of the daemon's own files (owner-only). A failure loses player data, so say so. */

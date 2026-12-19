@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { noGuides } from './testing/guides.js';
 import { FileGrants } from './file-grants.js';
 import http from 'node:http';
 import net from 'node:net';
@@ -100,6 +101,7 @@ beforeAll(async () => {
         network: { routes: () => [] },
         https: { httpsName: null, authority: null, hostname: 'pc' },
         pairing: noPairing(tmp),
+        guides: noGuides,
     };
     server = http.createServer((req, res) => handleHttp(ctx, req, res));
     await new Promise<void>(r => server?.listen(0, '127.0.0.1', r));

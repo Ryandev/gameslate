@@ -4,11 +4,14 @@ import type { GameState } from '@gameslate/sdk';
 import {
     CompletedPinsFileSchema,
     CustomPinsFileSchema,
+    GuidesFileSchema,
     PersistedLastSessionSchema,
     readPersistedJson,
     writePrivateFile,
+    writePrivateFileOrThrow,
     type PersistedLastSession,
 } from './boundaries.js';
+import type { Guides } from './guides/guide-store.js';
 import type { PackCatalog, PackProvider } from './pack-views.js';
 import type { CompletedPins, CustomPins } from './pin-store.js';
 import { monotonicMs, wallClockMs } from '@gameslate/sources';
@@ -42,25 +45,30 @@ export function sessionReader(gameId: string, reader: StateReader, packs: PackCa
  * What the daemon keeps for the player across restarts, in ~/.config/gameslate (owner-only):
  * pins marked done, custom map notes, and the last game state (shown before a game starts).
  */
+const MAX_UNREADABLE_COPIES = 20;
+
 export class PlayerStore {
     completedPins: CompletedPins;
     customPins: CustomPins;
+    guides: Guides;
     lastSession: PersistedLastSession | null;
     private lastSessionWriteAt = -Infinity;
     private staleReported: string | null = null;
     private notKeptReported: string | null = null;
-    private readonly files: { session: string; completed: string; custom: string };
+    private readonly files: { session: string; completed: string; custom: string; guides: string };
 
     constructor(private readonly dir: string) {
         this.files = {
             session: path.join(dir, 'last-session.json'),
             completed: path.join(dir, 'completed-pins.json'),
             custom: path.join(dir, 'custom-pins.json'),
+            guides: path.join(dir, 'guides.json'),
         };
         this.lastSession =
             readPersistedJson(this.files.session, PersistedLastSessionSchema) ?? null;
         this.completedPins = readPersistedJson(this.files.completed, CompletedPinsFileSchema) ?? {};
         this.customPins = readPersistedJson(this.files.custom, CustomPinsFileSchema) ?? {};
+        this.guides = this.readGuides();
     }
 
     setCompletedPins(next: CompletedPins): void {
@@ -71,6 +79,44 @@ export class PlayerStore {
     setCustomPins(next: CustomPins): void {
         this.customPins = next;
         writePrivateFile(this.dir, this.files.custom, JSON.stringify(next, null, 2) + '\n');
+    }
+
+    /** A guide list is what the player typed: when the file can't be read whole, it is kept
+     * beside itself as `guides.json.unreadable` before the next save writes the file again, so
+     * nothing is lost without a trace. A copy already there is never written over: a different
+     * file goes to `.unreadable.1`, `.2`, ... and one the same as a copy is not kept twice. */
+    private readGuides(): Guides {
+        const file = this.files.guides;
+        const read = readPersistedJson(file, GuidesFileSchema);
+        if (read !== undefined && read.dropped.length === 0) return read.guides;
+        if (!fs.existsSync(file)) return {};
+        this.keepUnreadable(file);
+        for (const why of read?.dropped ?? []) console.warn(`[gameslate] Dropped a guide: ${why}`);
+        return read?.guides ?? {};
+    }
+
+    private keepUnreadable(file: string): void {
+        const bytes = fs.readFileSync(file);
+        for (let n = 0; n < MAX_UNREADABLE_COPIES; n++) {
+            const kept = n === 0 ? `${file}.unreadable` : `${file}.unreadable.${n}`;
+            try {
+                fs.copyFileSync(file, kept, fs.constants.COPYFILE_EXCL);
+                console.warn(`[gameslate] Kept ${file} as ${kept}: not every guide could be read`);
+                return;
+            } catch (e) {
+                if (!(e instanceof Error && 'code' in e && e.code === 'EEXIST')) throw e;
+                if (fs.readFileSync(kept).equals(bytes)) return;
+            }
+        }
+        throw new Error(
+            `${file} could not be read and ${MAX_UNREADABLE_COPIES} copies are kept already`,
+        );
+    }
+
+    /** Throws when the file can't be written: the guide was not kept, and the route says so. */
+    setGuides(next: Guides): void {
+        writePrivateFileOrThrow(this.dir, this.files.guides, JSON.stringify(next, null, 2) + '\n');
+        this.guides = next;
     }
 
     /** Remembers the latest state and the plugin build that read it; written at once when

@@ -140,7 +140,15 @@ describe('a guide that redirects (GUIDES-07)', () => {
         if (!r.ok) throw new Error(r.problem);
         expect(r.guide.via).toEqual(['https://www.ign.com']);
         const stored: Guides = {
-            oot: [{ id: 'a', name: 'n', url: 'https://ign.com/g', via: ['https://*.com'] }],
+            oot: [
+                {
+                    id: 'a',
+                    name: 'n',
+                    url: 'https://ign.com/g',
+                    frame: 'unknown',
+                    via: ['https://*.com'],
+                },
+            ],
         };
         expect(guideFrameOrigins(stored)).toEqual(['https://ign.com']);
     });
