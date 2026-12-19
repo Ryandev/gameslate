@@ -525,7 +525,11 @@ self-built or ad-hoc-signed binaries).
   GameSlate. The builder never stamps it. Cores older than 0.14.0 can't check it, and refuse the
   key itself (the manifest schema is strict).
 - **`testedWith`** lists the core versions the plugin was tested against. Outside that range the
-  core still installs and runs it, with a warning that it may not work.
+  core still installs and runs it, with a warning that it may not work ("not tested with this
+  version" in Settings → Plugins). **Decided (the maintainer, 2026-12-19): exact versions**, so
+  a 2.4.2 entry doesn't cover 2.4.3. A plugin a tester build pins lists that build's version
+  before the build is released. Why it came up: in the 2.4.2 tester build every plugin listed
+  only 2.3.0, so Settings marked them all.
 - Updates keep the previous version so the user can roll back, and a plugin that fails to load
   never stops the core starting.
 
