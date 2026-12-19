@@ -66,6 +66,12 @@ Each is the maintainer's to overturn; the reasons are here so it is cheap to.
   The alternative, a dedicated org or custom domain, is the maintainer's to choose before Pages is
   turned on; nothing here needs it.
 
+## Order of slices
+
+The Pages workflow (DEMO-11) does not deploy before the notices (DEMO-10) are in the build: until
+then `dist-demo` holds only the recording's route bodies, not the licence files, and nothing is
+published.
+
 ## Fields that leave the browser
 
 None. The page sends nothing: not the position, not the state, not a counter. The live state goes
@@ -97,7 +103,7 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
 - **DEMO-02** An in-page source that goes quiet is closed and reopened (the 5.5 s silence watchdog
   reconnects it even if it never reports its own close), and a close reported twice reconnects once.
 - **DEMO-03** The demo build answers every read the app makes of the PC from the page itself (the
-  pack, the registry, the plugin list and the maps, recorded from the real daemon at build time);
+  pack, the registry, the demo's plugin and the maps, recorded from the real daemon at build time);
   a path the demo has no answer for, and every write, is answered 501 "not in the demo", never an
   empty success.
 - **DEMO-15** The demo page's own `fetch` (the app's) refuses a request to any other origin: nothing
@@ -106,8 +112,10 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   heartbeats, so the silence watchdog never drops it.
 - **DEMO-17** A picture of the PC's files loads from the snapshot's own bytes (`<img>` doesn't go
   through `fetch`); one the snapshot lacks is said and left broken, not sent anywhere.
-- **DEMO-18** The recording is refused if it names the build computer, its user or a user folder
-  (it is published on a public page).
+- **DEMO-18** The recording is refused if it names the build computer, its user as a path segment,
+  or any absolute folder of the machine; it lists only the demo's plugin, and is refused when the
+  daemon's own folders, refusals or errors are in it (it is published on a public page). Nothing is
+  written when it is refused.
 - _DEMO-04 (not built: the page) The page refuses to read an engine whose wasm sha256 or JS glue
   sha256 isn't the pinned one, and says why on screen._
 - _DEMO-05 (not built: the page) The plugin's live code reads the engine only through

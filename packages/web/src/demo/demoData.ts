@@ -1,4 +1,4 @@
-import { ServerWsMessageSchema, type ServerWsMessage } from '@gameslate/sdk';
+import { ServerWsMessageSchema } from '@gameslate/sdk';
 import { z } from 'zod';
 
 /*
@@ -20,15 +20,11 @@ export const DemoDataSchema = z.object({
     /** by path, no query */
     routes: z.record(z.string(), DemoRouteSchema),
     /** what the live line says on opening, in order (each checked against the app's own schema) */
-    messages: z.array(z.unknown()),
+    messages: z.array(ServerWsMessageSchema),
 });
-export type DemoData = { routes: Record<string, DemoRoute>; messages: ServerWsMessage[] };
+export type DemoData = z.infer<typeof DemoDataSchema>;
 
 /** Parses the snapshot; one bad route or message fails the whole page (fail loud). */
 export function parseDemoData(raw: unknown): DemoData {
-    const base = DemoDataSchema.parse(raw);
-    return {
-        routes: base.routes,
-        messages: base.messages.map(m => ServerWsMessageSchema.parse(m)),
-    };
+    return DemoDataSchema.parse(raw);
 }

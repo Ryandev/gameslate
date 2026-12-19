@@ -42,6 +42,21 @@ describe('the demo page fetch', () => {
         expect(r.status).toBe(501);
     });
 
+    it('DEMO-03: a POST given as a Request object is not in the demo either, and is reported as a POST', async () => {
+        const { f, onUnanswered } = make();
+        const r = await f(new Request(`${origin}/api/packs/doom`, { method: 'POST', body: '{}' }));
+        expect(r.status).toBe(501);
+        expect(onUnanswered).toHaveBeenCalledWith('POST', '/api/packs/doom');
+    });
+
+    it('DEMO-03: a HEAD of a recorded path has its headers and no body', async () => {
+        const { f } = make();
+        const r = await f('/api/packs/doom', { method: 'HEAD' });
+        expect(r.status).toBe(200);
+        expect(r.headers.get('etag')).toBe('W/"x"');
+        expect(await r.text()).toBe('');
+    });
+
     it("DEMO-03: the page's own files go to the real fetch", async () => {
         const { f, fallback } = make();
         expect(await (await f('/assets/app.js')).text()).toBe('own file');

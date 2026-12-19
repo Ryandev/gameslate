@@ -10,7 +10,7 @@ class StaticTransport implements LiveTransport {
     readyState: number = TRANSPORT_OPEN;
     onopen: (() => void) | null = null;
     onclose: (() => void) | null = null;
-    onmessage: ((ev: MessageEvent) => void) | null = null;
+    onmessage: ((ev: { data: unknown }) => void) | null = null;
     private timer: number | undefined;
 
     constructor(
@@ -21,13 +21,15 @@ class StaticTransport implements LiveTransport {
         queueMicrotask(() => this.start());
     }
 
-    private deliver(m: unknown): void {
+    private deliver(m: ServerWsMessage): void {
         if (this.readyState === TRANSPORT_OPEN) {
-            this.onmessage?.(new MessageEvent('message', { data: JSON.stringify(m) }));
+            this.onmessage?.({ data: JSON.stringify(m) });
         }
     }
 
     private start(): void {
+        /* closed before this microtask ran (StrictMode remounts): no heartbeat to leak */
+        if (this.readyState !== TRANSPORT_OPEN) return;
         for (const m of this.messages) this.deliver(m);
         this.timer = window.setInterval(() => {
             this.deliver({

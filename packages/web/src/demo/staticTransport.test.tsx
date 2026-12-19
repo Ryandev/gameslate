@@ -57,6 +57,32 @@ describe('the static transport', () => {
         dispose();
     });
 
+    it('DEMO-16: the whole recorded opening is replayed in its order, and a transport closed at once starts nothing', async () => {
+        const full = ServerWsMessageSchema.parse({
+            type: 'ui:completedPins',
+            timestamp: 1,
+            completedPins: {},
+        });
+        const views = ServerWsMessageSchema.parse({
+            type: 'pack:views',
+            gameId: 'doom',
+            views: { facts: [], statusStrip: null, timelines: [] },
+        });
+        const make = staticTransport([hello, full, views]);
+        const seen: string[] = [];
+        const line = make();
+        line.onmessage = ev => seen.push((JSON.parse(String(ev.data)) as { type: string }).type);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(seen).toEqual(['hello', 'ui:completedPins', 'pack:views']);
+        line.close();
+        const quick = make();
+        quick.onmessage = ev => seen.push(String(ev.data));
+        quick.close();
+        await vi.advanceTimersByTimeAsync(10_000);
+        expect(seen).toHaveLength(3);
+        expect(vi.getTimerCount()).toBe(0);
+    });
+
     it('DEMO-16: a snapshot with no session is refused', () => {
         expect(() => staticTransport([])).toThrow(/no session/);
     });
