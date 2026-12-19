@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { discMessage, type DiscStatus, type PluginManifest } from '@gameslate/sdk';
-import { monotonicMs, PLATFORMS } from '@gameslate/sources';
+import { monotonicMs, PLATFORMS, type Os } from '@gameslate/sources';
 import type { PinnedSource } from './build-pins.js';
 import { DIRECT_POLL_MS } from './direct-attach.js';
 import { DiscSearch, discStatusOf } from './disc-search.js';
@@ -19,7 +19,7 @@ import {
     type NetcmdSettings,
 } from './netcmd-attach.js';
 import type { ProblemLog } from './problem-log.js';
-import { ProcessAttach, runProcessAttach, windowsEmulators } from './process-attach.js';
+import { ProcessAttach, osEmulators, runProcessAttach } from './process-attach.js';
 import type { GameSlateDaemon } from './server.js';
 
 /*
@@ -148,11 +148,16 @@ export function searchedDiscSource(deps: ReaderDeps, search: Pick<DiscSearch, 'l
 export const besideBundle = (name: string) =>
     path.join(path.dirname(fileURLToPath(import.meta.url)), name);
 
-function newProcessAttach(daemon: GameSlateDaemon, discs: DiscSource, deps: ReaderDeps): OwnReader {
+function newProcessAttach(
+    daemon: GameSlateDaemon,
+    discs: DiscSource,
+    deps: ReaderDeps,
+    os: Os,
+): OwnReader {
     const attach = new ProcessAttach(daemon, [], {
         disc: () => discs.disc(),
         hashes: deps.hashes,
-        emulators: windowsEmulators(besideBundle('koffi.node')),
+        emulators: osEmulators(os),
         log: deps.log,
         onProblem: record => deps.problems.add(record),
     });
@@ -170,8 +175,8 @@ function newProcessAttach(daemon: GameSlateDaemon, discs: DiscSource, deps: Read
 }
 
 /** How the daemon reads the named disc's game on a system (WINMEM-12). */
-export function ownReaderFor(platform: NodeJS.Platform): 'process-memory' | 'network-commands' {
-    return platform === 'win32' ? 'process-memory' : 'network-commands';
+export function ownReaderFor(os: Os): 'process-memory' | 'network-commands' {
+    return os.id === 'windows' ? 'process-memory' : 'network-commands';
 }
 
 function newNetcmdAttach(
@@ -194,12 +199,8 @@ function newNetcmdAttach(
 }
 
 /** The reader for the named disc on this system, started; none when no disc is named. */
-export function startOwnReaders(
-    daemon: GameSlateDaemon,
-    deps: ReaderDeps,
-    platform: NodeJS.Platform,
-): OwnReader[] {
-    switch (ownReaderFor(platform)) {
+export function startOwnReaders(daemon: GameSlateDaemon, deps: ReaderDeps, os: Os): OwnReader[] {
+    switch (ownReaderFor(os)) {
         case 'process-memory': {
             /* no port here: GAMESLATE_NETCMD_PORT means nothing on Windows (WINMEM-12) */
             const named = namedDisc(process.env);
@@ -210,7 +211,7 @@ export function startOwnReaders(
             const discs = named
                 ? namedDiscSource(named)
                 : searchedDiscSource(deps, new DiscSearch({ platforms: PLATFORMS, log: deps.log }));
-            return [newProcessAttach(daemon, discs, deps)];
+            return [newProcessAttach(daemon, discs, deps, os)];
         }
         case 'network-commands': {
             const settings = netcmdSettings(process.env);

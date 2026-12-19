@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import type * as Koffi from 'koffi';
-import type { Kernel32, ProcessEntry, RegionInfo } from './windows-memory.js';
+import type { ProcessEntry } from '../os.js';
+import type { Kernel32, RegionInfo } from './windows-memory.js';
 
 /*
  * kernel32's calls bound through koffi (docs/specs/windows-memory.md). koffi's native file is
@@ -150,7 +151,11 @@ const blankEntry = () => ({
 function entryOf(e: unknown): ProcessEntry {
     const exeName = field(e, 'szExeFile');
     if (typeof exeName !== 'string') throw new Error('koffi gave an executable name as no text');
-    return { pid: asNumber(field(e, 'th32ProcessID'), 'a process id'), exeName };
+    return {
+        pid: asNumber(field(e, 'th32ProcessID'), 'a process id'),
+        parentPid: asNumber(field(e, 'th32ParentProcessID'), 'a parent process id'),
+        exeName,
+    };
 }
 
 /* Every process in a Toolhelp snapshot, which opens none of them. */

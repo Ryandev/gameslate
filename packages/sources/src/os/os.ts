@@ -1,4 +1,5 @@
 import type { MemoryReader } from '../memory.js';
+import type { ProcessMemory } from '../platforms/common/console-memory.js';
 import type { PeBinaryInfo } from '../pe.js';
 
 /*
@@ -27,14 +28,20 @@ export interface ProcStat {
 }
 
 /**
- * Looking at other processes by pid, as `/proc` allows. Windows has no such view yet: it reads
- * through its own kernel32 reader (`os/windows/`). GameSlate supports Linux and Windows only
- * (decided 2026-12-18, docs/plugin-architecture.md). Each method throws, naming the process, when the kernel's
- * answer isn't one it writes, unless it says otherwise.
+ * Looking at other processes by pid. Each OS answers what it can: Linux everything through
+ * `/proc`, Windows the process table and a known emulator's memory (kernel32, WINMEM-02). What an
+ * OS can't answer throws `OsUnsupportedError` (docs/specs/os-processes.md). GameSlate supports
+ * Linux and Windows only (decided 2026-12-18, docs/plugin-architecture.md). Each method throws,
+ * naming the process, when the kernel's answer isn't one it writes, unless it says otherwise.
  */
 export interface OsProcesses {
+    /** every process, from the OS's own table; opens none; throws when it can't be listed */
+    list(): ProcessEntry[];
     /** every process id; throws when the process table can't be listed */
     listPids(): number[];
+    /** a known emulator's memory for reading only, or the OS's refusal; throws for any other
+     * program (Windows, WINMEM-02) */
+    openProcessMemory(pid: number): OpenedProcessMemory | OpenRefused;
     /** the user id that owns the process; throws when it is gone */
     ownerUid(pid: number): number;
     isRunning(pid: number): boolean;
@@ -64,21 +71,58 @@ export interface OsProcesses {
     udpSocketTables(): string[];
 }
 
-/** Linux has a process table: the type says so, so a caller that holds a `LinuxOs` needs no check. */
-export interface LinuxOs {
-    id: 'linux';
+/** A process as the OS's own table lists it: no process is opened to list it. */
+export interface ProcessEntry {
+    pid: number;
+    /** the process that started it; 0 or a process no longer there when its parent has exited */
+    parentPid: number;
+    /** the program's file name ("retroarch.exe", "retroarch"), never its path */
+    exeName: string;
+}
+
+/** The OS refused to open the process, with its error code (Windows' GetLastError). */
+export interface OpenRefused {
+    refused: number;
+}
+
+/** A process's memory as a console's RAM search reads it, and how to let go of it. */
+export interface OpenedProcessMemory extends ProcessMemory {
+    readonly pid: number;
+    /** whether the process still runs */
+    running(): boolean;
+    close(): void;
+}
+
+/** An OS can't answer a question about a process: said, never answered with nothing, because
+ * "no arguments" or "no environment" would be taken for the process's own (fail-loud.md). */
+export class OsUnsupportedError extends Error {
+    constructor(
+        readonly os: OsId,
+        readonly operation: string,
+        why: string,
+    ) {
+        super(`${os} can't ${operation}: ${why}`);
+        this.name = 'OsUnsupportedError';
+    }
+}
+
+export interface Os {
+    id: OsId;
     processes: OsProcesses;
 }
 
-export interface WindowsOs {
-    id: 'windows';
-    processes: null;
+/** The process view of an OS. */
+export const processesOf = (os: Os): OsProcesses => os.processes;
+
+/** The processes whose program the test accepts, by the OS's own table. */
+export function findProcesses(
+    processes: OsProcesses,
+    accepts: (entry: ProcessEntry) => boolean,
+): ProcessEntry[] {
+    return processes.list().filter(accepts);
 }
 
-export type Os = LinuxOs | WindowsOs;
-
-/** The process view of an OS, or a loud error: the caller needs one this OS doesn't have. */
-export function processesOf(os: Os): OsProcesses {
-    if (os.id === 'linux') return os.processes;
-    throw new Error(`${os.id} has no way to inspect another process`);
+/** The processes a process started, from the OS's own table. */
+export function childrenOf(processes: OsProcesses, pid: number): ProcessEntry[] {
+    return processes.list().filter(entry => entry.parentPid === pid);
 }

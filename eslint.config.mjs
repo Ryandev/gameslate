@@ -94,7 +94,6 @@ const OS_NAME_DEBT = [
     'packages/daemon/src/mdns.ts',
     'packages/daemon/src/netcmd-exposure.ts',
     'packages/daemon/src/network-access.ts',
-    'packages/daemon/src/own-readers.ts',
     'packages/daemon/src/running-copy.ts',
     'packages/daemon/src/server.ts',
     'packages/daemon/src/uninstall.ts',

@@ -1,5 +1,22 @@
-import type { WindowsOs } from '../os.js';
+import type { Os } from '../os.js';
+import { loadKernel32 } from './windows-kernel32.js';
+import type { Kernel32 } from './windows-memory.js';
+import { createWindowsProcesses } from './windows-processes.js';
 
-/* Windows lists and reads processes through kernel32 (windows-memory.ts, windows-kernel32.ts),
- * which the daemon's own reader binds directly: no /proc-style view yet (docs/os.md, follow-up). */
-export const windowsOs: WindowsOs = { id: 'windows', processes: null };
+/** Windows, with its kernel32 bound by `kernel32` on the first process question. */
+export function createWindowsOs(kernel32: () => Kernel32, ownPid: number = process.pid): Os {
+    return { id: 'windows', processes: createWindowsProcesses(kernel32, ownPid) };
+}
+
+/** Windows through koffi's native file at `koffiPath`, which sits beside the bundle (WINMEM-09).
+ * Without a path the first process question fails, naming what is missing. */
+export function windowsOsThrough(koffiPath: string | undefined): Os {
+    return createWindowsOs(() => {
+        if (koffiPath === undefined) {
+            throw new Error(
+                "the path of koffi.node wasn't given when the OS was started (startOs), so Windows' processes can't be read",
+            );
+        }
+        return loadKernel32(koffiPath);
+    });
+}

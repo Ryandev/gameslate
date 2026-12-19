@@ -1,6 +1,13 @@
 import fs from 'node:fs';
 import { readElfBuildId } from '../../elf.js';
-import type { MappedPeExecutable, OsProcesses, ProcStat } from '../os.js';
+import path from 'node:path';
+import {
+    OsUnsupportedError,
+    type MappedPeExecutable,
+    type OsProcesses,
+    type ProcessEntry,
+    type ProcStat,
+} from '../os.js';
 import { findMappedPeExecutables, LinuxProcMemoryReader, parseProcMaps } from './proc-memory.js';
 import { procStatFromText } from './proc-stat.js';
 
@@ -58,8 +65,38 @@ function listPids(): number[] {
         .map(Number);
 }
 
+/* the program's name: its link, or, when that can't be read (another user's process), its comm */
+function exeNameOf(pid: number): string | null {
+    try {
+        return path.basename(fs.readlinkSync(procPath(pid, 'exe')));
+    } catch {
+        try {
+            return fs.readFileSync(procPath(pid, 'comm'), 'utf8').trim();
+        } catch {
+            /* exited while being read */
+            return null;
+        }
+    }
+}
+
+function list(): ProcessEntry[] {
+    return listPids().flatMap(pid => {
+        const exeName = exeNameOf(pid);
+        const parentPid = readParentPid(pid);
+        return exeName === null || parentPid === null ? [] : [{ pid, parentPid, exeName }];
+    });
+}
+
 export const linuxProcesses: OsProcesses = {
+    list,
     listPids,
+    openProcessMemory: () => {
+        throw new OsUnsupportedError(
+            'linux',
+            'openProcessMemory',
+            'Linux reads a process through openMemory, a reader with symbols and mappings',
+        );
+    },
     ownerUid: pid => fs.statSync(`/proc/${pid}`).uid,
     isRunning: pid => fs.existsSync(`/proc/${pid}`),
     commandLine: readCommandLine,

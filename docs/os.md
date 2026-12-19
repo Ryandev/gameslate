@@ -13,7 +13,7 @@ packages/sources/src/os/
   os.ts            the Os interface (OsProcesses: how another process is listed and read)
   current.ts       osFor(platform), currentOs(): the one place that maps Node's platform to an OS
   linux/           /proc: maps, mem, exe, cmdline, stat, environ, the UDP tables
-  windows/         kernel32 (koffi): Toolhelp32, VirtualQueryEx, ReadProcessMemory
+  windows/         kernel32 (koffi): Toolhelp32, VirtualQueryEx, ReadProcessMemory, behind Os.processes
 ```
 
 Consoles (`platforms/<console>/`) sit on top: they ask the OS layer for a process's memory
@@ -21,26 +21,34 @@ Consoles (`platforms/<console>/`) sit on top: they ask the OS layer for a proces
 `currentOs()` and uses what `Os` offers.
 
 ```ts
-interface Os { id: 'linux'; processes: OsProcesses } | { id: 'windows'; processes: null }
+interface Os { id: 'linux' | 'windows'; processes: OsProcesses }
 interface OsProcesses {
-    listPids, ownerUid, isRunning, commandLine, exePath, workingDirectory, environment,
-    stat /* parent + start time, for descent from a launch wrapper */, parentPid,
+    list /* pid, parent, program name: the process table, opening none */, listPids, parentPid,
+    isRunning, openProcessMemory /* a known emulator's memory, read-only (Windows) */,
+    ownerUid, exePath, commandLine, workingDirectory, environment, stat /* parent + start time */,
     executableBuildId, mappedPeExecutables /* Wine/Proton */, memoryFile,
-    openMemory /* a MemoryReader over the process */, udpSocketTables
+    openMemory /* a MemoryReader over the process (Linux) */, udpSocketTables
 }
 ```
 
-`Os` is a union, so "Linux has a process table" is a compile-time fact; Windows' `processes` is
-`null` until its kernel32 reader sits behind the interface, and `processesOf(os)` throws, naming
-the OS, for a caller that needs one (a launch wrapper off Linux is refused, not skipped). Tests that drive the Linux paths with a fake `/proc` pin the OS
+Both OSes have a process view (`docs/specs/os-processes.md`, OSPROC-). What an OS can't answer
+throws `OsUnsupportedError`, naming the OS, the operation and why; it never answers with nothing.
+Windows answers `list`, `listPids`, `parentPid`, `isRunning` and `openProcessMemory` (known
+emulators only, WINMEM-02) and refuses the rest: they need a process opened, which GameSlate does
+for emulators' memory only. Linux answers all but `openProcessMemory` (it reads through
+`openMemory`). A test makes every operation either answered or on that list.
+
+`startOs({ koffiPath })` picks the OS once at start (the daemon gives Windows the path of
+`koffi.node`, bound on first use); `currentOs()` after. `findProcesses` and `childrenOf` search
+`list()`, the same on both. Tests that drive the Linux paths with a fake `/proc` pin the OS
 (`currentOs: () => actual.osFor('linux')`), so they pass on any machine.
 
 ## How it stays safe to extend
 
 ESLint (`eslint.config.mjs`, `tests/os-lint.test.ts` proves each rule fires):
 
-- Nothing outside `os/` imports an OS's folder (`@gameslate/sources` re-exports what the daemon
-  binds directly, the Windows readers, until they sit behind `Os`). Tests may.
+- Nothing outside `os/` imports an OS's folder (`@gameslate/sources` still re-exports the Windows
+  koffi loader, which the tray binds). Tests may.
 - An OS's folder never imports another's, nor the package's barrels, statically or with `import()`.
 - Only `os/linux/` names `/proc`: the daemon, the generic sources, every console and the other OS
   folders are refused a string or template holding it.
@@ -72,9 +80,12 @@ ESLint (`eslint.config.mjs`, `tests/os-lint.test.ts` proves each rule fires):
 4. **Folders** (`game-folders.ts` in the daemon, the sdk's `game-folders.ts` and
    `host/asset-sandbox.ts`): the never-readable lists per OS and `O_NOFOLLOW`'s equivalent. The sdk
    is published, so this one needs a publish.
-5. **Windows behind `Os.processes`**: list and open processes through the interface, so
-   `process-attach.ts` and `tray-window.ts` stop binding kernel32 directly and the barrel stops
-   re-exporting the Windows modules.
+5. ~~**Windows behind `Os.processes`**~~ Done: the daemon's emulator reader (`process-attach.ts`)
+   gets its processes from the current OS and binds no kernel32 call. Left of it: the tray
+   (`tray-window.ts`, user32 and shell32 through `loadKoffi`) is not a process question and stays
+   where it is; the Windows reader is `ProcessMemory` (regions and reads), not a `MemoryReader`,
+   so `openMemory` is refused on Windows and `openProcessMemory` on Linux until one reader shape
+   serves both. `own-readers.ts` left `OS_NAME_DEBT`: it asks `os.id`.
 6. **drive** (`headless-emulator.ts`, `pc-host.ts`, `psx/*`, `common/ram-dump.ts`): still names
    `/proc` and GNU tools; developer tooling, not the daemon's path.
 7. **Deploy and tools** (`deploy/*`, `deploy-chimeraos.mjs`, `pc.mjs`, `ui-check.mjs`): developer

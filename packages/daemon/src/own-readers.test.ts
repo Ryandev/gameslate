@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { osFor } from '@gameslate/sources';
 import { ImageHashes } from './image-hashes.js';
 import type * as netcmdAttach from './netcmd-attach.js';
 import { runNetcmdAttach } from './netcmd-attach.js';
@@ -16,7 +17,7 @@ import {
 } from './own-readers.js';
 import type { ProblemLog } from './problem-log.js';
 import type * as processAttach from './process-attach.js';
-import { runProcessAttach, windowsEmulators } from './process-attach.js';
+import { runProcessAttach, osEmulators } from './process-attach.js';
 import type { GameSlateDaemon } from './server.js';
 
 /* the loops are spied on, and koffi isn't loaded: which reader starts is the question */
@@ -27,12 +28,12 @@ vi.mock('./netcmd-attach.js', async importOriginal => ({
 vi.mock('./process-attach.js', async importOriginal => ({
     ...(await importOriginal<typeof processAttach>()),
     runProcessAttach: vi.fn(() => () => {}),
-    windowsEmulators: vi.fn(() => ({ list: () => [], open: () => null })),
+    osEmulators: vi.fn(() => ({ list: () => [], open: () => null })),
 }));
 
 const DISC = '/home/user/Games/PSX/game.cue';
 
-function start(platform: NodeJS.Platform) {
+function start(platform: 'win32' | 'linux') {
     const setDiscStatus = vi.fn();
     const daemon = { onWrapperMessage: vi.fn(), setDiscStatus } as unknown as GameSlateDaemon;
     const log = vi.fn();
@@ -48,7 +49,7 @@ function start(platform: NodeJS.Platform) {
             games: () => [],
             pc,
         },
-        platform,
+        osFor(platform),
     );
     return { readers, log: log.mock.calls.flat().join('\n'), setDiscStatus, pc };
 }
@@ -65,15 +66,14 @@ describe('the reader the daemon runs for a named disc (WINMEM-12)', () => {
     it.each([
         ['win32', 'process-memory'],
         ['linux', 'network-commands'],
-        ['darwin', 'network-commands'],
-    ] as const)('%s: %s', (platform, reader) => {
-        expect(ownReaderFor(platform)).toBe(reader);
+    ] as const)('OSPROC-09: %s: %s', (platform, reader) => {
+        expect(ownReaderFor(osFor(platform))).toBe(reader);
     });
 
     it("on Windows, only the emulator's memory: RetroArch's network commands never start", () => {
         const { readers, log } = start('win32');
         expect(readers).toHaveLength(1);
-        expect(windowsEmulators).toHaveBeenCalledTimes(1);
+        expect(osEmulators).toHaveBeenCalledTimes(1);
         expect(runProcessAttach).toHaveBeenCalledTimes(1);
         expect(runNetcmdAttach).not.toHaveBeenCalled();
         expect(log).not.toMatch(/network commands|UDP/);
@@ -90,7 +90,7 @@ describe('the reader the daemon runs for a named disc (WINMEM-12)', () => {
         expect(readers).toHaveLength(1);
         expect(runNetcmdAttach).toHaveBeenCalledTimes(1);
         expect(runProcessAttach).not.toHaveBeenCalled();
-        expect(windowsEmulators).not.toHaveBeenCalled();
+        expect(osEmulators).not.toHaveBeenCalled();
         expect(log).toMatch(/through RetroArch's network commands \(UDP 55355\)/);
     });
 

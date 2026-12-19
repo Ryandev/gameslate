@@ -1,18 +1,19 @@
 import {
-    emulatorProcesses,
     ERROR_ACCESS_DENIED,
     ERROR_INVALID_PARAMETER,
-    loadKernel32,
+    findProcesses,
+    isEmulatorExecutable,
     monotonicMs,
     PLATFORMS,
+    processesOf,
     RamNotFoundError,
     type ConsoleImage,
     type ConsoleMemory,
+    type Os,
     type OpenRefused,
     type Platform,
     type ProcessEntry,
     type ProcessMemory,
-    WindowsProcessMemory,
 } from '@gameslate/sources';
 import type { ProblemRecord } from '@gameslate/sdk';
 import type { PluginSession } from '@gameslate/sdk/plugin';
@@ -48,13 +49,15 @@ export interface EmulatorAccess {
     open(entry: ProcessEntry): OpenEmulator | OpenRefused;
 }
 
-/** Windows' emulators, through koffi's native file at `koffiPath`: loading it fails loudly,
- * naming the file, when it's missing or isn't koffi (WINMEM-09). */
-export function windowsEmulators(koffiPath: string): EmulatorAccess {
-    const k32 = loadKernel32(koffiPath);
+/** The emulators the OS's process view lists (known ones only, never this process), opened by
+ * id for reading (OSPROC-06). Which OS, and koffi on Windows, was decided when the daemon started
+ * it (`startOs`); a koffi.node that is missing fails the first look, naming the file (WINMEM-09). */
+export function osEmulators(os: Os): EmulatorAccess {
+    const processes = processesOf(os);
     return {
-        list: () => emulatorProcesses(k32, process.pid),
-        open: entry => WindowsProcessMemory.open(k32, entry),
+        list: () =>
+            findProcesses(processes, p => p.pid !== process.pid && isEmulatorExecutable(p.exeName)),
+        open: entry => processes.openProcessMemory(entry.pid),
     };
 }
 
