@@ -272,7 +272,8 @@ end;
 
 { Deletes GameSlate's certificates, and says so when they stay (INSTALLER-14): another program
   holding a file there open leaves the key on the PC, and nothing else would tell the player. A
-  message when the uninstall is interactive; a note in the home folder always, which a silent
+  message when the uninstall is interactive; a note in the home folder (UTF-8, so a path outside the
+  ANSI code page reads true) always, which a silent
   uninstall (GameSlate's own page) leaves for the player and for CI to find. A removal that
   worked takes an old note away. }
 procedure RemoveCertificates();
@@ -291,7 +292,7 @@ begin
     'GameSlate could not delete its certificate folder: ' + Folder + #13#10#13#10 +
     'Another program is probably using a file in it. The key in that folder is trusted by every phone ' +
     'or computer where you installed GameSlate''s certificate. Close that program, then delete the folder yourself.';
-  if not SaveStringToFile(Note, Text + #13#10, False) then
+  if not SaveStringsToUTF8File(Note, [Text], False) then
     Text := Text + #13#10#13#10 + 'The note ' + Note + ' could not be written either.';
   SuppressibleMsgBox(Text, mbError, MB_OK, IDOK);
 end;
