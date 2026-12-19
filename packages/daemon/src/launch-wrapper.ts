@@ -52,7 +52,8 @@ export function descendantPids(rootPid: number, children: ReadonlyMap<number, nu
 
 function readChildrenMap(): Map<number, number[]> {
     const children = new Map<number, number[]>();
-    /* a wrapper runs only where there is a process table: another OS is refused, not skipped */
+    /* the wrapper is Linux only: Windows' view refuses what it needs (stat, command lines) by name, so a
+     * wrapper there fails loud instead of finding no descendants */
     const processes = processesOf(currentOs());
     let pids: number[];
     try {
