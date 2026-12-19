@@ -2,7 +2,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import {
-    floorplanFile,
     undeclaredPinCategories,
     type AssetDescriptor,
     type DeclaredPinCategories,
@@ -17,6 +16,7 @@ import {
     type WasmFile,
 } from '@gameslate/sdk/host';
 import { recordRun, type AssetCode } from './build-record.js';
+import { heldFailure, waitsForParts, type Held } from './held.js';
 import { listedNavs, unjoinedNavs } from './nav-check.js';
 import { AssetStamps, runKey } from './stamps.js';
 import type { WebpEncoder } from './webp.js';
@@ -124,27 +124,6 @@ interface Run {
     current: Set<string>;
 }
 
-/** What a held asset waits for: an atlas by its image's id, a floorplan by its file. */
-interface Part {
-    kind: 'atlas' | 'floorplan';
-    name: string;
-}
-
-interface Held {
-    asset: AssetDescriptor;
-    built: BuiltAsset;
-    /** what it was missing when it was held */
-    waitsFor: Part[];
-}
-
-/* whether a held asset's own outputs would build the part */
-const builds = (h: Held, part: Part) =>
-    h.built.outputs.some(o =>
-        part.kind === 'atlas'
-            ? o.kind === 'image' && o.id === part.name
-            : o.kind === 'floorplan' && floorplanFile(o.id) === part.name,
-    );
-
 function openSandbox(quickJs: QuickJSWASMModule, job: AssetJob, log: (l: string) => void) {
     const inputs = new InputSet(job.inputs, job.inputRoot, job.namedInputs, job.checkedDirs);
     try {
@@ -187,14 +166,7 @@ async function drain(run: Run, queue: AssetDescriptor[], builder: AssetBuilder):
  * false. */
 function store(run: Run, asset: AssetDescriptor, built: BuiltAsset): boolean {
     try {
-        const waitsFor: Part[] = [
-            ...run.writer
-                .missingAtlases(built.outputs)
-                .map(name => ({ kind: 'atlas' as const, name })),
-            ...run.writer
-                .missingFloorplans(built.outputs)
-                .map(name => ({ kind: 'floorplan' as const, name })),
-        ];
+        const waitsFor = waitsForParts(run.writer, built);
         if (waitsFor.length) {
             run.held.push({ asset, built, waitsFor });
             return false;
@@ -232,19 +204,7 @@ function failHeld(run: Run): void {
             : []),
     ];
     const held = run.held.splice(0);
-    for (const { asset, waitsFor } of held) {
-        const waiting = held
-            .filter(h => h.asset.id !== asset.id && waitsFor.some(part => builds(h, part)))
-            .map(h => h.asset.id);
-        const all = [
-            ...reasons,
-            ...(waiting.length ? [`built by ${waiting.join(', ')}, which waits too`] : []),
-        ];
-        const why = all.length ? all.join('; ') : 'no asset of this run wrote it';
-        const parts = waitsFor.map(p => `its ${p.kind} ${p.name}`).join(' and ');
-        const verb = waitsFor.length > 1 ? 'were' : 'was';
-        fail(run, asset, `${asset.id}: ${parts} ${verb} never written (${why})`);
-    }
+    for (const h of held) fail(run, h.asset, heldFailure(h, held, reasons));
 }
 
 function fail(run: Run, asset: AssetDescriptor, error: string): void {
