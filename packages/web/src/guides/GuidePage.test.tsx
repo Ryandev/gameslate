@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { render } from '../testing/render.js';
 import { GuidePage } from './GuidePage.js';
+import { GuideInFront } from './GuideSlots.js';
+import type { GuideTabs } from './useGuideTabs.js';
 import { GUIDE_SANDBOX, guideHost, guideLetter, opensInFrame, type Guide } from './guides.js';
 
 const guide = (over: Partial<Guide> = {}): Guide => ({
@@ -95,6 +97,22 @@ describe('a guide’s page', () => {
         expect(confirm?.textContent).toBe('Remove this guide');
         r.click(confirm ?? undefined);
         expect(removed).toBe(1);
+    });
+
+    it('GUIDES-11: an armed Remove does not carry over to the next guide in front', () => {
+        const tabs = (open: Guide) =>
+            ({
+                open,
+                needsReload: () => false,
+                removeError: null,
+                listError: null,
+                remove: () => Promise.resolve(true),
+            }) as unknown as GuideTabs;
+        const r = render(<GuideInFront guides={tabs(guide({ id: 'a' }))} />);
+        r.click(r.container.querySelector<HTMLElement>('.guide-remove') ?? undefined);
+        expect(r.container.querySelector('.guide-remove.danger-btn')).not.toBeNull();
+        r.rerender(<GuideInFront guides={tabs(guide({ id: 'b' }))} />);
+        expect(r.container.querySelector('.guide-remove.danger-btn')).toBeNull();
     });
 
     it('GUIDES-11: Keep steps back out of removing', () => {

@@ -41,6 +41,32 @@ describe('useGuideTabs', () => {
         expect(h.result.current.open).toBeNull();
     });
 
+    it('GUIDES-11: a removal that finishes after another guide was opened leaves that one in front', async () => {
+        const OTHER: Guide = { ...IGN, id: 'g2', name: 'Other', url: 'https://example.org/o' };
+        let finish: () => void = () => {};
+        vi.stubGlobal('fetch', (_u: string, init?: RequestInit) => {
+            if (init?.method !== 'POST')
+                return json({ guides: { oot: [IGN, OTHER] }, frameOrigins: [] });
+            return new Promise<Response>(r => {
+                finish = () =>
+                    r(new Response(JSON.stringify({ guides: { oot: [OTHER] }, frameOrigins: [] })));
+            });
+        });
+        const h = renderHook(() => useGuideTabs('oot'));
+        await flush();
+        act(() => h.result.current.openGuide('g1'));
+        let pending: Promise<boolean> = Promise.resolve(false);
+        act(() => {
+            pending = h.result.current.remove('g1');
+        });
+        act(() => h.result.current.openGuide('g2'));
+        await act(async () => {
+            finish();
+            await pending;
+        });
+        expect(h.result.current.open?.id).toBe('g2');
+    });
+
     it('GUIDES-11: opening the add box clears an earlier failure, and with no game it says why nothing can be added', async () => {
         vi.stubGlobal('fetch', () => json({ guides: {}, frameOrigins: [] }));
         const h = renderHook(() => useGuideTabs(null));

@@ -9,6 +9,7 @@ export function GuideInFront({ guides }: { guides: GuideTabs }) {
     const { open } = guides;
     return open ? (
         <GuidePage
+            key={open.id}
             guide={open}
             needsReload={guides.needsReload(open)}
             problem={guides.removeError ?? guides.listError}

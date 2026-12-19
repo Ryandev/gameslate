@@ -14,12 +14,12 @@ export interface GuideTabs extends GuidesApi {
 /** The game's guides with what the shell tracks of them: the one in front and the add box. */
 export function useGuideTabs(gameId: string | null): GuideTabs {
     const api = useGuides(gameId);
-    const [openId, openGuide] = useState<string | null>(null);
+    const [openId, setOpenId] = useState<string | null>(null);
     const [adding, setAdding] = useState(false);
     return {
         ...api,
         open: api.guides.find(g => g.id === openId) ?? null,
-        openGuide,
+        openGuide: setOpenId,
         adding,
         /* a fresh box shows no old failure */
         setAdding: next => {
@@ -29,7 +29,8 @@ export function useGuideTabs(gameId: string | null): GuideTabs {
         /* the page closes only once the PC has removed the guide: a failure stays where it was seen */
         remove: async id => {
             const removed = await api.remove(id);
-            if (removed) openGuide(null);
+            /* the player may have moved on to another guide while the PC was removing this one */
+            if (removed) setOpenId(now => (now === id ? null : now));
             return removed;
         },
     };
