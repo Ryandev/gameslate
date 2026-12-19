@@ -184,6 +184,34 @@ const browser = await chromium.launch();
 try {
     const seen = { requests: [], errors: [] };
     const wide = await openAt(browser, base, { width: 1100, height: 800 }, seen);
+    /* DEMO-28 and DEMO-29: at once, before the map exists, the note is above the game and the
+     * app's place is busy and out of reach, with the warning and a bar that is not full */
+    await wide.getByTestId('map-build').waitFor({ timeout: 20000 });
+    const early = await wide.evaluate(() => ({
+        note: document.querySelector('[data-testid=content-note]')?.textContent ?? '',
+        /* the first thing in the game's section, so above the frame and its controls */
+        noteFirst:
+            document.querySelector('.demo-engine')?.firstElementChild ===
+            document.querySelector('[data-testid=content-note]'),
+        outline: !!document.querySelector('#app [inert][aria-busy=true]'),
+        bar: document.querySelector('#app [role=progressbar]')?.getAttribute('aria-valuenow'),
+        warning: document.querySelector('#app')?.textContent ?? '',
+    }));
+    expect(
+        /Contains cartoon violence/.test(early.note) && early.noteFirst,
+        `DEMO-28: no cartoon-violence note above the game (${early.note})`,
+    );
+    expect(early.outline, 'DEMO-29: the app is not inert and busy while the map builds');
+    expect(
+        early.bar !== undefined && Number(early.bar) < 100,
+        `DEMO-29: no progress bar below 100 while the map builds (${early.bar})`,
+    );
+    expect(
+        /Building the map in your browser: this can take up to a minute, longer on a phone/.test(
+            early.warning,
+        ),
+        'DEMO-29: no build warning under the app',
+    );
     await wide
         .getByText('E1M1: OUTER PRISON')
         .waitFor({ timeout: MAP_MS })
@@ -195,6 +223,13 @@ try {
     expect(
         (await wide.locator('[role=dialog]').count()) === 0,
         'DEMO-27: a dialog stands over the map (the spoiler question was not answered for the demo)',
+    );
+    /* DEMO-29: built, the outline, the warning and the bar are gone */
+    expect(
+        (await wide
+            .locator('#app [inert], #app [role=progressbar], [data-testid=map-build]')
+            .count()) === 0,
+        'DEMO-29: the building state is still on the page after the map is drawn',
     );
     const side = await boxes(wide);
     /* DEMO-13 */

@@ -54,6 +54,10 @@ export function EnginePane(props: { pin?: EnginePin }) {
 
     return (
         <section className="demo-engine" aria-label="Freedoom, the game">
+            <p className="demo-content-note" data-testid="content-note">
+                <strong>Contains cartoon violence</strong> — Freedoom, rated by its makers like the
+                original Doom.
+            </p>
             {engine.state === 'ready' ? (
                 <iframe
                     ref={frame}

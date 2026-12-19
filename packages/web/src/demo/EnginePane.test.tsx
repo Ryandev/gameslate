@@ -62,6 +62,20 @@ afterEach(() => {
 });
 
 describe('the engine pane', () => {
+    it('DEMO-28: the cartoon-violence note is above the game, with nothing to click through', async () => {
+        const { host, unmount } = await mount(200);
+        const note = host.querySelector('[data-testid=content-note]');
+        expect(note?.textContent).toContain('Contains cartoon violence');
+        expect(note?.textContent).toContain('Freedoom');
+        const frame = host.querySelector('iframe');
+        expect(frame).not.toBeNull();
+        expect(
+            note && frame && note.compareDocumentPosition(frame) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+        expect(note?.querySelector('button')).toBeNull();
+        unmount();
+    });
+
     it('DEMO-19: with no engine in the build the page says so and offers no frame', async () => {
         const { host, unmount } = await mount(404);
         expect(host.querySelector('iframe')).toBeNull();
