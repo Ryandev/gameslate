@@ -74,25 +74,35 @@ const OUT_DIR = process.env.GAMESLATE_CHECK_OUT ?? path.join(ROOT, 'check-out');
 /* writes what the page shows and the trail, and a picture, to OUT_DIR (CI uploads it on failure) */
 async function dumpPage(page, name) {
     fs.mkdirSync(OUT_DIR, { recursive: true });
-    const visible = await page
-        .evaluate(() => ({
-            map: document.querySelector('#app')?.innerText?.slice(0, 600) ?? null,
-            appHtml: document.querySelector('#app')?.innerHTML?.slice(0, 2500) ?? null,
-            readings:
-                document
-                    .querySelector('[data-testid=live-status]')
-                    ?.getAttribute('data-readings') ?? null,
-            canvases: [...document.querySelectorAll('#app canvas')].map(
-                c => `${c.width}x${c.height}`,
+    /* one small evaluation each, so a failing one does not hide the rest */
+    const ask = (key, fn) =>
+        page.evaluate(fn).then(
+            v => [key, v],
+            e => [key, `threw: ${e}`],
+        );
+    const visible = Object.fromEntries(
+        await Promise.all([
+            ask('map', () => document.querySelector('#app')?.innerText.slice(0, 600)),
+            ask('appHtml', () =>
+                (document.querySelector('#app .fm-topbar')?.nextElementSibling?.outerHTML ?? '')
+                    .replace(/<svg[\s\S]*?<\/svg>/g, '<svg/>')
+                    .slice(0, 3500),
             ),
-            dialogs: [...document.querySelectorAll('[role=dialog]')].map(d =>
-                d.innerText.slice(0, 80),
+            ask('imgs', () => document.querySelectorAll('#app img').length),
+            ask('canvases', () =>
+                [...document.querySelectorAll('#app canvas')].map(c => `${c.width}x${c.height}`),
             ),
-            live: document.querySelector('[data-testid=live-status]')?.textContent ?? null,
-            tics: document.querySelector('[data-testid=tics]')?.textContent ?? null,
-            engine: document.querySelector('.demo-engine')?.getAttribute('data-engine') ?? null,
-        }))
-        .catch(e => ({ error: String(e) }));
+            ask('dialogs', () =>
+                [...document.querySelectorAll('[role=dialog]')].map(d => d.innerText.slice(0, 80)),
+            ),
+            ask('readings', () =>
+                document.querySelector('[data-testid=live-status]')?.getAttribute('data-readings'),
+            ),
+            ask('live', () => document.querySelector('[data-testid=live-status]')?.textContent),
+            ask('tics', () => document.querySelector('[data-testid=tics]')?.textContent),
+        ]),
+    );
+
     fs.writeFileSync(
         path.join(OUT_DIR, `${name}.txt`),
         `${JSON.stringify(visible, null, 2)}\n\n${trail.join('\n')}\n`,
