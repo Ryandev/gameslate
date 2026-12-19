@@ -20,15 +20,24 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /*
  * A build that logs its name and exits with the next code in codes.txt (0 when none is left).
  * It notes in trials.txt when it starts on a trial (update\trial there), and ends the trial as
- * the real daemon does once it answers /healthz (UPDATES-24), unless it's `broken`.
+ * the real daemon does once it answers /healthz (UPDATES-24), unless it's `broken`. With
+ * `heldSeconds`, a process it leaves behind holds app\ that long after it exits, then writes
+ * held-ended beside the launcher (in the folder that was app\'s parent), so a case can tell the
+ * hold took place.
  */
-const buildScript = (name, { broken = false } = {}) => `import fs from 'node:fs';
+const buildScript = (name, { broken = false, heldSeconds = 0 } = {}) => `import fs from 'node:fs';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
 const top = process.env.GAMESLATE_APP_DIR;
 fs.appendFileSync(path.join(top, 'log.txt'), '${name}\\n');
 const trial = path.join(top, 'update', 'trial');
 if (fs.existsSync(trial)) fs.appendFileSync(path.join(top, 'trials.txt'), '${name}\\n');
 ${broken ? '' : 'fs.rmSync(trial, { force: true });'}
+${
+    heldSeconds > 0
+        ? `spawn('cmd.exe', ['/d', '/c', 'ping -n ${heldSeconds + 1} 127.0.0.1 >nul & type nul > ..\\\\held-ended'], { cwd: path.join(top, 'app'), detached: true, windowsHide: true, stdio: 'ignore' }).unref();`
+        : ''
+}
 const codes = fs.existsSync(path.join(top, 'codes.txt'))
     ? fs.readFileSync(path.join(top, 'codes.txt'), 'utf8').split('\\n').filter(Boolean)
     : [];
@@ -78,8 +87,8 @@ export function makeRunFolder(tmp = os.tmpdir()) {
 let run = null;
 
 /* a fresh tester folder: the launcher, app = "old", and update\next = "new" when `staged` is
- * true, or a broken build of that name when it's a name */
-function testerFolder(staged) {
+ * true, or a broken build of that name when it's a name (`heldSeconds` as buildScript's) */
+function testerFolder(staged, heldSeconds = 0) {
     const top = path.join(run.folder(), 'GameSlate-9.9.9 (1)');
     fs.mkdirSync(top, { recursive: true });
     fs.copyFileSync(
@@ -88,7 +97,8 @@ function testerFolder(staged) {
     );
     makeBuild(path.join(top, 'app'), 'old');
     if (staged === true) makeBuild(path.join(top, 'update', 'next'), 'new');
-    else if (staged) makeBuild(path.join(top, 'update', 'next'), staged, { broken: true });
+    else if (staged)
+        makeBuild(path.join(top, 'update', 'next'), staged, { broken: true, heldSeconds });
     return top;
 }
 
@@ -111,6 +121,7 @@ function launch(top, codes) {
         : [];
     const said = path.join(top, 'GameSlate.log');
     const out = fs.existsSync(said) ? fs.readFileSync(said, 'utf8') : '';
+    for (const line of out.split(/\r?\n/)) if (line.startsWith('PROBE')) console.log(`  ${line}`);
     return { status: r.status, log, out: `${out}${r.stdout}${r.stderr}` };
 }
 
@@ -118,7 +129,8 @@ function launch(top, codes) {
 function launchHolding(top, held, codes) {
     /* a holder can't start in a folder that isn't there, and then holds nothing */
     if (!fs.existsSync(held)) throw new Error(`no ${held} to hold`);
-    const holder = spawn('cmd.exe', ['/d', '/c', 'ping -n 60 127.0.0.1 >nul'], {
+    /* ten minutes, far past the launcher's 30 tries, however slowly a loaded runner tries */
+    const holder = spawn('cmd.exe', ['/d', '/c', 'ping -n 600 127.0.0.1 >nul'], {
         cwd: held,
         stdio: 'ignore',
     });
@@ -298,6 +310,22 @@ function checkPutBack() {
         'UPDATES-21: a build that exits 75 before it answers is put back, not started again',
         [r.log, appIs(top)],
         [['broken', 'old'], 'old'],
+    );
+
+    /* longer than 3 tries a second apart, which gave up on a CI runner (2026-12-19) */
+    top = testerFolder('lingering', 8);
+    r = launch(top, [1, 0]);
+    expect(
+        'UPDATES-21: a build whose folder stays held a few seconds after it exits is still put back',
+        [
+            r.log,
+            appIs(top),
+            buildIn(top, 'update/failed'),
+            there(top, 'update/trial'),
+            r.status,
+            there(top, 'held-ended'),
+        ],
+        [['lingering', 'old'], 'old', 'lingering', false, 0, true],
     );
 }
 

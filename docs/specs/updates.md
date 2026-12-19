@@ -362,8 +362,9 @@ From then on, only builds that the root key's chain signs are installed.
   the daemon, `GameSlate.cmd` does this when `update\next` holds a build:
   1. it removes `update\previous`, and stops (starting the build it has) if that folder is
      still there;
-  2. it moves `app` to `update\previous`, trying 3 times a second apart, and stops if it can't;
-  3. it moves `update\next` to `app`, trying 3 times. If that fails, it moves
+  2. it moves `app` to `update\previous`, trying 30 times a second apart (a build that has
+     just exited stays held a few seconds), and stops if it can't;
+  3. it moves `update\next` to `app`, trying 30 times. If that fails, it moves
      `update\previous` back to `app`; if that fails too, it says to rename `update\previous`
      to `app` by hand and stops, rather than start a build that isn't there.
 
@@ -437,10 +438,12 @@ its absence is a failure: a build too broken to clear the mark is put back.
     before it answers is put back when its process ends, however it ends (Task Manager, a
     sign-out); the launcher never kills it.
   - **Putting back**, each step as UPDATES-16's swap: it removes an `update\failed` left from
-    before; it moves `app` to `update\failed` and `update\previous` to `app`, each tried 3
-    times a second apart; it writes `update\put-back`, then removes `update\trial`. It says in
-    `GameSlate.log` "The update didn't start (exit code N, <date and time>)." and "The build
-    before it was put back.", and starts the build now in `app`, which is no trial.
+    before; it moves `app` to `update\failed` and `update\previous` to `app`, each tried 30
+    times a second apart (the build that failed has only just exited, and `app` stayed held
+    past 3 tries on a CI runner on 2026-12-19); it writes `update\put-back`, then removes
+    `update\trial`. It says in `GameSlate.log` "The update didn't start (exit code N, <date
+    and time>)." and "The build before it was put back.", and starts the build now in `app`,
+    which is no trial.
   - **A start that finds `update\trial`** (the launcher itself was stopped during a trial: the
     laptop shut down or signed out) puts back the same way before it starts anything. With no
     `update\previous` there is nothing to put back: the mark is removed and the log says so.
