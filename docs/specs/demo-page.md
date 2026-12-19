@@ -116,6 +116,7 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   or any absolute folder of the machine; it lists only the demo's plugin, and is refused when the
   daemon's own folders, refusals or errors are in it (it is published on a public page). Nothing is
   written when it is refused.
+- **DEMO-19** A build without an engine says so on the page and shows no frame; an engine description that is malformed, or a failed read of it, is shown as broken, never as absent.
 - _DEMO-04 (not built: the page) The page refuses to read an engine whose wasm sha256 or JS glue
   sha256 isn't the pinned one, and says why on screen._
 - _DEMO-05 (not built: the page) The plugin's live code reads the engine only through
@@ -124,20 +125,13 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   examples, and Settings shows no key field, so no key is ever stored._
 - _DEMO-07 (not built: the asset writer) The map is built in the visitor's browser from the
   engine's WAD and shown, with no file written to disk._
-- _DEMO-08 (not built: the page) No built file of the demo names an origin other than its own, and
-  every document the site serves (the page and the engine frame) carries a CSP allowing only its
-  own, as the first element of its `<head>`, checked at build._
-- _DEMO-09 (not built: the page) The page acts on a message only from its engine frame._
-- _DEMO-10 (not built: the Pages build) The site carries the Freedoom BSD notice, the GPL-2 text and
-  the engine's source offer, linked from the page._
-- _DEMO-11 (not built: the Pages workflow) The Pages workflow deploys only from main, with
-  least-privilege permissions, actions pinned by sha and no secrets._
-- _DEMO-12 (not built: the page) The page shows the engine's tics per second, so a slow device is
-  visible. Speed on real devices is unmeasured._
-- _DEMO-13 (not built: the page) The engine and the app sit side by side on a laptop or iPad and
-  stacked on a phone._
-- _DEMO-14 (not built: touch controls) An iPad can move, turn, fire and open doors from on-screen
-  controls (doom-wasm has none)._
+- **DEMO-08** No request leaves the demo page's origin, and every document the site serves (the page and the engine frame) carries a CSP `<meta>` allowing only its own origin, as the first element of its `<head>`; the page's own policy refuses nothing: checked in a browser at a laptop and a phone width.
+- **DEMO-09** The page acts on a message only from its own engine frame (window and origin), and only the tic-rate shape.
+- **DEMO-10** The page links the Freedoom BSD notice, the GPL-2 text and the engine's source offer, and the build serves all three.
+- **DEMO-11** The Pages workflow runs on main only, with read-only permissions by default (the deploy job alone adds Pages), every action pinned by sha, and no secrets.
+- **DEMO-12** The page shows the engine's tics per second against full speed (35), or "no reading yet", so a slow device is visible. Speed on real devices is unmeasured.
+- **DEMO-13** The engine and the app sit side by side on a laptop or iPad width and stacked (engine first) on a phone.
+- **DEMO-14** Touch buttons (move, turn, fire, use, run, menu) press Chocolate Doom's default keys in the engine's frame, and let go on release. Unit-tested; not tried on a real iPad.
 
 ## The app's fetches, for the static build
 

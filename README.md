@@ -17,6 +17,13 @@ any Linux gaming PC.
   gives it your live state, and only the hints you've already earned.
 - **Several screens:** a tablet for the map and a phone for chat, kept in sync.
 
+## Try it in the browser
+
+A live demo (Freedoom beside the real app, no install) is built by
+[`.github/workflows/pages.yml`](.github/workflows/pages.yml) and published on GitHub Pages once
+the maintainer turns Pages on for the repository. It sends nothing anywhere. Its design and limits:
+[docs/specs/demo-page.md](docs/specs/demo-page.md). Build it yourself with `yarn build && yarn build:demo`.
+
 ## Games
 
 Games come in plugins. Each is its own repository, released separately and installed by the core:
@@ -126,6 +133,7 @@ yarn install
 yarn check      # typecheck, lint caps, prettier, tests
 yarn build      # dist/gameslate.mjs, the web app, the pinned plugins
 yarn ui:demo    # the app in a headless browser, against demo game sessions
+yarn build:demo # the browser demo page in packages/web/dist-demo (after yarn build)
 ```
 
 `CLAUDE.md` and `.claude/rules/` hold the project's working rules. The design is in
