@@ -120,6 +120,13 @@ describe('a guide that redirects (GUIDES-07)', () => {
         expect(guideFrameOrigins(r.guides)).toEqual(['https://ign.com', 'https://www.ign.com']);
     });
 
+    it('GUIDES-07: no more redirect origins are kept than a check follows', () => {
+        const via = [1, 2, 3, 4, 5, 6, 7].map(i => `https://h${i}.example.org`);
+        const r = addGuide({}, 'oot', { url: 'https://ign.com/g', via }, 'a');
+        if (!r.ok) throw new Error(r.problem);
+        expect(r.guide.via).toEqual(via.slice(0, 5));
+    });
+
     it('GUIDES-07: a redirect origin that is not a plain https origin is dropped, not framed', () => {
         const r = addGuide(
             {},

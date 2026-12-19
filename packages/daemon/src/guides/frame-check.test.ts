@@ -111,6 +111,17 @@ describe('checkFraming', () => {
         expect(r).toEqual({ verdict: 'allowed', via: ['https://www.ign.com'] });
     });
 
+    it('GUIDES-07: the sixth redirect is not followed, so its origin is not kept', async () => {
+        const hops: Record<string, Response> = {};
+        for (let i = 0; i < 6; i++)
+            hops[i === 0 ? URL1 : `https://h${i}.example.org/`] = reply(302, {
+                location: `https://h${i + 1}.example.org/`,
+            });
+        const r = await checkFraming(fetchOf(hops), URL1);
+        expect(r.verdict).toBe('unknown');
+        expect(r.via).toEqual([1, 2, 3, 4, 5].map(i => `https://h${i}.example.org`));
+    });
+
     it('GUIDES-07: a redirect that stays on the origin adds nothing', async () => {
         const fetchFn = fetchOf({
             [URL1]: reply(302, { location: '/moved' }),

@@ -1,3 +1,4 @@
+import { MAX_REDIRECTS } from './frame-check.js';
 import { isGuideOrigin, parseGuideUrl } from './guide-url.js';
 
 /*
@@ -49,7 +50,7 @@ export function addGuide(
         return { ok: false, problem: 'that guide is already saved for this game' };
     if (list.length >= MAX_GUIDES_PER_GAME)
         return { ok: false, problem: `a game has at most ${MAX_GUIDES_PER_GAME} guides` };
-    const via = (input.via ?? []).filter(isGuideOrigin);
+    const via = (input.via ?? []).filter(isGuideOrigin).slice(0, MAX_REDIRECTS);
     const guide: Guide = { id, name, url: parsed.url, ...(via.length > 0 ? { via } : {}) };
     return { ok: true, guides: { ...guides, [gid]: [...list, guide] }, guide };
 }

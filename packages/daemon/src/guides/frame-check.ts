@@ -10,7 +10,7 @@ import { parseGuideUrl } from './guide-url.js';
 
 export type FrameVerdict = 'allowed' | 'refused' | 'unknown';
 
-const MAX_REDIRECTS = 5;
+export const MAX_REDIRECTS = 5;
 
 /* a frame-ancestors source list that lets an unknown parent in: any host, or any https page */
 const OPEN_ANCESTORS = new Set(['*', 'https:', 'http:']);
@@ -63,6 +63,8 @@ export async function checkFraming(fetchFn: FetchFn, url: string): Promise<Frame
                 if (!location) return done('unknown');
                 const next = parseGuideUrl(new URL(location, at).href);
                 if (!next.ok) return done('unknown');
+                /* the last hop is not followed, so its origin is never framed */
+                if (hops === MAX_REDIRECTS) return done('unknown');
                 at = next.url;
                 if (next.origin !== typed && !via.includes(next.origin)) via.push(next.origin);
                 continue;
