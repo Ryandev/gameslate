@@ -2,15 +2,19 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import debug from 'debug';
 import { App } from '../App.js';
+import { ChatOffContext } from '../chatOff.js';
 import { LiveTransportContext } from '../session/liveTransportContext.js';
 import { parseDemoData, type DemoData, type DemoRoute } from './demoData.js';
 import { createDemoFetch } from './demoFetch.js';
 import { installDemoImages } from './demoImages.js';
+import { DemoIntro } from './DemoIntro.js';
 import { EnginePane } from './EnginePane.js';
 import { MapBuildStatus } from './MapBuildStatus.js';
 import { staticTransport } from './staticTransport.js';
 
 const log = debug('gameslate:demo');
+const CHAT_OFF =
+    'The AI chat is off in the demo: it would send your questions to an AI provider, and this page sends nothing anywhere. Install GameSlate to chat about your own game.';
 
 export interface DemoDeps {
     /** the page's own `fetch`, before the demo replaces it */
@@ -44,6 +48,7 @@ export async function startDemo(deps: DemoDeps): Promise<void> {
     if (!enginePane) throw new Error('index.html is missing the #engine-pane mount element');
     createRoot(enginePane).render(
         <StrictMode>
+            <DemoIntro />
             <EnginePane />
         </StrictMode>,
     );
@@ -60,9 +65,11 @@ export async function startDemo(deps: DemoDeps): Promise<void> {
     }
     appRoot.render(
         <StrictMode>
-            <LiveTransportContext.Provider value={staticTransport(data.messages)}>
-                <App />
-            </LiveTransportContext.Provider>
+            <ChatOffContext.Provider value={CHAT_OFF}>
+                <LiveTransportContext.Provider value={staticTransport(data.messages)}>
+                    <App />
+                </LiveTransportContext.Provider>
+            </ChatOffContext.Provider>
         </StrictMode>,
     );
 }

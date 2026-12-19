@@ -1,0 +1,74 @@
+import { createRef } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+import { settingsForKind } from '../ai-settings.js';
+import { ChatOffContext } from '../chatOff.js';
+import { emptyUsage } from '../llm-usage.js';
+import { render } from '../testing/render.js';
+import { AiSection } from './AiSection.js';
+import { ChatPanel } from './ChatPanel.js';
+
+const WHY = 'The AI chat is off in this test.';
+
+const chatProps = {
+    titleStrip: null,
+    openPanelOptions: null,
+    setOpenPanelOptions: vi.fn(),
+    gameTitle: 'A Game',
+    locationTitle: 'The Old Mill',
+    options: { hintTier: 2 as const, drawMapTrails: true },
+    onChangeOptions: vi.fn(),
+    turns: [],
+    onClearChat: vi.fn(),
+    streaming: false,
+    draft: '',
+    onChangeDraft: vi.fn(),
+    chatLogRef: createRef<HTMLDivElement>(),
+    composerInputRef: createRef<HTMLInputElement>(),
+    activeTrail: null,
+    mapEnabled: true,
+    onShowMap: vi.fn(),
+    onSetWaypoint: vi.fn(),
+    onClearTrail: vi.fn(),
+    contextualPrompts: [{ id: 'c', label: 'Where is the exit?', prompt: 'Where is the exit?' }],
+    askCompanion: vi.fn(),
+    aiReady: true,
+    aiNeedsLimit: false,
+    onOpenSettings: vi.fn(),
+};
+
+describe('the AI chat in the demo page', () => {
+    it('DEMO-06: the chat says it is off, with no question box, no suggested question and no setup links', () => {
+        const r = render(
+            <ChatOffContext.Provider value={WHY}>
+                <ChatPanel {...chatProps} />
+            </ChatOffContext.Provider>,
+        );
+        expect(r.container.querySelector('[data-testid=chat-off]')?.textContent).toBe(WHY);
+        expect(r.container.querySelector('.composer-input')).toBeNull();
+        expect(r.container.querySelector('.prompt-row button')).toBeNull();
+        expect(r.container.querySelector('.no-ai-options')).toBeNull();
+    });
+
+    it('DEMO-06: Settings -> Chat AI is a note too: no key field to paste into', () => {
+        const r = render(
+            <ChatOffContext.Provider value={WHY}>
+                <AiSection
+                    llmSettings={settingsForKind('anthropic', 'gamingpc.local')}
+                    onChangeLlmSettings={() => undefined}
+                    chatOptions={{ hintTier: 2, drawMapTrails: true }}
+                    onChangeChatOptions={() => undefined}
+                    aiUsage={emptyUsage(new Date())}
+                    pageHost="gamingpc.local"
+                />
+            </ChatOffContext.Provider>,
+        );
+        expect(r.container.querySelector('[data-testid=chat-off]')?.textContent).toBe(WHY);
+        expect(r.container.querySelector('input')).toBeNull();
+    });
+
+    it('DEMO-06: without the demo the chat is as it was', () => {
+        const r = render(<ChatPanel {...chatProps} />);
+        expect(r.container.querySelector('.composer-input')).not.toBeNull();
+        expect(r.container.querySelector('[data-testid=chat-off]')).toBeNull();
+    });
+});

@@ -26,6 +26,7 @@ import type { UsageRecord } from '../llm-usage.js';
 import { useLatest } from '../hooks/useLatest.js';
 import { OptionToggle } from './PanelChrome.js';
 import { AiHelpSheet, NoAiNote } from './AiHelp.js';
+import { useChatOff } from '../chatOff.js';
 import { UsageBlock } from './AiUsage.js';
 
 export interface AiSectionProps {
@@ -296,7 +297,7 @@ function TestRow(props: {
     );
 }
 
-export function AiSection(props: AiSectionProps) {
+function AiSectionBody(props: AiSectionProps) {
     const { llmSettings: s, chatOptions } = props;
     const fetchFn = props.fetchFn ?? fetch;
     const endpoint = useSettledEndpoint(s);
@@ -372,6 +373,17 @@ export function AiSection(props: AiSectionProps) {
                 endpoint={endpoint}
                 listPrices={listPricesOf(models)}
             />
+        </div>
+    );
+}
+
+/** Settings → Chat AI; in the demo page (DEMO-06) a note in place of the key and the model. */
+export function AiSection(props: AiSectionProps) {
+    const chatOff = useChatOff();
+    if (chatOff === null) return <AiSectionBody {...props} />;
+    return (
+        <div className="settings-section ai-section" data-testid="chat-off">
+            <p>{chatOff}</p>
         </div>
     );
 }

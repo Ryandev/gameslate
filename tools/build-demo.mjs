@@ -129,6 +129,12 @@ if (engineDir) {
     }
     console.log(`engine -> ${to}`);
 }
+/* the page's short film, when the maintainer has one: `GAMESLATE_HERO_VIDEO` names the file; with
+ * none the page shows no slot (DEMO-18) */
+if (process.env.GAMESLATE_HERO_VIDEO) {
+    fs.mkdirSync(path.join(OUT, 'hero'), { recursive: true });
+    fs.copyFileSync(process.env.GAMESLATE_HERO_VIDEO, path.join(OUT, 'hero/hero.mp4'));
+}
 const r = spawnSync(
     process.execPath,
     [path.join(ROOT, 'tools/demo-snapshot.mjs'), path.join(OUT, 'demo-data.json')],

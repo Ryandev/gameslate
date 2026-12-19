@@ -144,6 +144,10 @@ try {
             await wide.screenshot({ path: process.env.GAMESLATE_DEMO_SHOT });
         }
     }
+    expect(
+        (await wide.getByRole('link', { name: 'Install GameSlate' }).count()) === 1,
+        'DEMO-24: the page has no install link',
+    );
     const csp = await wide
         .locator('meta[http-equiv="Content-Security-Policy"]')
         .getAttribute('content');
