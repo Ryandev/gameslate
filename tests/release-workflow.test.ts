@@ -28,7 +28,37 @@ const steps = (jobText: string): string[] =>
         .slice(1)
         .map(s => `- ${s}`);
 
+/** The packages a tools script imports, following its relative imports (not `node:`). */
+function packagesImported(file: string, seen = new Set<string>()): string[] {
+    if (seen.has(file)) return [];
+    seen.add(file);
+    const text = fs.readFileSync(file, 'utf8');
+    const specifiers = [
+        ...text.matchAll(
+            /^\s*import\s[^;]*?from\s+'([^']+)'|^\s*import\s+'([^']+)'|import\(\s*'([^']+)'\s*\)/gm,
+        ),
+    ].map(m => m[1] ?? m[2] ?? m[3] ?? '');
+    return specifiers.flatMap(spec =>
+        spec.startsWith('node:')
+            ? []
+            : spec.startsWith('.')
+              ? packagesImported(path.resolve(path.dirname(file), spec), seen)
+              : [`${spec} (${path.basename(file)})`],
+    );
+}
+
 describe('release.yml', () => {
+    it('UPDATES-03: a job that installs no packages runs only scripts that import none', () => {
+        const jobs = [...TEXT.matchAll(/\n {2}([\w-]+):\n/g)].map(m => m[1] ?? '');
+        const bare = jobs.filter(name => !job(name).includes('yarn install'));
+        expect(bare).toEqual(expect.arrayContaining(['installer', 'sign']));
+        for (const name of bare)
+            for (const [, script] of job(name).matchAll(/run: node (tools\/[\w-]+\.mjs)/g))
+                expect(
+                    packagesImported(path.join(import.meta.dirname, '..', script ?? '')),
+                    `${name}: ${script}`,
+                ).toEqual([]);
+    });
     it('UPDATES-03: installs every browser yarn verify’s ui:demo launches, before it runs', () => {
         const demo = fs.readFileSync(
             path.join(import.meta.dirname, '..', 'tools/ui-check-demo.mjs'),

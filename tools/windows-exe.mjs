@@ -13,7 +13,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
-import * as ResEdit from 'resedit';
+import { createRequire } from 'node:module';
+
+/* loaded on first use, not imported: the release's sign and installer jobs install no packages
+ * (a job holding the release key runs nothing from npm), yet run scripts that import this file's
+ * neighbours (release-workflow.test.ts) */
+const requireHere = createRequire(import.meta.url);
+let resEditModule;
+const resEdit = () => (resEditModule ??= requireHere('resedit'));
 
 /** The fuse Node looks for, and its last character once a blob is in (Node's SEA docs). */
 export const SEA_FUSE = 'NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2';
@@ -86,6 +93,7 @@ function fuseAt(bin) {
  * and the icon GameSlate's, Node's signature dropped. Throws when node.exe has no version
  * resource or icon to replace (not Node's), or no fuse. */
 export function seaExe(nodeExe, blob, { version, nodeVersion, icon }) {
+    const ResEdit = resEdit();
     const exe = ResEdit.NtExecutable.from(nodeExe, { ignoreCert: true });
     const res = ResEdit.NtExecutableResource.from(exe);
     if (res.entries.some(e => e.type === RT_RCDATA && e.id === SEA_RESOURCE))
@@ -128,6 +136,7 @@ export function seaExe(nodeExe, blob, { version, nodeVersion, icon }) {
 /** What a built exe holds, for checks: its version strings, the blob, whether the fuse is
  * flipped, its icon count and whether it still carries a signature. */
 export function readExe(bin) {
+    const ResEdit = resEdit();
     const exe = ResEdit.NtExecutable.from(bin, { ignoreCert: true });
     const res = ResEdit.NtExecutableResource.from(exe);
     const [info] = ResEdit.Resource.VersionInfo.fromEntries(res.entries);
