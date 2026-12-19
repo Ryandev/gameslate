@@ -1,7 +1,19 @@
 import vm from 'node:vm';
 import { setWasmWatchdog, WasmTimeout, type WasmWatchdog } from './wasm-core.js';
 
-export * from './wasm-core.js';
+/* everything the core exports but the watchdog's own setter and error: no one outside installs
+ * or raises them */
+export {
+    WASM_HOST_MODULE,
+    WASM_MAX_MODULE_BYTES,
+    WASM_PAGE_BYTES,
+    WasmInstances,
+    wasmImportNames,
+    wasmModuleProblem,
+    type WasmFile,
+    type WasmHostFunctions,
+    type WasmSetup,
+} from './wasm-core.js';
 
 /*
  * Node's watchdog for plugin WebAssembly (the core is wasm-core.ts): every call runs in a `vm`
@@ -10,12 +22,14 @@ export * from './wasm-core.js';
  */
 const TIMED_CALL = new vm.Script('__gsRun()');
 const TIMEOUT_CODE = 'ERR_SCRIPT_EXECUTION_TIMEOUT';
-/* the timed script's global object: createContext makes this object the context */
+/* The timed script's global object: createContext makes this object the context. One context for
+ * the whole process, not one per `WasmInstances` as before: safe because no host import re-enters
+ * WebAssembly (a call inside a call would overwrite `__gsRun`). */
 const global: { __gsRun?: () => void } = {};
 const context = vm.createContext(global);
 
 const nodeWatchdog: WasmWatchdog = {
-    run<T>(ms: number, fn: () => T): T {
+    run<T>(ms: number, fn: () => T, what: string): T {
         const results: Array<{ value: T }> = [];
         global.__gsRun = () => {
             results.push({ value: fn() });
@@ -33,7 +47,7 @@ const nodeWatchdog: WasmWatchdog = {
             global.__gsRun = undefined;
         }
         const [result] = results;
-        if (!result) throw new Error('the call returned nothing');
+        if (!result) throw new Error(`${what} returned nothing`);
         return result.value;
     },
 };

@@ -170,8 +170,19 @@ function checkedModule(
     return compiled;
 }
 
-/** Thrown by a watchdog when `fn` ran past its budget and was stopped. */
-export class WasmTimeout extends Error {}
+const TIMEOUT_CODE = 'GAMESLATE_WASM_TIMEOUT';
+
+/**
+ * Thrown by a watchdog when `fn` ran past its budget and was stopped. Recognised by its `code`,
+ * not by `instanceof`: a plugin repository can carry its own copy of the sdk, and a timeout from
+ * the other copy must still switch the overrunning module off.
+ */
+export class WasmTimeout extends Error {
+    readonly code = TIMEOUT_CODE;
+}
+
+const isWasmTimeout = (e: unknown): boolean =>
+    typeof e === 'object' && e !== null && 'code' in e && e.code === TIMEOUT_CODE;
 
 /**
  * What stops a WebAssembly module that never returns, even inside a loop with no calls in it. Node
@@ -180,12 +191,21 @@ export class WasmTimeout extends Error {}
  * outside instead).
  */
 export interface WasmWatchdog {
-    run<T>(ms: number, fn: () => T): T;
+    /** `what` names the call in an error ("add.wasm add") */
+    run<T>(ms: number, fn: () => T, what: string): T;
 }
 
 let watchdog: WasmWatchdog | null = null;
 
+/**
+ * Installed once, by a Node entry (wasm-host.ts importing itself): a second, different watchdog
+ * is refused, so nothing in the process can swap the one that stops a runaway module for one that
+ * stops nothing. Not part of the package's exports (wasm-host.ts leaves it out).
+ */
 export function setWasmWatchdog(w: WasmWatchdog): void {
+    if (watchdog !== null && watchdog !== w) {
+        throw new Error('a WebAssembly watchdog is already installed');
+    }
     watchdog = w;
 }
 
@@ -294,9 +314,9 @@ export class WasmInstances {
             );
         }
         try {
-            return watchdog.run(timeout, run);
+            return watchdog.run(timeout, run, what);
         } catch (e) {
-            if (e instanceof WasmTimeout) {
+            if (isWasmTimeout(e)) {
                 this.stopped = `${what} ran past its ${timeout} ms budget and was stopped`;
                 this.instances.clear();
                 this.onStopped(this.stopped);
