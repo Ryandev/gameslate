@@ -58,8 +58,39 @@ jobs:
           path: ${{ runner.temp }}/engine-out/engine
           if-no-files-found: error
 
+  # The plugin that reads the engine is built in a job of its own too (reading is all it may do):
+  # its dependencies' install scripts and its build run here, not beside the upload of the site.
+  # Only four files cross, checked against tools/demo-plugin/PINNED, and the commit must be on the
+  # plugin repository's main (build.sh).
+  plugin:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout gameslate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24 & Corepack (Yarn 4)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Build the plugin from its pinned commit
+        run: tools/demo-plugin/build.sh "$RUNNER_TEMP/plugin-work" "$RUNNER_TEMP/plugin-out"
+
+      - name: Hand the plugin on
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plugin
+          path: ${{ runner.temp }}/plugin-out/idtech1
+          if-no-files-found: error
+
   build:
-    needs: engine
+    needs: [engine, plugin]
     # a manual run from another branch builds nothing
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -94,16 +125,27 @@ jobs:
       - name: Check the engine is the pinned build
         run: tools/demo-engine/verify-engine.sh "$RUNNER_TEMP/engine-out/engine"
 
+      # the plugin that reads the engine, from the job above: checked again against PINNED here
+      - name: Take the plugin from the plugin job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: plugin
+          path: ${{ runner.temp }}/plugin-out/idtech1
+
+      - name: Check the plugin is the pinned build
+        run: tools/demo-plugin/verify-plugin.sh "$RUNNER_TEMP/plugin-out/idtech1"
+
       - name: Build the demo page
         run: yarn build:demo
         env:
           GAMESLATE_ENGINE_DIR: ${{ runner.temp }}/engine-out
+          GAMESLATE_DEMO_PLUGIN_DIR: ${{ runner.temp }}/plugin-out/idtech1
 
       - name: Install the browser the page check uses
         run: yarn playwright install --with-deps chromium
 
-      # fails the deploy on a request that leaves the page's origin, a layout that isn't side by
-      # side (stacked on a phone), or a missing notice
+      # fails the deploy on a request that leaves the page's origin, a layout that is not as the spec
+      # says, a missing notice, or an app that never reads the running game
       - name: Check the demo page
         run: node tools/ui-check-demo-page.mjs
 

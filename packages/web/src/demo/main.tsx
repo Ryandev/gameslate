@@ -1,9 +1,13 @@
+import debug from 'debug';
 import '../styles.css';
 import '../widgets/guide.css';
 import type { DemoData } from './demoData.js';
 import './demo.css';
 import { buildMap } from './buildMap.js';
 import quickJsWasm from '@jitl/quickjs-wasmfile-release-sync/wasm?url';
+import { liveEngineTransport } from './liveEngineTransport.js';
+import { createLiveStarter } from './liveStarter.js';
+import { loadQuickJsInBrowser } from './quickJsBrowser.js';
 import { startDemo } from './startDemo.js';
 
 /*
@@ -36,13 +40,25 @@ async function buildLocalMap(get: typeof fetch, data: DemoData) {
     });
 }
 
+const log = debug('gameslate:demo');
 const realFetch = window.fetch.bind(window);
-startDemo({ realFetch, buildLocalMap: data => buildLocalMap(realFetch, data) }).catch(
-    (e: unknown) => {
-        /* loud, on the page: a demo that can't start must not look like an empty app */
-        const el = document.getElementById('app');
-        if (el)
-            el.textContent = `The demo could not start: ${e instanceof Error ? e.message : String(e)}`;
-        throw e;
+startDemo({
+    realFetch,
+    buildLocalMap: data => buildLocalMap(realFetch, data),
+    /* with the plugin's live code in the build the app reads the running engine; without it the
+     * recording stays */
+    liveTransport: async data => {
+        const getRun = await createLiveStarter({
+            fetchFn: realFetch,
+            loadQuickJs: () => loadQuickJsInBrowser(new URL(quickJsWasm, document.baseURI).href),
+            log: line => log('%s', line),
+        });
+        return getRun ? liveEngineTransport(data.messages, getRun) : null;
     },
-);
+}).catch((e: unknown) => {
+    /* loud, on the page: a demo that can't start must not look like an empty app */
+    const el = document.getElementById('app');
+    if (el)
+        el.textContent = `The demo could not start: ${e instanceof Error ? e.message : String(e)}`;
+    throw e;
+});

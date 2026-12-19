@@ -1,4 +1,7 @@
 /*
+ * Part of GameSlate's demo page (MIT, docs/specs/demo-page.md). It runs beside the engine, which
+ * is GPL-2.0-or-later (see the source offer, licences/SOURCE-OFFER.txt).
+ *
  * The engine's page: loads the game's WAD from the site (../game/), starts the engine and tells
  * the page around it how many game tics ran in the last second (DEMO-12). Nothing else leaves it.
  */
@@ -42,7 +45,19 @@ var Module = {
         say('');
         /* emscripten defines callMain in the page it makes */
         /* global callMain */
-        callMain(['-iwad', 'freedoom1.wad', '-window', '-nogui', '-nomusic']);
+        /* straight into the first level, on Hurt Me Plenty: the app has a map to follow at once */
+        callMain([
+            '-iwad',
+            'freedoom1.wad',
+            '-window',
+            '-nogui',
+            '-nomusic',
+            '-warp',
+            '1',
+            '1',
+            '-skill',
+            '3',
+        ]);
         var last = 0;
         var lastAt = Date.now();
         setInterval(function () {

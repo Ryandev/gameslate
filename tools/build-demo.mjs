@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import os from 'node:os';
+import zlib from 'node:zlib';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,13 +16,20 @@ import { DEMO_INPUTS, DEMO_PLUGIN } from './demo-snapshot.mjs';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'packages/web/dist-demo');
 
-/* the plugin's asset code, as `yarn build` fetched it (its release is checked against
- * plugins.lock.json's sha256 there): the page runs it in a Worker to build the map (DEMO-07) */
+/* the plugin's asset code: the page runs it in a Worker to build the map (DEMO-07). `yarn build`
+ * fetched the released plugin, each release checked against plugins.lock.json's sha256; that
+ * check does not cover a build named by `GAMESLATE_DEMO_PLUGIN_DIR`, which is the plugin job's
+ * four files, checked against tools/demo-plugin/PINNED before this runs (docs/specs/demo-page.md,
+ * DEMO-22). That plugin's live code reads the engine, so the app is live; without it the
+ * released plugin's asset code builds the map and the page shows the recording of the game, which
+ * it says. */
 fs.mkdirSync(path.join(OUT, 'plugin'), { recursive: true });
-fs.copyFileSync(
-    path.join(ROOT, `dist/plugins/${DEMO_PLUGIN}/assets.js`),
-    path.join(OUT, 'plugin/assets.js'),
-);
+const pluginDir =
+    process.env.GAMESLATE_DEMO_PLUGIN_DIR ?? path.join(ROOT, `dist/plugins/${DEMO_PLUGIN}`);
+fs.copyFileSync(path.join(pluginDir, 'assets.js'), path.join(OUT, 'plugin/assets.js'));
+if (process.env.GAMESLATE_DEMO_PLUGIN_DIR) {
+    fs.copyFileSync(path.join(pluginDir, 'live.js'), path.join(OUT, 'plugin/live.js'));
+}
 
 /* Freedoom 0.13.0 (BSD, notice below), pinned by the sha256 of its release archive, the same pin
  * the plugin's repo uses. Never committed; `GAMESLATE_FREEDOOM_ZIP` names a copy already
@@ -72,11 +80,12 @@ fs.copyFileSync(
 for (const [name, bytes] of Object.entries(credits)) {
     fs.writeFileSync(path.join(LICENCES, `freedoom-${name}`), bytes);
 }
-/* the plugin's asset code (assets.js, served above) is MIT, and carries code ported from other
- * projects: the plugin's own third-party licences and notices, as its release ships them */
+/* the plugin's code (assets.js, and live.js when there is one, served above) is MIT, and carries
+ * code ported from other projects: the third-party licences and notices of the build that ships,
+ * not of another release */
 for (const name of ['THIRD_PARTY_LICENSES.txt', 'THIRD_PARTY_NOTICES.md']) {
     fs.copyFileSync(
-        path.join(ROOT, `dist/plugins/${DEMO_PLUGIN}/${name}`),
+        path.join(pluginDir, name),
         path.join(LICENCES, `${DEMO_PLUGIN}-plugin-${name}`),
     );
 }
@@ -136,6 +145,39 @@ if (process.env.GAMESLATE_HERO_VIDEO) {
     fs.mkdirSync(path.join(OUT, 'hero'), { recursive: true });
     fs.copyFileSync(process.env.GAMESLATE_HERO_VIDEO, path.join(OUT, 'hero/hero.mp4'));
 }
+/* the source of the page's own code, offered beside the engine's (SOURCE-OFFER.txt): this
+ * checkout at the commit it was built from, the plugin's archive when the plugin job made one,
+ * and the two commits named */
+const sourceDir = path.join(OUT, 'engine/source');
+fs.mkdirSync(sourceDir, { recursive: true });
+const git = (...args) =>
+    execFileSync('git', args, { cwd: ROOT, encoding: 'utf8', maxBuffer: 1 << 28 }).trim();
+let here = 'unknown (this was not built from a git checkout)';
+try {
+    here = git('rev-parse', 'HEAD');
+    fs.writeFileSync(
+        path.join(sourceDir, `gameslate-source-${here}.tar.gz`),
+        zlib.gzipSync(
+            execFileSync('git', ['archive', '--format=tar', 'HEAD'], {
+                cwd: ROOT,
+                maxBuffer: 1 << 29,
+            }),
+            { level: 9 },
+        ),
+    );
+} catch {
+    console.log('no git checkout: the page names no commit of its own source');
+}
+const pluginCommit = fs.readFileSync(path.join(ROOT, 'tools/demo-plugin/COMMIT'), 'utf8').trim();
+for (const f of fs.readdirSync(pluginDir)) {
+    if (/^idtech1-plugin-source-[0-9a-f]{40}\.tar\.gz$/.test(f)) {
+        fs.copyFileSync(path.join(pluginDir, f), path.join(sourceDir, f));
+    }
+}
+fs.writeFileSync(
+    path.join(sourceDir, 'SOURCE-COMMITS.txt'),
+    `GameSlate (https://github.com/Ryandev/gameslate) at ${here}\nthe plugin (https://github.com/Ryandev/gameslate-idtech1) at ${pluginCommit}\n`,
+);
 const r = spawnSync(
     process.execPath,
     [path.join(ROOT, 'tools/demo-snapshot.mjs'), path.join(OUT, 'demo-data.json')],

@@ -104,10 +104,17 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   takes its policy from its own response's headers, not the page's `<meta>` CSP, which Pages can't
   set, so the Worker is not under the CSP: the sandbox is the boundary, and it has no host function
   that reaches the network.
-- **The engine's exports are called from the page** (`gs_tics`, `gs_mobj_thinker`, and the engine's
-  memory is read): the engine is still a separate program built from its own source and shipped
-  with its source; this is the point to re-review that claim (the GPL's "separate program") when
-  the page's call to it lands, and the maintainer's to settle if it is doubted.
+- **The page and the engine are one page, and the GPL**: the app reaches into the engine's frame,
+  reads its memory and calls the one function the patch adds (`gs_mobj_thinker`), and the plugin
+  walks the engine's own data structures. The FSF treats calls into another module's functions
+  plus shared internal structures as grounds for one work, and whether this page is one is a
+  judgment the notice does not pretend to settle. So the source offer says it plainly: GameSlate's
+  code and the plugin's are MIT (GPL-compatible), and to the extent the page is one work with the
+  engine it is distributed under GPL-2.0-or-later as a whole; the source of the engine **and of
+  the page's own code** (this repository and the plugin, at their exact commits) is served beside
+  it, and the licences of what is bundled are checked (`yarn audit:deps`). The maintainer settles
+  the question if it is doubted. Narrowing the coupling (writing the thinker's table index into
+  `engine.json` and dropping the call) is open.
 - **A wrong engine build**: the page refuses to read memory unless the wasm's sha256 is the one
   the plugin's offsets were verified against (DEMO-04), per `fail-loud.md` (an unknown build is
   never guessed at).
@@ -155,8 +162,8 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   notices ship with it: the upstream source tarball at the pinned commit, the patch (marked as
   GPL, each change dated), the build scripts, `config.h`, the emsdk commit, the engine's own
   `COPYING`, `AUTHORS` and `README`, and the licence of each library built in.
-- **DEMO-20** The extraction core a page imports (`@gameslate/sdk/assets-core`: the sandbox, the
-  writer, the memory store, `extractToStore`) reaches no Node module, so the daemon and the
+- **DEMO-20** The extraction core a page imports (`@gameslate/sdk/assets-core`: the sandboxes for
+  asset code and for live code, the writer, the memory store, `extractToStore`) reaches no Node module, so the daemon and the
   browser run one copy of the sandbox, its budgets and its read checks, not two that drift. Plugin
   WebAssembly runs only where a watchdog can stop a runaway module (Node's); a host without one
   refuses it, loudly.
@@ -178,8 +185,24 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   (`hero/hero.mp4`, from `GAMESLATE_HERO_VIDEO` at build) appears only when the build has one, with
   no autoplay and no preload, and the page's data says whether there is one so no request is made to find out; a build without one shows no slot, as it is built until a film is
   supplied.
-- _DEMO-23 (not built: needs the plugin's wasm32 reader released) The plugin's live code runs in
-  the SDK's sandbox over `EngineMemory` and its state reaches the app on the live line._
+- **DEMO-23** The plugin's live code runs in the SDK's QuickJS sandbox (the node-free
+  `live-sandbox-core`, the code the daemon runs) over `EngineMemory`, and its state and views reach
+  the app on the live line as the daemon would send them: a whole state first, then patches of
+  what changed (as the daemon's `diffGameState` makes them), nothing when nothing did. A build
+  whose plugin has no live code keeps the recording, and the page says so; a start that fails, a
+  guest switched off for breaking a limit, views that cannot be read, and an engine that was
+  aborted each say why on the page (the status line), and a plugin that cannot start yet because
+  the engine has not set up what it reads is asked again for 20 s before that is said. Where the plugin build comes from: the released plugin has no reader for the
+  engine yet, so the Pages build takes the plugin from a **pinned commit** of its repository
+  (`tools/demo-plugin/COMMIT`, a full sha that must be on the plugin repository's main, so a
+  commit reached through a fork is refused): a job of its own, with read permission only, checks
+  that commit out (no secret), builds it with the repository's own `yarn build` and hands on four
+  files (`live.js`, `assets.js`, its two licence files), which the page job checks against
+  `tools/demo-plugin/PINNED` before `build:demo` copies them into the site
+  (`GAMESLATE_DEMO_PLUGIN_DIR`). Until the plugin's change is on its main, the Pages build fails
+  at that check, loudly. That is a build-time fetch;
+  the visitor's browser makes no request beyond its own origin. Moving the pin to a release is a
+  one-line change once the maintainer has published and pinned one.
 - **DEMO-07** The plugin's own asset code can build a place's map from the engine's WAD with no
   disk: the files it would write to the PC's folder are written to memory instead, the same
   files, under the same read limits, built by the same holding of assets that wait on another

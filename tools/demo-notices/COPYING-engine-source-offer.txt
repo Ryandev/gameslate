@@ -20,13 +20,28 @@ distributed with it):
     build flags drop the debug checks (SAFE_HEAP, the stack check) and the source map; and two
     functions say the game's tic count (gs_tics, for the speed readout) and which function marks a
     map object (gs_mobj_thinker),
-  - the build scripts (build.sh, ci-build.sh, build-twice.sh), the generated config.h, the pinned
-    hashes of the result (PINNED), and the Emscripten version (3.1.74) with the emsdk commit
-    (SOURCE.txt),
+  - the build scripts (build.sh, ci-build.sh, build-twice.sh), the engine's page (shell.template,
+    shell.js, shell.css), the generated config.h, the pinned hashes of the result (PINNED), and
+    the Emscripten version (3.1.74) with the emsdk commit (SOURCE.txt),
 and the same files are published in the GameSlate repository (https://github.com/Ryandev/gameslate)
 under tools/demo-engine/.
 
-GameSlate itself, which reads the engine's memory from this page and draws the map beside it, is
-a separate program under the MIT licence; it does not link the engine's code.
+GameSlate's own code on this page is under the MIT licence, which is compatible with the GPL: the
+app and its sandbox, and the plugin's two files (plugin/assets.js, which builds the map, and
+plugin/live.js, which reads the game). The app reaches into the engine's frame, reads the engine's
+memory from outside and calls the one function the patch above adds (gs_mobj_thinker), and the
+plugin walks the engine's own data structures, all on one page built and pinned for each other.
+Whether that makes the page one work with the engine, under the GPL's section 2, is not for this
+notice to settle; to the extent it does, the page as a whole is distributed under the GNU General
+Public License, version 2 or later, and this is its source offer too. So that the offer stands
+either way, the source of the page's own code is offered the same way as the engine's, in
+engine/source/:
+  - gameslate-source-<commit>.tar.gz: GameSlate (the app, its sandbox and this page's build) at
+    the commit this page was built from,
+  - idtech1-plugin-source-<commit>.tar.gz: the plugin at the commit named in
+    tools/demo-plugin/COMMIT,
+  - SOURCE-COMMITS.txt: those two commits, and where each repository is.
+The licences of everything bundled into the page's script are in the GameSlate repository's
+THIRD_PARTY_NOTICES.md and its dependencies' own licence files (checked with `yarn audit:deps`).
 
 Freedoom, the game data the engine plays, is under the BSD licence (COPYING-freedoom.txt).

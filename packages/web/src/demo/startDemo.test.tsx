@@ -90,4 +90,46 @@ describe('starting the demo page', () => {
             }),
         ).rejects.toThrow(/demo-data.json: HTTP 500/);
     });
+
+    it('DEMO-23: the app is given the live line when the build has one, and the recording when it has none', async () => {
+        const seen: string[] = [];
+        const factory = () => {
+            seen.push('live');
+            return {
+                readyState: 0,
+                send: () => undefined,
+                close: () => undefined,
+                onopen: null,
+                onclose: null,
+                onmessage: null,
+            };
+        };
+        await act(async () => {
+            await startDemo({
+                realFetch: realFetch as unknown as typeof fetch,
+                buildLocalMap: () => Promise.resolve({}),
+                liveTransport: () => Promise.resolve(factory),
+            });
+        });
+        expect(factory).toBeDefined();
+        const withLive = document.getElementById('app')?.textContent ?? '';
+        expect(seen.length).toBeGreaterThan(0);
+        expect(withLive).not.toContain('could not');
+    });
+
+    it('DEMO-23: a live line that says null leaves the recording in place', async () => {
+        let asked = 0;
+        await act(async () => {
+            await startDemo({
+                realFetch: realFetch as unknown as typeof fetch,
+                buildLocalMap: () => Promise.resolve({}),
+                liveTransport: () => {
+                    asked += 1;
+                    return Promise.resolve(null);
+                },
+            });
+        });
+        expect(asked).toBe(1);
+        expect(document.getElementById('app')?.textContent ?? '').not.toContain('could not');
+    });
 });

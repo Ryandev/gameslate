@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ENGINE_PIN, type EnginePin } from './engineBuild.js';
 import { FULL_SPEED_TICS, ticsFromEngine } from './engineMessages.js';
+import { engineBridge } from './engineBridge.js';
+import { LiveStatusLine } from './LiveStatusLine.js';
 import { useEngineState } from './useEngineState.js';
 import { keyEvent, TOUCH_KEYS, type TouchKey } from './touchControls.js';
 
@@ -58,6 +60,10 @@ export function EnginePane(props: { pin?: EnginePin }) {
                     className="demo-engine-frame"
                     title="Freedoom in Chocolate Doom"
                     src="engine/index.html"
+                    onLoad={() => {
+                        const win = frame.current?.contentWindow;
+                        if (win) engineBridge.publish({ window: win, info: engine.info });
+                    }}
                     referrerPolicy="no-referrer"
                     allow="fullscreen"
                 />
@@ -77,6 +83,7 @@ export function EnginePane(props: { pin?: EnginePin }) {
                     ? 'Engine speed: no reading yet'
                     : `Engine speed: ${tics} of ${FULL_SPEED_TICS} tics/s`}
             </p>
+            <LiveStatusLine />
             {engine.state === 'ready' && <TouchPad press={press} />}
             <p className="demo-notices">
                 Freedoom is free software under the BSD licence:{' '}
@@ -84,8 +91,11 @@ export function EnginePane(props: { pin?: EnginePin }) {
                 <a href="licences/freedoom-CREDITS.txt">credits</a>. The engine, Chocolate Doom for
                 WebAssembly, is GPL-2: <a href="licences/GPL-2.0.txt">licence</a>,{' '}
                 <a href="licences/SOURCE-OFFER.txt">source offer</a>. GameSlate is MIT:{' '}
-                <a href="https://github.com/Ryandev/gameslate">source</a>. The sandbox that runs the
-                plugin is QuickJS, MIT:{' '}
+                <a href="https://github.com/Ryandev/gameslate">source</a>; the plugin that reads the
+                game carries code from other projects:{' '}
+                <a href="licences/idtech1-plugin-THIRD_PARTY_LICENSES.txt">licences</a>,{' '}
+                <a href="licences/idtech1-plugin-THIRD_PARTY_NOTICES.md">notices</a>. The sandbox
+                that runs the plugin is QuickJS, MIT:{' '}
                 <a href="licences/quickjs-emscripten-LICENSE.txt">licence</a>. This page sends
                 nothing anywhere.
             </p>

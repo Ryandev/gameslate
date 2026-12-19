@@ -31,6 +31,7 @@ const TYPES = {
 /* the page is served below a folder, as GitHub Pages serves a project site: an address that
  * climbs out of it (an absolute /fonts/..) finds nothing here, as it would not there */
 const SUBPATH = '/gameslate/';
+const liveBuilt = fs.existsSync(path.join(DIST, 'plugin/live.js'));
 const engineBuilt = fs.existsSync(path.join(DIST, 'engine/engine.json'));
 
 /* the map is built in the browser from the WAD (DEMO-07): seconds, longer on a loaded machine */
@@ -66,14 +67,26 @@ function serve() {
 async function openAt(browser, base, viewport, seen) {
     const page = await browser.newPage({ viewport });
     page.context().on('request', r => seen.requests.push(r.url()));
-    page.on('pageerror', e => seen.errors.push(e.message));
+    /* the engine's frame asks for the pointer when the game starts; a headless browser says no (an
+     * uncaught rejection naming no address), so it is allowed only in a build that has an engine */
+    const pointerLock = text =>
+        engineBuilt &&
+        /^The root document of this element is not valid for pointer lock/.test(text);
+    page.on('pageerror', e => {
+        if (!pointerLock(e.message)) seen.errors.push(e.message);
+    });
     page.on('console', m => {
         /* a refused request or blocked script is a console error naming the policy */
         if (m.type() !== 'error') return;
         /* the one 404 a build with no engine is allowed: the engine's own description */
         const url = m.location().url;
         const noEngineJson = !engineBuilt && url.endsWith('/engine/engine.json');
-        if (!(noEngineJson && /404/.test(m.text()))) seen.errors.push(`${m.text()} ${url}`);
+        /* and the plugin's live code, which a build made for a pull request does not have (the
+         * page then shows the recording, as designed) */
+        const noLive = !liveBuilt && url.endsWith('/plugin/live.js');
+        if ((noEngineJson || noLive) && /404/.test(m.text())) return;
+        if (pointerLock(m.text())) return;
+        seen.errors.push(`${m.text()} ${url}`);
     });
     await page.goto(base);
     await page
@@ -140,6 +153,32 @@ try {
             /Engine speed: [1-9]\d* of/.test(reading),
             `DEMO-12: the engine reported no tics (${reading})`,
         );
+        if (fs.existsSync(path.join(DIST, 'plugin/live.js'))) {
+            /* the plugin's live code reads the engine (DEMO-23) */
+            await wide
+                .getByText('The app is reading the game live.')
+                .waitFor({ timeout: 30000 })
+                .catch(() => {});
+            const live = await wide.getByTestId('live-status').innerText();
+            expect(live === 'The app is reading the game live.', `DEMO-23: ${live}`);
+            /* and something only a live reading produces: the plugin delivered readings to the app */
+            await wide
+                .waitForFunction(
+                    () =>
+                        Number(
+                            document
+                                .querySelector('[data-testid=live-status]')
+                                ?.getAttribute('data-readings'),
+                        ) > 0,
+                    undefined,
+                    { timeout: 30000 },
+                )
+                .catch(() => {});
+            const readings = Number(
+                await wide.getByTestId('live-status').getAttribute('data-readings'),
+            );
+            expect(readings > 0, `DEMO-23: the plugin delivered no reading (${readings})`);
+        }
         if (process.env.GAMESLATE_DEMO_SHOT) {
             await wide.screenshot({ path: process.env.GAMESLATE_DEMO_SHOT });
         }
