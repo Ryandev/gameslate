@@ -45,7 +45,6 @@ const DEBT_AT_LANDING = [
     'packages/daemon/src/mdns.ts',
     'packages/daemon/src/netcmd-exposure.ts',
     'packages/daemon/src/network-access.ts',
-    'packages/daemon/src/own-readers.ts',
     'packages/daemon/src/running-copy.ts',
     'packages/daemon/src/server.ts',
     'packages/daemon/src/uninstall.ts',
@@ -163,6 +162,18 @@ describe('the OS lint rules', () => {
             "export const maps = '/proc/1/maps';",
             SYNTAX,
         ],
+        [
+            'a file that left the debt list naming an OS again',
+            'packages/daemon/src/own-readers.ts',
+            "export const win = process.platform === 'x';",
+            SYNTAX,
+        ],
+        [
+            'a file that left the debt list branching on an OS by its id',
+            'packages/daemon/src/own-readers.ts',
+            "export const win = (os: { id: string }) => os.id === 'windows';",
+            SYNTAX,
+        ],
         ['the daemon naming /proc', DAEMON, "export const maps = '/proc/1/maps';", SYNTAX],
         [
             'the daemon naming /proc in a template',
@@ -248,7 +259,7 @@ describe('the OS lint rules', () => {
                 .replace(/\/\*[\s\S]*?\*\//g, '')
                 .replace(/^\s*\/\/.*$/gm, '');
             expect(code, `${file} no longer names an OS: take it off OS_NAME_DEBT`).toMatch(
-                /process\.platform|'(win32|darwin|linux)'/,
+                /process\.platform|'(win32|darwin|linux|windows)'/,
             );
         }
     });

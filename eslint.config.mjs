@@ -94,7 +94,6 @@ const OS_NAME_DEBT = [
     'packages/daemon/src/mdns.ts',
     'packages/daemon/src/netcmd-exposure.ts',
     'packages/daemon/src/network-access.ts',
-    'packages/daemon/src/own-readers.ts',
     'packages/daemon/src/running-copy.ts',
     'packages/daemon/src/server.ts',
     'packages/daemon/src/uninstall.ts',
@@ -104,7 +103,7 @@ const OS_NAME_MESSAGE =
     'The daemon never names an operating system: add what differs to the Os interface and ask currentOs() (docs/os.md).';
 const OS_NAME_RULES = [
     "MemberExpression[object.name='process'][property.name='platform']",
-    'Literal[value=/^(win32|darwin|linux)$/]',
+    'Literal[value=/^(win32|darwin|linux|windows)$/]',
 ].map(selector => ({ selector, message: OS_NAME_MESSAGE }));
 
 /* The AI key has one door, ai-settings.ts (SETTINGS-24, docs/architecture.md "The AI key"): no

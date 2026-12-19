@@ -8,9 +8,9 @@ import {
     READ_ACCESS,
     WindowsProcessMemory,
     type Kernel32,
-    type ProcessEntry,
     type RegionInfo,
 } from './windows-memory.js';
+import type { ProcessEntry } from '../os.js';
 import { loadKernel32 } from './windows-kernel32.js';
 
 const MEM_COMMIT = 0x1000;
@@ -60,21 +60,21 @@ function fakeKernel32(opts: {
     return { k32, calls };
 }
 
-const RETROARCH: ProcessEntry = { pid: 40, exeName: 'retroarch.exe' };
+const RETROARCH: ProcessEntry = { pid: 40, parentPid: 1, exeName: 'retroarch.exe' };
 
 describe('which processes are opened (WINMEM-02)', () => {
     it('lists only known emulators, never GameSlate itself, from a snapshot that opens none', () => {
         const { k32, calls } = fakeKernel32({
             processes: [
-                { pid: 4, exeName: 'System' },
-                { pid: 10, exeName: 'chrome.exe' },
-                { pid: 11, exeName: 'steam.exe' },
+                { pid: 4, parentPid: 1, exeName: 'System' },
+                { pid: 10, parentPid: 1, exeName: 'chrome.exe' },
+                { pid: 11, parentPid: 1, exeName: 'steam.exe' },
                 RETROARCH,
-                { pid: 41, exeName: 'RetroArch.EXE' },
-                { pid: 42, exeName: 'duckstation-qt-x64-ReleaseLTCG.exe' },
-                { pid: 43, exeName: 'node.exe' },
+                { pid: 41, parentPid: 1, exeName: 'RetroArch.EXE' },
+                { pid: 42, parentPid: 1, exeName: 'duckstation-qt-x64-ReleaseLTCG.exe' },
+                { pid: 43, parentPid: 1, exeName: 'node.exe' },
                 /* GameSlate's own process, whatever it's called */
-                { pid: 99, exeName: 'retroarch.exe' },
+                { pid: 99, parentPid: 1, exeName: 'retroarch.exe' },
             ],
         });
         expect(emulatorProcesses(k32, 99).map(p => p.pid)).toEqual([40, 41, 42]);
@@ -103,9 +103,9 @@ describe('which processes are opened (WINMEM-02)', () => {
 
     it('refuses to open anything else, before asking Windows', () => {
         const { k32, calls } = fakeKernel32({});
-        expect(() => WindowsProcessMemory.open(k32, { pid: 7, exeName: 'lsass.exe' })).toThrow(
-            "lsass.exe isn't an emulator GameSlate reads",
-        );
+        expect(() =>
+            WindowsProcessMemory.open(k32, { pid: 7, parentPid: 1, exeName: 'lsass.exe' }),
+        ).toThrow("lsass.exe isn't an emulator GameSlate reads");
         expect(calls.opened).toEqual([]);
     });
 });

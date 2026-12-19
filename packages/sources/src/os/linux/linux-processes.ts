@@ -1,6 +1,13 @@
 import fs from 'node:fs';
 import { readElfBuildId } from '../../elf.js';
-import type { MappedPeExecutable, OsProcesses, ProcStat } from '../os.js';
+import path from 'node:path';
+import {
+    OsUnsupportedError,
+    type MappedPeExecutable,
+    type OsProcesses,
+    type ProcessEntry,
+    type ProcStat,
+} from '../os.js';
 import { findMappedPeExecutables, LinuxProcMemoryReader, parseProcMaps } from './proc-memory.js';
 import { procStatFromText } from './proc-stat.js';
 
@@ -58,8 +65,52 @@ function listPids(): number[] {
         .map(Number);
 }
 
+/** The files `exeNameOf` reads, replaced in tests. */
+export interface ExeFiles {
+    readlink(file: string): string;
+    readText(file: string): string;
+}
+
+const NODE_FILES: ExeFiles = {
+    readlink: file => fs.readlinkSync(file),
+    readText: file => fs.readFileSync(file, 'utf8'),
+};
+
+/* a replaced binary's link ends in this */
+const DELETED_SUFFIX = / \(deleted\)$/;
+
+/* the program's name: its link, or, when that can't be read (another user's process), its comm */
+export function exeNameOf(pid: number, files: ExeFiles = NODE_FILES): string | null {
+    try {
+        return path.basename(files.readlink(procPath(pid, 'exe')).replace(DELETED_SUFFIX, ''));
+    } catch {
+        try {
+            return files.readText(procPath(pid, 'comm')).trim();
+        } catch {
+            /* exited while being read */
+            return null;
+        }
+    }
+}
+
+function list(): ProcessEntry[] {
+    return listPids().flatMap(pid => {
+        const exeName = exeNameOf(pid);
+        const parentPid = readParentPid(pid);
+        return exeName === null || parentPid === null ? [] : [{ pid, parentPid, exeName }];
+    });
+}
+
 export const linuxProcesses: OsProcesses = {
+    list,
     listPids,
+    openProcessMemory: () => {
+        throw new OsUnsupportedError(
+            'linux',
+            'openProcessMemory',
+            'Linux reads a process through openMemory, a reader with symbols and mappings',
+        );
+    },
     ownerUid: pid => fs.statSync(`/proc/${pid}`).uid,
     isRunning: pid => fs.existsSync(`/proc/${pid}`),
     commandLine: readCommandLine,

@@ -1,6 +1,10 @@
 import type { GameState } from '@gameslate/sdk';
 import {
+    OsUnsupportedError,
+    osFor,
     RamNotFoundError,
+    type Os,
+    type OsProcesses,
     type ConsoleImage,
     type ConsoleMemory,
     type Platform,
@@ -15,6 +19,7 @@ import {
     PROCESS_LOOK_MS,
     ProcessAttach,
     runProcessAttach,
+    osEmulators,
     type EmulatorAccess,
     type OpenEmulator,
 } from './process-attach.js';
@@ -148,8 +153,12 @@ function attachWith(
     return { daemon, attach, tick, log, onProblem, plugin };
 }
 
-const RETROARCH: ProcessEntry = { pid: 40, exeName: 'retroarch.exe' };
-const DUCKSTATION: ProcessEntry = { pid: 41, exeName: 'duckstation-qt-x64-ReleaseLTCG.exe' };
+const RETROARCH: ProcessEntry = { pid: 40, parentPid: 1, exeName: 'retroarch.exe' };
+const DUCKSTATION: ProcessEntry = {
+    pid: 41,
+    parentPid: 1,
+    exeName: 'duckstation-qt-x64-ReleaseLTCG.exe',
+};
 
 describe('the process reader', () => {
     it("DISC-02, 03: reads the disc found when there is one; with none, says the search's notice and opens nothing", () => {
@@ -410,5 +419,66 @@ describe('the loop (WINMEM-07)', () => {
             run.mockRestore();
             vi.useRealTimers();
         }
+    });
+});
+
+/* a Windows whose process table is `entries`, its opens are kept, the rest refused by name */
+function fakeOs(entries: ProcessEntry[]) {
+    const opened: number[] = [];
+    const refuse = (operation: string) => () => {
+        throw new OsUnsupportedError('windows', operation, 'a fake');
+    };
+    const processes: OsProcesses = {
+        list: () => entries,
+        listPids: () => entries.map(e => e.pid),
+        parentPid: () => null,
+        isRunning: () => true,
+        openProcessMemory: pid => {
+            opened.push(pid);
+            return { refused: 5 };
+        },
+        ownerUid: refuse('ownerUid'),
+        exePath: refuse('exePath'),
+        commandLine: refuse('commandLine'),
+        workingDirectory: refuse('workingDirectory'),
+        environment: refuse('environment'),
+        stat: refuse('stat'),
+        executableBuildId: refuse('executableBuildId'),
+        mappedPeExecutables: refuse('mappedPeExecutables'),
+        memoryFile: refuse('memoryFile'),
+        openMemory: refuse('openMemory'),
+        udpSocketTables: refuse('udpSocketTables'),
+    };
+    const bound = { count: 0 };
+    const os: Os = {
+        id: 'windows',
+        processes,
+        ownReader: 'process-memory',
+        bind: () => void bound.count++,
+    };
+    return { os, opened, bound };
+}
+
+describe("the Windows reader's emulators come from the OS's process view", () => {
+    it('OSPROC-06: lists known emulators by name, never this process, and opens one by its id', () => {
+        const { os, opened, bound } = fakeOs([
+            RETROARCH,
+            DUCKSTATION,
+            { pid: 50, parentPid: 1, exeName: 'chrome.exe' },
+            { pid: process.pid, parentPid: 1, exeName: 'retroarch.exe' },
+        ]);
+        const access = osEmulators(os);
+        expect(bound.count).toBe(1);
+        expect(access.list()).toEqual([RETROARCH, DUCKSTATION]);
+        expect(access.open(RETROARCH)).toEqual({ refused: 5 });
+        expect(opened).toEqual([40]);
+    });
+
+    it('OSPROC-07: a koffi.node that is not there stops the reader as it starts, naming the file', () => {
+        const where = '/home/user/GameSlate/app/koffi.node';
+        expect(() => osEmulators(osFor('win32', { koffiPath: where }))).toThrow(
+            /app\/koffi\.node isn't there/,
+        );
+        expect(() => osEmulators(osFor('win32'))).toThrow(/koffi\.node wasn't given/);
     });
 });

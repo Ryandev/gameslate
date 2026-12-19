@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { osFor } from '../current.js';
+import { childrenOf, findProcesses } from '../os.js';
 import { memoryJob, MemorySearches } from '../../platforms/common/ram-search.js';
 import { loadKernel32 } from './windows-kernel32.js';
 import { emulatorProcesses, WindowsProcessMemory } from './windows-memory.js';
@@ -87,6 +89,67 @@ describe.runIf(LIVE)('the reader through koffi (GAMESLATE_KOFFI_NODE)', () => {
                 } finally {
                     mem.close();
                 }
+            } finally {
+                if (child.exitCode === null) child.kill();
+                await exited;
+                fs.rmSync(dir, { recursive: true, force: true });
+            }
+        },
+        LIVE_TIMEOUT_MS,
+    );
+});
+
+describe.runIf(LIVE)('the OS layer through koffi (GAMESLATE_KOFFI_NODE)', () => {
+    it('OSPROC-07: the same koffi.node bound twice reuses the first binding', () => {
+        if (!KOFFI) throw new Error('GAMESLATE_KOFFI_NODE names a Windows koffi.node');
+        expect(loadKernel32(KOFFI)).toBe(loadKernel32(KOFFI));
+    });
+
+    it(
+        'OSPROC-08: lists, finds, opens and refuses real processes through Os.processes',
+        async () => {
+            if (process.platform !== 'win32' || !KOFFI) {
+                throw new Error(
+                    'GAMESLATE_KOFFI_NODE is for Windows: it names a Windows koffi.node',
+                );
+            }
+            const { processes } = osFor('win32', { koffiPath: KOFFI });
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-os-live-'));
+            const exe = path.join(dir, 'retroarch.exe');
+            fs.copyFileSync(process.execPath, exe);
+            const child = spawn(exe, ['-e', CHILD, 'aa'], { stdio: ['ignore', 'pipe', 'inherit'] });
+            const exited = new Promise(resolve => child.once('exit', resolve));
+            try {
+                await new Promise<void>((resolve, reject) => {
+                    child.stdout.once('data', () => resolve());
+                    child.once('error', reject);
+                });
+                const entry = await vi.waitFor(() => {
+                    const found = findProcesses(processes, p => p.pid === child.pid)[0];
+                    if (!found) throw new Error('not listed yet');
+                    return found;
+                }, WAIT);
+                expect(entry.exeName.toLowerCase()).toBe('retroarch.exe');
+                expect(entry.parentPid).toBe(process.pid);
+                expect(childrenOf(processes, process.pid).map(p => p.pid)).toContain(child.pid);
+                expect(processes.parentPid(child.pid ?? 0)).toBe(process.pid);
+                expect(processes.isRunning(child.pid ?? 0)).toBe(true);
+                const opened = processes.openProcessMemory(child.pid ?? 0);
+                if ('refused' in opened) throw new Error(`refused (error ${opened.refused})`);
+                try {
+                    expect(opened.running()).toBe(true);
+                    expect(opened.regions().length).toBeGreaterThan(0);
+                } finally {
+                    opened.close();
+                }
+                /* this process, and an ordinary program, are never opened */
+                expect(() => processes.openProcessMemory(process.pid)).toThrow(/own process/);
+                expect(() => processes.openProcessMemory(4)).toThrow(/isn't an emulator/);
+                child.kill();
+                await exited;
+                await vi.waitFor(() => {
+                    if (processes.isRunning(child.pid ?? 0)) throw new Error('still listed');
+                }, WAIT);
             } finally {
                 if (child.exitCode === null) child.kill();
                 await exited;

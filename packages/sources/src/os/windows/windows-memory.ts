@@ -1,4 +1,5 @@
 import type { MemoryRegion, ProcessMemory } from '../../platforms/common/console-memory.js';
+import type { OpenRefused, ProcessEntry } from '../os.js';
 
 /*
  * Reading an emulator's memory on Windows, as /proc/<pid>/mem is read on Linux
@@ -7,13 +8,6 @@ import type { MemoryRegion, ProcessMemory } from '../../platforms/common/console
  * emulator is ever opened (WINMEM-02). The kernel32 calls come in as parameters (Kernel32), bound
  * through koffi in windows-kernel32.ts, so everything here is tested on Linux with fakes.
  */
-
-/** A process as Toolhelp32's snapshot lists it: no process is opened to list it. */
-export interface ProcessEntry {
-    pid: number;
-    /** the executable's file name, as Windows lists it ("retroarch.exe") */
-    exeName: string;
-}
 
 /** One region of a process's address space, as VirtualQueryEx describes it. */
 export interface RegionInfo {
@@ -81,11 +75,6 @@ function isReadable(region: RegionInfo): boolean {
         (region.protect & (PAGE_GUARD | PAGE_NOACCESS)) === 0 &&
         (region.protect & PAGE_READABLE) !== 0
     );
-}
-
-/** Windows refused to open the process, with GetLastError's code. */
-export interface OpenRefused {
-    refused: number;
 }
 
 /** GetLastError's code for a process running with more rights than GameSlate (as administrator). */

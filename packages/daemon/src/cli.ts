@@ -45,10 +45,10 @@ import {
     startupNotices,
     statusLines,
 } from './cli-commands.js';
-import { ownReaderDeps, startOwnReaders } from './own-readers.js';
+import { besideBundle, ownReaderDeps, startOwnReaders } from './own-readers.js';
 import { extraAllowedHosts } from './host-allowlist.js';
 import { daemonPaths, type DaemonPaths } from './daemon-paths.js';
-import { wallClockMs } from '@gameslate/sources';
+import { currentOs, startOs, wallClockMs } from '@gameslate/sources';
 import { startTesterUpdates } from './updates/tester-updater.js';
 import type { Tray } from './tray.js';
 import { isTrayWorker, runTrayWorker } from './tray-worker.js';
@@ -334,6 +334,8 @@ async function startingFolders(sub: string) {
 }
 
 async function main() {
+    /* the OS, picked once with what it needs: Windows binds kernel32 through koffi.node on first use */
+    startOs({ koffiPath: besideBundle('koffi.node') });
     const paths = daemonPaths({
         env: process.env,
         home: os.homedir(),
@@ -387,7 +389,7 @@ async function main() {
     const direct: DirectAttach = newDirectAttach(daemon, () => control, hashes);
     const log = (line: string) => console.log(line);
     const deps = ownReaderDeps({ hashes, problems: problemLog, log, control: () => control });
-    const own = startOwnReaders(daemon, deps, process.platform);
+    const own = startOwnReaders(daemon, deps, currentOs());
     const install = await pluginInstaller(paths, daemon, () => control, problemLog);
     const control = pluginControl(paths, plugins, {
         onLiveSources: sources => [direct, ...own].forEach(r => r.setPlugins(sources)),
