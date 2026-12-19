@@ -1,6 +1,7 @@
 import type { GameState } from '@gameslate/sdk';
 import {
     OsUnsupportedError,
+    osFor,
     RamNotFoundError,
     type Os,
     type OsProcesses,
@@ -448,21 +449,36 @@ function fakeOs(entries: ProcessEntry[]) {
         openMemory: refuse('openMemory'),
         udpSocketTables: refuse('udpSocketTables'),
     };
-    const os: Os = { id: 'windows', processes };
-    return { os, opened };
+    const bound = { count: 0 };
+    const os: Os = {
+        id: 'windows',
+        processes,
+        ownReader: 'process-memory',
+        bind: () => void bound.count++,
+    };
+    return { os, opened, bound };
 }
 
 describe("the Windows reader's emulators come from the OS's process view", () => {
     it('OSPROC-06: lists known emulators by name, never this process, and opens one by its id', () => {
-        const { os, opened } = fakeOs([
+        const { os, opened, bound } = fakeOs([
             RETROARCH,
             DUCKSTATION,
             { pid: 50, parentPid: 1, exeName: 'chrome.exe' },
             { pid: process.pid, parentPid: 1, exeName: 'retroarch.exe' },
         ]);
         const access = osEmulators(os);
+        expect(bound.count).toBe(1);
         expect(access.list()).toEqual([RETROARCH, DUCKSTATION]);
         expect(access.open(RETROARCH)).toEqual({ refused: 5 });
         expect(opened).toEqual([40]);
+    });
+
+    it('OSPROC-07: a koffi.node that is not there stops the reader as it starts, naming the file', () => {
+        const where = '/home/user/GameSlate/app/koffi.node';
+        expect(() => osEmulators(osFor('win32', { koffiPath: where }))).toThrow(
+            /app\/koffi\.node isn't there/,
+        );
+        expect(() => osEmulators(osFor('win32'))).toThrow(/koffi\.node wasn't given/);
     });
 });

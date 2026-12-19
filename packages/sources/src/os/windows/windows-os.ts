@@ -3,9 +3,16 @@ import { loadKernel32 } from './windows-kernel32.js';
 import type { Kernel32 } from './windows-memory.js';
 import { createWindowsProcesses } from './windows-processes.js';
 
-/** Windows, with its kernel32 bound by `kernel32` on the first process question. */
+/** Windows, with its kernel32 bound by `kernel32` on `bind()` or the first process question. */
 export function createWindowsOs(kernel32: () => Kernel32, ownPid: number = process.pid): Os {
-    return { id: 'windows', processes: createWindowsProcesses(kernel32, ownPid) };
+    let bound: Kernel32 | null = null;
+    const k32 = (): Kernel32 => (bound ??= kernel32());
+    return {
+        id: 'windows',
+        processes: createWindowsProcesses(k32, ownPid),
+        ownReader: 'process-memory',
+        bind: () => void k32(),
+    };
 }
 
 /** Windows through koffi's native file at `koffiPath`, which sits beside the bundle (WINMEM-09).

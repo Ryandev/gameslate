@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { osFor } from '@gameslate/sources';
+import { osFor, type Os } from '@gameslate/sources';
 import { ImageHashes } from './image-hashes.js';
 import type * as netcmdAttach from './netcmd-attach.js';
 import { runNetcmdAttach } from './netcmd-attach.js';
@@ -33,7 +33,7 @@ vi.mock('./process-attach.js', async importOriginal => ({
 
 const DISC = '/home/user/Games/PSX/game.cue';
 
-function start(platform: 'win32' | 'linux') {
+function start(platform: 'win32' | 'linux', os: Os = osFor(platform)) {
     const setDiscStatus = vi.fn();
     const daemon = { onWrapperMessage: vi.fn(), setDiscStatus } as unknown as GameSlateDaemon;
     const log = vi.fn();
@@ -49,7 +49,7 @@ function start(platform: 'win32' | 'linux') {
             games: () => [],
             pc,
         },
-        osFor(platform),
+        os,
     );
     return { readers, log: log.mock.calls.flat().join('\n'), setDiscStatus, pc };
 }
@@ -71,12 +71,25 @@ describe('the reader the daemon runs for a named disc (WINMEM-12)', () => {
     });
 
     it("on Windows, only the emulator's memory: RetroArch's network commands never start", () => {
-        const { readers, log } = start('win32');
+        const given = osFor('win32');
+        const { readers, log } = start('win32', given);
         expect(readers).toHaveLength(1);
         expect(osEmulators).toHaveBeenCalledTimes(1);
+        /* the OS it was given, not whichever the process would pick (and with no koffi path) */
+        expect(osEmulators).toHaveBeenCalledWith(given);
         expect(runProcessAttach).toHaveBeenCalledTimes(1);
         expect(runNetcmdAttach).not.toHaveBeenCalled();
         expect(log).not.toMatch(/network commands|UDP/);
+    });
+
+    it('OSPROC-07: a Windows zip without koffi.node stops GameSlate as it starts the reader, naming the file', async () => {
+        const actual = await vi.importActual<typeof processAttach>('./process-attach.js');
+        vi.mocked(osEmulators).mockImplementationOnce(actual.osEmulators);
+        const where = '/home/user/GameSlate/app/koffi.node';
+        expect(() => start('win32', osFor('win32', { koffiPath: where }))).toThrow(
+            /app\/koffi\.node isn't there/,
+        );
+        expect(runProcessAttach).not.toHaveBeenCalled();
     });
 
     it('on Windows, a port setting means nothing: one that is no port stops nothing', () => {

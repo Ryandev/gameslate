@@ -16,8 +16,8 @@ code names neither `/proc` nor kernel32.
 
 ## Criteria
 
-- **OSPROC-01** Every supported OS has a process view: `processesOf(os)` gives one on Linux and on
-  Windows, and `osFor` refuses any other platform by name.
+- **OSPROC-01** Every supported OS has a process view that answers about real processes (Linux
+  about this one; Windows from its table), and `osFor` refuses any other platform by name.
 - **OSPROC-02** `list()` gives every running process with its id, its parent's id and its program's
   file name, from the OS's own table, opening none of them (Windows: a Toolhelp snapshot, WINMEM-02;
   Linux: `/proc`, naming a program whose link can't be read by its `comm`).
@@ -37,16 +37,18 @@ code names neither `/proc` nor kernel32.
   until it is classified.
 - **OSPROC-06** The daemon's Windows reader gets its emulators from the current OS's process view
   (listed by name, never itself, opened by id), and binds no kernel32 call of its own.
-- **OSPROC-07** Windows' kernel32 is bound on first use, from the path of `koffi.node` the daemon
-  gave when it started its OS; with no path, or a file that isn't there, the first process
-  question fails naming the file (WINMEM-09), never answering empty.
+- **OSPROC-07** Windows' kernel32 is bound when the daemon starts its Windows reader (`Os.bind()`,
+  from `osEmulators`), from the path of `koffi.node` the daemon gave when it started its OS: with
+  no path, or a file that isn't there, GameSlate stops as it starts the reader, naming the file
+  (WINMEM-09), and never answers a process question empty. Nothing off Windows loads koffi, and
+  one `koffi.node` is bound once.
 - **OSPROC-08** Live, on Windows (gated: `GAMESLATE_KOFFI_NODE`, the Windows CI job's run of
   WINMEM-11): a child process copied under an emulator's name is listed through `Os.processes`
   with this process as its parent, found by name, seen among this process's children, opened
   for reading, and, once it exits, no longer running; the same call on this process's own id, and
   on an ordinary program, is refused.
-- **OSPROC-09** The daemon asks the OS, not the platform's name, how a disc's game is read
-  (`ownReaderFor` takes an `Os`).
+- **OSPROC-09** The daemon asks the OS how a disc's game is read (`Os.ownReader`), and names no OS
+  to decide it: the lint rule refuses `'windows'` as it does `'win32'`.
 
 ## Security design (`.claude/rules/security-design.md`)
 

@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { currentOs, osFor, startOs } from './current.js';
 import { OsUnsupportedError, processesOf, type OsProcesses } from './os.js';
+import { createWindowsOs } from './windows/windows-os.js';
+import type { Kernel32 } from './windows/windows-memory.js';
 
 describe('osFor', () => {
     it.each([
@@ -24,9 +26,36 @@ describe('osFor', () => {
             expect(() => startOs({ koffiPath: 'koffi.node' })).toThrow(/already picked/);
         },
     );
+
+    it.runIf(process.platform === 'linux' || process.platform === 'win32')(
+        'asking for the OS before starting it picks one, and starting it then is refused',
+        async () => {
+            vi.resetModules();
+            const fresh = await import('./current.js');
+            const picked = fresh.currentOs();
+            expect(fresh.currentOs()).toBe(picked);
+            expect(() => fresh.startOs({ koffiPath: 'koffi.node' })).toThrow(
+                /startOs comes before/,
+            );
+        },
+    );
 });
 
+const onLinux = process.platform === 'linux';
+
 describe('processesOf', () => {
+    it.runIf(onLinux)('OSPROC-01: Linux answers about this very process', () => {
+        const { processes } = osFor('linux');
+        expect(processes.isRunning(process.pid)).toBe(true);
+        expect(processes.parentPid(process.pid)).toBe(process.ppid);
+    });
+
+    it('OSPROC-01: Windows answers from its table', () => {
+        const os = createWindowsOs(() => fakeK32([{ pid: 7, parentPid: 1, exeName: 'a.exe' }]));
+        expect(os.processes.isRunning(7)).toBe(true);
+        expect(os.processes.isRunning(8)).toBe(false);
+    });
+
     it('OSPROC-01: gives each OS its process view', () => {
         for (const platform of ['linux', 'win32'] as const) {
             const os = osFor(platform);
@@ -35,9 +64,23 @@ describe('processesOf', () => {
     });
 });
 
-/* Every operation of the interface is answered or refused by name: a new one is a type error
- * here until it is classified, and a classified one must do what it says. */
-const WINDOWS: Record<keyof OsProcesses, 'answers' | 'unsupported'> = {
+/* kernel32 over a small table */
+function fakeK32(table: Array<{ pid: number; parentPid: number; exeName: string }>): Kernel32 {
+    return {
+        listProcesses: () => table,
+        openProcess: () => 1n,
+        queryRegion: () => null,
+        readMemory: () => 0,
+        exitCode: () => 259,
+        closeHandle: () => {},
+        lastError: () => 0,
+    };
+}
+
+/* Every operation of the interface is answered or refused by name, each OS's table written out: a
+ * new one is a type error here until it is classified, and a classified one must do what it says. */
+type Table = Record<keyof OsProcesses, 'answers' | 'unsupported'>;
+const WINDOWS: Table = {
     list: 'answers',
     listPids: 'answers',
     parentPid: 'answers',
@@ -55,10 +98,34 @@ const WINDOWS: Record<keyof OsProcesses, 'answers' | 'unsupported'> = {
     openMemory: 'unsupported',
     udpSocketTables: 'unsupported',
 };
-const LINUX: Record<keyof OsProcesses, 'answers' | 'unsupported'> = {
-    ...Object.fromEntries(Object.keys(WINDOWS).map(k => [k, 'answers'])),
+const LINUX: Table = {
+    list: 'answers',
+    listPids: 'answers',
+    parentPid: 'answers',
+    isRunning: 'answers',
     openProcessMemory: 'unsupported',
-} as Record<keyof OsProcesses, 'answers' | 'unsupported'>;
+    ownerUid: 'answers',
+    exePath: 'answers',
+    commandLine: 'answers',
+    workingDirectory: 'answers',
+    environment: 'answers',
+    stat: 'answers',
+    executableBuildId: 'answers',
+    mappedPeExecutables: 'answers',
+    memoryFile: 'answers',
+    openMemory: 'answers',
+    udpSocketTables: 'answers',
+};
+
+const operations = (table: Table, kind: 'answers' | 'unsupported') =>
+    (Object.keys(table) as Array<keyof OsProcesses>).filter(k => table[k] === kind);
+
+/* the operation, called with this process's id */
+function call(processes: OsProcesses, operation: keyof OsProcesses, pid: number): unknown {
+    const fn: unknown = Reflect.get(processes, operation);
+    if (typeof fn !== 'function') throw new Error(`${operation} isn't a function`);
+    return Reflect.apply(fn, processes, [pid]);
+}
 
 describe('what an OS cannot do', () => {
     it.each([
@@ -68,21 +135,42 @@ describe('what an OS cannot do', () => {
         expect(Object.keys(osFor(platform).processes).sort()).toEqual(Object.keys(table).sort());
     });
 
-    it.each(
-        (Object.keys(WINDOWS) as Array<keyof OsProcesses>)
-            .filter(k => WINDOWS[k] === 'unsupported')
-            .map(k => [k] as const),
-    )('OSPROC-05: Windows refuses %s by name', operation => {
-        const { processes } = osFor('win32');
-        const ask: unknown = Reflect.get(processes, operation);
-        if (typeof ask !== 'function') throw new Error(`${operation} isn't a function`);
-        expect(() => void Reflect.apply(ask, processes, [1])).toThrow(OsUnsupportedError);
+    it.each([
+        ['linux', LINUX],
+        ['win32', WINDOWS],
+    ] as const)('OSPROC-05: %s refuses each unsupported operation by name', (platform, table) => {
+        for (const operation of operations(table, 'unsupported')) {
+            expect(() => call(osFor(platform).processes, operation, 1), operation).toThrow(
+                OsUnsupportedError,
+            );
+        }
     });
 
-    it('OSPROC-05: Linux refuses only openProcessMemory', () => {
-        expect(
-            Object.keys(LINUX).filter(k => LINUX[k as keyof OsProcesses] === 'unsupported'),
-        ).toEqual(['openProcessMemory']);
-        expect(() => osFor('linux').processes.openProcessMemory(1)).toThrow(OsUnsupportedError);
+    it('OSPROC-05: Windows answers each operation it says it does, with this process listed', () => {
+        const os = createWindowsOs(
+            () => fakeK32([{ pid: 4242, parentPid: 1, exeName: 'retroarch.exe' }]),
+            9999,
+        );
+        for (const operation of operations(WINDOWS, 'answers')) {
+            expect(() => call(os.processes, operation, 4242), operation).not.toThrow(
+                OsUnsupportedError,
+            );
+        }
     });
+
+    it.runIf(onLinux)(
+        'OSPROC-05: Linux answers each operation it says it does, for this process',
+        () => {
+            const { processes } = osFor('linux');
+            for (const operation of operations(LINUX, 'answers')) {
+                let error: unknown = null;
+                try {
+                    call(processes, operation, process.pid);
+                } catch (e) {
+                    error = e;
+                }
+                expect(error instanceof OsUnsupportedError, operation).toBe(false);
+            }
+        },
+    );
 });

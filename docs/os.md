@@ -21,7 +21,7 @@ Consoles (`platforms/<console>/`) sit on top: they ask the OS layer for a proces
 `currentOs()` and uses what `Os` offers.
 
 ```ts
-interface Os { id: 'linux' | 'windows'; processes: OsProcesses }
+interface Os { id: 'linux' | 'windows'; processes: OsProcesses; ownReader; bind() }
 interface OsProcesses {
     list /* pid, parent, program name: the process table, opening none */, listPids, parentPid,
     isRunning, openProcessMemory /* a known emulator's memory, read-only (Windows) */,
@@ -80,12 +80,18 @@ ESLint (`eslint.config.mjs`, `tests/os-lint.test.ts` proves each rule fires):
 4. **Folders** (`game-folders.ts` in the daemon, the sdk's `game-folders.ts` and
    `host/asset-sandbox.ts`): the never-readable lists per OS and `O_NOFOLLOW`'s equivalent. The sdk
    is published, so this one needs a publish.
-5. ~~**Windows behind `Os.processes`**~~ Done: the daemon's emulator reader (`process-attach.ts`)
-   gets its processes from the current OS and binds no kernel32 call. Left of it: the tray
-   (`tray-window.ts`, user32 and shell32 through `loadKoffi`) is not a process question and stays
-   where it is; the Windows reader is `ProcessMemory` (regions and reads), not a `MemoryReader`,
-   so `openMemory` is refused on Windows and `openProcessMemory` on Linux until one reader shape
-   serves both. `own-readers.ts` left `OS_NAME_DEBT`: it asks `os.id`.
+5. **Windows behind `Os.processes`**, mostly done: the daemon's emulator reader (`process-attach.ts`)
+   gets its processes from the current OS and binds no kernel32 call, and `own-readers.ts` left
+   `OS_NAME_DEBT` by asking `Os.ownReader`, not by renaming the check. Not done:
+   - `process-attach.ts` still takes `isEmulatorExecutable` and Windows' error codes from the
+     Windows module through the barrel, so `osEmulators` uses Windows' `.exe` list and would find
+     nothing on Linux (it only runs on Windows).
+   - The tray (`tray-window.ts`, user32 and shell32 through `loadKoffi`) is not a process question.
+   - The Windows reader is `ProcessMemory` (regions and reads), not a `MemoryReader`, so
+     `openMemory` is refused on Windows and `openProcessMemory` on Linux until one reader shape
+     serves both.
+   - Each Windows question takes a fresh Toolhelp snapshot: fine for the one reader that asks,
+     quadratic if a launch wrapper ever ran there (it doesn't; it is Linux only).
 6. **drive** (`headless-emulator.ts`, `pc-host.ts`, `psx/*`, `common/ram-dump.ts`): still names
    `/proc` and GNU tools; developer tooling, not the daemon's path.
 7. **Deploy and tools** (`deploy/*`, `deploy-chimeraos.mjs`, `pc.mjs`, `ui-check.mjs`): developer

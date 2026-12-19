@@ -6,6 +6,7 @@ import {
     type OsProcesses,
     type ProcessEntry,
 } from '../os.js';
+import { osFor } from '../current.js';
 import { createWindowsOs } from './windows-os.js';
 import { ERROR_INVALID_PARAMETER, type Kernel32 } from './windows-memory.js';
 
@@ -149,11 +150,25 @@ describe('Windows binds kernel32 on first use', () => {
         expect(load).toHaveBeenCalledTimes(1);
     });
 
-    it('OSPROC-07: a koffi.node that is not there fails the first question, naming the file', () => {
-        const { processes } = createWindowsOs(() => {
-            throw new Error("C:\\x\\koffi.node isn't there");
-        });
-        expect(() => processes.list()).toThrow(/koffi\.node isn't there/);
-        expect(() => processes.isRunning(1)).toThrow(/koffi\.node isn't there/);
+    it('OSPROC-07: a koffi.node that is not there fails the first question, naming the path given', () => {
+        const where = '/home/user/GameSlate/app/koffi.node';
+        const { processes } = osFor('win32', { koffiPath: where });
+        expect(() => processes.list()).toThrow(/app\/koffi\.node isn't there/);
+        expect(() => processes.isRunning(1)).toThrow(/app\/koffi\.node isn't there/);
+    });
+
+    it('OSPROC-07: with no path given, the first question says so', () => {
+        expect(() => osFor('win32').processes.list()).toThrow(/koffi\.node wasn't given/);
+    });
+
+    it('OSPROC-07: bind() loads kernel32 at once, and once', () => {
+        const load = vi.fn(() => fakeKernel32().k32);
+        const os = createWindowsOs(load, 999);
+        os.bind();
+        os.processes.list();
+        expect(load).toHaveBeenCalledTimes(1);
+        expect(() => osFor('win32', { koffiPath: '/x/koffi.node' }).bind()).toThrow(
+            /x\/koffi\.node isn't there/,
+        );
     });
 });

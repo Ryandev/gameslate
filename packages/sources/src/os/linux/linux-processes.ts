@@ -65,13 +65,27 @@ function listPids(): number[] {
         .map(Number);
 }
 
+/** The files `exeNameOf` reads, replaced in tests. */
+export interface ExeFiles {
+    readlink(file: string): string;
+    readText(file: string): string;
+}
+
+const NODE_FILES: ExeFiles = {
+    readlink: file => fs.readlinkSync(file),
+    readText: file => fs.readFileSync(file, 'utf8'),
+};
+
+/* a replaced binary's link ends in this */
+const DELETED_SUFFIX = / \(deleted\)$/;
+
 /* the program's name: its link, or, when that can't be read (another user's process), its comm */
-function exeNameOf(pid: number): string | null {
+export function exeNameOf(pid: number, files: ExeFiles = NODE_FILES): string | null {
     try {
-        return path.basename(fs.readlinkSync(procPath(pid, 'exe')));
+        return path.basename(files.readlink(procPath(pid, 'exe')).replace(DELETED_SUFFIX, ''));
     } catch {
         try {
-            return fs.readFileSync(procPath(pid, 'comm'), 'utf8').trim();
+            return files.readText(procPath(pid, 'comm')).trim();
         } catch {
             /* exited while being read */
             return null;

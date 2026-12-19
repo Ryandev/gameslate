@@ -176,7 +176,7 @@ function newProcessAttach(
 
 /** How the daemon reads the named disc's game on a system (WINMEM-12). */
 export function ownReaderFor(os: Os): 'process-memory' | 'network-commands' {
-    return os.id === 'windows' ? 'process-memory' : 'network-commands';
+    return os.ownReader;
 }
 
 function newNetcmdAttach(

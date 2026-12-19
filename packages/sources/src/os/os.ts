@@ -1,6 +1,6 @@
 import type { MemoryReader } from '../memory.js';
-import type { ProcessMemory } from '../platforms/common/console-memory.js';
 import type { PeBinaryInfo } from '../pe.js';
+import type { ProcessMemory } from './process-memory.js';
 
 /*
  * Everything in the core that is one operating system's own: how another process is listed and
@@ -76,7 +76,8 @@ export interface ProcessEntry {
     pid: number;
     /** the process that started it; 0 or a process no longer there when its parent has exited */
     parentPid: number;
-    /** the program's file name ("retroarch.exe", "retroarch"), never its path */
+    /** the program's file name ("retroarch.exe", "retroarch"), never its path. On Linux a name
+     * from `comm` (cut to 15 characters) when the link can't be read (another user's process). */
     exeName: string;
 }
 
@@ -109,6 +110,11 @@ export class OsUnsupportedError extends Error {
 export interface Os {
     id: OsId;
     processes: OsProcesses;
+    /** how the daemon reads the game disc the player named (WINMEM-12) */
+    ownReader: 'process-memory' | 'network-commands';
+    /** binds what the OS needs to answer, now: throws, naming what's missing, when it can't.
+     * Windows loads kernel32 through koffi.node (WINMEM-09); Linux needs nothing. */
+    bind(): void;
 }
 
 /** The process view of an OS. */

@@ -50,9 +50,13 @@ export interface EmulatorAccess {
 }
 
 /** The emulators the OS's process view lists (known ones only, never this process), opened by
- * id for reading (OSPROC-06). Which OS, and koffi on Windows, was decided when the daemon started
- * it (`startOs`); a koffi.node that is missing fails the first look, naming the file (WINMEM-09). */
+ * id for reading (OSPROC-06). Binds the OS now, so a Windows zip without koffi.node stops GameSlate
+ * as it starts the reader, naming the file (WINMEM-09, OSPROC-07), not at a first look that may
+ * never come. */
 export function osEmulators(os: Os): EmulatorAccess {
+    /* bound now, so a zip without koffi.node stops GameSlate as it starts the reader, naming the
+     * file (WINMEM-09, OSPROC-07), not at the first look that may never come */
+    os.bind();
     const processes = processesOf(os);
     return {
         list: () =>
