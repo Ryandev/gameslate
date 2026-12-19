@@ -15,7 +15,7 @@ import {
 } from '../tools/package-windows-installer.mjs';
 import { daemonPaths } from '../packages/daemon/src/daemon-paths.js';
 import { MENU_IDS } from '../packages/daemon/src/tray-menu.js';
-import { APP_ID, DATA_FOLDERS } from '../packages/daemon/src/uninstall.js';
+import { APP_ID, DATA_FOLDERS, uninstallArgs } from '../packages/daemon/src/uninstall.js';
 import { TRAY_CLASS } from '../packages/daemon/src/tray-worker.js';
 import { pinnedDownload, sha256Of, zipEntries } from '../tools/package-windows-tester.mjs';
 
@@ -54,6 +54,7 @@ function routine(header: string): string {
 }
 
 const setup = section('Setup');
+const LEFT_BEHIND = 'GameSlate-certificate-key-left-behind.txt';
 
 describe('the installer script', () => {
     it('INSTALLER-02: per user, no administrator prompt, into the programs folder, with the welcome page', () => {
@@ -186,16 +187,31 @@ describe('the installer script', () => {
         expect(deletes).toContain("DeleteFile(ExpandConstant('{app}\\GameSlate.log'))");
     });
 
-    it('INSTALLER-13: the certificates go on every uninstall, before and outside the data choice', () => {
+    it('INSTALLER-13, INSTALLER-14: the certificates go on every uninstall, before and outside the data choice, and a folder that stays is said', () => {
         const steps = routine('procedure CurUninstallStepChanged');
         const post = steps.slice(
             steps.indexOf('if CurUninstallStep <> usPostUninstall then Exit;'),
         );
-        const tls = post.indexOf(
-            "DelTree(ExpandConstant('{%USERPROFILE}\\.config\\gameslate\\tls'), True, True, True);",
-        );
-        expect(tls).toBeGreaterThan(0);
-        expect(tls).toBeLessThan(post.indexOf('if not KeepData then'));
+        const call = post.indexOf('RemoveCertificates();');
+        expect(call).toBeGreaterThan(0);
+        expect(call).toBeLessThan(post.indexOf('if not KeepData then'));
+        const remove = routine('procedure RemoveCertificates');
+        expect(remove).toContain('DelTree(Folder, True, True, True);');
+        expect(remove).toContain('{%USERPROFILE}\\.config\\gameslate\\tls');
+        /* the result of the delete is the folder itself, not DelTree's answer (a missing folder
+         * answers False too) */
+        expect(remove).toMatch(/if not DirExists\(Folder\) then/);
+        expect(remove).toContain(LEFT_BEHIND);
+        /* the note and the message are for the folder that stayed: after the success branch's Exit,
+         * and not in it (a box moved into the success branch would tell no one) */
+        const exit = remove.indexOf('Exit;');
+        expect(exit).toBeGreaterThan(0);
+        const stays = remove.slice(exit);
+        const gone = remove.slice(0, exit);
+        for (const call of ['SaveStringsToUTF8File(Note', 'SuppressibleMsgBox(Text, mbError']) {
+            expect(stays, call).toContain(call);
+            expect(gone, call).not.toContain(call);
+        }
     });
 
     it('UNINSTALL-03: the AppId the daemon finds its uninstaller by is the installer’s', () => {
@@ -709,6 +725,7 @@ describe.runIf(LIVE)(
                         const copy = path.join(temp, String(ours[0]));
                         expect(await waitFor(() => uninstallerEnded(copy), 120_000)).toBe(true);
                         expect(fs.existsSync(tls)).toBe(false);
+                        expect(fs.existsSync(path.join(home, LEFT_BEHIND))).toBe(false);
                         if (keepData) {
                             for (const seed of seeds) expect(fs.existsSync(seed), seed).toBe(true);
                         } else {
@@ -728,6 +745,87 @@ describe.runIf(LIVE)(
                             env,
                         );
                     fs.rmSync(work, { recursive: true, force: true });
+                }
+            },
+        );
+        it(
+            'INSTALLER-14: a certificate folder another program holds open stays, and the uninstall says so in a note in the home folder; a later clean uninstall takes the note away',
+            { timeout: 600_000 },
+            async () => {
+                const work = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-held-tls-'));
+                const dir = path.join(work, 'GameSlate');
+                const home = path.join(work, 'home');
+                const tls = path.join(home, '.config', 'gameslate', 'tls');
+                const key = path.join(tls, 'authority.key');
+                const note = path.join(home, LEFT_BEHIND);
+                fs.mkdirSync(home);
+                /* its own TEMP, so the uninstaller copy it waits for is this test's */
+                const temp = path.join(work, 'temp');
+                fs.mkdirSync(temp);
+                const env = { ...process.env, USERPROFILE: home, TEMP: temp, TMP: temp };
+                /* the flags GameSlate's own page sends (data kept) */
+                const silent = uninstallArgs(true);
+                const installFlags = ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'];
+                let holder: ReturnType<typeof spawn> | undefined;
+                try {
+                    expect(run(INSTALLER ?? '', [...installFlags, `/DIR=${dir}`], env)).toBe(0);
+                    fs.mkdirSync(tls, { recursive: true });
+                    fs.writeFileSync(key, 'a key');
+                    /* a program that opened the key and lets no one delete it */
+                    holder = spawn(
+                        'powershell.exe',
+                        [
+                            '-NoProfile',
+                            '-Command',
+                            `$f = [IO.File]::Open('${key}', 'Open', 'Read', 'None'); Write-Output held; Start-Sleep -Seconds 600`,
+                        ],
+                        { stdio: ['ignore', 'pipe', 'ignore'] },
+                    );
+                    let said = '';
+                    holder.stdout?.on('data', (d: Buffer) => (said += d.toString()));
+                    expect(await waitFor(() => said.includes('held'), 60_000)).toBe(true);
+
+                    const before = uninstallerFolders(temp);
+                    expect(run(path.join(dir, 'unins000.exe'), silent, env)).toBe(0);
+                    expect(await waitFor(() => !keyThere())).toBe(true);
+                    /* the note names the folder and why it matters; the key is still there, still held */
+                    expect(await waitFor(() => fs.existsSync(note))).toBe(true);
+                    const said1 = fs.readFileSync(note, 'utf8');
+                    expect(said1).toContain(tls);
+                    expect(said1).toContain('trusted by every phone or computer');
+                    expect(fs.existsSync(key)).toBe(true);
+                    expect(holder.exitCode).toBeNull();
+                    /* this uninstall's own copy has ended before the next install */
+                    const ours = uninstallerFolders(temp).filter(n => !before.includes(n));
+                    expect(ours).toHaveLength(1);
+                    expect(
+                        await waitFor(
+                            () => uninstallerEnded(path.join(temp, String(ours[0]))),
+                            120_000,
+                        ),
+                    ).toBe(true);
+
+                    /* released, and installed and uninstalled again: gone, and the note with it */
+                    holder.kill();
+                    holder = undefined;
+                    expect(
+                        await waitFor(() => !fs.existsSync(path.join(dir, 'unins000.exe'))),
+                    ).toBe(true);
+                    expect(run(INSTALLER ?? '', [...installFlags, `/DIR=${dir}`], env)).toBe(0);
+                    expect(run(path.join(dir, 'unins000.exe'), silent, env)).toBe(0);
+                    expect(await waitFor(() => !fs.existsSync(tls))).toBe(true);
+                    expect(await waitFor(() => !fs.existsSync(note))).toBe(true);
+                } finally {
+                    if (holder) {
+                        /* released before the folder goes, so a failed case shows its own assertion
+                         * and not an EBUSY from the cleanup */
+                        const ended = new Promise<void>(r => holder?.once('exit', () => r()));
+                        holder.kill();
+                        await ended;
+                    }
+                    if (keyThere())
+                        run(path.join(dir, 'unins000.exe'), [...uninstallArgs(false)], env);
+                    fs.rmSync(work, { recursive: true, force: true, maxRetries: 10 });
                 }
             },
         );

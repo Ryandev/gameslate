@@ -270,6 +270,33 @@ begin
     if CompareText(ParamStr(I), '/REMOVEDATA') = 0 then Result := True;
 end;
 
+{ Deletes GameSlate's certificates, and says so when they stay (INSTALLER-14): another program
+  holding a file there open leaves the key on the PC, and nothing else would tell the player. A
+  message when the uninstall is interactive; a note in the home folder (UTF-8, so a path outside the
+  ANSI code page reads true) always, which a silent
+  uninstall (GameSlate's own page) leaves for the player and for CI to find. A removal that
+  worked takes an old note away. }
+procedure RemoveCertificates();
+var
+  Folder, Note, Text: String;
+begin
+  Folder := ExpandConstant('{%USERPROFILE}\.config\gameslate\tls');
+  Note := ExpandConstant('{%USERPROFILE}\GameSlate-certificate-key-left-behind.txt');
+  DelTree(Folder, True, True, True);
+  if not DirExists(Folder) then
+  begin
+    DeleteFile(Note);
+    Exit;
+  end;
+  Text :=
+    'GameSlate could not delete its certificate folder: ' + Folder + #13#10#13#10 +
+    'Another program is probably using a file in it. The key in that folder is trusted by every phone ' +
+    'or computer where you installed GameSlate''s certificate. Close that program, then delete the folder yourself.';
+  if not SaveStringsToUTF8File(Note, [Text], False) then
+    Text := Text + #13#10#13#10 + 'The note ' + Note + ' could not be written either.';
+  SuppressibleMsgBox(Text, mbError, MB_OK, IDOK);
+end;
+
 { After the player's "Are you sure", before any file goes: stop it (an error leaves everything as
   it was), then ask about the data. }
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
@@ -292,7 +319,7 @@ begin
   if CurUninstallStep <> usPostUninstall then Exit;
   { GameSlate's certificate authority goes whatever the data choice: every device that installed
     it trusts its key for any name (INSTALLER-13, docs/specs/pairing.md) }
-  DelTree(ExpandConstant('{%USERPROFILE}\.config\gameslate\tls'), True, True, True);
+  RemoveCertificates();
   if not KeepData then
   begin
     DelTree(ExpandConstant('{%USERPROFILE}\.config\gameslate'), True, True, True);
