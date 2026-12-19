@@ -5,6 +5,7 @@ import { MapJobReplySchema, type MapJobRequest } from './mapJob.js';
 export interface JobWorker {
     onmessage: ((ev: MessageEvent<unknown>) => void) | null;
     onerror: ((ev: ErrorEvent) => void) | null;
+    onmessageerror: ((ev: MessageEvent) => void) | null;
     postMessage(message: MapJobRequest, transfer: Transferable[]): void;
     terminate(): void;
 }
@@ -40,7 +41,11 @@ export function buildMap(
             () => stop(new Error(`the map took longer than ${limitMs / 1000} s and was stopped`)),
             limitMs,
         );
-        worker.onerror = ev => stop(new Error(`the map builder failed: ${ev.message}`));
+        /* a Worker that fails to load fires a plain Event with no message */
+        worker.onerror = ev =>
+            stop(new Error(`the map builder failed: ${ev.message || 'its script did not load'}`));
+        worker.onmessageerror = () =>
+            stop(new Error('the map builder sent a reply that could not be read'));
         worker.onmessage = ev => {
             const reply = MapJobReplySchema.safeParse(ev.data);
             if (!reply.success)
@@ -56,7 +61,10 @@ export function buildMap(
             worker.terminate();
             resolve(routesOf(job.gameId, files));
         };
-        worker.postMessage(job, [job.wad]);
+        worker.postMessage(
+            job,
+            job.inputs.map(i => i.bytes),
+        );
     });
 }
 

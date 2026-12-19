@@ -1,0 +1,93 @@
+import { act } from 'react';
+import { ServerWsMessageSchema } from '@gameslate/sdk';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { DemoData } from './demoData.js';
+import { startDemo } from './startDemo.js';
+
+Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
+
+const hello = ServerWsMessageSchema.parse({
+    type: 'hello',
+    protocolVersion: 1,
+    sessionId: 's1',
+    seq: 1,
+    hostname: 'demo',
+    activeGameId: 'doom',
+    stateSchemaVersion: 1,
+    unsupportedBuild: null,
+    lastSession: null,
+});
+const data: DemoData = {
+    gameId: 'doom',
+    pluginId: 'p',
+    inputs: [],
+    routes: {},
+    messages: [hello],
+};
+
+const realFetchBefore = window.fetch.bind(window);
+let realFetch: ReturnType<typeof vi.fn>;
+let dataStatus = 200;
+
+beforeEach(() => {
+    dataStatus = 200;
+    document.body.innerHTML = '<div id="engine-pane"></div><div id="app"></div>';
+    realFetch = vi.fn((url: string) =>
+        Promise.resolve(
+            url === 'demo-data.json'
+                ? new Response(JSON.stringify(data), { status: dataStatus })
+                : new Response('', { status: 404 }),
+        ),
+    );
+});
+afterEach(() => {
+    window.fetch = realFetchBefore;
+    document.body.innerHTML = '';
+});
+
+describe('starting the demo page', () => {
+    it("DEMO-21: a map that could not be built is shown in the app's place, and what the page drew is not overwritten", async () => {
+        const logs: unknown[] = [];
+        await act(async () => {
+            await startDemo({
+                realFetch: realFetch as unknown as typeof fetch,
+                buildLocalMap: () => Promise.reject(new Error('the map took too long')),
+            }).catch(e => logs.push(e));
+        });
+        expect(logs).toEqual([]);
+        const app = document.getElementById('app')?.textContent ?? '';
+        expect(app).toContain('could not be built');
+        expect(app).toContain('the map took too long');
+        expect(app).not.toContain('The demo could not start');
+    });
+
+    it('DEMO-21: while the map builds the page says so, before the app', async () => {
+        let finish: (routes: Record<string, never>) => void = () => undefined;
+        const building = new Promise<Record<string, never>>(resolve => {
+            finish = resolve;
+        });
+        const started = startDemo({
+            realFetch: realFetch as unknown as typeof fetch,
+            buildLocalMap: () => building,
+        });
+        await act(async () => {
+            await new Promise(resolve => setTimeout(resolve, 0));
+        });
+        expect(document.getElementById('app')?.textContent).toContain('Building the map');
+        await act(async () => {
+            finish({});
+            await started;
+        });
+        expect(document.getElementById('app')?.textContent).not.toContain('Building the map');
+    });
+
+    it('DEMO-03: a recording that cannot be read is thrown, for the page to say so', async () => {
+        dataStatus = 500;
+        await expect(
+            startDemo({
+                realFetch: realFetch as unknown as typeof fetch,
+                buildLocalMap: () => Promise.resolve({}),
+            }),
+        ).rejects.toThrow(/demo-data.json: HTTP 500/);
+    });
+});

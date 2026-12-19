@@ -87,8 +87,12 @@ jobs:
         working-directory: gameslate
         run: node tools/ui-check-demo-page.mjs
 
+      # Freedoom 1, which the demo build fetched by its sha256, is the input of the one test that
+      # runs the real Doom extractor in memory and on disk and compares the two (DEMO-07)
       - name: Run Vitest suite
         working-directory: gameslate
+        env:
+          GAMESLATE_FREEDOOM1_WAD: ${{ github.workspace }}/gameslate/packages/web/dist-demo/game/freedoom1.wad
         run: yarn test
 
   # The Windows tester's path on Windows itself (docs/specs/windows.md, WINDOWS-24): the daemon's

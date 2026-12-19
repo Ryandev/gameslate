@@ -15,10 +15,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { demoPort, startDemo, stopDemo } from './demo-daemon.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const GAME = 'doom';
 /** The one plugin the demo runs (the page lists only this one). */
 export const DEMO_PLUGIN = 'idtech1';
+/** The game's files the page builds the map from: read as `name`, served at `path` beside the page. */
+export const DEMO_INPUTS = [{ name: 'freedoom1.wad', path: 'game/freedoom1.wad' }];
 /* the placeholder the page shows for the PC's name */
 const DEMO_HOSTNAME = 'demo';
 /* the messages of the daemon's opening, in the order the page replays them */
@@ -168,6 +169,7 @@ async function main(out) {
         const data = {
             gameId: GAME,
             pluginId: DEMO_PLUGIN,
+            inputs: DEMO_INPUTS,
             routes,
             messages: await openingMessages(base),
         };

@@ -1,46 +1,15 @@
-import { BytesInputSet, extractToStore, MemoryAssetStore } from '@gameslate/sdk/assets-core';
-import { encodePngStored } from './pngStored.js';
+import { runJob } from './extractRun.js';
+import type { MapJobReply } from './mapJob.js';
 import { loadQuickJsInBrowser } from './quickJsBrowser.js';
-import type { MapJobReply, MapJobRequest } from './mapJob.js';
 
 /*
- * The extraction Worker: the plugin's asset code in the SDK's sandbox (the one the daemon runs,
- * node-free core) over the game's WAD, written to memory. Pictures are PNG (stored, not deflated);
- * WebP is not built in the demo, so an asset that asks for it fails alone, loudly.
+ * The extraction Worker's wiring: one job in, one reply out (extractRun.ts does the work). A Worker
+ * takes its policy from its own response's headers, not the page's `<meta>` CSP, which Pages
+ * can't set: the boundary is the sandbox (QuickJS, no host function but the input reads), and the
+ * page stopping this Worker on a timeout.
  */
-
-/* what the writer wrote as text; the rest are pictures and meshes */
-const TEXT = /\.(json|svg)$/;
-
-async function run(job: MapJobRequest): Promise<MapJobReply> {
-    const store = new MemoryAssetStore();
-    const result = extractToStore({
-        quickJs: await loadQuickJsInBrowser(job.quickJsWasm),
-        pluginId: job.pluginId,
-        code: job.pluginCode,
-        gameId: job.gameId,
-        inputs: new BytesInputSet([{ name: job.wadName, bytes: new Uint8Array(job.wad) }]),
-        pick: 'files',
-        store,
-        encoders: { png: encodePngStored, webp: null },
-    });
-    const files: Array<[string, string | Uint8Array<ArrayBuffer>]> = [];
-    for (const [path, bytes] of store.entries()) {
-        files.push([
-            path,
-            TEXT.test(path) ? new TextDecoder().decode(bytes) : new Uint8Array(bytes),
-        ]);
-    }
-    return { type: 'done', files, built: result.built, failed: result.failed, notes: result.notes };
-}
-
-self.onmessage = (ev: MessageEvent<MapJobRequest>) => {
-    run(ev.data).then(
-        reply => self.postMessage(reply),
-        (e: unknown) =>
-            self.postMessage({
-                type: 'error',
-                message: e instanceof Error ? e.message : String(e),
-            }),
+self.onmessage = (ev: MessageEvent<unknown>) => {
+    void runJob(ev.data, { loadQuickJs: loadQuickJsInBrowser }).then((reply: MapJobReply) =>
+        self.postMessage(reply),
     );
 };

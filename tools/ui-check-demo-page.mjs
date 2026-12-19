@@ -33,7 +33,8 @@ const SUBPATH = '/gameslate/';
 const engineBuilt = fs.existsSync(path.join(DIST, 'engine/engine.json'));
 
 /* the map is built in the browser from the WAD (DEMO-07): seconds, longer on a loaded machine */
-const MAP_MS = 150000;
+/* longer than the page's own limit (buildMap.ts, 180 s): a stuck build says its own reason */
+const MAP_MS = 200000;
 const failures = [];
 const expect = (ok, message) => {
     if (!ok) failures.push(message);
@@ -136,7 +137,14 @@ try {
             !/https?:/.test(csp),
         'DEMO-08: the page has no policy of its own origin only',
     );
-    for (const f of ['COPYING-freedoom.txt', 'GPL-2.0.txt', 'SOURCE-OFFER.txt']) {
+    for (const f of [
+        'COPYING-freedoom.txt',
+        'freedoom-CREDITS.txt',
+        'freedoom-CREDITS-MUSIC.txt',
+        'GPL-2.0.txt',
+        'SOURCE-OFFER.txt',
+        'idtech1-plugin-THIRD_PARTY_LICENSES.txt',
+    ]) {
         const r = await wide.request.get(new URL(`licences/${f}`, base).href);
         expect(r.status() === 200, `DEMO-10: licences/${f} is not served`);
     }

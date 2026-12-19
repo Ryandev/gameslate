@@ -7,6 +7,7 @@ describe('the demo snapshot', () => {
             parseDemoData({
                 gameId: 'g',
                 pluginId: 'p',
+                inputs: [],
                 routes: {},
                 messages: [{ type: 'hello' }],
             }),
@@ -17,6 +18,7 @@ describe('the demo snapshot', () => {
             parseDemoData({
                 gameId: 'g',
                 pluginId: 'p',
+                inputs: [],
                 routes: { '/api/x': { contentType: 'a', body: '' } },
                 messages: [],
             }),
@@ -26,6 +28,7 @@ describe('the demo snapshot', () => {
         const data = parseDemoData({
             gameId: 'g',
             pluginId: 'p',
+            inputs: [{ name: 'a.wad', path: 'game/a.wad' }],
             routes: { '/api/x': { status: 200, contentType: 'a', body: '{}' } },
             messages: [],
         });

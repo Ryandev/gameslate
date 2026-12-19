@@ -10,6 +10,7 @@ import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEMO_INPUTS, DEMO_PLUGIN } from './demo-snapshot.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'packages/web/dist-demo');
@@ -18,7 +19,7 @@ const OUT = path.join(ROOT, 'packages/web/dist-demo');
  * plugins.lock.json's sha256 there): the page runs it in a Worker to build the map (DEMO-07) */
 fs.mkdirSync(path.join(OUT, 'plugin'), { recursive: true });
 fs.copyFileSync(
-    path.join(ROOT, 'dist/plugins/idtech1/assets.js'),
+    path.join(ROOT, `dist/plugins/${DEMO_PLUGIN}/assets.js`),
     path.join(OUT, 'plugin/assets.js'),
 );
 
@@ -37,19 +38,29 @@ if (zipSha !== FREEDOOM_SHA256) {
     throw new Error(`the Freedoom archive's sha256 is ${zipSha}, expected ${FREEDOOM_SHA256}`);
 }
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-freedoom-'));
-fs.writeFileSync(path.join(scratch, 'freedoom.zip'), zip);
-fs.mkdirSync(path.join(OUT, 'game'), { recursive: true });
-fs.writeFileSync(
-    path.join(OUT, 'game/freedoom1.wad'),
+const FREEDOOM_FOLDER = 'freedoom-0.13.0';
+/* a file of the archive, by its path in it */
+const fromZip = name =>
     execFileSync(
         'unzip',
-        ['-p', path.join(scratch, 'freedoom.zip'), 'freedoom-0.13.0/freedoom1.wad'],
+        ['-p', path.join(scratch, 'freedoom.zip'), `${FREEDOOM_FOLDER}/${name}`],
         {
             maxBuffer: 64 * 1024 * 1024,
         },
-    ),
-);
-fs.rmSync(scratch, { recursive: true });
+    );
+const CREDITS = ['CREDITS.txt', 'CREDITS-MUSIC.txt'];
+const credits = {};
+try {
+    fs.writeFileSync(path.join(scratch, 'freedoom.zip'), zip);
+    for (const input of DEMO_INPUTS) {
+        fs.mkdirSync(path.dirname(path.join(OUT, input.path)), { recursive: true });
+        fs.writeFileSync(path.join(OUT, input.path), fromZip(input.name));
+    }
+    /* the BSD notice refers to these for the contributors: served beside it */
+    for (const name of CREDITS) credits[name] = fromZip(name);
+} finally {
+    fs.rmSync(scratch, { recursive: true, force: true });
+}
 
 /* the notices the page links (DEMO-10): Freedoom's BSD licence, the GPL-2 and the source offer */
 const LICENCES = path.join(OUT, 'licences');
@@ -58,6 +69,17 @@ fs.copyFileSync(
     path.join(ROOT, 'tools/fixtures/doom-freedoom/COPYING-freedoom.txt'),
     path.join(LICENCES, 'COPYING-freedoom.txt'),
 );
+for (const [name, bytes] of Object.entries(credits)) {
+    fs.writeFileSync(path.join(LICENCES, `freedoom-${name}`), bytes);
+}
+/* the plugin's asset code (assets.js, served above) is MIT, and carries code ported from other
+ * projects: the plugin's own third-party licences and notices, as its release ships them */
+for (const name of ['THIRD_PARTY_LICENSES.txt', 'THIRD_PARTY_NOTICES.md']) {
+    fs.copyFileSync(
+        path.join(ROOT, `dist/plugins/${DEMO_PLUGIN}/${name}`),
+        path.join(LICENCES, `${DEMO_PLUGIN}-plugin-${name}`),
+    );
+}
 /* served as GPL-2.0.txt and SOURCE-OFFER.txt: the repo's names carry COPYING, which the
  * tracked-documents check allows for licence texts */
 const NOTICES = {

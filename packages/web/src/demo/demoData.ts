@@ -23,6 +23,8 @@ export const DemoDataSchema = z.object({
     /** the game and plugin whose map the page builds in the browser */
     gameId: z.string(),
     pluginId: z.string(),
+    /** the game's files the plugin reads, each served at `path` beside the page */
+    inputs: z.array(z.object({ name: z.string().min(1), path: z.string().min(1) })),
     /** by path, no query */
     routes: z.record(z.string(), DemoRouteSchema),
     /** what the live line says on opening, in order (each checked against the app's own schema) */

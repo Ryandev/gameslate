@@ -1,5 +1,6 @@
 export const GAME: string;
 export const DEMO_PLUGIN: string;
+export const DEMO_INPUTS: Array<{ name: string; path: string }>;
 export function routePaths(gameId: string, files: string[]): string[];
 export function listFiles(dir: string, rel?: string): string[];
 export function leaks(

@@ -6,17 +6,24 @@ import { z } from 'zod';
  * it holds no handle to the page, the engine or the network beyond what the page sends it.
  */
 
-export interface MapJobRequest {
+/* a real ArrayBuffer (not a SharedArrayBuffer: Response and Blob refuse one); by tag, since a
+ * buffer from a Worker's realm is not `instanceof` this one's */
+const isArrayBuffer = (v: unknown): v is ArrayBuffer =>
+    Object.prototype.toString.call(v) === '[object ArrayBuffer]';
+
+export const MapJobRequestSchema = z.object({
     /** the plugin's asset code (assets.js) */
-    pluginCode: string;
-    pluginId: string;
-    gameId: string;
-    /** the game's WAD, transferred (not copied) */
-    wad: ArrayBuffer;
-    wadName: string;
+    pluginCode: z.string(),
+    pluginId: z.string(),
+    gameId: z.string(),
+    /** the game's files the plugin reads (the snapshot names them), transferred, not copied */
+    inputs: z.array(
+        z.object({ name: z.string().min(1), bytes: z.custom<ArrayBuffer>(isArrayBuffer) }),
+    ),
     /** the address of QuickJS's WebAssembly, on the page's own origin */
-    quickJsWasm: string;
-}
+    quickJsWasm: z.string(),
+});
+export type MapJobRequest = z.infer<typeof MapJobRequestSchema>;
 
 export const MapJobReplySchema = z.discriminatedUnion('type', [
     z.object({
@@ -27,7 +34,12 @@ export const MapJobReplySchema = z.discriminatedUnion('type', [
                 z.string(),
                 z.union([
                     z.string(),
-                    z.custom<Uint8Array<ArrayBuffer>>(v => v instanceof Uint8Array),
+                    z.custom<Uint8Array<ArrayBuffer>>(
+                        v =>
+                            ArrayBuffer.isView(v) &&
+                            Object.prototype.toString.call(v) === '[object Uint8Array]' &&
+                            isArrayBuffer(v.buffer),
+                    ),
                 ]),
             ]),
         ),

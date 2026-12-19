@@ -99,6 +99,11 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
 - **A hostile or swapped engine frame** (same origin, so it has its own `fetch`, `XMLHttpRequest`,
   `WebSocket` and `sendBeacon`, and can read the page's storage): the frame's own CSP `<meta>`
   (DEMO-08), and the engine's JS glue is pinned by sha256 beside the wasm (DEMO-04).
+- **A hostile plugin's asset code in the map Worker**: runs in the same QuickJS sandbox the daemon
+  uses, with the game's files as its only input, in a Worker the page stops after 180 s. A Worker
+  takes its policy from its own response's headers, not the page's `<meta>` CSP, which Pages can't
+  set, so the Worker is not under the CSP: the sandbox is the boundary, and it has no host function
+  that reaches the network.
 - **A wrong engine build**: the page refuses to read memory unless the wasm's sha256 is the one
   the plugin's offsets were verified against (DEMO-04), per `fail-loud.md` (an unknown build is
   never guessed at).
@@ -149,11 +154,11 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   disk: the files it would write to the PC's folder are written to memory instead, the same
   files, under the same read limits, built by the same holding of assets that wait on another
   and the same renewal of a sandbox that switched itself off as the daemon's job; the same files as a
-  run on disk with the real Doom extractor on Freedoom 1 are checked where `GAMESLATE_FREEDOOM1_WAD`
-  is set (locally and in the Pages build; the plain CI run skips it). _Not built yet: the Worker._
+  run on disk with the real Doom extractor on Freedoom 1 are checked in CI from the Freedoom 1 the demo
+  build fetched by sha256 (`GAMESLATE_FREEDOOM1_WAD`; a run without it skips that one test). _Not built yet: the Worker._
 - **DEMO-08** No request leaves the demo page's origin, and every document the site serves (the page and the engine frame) carries a CSP `<meta>` allowing only its own origin, as the first element of its `<head>`; the page's own policy refuses nothing: checked in a browser at a laptop and a phone width.
 - **DEMO-09** The page acts on a message only from its own engine frame (window and origin), and only the tic-rate shape.
-- **DEMO-10** The page links the Freedoom BSD notice, the GPL-2 text and the engine's source offer, and the build serves all three.
+- **DEMO-10** The page links the Freedoom BSD notice with its credits, the GPL-2 text and the engine's source offer, and the build serves them, with the Freedoom credits the notice refers to and the plugin's own third-party licences and notices (its asset code is served on the page).
 - **DEMO-11** The Pages workflow runs on main only, with read-only permissions by default (the deploy job alone adds Pages), every action pinned by sha, and no secrets.
 - **DEMO-12** The page shows the engine's tics per second against full speed (35), or "no reading yet", so a slow device is visible. Speed on real devices is unmeasured.
 - **DEMO-13** The engine and the app sit side by side on a laptop or iPad width and stacked (engine first) on a phone.
