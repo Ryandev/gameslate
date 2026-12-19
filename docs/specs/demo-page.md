@@ -160,10 +160,19 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   browser run one copy of the sandbox, its budgets and its read checks, not two that drift. Plugin
   WebAssembly runs only where a watchdog can stop a runaway module (Node's); a host without one
   refuses it, loudly.
-- _DEMO-04 (not built: the page) The page refuses to read an engine whose wasm sha256 or JS glue
-  sha256 isn't the pinned one, and says why on screen._
-- _DEMO-05 (not built: the page) The plugin's live code reads the engine only through
-  `readMemory`, inside the SDK's sandbox._
+- **DEMO-04** The page refuses an engine whose wasm sha256 or JS glue sha256 is not the pinned
+  one (`engineBuild.ts`, which a test holds equal to `tools/demo-engine/PINNED`): the description
+  must name both and the two files the page fetches must hash to them. A refused engine gets no
+  frame and the page says why. This is a consistency check of what the site serves, not a
+  boundary against whoever can change the site (they can change the app too); the engine job
+  fails when its build is not the pin, and the Pages build takes the frame's own files (its page
+  with the policy, `shell.js`, `shell.css`) from the checkout, never from the engine job.
+- **DEMO-05** What the plugin's live code is given of the engine is `EngineMemory`: reads are
+  bounded (whole numbers, inside the memory, at most 1 MiB), are copies the plugin cannot write
+  through, and a global's address is the build's own (`engine.json`'s `symbols`, from the link
+  map), never found by scanning.
+- _DEMO-23 (not built: needs the plugin's wasm32 reader released) The plugin's live code runs in
+  the SDK's sandbox over `EngineMemory` and its state reaches the app on the live line._
 - _DEMO-06 (not built: the page) The chat is off in the demo, its suggested questions shown as
   examples, and Settings shows no key field, so no key is ever stored._
 - **DEMO-07** The plugin's own asset code can build a place's map from the engine's WAD with no
@@ -174,7 +183,7 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   build fetched by sha256 (`GAMESLATE_FREEDOOM1_WAD`; a run without it skips that one test). _Not built yet: the Worker._
 - **DEMO-08** No request leaves the demo page's origin, and every document the site serves (the page and the engine frame) carries a CSP `<meta>` allowing only its own origin, as the first element of its `<head>`; the page's own policy refuses nothing: checked in a browser at a laptop and a phone width.
 - **DEMO-09** The page acts on a message only from its own engine frame (window and origin), and only the tic-rate shape.
-- **DEMO-10** The page links the Freedoom BSD notice with its credits, the GPL-2 text and the engine's source offer, and the build serves them, with the Freedoom credits the notice refers to and the plugin's own third-party licences and notices (its asset code is served on the page).
+- **DEMO-10** The page links the Freedoom BSD notice with its credits, the GPL-2 text and the engine's source offer, and the build serves them, with the Freedoom credits the notice refers to and the plugin's own third-party licences and notices (its asset code is served on the page) and the QuickJS sandbox's licence (quickjs-emscripten and QuickJS, which the page ships).
 - **DEMO-11** The Pages workflow runs on main only, with read-only permissions by default (the deploy job alone adds Pages), every action pinned by sha, and no secrets.
 - **DEMO-12** The page shows the engine's tics per second against full speed (35), or "no reading yet", so a slow device is visible. Speed on real devices is unmeasured.
 - **DEMO-13** The engine and the app sit side by side on a laptop or iPad width and stacked (engine first) on a phone.

@@ -1,28 +1,59 @@
+import { createHash } from 'node:crypto';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { EnginePin } from './engineBuild.js';
 import { EnginePane } from './EnginePane.js';
 import { TOUCH_KEYS } from './touchControls.js';
 
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
 
-const info = { wasmSha256: 'a'.repeat(64), sourceOffer: 'engine/source/' };
+const WASM = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]);
+const JS = new TextEncoder().encode('var Module = {};');
+const sha = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
+const PIN = { wasmSha256: sha(WASM), jsSha256: sha(JS) };
+const info = { ...PIN, sourceOffer: 'engine/source/' };
 
-async function mount(status: number, body: string = JSON.stringify(info)) {
+async function mount(
+    status: number,
+    expected: EnginePin = PIN,
+    body: string = JSON.stringify(info),
+) {
+    /* the description answers `status`; the files, when asked for, are the ones the pin names */
     vi.stubGlobal(
         'fetch',
-        vi.fn(() => Promise.resolve(new Response(body, { status }))),
+        vi.fn((url: string) =>
+            Promise.resolve(
+                url.endsWith('.wasm')
+                    ? new Response(WASM)
+                    : url.endsWith('.js')
+                      ? new Response(JS)
+                      : new Response(body, { status }),
+            ),
+        ),
     );
     const host = document.createElement('div');
     document.body.append(host);
     const root = createRoot(host);
-    await act(async () => {
-        root.render(<EnginePane />);
-        /* the engine description is read, then the pane redraws */
-        await new Promise(resolve => setTimeout(resolve, 0));
+    act(() => {
+        root.render(<EnginePane pin={expected} />);
     });
+    /* the description is read, the engine's files are hashed, then the pane redraws */
+    /* polled with room for a loaded machine: a fetch and two hashes, then the pane redraws */
+    await vi.waitFor(
+        async () => {
+            await act(async () => {
+                await new Promise(resolve => setTimeout(resolve, 10));
+            });
+            expect(host.textContent).not.toMatch(/Loading the engine/);
+        },
+        { timeout: 20000, interval: 10 },
+    );
     return { host, unmount: () => act(() => root.unmount()) };
 }
+
+/* the mount polls for up to 20 s on a loaded machine */
+vi.setConfig({ testTimeout: 30000 });
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -31,6 +62,13 @@ describe('the engine pane', () => {
         const { host, unmount } = await mount(404);
         expect(host.querySelector('iframe')).toBeNull();
         expect(host.textContent).toContain('not part of this build');
+        unmount();
+    });
+
+    it('DEMO-04: an engine that is not the pinned build gets no frame and the page says why', async () => {
+        const { host, unmount } = await mount(200, { ...PIN, jsSha256: 'b'.repeat(64) });
+        expect(host.querySelector('iframe')).toBeNull();
+        expect(host.textContent).toContain('The engine was not started');
         unmount();
     });
 
@@ -72,7 +110,7 @@ describe('the engine pane', () => {
         ['a malformed description', 200, '{"wasmSha256":"short"}'],
         ['a description that is not JSON', 200, 'not json'],
     ])('DEMO-19: %s is shown as broken, never as absent', async (_name, status, body) => {
-        const { host, unmount } = await mount(status, body);
+        const { host, unmount } = await mount(status, PIN, body);
         expect(host.querySelector('iframe')).toBeNull();
         expect(host.textContent).toContain('could not be started');
         expect(host.textContent).not.toContain('not part of this build');
@@ -113,6 +151,7 @@ describe('the engine pane', () => {
                 'licences/freedoom-CREDITS.txt',
                 'licences/GPL-2.0.txt',
                 'licences/SOURCE-OFFER.txt',
+                'licences/quickjs-emscripten-LICENSE.txt',
             ]),
         );
         unmount();

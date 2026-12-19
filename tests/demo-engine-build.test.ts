@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { ENGINE_PIN } from '../packages/web/src/demo/engineBuild.js';
 
 /*
  * The engine's build (tools/demo-engine/, DEMO-22): pinned by commit, built twice, the two the
@@ -27,6 +28,25 @@ describe('the engine build is pinned', () => {
         expect(ci).toContain(`emsdk" install ${version}\n`);
         expect(ci).toContain(`emsdk" activate ${version}\n`);
         expect(read('docs/specs/demo-page.md')).toContain(`Emscripten ${version}`);
+    });
+
+    /* The page check's engine branch runs only where an engine is built (pages.yml): pull-request CI
+     * builds none. Pages failed once (2026-12-19) on a screenshot taken to /dev/null, which
+     * Playwright cannot type from its name. Held here, where every pull request runs it. */
+    it('DEMO-12: the page check takes its screenshot only when asked for, to a path with an extension', () => {
+        const check = read('tools/ui-check-demo-page.mjs');
+        expect(check).not.toMatch(/devNull|\/dev\/null/);
+        expect(check).toMatch(
+            /if \(process\.env\.GAMESLATE_DEMO_SHOT\) \{\s*await [\w.]+\.screenshot\(\{ path: process\.env\.GAMESLATE_DEMO_SHOT \}\)/,
+        );
+    });
+
+    it("DEMO-04: the page's pin is the two hashes PINNED holds", () => {
+        const pinned = read('tools/demo-engine/PINNED');
+        expect(ENGINE_PIN).toEqual({
+            wasmSha256: /^wasm_sha256=([0-9a-f]{64})$/m.exec(pinned)?.[1],
+            jsSha256: /^js_sha256=([0-9a-f]{64})$/m.exec(pinned)?.[1],
+        });
     });
 
     it('DEMO-22: PINNED holds the wasm and the JS glue by full sha256', () => {

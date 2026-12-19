@@ -17,7 +17,11 @@ describe('the engine description', () => {
         expect(await loadEngineInfo(down)).toEqual({ state: 'broken', message: 'offline' });
     });
     it('DEMO-19: a well-formed description is ready', async () => {
-        const info = { wasmSha256: 'a'.repeat(64), sourceOffer: 'engine/source/' };
+        const info = {
+            wasmSha256: 'a'.repeat(64),
+            jsSha256: 'b'.repeat(64),
+            sourceOffer: 'engine/source/',
+        };
         expect(await loadEngineInfo(reply(200, info))).toEqual({ state: 'ready', info });
     });
 });
