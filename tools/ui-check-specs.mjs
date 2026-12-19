@@ -11,6 +11,7 @@ import { luminance } from './css-colour.mjs';
 import { detailSqueezed } from './ui-check-missions.mjs';
 import { forEachSubtab, openPanel, panelTabs } from './ui-check-nav.mjs';
 import { checkBar } from './ui-check-bar.mjs';
+import { checkGuides } from './ui-check-guides.mjs';
 import { checkLayout } from './ui-check-layout.mjs';
 import { checkMarks } from './ui-check-marks.mjs';
 import { checkWhereLines } from './ui-check-facts.mjs';
@@ -376,6 +377,7 @@ export async function checkSpecs(page, game, expect) {
     await checkNetworkSwitch(page, game, expect);
     await checkDark(page, game, expect);
     await checkBar(page, game, expect);
+    await checkGuides(page, game, expect);
     await checkLayout(page, game, expect, await panelTabs(page));
     await checkWhereLines(page, game, expect);
 }
