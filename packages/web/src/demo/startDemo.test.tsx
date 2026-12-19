@@ -92,7 +92,7 @@ describe('starting the demo page', () => {
         });
         expect(document.getElementById('app')?.textContent).toContain('Building the map');
         /* DEMO-29: busy and out of reach while it builds */
-        expect(document.querySelector('#app [inert][aria-busy=true]')).not.toBeNull();
+        expect(document.querySelector('#app [aria-busy=true] [inert]')).not.toBeNull();
         await act(async () => {
             finish({});
             await started;

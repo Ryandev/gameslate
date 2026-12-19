@@ -284,14 +284,19 @@ a {
     color: inherit;
 }
 
-/* the app's place while its map builds: a dimmed outline nothing can reach, and the progress */
+/* the app's place while its map builds: an outline nothing can reach, and the progress */
 .demo-building {
     position: relative;
     min-height: 60dvh;
 }
+.demo-building-failed {
+    margin: 0;
+    padding: 16px;
+    font:
+        14px/1.4 system-ui,
+        sans-serif;
+}
 .demo-app-outline {
-    opacity: 0.3;
-    filter: grayscale(1);
     pointer-events: none;
     user-select: none;
 }
@@ -300,29 +305,33 @@ a {
     gap: 12px;
     justify-content: center;
     padding: 14px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--border-strong);
 }
 .demo-app-outline-bar span {
     width: 28px;
     height: 28px;
     border-radius: 8px;
-    background: var(--surface);
+    background: var(--surface-subtle);
+    border: 1px solid var(--border-strong);
 }
 .demo-app-outline-map {
     height: 50dvh;
     margin: 12px;
     border-radius: 12px;
-    background: var(--surface);
+    background: var(--surface-subtle);
+    border: 1px solid var(--border-strong);
 }
 .demo-building-note {
     position: absolute;
     inset: auto 0 0 0;
     padding: 16px;
     background: var(--app-bg);
-    border-top: 1px solid var(--border);
+    border-top: 1px solid var(--border-strong);
+    font:
+        14px/1.4 system-ui,
+        sans-serif;
 }
-.demo-building-note p,
-.demo-progress-late {
+.demo-building-note p {
     margin: 0 0 10px;
 }
 .demo-progress {
@@ -330,6 +339,7 @@ a {
     overflow: hidden;
     border-radius: 999px;
     background: var(--surface);
+    border: 1px solid var(--border-strong);
 }
 .demo-progress-fill {
     height: 100%;
@@ -338,7 +348,9 @@ a {
 }
 .demo-content-note {
     margin: 0 0 8px;
-    font-size: 13px;
+    font:
+        13px/1.4 system-ui,
+        sans-serif;
 }
 .demo-play {
     display: grid;

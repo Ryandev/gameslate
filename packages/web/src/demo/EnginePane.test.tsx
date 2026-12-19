@@ -69,6 +69,7 @@ describe('the engine pane', () => {
         expect(note?.textContent).toBe(
             'Contains cartoon violence: Freedoom is a Doom-style shooter.',
         );
+        /* a rating nobody published is not claimed */
         expect(note?.textContent).not.toMatch(/rated|rating|ESRB/i);
         const frame = host.querySelector('iframe');
         expect(frame).not.toBeNull();
