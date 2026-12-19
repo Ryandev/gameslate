@@ -9,6 +9,7 @@ import { isAssetBuilderWorker, runAssetBuilderWorker } from './assets/builder-wo
 import { isAssetJobWorker, runAssetJobWorker } from './assets/job-worker.js';
 import { downloadInputsOrReport, publicDownloadCache } from './assets/downloads.js';
 import { DirectAttach, DIRECT_POLL_MS } from './direct-attach.js';
+import { daemonLoop } from './loop-watch.js';
 import { InstallRoutes } from './install/install-routes.js';
 import { readInstallState } from './install/install-state.js';
 import { hiddenPresets } from './install/install-files.js';
@@ -318,8 +319,23 @@ function startDirectAttach(
     direct: DirectAttach,
 ): ReturnType<typeof setInterval> | undefined {
     if (!directAttachOn(process.env, process.platform)) return undefined;
-    daemon.setBridgeStateEnricher((gameId, state) => direct.enrich(gameId, state));
-    return setInterval(() => direct.pollTick(), DIRECT_POLL_MS);
+    daemon.setBridgeStateEnricher((gameId, state) =>
+        daemonLoop.run('direct attach', () => direct.enrich(gameId, state)),
+    );
+    return setInterval(
+        () => daemonLoop.run('process scan', () => direct.pollTick()),
+        DIRECT_POLL_MS,
+    );
+}
+
+/* the daemon's own timers: the watch on its event loop (REPORTS-28) and direct attach */
+function startDaemonTimers(daemon: GameSlateDaemon, direct: DirectAttach): () => void {
+    const stopLoopWatch = daemonLoop.start();
+    const directPollTimer = startDirectAttach(daemon, direct);
+    return () => {
+        stopLoopWatch();
+        clearInterval(directPollTimer);
+    };
 }
 
 /* this PC's game folders as GameSlate starts: on Windows, once Windows has said where the
@@ -396,14 +412,14 @@ async function main() {
     for (const r of own) r.setPlugins(control.liveSources());
     const updateTimers = schedulePluginUpdates(install.installer, TESTER.appDir !== undefined);
     daemon.setPluginControl(control);
-    const directPollTimer = startDirectAttach(daemon, direct);
+    const stopTimers = startDaemonTimers(daemon, direct);
 
     let tray: Tray | null = null;
     const shutdown = async (code = 0) => {
         /* no uninstall starts once stopping; one started holds off a restart (UNINSTALL-05, 06) */
         const exitCode = daemon.uninstall.stoppingWith(code);
         await tray?.stop();
-        clearInterval(directPollTimer);
+        stopTimers();
         for (const r of own) r.stop();
         for (const t of updateTimers) clearTimeout(t);
         direct.close();

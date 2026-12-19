@@ -211,6 +211,20 @@ release was installed when it failed, a few bits more for a plugin that updates 
   served on the home network like the rest of the app, which is open source.
   _(spec review 2026-12-17, correctness 7)_
 
+### The daemon's own log (`packages/daemon/src/loop-watch.ts`)
+
+- **REPORTS-28** When the daemon's event loop is held for 500 ms or more (pages, sockets and
+  `/healthz` all wait on it), the daemon's log says so once per episode (blocks less than 10 s
+  apart are one; within one, again only for a block at least twice the longest said), naming
+  how long (adding "or the computer slept" from 60 s, which Windows' clock counts), and the core's name for the periodic task that held it when
+  one ran that long (the process scan, direct attach, the emulator memory read). The line holds
+  only that name and numbers, never a plugin's text. Not a record. _(2026-12-19: the process scan
+  held the loop for seconds at a time, a static file stalled mid-response, and nothing said so
+  until the daemon was paused in the inspector, f57f2d35)_
+- **REPORTS-29** One look of the process scan over this machine's processes, with node processes
+  among them, reads at most 64 KiB of any one executable (`/proc/<pid>/exe`) and none whole:
+  build ids from headers and notes, never a symbol table. _(the same stall: node's symbol tables took about 0.35 s a process)_
+
 ### The routes (`packages/daemon/src/problem-routes.ts`)
 
 - **REPORTS-20** `GET /api/problems`, `POST /api/problems/page` and

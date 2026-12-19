@@ -10,6 +10,7 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 import type { PinnedSource } from './build-pins.js';
 import { ImageHashes } from './image-hashes.js';
+import { daemonLoop } from './loop-watch.js';
 import {
     PROCESS_LOOK_MS,
     ProcessAttach,
@@ -381,6 +382,32 @@ describe('the loop (WINMEM-07)', () => {
             ]);
             expect(attach.close).toHaveBeenCalled();
         } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    /* a read that holds the daemon's event loop is named in its log (REPORTS-28) */
+    it('REPORTS-28: runs each look as the emulator memory read', () => {
+        vi.useFakeTimers();
+        const run = vi.spyOn(daemonLoop, 'run');
+        try {
+            const looks: string[] = [];
+            const tick = vi.fn(() => {
+                looks.push(run.mock.calls.length === 1 ? 'inside run' : 'outside run');
+            });
+            run.mockImplementation((name, task) => {
+                expect(name).toBe('emulator memory read');
+                const result = task();
+                expect(looks).toEqual(['inside run']);
+                return result;
+            });
+            const stop = runProcessAttach({ tick, close: () => {} }, 100, () => {});
+            vi.advanceTimersByTime(100);
+            stop();
+            expect(run).toHaveBeenCalledTimes(1);
+            expect(looks).toEqual(['inside run']);
+        } finally {
+            run.mockRestore();
             vi.useRealTimers();
         }
     });

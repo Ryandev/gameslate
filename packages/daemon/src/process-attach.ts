@@ -18,6 +18,7 @@ import type { ProblemRecord } from '@gameslate/sdk';
 import type { PluginSession } from '@gameslate/sdk/plugin';
 import type { PinnedSource } from './build-pins.js';
 import type { ImageHashes } from './image-hashes.js';
+import { daemonLoop } from './loop-watch.js';
 import { matchConsole, type PluginMatch } from './process-match.js';
 import type { GameSlateDaemon } from './server.js';
 
@@ -313,7 +314,7 @@ export function runProcessAttach(
     let last: string | null = null;
     const timer = setInterval(() => {
         try {
-            attach.tick();
+            daemonLoop.run('emulator memory read', () => attach.tick());
             last = null;
         } catch (e) {
             const line = `Reading the emulator's memory: ${messageOf(e)}`;
