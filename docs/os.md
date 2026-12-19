@@ -72,8 +72,12 @@ ESLint (`eslint.config.mjs`, `tests/os-lint.test.ts` proves each rule fires):
 ## Remaining, each a follow-up named in #28
 
 1. **Where the daemon keeps things** (`daemon-paths.ts`, `ipc-server.ts`, `server.ts`): the
-   runtime folder, the IPC endpoint (Unix socket or named pipe), config and data folders
-   (`%APPDATA%`), and the socket-path limit per OS.
+   runtime folder, the IPC endpoint (Unix socket or named pipe) and the socket-path limit per OS.
+   Specified, not built: `docs/specs/os-dirs.md` (OSDIR-). Decided from the record: Windows data
+   stays in `%USERPROFILE%\.config\gameslate`, `.local\share\gameslate`, `.cache\gameslate`
+   (INSTALLER-08, UNINSTALL-10, WINDOWS-07), so nothing migrates and `%APPDATA%` is not used;
+   Windows has no runtime folder. Open for the maintainer: whether a Windows daemon listens for
+   launch wrappers at all (a named pipe with an ACL; the spec's pick is no, WINMEM-12).
 2. **Network** (`mdns.ts`, `network-access.ts`, `netcmd-exposure.ts`): which adapters count, the
    `pcOs` the switch reports, and the port-exposure probe (`netstat` on Windows).
 3. **Opening, starting and uninstalling** (`cli-commands.ts`, `cli.ts`, `running-copy.ts`,
