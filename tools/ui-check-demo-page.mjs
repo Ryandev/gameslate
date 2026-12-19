@@ -163,9 +163,13 @@ const mapAt = page =>
             : null;
     });
 
-async function dragMap(page) {
-    /* zoomed in (the whole map fits at 1x, so there is nothing to pan until then) */
-    const zoomIn = page.getByRole('button', { name: /zoom in|^\+$/i }).last();
+const liveAttr = (page, name) =>
+    page
+        .getByTestId('live-status')
+        .getAttribute(name, { timeout: 1000 })
+        .catch(() => null);
+
+async function zoomUntilItHolds(page, zoomIn) {
     /* the live line's first readings replace what the app holds and put its camera back: wait for
      * them, and press again until the zoom is seen to hold (a runner is slower than a laptop) */
     if (engineBuilt && liveBuilt) {
@@ -183,11 +187,24 @@ async function dragMap(page) {
             .catch(() => {});
     }
     const fitted = (await mapAt(page))?.[2] ?? 0;
+    const tried = [];
     for (let attempt = 0; attempt < 6; attempt++) {
         for (let i = 0; i < 3; i++) await zoomIn.click();
         await page.waitForTimeout(400);
-        if (((await mapAt(page))?.[2] ?? 0) > fitted * 1.5) break;
+        const now = await mapAt(page);
+        tried.push(`${now?.[2]}@${await liveAttr(page, 'data-readings')}`);
+        if ((now?.[2] ?? 0) > fitted * 1.5) break;
     }
+    expect(
+        ((await mapAt(page))?.[2] ?? 0) > fitted * 1.5,
+        `MAP-42: the map did not zoom in (width from ${fitted}: ${tried.join(', ')})`,
+    );
+}
+
+async function dragMap(page) {
+    /* zoomed in (the whole map fits at 1x, so there is nothing to pan until then) */
+    const zoomIn = page.getByRole('button', { name: /zoom in|^\+$/i }).last();
+    await zoomUntilItHolds(page, zoomIn);
     const marker = await page.evaluate(() => {
         const stage = document.querySelector('.map-stage')?.getBoundingClientRect();
         if (!stage) return null;
