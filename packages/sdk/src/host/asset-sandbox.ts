@@ -49,7 +49,7 @@ export const ASSET_LIMITS = {
 
 /** What asset code's WebAssembly may import from `gameslate`: an input range read into its
  * memory, `input_read(handle: i32, offset: i64, length: i32, ptr: i32)`. */
-export function assetWasmFunctions(inputs: InputSet): WasmHostFunctions {
+export function assetWasmFunctions(inputs: AssetInputs): WasmHostFunctions {
     return memory => ({
         input_read: (handle: unknown, offset: unknown, length: unknown, ptr: unknown) => {
             if (typeof handle !== 'number' || typeof length !== 'number' || typeof ptr !== 'number')
@@ -139,11 +139,90 @@ function checkOpened(fd: number, file: string, was: FileId): void {
 export const inputReadBudget = (size: number): number =>
     ASSET_LIMITS.inputReadPasses * size + ASSET_LIMITS.maxReadBytes;
 
-export class InputSet {
-    private readonly files: Array<{ fd: number; name: string; size: number; readBytes: number }> =
-        [];
+/** What the sandbox reads an input run through: handles, names and sizes, ranged reads that
+ * obey the limits (SETTINGS-64), and the reason one was refused for its budget. */
+export interface AssetInputs {
+    describe(): SandboxInputFile[];
+    read(handle: number, offset: number, length: number): Uint8Array;
+    readInto(handle: number, offset: number, target: Uint8Array): void;
+    readonly budgetBroken: string | null;
+    close(): void;
+}
+
+interface CountedFile {
+    name: string;
+    size: number;
+    readBytes: number;
+}
+
+/** The checks every input set makes before a byte is read: the same ones whether the bytes are in
+ * a file or in memory, so the browser demo's limits are the daemon's. */
+abstract class CheckedInputs<F extends CountedFile> implements AssetInputs {
+    protected readonly files: F[] = [];
     private overBudget: string | null = null;
 
+    /** what the guest sees: handles, names and sizes, never paths */
+    describe(): SandboxInputFile[] {
+        return this.files.map((f, i) => ({ handle: i + 1, name: f.name, size: f.size }));
+    }
+
+    read(handle: number, offset: number, length: number): Uint8Array {
+        this.checkedFile(handle, offset, length);
+        const out = new Uint8Array(length);
+        this.readInto(handle, offset, out);
+        return out;
+    }
+
+    abstract readInto(handle: number, offset: number, target: Uint8Array): void;
+    abstract close(): void;
+
+    protected checkedFile(handle: number, offset: number, length: number): F {
+        const file = this.files[handle - 1];
+        if (!file) throw new Error('no such input');
+        if (!Number.isInteger(offset) || !Number.isInteger(length) || offset < 0 || length < 0) {
+            throw new Error('a read needs a whole-number offset and length');
+        }
+        if (length > ASSET_LIMITS.maxReadBytes) {
+            throw new Error(`an input read of ${length} bytes is over the limit`);
+        }
+        if (offset + length > file.size) throw new Error(`a read past the end of ${file.name}`);
+        if (file.readBytes + length > inputReadBudget(file.size)) {
+            this.overBudget ??= `${file.name} was read more than ${ASSET_LIMITS.inputReadPasses} times over (its read budget is ${inputReadBudget(file.size)} bytes)`;
+            throw new Error(this.overBudget);
+        }
+        file.readBytes += length;
+        return file;
+    }
+
+    /** Why a read was refused for going over its file's read budget, once one was; else null. */
+    get budgetBroken(): string | null {
+        return this.overBudget;
+    }
+}
+
+/** Input files held as bytes in memory (the browser demo's: the engine's own WAD). */
+export class BytesInputSet extends CheckedInputs<CountedFile & { bytes: Uint8Array }> {
+    constructor(files: ReadonlyArray<{ name: string; bytes: Uint8Array }>) {
+        super();
+        const seen = new Set<string>();
+        for (const { name, bytes } of files) {
+            if (seen.has(name)) throw new Error(`two inputs are named ${name}`);
+            seen.add(name);
+            this.files.push({ name, bytes, size: bytes.length, readBytes: 0 });
+        }
+    }
+
+    readInto(handle: number, offset: number, target: Uint8Array): void {
+        const file = this.checkedFile(handle, offset, target.length);
+        target.set(file.bytes.subarray(offset, offset + target.length));
+    }
+
+    close(): void {
+        this.files.length = 0;
+    }
+}
+
+export class InputSet extends CheckedInputs<CountedFile & { fd: number }> {
     /** `named`: files from outside the picked folder, under the name the plugin sees (the core's
      * registry data for the game, `registry/manifest.json`, and its `downloads/<id>`); a picked
      * file may not share one's name. `checkedDirs`: each folder the files were listed from, and
@@ -155,6 +234,7 @@ export class InputSet {
         named: ReadonlyArray<{ path: string; name: string }> = [],
         checkedDirs?: Readonly<Record<string, string>>,
     ) {
+        super();
         const checkedAt = new Map(
             checkedDirs ? paths.map(p => [p, checkStillLeads(p, checkedDirs)]) : [],
         );
@@ -185,45 +265,10 @@ export class InputSet {
         }
     }
 
-    /** what the guest sees: handles, names and sizes, never paths */
-    describe(): SandboxInputFile[] {
-        return this.files.map((f, i) => ({ handle: i + 1, name: f.name, size: f.size }));
-    }
-
-    read(handle: number, offset: number, length: number): Uint8Array {
-        this.checkedFile(handle, offset, length);
-        const out = new Uint8Array(length);
-        this.readInto(handle, offset, out);
-        return out;
-    }
-
     /** Reads `target.length` bytes from `offset` into `target` (a WebAssembly module's memory). */
     readInto(handle: number, offset: number, target: Uint8Array): void {
         const file = this.checkedFile(handle, offset, target.length);
         fs.readSync(file.fd, target, 0, target.length, offset);
-    }
-
-    private checkedFile(handle: number, offset: number, length: number) {
-        const file = this.files[handle - 1];
-        if (!file) throw new Error('no such input');
-        if (!Number.isInteger(offset) || !Number.isInteger(length) || offset < 0 || length < 0) {
-            throw new Error('a read needs a whole-number offset and length');
-        }
-        if (length > ASSET_LIMITS.maxReadBytes) {
-            throw new Error(`an input read of ${length} bytes is over the limit`);
-        }
-        if (offset + length > file.size) throw new Error(`a read past the end of ${file.name}`);
-        if (file.readBytes + length > inputReadBudget(file.size)) {
-            this.overBudget ??= `${file.name} was read more than ${ASSET_LIMITS.inputReadPasses} times over (its read budget is ${inputReadBudget(file.size)} bytes)`;
-            throw new Error(this.overBudget);
-        }
-        file.readBytes += length;
-        return file;
-    }
-
-    /** Why a read was refused for going over its file's read budget, once one was; else null. */
-    get budgetBroken(): string | null {
-        return this.overBudget;
     }
 
     close(): void {
@@ -244,14 +289,14 @@ export class AssetSandbox {
     private binaryBytes = 0;
 
     private readonly name: string;
-    private readonly inputs: InputSet;
+    private readonly inputs: AssetInputs;
 
     constructor(
         quickJs: QuickJSWASMModule,
         opts: {
             name: string;
             code: string;
-            inputs: InputSet;
+            inputs: AssetInputs;
             log: (line: string) => void;
             /** the plugin's WebAssembly modules, checked against its manifest */
             wasm?: readonly WasmFile[];

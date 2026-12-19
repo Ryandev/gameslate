@@ -1,5 +1,3 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import {
     LocalManifestSchema,
     floorplanFile,
@@ -14,6 +12,7 @@ import {
 } from '@gameslate/sdk';
 import { z } from 'zod';
 import { encodePng } from '@gameslate/sources';
+import { FsAssetStore, type AssetStore } from './store.js';
 import type { WebpEncoder } from './webp.js';
 
 /*
@@ -100,22 +99,15 @@ function labelsFileText(missions: MissionLabelsFile['missions']): string {
 
 /* Notes and labels are read by folder or by name, not through an index, so a file no current
  * asset builds would show an old run's. */
-function removeStale(dir: string, current: ReadonlySet<string>): void {
-    for (const file of fs.readdirSync(dir)) {
-        if (!current.has(path.basename(file, '.json'))) fs.rmSync(path.join(dir, file));
+function removeStale(store: AssetStore, dir: string, current: ReadonlySet<string>): void {
+    for (const file of store.list(dir)) {
+        if (!current.has(file.replace(/\.json$/, ''))) store.remove(`${dir}/${file}`);
     }
 }
 
-/* The index files are read while a run writes them (the daemon's objectives, a screen loading
- * maps): a reader sees the old file or the new one, never half of one. */
-function writeFileAtomic(file: string, text: string): void {
-    const temp = `${file}.${process.pid}.tmp`;
-    fs.writeFileSync(temp, text);
-    fs.renameSync(temp, file);
-}
-
-function readJson(file: string): unknown {
-    return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : undefined;
+function readJson(store: AssetStore, file: string): unknown {
+    const text = store.readText(file);
+    return text === undefined ? undefined : JSON.parse(text);
 }
 
 /* The asset index's lists: what the web app knows exists. */
@@ -188,16 +180,18 @@ export class AssetWriter {
     /** Floorplan files a layer may draw from another asset (MAP-21), on the same terms as atlases. */
     private readonly floorplans = new Set<string>();
 
+    private readonly store: AssetStore;
+
+    /** `to`: the game's folder on disk, or a store of any kind (the browser demo's is memory) */
     constructor(
-        private readonly outDir: string,
+        to: string | AssetStore,
         gameId: string,
         private readonly webp: WebpEncoder | null = null,
     ) {
+        this.store = typeof to === 'string' ? new FsAssetStore(to) : to;
         const dirs = ['maps', 'navs', 'meshes', 'notes', 'labels', ...Object.values(IMAGE_FOLDERS)];
-        for (const dir of dirs) {
-            fs.mkdirSync(path.join(outDir, dir), { recursive: true });
-        }
-        this.before = readJson(path.join(outDir, ASSETS_MANIFEST));
+        this.store.makeFolders(dirs);
+        this.before = readJson(this.store, ASSETS_MANIFEST);
         this.lists.sources.add(gameId);
         this.imageFormat = this.earlierFormat();
     }
@@ -259,7 +253,7 @@ export class AssetWriter {
             if (f.startsWith('maps/') && f.endsWith('.svg')) this.floorplans.add(f);
             if (!f.startsWith(`${IMAGE_FOLDERS.atlas}/`)) continue;
             this.atlases.add(f);
-            const ext = path.extname(f).slice(1);
+            const ext = f.slice(f.lastIndexOf('.') + 1);
             if (this.imageFormat === null && (ext === 'png' || ext === 'webp'))
                 this.imageFormat = ext;
         }
@@ -279,8 +273,7 @@ export class AssetWriter {
      * the earlier index had. Returns the locations manifest it wrote.
      */
     finish({ complete }: { complete: boolean }): LocalManifest {
-        const manifestFile = path.join(this.outDir, MANIFEST);
-        const previous = readJson(manifestFile);
+        const previous = readJson(this.store, MANIFEST);
         /* one whose pins carry retired fields keeps nothing: all of it rebuilds (stamps.ts) */
         const earlier =
             previous === undefined || usesRetiredPinFields(previous)
@@ -299,10 +292,10 @@ export class AssetWriter {
             schemaVersion: 1,
             locations: Object.fromEntries(locations),
         });
-        writeFileAtomic(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
+        this.store.writeAtomic(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);
         if (complete) {
-            removeStale(path.join(this.outDir, 'notes'), this.notes);
-            removeStale(path.join(this.outDir, 'labels'), this.labels);
+            removeStale(this.store, 'notes', this.notes);
+            removeStale(this.store, 'labels', this.labels);
         }
         const lists = Object.fromEntries(
             ALL_LISTS.map(key => [
@@ -317,10 +310,7 @@ export class AssetWriter {
         );
         /* with no images anywhere, no extension: the web app's default stands */
         const assets = { ...lists, ...(this.imageFormat ? { imageExt: this.imageFormat } : {}) };
-        writeFileAtomic(
-            path.join(this.outDir, ASSETS_MANIFEST),
-            `${JSON.stringify(assets, null, 2)}\n`,
-        );
+        this.store.writeAtomic(ASSETS_MANIFEST, `${JSON.stringify(assets, null, 2)}\n`);
         return manifest;
     }
 
@@ -362,12 +352,12 @@ export class AssetWriter {
         binaries: readonly Uint8Array[],
         format: ImageFormat,
     ): () => string[] {
-        const at = (...parts: string[]) => path.join(this.outDir, ...parts);
+        const at = (...parts: string[]) => parts.join('/');
         switch (o.kind) {
             case 'floorplan': {
                 const svg = floorplanToSvg(o.drawing);
                 return () => {
-                    fs.writeFileSync(at(floorplanFile(o.id)), svg);
+                    this.store.write(at(floorplanFile(o.id)), svg);
                     this.floorplans.add(floorplanFile(o.id));
                     return [floorplanFile(o.id)];
                 };
@@ -382,7 +372,7 @@ export class AssetWriter {
             case 'nav': {
                 const json = JSON.stringify(o.graph);
                 return () => {
-                    fs.writeFileSync(at('navs', `${o.id}.json`), json);
+                    this.store.write(at('navs', `${o.id}.json`), json);
                     this.lists.navs.add(o.id);
                     return [`navs/${o.id}.json`, ASSETS_MANIFEST];
                 };
@@ -396,10 +386,8 @@ export class AssetWriter {
                 if (!inAsset && !this.atlases.has(atlasFile(o.atlas, ext)))
                     throw new Error(`${o.id}: its atlas ${o.atlas} isn't built`);
                 return () => {
-                    fs.writeFileSync(at('meshes', `${o.id}.bin`), data);
-                    const link = at('meshes', `${o.id}.${ext}`);
-                    fs.rmSync(link, { force: true });
-                    fs.linkSync(atlas, link);
+                    this.store.write(at('meshes', `${o.id}.bin`), data);
+                    this.store.link(atlas, at('meshes', `${o.id}.${ext}`));
                     this.lists.meshes.add(o.id);
                     return [`meshes/${o.id}.bin`, `meshes/${o.id}.${ext}`, ASSETS_MANIFEST];
                 };
@@ -407,14 +395,14 @@ export class AssetWriter {
             case 'notes': {
                 /* as the plugin wrote it: the schema checked it is one JSON object */
                 return () => {
-                    fs.writeFileSync(at('notes', `${o.id}.json`), o.json);
+                    this.store.write(at('notes', `${o.id}.json`), o.json);
                     this.notes.add(o.id);
                     return [`notes/${o.id}.json`];
                 };
             }
             case 'labels':
                 return () => {
-                    fs.writeFileSync(at('labels', `${o.id}.json`), labelsFileText(o.missions));
+                    this.store.write(at('labels', `${o.id}.json`), labelsFileText(o.missions));
                     this.labels.add(o.id);
                     return [`labels/${o.id}.json`];
                 };
@@ -428,7 +416,7 @@ export class AssetWriter {
                 const bytes = this.encode(o, pixels);
                 const list = LISTED[o.purpose ?? 'atlas'];
                 return () => {
-                    fs.writeFileSync(at(imageFile(o)), bytes);
+                    this.store.write(at(imageFile(o)), bytes);
                     if ((o.purpose ?? 'atlas') === 'atlas') this.atlases.add(imageFile(o));
                     if (!list) return [imageFile(o)];
                     this.lists[list].add(o.id);
