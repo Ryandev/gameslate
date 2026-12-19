@@ -73,6 +73,16 @@ function declare(koffi) {
     return fn;
 }
 
+/* the child windows of `parent` of class `cls`, in order */
+function childrenOf(fn, parent, cls) {
+    const found = [];
+    for (let at = 0n; ;) {
+        at = BigInt(fn.find(parent, at, cls, null) ?? 0);
+        if (at === 0n) return found;
+        found.push(at);
+    }
+}
+
 /** The calls, through koffi's native file at `koffiPath`. */
 export function bindUser32(koffiPath) {
     const fn = declare(createRequire(import.meta.url)(koffiPath));
@@ -133,12 +143,14 @@ export function bindUser32(koffiPath) {
         },
         /* the texts of a dialog's controls of class `cls` (a message box's question is Static) */
         childTexts(parent, cls) {
-            const texts = [];
-            for (let at = 0n; ;) {
-                at = big(fn.find(parent, at, cls, null));
-                if (at === 0n) return texts;
-                texts.push(this.textOf(at));
-            }
+            return childrenOf(fn, parent, cls).map(c => this.textOf(c));
+        },
+        /* a dialog's button clicked as a mouse click does (BM_CLICK), by its text; false when
+         * it has none */
+        clickButton(dialog, label) {
+            const button = childrenOf(fn, dialog, 'Button').find(b => this.textOf(b) === label);
+            if (button !== undefined) fn.send(button, BM_CLICK, 0, 0);
+            return button !== undefined;
         },
         menuItems(menuWindow) {
             const menu = big(fn.send(menuWindow, MN_GETHMENU, 0, 0));

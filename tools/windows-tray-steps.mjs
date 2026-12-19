@@ -95,13 +95,14 @@ const boxesOn = (u, thread) =>
         })),
     );
 
-/* OK, pressed as a click sends it: its own id, read from the box (DM_GETDEFID). A WM_COMMAND
- * of IDOK, then of that id, left it open on both runners (CI, 2026-12-19): if it stays, the
- * failure names what is open and whether WM_CLOSE (Esc's way out) closes it, so the next run
- * knows which a player's click is. */
+/* OK clicked, as the player clicks it (BM_CLICK). A posted WM_COMMAND of IDOK, the button's
+ * own id (DM_GETDEFID gives 1), left an MB_OK box open on both runners while WM_CLOSE closed it
+ * (CI, 2026-12-19), so the check does what a player does. If
+ * it stays, the failure names what is open, and WM_CLOSE takes it away for the steps after. */
 async function closeFailureBox(u, thread, box, waitFor) {
-    const ok = u.defaultButtonOf(box);
-    u.post(box, WM_COMMAND, BigInt(ok ?? 1), 0n);
+    if (!u.clickButton(box, 'OK')) {
+        throw new Error(`TRAY-13: the failure's box has no OK button: ${boxesOn(u, thread)}`);
+    }
     try {
         await waitFor("the failure's box to close", () => allClosed(u, thread), BOX_WAIT_MS);
         return;
@@ -113,7 +114,7 @@ async function closeFailureBox(u, thread, box, waitFor) {
             () => (byClose = false),
         );
         throw new Error(
-            `TRAY-13: the failure's box stayed open after WM_COMMAND ${ok ?? 1} (default id ${ok}): ${open}; WM_CLOSE ${byClose ? 'closed it' : 'left it open too'}`,
+            `TRAY-13: the failure's box stayed open after a click on OK: ${open}; WM_CLOSE ${byClose ? 'closed it' : 'left it open too'}`,
         );
     }
 }
