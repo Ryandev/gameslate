@@ -4,6 +4,7 @@ import {
     NetcmdUnansweredError,
     type ConsoleImage,
     type NetcmdMemory,
+    osFor,
     type Platform,
 } from '@gameslate/sources';
 import { describe, expect, it, vi } from 'vitest';
@@ -148,10 +149,11 @@ describe('settings', () => {
     });
 
     it('NETCMD-16: /proc is scanned only on Linux, and not when switched off', () => {
-        expect(directAttachOn({}, 'linux')).toBe(true);
-        expect(directAttachOn({}, 'win32')).toBe(false);
-        expect(directAttachOn({}, 'darwin')).toBe(false);
-        expect(directAttachOn({ GAMESLATE_DIRECT_ATTACH: '0' }, 'linux')).toBe(false);
+        expect(directAttachOn({}, osFor('linux').desktop)).toBe(true);
+        expect(directAttachOn({}, osFor('win32').desktop)).toBe(false);
+        expect(directAttachOn({ GAMESLATE_DIRECT_ATTACH: '0' }, osFor('linux').desktop)).toBe(
+            false,
+        );
     });
 });
 

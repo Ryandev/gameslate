@@ -1,0 +1,37 @@
+# The OS layer's desktop view (`Os.desktop`)
+
+What differs per OS about the desktop around the daemon, behind the `Os` interface so the daemon
+names no OS (`docs/os.md`, #28 follow-up 3). `cli-commands.ts`, `running-copy.ts`,
+`windows-tray.ts`, `uninstall.ts` and `daemon-problems.ts` asked `process.platform`; they now ask
+`currentOs().desktop`. Behaviour is unchanged.
+
+## Decided
+
+- **GameSlate supports Linux and Windows only** (the maintainer, 2026-12-18,
+  `plugin-architecture.md`).
+- **The page opens with `explorer.exe` on Windows, `xdg-open` on Linux** and never a URL from a
+  plugin or the network (WINDOWS-13, NETWORK-11).
+- **Direct attach scans `/proc`, so only Linux** (NETCMD-16); Windows reads games by the process
+  reader (WINMEM-12).
+- **The tray is the tester's Windows build only** (`windows-tray.md`, TRAY-).
+- **Uninstalling from the page is Windows only** (`uninstall.md`: "On Linux and macOS ... 'Uninstalling
+  from this page isn't offered on this computer yet.'").
+
+## Criteria
+
+- **OSDESK-01** Each OS names the program that opens a page: `explorer.exe` on Windows, `xdg-open`
+  on Linux; the daemon names neither.
+- **OSDESK-02** The daemon scans for games itself (direct attach) where the OS has a `/proc`:
+  Linux yes, Windows no (NETCMD-16 holds the behaviour).
+- **OSDESK-03** The tray starts only where the OS has one: Windows yes, Linux no.
+- **OSDESK-04** The page offers the uninstaller only where the OS has one (Windows), and shows
+  paths with the OS's separator.
+- **OSDESK-05** A problem report names the OS as Node does (`linux x64`, `win32 x64`), as before.
+- **OSDESK-06** `cli-commands.ts`, `running-copy.ts`, `windows-tray.ts`, `uninstall.ts` and
+  `daemon-problems.ts` name no OS: they are off `OS_NAME_DEBT`.
+
+## Not in this slice
+
+`cli.ts` still names an OS where it gives `daemonPaths` the platform (follow-up 1, `os-dirs.md`),
+so it stays on the debt list; moving the tray's own code into `os/windows/`; the browser's
+uninstall for Linux.

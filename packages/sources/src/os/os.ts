@@ -121,10 +121,29 @@ export interface OsNetwork {
     udpPortExposure(port: number): Promise<PortExposure>;
 }
 
+/** What differs per OS about the desktop: opening a page, scanning for games, the tray, the
+ * uninstaller (docs/specs/os-desktop.md). */
+export interface OsDesktop {
+    /** the OS's name as Node and the problem reports give it (`process.platform`) */
+    platformName: NodeJS.Platform;
+    /** the program that opens a page in the browser (Windows' explorer.exe, Linux's xdg-open) */
+    pageOpener: string;
+    /** whether the daemon scans for running games itself, by their command lines (NETCMD-16):
+     * Linux's `/proc` only */
+    directAttach: boolean;
+    /** whether a tray icon can be shown (the tester's Windows build, TRAY-) */
+    tray: boolean;
+    /** whether the page can run GameSlate's uninstaller (Windows' Inno one, UNINSTALL-) */
+    uninstallsFromPage: boolean;
+    /** the separator a path is shown with */
+    pathSeparator: '/' | '\\';
+}
+
 export interface Os {
     id: OsId;
     processes: OsProcesses;
     network: OsNetwork;
+    desktop: OsDesktop;
     /** how the daemon reads the game disc the player named (WINMEM-12) */
     ownReader: 'process-memory' | 'network-commands';
     /** binds what the OS needs to answer, now: throws, naming what's missing, when it can't.

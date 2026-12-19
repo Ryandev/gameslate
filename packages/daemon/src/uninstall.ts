@@ -10,7 +10,7 @@ import {
     type UninstallPostResponse,
     type UninstallResponse,
 } from '@gameslate/sdk';
-import { monotonicMs } from '@gameslate/sources';
+import { currentOs, monotonicMs, type OsDesktop } from '@gameslate/sources';
 import { CROSS_ORIGIN, fromOwnPage, isThisComputer } from './access.js';
 import { readRequestBody } from './boundaries.js';
 import type { Route } from './routes.js';
@@ -67,12 +67,12 @@ function isGameSlates(record: UninstallRecord): boolean {
  * Inno's record naming GameSlate, beside the uninstaller it records. Another app's uninstaller
  * in the same folder (Advanced install into its folder) is never GameSlate's. */
 export function findInstall(
-    platform: NodeJS.Platform,
+    desktop: OsDesktop,
     execPath: string,
     recordsIn: (folder: string) => UninstallRecord[],
 ): { install: UninstallInstall; uninstaller: string | null } {
     const unsupported = { install: { kind: 'unsupported' as const }, uninstaller: null };
-    if (platform !== 'win32') return unsupported;
+    if (!desktop.uninstallsFromPage) return unsupported;
     const appDir = path.win32.dirname(execPath);
     const isBundle =
         path.win32.basename(execPath).toLowerCase() === 'gameslate.exe' &&
@@ -193,7 +193,7 @@ const inside = (dir: string, root: string) => {
 };
 
 export interface UninstallDeps {
-    platform: NodeJS.Platform;
+    desktop: OsDesktop;
     home: string;
     configDir: string;
     /** where map builds go, and the player's plugins: absent in a daemon given none */
@@ -246,8 +246,8 @@ export class UninstallRoutes {
     }
 
     private async view(): Promise<UninstallResponse> {
-        const { platform, home } = this.deps;
-        const sep = platform === 'win32' ? '\\' : '/';
+        const { desktop, home } = this.deps;
+        const sep = desktop.pathSeparator;
         const roots = DATA_FOLDERS.map(parts => path.join(home, ...parts));
         const { localAssetsDir, installedRoot } = this.deps;
         const moved = [localAssetsDir, installedRoot].filter(
@@ -336,14 +336,18 @@ export function daemonUninstall(opts: {
     localAssetsDir?: string | undefined;
     installedRoot?: string | undefined;
 }): UninstallRoutes {
-    const { platform, execPath } = process;
+    const { execPath } = process;
     return new UninstallRoutes({
-        platform,
+        /* asked when used, so building the daemon doesn't need the OS picked */
+        get desktop() {
+            return currentOs().desktop;
+        },
         home: os.homedir(),
         configDir: opts.configDir,
         localAssetsDir: opts.localAssetsDir,
         installedRoot: opts.installedRoot,
-        findInstall: () => Promise.resolve(findInstall(platform, execPath, readUninstallRecords)),
+        findInstall: () =>
+            Promise.resolve(findInstall(currentOs().desktop, execPath, readUninstallRecords)),
         start: startDetached,
         log: line => console.error(line),
     });

@@ -1,3 +1,4 @@
+import { osFor } from '@gameslate/sources';
 import { describe, expect, it } from 'vitest';
 import { SECURITY_NOTICE, type NetworkAccessResponse, type PairingView } from '@gameslate/sdk';
 import { commandOf, pageToOpen, startupNotices, statusLines, USAGE } from './cli-commands.js';
@@ -146,23 +147,33 @@ describe('the lines printed by status and at start', () => {
 
 describe('pageToOpen', () => {
     it("WINDOWS-13, NETWORK-11: the launcher's ask opens this computer's own link, by the system's opener", () => {
-        expect(pageToOpen({ GAMESLATE_OPEN_PAGE: '1' }, 4310, 'win32', false)).toEqual({
+        expect(
+            pageToOpen({ GAMESLATE_OPEN_PAGE: '1' }, 4310, osFor('win32').desktop, false),
+        ).toEqual({
             program: 'explorer.exe',
             url: 'http://localhost:4310/',
         });
-        expect(pageToOpen({ GAMESLATE_OPEN_PAGE: '1' }, 4397, 'linux', false)).toEqual({
+        expect(
+            pageToOpen({ GAMESLATE_OPEN_PAGE: '1' }, 4397, osFor('linux').desktop, false),
+        ).toEqual({
             program: 'xdg-open',
             url: 'http://localhost:4397/',
         });
-        expect(pageToOpen({}, 4310, 'win32', true)).toBe(null);
-        expect(pageToOpen({ GAMESLATE_OPEN_PAGE: '0' }, 4310, 'linux', true)).toBe(null);
+        expect(pageToOpen({}, 4310, osFor('win32').desktop, true)).toBe(null);
+        expect(pageToOpen({ GAMESLATE_OPEN_PAGE: '0' }, 4310, osFor('linux').desktop, true)).toBe(
+            null,
+        );
     });
 
     it("TRAY-07: GameSlate.cmd's first-run ask opens the page only on the start that made GameSlate's settings", () => {
-        expect(pageToOpen({ GAMESLATE_OPEN_PAGE: 'first-run' }, 4310, 'win32', true)).toEqual({
+        expect(
+            pageToOpen({ GAMESLATE_OPEN_PAGE: 'first-run' }, 4310, osFor('win32').desktop, true),
+        ).toEqual({
             program: 'explorer.exe',
             url: 'http://localhost:4310/',
         });
-        expect(pageToOpen({ GAMESLATE_OPEN_PAGE: 'first-run' }, 4310, 'win32', false)).toBe(null);
+        expect(
+            pageToOpen({ GAMESLATE_OPEN_PAGE: 'first-run' }, 4310, osFor('win32').desktop, false),
+        ).toBe(null);
     });
 });

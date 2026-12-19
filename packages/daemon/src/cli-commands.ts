@@ -5,6 +5,7 @@ import {
     type NetworkAccessResponse,
     type PairingView,
 } from '@gameslate/sdk';
+import type { OsDesktop } from '@gameslate/sources';
 
 /* What `gameslate <subcommand>` does, and what it prints, apart from the CLI's start-up (cli.ts
  * runs on import, so this is the part a test can reach). */
@@ -115,17 +116,17 @@ export function startupNotices(env: Readonly<Record<string, string | undefined>>
  * (demo runs mustn't touch the machine's games), and only where there is a /proc (NETCMD-16). */
 export function directAttachOn(
     env: Readonly<Record<string, string | undefined>>,
-    platform: NodeJS.Platform,
+    desktop: OsDesktop,
 ): boolean {
-    return env.GAMESLATE_DIRECT_ATTACH !== '0' && platform === 'linux';
+    return env.GAMESLATE_DIRECT_ATTACH !== '0' && desktop.directAttach;
 }
 
 /** The daemon's own page on this computer, and the program that opens it in the browser: its
  * localhost link, which answers whether or not other devices may connect (NETWORK-11); Share
  * draws the network link from the PC's answer. Never a URL from a plugin or the network. */
-export function pageFor(port: number, platform: NodeJS.Platform): { program: string; url: string } {
+export function pageFor(port: number, desktop: OsDesktop): { program: string; url: string } {
     return {
-        program: platform === 'win32' ? 'explorer.exe' : 'xdg-open',
+        program: desktop.pageOpener,
         url: localPage(port),
     };
 }
@@ -136,10 +137,10 @@ export function pageFor(port: number, platform: NodeJS.Platform): { program: str
 export function pageToOpen(
     env: Readonly<Record<string, string | undefined>>,
     port: number,
-    platform: NodeJS.Platform,
+    desktop: OsDesktop,
     firstRun: boolean,
 ): { program: string; url: string } | null {
     const ask = env.GAMESLATE_OPEN_PAGE;
-    if (ask === '1' || (ask === 'first-run' && firstRun)) return pageFor(port, platform);
+    if (ask === '1' || (ask === 'first-run' && firstRun)) return pageFor(port, desktop);
     return null;
 }

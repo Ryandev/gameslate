@@ -1,3 +1,4 @@
+import { osFor } from '@gameslate/sources';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -71,7 +72,7 @@ function fullContext(): HttpContext {
         problems: new ProblemRoutes({ log, coreVersion: '2.0.0', webDistDir, os: 'linux x64' }),
         updates: new UpdateRoutes(null),
         uninstall: new UninstallRoutes({
-            platform: 'linux',
+            desktop: osFor('linux').desktop,
             home: tmp,
             configDir: tmp,
             findInstall: () => Promise.reject(new Error('not asked in this test')),

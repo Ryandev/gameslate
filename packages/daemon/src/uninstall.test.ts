@@ -1,3 +1,4 @@
+import { osFor } from '@gameslate/sources';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -41,7 +42,7 @@ const records =
 
 describe('findInstall', () => {
     it('UNINSTALL-03: the installer’s GameSlate is the one whose folder holds Inno’s record naming GameSlate, with the uninstaller beside it', () => {
-        expect(findInstall('win32', EXE, records(OURS))).toEqual({
+        expect(findInstall(osFor('win32').desktop, EXE, records(OURS))).toEqual({
             install: { kind: 'installer', folder: FOLDER },
             uninstaller: `${FOLDER}\\unins000.exe`,
         });
@@ -51,7 +52,7 @@ describe('findInstall', () => {
         for (const encoding of ['latin1', 'utf16le'] as const)
             expect(
                 findInstall(
-                    'win32',
+                    osFor('win32').desktop,
                     EXE,
                     records(other, {
                         exe: `${FOLDER}\\unins001.exe`,
@@ -63,12 +64,20 @@ describe('findInstall', () => {
 
     it('UNINSTALL-09: no record naming GameSlate is an unpacked folder; two are an error, said as one', () => {
         const unpacked = { install: { kind: 'unpacked', folder: FOLDER }, uninstaller: null };
-        expect(findInstall('win32', EXE, records())).toEqual(unpacked);
+        expect(findInstall(osFor('win32').desktop, EXE, records())).toEqual(unpacked);
         expect(
-            findInstall('win32', EXE, records({ exe: OURS.exe, head: head('{SOME-OTHER-APP}') })),
+            findInstall(
+                osFor('win32').desktop,
+                EXE,
+                records({ exe: OURS.exe, head: head('{SOME-OTHER-APP}') }),
+            ),
         ).toEqual(unpacked);
         expect(() =>
-            findInstall('win32', EXE, records(OURS, { ...OURS, exe: `${FOLDER}\\unins001.exe` })),
+            findInstall(
+                osFor('win32').desktop,
+                EXE,
+                records(OURS, { ...OURS, exe: `${FOLDER}\\unins001.exe` }),
+            ),
         ).toThrow(/2 uninstall records for GameSlate/);
     });
 
@@ -77,12 +86,13 @@ describe('findInstall', () => {
         const never = () => {
             throw new Error('read a folder');
         };
-        expect(findInstall('win32', 'C:\\Program Files\\nodejs\\node.exe', never)).toEqual(
+        expect(
+            findInstall(osFor('win32').desktop, 'C:\\Program Files\\nodejs\\node.exe', never),
+        ).toEqual(unsupported);
+        expect(findInstall(osFor('win32').desktop, `${FOLDER}\\GameSlate.exe`, never)).toEqual(
             unsupported,
         );
-        expect(findInstall('win32', `${FOLDER}\\GameSlate.exe`, never)).toEqual(unsupported);
-        expect(findInstall('linux', '/usr/bin/node', never)).toEqual(unsupported);
-        expect(findInstall('darwin', EXE, never)).toEqual(unsupported);
+        expect(findInstall(osFor('linux').desktop, '/usr/bin/node', never)).toEqual(unsupported);
     });
 
     it('UNINSTALL-03: reads each record’s start, only beside a plain unins<NNN>.exe, never through a link', () => {
@@ -199,12 +209,12 @@ function fakeDeps(over: Partial<UninstallDeps> = {}) {
     const started: Array<{ file: string; args: readonly string[] }> = [];
     let clock = 0;
     const deps: UninstallDeps = {
-        platform: 'win32',
+        desktop: osFor('win32').desktop,
         home,
         configDir: path.join(home, '.config', 'gameslate'),
         localAssetsDir: path.join(home, '.local', 'share', 'gameslate', 'local-assets'),
         installedRoot: path.join(home, '.local', 'share', 'gameslate', 'installed'),
-        findInstall: () => Promise.resolve(findInstall('win32', EXE, records(OURS))),
+        findInstall: () => Promise.resolve(findInstall(osFor('win32').desktop, EXE, records(OURS))),
         start: (file, args) => {
             started.push({ file, args });
             return Promise.resolve();
@@ -406,7 +416,7 @@ describe('POST /api/uninstall', () => {
 
     it('UNINSTALL-05: a GameSlate the installer didn’t put in, or one already stopping, starts nothing', async () => {
         const unpacked = fakeDeps({
-            findInstall: () => Promise.resolve(findInstall('win32', EXE, records())),
+            findInstall: () => Promise.resolve(findInstall(osFor('win32').desktop, EXE, records())),
         });
         const port = await serve(new UninstallRoutes(unpacked.deps));
         expect((await post(port, { keepData: true })).status).toBe(409);

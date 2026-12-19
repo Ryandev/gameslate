@@ -25,7 +25,7 @@ async function errorRules(file: string, code: string): Promise<string[]> {
 }
 
 const DAEMON = 'packages/daemon/src/process-match.ts';
-const DEBT = 'packages/daemon/src/cli-commands.ts';
+const DEBT = 'packages/daemon/src/cli.ts';
 const PSX = 'packages/sources/src/platforms/psx/psx.ts';
 const GENERIC = 'packages/sources/src/memory.ts';
 const DRIVE = 'packages/drive/src/common/console-attach.ts';
@@ -36,16 +36,11 @@ const WINDOWS = 'packages/sources/src/os/windows/windows-memory.ts';
 
 /* the files that named an OS when the layer landed (#28): the debt list may lose some, never gain */
 const DEBT_AT_LANDING = [
-    'packages/daemon/src/cli-commands.ts',
     'packages/daemon/src/cli.ts',
     'packages/daemon/src/daemon-paths.ts',
-    'packages/daemon/src/daemon-problems.ts',
     'packages/daemon/src/game-folders.ts',
     'packages/daemon/src/ipc-server.ts',
-    'packages/daemon/src/running-copy.ts',
     'packages/daemon/src/server.ts',
-    'packages/daemon/src/uninstall.ts',
-    'packages/daemon/src/windows-tray.ts',
 ];
 
 describe('the OS lint rules', () => {
@@ -247,6 +242,20 @@ describe('the OS lint rules', () => {
         const config = fs.readFileSync(path.join(root, 'eslint.config.mjs'), 'utf8');
         const list = /const OS_NAME_DEBT = \[([^\]]*)\]/.exec(config)?.[1] ?? '';
         for (const file of ['mdns', 'netcmd-exposure', 'network-access']) {
+            expect(list).not.toContain(`packages/daemon/src/${file}.ts`);
+        }
+    });
+
+    it('OSDESK-06: the desktop files name no OS: none is on the debt list', () => {
+        const config = fs.readFileSync(path.join(root, 'eslint.config.mjs'), 'utf8');
+        const list = /const OS_NAME_DEBT = \[([^\]]*)\]/.exec(config)?.[1] ?? '';
+        for (const file of [
+            'cli-commands',
+            'running-copy',
+            'windows-tray',
+            'uninstall',
+            'daemon-problems',
+        ]) {
             expect(list).not.toContain(`packages/daemon/src/${file}.ts`);
         }
     });

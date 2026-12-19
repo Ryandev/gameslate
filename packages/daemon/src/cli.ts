@@ -287,7 +287,7 @@ function announceStart(
     console.log(
         `  Plugins: ${plugins.plugins.map(p => `${p.manifest.id} ${p.manifest.version}`).join(', ') || 'none'}`,
     );
-    const page = pageToOpen(process.env, port, process.platform, firstRun);
+    const page = pageToOpen(process.env, port, currentOs().desktop, firstRun);
     if (page) openPage(page, line => console.log(line));
 }
 
@@ -305,7 +305,7 @@ function startDirectAttach(
     daemon: GameSlateDaemon,
     direct: DirectAttach,
 ): ReturnType<typeof setInterval> | undefined {
-    if (!directAttachOn(process.env, process.platform)) return undefined;
+    if (!directAttachOn(process.env, currentOs().desktop)) return undefined;
     daemon.setBridgeStateEnricher((gameId, state) =>
         daemonLoop.run('direct attach', () => direct.enrich(gameId, state)),
     );
