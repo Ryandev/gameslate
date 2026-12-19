@@ -26,7 +26,21 @@ function thirdPartyLicences(): Plugin {
  * below its name). */
 const DEMO_BUILD = { outDir: 'dist-demo' } as const;
 
-/* The demo's page is the app's own index.html with the demo's entry. */
+/* The demo's page is the app's own index.html with the demo's entry, shell and policy. */
+const CSP = [
+    "default-src 'self'",
+    "script-src 'self' 'wasm-unsafe-eval'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self'",
+    "connect-src 'self'",
+    "frame-src 'self'",
+    "worker-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+].join('; ');
+
 function demoPage(): Plugin {
     return {
         name: 'gameslate-demo-page',
@@ -34,8 +48,27 @@ function demoPage(): Plugin {
         transformIndexHtml: {
             order: 'pre',
             handler(html) {
-                const page = html.replace('/src/main.tsx', '/src/demo/main.tsx');
-                if (page === html) throw new Error('the demo page found no entry in index.html');
+                /* each change is checked on its own: a later change to index.html must not drop one */
+                const swap = (from: string, to: string): string => {
+                    if (!html.includes(from)) throw new Error(`the demo page found no ${from}`);
+                    return to;
+                };
+                const page = html
+                    .replace('/src/main.tsx', swap('/src/main.tsx', '/src/demo/main.tsx'))
+                    .replace(
+                        '<div id="app"></div>',
+                        swap(
+                            '<div id="app"></div>',
+                            '<div id="demo-shell"><div id="engine-pane"></div><div id="app"></div></div>',
+                        ),
+                    )
+                    .replace(
+                        '<head>',
+                        swap(
+                            '<head>',
+                            `<head>\n<meta http-equiv="Content-Security-Policy" content="${CSP}" />`,
+                        ),
+                    );
                 return page;
             },
         },

@@ -73,6 +73,20 @@ jobs:
         working-directory: gameslate
         run: yarn build
 
+      # the demo page (docs/specs/demo-page.md) on every pull request, as GitHub Pages serves it
+      # (below a folder), without the engine: a change that breaks the Pages deploy fails here
+      - name: Build the demo page
+        working-directory: gameslate
+        run: yarn build:demo
+
+      - name: Install the browser the demo page check uses
+        working-directory: gameslate
+        run: yarn playwright install --with-deps chromium
+
+      - name: Check the demo page
+        working-directory: gameslate
+        run: node tools/ui-check-demo-page.mjs
+
       - name: Run Vitest suite
         working-directory: gameslate
         run: yarn test

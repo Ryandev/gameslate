@@ -11,7 +11,7 @@ import {
 } from '../tools/demo-snapshot.mjs';
 
 const PC = 'example-pc.local';
-const USER = 'someone';
+const USER = 'user';
 const who = { hostnames: [PC], userNames: [USER], homeDirs: [`/Users/${USER}`] };
 
 describe('the demo snapshot tool', () => {
@@ -21,7 +21,7 @@ describe('the demo snapshot tool', () => {
 
     it('DEMO-18: a user name is refused as a path segment, and every kind of absolute folder is', () => {
         expect(leaks(`{"p":"/x/${USER}/games"}`, [], [], [USER])).toEqual([USER]);
-        expect(leaks('{"p":"C:\\\\x\\\\someone\\\\g"}', [], [], [USER])).toEqual([USER]);
+        expect(leaks('{"p":"C:\\\\x\\\\user\\\\g"}', [], [], [USER])).toEqual([USER]);
         for (const p of [
             '/Users/user/g',
             '/home/user/work',
@@ -31,7 +31,7 @@ describe('the demo snapshot tool', () => {
             '/srv/data',
             '/mnt/disk',
             '/tmp/gs-1/a',
-            'C:\\\\Users\\\\x',
+            'C:\\\\Users\\\\user',
         ]) {
             expect(leaks(`{"p":"${p}"}`, [], []), p).toEqual(['a path of the build machine']);
         }

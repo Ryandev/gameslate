@@ -1,0 +1,119 @@
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { EnginePane } from './EnginePane.js';
+import { TOUCH_KEYS } from './touchControls.js';
+
+Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
+
+const info = { wasmSha256: 'a'.repeat(64), sourceOffer: 'engine/source/' };
+
+async function mount(status: number, body: string = JSON.stringify(info)) {
+    vi.stubGlobal(
+        'fetch',
+        vi.fn(() => Promise.resolve(new Response(body, { status }))),
+    );
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    await act(async () => {
+        root.render(<EnginePane />);
+        /* the engine description is read, then the pane redraws */
+        await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    return { host, unmount: () => act(() => root.unmount()) };
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('the engine pane', () => {
+    it('DEMO-19: with no engine in the build the page says so and offers no frame', async () => {
+        const { host, unmount } = await mount(404);
+        expect(host.querySelector('iframe')).toBeNull();
+        expect(host.textContent).toContain('not part of this build');
+        unmount();
+    });
+
+    it('DEMO-12: the engine speed reads "no reading yet" until the engine reports', async () => {
+        const { host, unmount } = await mount(200);
+        expect(host.querySelector('[data-testid=tics]')?.textContent).toContain('no reading yet');
+        unmount();
+    });
+
+    it("DEMO-12: the engine frame's tic message shows \"N of 35\"; another window's, another origin's and another shape do not", async () => {
+        const { host, unmount } = await mount(200);
+        const readout = () => host.querySelector('[data-testid=tics]')?.textContent;
+        const frameWindow = host.querySelector('iframe')?.contentWindow;
+        const post = (init: MessageEventInit) =>
+            act(() => {
+                window.dispatchEvent(new MessageEvent('message', init));
+            });
+        const good = { type: 'gameslate-demo:tics', tics: 31 };
+        post({ data: good, origin: window.location.origin, source: window });
+        post({ data: good, origin: 'https://evil.example', source: frameWindow });
+        post({
+            data: { type: 'other', tics: 31 },
+            origin: window.location.origin,
+            source: frameWindow,
+        });
+        post({
+            data: { ...good, tics: 5000 },
+            origin: window.location.origin,
+            source: frameWindow,
+        });
+        expect(readout()).toContain('no reading yet');
+        post({ data: good, origin: window.location.origin, source: frameWindow });
+        expect(readout()).toBe('Engine speed: 31 of 35 tics/s');
+        unmount();
+    });
+
+    it.each([
+        ['an HTTP error', 500, 'oops'],
+        ['a malformed description', 200, '{"wasmSha256":"short"}'],
+        ['a description that is not JSON', 200, 'not json'],
+    ])('DEMO-19: %s is shown as broken, never as absent', async (_name, status, body) => {
+        const { host, unmount } = await mount(status, body);
+        expect(host.querySelector('iframe')).toBeNull();
+        expect(host.textContent).toContain('could not be started');
+        expect(host.textContent).not.toContain('not part of this build');
+        unmount();
+    });
+
+    it.each(TOUCH_KEYS.map(k => [k.id, k.code] as const))(
+        'DEMO-14: the %s button presses %s in the engine frame, and releasing lets go',
+        async (id, code) => {
+            const { host, unmount } = await mount(200);
+            const doc = host.querySelector('iframe')?.contentDocument;
+            if (!doc) throw new Error('no engine frame');
+            const seen: string[] = [];
+            doc.addEventListener('keydown', e => seen.push(`down ${e.code}`));
+            doc.addEventListener('keyup', e => seen.push(`up ${e.code}`));
+            const button = host.querySelector(`[data-key=${id}]`);
+            act(() => {
+                button?.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true }));
+                button?.dispatchEvent(new MouseEvent('pointerup', { bubbles: true }));
+            });
+            expect(seen).toEqual([`down ${code}`, `up ${code}`]);
+            unmount();
+        },
+    );
+
+    it('DEMO-14: with no engine there are no touch buttons to press', async () => {
+        const { host, unmount } = await mount(404);
+        expect(host.querySelector('[data-key]')).toBeNull();
+        unmount();
+    });
+
+    it('DEMO-10: the page links the Freedoom notice, the GPL-2 and the source offer', async () => {
+        const { host, unmount } = await mount(404);
+        const hrefs = [...host.querySelectorAll('a')].map(a => a.getAttribute('href'));
+        expect(hrefs).toEqual(
+            expect.arrayContaining([
+                'licences/COPYING-freedoom.txt',
+                'licences/GPL-2.0.txt',
+                'licences/SOURCE-OFFER.txt',
+            ]),
+        );
+        unmount();
+    });
+});

@@ -1,0 +1,86 @@
+/* The demo page's shell: the engine and the app side by side (a laptop, an iPad), stacked on a phone. */
+html,
+body {
+    margin: 0;
+}
+#demo-shell {
+    display: grid;
+    grid-template-columns: 1fr;
+    min-height: 100dvh;
+    background: #14120f;
+    color: #f3f0e8;
+}
+.demo-engine {
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+.demo-engine-frame {
+    width: 100%;
+    aspect-ratio: 8 / 5;
+    border: 0;
+    background: #000;
+}
+.demo-engine-note {
+    margin: 0;
+    padding: 24px 12px;
+    background: #000;
+    aspect-ratio: 8 / 5;
+    display: flex;
+    align-items: center;
+    font:
+        14px/1.4 system-ui,
+        sans-serif;
+}
+.demo-readout,
+.demo-notices {
+    margin: 0;
+    font:
+        12px/1.4 system-ui,
+        sans-serif;
+    opacity: 0.85;
+}
+.demo-notices a {
+    color: inherit;
+}
+.demo-touch {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+.demo-touch-key {
+    min-height: 48px;
+    border-radius: 10px;
+    border: 1px solid #5a5446;
+    background: #2a261f;
+    color: inherit;
+    font:
+        600 15px system-ui,
+        sans-serif;
+    touch-action: none;
+}
+.demo-touch-key:active {
+    background: #4a4334;
+}
+#app {
+    min-width: 0;
+    height: 100dvh;
+    overflow: hidden;
+    position: relative;
+    transform: translateZ(0); /* a containing block for the app's fixed bars */
+}
+@media (min-width: 900px) {
+    #demo-shell {
+        grid-template-columns: minmax(360px, 5fr) minmax(0, 7fr);
+    }
+    .demo-engine {
+        position: sticky;
+        top: 0;
+        align-self: start;
+    }
+}

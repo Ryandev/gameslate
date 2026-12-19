@@ -1,0 +1,20 @@
+Source offer for the game engine on this page
+
+The engine on this page is Chocolate Doom built for WebAssembly: the fork cloudflare/doom-wasm
+(https://github.com/cloudflare/doom-wasm), pinned at commit 65e0d3ae, itself a port of
+Chocolate Doom, with SDL2, SDL2_mixer, SDL2_net and libogg/libvorbis as built by Emscripten.
+It is free software under the GNU General Public License, version 2 (GPL-2.0.txt, beside this
+file), and its authors' notices come with it.
+
+The complete corresponding source of the build you are running is offered:
+  - the fork's source at that commit, with the one change GameSlate makes to it
+    (`typedef int boolean;` in doomtype.h, so the player's structure has one size in every file),
+  - the build script, the generated config.h, and the Emscripten version used,
+all published in the GameSlate repository (https://github.com/Ryandev/gameslate) under
+tools/demo-engine/ (added with the engine build), and copied beside the engine on this site (engine/source/) when the build
+that made this page included an engine. If this page shows no engine, none is distributed with it.
+
+GameSlate itself, which reads the engine's memory from this page and draws the map beside it, is
+a separate program under the MIT licence; it does not link the engine's code.
+
+Freedoom, the game data the engine plays, is under the BSD licence (COPYING-freedoom.txt).

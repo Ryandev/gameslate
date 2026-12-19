@@ -71,7 +71,7 @@ describe('the app icons drawn from icon.svg', () => {
         ]);
     });
 
-    it("SHELL-18: an iPhone's home screen gets a 180 px opaque PNG, and the SVG stays the favicon and the manifest's icon", () => {
+    it("SHELL-18: an iPhone's home screen gets a 180 px opaque PNG, and the SVG stays the favicon and the manifest's icon (relative, so it resolves below a project site's folder too)", () => {
         expect(pngInfo(read(TOUCH_ICON_PNG))).toEqual({
             width: TOUCH_ICON_SIZE,
             height: TOUCH_ICON_SIZE,

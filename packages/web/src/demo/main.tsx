@@ -7,7 +7,9 @@ import '../styles.css';
 import '../widgets/guide.css';
 import { parseDemoData } from './demoData.js';
 import { createDemoFetch } from './demoFetch.js';
+import './demo.css';
 import { installDemoImages } from './demoImages.js';
+import { EnginePane } from './EnginePane.js';
 import { staticTransport } from './staticTransport.js';
 
 /*
@@ -33,6 +35,13 @@ async function start(): Promise<void> {
     );
     const rootElement = document.getElementById('app');
     if (!rootElement) throw new Error('index.html is missing the #app mount element');
+    const enginePane = document.getElementById('engine-pane');
+    if (!enginePane) throw new Error('index.html is missing the #engine-pane mount element');
+    createRoot(enginePane).render(
+        <StrictMode>
+            <EnginePane />
+        </StrictMode>,
+    );
     createRoot(rootElement).render(
         <StrictMode>
             <LiveTransportContext.Provider value={staticTransport(data.messages)}>
