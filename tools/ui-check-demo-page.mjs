@@ -194,7 +194,8 @@ async function attractThenStart(page) {
 async function keyboardMovesPlayer(page) {
     const hint = () => page.getByTestId('keyboard-hint').getAttribute('data-focused');
     expect((await hint()) === 'false', 'DEMO-31: the keyboard is on the game before any click');
-    await page.frameLocator('iframe.demo-engine-frame').locator('canvas').click();
+    /* a real click into the frame, near its top-left corner (the canvas fills the frame's width) */
+    await page.locator('iframe.demo-engine-frame').click({ position: { x: 60, y: 40 } });
     await page.waitForTimeout(300);
     expect((await hint()) === 'true', 'DEMO-31: a click on the game did not take the keyboard');
     const before = await liveAttr(page, 'data-position');
