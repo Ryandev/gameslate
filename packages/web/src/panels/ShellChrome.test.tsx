@@ -154,12 +154,17 @@ describe('TopBar', () => {
         icon: false,
     };
 
-    it('GUIDES-11: a guide’s tab follows the panels, then the +, named for the guide', () => {
+    it('GUIDES-11: a guide’s tab follows the panels, and the + sits beside the cog outside the scrolling row, named for the guide', () => {
         const { b } = bar('map', { guides: [IGN, NL] });
         const tabs = [...b.querySelectorAll('.fm-panel-tabs button')].map(
             e => e.getAttribute('data-panel-tab') ?? 'add',
         );
-        expect(tabs.slice(-3)).toEqual(['guide:g1', 'guide:g2', 'add']);
+        expect(tabs.slice(-2)).toEqual(['guide:g1', 'guide:g2']);
+        expect(tabs).not.toContain('add');
+        const end = [...(b.querySelector('.fm-topbar-end')?.children ?? [])].map(
+            e => e.getAttribute('data-panel-tab') ?? 'add',
+        );
+        expect(end).toEqual(['add', 'settings']);
         expect(b.querySelector('[data-panel-tab="guide:g2"]')?.getAttribute('aria-label')).toBe(
             'nintendo life',
         );
