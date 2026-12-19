@@ -282,7 +282,7 @@ export function buildContextualChatPrompts(p: ChipParams): ContextualPromptChip[
         ];
     }
     /* named by the registry or in the core's words, as the prompt names them (CHAT-08) */
-    const locName = promptAreaName(manifest, state.locationId);
+    const locName = promptAreaName(manifest, state.locationId, state.position);
     const diffLabel = findDifficultyLabel(manifest, state.difficulty);
     const catalogue = p.pack?.catalogue;
     const base = {

@@ -1,5 +1,5 @@
 /*
- * A place with many floors, at phone and iPad sizes (MAP-15, MAP-16): its floors are buttons on
+ * A place with many floors, at phone and iPad sizes (MAP-15, MAP-16, MAP-38): its floors are buttons on
  * one line where they fit, else one dropdown with a 44 px touch area, never a heap of lines over
  * the map; no button repeats the place's name. The demo's Woodfall Temple has seven floors named
  * "Woodfall Temple - <part>" (tools/fixtures/zelda-demo/README.md).
@@ -77,8 +77,14 @@ function checkMeasured(m, { want, at, report }) {
         );
     /* MAP-15 */
     const place = m.place.replace(/^Last played · /, '');
-    for (const label of [...m.buttons.map(b => b.text), ...(m.select?.options ?? [])])
+    for (const label of [...m.buttons.map(b => b.text), ...(m.select?.options ?? [])]) {
         report(!repeatsPlace(label, place), `${at}: the floor "${label}" repeats the place's name`);
+        /* MAP-38: a floor that gives levels shows its own, never the level the caption names */
+        report(
+            label.toLowerCase() !== place.toLowerCase(),
+            `${at}: the floor "${label}" is the caption's level said twice`,
+        );
+    }
 }
 
 /** Every screen size the game is held to, in a fresh page each, Chrome or WebKit. */

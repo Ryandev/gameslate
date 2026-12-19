@@ -126,6 +126,30 @@ describe('CHAT-08: the prompt carries only what the pack names, capped', () => {
         expect(live(promptFor(unread))).not.toHaveProperty('inventoryNotRead');
     });
 
+    it('MAP-39: the AI is told where the player is by the whole list of levels', () => {
+        const levelled: GameManifest = {
+            ...manifest,
+            locations: {
+                temple: {
+                    name: 'Temple',
+                    levels: ['Termina', 'Woodfall', 'Temple'],
+                    map: oneLayerMap([]),
+                },
+            },
+        };
+        const prompt = buildSpoilerSafeSystemPrompt({
+            manifest: levelled,
+            hintGraph: hints,
+            state: makeState({}),
+            recentEvents: [],
+            maxTier: 2,
+            categoryShown: () => true,
+            spoilers: EVERYTHING_SCOPE,
+            pack,
+        });
+        expect(live(prompt).location).toBe('Termina › Woodfall › Temple');
+    });
+
     it('CHAT-08: the cap holds over a huge catalogued set, the rest counted', () => {
         const ids = many(MAX_KEYS, i => `item${i}`);
         const huge = packData({

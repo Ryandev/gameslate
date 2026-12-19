@@ -375,7 +375,7 @@ export function App() {
         if (!isGuidePage(next)) setActivePanel(next);
     };
     const lastPlayed = lastPlayedOf(m, stream);
-    const place: Place = { title: loc.locationTitle, lastPlayed: lastPlayed !== null };
+    const place: Place = { title: loc.placeTitle, lastPlayed: lastPlayed !== null };
 
     return (
         <div className="fm-shell is-tabbed-shell">

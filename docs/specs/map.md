@@ -199,3 +199,31 @@
   you're playing."), never that a map of the place is missing or wasn't built. _(found live on the
   gaming PC, 2026-12-19: Symphony of the Night's title screen said "No map of "Menus" was built
   from your game files", which reads as a failed map build to a tester)_
+- **MAP-36** A place and a floor may carry `levels`: the names of where it is, broadest first, its
+  own last (Vagrant Story's Gallows: "Lea Monde", "Wine Cellar", "Gallows"; Majora's Mask:
+  "Termina", "Woodfall", "Woodfall Temple", "Floor 2"). No level has a kind (a Zelda floor is a
+  floor, a Vagrant Story "floor" a room, a Doom map has none), so the core only knows how deep one
+  is. They are optional, so a plugin that gives none is unchanged (sdk 0.16.0, not a contract
+  change), and `act` stays apart: it is about time and story, not space. A list that is empty, has
+  a blank level, or isn't a string list is refused when the registry is read. _(the maintainer,
+  2026-12-12, #18)_
+- **MAP-37** Where a floor gives levels its button, or its entry in the floor dropdown, shows its
+  own level, and the caption under them shows the level above it (the floor shown's, so it follows
+  the floor chosen); where it gives one level only, the caption is the place's name. The tags and
+  messages that name a floor name it as its button does (MAP-13, MAP-14). _(#18)_
+- **MAP-38** No screen shows the same level twice: the caption never repeats a floor's button,
+  and a floor's own level never repeats the level above it. _(#18)_
+- **MAP-39** Where a place is named out of context, without its map, the whole list is given,
+  joined with " › " and ending at the floor the player is on: the AI chat's description of where
+  they are, its chips and questions, and the Missions and Chat headings read "Lea Monde › Wine
+  Cellar › Gallows" (a place with the act adds it in brackets, as before). The map's own caption
+  is not out of context: it names the place's own level or the level above the floor (MAP-37).
+  _(#18)_
+- **MAP-40** A plugin that gives no levels keeps today's behaviour: the floor buttons' prefix
+  stripping (MAP-15) stays as the fallback for a floor with none of its own, and a floor that
+  gives levels is never guessed at from its name. Out of context a place is its name, as before.
+  _(#18)_
+- **MAP-41** The plugin skill template tells authors to give `levels`, not joined names ("Wine
+  Cellar - Gallows"), and the sdk's `levelProblems` (run on the registry when it is read, and for
+  a plugin's own tests) refuses a level that repeats the one above it and a floor whose list
+  doesn't start with its place's. _(#18)_

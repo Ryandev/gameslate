@@ -1,5 +1,7 @@
-/* What a floor button says: its name without the place's, which the caption under the buttons
- * already shows (MAP-15). */
+import { ownLevel } from '@gameslate/sdk';
+
+/* What a floor button says: its own level where the pack gives levels (MAP-36), else its name
+ * without the place's, which the caption under the buttons already shows (MAP-15). */
 
 const SEPARATORS = [' - ', ' – ', ' — ', ': '];
 
@@ -23,16 +25,16 @@ function nameAfterPlace(name: string, placeTitle: string): string | undefined {
  * would read alike, every floor keeps its name, so the buttons still tell floors apart.
  */
 export function floorButtonLabels(
-    floors: readonly { name: string }[],
+    floors: readonly { name: string; levels?: readonly string[] }[],
     placeTitle: string,
 ): string[] {
-    const labels = floors.map(f => nameAfterPlace(f.name, placeTitle) || f.name);
+    const labels = floors.map(f => ownLevel(f) ?? (nameAfterPlace(f.name, placeTitle) || f.name));
     const distinct = new Set(labels.map(l => l.toLowerCase()));
     return distinct.size === labels.length ? labels : floors.map(f => f.name);
 }
 
 /** The floors as their buttons name them, for everything else that names a floor (MAP-13, MAP-14). */
-export function floorsNamedAsButtons<T extends { name: string }>(
+export function floorsNamedAsButtons<T extends { name: string; levels?: readonly string[] }>(
     floors: readonly T[],
     placeTitle: string,
 ): T[] {

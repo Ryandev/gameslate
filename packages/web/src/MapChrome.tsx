@@ -1,5 +1,5 @@
 import type { RefObject } from 'react';
-import type { MapLayer } from '@gameslate/sdk';
+import { levelAbove, type MapLayer } from '@gameslate/sdk';
 import type { Camera3DAngles } from './map-projection.js';
 import {
     IconClose,
@@ -190,9 +190,10 @@ export function MapTopBar(props: {
     onToggleOptions: () => void;
 }) {
     const hasFloorButtons = props.floors.length > 1;
-    const placeCaption = (
-        <PlaceCaption title={props.place.title} lastPlayed={props.place.lastPlayed} />
-    );
+    /* the level above the floor shown, where the pack gives levels (MAP-36); else the place */
+    const shown = props.floors.find(f => f.id === props.activeFloorId);
+    const captionTitle = (shown && levelAbove(shown)) ?? props.place.title;
+    const placeCaption = <PlaceCaption title={captionTitle} lastPlayed={props.place.lastPlayed} />;
     return (
         <div className={`map-bar-top ${hasFloorButtons ? '' : 'has-place-in-corner'}`}>
             <div className="map-floors-and-place">

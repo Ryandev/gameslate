@@ -54,6 +54,51 @@ describe('MapPanel on arrival', () => {
         ).toBe('Last played · Street');
     });
 
+    it('MAP-37, MAP-38: floor buttons show a floor`s own level, the caption the level above it', () => {
+        const map = twoFloors();
+        const [a, b] = map.layers;
+        if (!a || !b) throw new Error('no floors');
+        const layers = [
+            {
+                ...a,
+                name: 'Wine Cellar - Gallows',
+                levels: ['Lea Monde', 'Wine Cellar', 'Gallows'],
+            },
+            { ...b, name: 'Wine Cellar - Vault', levels: ['Lea Monde', 'Wine Cellar', 'Vault'] },
+        ];
+        const r = render(
+            <MapPanel
+                {...props({
+                    mapConfig: { ...map, layers },
+                    place: { title: 'Wine Cellar', lastPlayed: false },
+                })}
+            />,
+        );
+        const buttons = [...r.container.querySelectorAll('button.fl-btn')];
+        const caption = r.container.querySelector('.map-place-caption')?.textContent;
+        expect(buttons.map(x => x.textContent)).toEqual(['Gallows', 'Vault']);
+        expect(caption).toBe('Wine Cellar');
+        /* no level is said twice on the screen: the caption names none of the buttons */
+        expect(buttons.map(x => x.textContent)).not.toContain(caption);
+    });
+
+    it('MAP-37: the caption follows the floor shown when floors sit in different levels', () => {
+        const map = twoFloors();
+        const [a, b] = map.layers;
+        if (!a || !b) throw new Error('no floors');
+        const layers = [
+            { ...a, levels: ['Lea Monde', 'Wine Cellar', 'Gallows'] },
+            { ...b, levels: ['Lea Monde', 'Chapel', 'Nave'] },
+        ];
+        const r = render(<MapPanel {...props({ mapConfig: { ...map, layers } })} />);
+        const caption = () => r.container.querySelector('.map-place-caption')?.textContent;
+        expect(caption()).toBe('Wine Cellar');
+        act(() => {
+            r.container.querySelectorAll<HTMLElement>('button.fl-btn')[1]?.click();
+        });
+        expect(caption()).toBe('Chapel');
+    });
+
     it('MAP-09: with no floor buttons, names the place in their corner, not a row below', () => {
         const r = render(
             <MapPanel {...props({ place: { title: 'Street', lastPlayed: false } })} />,

@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import type { MapLayer } from '@gameslate/sdk';
+import { joinLevels, type MapLayer } from '@gameslate/sdk';
 import { floorButtonLabels } from './floor-names.js';
 import {
     useFloorsFit,
@@ -34,7 +34,11 @@ export function MapFloorPicker(props: MapFloorPickerProps) {
         labels.join('\n'),
     );
     /* the full name as the tooltip, where the button shows less */
-    const fullName = (i: number) => (labels[i] === floors[i]?.name ? undefined : floors[i]?.name);
+    const fullName = (i: number) => {
+        const floor = floors[i];
+        const full = floor?.levels ? joinLevels(floor.levels) : floor?.name;
+        return labels[i] === full ? undefined : full;
+    };
     return (
         <div className="map-floors" ref={spaceRef}>
             <div className="seg-floors floor-measure" ref={rowRef} aria-hidden="true">
