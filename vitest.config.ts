@@ -7,6 +7,10 @@ export default defineConfig({
     define: { __GAMESLATE_VERSION__: JSON.stringify(coreVersion()) },
     resolve: {
         alias: {
+            '@gameslate/sdk/assets-core': path.resolve(
+                __dirname,
+                'packages/sdk/src/host/assets-core.ts',
+            ),
             '@gameslate/sdk/host': path.resolve(__dirname, 'packages/sdk/src/host/index.ts'),
             '@gameslate/sdk/plugin': path.resolve(__dirname, 'packages/sdk/src/plugin/index.ts'),
             '@gameslate/sdk': path.resolve(__dirname, 'packages/sdk/src/index.ts'),

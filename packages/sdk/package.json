@@ -22,7 +22,8 @@
     "./init": {
       "types": "./build/init-plugin.d.mts",
       "default": "./build/init-plugin.mjs"
-    }
+    },
+    "./assets-core": "./src/host/assets-core.ts"
   },
   "bin": {
     "gameslate-plugin": "./bin/gameslate-plugin.mjs"
@@ -57,6 +58,10 @@
       "./init": {
         "types": "./build/init-plugin.d.mts",
         "default": "./build/init-plugin.mjs"
+      },
+      "./assets-core": {
+        "types": "./lib/host/assets-core.d.ts",
+        "default": "./lib/host/assets-core.js"
       }
     }
   },

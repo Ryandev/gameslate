@@ -29,6 +29,7 @@ const { metafile } = await esbuild.build({
     sourcemap: 'external',
     sourcesContent: false,
     alias: {
+        '@gameslate/sdk/assets-core': path.join(root, 'packages/sdk/src/host/assets-core.ts'),
         '@gameslate/sdk/host': path.join(root, 'packages/sdk/src/host/index.ts'),
         '@gameslate/sdk/plugin': path.join(root, 'packages/sdk/src/plugin/index.ts'),
         '@gameslate/sdk': path.join(root, 'packages/sdk/src/index.ts'),
