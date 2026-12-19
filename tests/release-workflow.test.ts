@@ -29,6 +29,21 @@ const steps = (jobText: string): string[] =>
         .map(s => `- ${s}`);
 
 describe('release.yml', () => {
+    it('UPDATES-03: installs every browser yarn verify’s ui:demo launches, before it runs', () => {
+        const demo = fs.readFileSync(
+            path.join(import.meta.dirname, '..', 'tools/ui-check-demo.mjs'),
+            'utf8',
+        );
+        const engines = [...demo.matchAll(/\blaunch\((chromium|firefox|webkit)\)/g)].map(m => m[1]);
+        expect(engines).toEqual(expect.arrayContaining(['chromium', 'webkit']));
+        const build = steps(job('build'));
+        const verify = build.findIndex(s => s.trim() === '- run: yarn verify');
+        const install = build.findIndex(s => /^- run: yarn playwright install/.test(s));
+        expect(install, 'a browser install step').toBeGreaterThanOrEqual(0);
+        expect(install).toBeLessThan(verify);
+        for (const engine of engines)
+            expect(build[install], engine).toMatch(new RegExp(`\\b${engine}\\b`));
+    });
     it('UPDATES-03: runs on a v* tag, reads the tag object for its notes, and refuses a tag that isn’t vX.Y.Z', () => {
         expect(TEXT).toMatch(/^on:\n {2}push:\n {4}tags: \['v\*'\]\n/m);
         const build = job('build');
