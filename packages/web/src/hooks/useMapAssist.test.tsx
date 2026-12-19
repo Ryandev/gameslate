@@ -29,7 +29,9 @@ function deps(sent: CompletionRequest[]): SpotDeps {
         },
         customPinsForLocation: [],
         checkNotes: null,
-        locationTitle: HOSTILE.replace('Altar', 'Area'),
+        /* the player is on another floor than the pin's: the question names the pin's */
+        locationTitle: 'Lea Monde › Vault',
+        pinPlaceTitle: () => HOSTILE.replace('Altar', 'Area'),
         chatOptions: { hintTier: 2, drawMapTrails: true },
         complete: req => {
             sent.push(req);

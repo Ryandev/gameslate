@@ -278,6 +278,7 @@ function useMapAssistants({
         customPinsForLocation: pins.customPinsForLocation,
         checkNotes,
         locationTitle: loc.locationTitle,
+        pinPlaceTitle: loc.pinPlaceTitle,
         chatOptions: prefs.chatOptions,
         complete,
         broadcastTrail: live.broadcastTrail,

@@ -1,8 +1,11 @@
-import { useMemo } from 'react';
-import type { GameManifest, GameState } from '@gameslate/sdk';
+import { useCallback, useMemo } from 'react';
+import type { GameManifest, GameState, MapLandmark } from '@gameslate/sdk';
 import {
     effectiveLandmarkKind,
     getActiveObjectivesForDifficulty,
+    joinLevels,
+    levelsHere,
+    levelsOfPin,
     objectivesById,
 } from '@gameslate/sdk';
 
@@ -54,7 +57,20 @@ export function useLocationInfo(
      * undefined until the manifest loads */
     const objectives = useMemo(() => (manifest ? objectivesById(manifest) : undefined), [manifest]);
 
-    const locationTitle = locMeta?.name ?? manifest?.title ?? packTitle ?? 'GameSlate';
+    /* the place's own name: the map's caption, which the floors' buttons sit under */
+    const placeTitle = locMeta?.name ?? manifest?.title ?? packTitle ?? 'GameSlate';
+    /* where the player is out of context, with the floor they're on where the pack gives levels
+     * ("Lea Monde › Wine Cellar › Gallows", MAP-39) */
+    const position = gameState?.position;
+    const locationTitle = useMemo(() => {
+        if (!locMeta) return placeTitle;
+        return joinLevels(levelsHere(locMeta, position));
+    }, [locMeta, placeTitle, position]);
+    /** a pin's place out of context: the levels of the floor that holds it (MAP-39) */
+    const pinPlaceTitle = useCallback(
+        (lm: MapLandmark) => (locMeta ? joinLevels(levelsOfPin(locMeta, lm.id)) : placeTitle),
+        [locMeta, placeTitle],
+    );
     /** Age, difficulty or act: whichever the game has, for panel subtitles. */
     const contextLabel = useMemo(() => {
         if (!gameState) return '';
@@ -75,6 +91,8 @@ export function useLocationInfo(
         diffRanks,
         objectives,
         locationTitle,
+        placeTitle,
+        pinPlaceTitle,
         contextLabel,
     };
 }

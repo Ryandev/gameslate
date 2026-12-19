@@ -91,6 +91,56 @@ describe('floorButtonLabels', () => {
     });
 });
 
+describe('floor levels', () => {
+    const lv = (name: string, ...levels: string[]) => ({ name, levels });
+
+    it('MAP-37: a floor that gives levels shows its own level, whatever its name says', () => {
+        expect(
+            floorButtonLabels(
+                [
+                    lv('Wine Cellar - Gallows', 'Lea Monde', 'Wine Cellar', 'Gallows'),
+                    lv('Wine Cellar - Vault', 'Lea Monde', 'Wine Cellar', 'Vault'),
+                ],
+                'Wine Cellar',
+            ),
+        ).toEqual(['Gallows', 'Vault']);
+    });
+
+    it('MAP-40: levels replace the guess, and a floor with none keeps the stripping fallback', () => {
+        /* the name would be stripped to "Stairs"; the level the pack gave wins */
+        expect(
+            floorButtonLabels(
+                [
+                    lv('Wine Cellar - Stairs', 'Wine Cellar', 'Stairwell'),
+                    { name: 'Wine Cellar - Roof' },
+                ],
+                'Wine Cellar',
+            ),
+        ).toEqual(['Stairwell', 'Roof']);
+    });
+
+    it('MAP-37: two floors with one own level each say the level above too', () => {
+        expect(
+            floorButtonLabels(
+                [
+                    lv('F2 East', 'Keep', 'East Wing', 'Floor 2'),
+                    lv('F2 West', 'Keep', 'West Wing', 'Floor 2'),
+                ],
+                'Keep',
+            ),
+        ).toEqual(['East Wing › Floor 2', 'West Wing › Floor 2']);
+    });
+
+    it('MAP-37: tags and messages name a floor as its button does', () => {
+        expect(
+            floorsNamedAsButtons(
+                [{ id: 'a', ...lv('Gallows (old)', 'Wine Cellar', 'Gallows') }],
+                'x',
+            ),
+        ).toEqual([{ id: 'a', name: 'Gallows', levels: ['Wine Cellar', 'Gallows'] }]);
+    });
+});
+
 describe('floorsNamedAsButtons', () => {
     it('MAP-13, MAP-14: names each floor as its button does, keeping the rest of it', () => {
         const named = floorsNamedAsButtons(

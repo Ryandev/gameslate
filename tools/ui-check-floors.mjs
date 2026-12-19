@@ -77,8 +77,9 @@ function checkMeasured(m, { want, at, report }) {
         );
     /* MAP-15 */
     const place = m.place.replace(/^Last played · /, '');
-    for (const label of [...m.buttons.map(b => b.text), ...(m.select?.options ?? [])])
+    for (const label of [...m.buttons.map(b => b.text), ...(m.select?.options ?? [])]) {
         report(!repeatsPlace(label, place), `${at}: the floor "${label}" repeats the place's name`);
+    }
 }
 
 /** Every screen size the game is held to, in a fresh page each, Chrome or WebKit. */

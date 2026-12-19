@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ConditionSchema } from './condition.js';
+import { levelProblems } from './levels.js';
 import { GameCapabilitySchema } from './types.js';
 
 // --- Registry Schemas (C1, C7, H6, H11) ---
@@ -93,6 +94,17 @@ export const PlaceNameSchema = z.object({
 });
 export type PlaceName = z.infer<typeof PlaceNameSchema>;
 
+/**
+ * A place's or a floor's levels, broadest first, its own last (MAP-36, sdk 0.16.0). Optional:
+ * a plugin that gives none keeps its names as they are.
+ */
+export const LEVELS_MAX = 8;
+export const LEVEL_MAX_CHARS = 64;
+export const LevelsSchema = z
+    .array(z.string().trim().min(1).max(LEVEL_MAX_CHARS))
+    .min(1)
+    .max(LEVELS_MAX);
+
 export const MapLayerSchema = z.object({
     id: z.string(),
     name: z.string(),
@@ -110,6 +122,9 @@ export const MapLayerSchema = z.object({
     exploredWhen: z.record(MapCellIdSchema, ConditionSchema).optional(),
     /** the names of the places it draws, as text over each (MAP-31, sdk 0.12.0) */
     placeNames: z.array(PlaceNameSchema).optional(),
+    /** where the floor is, broadest first, its own level last ("Lea Monde", "Wine Cellar",
+     * "Gallows"); the floor's button shows the last and the caption the one above (MAP-37) */
+    levels: LevelsSchema.optional(),
 });
 export type MapLayer = z.infer<typeof MapLayerSchema>;
 
@@ -133,6 +148,8 @@ export type ObjectiveMeta = z.infer<typeof ObjectiveMetaSchema>;
 export const LocationMetaSchema = z.object({
     name: z.string(),
     act: z.string().optional(),
+    /** where the place is, broadest first, its own level last (MAP-36, sdk 0.16.0) */
+    levels: LevelsSchema.optional(),
     objectives: z.array(ObjectiveMetaSchema).optional(),
     map: LocationMapConfigSchema.optional(),
 });
@@ -186,6 +203,8 @@ const GameManifestObjectSchema = z.object({
 });
 export const GameManifestSchema = GameManifestObjectSchema.superRefine((m, ctx) => {
     for (const message of objectiveConflicts(m.locations))
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['locations'], message });
+    for (const message of levelProblems(m.locations))
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['locations'], message });
 });
 export type GameManifest = z.infer<typeof GameManifestSchema>;

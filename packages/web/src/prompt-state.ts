@@ -235,7 +235,7 @@ function equippedName(state: GameState, names: ReadonlyMap<string, string>): str
 /* The block's fields that aren't lists: registry names or core words, and numbers. */
 function fixedFields(p: PromptStateInput, known: Known) {
     const { manifest, state } = p;
-    const area = findAreaName(manifest, state.locationId);
+    const area = findAreaName(manifest, state.locationId, state.position);
     const equipped = equippedName(state, known.names);
     return {
         location: area ?? UNLISTED_AREA,

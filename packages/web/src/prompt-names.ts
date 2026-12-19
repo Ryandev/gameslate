@@ -1,4 +1,10 @@
-import type { GameManifest, MapLandmark } from '@gameslate/sdk';
+import {
+    joinLevels,
+    levelsHere,
+    type GameManifest,
+    type MapLandmark,
+    type Position3D,
+} from '@gameslate/sdk';
 
 /*
  * How the AI prompt and the questions it is asked name the area, the difficulty and a live actor
@@ -11,15 +17,28 @@ import type { GameManifest, MapLandmark } from '@gameslate/sdk';
 export const PROMPT_ACTOR_TEXT_MAX_CHARS = 48;
 export const UNLISTED_AREA = "an area the game's map data doesn't list";
 
-/** The area's registry name (with its act), or undefined when the registry doesn't list it. */
-export function findAreaName(manifest: GameManifest, locationId: string): string | undefined {
+/**
+ * The area's registry name (with its act), or undefined when the registry doesn't list it. Out of
+ * context, where the pack gives levels, the whole list: "Lea Monde › Wine Cellar › Gallows"
+ * (MAP-39), ending at the floor the player is on when `position` says which.
+ */
+export function findAreaName(
+    manifest: GameManifest,
+    locationId: string,
+    position?: Position3D | null,
+): string | undefined {
     const loc = manifest.locations[locationId];
-    return loc ? `${loc.name}${loc.act ? ` (${loc.act})` : ''}` : undefined;
+    if (!loc) return undefined;
+    return `${joinLevels(levelsHere(loc, position))}${loc.act ? ` (${loc.act})` : ''}`;
 }
 
 /** The area as the prompt and the chips name it. */
-export function promptAreaName(manifest: GameManifest, locationId: string): string {
-    return findAreaName(manifest, locationId) ?? UNLISTED_AREA;
+export function promptAreaName(
+    manifest: GameManifest,
+    locationId: string,
+    position?: Position3D | null,
+): string {
+    return findAreaName(manifest, locationId, position) ?? UNLISTED_AREA;
 }
 
 /** The difficulty's registry label; undefined when absent or unlisted (left out of the prompt). */

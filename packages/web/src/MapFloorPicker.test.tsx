@@ -46,6 +46,19 @@ describe('MapFloorPicker', () => {
         expect(r.buttons().map(b => b.title)).toEqual(CELLAR.map(f => f.name));
     });
 
+    it('MAP-37: a floor that gives levels has its whole list as the tooltip', () => {
+        const list = floors('a', 'b').map((f, i) => ({
+            ...f,
+            levels: ['Lea Monde', 'Wine Cellar', i ? 'Vault' : 'Gallows'],
+        }));
+        const r = picker(true, vi.fn(), list);
+        expect(r.buttons().map(b => b.textContent)).toEqual(['Gallows', 'Vault']);
+        expect(r.buttons().map(b => b.title)).toEqual([
+            'Lea Monde › Wine Cellar › Gallows',
+            'Lea Monde › Wine Cellar › Vault',
+        ]);
+    });
+
     it('MAP-15: a floor whose button shows its whole name has no tooltip', () => {
         const r = picker(true, vi.fn(), floors('Floor 1', 'Floor 2'));
         expect(r.buttons().map(b => b.getAttribute('title'))).toEqual([null, null]);

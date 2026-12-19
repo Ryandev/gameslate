@@ -951,6 +951,18 @@ Anything with a place to move through, a track or a board still gets one.
   its `area`. Put the point at the middle of the place's own rooms (the cell nearest their mean:
   a mean can fall outside an L-shaped zone), and leave out a place scattered across the map (warp
   rooms): one name at their middle would sit in another place.
+- **Give a place and its floors `levels`, not one joined name (sdk 0.16.0):** `levels` on a
+  location and on a map layer is the ordered list of where it is, broadest first, its own level
+  last: `["Lea Monde", "Wine Cellar", "Gallows"]` for a floor, `["Lea Monde", "Wine Cellar"]`
+  for its place. Never fold the levels into one string ("Wine Cellar - Gallows"): the core shows a
+  floor's button as its own level, the caption under it as the level above, and a place named
+  without its map (the AI chat, the Missions heading) as the whole list joined with " › ". Don't
+  name the kinds of level (region, area, room): they mean different things in each game, and the
+  core only needs how deep one is. A floor's list starts with its place's, and a level never
+  repeats the one above it (`levelProblems(manifest.locations)`; the core refuses the registry
+  that fails it, so call it in the extractor's test). A build keeps every level and never drops
+  one to shorten a name: shortening is the UI's job (the maintainer, 2026-12-12). A plugin that
+  gives none keeps working: the UI strips a repeated place prefix from floor names as a fallback.
 - **Hide what the player hasn't explored (sdk 0.7.0):** a floorplan layer's `cells` names the cell
   each path draws (one id a path), and the map layer's `exploredWhen` gives each cell id its
   explored condition, a bit of the game's own map memory where it keeps one (Symphony of the
