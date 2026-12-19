@@ -1,0 +1,4 @@
+# The one engine build the page reads: the sha256 of the files the build must give, whichever
+# machine builds them (build-twice.sh fails on any other). A changed engine is a visible edit here.
+wasm_sha256=d7571049a9455d37f275caf452832f9fee9fc7d7802128c2beffe7d9011eb2ce
+js_sha256=c55408c9b1c8b801bfca071c211d902ea2450b116729263d5f13725028a05f74

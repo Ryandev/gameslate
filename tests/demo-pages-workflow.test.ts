@@ -49,7 +49,7 @@ function problems(source: string): string[] {
         found.push('default permissions are not contents: read');
     }
     const jobs = wf.jobs ?? {};
-    if (JSON.stringify(Object.keys(jobs)) !== '["build","deploy"]') {
+    if (JSON.stringify(Object.keys(jobs)) !== '["engine","build","deploy"]') {
         found.push(`jobs are ${Object.keys(jobs).join(', ')}`);
     }
     for (const [name, job] of Object.entries(jobs)) found.push(...jobProblems(name, job));

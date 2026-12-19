@@ -104,6 +104,10 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   takes its policy from its own response's headers, not the page's `<meta>` CSP, which Pages can't
   set, so the Worker is not under the CSP: the sandbox is the boundary, and it has no host function
   that reaches the network.
+- **The engine's exports are called from the page** (`gs_tics`, `gs_mobj_thinker`, and the engine's
+  memory is read): the engine is still a separate program built from its own source and shipped
+  with its source; this is the point to re-review that claim (the GPL's "separate program") when
+  the page's call to it lands, and the maintainer's to settle if it is doubted.
 - **A wrong engine build**: the page refuses to read memory unless the wasm's sha256 is the one
   the plugin's offsets were verified against (DEMO-04), per `fail-loud.md` (an unknown build is
   never guessed at).
@@ -139,6 +143,18 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   the map and counts seconds. A build that fails, builds nothing, replies out of shape or runs out
   of time shows why instead of the app: a map half built is never shown as built. Pictures are
   stored PNG (no deflate in the page); WebP is not built in the demo.
+- **DEMO-22** The engine is built from source pinned by full commit (emsdk, doom-wasm) with
+  Emscripten 3.1.74, twice from an empty cache, and the build fails unless both builds are the
+  same bytes (wasm and JS glue) and are the pinned ones (`tools/demo-engine/PINNED`: a changed
+  engine is a visible edit of it); neither holds a path of the build machine (the build's own
+  folders, the home, the toolchain's, or any `/tmp` path but the fixed one SDL records). The
+  toolchain's downloads carry no hash of their own: a toolchain that builds anything but the
+  pinned bytes is refused. The Pages build runs the engine in a job of its own with read
+  permission only and hands only the engine's files on, which the page job checks against
+  `PINNED` again; a pull request that touches the build runs it (`engine.yml`). The engine's
+  notices ship with it: the upstream source tarball at the pinned commit, the patch (marked as
+  GPL, each change dated), the build scripts, `config.h`, the emsdk commit, the engine's own
+  `COPYING`, `AUTHORS` and `README`, and the licence of each library built in.
 - **DEMO-20** The extraction core a page imports (`@gameslate/sdk/assets-core`: the sandbox, the
   writer, the memory store, `extractToStore`) reaches no Node module, so the daemon and the
   browser run one copy of the sandbox, its budgets and its read checks, not two that drift. Plugin

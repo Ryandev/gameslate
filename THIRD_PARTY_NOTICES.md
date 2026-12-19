@@ -53,3 +53,18 @@ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLI
 in the web app to read a QR code out of a photo (`packages/web/src/panels/qr.ts`). It has no
 NOTICE file. The licence text is at <https://www.apache.org/licenses/LICENSE-2.0.txt> and ships
 in the package (`node_modules/jsqr/LICENSE`).
+
+## cloudflare/doom-wasm (Chocolate Doom), the demo page's game engine: GPL-2.0-or-later
+
+<https://github.com/cloudflare/doom-wasm>, a WebAssembly port of Chocolate Doom, under the GNU
+General Public License, version 2 or later. This is the one exception to "GPL code is never
+ported" above, because nothing of it is ported into GameSlate or its bundle: it is a separate
+program, built from its own source for the browser demo page (`docs/specs/demo-page.md`), which
+reads its memory from outside and does not link its code.
+
+- `tools/demo-engine/gameslate.patch`: GameSlate's changes to that source, itself under the GPL
+  (the file says so and dates each change). It is the only file in this repository under the GPL.
+- The built engine is distributed only on the demo site, with the complete corresponding source
+  beside it (the upstream tree at the pinned commit, this patch, the build scripts, `config.h`), and
+  the licences of the libraries built into it (SDL2, SDL2_mixer and SDL2_net under zlib; libogg and
+  libvorbis under BSD; Emscripten's runtime and its libc, musl, under MIT).
