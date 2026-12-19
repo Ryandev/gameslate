@@ -24,8 +24,17 @@
 - **SHELL-10** Only a page's own content scrolls; the document itself never scrolls.
   _(the maintainer, 2026-12-09)_
 - **SHELL-11** The offer to switch to the PC's `.local` name goes away once dismissed (×) or acted on
-  (Check), and isn't made again on that screen. Until then it may cover the tabs: decided, the
-  maintainer, 2026-12-08 (`docs/ui-polish-notes.md`).
+  (Check), and isn't made again on that screen. _(the maintainer, 2026-12-08; its "until then it
+  may cover the tabs" is replaced by SHELL-21, 2026-12-19)_
+- **SHELL-21** The offer to switch to the `.local` name never covers the bar: it sits under it, as
+  a row in the page, so the logo, every tab and the cog can be tapped while it shows, at 360 to
+  390 px wide too. It is drawn in the theme's own colours, its Check and × at least 44 px.
+  _(found live on a Pixel, 2026-12-19: the offer, cream on the dark theme, covered the logo, every
+  tab and the cog until it was dismissed; this replaces the maintainer's 2026-12-08 "it may cover
+  the tabs" and awaits their confirmation)_
+- **SHELL-22** The offer waits while a pop-up is open (the first-visit spoiler question, adding a
+  guide): it shows once the pop-up closes, never on top of it. _(found live on a Pixel,
+  2026-12-19: it showed over the spoiler question)_
 - **SHELL-15** A page's options button is drawn the same height as the tool buttons beside it
   (the Map's Note and Nudge), its touch area still 44 px. _(the maintainer, 2026-12-10)_
 - **SHELL-14** Nothing is pinned under the bar: a page's content, its options and Chat's hint style
@@ -33,7 +42,8 @@
   clock) shows on Items alone, under its title, and on no other page, Settings and the Map
   included (MAP-09). The one
   exception is a warning that must show on every page (no connection, no game, a game or pack
-  that can't be read). _(the maintainer, 2026-12-10: "I dont want stuff pinned underneath the
+  that can't be read), and the one-time offer of the `.local` name until it is dismissed or acted
+  on (SHELL-21). _(the maintainer, 2026-12-10: "I dont want stuff pinned underneath the
   header bar")_
 - **SHELL-16** The tab you're on sits on a quiet plate: easy to find, never brighter than an icon
   in the theme's trim colour beside it. _(the maintainer, 2026-12-11: "just go easy on the

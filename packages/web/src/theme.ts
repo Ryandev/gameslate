@@ -85,3 +85,27 @@ export function useApplyTheme(
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [key, root]);
 }
+
+/** The page's `<meta name="theme-color">` (index.html), which colours the phone browser's bar. */
+function themeColourMeta(doc: Document): HTMLMetaElement {
+    const meta = doc.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+    if (meta === null) throw new Error('index.html has no <meta name="theme-color">');
+    return meta;
+}
+
+/**
+ * Colours the browser's bar as the page behind it (THEME-09): the game's theme's background
+ * while it sets one, and back to index.html's, the stock theme's `--app-bg`, after.
+ */
+export function useBarColour(theme: PackTheme | undefined, doc: Document = document) {
+    const appBg = theme?.colors?.appBg;
+    useEffect(() => {
+        if (!appBg) return;
+        const meta = themeColourMeta(doc);
+        const stock = meta.content;
+        meta.content = appBg;
+        return () => {
+            meta.content = stock;
+        };
+    }, [appBg, doc]);
+}

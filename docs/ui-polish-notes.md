@@ -89,8 +89,9 @@ the README; then the static demo, which the Pages site needs.
 - Is the static demo (the showcase doc's Phase 1) the next thing to build after the refactor, or
   before it?
 
-**The `.local` offer toast over the header's tabs. Decided (the maintainer, 2026-12-08): it stays
-where it is.** Opened by IP, the app offers its `.local` name in a toast at the top
-(`HostSwitchToast.tsx`) that covers the middle tabs. It is meant to be dismissed or resolved
-(× or Check), not to persist, so covering the tabs until then is accepted. Checks that open the
-app by IP dismiss it first, as a player would (`dismissHostSwitch`, `tools/ui-check.mjs`).
+**The `.local` offer toast over the header's tabs.** Decided (the maintainer, 2026-12-08): it
+stayed at the top, over the middle tabs, until dismissed. Replaced 2026-12-19 (SHELL-21, SHELL-22):
+on a 390 px Pixel it covered the logo, every tab and the cog, and the spoiler question, so it is
+now a row under the bar (`HostSwitchToast.tsx`) that waits for a pop-up to close. Checks that
+open the app by IP still dismiss it first, as a player would (`dismissHostSwitch`,
+`tools/ui-check.mjs`).

@@ -13,6 +13,7 @@
  *     last game marked "Last played"
  *   - every game: a plugin's credits in its card's Credits dropdown and in About (SETTINGS-53)
  *   - Ship of Harkinian: the spoiler levels' question, each level, a Reveal (ui-check-spoilers)
+ *   - the first game: the .local offer under the bar, after the spoiler question (ui-check-host-switch)
  * Screenshots land in `.harness/demo-*.png`.
  */
 
@@ -48,6 +49,7 @@ import { checkZeldaReference, countQuestStones } from './ui-check-ref.mjs';
 import { checkWindWaker } from './ui-check-wind-waker.mjs';
 import { showingEverything } from './demo-spoilers.mjs';
 import { checkSpoilers } from './ui-check-spoilers.mjs';
+import { checkHostSwitch } from './ui-check-host-switch.mjs';
 import { endDemo } from './demo-stamp.mjs';
 import { counterRowUnreached } from './ui-check-counters.mjs';
 
@@ -448,6 +450,9 @@ try {
             await checkPluginFiles(browser, where);
             const spoilerOpts = { ...where, safari: safari.raw };
             await checkSpoilers(browser.raw, spoilerOpts);
+            /* one game is enough: the offer is the shell's, the same for every game */
+            if (game === games[0])
+                await checkHostSwitch({ chromium: browser.raw, webkit: safari.raw }, where);
             await checkGame(browser, game, demo);
         } catch (err) {
             failures.push(`[${game}] ${err.message}`);

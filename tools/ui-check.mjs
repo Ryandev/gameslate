@@ -73,7 +73,7 @@ page.on('response', r => {
         errors.push(`${r.status()} ${r.url()}`);
 });
 
-/* Opened by IP, the app offers the .local name in a toast over the header's tabs; a player
+/* Opened by IP, the app offers the .local name in a row under the bar (SHELL-21); a player
  * dismisses it, and so does the check (HostSwitchToast.tsx). */
 async function dismissHostSwitch() {
     const close = page.locator('.host-switch-toast .host-switch-close');

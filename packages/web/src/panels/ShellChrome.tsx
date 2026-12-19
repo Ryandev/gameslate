@@ -173,6 +173,9 @@ interface MapPlaceholderProps {
     /** the game's phase, when a game is running: on its title screen or in its menus there is no
      * place to map yet (MAP-35) */
     phase: GamePhase | undefined;
+    /** the state shown is the last played game's, not a live one (the status line's "(not
+     * live)"): its phase is where the game was, not where it is */
+    lastPlayed: boolean;
     /** whether this game's map data has loaded yet */
     mapStatus: RegistryStatus;
     /** whether this game's maps are built on the PC from the player's files, and if so whether
@@ -219,6 +222,9 @@ function placeholderText(p: MapPlaceholderProps): string {
         return "Couldn't load this game's map data from the registry. It tries again when the PC reconnects.";
     }
     if (p.nudgeCard) return p.nudgeCard.text;
+    const outOfPlay = p.phase === 'title' || p.phase === 'menu';
+    /* a last played game's phase is where it was: its menus' place is no map that's missing */
+    if (outOfPlay && p.lastPlayed) return "No game is live: the map shows once you're playing.";
     if (p.phase === 'title')
         return "On the game's title screen: the map shows once you're playing.";
     if (p.phase === 'menu') return "In the game's menus: the map shows once you're playing.";

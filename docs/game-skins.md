@@ -131,8 +131,8 @@ A mockup or UI change passes these before it is shown (the `review-ui` lens runs
 10. **Show only what helps:** a folder path only when there is more than one to tell apart.
 11. **What opens comes into view** (a tapped item's details, an opened card).
 12. **Nothing pinned under the bar.** Everything a page shows, its options and status included,
-    renders in its scrolling column; only a warning for every page may sit under the bar
-    (SHELL-14).
+    renders in its scrolling column; only a warning for every page, or the one-time `.local`
+    offer until it's dismissed (SHELL-21), may sit under the bar (SHELL-14).
 
 ## Design rules (every game)
 

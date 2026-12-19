@@ -2,6 +2,7 @@ import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { STORAGE_KEYS } from '../appConfig.js';
 import { HostSwitchToast } from '../HostSwitchToast.js';
+import type { HostSwitchState } from './useHostSwitch.js';
 import { ASKED_KEY, importCarried } from '../hostSwitch.js';
 import { render } from '../testing/render.js';
 import { renderHook } from '../testing/renderHook.js';
@@ -113,6 +114,7 @@ describe('HostSwitchToast', () => {
         const t = render(
             <HostSwitchToast
                 state={{ kind: 'offer', names: ['n64mini.local'] }}
+                popUpOpen={false}
                 onCheck={onCheck}
                 onDismiss={onDismiss}
             />,
@@ -129,6 +131,7 @@ describe('HostSwitchToast', () => {
         const t = render(
             <HostSwitchToast
                 state={{ kind: 'unreachable', names: ['n64mini.local'] }}
+                popUpOpen={false}
                 onCheck={noop}
                 onDismiss={noop}
             />,
@@ -144,6 +147,7 @@ describe('HostSwitchToast', () => {
         const t = render(
             <HostSwitchToast
                 state={{ kind: 'found', name: 'n64mini.local' }}
+                popUpOpen={false}
                 onCheck={noop}
                 onDismiss={noop}
             />,
@@ -151,9 +155,32 @@ describe('HostSwitchToast', () => {
         expect(t.text()).toBe('Found it, switching…');
     });
 
+    /* on 2026-12-19 the offer showed on top of the first-visit spoiler question on a Pixel */
+    it.each<[string, HostSwitchState]>([
+        ['offer', { kind: 'offer', names: ['n64mini.local'] }],
+        ['unreachable', { kind: 'unreachable', names: ['n64mini.local'] }],
+    ])('SHELL-22: the %s waits while a pop-up is open, and shows once it closes', (_, state) => {
+        const shown = (popUpOpen: boolean) =>
+            render(
+                <HostSwitchToast
+                    state={state}
+                    popUpOpen={popUpOpen}
+                    onCheck={noop}
+                    onDismiss={noop}
+                />,
+            ).container.innerHTML;
+        expect(shown(true)).toBe('');
+        expect(shown(false)).toContain('n64mini.local');
+    });
+
     it('renders nothing when hidden', () => {
         const t = render(
-            <HostSwitchToast state={{ kind: 'hidden' }} onCheck={noop} onDismiss={noop} />,
+            <HostSwitchToast
+                state={{ kind: 'hidden' }}
+                popUpOpen={false}
+                onCheck={noop}
+                onDismiss={noop}
+            />,
         );
         expect(t.container.innerHTML).toBe('');
     });

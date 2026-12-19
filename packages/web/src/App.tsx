@@ -32,7 +32,7 @@ import { loadedChecklistSets } from './widgets/useCollectibleEntries.js';
 import { vitalsFor } from './vitals.js';
 import { makeIconUrl } from './widgets/common.js';
 import { makeActorPictureSrc } from './actorNotes.js';
-import { useApplyTheme } from './theme.js';
+import { useApplyTheme, useBarColour } from './theme.js';
 import { HostSwitchToast } from './HostSwitchToast.js';
 import { limitNeeded, settingsProblem } from './ai-settings.js';
 import { useStreamStatus } from './NoGameBanner.js';
@@ -344,16 +344,8 @@ export function App() {
     const hostSwitch = useHostSwitch();
     const stream = useStreamStatus(m.live.connStatus, m.live.isGameRunning);
     useApplyTheme(m.pack?.theme);
-    const toast = (
-        <>
-            {toastMsg && <div className="floating-toast">{toastMsg}</div>}
-            <HostSwitchToast
-                state={hostSwitch.state}
-                onCheck={() => void hostSwitch.check()}
-                onDismiss={hostSwitch.dismiss}
-            />
-        </>
-    );
+    useBarColour(m.pack?.theme);
+    const toast = toastMsg && <div className="floating-toast">{toastMsg}</div>;
 
     const guides = useGuideTabs(m.gameId, m.live.guidesTick);
     const { currentPanel, page } = pageShown(
@@ -391,6 +383,12 @@ export function App() {
                 onAddGuide={() => guides.setAdding(true)}
             />
 
+            <HostSwitchToast
+                state={hostSwitch.state}
+                popUpOpen={spoilerQuestionFor(m) !== null || guides.adding}
+                onCheck={() => void hostSwitch.check()}
+                onDismiss={hostSwitch.dismiss}
+            />
             <ShellBanners m={m} stream={stream} lastPlayed={lastPlayed} />
 
             <PageBody

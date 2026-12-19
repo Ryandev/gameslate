@@ -25,3 +25,7 @@
   they are. _(the maintainer, 2026-12-12, on Doom 64: "the iconography is dark against a dark
   theme. Lighter tiles to show the icons over it would work better"; the tab icons too, the same
   day)_
+- **THEME-09** The phone browser's bar and the installed app's splash are the page's own dark
+  background from the first frame (the stock theme's, before any CSS loads), and follow a game's
+  theme while it sets its own background. _(found on a Pixel, 2026-12-19: the app's page asked for
+  a light cream bar, which could flash light as the dark app opened)_

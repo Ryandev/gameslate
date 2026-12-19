@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { render } from './testing/render.js';
-import { themeVariables, useApplyTheme } from './theme.js';
+import { themeVariables, useApplyTheme, useBarColour } from './theme.js';
 import { slotMutedInk, TAB_PLATE_TINT, type PackTheme } from '@gameslate/sdk';
 
 describe('themeVariables', () => {
@@ -152,5 +152,48 @@ describe("the current tab's plate", () => {
             ['--trim', TAB_PLATE_TINT],
             ['--page-top', TAB_PLATE_TINT],
         ]);
+    });
+});
+
+function BarColoured({ theme, doc }: { theme: PackTheme | undefined; doc: Document }) {
+    useBarColour(theme, doc);
+    return null;
+}
+
+describe('useBarColour', () => {
+    const page = () => {
+        const doc = document.implementation.createHTMLDocument();
+        doc.head.innerHTML = '<meta name="theme-color" content="#121311">';
+        const meta = doc.querySelector('meta');
+        if (meta === null) throw new Error('no meta');
+        return { doc, meta };
+    };
+
+    it("THEME-09: the browser's bar takes a game's background, and the stock one back after", () => {
+        const { doc, meta } = page();
+        const r = render(<BarColoured theme={{ colors: { appBg: '#0b1a2c' } }} doc={doc} />);
+        expect(meta.content).toBe('#0b1a2c');
+        r.rerender(<BarColoured theme={{ colors: { accent: '#2f6b3a' } }} doc={doc} />);
+        expect(meta.content).toBe('#121311');
+        r.rerender(<BarColoured theme={{ colors: { appBg: '#201010' } }} doc={doc} />);
+        expect(meta.content).toBe('#201010');
+        /* straight from one game's background to another's */
+        r.rerender(<BarColoured theme={{ colors: { appBg: '#102010' } }} doc={doc} />);
+        expect(meta.content).toBe('#102010');
+        r.rerender(<BarColoured theme={undefined} doc={doc} />);
+        expect(meta.content).toBe('#121311');
+    });
+
+    it("THEME-09: a theme that sets no background leaves index.html's", () => {
+        const { doc, meta } = page();
+        render(<BarColoured theme={{ colors: { accent: '#2f6b3a' } }} doc={doc} />);
+        expect(meta.content).toBe('#121311');
+    });
+
+    it('fails loud when the page has no theme-color to set', () => {
+        const doc = document.implementation.createHTMLDocument();
+        expect(() =>
+            render(<BarColoured theme={{ colors: { appBg: '#0b1a2c' } }} doc={doc} />),
+        ).toThrow(/no <meta name="theme-color">/);
     });
 });
