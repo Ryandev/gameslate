@@ -15,6 +15,7 @@ import {
     UpdateRefused,
     type UpdateManifest,
 } from './signed-files.js';
+import { clearPutBack, wasPutBack } from './put-back.js';
 import {
     checkZip,
     hasStaged,
@@ -116,8 +117,12 @@ export class Updater {
         }
         const s = { ...this.state };
         const installed = this.opts.installed;
+        /* named before the lines below clear what names it */
+        const putBack = wasPutBack(this.opts.updateDir)
+            ? { version: versionPutBack(s, installed) }
+            : null;
         if (s.newestRun !== null && compareVersions(s.newestRun, installed) > 0)
-            s.holdThrough = s.newestRun;
+            s.holdThrough = newer(s.holdThrough, s.newestRun);
         else s.newestRun = installed;
         const staged = s.staged;
         if (staged) {
@@ -136,7 +141,24 @@ export class Updater {
                 s.outcome = { kind: 'install-failed', version: staged.version };
             }
         }
-        this.save(s);
+        if (putBack) this.recordPutBack(s, putBack.version);
+        try {
+            this.save(s);
+        } catch (e) {
+            /* this run still holds what it found; the note waits for a start that can write */
+            console.error('[updates] update/state.json not written at the start:', e);
+            this.state = { ...s, outcome: outcomeOf(e) };
+            return;
+        }
+        clearPutBack(this.opts.updateDir, line => console.error(line));
+    }
+
+    /* a note the last start couldn't remove is recorded already: once is enough */
+    private recordPutBack(s: UpdateState, version: string | null): void {
+        if (s.outcome.kind === 'put-back') return;
+        recordPutBack(s, version);
+        /* with no version to hold, nothing may install by itself, as when the switch goes off */
+        if (version === null) unstage(this.opts.updateDir);
     }
 
     private save(next: UpdateState): void {
@@ -178,7 +200,10 @@ export class Updater {
         const why = this.refusedWhy();
         if (why) throw new Error(`updates are off: ${why}`);
         if (on) {
-            this.save({ ...this.state, on });
+            /* "Updates were turned off" no longer holds once they're on again */
+            const said = this.state.outcome;
+            const unnamed = said.kind === 'put-back' && said.version === null;
+            this.save({ ...this.state, on, ...(unnamed && { outcome: { kind: 'not-checked' } }) });
             /* the next tick checks, whenever the last check was */
             this.checkedThisRun = false;
             return;
@@ -328,6 +353,20 @@ export class Updater {
         });
     }
 
+    /* what a check that stages nothing says (notes null: the installed version): a put back
+     * stays said while a check with the switch on finds that version, or an older (UPDATES-26) */
+    private unstaged(mode: CheckMode, version: string, notes: string | null): UpdateStatus {
+        const said = this.state.outcome;
+        if (
+            mode === 'auto' &&
+            said.kind === 'put-back' &&
+            said.version !== null &&
+            compareVersions(version, said.version) <= 0
+        )
+            return said;
+        return notes === null ? { kind: 'up-to-date' } : { kind: 'available', version, notes };
+    }
+
     private switchedOff(mode: CheckMode): boolean {
         return mode === 'auto' && !this.state.on;
     }
@@ -344,7 +383,7 @@ export class Updater {
         const { manifest, sha256 } = await this.signedManifest(rootKey);
         const { version, notes } = manifest;
         const vsInstalled = compareVersions(version, this.opts.installed);
-        if (vsInstalled === 0) return { kind: 'up-to-date' };
+        if (vsInstalled === 0) return this.unstaged(mode, version, null);
         if (vsInstalled < 0) throw new UpdateRefused('older-version');
         const staged = this.state.staged;
         if (
@@ -356,7 +395,7 @@ export class Updater {
             this.state.holdThrough !== null &&
             compareVersions(version, this.state.holdThrough) <= 0;
         if (mode === 'look' || (mode === 'auto' && held))
-            return { kind: 'available', version, notes };
+            return this.unstaged(mode, version, notes);
         /* the switch went off while this check ran: it downloads and stages nothing (UPDATES-23) */
         if (this.switchedOff(mode)) return this.offOutcome(version, notes);
         const zip = await fetchReleaseFile(this.opts.fetchZip, zipUrl(version), manifest.zip.size);
@@ -393,6 +432,26 @@ function outcomeOf(e: unknown): UpdateStatus {
     const code = e instanceof Error && 'code' in e ? e.code : undefined;
     const disk = typeof code === 'string' && DISK_CODES.has(code);
     return { kind: 'failed', reason: disk ? 'disk' : 'internal' };
+}
+
+/* the version that didn't start (UPDATES-25): the build the record staged, or else the newest
+ * that ran here, above this one (it recorded itself, then stopped before it answered) */
+function versionPutBack(s: UpdateState, installed: string): string | null {
+    const above = (v: string | null | undefined): v is string =>
+        typeof v === 'string' && compareVersions(v, installed) > 0;
+    if (above(s.staged?.version)) return s.staged.version;
+    return above(s.newestRun) ? s.newestRun : null;
+}
+
+/* held, so no check stages it by itself; with no version to hold, nothing installs by itself */
+function recordPutBack(s: UpdateState, version: string | null): void {
+    if (version === null) {
+        console.error(
+            "[updates] the launcher put the build before back, but the record names no newer version: updates are turned off so it doesn't install again",
+        );
+        s.on = false;
+    } else s.holdThrough = newer(s.holdThrough, version);
+    s.outcome = { kind: 'put-back', version };
 }
 
 const newer = (a: string | null, b: string): string =>
