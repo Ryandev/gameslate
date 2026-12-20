@@ -1,11 +1,12 @@
 import path from 'node:path';
+import { guard } from '@gameslate/sdk';
 import type { OsDesktop } from '../os.js';
 
 /** Windows' own explorer.exe, by its full path: a bare name would be looked for in the app's
  * folder first. Throws when Windows doesn't say where it lives. */
 export function windowsExplorerPath(env: NodeJS.ProcessEnv): string {
     const root = env.SystemRoot;
-    if (!root) throw new Error('SystemRoot is not set, so explorer.exe could not be found');
+    guard(root, 'SystemRoot is not set, so explorer.exe could not be found');
     return path.win32.join(root, 'explorer.exe');
 }
 
