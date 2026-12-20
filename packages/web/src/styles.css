@@ -1269,8 +1269,6 @@ select {
     position: absolute;
     transform: translate(-12px, -50%);
     display: inline-flex;
-    align-items: center;
-    gap: 3px;
     pointer-events: none;
     z-index: 5;
     --partner: var(--partner-1);
@@ -1300,6 +1298,12 @@ select {
 }
 
 .partner-tag {
+    /* out of the flow, like .landmark-tag: the label pass (COOP-07) moves it round the mark */
+    position: absolute;
+    left: 100%;
+    top: 50%;
+    transform: translateY(-50%);
+    margin-left: 3px;
     padding: 1px 6px;
     border-radius: var(--radius-xs);
     border: 1.5px solid var(--partner);
@@ -1309,6 +1313,36 @@ select {
     font-size: 11px;
     font-weight: 600;
     white-space: nowrap;
+}
+
+/* COOP-07: the side the label pass chose, as for a pin's label */
+.partner-pin[data-label-side='left'] .partner-tag {
+    left: auto;
+    right: 100%;
+    margin-left: 0;
+    margin-right: 3px;
+}
+
+.partner-pin[data-label-side='below'] .partner-tag,
+.partner-pin[data-label-side='above'] .partner-tag {
+    left: 50%;
+    transform: translateX(-50%);
+    margin-left: 0;
+}
+
+.partner-pin[data-label-side='below'] .partner-tag {
+    top: 100%;
+    margin-top: 2px;
+}
+
+.partner-pin[data-label-side='above'] .partner-tag {
+    top: auto;
+    bottom: 100%;
+    margin-bottom: 2px;
+}
+
+.partner-pin[data-label-side='hidden'] .partner-tag {
+    visibility: hidden;
 }
 
 .map-landmark {
