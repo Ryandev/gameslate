@@ -158,6 +158,7 @@ Each manifest game has:
   | Console | Folders | `extensions` |
   |---|---|---|
   | N64 | gameslate-n64's list: `~/ROMs/n64`, `~/roms/n64`, `~/Emulation/roms/n64`, `~/retrodeck/roms/n64`, `~/.local/share/chimera/content/n64` (ChimeraOS) | `['.z64', '.v64', '.n64']` |
+  | Dreamcast | gameslate-dreamcast's list: `~/.local/share/chimera/content/dreamcast` (ChimeraOS), `~/ROMs/dc`, `~/roms/dc`, `~/Emulation/roms/dc`, their `dreamcast` spellings, `~/retrodeck/roms/dreamcast` | `['.gdi', '.bin', '.raw']`: the `.gdi` and its tracks, matched to it by name in its own folder. A disc kept in a folder of its own (the usual way: every disc's tracks share their names) isn't offered yet (core #135): say so in Limitations |
   | PS1 | the same front-ends' PS1 folders; check ChimeraOS's PS1 content folder's name on the PC before shipping it (no plugin lists one yet) | the types your extractor reads (a `.bin` track, an `.iso`, a `.cue` it follows to its track) |
 
   Since sdk 0.15.0 a location may say exactly which files it reads, `files` (`*.z64`,
@@ -1227,14 +1228,30 @@ bundles; a package without a licence file fails the build) and copies the repo's
 3. **Draw what the player drives on:** the collision mesh, not the render lists. Use the lists the
    game collides with, apply the same filters (section flags that drop flat or upright triangles,
    vertices flagged "no collision"), keep floors facing up by winding, and colour by surface type.
-   Shade by height and draw higher floors later so bridges sit over roads.
+   Shade by height and draw higher floors later so bridges sit over roads. Clip water and other
+   wide surfaces to the ground's frame before rastering: a sea running far past a stage fills
+   millions of cells of a grid sized to the stage (gameslate-dreamcast's `clipToExtent`). Keep
+   the ground's shades off blue so blue still means water, keep the player marker's white edge at
+   3:1 on every shade (test it), draw one bright line at the ground's outer edge and quiet ones
+   between heights, and merge pieces of a height band smaller than a few pixels into the band
+   around them (the UI review of Sonic Adventure's maps, 2026-12-20).
+   Read land the way the game's collision walks it, not the way it draws it: Sonic Adventure's
+   `mesh_add_tree` takes a land entry's root and its children but not the root's siblings, and
+   ignores the hide and unit flags. Check the turn order against the library's own rotate
+   functions: Ninja's points are rows, so `njRotateXYZ` turns a point about X first, and a reader
+   multiplying column points reverses the factors (a review caught it reversed, 2026-12-20).
 4. **Location ids are asset ids:** lower case, digits, `.`, `_` and `-`, starting with a letter or
    digit (`AssetIdSchema`; its message says "dots and dashes", but `g5_building` is valid). The
    `locationId` the live reader reports must equal them.
 5. **Place the player:** the layer's affine maps world x/z onto the drawing exactly as it was
    drawn. Find the heading convention live: drive straight, then steer one way, and compare the
    movement with the yaw (MK64: yaw θ drives along (−sin θ, cos θ)). Mirror modes negate x: put the
-   player back on the unmirrored map.
+   player back on the unmirrored map. No emulator to drive here? Take it from an attract run's or
+   a shared save's RAM dumps: in consecutive snapshots where the player ran, the direction moved
+   lies between the yaw before and after (Sonic Adventure: (cos θ, sin θ) in (x, z)). Check the
+   frame the same way: positions from every run should sit on a floor of the act's land under
+   them, bar jumps. The README names the runs, never the positions or counts traced
+   (`data-licensing.md`).
 6. **Look at it.** Render the SVGs (`rsvg-convert -w 500 map.svg -o map.png`) and compare with
    the game's own minimap.
 7. **A game needs a registry entry** (`plugin/registry/games/<id>/manifest.json`: title,
