@@ -90,7 +90,7 @@ rule. Catch the codes you mean (`ENOENT`) and rethrow the rest.
 
 An **empty** or silent catch is none of these: it claims, without evidence, that the failure needs
 no reader. When you can't decide, rethrow. Backed by `gameslate/catch-recovers` in
-`tools/eslint-plugin-gameslate.mjs` (a capped warning: a catch with no `throw` of its own and no
+`tools/eslint-plugin-gameslate.mjs` (an `error`: a catch with no `throw` of its own and no
 comment starting `Recovered:` or `Reported:` inside is reported; a `throw` inside a function or a
 nested `try` block made in the catch does not count). It covers `catch` clauses, not a promise's
 `.catch(...)` handler.
