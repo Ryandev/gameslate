@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { loadJson, readSaved, STORAGE_KEYS } from '../appConfig.js';
+import { loadJson, readSaved, STORAGE_KEYS } from '../settings/appConfig.js';
 import { loadLlmSettings, saveLlmSettings, type LlmSettings } from '../ai/ai-settings.js';
 import type { TokenUsage } from '../ai/ai-protocols.js';
 import {
@@ -15,7 +15,7 @@ import {
     inventoryOptionsFromSaved,
     mapOptionsFromSaved,
     missionsOptionsFromSaved,
-} from '../prefs.js';
+} from '../settings/prefs.js';
 import {
     SPOILERS_KEY,
     spoilerPrefsFromSaved,

@@ -20,7 +20,7 @@ import {
     notePinCardText,
     playerNotePoint,
     type NoteDraft,
-} from '../note-draft.js';
+} from '../notes/note-draft.js';
 import type { SpotCardState } from '../map/SpotPopover.js';
 import { CONTROL_SELECTOR, MARKER_SELECTOR, closestFromEvent } from './stageTargets.js';
 

@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { PanelId } from '../appConfig.js';
+import type { PanelId } from '../settings/appConfig.js';
 import { IconCheck, IconClose, IconSliders } from '../icons.js';
 
 /** Which panel's inline options are open, shared by every page's title strip. */

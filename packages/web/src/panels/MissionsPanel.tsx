@@ -11,9 +11,9 @@ import type {
     SpotlightTarget,
 } from '@gameslate/sdk';
 import { createEvaluationContext, getObjectiveStatus, variantShuffling } from '@gameslate/sdk';
-import type { AskCompanion, MissionsOptions } from '../appConfig.js';
+import type { AskCompanion, MissionsOptions } from '../settings/appConfig.js';
 import { missionsOptionRows } from './missions-options.js';
-import { humanizeId } from '../appConfig.js';
+import { humanizeId } from '../settings/appConfig.js';
 import { MissionList, TimelineList } from '../widgets/MissionList.js';
 import type { PanelChromeProps } from './PanelChrome.js';
 import { OptionTogglesPopover } from './PanelChrome.js';

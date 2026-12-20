@@ -1,13 +1,18 @@
 import type { MapTrail } from '@gameslate/sdk';
 import type { RefObject } from 'react';
-import type { AskCompanion, ChatOptions, DisplayTurn, WaypointAction } from '../appConfig.js';
+import type {
+    AskCompanion,
+    ChatOptions,
+    DisplayTurn,
+    WaypointAction,
+} from '../settings/appConfig.js';
 import { IconChat, IconCheck, IconRoute, IconSend } from '../icons.js';
 import type { ContextualPromptChip } from '../ai/chat-chips.js';
 import type { PanelChromeProps } from './PanelChrome.js';
 import { InlineOptions, OptionToggle } from './PanelChrome.js';
 import { LIMIT_NEEDED_MESSAGE } from '../ai/ai-settings.js';
 import { NoAiNote } from './AiHelp.js';
-import { useChatOff } from '../chatOff.js';
+import { useChatOff } from '../chat/chatOff.js';
 
 type ContextualPrompt = ContextualPromptChip;
 

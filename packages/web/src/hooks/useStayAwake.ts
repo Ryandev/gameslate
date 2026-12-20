@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { PanelId } from '../appConfig.js';
+import type { PanelId } from '../settings/appConfig.js';
 import { ScreenStayAwake } from '../wakelock.js';
 
 /**

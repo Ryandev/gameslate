@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { STORAGE_KEYS } from '../appConfig.js';
+import { STORAGE_KEYS } from '../settings/appConfig.js';
 import { levelFor, SPOILERS_KEY } from '../spoilers/spoiler-prefs.js';
 import { renderHook } from '../testing/renderHook.js';
 import { useDevicePrefs } from './useDevicePrefs.js';

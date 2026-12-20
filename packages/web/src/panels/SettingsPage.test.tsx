@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SECURITY_NOTICE, type NetworkAccessResponse, type UpdatesResponse } from '@gameslate/sdk';
-import { STORAGE_KEYS } from '../appConfig.js';
+import { STORAGE_KEYS } from '../settings/appConfig.js';
 import { settingsForKind } from '../ai/ai-settings.js';
 import { emptyUsage } from '../ai/llm-usage.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';

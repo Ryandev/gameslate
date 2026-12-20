@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CameraTools } from './MapChrome.js';
 import { MapOptionsPopover } from './MapOptions.js';
-import { mapOptionsFromSaved } from '../prefs.js';
+import { mapOptionsFromSaved } from '../settings/prefs.js';
 import type { MapOptions } from './map-types.js';
 import { render } from '../testing/render.js';
 

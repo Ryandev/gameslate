@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ReplyAction } from './ai/llm.js';
+import type { ReplyAction } from '../ai/llm.js';
 import { nudgeSuggestions, waypointChipLabel, waypointDistance } from './NudgeCard.js';
 
 const wp: ReplyAction = {

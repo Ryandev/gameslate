@@ -1,5 +1,5 @@
 import type { Place } from '../app-props.js';
-import { REGISTRY_URL } from '../appConfig.js';
+import { REGISTRY_URL } from '../settings/appConfig.js';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { useMapCellMarks } from '../hooks/useMapCellMarks.js';
 import { useMapsJob } from '../hooks/useMapsJob.js';

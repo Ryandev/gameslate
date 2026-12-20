@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { useAppModel, type AppModel } from './hooks/useAppModel.js';
 
-import { PANEL_ORDER, type PanelId } from './appConfig.js';
+import { PANEL_ORDER, type PanelId } from './settings/appConfig.js';
 
 import { MapSlot } from './map/MapSlot.js';
 import { showCellsOnMap } from './map/map-cell-lists.js';
-import { collectiblePinOnMap } from './nudge.js';
+import { collectiblePinOnMap } from './chat/nudge.js';
 import {
     contextNotInStrip,
     guideFor,
@@ -32,7 +32,7 @@ import { StatusStrip } from './widgets/StatusStrip.js';
 import { loadedChecklistSets } from './widgets/useCollectibleEntries.js';
 import { vitalsFor } from './vitals.js';
 import { makeIconUrl } from './widgets/common.js';
-import { makeActorPictureSrc } from './actorNotes.js';
+import { makeActorPictureSrc } from './notes/actorNotes.js';
 import { useApplyTheme, useBarColour } from './theme.js';
 import { HostSwitchToast } from './banners/HostSwitchToast.js';
 import { limitNeeded, settingsProblem } from './ai/ai-settings.js';

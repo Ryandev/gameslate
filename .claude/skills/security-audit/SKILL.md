@@ -156,7 +156,7 @@ paths. Record status codes and bodies.
 
 ### 3. The web app (runs on the phone, holds AI keys, served over https on the network and plain http on the PC's loopback)
 
-Where: `packages/web/src/appConfig.ts` (`STORAGE_KEYS`), `hostSwitch.ts` (`#carry=`),
+Where: `packages/web/src/settings/appConfig.ts` (`STORAGE_KEYS`), `hostSwitch.ts` (`#carry=`),
 `ai/ai-settings.ts`, `ai/ai-protocols.ts`, `ai/llm-stream.ts`, `prompt/system-prompt.ts` and `completion.ts`
 (what each prompt holds), `hooks/useChat.ts`,
 `panels/AiSection.tsx`, `floorplan.ts`, any `dangerouslySetInnerHTML`; the CSP in

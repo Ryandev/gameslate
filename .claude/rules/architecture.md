@@ -61,6 +61,10 @@ entry (`src/index.ts`, the `exports` map) is the one barrel and stays as it is.
 | web | `prompt/` | what the AI is told: the system prompt and its parts |
 | web | `spoilers/` | spoiler scope and preferences |
 | web | `banners/` | the shell's banners and toast |
+| web | `chat/` | the chat turn and the map's one-tap hint |
+| web | `notes/` | the player's notes (checklist, actors) and their editor |
+| web | `connection/` | pairing, the network the device is on, the version, problem reports |
+| web | `settings/` | the device's saved preferences and the app's configuration |
 | web | `panels/`, `widgets/`, `hooks/`, `session/`, `guides/`, `nav/`, `demo/` | panels, generic widgets, hooks, the live session, guides, navigation, the demo (folders already) |
 | web | `testing/` | the render helpers and fakes the web's tests share |
 

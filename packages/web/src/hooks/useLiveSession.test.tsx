@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LiveTransport } from '../session/liveSocket.js';
 import { LiveTransportContext } from '../session/liveTransportContext.js';
 import { renderHook } from '../testing/renderHook.js';
-import { STORAGE_KEYS } from '../appConfig.js';
+import { STORAGE_KEYS } from '../settings/appConfig.js';
 import { LINK_GRACE_MS } from '../banners/NoGameBanner.js';
 import { useLiveSession } from './useLiveSession.js';
 

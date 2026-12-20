@@ -9,7 +9,7 @@ import {
     NOTES_UNREADABLE,
     readCheckNotes,
 } from './checkNotes.js';
-import { pin } from './testing/fixtures.js';
+import { pin } from '../testing/fixtures.js';
 
 const notes: CheckNotes = {
     temple: {

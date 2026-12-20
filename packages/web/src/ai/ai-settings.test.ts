@@ -15,7 +15,7 @@ import {
     spendingHeaders,
     llmSettingsFromCarried,
 } from './ai-settings.js';
-import { insecureServerProblem } from '../secure-page.js';
+import { insecureServerProblem } from '../connection/secure-page.js';
 import { chatRequest, testRequest } from './ai-protocols.js';
 import { addReplyUsage, emptyUsage } from './llm-usage.js';
 

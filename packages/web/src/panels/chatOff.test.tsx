@@ -1,7 +1,7 @@
 import { createRef } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { settingsForKind } from '../ai/ai-settings.js';
-import { ChatOffContext } from '../chatOff.js';
+import { ChatOffContext } from '../chat/chatOff.js';
 import { emptyUsage } from '../ai/llm-usage.js';
 import { render } from '../testing/render.js';
 import { AiSection } from './AiSection.js';

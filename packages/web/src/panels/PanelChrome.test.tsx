@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { render } from '../testing/render.js';
-import type { PanelId } from '../appConfig.js';
+import type { PanelId } from '../settings/appConfig.js';
 import { OptionTogglesPopover, PageTitleStrip } from './PanelChrome.js';
 
 describe('PageTitleStrip', () => {

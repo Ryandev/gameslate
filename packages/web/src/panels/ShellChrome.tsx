@@ -9,7 +9,7 @@ import {
     type GuidePage,
 } from '../guides/guides.js';
 import type { GamePhase, JobStatus, ServedPackData } from '@gameslate/sdk';
-import type { PanelId } from '../appConfig.js';
+import type { PanelId } from '../settings/appConfig.js';
 import {
     IconBook,
     IconChat,

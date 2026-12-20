@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { STORAGE_KEYS } from '../appConfig.js';
+import { STORAGE_KEYS } from '../settings/appConfig.js';
 import {
     carriedLlmSettings,
     LEGACY_CARRIED_LLM_KEY,

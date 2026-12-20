@@ -4,7 +4,7 @@ import { MapOptionsPopover } from './map/MapOptions.js';
 import { GROUP_BELOW_ZOOM, groupTapZoom } from './map/map-clusters.js';
 import { pinGrouping } from './map/MapPanelParts.js';
 import type { MapOptions } from './map/map-types.js';
-import { mapOptionsFromSaved } from './prefs.js';
+import { mapOptionsFromSaved } from './settings/prefs.js';
 import { render } from './testing/render.js';
 
 /* Pin groups: the player's threshold (Map Options), and what a tap on a group does. */

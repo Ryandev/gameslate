@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { spendPairingCode, takePairingCode } from '../pairing-link.js';
+import { spendPairingCode, takePairingCode } from '../connection/pairing-link.js';
 import { useLatest } from './useLatest.js';
 
 /** Where a code this page has sent stands; `n` orders the codes by when they were last opened.

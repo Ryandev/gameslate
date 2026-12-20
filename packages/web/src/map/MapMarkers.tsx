@@ -12,7 +12,7 @@ import {
 } from '@gameslate/sdk';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { LiveActorPin, MapPinButton, NotePin, noteLandmark } from './MapPins.js';
-import type { NoteDraft } from '../note-draft.js';
+import type { NoteDraft } from '../notes/note-draft.js';
 import { glyphFor } from './map-glyphs.js';
 import { clearOfPins, clusterPins, type PlacedCluster } from './map-clusters.js';
 import { MapPlaceNames } from './MapPlaceNames.js';

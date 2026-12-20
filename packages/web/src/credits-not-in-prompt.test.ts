@@ -12,7 +12,7 @@ import { localImports, reachedModules } from './testing/import-walk.js';
  */
 
 const SRC = path.dirname(fileURLToPath(import.meta.url));
-const ROOTS = ['completion.ts', 'prompt/system-prompt.ts'];
+const ROOTS = ['chat/completion.ts', 'prompt/system-prompt.ts'];
 /* the plugin list (`/api/plugins`) and what carries a plugin's credits */
 const PLUGIN_NAMES =
     /\b(?:PluginView|PluginCredits?|PluginCreditSchema|PluginsResponse|usePlugins|creditHost|hasCredits)\b|\/api\/plugins|\.credits\b|\.author\b/;
@@ -27,7 +27,7 @@ describe('the AI prompt', () => {
         /* the walk found the prompt's own modules, so an empty pass can't hide a broken walk */
         expect(modules.map(f => path.relative(SRC, f))).toEqual(
             expect.arrayContaining([
-                'completion.ts',
+                'chat/completion.ts',
                 'prompt/system-prompt.ts',
                 'ai/llm-stream.ts',
             ]),
@@ -39,9 +39,9 @@ describe('the AI prompt', () => {
     });
 
     it('SETTINGS-53: the walk follows side-effect and dynamic imports', () => {
-        const from = path.join(SRC, 'completion.ts');
+        const from = path.join(SRC, 'chat/completion.ts');
         const text =
-            "import './ai/llm.js';\nconst m = await import('./prompt/system-prompt.js');\nimport { x } from './prompt/prompt-data.js';";
+            "import '../ai/llm.js';\nconst m = await import('../prompt/system-prompt.js');\nimport { x } from '../prompt/prompt-data.js';";
         expect(localImports(from, text).map(f => path.relative(SRC, f))).toEqual([
             'ai/llm.ts',
             'prompt/system-prompt.ts',

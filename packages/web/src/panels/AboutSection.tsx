@@ -1,7 +1,7 @@
 /* Settings → About (SETTINGS-20): what GameSlate is, its version, licence, source and credits,
  * each plugin's under its name (SETTINGS-53). */
 import type { PluginView } from '@gameslate/sdk';
-import { CORE_VERSION, SOURCE_URL } from '../version.js';
+import { CORE_VERSION, SOURCE_URL } from '../connection/version.js';
 import { hasCredits, PluginCreditList } from './PluginCredits.js';
 import { ProblemsBlock, useProblems } from './ProblemReport.js';
 
