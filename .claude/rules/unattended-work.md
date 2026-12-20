@@ -96,12 +96,20 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
 
 ## Sharing the tree with agents
 
-- **At most three agents at once, and one full check at a time.** The dev machine has 11 GB.
-  Every brief says so, and says to wait while the load average is above 16 before a full check
+- **At most four agents at once, and one full check at a time.** The dev machine has 11 GB
+  and 12 cores. The fourth is for work that runs mostly elsewhere or reads (gaming-PC runs,
+  source and docs); go back to three when checks queue for long. **Decided (the maintainer,
+  2026-12-20):** "sure", to a fourth agent, after seeing the CPU near 50% between checks. The
+  limit is the one full check at a time and the memory, not the CPU. Every brief says so, and says to wait while the load average is above 16 before a full check
   (`yarn check`, `check-and-commit`, `release-plugins`, `ui:demo`). Why: on 2026-12-17 about
   twelve agents ran at once, the load reached 35-47, memory ran out, and every
   `check-and-commit` failed on sandbox time budgets until the agents stopped checking and handed
   their work back to be landed one by one.
+- **Wait on a notification, never on a loop over a phrase.** A background loop that waits for
+  a phrase in an agent's transcript (`until grep -q '"stop_reason":"end_turn"' …`) or on
+  `pgrep -f` can never end. Agents and background commands notify when they finish. Why: on
+  2026-12-20 six such waiters, the oldest from 2026-12-13, were still running and held three
+  finished agents open.
   The core's `yarn check`, `check-and-commit`, `release-plugins` and `ui:demo` wait by themselves
   (`tools/wait-for-quiet.mjs`): until the 1-minute load average is below 16 and no other of them
   is running anywhere on the machine, any worktree, saying why every few minutes, and giving up
