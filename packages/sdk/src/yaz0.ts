@@ -8,6 +8,8 @@
  * which each carried a copy.
  */
 
+import { guard } from './guard.js';
+
 const MAGIC = 'Yaz0';
 const HEADER_BYTES = 16;
 /* the longest back-reference: N = 0, then a third byte of 0xff, + 0x12 */
@@ -16,14 +18,16 @@ const MAX_RUN = 0x111;
 /** The decompressed size a Yaz0 block's header gives, once the header is checked. */
 function readSize(src: Uint8Array): number {
     const magic = String.fromCharCode(src[0] ?? 0, src[1] ?? 0, src[2] ?? 0, src[3] ?? 0);
-    if (magic !== MAGIC) throw new Error(`not a Yaz0 block (starts "${magic}")`);
-    if (src.length < HEADER_BYTES)
-        throw new Error(`a Yaz0 block shorter than its ${HEADER_BYTES}-byte header`);
+    guard(magic === MAGIC, `not a Yaz0 block (starts "${magic}")`);
+    guard(
+        !(src.length < HEADER_BYTES),
+        `a Yaz0 block shorter than its ${HEADER_BYTES}-byte header`,
+    );
     const size = new DataView(src.buffer, src.byteOffset, src.byteLength).getUint32(MAGIC.length);
     /* no chunk yields more per byte than a 3-byte back-reference's 0x111: a size past that is a
      * broken header, refused before it's allocated */
     const most = Math.ceil((src.length - HEADER_BYTES) / 3) * MAX_RUN;
-    if (size > most) throw new Error(`a Yaz0 block of ${src.length} bytes says it holds ${size}`);
+    guard(!(size > most), `a Yaz0 block of ${src.length} bytes says it holds ${size}`);
     return size;
 }
 
@@ -36,7 +40,7 @@ export function yaz0Decode(src: Uint8Array): Uint8Array {
     /* the next source byte; a block that runs out before its size is broken, not short */
     const next = (): number => {
         const b = src[s++];
-        if (b === undefined) throw new Error(`Yaz0 block ends at ${d} of ${size} bytes`);
+        guard(b !== undefined, () => `Yaz0 block ends at ${d} of ${size} bytes`);
         return b;
     };
     while (d < size) {
@@ -51,7 +55,7 @@ export function yaz0Decode(src: Uint8Array): Uint8Array {
             const distance = (((b1 & 0x0f) << 8) | b2) + 1;
             const n = b1 >> 4;
             const length = n === 0 ? next() + 0x12 : n + 2;
-            if (distance > d) throw new Error(`Yaz0 reference before the start at ${d}`);
+            guard(!(distance > d), () => `Yaz0 reference before the start at ${d}`);
             const end = Math.min(d + length, size);
             /* byte by byte: a reference may overlap what it is writing */
             for (; d < end; d++) out[d] = out[d - distance] ?? 0;

@@ -1,5 +1,6 @@
 import vm from 'node:vm';
 import { setWasmWatchdog, WasmTimeout, type WasmWatchdog } from './wasm-core.js';
+import { guard } from '../guard.js';
 
 /* everything the core exports but the watchdog's own setter and error: no one outside installs
  * or raises them */
@@ -47,7 +48,7 @@ const nodeWatchdog: WasmWatchdog = {
             global.__gsRun = undefined;
         }
         const [result] = results;
-        if (!result) throw new Error(`${what} returned nothing`);
+        guard(result, `${what} returned nothing`);
         return result.value;
     },
 };

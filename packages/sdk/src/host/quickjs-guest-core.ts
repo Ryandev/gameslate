@@ -12,6 +12,7 @@ import {
     type PluginFaultKind,
 } from '../problems.js';
 import { WasmInstances, type WasmSetup } from './wasm-core.js';
+import { guard } from '../guard.js';
 
 /*
  * One piece of plugin code in its own QuickJS runtime (WebAssembly): no file system, network,
@@ -296,8 +297,7 @@ export class QuickJsGuest {
         const wasm = new WasmInstances(setup, reason => this.disable(reason, 'over-time'));
         const left = () => this.deadline - this.now();
         const text = (h: QuickJSHandle) => {
-            if (vm.typeof(h) !== 'string')
-                throw new Error('a WebAssembly file is named by a string');
+            guard(vm.typeof(h) === 'string', 'a WebAssembly file is named by a string');
             return vm.getString(h);
         };
         /* quickjs-emscripten reports anything but an ArrayBuffer as out of memory */
@@ -309,7 +309,7 @@ export class QuickJsGuest {
             }
         };
         const num = (h: QuickJSHandle) => {
-            if (vm.typeof(h) !== 'number') throw new Error('WebAssembly takes only numbers');
+            guard(vm.typeof(h) === 'number', 'WebAssembly takes only numbers');
             return vm.getNumber(h);
         };
         return {

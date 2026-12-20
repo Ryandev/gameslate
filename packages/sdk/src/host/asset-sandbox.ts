@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { CheckedInputs, type CountedFile } from './asset-sandbox-core.js';
 import './wasm-host.js';
+import { guard } from '../guard.js';
 
 export * from './asset-sandbox-core.js';
 
@@ -49,8 +50,7 @@ interface FileId {
 function checkStillLeads(file: string, checkedDirs: Readonly<Record<string, string>>): FileId {
     const dir = path.dirname(file);
     const checked = Object.hasOwn(checkedDirs, dir) ? checkedDirs[dir] : undefined;
-    if (checked === undefined)
-        throw new Error(`${path.basename(file)} isn't in a folder the core checked`);
+    guard(checked !== undefined, `${path.basename(file)} isn't in a folder the core checked`);
     let real: string;
     try {
         real = realpathAsChecked(dir);
@@ -60,13 +60,12 @@ function checkStillLeads(file: string, checkedDirs: Readonly<Record<string, stri
             cause: e,
         });
     }
-    if (real !== checked)
-        throw new Error(`${path.basename(dir)} leads elsewhere since it was checked`);
+    guard(real === checked, `${path.basename(dir)} leads elsewhere since it was checked`);
     const there = fs.lstatSync(path.join(real, path.basename(file)), {
         throwIfNoEntry: false,
         bigint: true,
     });
-    if (!there) throw new Error(`${path.basename(file)} is gone since it was checked`);
+    guard(there, `${path.basename(file)} is gone since it was checked`);
     return { dev: there.dev, ino: there.ino };
 }
 
@@ -74,8 +73,10 @@ function checkStillLeads(file: string, checkedDirs: Readonly<Record<string, stri
  * check and the open gives another file, whose device and inode differ. */
 function checkOpened(fd: number, file: string, was: FileId): void {
     const opened = fs.fstatSync(fd, { bigint: true });
-    if (opened.dev !== was.dev || opened.ino !== was.ino)
-        throw new Error(`${path.basename(file)} changed while it was opened`);
+    guard(
+        opened.dev === was.dev && opened.ino === was.ino,
+        `${path.basename(file)} changed while it was opened`,
+    );
 }
 
 export class InputSet extends CheckedInputs<CountedFile & { fd: number }> {

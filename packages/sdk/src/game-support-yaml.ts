@@ -3,6 +3,8 @@
  * scalars (`true`/`false`/strings), inline `[a, b]` arrays, and `- key: val` object lists.
  */
 
+import { guard } from './guard.js';
+
 export type YamlScalar = string | boolean;
 export type YamlNode =
     YamlScalar | YamlScalar[] | Array<Record<string, YamlScalar>> | { [k: string]: YamlNode };
@@ -47,7 +49,7 @@ function tokenizeYaml(yamlText: string): Line[] {
     const out: Line[] = [];
     const rawLines = yamlText.split(/\r?\n/);
     rawLines.forEach((raw, idx) => {
-        if (raw.includes('\t')) throw new Error(`YAML line ${idx + 1}: tabs are not allowed`);
+        guard(!raw.includes('\t'), `YAML line ${idx + 1}: tabs are not allowed`);
         const cleaned = stripComment(raw);
         if (!cleaned.trim()) return;
         const indent = cleaned.length - cleaned.trimStart().length;
@@ -66,19 +68,18 @@ function parseSequenceOfObjects(
     while (i < lines.length) {
         const line = lines[i];
         if (!line || line.indent < baseIndent || !line.text.startsWith('- ')) break;
-        if (line.indent !== baseIndent)
-            throw new Error(`YAML line ${line.num}: unexpected list indentation`);
+        guard(line.indent === baseIndent, `YAML line ${line.num}: unexpected list indentation`);
         const obj: Record<string, YamlScalar> = {};
         const firstRest = line.text.slice(2).trim();
         const colon = firstRest.indexOf(':');
-        if (colon <= 0) throw new Error(`YAML line ${line.num}: expected "- key: value"`);
+        guard(!(colon <= 0), `YAML line ${line.num}: expected "- key: value"`);
         obj[firstRest.slice(0, colon).trim()] = parseScalar(firstRest.slice(colon + 1));
         i++;
         while (i < lines.length) {
             const sub = lines[i];
             if (!sub || sub.indent <= baseIndent) break;
             const sc = sub.text.indexOf(':');
-            if (sc <= 0) throw new Error(`YAML line ${sub.num}: expected "key: value"`);
+            guard(!(sc <= 0), `YAML line ${sub.num}: expected "key: value"`);
             obj[sub.text.slice(0, sc).trim()] = parseScalar(sub.text.slice(sc + 1));
             i++;
         }
@@ -97,10 +98,9 @@ function parseMapping(
     while (i < lines.length) {
         const line = lines[i];
         if (!line || line.indent < baseIndent) break;
-        if (line.indent !== baseIndent)
-            throw new Error(`YAML line ${line.num}: unexpected indentation`);
+        guard(line.indent === baseIndent, `YAML line ${line.num}: unexpected indentation`);
         const colon = line.text.indexOf(':');
-        if (colon <= 0) throw new Error(`YAML line ${line.num}: expected "key: value"`);
+        guard(!(colon <= 0), `YAML line ${line.num}: expected "key: value"`);
         const key = line.text.slice(0, colon).trim();
         const rest = line.text.slice(colon + 1).trim();
         if (rest.startsWith('[') && rest.endsWith(']')) {
@@ -111,9 +111,10 @@ function parseMapping(
             i++;
         } else {
             const child = lines[i + 1];
-            if (!child || child.indent <= baseIndent) {
-                throw new Error(`YAML line ${line.num}: "${key}:" has no nested block`);
-            }
+            guard(
+                child && !(child.indent <= baseIndent),
+                `YAML line ${line.num}: "${key}:" has no nested block`,
+            );
             const parsed = child.text.startsWith('- ')
                 ? parseSequenceOfObjects(lines, i + 1, child.indent)
                 : parseMapping(lines, i + 1, child.indent);
@@ -127,8 +128,6 @@ function parseMapping(
 export function parseSupportYaml(yamlBlock: string): Record<string, YamlNode> {
     const tokens = tokenizeYaml(yamlBlock);
     const { value, next } = parseMapping(tokens, 0, 0);
-    if (next < tokens.length) {
-        throw new Error(`YAML line ${tokens[next]?.num ?? 0}: trailing content`);
-    }
+    guard(!(next < tokens.length), `YAML line ${tokens[next]?.num ?? 0}: trailing content`);
     return value;
 }

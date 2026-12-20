@@ -1,3 +1,4 @@
+import { guard } from '../guard.js';
 /*
  * Where an extraction's files go. The writer (writer.ts) decides every name and checks every byte;
  * a store only keeps them, under paths relative to the game's folder with `/` separators
@@ -63,7 +64,7 @@ export class MemoryAssetStore implements AssetStore {
      */
     link(from: string, to: string): void {
         const bytes = this.files.get(from);
-        if (bytes === undefined) throw new Error(`no file ${from} to link`);
+        guard(bytes !== undefined, `no file ${from} to link`);
         this.files.set(to, bytes);
     }
 

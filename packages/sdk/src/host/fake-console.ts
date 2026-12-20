@@ -1,5 +1,6 @@
 import { Bytes } from '../bytes.js';
 import type { GameMemory } from '../plugin/contract.js';
+import { guard } from '../guard.js';
 
 /*
  * For plugin tests: an emulated console's memory as the core hands it to a plugin, from a
@@ -69,8 +70,7 @@ export function fakeConsoleMemory(
     };
     const physicalForWrite = (guest: number, size: number): number => {
         const phys = physical(BigInt(guest >>> 0), size);
-        if (phys === null)
-            throw new Error(`0x${(guest >>> 0).toString(16)} isn't in the ${console}'s RAM`);
+        guard(phys !== null, `0x${(guest >>> 0).toString(16)} isn't in the ${console}'s RAM`);
         return phys;
     };
     const memory: GameMemory = {

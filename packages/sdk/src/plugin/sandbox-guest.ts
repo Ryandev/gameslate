@@ -26,6 +26,7 @@ import type {
     PluginSession,
     WrapperMayOmit,
 } from './contract.js';
+import { guard, guardNotNull } from '../guard.js';
 
 /*
  * The guest side of the plugin sandbox: runs inside QuickJS with the plugin's own code, and is the
@@ -116,7 +117,7 @@ function isStateShaped(value: unknown): value is GameState {
 
 function trustedState(json: string): GameState {
     const value: unknown = JSON.parse(json);
-    if (!isStateShaped(value)) throw new Error('the core sent no game state');
+    guard(isStateShaped(value), 'the core sent no game state');
     return value;
 }
 
@@ -126,7 +127,7 @@ function trustedState(json: string): GameState {
 function trustedLabels(json: string | undefined): MissionLabels {
     if (json === undefined) return {};
     const value: unknown = JSON.parse(json);
-    if (!isStringRecord(value)) throw new Error('the core sent mission labels that are not text');
+    guard(isStringRecord(value), 'the core sent mission labels that are not text');
     return value;
 }
 
@@ -141,7 +142,7 @@ function isStringRecord(value: unknown): value is Record<string, string> {
 
 function find<T>(list: readonly T[], match: (t: T) => boolean, what: string): T {
     const found = list.find(match);
-    if (!found) throw new Error(`no ${what}`);
+    guard(found, `no ${what}`);
     return found;
 }
 
@@ -162,7 +163,7 @@ export function exposeToHost(plugin: PluginModule): void {
         describe: () => JSON.stringify(describe(plugin)),
         createSession: (gameId, handle, memoryInfo) => {
             const host = globalThis.__gsHost;
-            if (!host) throw new Error('the core gave no memory capability');
+            guard(host, 'the core gave no memory capability');
             const info = SandboxMemoryInfoSchema.parse(JSON.parse(memoryInfo));
             const session = source(gameId, info.buildId).createSession(
                 memoryFor(host, handle, info),
@@ -192,7 +193,7 @@ export function exposeToHost(plugin: PluginModule): void {
 /* the asset capabilities, which the core installs only in an asset sandbox */
 function assetsHost(): SandboxAssetsHostApi {
     const host = globalThis.__gsAssetsHost;
-    if (!host) throw new Error('the core gave no input capability');
+    guard(host, 'the core gave no input capability');
     return host;
 }
 
@@ -237,7 +238,7 @@ export function exposeAssetsToHost(plugin: PluginAssetsModule): void {
         const existing = running.get(gameId);
         if (existing) return existing;
         const make = plugin.extractors.get(gameId);
-        if (!make) throw new Error(`no extractor for ${gameId}`);
+        guardNotNull(make, `no extractor for ${gameId}`);
         const made = make();
         running.set(gameId, made);
         return made;

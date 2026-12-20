@@ -9,6 +9,7 @@ import {
 } from '../index.js';
 import { QuickJsGuest, type HostFunction } from './quickjs-guest-core.js';
 import type { WasmFile, WasmHostFunctions } from './wasm-core.js';
+import { guard } from '../guard.js';
 
 /*
  * A plugin's asset code in its own QuickJS runtime, for one extraction run. Its capabilities:
@@ -50,15 +51,18 @@ export const ASSET_LIMITS = {
 export function assetWasmFunctions(inputs: AssetInputs): WasmHostFunctions {
     return memory => ({
         input_read: (handle: unknown, offset: unknown, length: unknown, ptr: unknown) => {
-            if (typeof handle !== 'number' || typeof length !== 'number' || typeof ptr !== 'number')
-                throw new Error('input_read takes (i32 handle, i64 offset, i32 length, i32 ptr)');
-            if (typeof offset !== 'bigint' && typeof offset !== 'number')
-                throw new Error('input_read takes (i32 handle, i64 offset, i32 length, i32 ptr)');
+            guard(
+                typeof handle === 'number' && typeof length === 'number' && typeof ptr === 'number',
+                'input_read takes (i32 handle, i64 offset, i32 length, i32 ptr)',
+            );
+            guard(
+                typeof offset === 'bigint' || typeof offset === 'number',
+                'input_read takes (i32 handle, i64 offset, i32 length, i32 ptr)',
+            );
             const view = memory();
             const at = ptr >>> 0;
             const count = length >>> 0;
-            if (at + count > view.length)
-                throw new Error("input_read past the end of the module's memory");
+            guard(!(at + count > view.length), "input_read past the end of the module's memory");
             inputs.readInto(handle, Number(offset), view.subarray(at, at + count));
         },
     });
@@ -107,14 +111,16 @@ export abstract class CheckedInputs<F extends CountedFile> implements AssetInput
 
     protected checkedFile(handle: number, offset: number, length: number): F {
         const file = this.files[handle - 1];
-        if (!file) throw new Error('no such input');
-        if (!Number.isInteger(offset) || !Number.isInteger(length) || offset < 0 || length < 0) {
-            throw new Error('a read needs a whole-number offset and length');
-        }
-        if (length > ASSET_LIMITS.maxReadBytes) {
-            throw new Error(`an input read of ${length} bytes is over the limit`);
-        }
-        if (offset + length > file.size) throw new Error(`a read past the end of ${file.name}`);
+        guard(file, 'no such input');
+        guard(
+            Number.isInteger(offset) && Number.isInteger(length) && !(offset < 0) && !(length < 0),
+            'a read needs a whole-number offset and length',
+        );
+        guard(
+            !(length > ASSET_LIMITS.maxReadBytes),
+            `an input read of ${length} bytes is over the limit`,
+        );
+        guard(!(offset + length > file.size), `a read past the end of ${file.name}`);
         if (file.readBytes + length > inputReadBudget(file.size)) {
             this.overBudget ??= `${file.name} was read more than ${ASSET_LIMITS.inputReadPasses} times over (its read budget is ${inputReadBudget(file.size)} bytes)`;
             throw new Error(this.overBudget);
@@ -141,10 +147,11 @@ export class BytesInputSet extends CheckedInputs<CountedFile & { bytes: Uint8Arr
         super();
         const seen = new Set<string>();
         for (const { name, bytes } of files) {
-            if (reserved.includes(name)) {
-                throw new Error(`a file is named ${name}, one of the core's own inputs`);
-            }
-            if (seen.has(name)) throw new Error(`two inputs are named ${name}`);
+            guard(
+                !reserved.includes(name),
+                `a file is named ${name}, one of the core's own inputs`,
+            );
+            guard(!seen.has(name), `two inputs are named ${name}`);
             seen.add(name);
             this.files.push({ name, bytes, size: bytes.length, readBytes: 0 });
         }
@@ -215,15 +222,16 @@ export class AssetSandbox {
 
     games(): string[] {
         const games = this.guest.call('games', []);
-        if (!Array.isArray(games) || !games.every(g => typeof g === 'string')) {
-            throw new Error(`${this.name}: games() returned no list of ids`);
-        }
+        guard(
+            Array.isArray(games) && games.every(g => typeof g === 'string'),
+            `${this.name}: games() returned no list of ids`,
+        );
         return games;
     }
 
     list(gameId: string, pick: InputPick): AssetList {
         const raw = this.call('listAssets', [gameId, JSON.stringify(this.inputs.describe()), pick]);
-        if (typeof raw !== 'string') throw new Error(`${this.name}: listAssets returned no text`);
+        guard(typeof raw === 'string', `${this.name}: listAssets returned no text`);
         return AssetListSchema.parse(JSON.parse(raw));
     }
 
@@ -231,7 +239,7 @@ export class AssetSandbox {
         this.binaries = [];
         this.binaryBytes = 0;
         const raw = this.call('buildAsset', [gameId, id, JSON.stringify(this.inputs.describe())]);
-        if (typeof raw !== 'string') throw new Error(`${this.name}: buildAsset returned no text`);
+        guard(typeof raw === 'string', `${this.name}: buildAsset returned no text`);
         const parsed: unknown = JSON.parse(raw);
         const { outputs } = AssetResultSchema.parse({ outputs: parsed });
         return { outputs, binaries: this.binaries };
@@ -276,9 +284,10 @@ export class AssetSandbox {
                 const bytes = lifetime.value.slice();
                 lifetime.dispose();
                 this.binaryBytes += bytes.length;
-                if (this.binaryBytes > ASSET_LIMITS.maxOutputBytes) {
-                    throw new Error('this asset is over its output quota');
-                }
+                guard(
+                    !(this.binaryBytes > ASSET_LIMITS.maxOutputBytes),
+                    'this asset is over its output quota',
+                );
                 this.binaries.push(bytes);
                 return vm().newNumber(this.binaries.length - 1);
             },

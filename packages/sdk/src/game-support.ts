@@ -6,6 +6,7 @@ import type { GamePack } from './pack.js';
 import { checkIconsAgainstCode } from './game-support-icons.js';
 import { pinRuleMatchesAt } from './pins.js';
 import { effectiveLandmarkKind, type GameManifest, type MapLandmark } from './registry.js';
+import { guard } from './guard.js';
 
 /*
  * Per-game README support specification: YAML frontmatter + required Markdown sections, validated
@@ -116,9 +117,7 @@ export function parseGameSupportReadme(markdown: string): {
     problems: string[];
 } {
     const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/.exec(markdown);
-    if (!match) {
-        throw new Error('missing YAML frontmatter ("--- ... ---") at start of README.md');
-    }
+    guard(match, 'missing YAML frontmatter ("--- ... ---") at start of README.md');
     const [, yamlBlock = '', body = ''] = match;
     const value = parseSupportYaml(yamlBlock);
     const parsed = GameSupportSchema.safeParse(value);
@@ -440,11 +439,10 @@ export function spliceSupportTable(
 ): string {
     const startIdx = readmeMarkdown.indexOf(SUPPORT_TABLE_START);
     const endIdx = readmeMarkdown.indexOf(SUPPORT_TABLE_END);
-    if (startIdx < 0 || endIdx < 0 || endIdx < startIdx) {
-        throw new Error(
-            `README is missing ${SUPPORT_TABLE_START} ... ${SUPPORT_TABLE_END} markers`,
-        );
-    }
+    guard(
+        !(startIdx < 0) && !(endIdx < 0) && !(endIdx < startIdx),
+        `README is missing ${SUPPORT_TABLE_START} ... ${SUPPORT_TABLE_END} markers`,
+    );
     const table = renderSupportTable(entries);
     return `${readmeMarkdown.slice(0, startIdx + SUPPORT_TABLE_START.length)}\n\n${table}\n\n${readmeMarkdown.slice(endIdx)}`;
 }
