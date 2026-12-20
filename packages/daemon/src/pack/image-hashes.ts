@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
-import { Sha1Schema } from '@gameslate/sdk';
+import { guard, Sha1Schema } from '@gameslate/sdk';
 import type { ConsoleImage } from '@gameslate/sources';
 
 /*
@@ -161,7 +161,7 @@ export class ImageHashes {
         if (file === null) return;
         try {
             const saved = this.readSaved();
-            if (typeof saved === 'string') throw new Error(saved);
+            guard(typeof saved !== 'string', () => (typeof saved === 'string' ? saved : ''));
             const images = [
                 ...saved.images.filter(i => i.path !== filePath),
                 { path: filePath, ...stamp, sha1 },

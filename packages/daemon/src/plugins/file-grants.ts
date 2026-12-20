@@ -6,6 +6,7 @@ import {
     PluginIdSchema,
     fileGrantKey,
     fileLines,
+    guard,
     pluginFileGrants,
     type FileGrant,
     type PluginFiles,
@@ -120,7 +121,7 @@ export class FileGrants {
     /** The manifest's grants not accepted yet; throws while the record can't be read. */
     getUnaccepted(manifest: PluginManifest): FileGrant[] {
         const found = this.findUnaccepted(manifest);
-        if (found.kind === 'problem') throw new Error(found.reason);
+        guard(found.kind !== 'problem', () => (found.kind === 'problem' ? found.reason : ''));
         return found.grants;
     }
 
@@ -153,7 +154,7 @@ export class FileGrants {
      * or an update whose zip they confirmed). Throws while the record can't be read. */
     acceptAll(manifest: PluginManifest): void {
         const problem = this.accept(manifest, pluginFileGrants(manifest));
-        if (problem) throw new Error(problem);
+        guard(!problem, () => `${problem}`);
     }
 
     /** Forgets every grant recorded for a plugin id: its plugin is removed, or another is added
@@ -161,11 +162,11 @@ export class FileGrants {
      * Throws while the record can't be read or written, so its caller changes nothing. */
     forget(id: string): void {
         const loaded = this.read();
-        if (loaded.kind === 'problem') throw new Error(loaded.reason);
+        guard(loaded.kind !== 'problem', () => (loaded.kind === 'problem' ? loaded.reason : ''));
         if (!Object.hasOwn(loaded.file.accepted, id)) return;
         const { [id]: _forgotten, ...rest } = loaded.file.accepted;
         const problem = this.save({ accepted: rest });
-        if (problem) throw new Error(problem);
+        guard(!problem, () => `${problem}`);
     }
 
     /* the record written, or why it wasn't, the path to the log only (FILES-07) */

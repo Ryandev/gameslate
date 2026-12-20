@@ -363,6 +363,15 @@ export default tseslint.config(
         },
     },
     {
+        /* promoted: these areas are at zero for both rules (lint-caps.md) */
+        files: ['packages/daemon/src/**/*.{ts,tsx}'],
+        ignores: ['**/*.test.ts', '**/*.test.tsx'],
+        rules: {
+            'gameslate/no-manual-guard': 'error',
+            'gameslate/catch-recovers': 'error',
+        },
+    },
+    {
         /* The web app and sdk are clean of game ids: keep them that way (lint-caps.md). */
         files: ['packages/web/src/**', 'packages/sdk/src/**'],
         rules: {

@@ -13,7 +13,7 @@
   },
   "packages/daemon": {
     "errors": 0,
-    "warnings": 13
+    "warnings": 0
   },
   "packages/web": {
     "errors": 0,

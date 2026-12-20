@@ -346,11 +346,11 @@ function runMessageLoop(fn: Calls): void {
     for (;;) {
         const got = numberOf(fn.getMessage(msg, 0, 0, 0), 'a GetMessageW result');
         if (got === 0) return;
-        if (got === -1) {
-            throw new Error(
+        guard(
+            got !== -1,
+            () =>
                 `the tray's message loop failed (error ${numberOf(fn.lastError(), 'an error code')})`,
-            );
-        }
+        );
         fn.translateMessage(msg);
         fn.dispatchMessage(msg);
     }
@@ -385,11 +385,11 @@ export function bindTrayHost(koffi: KoffiModule, trayMessage: number): TrayHost 
                 ),
                 'a window handle',
             );
-            if (hwnd === 0n) {
-                throw new Error(
+            guard(
+                hwnd !== 0n,
+                () =>
                     `Windows made no window for the tray (error ${numberOf(fn.lastError(), 'an error code')})`,
-                );
-            }
+            );
             return hwnd;
         },
         loadIcon: file =>
@@ -422,11 +422,11 @@ export function bindTrayHost(koffi: KoffiModule, trayMessage: number): TrayHost 
             return bigOf(set(DPI_PER_MONITOR_V2), 'an awareness context') !== 0n;
         },
         startHeartbeat(hwnd, ms) {
-            if (bigOf(fn.setTimer(hwnd, HEARTBEAT_TIMER, ms, 0), 'a timer id') === 0n) {
-                throw new Error(
+            guard(
+                bigOf(fn.setTimer(hwnd, HEARTBEAT_TIMER, ms, 0), 'a timer id') !== 0n,
+                () =>
                     `Windows gave the tray no timer (error ${numberOf(fn.lastError(), 'an error code')})`,
-                );
-            }
+            );
         },
         release() {
             if (!registered) return;
