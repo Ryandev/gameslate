@@ -2622,7 +2622,17 @@ the plugin repos) in the same change as the fix. The next game should not have t
   anything else. An emulator reset reaches the boot again without the game stopping, after play,
   where a `loading` or `cutscene` boot screen is kept as the player's: read a boot, logo or intro
   you can tell apart (the BIOS before the game's code is up, a movie before any save is loaded)
-  as `title`.
+  as `title`. How SotN tells them apart (gameslate-ps1#2, 2026-12-20): the BIOS is a word the
+  game's own code sets once at start-up (`g_api.equipDefs`, copied from `g_ApiInit` just before
+  `Game_Init`) not holding its value yet, never the game-state word: a PS1 BIOS loads its shell
+  over the game's globals (the TAS's BIOS frame reads garbage there), and the boot executable
+  then holds a sector count in `g_GameState` while it loads the engine, which can read as any
+  state; an emulator that keeps RAM over a reset reads the last frame played for that moment.
+  The intro movie is the state machine's start-up state (`Game_Init`, whose title overlay plays
+  stream 0 before setting `Game_Title`), not the "movie playing" word, which a new game's opening
+  (`Game_VideoPlayback`, after the file select) and in-stage scenes set too: those stay
+  `cutscene`. Test each row from a console left in play, as RAM is after a reset, changing only
+  the words the boot writes, so a row that reads the stale play state fails.
   Reading as the title covers `difficulty` and `variant` too: a quest id, clock or save type read
   from a save context that isn't the player's file is the demo's, so leave both fields out there
   (an absent one evaluates unknown), and make the views that take a day or phase from them (a
