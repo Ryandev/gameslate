@@ -25,7 +25,7 @@ async function errorRules(file: string, code: string): Promise<string[]> {
 }
 
 const DAEMON = 'packages/daemon/src/process-match.ts';
-const DEBT = 'packages/daemon/src/cli.ts';
+const DEBT = 'packages/daemon/src/game-folders.ts';
 const PSX = 'packages/sources/src/platforms/psx/psx.ts';
 const GENERIC = 'packages/sources/src/memory.ts';
 const DRIVE = 'packages/drive/src/common/console-attach.ts';
@@ -256,6 +256,14 @@ describe('the OS lint rules', () => {
             'uninstall',
             'daemon-problems',
         ]) {
+            expect(list).not.toContain(`packages/daemon/src/${file}.ts`);
+        }
+    });
+
+    it('OSDIR-01: the folder, endpoint and start-up files name no OS: none is on the debt list', () => {
+        const config = fs.readFileSync(path.join(root, 'eslint.config.mjs'), 'utf8');
+        const list = /const OS_NAME_DEBT = \[([^\]]*)\]/.exec(config)?.[1] ?? '';
+        for (const file of ['cli', 'daemon-paths', 'ipc-server', 'server']) {
             expect(list).not.toContain(`packages/daemon/src/${file}.ts`);
         }
     });

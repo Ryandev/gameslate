@@ -44,7 +44,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [netcmd.md](netcmd.md) | `NETCMD-`: reading a game through RetroArch's network commands (macOS's route; not started on Windows) |
 | [windows-memory.md](windows-memory.md) | `WINMEM-`: reading an emulator's memory on Windows, through koffi |
 | [os-processes.md](os-processes.md) | `OSPROC-`: the OS layer's process view, and what an OS can't do (#28) |
-| [os-dirs.md](os-dirs.md) | `OSDIR-`: the OS layer's folders and IPC endpoint, and the Windows named pipe's ACL (#28, not built) |
+| [os-dirs.md](os-dirs.md) | `OSDIR-`: the OS layer's folders and IPC endpoint, and the Windows named pipe's ACL (#28; 01-06 built, the pipe not) |
 | [os-network.md](os-network.md) | `OSNET-`: the OS layer's network view: adapters, what the PC is, the port probe (#28) |
 | [os-desktop.md](os-desktop.md) | `OSDESK-`: the OS layer's desktop view: opening a page, direct attach, the tray, the uninstaller (#28) |
 | [network-access.md](network-access.md) | `NETWORK-`: who can connect, this computer or the network too (Settings' switch) |

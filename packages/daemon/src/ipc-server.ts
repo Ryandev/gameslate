@@ -22,21 +22,12 @@ export interface IpcHandlers {
  * own fields. A longer one is a broken or hostile sender, and the buffer would grow without end. */
 export const MAX_IPC_LINE_CHARS = STATE_LIMITS.stateJsonChars + 64 * 1024;
 
-/** The longest a unix socket's path may be, its terminating NUL included: 104 on macOS (and the
- * BSDs), 108 on Linux. A longer one fails `listen` with a bare EINVAL. */
-function socketPathLimit(platform: NodeJS.Platform): number {
-    return platform === 'darwin' || platform.endsWith('bsd') ? 104 : 108;
-}
-
-/** Why `socketPath` can't be listened on, naming the limit and the path, or null (#41). */
-export function socketPathProblem(
-    socketPath: string,
-    platform: NodeJS.Platform = process.platform,
-): string | null {
-    const limit = socketPathLimit(platform);
+/** Why `socketPath` can't be listened on, naming the limit and the path, or null (#41): `maxBytes`
+ * is the OS's limit, its terminating NUL included, past which `listen` fails with a bare EINVAL. */
+export function socketPathProblem(socketPath: string, maxBytes: number): string | null {
     const bytes = Buffer.byteLength(socketPath);
-    if (bytes < limit) return null;
-    return `the socket path is ${bytes} bytes, past the ${limit - 1} a unix socket may have on ${platform}: ${socketPath} (set GAMESLATE_SOCK to a shorter one)`;
+    if (bytes < maxBytes) return null;
+    return `the socket path is ${bytes} bytes, past the ${maxBytes - 1} a unix socket may have here: ${socketPath} (set GAMESLATE_SOCK to a shorter one)`;
 }
 
 export class LaunchWrapperIpc {
@@ -46,7 +37,8 @@ export class LaunchWrapperIpc {
     private readonly introduced = new Map<net.Socket, KnownWrapper>();
 
     constructor(
-        private readonly socketPath: string,
+        /** null: the OS has no endpoint, so there is nothing to listen on (OSDIR-05) */
+        private readonly socketPath: string | null,
         private readonly handlers: IpcHandlers,
         private readonly readStat: ReadProcStat = readProcStat,
     ) {}
@@ -78,11 +70,11 @@ export class LaunchWrapperIpc {
     }
 
     async start(): Promise<void> {
-        const tooLong = socketPathProblem(this.socketPath);
-        if (tooLong) throw new Error(tooLong);
-        fs.mkdirSync(path.dirname(this.socketPath), { recursive: true, mode: 0o700 });
+        const socketPath = this.socketPath;
+        if (socketPath === null) return;
+        fs.mkdirSync(path.dirname(socketPath), { recursive: true, mode: 0o700 });
         try {
-            if (fs.existsSync(this.socketPath)) fs.unlinkSync(this.socketPath);
+            if (fs.existsSync(socketPath)) fs.unlinkSync(socketPath);
         } catch {
             /* Already gone (another start raced us); listen() reports a real conflict. */
         }
@@ -90,9 +82,9 @@ export class LaunchWrapperIpc {
         this.server = server;
         await new Promise<void>((resolve, reject) => {
             server.once('error', reject);
-            server.listen(this.socketPath, () => {
+            server.listen(socketPath, () => {
                 try {
-                    fs.chmodSync(this.socketPath, 0o600);
+                    fs.chmodSync(socketPath, 0o600);
                 } catch {
                     /* Belt and braces: the socket's directory is already 0700. */
                 }
@@ -103,14 +95,15 @@ export class LaunchWrapperIpc {
 
     async stop(): Promise<void> {
         const server = this.server;
-        if (!server) return;
+        const socketPath = this.socketPath;
+        if (!server || socketPath === null) return;
         for (const sock of this.connections) sock.destroy();
         this.connections.clear();
         this.introduced.clear();
         await new Promise<void>(r => server.close(() => r()));
         this.server = null;
         try {
-            if (fs.existsSync(this.socketPath)) fs.unlinkSync(this.socketPath);
+            if (fs.existsSync(socketPath)) fs.unlinkSync(socketPath);
         } catch {
             /* Already removed; the next start unlinks a stale socket anyway. */
         }

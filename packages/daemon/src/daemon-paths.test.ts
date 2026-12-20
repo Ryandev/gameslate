@@ -3,7 +3,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { neverReadableIn } from '@gameslate/sdk';
-import { daemonPaths } from './daemon-paths.js';
+import { osFor } from '@gameslate/sources';
+import { DATA_FOLDERS } from './uninstall.js';
+import { daemonPaths, type DaemonPaths } from './daemon-paths.js';
 
 /* The systemd unit's sandbox (security audit L9) against what the daemon really writes. */
 
@@ -26,10 +28,13 @@ const paths = daemonPaths({
     env: { XDG_RUNTIME_DIR: RUNTIME },
     home: HOME,
     uid: 1000,
-    platform: 'linux',
-    tmpDir: '/tmp',
+    dirs: osFor('linux').dirs,
     here: '/opt/gameslate',
 });
+const socketOf = (endpoint: DaemonPaths['ipcEndpoint']): string => {
+    if (endpoint.kind !== 'unix-socket') throw new Error(endpoint.why);
+    return endpoint.path;
+};
 const written = [
     paths.configDir,
     path.dirname(paths.imageHashesFile),
@@ -58,12 +63,12 @@ describe('the daemon unit sandbox', () => {
         expect(unit).not.toMatch(/^ProtectProc=invisible/m);
     });
 
-    it('lets the daemon write every folder it writes', () => {
+    it('OSDIR-04: lets the daemon write every folder it writes', () => {
         expect(valuesOf('ReadWritePaths').sort()).toEqual([...written].sort());
     });
 
     it('keeps the launch wrappers socket in the one runtime folder it shows', () => {
-        expect(path.dirname(paths.ipcSocketPath)).toBe(`${RUNTIME}/gameslate`);
+        expect(path.dirname(socketOf(paths.ipcEndpoint))).toBe(`${RUNTIME}/gameslate`);
         expect(valuesOf('RuntimeDirectory')).toEqual(['gameslate']);
         expect(valuesOf('BindPaths')).toEqual([`${RUNTIME}/gameslate`]);
     });
@@ -87,28 +92,54 @@ describe('the daemon unit sandbox', () => {
     );
 });
 
-describe('the daemon socket folder without systemd (#41)', () => {
-    const socketFor = (platform: NodeJS.Platform, env: NodeJS.ProcessEnv = {}) =>
-        daemonPaths({
-            env,
-            home: HOME,
-            uid: 501,
-            platform,
-            tmpDir: '/var/folders/ab/cd/T',
-            here: '/opt/gameslate',
-        }).ipcSocketPath;
+describe('the daemon asks the OS for its folders and endpoint (OSDIR-01, OSDIR-03, OSDIR-05)', () => {
+    const forOs = (id: 'linux' | 'win32', env: NodeJS.ProcessEnv = {}, uid?: number) =>
+        daemonPaths({ env, home: HOME, uid, dirs: osFor(id).dirs, here: '/opt/gameslate' });
 
     it("keeps systemd's /run/user/<uid> on Linux", () => {
-        expect(socketFor('linux')).toBe('/run/user/501/gameslate/gameslate.sock');
+        expect(forOs('linux', {}, 501).ipcEndpoint).toEqual({
+            kind: 'unix-socket',
+            path: '/run/user/501/gameslate/gameslate.sock',
+        });
     });
 
-    it('uses a folder the uid names in the temporary folder on macOS, which has no /run/user', () => {
-        expect(socketFor('darwin')).toBe(
-            '/var/folders/ab/cd/T/gameslate-501/gameslate/gameslate.sock',
-        );
+    it('takes XDG_RUNTIME_DIR and GAMESLATE_SOCK', () => {
+        expect(forOs('linux', { XDG_RUNTIME_DIR: '/x' }, 1).ipcEndpoint).toEqual({
+            kind: 'unix-socket',
+            path: '/x/gameslate/gameslate.sock',
+        });
+        expect(forOs('linux', { GAMESLATE_SOCK: '/s' }, 1).ipcEndpoint).toEqual({
+            kind: 'unix-socket',
+            path: '/s',
+        });
     });
 
-    it.each(['linux', 'darwin'] as const)('still takes XDG_RUNTIME_DIR on %s', platform => {
-        expect(socketFor(platform, { XDG_RUNTIME_DIR: '/x' })).toBe('/x/gameslate/gameslate.sock');
+    it('never makes a uid up on Linux', () => {
+        expect(() => forOs('linux')).toThrow(/no user id/);
+    });
+
+    it('OSDIR-06: says a socket path past the limit, naming it, the limit and GAMESLATE_SOCK', () => {
+        const long = '/' + 'a'.repeat(120);
+        const said = forOs('linux', { GAMESLATE_SOCK: long }, 1).ipcPathProblem;
+        expect(said).toMatch(/is 121 bytes, past the 107/);
+        expect(said).toContain(long);
+        expect(said).toContain('GAMESLATE_SOCK');
+        expect(forOs('linux', { GAMESLATE_SOCK: '/s' }, 1).ipcPathProblem).toBeNull();
+        expect(forOs('win32').ipcPathProblem).toBeNull();
+    });
+
+    it('has no runtime folder and no endpoint on Windows, with no uid', () => {
+        expect(forOs('win32').ipcEndpoint.kind).toBe('none');
+    });
+
+    it('OSDIR-02: the folders it keeps are the same on both OSes, DATA_FOLDERS', () => {
+        for (const id of ['linux', 'win32'] as const) {
+            const p = forOs(id, {}, 1);
+            expect(p.configDir).toBe(path.join(HOME, ...DATA_FOLDERS[0]));
+            expect(p.imageHashesFile).toBe(
+                path.join(HOME, ...DATA_FOLDERS[2], 'image-hashes.json'),
+            );
+            expect(p.installedRoot).toBe(path.join(HOME, ...DATA_FOLDERS[1], 'installed'));
+        }
     });
 });

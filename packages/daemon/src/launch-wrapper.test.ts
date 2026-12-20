@@ -73,6 +73,20 @@ describe('bridgeStateMessage', () => {
     });
 });
 
+describe('runLaunchWrapper on an OS with no endpoint (OSDIR-05)', () => {
+    it('says why and exits 2 without starting the command', async () => {
+        const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const code = await runLaunchWrapper(
+            ['touch', '/nonexistent/should-not-run'],
+            { kind: 'none', why: 'launch wrappers are Linux only' },
+            {} as never,
+        );
+        expect(code).toBe(2);
+        expect(said).toHaveBeenCalledWith('gameslate run: launch wrappers are Linux only');
+        said.mockRestore();
+    });
+});
+
 describe('runLaunchWrapper', () => {
     const until = async (what: string, check: () => boolean) => {
         for (let i = 0; i < 250 && !check(); i++) await new Promise(r => setTimeout(r, 20));
@@ -96,12 +110,16 @@ describe('runLaunchWrapper', () => {
         const me = { pid: process.pid, startTime: readProcStat(process.pid)?.startTime };
         let ipc = new LaunchWrapperIpc(sock, handlers);
         await ipc.start();
-        const run = runLaunchWrapper(['sleep', '60'], sock, {
-            plugins: [],
-            providers: new Map(),
-            hashes: new ImageHashes({ file: null, log: () => {} }),
-            problems: new WrapperProblems(),
-        });
+        const run = runLaunchWrapper(
+            ['sleep', '60'],
+            { kind: 'unix-socket', path: sock },
+            {
+                plugins: [],
+                providers: new Map(),
+                hashes: new ImageHashes({ file: null, log: () => {} }),
+                problems: new WrapperProblems(),
+            },
+        );
         try {
             await until('the hello', () => ipc.wrappers().length > 0);
             expect(ipc.wrappers()).toEqual([me]);

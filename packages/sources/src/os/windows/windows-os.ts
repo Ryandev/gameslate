@@ -2,6 +2,7 @@ import type { Os } from '../os.js';
 import { loadKernel32 } from './windows-kernel32.js';
 import type { Kernel32 } from './windows-memory.js';
 import { windowsDesktop } from './windows-desktop.js';
+import { windowsDirs } from './windows-dirs.js';
 import { windowsNetwork } from './windows-network.js';
 import { createWindowsProcesses } from './windows-processes.js';
 
@@ -14,6 +15,7 @@ export function createWindowsOs(kernel32: () => Kernel32, ownPid: number = proce
         processes: createWindowsProcesses(k32, ownPid),
         network: windowsNetwork,
         desktop: windowsDesktop,
+        dirs: windowsDirs,
         ownReader: 'process-memory',
         bind: () => void k32(),
     };

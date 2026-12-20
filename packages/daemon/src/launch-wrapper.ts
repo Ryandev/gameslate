@@ -4,6 +4,7 @@ import { plainPluginText, type GameState, type ProblemRecord } from '@gameslate/
 import {
     currentOs,
     openPluginSession,
+    type IpcEndpoint,
     processesOf,
     type GamePlugin,
     type PluginSession,
@@ -262,7 +263,7 @@ class WrappedGame {
  */
 export async function runLaunchWrapper(
     cmdArgs: string[],
-    socketPath: string,
+    endpoint: IpcEndpoint,
     reading: {
         plugins: readonly PinnedSource[];
         providers: ReadonlyMap<string, PackProvider>;
@@ -273,6 +274,11 @@ export async function runLaunchWrapper(
     },
 ): Promise<number> {
     const { plugins, providers, hashes, problems } = reading;
+    if (endpoint.kind === 'none') {
+        console.error(`gameslate run: ${endpoint.why}`);
+        return 2;
+    }
+    const socketPath = endpoint.path;
     const [command, ...rest] = cmdArgs;
     if (command === undefined) {
         console.error('Usage: gameslate run -- <executable> [args...]');

@@ -5,7 +5,9 @@ Design: `docs/os.md` (#28, follow-up 1). Today `daemon-paths.ts` names the runti
 `platform === 'linux'`, `ipc-server.ts` holds the socket-path limit per platform, and `server.ts`
 skips the IPC with `process.platform !== 'win32'`; all three are on the daemon's OS-name debt
 (`OS_NAME_DEBT`). This spec moves those answers into the OS folders, so the daemon asks and names
-no OS. **Every criterion below is italic (not built): this is the spec, no code yet.**
+no OS. **OSDIR-01 to 06 are built** (the maintainer has not answered the question below; the code
+takes its "no" branch, the spec's pick, and builds no pipe). **OSDIR-07 to 10 stay italic: not
+built, waiting on the question.**
 
 ## Decided
 
@@ -64,34 +66,35 @@ What the record already settles, quoted; nothing here is asked again.
 
 ## Criteria
 
-All italic: not built, spec first (#28 item 1).
+OSDIR-01 to 06 are built (#28 item 1): `Os.dirs` (`os/linux/linux-dirs.ts`,
+`os/windows/windows-dirs.ts`), asked by `daemon-paths.ts`. OSDIR-07 to 10 are not built.
 
 ### The folders
 
-- _OSDIR-01 (not built: spec first) The daemon gets its folders from the current OS
+- **OSDIR-01** The daemon gets its folders from the current OS
   (`Os.dirs`) and names no OS to choose them: `daemon-paths.ts` has no `platform` input, and
-  drops off `OS_NAME_DEBT` when item 1 is built._
-- _OSDIR-02 (not built: spec first) On both OSes the config, data and cache folders are
+  drops off `OS_NAME_DEBT` when item 1 is built.
+- **OSDIR-02** On both OSes the config, data and cache folders are
   `<home>/.config/gameslate`, `<home>/.local/share/gameslate` and `<home>/.cache/gameslate`, the
   list `DATA_FOLDERS` holds; a test fails if the OS layer names a folder GameSlate keeps under
-  the home folder outside it (UNINSTALL-10 stays true and untouched)._
-- _OSDIR-03 (not built: spec first) On Linux the runtime folder is `$XDG_RUNTIME_DIR` or
+  the home folder outside it (UNINSTALL-10 stays true and untouched).
+- **OSDIR-03** On Linux the runtime folder is `$XDG_RUNTIME_DIR` or
   `/run/user/<uid>` (the systemd unit's RuntimeDirectory), made owner-only (0700), as now. Windows
   has no runtime folder: it answers "none", and the daemon makes no folder there. A system with
-  no uid (Windows) never gets `1000` made up for a path._
-- _OSDIR-04 (not built: spec first) Every path the daemon writes stays inside the folders the
-  systemd unit lists as writable (Linux, `daemon-paths.test.ts`), whatever the OS layer says._
+  no uid (Windows) never gets `1000` made up for a path.
+- **OSDIR-04** Every path the daemon writes stays inside the folders the
+  systemd unit lists as writable (Linux, `daemon-paths.test.ts`), whatever the OS layer says.
 
 ### The IPC endpoint
 
-- _OSDIR-05 (not built: spec first) The OS names the daemon's IPC endpoint: a Unix socket path
+- **OSDIR-05** The OS names the daemon's IPC endpoint: a Unix socket path
   (Linux: `<runtime>/gameslate.sock`, `GAMESLATE_SOCK` overriding), a named pipe (Windows, if
   the question above is answered yes), or none, said with why. The daemon starts the IPC when
-  there is an endpoint and names no OS to decide._
-- _OSDIR-06 (not built: spec first) A socket path past the OS's limit (108 bytes, the NUL
+  there is an endpoint and names no OS to decide.
+- **OSDIR-06** A socket path past the OS's limit (108 bytes, the NUL
   included, on Linux) stops the start naming the path, the limit and `GAMESLATE_SOCK`, as
   `socketPathProblem` does now (#41). The 104-byte macOS branch is deleted with macOS. A pipe's
-  name has no folder, so no length question but Windows' 256-character name limit._
+  name has no folder, so no length question but Windows' 256-character name limit.
 - _OSDIR-07 (not built: waits on the question) The Windows pipe is named for the user it
   serves, `\\.\pipe\gameslate-<user SID>`, and carries a descriptor that grants access to that
   user's SID and `SYSTEM` only, with no entry for `Everyone`, `Authenticated Users`, `Users`,
@@ -130,8 +133,15 @@ process's memory. A hostile writer to the pipe therefore reaches the process rea
 
 Nothing here sends data off the PC: the pipe is local, as the socket is.
 
+## Built with the "no" branch
+
+`daemon-paths.ts`, `ipc-server.ts`, `server.ts` and `cli.ts` are off `OS_NAME_DEBT`
+(`tests/os-lint.test.ts`, OSDIR-01). On Windows `ipcEndpoint` is `none`, with why, so the daemon
+listens on nothing (as before) and `gameslate run` now says "launch wrappers are Linux only" and
+exits 2, where it used to spawn the game and fail to reach a daemon. A Linux system with neither
+`XDG_RUNTIME_DIR` nor a uid throws, naming both; macOS's `/tmp/gameslate-<uid>` and 104-byte limit
+went with macOS.
+
 ## Not in this slice
 
-The code (`Os.dirs`, the endpoint, the pipe), moving `daemon-paths.ts`, `ipc-server.ts` and
-`server.ts` off `OS_NAME_DEBT` (the debt list shrinks when it is built, not before), a Windows
-`gameslate run`, and any change to the installer's or uninstaller's folders (none is needed).
+The Windows pipe (OSDIR-07 to 10) and any change to the installer's or uninstaller's folders (none is needed).
