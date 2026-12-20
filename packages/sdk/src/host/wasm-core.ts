@@ -280,7 +280,7 @@ export class WasmInstances {
         guard(found, `the plugin bundles no WebAssembly module ${file}`);
         const { maxMemoryBytes } = this.setup;
         const compiled = checkedModule(found.bytes, this.allowed, maxMemoryBytes);
-        // eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed string itself; a guard() closure can't narrow it
+        /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed string itself; a guard() closure can't narrow it */
         if (typeof compiled === 'string') throw new Error(`${file}: ${compiled}`);
         const limits = memoryLayout(found.bytes).imported;
         guard(limits !== 'unsupported', `${file}: its memory is shared or 64-bit`);

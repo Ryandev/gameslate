@@ -161,7 +161,7 @@ export class ImageHashes {
         if (file === null) return;
         try {
             const saved = this.readSaved();
-            // eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed string's own field; a guard() closure can't narrow it
+            /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed string's own field; a guard() closure can't narrow it */
             if (typeof saved === 'string') throw new Error(saved);
             const images = [
                 ...saved.images.filter(i => i.path !== filePath),
