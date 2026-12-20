@@ -109,6 +109,9 @@ export interface MapPanelProps {
     onTogglePinDone: (lm: MapLandmark, done: boolean) => void;
     onResetManualPins: () => void;
     activeObjectiveIds: Set<string>;
+    /** the game's difficulty can't be told (MISSIONS-24): its objectives' pins follow their own
+     * `hiddenWhen` (MAP-47) */
+    difficultyUnknown: boolean;
     objectives: Record<string, ObjectiveStatus>;
     mapOptions: MapOptions;
     onChangeMapOptions: (next: MapOptions) => void;

@@ -153,6 +153,28 @@ describe('mergeLocalAssets and completion rules', () => {
         ]);
     });
 
+    it("MISSIONS-27: the registry's completedBy replaces a local one, and an older one is stale", () => {
+        const by: GameManifest = {
+            ...manifest,
+            locations: {
+                e1m1: {
+                    name: 'Hangar',
+                    objectives: [{ id: 'key', label: 'Key', completedBy: { flag: 'door' } }],
+                },
+            },
+        };
+        const local = localWith({ id: 'key', label: 'Key', completedBy: { flag: 'old' } });
+        const merged = mergeLocalAssets(by, local, '/l/');
+        expect(merged.manifest.locations.e1m1?.objectives?.[0]?.completedBy).toEqual({
+            flag: 'door',
+        });
+        expect(merged.staleObjectives).toEqual(['key']);
+        const none = mergeLocalAssets(by, localWith({ id: 'key', label: 'Key' }), '/l/');
+        expect(none.manifest.locations.e1m1?.objectives?.[0]?.completedBy).toEqual({
+            flag: 'door',
+        });
+    });
+
     it('mergeLocalManifest gives the same manifest', () => {
         const local = localWith({ id: 'key', label: 'Key' });
         expect(mergeLocalManifest(withRule, local, '/l/')).toEqual(merge(local).manifest);
@@ -172,6 +194,52 @@ describe('objectives shared between locations', () => {
         expect(result.error?.issues[0]?.message).toMatch(
             /objective "light" at hill is completed differently elsewhere/,
         );
+    });
+
+    it('MISSIONS-27: the manifest schema refuses a shared id with different completedBy', () => {
+        const withBy = (flag: string) => ({
+            name: 'X',
+            objectives: [{ id: 'k', label: 'K', completedBy: { flag } }],
+        });
+        const result = GameManifestSchema.safeParse({
+            ...manifest,
+            locations: { cave: withBy('a'), hill: withBy('b') },
+        });
+        expect(result.error?.issues[0]?.message).toMatch(
+            /objective "k" at hill is completed differently elsewhere/,
+        );
+        expect(
+            GameManifestSchema.safeParse({
+                ...manifest,
+                locations: { cave: withBy('a'), hill: withBy('a') },
+            }).success,
+        ).toBe(true);
+    });
+
+    it('MISSIONS-27: the manifest schema refuses a malformed completedBy', () => {
+        const bad = {
+            name: 'X',
+            objectives: [{ id: 'k', label: 'K', completedBy: { flagg: 'a' } }],
+        };
+        expect(
+            GameManifestSchema.safeParse({ ...manifest, locations: { cave: bad } }).success,
+        ).toBe(false);
+    });
+
+    it('MISSIONS-28: an objective takes a detail, and refuses a blank one', () => {
+        const withDetail = (detail: string) => ({
+            name: 'X',
+            objectives: [{ id: 'k', label: 'K', detail }],
+        });
+        const parsed = GameManifestSchema.safeParse({
+            ...manifest,
+            locations: { cave: withDetail('Behind the blue door.') },
+        });
+        expect(parsed.data?.locations.cave?.objectives?.[0]?.detail).toBe('Behind the blue door.');
+        expect(
+            GameManifestSchema.safeParse({ ...manifest, locations: { cave: withDetail('') } })
+                .success,
+        ).toBe(false);
     });
 
     it('the manifest schema takes ones that agree', () => {

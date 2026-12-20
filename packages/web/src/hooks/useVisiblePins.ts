@@ -74,6 +74,7 @@ export function useVisiblePins(
         | 'mapOptions'
         | 'mapConfig'
         | 'activeObjectiveIds'
+        | 'difficultyUnknown'
         | 'customPinsForLocation'
         | 'spotlight'
         | 'activeTrail'
@@ -108,6 +109,7 @@ export function useVisiblePins(
             liveNpcCoveredRooms: actors.npcCoveredRooms,
             liveCoveredRooms: actors.enemyCoveredRooms,
             activeObjectiveIds: p.activeObjectiveIds,
+            difficultyUnknown: p.difficultyUnknown,
             isSpotlighted,
             categoryShown,
         }),

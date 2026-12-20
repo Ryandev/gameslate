@@ -142,6 +142,11 @@ export const ObjectiveMetaSchema = z.object({
     difficulties: z.array(z.string()).optional(),
     completedByItems: z.array(z.string()).optional(),
     completedByFlags: z.array(z.string()).optional(),
+    /** what completes it, as one condition of the pack language (MISSIONS-27, sdk 0.21.0) */
+    completedBy: ConditionSchema.optional(),
+    /** a sentence more than the label, shown under it in Missions and given to the AI
+     * (MISSIONS-28, sdk 0.21.0) */
+    detail: z.string().min(1).optional(),
 });
 export type ObjectiveMeta = z.infer<typeof ObjectiveMetaSchema>;
 
@@ -155,9 +160,15 @@ export const LocationMetaSchema = z.object({
 });
 export type LocationMeta = z.infer<typeof LocationMetaSchema>;
 
+type CompletionRule = Pick<ObjectiveMeta, 'completedByItems' | 'completedByFlags' | 'completedBy'>;
+
 /* what completes an objective, as one comparable value */
-const completionRule = (obj: Pick<ObjectiveMeta, 'completedByItems' | 'completedByFlags'>) =>
-    JSON.stringify([obj.completedByItems ?? [], obj.completedByFlags ?? []]);
+const completionRule = (obj: CompletionRule) =>
+    JSON.stringify([
+        obj.completedByItems ?? [],
+        obj.completedByFlags ?? [],
+        obj.completedBy ?? null,
+    ]);
 
 /**
  * Locations that share an objective id share the objective, so they must agree on what completes
@@ -285,13 +296,16 @@ export function usesRetiredPinFields(raw: unknown): boolean {
     return pins.some(pin => RETIRED_PIN_FIELDS.some(f => Object.hasOwn(pin, f)));
 }
 
-type CompletionRule = Pick<ObjectiveMeta, 'completedByItems' | 'completedByFlags'>;
-
 /* what completes an objective; an empty list completes nothing, so it is no rule */
-function ruleOf({ completedByItems, completedByFlags }: CompletionRule): CompletionRule {
+function ruleOf({
+    completedByItems,
+    completedByFlags,
+    completedBy,
+}: CompletionRule): CompletionRule {
     return {
         ...(completedByItems?.length ? { completedByItems } : {}),
         ...(completedByFlags?.length ? { completedByFlags } : {}),
+        ...(completedBy ? { completedBy } : {}),
     };
 }
 
@@ -336,7 +350,12 @@ export function mergeLocalAssets(
         const rule = rules.get(obj.id);
         if (!rule) return obj;
         if (completionRule(obj) !== completionRule(rule)) stale.add(obj.id);
-        const { completedByItems: _items, completedByFlags: _flags, ...rest } = obj;
+        const {
+            completedByItems: _items,
+            completedByFlags: _flags,
+            completedBy: _by,
+            ...rest
+        } = obj;
         return { ...rest, ...rule };
     };
     for (const [id, loc] of Object.entries(local.locations)) {

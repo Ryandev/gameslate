@@ -241,6 +241,36 @@ describe('objective chips', () => {
         expect(lampChips(unread)).not.toContain('obj-inc-light');
     });
 
+    it("MISSIONS-25: no chip asks how to finish an objective whose flags aren't streamed (an attract demo)", () => {
+        const chipsFor = (flags: Record<string, boolean>) =>
+            buildContextualChatPrompts({
+                pack,
+                manifest: {
+                    ...manifest('e1m1', 'E1M1'),
+                    locations: {
+                        e1m1: {
+                            name: 'E1M1',
+                            objectives: [
+                                {
+                                    id: 'exit',
+                                    label: 'Reach the exit',
+                                    completedByFlags: ['e1m1.finished'],
+                                },
+                            ],
+                        },
+                    },
+                },
+                state: baseState({ locationId: 'e1m1', flags }),
+                chatCount: 0,
+                currentTier: 1,
+                categoryShown: () => true,
+                spoilers: EVERYTHING_SCOPE,
+            }).map(c => c.id);
+        expect(chipsFor({})).not.toContain('obj-inc-exit');
+        expect(chipsFor({ 'e1m1.finished': false })).toContain('obj-inc-exit');
+        expect(chipsFor({ 'e1m1.finished': true })).not.toContain('obj-inc-exit');
+    });
+
     it('SPOILERS-16: level 1 asks about no objective not done, as its prompt names none', () => {
         const open = baseState({ locationId: 'cave', inventory: [] });
         expect(lampChips(open, scopeAt('left', { state: open }))).toContain('obj-inc-light');

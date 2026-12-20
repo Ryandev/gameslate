@@ -79,6 +79,40 @@ describe('buildSpotHint', () => {
         expect(line.tier1).toBe('Linked to stage goal: Find rings (2/5 done — 3 remaining).');
     });
 
+    it('MAP-46: a goal pin says its goal and then its own text, never the goal in place of it', () => {
+        const s = state({ objectiveProgress: { rings: { current: 2, target: 5 } } });
+        const active = [{ id: 'rings', label: 'Find rings' }];
+        const goal = 'Linked to stage goal: Find rings (2/5 done — 3 remaining).';
+        const withContext = buildSpotHint(
+            ctx({ gameState: s, activeObjectives: active }),
+            pin('ring', { requiresObjective: 'rings', context: 'Behind the waterfall.' }),
+        );
+        expect(withContext.tier1).toBe(`${goal} Behind the waterfall.`);
+        const checkNotes = { temple: { ring: { name: 'Ring', needs: [['Bow']] } } };
+        const withNeeds = buildSpotHint(
+            ctx({ gameState: s, activeObjectives: active, checkNotes }),
+            pin('ring', { requiresObjective: 'rings' }),
+        );
+        expect(withNeeds.tier1).toBe(
+            `${goal} Needs: Bow. Ask AI for how to reach it, or Mark route to highlight it.`,
+        );
+    });
+
+    it('MAP-46: a goal pin already collected keeps the collected line alone', () => {
+        const s = state({ objectiveProgress: { rings: { current: 2, target: 5 } } });
+        const res = buildSpotHint(
+            ctx({
+                gameState: s,
+                activeObjectives: [{ id: 'rings', label: 'Find rings' }],
+                manualDoneForGame: new Set(['temple:ring']),
+            }),
+            pin('ring', { requiresObjective: 'rings', context: 'Behind the waterfall.' }),
+        );
+        expect(res.tier1).toBe(
+            'You marked ring as done. Tap "Mark uncollected" below if you still need it.',
+        );
+    });
+
     it('titles a pin from its check note and states what it needs', () => {
         const checkNotes = { temple: { chest_3: { name: 'Map Chest', needs: [['Bow']] } } };
         const res = buildSpotHint(ctx({ checkNotes }), pin('chest_3'));

@@ -37,6 +37,44 @@ describe('ObjectiveRow', () => {
         expect(said(renderRow(gameState))).toContain(shown);
     });
 
+    it("MISSIONS-25: says Not tracked for an objective whose flags aren't streamed", () => {
+        const r = render(
+            <ObjectiveRow
+                obj={{ id: 'exit', label: 'Reach the exit', completedByFlags: ['e1m1.finished'] }}
+                gameState={state({ flags: {} })}
+                locationTitle="E1M1"
+                canPinBase
+                isPinned={false}
+                shuffled={false}
+                sendSpotlight={() => undefined}
+                askCompanion={() => Promise.resolve()}
+            />,
+        );
+        expect(r.spoken()).toContain('[Not tracked]');
+        expect(r.text()).not.toContain('On Map');
+    });
+
+    it("MISSIONS-28: shows an objective's detail under its label, and nothing without one", () => {
+        const row = (detail?: string) =>
+            render(
+                <ObjectiveRow
+                    obj={{ ...lamp, ...(detail ? { detail } : {}) }}
+                    gameState={state({ inventory: [] })}
+                    locationTitle="Cave"
+                    canPinBase
+                    isPinned={false}
+                    shuffled={false}
+                    sendSpotlight={() => undefined}
+                    askCompanion={() => Promise.resolve()}
+                />,
+            );
+        const withDetail = row('The lamp is in the chest by the well.');
+        expect(withDetail.container.querySelector('.goal-item-detail')?.textContent).toBe(
+            'The lamp is in the chest by the well.',
+        );
+        expect(row().container.querySelector('.goal-item-detail')).toBeNull();
+    });
+
     /* fail-loud: unknown is not false. An unread inventory can't say the item isn't held */
     it("says Not tracked, not Active or On Map, while the inventory isn't read", () => {
         const { inventory: _read, ...unread } = state();

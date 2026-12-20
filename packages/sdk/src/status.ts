@@ -459,7 +459,7 @@ export function objectiveStatuses(
 ): Record<string, ObjectiveView> {
     const out: Record<string, ObjectiveView> = { ...state.objectives };
     for (const o of objectives.values()) {
-        if (o.completedByItems?.length || o.completedByFlags?.length)
+        if (o.completedByItems?.length || o.completedByFlags?.length || o.completedBy)
             out[o.id] = objectiveStatusUnder(o, state, shuffling);
     }
     return out;

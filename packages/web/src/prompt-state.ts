@@ -1,5 +1,6 @@
 import {
     catalogueFlagRefs,
+    collectReferences,
     getCounterView,
     guard,
     hintAgeFlags,
@@ -8,6 +9,7 @@ import {
     type GameManifest,
     type GameState,
     type HintGraph,
+    type ObjectiveMeta,
     type ObjectiveView,
     type PackData,
     type SessionEvent,
@@ -42,6 +44,8 @@ export const PROMPT_ACTORS_MAX = 12;
 export interface StageObjective {
     id: string;
     label: string;
+    /** the registry's sentence more than the label (MISSIONS-28) */
+    detail?: string;
     status: ObjectiveView;
     progress?: string;
     remaining?: number;
@@ -103,6 +107,12 @@ const NOT_TRACKED = 'not tracked';
 /* the events the prompt lists, the latest last */
 const RECENT_EVENTS = 6;
 
+/* the flags an objective's rules read */
+const objectiveFlags = (obj: ObjectiveMeta): string[] => [
+    ...(obj.completedByFlags ?? []),
+    ...(obj.completedBy ? collectReferences(obj.completedBy).flags : []),
+];
+
 /**
  * Flags the installed pack data reads: the catalogue's conditions, the registry's objectives and
  * hints (a hint's `age` reads `hintAgeFlags`). Pins' own conditions are left out: a done pin
@@ -115,8 +125,7 @@ export function knownFlagIds(
 ): Set<string> {
     const known = new Set(catalogue ? catalogueFlagRefs(catalogue) : []);
     for (const loc of Object.values(manifest.locations)) {
-        for (const obj of loc.objectives ?? [])
-            for (const f of obj.completedByFlags ?? []) known.add(f);
+        for (const obj of loc.objectives ?? []) for (const f of objectiveFlags(obj)) known.add(f);
     }
     for (const hint of hintGraph?.hints ?? []) {
         for (const f of [...(hint.requires.flags ?? []), ...(hint.excludes.flags ?? [])])

@@ -25,6 +25,7 @@ const ctx = (over: Partial<PinVisibilityContext> = {}): PinVisibilityContext => 
     liveNpcCoveredRooms: new Set(),
     liveCoveredRooms: new Set(),
     activeObjectiveIds: new Set(),
+    difficultyUnknown: false,
     isSpotlighted: () => false,
     categoryShown: () => true,
     ...over,
@@ -106,6 +107,48 @@ describe('isPinVisible', () => {
         const pin = lm({ requiresObjective: 'o1' });
         expect(isPinVisible(pin, ctx())).toBe(false);
         expect(isPinVisible(pin, ctx({ activeObjectiveIds: new Set(['o1']) }))).toBe(true);
+    });
+    describe('MAP-47: an objective pin while the difficulty is unknown', () => {
+        const unknown = { difficultyUnknown: true };
+        const state = (flags: Record<string, boolean>) => ({
+            phase: 'in_stage' as const,
+            provenance: { source: 'ram' as const, asOf: 0 },
+            locationId: 'e1m1',
+            position: null,
+            inventory: [],
+            objectives: {},
+            flags,
+        });
+        const hard = lm({ requiresObjective: 'o1', hiddenWhen: { flag: 'skill_easy' } });
+        it('follows its own hiddenWhen: shown unless it holds', () => {
+            expect(isPinVisible(hard, ctx({ ...unknown, gameState: state({}) }))).toBe(true);
+            expect(
+                isPinVisible(hard, ctx({ ...unknown, gameState: state({ skill_easy: false }) })),
+            ).toBe(true);
+            expect(
+                isPinVisible(hard, ctx({ ...unknown, gameState: state({ skill_easy: true }) })),
+            ).toBe(false);
+        });
+        it('with no hiddenWhen it follows its objective as before', () => {
+            expect(isPinVisible(lm({ requiresObjective: 'o1' }), ctx(unknown))).toBe(false);
+        });
+        it('with the difficulty known it follows its objective, hiddenWhen or not', () => {
+            expect(isPinVisible(hard, ctx({ gameState: state({}) }))).toBe(false);
+            expect(
+                isPinVisible(
+                    hard,
+                    ctx({ gameState: state({}), activeObjectiveIds: new Set(['o1']) }),
+                ),
+            ).toBe(true);
+        });
+        it('still honours the pin kinds toggle', () => {
+            expect(
+                isPinVisible(
+                    hard,
+                    ctx({ ...unknown, gameState: state({}), ...opts({ showUncollected: false }) }),
+                ),
+            ).toBe(false);
+        });
     });
     it.each([
         ['exit', { kind: 'exit' }, 'showEntryExits'],

@@ -53,6 +53,14 @@ function objectiveLine(ctx: SpotContext, lm: MapLandmark, objectiveId: string): 
     return `Linked to stage goal: ${label}${suffix}.`;
 }
 
+/* what the pin says of itself: what it needs, else its pack context; none when it has neither */
+function ownText(ctx: SpotContext, lm: MapLandmark, needsText: string | null): string | undefined {
+    if (needsText) {
+        return `Needs: ${needsText}. Ask AI for how to reach it, or Mark route to highlight it.`;
+    }
+    return cardContext(ctx.pinCategories, lm);
+}
+
 /** The fallback first-tier text for a pin no registry hint covers, by what kind of pin it is. */
 function pinLine(ctx: SpotContext, lm: MapLandmark, needsText: string | null): string {
     const where = ctx.locName ?? 'this area';
@@ -62,12 +70,13 @@ function pinLine(ctx: SpotContext, lm: MapLandmark, needsText: string | null): s
     if (lm.kind === 'npc') {
         return `NPC in ${where} — tap Ask AI for ${lm.label}'s quest, schedule, or reward, or Mark route to highlight them.`;
     }
-    if (lm.requiresObjective) return objectiveLine(ctx, lm, lm.requiresObjective);
-    if (needsText) {
-        return `Needs: ${needsText}. Ask AI for how to reach it, or Mark route to highlight it.`;
+    const own = ownText(ctx, lm, needsText);
+    if (lm.requiresObjective) {
+        /* the goal's line, then what the pin itself says (MAP-46) */
+        const goal = objectiveLine(ctx, lm, lm.requiresObjective);
+        return own ? `${goal} ${own}` : goal;
     }
-    const context = cardContext(ctx.pinCategories, lm);
-    if (context) return context;
+    if (own) return own;
     return `${lm.label} in ${where} — tap Mark as done once opened, Mark route to highlight it, or Ask AI for how to reach it.`;
 }
 

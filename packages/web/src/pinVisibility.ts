@@ -18,6 +18,9 @@ export interface PinVisibilityContext {
     liveNpcCoveredRooms: ReadonlySet<number>;
     liveCoveredRooms: ReadonlySet<number>;
     activeObjectiveIds: ReadonlySet<string>;
+    /** the difficulty can't be told, so a difficulty-gated objective is left out of the active
+     * ones; its pin then follows its own `hiddenWhen` (MAP-47) */
+    difficultyUnknown: boolean;
     isSpotlighted: (lm: MapLandmark) => boolean;
     /** whether the player shows this pin category (the pack's default until they choose) */
     categoryShown: CategoryShown;
@@ -83,6 +86,14 @@ function isEnemyVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolean {
     return !(ctx.liveCoveredRooms.size > 0 && room !== undefined && ctx.liveCoveredRooms.has(room));
 }
 
+function isObjectivePinVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolean {
+    if (!ctx.mapOptions.showUncollected) return false;
+    if (!lm.requiresObjective) return true;
+    /* MAP-47: its hiddenWhen has already been asked */
+    if (ctx.difficultyUnknown && lm.hiddenWhen !== undefined) return true;
+    return ctx.activeObjectiveIds.has(lm.requiresObjective);
+}
+
 export function isPinVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolean {
     const kind = effectiveLandmarkKind(lm);
     if (kind === 'calibration') return false;
@@ -96,10 +107,7 @@ export function isPinVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolea
     if (kind === 'npc') return isNpcVisible(lm, ctx);
     if (kind === 'enemy') return isEnemyVisible(lm, ctx);
     if (kind === 'entry' || kind === 'exit') return ctx.mapOptions.showEntryExits;
-    if (kind === 'objective' || lm.requiresObjective) {
-        if (!ctx.mapOptions.showUncollected) return false;
-        return !lm.requiresObjective || ctx.activeObjectiveIds.has(lm.requiresObjective);
-    }
+    if (kind === 'objective' || lm.requiresObjective) return isObjectivePinVisible(lm, ctx);
     /* poi: Stray Fairies, Skulltulas, secret walls, caches */
     return ctx.mapOptions.showSecrets;
 }
