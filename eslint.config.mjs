@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
+import gameslate from './tools/eslint-plugin-gameslate.mjs';
 
 /* Game ids belong in the plugin repos (and tests): the core must stay game-agnostic. */
 const GAME_ID_LITERAL =
@@ -348,6 +349,17 @@ export default tseslint.config(
                         'Game ids belong in their plugin. Shared code must read behaviour from the pack, not branch on a game id (docs/architecture-v3.md).',
                 },
             ],
+        },
+    },
+    {
+        /* How code reads (.claude/rules/code-quality.md): named guards, and catches that say what
+         * they do. Capped warnings; an area at zero promotes its rule to error (lint-caps.md). */
+        files: ['packages/*/src/**/*.{ts,tsx}'],
+        ignores: ['**/*.test.ts', '**/*.test.tsx'],
+        plugins: { gameslate },
+        rules: {
+            'gameslate/no-manual-guard': 'warn',
+            'gameslate/catch-recovers': 'warn',
         },
     },
     {

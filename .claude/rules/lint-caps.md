@@ -17,3 +17,5 @@ Workspace3's ratchet:
   previously failed to parse, which counts as one error per file) may raise a warning cap to the
   problems it reveals, in the same commit that fixes the config, and the commit message must say so.
 - When an area reaches 0 warnings for a rule across the repo, promote the rule to `error`.
+- GameSlate's own rules (`gameslate/no-manual-guard`, `gameslate/catch-recovers`) live in
+  `tools/eslint-plugin-gameslate.mjs`, tested in `tests/eslint-plugin-gameslate.test.ts`.

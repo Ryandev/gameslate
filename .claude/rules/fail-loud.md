@@ -70,3 +70,17 @@ explored 9000 rooms, just show it."
 
 Why: gameslate-ps1's SotN pack refused the whole state past 1,890 rooms (SOTN-06), so a shared
 hacked save (stats over 999, 1,960 rooms, 208%) showed nothing at all.
+
+## Catch blocks
+
+Every `catch` is one of two things:
+
+1. **Recovered**: the absent state is expected and the fallback is real (the two tests above).
+   A comment beside it names the recovery path (`/* Recovered: no notes file yet, so pins show
+   their label. */`), and a `debug` line says what failed when a reader would want to know.
+2. **Not recovered**: rethrow (`throw error`, or a new error that keeps the cause).
+
+An **empty** or silent catch is neither: it claims, without evidence, that the failure needs no
+reader. Catch-and-log-and-continue with made-up state is the "throw in disguise" trap above.
+When you can't decide, rethrow. Backed by `gameslate/catch-recovers` in `tools/eslint-plugin-gameslate.mjs`
+(a capped warning: a catch with no `throw` and no comment inside is reported).
