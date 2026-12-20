@@ -2586,7 +2586,7 @@ the plugin repos) in the same change as the fix. The next game should not have t
   skill, and give any chip with no `when` a `{ not: { at: 'title' } }` so it doesn't ask about
   "the exit of title" (Doom, gameslate-idtech1, 2026-12-07).
   A demo the app should follow may keep its level, position, actors and its own run (vitals,
-  ammo, held items, counters, guide flags: gameslate-idtech1 0.11.0, so Inventory and Missions
+  ammo, held items, counters, guide flags: gameslate-idtech1 0.10.1, so Inventory and Missions
   follow the demo as it plays) in the `title` phase, marked by the pack's demo flag:
   since sdk 0.16.1 the core keeps nothing from a `title` state (no last session, no "entered"
   event, no area visited, no item or objective; core #86), and playing on from that level enters
