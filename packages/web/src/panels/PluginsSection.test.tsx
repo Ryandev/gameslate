@@ -1209,6 +1209,7 @@ describe('what GameSlate reads (#25)', () => {
         plugins: [p],
         job: null,
         hidden: [],
+        known: [],
         refused: [],
         installError: null,
         foldersError: null,
