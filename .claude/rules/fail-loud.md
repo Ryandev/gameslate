@@ -70,3 +70,31 @@ explored 9000 rooms, just show it."
 
 Why: gameslate-ps1's SotN pack refused the whole state past 1,890 rooms (SOTN-06), so a shared
 hacked save (stats over 999, 1,960 rooms, 208%) showed nothing at all.
+
+## Catch blocks
+
+Every `catch` is one of three things:
+
+1. **Recovered**: the absent state is expected and the fallback is real (the two tests above).
+   A comment starting `Recovered:` names the recovery path (`/* Recovered: no notes file yet, so
+   pins show their label. */`), and a `debug` line says what failed when a reader would want to know.
+2. **Reported**: the failure is not hidden, it becomes something a person sees: a 4xx/5xx answer,
+   a problem the UI shows, exit code 1. A comment starting `Reported:` says where it shows
+   (`/* Reported: answers 500 and logs it. */`). If the failure is logged and then carried on with
+   made-up state, it is not this; it is the trap above.
+3. **Not recovered**: rethrow (`throw error`, or a new error that keeps the cause).
+
+The comment must be true of everything the `try` covers, not only of the failure you had in mind:
+a catch that names "the file is missing" but also swallows a parse bug is a lie that silences the
+rule. Catch the codes you mean (`ENOENT`) and rethrow the rest.
+
+An **empty** or silent catch is none of these: it claims, without evidence, that the failure needs
+no reader. When you can't decide, rethrow. Backed by `gameslate/catch-recovers` in
+`tools/eslint-plugin-gameslate.mjs` (a capped warning: a catch with no `throw` of its own and no
+comment starting `Recovered:` or `Reported:` inside is reported; a `throw` inside a function or a
+nested `try` block made in the catch does not count). It covers `catch` clauses, not a promise's
+`.catch(...)` handler.
+
+Why: a catch with a comment that said "recovered" over a swallow that wasn't (a parse bug read as
+"not our process", an unreadable build left staged) hid real failures, and the old rule took any
+comment, even `// TODO`, as the reason.

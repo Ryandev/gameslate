@@ -53,6 +53,9 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
 - Use `debug` (`gameslate:<area>`) for logging in libraries, not `console.log`.
 - Tests live next to the code (`*.test.ts` / `*.test.tsx`). Every bug fix gets a regression test
   that fails without the fix. Never weaken or skip a test to get green.
+- Guards read as guards: `guard(cond, msg)` / `guardNotNull(value, msg)` from `@gameslate/sdk`, not
+  `if (!x) throw new Error(...)`; every `catch` rethrows or says in a comment how it recovers
+  (`.claude/rules/code-quality.md`, `fail-loud.md`).
 - Fail loud: a fallback is only legitimate when the absent state is *expected* and the fallback
   has a *real* value source (`.claude/rules/fail-loud.md`).
 - ESLint caps in `lint-caps.json` only go down.

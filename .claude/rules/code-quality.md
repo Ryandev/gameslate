@@ -39,6 +39,25 @@ how to tell when it can be removed.
   check-notes JSON, IPC) with zod. After that, trust the types.
 - Don't guard what the type already guarantees.
 - Unexpected conditions fail loud (`fail-loud.md`).
+- **A guard reads as a guard.** Write `guard(cond, msg)` or `guardNotNull(value, msg)` from
+  `@gameslate/sdk` at the top of the function, never `if (!x) throw new Error(msg)`. Both narrow
+  the type, so `guardNotNull(row.id, 'row has no id')` leaves `row.id` non-null below. `guardNotNull`
+  checks `null`/`undefined` only (0, `''` and `false` pass); anything else is `guard`. A throw of
+  a typed error (`TypeError`, a class of ours), one with a `{ cause }` or one that does work first
+  stays an `if` (the rule skips a throw with a second argument). The message is built before the
+  check runs, so a guard in a hot loop passes a function, `guard(cond, () => \`bad ${n}\`)`, which
+  runs only on failure. A message that has to `await` or does other work can't be lazy: keep the
+  `if` under `/* eslint-disable-next-line gameslate/no-manual-guard -- <why> */`. The rule is
+  about `throw new Error(...)`; `throw Error(...)` (no `new`) is not covered.
+  Backed by `gameslate/no-manual-guard` (a capped warning in `lint-caps.json`: the old throws move
+  over as their packages are migrated, new code starts at zero).
+- **Files a tool loads without a bundler can't import `@gameslate/sdk`.** `tools/*.mjs` and
+  `scripts/*.mjs` run some `.ts` files with Node's own type stripping (`tools/unpack-preset.mjs` →
+  `daemon/src/install/zip.ts`; `tools/ui-check-bar.mjs` → `sdk/src/theme-colours.ts`), which can't
+  resolve the sdk index's `./x.js` specifiers. Those files keep their `if (...) throw` under an
+  `eslint-disable gameslate/no-manual-guard` that says so. `yarn build` fails on a `zip.ts` that does (through `fetch-presets.mjs`); for `theme-colours.ts`
+  it is `tests/ui-check-bar.test.ts` that fails.
+- Every `if / else if` chain over a closed set ends in an `else` that guards or says why it skips.
 
 ## Readable in one pass
 
@@ -46,6 +65,21 @@ Signs a function needs restructuring: more than about 5 hops to reach the real w
 that switches mode; two code paths doing the same job; data typed `unknown` where you need to see
 it. ESLint warns at complexity 15, 80 lines per function and 400 per file. These are capped
 warnings, so new code should come in under them.
+
+- **One pass: read the changed path end to end before pushing.** If you can't explain it without
+  opening a second file, neither can the reviewer; fold the hops or name them.
+- **Collect, then decide.** A function that gathers data does not also choose what to do with it:
+  it returns a `kind`-tagged result (`{ kind: 'found', ... } | { kind: 'missing' }`) and the
+  caller decides in one place with a `switch` (the compiler checks it is exhaustive:
+  `switch-exhaustiveness-check`). A `{ kind: 'failed' }` that carries no payload cannot be
+  written to state by mistake.
+- **Argument shape.** An options object at 5 or more parameters (`max-params: 4`, a capped
+  warning), and at 2 or more parameters of the same type, however few: `(siteId, documentId)`
+  type-checks swapped, `({ siteId, documentId })` can't be. The same-type half is a review
+  check: no lint rule can see it. Order doesn't matter for `min`/`max`-style maths.
+- **Catch blocks.** Every `catch` rethrows or says in a comment how it recovers (and logs a
+  `debug` line when someone would want to know). No empty or silent catch. Backed by
+  `gameslate/catch-recovers`; the full rule is in `fail-loud.md`.
 
 ## No machine paths in tracked files
 
