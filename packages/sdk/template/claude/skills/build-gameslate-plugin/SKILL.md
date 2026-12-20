@@ -2946,6 +2946,20 @@ the plugin repos) in the same change as the fix. The next game should not have t
   "exit" may be the player's start position, so check it. A pin whose object appears only on
   some difficulties gets `hiddenWhen`, built from the setup entry's per-difficulty flags
   (TS2, 2026-12-05).
+- **One placement file per character: one pin a spot, hidden from the others.** Sonic Adventure
+  loads an act's set file by the character's letters (`SET0100S.BIN`, Sonic's where a character
+  has none; the fields' names, `SETSS00S`, `SETPAST00S`, come from the loader's own calls, not a
+  pattern). Read every character's file, merge a spot several place into one pin, and give it
+  `hiddenWhen: { not: { any: [{ variant }...] } }` for the characters whose file places it (none
+  when all do). An object the game shows to one character only (an upgrade) narrows that list,
+  and a pin no character sees is dropped: never write an empty `any` (the schema needs one). Know
+  each entry's kind by its step function's address in the decomp's symbols, through the act's
+  object list, never by its index. A flag array the game tests `!= 0` is pinned
+  `{ not: { byte: { set, index, eq: 0 } } }`, not `mask: 1`. A save struct's offsets with no
+  SH-4 compiler: `offsetof` over the decomp's headers with `gcc -m32` (no field wider than 4
+  bytes lays out alike), then match the bits to a screen that lists them (Emblem Results), in
+  that screen's order: it listed Sonic's stages in story order, not by stage number
+  (gameslate-dreamcast, 2026-12-20).
 - **Name an actor from its code, and check its params first.** Six of Ship of Harkinian's chest
   labels named the wrong item, and a dozen actor labels named the wrong character (an OoT
   "Grog", a "Gerudo Fighter" that the code calls a thief). Take a chest's item from the decomp's
