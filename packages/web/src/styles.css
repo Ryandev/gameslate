@@ -2536,6 +2536,15 @@ select {
     border-radius: 4px;
     white-space: nowrap;
 }
+/* QUEST-15: a section no entry of which has a record says "not tracked" once, by its title */
+.ref-acc-unknown {
+    display: inline-flex;
+    align-items: center;
+}
+.actor-kept-mark {
+    margin-left: 6px;
+    vertical-align: middle;
+}
 
 .ref-acc-chev {
     width: 8px;
@@ -5303,6 +5312,7 @@ select {
 .actor-facts {
     margin: 8px 0 0;
 }
+.actor-where.is-unseen,
 .actor-drop.is-unseen {
     display: flex;
     align-items: center;
@@ -5328,11 +5338,18 @@ select {
     /* most sprites shrink to fit here: dropping whole rows of pixels reads as broken */
     image-rendering: auto;
 }
-/* one not met (level 3 shows it) or not read is greyed, as an item not held is (design rule 2) */
+/* one not met (level 3 shows it) is greyed and dimmed, as an item not held is (design rule 2);
+ * one the game keeps no record of is grey at full opacity in a dashed frame: a sprite dimmed for
+ * good reads as missing (QUEST-11) */
 .actor-entry.is-not_done .actor-thumb,
-.actor-entry.is-untracked .actor-thumb {
+.actor-picture.is-not_done {
     filter: grayscale(1);
     opacity: 0.45;
+}
+.actor-entry.is-untracked .actor-thumb,
+.actor-picture.is-untracked {
+    filter: grayscale(1);
+    border-style: dashed;
 }
 .actor-picture {
     width: 100%;
