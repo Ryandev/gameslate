@@ -268,7 +268,11 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   list is the `actorNotes` file with each actor's `name` and the game's own record of meeting it
   (`seenWhen`), drawn as a Ref section by `actorNotes.reference` (QUEST-09, QUEST-10).
   A game that keeps no record of meeting an enemy (Doom) leaves `seenWhen` out, so the list
-  waits for the Everything level: never make one up from a session's sightings. Where the same
+  waits for the Everything level: never make one up from a session's sightings. Where the game's
+  own manual lists every enemy, set `namesSafe` on `actorNotes.reference` (sdk 0.22.0, QUEST-14):
+  the list names them at every level and only `where` (places, lines up to 400 characters, drawn
+  first) waits behind a Reveal; a `tip` (a sentence, drawn last) is no spoiler. Put neither in
+  `stats` (80 characters, drawn before Drops). Where the same
   engine's games name their enemies differently (Freedoom renames every Doom monster), one table
   names them for both the live dots and the asset code, picked by the same input (the IWAD's file
   name on the command line and in the WAD list), with a test gated on the free game's files that

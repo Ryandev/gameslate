@@ -1,5 +1,7 @@
 import { spoilerKey, type SpoilerLevel } from '@gameslate/sdk';
-import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it, vi } from 'vitest';
 import { makeActorPictureSrc, type ActorNotes } from '../notes/actorNotes.js';
 import { state } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';
@@ -160,5 +162,171 @@ describe("QUEST-11: an actor's picture", () => {
     it('shows the picture of one revealed', () => {
         const r = section('left', met, [spoilerKey.actor('bat')]);
         expect(thumbs(r)).toEqual(['/local-assets/g/actors/bat-art.webp']);
+    });
+});
+
+/* #143: what Doom's Ref monsters needed of the core */
+const DOOM: ActorNotes = {
+    imp: {
+        name: 'Imp',
+        hp: 60,
+        picture: 'bat-art',
+        where: ['Skills 1-2: E1M1-E1M7', 'Skill 3: E1M1-E1M9'],
+        stats: [
+            { label: 'Speed', value: 'Usual' },
+            { label: 'Speed', value: 'Fast on Nightmare' },
+        ],
+        drops: [{ item: 'Clip' }],
+        tip: 'Stay back and strafe: it throws fireballs but claws when close, and it flinches.',
+    },
+    demon: { name: 'Demon', hp: 150 },
+};
+
+function doom(
+    level: SpoilerLevel,
+    over: { namesSafe?: boolean; notes?: ActorNotes; flags?: Record<string, boolean> } = {},
+) {
+    return render(
+        underSpoilers(
+            <ActorSection
+                section={{ id: 'monsters', title: 'Monsters', namesSafe: over.namesSafe }}
+                notes={over.notes ?? DOOM}
+                state={state({ flags: over.flags ?? {} })}
+                open
+                onToggle={() => undefined}
+                pictureSrc={makeActorPictureSrc('g', BUILT, 'webp', undefined)}
+            />,
+            scopeAt(level),
+        ),
+    );
+}
+
+describe('QUEST-13: where it is met and how to fight it', () => {
+    const lines = (r: ReturnType<typeof doom>) =>
+        [...r.container.querySelectorAll('.actor-facts > dt')].map(e => e.textContent);
+
+    it('draws Where first and Tip last, around the labelled lines, repeating a label safely', () => {
+        const r = doom('all');
+        r.click(r.button(/^Imp/));
+        expect(lines(r)).toEqual(['Where', 'HP', 'Speed', 'Speed', 'Drops', 'Tip']);
+        const dd = [...r.container.querySelectorAll('.actor-facts > dd')].map(e => e.textContent);
+        expect(dd[0]).toBe('Skills 1-2: E1M1-E1M7Skill 3: E1M1-E1M9');
+        expect(dd.at(-1)).toContain('Stay back and strafe');
+    });
+
+    it('leaves out a Where or Tip the pack gave nothing for', () => {
+        const r = doom('all');
+        r.click(r.button(/^Demon/));
+        expect(lines(r)).toEqual(['HP']);
+    });
+
+    it('below level 3 the places are a "?" with a Reveal until revealed, but the tip stays', () => {
+        const r = doom('left', { namesSafe: true });
+        r.click(r.button(/^Imp/));
+        expect(r.container.querySelector('.actor-where.is-unseen')).not.toBeNull();
+        expect(r.text()).not.toContain('E1M1');
+        expect(r.text()).toContain('Stay back');
+    });
+
+    it('shows the places once revealed', () => {
+        const r = render(
+            underSpoilers(
+                <ActorSection
+                    section={{ id: 'monsters', title: 'Monsters', namesSafe: true }}
+                    notes={DOOM}
+                    state={state({ flags: {} })}
+                    open
+                    onToggle={() => undefined}
+                    pictureSrc={makeActorPictureSrc('g', BUILT, 'webp', undefined)}
+                />,
+                scopeAt('left', { reveals: [spoilerKey.actorWhere('imp')] }),
+            ),
+        );
+        r.click(r.button(/^Imp/));
+        expect(r.text()).toContain('E1M1-E1M7');
+    });
+});
+
+describe('QUEST-14: the names are safe', () => {
+    it.each<SpoilerLevel>(['found', 'left'])(
+        'names every actor at level %s, with no count kept back',
+        level => {
+            const r = doom(level, { namesSafe: true });
+            expect(names(r)).toEqual(['Imp', 'Demon']);
+            expect(r.container.querySelectorAll('.actor-kept')).toHaveLength(0);
+            expect(r.text()).not.toContain('More not met yet');
+        },
+    );
+
+    it('without it the names wait, as QUEST-10 says', () => {
+        const r = doom('left');
+        expect(names(r)).toEqual([]);
+        expect(r.container.querySelector('.actor-kept')?.textContent).toBe('Not tracked: 2');
+    });
+});
+
+describe('QUEST-15: not tracked is said once, with its mark', () => {
+    it('the count carries the unknown mark', () => {
+        const r = doom('left');
+        expect(r.container.querySelector('.actor-kept [aria-label="Not tracked"]')).not.toBeNull();
+    });
+
+    it('no entry with a record: one mark by the title, none on the rows', () => {
+        const r = doom('all');
+        expect(
+            r.container.querySelectorAll('.ref-acc-head [aria-label="Not tracked"]'),
+        ).toHaveLength(1);
+        expect(r.container.querySelectorAll('.guide-entry-head [aria-label]')).toHaveLength(0);
+    });
+
+    it('an entry with a record keeps each row its own mark and the title none', () => {
+        const r = section('all', met);
+        expect(
+            r.container.querySelectorAll('.ref-acc-head [aria-label="Not tracked"]'),
+        ).toHaveLength(0);
+        expect(r.container.querySelectorAll('.guide-entry-head [aria-label]').length).toBe(4);
+    });
+});
+
+describe('QUEST-16: not tracked is not dimmed like not met', () => {
+    it('the card of a row draws its picture in the row’s state', () => {
+        const noted: ActorNotes = {
+            ...NOTES,
+            bat: { ...NOTES.bat, name: 'Bat', picture: 'bat-art' },
+            wraith: { name: 'Wraith', picture: 'ghost-art' },
+        };
+        const r = doom('all', { notes: noted, flags: { zombie: true, bat: false } });
+        const states = (btn: RegExp) => {
+            r.click(r.button(btn));
+            const cls = r.container.querySelector('.actor-picture')?.className;
+            r.click(r.button(btn));
+            return cls;
+        };
+        expect(states(/^Bat/)).toContain('is-not_done');
+        expect(states(/^Wraith/)).toContain('is-untracked');
+        expect(states(/^Wraith/)).not.toContain('is-not_done');
+    });
+
+    it('the stylesheet dims only not met, and frames the untracked with a dashed border', () => {
+        const css = readFileSync(path.resolve(__dirname, '../styles.css'), 'utf8');
+        const rule = (sel: string) =>
+            css.split('}').find(b => b.includes(sel) && !b.includes(',\n.actor-entry.is-not_done'));
+        expect(rule('.actor-entry.is-untracked .actor-thumb')).toContain('dashed');
+        expect(rule('.actor-entry.is-untracked .actor-thumb')).not.toContain('opacity');
+        expect(rule('.actor-picture.is-not_done')).toContain('opacity');
+    });
+});
+
+describe('QUEST-17: one open at a time, brought into view', () => {
+    it('opening one closes the other and scrolls it into view', () => {
+        const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
+        const r = doom('all');
+        r.click(r.button(/^Imp/));
+        expect(scroll).toHaveBeenCalledTimes(1);
+        r.click(r.button(/^Demon/));
+        expect(scroll).toHaveBeenCalledTimes(2);
+        expect(r.container.querySelectorAll('.actor-entry.is-open')).toHaveLength(1);
+        expect(r.container.querySelector('.actor-entry.is-open')?.textContent).toContain('Demon');
+        scroll.mockRestore();
     });
 });

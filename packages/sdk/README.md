@@ -95,12 +95,18 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x` to `0.21.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.22.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
 - **Unreleased, no bump**: the core's `/api/plugins` answer (`PluginsResponseSchema`) now requires
   `known` (the plugins the core can install itself), `InstalledInfo` requires `index` (its pin, when
   newer) and `PluginPreview` requires `knownAs`. No plugin reads these: only a daemon and a web
   page built together do, so the two must ship together (as they do in the core's release).
+- **0.22.0**: an actor note may carry `where` (lines, up to 8 of 400 characters: where it is met,
+  drawn first as the Where line) and `tip` (a sentence on how to fight it, drawn last), both longer
+  than a `stats` value (QUEST-13); and the catalogue's `actorNotes.reference` may set `namesSafe`,
+  so Ref's list names every actor below spoiler level 3 even where the game records no meeting
+  (QUEST-14). A plugin using any of them requires `@gameslate/sdk` ^0.22.0: the schemas are strict,
+  so an older core refuses the file or the pack.
 - **0.21.0**: an objective that only flags (or items, or a condition) complete reads **unknown**,
   not incomplete, while the state can't say (none of its flags streamed, an item unread):
   `getObjectiveStatus`, so the Missions rows, chips, the AI's objective list and the daemon's kept
