@@ -45,7 +45,7 @@ const ASSETS_FILE = 'assets.js';
 const LICENCES_FILE = 'THIRD_PARTY_LICENSES.txt';
 const NOTICES_FILE = 'THIRD_PARTY_NOTICES.md';
 const WASM_DIR = 'wasm';
-/* the loader's limits (MAX_WASM_MODULES in src/plugin-manifest.ts, WASM_MAX_MODULE_BYTES in
+/* the loader's limits (MAX_WASM_MODULES in src/plugin-package/manifest.ts, WASM_MAX_MODULE_BYTES in
  * src/host/wasm-host.ts; wasm-plugin.test.ts checks they agree), so a build the core would
  * refuse fails here */
 export const MAX_WASM_MODULES = 4;

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { Catalogue } from './catalogue.js';
+import type { Catalogue } from './catalogue/catalogue.js';
 import {
     CatalogueSchema,
     checkCatalogue,
     ItemSchema,
     MissionSchema,
     PinRuleSchema,
-} from './catalogue.js';
+} from './catalogue/catalogue.js';
 import type { Condition } from './condition.js';
 import { WalkthroughChapterSchema, WalkthroughStepSchema } from './guide.js';
 import { LandmarkSchema } from './registry.js';
@@ -16,7 +16,7 @@ import {
     findPinRevealWhen,
     isPinFindable,
     isPinHidden,
-} from './pins.js';
+} from './map/pins.js';
 import type { SpoilerFacts, SpoilerLevel, SpoilerView } from './spoilers.js';
 import {
     DEFAULT_SPOILER_LEVEL,

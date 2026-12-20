@@ -10,7 +10,7 @@
 import path from 'node:path';
 
 const TOUCH_PX = 44;
-/* a host at CREDIT_HOST_MAX (packages/sdk/src/plugin-credits.ts) */
+/* a host at CREDIT_HOST_MAX (packages/sdk/src/plugin-package/credits.ts) */
 const HOST_MAX = 100;
 const LONG_HOST = `${'long-credit-host-'.repeat(3)}name.shown-whole-and-wrapped-${'x'.repeat(8)}.example.org`;
 if (LONG_HOST.length !== HOST_MAX)

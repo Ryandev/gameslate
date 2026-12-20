@@ -24,7 +24,7 @@ Status: proposal for the maintainer, 2026-12-07, approved 2026-12-08. Ranked by 
    0.4.0); the sequence is in that step.* The deprecated `stats` bag is still read: `sdk/condition.ts:96`
    falls back to `state.stats`, and `web/llm.ts`, `web/widgets/pins.ts` and `web/checkNotes.ts`
    decode Zelda's `chestFlag` / `gsFlag` pin fields from it (also in `sdk/registry.ts` and
-   `game-support.ts`). These become ordinary pin rules (`collectedBy` bit conditions on declared
+   `game-support/game-support.ts`). These become ordinary pin rules (`collectedBy` bit conditions on declared
    flag sets), check notes are keyed by pin id, and `stats` goes. The registry has moved into the
    plugin repos (2026-12-05), which was the precondition. It's the one place the core still knows
    one game's state: the boundary rule's last exception.
