@@ -330,7 +330,7 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   An objective ticked by flags reads unknown (not "not done") on a map whose flags aren't streamed,
   so stream a map's flags only while it is the current one. `completedBy` takes any condition
   (`{ all: [{ flag }, { counter, gte }] }`) and `detail` is a sentence under the label; both need
-  `minSdk` 0.20.0.
+  `minSdk` 0.21.0.
 
 **What to put in a pack** (Mario Kart 64 and Star Fox 64 in gameslate-n64 are worked examples):
 

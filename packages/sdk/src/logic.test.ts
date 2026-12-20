@@ -166,6 +166,12 @@ describe('getObjectiveStatus by flags and conditions', () => {
         expect(getObjectiveStatus(exit, state, false)).toBe(expected);
     });
 
+    it('MISSIONS-25: what the game reports stands while the flags are not streamed', () => {
+        expect(
+            getObjectiveStatus(exit, at({}, { objectives: { exit: 'incomplete' } }), false),
+        ).toBe('incomplete');
+    });
+
     it('MISSIONS-25: an objective with items as well is still decided by its items', () => {
         const both = { ...exit, completedByItems: ['lamp'] };
         expect(getObjectiveStatus(both, { ...held, inventory: [] }, false)).toBe('incomplete');
@@ -177,50 +183,6 @@ describe('getObjectiveStatus by flags and conditions', () => {
                 false,
             ),
         ).toBe('complete');
-    });
-
-    it('MISSIONS-26: flags of a place that does not declare the objective say nothing', () => {
-        const homed = { ...exit, locationIds: ['e1m1'] };
-        const flags = { 'e1m1.finished': true, 'e1m1.secret': true };
-        expect(getObjectiveStatus(homed, at(flags, { locationId: 'e1m1' }), false)).toBe(
-            'complete',
-        );
-        expect(getObjectiveStatus(homed, at(flags, { locationId: 'e2m1' }), false)).toBe('unknown');
-        expect(
-            getObjectiveStatus(
-                homed,
-                at({ 'e1m1.finished': false }, { locationId: 'e2m1' }),
-                false,
-            ),
-        ).toBe('unknown');
-        expect(
-            getObjectiveStatus(
-                homed,
-                at({}, { locationId: 'e2m1', objectives: { exit: 'complete' } }),
-                false,
-            ),
-        ).toBe('complete');
-    });
-
-    it('MISSIONS-26: an items-only rule holds in any place', () => {
-        const homed = {
-            id: 'light',
-            label: 'Light',
-            completedByItems: ['lamp'],
-            locationIds: ['cave'],
-        };
-        expect(getObjectiveStatus(homed, { ...held, locationId: 'hill' }, false)).toBe('complete');
-    });
-
-    it('MISSIONS-26: objectivesById records the places that declare each objective', () => {
-        const byId = objectivesById({
-            locations: {
-                a: { name: 'A', objectives: [exit] },
-                b: { name: 'B', objectives: [exit, { id: 'x', label: 'X' }] },
-            },
-        });
-        expect(byId.get('exit')?.locationIds).toEqual(['a', 'b']);
-        expect(byId.get('x')?.locationIds).toEqual(['b']);
     });
 
     describe('MISSIONS-27: completedBy', () => {
@@ -278,16 +240,15 @@ describe('getObjectiveStatus by flags and conditions', () => {
                 ),
             ).toBe('incomplete');
         });
-        it('reads flags only in the places that declare it', () => {
-            const homed = {
-                ...by({ all: [{ flag: 'a' }, { not: { flag: 'b' } }] }),
-                locationIds: ['cave'],
-            };
-            const flags = { a: true, b: false };
-            expect(getObjectiveStatus(homed, state({ flags }), false)).toBe('complete');
-            expect(getObjectiveStatus(homed, state({ flags, locationId: 'hill' }), false)).toBe(
-                'unknown',
+        it('reads a condition of several flags, whatever the place', () => {
+            const rule = by({ all: [{ flag: 'a' }, { not: { flag: 'b' } }] });
+            expect(getObjectiveStatus(rule, state({ flags: { a: true, b: false } }), false)).toBe(
+                'complete',
             );
+            expect(getObjectiveStatus(rule, state({ flags: { a: true, b: true } }), false)).toBe(
+                'incomplete',
+            );
+            expect(getObjectiveStatus(rule, state({ flags: { a: true } }), false)).toBe('unknown');
         });
     });
 });

@@ -122,15 +122,10 @@
   its items as before; its flags and condition only add "complete". Unknown shows the unknown mark (ITEMS-30) in
   Missions, no chip or nudge names it as open, the AI's objective list says unknown, and the
   daemon's kept progress records nothing for it (so a later complete is still announced as new).
-  An objective the game itself reports complete or failed is that, whatever the rule says.
+  An objective the game itself reports (complete, failed or incomplete) is what it reports,
+  whatever the rule says or can't say.
   _(#99 item 1, found by the idtech1 0.10.0 Doom level guide, #13: rows read "not done" on other
   maps and in demos; fail-loud.md: an absent value is unknown, not false)_
-- **MISSIONS-26** An objective is judged against the place that declares it. A rule that reads
-  flags or flag sets (they are the current place's) says nothing while the player is in a place
-  that doesn't declare the objective: there the objective reads what the game reports, else
-  unknown, even when a flag of that name is present. A rule on items alone holds anywhere
-  (an inventory is the player's). _(#99 item 2; interpretation decided in this change, not by
-  the maintainer: the ticket gives the one line)_
 - **MISSIONS-27** A registry objective may say what completes it as one condition, `completedBy`
   (any condition of the pack language: flags, items, counters, flag-set bits, `all`, `any`,
   `not`). It reads by MISSIONS-25: met is complete, unmet is incomplete, unknown is unknown. With

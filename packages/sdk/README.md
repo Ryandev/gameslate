@@ -104,9 +104,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `ObjectiveMeta` fields: `completedBy` (one condition of the pack language; met completes it,
   unknown reads unknown; locations sharing an id must agree on it, and the registry's replaces the
   extracted map's) and `detail` (a sentence more than the label, shown under it in Missions and
-  given to the AI like the label, so it holds nothing the label may not). `objectivesById` returns each objective with the `locationIds` that declare
-  it, and a flag rule is judged only while the player is in one of them (elsewhere: what the game
-  reports, else unknown). `isDifficultyUnknown(manifest, difficulty)` names the rule
+  given to the AI like the label, so it holds nothing the label may not). `isDifficultyUnknown(manifest, difficulty)` names the rule
   `getActiveObjectivesForDifficulty` already used. A plugin built for 0.18 or earlier runs
   unchanged; one that sets `completedBy` or `detail` should set `minSdk` to `0.21.0`.
 - **0.20.0**: the live socket says when the plugin reading the game failed a read: a

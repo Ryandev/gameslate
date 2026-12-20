@@ -6,8 +6,8 @@ import type {
     MapLayer,
     ObjectiveMeta,
 } from './registry.js';
-import type { Condition, ConditionResult } from './condition.js';
-import { collectReferences, evaluate } from './condition.js';
+import type { ConditionResult } from './condition.js';
+import { evaluate } from './condition.js';
 import type { GameState, ObjectiveStatus, Position3D } from './types.js';
 import { guard } from './guard.js';
 
@@ -65,16 +65,10 @@ const isComplete = (ctx: HintContext, id: string) => objectiveStatus(ctx, id) ==
  */
 export function objectivesById(
     manifest: Pick<GameManifest, 'locations'>,
-): Map<string, HomedObjective> {
-    const homes = new Map<string, string[]>();
-    for (const [locationId, loc] of Object.entries(manifest.locations)) {
-        for (const obj of loc.objectives ?? [])
-            homes.set(obj.id, [...(homes.get(obj.id) ?? []), locationId]);
-    }
-    const out = new Map<string, HomedObjective>();
+): Map<string, ObjectiveMeta> {
+    const out = new Map<string, ObjectiveMeta>();
     for (const loc of Object.values(manifest.locations)) {
-        for (const obj of loc.objectives ?? [])
-            if (!out.has(obj.id)) out.set(obj.id, { ...obj, locationIds: homes.get(obj.id) ?? [] });
+        for (const obj of loc.objectives ?? []) if (!out.has(obj.id)) out.set(obj.id, obj);
     }
     return out;
 }
@@ -333,48 +327,25 @@ function itemsComplete(obj: ObjectiveMeta, state: GameState): ConditionResult | 
 const hasCompletionRule = (obj: ObjectiveMeta) =>
     !!obj.completedByItems?.length || !!obj.completedByFlags?.length || !!obj.completedBy;
 
-/** An objective with the places that declare it (`objectivesById`). Without them it is judged as
- * in its own place: the callers that list the current place's objectives pass it so. */
-export type HomedObjective = ObjectiveMeta & { locationIds?: readonly string[] };
-
-/* whether a condition reads flags or flag sets, which are the current place's */
-function readsPlaceState(cond: Condition): boolean {
-    const refs = collectReferences(cond);
-    return refs.flags.length > 0 || refs.flagSets.length > 0;
-}
-
-/* The flags and the condition: the rules the place's own state decides. All flags set is met; one
- * unset is unmet; none of them streamed, or not the place that declares the objective, unknown
- * (MISSIONS-25, MISSIONS-26). */
-function placeRulesComplete(obj: HomedObjective, state: GameState): ConditionResult | 'none' {
-    const outside = obj.locationIds !== undefined && !obj.locationIds.includes(state.locationId);
+/* The flags and the condition: the rules the state's flags decide. All flags set is met; one unset
+ * is unmet; none of them streamed, unknown (MISSIONS-25). */
+function flagRulesComplete(obj: ObjectiveMeta, state: GameState): ConditionResult | 'none' {
     const parts: ConditionResult[] = [];
-    if (obj.completedByFlags?.length) {
-        parts.push(
-            outside
-                ? 'unknown'
-                : evaluate({ all: obj.completedByFlags.map(flag => ({ flag })) }, state),
-        );
-    }
-    if (obj.completedBy) {
-        parts.push(
-            outside && readsPlaceState(obj.completedBy)
-                ? 'unknown'
-                : evaluate(obj.completedBy, state),
-        );
-    }
+    if (obj.completedByFlags?.length)
+        parts.push(evaluate({ all: obj.completedByFlags.map(flag => ({ flag })) }, state));
+    if (obj.completedBy) parts.push(evaluate(obj.completedBy, state));
     if (parts.length === 0) return 'none';
     if (parts.includes('met')) return 'met';
     return parts.includes('unknown') ? 'unknown' : 'unmet';
 }
 
 /* Whether the rules complete it. Items decide as they always did (an objective with items is not
- * made unknown by flags that aren't streamed); the place's rules can only add "complete". */
-function rulesComplete(obj: HomedObjective, state: GameState): ConditionResult | 'none' {
+ * made unknown by flags that aren't streamed); its flags and condition can only add "complete". */
+function rulesComplete(obj: ObjectiveMeta, state: GameState): ConditionResult | 'none' {
     const byItems = itemsComplete(obj, state);
-    const byPlace = placeRulesComplete(obj, state);
-    if (byItems === 'met' || byPlace === 'met') return 'met';
-    return byItems === 'none' ? byPlace : byItems;
+    const byFlags = flagRulesComplete(obj, state);
+    if (byItems === 'met' || byFlags === 'met') return 'met';
+    return byItems === 'none' ? byFlags : byItems;
 }
 
 /**
@@ -386,7 +357,7 @@ function rulesComplete(obj: HomedObjective, state: GameState): ConditionResult |
  * (`objectiveStatusUnder` takes `variantShuffling`).
  */
 export function getObjectiveStatus(
-    obj: HomedObjective,
+    obj: ObjectiveMeta,
     state: GameState | null | undefined,
     /** item locations may be randomised (`variantShuffling` isn't `plain`) */
     shuffled: boolean,
@@ -397,5 +368,6 @@ export function getObjectiveStatus(
     if (shuffled) return direct ?? (hasCompletionRule(obj) ? 'unknown' : 'incomplete');
     const complete = rulesComplete(obj, state);
     if (complete === 'met') return 'complete';
-    return complete === 'unknown' ? 'unknown' : (direct ?? 'incomplete');
+    if (complete === 'unknown') return direct ?? 'unknown';
+    return direct ?? 'incomplete';
 }

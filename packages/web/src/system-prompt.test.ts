@@ -178,7 +178,8 @@ describe('system prompt live state', () => {
         expect(live(state).allObjectivesStatus).toEqual({ exit: 'unknown', far: 'unknown' });
         expect(live(state).stageObjectives[0]?.status).toBe('unknown');
         const streamed = { ...state, flags: { 'town.done': false, 'cave.done': true } };
-        expect(live(streamed).allObjectivesStatus).toEqual({ exit: 'incomplete', far: 'unknown' });
+        /* a flag the plugin streams save-wide decides an objective of another place too */
+        expect(live(streamed).allObjectivesStatus).toEqual({ exit: 'incomplete', far: 'complete' });
     });
 
     it("MISSIONS-28: gives the AI an objective's detail beside its label", () => {
