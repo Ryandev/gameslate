@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { createRequire } from 'node:module';
+import { REMOVE_AFTER_EXIT } from './remove-after-exit.mjs';
 
 /* loaded on first use, not imported: the release's sign and installer jobs install no packages
  * (a job holding the release key runs nothing from npm), yet run scripts that import this file's
@@ -76,7 +77,7 @@ export function seaBlob(node, mainFile) {
         }
         return fs.readFileSync(path.join(dir, SEA_CONFIG.output));
     } finally {
-        fs.rmSync(dir, { recursive: true, force: true });
+        fs.rmSync(dir, REMOVE_AFTER_EXIT);
     }
 }
 

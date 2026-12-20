@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
+import { REMOVE_AFTER_EXIT } from './remove-after-exit.mjs';
 import { demoPort } from './demo-daemon.mjs';
 
 /*
@@ -79,7 +80,7 @@ export async function smokeTest(
     } finally {
         if (child.exitCode === null) child.kill();
         await exited;
-        fs.rmSync(home, { recursive: true, force: true });
+        fs.rmSync(home, REMOVE_AFTER_EXIT);
     }
 }
 

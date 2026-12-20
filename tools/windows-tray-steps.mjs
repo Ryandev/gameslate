@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pinnedNodeExe } from './package-windows-tester.mjs';
+import { REMOVE_AFTER_EXIT } from './remove-after-exit.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -152,7 +153,7 @@ export async function checkResetPairingFails(u, hwnd, { log, home }, waitFor) {
         }
         await closeFailureBox(u, thread, box, waitFor);
     } finally {
-        fs.rmSync(file, { recursive: true, force: true });
+        fs.rmSync(file, REMOVE_AFTER_EXIT);
     }
     console.log(
         "ok   TRAY-13: a reset that can't be written says so in a message box, and why in GameSlate.log",
@@ -198,7 +199,7 @@ export function checkExit(dir, koffiPath) {
             );
         }
     } finally {
-        fs.rmSync(path.dirname(node), { recursive: true, force: true });
+        fs.rmSync(path.dirname(node), REMOVE_AFTER_EXIT);
     }
     console.log('ok   TRAY-06: a Node with the tray up exits when it exits (crash, stop)');
 }

@@ -20,6 +20,7 @@ import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { REMOVE_AFTER_EXIT } from './remove-after-exit.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const KOFFI_DIR = path.join(ROOT, 'node_modules', 'koffi');
@@ -79,7 +80,7 @@ function checkLoadsInRenamedNode(koffiFile) {
         });
         if (said !== 'true') throw new Error(`in a Node not named node.exe, koffi said ${said}`);
     } finally {
-        fs.rmSync(dir, { recursive: true, force: true });
+        fs.rmSync(dir, REMOVE_AFTER_EXIT);
     }
 }
 
