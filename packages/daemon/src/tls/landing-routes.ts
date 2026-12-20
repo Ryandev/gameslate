@@ -1,9 +1,9 @@
 import type http from 'node:http';
 import { isIP } from 'node:net';
 import tls from 'node:tls';
-import { hostOf } from '../host-allowlist.js';
-import { isLoopbackAddress } from '../listeners.js';
-import type { Route } from '../routes.js';
+import { hostOf } from '../network/host-allowlist.js';
+import { isLoopbackAddress } from '../network/listeners.js';
+import type { Route } from '../http/routes.js';
 import { CERTIFICATE_PATH, LANDING_CSP, PROBE_PATH, landingPage } from './landing-page.js';
 import { guard } from '@gameslate/sdk';
 

@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import type { GameState } from '@gameslate/sdk';
-import type { PinnedSource } from '../build-pins.js';
-import { ImageHashes } from '../image-hashes.js';
+import type { PinnedSource } from '../config/build-pins.js';
+import { ImageHashes } from '../pack/image-hashes.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DirectAttach } from './direct-attach.js';
 import type * as Sources from '@gameslate/sources';

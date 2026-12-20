@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { discMessage, type PluginManifest } from '@gameslate/sdk';
 import type { ConsoleImage, Platform } from '@gameslate/sources';
-import type { PinnedSource } from '../build-pins.js';
+import type { PinnedSource } from '../config/build-pins.js';
 import { cueProblem, DiscSearch, discPatterns, discStatusOf } from './disc-search.js';
 import { gameFolderRoots, type PcGameFolders } from './game-folders.js';
 

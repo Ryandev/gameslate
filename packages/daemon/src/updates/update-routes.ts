@@ -6,9 +6,9 @@ import {
     UpdateSwitchBodySchema,
     type UpdatesResponse,
 } from '@gameslate/sdk';
-import { CROSS_ORIGIN, fromOwnPage } from '../access.js';
-import { readRequestBody } from '../boundaries.js';
-import type { Route } from '../routes.js';
+import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
+import { readRequestBody } from '../config/boundaries.js';
+import type { Route } from '../http/routes.js';
 import type { Updater } from './updater.js';
 
 /*

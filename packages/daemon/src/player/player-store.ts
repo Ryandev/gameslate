@@ -10,9 +10,9 @@ import {
     writePrivateFile,
     writePrivateFileOrThrow,
     type PersistedLastSession,
-} from './boundaries.js';
-import type { Guides } from './guides/guide-store.js';
-import type { PackCatalog, PackProvider } from './pack-views.js';
+} from '../config/boundaries.js';
+import type { Guides } from '../guides/guide-store.js';
+import type { PackCatalog, PackProvider } from '../pack/pack-views.js';
 import type { CompletedPins, CustomPins } from './pin-store.js';
 import { monotonicMs, wallClockMs } from '@gameslate/sources';
 

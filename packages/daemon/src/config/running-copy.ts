@@ -3,9 +3,9 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { currentOs } from '@gameslate/sources';
-import { pageFor } from './cli/commands.js';
-import { HostNamesSchema, hostIdentity, hostNamesFor } from './host-names.js';
-import { openPage } from './tray/windows-tray.js';
+import { pageFor } from '../cli/commands.js';
+import { HostNamesSchema, hostIdentity, hostNamesFor } from '../network/host-names.js';
+import { openPage } from '../tray/windows-tray.js';
 import { guard } from '@gameslate/sdk';
 
 /*

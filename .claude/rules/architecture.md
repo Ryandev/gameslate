@@ -49,6 +49,11 @@ entry (`src/index.ts`, the `exports` map) is the one barrel and stays as it is.
 | daemon | `attach/` | finding the running game and attaching a reader (process, direct, netcmd, launch wrapper) |
 | daemon | `game-folders/` | which folders a game's files may be read from, and finding them; `windows-*.ts` is the Windows rule that moves behind `Os` (docs/os.md, follow-up 4) |
 | daemon | `problems/` | the problem log, its routes, crash records |
+| daemon | `http/` | the request handler, the `Route` type, per-concern routes, the WebSocket session |
+| daemon | `network/` | who may connect: access checks, host allowlist, listeners, mDNS |
+| daemon | `player/` | the player's saved state, pins and progress |
+| daemon | `pack/` | a pack's computed views, mission labels, objectives |
+| daemon | `config/` | the daemon's settings, paths and boundary checks |
 | daemon | `assets/`, `guides/`, `install/`, `tls/`, `updates/` | asset jobs, guides, plugin install, HTTPS, self-update (folders already) |
 | daemon | `testing/` | fakes and a route server the daemon's tests share |
 | web | `map/` | the map tab: panel, layers, pins, floors, 3D mesh, wayfinding |
@@ -87,6 +92,6 @@ entry (`src/index.ts`, the `exports` map) is the one barrel and stays as it is.
   (`docs/os.md`, #28). The daemon asks `currentOs()` and never names an OS; ESLint refuses an OS
   folder's import, `/proc` outside `os/linux/`, and `process.platform` or `'win32'` in the daemon
   (but for the files on `OS_NAME_DEBT`, which only shrinks). "Platform" always means a console.
-- A new daemon HTTP route → an entry in its module's `Route[]` (`packages/daemon/src/routes.ts`),
-  listed in `routesFor` (`http-routes.ts`); never a branch in the request handler.
+- A new daemon HTTP route → an entry in its module's `Route[]` (`packages/daemon/src/http/routes.ts`),
+  listed in `routesFor` (`http/http-routes.ts`); never a branch in the request handler.
 - A one-off script → `tools/` (TypeScript or `.mjs`; no new Python).

@@ -105,7 +105,7 @@ function indexOfOutputs(outputs: readonly AssetOutputWire[]): AssetIndex {
     return index;
 }
 
-/* the file the daemon reads back (packages/daemon/src/mission-labels.ts) */
+/* the file the daemon reads back (packages/daemon/src/pack/mission-labels.ts) */
 function labelsFileText(missions: MissionLabelsFile['missions']): string {
     const file: MissionLabelsFile = { schemaVersion: 1, missions };
     return `${JSON.stringify(file)}\n`;

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import type http from 'node:http';
 import path from 'node:path';
-import { fileInside } from '../static-files.js';
+import { fileInside } from '../http/static-files.js';
 
 /* the notices a plugin build copies beside its code (packages/sdk/build/build-plugin.mjs), read
  * only as the plugin's own file, never one a symlink in its folder leads to (security audit L6) */

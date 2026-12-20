@@ -1,24 +1,24 @@
 import fs from 'node:fs';
-import { noGuides } from './testing/guides.js';
-import { FileGrants } from './file-grants.js';
+import { noGuides } from '../testing/guides.js';
+import { FileGrants } from '../plugins/file-grants.js';
 import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { DiscResponseSchema, type DiscStatus } from '@gameslate/sdk';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { AccessPolicy } from './access.js';
+import type { AccessPolicy } from '../network/access.js';
 import { handleHttp, handleUpgrade, routesFor, type HttpContext } from './http-routes.js';
-import { CROSS_ORIGIN } from './access.js';
+import { CROSS_ORIGIN } from '../network/access.js';
 import { PLUGIN_FILES_CSP } from './file-routes.js';
-import { NO_MISSION_LABELS } from './mission-labels.js';
-import { PackCatalog } from './pack-views.js';
-import { InstallRoutes } from './install/install-routes.js';
-import { PluginInstaller } from './install/installer.js';
+import { NO_MISSION_LABELS } from '../pack/mission-labels.js';
+import { PackCatalog } from '../pack/pack-views.js';
+import { InstallRoutes } from '../install/install-routes.js';
+import { PluginInstaller } from '../install/installer.js';
 
-import { UpdateRoutes } from './updates/update-routes.js';
-import { noPairing } from './testing/pairing.js';
-import { emptyPluginControl } from './testing/plugin-control.js';
+import { UpdateRoutes } from '../updates/update-routes.js';
+import { noPairing } from '../testing/pairing.js';
+import { emptyPluginControl } from '../testing/plugin-control.js';
 
 /* What each route answers, method and headers included, through the whole request handler: the
  * host check, the route table and the web app behind it. */

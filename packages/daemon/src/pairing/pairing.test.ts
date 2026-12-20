@@ -15,7 +15,7 @@ import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { PluginControl } from '../plugins/control.js';
 import { PluginSettings } from '../plugins/settings.js';
 import { emptyPluginControl, grantsFor, loaded } from '../testing/plugin-control.js';
-import { FileGrants } from '../file-grants.js';
+import { FileGrants } from '../plugins/file-grants.js';
 import { InstallRoutes } from '../install/install-routes.js';
 import { PluginInstaller } from '../install/installer.js';
 

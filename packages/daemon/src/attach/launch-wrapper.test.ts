@@ -4,9 +4,9 @@ import path from 'node:path';
 import type { GameState } from '@gameslate/sdk';
 import type { GamePlugin } from '@gameslate/sources';
 import { describe, expect, it, vi } from 'vitest';
-import { IpcMessageSchema } from '../boundaries.js';
+import { IpcMessageSchema } from '../config/boundaries.js';
 import { LaunchWrapperIpc } from '../ipc-server.js';
-import { ImageHashes } from '../image-hashes.js';
+import { ImageHashes } from '../pack/image-hashes.js';
 import { readProcStat } from './launch-descent.js';
 import {
     bridgeStateMessage,

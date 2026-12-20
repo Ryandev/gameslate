@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import type http from 'node:http';
-import type { PackCatalog } from './pack-views.js';
+import type { PackCatalog } from '../pack/pack-views.js';
 import type { Route } from './routes.js';
 import { ifNoneMatchHas } from './static-files.js';
 

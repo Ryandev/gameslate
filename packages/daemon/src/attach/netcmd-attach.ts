@@ -13,8 +13,8 @@ import {
     PLATFORMS,
 } from '@gameslate/sources';
 import type { ProblemRecord } from '@gameslate/sdk';
-import type { PinnedSource } from '../build-pins.js';
-import type { ImageHashes } from '../image-hashes.js';
+import type { PinnedSource } from '../config/build-pins.js';
+import type { ImageHashes } from '../pack/image-hashes.js';
 import { exposedPortWarning, portExposure, type PortExposure } from './netcmd-exposure.js';
 import { matchConsole, type PluginMatch } from './process-match.js';
 import type { GameSlateDaemon } from '../server.js';

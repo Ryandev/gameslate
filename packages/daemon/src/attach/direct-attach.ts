@@ -6,9 +6,9 @@ import {
     type PluginSession,
     processesOf,
 } from '@gameslate/sources';
-import type { PinnedSource } from '../build-pins.js';
-import type { ImageHashes } from '../image-hashes.js';
-import { bridgeStateNeedsEnrich, enrichBridgeState } from '../enrich-bridge-state.js';
+import type { PinnedSource } from '../config/build-pins.js';
+import type { ImageHashes } from '../pack/image-hashes.js';
+import { bridgeStateNeedsEnrich, enrichBridgeState } from '../pack/enrich-bridge-state.js';
 import { readProcStat, wrapperOf, type ReadProcStat } from './launch-descent.js';
 import { matchPluginForPid } from './process-match.js';
 import type { GameSlateDaemon } from '../server.js';

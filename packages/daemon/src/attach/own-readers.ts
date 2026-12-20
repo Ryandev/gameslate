@@ -4,11 +4,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { discMessage, type DiscStatus, type PluginManifest } from '@gameslate/sdk';
 import { monotonicMs, PLATFORMS, type Os } from '@gameslate/sources';
-import type { PinnedSource } from '../build-pins.js';
+import type { PinnedSource } from '../config/build-pins.js';
 import { DIRECT_POLL_MS } from './direct-attach.js';
 import { DiscSearch, discStatusOf } from '../game-folders/disc-search.js';
 import { gameFolderRoots, type PcGameFolders } from '../game-folders/game-folders.js';
-import type { ImageHashes } from '../image-hashes.js';
+import type { ImageHashes } from '../pack/image-hashes.js';
 import {
     DISC_SETTING,
     NetcmdAttach,

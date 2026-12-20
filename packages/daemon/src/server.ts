@@ -12,36 +12,36 @@ import {
     type ServerWsMessage,
     type SessionEvent,
 } from '@gameslate/sdk';
-import { accessPolicy, type AccessPolicy } from './access.js';
-import { GameObjectiveRules, loadGameObjectives } from './game-objectives.js';
-import { serveOn, type HttpContext } from './http-routes.js';
+import { accessPolicy, type AccessPolicy } from './network/access.js';
+import { GameObjectiveRules, loadGameObjectives } from './pack/game-objectives.js';
+import { serveOn, type HttpContext } from './http/http-routes.js';
 import { LaunchWrapperIpc, type WrapperMessage } from './ipc-server.js';
 import type { KnownWrapper } from './attach/launch-descent.js';
 import { newLiveSession } from './live-session.js';
-import { daemonNetwork, type NetworkAccess } from './network-access.js';
+import { daemonNetwork, type NetworkAccess } from './network/network-access.js';
 import { daemonPairing, type Pairing } from './pairing/pairing.js';
 import type { PcNames } from './tls/https-service.js';
-import { NO_MISSION_LABELS } from './mission-labels.js';
-import { PackCatalog } from './pack-views.js';
+import { NO_MISSION_LABELS } from './pack/mission-labels.js';
+import { PackCatalog } from './pack/pack-views.js';
 import type { PluginControl } from './plugins/control.js';
-import { retiredLlmConfigNotice } from './retired-llm-config.js';
-import { PlayerStore, sessionReader, type KeptUnder } from './player-store.js';
-import { holdActorGap, type ActorField } from './actor-gap.js';
-import { PlayerProgress } from './player-progress.js';
+import { retiredLlmConfigNotice } from './config/retired-llm-config.js';
+import { PlayerStore, sessionReader, type KeptUnder } from './player/player-store.js';
+import { holdActorGap, type ActorField } from './pack/actor-gap.js';
+import { PlayerProgress } from './player/player-progress.js';
 import {
     broadcastChangedViews,
     unsentViewsSchedule,
     type ViewsSchedule,
     type ViewsTarget,
-} from './views.js';
-import { broadcastTo, closeAllClients, startHeartbeat, type WsHost } from './ws-session.js';
+} from './pack/views.js';
+import { broadcastTo, closeAllClients, startHeartbeat, type WsHost } from './http/ws-session.js';
 import { wallClockMs } from '@gameslate/sources';
 import type { ProblemLog } from './problems/problem-log.js';
 import { GuideRoutes } from './guides/guide-routes.js';
 import type { FetchFn } from './install/fetch-plugin.js';
 import type { ProblemRoutes } from './problems/problem-routes.js';
 import { UpdateRoutes } from './updates/update-routes.js';
-import { daemonUninstall, type UninstallRoutes } from './uninstall.js';
+import { daemonUninstall, type UninstallRoutes } from './cli/uninstall.js';
 
 export interface DaemonOptions {
     port: number;

@@ -7,7 +7,7 @@ import {
     type PluginManifest,
 } from '@gameslate/sdk';
 import { PLATFORMS } from '@gameslate/sources';
-import { headerOnlyGames, headerOnlyWarning } from '../packages/daemon/src/build-pins.js';
+import { headerOnlyGames, headerOnlyWarning } from '../packages/daemon/src/config/build-pins.js';
 
 /*
  * The manifests of the plugin releases pinned in plugins.lock.json (copies: `yarn build` fetches

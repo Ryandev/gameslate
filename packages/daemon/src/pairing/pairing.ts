@@ -6,13 +6,13 @@ import {
     type PairingCode,
     type PairingView,
 } from '@gameslate/sdk';
-import { CROSS_ORIGIN, fromOwnPage, isThisComputer } from '../access.js';
+import { CROSS_ORIGIN, fromOwnPage, isThisComputer } from '../network/access.js';
 import { ZodError } from 'zod';
-import { abortedBody, readRequestBody } from '../boundaries.js';
+import { abortedBody, readRequestBody } from '../config/boundaries.js';
 import { monotonicMs, wallClockMs } from '@gameslate/sources';
-import { landingLink, secureLink, type NetworkAccess } from '../network-access.js';
+import { landingLink, secureLink, type NetworkAccess } from '../network/network-access.js';
 import { DEVICE_COOKIE, DEVICE_LIFETIME_MS, PairingStore, type PairedDevice } from './store.js';
-import type { Route, Who } from '../routes.js';
+import type { Route, Who } from '../http/routes.js';
 import { wayOf } from '../tls/landing-routes.js';
 
 /*

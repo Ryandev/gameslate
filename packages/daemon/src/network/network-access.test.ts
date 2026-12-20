@@ -9,15 +9,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as Sources from '@gameslate/sources';
 import WebSocket, { WebSocketServer } from 'ws';
 import { CROSS_ORIGIN, isThisComputer } from './access.js';
-import { serveOn } from './http-routes.js';
+import { serveOn } from '../http/http-routes.js';
 import { isLoopbackAddress, isNoIpv6, listenAddresses } from './listeners.js';
-import { newLiveSession } from './live-session.js';
-import { NO_MISSION_LABELS } from './mission-labels.js';
+import { newLiveSession } from '../live-session.js';
+import { NO_MISSION_LABELS } from '../pack/mission-labels.js';
 import { addressLink, fixedOnByEnv, NETWORK_ACCESS_ENV, NetworkAccess } from './network-access.js';
-import type { CertificateReset } from './tls/certificate-reset.js';
-import { PackCatalog } from './pack-views.js';
-import { PlayerStore } from './player-store.js';
-import { GameSlateDaemon } from './server.js';
+import type { CertificateReset } from '../tls/certificate-reset.js';
+import { PackCatalog } from '../pack/pack-views.js';
+import { PlayerStore } from '../player/player-store.js';
+import { GameSlateDaemon } from '../server.js';
 
 /* Settings → Share with another device's "Let other devices on this network connect"
  * (docs/specs/network-access.md). A connection to this machine's own network address comes from

@@ -1,11 +1,11 @@
 import fs from 'node:fs';
-import { FileGrants } from './file-grants.js';
+import { FileGrants } from './plugins/file-grants.js';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { CROSS_ORIGIN } from './access.js';
+import { CROSS_ORIGIN } from './network/access.js';
 import { PluginControl } from './plugins/control.js';
 import { PluginSettings } from './plugins/settings.js';
 import { GameSlateDaemon, MAX_CLIENT_FRAME_BYTES } from './server.js';

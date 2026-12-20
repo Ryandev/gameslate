@@ -232,7 +232,7 @@ release was installed when it failed, a few bits more for a plugin that updates 
   was given for that problem, as one line above its status: "The plugin said: “<its words>”",
   the label muted like the row's other details and the words in quotes, so they can't run on as
   GameSlate's. A failed read says "The plugins' own words couldn't be read from the PC." The
-  PC's own page is `isThisComputer` (`packages/daemon/src/access.ts`: a loopback socket, a
+  PC's own page is `isThisComputer` (`packages/daemon/src/network/access.ts`: a loopback socket, a
   loopback Host, no proxy header). A phone or tablet never gets it: it may be a guest's, and a plugin's text can carry
   what it read from the game's process (`.claude/rules/security-design.md`).
   - **Only the PC's route carries it:** `GET /api/problems/messages`, PC only (PAIRING-43),

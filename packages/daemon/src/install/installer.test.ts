@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { FileGrants, GRANTS_DAMAGED, GRANTS_UNWRITABLE } from '../file-grants.js';
+import { FileGrants, GRANTS_DAMAGED, GRANTS_UNWRITABLE } from '../plugins/file-grants.js';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';

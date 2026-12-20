@@ -55,7 +55,7 @@ a switch in Settings → Share with another device.
 Nothing a plugin controls is in either answer. A device that can connect already knows the PC's
 address.
 
-## Criteria (`packages/daemon/src/network-access.ts`, `listeners.ts`, `packages/web/src/panels/NetworkSwitch.tsx`)
+## Criteria (`packages/daemon/src/network/network-access.ts`, `listeners.ts`, `packages/web/src/panels/NetworkSwitch.tsx`)
 
 - **NETWORK-01** Out of the box, on every system, GameSlate answers only this computer: its
   IPv4 and IPv6 loopback (`127.0.0.1`, `::1`). A connection to the PC's network address is

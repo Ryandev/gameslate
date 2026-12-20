@@ -18,7 +18,7 @@ import {
     type UninstallDeps,
     type UninstallRecord,
 } from './uninstall.js';
-import { findRoute } from './routes.js';
+import { findRoute } from '../http/routes.js';
 
 /* Settings → Uninstall GameSlate (docs/specs/uninstall.md). The routes run on a real server on
  * 127.0.0.1: a request from the PC is one with a loopback socket and Host; another device is

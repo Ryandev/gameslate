@@ -100,7 +100,7 @@ describe('the Windows CI job', () => {
             'packages/daemon/src/game-folders/steam-installs.test.ts',
             'tests/windows-setup.test.ts',
             /* the network switch's live test, and the two koffi ones (every run step of the job) */
-            'packages/daemon/src/network-access.test.ts',
+            'packages/daemon/src/network/network-access.test.ts',
             'packages/sources/src/os/windows/windows-kernel32.test.ts',
             'packages/daemon/src/tray/user32.test.ts',
         ])

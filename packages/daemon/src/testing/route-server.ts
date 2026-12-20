@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { findRoute, type Route } from '../routes.js';
+import { findRoute, type Route } from '../http/routes.js';
 
 /** A server answering by `routes` alone (404 for anything else): one module's routes, tested
  * without the daemon around them. It applies no route's `who`: every request is answered as

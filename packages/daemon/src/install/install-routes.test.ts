@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { FileGrants } from '../file-grants.js';
+import { FileGrants } from '../plugins/file-grants.js';
 import type http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,7 +8,7 @@ import { PluginPreviewSchema } from '@gameslate/sdk';
 import { readPluginManifest } from '@gameslate/sdk/host';
 import { fakeFetch, makeRelease, serve, type FakeRoute } from '../testing/plugin-release.js';
 import { routeServer } from '../testing/route-server.js';
-import { CROSS_ORIGIN } from '../access.js';
+import { CROSS_ORIGIN } from '../network/access.js';
 import { InstallRoutes } from './install-routes.js';
 import { PluginInstaller } from './installer.js';
 

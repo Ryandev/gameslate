@@ -8,9 +8,9 @@ import {
     type Platform,
 } from '@gameslate/sources';
 import { describe, expect, it, vi } from 'vitest';
-import type { PinnedSource } from '../build-pins.js';
+import type { PinnedSource } from '../config/build-pins.js';
 import { directAttachOn } from '../cli/commands.js';
-import { ImageHashes } from '../image-hashes.js';
+import { ImageHashes } from '../pack/image-hashes.js';
 import { LOOK_INTERVAL_MS, NetcmdAttach, netcmdSettings } from './netcmd-attach.js';
 import { exposedPortWarning } from './netcmd-exposure.js';
 

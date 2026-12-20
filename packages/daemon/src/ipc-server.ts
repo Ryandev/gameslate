@@ -2,7 +2,11 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { STATE_LIMITS } from '@gameslate/sdk';
-import { IpcMessageSchema, reportHandlerError, type IpcMessageParsed } from './boundaries.js';
+import {
+    IpcMessageSchema,
+    reportHandlerError,
+    type IpcMessageParsed,
+} from './config/boundaries.js';
 import { readProcStat, type KnownWrapper, type ReadProcStat } from './attach/launch-descent.js';
 
 /** What a wrapper streams; its `bridge:hello` is the IPC server's own business. */

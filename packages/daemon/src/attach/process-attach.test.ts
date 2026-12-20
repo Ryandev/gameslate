@@ -14,8 +14,8 @@ import {
     type RamSearch,
 } from '@gameslate/sources';
 import { describe, expect, it, vi } from 'vitest';
-import type { PinnedSource } from '../build-pins.js';
-import { ImageHashes } from '../image-hashes.js';
+import type { PinnedSource } from '../config/build-pins.js';
+import { ImageHashes } from '../pack/image-hashes.js';
 import { daemonLoop } from '../loop-watch.js';
 import {
     PROCESS_LOOK_MS,
