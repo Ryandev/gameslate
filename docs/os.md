@@ -21,7 +21,7 @@ Consoles (`platforms/<console>/`) sit on top: they ask the OS layer for a proces
 `currentOs()` and uses what `Os` offers.
 
 ```ts
-interface Os { id: 'linux' | 'windows'; processes: OsProcesses; network: OsNetwork; desktop: OsDesktop; ownReader; bind() }
+interface Os { id: 'linux' | 'windows'; processes: OsProcesses; network: OsNetwork; desktop: OsDesktop; dirs: OsDirs; ownReader; bind() }
 interface OsProcesses {
     list /* pid, parent, program name: the process table, opening none */, listPids, parentPid,
     isRunning, emulators /* programs GameSlate may open as emulators (Windows) */,
@@ -71,22 +71,20 @@ ESLint (`eslint.config.mjs`, `tests/os-lint.test.ts` proves each rule fires):
 
 ## Remaining, each a follow-up named in #28
 
-1. **Where the daemon keeps things** (`daemon-paths.ts`, `ipc-server.ts`, `server.ts`): the
-   runtime folder, the IPC endpoint (Unix socket or named pipe) and the socket-path limit per OS.
-   Specified, not built: `docs/specs/os-dirs.md` (OSDIR-). Decided from the record: Windows data
-   stays in `%USERPROFILE%\.config\gameslate`, `.local\share\gameslate`, `.cache\gameslate`
-   (INSTALLER-08, UNINSTALL-10, WINDOWS-07), so nothing migrates and `%APPDATA%` is not used;
-   Windows has no runtime folder. Open for the maintainer: whether a Windows daemon listens for
-   launch wrappers at all (a named pipe with an ACL; the spec's pick is no, WINMEM-12).
+1. ~~**Where the daemon keeps things**~~ Done but for the pipe (`docs/specs/os-dirs.md`, OSDIR-01..06):
+   `Os.dirs` answers the config, data and cache folders (the same on both OSes, where the installer
+   put them), the runtime folder (Linux only), the IPC endpoint and the socket-path limit.
+   `daemon-paths.ts`, `ipc-server.ts`, `server.ts` and `cli.ts` are off the debt list. Open for the
+   maintainer: whether a Windows daemon listens for launch wrappers at all (a named pipe with an
+   ACL, OSDIR-07..10; the spec's pick is no, WINMEM-12). Until answered, Windows has no endpoint.
 2. ~~**Network**~~ Done (`docs/specs/os-network.md`, OSNET-): `Os.network` answers which adapters'
    addresses a phone is given, what the PC reports (`pcOs`) and the port-exposure probe (`/proc` on
    Linux, `netstat` by full path on Windows); `mdns.ts`, `network-access.ts` and `netcmd-exposure.ts`
    are off the debt list.
-3. ~~**Opening, starting and uninstalling**~~ Done but for `cli.ts` (`docs/specs/os-desktop.md`,
+3. ~~**Opening, starting and uninstalling**~~ Done (`docs/specs/os-desktop.md`,
    OSDESK-): `Os.desktop` answers the page opener, whether direct attach applies, the tray, the
    page's uninstaller and the path separator; `cli-commands.ts`, `running-copy.ts`,
-   `windows-tray.ts`, `uninstall.ts` and `daemon-problems.ts` are off the debt list. `cli.ts` stays
-   until item 1 builds.
+   `windows-tray.ts`, `uninstall.ts` and `daemon-problems.ts` are off the debt list.
 4. **Folders** (`game-folders.ts` in the daemon, the sdk's `game-folders.ts` and
    `host/asset-sandbox.ts`): the never-readable lists per OS and `O_NOFOLLOW`'s equivalent. The sdk
    is published, so this one needs a publish.

@@ -45,7 +45,7 @@ function daemonWithFrames(packs: PackCatalog, port = 0) {
         webDistDir: tmp,
         localAssetsDir: tmp,
         configDir: tmp,
-        ipcSocketPath: path.join(tmp, 's.sock'),
+        ipcSocketPath: null,
         network: { saved: false, fixed: false },
     });
     daemon.setPacks(packs);

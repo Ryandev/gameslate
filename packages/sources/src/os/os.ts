@@ -139,11 +139,34 @@ export interface OsDesktop {
     pathSeparator: '/' | '\\';
 }
 
+/** Where wrappers reach the daemon: a Unix socket's path, or nothing, said with why (a Windows
+ * named pipe is not built: docs/specs/os-dirs.md, OSDIR-05). */
+export type IpcEndpoint = { kind: 'unix-socket'; path: string } | { kind: 'none'; why: string };
+
+/** Where the daemon keeps its files and listens for launch wrappers, per OS
+ * (docs/specs/os-dirs.md). */
+export interface OsDirs {
+    /** the folders under the home folder: the same list on both OSes (OSDIR-02) */
+    configDir(home: string): string;
+    dataDir(home: string): string;
+    cacheDir(home: string): string;
+    /** the folder for what lives only while the daemon runs: `$XDG_RUNTIME_DIR` or
+     * `/run/user/<uid>` on Linux; null where the OS has none (Windows). Throws when it needs a
+     * uid and has none: a uid is never made up. */
+    runtimeDir(env: NodeJS.ProcessEnv, uid: number | undefined): string | null;
+    /** the longest a socket's path may be, its terminating NUL included (OSDIR-06); null where
+     * the endpoint is no socket */
+    socketPathMaxBytes: number | null;
+    /** where wrappers reach the daemon, given its runtime folder (null: none) */
+    ipcEndpoint(runtimeDir: string | null, env: NodeJS.ProcessEnv): IpcEndpoint;
+}
+
 export interface Os {
     id: OsId;
     processes: OsProcesses;
     network: OsNetwork;
     desktop: OsDesktop;
+    dirs: OsDirs;
     /** how the daemon reads the game disc the player named (WINMEM-12) */
     ownReader: 'process-memory' | 'network-commands';
     /** binds what the OS needs to answer, now: throws, naming what's missing, when it can't.

@@ -1,17 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import type { OsDirs } from '@gameslate/sources';
+import { socketPathProblem } from './ipc-server.js';
 import { PLUGINS_SUBDIR } from './install/installer.js';
 
 /** Where the daemon (and `gameslate run`, the launch wrapper) finds and keeps its files. */
 export interface DaemonPathsFrom {
     env: NodeJS.ProcessEnv;
     home: string;
-    uid: number;
-    /** `process.platform`: the runtime folder below is systemd's, which only Linux has */
-    platform: NodeJS.Platform;
-    /** the per-user temporary folder (`os.tmpdir()`), where a system without systemd's runtime
-     * folder keeps the socket */
-    tmpDir: string;
+    /** the user id, where the OS has one (not Windows) */
+    uid: number | undefined;
+    /** the current OS's folders and endpoint (`currentOs().dirs`) */
+    dirs: OsDirs;
     /** the folder of the running bundle or `cli.js` */
     here: string;
 }
@@ -23,17 +23,15 @@ export type DaemonPaths = ReturnType<typeof daemonPaths>;
  * socket is in its RuntimeDirectory: the unit's sandbox makes the rest read-only and hides the
  * rest of the runtime folder (deploy/gameslate.service, daemon-paths.test.ts).
  */
-export function daemonPaths({ env, home, uid, platform, tmpDir, here }: DaemonPathsFrom) {
-    /* /run/user/<uid> is systemd's: macOS has none, so the socket goes in the user's temporary
-     * folder (private to them there), in a folder the uid names (daemon-paths.test.ts, #41) */
-    const runtimeDir =
-        env.XDG_RUNTIME_DIR ??
-        (platform === 'linux' ? `/run/user/${uid}` : path.join(tmpDir, `gameslate-${uid}`));
-    const configDir = path.join(home, '.config', 'gameslate');
+export function daemonPaths({ env, home, uid, dirs, here }: DaemonPathsFrom) {
+    /* the runtime folder (systemd's /run/user/<uid>) and the socket in it are the OS's to name:
+     * the daemon names no OS (docs/specs/os-dirs.md) */
+    const ipcEndpoint = dirs.ipcEndpoint(dirs.runtimeDir(env, uid), env);
+    const configDir = dirs.configDir(home);
     /* Outside the systemd unit (e.g. `gameslate extract-assets` run by hand) the env vars are
      * unset: prefer a source checkout (packages/daemon/dist, or the dist/gameslate.mjs bundle),
      * else the installed ~/.local/share/gameslate layout. */
-    const installRoot = path.join(home, '.local', 'share', 'gameslate');
+    const installRoot = dirs.dataDir(home);
     const firstExisting = (...cands: string[]) => cands.find(c => fs.existsSync(c)) ?? cands[0];
     const webDistDir =
         env.GAMESLATE_WEB_DIR ??
@@ -57,13 +55,19 @@ export function daemonPaths({ env, home, uid, platform, tmpDir, here }: DaemonPa
     const downloadsDir = path.join(installRoot, 'downloads');
     /* the sha1s of game images emulators ran, so a relaunch doesn't hash them again: a cache,
      * and outside installRoot, which the unit keeps read-only (the code the wrappers run) */
-    const imageHashesFile = path.join(home, '.cache', 'gameslate', 'image-hashes.json');
+    const imageHashesFile = path.join(dirs.cacheDir(home), 'image-hashes.json');
     return {
         imageHashesFile,
         port: Number(env.GAMESLATE_PORT ?? 4310),
         configDir,
-        /* in its own folder: the unit hides the rest of the runtime folder (the session bus) */
-        ipcSocketPath: env.GAMESLATE_SOCK ?? path.join(runtimeDir, 'gameslate', 'gameslate.sock'),
+        ipcEndpoint,
+        /* why the socket can't be listened on (a path past the OS's limit), or null: said at start */
+        ipcPathProblem:
+            ipcEndpoint.kind === 'unix-socket' && dirs.socketPathMaxBytes !== null
+                ? socketPathProblem(ipcEndpoint.path, dirs.socketPathMaxBytes)
+                : null,
+        /* what the server listens on: null where the OS has no endpoint */
+        ipcSocketPath: ipcEndpoint.kind === 'unix-socket' ? ipcEndpoint.path : null,
         webDistDir,
         localAssetsDir,
         downloadsDir,

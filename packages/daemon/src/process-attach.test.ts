@@ -464,6 +464,7 @@ function fakeOs(entries: ProcessEntry[]) {
         processes,
         network: osFor('win32').network,
         desktop: osFor('win32').desktop,
+        dirs: osFor('win32').dirs,
         ownReader: 'process-memory',
         bind: () => void bound.count++,
     };

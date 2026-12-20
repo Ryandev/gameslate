@@ -57,7 +57,7 @@ describe('guides on every open screen', () => {
             port: 0,
             webDistDir: tmp,
             configDir: tmp,
-            ipcSocketPath: path.join(tmp, 's.sock'),
+            ipcSocketPath: null,
             network: { saved: false, fixed: false },
             guideFetch: () => Promise.resolve(new Response('ok')),
         });

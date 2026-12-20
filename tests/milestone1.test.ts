@@ -174,7 +174,7 @@ describe('Daemon Integration: CSP, Sequenced Patches & Event Debounce (C4, H4, H
             webDistDir: tmpDir,
             localAssetsDir,
             configDir: tmpDir,
-            ipcSocketPath: path.join(tmpDir, 'gs.sock'),
+            ipcSocketPath: null,
             network: { saved: false, fixed: false },
         });
         daemon.setRegistry(
@@ -403,7 +403,7 @@ describe('Daemon Integration: CSP, Sequenced Patches & Event Debounce (C4, H4, H
             port: 0,
             webDistDir: tmpDir,
             configDir: tmpDir,
-            ipcSocketPath: path.join(tmpDir, 'gs1.sock'),
+            ipcSocketPath: null,
             network: { saved: false, fixed: false },
         });
         daemon1.setPacks(testPacks());
@@ -431,7 +431,7 @@ describe('Daemon Integration: CSP, Sequenced Patches & Event Debounce (C4, H4, H
             port,
             webDistDir: tmpDir,
             configDir: tmpDir,
-            ipcSocketPath: path.join(tmpDir, 'gs2.sock'),
+            ipcSocketPath: null,
             network: { saved: false, fixed: false },
         });
         daemon2.setPacks(testPacks());

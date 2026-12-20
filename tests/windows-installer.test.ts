@@ -14,6 +14,7 @@ import {
     readInnoPin,
 } from '../tools/package-windows-installer.mjs';
 import { daemonPaths } from '../packages/daemon/src/daemon-paths.js';
+import { osFor } from '../packages/sources/src/os/current.js';
 import { MENU_IDS } from '../packages/daemon/src/tray-menu.js';
 import { APP_ID, DATA_FOLDERS, uninstallArgs } from '../packages/daemon/src/uninstall.js';
 import { TRAY_CLASS } from '../packages/daemon/src/tray-worker.js';
@@ -228,13 +229,11 @@ describe('the installer script', () => {
         expect(deleted).toEqual(DATA_FOLDERS.map(parts => parts.join('\\')));
 
         const home = '/home/user';
-        const tmpDir = path.join(home, 'AppData', 'Local', 'Temp');
         const paths = daemonPaths({
             env: {},
             home,
-            uid: 1000,
-            platform: 'win32',
-            tmpDir,
+            uid: undefined,
+            dirs: osFor('win32').dirs,
             here: '/opt/gameslate/app',
         });
         const roots = DATA_FOLDERS.map(parts => path.join(home, ...parts));
@@ -247,8 +246,8 @@ describe('the installer script', () => {
                 .filter((v): v is string => typeof v === 'string')
                 .map(dir => ({ name, dir })),
         );
-        /* the socket's runtime folder is in the temporary folder, Windows' to clear (UNINSTALL-10) */
-        const homeFolders = kept.filter(k => under(k.dir, home) && !under(k.dir, tmpDir));
+        /* Windows has no runtime folder, so nothing the daemon names is outside home (OSDIR-03) */
+        const homeFolders = kept.filter(k => under(k.dir, home));
         expect(homeFolders.map(k => k.name)).toEqual(
             expect.arrayContaining([
                 'configDir',

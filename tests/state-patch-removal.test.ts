@@ -42,7 +42,7 @@ function daemonOnWire(): { daemon: GameSlateDaemon; wire: ServerWsMessage[] } {
         webDistDir: tmp,
         localAssetsDir: tmp,
         configDir: tmp,
-        ipcSocketPath: path.join(tmp, 's.sock'),
+        ipcSocketPath: null,
         network: { saved: false, fixed: false },
     });
     const wire: ServerWsMessage[] = [];

@@ -265,7 +265,7 @@ async function runWrapped(
     });
     const sources = control.liveSources();
     const providers = packProvidersOf(plugins.plugins);
-    return runLaunchWrapper(cmdArgs, paths.ipcSocketPath, {
+    return runLaunchWrapper(cmdArgs, paths.ipcEndpoint, {
         plugins: sources,
         providers,
         hashes: imageHashes(paths),
@@ -333,15 +333,21 @@ async function startingFolders(sub: string) {
     return gameFolderRoots(os.homedir(), line => console.error(line));
 }
 
+/* a socket path past the OS's limit stops the start, naming it (OSDIR-06, #41) */
+function stopForSocketPath(paths: Paths): void {
+    if (paths.ipcPathProblem === null) return;
+    console.error(paths.ipcPathProblem);
+    process.exit(1);
+}
+
 async function main() {
     /* the OS, picked once with what it needs: Windows binds kernel32 through koffi.node on first use */
     startOs({ koffiPath: besideBundle('koffi.node') });
     const paths = daemonPaths({
         env: process.env,
         home: os.homedir(),
-        uid: process.getuid ? process.getuid() : 1000,
-        platform: process.platform,
-        tmpDir: os.tmpdir(),
+        uid: process.getuid?.(),
+        dirs: currentOs().dirs,
         here: path.dirname(fileURLToPath(import.meta.url)),
     });
     const args = process.argv.slice(2);
@@ -364,6 +370,7 @@ async function main() {
         gameFolders: await startingFolders(sub),
     });
 
+    stopForSocketPath(paths);
     if (sub === 'run') process.exit(await runWrapped(args, paths, plugins, problems.wrapper));
 
     if (sub === 'extract-assets') process.exit(await runExtractAssets(args, paths, plugins));

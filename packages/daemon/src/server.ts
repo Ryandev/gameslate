@@ -49,7 +49,8 @@ export interface DaemonOptions {
     localAssetsDir?: string;
     installedRoot?: string;
     configDir: string;
-    ipcSocketPath: string;
+    /* null: the OS has no endpoint (OSDIR-05) */
+    ipcSocketPath: string | null;
     /** Host names to answer to besides this machine's own (`GAMESLATE_ALLOWED_HOSTS`). */
     extraHosts?: readonly string[];
     /** "Let other devices on this network connect": as saved (config.json), and whether the
@@ -247,8 +248,8 @@ export class GameSlateDaemon {
          * network switch, and mDNS only while it's on */
         await this.network.start();
 
-        /* The Unix socket `gameslate run` launch wrappers stream over (C5). */
-        if (process.platform !== 'win32') await this.ipc.start();
+        /* The Unix socket launch wrappers stream over (C5); listens on nothing without one. */
+        await this.ipc.start();
 
         const llmNotice = retiredLlmConfigNotice(this.opts.configDir);
         if (llmNotice) console.warn(llmNotice);
