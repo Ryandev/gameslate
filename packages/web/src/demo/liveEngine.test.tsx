@@ -53,6 +53,8 @@ const full = {
     state: { phase: 'title' },
 };
 const views = { type: 'pack:views', gameId: 'doom', views: { facts: ['a'] } };
+/* a snapshot recorded from a daemon that says whether its run had reached play */
+const recordedPlayed = [hello, { ...full, played: true }, views] as unknown as ServerWsMessage[];
 const recorded = [hello, full, views] as unknown as ServerWsMessage[];
 
 function run(
@@ -138,6 +140,22 @@ describe('the live line of a page with an engine', () => {
             3,
         );
         expect(seen.filter(m => m.type === 'state:patch')).toHaveLength(0);
+        transport.close();
+    });
+
+    it("SHELL-28: a recording's verdict on whether its run reached play never rides on the engine's states", async () => {
+        vi.useFakeTimers();
+        const other = { ...at(100), locationId: 'e1m2' };
+        const r = run([
+            { state: at(100), views: null },
+            { state: other, views: null },
+        ]);
+        const transport = liveEngineTransport(recordedPlayed, () => r)();
+        const seen = collect(transport);
+        await vi.advanceTimersByTimeAsync(700);
+        const engine = seen.filter(m => m.type === 'state:full').slice(1);
+        expect(engine).toHaveLength(2);
+        expect(engine.every(m => !('played' in m))).toBe(true);
         transport.close();
     });
 

@@ -46,7 +46,11 @@ class LiveEngineTransport implements LiveTransport {
         private readonly getRun: () => LiveRun | null,
         private readonly line: DemoLine | undefined,
     ) {
-        this.template = templates.state;
+        /* SHELL-28: whether the run has reached play is the engine's to say, frame by frame (the
+         * app counts it from the first in-stage state it sees); a snapshot recorded from a daemon
+         * carries that daemon's verdict, which would hold for every frame */
+        const { played: _recordedVerdict, ...state } = templates.state;
+        this.template = state;
         this.viewsTemplate = templates.views;
         this.seq = messages.reduce((top, m) => ('seq' in m ? Math.max(top, m.seq) : top), 0);
         queueMicrotask(() => this.start());
