@@ -79,7 +79,7 @@ What the spike measured (RetroArch 1.22.2, the 2025-11 cores, SotN US) and this 
   read again in every burst, and a sample whose copy doesn't hold it isn't decoded. RetroArch on
   its BIOS screen, or running another game, isn't read.
 
-### The daemon (`packages/daemon/src/netcmd-attach.ts`)
+### The daemon (`packages/daemon/src/attach/netcmd-attach.ts`)
 
 - **NETCMD-11** The daemon reads over network commands only when the player names the disc
   RetroArch runs (`GAMESLATE_DISC`; the old name `GAMESLATE_NETCMD_DISC` is still read, DISC-04), and never on Windows (WINMEM-12); without it nothing

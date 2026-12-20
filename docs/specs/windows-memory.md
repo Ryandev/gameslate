@@ -77,7 +77,7 @@ and 0.2 ms for 2 MB, none failed in 400.
   another game) is quiet, even after the 60 s search that, on Linux, says the game's code wasn't
   found: the named disc is the player's choice, not what that emulator was started with.
 
-### The daemon (`packages/daemon/src/process-attach.ts`)
+### The daemon (`packages/daemon/src/attach/process-attach.ts`)
 
 - **WINMEM-06** Once an emulator's memory holds the game, the plugin's state streams to the
   screens every 200 ms. When the emulator exits, its handle is closed and the screens are told

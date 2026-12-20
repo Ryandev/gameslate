@@ -3,7 +3,7 @@
  * (TRAY-13) posted to the tray's window as its menu item posts it, its message box read back,
  * then answered No (nothing is reset) and Yes (GameSlate.log says it's reset), then Yes with the
  * pairing file unwritable (the tray's message says it failed); and a Node with the tray up
- * exiting at once (TRAY-06). Reset's ids and texts are copies of tray-menu.ts' (a tool runs no
+ * exiting at once (TRAY-06). Reset's ids and texts are copies of tray/menu.ts' (a tool runs no
  * TypeScript); tests/windows-setup.test.ts fails when they drift.
  */
 import { spawnSync } from 'node:child_process';
@@ -18,13 +18,13 @@ const WM_COMMAND = 0x0111;
 /* MessageBoxW's buttons, as WM_COMMAND ids to its dialog */
 const IDYES = 6;
 const IDNO = 7;
-/* tray-menu.ts: MENU_IDS['reset-pairing'] and RESET_PAIRING_QUESTION, and TrayCommands' log line */
+/* tray/menu.ts: MENU_IDS['reset-pairing'] and RESET_PAIRING_QUESTION, and TrayCommands' log line */
 export const RESET_MENU_ID = 4;
 export const RESET_CAPTION = 'Reset pairing';
 export const RESET_TEXT =
     'Remove every paired device and pending code? Each device would have to be added again.';
 export const RESET_DONE = '[tray] Reset pairing: every paired device and pending code is removed';
-/* tray-menu.ts: RESET_PAIRING_FAILED, and TrayCommands' log line's start */
+/* tray/menu.ts: RESET_PAIRING_FAILED, and TrayCommands' log line's start */
 export const RESET_FAILED_TEXT = "Pairing couldn't be reset: see GameSlate's log.";
 export const RESET_FAILED_LOGGED = '[tray] Reset pairing failed: ';
 const BOX_WAIT_MS = 10_000;

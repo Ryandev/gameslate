@@ -1,0 +1,1 @@
+Start here: `updater.ts` (the update state machine); `update-routes.ts` is Settings' side, `release-fetch.ts` and `signed-files.ts` fetch and verify a release, `staged-build.ts` and `put-back.ts` handle the build waiting for the launcher.

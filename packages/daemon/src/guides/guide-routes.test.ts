@@ -10,7 +10,7 @@ import { NO_MISSION_LABELS } from '../mission-labels.js';
 import { PackCatalog } from '../pack-views.js';
 import { PlayerStore } from '../player-store.js';
 import { noPairing } from '../testing/pairing.js';
-import { ONLY_PAIRED, type Pairing } from '../pairing.js';
+import { ONLY_PAIRED, type Pairing } from '../pairing/pairing.js';
 import { UpdateRoutes } from '../updates/update-routes.js';
 import { z } from 'zod';
 import { GuideRoutes } from './guide-routes.js';

@@ -143,7 +143,7 @@ used the zip to run the undo there before deleting the zip.
   matters (the key is trusted by every device that installed GameSlate's certificate). A later
   uninstall that does remove `tls\` deletes the note. The uninstall itself still finishes.
 
-## Criteria: the disc, found by itself (`packages/daemon/src/disc-search.ts`)
+## Criteria: the disc, found by itself (`packages/daemon/src/game-folders/disc-search.ts`)
 
 A browser can't hand GameSlate a file path, and a disc is too big to upload, so GameSlate looks
 for it. Windows only: elsewhere the launch wrapper names the game, and RetroArch's network

@@ -24,8 +24,8 @@ The N64 is a special case written into shared code, not a plugged-in platform:
 | Where | What names the N64 |
 |---|---|
 | `packages/sources/src/` | `n64.ts`, `n64-search.ts`, `n64-process.ts`, `n64-live-copy.ts`, `n64-video.ts` beside the generic `memory.ts`, `elf.ts`, `pe.ts` |
-| `packages/daemon/src/process-match.ts` | `matchN64Rom`, an `n64Rom` field on every match |
-| `direct-attach.ts`, `launch-wrapper.ts` | pass `n64Rom` into `openPluginSession`; the launcher hint `n64-gameslate` |
+| `packages/daemon/src/attach/process-match.ts` | `matchN64Rom`, an `n64Rom` field on every match |
+| `attach/direct-attach.ts`, `attach/launch-wrapper.ts` | pass `n64Rom` into `openPluginSession`; the launcher hint `n64-gameslate` |
 | `packages/sdk/src/plugin/contract.ts` | `N64RamAnchor` as `BuildSupport.ramAnchor` |
 | `packages/drive/src/drive.ts` | the `peek` path |
 
@@ -84,7 +84,7 @@ interface ConsoleImage {
 }
 ```
 
-- `process-match.ts` loops over the platforms list instead of naming one: a match is
+- `attach/process-match.ts` loops over the platforms list instead of naming one: a match is
   `{ plugin, console?: ConsoleImage }` (the image carries its platform, so the two can't
   mismatch), one field however many consoles there are. A platform that can't read its file
   doesn't stop the others: a later verified match wins, else its detail is said.
@@ -212,7 +212,7 @@ comes later, to make it easier for the player). `platforms/ps3/`:
   runtime; both carry the game on their command line, and only the first finds its memory.
 - **No plugin yet** (gameslate-ps3#1): a game no plugin reads stays quiet in the app, as on
   every console. The launch log (`~/.local/share/gameslate/ps3-launch.log`, on while `DEBUG`
-  names `gameslate:*`) says what the core made of it (`unclaimed-console.ts`, any console): the
+  names `gameslate:*`) says what the core made of it (`attach/unclaimed-console.ts`, any console): the
   game's build id, and whether its RAM was found. For an N64 or PS1 game that means one
   background RAM search at launch, as a plugin's would.
 - **Not decided yet**: the PS3's row in `memory-offsets.md` (the verification route). Until the

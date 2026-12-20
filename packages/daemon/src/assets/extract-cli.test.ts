@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { posixHost } from '../folder-host.js';
-import { gameFolderRoots } from '../game-folders.js';
+import { posixHost } from '../game-folders/folder-host.js';
+import { gameFolderRoots } from '../game-folders/game-folders.js';
 import {
     exitCodeOf,
     extractInputs,
@@ -11,7 +11,7 @@ import {
     gamePatterns,
     parseExtractArgs,
 } from './extract-cli.js';
-import { MAX_INPUT_FILE_BYTES } from '../input-folders.js';
+import { MAX_INPUT_FILE_BYTES } from '../game-folders/input-folders.js';
 
 describe('parseExtractArgs', () => {
     /* Review fix: an empty or mistyped folder fell through to the plugin's offered folder. */

@@ -12,7 +12,7 @@ export interface DaemonPathsFrom {
     uid: number | undefined;
     /** the current OS's folders and endpoint (`currentOs().dirs`) */
     dirs: OsDirs;
-    /** the folder of the running bundle or `cli.js` */
+    /** the folder of the running bundle (`dist/`: scripts/bundle-daemon.mjs, the only way the daemon runs) */
     here: string;
 }
 
@@ -29,23 +29,18 @@ export function daemonPaths({ env, home, uid, dirs, here }: DaemonPathsFrom) {
     const ipcEndpoint = dirs.ipcEndpoint(dirs.runtimeDir(env, uid), env);
     const configDir = dirs.configDir(home);
     /* Outside the systemd unit (e.g. `gameslate extract-assets` run by hand) the env vars are
-     * unset: prefer a source checkout (packages/daemon/dist, or the dist/gameslate.mjs bundle),
+     * unset: prefer a source checkout (the dist/gameslate.mjs bundle),
      * else the installed ~/.local/share/gameslate layout. */
     const installRoot = dirs.dataDir(home);
     const firstExisting = (...cands: string[]) => cands.find(c => fs.existsSync(c)) ?? cands[0];
     const webDistDir =
         env.GAMESLATE_WEB_DIR ??
-        firstExisting(
-            path.resolve(here, '../../web/dist'),
-            path.resolve(here, '../packages/web/dist'),
-            path.join(installRoot, 'web'),
-        );
+        firstExisting(path.resolve(here, '../packages/web/dist'), path.join(installRoot, 'web'));
     /* plugins the player added by URL (install/installer.ts) */
     const installedRoot = env.GAMESLATE_INSTALLED_DIR ?? path.join(installRoot, 'installed');
     /* presets built with the core, then the player's own installs (later folders win) */
     const pluginDirs = [
         path.resolve(here, 'plugins'),
-        path.resolve(here, '../../../dist/plugins'),
         path.join(installRoot, 'plugins'),
         path.join(installedRoot, PLUGINS_SUBDIR),
         ...(env.GAMESLATE_PLUGINS_DIR ? [env.GAMESLATE_PLUGINS_DIR] : []),

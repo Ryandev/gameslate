@@ -123,7 +123,7 @@ Manager). A game folder a link puts in a hidden part of home (`~/Games` → `~/.
 dropped, since everything the list doesn't name there (messengers, password managers) would be
 readable; one that only holds a never-readable place (Steam linked into `~/Games`) stays. The rule is the sdk's (`packages/sdk/src/game-folders.ts`); the
 manifest schema runs it on the folder as written, and the daemon
-(`packages/daemon/src/game-folders.ts`) on the real path, links and `..` followed, with every
+(`packages/daemon/src/game-folders/game-folders.ts`) on the real path, links and `..` followed, with every
 never-readable place judged both as written and where its links lead, at install, at every load
 and when a map build starts. Two outcomes (the maintainer's call on review, 2026-12-12): a folder
 leading somewhere never readable, or that can't be read, refuses the plugin, with the folder and
