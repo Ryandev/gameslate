@@ -122,7 +122,7 @@ function startDaemon() {
         port: 0,
         webDistDir: tmp,
         configDir: tmp,
-        ipcSocketPath: path.join(tmp, 's.sock'),
+        ipcSocketPath: null,
         network: { saved: false, fixed: false },
         extraHosts: ['pc.lan'],
     });

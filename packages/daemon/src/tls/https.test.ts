@@ -58,7 +58,7 @@ beforeAll(async () => {
         port: 0,
         webDistDir: tmp,
         configDir: tmp,
-        ipcSocketPath: path.join(tmp, 's.sock'),
+        ipcSocketPath: null,
         network: { saved: true, fixed: false },
         startMdns: () => () => undefined,
         pcNames: () => Promise.resolve({ httpsName: HTTPS_NAME, ip: LAN }),

@@ -88,7 +88,7 @@ function daemonWithFrames(): { daemon: GameSlateDaemon; frames: ServerWsMessage[
         port: 0,
         webDistDir: tmp,
         configDir: tmp,
-        ipcSocketPath: path.join(tmp, 's.sock'),
+        ipcSocketPath: null,
         network: { saved: false, fixed: false },
     });
     daemon.setPacks(

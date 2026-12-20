@@ -168,7 +168,7 @@ async function startDaemon(opts: { saved?: boolean; fixed?: boolean; tmp?: strin
         port: 0,
         webDistDir: tmp,
         configDir: tmp,
-        ipcSocketPath: path.join(tmp, 's.sock'),
+        ipcSocketPath: null,
         network: { saved: opts.saved ?? false, fixed: opts.fixed ?? false },
         startMdns: () => {
             mdns.starts++;
