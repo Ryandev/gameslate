@@ -1,5 +1,6 @@
 import { findXdvdfsPartition, findXdvdfsRootFile, type ReadAt } from './xdvdfs.js';
 import { readXex, XEX_HEADER_MAX_BYTES, xexHeaderBytes, type Xex } from './xex.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * An Xbox 360 game disc image (`.iso`), as Xenia reads it: the game's executable, `default.xex`,
@@ -27,11 +28,12 @@ export function readXbox360Disc(readAt: ReadAt): Xex | null {
     const partition = findXdvdfsPartition(readAt);
     if (partition === null) return null;
     const file = findXdvdfsRootFile(readAt, partition, EXECUTABLE);
-    if (!file) throw new Error(`an Xbox disc with no ${EXECUTABLE} in its root folder`);
+    guard(file, `an Xbox disc with no ${EXECUTABLE} in its root folder`);
     const size = xexHeaderBytes(readAt(file.offset, XEX_HEAD_BYTES));
-    if (size === null) throw new Error(`an Xbox disc whose ${EXECUTABLE} isn't an XEX2 executable`);
-    if (size > XEX_HEADER_MAX_BYTES || size > file.size) {
-        throw new Error(`an Xbox disc whose ${EXECUTABLE} says its header is ${size} bytes long`);
-    }
+    guard(size !== null, `an Xbox disc whose ${EXECUTABLE} isn't an XEX2 executable`);
+    guard(
+        !(size > XEX_HEADER_MAX_BYTES) && !(size > file.size),
+        `an Xbox disc whose ${EXECUTABLE} says its header is ${size} bytes long`,
+    );
     return readXex(readAt(file.offset, size));
 }

@@ -5,6 +5,7 @@ import type { MemoryMapping, MemoryReader } from '../../memory.js';
 import { parsePeFile } from '../../pe.js';
 import type { MemoryRegion, SharedMapping } from '../../platforms/common/console-memory.js';
 import type { MappedPeExecutable } from '../os.js';
+import { guard } from '@gameslate/sdk';
 
 /* Reading another process on Linux: /proc/<pid>/maps for its regions, /proc/<pid>/mem for its
  * bytes, /proc/<pid>/exe for its program (Wine's PE images are found in its maps). */
@@ -17,9 +18,10 @@ function sharedMappingOf(
 ): SharedMapping | undefined {
     const [, perms, offsetHex, dev, inode] = parts;
     if (!perms?.includes('s') || inode === '0') return undefined;
-    if (!offsetHex || !dev || !inode || !/^[0-9a-fA-F]+$/.test(offsetHex)) {
-        throw new Error(`a shared mapping in /proc/<pid>/maps without its offset or file: ${line}`);
-    }
+    guard(
+        offsetHex && dev && inode && /^[0-9a-fA-F]+$/.test(offsetHex),
+        `a shared mapping in /proc/<pid>/maps without its offset or file: ${line}`,
+    );
     return {
         id: `${dev}:${inode}`,
         fileOffset: BigInt('0x' + offsetHex),
@@ -187,6 +189,7 @@ export class LinuxProcMemoryReader implements MemoryReader {
                 mappings,
             });
         } catch {
+            /* Recovered: a process whose files can't be read (it exited, or isn't ours) has no build to attach to. */
             return null;
         }
     }
@@ -246,6 +249,7 @@ export class LinuxProcMemoryReader implements MemoryReader {
             target.copy(copy, 0, 0, byteLength);
             return copy;
         } catch {
+            /* Recovered: a failed read of the game's memory is an unreadable address, null (the Memory contract). */
             return null;
         }
     }

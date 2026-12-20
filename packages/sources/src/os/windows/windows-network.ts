@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import path from 'node:path';
 import type { OsNetwork, PortExposure } from '../os.js';
+import { guard } from '@gameslate/sdk';
 
 /* Windows names its virtual and tunnel adapters, which a phone on the Wi-Fi can't reach: Hyper-V
  * and WSL (vEthernet), VirtualBox, VMware, VPNs */
@@ -37,7 +38,7 @@ export function windowsPortExposure(netstat: string, port: number): PortExposure
  * folder and PATH first. Throws when Windows doesn't say where it lives. */
 export function windowsNetstatPath(env: NodeJS.ProcessEnv): string {
     const root = env.SystemRoot;
-    if (!root) throw new Error('SystemRoot is not set, so netstat.exe could not be found');
+    guard(root, 'SystemRoot is not set, so netstat.exe could not be found');
     return path.win32.join(root, 'System32', 'netstat.exe');
 }
 

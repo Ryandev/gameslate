@@ -3,6 +3,7 @@ import { createRequire } from 'node:module';
 import type * as Koffi from 'koffi';
 import type { ProcessEntry } from '../os.js';
 import type { Kernel32, RegionInfo } from './windows-memory.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * kernel32's calls bound through koffi (docs/specs/windows-memory.md). koffi's native file is
@@ -39,9 +40,10 @@ function asNumber(value: unknown, what: string): number {
 }
 
 function field(record: unknown, name: string): unknown {
-    if (typeof record !== 'object' || record === null) {
-        throw new Error(`koffi gave a structure as ${typeof record}`);
-    }
+    guard(
+        typeof record === 'object' && record !== null,
+        `koffi gave a structure as ${typeof record}`,
+    );
     return Reflect.get(record, name);
 }
 
@@ -58,13 +60,12 @@ const PROCESSENTRY32W_BYTES = 568;
  * `usedFor` says what GameSlate needs it for, in the error when it's missing.
  */
 export function loadKoffi(koffiPath: string, usedFor: string): KoffiModule {
-    if (!fs.existsSync(koffiPath)) {
-        throw new Error(
-            `${koffiPath} isn't there: GameSlate ${usedFor} on Windows through it (it comes in the Windows zip, beside gameslate.mjs)`,
-        );
-    }
+    guard(
+        fs.existsSync(koffiPath),
+        `${koffiPath} isn't there: GameSlate ${usedFor} on Windows through it (it comes in the Windows zip, beside gameslate.mjs)`,
+    );
     const koffi: unknown = createRequire(import.meta.url)(koffiPath);
-    if (!isKoffi(koffi)) throw new Error(`${koffiPath} isn't koffi's native module`);
+    guard(isKoffi(koffi), `${koffiPath} isn't koffi's native module`);
     return koffi;
 }
 
@@ -97,19 +98,19 @@ function declareStructs(koffi: KoffiModule): void {
         dwFlags: 'uint32_t',
         szExeFile: koffi.array('char16_t', MAX_PATH, 'String'),
     });
-    if (koffi.sizeof(mbi) !== MBI_BYTES || koffi.sizeof(entry) !== PROCESSENTRY32W_BYTES) {
-        throw new Error("koffi laid out the Windows structures at sizes x64 Windows doesn't use");
-    }
+    guard(
+        koffi.sizeof(mbi) === MBI_BYTES && koffi.sizeof(entry) === PROCESSENTRY32W_BYTES,
+        "koffi laid out the Windows structures at sizes x64 Windows doesn't use",
+    );
 }
 
 /* The calls, by their C declarations: read and query only, nothing that writes or runs code. */
 function declareCalls(koffi: KoffiModule) {
     const k32 = koffi.load('kernel32.dll');
-    if (typeof Reflect.get(k32, 'func') !== 'function') {
-        throw new Error(
-            "koffi.node isn't the koffi GameSlate was built with: its library has no func",
-        );
-    }
+    guard(
+        typeof Reflect.get(k32, 'func') === 'function',
+        "koffi.node isn't the koffi GameSlate was built with: its library has no func",
+    );
     return {
         snapshot: k32.func(
             'uintptr_t __stdcall CreateToolhelp32Snapshot(uint32_t flags, uint32_t pid)',
@@ -150,7 +151,7 @@ const blankEntry = () => ({
 
 function entryOf(e: unknown): ProcessEntry {
     const exeName = field(e, 'szExeFile');
-    if (typeof exeName !== 'string') throw new Error('koffi gave an executable name as no text');
+    guard(typeof exeName === 'string', 'koffi gave an executable name as no text');
     return {
         pid: asNumber(field(e, 'th32ProcessID'), 'a process id'),
         parentPid: asNumber(field(e, 'th32ParentProcessID'), 'a parent process id'),

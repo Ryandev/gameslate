@@ -12,6 +12,7 @@ import {
     WindowsProcessMemory,
     type Kernel32,
 } from './windows-memory.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * Windows' answers to Os.processes (docs/specs/os-processes.md): the process table from a Toolhelp
@@ -79,7 +80,7 @@ export function createWindowsProcesses(kernel32: () => Kernel32, ownPid: number)
                     'a PE path names an image Wine maps into a Linux process',
                 );
             }
-            if (pid === ownPid) throw new Error("GameSlate's own process is never opened");
+            guard(pid !== ownPid, "GameSlate's own process is never opened");
             const entry = entryOf(pid);
             /* gone between the list and the open: Windows' own code for it */
             if (!entry) return refusal(ERROR_INVALID_PARAMETER);

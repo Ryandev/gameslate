@@ -6,6 +6,8 @@
  * xex2_opt_execution_info, xex2_opt_checksum_timedate), all big-endian.
  */
 
+import { guard } from '@gameslate/sdk';
+
 /** "XEX2": the header's magic. */
 export const XEX2_MAGIC = 0x58455832;
 /** Where the optional headers start: magic, module flags, header size, reserved, security info
@@ -66,9 +68,10 @@ export function xexHeaderBytes(head: Uint8Array): number | null {
  * 0 or 1, and otherwise the offset of the data in the header. */
 function optionalHeaders(view: DataView): Map<number, number> {
     const count = view.getUint32(OPT_HEADER_COUNT_OFFSET, false);
-    if (count > OPT_HEADER_MAX_COUNT || OPT_HEADERS_OFFSET + count * 8 > view.byteLength) {
-        throw new Error(`an XEX2 header with ${count} optional headers, past its own end`);
-    }
+    guard(
+        !(count > OPT_HEADER_MAX_COUNT) && !(OPT_HEADERS_OFFSET + count * 8 > view.byteLength),
+        `an XEX2 header with ${count} optional headers, past its own end`,
+    );
     const out = new Map<number, number>();
     for (let i = 0; i < count; i++) {
         const at = OPT_HEADERS_OFFSET + i * 8;
@@ -98,21 +101,19 @@ function dataAt(view: DataView, headers: Map<number, number>, key: number, lengt
 export function readXex(header: Uint8Array): Xex | null {
     const size = xexHeaderBytes(header);
     if (size === null) return null;
-    if (header.length < size) {
-        throw new Error(
-            `an XEX2 header ${header.length} bytes long, short of the ${size} it says it has`,
-        );
-    }
+    guard(
+        header.length >= size,
+        `an XEX2 header ${header.length} bytes long, short of the ${size} it says it has`,
+    );
     const view = new DataView(header.buffer, header.byteOffset, size);
     const headers = optionalHeaders(view);
     const exec = dataAt(view, headers, KEY_EXECUTION_INFO, EXECUTION_INFO_BYTES);
-    if (exec === null) throw new Error('an XEX2 header without execution info (no title id)');
+    guard(exec !== null, 'an XEX2 header without execution info (no title id)');
     const stamp = dataAt(view, headers, KEY_CHECKSUM_TIMEDATE, CHECKSUM_TIMEDATE_BYTES);
-    if (stamp === null) {
-        throw new Error(
-            "an XEX2 header without its PE image's checksum and timestamp, so the code an emulator runs can't be checked against it",
-        );
-    }
+    guard(
+        stamp !== null,
+        "an XEX2 header without its PE image's checksum and timestamp, so the code an emulator runs can't be checked against it",
+    );
     return {
         mediaId: hex8(view.getUint32(exec, false)),
         version: view.getUint32(exec + 4, false),
@@ -128,8 +129,6 @@ export function readXex(header: Uint8Array): Xex | null {
 /* the load address in the security info, where the image base optional header is absent */
 function securityLoadAddress(view: DataView): number {
     const at = view.getUint32(SECURITY_INFO_OFFSET, false) + SECURITY_LOAD_ADDRESS_OFFSET;
-    if (at + 4 > view.byteLength) {
-        throw new Error('an XEX2 header without a load address for its PE image');
-    }
+    guard(!(at + 4 > view.byteLength), 'an XEX2 header without a load address for its PE image');
     return view.getUint32(at, false);
 }

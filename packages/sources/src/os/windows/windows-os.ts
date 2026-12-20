@@ -5,6 +5,7 @@ import { windowsDesktop } from './windows-desktop.js';
 import { windowsDirs } from './windows-dirs.js';
 import { windowsNetwork } from './windows-network.js';
 import { createWindowsProcesses } from './windows-processes.js';
+import { guard } from '@gameslate/sdk';
 
 /** Windows, with its kernel32 bound by `kernel32` on `bind()` or the first process question. */
 export function createWindowsOs(kernel32: () => Kernel32, ownPid: number = process.pid): Os {
@@ -25,11 +26,10 @@ export function createWindowsOs(kernel32: () => Kernel32, ownPid: number = proce
  * Without a path the first process question fails, naming what is missing. */
 export function windowsOsThrough(koffiPath: string | undefined): Os {
     return createWindowsOs(() => {
-        if (koffiPath === undefined) {
-            throw new Error(
-                "the path of koffi.node wasn't given when the OS was started (startOs), so Windows' processes can't be read",
-            );
-        }
+        guard(
+            koffiPath !== undefined,
+            "the path of koffi.node wasn't given when the OS was started (startOs), so Windows' processes can't be read",
+        );
         return loadKernel32(koffiPath);
     });
 }

@@ -1,5 +1,5 @@
 import createDebug from 'debug';
-import { Bytes } from '@gameslate/sdk';
+import { Bytes, guard } from '@gameslate/sdk';
 import type { ConsoleMemory, MemoryRegion, ProcessMemory } from '../common/console-memory.js';
 import { RAM_NOT_FOUND_MS, type RamSearch } from '../common/ram-locator.js';
 import { MemorySearches } from '../common/ram-search.js';
@@ -160,23 +160,20 @@ export function xbox360MemoryOf(
         if (check.kind === 'other') other ??= check.seen;
     }
     /* another executable is a title update only where no place holds the disc's */
-    if (found.length === 0 && other !== null) {
-        throw new Error(
-            `${buildId} is running, but the code at ${hex(xex.imageBase)} isn't its disc's executable (${other}; the disc's is checksum ${hex(xex.peChecksum)}, timestamp ${hex(xex.peTimestamp)}): a title update Xenia applied, which no plugin has verified`,
-        );
-    }
+    guard(
+        found.length !== 0 || other === null,
+        `${buildId} is running, but the code at ${hex(xex.imageBase)} isn't its disc's executable (${other}; the disc's is checksum ${hex(xex.peChecksum)}, timestamp ${hex(xex.peTimestamp)}): a title update Xenia applied, which no plugin has verified`,
+    );
     const [memory, ...others] = found;
-    if (others.length > 0) {
-        throw new Error(
-            `the game's RAM is in ${found.length} places (Xenia guests at ${found.map(m => hex(m.guestBase)).join(', ')}), so which one the game uses can't be told`,
-        );
-    }
+    guard(
+        others.length <= 0,
+        `the game's RAM is in ${found.length} places (Xenia guests at ${found.map(m => hex(m.guestBase)).join(', ')}), so which one the game uses can't be told`,
+    );
     if (!memory) {
-        if (searches.emptyFor(key) >= RAM_NOT_FOUND_MS) {
-            throw new Error(
-                `${buildId} is running, but its code wasn't found in the emulator's memory after ${RAM_NOT_FOUND_MS / 1000} s: Xenia holds the game's executable at ${hex(xex.imageBase)} once it has loaded it, and this process has none`,
-            );
-        }
+        guard(
+            !(searches.emptyFor(key) >= RAM_NOT_FOUND_MS),
+            `${buildId} is running, but its code wasn't found in the emulator's memory after ${RAM_NOT_FOUND_MS / 1000} s: Xenia holds the game's executable at ${hex(xex.imageBase)} once it has loaded it, and this process has none`,
+        );
         return null;
     }
     searches.forget(key);

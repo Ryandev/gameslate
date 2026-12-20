@@ -7,6 +7,8 @@
  * entries; every number is little-endian.
  */
 
+import { guard } from '@gameslate/sdk';
+
 export const XDVDFS_SECTOR_BYTES = 2048;
 /** Where the game partition can start, in the order they're tried: Xenia's own list and order
  * (`likely_offsets`, src/xenia/vfs/devices/disc_image_device.cc), so the disc read is Xenia's. */
@@ -57,13 +59,12 @@ export function findXdvdfsRootFile(
     const view = new DataView(descriptor.buffer, descriptor.byteOffset, descriptor.byteLength);
     const rootSector = view.getUint32(20, true);
     const rootBytes = view.getUint32(24, true);
-    if (rootBytes > ROOT_MAX_BYTES) {
-        throw new Error(`an Xbox disc whose root folder says it is ${rootBytes} bytes long`);
-    }
+    guard(
+        !(rootBytes > ROOT_MAX_BYTES),
+        `an Xbox disc whose root folder says it is ${rootBytes} bytes long`,
+    );
     const root = readAt(partition + rootSector * XDVDFS_SECTOR_BYTES, rootBytes);
-    if (root.length < rootBytes) {
-        throw new Error("an Xbox disc whose root folder runs past the image's end");
-    }
+    guard(root.length >= rootBytes, "an Xbox disc whose root folder runs past the image's end");
     const table = new DataView(root.buffer, root.byteOffset, root.byteLength);
     const wanted = name.toLowerCase();
     /* every entry the tree reaches, each once: a looping tree can't hang the scan */

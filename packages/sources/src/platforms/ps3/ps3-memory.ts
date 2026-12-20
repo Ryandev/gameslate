@@ -1,5 +1,5 @@
 import createDebug from 'debug';
-import { Bytes } from '@gameslate/sdk';
+import { Bytes, guard } from '@gameslate/sdk';
 import type { ConsoleMemory, MemoryRegion, ProcessMemory } from '../common/console-memory.js';
 import { RAM_NOT_FOUND_MS, type RamSearch } from '../common/ram-locator.js';
 import { MemorySearches } from '../common/ram-search.js';
@@ -89,11 +89,10 @@ export function findPs3GuestBase(mem: ProcessMemory): bigint | null {
     }
     const [mirror, ...others] = mirrors;
     if (!mirror) return null;
-    if (others.length > 0) {
-        throw new Error(
-            `the game's RAM is in ${mirrors.length} places (the PS3's executable header at ${mirrors.map(m => hex(m.at)).join(', ')}), so which one the game uses can't be told`,
-        );
-    }
+    guard(
+        others.length <= 0,
+        `the game's RAM is in ${mirrors.length} places (the PS3's executable header at ${mirrors.map(m => hex(m.at)).join(', ')}), so which one the game uses can't be told`,
+    );
     return mirror.at - PS3_ELF_ADDRESS;
 }
 
@@ -157,11 +156,10 @@ export function ps3MemoryOf(
     if (guestBase === null) {
         /* the time, not how long it has been, goes in the message: it's asked every poll, and the
          * player is told each new message */
-        if (searches.emptyFor(key) >= RAM_NOT_FOUND_MS) {
-            throw new Error(
-                `${buildId} is running, but its code wasn't found in the emulator's memory after ${RAM_NOT_FOUND_MS / 1000} s: RPCS3 holds the game's executable at guest ${hex(PS3_ELF_ADDRESS)} once it has loaded it, and this process has none`,
-            );
-        }
+        guard(
+            !(searches.emptyFor(key) >= RAM_NOT_FOUND_MS),
+            `${buildId} is running, but its code wasn't found in the emulator's memory after ${RAM_NOT_FOUND_MS / 1000} s: RPCS3 holds the game's executable at guest ${hex(PS3_ELF_ADDRESS)} once it has loaded it, and this process has none`,
+        );
         return null;
     }
     searches.forget(key);

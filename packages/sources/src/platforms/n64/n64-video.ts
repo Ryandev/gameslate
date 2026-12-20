@@ -1,4 +1,5 @@
 import type { GameMemory } from '@gameslate/sdk/plugin';
+import { guard } from '@gameslate/sdk';
 
 /*
  * What an N64 game shows, read from its own memory rather than the emulator's window (a window
@@ -49,7 +50,7 @@ function holdsScreen(mem: GameMemory, ctx: number): boolean {
  */
 export function findViCurr(mem: GameMemory): bigint {
     const found = findViCurrIfSet(mem);
-    if (found === undefined) throw new Error("libultra's video context: 0 candidates (nowhere)");
+    guard(found !== undefined, "libultra's video context: 0 candidates (nowhere)");
     return found;
 }
 
@@ -59,7 +60,7 @@ export function findViCurr(mem: GameMemory): bigint {
  */
 export function findViCurrIfSet(mem: GameMemory): bigint | undefined {
     const words = mem.read(BigInt(KSEG0), SCAN_BYTES);
-    if (!words) throw new Error("can't read the console's first 4 MB");
+    guard(words, "can't read the console's first 4 MB");
     const hits: number[] = [];
     for (let at = 0; at + 8 <= SCAN_BYTES; at += 4) {
         const a = words.readUInt32BE(at);
@@ -90,13 +91,15 @@ function screenLayout(mem: GameMemory, viCurr: bigint) {
     const ctx = word(viCurr);
     const framep = ctx === null ? null : word(guest(ctx) + BigInt(CONTEXT_FRAMEBUFFER));
     const modep = ctx === null ? null : word(guest(ctx) + BigInt(CONTEXT_MODE));
-    if (framep === null || modep === null) throw new Error("can't read the video context");
+    guard(framep !== null && modep !== null, "can't read the video context");
     const ctrl = word(guest(modep) + BigInt(MODE_CTRL));
     const width = word(guest(modep) + BigInt(MODE_WIDTH));
-    if (ctrl === null || width === null || width === 0 || width > MODE_WIDTH_MAX)
-        throw new Error("can't read the video mode");
+    guard(
+        ctrl !== null && width !== null && width !== 0 && !(width > MODE_WIDTH_MAX),
+        "can't read the video mode",
+    );
     const bytesPerPixel = (ctrl & 3) === CTRL_TYPE_32 ? 4 : (ctrl & 3) === CTRL_TYPE_16 ? 2 : 0;
-    if (!bytesPerPixel) throw new Error('the video is off (no pixel format)');
+    guard(bytesPerPixel, 'the video is off (no pixel format)');
     /* 320 or 640 wide: 240 or 480 lines (NTSC; PAL games letterbox in the same buffer) */
     return { framep, width, height: width > 320 ? 480 : 240, bytesPerPixel };
 }
@@ -105,7 +108,7 @@ function screenLayout(mem: GameMemory, viCurr: bigint) {
 export function readScreen(mem: GameMemory, viCurr: bigint): ScreenImage {
     const { framep, width, height, bytesPerPixel } = screenLayout(mem, viCurr);
     const raw = mem.read(guest(framep), width * height * bytesPerPixel);
-    if (!raw) throw new Error("can't read the framebuffer");
+    guard(raw, "can't read the framebuffer");
     const pixels = new Uint8Array(width * height * 4);
     for (let i = 0; i < width * height; i++) {
         if (bytesPerPixel === 4) {

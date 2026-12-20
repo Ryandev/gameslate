@@ -10,6 +10,7 @@ import {
 } from '../os.js';
 import { findMappedPeExecutables, LinuxProcMemoryReader, parseProcMaps } from './proc-memory.js';
 import { procStatFromText } from './proc-stat.js';
+import { guard } from '@gameslate/sdk';
 
 const procPath = (pid: number, file: string) => `/proc/${pid}/${file}`;
 
@@ -25,7 +26,7 @@ function readStat(pid: number): ProcStat | null {
         throw e;
     }
     const stat = procStatFromText(text);
-    if (!stat) throw new Error(`unreadable /proc/${pid}/stat: ${text.slice(0, 80)}`);
+    guard(stat, `unreadable /proc/${pid}/stat: ${text.slice(0, 80)}`);
     return stat;
 }
 
@@ -52,7 +53,7 @@ function readCommandLine(pid: number): string[] {
 
 function readUdpTables(): string[] {
     /* a kernel without IPv6 has no udp6; one without its IPv4 table can't be read at all */
-    if (!fs.existsSync('/proc/net/udp')) throw new Error('/proc/net/udp is not there');
+    guard(fs.existsSync('/proc/net/udp'), '/proc/net/udp is not there');
     return ['/proc/net/udp', '/proc/net/udp6'].flatMap(file =>
         fs.existsSync(file) ? [fs.readFileSync(file, 'utf8')] : [],
     );

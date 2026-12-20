@@ -1,4 +1,4 @@
-import { Bytes } from '@gameslate/sdk';
+import { Bytes, guard } from '@gameslate/sdk';
 import { codeHits, distinctBases, oneBase, regionsAtLeast } from '../common/code-search.js';
 import {
     isDistinctive,
@@ -45,16 +45,14 @@ const SIGN_EXTENDED = 0xffffffff00000000n;
  * mistake, so it throws rather than never matching. */
 function pluginAnchor(anchor: NonNullable<PsxDisc['ramAnchor']>): RamAnchor {
     const ramOffset = (anchor.ramAddress & KSEG_MASK) >>> 0;
-    if (ramOffset + SIGNATURE_BYTES > PSX_RAM_BYTES) {
-        throw new Error(
-            `the RAM anchor at 0x${(anchor.ramAddress >>> 0).toString(16)} is outside the PlayStation's 2 MB RAM`,
-        );
-    }
-    if (!isDistinctive(anchor.code)) {
-        throw new Error(
-            `the RAM anchor at 0x${anchor.romOffset.toString(16)} in the boot EXE is one word repeated, which can't say where RAM is`,
-        );
-    }
+    guard(
+        !(ramOffset + SIGNATURE_BYTES > PSX_RAM_BYTES),
+        `the RAM anchor at 0x${(anchor.ramAddress >>> 0).toString(16)} is outside the PlayStation's 2 MB RAM`,
+    );
+    guard(
+        isDistinctive(anchor.code),
+        `the RAM anchor at 0x${anchor.romOffset.toString(16)} in the boot EXE is one word repeated, which can't say where RAM is`,
+    );
     return { needle: anchor.code, ramOffset, romOffset: anchor.romOffset };
 }
 

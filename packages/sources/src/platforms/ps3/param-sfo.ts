@@ -44,6 +44,7 @@ function valueOf(format: number, data: Uint8Array, key: string): string | number
             try {
                 return new TextDecoder('utf-8', { fatal: true }).decode(text);
             } catch {
+                /* Recovered: not UTF-8 is reported by fail(), the file's problem to name. */
                 return fail(`${key} isn't UTF-8`);
             }
         }

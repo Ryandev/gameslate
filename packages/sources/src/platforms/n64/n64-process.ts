@@ -19,6 +19,7 @@ import {
 import { LiveCopyPicker } from '../common/live-copy.js';
 import { locateRam, RAM_NOT_FOUND_MS, type RamSearch } from '../common/ram-locator.js';
 import { MemorySearches } from '../common/ram-search.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * Attaching to an emulator running an N64 game: which game comes from the ROM file on its
@@ -99,10 +100,10 @@ export function withRamAnchor(
     readBytes: (path: string, offset: number, length: number) => Uint8Array | null = readRomBytes,
 ): N64Rom {
     const code = readBytes(romPath, anchor.romOffset, SIGNATURE_BYTES);
-    if (code?.length !== SIGNATURE_BYTES)
-        throw new Error(
-            `${romPath} has no ${SIGNATURE_BYTES} bytes at 0x${anchor.romOffset.toString(16)} for ${rom.gameCode}'s RAM anchor`,
-        );
+    guard(
+        code?.length === SIGNATURE_BYTES,
+        `${romPath} has no ${SIGNATURE_BYTES} bytes at 0x${anchor.romOffset.toString(16)} for ${rom.gameCode}'s RAM anchor`,
+    );
     return { ...rom, ramAnchor: { ...anchor, code } };
 }
 
