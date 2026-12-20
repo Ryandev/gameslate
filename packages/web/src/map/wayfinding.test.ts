@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PanelId, WaypointAction } from '../appConfig.js';
+import type { PanelId, WaypointAction } from '../settings/appConfig.js';
 import { trailThrough, wayfinding } from './wayfinding.js';
 
 describe('trailThrough', () => {

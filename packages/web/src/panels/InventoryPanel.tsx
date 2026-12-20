@@ -9,8 +9,8 @@ import {
     type PackFault,
 } from '@gameslate/sdk';
 import { useId } from 'react';
-import type { InventoryOptions } from '../appConfig.js';
-import { humanizeId } from '../appConfig.js';
+import type { InventoryOptions } from '../settings/appConfig.js';
+import { humanizeId } from '../settings/appConfig.js';
 import { itemsShownElsewhere, makeIconUrl, type ImageExt } from '../widgets/common.js';
 import { InventoryLayouts } from '../widgets/InventoryLayouts.js';
 import { VitalsStrip } from '../widgets/VitalsStrip.js';

@@ -1,5 +1,5 @@
 import type { PackTheme, StatusStripView } from '@gameslate/sdk';
-import type { PanelId } from './appConfig.js';
+import type { PanelId } from './settings/appConfig.js';
 import { makeIconUrl } from './widgets/common.js';
 import type { GuideContext } from './prompt/guide-context.js';
 import { guideContext } from './prompt/guide-context.js';

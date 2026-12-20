@@ -1,6 +1,6 @@
 /* The sections of Settings (SettingsPage.tsx lays them out as cards). */
 import type { ReactNode } from 'react';
-import type { ChatOptions } from '../appConfig.js';
+import type { ChatOptions } from '../settings/appConfig.js';
 import { IconQr } from '../icons.js';
 import type { LlmSettings } from '../ai/ai-settings.js';
 import type { UsageRecord } from '../ai/llm-usage.js';

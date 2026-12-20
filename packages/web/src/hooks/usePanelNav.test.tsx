@@ -1,6 +1,6 @@
 import type { PackData } from '@gameslate/sdk';
 import { afterEach, describe, expect, it } from 'vitest';
-import { STORAGE_KEYS } from '../appConfig.js';
+import { STORAGE_KEYS } from '../settings/appConfig.js';
 import { renderHook } from '../testing/renderHook.js';
 import { usePanelNav } from './usePanelNav.js';
 

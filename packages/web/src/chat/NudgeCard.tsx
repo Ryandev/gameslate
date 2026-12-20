@@ -1,7 +1,7 @@
 import type { MapTrail, Position3D } from '@gameslate/sdk';
-import { IconChat, IconClose, IconRoute } from './icons.js';
-import type { ReplyAction } from './ai/llm.js';
-import type { MapPanelProps, NudgeCardState } from './map/map-types.js';
+import { IconChat, IconClose, IconRoute } from '../icons.js';
+import type { ReplyAction } from '../ai/llm.js';
+import type { MapPanelProps, NudgeCardState } from '../map/map-types.js';
 
 /*
  * The Map Nudge card: the hint, then places to wayfind to (with live distance) and questions to

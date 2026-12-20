@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { limitMessage, limitState, type UsageRecord } from './llm-usage.js';
-import { isOwnNetworkAddress } from '../own-network.js';
-import * as page from '../secure-page.js';
+import { isOwnNetworkAddress } from '../connection/own-network.js';
+import * as page from '../connection/secure-page.js';
 import { guard } from '@gameslate/sdk';
 
 /*

@@ -11,8 +11,8 @@ import type {
     Position3D,
 } from '@gameslate/sdk';
 import { filterHintGraph } from '@gameslate/sdk';
-import type { CheckNote, CheckNotes } from '../checkNotes.js';
-import { checkNoteTitle, findCheckNote, formatNeeds } from '../checkNotes.js';
+import type { CheckNote, CheckNotes } from '../notes/checkNotes.js';
+import { checkNoteTitle, findCheckNote, formatNeeds } from '../notes/checkNotes.js';
 import { getLandmarkDoneState } from '../ai/llm.js';
 import type { SpotHintPayload } from './map-types.js';
 import { promptPinLabel } from '../prompt/prompt-names.js';

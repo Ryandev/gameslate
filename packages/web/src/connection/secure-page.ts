@@ -1,6 +1,6 @@
 /* The page's origin, and what a secure (https) page can't reach (PAIRING-38,
  * docs/specs/pairing.md). */
-import { AI_KIND_INFO, type AiEndpoint } from './ai/ai-settings.js';
+import { AI_KIND_INFO, type AiEndpoint } from '../ai/ai-settings.js';
 
 /* PAIRING-38: a secure (https) page can't call a plain-http server, and nothing relays (the
  * maintainer, 2026-12-18); https isn't offered instead, as SETTINGS-29 refuses it for a server of

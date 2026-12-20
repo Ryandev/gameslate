@@ -1,8 +1,8 @@
 import type { PackData } from '@gameslate/sdk';
 import { useEffect, useMemo, useState } from 'react';
-import type { PanelId } from '../appConfig.js';
-import { PANEL_ORDER, STORAGE_KEYS } from '../appConfig.js';
-import { activePanelFromSaved } from '../prefs.js';
+import type { PanelId } from '../settings/appConfig.js';
+import { PANEL_ORDER, STORAGE_KEYS } from '../settings/appConfig.js';
+import { activePanelFromSaved } from '../settings/prefs.js';
 import { packOffersPanel } from '../widgets/common.js';
 
 /**

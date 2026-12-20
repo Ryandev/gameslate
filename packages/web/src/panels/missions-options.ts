@@ -1,4 +1,4 @@
-import type { MissionsOptions } from '../appConfig.js';
+import type { MissionsOptions } from '../settings/appConfig.js';
 
 type MissionsOptionKey = keyof MissionsOptions;
 

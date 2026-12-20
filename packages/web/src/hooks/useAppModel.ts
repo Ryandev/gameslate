@@ -1,11 +1,11 @@
 import { useEffect, useMemo } from 'react';
 import { variantShuffling, type PinCategory, type PinRule } from '@gameslate/sdk';
 
-import { REGISTRY_URL } from '../appConfig.js';
-import { useCheckNotes } from '../checkNotes.js';
-import { useActorNotes } from '../actorNotes.js';
-import type { CompletionContext, CompletionRequest } from '../completion.js';
-import { runCompletion } from '../completion.js';
+import { REGISTRY_URL } from '../settings/appConfig.js';
+import { useCheckNotes } from '../notes/checkNotes.js';
+import { useActorNotes } from '../notes/actorNotes.js';
+import type { CompletionContext, CompletionRequest } from '../chat/completion.js';
+import { runCompletion } from '../chat/completion.js';
 import { useCarriedSettings } from './useCarriedSettings.js';
 import { usePairingLink } from './usePairingLink.js';
 import { useChat } from './useChat.js';
@@ -24,7 +24,7 @@ import { wayfinding } from '../map/wayfinding.js';
 import { inventoryCountersFor, itemsInDisplayOrder } from '../inventoryCounters.js';
 import { buildContextualChatPrompts } from '../ai/chat-chips.js';
 
-import { pickNudgeTarget } from '../nudge.js';
+import { pickNudgeTarget } from '../chat/nudge.js';
 import { categoryOfferedFor } from '../map/pinVisibility.js';
 
 import { useCollectibleEntries } from '../widgets/useCollectibleEntries.js';

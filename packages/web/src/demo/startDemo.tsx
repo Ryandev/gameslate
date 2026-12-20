@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import debug from 'debug';
 import { App } from '../App.js';
-import { ChatOffContext } from '../chatOff.js';
+import { ChatOffContext } from '../chat/chatOff.js';
 import { LiveTransportContext } from '../session/liveTransportContext.js';
 import { parseDemoData, type DemoData, type DemoRoute } from './demoData.js';
 import { startDemoBuildJob } from './demoBuildJob.js';

@@ -1,12 +1,12 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { chatKeyForGame } from '../appConfig.js';
-import type { CompletionRequest, CompletionResult } from '../completion.js';
+import { chatKeyForGame } from '../settings/appConfig.js';
+import type { CompletionRequest, CompletionResult } from '../chat/completion.js';
 import type { ChatDeps } from './useChat.js';
 import { useChat } from './useChat.js';
 import { renderHook } from '../testing/renderHook.js';
 import { createRoot } from 'react-dom/client';
-import { ChatOffContext } from '../chatOff.js';
+import { ChatOffContext } from '../chat/chatOff.js';
 
 function setup(complete: ChatDeps['complete']) {
     const gameIdRef = { current: 'g' as string | null };

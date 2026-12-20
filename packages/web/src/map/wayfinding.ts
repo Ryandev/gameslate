@@ -1,8 +1,8 @@
 import type { GameState, MapLandmark, MapTrail, Position3D, SpotlightTarget } from '@gameslate/sdk';
 import type { MutableRefObject } from 'react';
-import type { PanelId, WaypointAction } from '../appConfig.js';
-import type { LocationMap } from '../nudge.js';
-import { routeWaypoints } from '../nudge.js';
+import type { PanelId, WaypointAction } from '../settings/appConfig.js';
+import type { LocationMap } from '../chat/nudge.js';
+import { routeWaypoints } from '../chat/nudge.js';
 import type { ClientWsMessage, CustomMapPin } from '@gameslate/sdk';
 
 export interface WayfindingDeps {

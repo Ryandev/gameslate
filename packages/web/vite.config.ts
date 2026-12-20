@@ -93,7 +93,7 @@ export default defineConfig(({ mode }) => ({
     ...(mode === 'demo' ? { base: './' } : {}),
     /* the demo's extraction Worker is a module (it imports the sdk's core) */
     worker: { format: 'es' },
-    /* the core's version, shown in Settings → About (src/version.ts) */
+    /* the core's version, shown in Settings → About (src/connection/version.ts) */
     define: { __GAMESLATE_VERSION__: JSON.stringify(coreVersion()) },
     build: {
         outDir: mode === 'demo' ? DEMO_BUILD.outDir : 'dist',

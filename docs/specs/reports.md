@@ -54,7 +54,7 @@ release was installed when it failed, a few bits more for a plugin that updates 
 
 ## Criteria
 
-### The tester's report (`packages/web/src/panels/ProblemReport*.tsx`, `problem-report.ts`)
+### The tester's report (`packages/web/src/panels/ProblemReport*.tsx`, `connection/problem-report.ts`)
 
 - **REPORTS-01** Settings → About has a "Report a problem" button. It opens a sheet showing the
   report's exact text, read-only, and a box for the tester's own note; the text shown changes with

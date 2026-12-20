@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ActorNotes } from '../actorNotes.js';
+import type { ActorNotes } from '../notes/actorNotes.js';
 import { packData, state } from '../testing/fixtures.js';
 import { stubGuide } from '../testing/guide.js';
 import { render } from '../testing/render.js';

@@ -1,7 +1,7 @@
 import type { MapLandmark } from '@gameslate/sdk';
 import { z } from 'zod';
-import { ChatTurnSchema, ReplyActionSchema, type ReplyAction } from './ai/llm.js';
-import type { Asked } from './prompt/prompt-data.js';
+import { ChatTurnSchema, ReplyActionSchema, type ReplyAction } from '../ai/llm.js';
+import type { Asked } from '../prompt/prompt-data.js';
 
 // Strictly separate, standalone optional panels — NEVER joined into a split screen.
 // "reference" (Quick Reference: songs, cycle & form notes) only exists for games that ship one.

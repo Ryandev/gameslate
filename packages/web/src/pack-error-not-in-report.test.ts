@@ -12,7 +12,11 @@ import { reachedModules } from './testing/import-walk.js';
  */
 
 const SRC = path.dirname(fileURLToPath(import.meta.url));
-const ROOTS = ['problem-report.ts', 'page-problems.ts', 'panels/ProblemReport.tsx'];
+const ROOTS = [
+    'connection/problem-report.ts',
+    'connection/page-problems.ts',
+    'panels/ProblemReport.tsx',
+];
 /* the modules that draw a counter's reading, whatever they call its reason */
 const COUNTER_MODULES = [
     'inventoryCounters.ts',
@@ -29,7 +33,7 @@ describe("a counter's Pack error reason", () => {
         const modules = reachedModules(ROOTS.map(r => path.join(SRC, r)));
         /* the walk found the report's own modules, so an empty pass can't hide a broken walk */
         expect(modules.map(f => path.relative(SRC, f))).toEqual(
-            expect.arrayContaining([...ROOTS, 'version.ts']),
+            expect.arrayContaining([...ROOTS, 'connection/version.ts']),
         );
         const reaching = modules
             .filter(f => PACK_ERROR_NAMES.test(fs.readFileSync(f, 'utf8')))

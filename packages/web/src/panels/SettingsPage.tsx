@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { readSaved, STORAGE_KEYS } from '../appConfig.js';
+import { readSaved, STORAGE_KEYS } from '../settings/appConfig.js';
 import { limitNeeded } from '../ai/ai-settings.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { PluginsSection } from './PluginsSection.js';
@@ -12,7 +12,7 @@ import { DiscLine, useDisc } from './DiscLine.js';
 import { UpdatesSection, UpdatesUnread, useUpdates } from './UpdatesSection.js';
 import { UninstallSection } from './UninstallSection.js';
 import { mayChangeOf } from '../hooks/usePairing.js';
-import { updateBadge } from '../updates.js';
+import { updateBadge } from '../connection/updates.js';
 import {
     AiSection,
     ScreenSection,

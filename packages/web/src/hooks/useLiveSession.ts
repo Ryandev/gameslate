@@ -14,7 +14,7 @@ import {
     type SpotlightTarget,
 } from '@gameslate/sdk';
 import { z } from 'zod';
-import { eventsKeyForGame, loadJson, STORAGE_KEYS } from '../appConfig.js';
+import { eventsKeyForGame, loadJson, STORAGE_KEYS } from '../settings/appConfig.js';
 import type { ConnStatus, LiveSink } from '../session/liveMessages.js';
 import {
     appendEvent,

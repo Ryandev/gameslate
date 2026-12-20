@@ -1,6 +1,6 @@
 import type { Catalogue, GameState, MapLandmark, ReferenceEntry } from '@gameslate/sdk';
-import type { LocationMap } from '../nudge.js';
-import { findPinOnMap } from '../nudge.js';
+import type { LocationMap } from '../chat/nudge.js';
+import { findPinOnMap } from '../chat/nudge.js';
 import { makeIconUrl, type ImageExt } from '../widgets/common.js';
 
 /** What the Reference and Walkthrough widgets need from the app, so they stay generic. */

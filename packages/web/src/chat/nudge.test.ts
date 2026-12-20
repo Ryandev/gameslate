@@ -1,7 +1,7 @@
 import type { SpoilerLevel } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { EVERYTHING_SCOPE } from './spoilers/spoiler-scope.js';
-import type { ReplyAction } from './ai/llm.js';
+import { EVERYTHING_SCOPE } from '../spoilers/spoiler-scope.js';
+import type { ReplyAction } from '../ai/llm.js';
 import {
     collectiblePinOnMap,
     pickNudgeTarget,
@@ -9,9 +9,9 @@ import {
     seedTurnsWithNudge,
     withNudgeWaypoint,
 } from './nudge.js';
-import { oneLayerMap, pin, pos, state } from './testing/fixtures.js';
-import { categoryShownForCase, PIN_CATEGORY_CASES } from './testing/pinCategoryCases.js';
-import { scopeAt } from './testing/spoilers.js';
+import { oneLayerMap, pin, pos, state } from '../testing/fixtures.js';
+import { categoryShownForCase, PIN_CATEGORY_CASES } from '../testing/pinCategoryCases.js';
+import { scopeAt } from '../testing/spoilers.js';
 
 const progress = (s = state()) => ({
     state: s,

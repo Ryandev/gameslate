@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { STORAGE_KEYS } from '../appConfig.js';
+import { STORAGE_KEYS } from '../settings/appConfig.js';
 import { HostSwitchToast } from '../banners/HostSwitchToast.js';
 import type { HostSwitchState } from './useHostSwitch.js';
 import { ASKED_KEY, importCarried } from '../banners/hostSwitch.js';

@@ -12,7 +12,7 @@ import type {
 } from '@gameslate/sdk';
 import type { LocalAssets } from '../session/registryData.js';
 import type { ReplyAction } from '../ai/llm.js';
-import type { ActorNotes } from '../actorNotes.js';
+import type { ActorNotes } from '../notes/actorNotes.js';
 import type { Place } from '../app-props.js';
 
 /* The map panel's props and the shapes its parts share. */
