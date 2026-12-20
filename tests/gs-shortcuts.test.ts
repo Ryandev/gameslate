@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     parseBinaryVdf,
     readShortcuts,
@@ -288,13 +288,40 @@ describe('gs-game stop', () => {
             spawnSync('sleep', ['0.05']);
         }
     }
-    /* every process whose executable has this run's RetroArch name, as gs-game finds them */
-    const retroarchPids = () =>
-        fs
+    /* the parent of a process (field 4 of /proc/<pid>/stat, after the name in parentheses) */
+    const parentOf = (pid: number | string) => {
+        try {
+            const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
+            return Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]);
+        } catch (error) {
+            /* Recovered: the process exited between the listing and this read; 0 is no fake's pid. */
+            const code = (error as NodeJS.ErrnoException).code;
+            if (code !== 'ENOENT' && code !== 'ESRCH') throw error;
+            return 0;
+        }
+    };
+    /* every process whose executable has this run's RetroArch name, as gs-game finds them. A fake
+     * that forks its `sleep 1` is itself this executable until the child execs (a loaded machine
+     * widens that window), so a fake's own forked child isn't a second RetroArch (#103). */
+    const retroarchPids = () => {
+        const all = fs
             .readdirSync('/proc')
             .filter(d => /^\d+$/.test(d))
             .filter(isFakeRetroarch)
             .map(Number);
+        return all.filter(pid => !all.includes(parentOf(pid)));
+    };
+    /* a failed test leaves its fakes running for their 60 s: none outlives its test */
+    afterEach(() => {
+        for (const pid of retroarchPids()) {
+            try {
+                process.kill(pid);
+            } catch (error) {
+                /* Recovered: it exited by itself since the list was read. */
+                if ((error as NodeJS.ErrnoException).code !== 'ESRCH') throw error;
+            }
+        }
+    });
     const stop = (h: string, name: string) =>
         spawnSync('bash', [gsGame, 'stop', name], {
             encoding: 'utf8',

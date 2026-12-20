@@ -342,13 +342,15 @@ describe('PluginSandbox', () => {
         expect(stallOnce()).toBe('ok');
     });
 
-    /* filling QuickJS's heap to its limit takes seconds (about 7 in a full check), not a budget:
-     * the limit is what stops it */
+    /* The limit (32 MB) is what stops a bomb, so each one is sized to pass it with little to spare:
+     * 160 KB arrays reach it in about 0.3 s. Arrays of 1e5 elements took 2.5 s on an idle machine
+     * and past 60 s under load (#103). The timeout is room for a loaded machine, not a budget
+     * under test. */
     const MEMORY_BOMB_TIMEOUT_MS = 60_000;
     it.each([
         ['many small objects', 'const a = []; for (;;) a.push({ n: a.length });'],
         ['doubling strings', 'let s = "x"; for (;;) s += s;'],
-        ['big native arrays', 'const a = []; for (;;) a.push(new Array(1e5).fill(1));'],
+        ['big native arrays', 'const a = []; for (;;) a.push(new Array(1e4).fill(1));'],
     ])(
         'stops a memory bomb (%s) and switches the plugin off',
         (_kind, body) => {
