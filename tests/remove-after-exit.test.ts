@@ -28,4 +28,15 @@ describe('REMOVE_AFTER_EXIT (#103: Windows keeps a folder busy a moment after it
             expect(source, file).not.toMatch(/rmSync\([^)]*\{ recursive: true, force: true \}\)/);
         }
     });
+
+    it("equals the options of packages/sources' windows-kernel32 test, so they can't drift", () => {
+        const test = fs.readFileSync(
+            path.join(TOOLS, '../packages/sources/src/os/windows/windows-kernel32.test.ts'),
+            'utf8',
+        );
+        const declared = /const REMOVE_AFTER_EXIT = \{([^}]*)\}/.exec(test)?.[1] ?? '';
+        const field = (name: string) => Number(new RegExp(`${name}: (\\d+)`).exec(declared)?.[1]);
+        expect(field('maxRetries')).toBe(REMOVE_AFTER_EXIT.maxRetries);
+        expect(field('retryDelay')).toBe(REMOVE_AFTER_EXIT.retryDelay);
+    });
 });
