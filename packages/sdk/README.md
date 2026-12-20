@@ -97,6 +97,9 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` to `0.16.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.18.0**: `guard(condition, message)` and `guardNotNull(value, message)`, for a plugin's own
+  preconditions: they throw `Error(message)` (a function message is built only on failure) and
+  narrow the type of what they checked. Nothing else changes.
 - **0.17.0**: a state is the player's progress only once its run (from the game's first state the
   core reads to its stopping) has reached play: a state in `'in_stage'`, or any phase but
   `'title'` after one. Boot screens, an intro movie, the file select and the load into the first
