@@ -1,3 +1,4 @@
+import { guardNotNull } from '@gameslate/sdk';
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach } from 'vitest';
@@ -34,7 +35,7 @@ export function spokenDescription(el: Element, root: ParentNode): string | null 
     return ids
         .map(id => {
             const target = root.querySelector(`[id="${id}"]`);
-            if (!target) throw new Error(`aria-describedby names "${id}", which isn't rendered`);
+            guardNotNull(target, () => `aria-describedby names "${id}", which isn't rendered`);
             return spokenText(target).trim();
         })
         .join(' ');
@@ -72,7 +73,7 @@ export function render(ui: ReactElement): {
         text: () => container.textContent ?? '',
         spoken: () => spokenText(container),
         click: el => {
-            if (!el) throw new Error('nothing to click');
+            guardNotNull(el, 'nothing to click');
             act(() => el.click());
         },
     };

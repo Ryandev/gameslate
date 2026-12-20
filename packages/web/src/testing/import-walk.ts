@@ -1,3 +1,4 @@
+import { guardNotNull } from '@gameslate/sdk';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -15,7 +16,7 @@ export function localImports(file: string, text = fs.readFileSync(file, 'utf8'))
     return specs.map(spec => {
         const base = path.resolve(path.dirname(file), spec.replace(/\.js$/, ''));
         const found = ['.ts', '.tsx'].map(ext => base + ext).find(f => fs.existsSync(f));
-        if (!found) throw new Error(`${file} imports ${spec}, which isn't a .ts or .tsx file`);
+        guardNotNull(found, () => `${file} imports ${spec}, which isn't a .ts or .tsx file`);
         return found;
     });
 }

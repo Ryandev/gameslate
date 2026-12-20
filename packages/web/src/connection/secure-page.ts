@@ -1,3 +1,4 @@
+import { guard } from '@gameslate/sdk';
 /* The page's origin, and what a secure (https) page can't reach (PAIRING-38,
  * docs/specs/pairing.md). */
 import { AI_KIND_INFO, type AiEndpoint } from '../ai/ai-settings.js';
@@ -24,7 +25,7 @@ export function mixedContentProblem(url: string, pageOrigin: string): string | n
 /** PAIRING-38: throws, in the player's words, when this page can't send to `url`. */
 export function throwIfUnreachable(url: string, pageOrigin: string): void {
     const problem = mixedContentProblem(url, pageOrigin);
-    if (problem) throw new Error(problem);
+    guard(!problem, () => `${problem}`);
 }
 
 /* the page's origin, the gaming PC's; a test outside a browser has no page, so no origin to match */
