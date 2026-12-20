@@ -230,12 +230,16 @@ if (fs.existsSync(realIndex)) {
 const browser = await chromium.launch();
 try {
     const seen = { requests: [], errors: [] };
-    /* DEMO-32, DEMO-34, DEMO-37, MAP-45: on a slowed network, in a page of its own */
-    const slow = await openAt(browser, base, { width: 1440, height: 900 }, seen);
-    const before = failures.length;
-    await checkIslands(slow, expect);
-    if (failures.length > before) await dumpPage(slow, 'islands');
-    await slow.close();
+    /* DEMO-32, DEMO-34, DEMO-37, MAP-45: on a slowed network, in a page of its own; the islands
+     * are the engine's download and start and the live reading beside the map build, so a build
+     * without them (a pull request's) has none to check */
+    if (engineBuilt && liveBuilt) {
+        const slow = await openAt(browser, base, { width: 1440, height: 900 }, seen);
+        const before = failures.length;
+        await checkIslands(slow, expect);
+        if (failures.length > before) await dumpPage(slow, 'islands');
+        await slow.close();
+    }
     const wide = await openAt(browser, base, { width: 1440, height: 900 }, seen);
     /* DEMO-28: the note is above the game (the header is drawn once the page has read its data) */
     await wide
