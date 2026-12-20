@@ -5,13 +5,14 @@ import { useCallback, useEffect, useState } from 'react';
 import type { z } from 'zod';
 import {
     UpdatesResponseSchema,
+    guard,
     type EmptyBodySchema,
     type PluginAsk,
     type UpdateAcceptBodySchema,
-    type UpdaterView,
-    type UpdatesResponse,
     type UpdateStatus,
     type UpdateSwitchBodySchema,
+    type UpdaterView,
+    type UpdatesResponse,
 } from '@gameslate/sdk';
 import { isWarning, statusWords, updatesUsable } from '../updates.js';
 import { CORE_VERSION } from '../version.js';
@@ -36,7 +37,7 @@ export function useUpdates(): {
     const [data, setData] = useState<UpdatesResponse | null>(null);
     const [error, setError] = useState<string | null>(null);
     const take = useCallback(async (r: Response) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        guard(r.ok, `HTTP ${r.status}`);
         setData(UpdatesResponseSchema.parse(await r.json()));
         setError(null);
     }, []);

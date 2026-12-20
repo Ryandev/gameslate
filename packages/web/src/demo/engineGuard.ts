@@ -53,6 +53,7 @@ export async function verifyEngine(
         }
         return state;
     } catch (e) {
+        /* Recovered: a failed engine check is reported as the broken state, which the page shows. */
         return { state: 'broken', message: e instanceof Error ? e.message : String(e) };
     }
 }

@@ -6,6 +6,7 @@ import {
     llmSettingsFromCarried,
     saveLlmSettings,
 } from './ai-settings.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * A page opened by IP address (a QR code, a typed address) stops working when the router hands
@@ -62,7 +63,7 @@ export function shouldOfferHostname(hostname: string, storage: Pick<Storage, 'ge
 /** The daemon's names for this machine, best first. */
 export async function fetchHostNames(fetchFn: typeof fetch): Promise<string[]> {
     const res = await fetchFn('/api/hostnames');
-    if (!res.ok) throw new Error(`/api/hostnames answered ${res.status}`);
+    guard(res.ok, `/api/hostnames answered ${res.status}`);
     return HostNamesSchema.parse(await res.json()).names;
 }
 

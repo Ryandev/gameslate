@@ -15,6 +15,7 @@ import { loadSteps } from './loadSteps.js';
 import { DemoLoading, MapBuildStatus } from './MapBuildStatus.js';
 import { staticTransport } from './staticTransport.js';
 import type { LiveTransportFactory } from '../session/liveSocket.js';
+import { guard } from '@gameslate/sdk';
 
 const log = debug('gameslate:demo');
 const CHAT_OFF =
@@ -38,7 +39,7 @@ export interface DemoDeps {
  */
 export async function startDemo(deps: DemoDeps): Promise<void> {
     const response = await deps.realFetch('demo-data.json');
-    if (!response.ok) throw new Error(`demo-data.json: HTTP ${response.status}`);
+    guard(response.ok, `demo-data.json: HTTP ${response.status}`);
     const data = parseDemoData(await response.json());
     window.fetch = createDemoFetch({
         routes: data.routes,
@@ -50,10 +51,10 @@ export async function startDemo(deps: DemoDeps): Promise<void> {
         log('not in the demo: image %s', path),
     );
     const rootElement = document.getElementById('app');
-    if (!rootElement) throw new Error('index.html is missing the #app mount element');
+    guard(rootElement, 'index.html is missing the #app mount element');
     const mount = (id: string): HTMLElement => {
         const el = document.getElementById(id);
-        if (!el) throw new Error(`index.html is missing the #${id} mount element`);
+        guard(el, `index.html is missing the #${id} mount element`);
         return el;
     };
     createRoot(mount('demo-top')).render(
@@ -78,6 +79,7 @@ export async function startDemo(deps: DemoDeps): Promise<void> {
         /* the page's own answers, filled in place: the fetch and image stand-ins hold this object */
         Object.assign(data.routes, await deps.buildLocalMap(data));
     } catch (e) {
+        /* Recovered: the map build's failure is logged and shown as a failed step; the demo itself still loads. */
         const message = e instanceof Error ? e.message : String(e);
         log('the map could not be built: %s', message);
         loadSteps.set('map', 'failed');

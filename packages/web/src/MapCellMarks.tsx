@@ -1,6 +1,7 @@
 import type { ParsedVectorFloorplan, VectorShape } from './floorplan.js';
 import type { MapView3D } from './map-projection.js';
 import type { MapPanelProps } from './map-types.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * MAP-29, MAP-30: the cells a list's rows are, marked on the map: each cell left to find under a
@@ -53,8 +54,7 @@ function pathStep(cmd: string, take: () => number, at: [number, number]): Array<
     const skip = up === 'A' ? 5 : 0;
     for (let k = 0; k < skip; k++) take();
     const pairs = up === 'A' ? 1 : PAIRS[up];
-    if (pairs === undefined)
-        throw new Error(`a map cell's path has a command it can't read: ${cmd}`);
+    guard(pairs !== undefined, `a map cell's path has a command it can't read: ${cmd}`);
     const out: Array<[number, number]> = [];
     for (let k = 0; k < pairs; k++) {
         const nx = take();
@@ -73,7 +73,7 @@ function pathPoints(d: string): Array<[number, number]> {
     let i = 0;
     const take = () => {
         const n = Number(tokens[i++]);
-        if (!Number.isFinite(n)) throw new Error(`a map cell's path ends early: ${d}`);
+        guard(Number.isFinite(n), `a map cell's path ends early: ${d}`);
         return n;
     };
     while (i < tokens.length) {

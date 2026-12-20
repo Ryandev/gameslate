@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import {
     UninstallPostResponseSchema,
     UninstallResponseSchema,
+    guard,
     type UninstallFailure,
     type UninstallPostResponse,
     type UninstallResponse,
@@ -95,7 +96,7 @@ export function useUninstall(): { data: UninstallResponse | null; error: string 
         let stopped = false;
         fetch('/api/uninstall', { cache: 'no-store' })
             .then(async r => {
-                if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                guard(r.ok, `HTTP ${r.status}`);
                 const parsed = UninstallResponseSchema.parse(await r.json());
                 if (!stopped) setData(parsed);
             })
@@ -379,7 +380,7 @@ function CoverScreen(props: { children: ReactNode }) {
     const ref = useRef<HTMLDivElement>(null);
     useEffect(() => {
         const cover = ref.current;
-        if (cover === null) throw new Error('the uninstall cover has no element');
+        guard(cover !== null, 'the uninstall cover has no element');
         const under = [...document.body.children].filter(
             el => el !== cover && !el.hasAttribute('inert'),
         );

@@ -1,5 +1,6 @@
 import {
     diffGameState,
+    guard,
     type GameState,
     type PackViews,
     type ServerWsMessage,
@@ -164,7 +165,7 @@ export function liveEngineTransport(
     getRun: () => LiveRun | null,
 ): LiveTransportFactory {
     const template = messages.find((m): m is StateMessage => m.type === 'state:full');
-    if (!template) throw new Error('the demo snapshot has no state to base the live line on');
+    guard(template, 'the demo snapshot has no state to base the live line on');
     const viewsTemplate = messages.find((m): m is ViewsMessage => m.type === 'pack:views');
     return () => new LiveEngineTransport(messages, template, viewsTemplate, getRun);
 }

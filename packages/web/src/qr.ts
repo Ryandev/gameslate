@@ -4,6 +4,8 @@
  * making any external network requests or violating strict CSP.
  */
 
+import { guard } from '@gameslate/sdk';
+
 // Byte-mode data codewords capacity at ECC Level L for QR Versions 1..8
 const VERSION_CAPACITIES_L = [
     0,
@@ -147,7 +149,7 @@ function dataCodewords(bytes: Uint8Array, totalDataBytes: number): Uint8Array {
 /** Data and ECC codewords, block-interleaved as the symbol stores them. */
 function interleavedCodewords(words: Uint8Array, version: number): number[] {
     const cfg = VERSION_BLOCKS_L[version];
-    if (!cfg) throw new Error(`no block layout for QR version ${version}`);
+    guard(cfg, `no block layout for QR version ${version}`);
     const blocks = Array.from({ length: cfg.numBlocks }, (_, b) =>
         words.slice(b * cfg.dataPerBlock, (b + 1) * cfg.dataPerBlock),
     );

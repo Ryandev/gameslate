@@ -2,6 +2,7 @@ import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { engineBridge } from './engineBridge.js';
 import { engineMemoryOf } from './engineAccess.js';
 import { NotYetError, startLiveRun, type LiveRun } from './liveRunner.js';
+import { guard } from '@gameslate/sdk';
 
 export interface LiveStarterOptions {
     fetchFn: typeof fetch;
@@ -26,7 +27,7 @@ export async function createLiveStarter(
 ): Promise<(() => LiveRun | null) | null> {
     const response = await opts.fetchFn('plugin/live.js');
     if (response.status === 404) return null;
-    if (!response.ok) throw new Error(`plugin/live.js: HTTP ${response.status}`);
+    guard(response.ok, `plugin/live.js: HTTP ${response.status}`);
     const code = await response.text();
     const quickJs = await opts.loadQuickJs();
     let run: LiveRun | null = null;

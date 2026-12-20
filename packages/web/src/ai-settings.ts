@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { limitMessage, limitState, type UsageRecord } from './llm-usage.js';
 import { isOwnNetworkAddress } from './own-network.js';
 import * as page from './secure-page.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * Which AI the chat talks to, set per device in Settings → Chat AI and kept in its localStorage
@@ -348,6 +349,7 @@ const originOf = (url: string): string | null => {
     try {
         return new URL(url.trim()).origin;
     } catch {
+        /* Recovered: an address that doesn't parse has no origin, so null. */
         return null;
     }
 };
@@ -447,7 +449,7 @@ export function spendingHeaders(
 ): Record<string, string> {
     /* a server the page can't reach is said first: no limit would make it answer */
     page.throwIfUnreachable(url, pageOrigin);
-    if (!hasNeededLimit(s, page.hostOfOrigin(pageOrigin))) throw new Error(LIMIT_NEEDED_MESSAGE);
+    guard(hasNeededLimit(s, page.hostOfOrigin(pageOrigin)), LIMIT_NEEDED_MESSAGE);
     /* a reached limit's message always exists; 'near' only warns, in the reply */
     const state = limitState(spend.usage, s, spend.now);
     const stopped = state.status === 'reached' ? limitMessage(state) : null;
@@ -468,11 +470,10 @@ export function keyedHeaders(
     req: FreeRequest,
     pageOrigin: string = page.pageOriginNow(),
 ): Record<string, string> {
-    if (!isFreeRequest(req)) {
-        throw new Error(
-            'GameSlate sends a request that may cost money only once a usage limit is checked.',
-        );
-    }
+    guard(
+        isFreeRequest(req),
+        'GameSlate sends a request that may cost money only once a usage limit is checked.',
+    );
     return headersFor(e, req.url, pageOrigin);
 }
 

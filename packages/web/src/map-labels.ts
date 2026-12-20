@@ -4,6 +4,8 @@
  * measured by the caller.
  */
 
+import { guard } from '@gameslate/sdk';
+
 export interface Box {
     left: number;
     top: number;
@@ -200,7 +202,7 @@ function arrangePlaceNames(
     const names = [...viewport.querySelectorAll<HTMLElement>('.map-place-name')].flatMap(el => {
         const text = el.firstElementChild;
         /* MapPlaceNames always draws its text: a name without one is broken markup */
-        if (!text) throw new Error('a place name without its text');
+        guard(text, 'a place name without its text');
         const point = boxOf(el);
         const { width, height } = boxOf(text);
         return [{ at: { x: point.left, y: point.top }, width, height, el }];

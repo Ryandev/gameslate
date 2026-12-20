@@ -1,4 +1,5 @@
 import type { DemoRoute } from './demoData.js';
+import { guard } from '@gameslate/sdk';
 
 /** The paths the PC answers; the demo answers them from its snapshot or says it can't. */
 const PC_PATH = /^\/(api|local-assets|registry|healthz)(\/|$)/;
@@ -39,9 +40,10 @@ function answer(route: DemoRoute, method: string): Response {
 export function createDemoFetch(opts: DemoFetchOptions): typeof fetch {
     return async (input, init) => {
         const { url, method } = requestOf(input, init, opts.origin);
-        if (url.origin !== opts.origin) {
-            throw new Error(`the demo page makes no request outside its own origin: ${url.origin}`);
-        }
+        guard(
+            url.origin === opts.origin,
+            `the demo page makes no request outside its own origin: ${url.origin}`,
+        );
         if (!PC_PATH.test(url.pathname)) return opts.fallback(input, init);
         const route = method === 'GET' || method === 'HEAD' ? opts.routes[url.pathname] : undefined;
         if (route) return answer(route, method);

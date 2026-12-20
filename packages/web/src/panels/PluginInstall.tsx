@@ -138,6 +138,7 @@ export function AddPlugin(props: {
         try {
             await op();
         } catch (e) {
+            /* Recovered: the failed operation's message is shown in the panel; the install state is left as it was. */
             setProblem(e instanceof Error ? e.message : String(e));
         } finally {
             setBusy(false);

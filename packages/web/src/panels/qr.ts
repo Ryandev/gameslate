@@ -1,5 +1,6 @@
 import debug from 'debug';
 import jsQR from 'jsqr';
+import { guard } from '@gameslate/sdk';
 
 const log = debug('gameslate:plugins');
 
@@ -47,7 +48,7 @@ export async function photoPixels(file: Blob): Promise<Pixels> {
         canvas.width = width;
         canvas.height = height;
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        if (ctx === null) throw new Error('no 2d canvas');
+        guard(ctx !== null, 'no 2d canvas');
         ctx.drawImage(bitmap, 0, 0, width, height);
         const { data } = ctx.getImageData(0, 0, width, height);
         return { data, width, height };
@@ -86,6 +87,7 @@ export function planAddress(text: string): string | null {
             ? trimmed
             : null;
     } catch {
+        /* Recovered: an address that doesn't parse can't be shared, so null. */
         return null;
     }
 }

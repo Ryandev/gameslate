@@ -11,7 +11,7 @@ import type {
     ObjectiveMeta,
     SessionEvent,
 } from '@gameslate/sdk';
-import { filterHintGraph, variantShuffling } from '@gameslate/sdk';
+import { filterHintGraph, guard, variantShuffling } from '@gameslate/sdk';
 import type { ChatOptions } from './appConfig.js';
 import type { ChatTurn, ReplyAction } from './llm.js';
 import {
@@ -242,11 +242,9 @@ async function liveReply(
         spoilers: ctx.spoilers,
     });
     const raw = await streamReply(ctx, req, systemPrompt);
-    if (!raw.trim()) throw new Error('AI stream returned empty output — please try again.');
+    guard(raw.trim(), 'AI stream returned empty output — please try again.');
     const resolved = resolveReply(ctx, req, raw);
-    if (!resolved.cleanText.trim()) {
-        throw new Error('AI reply contained no visible text — please try again.');
-    }
+    guard(resolved.cleanText.trim(), 'AI reply contained no visible text — please try again.');
     /* CHAT-04: a model that writes no reply tags (or broken ones) still answers: no actions */
     return shapeResult(ctx, req, { ...resolved, ...(nearNote ? { metaNote: nearNote } : {}) });
 }

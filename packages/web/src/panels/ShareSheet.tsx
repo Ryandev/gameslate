@@ -65,6 +65,7 @@ export function QrCode(props: { url: string }) {
         try {
             return encodeQrMatrix(url);
         } catch {
+            /* Recovered: a link that can't be encoded has no QR code, so null. */
             return null;
         }
     }, [url]);

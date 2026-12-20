@@ -108,6 +108,7 @@ export function usePlugins(open: boolean, mayChange: boolean): PluginsApi {
                 await request(url, body);
                 setError(null);
             } catch (e) {
+                /* Recovered: the failure is shown in the panel (setError); nothing was changed. */
                 setError(errorText(e));
             }
         },
