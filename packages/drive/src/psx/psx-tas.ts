@@ -52,6 +52,7 @@ import {
 } from './psx-bk2.js';
 import { psxDiscHash } from './psx-disc-hash.js';
 import { sha1OfFile } from './psx-retroarch.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * `drive tas <movie.bk2> <disc.cue> <frames> --emulator bizhawk` for a PlayStation movie: the
@@ -89,17 +90,19 @@ export function parsePsxPresses(flag: string | undefined, length: number): Press
     return flag.split(',').map(spec => {
         const m = /^([1-9]\d*):([^:]+)(?::([1-9]\d*))?$/.exec(spec);
         const button = m?.[2] ?? '';
-        if (!m || !isPsxButton(button))
-            throw new Error(
-                `--press ${spec} isn't <frame>:<button>[:<frames held>] (${PSX_BUTTONS.join(', ')})`,
-            );
+        guard(
+            m && isPsxButton(button),
+            `--press ${spec} isn't <frame>:<button>[:<frames held>] (${PSX_BUTTONS.join(', ')})`,
+        );
         const press: Press<PsxButton> = {
             frame: Number(m[1]),
             button,
             ...(m[3] === undefined ? {} : { hold: Number(m[3]) }),
         };
-        if (press.frame + pressHold(press) > length)
-            throw new Error(`--press ${spec} runs past the movie's ${length} frames`);
+        guard(
+            !(press.frame + pressHold(press) > length),
+            `--press ${spec} runs past the movie's ${length} frames`,
+        );
         return press;
     });
 }
@@ -111,12 +114,11 @@ function parseQuiets(flag: string | undefined, length: number): Quiet[] {
         const m = /^([1-9]\d*)-(\d+)$/.exec(spec);
         const frame = Number(m?.[1]);
         const through = Number(m?.[2]);
-        if (!m || through < frame)
-            throw new Error(
-                `--quiet ${spec} isn't <from>-<to> (frames from 1, from no later than to)`,
-            );
-        if (through >= length)
-            throw new Error(`--quiet ${spec} runs past the movie's ${length} frames`);
+        guard(
+            m && !(through < frame),
+            `--quiet ${spec} isn't <from>-<to> (frames from 1, from no later than to)`,
+        );
+        guard(!(through >= length), `--quiet ${spec} runs past the movie's ${length} frames`);
         return { frame, through };
     });
 }
@@ -127,7 +129,7 @@ function recipeInput(
     at: string,
     region: PsxBiosRegion,
 ): { presses: Press<PsxButton>[]; quiet: Quiet } {
-    if (!/^[1-9]\d*$/.test(at)) throw new Error(`--steps-at ${at} isn't a frame number (from 1)`);
+    guard(/^[1-9]\d*$/.test(at), `--steps-at ${at} isn't a frame number (from 1)`);
     /* a recipe's seconds are 60 fps frames; a PAL disc runs at 50 */
     const timed = region === 'E' ? steps.find(s => /\bwait\s+[\d.]+s\b/i.test(s.text)) : undefined;
     if (timed)
@@ -154,14 +156,12 @@ export function psxTasInput(
     const file = flags.get('steps-file');
     const at = flags.get('steps-at');
     const recipe = text !== undefined || file !== undefined;
-    if (text !== undefined && file !== undefined)
-        throw new Error('--steps or --steps-file, not both');
-    if (recipe && flags.has('press'))
-        throw new Error('--press or a recipe (--steps, --steps-file), not both');
-    if (recipe !== (at !== undefined))
-        throw new Error(
-            'a recipe on a TAS needs --steps-at <frame>, and --steps-at needs a recipe',
-        );
+    guard(text === undefined || file === undefined, '--steps or --steps-file, not both');
+    guard(!recipe || !flags.has('press'), '--press or a recipe (--steps, --steps-file), not both');
+    guard(
+        recipe === (at !== undefined),
+        'a recipe on a TAS needs --steps-at <frame>, and --steps-at needs a recipe',
+    );
     const quiets = parseQuiets(flags.get('quiet'), length);
     let presses = parsePsxPresses(flags.get('press'), length);
     if (recipe && at !== undefined) {
@@ -175,10 +175,10 @@ export function psxTasInput(
     }
     const last = Math.max(...POKE_AFTER_FRAMES);
     for (const p of [...presses, ...quiets])
-        if (p.frame + last > length)
-            throw new Error(
-                `the alteration at frame ${p.frame} needs its snapshot ${last} frames on, past the movie's ${length} frames`,
-            );
+        guard(
+            !(p.frame + last > length),
+            `the alteration at frame ${p.frame} needs its snapshot ${last} frames on, past the movie's ${length} frames`,
+        );
     return {
         presses: presses.sort((a, b) => a.frame - b.frame),
         quiets: quiets.sort((a, b) => a.frame - b.frame),
@@ -204,7 +204,7 @@ const sha1 = (data: Buffer) => crypto.createHash('sha1').update(data).digest('he
 /** The positive frame a flag names, or undefined. */
 function frameFlag(flag: string | undefined, name: string): number | undefined {
     if (flag === undefined) return undefined;
-    if (!/^[1-9]\d*$/.test(flag)) throw new Error(`--${name} ${flag} isn't a frame`);
+    guard(/^[1-9]\d*$/.test(flag), `--${name} ${flag} isn't a frame`);
     return Number(flag);
 }
 
@@ -243,31 +243,37 @@ export function planPsxTas(run: {
 }): PsxTasPlan {
     const { flags } = run;
     const unknown = [...flags.keys()].find(f => !FLAGS.has(f));
-    if (unknown) throw new Error(`--${unknown} doesn't apply to a PlayStation movie`);
-    if (flags.get('emulator') !== 'bizhawk')
-        throw new Error('a PlayStation movie replays in BizHawk only: give --emulator bizhawk');
-    if (!/\.cue$/i.test(run.disc))
-        throw new Error("a PlayStation movie's disc is given as its .cue (BizHawk hashes its TOC)");
+    guard(!unknown, `--${unknown} doesn't apply to a PlayStation movie`);
+    guard(
+        flags.get('emulator') === 'bizhawk',
+        'a PlayStation movie replays in BizHawk only: give --emulator bizhawk',
+    );
+    guard(
+        /\.cue$/i.test(run.disc),
+        "a PlayStation movie's disc is given as its .cue (BizHawk hashes its TOC)",
+    );
     const movie = readPsxBk2(run.movieFile);
     const discHash = run.discHash(run.disc);
-    if (discHash !== movie.discHash)
-        throw new Error(
-            `the movie was made on the disc BizHawk hashes ${movie.discHash}; this disc is ${discHash}`,
-        );
+    guard(
+        discHash === movie.discHash,
+        `the movie was made on the disc BizHawk hashes ${movie.discHash}; this disc is ${discHash}`,
+    );
     const buildId = run.buildIdOf(run.disc);
     const region = serialRegion(buildId);
     const biosIs = checkPsxBios(movie, run.bios, region, flags.get('other-bios'));
     const origin = movieOrigin(movie.header);
     const bizhawkVersion =
         bizhawkVersionFlag(flags.get('bizhawk')) ?? bizhawkVersionFor(origin.version);
-    if (movie.core === 'Nymashock' && compareVersions(bizhawkVersion, NYMASHOCK_SINCE) < 0)
-        throw new Error(
-            `a Nymashock movie needs BizHawk ${NYMASHOCK_SINCE} or later, not ${bizhawkVersion}`,
-        );
+    guard(
+        movie.core !== 'Nymashock' || !(compareVersions(bizhawkVersion, NYMASHOCK_SINCE) < 0),
+        `a Nymashock movie needs BizHawk ${NYMASHOCK_SINCE} or later, not ${bizhawkVersion}`,
+    );
     const emulator = `bizhawk-${bizhawkVersion}${bizhawkHostFlag(flags.get('host')) === 'pc' ? '-mono' : ''}`;
     const targets = run.frameList === '-' ? [] : run.frameList.split(',').map(Number);
-    if (targets.some(f => !Number.isInteger(f) || f <= 0))
-        throw new Error(`"${run.frameList}" isn't a list of frames`);
+    guard(
+        !targets.some(f => !Number.isInteger(f) || f <= 0),
+        `"${run.frameList}" isn't a list of frames`,
+    );
     const watches = parsePsxWatches(flags.get('watch'));
     const pokes = pokesFromIn(PSX_LUA_RAM, flags, movie.frames, run.read);
     const { presses, quiets } = psxTasInput(flags, movie.frames, run.read, region);
@@ -280,8 +286,10 @@ export function planPsxTas(run: {
         targets,
         resumeFrom,
     });
-    if (plan.targets.length === 0 && watches.length === 0)
-        throw new Error('this run would snapshot nothing: give frames or --watch');
+    guard(
+        plan.targets.length !== 0 || watches.length !== 0,
+        'this run would snapshot nothing: give frames or --watch',
+    );
     const pressing = presses.length > 0 || quiets.length > 0;
     return {
         movie,
@@ -342,7 +350,7 @@ export async function runPsxTas(
     const movieFile = fs.readFileSync(run.moviePath);
     const disc = path.resolve(run.disc);
     const image = withoutPath('the disc', () => psxPlatform.identify([disc]));
-    if (!image) throw new Error("the disc given isn't a PlayStation disc");
+    guard(image, "the disc given isn't a PlayStation disc");
     const plan = planPsxTas({
         movieFile,
         disc,

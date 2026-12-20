@@ -1,4 +1,5 @@
 import dgram from 'node:dgram';
+import { guard } from '@gameslate/sdk';
 
 /*
  * RetroArch's network RetroPad (`network_remote_enable`): buttons arrive over UDP, so a route
@@ -45,14 +46,13 @@ export type PadInput =
 function stickInput(key: string, name: string, at: string): PadInput {
     const index = STICKS[name];
     const [x, y] = at.split(',').map(Number);
-    if (
-        index === undefined ||
-        x === undefined ||
-        y === undefined ||
-        ![x, y].every(v => Math.abs(v) <= 1)
-    ) {
-        throw new Error(`"${key}" isn't a stick push (pad:LSTICK:<x>,<y>, each -1..1)`);
-    }
+    guard(
+        index !== undefined &&
+            x !== undefined &&
+            y !== undefined &&
+            [x, y].every(v => Math.abs(v) <= 1),
+        `"${key}" isn't a stick push (pad:LSTICK:<x>,<y>, each -1..1)`,
+    );
     return { kind: 'stick', index, x, y };
 }
 
@@ -63,9 +63,10 @@ export function padInput(key: string): PadInput | null {
     const [name = '', at] = key.slice(PAD_PREFIX.length).toUpperCase().split(':');
     if (at !== undefined) return stickInput(key, name, at);
     const id = PAD_BUTTONS[name];
-    if (id === undefined) {
-        throw new Error(`"${key}" isn't a RetroPad button (${Object.keys(PAD_BUTTONS).join(' ')})`);
-    }
+    guard(
+        id !== undefined,
+        `"${key}" isn't a RetroPad button (${Object.keys(PAD_BUTTONS).join(' ')})`,
+    );
     return { kind: 'button', id };
 }
 

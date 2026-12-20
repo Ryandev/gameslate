@@ -18,6 +18,7 @@ import {
     type PsxWatch,
 } from './psx-attract.js';
 import { samplePsxAttract, type PsxHost } from './psx-attract-run.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * A PlayStation disc in RetroArch with the pcsx_rearmed core, for `drive attract`. pcsx_rearmed
@@ -155,7 +156,7 @@ export function isWholePng(png: Uint8Array): boolean {
  */
 export function commandPortFromLog(log: string, port: number): 'up' | null {
     const failed = /^\[ERROR\] \[NetCMD\][^\n]*/m.exec(log);
-    if (failed) throw new Error(`RetroArch's network commands didn't start: ${failed[0]}`);
+    guard(!failed, `RetroArch's network commands didn't start: ${failed?.[0]}`);
     return log.includes(`[NetCMD] bringing_up_command_interface_at_port ${port}.`) ? 'up' : null;
 }
 
@@ -181,7 +182,7 @@ export async function refuseTakenPort(port: number): Promise<void> {
 export function psxReads(memory: ConsoleMemory): Pick<PsxHost, 'readRam' | 'peek'> {
     const read = (address: bigint, size: number) => {
         const bytes = memory.read(address, size);
-        if (!bytes) throw new Error(`can't read 0x${address.toString(16)} in the console's RAM`);
+        guard(bytes, `can't read 0x${address.toString(16)} in the console's RAM`);
         return Buffer.from(bytes.data);
     };
     return {
@@ -218,15 +219,14 @@ class PsxRetroArch {
     }
 
     get pid(): number {
-        if (this.child.pid === undefined)
-            throw new Error(`RetroArch didn't start (see ${this.logFile})`);
+        guard(this.child.pid !== undefined, `RetroArch didn't start (see ${this.logFile})`);
         return this.child.pid;
     }
 
     checkAlive(): void {
         const failed = this.spawnError();
         if (failed) throw new Error(`RetroArch didn't start: ${failed.message}`, { cause: failed });
-        if (exited(this.child)) throw new Error(`RetroArch exited (see ${this.logFile})`);
+        guard(!exited(this.child), `RetroArch exited (see ${this.logFile})`);
     }
 
     /** The core's frame rate once it has started, and when: `at` on the monotonic clock, the
@@ -331,13 +331,13 @@ export async function runPsxAttract(run: {
     log: (line: string) => void;
 }): Promise<number> {
     const plan = planPsxAttract(run.length, run.flags);
-    if (!HLE_CORE.test(path.basename(plan.core)))
-        throw new Error(
-            `${path.basename(plan.core)}: only pcsx_rearmed boots a disc without a BIOS file (its HLE BIOS)`,
-        );
+    guard(
+        HLE_CORE.test(path.basename(plan.core)),
+        `${path.basename(plan.core)}: only pcsx_rearmed boots a disc without a BIOS file (its HLE BIOS)`,
+    );
     const disc = path.resolve(run.disc);
     const image = psxPlatform.identify([disc]);
-    if (!image) throw new Error(`${run.disc} isn't a PlayStation disc (.cue, .m3u, .bin, .iso)`);
+    guard(image, `${run.disc} isn't a PlayStation disc (.cue, .m3u, .bin, .iso)`);
     const port = portOf(run.flags);
     await refuseTakenPort(port);
     const ra = PsxRetroArch.launch(plan.retroarch, plan.core, disc, port);
@@ -346,8 +346,10 @@ export async function runPsxAttract(run: {
         const started = await ra.coreStarted();
         const opened = await openConsole(ra.pid);
         closeConsole = opened.close;
-        if (opened.memory.buildId !== image.buildId)
-            throw new Error(`RetroArch runs ${opened.memory.buildId}, not ${image.buildId}`);
+        guard(
+            opened.memory.buildId === image.buildId,
+            `RetroArch runs ${opened.memory.buildId}, not ${image.buildId}`,
+        );
         const root = psxSnapshotRoot(image.buildId, plan.core, started.date);
         writePsxRunRecord(root, {
             buildId: image.buildId,

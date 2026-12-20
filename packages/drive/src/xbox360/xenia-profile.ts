@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { XENIA_KEYS } from '../common/headless-buttons.js';
 import { inside, ProfileWriter, realPathSoFar, refuseLinks } from '../common/profile-writer.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * Xenia's own copy for headless runs on the gaming PC, so a run never touches the player's
@@ -39,8 +40,7 @@ const setting = (name: string) => new RegExp(`^(${name}\\s*=\\s*)("[^"]*"|\\S+)`
 export function xeniaProfileXuid(config: string): string | null {
     const value = setting('logged_profile_slot_0_xuid').exec(config)?.[2]?.replace(/"/g, '');
     if (!value) return null;
-    if (!XUID.test(value))
-        throw new Error(`a Xenia profile XUID that isn't 16 hex digits: ${value}`);
+    guard(XUID.test(value), `a Xenia profile XUID that isn't 16 hex digits: ${value}`);
     return value;
 }
 
@@ -48,7 +48,7 @@ export function xeniaProfileXuid(config: string): string | null {
  * Xenia's config, whose keys this doesn't know) */
 function set(config: string, name: string, value: string): string {
     const re = setting(name);
-    if (!re.test(config)) throw new Error(`the player's Xenia config has no ${name} setting`);
+    guard(re.test(config), `the player's Xenia config has no ${name} setting`);
     return config.replace(re, (_, head: string) => `${head}${value}`);
 }
 
@@ -64,10 +64,10 @@ export function headlessXeniaConfig(player: string, xuid: string | null): string
         binds.delete(bind);
         return `${head}"${key ?? ''}"`;
     });
-    if (binds.size > 0)
-        throw new Error(
-            `the player's Xenia config has no WinKey bind for ${[...binds.keys()].join(', ')}`,
-        );
+    guard(
+        binds.size <= 0,
+        `the player's Xenia config has no WinKey bind for ${[...binds.keys()].join(', ')}`,
+    );
     for (const root of ['content_root', 'cache_root', 'storage_root']) out = set(out, root, '""');
     for (let slot = 0; slot < PROFILE_SLOTS; slot++)
         out = set(out, `logged_profile_slot_${slot}_xuid`, `"${slot === 0 ? (xuid ?? '') : ''}"`);
@@ -90,12 +90,16 @@ export interface XeniaPlayerFolder {
 export function ensureXeniaProfile(root: string, player: XeniaPlayerFolder): string {
     const roots = [root, realPathSoFar(root)];
     for (const dir of [player.dir, realPathSoFar(player.dir)])
-        if (roots.some(r => inside(r, dir) || inside(dir, r)))
-            throw new Error(`the headless profile ${root} overlaps the player's ${dir}`);
+        guard(
+            !roots.some(r => inside(r, dir) || inside(dir, r)),
+            `the headless profile ${root} overlaps the player's ${dir}`,
+        );
     if (fs.existsSync(path.join(root, BUILT_MARK))) return root;
     for (const name of [EXE, CONFIG])
-        if (!fs.existsSync(path.join(player.dir, name)))
-            throw new Error(`no ${name} in ${player.dir} to build the headless Xenia profile from`);
+        guard(
+            fs.existsSync(path.join(player.dir, name)),
+            `no ${name} in ${player.dir} to build the headless Xenia profile from`,
+        );
 
     const config = fs.readFileSync(path.join(player.dir, CONFIG), 'utf8');
     const xuid = xeniaProfileXuid(config);
@@ -109,10 +113,10 @@ export function ensureXeniaProfile(root: string, player: XeniaPlayerFolder): str
         const account = path.join('content', xuid, DASHBOARD, '00010000', xuid);
         /* signed in with no account behind it, Xenia would make up a profile: the account
          * must be there */
-        if (!fs.existsSync(path.join(player.dir, account, 'Account')))
-            throw new Error(
-                `the player's Xenia signs in ${xuid}, but ${path.join(account, 'Account')} isn't in ${player.dir}`,
-            );
+        guard(
+            fs.existsSync(path.join(player.dir, account, 'Account')),
+            `the player's Xenia signs in ${xuid}, but ${path.join(account, 'Account')} isn't in ${player.dir}`,
+        );
         for (const name of PROFILE_FILES)
             out.copyIfThere(path.join(player.dir, account, name), path.join(account, name));
     }
@@ -134,18 +138,21 @@ export function importXeniaSave(
     root: string,
     titleDir: string,
 ): { dest: string; replaced: boolean } {
-    if (!fs.existsSync(path.join(root, BUILT_MARK)))
-        throw new Error(
-            "the headless Xenia profile isn't built yet: start an Xbox 360 game with gs-game headless first",
-        );
+    guard(
+        fs.existsSync(path.join(root, BUILT_MARK)),
+        "the headless Xenia profile isn't built yet: start an Xbox 360 game with gs-game headless first",
+    );
     const title = path.basename(path.resolve(titleDir));
-    if (!TITLE_FOLDER.test(title))
-        throw new Error(`${titleDir} isn't named by a title id (8 hex digits): not Xenia's saves`);
-    if (!fs.statSync(path.join(titleDir, 'Headers'), { throwIfNoEntry: false })?.isDirectory())
-        throw new Error(`${titleDir} holds no Headers folder: not Xenia's saves`);
+    guard(
+        TITLE_FOLDER.test(title),
+        `${titleDir} isn't named by a title id (8 hex digits): not Xenia's saves`,
+    );
+    guard(
+        fs.statSync(path.join(titleDir, 'Headers'), { throwIfNoEntry: false })?.isDirectory(),
+        `${titleDir} holds no Headers folder: not Xenia's saves`,
+    );
     const xuid = xeniaProfileXuid(fs.readFileSync(path.join(root, CONFIG), 'utf8'));
-    if (xuid === null)
-        throw new Error('the headless Xenia profile signs in no profile to hold the saves');
+    guard(xuid !== null, 'the headless Xenia profile signs in no profile to hold the saves');
     const rel = path.join('content', xuid, title.toUpperCase());
     /* before the old saves go: a refused import leaves them as they were */
     refuseLinks(titleDir);

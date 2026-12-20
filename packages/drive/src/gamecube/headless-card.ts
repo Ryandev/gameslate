@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ProfileWriter } from '../common/profile-writer.js';
 import { cardFileFor, gciName, putGciOnCard } from './gci-card.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * A shared `.gci` onto the headless RetroArch profile's own memory card (headless-retroarch.ts
@@ -15,12 +16,12 @@ export function findHeadlessCard(root: string, cardFile: string): string {
     const found = (fs.existsSync(saves) ? fs.readdirSync(saves) : [])
         .map(name => path.join('saves', name, 'User', 'GC', cardFile))
         .filter(rel => fs.statSync(path.join(root, rel), { throwIfNoEntry: false })?.isFile());
-    if (found.length !== 1)
-        throw new Error(
-            found.length === 0
-                ? `the headless RetroArch profile has no ${cardFile} yet: start the game with gs-game headless once (it makes the card), stop it, then import`
-                : `the headless RetroArch profile has ${found.length} ${cardFile}s: ${found.join(', ')}`,
-        );
+    guard(
+        found.length === 1,
+        found.length === 0
+            ? `the headless RetroArch profile has no ${cardFile} yet: start the game with gs-game headless once (it makes the card), stop it, then import`
+            : `the headless RetroArch profile has ${found.length} ${cardFile}s: ${found.join(', ')}`,
+    );
     return found[0]!;
 }
 

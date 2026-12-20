@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { guard } from '@gameslate/sdk';
 
 /*
  * Key presses into the focused X window, through the X server's XTEST extension, spoken over the
@@ -217,7 +218,7 @@ export class X11Keyboard {
     /** Connects to `$DISPLAY` (`:0` → /tmp/.X11-unix/X0). */
     static async open(display = process.env.DISPLAY ?? ':0'): Promise<X11Keyboard> {
         const number = /^:(\d+)/.exec(display)?.[1];
-        if (number === undefined) throw new Error(`only local displays (":0"), not "${display}"`);
+        guard(number !== undefined, `only local displays (":0"), not "${display}"`);
         const socket = net.createConnection(`/tmp/.X11-unix/X${number}`);
         await new Promise<void>((resolve, reject) => {
             socket.once('connect', resolve);
@@ -227,12 +228,12 @@ export class X11Keyboard {
         socket.on('data', d => reader.receive(d));
         socket.write(setupRequest(authCookie(number)));
         const setup = await reader.next(8);
-        if (setup[0] !== 1) throw new Error('the X server refused the connection');
+        guard(setup[0] === 1, 'the X server refused the connection');
         const rest = await reader.next(setup.readUInt16LE(6) * 4);
         const [minKey, maxKey] = [rest[26] ?? 8, rest[27] ?? 255];
         socket.write(queryExtensionRequest('XTEST'));
         const ext = await reader.reply(32);
-        if (ext[8] !== 1) throw new Error('the X server has no XTEST extension');
+        guard(ext[8] === 1, 'the X server has no XTEST extension');
         socket.write(keyboardMappingRequest(minKey, maxKey - minKey + 1));
         const head = await reader.reply(32);
         const keysyms = await reader.next(head.readUInt32LE(4) * 4);
@@ -261,7 +262,7 @@ export class X11Keyboard {
      */
     async press(key: string, holdMs = 100): Promise<void> {
         const keycode = this.keycodes(keysymOf(key));
-        if (keycode === null) throw new Error(`no key on this keyboard makes "${key}"`);
+        guard(keycode !== null, `no key on this keyboard makes "${key}"`);
         await this.awaitFocus(key);
         this.socket.write(fakeKeyRequest(this.xtest, keycode, true));
         await this.sync();
@@ -352,7 +353,7 @@ export class X11Keyboard {
     /* a reply's first 32 bytes; an X error in its place fails loud (a bad keycode, say) */
     private async reply(n: number): Promise<Buffer> {
         const r = await this.next(n);
-        if (r[0] === 0) throw new Error(`the X server sent error ${r[1] ?? '?'}`);
+        guard(r[0] !== 0, `the X server sent error ${r[1] ?? '?'}`);
         return r;
     }
 

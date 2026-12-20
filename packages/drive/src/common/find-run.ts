@@ -26,6 +26,7 @@ import {
     snapshotsAt,
     type SeriesReading,
 } from './snapshot-series.js';
+import { guard } from '@gameslate/sdk';
 
 /* `gameslate drive find`: loads a snapshot series, searches it, and names the code that touches each hit */
 
@@ -38,16 +39,16 @@ const OBJDUMP_MAX_BYTES = 1024 * 1024 * 1024;
 export function findElf(decomp: string): string {
     if (decomp.endsWith('.elf')) return decomp;
     const build = path.join(decomp, 'build');
-    if (!fs.existsSync(build)) throw new Error(`${decomp} has no build/ (build the decomp first)`);
+    guard(fs.existsSync(build), `${decomp} has no build/ (build the decomp first)`);
     const elves = fs
         .readdirSync(build, { recursive: true, encoding: 'utf8' })
         .filter(f => f.endsWith('.elf'))
         .map(f => path.join(build, f));
     const [elf] = elves;
-    if (elves.length !== 1 || !elf)
-        throw new Error(
-            `${build} holds ${elves.length} .elf files; pass one as --decomp: ${elves.join(' ')}`,
-        );
+    guard(
+        elves.length === 1 && elf,
+        `${build} holds ${elves.length} .elf files; pass one as --decomp: ${elves.join(' ')}`,
+    );
     return elf;
 }
 
@@ -106,11 +107,11 @@ export function runFind(
     reading: SeriesReading,
 ): number {
     const series = loadSeries(dir, { ...reading, allowPoked: allowsPoked(flags) });
-    if (series.length === 0) throw new Error(`${dir} has no snapshots`);
+    guard(series.length !== 0, `${dir} has no snapshots`);
     const atFrames = atFramesOf(flags, series);
     const at = snapshotsAt(series, atFrames);
     const limit = Number(flags.get('limit') ?? DEFAULT_LIMIT);
-    if (!Number.isInteger(limit) || limit <= 0) throw new Error(`--limit ${limit} isn't a count`);
+    guard(Number.isInteger(limit) && !(limit <= 0), `--limit ${limit} isn't a count`);
     const found = findAddresses(at, series, queryOf(flags));
     const decompDir = flags.get('decomp');
     const decomp = decompDir ? readDecomp(decompDir, flags.get('objdump') ?? OBJDUMP) : null;

@@ -1,5 +1,6 @@
 import { RAM_BASE, type Width } from './find.js';
 import { newCheat, type Cheat, type CodeTarget, type Use } from './cheats.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * GameShark-style code lines, as the N64's and the PlayStation's devices both write them:
@@ -56,8 +57,10 @@ function rawLine(text: string): RawLine | undefined {
 const BYTE_MAX = 0xff;
 
 function targetOf(line: RawLine, type: LineType): CodeTarget {
-    if (type.width === 2 && line.address % 2 !== 0)
-        throw new Error(`"${line.text}" is a 16-bit code at an odd address`);
+    guard(
+        type.width !== 2 || line.address % 2 === 0,
+        `"${line.text}" is a 16-bit code at an odd address`,
+    );
     const target = { ...type, line: line.text, address: line.address, value: line.value };
     if (type.width === 1 && line.value !== null && line.value > BYTE_MAX)
         return { ...target, value: line.value & BYTE_MAX, listed: line.value };
@@ -74,16 +77,18 @@ function expandRepeater(
     base: RawLine | undefined,
 ): CodeTarget[] {
     const type = base ? device.ramTypes.get(base.type) : undefined;
-    if (!base || type?.kind !== 'write')
-        throw new Error(
-            `"${head.text}" (a repeater) isn't followed by an ${device.writeTypes} write`,
-        );
+    guard(
+        base && type?.kind === 'write',
+        `"${head.text}" (a repeater) isn't followed by an ${device.writeTypes} write`,
+    );
     const step = head.value;
     const baseValue = base.value;
-    if (step === null || baseValue === null)
-        throw new Error(`"${head.text}" repeats a placeholder value: fill it in first`);
+    guard(
+        step !== null && baseValue !== null,
+        `"${head.text}" repeats a placeholder value: fill it in first`,
+    );
     const count = (head.address >> 8) & 0xff;
-    if (count === 0) throw new Error(`"${head.text}" (a repeater) repeats 0 times`);
+    guard(count !== 0, `"${head.text}" (a repeater) repeats 0 times`);
     const stride = head.address & 0xff;
     const mask = type.width === 1 ? 0xff : 0xffff;
     return Array.from({ length: count }, (_, i) =>
@@ -104,10 +109,10 @@ function readCode(
     const type = device.ramTypes.get(line.type);
     if (type) return [targetOf(line, type)];
     const why = device.skippedTypes.get(line.type);
-    if (!why)
-        throw new Error(
-            `"${line.text}": code type ${line.type.toString(16).toUpperCase()} is not one this reads`,
-        );
+    guard(
+        why,
+        `"${line.text}": code type ${line.type.toString(16).toUpperCase()} is not one this reads`,
+    );
     return { skip: why };
 }
 
@@ -124,8 +129,7 @@ export function addDeviceLine(
 ): { took: number } | undefined {
     const line = rawLine(text);
     if (!line) {
-        if (CODE_LIKE.test(text))
-            throw new Error(`"${text}" isn't a code line (8 hex digits, then 4)`);
+        guard(!CODE_LIKE.test(text), `"${text}" isn't a code line (8 hex digits, then 4)`);
         return undefined;
     }
     const read = readCode(device, line, next);
@@ -135,8 +139,10 @@ export function addDeviceLine(
     }
     cheat.skipped.push({ line: text, why: read.skip });
     if (!device.skipsNext?.has(line.type)) return { took: 1 };
-    if (next === undefined || !rawLine(next))
-        throw new Error(`"${text}" isn't followed by the code line it needs`);
+    guard(
+        next !== undefined && rawLine(next),
+        `"${text}" isn't followed by the code line it needs`,
+    );
     cheat.skipped.push({ line: next, why: `part of ${text}` });
     return { took: 2 };
 }

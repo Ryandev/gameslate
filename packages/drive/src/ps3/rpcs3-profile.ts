@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { RPCS3_KEYS } from '../common/headless-buttons.js';
 import { inside, ProfileWriter, realPathSoFar, refuseLinks } from '../common/profile-writer.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * RPCS3's own settings for headless runs on the gaming PC, so a run never touches the player's
@@ -81,22 +82,24 @@ export function ensureRpcs3Profile(root: string, player: Rpcs3PlayerFolders): Rp
     const playerDirs = [player.config, player.cache, player.hdd0];
     const roots = [root, realPathSoFar(root)];
     for (const dir of playerDirs.flatMap(d => [d, realPathSoFar(d)]))
-        if (roots.some(r => inside(r, dir) || inside(dir, r)))
-            throw new Error(`the headless profile ${root} overlaps the player's ${dir}`);
+        guard(
+            !roots.some(r => inside(r, dir) || inside(dir, r)),
+            `the headless profile ${root} overlaps the player's ${dir}`,
+        );
     if (fs.existsSync(path.join(root, BUILT_MARK))) {
         /* the pad is the button table's alone: a profile built before a key was added gets it */
         new ProfileWriter(root).write(PAD_YML, keyboardPadYaml());
         return folders;
     }
     /* the firmware: a player whose vfs.yml moved it elsewhere gets told, not a profile that can't boot */
-    if (!fs.existsSync(path.join(player.config, 'dev_flash')))
-        throw new Error(
-            `no RPCS3 firmware (dev_flash) in ${player.config} to build the headless profile from`,
-        );
-    if (!fs.existsSync(path.join(player.config, 'config.yml')))
-        throw new Error(
-            `no RPCS3 config.yml in ${player.config} to build the headless profile from`,
-        );
+    guard(
+        fs.existsSync(path.join(player.config, 'dev_flash')),
+        `no RPCS3 firmware (dev_flash) in ${player.config} to build the headless profile from`,
+    );
+    guard(
+        fs.existsSync(path.join(player.config, 'config.yml')),
+        `no RPCS3 config.yml in ${player.config} to build the headless profile from`,
+    );
 
     const out = new ProfileWriter(root);
     out.removeAll();
@@ -122,15 +125,16 @@ export function importRpcs3Save(
     root: string,
     saveDir: string,
 ): { dest: string; replaced: boolean } {
-    if (!fs.existsSync(path.join(root, BUILT_MARK)))
-        throw new Error(
-            `the headless RPCS3 profile isn't built yet: start a PS3 game with gs-game headless first`,
-        );
-    if (!fs.statSync(path.join(saveDir, 'PARAM.SFO'), { throwIfNoEntry: false })?.isFile())
-        throw new Error(`${saveDir} holds no PARAM.SFO: not a PS3 save folder`);
+    guard(
+        fs.existsSync(path.join(root, BUILT_MARK)),
+        `the headless RPCS3 profile isn't built yet: start a PS3 game with gs-game headless first`,
+    );
+    guard(
+        fs.statSync(path.join(saveDir, 'PARAM.SFO'), { throwIfNoEntry: false })?.isFile(),
+        `${saveDir} holds no PARAM.SFO: not a PS3 save folder`,
+    );
     const name = path.basename(path.resolve(saveDir));
-    if (name === '' || name === '.' || name === '..')
-        throw new Error(`${saveDir} names no save folder`);
+    guard(name !== '' && name !== '.' && name !== '..', `${saveDir} names no save folder`);
     const rel = path.join('config', 'rpcs3', 'dev_hdd0', 'home', RPCS3_USER, 'savedata', name);
     /* before the old save goes: a refused one leaves it as it was */
     refuseLinks(saveDir);

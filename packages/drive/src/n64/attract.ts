@@ -15,6 +15,7 @@ import {
 } from './boot-steps.js';
 import { LOG_KEY, bk2Header, inputLine, storedZip } from './m64-bk2.js';
 import { saveOrder, saveToSaveRam, type SaveKind } from './n64-saveram.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * `drive attract`: a movie that powers the console on and touches nothing, so the game plays
@@ -71,17 +72,19 @@ export const MAX_ATTRACT_FRAMES = 216_000;
 
 /** `<frames>` on the command line: how long to leave the console alone. */
 export function attractLength(arg: string): number {
-    if (!/^[1-9]\d*$/.test(arg)) throw new Error(`"${arg}" isn't a number of frames`);
+    guard(/^[1-9]\d*$/.test(arg), `"${arg}" isn't a number of frames`);
     const frames = Number(arg);
-    if (frames > MAX_ATTRACT_FRAMES)
-        throw new Error(`${frames} frames is past the ${MAX_ATTRACT_FRAMES} an attract run takes`);
+    guard(
+        !(frames > MAX_ATTRACT_FRAMES),
+        `${frames} frames is past the ${MAX_ATTRACT_FRAMES} an attract run takes`,
+    );
     return frames;
 }
 
 /** The frames `--every <n>` snapshots: each multiple of n up to `length`, after `after` (a resumed run's start). */
 export function everyFrames(length: number, every: string | undefined, after = 0): number[] {
     if (every === undefined) return [];
-    if (!/^[1-9]\d*$/.test(every)) throw new Error(`--every ${every} isn't a number of frames`);
+    guard(/^[1-9]\d*$/.test(every), `--every ${every} isn't a number of frames`);
     const step = Number(every);
     const frames: number[] = [];
     for (let f = step; f <= length; f += step) if (f > after) frames.push(f);
@@ -98,17 +101,19 @@ export function attractPresses(flag: string | undefined, length: number): Press[
     const presses = flag.split(',').map(spec => {
         const m = /^([1-9]\d*):([^:]+)(?::([1-9]\d*))?$/.exec(spec);
         const button = m?.[2] ?? '';
-        if (!m || !isPadInput(button))
-            throw new Error(
-                `--press ${spec} isn't <frame>:<button>[:<frames held>] (${PAD_INPUTS.join(', ')})`,
-            );
+        guard(
+            m && isPadInput(button),
+            `--press ${spec} isn't <frame>:<button>[:<frames held>] (${PAD_INPUTS.join(', ')})`,
+        );
         const press: Press = {
             frame: Number(m[1]),
             button,
             ...(m[3] === undefined ? {} : { hold: Number(m[3]) }),
         };
-        if (press.frame + pressHold(press) > length)
-            throw new Error(`--press ${spec} runs past the movie's ${length} frames`);
+        guard(
+            !(press.frame + pressHold(press) > length),
+            `--press ${spec} runs past the movie's ${length} frames`,
+        );
         return press;
     });
     checkPressSpacing(presses, '--press');
@@ -131,10 +136,10 @@ const overlap = (p: Press, q: Press) =>
 function checkPressSpacing(presses: readonly Press[], source: string): void {
     for (const p of presses)
         for (const q of presses) {
-            if (OPPOSITE[p.button] === q.button && overlap(p, q))
-                throw new Error(
-                    `${source} ${p.button} at ${p.frame} and ${q.button} at ${q.frame} push the stick both ways at once`,
-                );
+            guard(
+                OPPOSITE[p.button] !== q.button || !overlap(p, q),
+                `${source} ${p.button} at ${p.frame} and ${q.button} at ${q.frame} push the stick both ways at once`,
+            );
             if (p !== q && p.button === q.button && p.frame <= q.frame)
                 if (q.frame - p.frame < pressHold(p) + 1)
                     throw new Error(
@@ -154,8 +159,10 @@ export function recipePresses(
     read: (file: string) => Buffer,
     at = 0,
 ): Press[] {
-    if (flags.steps !== undefined && flags.stepsFile !== undefined)
-        throw new Error('--steps or --steps-file, not both');
+    guard(
+        flags.steps === undefined || flags.stepsFile === undefined,
+        '--steps or --steps-file, not both',
+    );
     const steps =
         flags.steps !== undefined
             ? parseStepsFlag(flags.steps)
@@ -166,8 +173,10 @@ export function recipePresses(
     const recipe = stepsToPresses(steps, PRESS_FRAMES);
     const presses = recipe.presses.map(p => ({ ...p, frame: p.frame + at }));
     const endFrame = recipe.endFrame + at;
-    if (endFrame > length)
-        throw new Error(`the recipe runs to frame ${endFrame}, past the movie's ${length} frames`);
+    guard(
+        !(endFrame > length),
+        `the recipe runs to frame ${endFrame}, past the movie's ${length} frames`,
+    );
     checkPressSpacing(presses, 'the recipe presses');
     return presses;
 }
@@ -197,10 +206,10 @@ export function idleMovie(m: {
     /** the core's save RAM to start from (n64-saveram.ts); none: power-on's blank one */
     saveRam?: Buffer;
 }): Buffer {
-    if (m.rom.length < ROM_NAME_AT + ROM_NAME_BYTES || m.rom.readUInt32BE(0) !== Z64_MAGIC)
-        throw new Error(
-            "the ROM isn't a big-endian .z64 (it doesn't start 80 37 12 40): convert it first",
-        );
+    guard(
+        m.rom.length >= ROM_NAME_AT + ROM_NAME_BYTES && m.rom.readUInt32BE(0) === Z64_MAGIC,
+        "the ROM isn't a big-endian .z64 (it doesn't start 80 37 12 40): convert it first",
+    );
     const held = Array.from({ length: m.frames }, () => new Set<PadInput>());
     for (const p of m.presses ?? [])
         for (let f = p.frame; f < p.frame + pressHold(p); f++) held[f]?.add(p.button);
@@ -235,19 +244,21 @@ export function idleMovie(m: {
  * empty memory pak, because the core formats that and the converted save RAM carries it blank.
  */
 export function savePak(kind: SaveKind, flag: string | undefined): PakType {
-    if (kind === 'saveram' && flag === undefined)
-        throw new Error(
-            '--save <file>.SaveRAM needs --pak: the one the run that wrote it had (none, memory or rumble)',
-        );
+    guard(
+        kind !== 'saveram' || flag !== undefined,
+        '--save <file>.SaveRAM needs --pak: the one the run that wrote it had (none, memory or rumble)',
+    );
     if (kind === 'pak' || kind === 'paks') {
-        if (flag !== undefined && flag !== 'memory')
-            throw new Error(`--pak ${flag}: the save is a Controller Pak, so the pak is memory`);
+        guard(
+            flag === undefined || flag === 'memory',
+            `--pak ${flag}: the save is a Controller Pak, so the pak is memory`,
+        );
         return PAKS.memory;
     }
-    if (kind !== 'saveram' && flag === 'memory')
-        throw new Error(
-            "--pak memory: the save fills no Controller Pak, and an empty one can't be made beside it",
-        );
+    guard(
+        kind === 'saveram' || flag !== 'memory',
+        "--pak memory: the save fills no Controller Pak, and an empty one can't be made beside it",
+    );
     return attractPak(flag);
 }
 
@@ -304,16 +315,16 @@ export function attractEmulator(flags: ReadonlyMap<string, string>): AttractEmul
     const retroarch = flags.get('retroarch');
     if (retroarch === undefined) {
         for (const name of RETROARCH_FLAGS)
-            if (flags.has(name)) throw new Error(`--${name} needs --retroarch <exe>`);
+            guard(!flags.has(name), `--${name} needs --retroarch <exe>`);
         return { emulator: 'bizhawk' };
     }
     for (const [name, why] of Object.entries(BIZHAWK_ONLY))
-        if (flags.has(name)) throw new Error(`--${name} isn't for a --retroarch run: ${why}`);
+        guard(!flags.has(name), `--${name} isn't for a --retroarch run: ${why}`);
     const core = flags.get('core');
-    if (core === undefined)
-        throw new Error(
-            '--retroarch needs --core <…_libretro.so> (mupen64plus_next or parallel_n64)',
-        );
+    guard(
+        core !== undefined,
+        '--retroarch needs --core <…_libretro.so> (mupen64plus_next or parallel_n64)',
+    );
     return { emulator: 'retroarch', retroarch, core };
 }
 
@@ -334,8 +345,10 @@ export function attractMovie(run: {
 }): { movieFile: Buffer; targets: number[]; presses: Press[]; emulator: AttractEmulator } {
     const { flags } = run;
     for (const name of flags.keys())
-        if (!ATTRACT_FLAGS.has(name))
-            throw new Error(`attract doesn't take --${name} (${[...ATTRACT_FLAGS].join(', ')})`);
+        guard(
+            ATTRACT_FLAGS.has(name),
+            `attract doesn't take --${name} (${[...ATTRACT_FLAGS].join(', ')})`,
+        );
     const emulator = attractEmulator(flags);
     const frames = attractLength(run.length);
     const targets = everyFrames(frames, flags.get('every'), run.after);
@@ -345,10 +358,10 @@ export function attractMovie(run: {
         .map(parseWatch);
     /* a poke brings its own snapshots (poke.ts) */
     const pokes = flags.has('poke') || flags.has('poke-file');
-    if (targets.length === 0 && watches.length === 0 && !pokes)
-        throw new Error(
-            'attract would snapshot nothing: it needs --every <n> with a frame inside the run (and past --resume), a --watch or a --poke',
-        );
+    guard(
+        targets.length !== 0 || watches.length !== 0 || pokes,
+        'attract would snapshot nothing: it needs --every <n> with a frame inside the run (and past --resume), a --watch or a --poke',
+    );
     const presses = runPresses(flags, frames, run.read);
     const save = runSave(flags, run.read);
     const movieFile = idleMovie({
@@ -372,8 +385,10 @@ export function runPresses(
 ): Press[] {
     const steps = flags.get('steps');
     const stepsFile = flags.get('steps-file');
-    if (flags.has('press') && (steps !== undefined || stepsFile !== undefined))
-        throw new Error('--press or a recipe (--steps, --steps-file), not both');
+    guard(
+        !flags.has('press') || (steps === undefined && stepsFile === undefined),
+        '--press or a recipe (--steps, --steps-file), not both',
+    );
     if (flags.has('press')) return attractPresses(flags.get('press'), frames);
     return recipePresses({ steps, stepsFile }, frames, read, at);
 }
@@ -386,7 +401,7 @@ function runSave(
     const file = flags.get('save');
     const order = saveOrder(flags.get('save-order'));
     if (file === undefined) {
-        if (order !== undefined) throw new Error('--save-order needs a --save');
+        guard(order === undefined, '--save-order needs a --save');
         return undefined;
     }
     return saveToSaveRam({ name: file, bytes: read(file) }, order);

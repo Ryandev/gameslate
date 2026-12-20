@@ -2,6 +2,7 @@ import { readZipEntries, readZipEntry, storedZip } from '../common/zip.js';
 import type { Press, Quiet } from '../common/steps.js';
 import { pressHold } from '../common/steps.js';
 import type { PsxBiosRegion } from './psx-bios.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * BizHawk PlayStation movies (`.bk2`): Header.txt names the core (Octoshock, or Nymashock from
@@ -88,8 +89,7 @@ function movieBios(header: ReadonlyMap<string, string>): MovieBios | undefined {
             ? [{ region, sha1: value.trim().toLowerCase() }]
             : [];
     });
-    if (named.length > 1)
-        throw new Error(`the movie's header names ${named.length} BIOSes; a disc boots one`);
+    guard(named.length <= 1, `the movie's header names ${named.length} BIOSes; a disc boots one`);
     const [bios] = named;
     if (bios && !/^[0-9a-f]{40}$/.test(bios.sha1))
         throw new Error(`the movie's BIOS hash "${bios.sha1}" isn't a SHA-1`);
@@ -100,16 +100,14 @@ function movieBios(header: ReadonlyMap<string, string>): MovieBios | undefined {
 export function readPsxBk2(zip: Buffer): PsxMovie {
     const header = readBk2Header(zip);
     const platform = header.get('Platform');
-    if (platform !== 'PSX')
-        throw new Error(`the movie is for ${platform ?? 'an unknown platform'}, not PSX`);
+    guard(platform === 'PSX', `the movie is for ${platform ?? 'an unknown platform'}, not PSX`);
     const core = header.get('Core') ?? '';
-    if (!isPsxCore(core))
-        throw new Error(`the movie's core "${core}" isn't one of ${PSX_CORES.join(', ')}`);
+    guard(isPsxCore(core), `the movie's core "${core}" isn't one of ${PSX_CORES.join(', ')}`);
     const discHash = (header.get('SHA1') ?? '').trim().toUpperCase();
-    if (!/^[0-9A-F]{8}$/.test(discHash))
-        throw new Error(
-            `the movie's disc hash "${discHash}" isn't BizHawk's 8-digit PlayStation disc hash`,
-        );
+    guard(
+        /^[0-9A-F]{8}$/.test(discHash),
+        `the movie's disc hash "${discHash}" isn't BizHawk's 8-digit PlayStation disc hash`,
+    );
     const log = readZipEntry(zip, 'Input Log.txt').toString('utf8');
     const lines = log.split(/\r?\n/);
     playerOneColumns(lines);
@@ -125,7 +123,7 @@ export function readPsxBk2(zip: Buffer): PsxMovie {
 /** The LogKey's groups (`#` starts one), each its column names. */
 function logGroups(lines: readonly string[]): string[][] {
     const keyLine = lines.find(l => l.startsWith('LogKey:'));
-    if (!keyLine) throw new Error('the input log has no LogKey line');
+    guard(keyLine, 'the input log has no LogKey line');
     const groups: string[][] = [];
     for (const column of keyLine
         .trimEnd()
@@ -143,8 +141,7 @@ export function playerOneColumns(lines: readonly string[]): { group: number; nam
     const groups = logGroups(lines);
     const group = groups.findIndex(g => g.every(c => c.startsWith('P1 ')));
     const names = groups[group]?.map(c => c.slice('P1 '.length));
-    if (group < 0 || !names)
-        throw new Error('the input log has no player 1 controller (no "P1 …" group)');
+    guard(!(group < 0) && names, 'the input log has no player 1 controller (no "P1 …" group)');
     return { group, names };
 }
 
@@ -158,7 +155,7 @@ function splitGroup(group: string): { axes: string[]; buttons: string } {
 function buttonIndex(names: readonly string[], axes: number, button: PsxButton): number {
     const buttonNames = names.slice(axes);
     const at = buttonNames.findIndex(n => BUTTON_COLUMNS[button].includes(n));
-    if (at < 0) throw new Error(`the movie's input log has no P1 ${button} column`);
+    guard(!(at < 0), `the movie's input log has no P1 ${button} column`);
     return at;
 }
 
@@ -179,7 +176,7 @@ export function pressedPsxMovie(
 ): Buffer {
     const files = readZipEntries(zip);
     const log = files.get('Input Log.txt');
-    if (!log) throw new Error('the movie has no Input Log.txt');
+    guard(log, 'the movie has no Input Log.txt');
     const lines = log.toString('utf8').split(/(?<=\n)/);
     const { group, names } = playerOneColumns(lines);
     const frameLines = lines.flatMap((l, i) => (l.startsWith('|') ? [i] : []));
@@ -187,13 +184,17 @@ export function pressedPsxMovie(
     const at = (frame: number, what: string) => {
         const index = frameLines[frame];
         const line = index === undefined ? undefined : lines[index];
-        if (index === undefined || line === undefined)
-            throw new Error(`${what} runs past the movie's ${frameLines.length} frames`);
+        guard(
+            index !== undefined && line !== undefined,
+            `${what} runs past the movie's ${frameLines.length} frames`,
+        );
         const end = /\r?\n$/.exec(line)?.[0] ?? '';
         const parts = line.slice(0, line.length - end.length).split('|');
         const p1 = splitGroup(parts[group + 1] ?? '');
-        if (p1.buttons.length !== names.length - p1.axes.length)
-            throw new Error(`input line ${frame} doesn't match the LogKey: ${line.trim()}`);
+        guard(
+            p1.buttons.length === names.length - p1.axes.length,
+            `input line ${frame} doesn't match the LogKey: ${line.trim()}`,
+        );
         const put = (buttons: string) => {
             parts[group + 1] = [...p1.axes, buttons].join(',');
             lines[index] = parts.join('|') + end;
@@ -209,10 +210,10 @@ export function pressedPsxMovie(
         for (const f of [p.frame - 1, p.frame]) {
             if (f < 0) continue;
             const { p1 } = at(f, `the press of ${p.button} at ${p.frame}`);
-            if (p1.buttons[buttonIndex(names, p1.axes.length, p.button)] !== '.')
-                throw new Error(
-                    `the movie already holds ${p.button} at frame ${f}: a press of it at ${p.frame} would change nothing (quiet the frames before it, or press elsewhere)`,
-                );
+            guard(
+                p1.buttons[buttonIndex(names, p1.axes.length, p.button)] === '.',
+                `the movie already holds ${p.button} at frame ${f}: a press of it at ${p.frame} would change nothing (quiet the frames before it, or press elsewhere)`,
+            );
         }
     for (const p of presses)
         for (let f = p.frame; f < p.frame + pressHold(p); f++) {

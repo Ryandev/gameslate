@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { PSX_RAM_BYTES } from '@gameslate/sources/consoles/psx';
 import { frameDir, writeRamSnapshot } from '../common/snapshot-series.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * `drive attract <disc> <frames>` for a PlayStation disc: what the run samples, and how a sample
@@ -35,15 +36,19 @@ export interface PsxWatch {
 /** One `0x8xxxxxxx:<1|2|4>`: in KSEG0 or KSEG1's 2 MB of RAM, aligned to its size. */
 export function parsePsxWatch(spec: string): PsxWatch {
     const m = /^0x([0-9a-fA-F]{8}):([124])$/.exec(spec);
-    if (!m?.[1] || !m[2]) throw new Error(`"${spec}" isn't 0x8xxxxxxx:<1|2|4>`);
+    guard(m?.[1] && m[2], `"${spec}" isn't 0x8xxxxxxx:<1|2|4>`);
     const raw = Number.parseInt(m[1], 16);
     const size = m[2] === '1' ? 1 : m[2] === '2' ? 2 : 4;
     const segment = raw >= KSEG1 ? KSEG1 : KSEG0;
     const offset = raw - segment;
-    if (raw < KSEG0 || offset < 0 || offset + size > PSX_RAM_BYTES)
-        throw new Error(`"${spec}" isn't in the PlayStation's 2 MB RAM (0x80000000-0x801fffff)`);
-    if (offset % size !== 0)
-        throw new Error(`"${spec}" isn't aligned to its size (the R3000A loads it from there)`);
+    guard(
+        !(raw < KSEG0) && !(offset < 0) && !(offset + size > PSX_RAM_BYTES),
+        `"${spec}" isn't in the PlayStation's 2 MB RAM (0x80000000-0x801fffff)`,
+    );
+    guard(
+        offset % size === 0,
+        `"${spec}" isn't aligned to its size (the R3000A loads it from there)`,
+    );
     return { spec, address: KSEG0 + offset, size };
 }
 
@@ -52,8 +57,7 @@ export function parsePsxWatches(list: string | undefined): PsxWatch[] {
     if (list === undefined) return [];
     const watches = list.split(',').map(parsePsxWatch);
     const addresses = new Set(watches.map(w => w.address));
-    if (addresses.size !== watches.length)
-        throw new Error(`--watch ${list} names one address twice`);
+    guard(addresses.size === watches.length, `--watch ${list} names one address twice`);
     return watches;
 }
 
@@ -68,36 +72,39 @@ export interface PsxAttractPlan {
 }
 
 function positiveInt(what: string, value: string): number {
-    if (!/^[1-9]\d*$/.test(value))
-        throw new Error(`${what} ${value} isn't a whole number of frames`);
+    guard(/^[1-9]\d*$/.test(value), `${what} ${value} isn't a whole number of frames`);
     return Number(value);
 }
 
 /** Reads the command's arguments into a plan, refusing what would snapshot nothing or misread. */
 export function planPsxAttract(length: string, flags: ReadonlyMap<string, string>): PsxAttractPlan {
     const unknown = [...flags.keys()].find(f => !FLAGS.has(f));
-    if (unknown)
-        throw new Error(
-            `--${unknown} isn't for a PlayStation disc: it takes --every, --watch, --retroarch, --core and --port`,
-        );
+    guard(
+        !unknown,
+        `--${unknown} isn't for a PlayStation disc: it takes --every, --watch, --retroarch, --core and --port`,
+    );
     const frames = positiveInt('the length', length);
-    if (frames > MAX_FRAMES) throw new Error(`${frames} frames is over an hour (${MAX_FRAMES})`);
+    guard(!(frames > MAX_FRAMES), `${frames} frames is over an hour (${MAX_FRAMES})`);
     const every = flags.get('every');
     const step = every === undefined ? undefined : positiveInt('--every', every);
-    if (step !== undefined && step > frames)
-        throw new Error(`--every ${step} is longer than the run (${frames} frames)`);
+    guard(
+        step === undefined || !(step > frames),
+        `--every ${step} is longer than the run (${frames} frames)`,
+    );
     const everyFrames = step
         ? Array.from({ length: Math.floor(frames / step) }, (_, i) => (i + 1) * step)
         : [];
     const watches = parsePsxWatches(flags.get('watch'));
-    if (everyFrames.length === 0 && watches.length === 0)
-        throw new Error('this run would snapshot nothing: give --every or --watch');
+    guard(
+        everyFrames.length !== 0 || watches.length !== 0,
+        'this run would snapshot nothing: give --every or --watch',
+    );
     const retroarch = flags.get('retroarch');
     const core = flags.get('core');
-    if (!retroarch || !core)
-        throw new Error(
-            'a PlayStation disc plays in RetroArch: give --retroarch <exe> --core <pcsx_rearmed_libretro.so>',
-        );
+    guard(
+        retroarch && core,
+        'a PlayStation disc plays in RetroArch: give --retroarch <exe> --core <pcsx_rearmed_libretro.so>',
+    );
     return { frames, everyFrames, watches, retroarch, core };
 }
 
@@ -146,10 +153,10 @@ export interface PsxSample {
 
 /** Files a sample under the run's root: ram.bin + ram.json, screen.png, sample.json. */
 export function writePsxSample(root: string, sample: PsxSample): string {
-    if (sample.ram.length !== PSX_RAM_BYTES)
-        throw new Error(
-            `a PlayStation snapshot holds ${PSX_RAM_BYTES} bytes, not ${sample.ram.length}`,
-        );
+    guard(
+        sample.ram.length === PSX_RAM_BYTES,
+        `a PlayStation snapshot holds ${PSX_RAM_BYTES} bytes, not ${sample.ram.length}`,
+    );
     const dir = frameDir(root, sample.frame);
     writeRamSnapshot(dir, sample.ram, { platform: 'psx', byteOrder: 'little' });
     fs.writeFileSync(path.join(dir, 'screen.png'), sample.screen);

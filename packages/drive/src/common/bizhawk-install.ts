@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { bizhawkZipSha256, windowsAsset } from './bizhawk.js';
 import type { BizhawkHost } from './bizhawk-run.js';
+import { guard } from '@gameslate/sdk';
 
 /* BizHawk's own install for `drive` (%LOCALAPPDATA%\GameSlate\emulators), set up for unattended runs */
 
@@ -50,8 +51,10 @@ export function installPinnedZip(
     io.download(url, zip);
     try {
         const actual = createHash('sha256').update(fs.readFileSync(zip)).digest('hex');
-        if (actual !== sha256)
-            throw new Error(`${url} has sha256 ${actual}, not the pinned ${sha256}: not installed`);
+        guard(
+            actual === sha256,
+            `${url} has sha256 ${actual}, not the pinned ${sha256}: not installed`,
+        );
         fs.mkdirSync(dir, { recursive: true });
         io.unpack(zip, dir);
     } finally {
@@ -91,8 +94,10 @@ export function ensureBizhawk(
         /* before anything is fetched: a version with no pin is refused, not downloaded */
         const sha256 = bizhawkZipSha256(version);
         host.install(windowsAsset(host.release(version)).url, dir, sha256);
-        if (!fs.existsSync(path.join(dir, 'EmuHawk.exe')))
-            throw new Error(`BizHawk ${version}'s zip has no EmuHawk.exe`);
+        guard(
+            fs.existsSync(path.join(dir, 'EmuHawk.exe')),
+            `BizHawk ${version}'s zip has no EmuHawk.exe`,
+        );
     }
     clearSaveRam(dir);
     const config = JSON.stringify(

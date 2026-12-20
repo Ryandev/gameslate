@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { inside, ProfileWriter, realPathSoFar } from './profile-writer.js';
 import { PAD_PORT } from './retroarch-pad.js';
+import { guard } from '@gameslate/sdk';
 
 /** network_cmd_port's default, where gs-game shot sends SCREENSHOT. */
 export const RETROARCH_CMD_PORT = 55355;
@@ -150,7 +151,7 @@ export function findRetroarch(pathVar: string, skipDir: string): string | undefi
             fs.accessSync(exe, fs.constants.X_OK);
             return exe;
         } catch {
-            /* not in this PATH entry: the next one */
+            /* Recovered: not in this PATH entry: the next one */
         }
     }
     return undefined;
@@ -168,10 +169,10 @@ export function ensureRetroarchProfile(
 ): string {
     for (const r of [root, realPathSoFar(root)])
         for (const p of [playerConfig, realPathSoFar(playerConfig)])
-            if (inside(r, p) || inside(p, r))
-                throw new Error(
-                    `the headless profile ${root} overlaps the player's ${playerConfig}`,
-                );
+            guard(
+                !inside(r, p) && !inside(p, r),
+                `the headless profile ${root} overlaps the player's ${playerConfig}`,
+            );
     const out = new ProfileWriter(root);
     out.write('headless.cfg', HEADLESS_CFG);
     out.write(

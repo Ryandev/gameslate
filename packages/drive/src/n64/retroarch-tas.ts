@@ -11,20 +11,20 @@ import {
     sha1,
     snapshotRoot,
 } from './tas-run.js';
+import { guard } from '@gameslate/sdk';
 
 /* `drive tas --retroarch` and `drive attract --retroarch`: a movie replayed in RetroArch (tas-run.ts) */
 
 /** the RetroArch replay drives player 1 only and can't cycle the power: dropping either desyncs */
 function refuseForRetroArch(movie: { otherPlayerFrames: number; powerFrames: number }): void {
-    if (movie.otherPlayerFrames > 0) {
-        throw new Error(
-            `the movie uses other controllers on ${movie.otherPlayerFrames} frames; the RetroArch replay drives only player 1: use --emulator bizhawk`,
-        );
-    }
-    if (movie.powerFrames > 0)
-        throw new Error(
-            `the movie cycles the power on ${movie.powerFrames} frames; the RetroArch replay can't: use --emulator bizhawk`,
-        );
+    guard(
+        !(movie.otherPlayerFrames > 0),
+        `the movie uses other controllers on ${movie.otherPlayerFrames} frames; the RetroArch replay drives only player 1: use --emulator bizhawk`,
+    );
+    guard(
+        !(movie.powerFrames > 0),
+        `the movie cycles the power on ${movie.powerFrames} frames; the RetroArch replay can't: use --emulator bizhawk`,
+    );
 }
 
 /**
@@ -39,10 +39,12 @@ export function retroArchPakOptions(
 ): Record<string, string> {
     if (pak === undefined) return { ...overrides };
     const key = Object.keys(core.options).find(k => k.endsWith('-pak1'));
-    if (key === undefined) throw new Error(`${core.name} has no player 1 pak option`);
+    guard(key !== undefined, `${core.name} has no player 1 pak option`);
     const given = overrides[key];
-    if (given !== undefined && given !== pak)
-        throw new Error(`the movie's pak is ${pak}, but --options sets ${key} = "${given}"`);
+    guard(
+        given === undefined || given === pak,
+        `the movie's pak is ${pak}, but --options sets ${key} = "${given}"`,
+    );
     return { ...overrides, [key]: pak };
 }
 

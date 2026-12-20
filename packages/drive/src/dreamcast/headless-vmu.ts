@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ProfileWriter } from '../common/profile-writer.js';
 import { putVmsOnCard } from './vmu-card.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * A shared `.VMS` onto the headless RetroArch profile's own VMU (headless-retroarch.ts gives a
@@ -18,12 +19,12 @@ export function findHeadlessVmu(root: string): string {
     const found = (fs.existsSync(system) ? fs.readdirSync(system) : [])
         .map(name => path.join('system', name, VMU_A1))
         .filter(rel => fs.statSync(path.join(root, rel), { throwIfNoEntry: false })?.isFile());
-    if (found.length !== 1)
-        throw new Error(
-            found.length === 0
-                ? 'the headless RetroArch profile has no VMU yet: start the Dreamcast game with gs-game headless once (it copies one), stop it, then import'
-                : `the headless RetroArch profile has ${found.length} VMUs: ${found.join(', ')}`,
-        );
+    guard(
+        found.length === 1,
+        found.length === 0
+            ? 'the headless RetroArch profile has no VMU yet: start the Dreamcast game with gs-game headless once (it copies one), stop it, then import'
+            : `the headless RetroArch profile has ${found.length} VMUs: ${found.join(', ')}`,
+    );
     return found[0]!;
 }
 
@@ -32,10 +33,10 @@ export function vmiBeside(vmsFile: string): string {
     const dir = path.dirname(vmsFile);
     const stem = path.basename(vmsFile).replace(/\.vms$/i, '');
     const found = fs.readdirSync(dir).filter(n => n.toLowerCase() === `${stem.toLowerCase()}.vmi`);
-    if (found.length !== 1)
-        throw new Error(
-            `${found.length === 0 ? 'no' : 'more than one'} ${stem}.VMI beside ${vmsFile}: a .VMS imports with the .VMI that names it`,
-        );
+    guard(
+        found.length === 1,
+        `${found.length === 0 ? 'no' : 'more than one'} ${stem}.VMI beside ${vmsFile}: a .VMS imports with the .VMI that names it`,
+    );
     return path.join(dir, found[0]!);
 }
 
