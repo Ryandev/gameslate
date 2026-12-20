@@ -1017,6 +1017,21 @@ Anything with a place to move through, a track or a board still gets one.
   direction, with `requires` and `requiresLabel` on a locked one ("a small key"). The core joins a
   place's floors through them and routes over none while `navGraphProblems(graphs)` lists a link
   to an area or floor that isn't there, so test the extractor's graphs with it (sdk 0.4.9).
+- **Build the graph by the engine's movement rules, not the sectors at rest.** A guide that
+  orders keys or says what an exit needs reads them off the graph, so a missed way reads as "no
+  set of keys reaches it". Three the first Doom graph missed (gameslate-idtech1 0.10.5, DOOM-19):
+  - a lift is a height range, from its rest down to the lowest floor beside it (the engine's own
+    rule), so a crossing tries the rest floors first, then the lift's floor level with the other
+    side; one resting shut against its ceiling is a way through, not a wall;
+  - a key is taken from beside its ledge or rail: across a line its box overlaps, while it lies
+    within the game's pickup reach of that floor (Doom: the player's height above, 8 below);
+  - a switch is used from beside a nook too low to stand in, across a line of the nook that is
+    open at rest and within the game's use range of the switch (Doom: 64).
+  Then audit every level, not the one you tested: list each level's exit row and count those that
+  name no needs (Freedoom had 27 of 68). Diagnose them by searching back from the target (the
+  sectors that reach the exit) and printing the lines between what the start reaches and those,
+  with both sides' heights. Prove no named exit changed, only unknowns became known, and pin one
+  real level per rule in the golden.
 - **A pin says when it's collected with `collectedBy`** on a flag set the decoder streams (a
   chest's opened bit: `{ bit: { set: 'chests', index: scene * 4 + (flag >> 3), mask } }`). A
   flag the game keeps only for the current scene is a flag set named for that scene
