@@ -78,11 +78,10 @@ function assetFormat(
     let format = current;
     for (const o of outputs) {
         if (o.kind !== 'image') continue;
-        if (format !== null && formatOf(o) !== format) {
-            throw new Error(
-                `${o.id}: a ${formatOf(o)} image, but this game's images are ${format}`,
-            );
-        }
+        guard(
+            format === null || formatOf(o) === format,
+            () => `${o.id}: a ${formatOf(o)} image, but this game's images are ${format}`,
+        );
         format = formatOf(o);
     }
     return format;
