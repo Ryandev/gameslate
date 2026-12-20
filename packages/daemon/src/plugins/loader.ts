@@ -1,0 +1,312 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
+import {
+    declaredPinCategories,
+    minSdkProblem,
+    type DeclaredPinCategories,
+    type GameManifest,
+    type GamePack,
+    type PluginManifest,
+    type RefusedPlugin,
+} from '@gameslate/sdk';
+import {
+    type WasmFile,
+    inspectPlugin,
+    loadQuickJs,
+    readPluginManifest,
+    REGISTRY_DIR,
+    type InspectedPlugin,
+    type InspectOptions,
+} from '@gameslate/sdk/host';
+import { PLATFORMS } from '@gameslate/sources';
+import { assetCodeHash, type AssetCode } from '../assets/build-record.js';
+import {
+    headerOnlyGames,
+    headerOnlyWarning,
+    pinnedSources,
+    type PinnedSource,
+} from '../build-pins.js';
+import { pluginFolderProblem, type PcGameFolders } from '../game-folders/game-folders.js';
+import type { PackProvider } from '../pack-views.js';
+
+/*
+ * Loads plugins from plugin folders (docs/plugin-architecture.md): each `<dir>/<plugin>/` holds a
+ * manifest.json and the code file it names. A plugin for another contract version, or whose code
+ * doesn't match the manifest's hash, is refused; one tested with other core versions loads with
+ * a warning. A plugin that fails never stops the core: it's skipped and listed, with the reason,
+ * in the cog (`refused`). Folders later in the list override earlier ones (a player's install
+ * over the presets).
+ *
+ * The checks and the sandboxes are the sdk's (`@gameslate/sdk/host`, the same ones plugin repos
+ * test with): live code (packs and memory sources) runs in a QuickJS sandbox per plugin.
+ * Asset code runs in its own sandbox, in a worker, when an extraction job runs (assets/). No
+ * plugin code runs anywhere else.
+ */
+
+/** What an extraction job for one game needs from its plugin. */
+export interface GameAssets {
+    pluginId: string;
+    code: string;
+    /** the code's plugin and pinned hash: what a build records it was built with (SETTINGS-46) */
+    assetCode: AssetCode;
+    wasm: WasmFile[];
+    /** the pin categories its pack declares, which extracted pins are checked against */
+    pinCategories: DeclaredPinCategories;
+}
+
+export interface LoadedPlugins {
+    plugins: Array<{ manifest: PluginManifest; dir: string }>;
+    packs: GamePack[];
+    /** the memory sources, each with the builds its manifest lists */
+    sources: PinnedSource[];
+    /** each game's asset code (assets.js), its WebAssembly and the plugin it's from, for
+     * extraction jobs, with the pin categories its pack declares (to check extracted pins) */
+    assets: Map<string, GameAssets>;
+    /** each game's registry data: the `registry/` folder of the plugin that carries it */
+    registry: Map<string, string>;
+    /** each game's registry manifest, as the registry check passed it */
+    registryManifests: Map<string, GameManifest>;
+    /** plugins found but not loaded because the player hid them */
+    hidden: Array<{ manifest: PluginManifest; dir: string }>;
+    /** plugins found but not loaded, with the reason (shown in the cog) */
+    refused: RefusedPlugin[];
+    /** each loaded plugin's live sandbox, by plugin id, freed once a reload replaces it
+     * (`disposeReplaced`) */
+    sandboxes: Map<string, { dispose: () => void }>;
+}
+
+export interface LoadOptions {
+    coreVersion: string;
+    log: (line: string) => void;
+    /** each failure of a plugin's live code, as a problem record (docs/specs/reports.md) */
+    onProblem?: InspectOptions['onProblem'];
+    /** a plugin the player hid (a preset): found, listed as hidden, not loaded */
+    isHidden?: (candidate: { manifest: PluginManifest; dir: string }) => boolean;
+    /** the last load: a plugin whose folder and manifest are unchanged keeps its loaded code, so
+     * a reload after one plugin's install doesn't interrupt another's running game */
+    previous?: LoadedPlugins;
+    /** the game folders on this PC: a plugin asking for a folder that leads somewhere no plugin
+     * may read is refused (SETTINGS-41..43), checked on every load since a link may have changed */
+    gameFolders: PcGameFolders;
+}
+
+type Candidate = { manifest: PluginManifest; dir: string };
+
+/** Every plugin folder's manifest (for one id, the last folder wins), and the folders whose
+ * manifest can't be read. */
+function discover(
+    dirs: readonly string[],
+    log: LoadOptions['log'],
+): { found: Candidate[]; refused: RefusedPlugin[] } {
+    const byId = new Map<string, Candidate>();
+    const refused: RefusedPlugin[] = [];
+    for (const root of dirs) {
+        if (!fs.existsSync(root)) continue;
+        for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
+            if (!entry.isDirectory()) continue;
+            const dir = path.join(root, entry.name);
+            const read = readPluginManifest(dir);
+            if ('problem' in read) {
+                log(`[plugins] ${dir}: ${read.problem}`);
+                refused.push({ name: entry.name, version: null, reason: read.problem });
+            } else byId.set(read.manifest.id, { manifest: read.manifest, dir });
+        }
+    }
+    /* a broken folder another folder's plugin of that id overrides isn't missing */
+    return { found: [...byId.values()], refused: refused.filter(r => !byId.has(r.name)) };
+}
+
+/* The names a manifest's games answer to: ids and aliases. */
+const namesOf = (manifest: PluginManifest) =>
+    manifest.games.flatMap(g => [g.id, ...(g.aliases ?? [])]);
+
+/** Why `manifest` can't load beside `loaded`: a game id or alias another plugin already has
+ * (the owner, its inputs and its code must all come from one plugin), or null. */
+export function claimProblem(
+    manifest: PluginManifest,
+    loaded: readonly Candidate[],
+): string | null {
+    const names = new Set(namesOf(manifest));
+    for (const other of loaded) {
+        const taken = namesOf(other.manifest).find(n => names.has(n));
+        if (taken) return `${other.manifest.id} already provides ${taken}`;
+    }
+    return null;
+}
+
+function loadOne(
+    quickJs: QuickJSWASMModule,
+    candidate: Candidate,
+    opts: LoadOptions,
+): InspectedPlugin | string {
+    const tooNew = minSdkProblem(candidate.manifest);
+    if (tooNew) return tooNew;
+    const inspected = inspectPlugin(quickJs, candidate.dir, candidate.manifest, opts);
+    if (typeof inspected === 'string') return inspected;
+    const headerOnly = headerOnlyWarning(headerOnlyGames(candidate.manifest, PLATFORMS));
+    for (const w of [
+        ...inspected.warnings,
+        ...(headerOnly ? [`${candidate.manifest.id}: ${headerOnly}`] : []),
+    ])
+        opts.log(`[plugins] ${w}`);
+    return inspected;
+}
+
+function loadSafely(
+    quickJs: QuickJSWASMModule,
+    candidate: Candidate,
+    opts: LoadOptions,
+): InspectedPlugin | string {
+    try {
+        return loadOne(quickJs, candidate, opts);
+    } catch (e) {
+        /* Recovered: a plugin that fails to load is returned as a 'failed to load' reason shown
+         * to the player, and others still load */
+        return `failed to load (${e instanceof Error ? e.message : String(e)})`;
+    }
+}
+
+/** `candidate`'s part of an earlier load, if its folder and manifest are unchanged. */
+function reusable(previous: LoadedPlugins | undefined, candidate: Candidate): LoadedPlugins | null {
+    const same = previous?.plugins.find(
+        p =>
+            p.dir === candidate.dir &&
+            JSON.stringify(p.manifest) === JSON.stringify(candidate.manifest),
+    );
+    if (!previous || !same) return null;
+    const games = new Set(same.manifest.games.map(g => g.id));
+    const ofGames = <T>(m: Map<string, T>) => new Map([...m].filter(([g]) => games.has(g)));
+    return {
+        plugins: [same],
+        packs: previous.packs.filter(p => games.has(p.id)),
+        sources: previous.sources.filter(s => games.has(s.gameId)),
+        assets: ofGames(previous.assets),
+        registry: ofGames(previous.registry),
+        registryManifests: ofGames(previous.registryManifests),
+        hidden: [],
+        refused: [],
+        sandboxes: new Map([...previous.sandboxes].filter(([id]) => id === same.manifest.id)),
+    };
+}
+
+function addLoaded(out: LoadedPlugins, part: LoadedPlugins): void {
+    out.plugins.push(...part.plugins);
+    out.packs.push(...part.packs);
+    out.sources.push(...part.sources);
+    for (const [game, value] of part.assets) out.assets.set(game, value);
+    for (const [game, value] of part.registry) out.registry.set(game, value);
+    for (const [game, value] of part.registryManifests) out.registryManifests.set(game, value);
+    for (const [id, sandbox] of part.sandboxes) out.sandboxes.set(id, sandbox);
+}
+
+/** The loaded parts of one plugin that passed `loadOne`. */
+function partOf(candidate: Candidate, inspected: InspectedPlugin): LoadedPlugins {
+    const part: LoadedPlugins = {
+        plugins: [candidate],
+        packs: [...inspected.live.packs],
+        sources: pinnedSources(candidate.manifest, inspected.live.sources),
+        assets: new Map(),
+        registry: new Map(),
+        registryManifests: new Map(),
+        hidden: [],
+        refused: [],
+        sandboxes: new Map([[candidate.manifest.id, inspected]]),
+    };
+    for (const game of inspected.assets?.games ?? []) {
+        if (inspected.assets)
+            part.assets.set(game, {
+                pluginId: candidate.manifest.id,
+                code: inspected.assets.code,
+                assetCode: {
+                    pluginId: candidate.manifest.id,
+                    name: candidate.manifest.name,
+                    version: candidate.manifest.version,
+                    sha256: assetCodeHash(inspected.assets.sha256, candidate.manifest.wasm ?? []),
+                },
+                wasm: inspected.assets.wasm,
+                pinCategories: declaredPinCategories(inspected.live.packs, game),
+            });
+    }
+    /* one plugin per game (claimProblem refuses a second), so one registry folder per game */
+    for (const game of inspected.registryGames)
+        part.registry.set(game, path.join(candidate.dir, REGISTRY_DIR));
+    for (const [game, manifest] of Object.entries(inspected.registryManifests))
+        part.registryManifests.set(game, manifest);
+    return part;
+}
+
+/** Each loaded game's plugin id and version, for the PackCatalog. */
+export function packProvidersOf(plugins: LoadedPlugins['plugins']): Map<string, PackProvider> {
+    return new Map(
+        plugins.flatMap(({ manifest: { id, version, games } }) =>
+            games.map((g): [string, PackProvider] => [g.id, { id, version }]),
+        ),
+    );
+}
+
+export async function loadPlugins(
+    dirs: readonly string[],
+    opts: LoadOptions,
+): Promise<LoadedPlugins> {
+    const out: LoadedPlugins = {
+        plugins: [],
+        packs: [],
+        sources: [],
+        assets: new Map(),
+        registry: new Map(),
+        registryManifests: new Map(),
+        hidden: [],
+        refused: [],
+        sandboxes: new Map(),
+    };
+    const { found, refused } = discover(dirs, opts.log);
+    out.refused = refused;
+    out.hidden = found.filter(c => opts.isHidden?.(c) ?? false);
+    const candidates = found.filter(c => !out.hidden.includes(c));
+    if (candidates.length === 0) return out;
+    const quickJs = await loadQuickJs();
+    for (const candidate of candidates) {
+        const { manifest } = candidate;
+        const refusal =
+            claimProblem(manifest, out.plugins) ?? pluginFolderProblem(manifest, opts.gameFolders);
+        const kept = refusal ? null : reusable(opts.previous, candidate);
+        if (kept) {
+            addLoaded(out, kept);
+            continue;
+        }
+        const loaded = refusal ?? loadSafely(quickJs, candidate, opts);
+        if (typeof loaded === 'string') {
+            opts.log(`[plugins] refused ${manifest.id} ${manifest.version}: ${loaded}`);
+            out.refused.push({ name: manifest.id, version: manifest.version, reason: loaded });
+            continue;
+        }
+        addLoaded(out, partOf(candidate, loaded));
+    }
+    return out;
+}
+
+/** Frees the sandboxes of `previous` that `next` doesn't use (plugins updated, removed or
+ * hidden). Call it once the daemon runs on `next`: a sandbox in use must not be freed. */
+export function disposeReplaced(previous: LoadedPlugins, next: LoadedPlugins): void {
+    const kept = new Set(next.sandboxes.values());
+    for (const sandbox of previous.sandboxes.values()) {
+        if (!kept.has(sandbox)) sandbox.dispose();
+    }
+}
+
+/** For the installer: why the plugin in `dir` can't run, or null. Its sandbox is freed at once,
+ * since only the reload that follows runs it. */
+export function inspectForInstall(
+    quickJs: QuickJSWASMModule,
+    dir: string,
+    manifest: PluginManifest,
+    opts: InspectOptions & Pick<LoadOptions, 'gameFolders'>,
+): string | null {
+    const folders = pluginFolderProblem(manifest, opts.gameFolders);
+    if (folders) return folders;
+    const inspected = inspectPlugin(quickJs, dir, manifest, opts);
+    if (typeof inspected === 'string') return inspected;
+    inspected.dispose();
+    return null;
+}

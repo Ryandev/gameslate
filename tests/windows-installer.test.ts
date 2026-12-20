@@ -15,9 +15,9 @@ import {
 } from '../tools/package-windows-installer.mjs';
 import { daemonPaths } from '../packages/daemon/src/daemon-paths.js';
 import { osFor } from '../packages/sources/src/os/current.js';
-import { MENU_IDS } from '../packages/daemon/src/tray-menu.js';
+import { MENU_IDS } from '../packages/daemon/src/tray/menu.js';
 import { APP_ID, DATA_FOLDERS, uninstallArgs } from '../packages/daemon/src/uninstall.js';
-import { TRAY_CLASS } from '../packages/daemon/src/tray-worker.js';
+import { TRAY_CLASS } from '../packages/daemon/src/tray/worker.js';
 import { pinnedDownload, sha256Of, zipEntries } from '../tools/package-windows-tester.mjs';
 
 /*

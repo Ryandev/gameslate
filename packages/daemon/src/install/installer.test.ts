@@ -12,8 +12,8 @@ import {
     type FakeRoute,
     type ReleaseOptions,
 } from '../testing/plugin-release.js';
-import { gameFolderRoots } from '../game-folders.js';
-import { inspectForInstall } from '../plugin-loader.js';
+import { gameFolderRoots } from '../game-folders/game-folders.js';
+import { inspectForInstall } from '../plugins/loader.js';
 import { STATE_FILE } from './install-state.js';
 import { PluginInstaller } from './installer.js';
 

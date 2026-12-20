@@ -57,7 +57,7 @@ the browser page stays the only real UI. The tray is a way in, and a way to rest
   appears) finds the port free and starts a second copy, whose daemon fails to listen, as before,
   in the log: still one GameSlate, but no browser opens. Linux is unchanged: the gaming PC's daemon runs under systemd, which never
   starts two, and nothing there runs `gameslate open`.
-- **The message loop** runs on a worker thread of its own (`tray-worker.ts`), which owns the
+- **The message loop** runs on a worker thread of its own (`tray/worker.ts`), which owns the
   hidden window and blocks in `GetMessageW`: the daemon's event loop never waits on it, nor on a
   menu held open (`TrackPopupMenu` runs a loop of its own, so a timer pump on the daemon's thread
   would stall the daemon while the menu is open). koffi loads in the worker (proved on the

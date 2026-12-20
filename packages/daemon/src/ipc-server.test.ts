@@ -3,7 +3,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ProcStat } from './launch-descent.js';
+import type { ProcStat } from './attach/launch-descent.js';
 import { STATE_LIMITS } from '@gameslate/sdk';
 import {
     LaunchWrapperIpc,

@@ -18,7 +18,7 @@ fs.mkdirSync(outDir, { recursive: true });
 const { metafile } = await esbuild.build({
     absWorkingDir: root,
     metafile: true,
-    entryPoints: [path.join(root, 'packages/daemon/src/cli.ts')],
+    entryPoints: [path.join(root, 'packages/daemon/src/cli/cli.ts')],
     outfile: path.join(outDir, 'gameslate.mjs'),
     bundle: true,
     platform: 'node',

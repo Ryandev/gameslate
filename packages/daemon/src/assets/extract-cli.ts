@@ -10,8 +10,8 @@ import {
     type PluginManifest,
 } from '@gameslate/sdk';
 import { runOutcome, type AssetJob, type JobEvent, type JobResult } from './job.js';
-import type { PcGameFolders } from '../game-folders.js';
-import { folderInputs, InputLimitError, offeredInputs } from '../input-folders.js';
+import type { PcGameFolders } from '../game-folders/game-folders.js';
+import { folderInputs, InputLimitError, offeredInputs } from '../game-folders/input-folders.js';
 import { startAssetJob } from './job-worker.js';
 
 /*

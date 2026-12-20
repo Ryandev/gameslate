@@ -6,10 +6,10 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import { CROSS_ORIGIN } from './access.js';
-import { PluginControl } from './plugin-control.js';
-import { PluginSettings } from './plugin-settings.js';
+import { PluginControl } from './plugins/control.js';
+import { PluginSettings } from './plugins/settings.js';
 import { GameSlateDaemon, MAX_CLIENT_FRAME_BYTES } from './server.js';
-import { posixHost } from './folder-host.js';
+import { posixHost } from './game-folders/folder-host.js';
 
 /* Who may do what (docs/architecture.md, "Honest Trust Model"): a page from another site may
  * change nothing, and the daemon answers only to its own names. Any screen may change pins and
