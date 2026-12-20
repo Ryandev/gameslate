@@ -353,24 +353,10 @@ export default tseslint.config(
     },
     {
         /* How code reads (.claude/rules/code-quality.md): named guards, and catches that say what
-         * they do. Capped warnings; an area at zero promotes its rule to error (lint-caps.md). */
+         * they do. Errors everywhere: every package is at zero (lint-caps.md). */
         files: ['packages/*/src/**/*.{ts,tsx}'],
         ignores: ['**/*.test.ts', '**/*.test.tsx'],
         plugins: { gameslate },
-        rules: {
-            'gameslate/no-manual-guard': 'warn',
-            'gameslate/catch-recovers': 'warn',
-        },
-    },
-    {
-        /* promoted: these areas are at zero for both rules (lint-caps.md) */
-        files: [
-            'packages/daemon/src/**/*.{ts,tsx}',
-            'packages/web/src/**/*.{ts,tsx}',
-            'packages/sdk/src/**/*.{ts,tsx}',
-            'packages/sources/src/**/*.{ts,tsx}',
-        ],
-        ignores: ['**/*.test.ts', '**/*.test.tsx'],
         rules: {
             'gameslate/no-manual-guard': 'error',
             'gameslate/catch-recovers': 'error',
