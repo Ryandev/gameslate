@@ -101,6 +101,18 @@ describe("an extraction with no disk: what the daemon's job does too", () => {
         expect(store.list('meshes')).toEqual(['m1.bin', 'm1.png']);
     });
 
+    it('DEMO-36: the run says how many of its assets are through as it goes, failed ones included, once the list is known and after each', async () => {
+        const seen: Array<[number, number]> = [];
+        const code = GUEST.replace("['a', 'bad']", "['a', 'bad', 'c']");
+        await run(code, new MemoryAssetStore(), { onProgress: (d, t) => seen.push([d, t]) });
+        expect(seen).toEqual([
+            [0, 3],
+            [1, 3],
+            [2, 3],
+            [3, 3],
+        ]);
+    });
+
     it('DEMO-07: a map whose atlas is never built fails with why, as the job says it', async () => {
         const result = await run(atlasGuest(['m1']), new MemoryAssetStore());
         expect(result.built).toBe(0);

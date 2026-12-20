@@ -24,7 +24,32 @@ const hello = ServerWsMessageSchema.parse({
     unsupportedBuild: null,
     lastSession: null,
 });
-const data: DemoData = { gameId: 'doom', pluginId: 'p', inputs: [], routes: {}, messages: [hello] };
+const json = (body: unknown) => ({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify(body),
+});
+const data: DemoData = {
+    gameId: 'doom',
+    pluginId: 'p',
+    inputs: [],
+    routes: {
+        '/api/plugins': json({
+            plugins: [],
+            job: null,
+            hidden: [],
+            refused: [],
+            installError: null,
+            foldersError: null,
+        }),
+        '/api/maps-built/doom': json({
+            plugin: { pluginId: 'p', name: 'P', version: '1.0.0' },
+            maps: { state: 'none' },
+        }),
+    },
+    messages: [hello],
+    sizes: { 'q.wasm': 1 },
+};
 const realFetchBefore = window.fetch.bind(window);
 
 beforeEach(() => {
@@ -38,9 +63,15 @@ afterEach(() => {
 
 describe('the demo page and the AI chat', () => {
     it('DEMO-06: the app the page mounts is told the chat is off, and why', async () => {
-        const realFetch = vi.fn(() => Promise.resolve(new Response(JSON.stringify(data))));
+        const realFetch = vi.fn((url: RequestInfo | URL) =>
+            Promise.resolve(new Response(url === 'q.wasm' ? 'q' : JSON.stringify(data))),
+        );
         await act(async () => {
-            await startDemo({ realFetch, buildLocalMap: () => Promise.resolve({}) });
+            await startDemo({
+                realFetch,
+                quickJsPath: 'q.wasm',
+                buildLocalMap: () => Promise.resolve({}),
+            });
         });
         const reason = document.querySelector('[data-testid=chat-off-reason]')?.textContent;
         expect(reason).toContain('The AI chat is off in the demo');

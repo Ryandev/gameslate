@@ -29,6 +29,10 @@ export const DemoDataSchema = z.object({
     routes: z.record(z.string(), DemoRouteSchema),
     /** what the live line says on opening, in order (each checked against the app's own schema) */
     messages: z.array(ServerWsMessageSchema),
+    /** the size in bytes of each file the page downloads (the engine's two, the game's, QuickJS's),
+     * by path from the page, as the build measured it: the downloads' progress reads these, as
+     * Pages sends the gzip-encoded length (DEMO-34) */
+    sizes: z.record(z.string(), z.number().int().nonnegative()),
     /** the build has the page's short film (hero/hero.mp4): so the page asks for it only then */
     hero: z.boolean().optional(),
 });

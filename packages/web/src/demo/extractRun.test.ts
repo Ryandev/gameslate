@@ -32,7 +32,7 @@ const request = (over: object = {}) => ({
     pluginId: 'p',
     gameId: 'g',
     inputs: [{ name: 'in.wad', bytes: new Uint8Array([42, 1, 2]).buffer }],
-    quickJsWasm: 'unused-in-this-test',
+    quickJsWasm: new ArrayBuffer(1),
     ...over,
 });
 
@@ -51,6 +51,16 @@ describe('the extraction the Worker runs', () => {
         expect(picture).toBeInstanceOf(Uint8Array);
         expect([...(picture as Uint8Array).subarray(0, 8)]).toEqual([
             137, 80, 78, 71, 13, 10, 26, 10,
+        ]);
+    });
+
+    it('DEMO-36: each asset through is reported, of the total listed', async () => {
+        const seen: Array<[number, number]> = [];
+        await runJob(request(), { ...deps, onProgress: (d, t) => seen.push([d, t]) });
+        expect(seen).toEqual([
+            [0, 2],
+            [1, 2],
+            [2, 2],
         ]);
     });
 

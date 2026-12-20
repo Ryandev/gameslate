@@ -20,12 +20,19 @@ export const MapJobRequestSchema = z.object({
     inputs: z.array(
         z.object({ name: z.string().min(1), bytes: z.custom<ArrayBuffer>(isArrayBuffer) }),
     ),
-    /** the address of QuickJS's WebAssembly, on the page's own origin */
-    quickJsWasm: z.string(),
+    /** QuickJS's WebAssembly, downloaded once by the page (with its progress shown, DEMO-34) and
+     * transferred: the Worker fetches nothing */
+    quickJsWasm: z.custom<ArrayBuffer>(isArrayBuffer),
 });
 export type MapJobRequest = z.infer<typeof MapJobRequestSchema>;
 
 export const MapJobReplySchema = z.discriminatedUnion('type', [
+    /** how many of the run's assets are through of how many it found (DEMO-36): before the end */
+    z.object({
+        type: z.literal('progress'),
+        done: z.number().int().nonnegative(),
+        total: z.number().int().nonnegative(),
+    }),
     z.object({
         type: z.literal('done'),
         /** each file the extraction wrote, by path relative to the game's folder (text, or a picture's bytes) */

@@ -36,6 +36,24 @@ describe('the demo page fetch', () => {
         expect(onUnanswered).toHaveBeenCalledWith('GET', '/api/network');
     });
 
+    it("DEMO-37: while the map builds, a read of the game's local assets is the PC's 404 (nothing built yet), and only that; a write is still not in the demo", async () => {
+        const onUnanswered = vi.fn();
+        let building = true;
+        const f = createDemoFetch({
+            routes,
+            origin,
+            fallback: vi.fn(),
+            onUnanswered,
+            notBuiltYet: path => building && path.startsWith('/local-assets/doom/'),
+        });
+        expect((await f('/local-assets/doom/assets-manifest.json')).status).toBe(404);
+        expect((await f('/local-assets/doom/x', { method: 'POST' })).status).toBe(501);
+        expect((await f('/api/network')).status).toBe(501);
+        building = false;
+        expect((await f('/local-assets/doom/assets-manifest.json')).status).toBe(501);
+        expect(onUnanswered).toHaveBeenCalledTimes(3);
+    });
+
     it('DEMO-03: a write to a path that has a read answer is still not in the demo', async () => {
         const { f } = make();
         const r = await f('/api/packs/doom', { method: 'POST', body: '{}' });

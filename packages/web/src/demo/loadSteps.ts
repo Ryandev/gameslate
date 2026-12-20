@@ -1,25 +1,34 @@
 import type { LiveStatus } from './engineBridge.js';
 
 /*
- * What the live side of the demo is waiting for (DEMO-32): the engine running, the map built in
- * the browser, the app's first live reading. Real steps, reported by what does each one; nothing
- * here is an estimate.
+ * What the demo is waiting for (DEMO-32): its downloads, the engine running, the map built in the
+ * browser, the app's first live reading. Real steps, reported by what does each one; the numbers
+ * beside them are bytes read and assets built (downloads.ts, `mapProgress`), never an estimate.
  */
 
 export type StepState = 'waiting' | 'working' | 'done' | 'skipped' | 'failed';
 
 export interface LoadSteps {
+    /** the engine's WebAssembly and script, read and checked against the pin (DEMO-04) */
+    engineFiles: StepState;
+    /** the game's files (the WAD), downloaded once for the engine and the map (DEMO-35) */
+    gameFiles: StepState;
     engine: StepState;
+    /** QuickJS, the sandbox the plugin's code runs in, for the map and the live reading */
+    sandbox: StepState;
     map: StepState;
     /** the line the app is given: the live reader (`working` until it reads) or the recording */
     live: StepState;
 }
 
-export const STEP_ORDER = ['engine', 'map', 'live'] as const;
+export const STEP_ORDER = ['engineFiles', 'gameFiles', 'engine', 'sandbox', 'map', 'live'] as const;
 export type StepId = (typeof STEP_ORDER)[number];
 
 export const STEP_LABELS: Record<StepId, string> = {
+    engineFiles: 'Download the game engine',
+    gameFiles: "Download the game's files",
     engine: 'Start the game engine',
+    sandbox: "Download the plugin's sandbox",
     map: 'Build the map in your browser',
     live: 'Connect the app to the game',
 };
@@ -45,8 +54,23 @@ export function shownSteps(reported: LoadSteps, live: LiveStatus): LoadSteps {
 export const settledCount = (s: LoadSteps): number =>
     STEP_ORDER.filter(id => isSettled(s[id])).length;
 
+/** How far the map build is: assets through of the run's total, as its Worker reports (DEMO-36). */
+export interface BuildProgress {
+    done: number;
+    total: number;
+}
+
 type Listener = () => void;
-let steps: LoadSteps = { engine: 'working', map: 'waiting', live: 'waiting' };
+const OPENING: LoadSteps = {
+    engineFiles: 'working',
+    gameFiles: 'working',
+    engine: 'waiting',
+    sandbox: 'working',
+    map: 'waiting',
+    live: 'waiting',
+};
+let steps: LoadSteps = OPENING;
+let mapProgress: BuildProgress | null = null;
 const listeners = new Set<Listener>();
 
 export const loadSteps = {
@@ -56,13 +80,19 @@ export const loadSteps = {
         steps = { ...steps, [id]: state };
         for (const l of listeners) l();
     },
+    mapProgress: (): BuildProgress | null => mapProgress,
+    setMapProgress: (next: BuildProgress): void => {
+        mapProgress = next;
+        for (const l of listeners) l();
+    },
     subscribe: (l: Listener): (() => void) => {
         listeners.add(l);
         return () => listeners.delete(l);
     },
     /** for tests: back to a page that has just opened */
     reset: (): void => {
-        steps = { engine: 'working', map: 'waiting', live: 'waiting' };
+        steps = OPENING;
+        mapProgress = null;
         for (const l of listeners) l();
     },
 };

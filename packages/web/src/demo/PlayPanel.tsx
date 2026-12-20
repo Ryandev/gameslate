@@ -1,15 +1,26 @@
 import { useEffect, useState, useSyncExternalStore, type RefObject } from 'react';
 import { engineBridge } from './engineBridge.js';
 
+/** The keys, named plainly (DEMO-31): the game is played with the keyboard only. */
+export const KEYS_HINT =
+    'arrows or W A S D to move, Ctrl to fire, Space to open doors, Shift to run';
+
 /** The hint under the button: what the keyboard does, or how to get it (DEMO-30, DEMO-31). */
-export function keyboardHint(focused: boolean, busy: boolean, touch = false): string {
+export function keyboardHint(
+    focused: boolean,
+    busy: boolean,
+    touch = false,
+    running = true,
+): string {
     /* no touch pad: on a phone the game is to watch, and playing needs a keyboard */
     if (touch && !focused)
         return 'Watch the demo here, or press Start playing; you play with a keyboard.';
+    /* still downloading or starting: nothing on the stage to click yet (#94's UI review) */
+    if (!running) return `When the game starts, click it to play with the keyboard: ${KEYS_HINT}.`;
     if (focused)
-        return 'Keyboard on the game. Click outside or press Tab to give it back. W A S D or arrows move, E or Space use, Ctrl fire, Shift run, 1-7 weapons, Esc is the game menu.';
-    if (busy) return 'Click the game to use the keyboard.';
-    return 'The game is showing its title and demos. Click it to play with the keyboard.';
+        return `Keyboard on the game: ${KEYS_HINT}, 1-7 for weapons, Esc for the game menu. Click outside or press Tab to give it back.`;
+    if (busy) return `Click the game to play with the keyboard: ${KEYS_HINT}.`;
+    return `The game is showing its title and demos. Click it to play with the keyboard: ${KEYS_HINT}.`;
 }
 
 /**
@@ -146,7 +157,7 @@ export function PlayPanel(props: {
                 <SoundButton on={props.soundOn} onToggle={props.onSound} />
             </div>
             <p className="demo-keys" data-testid="keyboard-hint" data-focused={props.focused}>
-                {keyboardHint(props.focused, playing || starting, coarse)}
+                {keyboardHint(props.focused, playing || starting, coarse, props.ready)}
             </p>
         </div>
     );

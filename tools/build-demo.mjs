@@ -184,8 +184,22 @@ const r = spawnSync(
     { cwd: ROOT, stdio: 'inherit' },
 );
 if (r.status !== 0) throw new Error('the demo snapshot failed');
-if (process.env.GAMESLATE_HERO_VIDEO) {
-    const dataFile = path.join(OUT, 'demo-data.json');
-    const data = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
-    fs.writeFileSync(dataFile, JSON.stringify({ ...data, hero: true }));
-}
+/* the size of each file the page downloads, as built here (DEMO-34): the page shows each
+ * download's bytes read of it. Pages sends a gzip-encoded body's compressed length, which the
+ * decoded stream the page reads can't be measured against, so the page reads these instead. The
+ * engine's two files are measured only when the build has an engine. */
+const downloaded = [
+    ...DEMO_INPUTS.map(i => i.path),
+    ...fs
+        .readdirSync(path.join(OUT, 'assets'))
+        .filter(f => f.endsWith('.wasm'))
+        .map(f => `assets/${f}`),
+    ...(engineDir ? ['engine/websockets-doom.wasm', 'engine/websockets-doom.js'] : []),
+];
+const sizes = Object.fromEntries(downloaded.map(p => [p, fs.statSync(path.join(OUT, p)).size]));
+const dataFile = path.join(OUT, 'demo-data.json');
+const data = JSON.parse(fs.readFileSync(dataFile, 'utf8'));
+fs.writeFileSync(
+    dataFile,
+    JSON.stringify({ ...data, sizes, ...(process.env.GAMESLATE_HERO_VIDEO ? { hero: true } : {}) }),
+);

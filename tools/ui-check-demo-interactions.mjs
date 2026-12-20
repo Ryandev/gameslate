@@ -72,6 +72,19 @@ async function reelFollowed(page) {
         );
     /* DEMO-30 */
     expect(pinShown, "DEMO-30: during an attract reel the app's map shows no player");
+    if (!pinShown) await dumpPage(page, 'reel-no-player');
+    /* DEMO-38: the reel's monsters are on the map, live (the plugin from 0.10.0) */
+    const monsters = await page
+        .waitForFunction(
+            () => document.querySelectorAll('#app .map-landmark.is-live-enemy').length > 0,
+            undefined,
+            { timeout: 30000 },
+        )
+        .then(
+            () => true,
+            () => false,
+        );
+    expect(monsters, "DEMO-38: during an attract reel the app's map shows none of its monsters");
     /* some seconds of readings later: the marine has moved, and no game has started by itself */
     const readings = Number(await liveAttr(page, 'data-readings'));
     await page
@@ -193,6 +206,7 @@ export async function keyboardMovesPlayer(page) {
         return d?.pointerLockElement?.tagName ?? null;
     });
     expect(locked === null, `DEMO-31: a click on the game locked the pointer (${locked})`);
+    await mouseDoesNotTurn(page);
     const before = await liveAttr(page, 'data-position');
     await page.keyboard.down('w');
     await page.waitForTimeout(1500);
@@ -234,6 +248,52 @@ export async function keyboardMovesPlayer(page) {
         gaveBack,
         `DEMO-31: a second click outside did not give the keyboard back (${JSON.stringify(holder)})`,
     );
+}
+
+/* DEMO-38: Missions shows the level's guide, built in the page from the game's own file: the
+ * level's exit is a row */
+export async function levelGuideShown(page) {
+    await page.click('[data-panel-tab="missions"]');
+    const guide = await page
+        .getByText(/^Reach the exit/)
+        .first()
+        .waitFor({ timeout: 15000 })
+        .then(
+            () => true,
+            () => false,
+        );
+    expect(guide, 'DEMO-38: Missions has no "Reach the exit" row on the first level');
+    if (!guide) await dumpPage(page, 'no-level-guide');
+    await page.click('[data-panel-tab="map"]');
+}
+
+/* DEMO-31: the game is played with the keyboard only: with the keyboard on the game, a mouse
+ * sweep over it leaves the player facing the same way (the heading the app reads), and the
+ * engine never asked to lock the pointer */
+async function mouseDoesNotTurn(page) {
+    const box = await page.locator('iframe.demo-engine-frame').boundingBox();
+    if (!box) {
+        expect(false, 'DEMO-31: no game frame to sweep the mouse over');
+        return;
+    }
+    await page.waitForTimeout(500);
+    const before = await liveAttr(page, 'data-heading');
+    const y = box.y + box.height / 2;
+    for (const x of [0.2, 0.9, 0.1, 0.8, 0.3]) {
+        await page.mouse.move(box.x + box.width * x, y, { steps: 12 });
+    }
+    await page.waitForTimeout(1000);
+    const after = await liveAttr(page, 'data-heading');
+    expect(
+        before !== null && before !== '' && before === after,
+        `DEMO-31: a mouse sweep over the game turned the player (heading ${before} -> ${after})`,
+    );
+    const asks = await page.evaluate(() => {
+        const w = document.querySelector('iframe.demo-engine-frame')?.contentWindow;
+        const count = w ? Reflect.get(w, 'gameslatePointerLockAsks') : undefined;
+        return typeof count === 'function' ? count() : null;
+    });
+    expect(asks === 0, `DEMO-31: the engine asked to lock the pointer (${asks} times)`);
 }
 
 export async function zoomUntilItHolds(page, mapStage) {

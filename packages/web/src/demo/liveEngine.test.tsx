@@ -82,7 +82,7 @@ const at = (health: number, x = 0): GameState =>
         phase: 'in_stage',
         provenance: { source: 'ram', asOf: 0 },
         locationId: 'e1m1',
-        position: { x, y: 0, z: 0, headingDeg: 0, roomId: 1 },
+        position: { x, y: 0, z: 0, headingDeg: 45, roomId: 1 },
         inventory: [],
         objectives: {},
         flags: {},
@@ -165,7 +165,7 @@ describe('the live line of a page with an engine', () => {
         expect(engineBridge.status()).toEqual({
             state: 'running',
             readings: 1,
-            last: { phase: 'in_stage', locationId: 'e1m1', x: 0, y: 0 },
+            last: { phase: 'in_stage', locationId: 'e1m1', x: 0, y: 0, heading: 45 },
         });
         await vi.advanceTimersByTimeAsync(250);
         expect(engineBridge.status()).toEqual({ state: 'failed', message: 'over-time: stopped' });
@@ -173,7 +173,7 @@ describe('the live line of a page with an engine', () => {
         expect(engineBridge.status()).toEqual({
             state: 'running',
             readings: 2,
-            last: { phase: 'in_stage', locationId: 'e1m1', x: 0, y: 0 },
+            last: { phase: 'in_stage', locationId: 'e1m1', x: 0, y: 0, heading: 45 },
         });
         transport.close();
     });
@@ -194,7 +194,7 @@ describe('the live line of a page with an engine', () => {
         expect(engineBridge.status()).toEqual({
             state: 'running',
             readings: 1,
-            last: { phase: 'title', locationId: 'title', x: null, y: null },
+            last: { phase: 'title', locationId: 'title', x: null, y: null, heading: null },
         });
         transport.close();
     });

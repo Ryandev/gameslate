@@ -13,6 +13,8 @@ export interface DemoFetchOptions {
     fallback: typeof fetch;
     /** a PC path the demo has no answer for (the page lists them) */
     onUnanswered: (method: string, path: string) => void;
+    /** a read the PC would answer 404 right now: nothing built yet while the map builds (DEMO-37) */
+    notBuiltYet?: (path: string) => boolean;
 }
 
 function requestOf(input: RequestInfo | URL, init: RequestInit | undefined, origin: string) {
@@ -45,6 +47,12 @@ export function createDemoFetch(opts: DemoFetchOptions): typeof fetch {
         if (!PC_PATH.test(url.pathname)) return opts.fallback(input, init);
         const route = method === 'GET' || method === 'HEAD' ? opts.routes[url.pathname] : undefined;
         if (route) return answer(route, method);
+        if ((method === 'GET' || method === 'HEAD') && opts.notBuiltYet?.(url.pathname)) {
+            return new Response(JSON.stringify({ error: 'not built yet', path: url.pathname }), {
+                status: 404,
+                headers: { 'content-type': 'application/json' },
+            });
+        }
         opts.onUnanswered(method, url.pathname);
         return new Response(JSON.stringify({ error: NOT_IN_THE_DEMO, path: url.pathname }), {
             status: 501,

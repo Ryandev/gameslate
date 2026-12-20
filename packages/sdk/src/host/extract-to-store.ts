@@ -32,6 +32,9 @@ export interface ExtractRequest {
     store: AssetStore;
     encoders: ImageEncoders;
     log?: (line: string) => void;
+    /** how many of the run's assets are through (built or failed) of how many it found: called
+     * once the list is known (0 of them) and after each asset, as the daemon's job reports it */
+    onProgress?: (done: number, total: number) => void;
 }
 
 export interface ExtractResult {
@@ -94,6 +97,8 @@ export function extractToStore(req: ExtractRequest): ExtractResult {
             result,
             held: [],
         };
+        let done = 0;
+        req.onProgress?.(done, assets.length);
         for (const asset of assets) {
             try {
                 const built = sandbox.build(req.gameId, asset.id);
@@ -106,6 +111,8 @@ export function extractToStore(req: ExtractRequest): ExtractResult {
                     sandbox = open();
                 }
             }
+            done += 1;
+            req.onProgress?.(done, assets.length);
         }
         const held = run.held.splice(0);
         for (const h of held) {

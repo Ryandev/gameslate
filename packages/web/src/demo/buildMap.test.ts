@@ -7,7 +7,7 @@ const job: MapJobRequest = {
     pluginId: 'p',
     gameId: 'doom',
     inputs: [{ name: 'a.wad', bytes: new ArrayBuffer(4) }],
-    quickJsWasm: 'q.wasm',
+    quickJsWasm: new ArrayBuffer(2),
 };
 
 function fakeWorker(reply: (w: JobWorker) => void): JobWorker & { stopped: number } {
@@ -67,7 +67,7 @@ describe('building the map in a worker', () => {
         const stranger = fakeWorker(x => say(x, { hello: 1 }));
         await expect(buildMap(stranger, job)).rejects.toThrow(/not its own/);
         const silent = fakeWorker(() => undefined);
-        await expect(buildMap(silent, job, 20)).rejects.toThrow(/was stopped/);
+        await expect(buildMap(silent, job, { limitMs: 20 })).rejects.toThrow(/was stopped/);
         for (const w of [failed, errored, stranger, silent]) expect(w.stopped).toBeGreaterThan(0);
     });
 
@@ -89,6 +89,29 @@ describe('building the map in a worker', () => {
         expect(MAP_BUILD_LIMIT_MS).toBeLessThanOrEqual(180_000);
     });
 
+    it("DEMO-36: the Worker's progress reaches the page as it comes, and the run still ends on its reply", async () => {
+        const seen: Array<[number, number]> = [];
+        const w = fakeWorker(x => {
+            say(x, { type: 'progress', done: 0, total: 2 });
+            say(x, { type: 'progress', done: 1, total: 2 });
+            say(x, {
+                type: 'done',
+                files: [['navs/a.json', '{}']],
+                built: 2,
+                failed: [],
+                notes: [],
+            });
+        });
+        const routes = await buildMap(w, job, { onProgress: (d, t) => seen.push([d, t]) });
+        expect(seen).toEqual([
+            [0, 2],
+            [1, 2],
+        ]);
+        expect(Object.keys(routes)).toEqual(['/local-assets/doom/navs/a.json']);
+        const bad = fakeWorker(x => say(x, { type: 'progress', done: -1, total: 2 }));
+        await expect(buildMap(bad, job)).rejects.toThrow(/not its own/);
+    });
+
     it('DEMO-07: the Worker is sent the files as transferables, so they are not copied', async () => {
         const sent: Transferable[][] = [];
         const w = fakeWorker(x => say(x, { type: 'error', message: 'stop' }));
@@ -98,6 +121,6 @@ describe('building the map in a worker', () => {
             post(message, transfer);
         };
         await expect(buildMap(w, job)).rejects.toThrow('stop');
-        expect(sent[0]).toEqual([job.inputs[0]?.bytes]);
+        expect(sent[0]).toEqual([job.inputs[0]?.bytes, job.quickJsWasm]);
     });
 });

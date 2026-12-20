@@ -5,7 +5,9 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { EnginePin } from './engineBuild.js';
 import { engineBridge } from './engineBridge.js';
-import { EnginePane } from './EnginePane.js';
+import { EnginePane, type EngineFiles } from './EnginePane.js';
+import { ENGINE_JS_PATH, ENGINE_WASM_PATH } from './engineGuard.js';
+import { downloads } from './downloads.js';
 import { loadSteps } from './loadSteps.js';
 
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
@@ -15,11 +17,17 @@ const JS = new TextEncoder().encode('var Module = {};');
 const sha = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 const PIN = { wasmSha256: sha(WASM), jsSha256: sha(JS) };
 const info = { ...PIN, sourceOffer: 'engine/source/' };
+const FILES: EngineFiles = {
+    sizes: { [ENGINE_WASM_PATH]: WASM.length, [ENGINE_JS_PATH]: JS.length },
+    gamePaths: [],
+    gameFile: () => null,
+};
 
 async function mount(
     status: number,
     expected: EnginePin = PIN,
     body: string = JSON.stringify(info),
+    files: EngineFiles = FILES,
 ) {
     /* the description answers `status`; the files, when asked for, are the ones the pin names */
     vi.stubGlobal(
@@ -38,7 +46,7 @@ async function mount(
     document.body.append(host);
     const root = createRoot(host);
     act(() => {
-        root.render(<EnginePane pin={expected} />);
+        root.render(<EnginePane pin={expected} files={files} />);
     });
     /* the description is read, the engine's files are hashed, then the pane redraws */
     /* polled with room for a loaded machine: a fetch and two hashes, then the pane redraws */
@@ -61,6 +69,7 @@ afterEach(() => {
     vi.unstubAllGlobals();
     engineBridge.publish(null);
     loadSteps.reset();
+    downloads.reset();
 });
 
 describe('the engine pane', () => {
@@ -108,12 +117,23 @@ describe('the engine pane', () => {
         unmount();
     });
 
-    it("DEMO-23: when the engine's frame has loaded the page publishes its window and the verified build for the live line, and for a refused engine nothing", async () => {
+    it("DEMO-23: once the engine runs (its frame's first report, not its load) the page publishes its window and the verified build for the live line, and for a refused engine nothing", async () => {
         const ok = await mount(200);
         expect(engineBridge.current()).toBeNull();
         const frame = ok.host.querySelector('iframe');
         act(() => {
             frame?.dispatchEvent(new Event('load'));
+        });
+        /* loaded, but waiting for its game's files: no game in its memory yet */
+        expect(engineBridge.current()).toBeNull();
+        act(() => {
+            window.dispatchEvent(
+                new MessageEvent('message', {
+                    data: { type: 'gameslate-demo:tics', tics: 35 },
+                    origin: window.location.origin,
+                    source: frame?.contentWindow,
+                }),
+            );
         });
         expect(engineBridge.current()?.window).toBe(frame?.contentWindow);
         expect(engineBridge.current()?.info.wasmSha256).toBe(PIN.wasmSha256);
@@ -181,7 +201,7 @@ describe('the engine pane', () => {
         expect(button()?.disabled).toBe(true);
         /* started, but the frame has not said it has the keyboard */
         expect(host.querySelector('[data-testid=keyboard-hint]')?.textContent).toBe(
-            'Click the game to use the keyboard.',
+            'Click the game to play with the keyboard: arrows or W A S D to move, Ctrl to fire, Space to open doors, Shift to run.',
         );
         unmount();
     });
@@ -195,7 +215,7 @@ describe('the engine pane', () => {
                 engineBridge.setStatus({
                     state: 'running',
                     readings: 1,
-                    last: { phase, locationId, x: 0, y: 0 },
+                    last: { phase, locationId, x: 0, y: 0, heading: 0 },
                 }),
             );
         /* the attract demo: the title screen's phase, at the demo's level, its marine moving */
@@ -284,6 +304,13 @@ describe('the engine pane', () => {
                 window.dispatchEvent(new MessageEvent('message', init));
             });
         expect(hint()?.getAttribute('data-focused')).toBe('false');
+        /* before the engine runs there is nothing to click yet (#94's UI review) */
+        expect(hint()?.textContent).toMatch(/^When the game starts, click it to play/);
+        post({
+            data: { type: 'gameslate-demo:tics', tics: 35 },
+            origin: window.location.origin,
+            source: frameWindow,
+        });
         expect(hint()?.textContent).toContain('Click it to play');
         const on = { type: 'gameslate-demo:focus', focused: true };
         post({ data: on, origin: window.location.origin, source: window });
@@ -293,7 +320,11 @@ describe('the engine pane', () => {
         expect(hint()?.getAttribute('data-focused')).toBe('true');
         expect(hint()?.textContent).toMatch(/W A S D/);
         expect(hint()?.textContent).toMatch(/click outside or press tab/i);
-        expect(hint()?.textContent).toMatch(/esc is the game menu/i);
+        expect(hint()?.textContent).toMatch(/esc for the game menu/i);
+        /* DEMO-31: the keys named plainly */
+        expect(hint()?.textContent).toContain(
+            'arrows or W A S D to move, Ctrl to fire, Space to open doors, Shift to run',
+        );
         post({
             data: { type: 'gameslate-demo:focus', focused: false },
             origin: window.location.origin,
@@ -317,17 +348,90 @@ describe('the engine pane', () => {
             );
         });
         expect(loadSteps.get().engine).toBe('working');
+        expect(loadSteps.get().engineFiles).toBe('done');
         tic(ok.host);
         expect(loadSteps.get().engine).toBe('done');
         ok.unmount();
         loadSteps.reset();
         const absent = await mount(404);
-        expect(loadSteps.get().engine).toBe('skipped');
+        expect(loadSteps.get()).toMatchObject({ engineFiles: 'skipped', engine: 'skipped' });
         absent.unmount();
         loadSteps.reset();
         const refused = await mount(200, { ...PIN, jsSha256: 'b'.repeat(64) });
-        expect(loadSteps.get().engine).toBe('failed');
+        expect(loadSteps.get()).toMatchObject({ engineFiles: 'failed', engine: 'failed' });
         refused.unmount();
+    });
+
+    it("DEMO-34: the engine's two files are read with their progress kept, against the sizes the build wrote, and the stage stands over the frame until the engine runs", async () => {
+        const { host, unmount } = await mount(200);
+        expect(downloads.get()[ENGINE_WASM_PATH]).toEqual({
+            loaded: WASM.length,
+            total: WASM.length,
+            done: true,
+            failed: false,
+        });
+        expect(downloads.get()[ENGINE_JS_PATH]).toMatchObject({ loaded: JS.length, done: true });
+        expect(host.querySelector('[data-testid=stage-progress]')?.textContent).toContain(
+            'Starting the game…',
+        );
+        tic(host);
+        expect(host.querySelector('[data-testid=stage-progress]')).toBeNull();
+        unmount();
+        /* a file the build wrote no size for is a broken engine, said, not a guessed bar */
+        downloads.reset();
+        const unsized = await mount(200, PIN, JSON.stringify(info), { ...FILES, sizes: {} });
+        expect(unsized.host.textContent).toContain(
+            `The engine could not be started: the build wrote no size for ${ENGINE_WASM_PATH}`,
+        );
+        unsized.unmount();
+    });
+
+    it("DEMO-35: the frame's ask for the game's file is answered with its bytes, to its own window only; a file the page has not, or one that failed to download, fails the engine with why", async () => {
+        const wad = new Uint8Array([7, 7, 7]).buffer;
+        const files: EngineFiles = {
+            ...FILES,
+            gamePaths: ['game/a.wad'],
+            gameFile: name =>
+                name === 'a.wad'
+                    ? Promise.resolve(wad)
+                    : name === 'lost.wad'
+                      ? Promise.reject(new Error('game/lost.wad: HTTP 404'))
+                      : null,
+        };
+        const { host, unmount } = await mount(200, PIN, JSON.stringify(info), files);
+        const frameWindow = host.querySelector('iframe')?.contentWindow;
+        if (!frameWindow) throw new Error('no engine frame');
+        const toFrame = vi.spyOn(frameWindow, 'postMessage');
+        const ask = (name: string, source: unknown, origin = window.location.origin) =>
+            act(async () => {
+                window.dispatchEvent(
+                    new MessageEvent('message', {
+                        data: { type: 'gameslate-demo:need-file', name },
+                        origin,
+                        source: source as MessageEventSource,
+                    }),
+                );
+                await new Promise(resolve => setTimeout(resolve, 0));
+            });
+        await ask('a.wad', window);
+        await ask('a.wad', frameWindow, 'https://evil.example');
+        expect(toFrame).not.toHaveBeenCalled();
+        await ask('a.wad', frameWindow);
+        expect(toFrame).toHaveBeenCalledWith(
+            { type: 'gameslate-demo:file', name: 'a.wad', bytes: wad },
+            window.location.origin,
+        );
+        expect(loadSteps.get().engine).toBe('working');
+        await ask('other.wad', frameWindow);
+        expect(loadSteps.get().engine).toBe('failed');
+        expect(host.querySelector('[role=alert]')?.textContent).toBe(
+            'The game could not start: the engine asked for other.wad, which this page does not have',
+        );
+        await ask('lost.wad', frameWindow);
+        expect(host.querySelector('[role=alert]')?.textContent).toContain(
+            "the game's files could not be downloaded: game/lost.wad: HTTP 404",
+        );
+        unmount();
     });
 
     it("DEMO-33: the Sound button starts off, and only it turns the game's sound on and off, by a message to the frame alone; a press on the game sends nothing", async () => {

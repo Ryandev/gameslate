@@ -16,7 +16,7 @@ export interface LiveStarterOptions {
 const START_PATIENCE_MS = 20000;
 
 /**
- * Gets the plugin reading the engine once both are up. Returns null when this build has no live
+ * Gets the plugin reading the engine once both it and the sandbox are up. Returns null when this build has no live
  * plugin code (the recording stays, as designed); otherwise a function asked each tick that
  * returns the run, or null while the engine is not up yet. A start that fails says why on the
  * page (the bridge's status) and is not retried: a quiet retry loop would hide a broken plugin.
@@ -28,9 +28,11 @@ export async function createLiveStarter(
     if (response.status === 404) return null;
     if (!response.ok) throw new Error(`plugin/live.js: HTTP ${response.status}`);
     const code = await response.text();
-    const quickJs = await opts.loadQuickJs();
     let run: LiveRun | null = null;
     let failed = false;
+    /* QuickJS loads behind the app: the app goes on the line at once, and the run starts once
+     * both the sandbox and the engine are up (DEMO-37) */
+    let quickJs: QuickJSWASMModule | null = null;
     let firstTry: number | null = null;
     const now = opts.now ?? Date.now;
     const patience = opts.startPatienceMs ?? START_PATIENCE_MS;
@@ -40,8 +42,11 @@ export async function createLiveStarter(
         opts.log(`live reading failed: ${message}`);
         engineBridge.setStatus({ state: 'failed', message });
     };
+    opts.loadQuickJs().then(q => {
+        quickJs = q;
+    }, fail);
     return () => {
-        if (run || failed) return run;
+        if (run || failed || !quickJs) return run;
         const engine = engineBridge.current();
         if (!engine) return null;
         try {

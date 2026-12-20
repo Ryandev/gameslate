@@ -14,14 +14,19 @@ import { encodePngStored } from './pngStored.js';
 const TEXT = /\.(json|svg)$/;
 
 export interface JobDeps {
-    loadQuickJs(wasmUrl: string): Promise<QuickJSWASMModule>;
+    loadQuickJs(wasm: ArrayBuffer): Promise<QuickJSWASMModule>;
+    /** each asset through, as it happens (DEMO-36): the Worker posts it to the page */
+    onProgress?: (done: number, total: number) => void;
 }
 
 /**
  * Runs one job. The message is checked here: it comes from the page, but the Worker takes no
  * shape on trust. Anything that throws is an `error` reply, never a silent Worker.
  */
-export async function runJob(raw: unknown, deps: JobDeps): Promise<MapJobReply> {
+export async function runJob(
+    raw: unknown,
+    deps: JobDeps,
+): Promise<Exclude<MapJobReply, { type: 'progress' }>> {
     try {
         const job = MapJobRequestSchema.parse(raw);
         const store = new MemoryAssetStore();
@@ -36,6 +41,7 @@ export async function runJob(raw: unknown, deps: JobDeps): Promise<MapJobReply> 
             pick: 'files',
             store,
             encoders: { png: encodePngStored, webp: null },
+            onProgress: deps.onProgress,
         });
         const files: Array<[string, string | Uint8Array<ArrayBuffer>]> = [];
         for (const [path, bytes] of store.entries()) {

@@ -1,4 +1,4 @@
-import type { GamePhase } from '@gameslate/sdk';
+import type { GamePhase, JobStatus } from '@gameslate/sdk';
 import type { Guide } from '../guides/guides.js';
 import { describe, expect, it } from 'vitest';
 import type { PanelId } from '../appConfig.js';
@@ -6,7 +6,11 @@ import { render } from '../testing/render.js';
 import { MapPlaceholder, mapBuildFor, TopBar, type MapBuild, type Page } from './ShellChrome.js';
 
 describe('MapPlaceholder', () => {
-    const text = (mapBuild: MapBuild, phase: GamePhase = 'in_stage') =>
+    const show = (
+        mapBuild: MapBuild,
+        phase: GamePhase = 'in_stage',
+        mapsJob: JobStatus | null = null,
+    ) =>
         render(
             <MapPlaceholder
                 locationTitle="Forest"
@@ -15,10 +19,78 @@ describe('MapPlaceholder', () => {
                 phase={phase}
                 mapStatus="ready"
                 mapBuild={mapBuild}
+                mapsJob={mapsJob}
                 nudgeCard={null}
                 onNudge={() => undefined}
             />,
-        ).text();
+        );
+    const text = (mapBuild: MapBuild, phase: GamePhase = 'in_stage') =>
+        show(mapBuild, phase).text();
+    const job = (over: Partial<JobStatus>): JobStatus => ({
+        id: 1,
+        gameId: 'g',
+        folder: 'f',
+        state: 'running',
+        total: 40,
+        done: 12,
+        built: 12,
+        upToDate: 0,
+        failed: 0,
+        notes: [],
+        failures: [],
+        ...over,
+    });
+
+    it('MAP-45: while the PC builds the maps it says "Building the map…" with the parts built of the total and a bar of the same, before the title screen\'s words', () => {
+        const t = show('not-built', 'title', job({}));
+        expect(t.text()).toContain('Building the map…');
+        expect(t.text()).toContain('12 of 40 parts built');
+        expect(t.text()).not.toMatch(/none are built yet|title screen/);
+        const bar = t.container.querySelector('[role=progressbar]');
+        expect(bar?.getAttribute('aria-valuenow')).toBe('12');
+        expect(bar?.getAttribute('aria-valuemax')).toBe('40');
+        expect(bar?.querySelector('span')?.getAttribute('style')).toContain('width: 30%');
+        expect(t.container.querySelector('[aria-busy=true]')).not.toBeNull();
+    });
+
+    it('MAP-45: before the build has listed its parts there is no bar, only that it is getting ready; a failed build says why', () => {
+        const ready = show('not-built', 'in_stage', job({ total: 0, done: 0 }));
+        expect(ready.text()).toContain("Getting the game's files ready…");
+        /* not building yet: the card does not say so before the run has listed its parts */
+        expect(ready.text()).not.toContain('Building the map');
+        expect(ready.container.querySelector('[role=progressbar]')).toBeNull();
+        const failed = show('not-built', 'in_stage', job({ state: 'failed', error: 'no WAD' }));
+        expect(failed.text()).toContain('The map could not be built: no WAD');
+        expect(failed.container.querySelector('[role=progressbar]')).toBeNull();
+        const noReason = show('not-built', 'in_stage', job({ state: 'failed', failed: 3 }));
+        expect(noReason.text()).toContain('The map could not be built: 3 of 40 parts failed');
+    });
+
+    it.each([
+        ['the registry still loads', true, 'loading', 'Loading map…'],
+        ['the registry failed', true, 'failed', "Couldn't load this game's map data"],
+        ['no game is live', false, 'ready', 'Waiting for an active game session'],
+    ] as const)(
+        'MAP-45: while %s, the card says so and shows no build count under it',
+        (_w, hasGame, mapStatus, said) => {
+            const t = render(
+                <MapPlaceholder
+                    locationTitle="Forest"
+                    locationLabel="Forest"
+                    hasGame={hasGame}
+                    phase="in_stage"
+                    mapStatus={mapStatus}
+                    mapBuild="not-built"
+                    mapsJob={job({})}
+                    nudgeCard={null}
+                    onNudge={() => undefined}
+                />,
+            );
+            expect(t.text()).toContain(said);
+            expect(t.container.querySelector('[role=progressbar]')).toBeNull();
+            expect(t.container.querySelector('[aria-busy=true]')).toBeNull();
+        },
+    );
 
     /* Review fix: games whose maps are built on the PC said "No floorplan is registered" before
      * the player had built any, as if the game had no map */

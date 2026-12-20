@@ -4,8 +4,8 @@
  * docs/specs/site.md, and the demo in its demo/, docs/specs/demo-page.md), opens both at a laptop
  * and a phone width in Chromium, and fails on the front page's rows (tools/ui-check-site.mjs) and:
  * a request that leaves the page's own origin or is refused by its policy (DEMO-08), the game
- * and the app not together at 1440, 1100 and 390 px (DEMO-13), a loading bar that is not the real
- * steps (DEMO-32), sound that a click turns on (DEMO-33), a notice that isn't served (DEMO-10),
+ * and the app not together at 1440, 1100 and 390 px (DEMO-13), loading that is not in islands with
+ * real progress on a slowed network (DEMO-32, DEMO-34, DEMO-37, MAP-45: ui-check-demo-islands.mjs), sound that a click turns on (DEMO-33), a notice that isn't served (DEMO-10),
  * the app not drawing the recorded session (DEMO-03, DEMO-16).
  *
  *   yarn build && yarn build:demo && yarn site:shots && node tools/ui-check-demo-page.mjs
@@ -20,6 +20,7 @@ import {
     configure,
     dragMap,
     keyboardMovesPlayer,
+    levelGuideShown,
 } from './ui-check-demo-interactions.mjs';
 import {
     checkPhone,
@@ -29,6 +30,7 @@ import {
     checkStackedTablet,
     configureLayout,
 } from './ui-check-demo-layout.mjs';
+import { checkIslands } from './ui-check-demo-islands.mjs';
 import { checkSite } from './ui-check-site.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -173,6 +175,19 @@ configureLayout({ expect });
 
 /* the map drawn (the recording's level, or the live one after Start playing) */
 async function mapDrawn(page) {
+    /* the app is up before its map (DEMO-37): the reel's checks read the map, so wait for the
+     * build first (the loading list, drawn with the app, goes once every step has settled) */
+    await page
+        .waitForFunction(
+            () =>
+                document.querySelector('#app .fm-shell') !== null &&
+                !document.querySelector('[data-testid=demo-loading]'),
+            undefined,
+            {
+                timeout: MAP_MS,
+            },
+        )
+        .catch(() => {});
     if (engineBuilt && liveBuilt) await attractThenStart(page);
     await page
         .getByText('E1M1: OUTER PRISON')
@@ -215,68 +230,35 @@ if (fs.existsSync(realIndex)) {
 const browser = await chromium.launch();
 try {
     const seen = { requests: [], errors: [] };
+    /* DEMO-32, DEMO-34, DEMO-37, MAP-45: on a slowed network, in a page of its own */
+    const slow = await openAt(browser, base, { width: 1440, height: 900 }, seen);
+    const before = failures.length;
+    await checkIslands(slow, expect);
+    if (failures.length > before) await dumpPage(slow, 'islands');
+    await slow.close();
     const wide = await openAt(browser, base, { width: 1440, height: 900 }, seen);
-    /* DEMO-28 and DEMO-29: at once, before the map exists, the note is above the game and the
-     * app's place is busy and out of reach, with the warning and a bar that is not full */
-    /* one snapshot, taken in the page the moment the building state is there (a build that ends
-     * between two round trips cannot fail a correct page) */
-    const earlyHandle = await wide.waitForFunction(
-        () => {
-            const build = document.querySelector('[data-testid=map-build]');
-            if (!build) return null;
-            const note = document.querySelector('[data-testid=content-note]');
-            const block = document.querySelector('.demo-app-outline-map');
-            const outline = document.querySelector('[data-testid=app-outline]');
-            return {
-                note: note?.textContent ?? '',
-                /* before the game's stage in the document, so above the frame and its controls */
-                noteFirst: !!(
-                    note?.compareDocumentPosition(
-                        document.querySelector('.demo-stage') ?? document.body,
-                    ) & window.Node.DOCUMENT_POSITION_FOLLOWING
-                ),
-                busy: !!document.querySelector('#app [aria-busy=true] [inert]'),
-                bar: ['aria-valuenow', 'aria-valuemax'].map(
-                    a => document.querySelector('#app [role=progressbar]')?.getAttribute(a) ?? null,
-                ),
-                steps: [...document.querySelectorAll('#app [data-step]')].map(
-                    li => `${li.getAttribute('data-step')}:${li.getAttribute('data-state')}`,
-                ),
-                warning: document.querySelector('#app')?.textContent ?? '',
-                /* the outline can be seen: at full strength and not the colour it stands on */
-                outlineOpacity: outline ? window.getComputedStyle(outline).opacity : null,
-                blockColour: block ? window.getComputedStyle(block).backgroundColor : null,
-                pageColour: window.getComputedStyle(document.body).backgroundColor,
-            };
-        },
-        undefined,
-        { timeout: 20000 },
-    );
-    const early = await earlyHandle.jsonValue();
+    /* DEMO-28: the note is above the game (the header is drawn once the page has read its data) */
+    await wide
+        .getByTestId('content-note')
+        .waitFor({ timeout: 30000 })
+        .catch(() => {});
+    const early = await wide.evaluate(() => {
+        const note = document.querySelector('[data-testid=content-note]');
+        return {
+            note: note?.textContent ?? '',
+            /* before the game's stage in the document, so above the frame and its controls */
+            noteFirst: !!(
+                note?.compareDocumentPosition(
+                    document.querySelector('.demo-stage') ?? document.body,
+                ) & window.Node.DOCUMENT_POSITION_FOLLOWING
+            ),
+        };
+    });
     expect(
         /^Contains cartoon violence/.test(early.note) && early.noteFirst,
         `DEMO-28: no cartoon-violence note above the game (${early.note})`,
     );
     expect(!/rated|rating/i.test(early.note), `DEMO-28: the note claims a rating (${early.note})`);
-    expect(early.busy, 'DEMO-29: the app is not inert inside a busy region while the map builds');
-    expect(
-        early.outlineOpacity === '1' &&
-            early.blockColour !== null &&
-            early.blockColour !== early.pageColour,
-        `DEMO-29: the outline of the app cannot be seen (${JSON.stringify([early.outlineOpacity, early.blockColour, early.pageColour])})`,
-    );
-    /* DEMO-32: the bar counts real steps, three, not all through while the map builds */
-    expect(
-        early.bar[1] === '3' && Number(early.bar[0]) < 3 && early.steps.includes('map:working'),
-        `DEMO-32: no loading bar of the real steps while the map builds (${JSON.stringify(early)})`,
-    );
-    expect(
-        /Building the map in your browser: this can take up to a minute, longer on a phone/.test(
-            early.warning,
-        ),
-        'DEMO-29: no build warning under the app',
-    );
-    if (failures.length > 0) await dumpPage(wide, 'building-state');
     const drew = await mapDrawn(wide);
     expect(drew > 0, "DEMO-03, DEMO-16: the app did not draw the recorded session's map");
     if (drew === 0) await dumpPage(wide, 'map-not-drawn');
@@ -284,12 +266,6 @@ try {
     expect(
         (await wide.locator('[role=dialog]').count()) === 0,
         'DEMO-27: a dialog stands over the map (the spoiler question was not answered for the demo)',
-    );
-    /* DEMO-29: built, the outline and the busy region are gone */
-    expect(
-        (await wide.locator('#app [inert], #app [aria-busy], [data-testid=map-build]').count()) ===
-            0,
-        'DEMO-29: the building state is still on the page after the map is drawn',
     );
     /* DEMO-32: and once the app has its line (live: its first reading), the loading bar too */
     await wide
@@ -304,6 +280,8 @@ try {
             .catch(() => '')})`,
     );
     if (engineBuilt && liveBuilt) await keyboardMovesPlayer(wide);
+    /* after the keyboard's rows: a tap on the app's tabs takes the keyboard off the game */
+    if (engineBuilt && liveBuilt) await levelGuideShown(wide);
     if (engineBuilt) await checkSound(wide);
     /* MAP-42: a real mouse drag that starts on a marker moves the zoomed map */
     await dragMap(wide);

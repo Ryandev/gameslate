@@ -26,11 +26,18 @@ export const MAP_BUILD_LIMIT_MS = 180_000;
  * (`/local-assets/<game>/…`). A failure of the whole run, of any asset, a silent Worker and a
  * reply that isn't the Worker's shape are all errors: a map half built is not shown as built.
  */
+export interface BuildMapOptions {
+    limitMs?: number;
+    /** each asset through of the run's total, as the Worker reports it (DEMO-36) */
+    onProgress?(done: number, total: number): void;
+}
+
 export function buildMap(
     worker: JobWorker,
     job: MapJobRequest,
-    limitMs = MAP_BUILD_LIMIT_MS,
+    opts: BuildMapOptions = {},
 ): Promise<Record<string, DemoRoute>> {
+    const limitMs = opts.limitMs ?? MAP_BUILD_LIMIT_MS;
     return new Promise((resolve, reject) => {
         const stop = (e: Error): void => {
             clearTimeout(timer);
@@ -50,6 +57,10 @@ export function buildMap(
             const reply = MapJobReplySchema.safeParse(ev.data);
             if (!reply.success)
                 return stop(new Error('the map builder sent a reply that is not its own'));
+            if (reply.data.type === 'progress') {
+                opts.onProgress?.(reply.data.done, reply.data.total);
+                return;
+            }
             if (reply.data.type === 'error') return stop(new Error(reply.data.message));
             const { files, failed, built } = reply.data;
             if (failed.length > 0 || built === 0) {
@@ -61,10 +72,7 @@ export function buildMap(
             worker.terminate();
             resolve(routesOf(job.gameId, files));
         };
-        worker.postMessage(
-            job,
-            job.inputs.map(i => i.bytes),
-        );
+        worker.postMessage(job, [...job.inputs.map(i => i.bytes), job.quickJsWasm]);
     });
 }
 

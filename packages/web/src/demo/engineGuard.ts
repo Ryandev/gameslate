@@ -22,6 +22,9 @@ export async function verifyEngine(
     fetchFn: typeof fetch,
     state: EngineState,
     pin: EnginePin,
+    /** reads a file's body: the page passes one that shows its progress (DEMO-34) */
+    readBody: (path: string, response: Response) => Promise<ArrayBuffer> = (_p, r) =>
+        r.arrayBuffer(),
 ): Promise<EngineState> {
     if (state.state !== 'ready') return state;
     const { wasmSha256, jsSha256 } = state.info;
@@ -43,7 +46,7 @@ export async function verifyEngine(
                     message: `the engine's ${what}: HTTP ${response.status}`,
                 };
             }
-            const actual = await sha256Hex(await response.arrayBuffer());
+            const actual = await sha256Hex(await readBody(path, response));
             if (actual !== expected) {
                 return {
                     state: 'refused',

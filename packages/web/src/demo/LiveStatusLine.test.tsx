@@ -67,19 +67,19 @@ describe('the live status line', () => {
     it.each([
         [
             'a place and a position',
-            { phase: 'in_stage', locationId: 'freedoom1.e1m1', x: -416, y: 0 },
+            { phase: 'in_stage', locationId: 'freedoom1.e1m1', x: -416, y: 0, heading: 90 },
             'freedoom1.e1m1',
-            '-416,0',
+            { position: '-416,0', heading: '90' },
         ],
         [
             'a place and no position',
-            { phase: 'title', locationId: 'title', x: null, y: null },
+            { phase: 'title', locationId: 'title', x: null, y: null, heading: null },
             'title',
-            'null,null',
+            { position: 'null,null', heading: '' },
         ],
     ] as const)(
         'DEMO-30: while reading live the line says %s as data',
-        (_name, last, location, position) => {
+        (_name, last, location, { position, heading }) => {
             engineBridge.setStatus({ state: 'running', readings: 1, last });
             const host = document.createElement('div');
             const root = createRoot(host);
@@ -88,9 +88,12 @@ describe('the live status line', () => {
             expect(line?.getAttribute('data-phase')).toBe(last.phase);
             expect(line?.getAttribute('data-location')).toBe(location);
             expect(line?.getAttribute('data-position')).toBe(position);
+            /* DEMO-31: which way the player faces, for the check that the mouse does not turn them */
+            expect(line?.getAttribute('data-heading')).toBe(heading);
             act(() => engineBridge.setStatus({ state: 'failed', message: 'x' }));
             expect(line?.getAttribute('data-location')).toBeNull();
             expect(line?.getAttribute('data-position')).toBeNull();
+            expect(line?.getAttribute('data-heading')).toBeNull();
             act(() => root.unmount());
         },
     );

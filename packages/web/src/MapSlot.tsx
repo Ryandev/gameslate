@@ -2,6 +2,7 @@ import type { Place } from './app-props.js';
 import { REGISTRY_URL } from './appConfig.js';
 import type { AppModel } from './hooks/useAppModel.js';
 import { useMapCellMarks } from './hooks/useMapCellMarks.js';
+import { useMapsJob } from './hooks/useMapsJob.js';
 import { MapPanel } from './MapPanel.js';
 import { MapPlaceholder, mapBuildFor } from './panels/ShellChrome.js';
 
@@ -92,9 +93,14 @@ export function MapSlot({ m, place }: { m: AppModel; place: Place }) {
 export function NoMap({
     m,
 }: {
-    m: Pick<AppModel, 'gameState' | 'pack' | 'localAssets' | 'loc' | 'nudge' | 'registryStatus'>;
+    m: Pick<
+        AppModel,
+        'gameId' | 'gameState' | 'pack' | 'localAssets' | 'loc' | 'nudge' | 'registryStatus'
+    >;
 }) {
     const { gameState, pack, localAssets, loc, nudge } = m;
+    /* a game whose maps the PC builds: its build's progress stands where the map will be */
+    const mapsJob = useMapsJob(m.gameId, pack?.buildsAssets === true);
     return (
         <MapPlaceholder
             locationTitle={loc.locationTitle}
@@ -103,6 +109,7 @@ export function NoMap({
             phase={gameState?.phase}
             mapStatus={m.registryStatus}
             mapBuild={mapBuildFor(pack, localAssets.extraction)}
+            mapsJob={mapsJob}
             nudgeCard={nudge.nudgeCard}
             onNudge={tier => void nudge.runMapNudge(tier)}
         />

@@ -46,7 +46,6 @@ beforeAll(() => {
     document.body.innerHTML = '<canvas id="canvas" tabindex="0"></canvas><p id="status"></p>';
     Object.assign(window, {
         callMain: (args: string[]) => calls.push(args),
-        fetch: () => new Promise(() => undefined),
         /* the browser's own, which the script wraps before the engine makes one */
         AudioContext: FakeAudioContext,
     });
@@ -62,12 +61,15 @@ beforeAll(() => {
     m._gs_tics = () => 0;
     m.onRuntimeInitialized();
 });
-it('DEMO-31: the engine library cannot lock the pointer: asking for it is answered with nothing', () => {
+it('DEMO-31: the engine library cannot lock the pointer: asking for it is answered with nothing, and counted for the page check', () => {
     const canvas = document.getElementById('canvas');
     if (!canvas) throw new Error('no canvas');
+    const asks = Reflect.get(window, 'gameslatePointerLockAsks') as () => number;
+    expect(asks()).toBe(0);
     /* a stand-in page has no lock of its own, so a function here is the shell's */
     expect(typeof canvas.requestPointerLock).toBe('function');
     expect(canvas.requestPointerLock()).toBeUndefined();
+    expect(asks()).toBe(1);
 });
 
 beforeEach(() => {
@@ -98,8 +100,57 @@ describe("the engine frame's script", () => {
         );
     });
 
-    it('DEMO-31: the engine is started without grabbing the mouse, so it never locks the pointer', () => {
-        expect(calls[0]).toContain('-nograbmouse');
+    it('DEMO-31: the engine is started with its mouse off (keyboard only), so it reads no mouse and never locks the pointer', () => {
+        expect(calls[0]).toContain('-nomouse');
+    });
+
+    it("DEMO-35: the engine waits for the game's file from its own page, asks for it by name, and takes it only from there and only as bytes", () => {
+        const m = Reflect.get(window, 'Module') as {
+            preRun: Array<() => void>;
+            addRunDependency?: (id: string) => void;
+            removeRunDependency?: (id: string) => void;
+            FS?: { writeFile: (name: string, bytes: Uint8Array) => void };
+        };
+        const deps: string[] = [];
+        const written: Array<[string, number[]]> = [];
+        m.addRunDependency = id => void deps.push(`+${id}`);
+        m.removeRunDependency = id => void deps.push(`-${id}`);
+        m.FS = { writeFile: (name, bytes) => void written.push([name, [...bytes]]) };
+        m.preRun[0]?.();
+        expect(deps).toEqual(['+iwad']);
+        expect(posted).toEqual([{ type: 'gameslate-demo:need-file', name: 'freedoom1.wad' }]);
+        const give = (data: unknown, source: unknown, origin: string) =>
+            window.dispatchEvent(
+                new MessageEvent('message', {
+                    data,
+                    source: source as MessageEventSource,
+                    origin,
+                }),
+            );
+        const file = (name: string) => ({
+            type: 'gameslate-demo:file',
+            name,
+            bytes: new Uint8Array([1, 2]).buffer,
+        });
+        give(file('freedoom1.wad'), {}, window.location.origin);
+        give(file('freedoom1.wad'), window.parent, 'https://evil.example');
+        give(file('other.wad'), window.parent, window.location.origin);
+        expect(written).toEqual([]);
+        give(file('freedoom1.wad'), window.parent, window.location.origin);
+        expect(written).toEqual([['freedoom1.wad', [1, 2]]]);
+        expect(deps).toEqual(['+iwad', '-iwad']);
+        /* taken once: a second answer is not written over the first */
+        give(file('freedoom1.wad'), window.parent, window.location.origin);
+        expect(written).toHaveLength(1);
+        /* a file that is not bytes stops the engine, and says so */
+        m.preRun[0]?.();
+        give(
+            { type: 'gameslate-demo:file', name: 'freedoom1.wad', bytes: 'AAAA' },
+            window.parent,
+            window.location.origin,
+        );
+        expect(written).toHaveLength(1);
+        expect(posted.at(-1)).toEqual({ type: 'gameslate-demo:stopped' });
     });
 
     it("DEMO-33: every sound context the engine makes plays through a gate that starts shut; only its own page's message opens and shuts it, and a press or a key on the game does not", () => {

@@ -20,6 +20,9 @@ export function LiveStatusLine() {
             data-readings={status.state === 'running' ? status.readings : undefined}
             data-phase={status.state === 'running' ? status.last?.phase : undefined}
             data-location={status.state === 'running' ? status.last?.locationId : undefined}
+            data-heading={
+                status.state === 'running' && status.last ? (status.last.heading ?? '') : undefined
+            }
             data-position={
                 status.state === 'running' && status.last
                     ? `${status.last.x},${status.last.y}`

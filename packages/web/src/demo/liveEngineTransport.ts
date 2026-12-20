@@ -8,6 +8,7 @@ import { engineBridge } from './engineBridge.js';
 import type { LiveTransport, LiveTransportFactory } from '../session/liveSocket.js';
 import { TRANSPORT_OPEN } from '../session/liveSocket.js';
 import type { LiveRun } from './liveRunner.js';
+import type { DemoLine } from './demoLine.js';
 
 const HEARTBEAT_MS = 2000;
 export const LIVE_POLL_MS = 250;
@@ -34,13 +35,19 @@ class LiveEngineTransport implements LiveTransport {
     /** the last state sent: later readings go out as what changed since, as the daemon does */
     private sent: GameState | null = null;
     private readings = 0;
+    private unsubscribe: (() => void) | null = null;
+
+    private readonly template: StateMessage;
+    private readonly viewsTemplate: ViewsMessage | undefined;
 
     constructor(
         private readonly messages: readonly ServerWsMessage[],
-        private readonly template: StateMessage,
-        private readonly viewsTemplate: ViewsMessage | undefined,
+        templates: { state: StateMessage; views: ViewsMessage | undefined },
         private readonly getRun: () => LiveRun | null,
+        private readonly line: DemoLine | undefined,
     ) {
+        this.template = templates.state;
+        this.viewsTemplate = templates.views;
         this.seq = messages.reduce((top, m) => ('seq' in m ? Math.max(top, m.seq) : top), 0);
         queueMicrotask(() => this.start());
     }
@@ -55,6 +62,7 @@ class LiveEngineTransport implements LiveTransport {
         /* closed before it began (a StrictMode double mount): no timers to leave running */
         if (this.readyState !== TRANSPORT_OPEN) return;
         for (const m of this.messages) this.deliver(m);
+        this.unsubscribe = this.line?.subscribe(m => this.deliver(m)) ?? null;
         this.timers.push(
             window.setInterval(
                 () =>
@@ -101,6 +109,7 @@ class LiveEngineTransport implements LiveTransport {
                     locationId: reading.state.locationId,
                     x: at?.x ?? null,
                     y: at?.y ?? null,
+                    heading: at?.headingDeg ?? null,
                 },
             });
         }
@@ -153,6 +162,7 @@ class LiveEngineTransport implements LiveTransport {
 
     close(): void {
         this.stop();
+        this.unsubscribe?.();
         for (const t of this.timers) clearInterval(t);
         this.readyState = CLOSED;
         this.onclose?.();
@@ -162,9 +172,11 @@ class LiveEngineTransport implements LiveTransport {
 export function liveEngineTransport(
     messages: readonly ServerWsMessage[],
     getRun: () => LiveRun | null,
+    line?: DemoLine,
 ): LiveTransportFactory {
     const template = messages.find((m): m is StateMessage => m.type === 'state:full');
     if (!template) throw new Error('the demo snapshot has no state to base the live line on');
     const viewsTemplate = messages.find((m): m is ViewsMessage => m.type === 'pack:views');
-    return () => new LiveEngineTransport(messages, template, viewsTemplate, getRun);
+    return () =>
+        new LiveEngineTransport(messages, { state: template, views: viewsTemplate }, getRun, line);
 }

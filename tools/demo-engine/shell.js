@@ -2,15 +2,22 @@
  * Part of GameSlate's demo page (MIT, docs/specs/demo-page.md). It runs beside the engine, which
  * is GPL-2.0-or-later (see the source offer, licences/SOURCE-OFFER.txt).
  *
- * The engine's page: loads the game's WAD from the site (../game/), starts the engine and tells
- * the page around it how many game tics ran in the last second (the sign it runs, DEMO-32) and
- * whether it has the keyboard. Nothing else leaves it.
+ * The engine's page: asks the page around it for the game's WAD (the page downloads it once, for
+ * the engine and the map, DEMO-35), starts the engine and tells the page how many game tics ran
+ * in the last second (the sign it runs, DEMO-32) and whether it has the keyboard. Nothing else
+ * leaves it.
  */
-/* The engine's library asks the browser to lock the pointer when a click lands on the game. A lock
- * sends the next click to this frame, not to the page, so the page could not take the keyboard
- * back with a click outside (DEMO-31). The game is played with the keyboard and the buttons, not
- * a mouse, so the request is answered with nothing. */
-window.Element.prototype.requestPointerLock = function () {};
+/* The engine runs with its mouse off (-nomouse, DEMO-31): the game is played with the keyboard
+ * alone, so it never asks to lock the pointer, and a lock would send the next click to this frame
+ * rather than the page, which could then not take the keyboard back. Should a request come
+ * anyway it is answered with nothing, and counted for the page check, which expects none. */
+var pointerLockAsks = 0;
+window.Element.prototype.requestPointerLock = function () {
+    pointerLockAsks += 1;
+};
+window.gameslatePointerLockAsks = function () {
+    return pointerLockAsks;
+};
 var statusLine = document.getElementById('status');
 
 /*
@@ -68,19 +75,29 @@ var Module = {
     },
     preRun: [
         function () {
+            /* the WAD comes from the page, which downloads it once and shows its progress
+             * (DEMO-35); only the page that holds this frame is heard, and only with this file */
+            var name = 'freedoom1.wad';
             Module.addRunDependency('iwad');
-            fetch('../game/freedoom1.wad')
-                .then(function (r) {
-                    if (!r.ok) throw new Error('freedoom1.wad: HTTP ' + r.status);
-                    return r.arrayBuffer();
-                })
-                .then(function (bytes) {
-                    Module.FS.writeFile('freedoom1.wad', new Uint8Array(bytes));
-                    Module.removeRunDependency('iwad');
-                })
-                .catch(function (e) {
-                    stopped('The game could not load: ' + e.message);
-                });
+            var onFile = function (e) {
+                if (e.source !== window.parent || e.origin !== window.location.origin) return;
+                var d = e.data;
+                if (!d || d.type !== 'gameslate-demo:file' || d.name !== name) return;
+                window.removeEventListener('message', onFile);
+                if (Object.prototype.toString.call(d.bytes) !== '[object ArrayBuffer]') {
+                    stopped(
+                        'The game could not load: its file came in a form the engine cannot read',
+                    );
+                    return;
+                }
+                Module.FS.writeFile(name, new Uint8Array(d.bytes));
+                Module.removeRunDependency('iwad');
+            };
+            window.addEventListener('message', onFile);
+            window.parent.postMessage(
+                { type: 'gameslate-demo:need-file', name: name },
+                window.location.origin,
+            );
         },
     ],
     onRuntimeInitialized: function () {
@@ -90,9 +107,11 @@ var Module = {
         /* onto the title screen, not into a level (DEMO-30): left alone, the game plays its own
          * title and demo reels; a new game starts only on the page's Start button (below) or a
          * visitor's own keys */
-        /* -nograbmouse: the engine never locks the pointer, so a click outside the game always
-         * reaches the page and gives the keyboard back (DEMO-31) */
-        callMain(['-iwad', 'freedoom1.wad', '-window', '-nogui', '-nomusic', '-nograbmouse']);
+        /* -nomouse: the game is played with the keyboard alone; the engine reads no mouse
+         * movement or button and never grabs the pointer (it also covers -nograbmouse in a
+         * window), so a click on the game only gives it the keyboard, and a click outside always
+         * reaches the page and gives it back (DEMO-31) */
+        callMain(['-iwad', 'freedoom1.wad', '-window', '-nogui', '-nomusic', '-nomouse']);
         var last = 0;
         var lastAt = Date.now();
         setInterval(function () {

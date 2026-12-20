@@ -3754,6 +3754,33 @@ select {
     color: var(--muted);
 }
 
+/* MAP-45: the PC's map build, where the map will be: its count and a bar of the same */
+.map-build {
+    margin-top: 12px;
+    display: grid;
+    gap: 6px;
+}
+.map-build-bar {
+    height: 6px;
+    border-radius: 3px;
+    background: color-mix(in srgb, var(--ink) 25%, transparent);
+    overflow: hidden;
+}
+.map-build-bar > span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.3s ease;
+}
+.empty-panels-card p.map-build-count {
+    font-variant-numeric: tabular-nums;
+}
+@media (prefers-reduced-motion: reduce) {
+    .map-build-bar > span {
+        transition: none;
+    }
+}
+
 .empty-restore-row {
     margin-top: 14px;
     display: flex;

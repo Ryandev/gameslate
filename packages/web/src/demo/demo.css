@@ -376,62 +376,36 @@ body {
     color: inherit;
 }
 
-/* the app's place while its map builds: an outline nothing can reach, under the loading bar */
-.demo-building {
-    position: relative;
-    height: 100%;
-    min-height: 60dvh;
-}
-.demo-building-failed {
-    margin: 0;
-    padding: 16px;
-    font: 14px/1.4 var(--font-body);
-}
-.demo-app-outline {
-    pointer-events: none;
-    user-select: none;
-}
-.demo-app-outline-bar {
+/* the app at once, with the loading list over it while anything loads (DEMO-32, DEMO-37): the
+ * list at the top of the frame, so it is in the first screen, and the app below it, live */
+.demo-app-stack {
     display: flex;
-    gap: 12px;
-    justify-content: center;
-    padding: 14px;
-    border-bottom: 1px solid var(--border-strong);
+    flex-direction: column;
+    height: 100%;
 }
-.demo-app-outline-bar span {
-    width: 28px;
-    height: 28px;
-    border-radius: 8px;
-    background: var(--surface-subtle);
-    border: 1px solid var(--border-strong);
+.demo-app-body {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    transform: translateZ(0); /* the containing block for the app's fixed bars */
 }
-.demo-app-outline-map {
-    height: 50dvh;
-    margin: 12px;
-    border-radius: 12px;
-    background: var(--surface-subtle);
-    border: 1px solid var(--border-strong);
-}
-
-/* the live side's loading bar (DEMO-32): over the bottom of the app's place until it is live */
 .demo-loading {
-    position: absolute;
-    inset: auto 0 0 0;
-    z-index: 40;
-    padding: 14px 16px 16px;
+    flex: 0 0 auto;
+    padding: 10px 14px 12px;
     background: var(--panel-bg);
-    border-top: 1px solid var(--border-strong);
-    font: 14px/1.4 var(--font-body);
+    border-bottom: 1px solid var(--border-strong);
+    font: 13px/1.35 var(--font-body);
     color: var(--ink);
 }
 .demo-loading-now {
-    margin: 0 0 10px;
+    margin: 0 0 8px;
 }
 .demo-progress {
-    height: 8px;
+    height: 6px;
     overflow: hidden;
     border-radius: 999px;
-    background: var(--surface);
+    background: color-mix(in srgb, var(--ink) 25%, transparent);
     border: 1px solid var(--border-strong);
 }
 .demo-progress-fill {
@@ -441,18 +415,24 @@ body {
 }
 .demo-loading-steps {
     display: grid;
-    gap: 4px;
-    margin: 10px 0 0;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 16px;
+    margin: 8px 0 0;
     padding: 0;
     list-style: none;
-    font-size: 13px;
+    font-size: 12.5px;
 }
 .demo-loading-steps li {
+    display: grid;
+    gap: 2px;
+    min-height: 22px;
+    align-content: center;
+    color: var(--muted);
+}
+.demo-step-line {
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 22px;
-    color: var(--muted);
 }
 .demo-loading-steps .guide-mark {
     margin-left: auto;
@@ -464,6 +444,87 @@ body {
     margin-left: auto;
     font-size: 12px;
     color: var(--muted);
+}
+.demo-step-bar,
+.demo-download-bar {
+    display: block;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 999px;
+    /* the track's end shows against the panel: an empty bar still reads as a scale */
+    background: color-mix(in srgb, var(--ink) 25%, transparent);
+}
+.demo-step-bar > span,
+.demo-download-bar > span {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+}
+@media (max-width: 640px) {
+    .demo-loading-steps {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* the game's stage until the engine runs: what it waits for, each file with its bytes, over the
+ * frame that is starting under it (DEMO-34) */
+.demo-stage {
+    position: relative;
+}
+.demo-stage-progress {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 12px;
+    padding: 24px;
+    background: #000;
+    color: #e8e4d8;
+    font: 14px/1.4 var(--font-body);
+}
+.demo-stage-title {
+    margin: 0;
+    font-size: 16px;
+}
+.demo-downloads {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-width: 420px;
+}
+.demo-download {
+    display: grid;
+    gap: 4px;
+}
+.demo-download-line {
+    display: flex;
+    gap: 12px;
+    justify-content: space-between;
+}
+.demo-download-bytes {
+    font-variant-numeric: tabular-nums;
+    color: #b9b4a5;
+}
+.demo-download-bar {
+    background: #5a584f;
+}
+.demo-stage-problem {
+    margin: 0;
+    color: #ffb4a8;
+}
+@media (max-width: 640px) {
+    .demo-stage-progress {
+        padding: 14px;
+        gap: 8px;
+        font-size: 13px;
+    }
+    .demo-downloads {
+        gap: 6px;
+    }
 }
 @media (prefers-reduced-motion: reduce) {
     .demo-progress-fill {

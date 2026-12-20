@@ -7,8 +7,8 @@ import { buildMap } from './buildMap.js';
 import quickJsWasm from '@jitl/quickjs-wasmfile-release-sync/wasm?url';
 import { liveEngineTransport } from './liveEngineTransport.js';
 import { createLiveStarter } from './liveStarter.js';
-import { loadQuickJsInBrowser } from './quickJsBrowser.js';
-import { startDemo } from './startDemo.js';
+import { loadQuickJsFromBytes } from './quickJsBrowser.js';
+import { startDemo, type MapInputs } from './startDemo.js';
 
 /*
  * The browser demo's entry (docs/specs/demo-page.md): the real app, with the PC's answers read
@@ -16,44 +16,51 @@ import { startDemo } from './startDemo.js';
  */
 
 /** The game's map, built here from its own WAD by the plugin's asset code (DEMO-07). */
-async function buildLocalMap(get: typeof fetch, data: DemoData) {
+async function buildLocalMap(
+    get: typeof fetch,
+    data: DemoData,
+    files: MapInputs,
+    onProgress: (done: number, total: number) => void,
+) {
     const code = await get('plugin/assets.js').then(r =>
         r.ok ? r.text() : Promise.reject(new Error(`plugin/assets.js: HTTP ${r.status}`)),
     );
-    const files = await Promise.all(
-        data.inputs.map(i =>
-            get(i.path).then(r =>
-                r.ok
-                    ? r.arrayBuffer().then(bytes => ({ name: i.name, bytes }))
-                    : Promise.reject(new Error(`${i.path}: HTTP ${r.status}`)),
-            ),
-        ),
-    );
     const worker = new Worker(new URL('./extractWorker.ts', import.meta.url), { type: 'module' });
-    return buildMap(worker, {
-        pluginCode: code,
-        pluginId: data.pluginId,
-        gameId: data.gameId,
-        inputs: files,
-        /* the Worker's own address is below assets/: give it a whole one */
-        quickJsWasm: new URL(quickJsWasm, document.baseURI).href,
-    });
+    return buildMap(
+        worker,
+        {
+            pluginCode: code,
+            pluginId: data.pluginId,
+            gameId: data.gameId,
+            inputs: files.inputs,
+            quickJsWasm: files.quickJs,
+        },
+        { onProgress },
+    );
 }
+
+/* QuickJS's address as a path from the page, as the build wrote its size (DEMO-34) */
+const pageBase = new URL('.', document.baseURI).href;
+const quickJsHref = new URL(quickJsWasm, document.baseURI).href;
+if (!quickJsHref.startsWith(pageBase))
+    throw new Error(`QuickJS is not beside the page: ${quickJsHref}`);
+const quickJsPath = quickJsHref.slice(pageBase.length);
 
 const log = debug('gameslate:demo');
 const realFetch = window.fetch.bind(window);
 startDemo({
     realFetch,
-    buildLocalMap: data => buildLocalMap(realFetch, data),
+    quickJsPath,
+    buildLocalMap: (data, files, onProgress) => buildLocalMap(realFetch, data, files, onProgress),
     /* with the plugin's live code in the build the app reads the running engine; without it the
      * recording stays */
-    liveTransport: async data => {
+    liveTransport: async (data, quickJs, line) => {
         const getRun = await createLiveStarter({
             fetchFn: realFetch,
-            loadQuickJs: () => loadQuickJsInBrowser(new URL(quickJsWasm, document.baseURI).href),
-            log: line => log('%s', line),
+            loadQuickJs: () => quickJs.then(loadQuickJsFromBytes),
+            log: text => log('%s', text),
         });
-        return getRun ? liveEngineTransport(data.messages, getRun) : null;
+        return getRun ? liveEngineTransport(data.messages, getRun, line) : null;
     },
 }).catch((e: unknown) => {
     /* loud, on the page: a demo that can't start must not look like an empty app */

@@ -21,7 +21,14 @@ export type LiveStatus =
           /** the last reading's phase, place and where the player stood: said on the page (as
            * data attributes) so a check can see whether the app follows the player. An attract
            * demo is phase 'title' at the demo's level, with the demo's marine (idtech1 0.9.0). */
-          last?: { phase: GamePhase; locationId: string; x: number | null; y: number | null };
+          last?: {
+              phase: GamePhase;
+              locationId: string;
+              x: number | null;
+              y: number | null;
+              /** which way the player faces: a check can see the mouse does not turn them (DEMO-31) */
+              heading: number | null;
+          };
       }
     | { state: 'failed'; message: string };
 

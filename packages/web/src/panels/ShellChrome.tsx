@@ -8,7 +8,7 @@ import {
     type Guide,
     type GuidePage,
 } from '../guides/guides.js';
-import type { GamePhase, ServedPackData } from '@gameslate/sdk';
+import type { GamePhase, JobStatus, ServedPackData } from '@gameslate/sdk';
 import type { PanelId } from '../appConfig.js';
 import {
     IconBook,
@@ -198,6 +198,8 @@ interface MapPlaceholderProps {
     /** whether this game's maps are built on the PC from the player's files, and if so whether
      * any have been */
     mapBuild: MapBuild;
+    /** the PC's build of this game's maps, running or failed (MAP-45), or null */
+    mapsJob: JobStatus | null;
     nudgeCard: NudgeCardState | null;
     onNudge: (tier: 1 | 2) => void;
 }
@@ -238,6 +240,13 @@ function placeholderText(p: MapPlaceholderProps): string {
     if (p.mapStatus === 'failed') {
         return "Couldn't load this game's map data from the registry. It tries again when the PC reconnects.";
     }
+    /* before the run has listed its parts it has not started building: say what it does */
+    if (p.mapsJob?.state === 'running')
+        return p.mapsJob.total === 0 ? "Getting the game's files ready…" : 'Building the map…';
+    if (p.mapsJob?.state === 'failed') {
+        const why = p.mapsJob.error ?? `${p.mapsJob.failed} of ${p.mapsJob.total} parts failed`;
+        return `The map could not be built: ${why}`;
+    }
     if (p.nudgeCard) return p.nudgeCard.text;
     if (p.phase === 'title')
         return "On the game's title screen: the map shows once you're playing.";
@@ -245,14 +254,52 @@ function placeholderText(p: MapPlaceholderProps): string {
     return noMapText(p);
 }
 
+/** A map build's count where the map will be (MAP-45): parts through of the run's total, as the
+ * PC reports them; before the run has listed its parts, no bar (nothing to count yet). */
+function MapsJobProgress(props: { job: JobStatus }) {
+    const { done, total } = props.job;
+    if (total === 0) return null;
+    const text = `${done} of ${total} parts built`;
+    return (
+        <div
+            className="map-build"
+            data-testid="map-build-progress"
+            data-done={done}
+            data-total={total}
+        >
+            <div
+                className="map-build-bar"
+                role="progressbar"
+                aria-label="Building the map"
+                aria-valuemin={0}
+                aria-valuemax={total}
+                aria-valuenow={done}
+                aria-valuetext={text}
+            >
+                <span style={{ width: `${Math.round((done / total) * 100)}%` }} />
+            </div>
+            <p className="map-build-count">{text}</p>
+        </div>
+    );
+}
+
+/* the count goes with the building sentence only: the registry's own loading or failure, and
+ * no game, come first in the text */
+function buildShown(p: MapPlaceholderProps): JobStatus | null {
+    if (!p.hasGame || p.mapStatus === 'loading' || p.mapStatus === 'failed') return null;
+    return p.mapsJob?.state === 'running' ? p.mapsJob : null;
+}
+
 /** The Map panel for a location without a floorplan: the nudge still works, as text. */
 export function MapPlaceholder(props: MapPlaceholderProps) {
     const { nudgeCard, onNudge } = props;
+    const building = buildShown(props);
     return (
         <div className="empty-panels-screen">
-            <div className="empty-panels-card">
+            <div className="empty-panels-card" aria-busy={building ? true : undefined}>
                 <h2>{props.locationTitle}</h2>
-                <p>{placeholderText(props)}</p>
+                <p role={building ? 'status' : undefined}>{placeholderText(props)}</p>
+                {building && <MapsJobProgress job={building} />}
                 {props.hasGame && props.mapStatus === 'ready' && (
                     <div className="empty-restore-row">
                         <button

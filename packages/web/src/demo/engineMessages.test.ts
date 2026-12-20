@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ticsFromEngine } from './engineMessages.js';
+import { fileWantedByEngine, ticsFromEngine } from './engineMessages.js';
 
 const origin = 'https://demo.example';
 const frame = {};
@@ -28,6 +28,32 @@ describe('what the engine frame may tell the page', () => {
             null,
         ]) {
             expect(ticsFromEngine({ origin, source: frame, data }, frame, origin)).toBeUndefined();
+        }
+    });
+    it("DEMO-35: the frame's ask for a game file is taken from its own window and origin only, with a name", () => {
+        const ask = { type: 'gameslate-demo:need-file', name: 'freedoom1.wad' };
+        expect(fileWantedByEngine({ origin, source: frame, data: ask }, frame, origin)).toBe(
+            'freedoom1.wad',
+        );
+        expect(
+            fileWantedByEngine({ origin, source: {}, data: ask }, frame, origin),
+        ).toBeUndefined();
+        expect(
+            fileWantedByEngine(
+                { origin: 'https://evil.test', source: frame, data: ask },
+                frame,
+                origin,
+            ),
+        ).toBeUndefined();
+        for (const data of [
+            { type: 'gameslate-demo:need-file' },
+            { type: 'gameslate-demo:need-file', name: '' },
+            { type: 'gameslate-demo:need-file', name: 'x'.repeat(65) },
+            good,
+        ]) {
+            expect(
+                fileWantedByEngine({ origin, source: frame, data }, frame, origin),
+            ).toBeUndefined();
         }
     });
 });
