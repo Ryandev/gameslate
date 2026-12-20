@@ -1,7 +1,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import type { CollectibleStatus, ConditionResult, SpoilerView } from '@gameslate/sdk';
 import { UnknownMark } from './GuideBits.js';
-import { EVERYTHING_SCOPE, type SpoilerScope } from '../spoiler-scope.js';
+import { EVERYTHING_SCOPE, type SpoilerScope } from '../spoilers/spoiler-scope.js';
 
 /*
  * The game's spoiler scope for the pages under it, and the two pieces every page draws an unseen

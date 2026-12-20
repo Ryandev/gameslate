@@ -24,8 +24,8 @@ import {
 } from '../session/liveMessages.js';
 import { openLiveSocket, TRANSPORT_OPEN, type LiveTransport } from '../session/liveSocket.js';
 import { LiveTransportContext } from '../session/liveTransportContext.js';
-import { useStreamStatus } from '../NoGameBanner.js';
-import { playerPlaceOf } from '../spoiler-scope.js';
+import { useStreamStatus } from '../banners/NoGameBanner.js';
+import { playerPlaceOf } from '../spoilers/spoiler-scope.js';
 
 /* A counter that changes on every send, so sending the same overlay again still re-shows it. */
 export type SpotlightState = { target: SpotlightTarget | null; seq: number } | null;
@@ -33,7 +33,7 @@ export type TrailState = { trail: MapTrail | null; seq: number } | null;
 /** a pack's views and the game they were computed for */
 type GameViews = { gameId: string; views: PackViews };
 
-import type { CompletedPins, CustomPins } from '../pinState.js';
+import type { CompletedPins, CustomPins } from '../map/pinState.js';
 export type { CompletedPins, CustomPins };
 const CompletedPinsSchema = z.record(z.string(), z.array(z.string()));
 const CustomPinsSchema = z.record(z.string(), z.array(CustomMapPinSchema));

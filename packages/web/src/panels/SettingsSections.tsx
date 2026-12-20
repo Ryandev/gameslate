@@ -2,8 +2,8 @@
 import type { ReactNode } from 'react';
 import type { ChatOptions } from '../appConfig.js';
 import { IconQr } from '../icons.js';
-import type { LlmSettings } from '../ai-settings.js';
-import type { UsageRecord } from '../llm-usage.js';
+import type { LlmSettings } from '../ai/ai-settings.js';
+import type { UsageRecord } from '../ai/llm-usage.js';
 import { DiscLine, type DiscRead } from './DiscLine.js';
 import type { PairingApi } from '../hooks/usePairing.js';
 import type { ProblemFocus } from '../problem-focus.js';

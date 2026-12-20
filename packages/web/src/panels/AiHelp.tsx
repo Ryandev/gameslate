@@ -2,7 +2,7 @@
  * that Chat and Settings → Chat AI both show (CHAT-05). Served with the web app by the PC, so
  * they open with no internet. */
 import { useEffect, useState } from 'react';
-import { FREE_AS_OF, FREE_OPTIONS, HELP_PAGES, type HelpTopic } from '../ai-help.js';
+import { FREE_AS_OF, FREE_OPTIONS, HELP_PAGES, type HelpTopic } from '../ai/ai-help.js';
 import { IconClose } from '../icons.js';
 
 /** A pop-up with one type's setup steps; closes with ✕, Esc or a tap outside. */

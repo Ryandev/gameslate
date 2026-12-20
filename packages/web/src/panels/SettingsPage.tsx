@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { readSaved, STORAGE_KEYS } from '../appConfig.js';
-import { limitNeeded } from '../ai-settings.js';
+import { limitNeeded } from '../ai/ai-settings.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { PluginsSection } from './PluginsSection.js';
 import { AboutSection } from './AboutSection.js';

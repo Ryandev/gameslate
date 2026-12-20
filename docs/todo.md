@@ -39,6 +39,6 @@ reaches the whole level.
 The core is small (the camera starts at zoom 1 in `useMapCamera.ts`). The rest is making the UI
 checks, which open at zoom 1 with every pin in view, and the follow, trail and nudge zooms still
 behave. An agent's unfinished, unchecked and unreviewed attempt (10 files, +340/−37: the camera
-and view hooks, `map-focus.ts`, `MapChrome.tsx`, tests, three `tools/ui-check-*.mjs`) is saved as
+and view hooks, `map/map-focus.ts`, `MapChrome.tsx`, tests, three `tools/ui-check-*.mjs`) is saved as
 `.git/map-fill-wip.patch` (untracked, this clone only), made against 63ba3e8: `git apply` it on a
 branch from there, or start over.

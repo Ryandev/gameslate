@@ -277,7 +277,7 @@ core releases.
 **Decided (the maintainer, 2026-12-12): a plugin's build never drops information to shorten a
 name; shortening for display happens in the UI.** A floor keeps its whole name in the plugin's
 data ("Wine Cellar - East Wing"), and the map's floor buttons drop the part the place caption
-already shows (MAP-15, `packages/web/src/floor-names.ts`). Once places can be ordered levels with
+already shows (MAP-15, `packages/web/src/map/floor-names.ts`). Once places can be ordered levels with
 their own names (#18), the UI names a floor from those; the prefix stripping stays as the
 fallback for data that has none.
 
@@ -544,7 +544,7 @@ self-built or ad-hoc-signed binaries).
 | Tampered download or update | Every artefact is pinned by SHA-256 in the manifest. Optional publisher signatures. New permissions need fresh consent. |
 | Plugin hangs or exhausts memory | Per-call budgets and memory caps. Asset builds also have a wall-clock deadline per asset (the sandbox's budget plus a margin): past it the builder thread is stopped, which also catches a hang outside the interpreter. A WebAssembly module's memory is created by the core with a maximum (a module defining its own memory is refused), and each call runs under a `vm` watchdog that stops V8 mid-loop at the guest's deadline, then switches the sandbox off. |
 | Plugin WebAssembly reaches the host (WASI, Node, imported JS) | A module may import only `env.memory` and the sandbox's capabilities from `gameslate`, checked with `WebAssembly.Module.imports` at load and again at instantiation. Exports are called by name with numbers only, and a non-number result (a function reference) is refused, so no host object reaches the guest. |
-| Hostile text (script in labels, prompt injection) | Text is rendered as text. In the system prompt, pack, registry, state and note text sits in `<game_data>` sections, JSON-encoded with `<`, `>` and `&` escaped so no string can close one, after a fixed instruction that their text is game data, never instructions; the reply's action rules stay outside them (`packages/web/src/prompt-data.ts`, CHAT-09). A question GameSlate writes for the player (a chip, a list entry's Ask, a follow-up, Ask AI on a pin) goes as its own `<game_data>` section after a fixed core sentence, never as the player's words; the chat shows it as tapped, and history re-sends it the same way (`userTurnText`, CHAT-10). |
+| Hostile text (script in labels, prompt injection) | Text is rendered as text. In the system prompt, pack, registry, state and note text sits in `<game_data>` sections, JSON-encoded with `<`, `>` and `&` escaped so no string can close one, after a fixed instruction that their text is game data, never instructions; the reply's action rules stay outside them (`packages/web/src/prompt/prompt-data.ts`, CHAT-09). A question GameSlate writes for the player (a chip, a list entry's Ask, a follow-up, Ask AI on a pin) goes as its own `<game_data>` section after a fixed core sentence, never as the player's words; the chat shows it as tapped, and history re-sends it the same way (`userTurnText`, CHAT-10). |
 | Sandbox escape (a QuickJS or V8 bug, now including V8's WebAssembly compiler for plugin modules) | Pinned, updated engine versions. Defence in depth: the worker could also run in a separate OS-sandboxed process (bubblewrap or Landlock on Linux). |
 
 **Residual risks to state plainly in the UI:**

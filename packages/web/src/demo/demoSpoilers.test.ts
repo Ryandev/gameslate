@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SPOILERS_KEY, gameToAskAbout, SpoilerPrefsSchema } from '../spoiler-prefs.js';
+import { SPOILERS_KEY, gameToAskAbout, SpoilerPrefsSchema } from '../spoilers/spoiler-prefs.js';
 import { seedDemoSpoilers } from './demoSpoilers.js';
 
 function store(initial?: string) {

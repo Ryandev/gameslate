@@ -7,8 +7,8 @@ import type {
 } from '@gameslate/sdk';
 import { getReferenceEntryStatus, spoilerKey } from '@gameslate/sdk';
 import { UnseenMark, UnseenRow } from './Spoilers.js';
-import type { GuideContext } from '../guide-context.js';
-import { entryIconSrc } from '../guide-context.js';
+import type { GuideContext } from '../prompt/guide-context.js';
+import { entryIconSrc } from '../prompt/guide-context.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { IconClose } from '../icons.js';
 import { PinAction, StatusMark } from './GuideBits.js';

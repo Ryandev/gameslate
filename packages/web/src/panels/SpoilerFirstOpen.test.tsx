@@ -1,7 +1,7 @@
 import { act, useLayoutEffect, useState } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { render } from '../testing/render.js';
-import { spoilerPrefsFromSaved, type SpoilerPrefs } from '../spoiler-prefs.js';
+import { spoilerPrefsFromSaved, type SpoilerPrefs } from '../spoilers/spoiler-prefs.js';
 import { SpoilerFirstOpen, SpoilerQuestion } from './SpoilerFirstOpen.js';
 
 /* the pop-up itself goes when render.ts unmounts its root */

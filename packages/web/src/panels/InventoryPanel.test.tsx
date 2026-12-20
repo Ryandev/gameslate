@@ -6,7 +6,7 @@ import { packData, state } from '../testing/fixtures.js';
 import { render, spokenDescription, spokenText } from '../testing/render.js';
 import type { Vital } from '../vitals.js';
 import { InventoryPanel } from './InventoryPanel.js';
-import { EVERYTHING_SCOPE, type SpoilerScope } from '../spoiler-scope.js';
+import { EVERYTHING_SCOPE, type SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 
 const noop = () => undefined;

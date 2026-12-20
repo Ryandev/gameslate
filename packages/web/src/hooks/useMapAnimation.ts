@@ -2,8 +2,8 @@ import { useEffect } from 'react';
 import type { MapLayer, MapTrail, NavLink, Position3D } from '@gameslate/sdk';
 import type { FloorChange, NavMap, Route } from '../nav/navMap.js';
 import { nextTurn, routeStops, routeThrough, startingAt } from '../nav/routeThrough.js';
-import { waypointLayer } from '../map-focus.js';
-import { projectWorldToMap3D, type Camera3DAngles, type MapView3D } from '../map-projection.js';
+import { waypointLayer } from '../map/map-focus.js';
+import { projectWorldToMap3D, type Camera3DAngles, type MapView3D } from '../map/map-projection.js';
 import type { Camera } from './useMapGestures.js';
 import { useLatest } from './useLatest.js';
 

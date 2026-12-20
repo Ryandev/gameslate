@@ -9,7 +9,7 @@ import {
     type SpoilerLevel,
     type SpoilerView,
 } from '@gameslate/sdk';
-import type { SpoilerScope } from '../spoiler-scope.js';
+import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { foundOf } from './Spoilers.js';
 
 export interface ChecklistFilter {

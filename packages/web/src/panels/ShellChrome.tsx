@@ -19,7 +19,7 @@ import {
     IconMissions,
     IconPack,
 } from '../icons.js';
-import type { NudgeCardState } from '../map-types.js';
+import type { NudgeCardState } from '../map/map-types.js';
 import type { RegistryStatus } from '../hooks/useRegistryData.js';
 import type { Extraction } from '../session/registryData.js';
 

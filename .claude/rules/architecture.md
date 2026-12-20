@@ -51,6 +51,13 @@ entry (`src/index.ts`, the `exports` map) is the one barrel and stays as it is.
 | daemon | `problems/` | the problem log, its routes, crash records |
 | daemon | `assets/`, `guides/`, `install/`, `tls/`, `updates/` | asset jobs, guides, plugin install, HTTPS, self-update (folders already) |
 | daemon | `testing/` | fakes and a route server the daemon's tests share |
+| web | `map/` | the map tab: panel, layers, pins, floors, 3D mesh, wayfinding |
+| web | `ai/` | the player's AI: settings (the key's one door), protocols, prices, streaming, replies |
+| web | `prompt/` | what the AI is told: the system prompt and its parts |
+| web | `spoilers/` | spoiler scope and preferences |
+| web | `banners/` | the shell's banners and toast |
+| web | `panels/`, `widgets/`, `hooks/`, `session/`, `guides/`, `nav/`, `demo/` | panels, generic widgets, hooks, the live session, guides, navigation, the demo (folders already) |
+| web | `testing/` | the render helpers and fakes the web's tests share |
 
 ## The boundary
 

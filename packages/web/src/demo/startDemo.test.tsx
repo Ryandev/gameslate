@@ -5,7 +5,7 @@ import type { DemoData, DemoRoute } from './demoData.js';
 import type { DemoLine } from './demoLine.js';
 import { staticTransport } from './staticTransport.js';
 import type { MapInputs } from './startDemo.js';
-import { gameToAskAbout, SPOILERS_KEY, SpoilerPrefsSchema } from '../spoiler-prefs.js';
+import { gameToAskAbout, SPOILERS_KEY, SpoilerPrefsSchema } from '../spoilers/spoiler-prefs.js';
 import { RELEASES_URL } from './DemoIntro.js';
 import { downloads } from './downloads.js';
 import { loadSteps } from './loadSteps.js';

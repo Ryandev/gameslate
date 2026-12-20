@@ -10,7 +10,7 @@ import {
     type GameState,
     type SpoilerView,
 } from '@gameslate/sdk';
-import type { SpoilerScope } from '../spoiler-scope.js';
+import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { foundOf, RevealButton, UnseenMark } from './Spoilers.js';
 
 /*

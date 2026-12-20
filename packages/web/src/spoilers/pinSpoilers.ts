@@ -1,0 +1,128 @@
+import {
+    effectiveLandmarkKind,
+    evaluate,
+    findPinArea,
+    findPinContextRevealWhen,
+    findPinRevealWhen,
+    isPinFindable,
+    spoilerKey,
+    spoilerView,
+    type GameState,
+    type MapLandmark,
+    type PinRule,
+    type SpoilerView,
+} from '@gameslate/sdk';
+import { getLandmarkDoneState } from '../ai/llm.js';
+import type { SpoilerScope } from './spoiler-scope.js';
+
+/*
+ * What the game's spoiler level draws of a map pin (SPOILERS-12): drawn, a "?" pin with no label,
+ * context or route, or not at all; and whether its context (what a chest holds) is drawn
+ * (SPOILERS-19). The map, the chips and the chat's pins all ask here.
+ */
+
+export interface PinSpoilerContext {
+    scope: SpoilerScope;
+    state: GameState | null;
+    pinRules: readonly PinRule[];
+    manualDoneForGame: Set<string> | undefined;
+}
+
+const resultOf = (c: Parameters<typeof evaluate>[0] | undefined, state: GameState | null) =>
+    c === undefined ? undefined : state ? evaluate(c, state) : 'unknown';
+
+/** A pin that's done is found; one with a collected state (or an objective) is a thing to find;
+ * the rest (a door, a person) nobody finds. */
+function pinFound(lm: MapLandmark, c: PinSpoilerContext) {
+    if (getLandmarkDoneState(lm, c.state, c.manualDoneForGame, c.pinRules).done) return 'met';
+    const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
+    const findable =
+        lm.requiresObjective !== undefined ||
+        (c.state !== null && isPinFindable(ref, c.pinRules, c.state));
+    return findable ? 'unmet' : 'none';
+}
+
+/** The pin's own view: its found state, its pack's reveal, its label's names and its area. */
+export function pinSpoilerView(
+    lm: MapLandmark,
+    locationId: string,
+    c: PinSpoilerContext,
+): SpoilerView {
+    const { scope, state } = c;
+    const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
+    const area = state ? findPinArea(ref, c.pinRules, state) : lm.area;
+    const unvisited = area !== undefined && area !== scope.here && !scope.visited.has(area);
+    const found = pinFound(lm, c);
+    const reveal = state ? findPinRevealWhen(ref, c.pinRules, state) : lm.revealWhen;
+    const key = spoilerKey.pin(locationId, lm.id);
+    const view = scope.view(key, { found, safe: resultOf(reveal, state), kind: 'title' }, [
+        lm.label,
+    ]);
+    if (view !== 'shown' || !unvisited) return view;
+    /* SPOILERS-12: in (or leading to) an area not visited, as a name of it would be */
+    return spoilerView(scope.level, {
+        found,
+        kind: 'title',
+        namesUnseen: true,
+        revealed: scope.isRevealed(key),
+    });
+}
+
+/** Whether a drawn pin's context is drawn too (SPOILERS-19): found, revealed, its pack's context
+ * reveal holding, and naming nothing unseen. */
+export function pinContextShown(
+    lm: MapLandmark,
+    locationId: string,
+    c: PinSpoilerContext,
+): boolean {
+    if (lm.context === undefined) return false;
+    const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
+    const reveal = c.state
+        ? findPinContextRevealWhen(ref, c.pinRules, c.state)
+        : lm.contextRevealWhen;
+    return (
+        c.scope.view(
+            spoilerKey.pinContext(locationId, lm.id),
+            { found: pinFound(lm, c), safe: resultOf(reveal, c.state), kind: 'title' },
+            [lm.context],
+        ) === 'shown' || c.scope.isRevealed(spoilerKey.pin(locationId, lm.id))
+    );
+}
+
+/** The pin as a level draws it: its context left out when that isn't drawn. */
+export function pinAsShown(lm: MapLandmark, locationId: string, c: PinSpoilerContext): MapLandmark {
+    if (lm.context === undefined || pinContextShown(lm, locationId, c)) return lm;
+    const { context: _context, ...rest } = lm;
+    return rest;
+}
+
+/** A pin another place may name (a pin's links, the chat): drawn by name, or routed to by the
+ * player; undefined while the level keeps it back. */
+export function pinAsNamed(
+    lm: MapLandmark,
+    locationId: string,
+    c: PinSpoilerContext,
+    spotlit: boolean,
+): MapLandmark | undefined {
+    if (!spotlit && pinSpoilerView(lm, locationId, c) !== 'shown') return undefined;
+    return pinAsShown(lm, locationId, c);
+}
+
+/** The drawn pins a route may go through: never a "?" pin (SPOILERS-12: no route). */
+export function pinsToRoute(
+    drawn: readonly MapLandmark[],
+    unseen: ReadonlySet<string>,
+): MapLandmark[] {
+    return drawn.filter(lm => !unseen.has(lm.id));
+}
+
+/** A "?" pin: where it is and its kind, nothing that names it (SPOILERS-12). */
+export function unseenPin(lm: MapLandmark): MapLandmark {
+    return {
+        id: lm.id,
+        label: '?',
+        world: lm.world,
+        kind: effectiveLandmarkKind(lm),
+        ...(lm.category ? { category: lm.category } : {}),
+    };
+}

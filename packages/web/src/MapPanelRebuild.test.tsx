@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LocationMapConfig } from '@gameslate/sdk';
-import { MapPanel } from './MapPanel.js';
+import { MapPanel } from './map/MapPanel.js';
 import { mapPanelProps as props } from './testing/mapPanelProps.js';
 import { render } from './testing/render.js';
 import { oneLayerMap, state } from './testing/fixtures.js';

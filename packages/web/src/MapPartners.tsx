@@ -1,4 +1,4 @@
-import { mapPercent as pct, projectWorldToMap3D, type MapView3D } from './map-projection.js';
+import { mapPercent as pct, projectWorldToMap3D, type MapView3D } from './map/map-projection.js';
 import { partnerHue, partnerLabel, type PartnerOnMap } from './partners.js';
 
 /*

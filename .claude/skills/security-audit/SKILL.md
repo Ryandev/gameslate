@@ -157,12 +157,12 @@ paths. Record status codes and bodies.
 ### 3. The web app (runs on the phone, holds AI keys, served over https on the network and plain http on the PC's loopback)
 
 Where: `packages/web/src/appConfig.ts` (`STORAGE_KEYS`), `hostSwitch.ts` (`#carry=`),
-`ai-settings.ts`, `ai-protocols.ts`, `llm-stream.ts`, `system-prompt.ts` and `completion.ts`
+`ai/ai-settings.ts`, `ai/ai-protocols.ts`, `ai/llm-stream.ts`, `prompt/system-prompt.ts` and `completion.ts`
 (what each prompt holds), `hooks/useChat.ts`,
 `panels/AiSection.tsx`, `floorplan.ts`, any `dangerouslySetInnerHTML`; the CSP in
 `packages/daemon/src/file-routes.ts`.
 
-- **The key's door.** `ai-settings.ts` is the only web file that reads `apiKey` or the stored
+- **The key's door.** `ai/ai-settings.ts` is the only web file that reads `apiKey` or the stored
   settings (SETTINGS-24, an ESLint rule): check every keyed request goes through `keyedHeaders`
   (its destination check: the provider's own origin, never the page's) and every error shown
   through `hideKey`. A new `eslint-disable` for `no-restricted-syntax` in the web app is a finding.

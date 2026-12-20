@@ -96,7 +96,7 @@ const OS_NAME_RULES = [
 /* The AI key has one door, ai-settings.ts (SETTINGS-24, docs/architecture.md "The AI key"): no
  * other web file reads `apiKey` or the settings' storage entry, so every request carrying the key
  * goes through the destination check there. */
-const AI_KEY_DOOR = 'packages/web/src/ai-settings.ts';
+const AI_KEY_DOOR = 'packages/web/src/ai/ai-settings.ts';
 const AI_KEY_MESSAGE =
     'The AI key is read only in ai-settings.ts, the one door that checks where it goes: use its functions (keyedHeaders, keyFieldValue, withApiKey, loadLlmSettings).';
 const AI_KEY_RULES = [
