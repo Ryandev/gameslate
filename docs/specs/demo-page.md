@@ -178,7 +178,7 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   frame and the page says why. This is a consistency check of what the site serves, not a
   boundary against whoever can change the site (they can change the app too); the engine job
   fails when its build is not the pin, and the Pages build takes the frame's own files (its page
-  with the policy, `shell.js`, `shell.css`) from the checkout, never from the engine job; the rest is DEMO-41.
+  with the policy, `shell.js`, `shell.css`) from the checkout, never from the engine job; the rest is DEMO-42.
 - **DEMO-05** What the plugin's live code is given of the engine is `EngineMemory`: reads are
   bounded (whole numbers, inside the memory, at most 1 MiB), are copies the plugin cannot write
   through, and a global's address is the build's own (`engine.json`'s `symbols`, from the link
@@ -250,7 +250,12 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   (Serpentipede, never Doom's Imp), each with its picture built in the page from the WAD
   (DOOM-17). _(gameslate-idtech1#14, the maintainer, 2026-12-20: "theres no ref tab on the
   freedoom demo, is that a todo?")_
-- **DEMO-41** What the page job takes from the engine and plugin jobs is only what a hash in this
+- **DEMO-41** The demo runs the plugin's names (gameslate-idtech1 0.10.4,
+  `tools/demo-plugin/COMMIT`): the app's Inventory names Freedoom 1's weapons, keys and ammo as
+  Freedoom does (the marine's starting Handgun, never Doom's Pistol; the Blue Passcard; Missiles),
+  and no slot shows one of Doom's names (DOOM-18). _(the maintainer, 2026-12-20: "the Inventory
+  still shows Doom's item and weapon names when the game is Freedoom")_
+- **DEMO-42** What the page job takes from the engine and plugin jobs is only what a hash in this
   checkout names (#75): `tools/demo-engine-copy.mjs` (`copyEngine`) copies from the engine job's
   folder the wasm and JS glue (`PINNED`), `engine.json` whole (`engine_json_sha256` in `PINNED`:
   its `symbols` steer the plugin's reads) and the source files only that job has (`SOURCE-PINNED`:
@@ -260,9 +265,10 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   job's folder or its `source/`, and anything that is not a plain file (a link), fails the build
   loudly: an `.html` there would be served on the shared origin. The plugin's source archive is
   copied only for the pinned commit and only if it holds the tree `source_tar_sha256` in
-  `tools/demo-plugin/PINNED` names. A bump of `tools/demo-plugin/COMMIT` sets `source_tar_sha256` by hand with the other four
-  hashes: `git archive --format=tar <commit> | shasum -a 256` in the plugin's repository (the
-  archive the plugin job makes, gunzipped, is that tar). The engine job runs the same check on its
+  `tools/demo-plugin/PINNED` names. A bump of `tools/demo-plugin/COMMIT` is followed by one run of
+  `tools/demo-plugin/pin.sh <work folder>`, which builds that commit and writes `PINNED` whole
+  (the four files' hashes and `source_tar_sha256`, the sha256 of `git archive --format=tar` of the
+  commit); its diff is the review of what the page will run. The engine job runs the same check on its
   own build (`tools/demo-engine-check.mjs`), so a build that drifts fails there, and the engine is built on
   every Pages run, not restored from the Actions cache, which the plugin job (third-party code and
   install scripts) could write.

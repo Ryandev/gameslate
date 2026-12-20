@@ -7,7 +7,7 @@
       "objectives": [
         {
           "id": "freedoom1.e1m1.key.blue_keycard",
-          "label": "Get the Blue Keycard (opens 2 doors)",
+          "label": "Get the Blue Passcard (opens 2 doors)",
           "completedByFlags": [
             "freedoom1.e1m1.key_done.blue_keycard"
           ]
@@ -21,28 +21,28 @@
         },
         {
           "id": "freedoom1.e1m1.secret.52",
-          "label": "Find secret 1 of 4, about 8 m north-west of the Berserk",
+          "label": "Find secret 1 of 4, about 8 m north-west of the Strength Symbiote",
           "completedByFlags": [
             "freedoom1.e1m1.secret_found.52"
           ]
         },
         {
           "id": "freedoom1.e1m1.secret.86",
-          "label": "Find secret 2 of 4, about 8 m south-west of the Stimpack",
+          "label": "Find secret 2 of 4, about 8 m south-west of the Small Health Refill",
           "completedByFlags": [
             "freedoom1.e1m1.secret_found.86"
           ]
         },
         {
           "id": "freedoom1.e1m1.secret.128",
-          "label": "Find secret 3 of 4, about 30 m east of the Shotgun",
+          "label": "Find secret 3 of 4, about 30 m east of the Pump-action Shotgun",
           "completedByFlags": [
             "freedoom1.e1m1.secret_found.128"
           ]
         },
         {
           "id": "freedoom1.e1m1.secret.132",
-          "label": "Find secret 4 of 4, about 3 m north of the Green Armor",
+          "label": "Find secret 4 of 4, about 3 m north of the Force Field Armor Vest",
           "completedByFlags": [
             "freedoom1.e1m1.secret_found.132"
           ]
@@ -85,7 +85,7 @@
               },
               {
                 "id": "thing_0",
-                "label": "Armor Bonus",
+                "label": "Armor Boost",
                 "world": [
                   1712,
                   -144,
@@ -113,7 +113,7 @@
               },
               {
                 "id": "thing_1",
-                "label": "Armor Bonus",
+                "label": "Armor Boost",
                 "world": [
                   1664,
                   -144,
@@ -141,7 +141,7 @@
               },
               {
                 "id": "thing_2",
-                "label": "Chainsaw",
+                "label": "Ripsaw",
                 "world": [
                   3104,
                   194,
@@ -157,7 +157,7 @@
               },
               {
                 "id": "thing_4",
-                "label": "Armor Bonus",
+                "label": "Armor Boost",
                 "world": [
                   1664,
                   -144,
@@ -185,7 +185,7 @@
               },
               {
                 "id": "thing_5",
-                "label": "Armor Bonus",
+                "label": "Armor Boost",
                 "world": [
                   1616,
                   -144,
@@ -213,7 +213,7 @@
               },
               {
                 "id": "thing_6",
-                "label": "Green Armor",
+                "label": "Force Field Armor Vest",
                 "world": [
                   1664,
                   -144,
@@ -229,7 +229,7 @@
               },
               {
                 "id": "thing_72",
-                "label": "Clip",
+                "label": "Bullets",
                 "world": [
                   320,
                   -128,
@@ -257,7 +257,7 @@
               },
               {
                 "id": "thing_74",
-                "label": "Stimpack",
+                "label": "Small Health Refill",
                 "world": [
                   1952,
                   168,
@@ -283,7 +283,7 @@
               },
               {
                 "id": "thing_87",
-                "label": "Blue Keycard",
+                "label": "Blue Passcard",
                 "world": [
                   2192,
                   136,
@@ -311,7 +311,7 @@
               },
               {
                 "id": "thing_108",
-                "label": "4 Shotgun Shells",
+                "label": "Shotgun Shells",
                 "world": [
                   1888,
                   -160,
@@ -327,7 +327,7 @@
               },
               {
                 "id": "thing_109",
-                "label": "4 Shotgun Shells",
+                "label": "Shotgun Shells",
                 "world": [
                   2000,
                   24,
@@ -343,7 +343,7 @@
               },
               {
                 "id": "thing_110",
-                "label": "4 Shotgun Shells",
+                "label": "Shotgun Shells",
                 "world": [
                   416,
                   -128,
@@ -368,7 +368,7 @@
               },
               {
                 "id": "thing_112",
-                "label": "4 Shotgun Shells",
+                "label": "Shotgun Shells",
                 "world": [
                   712,
                   -128,
@@ -385,7 +385,7 @@
               },
               {
                 "id": "thing_113",
-                "label": "Stimpack",
+                "label": "Small Health Refill",
                 "world": [
                   736,
                   -128,
@@ -413,7 +413,7 @@
               },
               {
                 "id": "thing_114",
-                "label": "Stimpack",
+                "label": "Small Health Refill",
                 "world": [
                   480,
                   -128,
@@ -441,7 +441,7 @@
               },
               {
                 "id": "thing_115",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   224,
                   -128,
@@ -457,7 +457,7 @@
               },
               {
                 "id": "thing_116",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   160,
                   -112,
@@ -473,7 +473,7 @@
               },
               {
                 "id": "thing_117",
-                "label": "Medikit",
+                "label": "Large Health Refill",
                 "world": [
                   -96,
                   -112,
@@ -489,7 +489,7 @@
               },
               {
                 "id": "thing_118",
-                "label": "Armor Bonus",
+                "label": "Armor Boost",
                 "world": [
                   912,
                   -128,
@@ -515,7 +515,7 @@
               },
               {
                 "id": "thing_120",
-                "label": "Armor Bonus",
+                "label": "Armor Boost",
                 "world": [
                   816,
                   -128,
@@ -532,7 +532,7 @@
               },
               {
                 "id": "thing_121",
-                "label": "Armor Bonus",
+                "label": "Armor Boost",
                 "world": [
                   924,
                   -128,
@@ -563,7 +563,7 @@
               },
               {
                 "id": "thing_124",
-                "label": "Armor Bonus",
+                "label": "Armor Boost",
                 "world": [
                   32,
                   -128,
@@ -588,7 +588,7 @@
               },
               {
                 "id": "thing_126",
-                "label": "Armor Bonus",
+                "label": "Armor Boost",
                 "world": [
                   -64,
                   -128,
@@ -604,7 +604,7 @@
               },
               {
                 "id": "thing_127",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   208,
                   -128,
@@ -629,7 +629,7 @@
               },
               {
                 "id": "thing_129",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   160,
                   -128,
@@ -654,7 +654,7 @@
               },
               {
                 "id": "thing_131",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   608,
                   -128,
@@ -670,7 +670,7 @@
               },
               {
                 "id": "thing_132",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   608,
                   -128,
@@ -686,7 +686,7 @@
               },
               {
                 "id": "thing_133",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   608,
                   -128,
@@ -702,7 +702,7 @@
               },
               {
                 "id": "thing_134",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   608,
                   -128,
@@ -718,7 +718,7 @@
               },
               {
                 "id": "thing_137",
-                "label": "Box of Shells",
+                "label": "Box of Shotgun Shells",
                 "world": [
                   472,
                   -128,
@@ -735,7 +735,7 @@
               },
               {
                 "id": "thing_138",
-                "label": "Green Armor",
+                "label": "Force Field Armor Vest",
                 "world": [
                   516,
                   -128,
@@ -764,7 +764,7 @@
               },
               {
                 "id": "thing_139",
-                "label": "Clip",
+                "label": "Bullets",
                 "world": [
                   608,
                   -128,
@@ -780,7 +780,7 @@
               },
               {
                 "id": "thing_140",
-                "label": "Clip",
+                "label": "Bullets",
                 "world": [
                   608,
                   -128,
@@ -796,7 +796,7 @@
               },
               {
                 "id": "thing_142",
-                "label": "4 Shotgun Shells",
+                "label": "Shotgun Shells",
                 "world": [
                   2448,
                   136,
@@ -812,7 +812,7 @@
               },
               {
                 "id": "thing_144",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   1504,
                   -160,
@@ -828,7 +828,7 @@
               },
               {
                 "id": "thing_145",
-                "label": "Box of Shells",
+                "label": "Box of Shotgun Shells",
                 "world": [
                   -352,
                   -128,
@@ -856,7 +856,7 @@
               },
               {
                 "id": "thing_146",
-                "label": "Stimpack",
+                "label": "Small Health Refill",
                 "world": [
                   -352,
                   -128,
@@ -893,7 +893,7 @@
               },
               {
                 "id": "thing_173",
-                "label": "Armor Bonus",
+                "label": "Armor Boost",
                 "world": [
                   928,
                   0,
@@ -918,7 +918,7 @@
               },
               {
                 "id": "thing_174",
-                "label": "Armor Bonus",
+                "label": "Armor Boost",
                 "world": [
                   992,
                   0,
@@ -934,7 +934,7 @@
               },
               {
                 "id": "thing_183",
-                "label": "Shotgun",
+                "label": "Pump-action Shotgun",
                 "world": [
                   784,
                   88,
@@ -962,7 +962,7 @@
               },
               {
                 "id": "thing_198",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   1248,
                   -160,
@@ -978,7 +978,7 @@
               },
               {
                 "id": "thing_201",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   544,
                   0,
@@ -994,7 +994,7 @@
               },
               {
                 "id": "thing_202",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   576,
                   0,
@@ -1010,7 +1010,7 @@
               },
               {
                 "id": "thing_203",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   464,
                   0,
@@ -1026,7 +1026,7 @@
               },
               {
                 "id": "thing_204",
-                "label": "Armor Bonus",
+                "label": "Armor Boost",
                 "world": [
                   624,
                   0,
@@ -1042,7 +1042,7 @@
               },
               {
                 "id": "thing_205",
-                "label": "Armor Bonus",
+                "label": "Armor Boost",
                 "world": [
                   688,
                   0,
@@ -1058,7 +1058,7 @@
               },
               {
                 "id": "thing_206",
-                "label": "Armor Bonus",
+                "label": "Armor Boost",
                 "world": [
                   752,
                   0,
@@ -1074,7 +1074,7 @@
               },
               {
                 "id": "thing_207",
-                "label": "4 Shotgun Shells",
+                "label": "Shotgun Shells",
                 "world": [
                   1232,
                   0,
@@ -1104,7 +1104,7 @@
               },
               {
                 "id": "thing_209",
-                "label": "Box of Shells",
+                "label": "Box of Shotgun Shells",
                 "world": [
                   1680,
                   136,
@@ -1133,7 +1133,7 @@
               },
               {
                 "id": "thing_210",
-                "label": "Box of Bullets",
+                "label": "Case of Bullets",
                 "world": [
                   1680,
                   136,
@@ -1150,7 +1150,7 @@
               },
               {
                 "id": "thing_211",
-                "label": "4 Shotgun Shells",
+                "label": "Shotgun Shells",
                 "world": [
                   1744,
                   136,
@@ -1166,7 +1166,7 @@
               },
               {
                 "id": "thing_212",
-                "label": "4 Shotgun Shells",
+                "label": "Shotgun Shells",
                 "world": [
                   1616,
                   136,
@@ -1182,7 +1182,7 @@
               },
               {
                 "id": "thing_215",
-                "label": "Stimpack",
+                "label": "Small Health Refill",
                 "world": [
                   -32,
                   0,
@@ -1198,7 +1198,7 @@
               },
               {
                 "id": "thing_216",
-                "label": "4 Shotgun Shells",
+                "label": "Shotgun Shells",
                 "world": [
                   2512,
                   136,
@@ -1214,7 +1214,7 @@
               },
               {
                 "id": "thing_217",
-                "label": "4 Shotgun Shells",
+                "label": "Shotgun Shells",
                 "world": [
                   2512,
                   136,
@@ -1230,7 +1230,7 @@
               },
               {
                 "id": "thing_218",
-                "label": "Medikit",
+                "label": "Large Health Refill",
                 "world": [
                   2016,
                   192,
@@ -1258,7 +1258,7 @@
               },
               {
                 "id": "thing_219",
-                "label": "Armor Bonus",
+                "label": "Armor Boost",
                 "world": [
                   2248,
                   192,
@@ -1274,7 +1274,7 @@
               },
               {
                 "id": "thing_220",
-                "label": "Armor Bonus",
+                "label": "Armor Boost",
                 "world": [
                   2140,
                   192,
@@ -1290,7 +1290,7 @@
               },
               {
                 "id": "thing_221",
-                "label": "Armor Bonus",
+                "label": "Armor Boost",
                 "world": [
                   2044,
                   192,
@@ -1306,7 +1306,7 @@
               },
               {
                 "id": "thing_223",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   2620,
                   120,
@@ -1322,7 +1322,7 @@
               },
               {
                 "id": "thing_224",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   2624,
                   96,
@@ -1338,7 +1338,7 @@
               },
               {
                 "id": "thing_237",
-                "label": "Blue Armor",
+                "label": "Attuned Force Field Armor Vest",
                 "world": [
                   1952,
                   168,
@@ -1366,7 +1366,7 @@
               },
               {
                 "id": "thing_256",
-                "label": "Shotgun",
+                "label": "Pump-action Shotgun",
                 "world": [
                   816,
                   -128,
@@ -1394,7 +1394,7 @@
               },
               {
                 "id": "thing_257",
-                "label": "Medikit",
+                "label": "Large Health Refill",
                 "world": [
                   2192,
                   136,
@@ -1420,7 +1420,7 @@
               },
               {
                 "id": "thing_258",
-                "label": "Medikit",
+                "label": "Large Health Refill",
                 "world": [
                   464,
                   -128,
@@ -1446,7 +1446,7 @@
               },
               {
                 "id": "thing_259",
-                "label": "Medikit",
+                "label": "Large Health Refill",
                 "world": [
                   32,
                   0,
@@ -1462,7 +1462,7 @@
               },
               {
                 "id": "thing_260",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   -160,
                   0,
@@ -1478,7 +1478,7 @@
               },
               {
                 "id": "thing_261",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   -160,
                   0,
@@ -1494,7 +1494,7 @@
               },
               {
                 "id": "thing_262",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   -160,
                   0,
@@ -1510,7 +1510,7 @@
               },
               {
                 "id": "thing_263",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   -160,
                   0,
@@ -1526,7 +1526,7 @@
               },
               {
                 "id": "thing_264",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   736,
                   -128,
@@ -1542,7 +1542,7 @@
               },
               {
                 "id": "thing_266",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   832,
                   -128,
@@ -1558,7 +1558,7 @@
               },
               {
                 "id": "thing_267",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   640,
                   -128,
@@ -1574,7 +1574,7 @@
               },
               {
                 "id": "thing_268",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   512,
                   -128,
@@ -1590,7 +1590,7 @@
               },
               {
                 "id": "thing_276",
-                "label": "4 Shotgun Shells",
+                "label": "Shotgun Shells",
                 "world": [
                   1120,
                   0,
@@ -1606,7 +1606,7 @@
               },
               {
                 "id": "thing_278",
-                "label": "Energy Cell",
+                "label": "Small Energy Recharge",
                 "world": [
                   544,
                   -128,
@@ -1623,7 +1623,7 @@
               },
               {
                 "id": "thing_279",
-                "label": "Rocket",
+                "label": "Missile",
                 "world": [
                   640,
                   0,
@@ -1639,7 +1639,7 @@
               },
               {
                 "id": "thing_282",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   2680,
                   152,
@@ -1655,7 +1655,7 @@
               },
               {
                 "id": "thing_283",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   2664,
                   96,
@@ -1671,7 +1671,7 @@
               },
               {
                 "id": "thing_285",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   1824,
                   -160,
@@ -1687,7 +1687,7 @@
               },
               {
                 "id": "thing_286",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   1344,
                   -160,
@@ -1703,7 +1703,7 @@
               },
               {
                 "id": "thing_287",
-                "label": "Health Bonus",
+                "label": "Health Boost",
                 "world": [
                   1696,
                   -160,
@@ -1747,7 +1747,7 @@
               },
               {
                 "id": "thing_291",
-                "label": "Berserk",
+                "label": "Strength Symbiote",
                 "world": [
                   608,
                   0,
@@ -1805,7 +1805,7 @@
                     "to": "door_48"
                   }
                 ],
-                "context": "Secret 1 of 4 on this map (sector 52). It's about 8 m north-west of the Berserk. Through a hidden door: it looks like a plain wall; press Use on it."
+                "context": "Secret 1 of 4 on this map (sector 52). It's about 8 m north-west of the Strength Symbiote. Through a hidden door: it looks like a plain wall; press Use on it."
               },
               {
                 "id": "secret_86",
@@ -1850,7 +1850,7 @@
                     "to": "door_51"
                   }
                 ],
-                "context": "Secret 2 of 4 on this map (sector 86). It's about 8 m south-west of the Stimpack. Through a door (press Use)."
+                "context": "Secret 2 of 4 on this map (sector 86). It's about 8 m south-west of the Small Health Refill. Through a door (press Use)."
               },
               {
                 "id": "secret_128",
@@ -1875,7 +1875,7 @@
                     "to": "switch_753"
                   }
                 ],
-                "context": "Secret 3 of 4 on this map (sector 128). It's about 30 m east of the Shotgun. It's sunken, below the floor around it. The way in opens by pressing a switch about 13 m south of the Medikit."
+                "context": "Secret 3 of 4 on this map (sector 128). It's about 30 m east of the Pump-action Shotgun. It's sunken, below the floor around it. The way in opens by pressing a switch about 13 m south of the Large Health Refill."
               },
               {
                 "id": "secret_132",
@@ -1900,7 +1900,7 @@
                     "to": "door_77"
                   }
                 ],
-                "context": "Secret 4 of 4 on this map (sector 132). It's about 3 m north of the Green Armor. The way in opens by walking over a line about 8 m north of the Medikit. The way in opens by walking over a line about 8 m north-west of the Medikit. The way in opens by walking over a line about 11 m north-west of the Medikit."
+                "context": "Secret 4 of 4 on this map (sector 132). It's about 3 m north of the Force Field Armor Vest. The way in opens by walking over a line about 8 m north of the Large Health Refill. The way in opens by walking over a line about 8 m north-west of the Large Health Refill. The way in opens by walking over a line about 11 m north-west of the Large Health Refill."
               },
               {
                 "id": "door_10",
@@ -2076,7 +2076,7 @@
                     "to": "secret_132"
                   }
                 ],
-                "context": "Opened by walking over a line about 8 m north of the Medikit."
+                "context": "Opened by walking over a line about 8 m north of the Large Health Refill."
               },
               {
                 "id": "door_48",
@@ -2116,7 +2116,7 @@
                 ],
                 "kind": "poi",
                 "category": "doors",
-                "context": "Opened by walking over a line about 15 m north-east of the Box of Shells."
+                "context": "Opened by walking over a line about 15 m north-east of the Box of Shotgun Shells."
               },
               {
                 "id": "door_84",
@@ -2139,7 +2139,7 @@
                 ],
                 "kind": "poi",
                 "category": "switches",
-                "context": "Lowers a lift about 8 m south-east of the Medikit."
+                "context": "Lowers a lift about 8 m south-east of the Large Health Refill."
               },
               {
                 "id": "switch_620",
@@ -2151,7 +2151,7 @@
                 ],
                 "kind": "poi",
                 "category": "switches",
-                "context": "Lowers a lift about 16 m north-west of the Box of Shells."
+                "context": "Lowers a lift about 16 m north-west of the Box of Shotgun Shells."
               },
               {
                 "id": "switch_753",
@@ -2169,7 +2169,7 @@
                     "to": "secret_128"
                   }
                 ],
-                "context": "Moves a floor about 6 m south of the Medikit."
+                "context": "Moves a floor about 6 m south of the Large Health Refill."
               },
               {
                 "id": "switch_1064",
@@ -2181,7 +2181,7 @@
                 ],
                 "kind": "poi",
                 "category": "switches",
-                "context": "Lowers a lift about 16 m north-west of the Box of Shells."
+                "context": "Lowers a lift about 16 m north-west of the Box of Shotgun Shells."
               },
               {
                 "id": "switch_1075",
@@ -2193,7 +2193,7 @@
                 ],
                 "kind": "poi",
                 "category": "switches",
-                "context": "Lowers a lift about 16 m north-west of the Box of Shells."
+                "context": "Lowers a lift about 16 m north-west of the Box of Shotgun Shells."
               }
             ]
           }

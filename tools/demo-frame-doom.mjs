@@ -12,6 +12,9 @@ export function doomFrame(t, tick, root) {
             phase: 'in_stage',
             provenance: { source: 'ram', asOf: Date.now(), frame: tick * 7 },
             locationId: 'freedoom1.e1m1',
+            /* idtech1 0.10.4 names things as the IWAD does: Freedoom's, with its own ids for
+             * what it names apart (Missiles, the Handgun; DOOM-18) */
+            variant: 'freedoom',
             difficulty: 'uv',
             /* walking a loop around the start room (Doom map units; z is Doom's y) */
             position: {
@@ -36,14 +39,14 @@ export function doomFrame(t, tick, root) {
                 bulletsMax: 200,
                 shells: 0,
                 shellsMax: 50,
-                rockets: 0,
-                rocketsMax: 50,
-                cells: 0,
-                cellsMax: 300,
+                freedoom_rockets: 0,
+                freedoom_rocketsMax: 50,
+                freedoom_cells: 0,
+                freedoom_cellsMax: 300,
             },
             flagSets: { secrets: Array(64).fill(0) },
-            inventory: ['fist', 'pistol'],
-            equipped: 'pistol',
+            inventory: ['fist', 'freedoom_pistol'],
+            equipped: 'freedoom_pistol',
             objectives: {},
             /* idtech1 0.9.0 marks the player's own play, as against an attract demo (DOOM-12) */
             flags: { attract_demo: false, ...doomMapFlags(root, 'freedoom1.e1m1') },

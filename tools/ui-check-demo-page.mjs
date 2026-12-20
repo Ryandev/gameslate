@@ -32,6 +32,7 @@ import {
     configureLayout,
 } from './ui-check-demo-layout.mjs';
 import { checkIslands } from './ui-check-demo-islands.mjs';
+import { inventoryNamesShown } from './ui-check-demo-names.mjs';
 import { checkSite } from './ui-check-site.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -288,6 +289,7 @@ try {
     /* after the keyboard's rows: a tap on the app's tabs takes the keyboard off the game */
     if (engineBuilt && liveBuilt) await levelGuideShown(wide);
     if (engineBuilt && liveBuilt) await monstersShown(wide);
+    if (engineBuilt && liveBuilt) await inventoryNamesShown(wide, expect, dumpPage);
     if (engineBuilt) await checkSound(wide);
     /* MAP-42: a real mouse drag that starts on a marker moves the zoomed map */
     await dragMap(wide);

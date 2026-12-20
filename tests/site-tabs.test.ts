@@ -186,7 +186,7 @@ describe("the front page's tabs", () => {
                 packText: '',
             }),
         ).toEqual([
-            'the missions tab does not show "Find secret 1 of 4, about 8 m north-west of the Berserk"',
+            'the missions tab does not show "Find secret 1 of 4, about 8 m north-west of the Strength Symbiote"',
         ]);
         /* a quote that runs below the picture's crop is not in the picture */
         const pieces = (missions.quotes ?? []).map((text, i) => ({ text, bottom: 100 + i * 50 }));

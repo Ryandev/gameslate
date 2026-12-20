@@ -30,7 +30,7 @@ async function offerAFolder(ctx, pluginId, gameId, folder) {
         const resp = await route.fetch();
         const body = await resp.json();
         const game = body.plugins.find(p => p.id === pluginId)?.games.find(g => g.id === gameId);
-        if (game && folder) game.sources = [{ label: 'Demo folder', folder }];
+        if (game && folder) game.sources = [{ label: 'Demo folder', folder, blocked: false }];
         await route.fulfill({ response: resp, json: body });
     };
     await ctx.route(match, handle);

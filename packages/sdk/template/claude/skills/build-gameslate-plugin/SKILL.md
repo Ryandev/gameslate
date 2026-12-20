@@ -273,7 +273,24 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   names them for both the live dots and the asset code, picked by the same input (the IWAD's file
   name on the command line and in the WAD list), with a test gated on the free game's files that
   checks the table against the game's own strings (its DEHACKED cast names) (gameslate-idtech1
-  `monsters.ts`, DOOM-17).
+  `monsters.ts`, DOOM-17). The items go the same way, everywhere the player reads a name (the
+  Inventory, pins, guide rows, chips, the asset list's notes): the catalogue is static, so the
+  decoder sends whose names as `state.variant` in every state, the title's too (an absent variant
+  leaves both games' slots drawn as not tracked), a thing named apart gets its own item or counter
+  id with one slot per game gated `when: { variant }`, a counters layout with both games' ammo
+  takes `hideMissing`, and every condition on an item (a door's key, a chip) accepts either id.
+  The free game's test strips its own names before looking for the other's, in any case
+  ("Pump-action Shotgun" holds "Shotgun"), and skips ids (`shotgun_zombie`) (gameslate-idtech1
+  `names.ts`, DOOM-18).
+  Where the game names no enemies anywhere on the disc (only a set editor's internal names, which
+  stay uncommitted), key a committed table of guide names by each kind's code address (its step
+  or create routine, a fact), and look each placed kind up through the act's own object list; a
+  stage module's address is that stage's only, as the same address in another module is
+  something else (gameslate-dreamcast's `enemies.ts`, SA-09). A tip there is written from what
+  the player sees, never reworded from the decomp's comment on the enemy: two such tips shared
+  six or more words with the headers, and `gameslate-plugin overlap` against them caught it. A
+  place list longer than one fact's 80 characters takes a different label per row ("Where",
+  "Also in"): the core keys a card's rows by label.
   Give each actor its `picture` (sdk 0.9.0, QUEST-11): an `image` output of `purpose: 'actor'`
   the same asset builds, which its Ref row and its card show; a live dot's name note can name the
   first list entry's picture. **Before rebuilding an enemy from its sprite and animation tables,

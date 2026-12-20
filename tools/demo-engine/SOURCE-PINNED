@@ -1,7 +1,7 @@
 # The files of the engine job's source/ folder that only that job has (the rest of source/ comes
 # from this checkout): the sha256 of each, `<sha256>  <path under source/>`. The page job copies
 # exactly these, each checked here, and nothing else of the job's folder (tools/demo-engine-copy.mjs,
-# DEMO-41). A .tar.gz is held by the sha256 of what it holds when gunzipped, not of its bytes (a
+# DEMO-42). A .tar.gz is held by the sha256 of what it holds when gunzipped, not of its bytes (a
 # compressor's output is not the build's to promise). A changed build is a visible edit here.
 981531905127369a914f3fe6eaca8abfc1923a5a5e04b85758617e34960d8569  doom-wasm-65e0d3ae2ffa604155eebd96ed40da6567bd08f4.tar.gz
 5ea42f181e3a354792ce9ed3eb8b1eb4817169dcec39d71602df6cfe99a8cc00  AUTHORS.md

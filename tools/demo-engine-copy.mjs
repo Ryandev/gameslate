@@ -1,6 +1,6 @@
 /**
  * The engine step of the demo build (tools/build-demo.mjs): puts the engine into the site's folder
- * from two places that are not equally trusted (docs/specs/demo-page.md, DEMO-04, DEMO-41).
+ * from two places that are not equally trusted (docs/specs/demo-page.md, DEMO-04, DEMO-42).
  *
  * From this checkout: the frame's own files (index.html with its policy, shell.js, shell.css) and
  * the build's scripts and patch offered as source. From the engine job's folder only what a hash

@@ -26,7 +26,7 @@ jobs:
   # the page and uploads the site. Only the engine's files cross, checked against PINNED and
   # SOURCE-PINNED (the page job takes nothing the pins do not name). The engine is built on every
   # run and not kept in the Actions cache: the plugin job (third-party code) can write that cache,
-  # so a build restored from it would be one that job chose (DEMO-41).
+  # so a build restored from it would be one that job chose (DEMO-42).
   engine:
     if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
