@@ -18,6 +18,7 @@ export const parseOutput = (raw: string): { ok: true; value: unknown } | { ok: f
     try {
         return { ok: true, value: JSON.parse(raw) };
     } catch {
+        /* Recovered: output that isn't JSON is the failure this result reports. */
         return { ok: false };
     }
 };

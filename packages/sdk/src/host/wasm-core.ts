@@ -18,6 +18,8 @@
  *   refused, so no host object reaches the guest.
  */
 
+import { guard } from '../guard.js';
+
 export const WASM_PAGE_BYTES = 64 * 1024;
 /** the one memory a module may import: what wasm-ld (Rust, C) and AssemblyScript name it with
  * --import-memory */
@@ -65,7 +67,7 @@ class ModuleReader {
 
     byte(): number {
         const byte = this.bytes[this.pos++];
-        if (byte === undefined) throw new Error('a read past the end of the module');
+        guard(byte !== undefined, 'a read past the end of the module');
         return byte;
     }
 
@@ -203,9 +205,7 @@ let watchdog: WasmWatchdog | null = null;
  * stops nothing. Not part of the package's exports (wasm-host.ts leaves it out).
  */
 export function setWasmWatchdog(w: WasmWatchdog): void {
-    if (watchdog !== null && watchdog !== w) {
-        throw new Error('a WebAssembly watchdog is already installed');
-    }
+    guard(watchdog === null || watchdog === w, 'a WebAssembly watchdog is already installed');
     watchdog = w;
 }
 
@@ -234,8 +234,7 @@ export class WasmInstances {
             const { exports } = this.instance(file);
             const exported = exports[fn];
             /* an exports object has no prototype, so only its own names are found */
-            if (typeof exported !== 'function')
-                throw new Error(`${file} exports no function ${fn}`);
+            guard(typeof exported === 'function', `${file} exports no function ${fn}`);
             return numberResult(file, fn, Reflect.apply(exported, undefined, args));
         });
     }
@@ -243,8 +242,10 @@ export class WasmInstances {
     /** A copy of `length` bytes of `file`'s memory from `ptr`. */
     read(file: string, ptr: number, length: number, ms: number): Uint8Array {
         /* the copy lands in the interpreter's heap outside its memory limit, like an input read */
-        if (length > this.setup.maxReadBytes)
-            throw new Error(`a WebAssembly read of ${length} bytes is over the limit`);
+        guard(
+            !(length > this.setup.maxReadBytes),
+            `a WebAssembly read of ${length} bytes is over the limit`,
+        );
         return this.timed(ms, file, () => this.range(file, ptr, length).slice());
     }
 
@@ -258,16 +259,17 @@ export class WasmInstances {
 
     private memoryOf(file: string): WebAssembly.Memory {
         const { memory } = this.instance(file);
-        if (!memory) throw new Error(`${file} has no memory (it imports no env.memory)`);
+        guard(memory, `${file} has no memory (it imports no env.memory)`);
         return memory;
     }
 
     private range(file: string, ptr: number, length: number): Uint8Array {
         const memory = new Uint8Array(this.memoryOf(file).buffer);
-        if (!Number.isInteger(ptr) || !Number.isInteger(length) || ptr < 0 || length < 0)
-            throw new Error('a memory range needs a whole-number pointer and length');
-        if (ptr + length > memory.length)
-            throw new Error(`a range past the end of ${file}'s memory`);
+        guard(
+            Number.isInteger(ptr) && Number.isInteger(length) && !(ptr < 0) && !(length < 0),
+            'a memory range needs a whole-number pointer and length',
+        );
+        guard(!(ptr + length > memory.length), `a range past the end of ${file}'s memory`);
         return memory.subarray(ptr, ptr + length);
     }
 
@@ -275,12 +277,12 @@ export class WasmInstances {
         const existing = this.instances.get(file);
         if (existing) return existing;
         const found = this.setup.modules.find(m => m.file === file);
-        if (!found) throw new Error(`the plugin bundles no WebAssembly module ${file}`);
+        guard(found, `the plugin bundles no WebAssembly module ${file}`);
         const { maxMemoryBytes } = this.setup;
         const compiled = checkedModule(found.bytes, this.allowed, maxMemoryBytes);
         if (typeof compiled === 'string') throw new Error(`${file}: ${compiled}`);
         const limits = memoryLayout(found.bytes).imported;
-        if (limits === 'unsupported') throw new Error(`${file}: its memory is shared or 64-bit`);
+        guard(limits !== 'unsupported', `${file}: its memory is shared or 64-bit`);
         const capPages = Math.floor(maxMemoryBytes / WASM_PAGE_BYTES);
         const memory = limits
             ? new WebAssembly.Memory({
@@ -289,7 +291,7 @@ export class WasmInstances {
               })
             : null;
         const view = () => {
-            if (!memory) throw new Error(`${file} has no memory (it imports no env.memory)`);
+            guard(memory, `${file} has no memory (it imports no env.memory)`);
             return new Uint8Array(memory.buffer);
         };
         const imports: WebAssembly.Imports = {
@@ -305,14 +307,13 @@ export class WasmInstances {
     /* `run` with a watchdog: past `ms` V8 is stopped wherever it is, even inside a loop with no
      * calls in it, and the error comes back here */
     private timed<T>(ms: number, what: string, run: () => T): T {
-        if (this.stopped) throw new Error(`WebAssembly is switched off: ${this.stopped}`);
+        guard(!this.stopped, `WebAssembly is switched off: ${this.stopped}`);
         const timeout = Math.ceil(ms);
-        if (timeout < 1) throw new Error(`no time left in the budget for ${what}`);
-        if (!watchdog) {
-            throw new Error(
-                `${what}: this host has no way to stop a WebAssembly module that never returns, so it runs none`,
-            );
-        }
+        guard(!(timeout < 1), `no time left in the budget for ${what}`);
+        guard(
+            watchdog,
+            `${what}: this host has no way to stop a WebAssembly module that never returns, so it runs none`,
+        );
         try {
             return watchdog.run(timeout, run, what);
         } catch (e) {

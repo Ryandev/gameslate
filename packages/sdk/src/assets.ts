@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { NavGraphSchema } from './navigation.js';
 import { MissionLabelsSchema } from './mission-labels.js';
 import { LocationMetaSchema, MapCellIdSchema } from './registry.js';
+import { guard } from './guard.js';
 
 /*
  * Asset extraction (docs/plugin-architecture.md § Asset extraction). A plugin lists what it can
@@ -81,7 +82,7 @@ function strokeRuns(layer: FloorplanLayer): Array<{ cell: string | undefined; d:
     const byCell = new Map<string, string[]>();
     layer.paths.forEach((d, i) => {
         const cell = cells[i];
-        if (cell === undefined) throw new Error(`floorplan layer: path ${i} has no cell`);
+        guard(cell !== undefined, `floorplan layer: path ${i} has no cell`);
         byCell.set(cell, [...(byCell.get(cell) ?? []), d]);
     });
     return [...byCell].map(([cell, ds]) => ({ cell, d: ds.join('') }));
@@ -137,6 +138,7 @@ function isJsonObjectText(text: string): boolean {
         const value: unknown = JSON.parse(text);
         return typeof value === 'object' && value !== null && !Array.isArray(value);
     } catch {
+        /* Recovered: text that isn't JSON is the answer "no", not a failure. */
         return false;
     }
 }

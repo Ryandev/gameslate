@@ -9,6 +9,7 @@ import type {
 import type { ConditionResult } from './condition.js';
 import { evaluate } from './condition.js';
 import type { GameState, ObjectiveStatus, Position3D } from './types.js';
+import { guard } from './guard.js';
 
 const DIFFICULTY_RANK: Record<string, number> = {
     easy: -1,
@@ -204,7 +205,7 @@ export function selectMapLayer(
     nowMs: number,
 ): LayerSelectionState {
     const defaultLayer = [...mapConfig.layers].sort((a, b) => a.priority - b.priority)[0];
-    if (!defaultLayer) throw new Error('Map config has no layers: invalid registry data');
+    guard(defaultLayer, 'Map config has no layers: invalid registry data');
     if (!position) {
         return previous ?? { layerId: defaultLayer.id, switchedAtMs: nowMs };
     }

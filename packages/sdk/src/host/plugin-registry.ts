@@ -59,6 +59,7 @@ function readJson<O, I>(file: string, schema: z.ZodType<O, z.ZodTypeDef, I>): O 
     try {
         raw = JSON.parse(fs.readFileSync(file, 'utf8'));
     } catch (e) {
+        /* Recovered: the result is the problem text (the `O | string` this returns). */
         return `unreadable (${e instanceof Error ? e.message : String(e)})`;
     }
     const parsed = schema.safeParse(raw);
