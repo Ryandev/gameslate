@@ -1,5 +1,5 @@
 import { fileLines, pluginFileGrants, pluginPermissions, type PluginPreview } from '@gameslate/sdk';
-import { PERMISSION_CONTEXT } from '../build-pins.js';
+import { PERMISSION_CONTEXT } from '../config/build-pins.js';
 import type { Fetched } from './fetch-plugin.js';
 
 /** What a fetched plugin shows the player before it is installed: its own words (hostile text,

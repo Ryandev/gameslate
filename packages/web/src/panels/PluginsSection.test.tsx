@@ -395,6 +395,29 @@ describe('known plugins (#36)', () => {
         expect(a.installKnown).toHaveBeenCalledWith(plugin.id, 'd'.repeat(64));
     });
 
+    it('SETTINGS-97: a refused update to the pin shows its reason at the plugin', async () => {
+        const a = api({
+            data: data([
+                {
+                    ...plugin,
+                    installed: installedInfo({
+                        updates: false,
+                        index: {
+                            version: '0.159.0',
+                            sha256: 'd'.repeat(64),
+                            wants: [],
+                            blocked: null,
+                        },
+                    }),
+                },
+            ]),
+            installKnown: vi.fn(() => Promise.reject(new Error('the download did not match'))),
+        });
+        const r = render(<PluginsSection mayChange api={a} gameId={plugin.games[0]?.id} />);
+        await clickAsync(r.button('Update'));
+        expect(r.text()).toContain('the download did not match');
+    });
+
     it('SETTINGS-94: a URL plugin with a known id says it is not the known plugin', async () => {
         const a = api({
             data: data([]),

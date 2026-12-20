@@ -16,7 +16,7 @@ import {
     type PluginManifest,
     type PluginPermission,
 } from '@gameslate/sdk';
-import { PERMISSION_CONTEXT } from '../build-pins.js';
+import { PERMISSION_CONTEXT } from '../config/build-pins.js';
 import indexFile from './known-plugins.json' with { type: 'json' };
 
 /*

@@ -1,5 +1,5 @@
 import type { PluginManifest } from '@gameslate/sdk';
-import type { FileGrants } from '../file-grants.js';
+import type { FileGrants } from '../plugins/file-grants.js';
 
 /** The yes to an installed version's files; one that can't be saved (checked before the swap, so
  * a disk that filled since) leaves the version in use and says so, its builds held until a Review

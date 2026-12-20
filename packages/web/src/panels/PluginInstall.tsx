@@ -238,6 +238,7 @@ function PinLine(props: {
     name: string;
     info: InstalledInfo;
     busy: boolean;
+    problem: string | null;
     onInstall: (sha256: string) => void;
 }) {
     const pin = props.info.index;
@@ -264,6 +265,7 @@ function PinLine(props: {
                 )}
             </div>
             {pin.wants.length > 0 && <PermissionList permissions={pin.wants} />}
+            {props.problem && <p className="plugin-job-note is-error">{props.problem}</p>}
         </div>
     );
 }
@@ -272,6 +274,8 @@ export function InstalledControls(props: { id: string; info: InstalledInfo; api:
     const { id, info, api } = props;
     /* one request at a time: a double tap mustn't roll back twice */
     const [busy, setBusy] = useState(false);
+    /* SETTINGS-97: why the daemon refused the update to the core's pin, shown at the plugin */
+    const [pinProblem, setPinProblem] = useState<string | null>(null);
     const run = (op: () => Promise<void>) => {
         setBusy(true);
         void op().finally(() => setBusy(false));
@@ -288,7 +292,17 @@ export function InstalledControls(props: { id: string; info: InstalledInfo; api:
                 name={id}
                 info={info}
                 busy={busy}
-                onInstall={sha256 => run(() => api.installKnown(id, sha256))}
+                problem={pinProblem}
+                onInstall={sha256 =>
+                    run(() =>
+                        api.installKnown(id, sha256).then(
+                            () => setPinProblem(null),
+                            /* Recovered: the refusal is shown at the plugin (setPinProblem). */
+                            (e: unknown) =>
+                                setPinProblem(e instanceof Error ? e.message : String(e)),
+                        ),
+                    )
+                }
             />
             {info.checkError && <p className="plugin-job-note is-error">{info.checkError}</p>}
             {info.updates && (

@@ -3,19 +3,24 @@
         {
             "id": "dreamcast",
             "repo": "Ryandev/gameslate-dreamcast",
-            "version": "0.2.4",
-            "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.2.4/dreamcast-0.2.4.zip",
-            "sha256": "46ee6a397a38a9e88df39eb9624e4cb888667384b5c939cc1a5120c780bf674f",
+            "version": "0.2.6",
+            "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.2.6/dreamcast-0.2.6.zip",
+            "sha256": "a3bb4c8da5a8b5c5dd9c678d9a4f65d739361546f27b4605a835f267186252b2",
             "manifest": {
                 "id": "dreamcast",
                 "name": "Dreamcast",
-                "version": "0.2.4",
+                "version": "0.2.6",
                 "sdkApi": 5,
                 "credits": [
                     {
                         "name": "reshaped/sonic-adventure",
-                        "for": "Sonic Adventure's matching decompilation: RAM addresses, types, game modes, stage and character ids",
+                        "for": "Sonic Adventure's matching decompilation: RAM addresses, types, game modes, stage and character ids, the land and model layouts the maps are drawn from",
                         "url": "https://github.com/reshaped/sonic-adventure"
+                    },
+                    {
+                        "name": "reshaped/sonic-adventure's prskit",
+                        "for": "The PRS format the stage files are packed in (MIT)",
+                        "url": "https://github.com/reshaped/sonic-adventure/tree/main/tools/prskit"
                     },
                     {
                         "name": "Almar's Guides",
@@ -36,6 +41,26 @@
                             "sa1",
                             "sadx"
                         ],
+                        "inputs": [
+                            {
+                                "label": "Sonic Adventure (US disc, MK-51000 V1.005) as a .gdi with its track files beside it",
+                                "folders": [
+                                    "~/.local/share/chimera/content/dreamcast",
+                                    "~/Emulation/roms/dreamcast",
+                                    "~/Emulation/roms/dc",
+                                    "~/ROMs/dreamcast",
+                                    "~/ROMs/dc",
+                                    "~/roms/dreamcast",
+                                    "~/roms/dc",
+                                    "~/retrodeck/roms/dreamcast"
+                                ],
+                                "extensions": [
+                                    ".gdi",
+                                    ".bin",
+                                    ".raw"
+                                ]
+                            }
+                        ],
                         "builds": [
                             {
                                 "id": "MK-51000.V1.005",
@@ -51,7 +76,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "85a657777ac07d78f3a18f4b895857e8f733b24e81247048345eb81e0596b859"
+                    "sha256": "537fa97ae2c67b4a19c4b2ac83e9c192d0d6f81dc3ea145c7ecefb9b254fec3e"
+                },
+                "assets": {
+                    "file": "assets.js",
+                    "sha256": "2274ed78a9e325aec39d417fb4cf3c5f34536ba2c683ec7956f23439fc81452d"
                 }
             }
         },
@@ -138,14 +167,14 @@
         {
             "id": "idtech1",
             "repo": "Ryandev/gameslate-idtech1",
-            "version": "0.10.1",
-            "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.10.1/idtech1-0.10.1.zip",
-            "sha256": "69fd2dfa11823bf97a32a568651e0e8a8cc1020682bd3fb4e231a38ac63a9c1c",
+            "version": "0.10.3",
+            "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.10.3/idtech1-0.10.3.zip",
+            "sha256": "02dd5cfaa7a01a7e54e071d4e2445d7742d4df63abf8c39aaafb0f7cd06b4f5f",
             "manifest": {
                 "id": "idtech1",
                 "name": "Doom",
                 "author": "Ryandev",
-                "version": "0.10.1",
+                "version": "0.10.3",
                 "sdkApi": 5,
                 "games": [
                     {
@@ -202,11 +231,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "57c941cf23fb795b4f8c71176298ed8fb2cfbe20ac2ef2b82bc587700f3deb4e"
+                    "sha256": "672c8b5b4333034517b2370723e5b5ba14f9341a70b9d8332e0e8c6e91d67c3b"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "49564395c024c15761f0da365d72c7fc3334f440c39c0e832b8405f91387903b"
+                    "sha256": "ca10dbdcf0b9597cb9726dbb1f7a9ab18977c93744bf212700d9550f88993ebf"
                 }
             }
         },
@@ -1278,14 +1307,14 @@
         {
             "id": "ps1",
             "repo": "Ryandev/gameslate-ps1",
-            "version": "0.4.15",
-            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.15/ps1-0.4.15.zip",
-            "sha256": "8eae22cd03ddb2bb9c37722ded2c37c0c4810ae8137d20997d53088f33af93c1",
+            "version": "0.4.16",
+            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.16/ps1-0.4.16.zip",
+            "sha256": "3e574d1a5adfa98f59bbb0f470698f0657088dfd6732271c7d14348ffc0f3fad",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.4.15",
+                "version": "0.4.16",
                 "sdkApi": 5,
                 "games": [
                     {
@@ -1597,7 +1626,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "f0baadb0a1f3e18230b3dbbbb37805af80f930a16d6d4425bb91822a76057cf0"
+                    "sha256": "9eb048cc6a7d1cb1acdfd139d1c9b0beab41f4478980d544cc86cf6c33b9c8cf"
                 },
                 "assets": {
                     "file": "assets.js",
@@ -1947,13 +1976,13 @@
         {
             "id": "xbox360",
             "repo": "Ryandev/gameslate-xbox360",
-            "version": "0.2.3",
-            "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.3/xbox360-0.2.3.zip",
-            "sha256": "3c91b22f162b3346e807b0723b4dbe3e50635a9bdc08bb2f7a28dd51611bbe49",
+            "version": "0.2.4",
+            "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.4/xbox360-0.2.4.zip",
+            "sha256": "3c4e5f1975bb303f22faf4adda877b65aca4a7c241c9c0503b4bd01716454292",
             "manifest": {
                 "id": "xbox360",
                 "name": "Xbox 360",
-                "version": "0.2.3",
+                "version": "0.2.4",
                 "sdkApi": 5,
                 "credits": [
                     {
@@ -1990,7 +2019,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "befb851536edc901456d64e68e3484bd910be6e1509953c203aea62eaf6c8127"
+                    "sha256": "1b361573e52249153e2bf19146674bfc3d8d83df4ba8ed7d8b260a01f83b1989"
                 }
             }
         }
