@@ -1,6 +1,14 @@
 import type { PinnedSource } from '../config/build-pins.js';
 import type { DirectAttach } from './direct-attach.js';
+import { resolvedFolder, type PcGameFolders } from '../game-folders/game-folders.js';
 import type { OwnReader } from './own-readers.js';
+import { ReadingBlocks } from './reading-blocks.js';
+
+/** The `extract-assets` check of a folder the player offered: why it may not be read, or null (SETTINGS-76). */
+export function folderCheck(configDir: string, pc: PcGameFolders) {
+    const blocks = new ReadingBlocks(configDir, line => console.error(line));
+    return (folder: string) => blocks.folderProblem(folder, f => resolvedFolder(f, pc));
+}
 
 /** What the readers are given when the cog's switches or the blocks change (SETTINGS-73). */
 export function readerSources(direct: DirectAttach, own: readonly OwnReader[]) {

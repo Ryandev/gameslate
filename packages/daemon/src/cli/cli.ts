@@ -26,11 +26,11 @@ import {
 import { ImageHashes } from '../pack/image-hashes.js';
 import { localMissionLabels } from '../pack/mission-labels.js';
 import { PackCatalog } from '../pack/pack-views.js';
-import { gameFolderRoots, refreshKnownFolders, resolvedFolder } from '../game-folders/game-folders.js';
+import { gameFolderRoots, refreshKnownFolders } from '../game-folders/game-folders.js';
 import { assetJobFor, PluginControl } from '../plugins/control.js';
 import { FileGrants } from '../plugins/file-grants.js';
 import { PluginSettings } from '../plugins/settings.js';
-import { readerSources, watchBlocks } from '../attach/block-watch.js';
+import { folderCheck, readerSources, watchBlocks } from '../attach/block-watch.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
 import { wrapperGate } from '../attach/source-gate.js';
 import {
@@ -47,7 +47,7 @@ import { GameSlateDaemon } from '../server.js';
 import { runLoopbackCommand } from '../loopback-commands.js';
 import { fixedOnByEnv } from '../network/network-access.js';
 import { commandOf, directAttachOn, pageToOpen, startupNotices, statusLines } from './commands.js';
-import { besideBundle, ownReaderDeps, startOwnReaders, type OwnReader } from '../attach/own-readers.js';
+import { besideBundle, ownReaderDeps, startOwnReaders } from '../attach/own-readers.js';
 import { extraAllowedHosts } from '../network/host-allowlist.js';
 import { daemonPaths, type DaemonPaths } from '../config/daemon-paths.js';
 import { currentOs, startOs, wallClockMs } from '@gameslate/sources';
@@ -157,10 +157,7 @@ async function runExtractAssets(
     }
     for (const line of readsText(game.inputs)) console.log(line);
     const pc = gameFolderRoots(os.homedir(), line => console.error(line));
-    const blocks = new ReadingBlocks(paths.configDir, line => console.error(line));
-    const inputs = extractInputs(game, args.slice(2), pc, folder =>
-        blocks.folderProblem(folder, f => resolvedFolder(f, pc)),
-    );
+    const inputs = extractInputs(game, args.slice(2), pc, folderCheck(paths.configDir, pc));
     if (typeof inputs === 'string') {
         console.error(inputs);
         return 1;
@@ -332,7 +329,7 @@ function startDirectAttach(
  * file's watch (SETTINGS-73) */
 function startDaemonTimers(
     daemon: GameSlateDaemon,
-    readers: { direct: DirectAttach; own: readonly OwnReader[] },
+    readers: { direct: DirectAttach; own: ReturnType<typeof startOwnReaders> },
     control: PluginControl,
 ): () => void {
     const { direct, own } = readers;

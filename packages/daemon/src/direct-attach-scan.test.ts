@@ -33,9 +33,10 @@ const closed: number[] = [];
 let failsToOpen = new Set<number>();
 
 /* a match per pid, where a test needs processes to differ */
-let matchOf: ((pid: number) => typeof match) | null = null;
+let matchOf: ((pid: number, plugins: readonly PinnedSource[]) => typeof match) | null = null;
 vi.mock('./attach/process-match.js', () => ({
-    matchPluginForPid: (pid: number) => (matchOf ? matchOf(pid) : match),
+    matchPluginForPid: (pid: number, plugins: readonly PinnedSource[]) =>
+        matchOf ? matchOf(pid, plugins) : match,
 }));
 const actual = await vi.importActual<typeof Consoles>('@gameslate/sources/consoles');
 const { n64Platform, psxPlatform } = actual;

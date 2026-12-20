@@ -12,7 +12,7 @@ import {
     type PluginsResponse,
     type PluginView,
 } from '@gameslate/sdk';
-import { updateNotices, type PinnedSource } from '../config/build-pins.js';
+import type { PinnedSource } from '../config/build-pins.js';
 import { downloadInputs, type DownloadCache } from '../assets/downloads.js';
 import { mapsShown, readMapsBuilt } from '../assets/build-record.js';
 import { runOutcome, type AssetJob, type JobEvent } from '../assets/job.js';
@@ -32,7 +32,7 @@ import { blockPosts } from '../attach/block-posts.js';
 import { SourceGate } from '../attach/source-gate.js';
 import { blocksSummary, readingEntries, type ReadingSource } from '../attach/reading-view.js';
 import type { Route } from '../http/routes.js';
-import { hasNotices, sendNotices } from './notices.js';
+import { sendNotices } from './notices.js';
 
 /*
  * The cog's Plugins section, served by the daemon: what's installed, each plugin's feature switches

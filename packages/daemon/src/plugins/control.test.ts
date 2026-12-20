@@ -20,7 +20,12 @@ import type { PinnedSource } from '../config/build-pins.js';
 import { recordRun } from '../assets/build-record.js';
 import type { JobResult } from '../assets/job.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { assetJobFor, PluginControl, registryInputsFor, type PluginControlOptions } from './control.js';
+import {
+    assetJobFor,
+    PluginControl,
+    registryInputsFor,
+    type PluginControlOptions,
+} from './control.js';
 import {
     gameFolderRoots,
     pluginFolderProblem,
