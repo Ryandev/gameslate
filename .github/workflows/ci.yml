@@ -151,7 +151,7 @@ jobs:
       # the network switch's listeners on Windows: loopback only, then every address, then back,
       # while this computer's connections stay (docs/specs/network-access.md, NETWORK-01..07)
       - name: The network switch, on Windows
-        run: yarn vitest run packages/daemon/src/network-access.test.ts
+        run: yarn vitest run packages/daemon/src/network/network-access.test.ts
 
       # koffi's native file from the source yarn.lock pins, as the koffi release builds it, and the
       # real reader through it on a child process holding known bytes (docs/specs/windows-memory.md,

@@ -16,8 +16,8 @@ import {
     type DiscFs,
 } from '@gameslate/sources/consoles';
 import { afterAll, describe, expect, it, vi } from 'vitest';
-import type { PinnedSource } from '../build-pins.js';
-import { ImageHashes } from '../image-hashes.js';
+import type { PinnedSource } from '../config/build-pins.js';
+import { ImageHashes } from '../pack/image-hashes.js';
 import {
     isUnreadableProgram,
     knownUnsupported,

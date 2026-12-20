@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DaemonConfigFileSchema, type DaemonConfigFile } from './boundaries.js';
-import { getPrimaryLanIp } from './mdns.js';
+import { getPrimaryLanIp } from '../network/mdns.js';
 
 export function loadOrCreateDaemonConfig(configDir: string): {
     config: DaemonConfigFile;

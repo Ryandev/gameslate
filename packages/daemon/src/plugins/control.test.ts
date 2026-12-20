@@ -6,7 +6,7 @@ import {
     GRANTS_UNWRITABLE,
     PLUGIN_CHANGED,
     REVIEW_FIRST,
-} from '../file-grants.js';
+} from './file-grants.js';
 import os from 'node:os';
 import path from 'node:path';
 import {
@@ -16,7 +16,7 @@ import {
     PluginsResponseSchema,
     type DeclaredPinCategories,
 } from '@gameslate/sdk';
-import type { PinnedSource } from '../build-pins.js';
+import type { PinnedSource } from '../config/build-pins.js';
 import { recordRun } from '../assets/build-record.js';
 import type { JobResult } from '../assets/job.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

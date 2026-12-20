@@ -26,9 +26,9 @@ import {
     headerOnlyWarning,
     pinnedSources,
     type PinnedSource,
-} from '../build-pins.js';
+} from '../config/build-pins.js';
 import { pluginFolderProblem, type PcGameFolders } from '../game-folders/game-folders.js';
-import type { PackProvider } from '../pack-views.js';
+import type { PackProvider } from '../pack/pack-views.js';
 
 /*
  * Loads plugins from plugin folders (docs/plugin-architecture.md): each `<dir>/<plugin>/` holds a

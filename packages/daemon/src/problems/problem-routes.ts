@@ -10,11 +10,11 @@ import {
     type ProblemRecord,
     type ProblemsResponse,
 } from '@gameslate/sdk';
-import { CROSS_ORIGIN, fromOwnPage } from '../access.js';
-import { readRequestBody } from '../boundaries.js';
+import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
+import { readRequestBody } from '../config/boundaries.js';
 import { namedPositions } from './code-positions.js';
 import type { ProblemLog } from './problem-log.js';
-import type { Route } from '../routes.js';
+import type { Route } from '../http/routes.js';
 
 /*
  * The problem routes (docs/specs/reports.md, REPORTS-20), from GameSlate's own page only:

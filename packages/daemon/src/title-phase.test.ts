@@ -9,8 +9,8 @@ import {
 } from '@gameslate/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LiveSession } from './live-session.js';
-import { NO_MISSION_LABELS } from './mission-labels.js';
-import { PackCatalog } from './pack-views.js';
+import { NO_MISSION_LABELS } from './pack/mission-labels.js';
+import { PackCatalog } from './pack/pack-views.js';
 import { GameSlateDaemon } from './server.js';
 
 /*

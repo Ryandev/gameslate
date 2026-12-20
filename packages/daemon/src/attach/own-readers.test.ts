@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { osFor, type Os } from '@gameslate/sources';
-import { ImageHashes } from '../image-hashes.js';
+import { ImageHashes } from '../pack/image-hashes.js';
 import type * as netcmdAttach from './netcmd-attach.js';
 import { runNetcmdAttach } from './netcmd-attach.js';
 import type { PcGameFolders } from '../game-folders/game-folders.js';

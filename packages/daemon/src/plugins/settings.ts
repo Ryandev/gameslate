@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { z } from 'zod';
-import { readPersistedJson, writePrivateFile } from '../boundaries.js';
+import { readPersistedJson, writePrivateFile } from '../config/boundaries.js';
 
 /*
  * The player's per-plugin feature switches (the cog's Plugins section), kept in

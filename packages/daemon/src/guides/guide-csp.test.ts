@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { contentSecurityPolicy, STRICT_CSP } from '../file-routes.js';
+import { contentSecurityPolicy, STRICT_CSP } from '../http/file-routes.js';
 
 const directives = (csp: string) => csp.split('; ');
 

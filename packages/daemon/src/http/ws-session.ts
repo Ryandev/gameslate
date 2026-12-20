@@ -6,10 +6,10 @@ import {
     type GameState,
     type ServerWsMessage,
 } from '@gameslate/sdk';
-import type { AccessPolicy } from './access.js';
-import { wsFrameText, reportHandlerError } from './boundaries.js';
-import type { LiveSession } from './live-session.js';
-import type { PackCatalog } from './pack-views.js';
+import type { AccessPolicy } from '../network/access.js';
+import { wsFrameText, reportHandlerError } from '../config/boundaries.js';
+import type { LiveSession } from '../live-session.js';
+import type { PackCatalog } from '../pack/pack-views.js';
 import {
     deleteCustomPin,
     resetGamePins,
@@ -17,9 +17,9 @@ import {
     upsertCustomPin,
     type CompletedPins,
     type CustomPins,
-} from './pin-store.js';
-import { usableLastSession, type PlayerStore } from './player-store.js';
-import { refusalFor, type Asker } from './pairing/pairing.js';
+} from '../player/pin-store.js';
+import { usableLastSession, type PlayerStore } from '../player/player-store.js';
+import { refusalFor, type Asker } from '../pairing/pairing.js';
 import type { Who } from './routes.js';
 import { wallClockMs } from '@gameslate/sources';
 

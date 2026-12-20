@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Route } from './routes.js';
+import type { Route } from '../http/routes.js';
 
 /* The web app opened by IP address offers to move to one of these names, so a bookmark or a home
  * screen icon keeps working after the router hands the machine a new address. The web app checks

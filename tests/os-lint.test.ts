@@ -38,7 +38,7 @@ const WINDOWS = 'packages/sources/src/os/windows/windows-memory.ts';
  * folders since): the debt list may lose some, never gain */
 const DEBT_AT_LANDING = [
     'packages/daemon/src/cli/cli.ts',
-    'packages/daemon/src/daemon-paths.ts',
+    'packages/daemon/src/config/daemon-paths.ts',
     'packages/daemon/src/game-folders/game-folders.ts',
     'packages/daemon/src/ipc-server.ts',
     'packages/daemon/src/server.ts',
@@ -249,7 +249,11 @@ describe('the OS lint rules', () => {
     it('OSNET-05: the network files name no OS: none is on the debt list', () => {
         const config = fs.readFileSync(path.join(root, 'eslint.config.mjs'), 'utf8');
         const list = /const OS_NAME_DEBT = \[([^\]]*)\]/.exec(config)?.[1] ?? '';
-        for (const file of ['mdns.ts', 'attach/netcmd-exposure.ts', 'network-access.ts']) {
+        for (const file of [
+            'network/mdns.ts',
+            'attach/netcmd-exposure.ts',
+            'network/network-access.ts',
+        ]) {
             offTheDebtList(list, `packages/daemon/src/${file}`);
         }
     });
@@ -259,9 +263,9 @@ describe('the OS lint rules', () => {
         const list = /const OS_NAME_DEBT = \[([^\]]*)\]/.exec(config)?.[1] ?? '';
         for (const file of [
             'cli/commands.ts',
-            'running-copy.ts',
+            'config/running-copy.ts',
             'tray/windows-tray.ts',
-            'uninstall.ts',
+            'cli/uninstall.ts',
             'problems/daemon-problems.ts',
         ]) {
             offTheDebtList(list, `packages/daemon/src/${file}`);
@@ -271,7 +275,7 @@ describe('the OS lint rules', () => {
     it('OSDIR-01: the folder, endpoint and start-up files name no OS: none is on the debt list', () => {
         const config = fs.readFileSync(path.join(root, 'eslint.config.mjs'), 'utf8');
         const list = /const OS_NAME_DEBT = \[([^\]]*)\]/.exec(config)?.[1] ?? '';
-        for (const file of ['cli/cli.ts', 'daemon-paths.ts', 'ipc-server.ts', 'server.ts']) {
+        for (const file of ['cli/cli.ts', 'config/daemon-paths.ts', 'ipc-server.ts', 'server.ts']) {
             offTheDebtList(list, `packages/daemon/src/${file}`);
         }
     });

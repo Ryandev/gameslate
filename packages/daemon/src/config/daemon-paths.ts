@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { OsDirs } from '@gameslate/sources';
-import { socketPathProblem } from './ipc-server.js';
-import { PLUGINS_SUBDIR } from './install/installer.js';
+import { socketPathProblem } from '../ipc-server.js';
+import { PLUGINS_SUBDIR } from '../install/installer.js';
 
 /** Where the daemon (and `gameslate run`, the launch wrapper) finds and keeps its files. */
 export interface DaemonPathsFrom {

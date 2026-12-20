@@ -12,21 +12,21 @@ import {
     type PluginsResponse,
     type PluginView,
 } from '@gameslate/sdk';
-import { updateNotices, type PinnedSource } from '../build-pins.js';
+import { updateNotices, type PinnedSource } from '../config/build-pins.js';
 import { downloadInputs, type DownloadCache } from '../assets/downloads.js';
 import { mapsShown, readMapsBuilt } from '../assets/build-record.js';
 import { runOutcome, type AssetJob, type JobEvent } from '../assets/job.js';
 import { startAssetJob, type RunningJob } from '../assets/job-worker.js';
-import { abortedBody, readRequestBody } from '../boundaries.js';
-import { CROSS_ORIGIN, fromOwnPage } from '../access.js';
+import { abortedBody, readRequestBody } from '../config/boundaries.js';
+import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
 import type { PcGameFolders } from '../game-folders/game-folders.js';
 import { gameFolderChoices, readableInputs } from '../game-folders/input-folders.js';
-import { REVIEW_FIRST, type FileGrants } from '../file-grants.js';
+import { REVIEW_FIRST, type FileGrants } from './file-grants.js';
 import type { InstallRoutes } from '../install/install-routes.js';
 import type { PluginInstaller } from '../install/installer.js';
 import type { LoadedPlugins } from './loader.js';
 import { PluginFeatureSchema, type PluginFeature, type PluginSettings } from './settings.js';
-import type { Route } from '../routes.js';
+import type { Route } from '../http/routes.js';
 import { hasNotices, sendNotices } from './notices.js';
 
 /*

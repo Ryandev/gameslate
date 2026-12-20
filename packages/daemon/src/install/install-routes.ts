@@ -1,9 +1,9 @@
 import type http from 'node:http';
 import { z } from 'zod';
 import { PluginIdSchema, Sha256Schema } from '@gameslate/sdk';
-import { CROSS_ORIGIN, fromOwnPage } from '../access.js';
-import { readRequestBody } from '../boundaries.js';
-import type { Route } from '../routes.js';
+import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
+import { readRequestBody } from '../config/boundaries.js';
+import type { Route } from '../http/routes.js';
 import type { PluginInstaller } from './installer.js';
 import { monotonicMs } from '@gameslate/sources';
 

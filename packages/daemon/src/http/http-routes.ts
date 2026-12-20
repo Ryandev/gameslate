@@ -4,19 +4,19 @@ import type { Duplex } from 'node:stream';
 import type { WebSocket, WebSocketServer } from 'ws';
 import { handleWsConnection, type WsHost } from './ws-session.js';
 import type { DiscResponse, DiscStatus } from '@gameslate/sdk';
-import { allowsHost, fromOwnPage, type AccessPolicy } from './access.js';
+import { allowsHost, fromOwnPage, type AccessPolicy } from '../network/access.js';
 import { contentSecurityPolicy, fileRoutes, serveWebApp } from './file-routes.js';
-import type { GuideRoutes } from './guides/guide-routes.js';
-import { hostNamesFor, hostRoutes } from './host-names.js';
+import type { GuideRoutes } from '../guides/guide-routes.js';
+import { hostNamesFor, hostRoutes } from '../network/host-names.js';
 import { packRoutes } from './pack-routes.js';
-import type { PackCatalog } from './pack-views.js';
-import type { PluginControl } from './plugins/control.js';
-import type { ProblemRoutes } from './problems/problem-routes.js';
+import type { PackCatalog } from '../pack/pack-views.js';
+import type { PluginControl } from '../plugins/control.js';
+import type { ProblemRoutes } from '../problems/problem-routes.js';
 import { findRoute, type Route } from './routes.js';
-import type { NetworkAccess } from './network-access.js';
-import { refusalFor, type Pairing } from './pairing/pairing.js';
-import type { UpdateRoutes } from './updates/update-routes.js';
-import type { UninstallRoutes } from './uninstall.js';
+import type { NetworkAccess } from '../network/network-access.js';
+import { refusalFor, type Pairing } from '../pairing/pairing.js';
+import type { UpdateRoutes } from '../updates/update-routes.js';
+import type { UninstallRoutes } from '../cli/uninstall.js';
 import {
     certificateRoutes,
     landingRoutes,
@@ -24,7 +24,7 @@ import {
     sendToLanding,
     wayOf,
     type HttpsFacts,
-} from './tls/landing-routes.js';
+} from '../tls/landing-routes.js';
 
 /** What an HTTP request is answered from: read afresh per request, since packs, the registry
  * and the plugin control are swapped in while the daemon runs. */

@@ -8,8 +8,8 @@ import {
     type GamePlugin,
     type Platform,
 } from '@gameslate/sources';
-import type { PinnedSource } from '../build-pins.js';
-import type { ImageHashes } from '../image-hashes.js';
+import type { PinnedSource } from '../config/build-pins.js';
+import type { ImageHashes } from '../pack/image-hashes.js';
 
 /**
  * The plugin whose verified build id matches a running process: its native ELF, or a Wine/Proton

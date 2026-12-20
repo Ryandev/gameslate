@@ -5,7 +5,7 @@ import {
     SampleGate,
     type CommittedProgress,
     type ObjectiveRules,
-} from './views.js';
+} from '../pack/views.js';
 
 /* Before play this many samples long was the title or the boot, not a one-sample flicker of the
  * phase in play */

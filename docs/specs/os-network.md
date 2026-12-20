@@ -1,7 +1,7 @@
 # The OS layer's network view (`Os.network`)
 
 What differs per OS about the network, behind the `Os` interface so the daemon names no OS
-(`docs/os.md`, #28 follow-up 2). `mdns.ts`, `network-access.ts` and `attach/netcmd-exposure.ts` asked
+(`docs/os.md`, #28 follow-up 2). `mdns.ts`, `network/network-access.ts` and `attach/netcmd-exposure.ts` asked
 `process.platform`; they now ask `currentOs().network`. Behaviour is unchanged.
 
 ## Decided
@@ -29,7 +29,7 @@ What differs per OS about the network, behind the `Os` interface so the daemon n
   and IPv6; every interface is `network`, loopback only `loopback`, none `unbound`.
 - **OSNET-04** A port that can't be looked up is an error, never `unbound` (fail-loud): Windows
   without `SystemRoot` rejects, naming it.
-- **OSNET-05** `mdns.ts`, `attach/netcmd-exposure.ts` and `network-access.ts` name no OS: they are off
+- **OSNET-05** `mdns.ts`, `attach/netcmd-exposure.ts` and `network/network-access.ts` name no OS: they are off
   `OS_NAME_DEBT` (the lint test fails for a file left on it that no longer needs its place).
 
 ## Not in this slice

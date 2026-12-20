@@ -9,9 +9,9 @@ import {
     type Platform,
 } from '@gameslate/sources';
 import { describe, expect, it, vi } from 'vitest';
-import { IpcMessageSchema, type IpcMessage } from './boundaries.js';
-import type { PinnedSource } from './build-pins.js';
-import { ImageHashes } from './image-hashes.js';
+import { IpcMessageSchema, type IpcMessage } from './config/boundaries.js';
+import type { PinnedSource } from './config/build-pins.js';
+import { ImageHashes } from './pack/image-hashes.js';
 import { sendState, WrapperProblems, type WrapperProblem } from './attach/launch-wrapper.js';
 import { NetcmdAttach } from './attach/netcmd-attach.js';
 

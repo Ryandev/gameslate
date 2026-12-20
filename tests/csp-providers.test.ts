@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AI_PROVIDER_ORIGINS, STRICT_CSP } from '../packages/daemon/src/file-routes.js';
+import { AI_PROVIDER_ORIGINS, STRICT_CSP } from '../packages/daemon/src/http/file-routes.js';
 import { AI_KIND_INFO, AI_KINDS } from '../packages/web/src/ai/ai-settings.js';
 
 /* The page's CSP (daemon) and the AI types (web app) agree on where the key may go: a copy that

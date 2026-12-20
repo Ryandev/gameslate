@@ -9,7 +9,7 @@ import {
     type PluginManifest,
 } from '@gameslate/sdk';
 import type { Platform } from '@gameslate/sources';
-import type { PinnedSource } from '../build-pins.js';
+import type { PinnedSource } from '../config/build-pins.js';
 import { judgeInputFolder, shown, unreadableText, type PcGameFolders } from './game-folders.js';
 import { folderInputs } from './input-folders.js';
 

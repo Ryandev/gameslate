@@ -74,18 +74,18 @@ ESLint (`eslint.config.mjs`, `tests/os-lint.test.ts` proves each rule fires):
 1. ~~**Where the daemon keeps things**~~ Done but for the pipe (`docs/specs/os-dirs.md`, OSDIR-01..06):
    `Os.dirs` answers the config, data and cache folders (the same on both OSes, where the installer
    put them), the runtime folder (Linux only), the IPC endpoint and the socket-path limit.
-   `daemon-paths.ts`, `ipc-server.ts`, `server.ts` and `cli.ts` are off the debt list. Open for the
+   `config/daemon-paths.ts`, `ipc-server.ts`, `server.ts` and `cli.ts` are off the debt list. Open for the
    maintainer: whether a Windows daemon listens for launch wrappers at all (a named pipe with an
    ACL, OSDIR-07..10; the spec's pick is no, WINMEM-12). Until answered, Windows has no endpoint.
 2. ~~**Network**~~ Done (`docs/specs/os-network.md`, OSNET-): `Os.network` answers which adapters'
    addresses a phone is given, what the PC reports (`pcOs`) and the port-exposure probe (`/proc` on
-   Linux, `netstat` by full path on Windows); `mdns.ts`, `network-access.ts` and `attach/netcmd-exposure.ts`
+   Linux, `netstat` by full path on Windows); `network/mdns.ts`, `network/network-access.ts` and `attach/netcmd-exposure.ts`
    are off the debt list.
 3. ~~**Opening, starting and uninstalling**~~ Done (`docs/specs/os-desktop.md`,
    OSDESK-): `Os.desktop` answers the page opener, whether direct attach applies, the tray, the
-   page's uninstaller and the path separator; `cli/commands.ts`, `running-copy.ts`,
-   `tray/windows-tray.ts`, `uninstall.ts` and `problems/daemon-problems.ts` are off the debt list.
-4. **Folders** (`game-folders/game-folders.ts` in the daemon, the sdk's `game-folders/game-folders.ts` and
+   page's uninstaller and the path separator; `cli/commands.ts`, `config/running-copy.ts`,
+   `tray/windows-tray.ts`, `cli/uninstall.ts` and `problems/daemon-problems.ts` are off the debt list.
+4. **Folders** (`game-folders/game-folders.ts` in the daemon, the sdk's `game-folders.ts` and
    `host/asset-sandbox.ts`): the never-readable lists per OS and `O_NOFOLLOW`'s equivalent. The sdk
    is published, so this one needs a publish.
 5. ~~**Windows behind `Os.processes`**~~ Done (#79, and one reader shape: `OSPROC-10` to `13`). The
