@@ -4,12 +4,12 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { neverReadableIn } from '@gameslate/sdk';
 import { osFor } from '@gameslate/sources';
-import { DATA_FOLDERS } from './uninstall.js';
+import { DATA_FOLDERS } from '../cli/uninstall.js';
 import { daemonPaths, type DaemonPaths } from './daemon-paths.js';
 
 /* The systemd unit's sandbox (security audit L9) against what the daemon really writes. */
 
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..');
 const read = (rel: string) => fs.readFileSync(path.join(repoRoot, rel), 'utf8');
 const unit = read('deploy/gameslate.service');
 

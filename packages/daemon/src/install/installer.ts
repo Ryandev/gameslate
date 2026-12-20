@@ -14,8 +14,8 @@ import {
     type PluginPermission,
     type PluginPreview,
 } from '@gameslate/sdk';
-import { PERMISSION_CONTEXT } from '../build-pins.js';
-import type { FileGrants } from '../file-grants.js';
+import { PERMISSION_CONTEXT } from '../config/build-pins.js';
+import type { FileGrants } from '../plugins/file-grants.js';
 import { claimProblem } from '../plugins/loader.js';
 import {
     downloadBundle,

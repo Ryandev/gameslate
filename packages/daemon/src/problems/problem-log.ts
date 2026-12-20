@@ -11,7 +11,7 @@ import {
     type ProblemStatus,
     type ProblemView,
 } from '@gameslate/sdk';
-import { readPersistedJson } from '../boundaries.js';
+import { readPersistedJson } from '../config/boundaries.js';
 
 /*
  * The PC's record of problems (docs/specs/reports.md): core-made records, deduplicated, with the

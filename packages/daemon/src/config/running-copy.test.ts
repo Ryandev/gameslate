@@ -5,7 +5,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { hostIdentity, hostNamesFor } from './host-names.js';
+import { hostIdentity, hostNamesFor } from '../network/host-names.js';
 import {
     actOnPortHolder,
     appendOrSay,
@@ -13,7 +13,7 @@ import {
     OPEN_EXIT,
     type PortHolder,
 } from './running-copy.js';
-import { GameSlateDaemon } from './server.js';
+import { GameSlateDaemon } from '../server.js';
 
 /* the daemon asks the current OS about the desktop: pinned to the OS the tests run on, or Linux
  * where there is none (a Mac, which GameSlate doesn't support) */

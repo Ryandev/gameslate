@@ -1,7 +1,7 @@
 # The OS layer's folders and IPC endpoint (`Os.dirs`)
 
 Where the daemon keeps its files and where `gameslate run` launch wrappers reach it, per OS.
-Design: `docs/os.md` (#28, follow-up 1). Today `daemon-paths.ts` names the runtime folder with
+Design: `docs/os.md` (#28, follow-up 1). Today `config/daemon-paths.ts` names the runtime folder with
 `platform === 'linux'`, `ipc-server.ts` holds the socket-path limit per platform, and `server.ts`
 skips the IPC with `process.platform !== 'win32'`; all three are on the daemon's OS-name debt
 (`OS_NAME_DEBT`). This spec moves those answers into the OS folders, so the daemon asks and names
@@ -67,12 +67,12 @@ What the record already settles, quoted; nothing here is asked again.
 ## Criteria
 
 OSDIR-01 to 06 are built (#28 item 1): `Os.dirs` (`os/linux/linux-dirs.ts`,
-`os/windows/windows-dirs.ts`), asked by `daemon-paths.ts`. OSDIR-07 to 10 are not built.
+`os/windows/windows-dirs.ts`), asked by `config/daemon-paths.ts`. OSDIR-07 to 10 are not built.
 
 ### The folders
 
 - **OSDIR-01** The daemon gets its folders from the current OS
-  (`Os.dirs`) and names no OS to choose them: `daemon-paths.ts` has no `platform` input, and
+  (`Os.dirs`) and names no OS to choose them: `config/daemon-paths.ts` has no `platform` input, and
   drops off `OS_NAME_DEBT` when item 1 is built.
 - **OSDIR-02** On both OSes the config, data and cache folders are
   `<home>/.config/gameslate`, `<home>/.local/share/gameslate` and `<home>/.cache/gameslate`, the
@@ -135,7 +135,7 @@ Nothing here sends data off the PC: the pipe is local, as the socket is.
 
 ## Built with the "no" branch
 
-`daemon-paths.ts`, `ipc-server.ts`, `server.ts` and `cli.ts` are off `OS_NAME_DEBT`
+`config/daemon-paths.ts`, `ipc-server.ts`, `server.ts` and `cli.ts` are off `OS_NAME_DEBT`
 (`tests/os-lint.test.ts`, OSDIR-01). On Windows `ipcEndpoint` is `none`, with why, so the daemon
 listens on nothing (as before) and `gameslate run` now says "launch wrappers are Linux only" and
 exits 2, where it used to spawn the game and fail to reach a daemon. A Linux system with neither

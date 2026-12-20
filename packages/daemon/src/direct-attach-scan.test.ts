@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import type { GameState } from '@gameslate/sdk';
-import type { PinnedSource } from './build-pins.js';
-import { ImageHashes } from './image-hashes.js';
+import type { PinnedSource } from './config/build-pins.js';
+import { ImageHashes } from './pack/image-hashes.js';
 import type * as Consoles from '@gameslate/sources/consoles';
 import type * as Sources from '@gameslate/sources';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

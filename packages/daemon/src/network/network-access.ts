@@ -10,18 +10,18 @@ import {
     type NetworkAccessResponse,
 } from '@gameslate/sdk';
 import { CROSS_ORIGIN, fromOwnPage, isThisComputer, type AskingRequest } from './access.js';
-import { readRequestBody } from './boundaries.js';
-import { saveLanAccess } from './daemon-config.js';
+import { readRequestBody } from '../config/boundaries.js';
+import { saveLanAccess } from '../config/daemon-config.js';
 import { isLoopbackAddress, Listeners, listenAddresses } from './listeners.js';
 import { getPrimaryLanIp, startMdnsResponder } from './mdns.js';
-import type { Route } from './routes.js';
-import type { DaemonOptions } from './server.js';
+import type { Route } from '../http/routes.js';
+import type { DaemonOptions } from '../server.js';
 import { currentOs, wallClockMs, type OsNetwork } from '@gameslate/sources';
-import { CertificateStore } from './tls/certificate-store.js';
-import { findAvahiName, keptAvahiName, runCommand } from './tls/https-name.js';
-import { HttpsService } from './tls/https-service.js';
-import { certificateResetRoutes, type CertificateReset } from './tls/certificate-reset.js';
-import type { HttpsFacts } from './tls/landing-routes.js';
+import { CertificateStore } from '../tls/certificate-store.js';
+import { findAvahiName, keptAvahiName, runCommand } from '../tls/https-name.js';
+import { HttpsService } from '../tls/https-service.js';
+import { certificateResetRoutes, type CertificateReset } from '../tls/certificate-reset.js';
+import type { HttpsFacts } from '../tls/landing-routes.js';
 
 /*
  * Settings → Share with another device's "Let other devices on this network connect"

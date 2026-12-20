@@ -5,7 +5,7 @@ import type { GamePack, GameState, ServerWsMessage } from '@gameslate/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { NO_MISSION_LABELS, type ExtractedLabels } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
-import { GameSlateDaemon } from './server.js';
+import { GameSlateDaemon } from '../server.js';
 
 const state = (hearts: number): GameState => ({
     phase: 'in_stage',

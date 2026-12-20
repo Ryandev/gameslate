@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type http from 'node:http';
 import { z } from 'zod';
-import { CROSS_ORIGIN, fromOwnPage } from '../access.js';
-import { readRequestBody } from '../boundaries.js';
+import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
+import { readRequestBody } from '../config/boundaries.js';
 import type { FetchFn } from '../install/fetch-plugin.js';
-import type { Route } from '../routes.js';
+import type { Route } from '../http/routes.js';
 import { checkFraming, type FrameCheck } from './frame-check.js';
 import { fetchGuideIcon } from './icon/icon-fetch.js';
 import { GUIDE_URL_MAX_CHARS, parseGuideUrl } from './guide-url.js';

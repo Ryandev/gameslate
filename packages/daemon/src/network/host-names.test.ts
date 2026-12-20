@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hostNamesFor } from './host-names.js';
-import { GameSlateDaemon } from './server.js';
+import { GameSlateDaemon } from '../server.js';
 
 describe('hostNamesFor', () => {
     it("lists the machine's own .local name before the daemon's", () => {

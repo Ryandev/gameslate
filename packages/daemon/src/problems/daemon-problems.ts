@@ -4,7 +4,7 @@ import type { ProblemRecord } from '@gameslate/sdk';
 import type { SandboxCall } from '@gameslate/sdk/host';
 import { currentOs } from '@gameslate/sources';
 import { recordCrashes, type DaemonBundle } from './crash-record.js';
-import type { DaemonPaths } from '../daemon-paths.js';
+import type { DaemonPaths } from '../config/daemon-paths.js';
 import { WrapperProblems } from '../attach/launch-wrapper.js';
 import { ProblemLog } from './problem-log.js';
 import { ProblemRoutes } from './problem-routes.js';

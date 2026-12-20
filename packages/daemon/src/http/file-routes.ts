@@ -1,7 +1,7 @@
 import type http from 'node:http';
 import path from 'node:path';
 import type { Route } from './routes.js';
-import { isGuideOrigin } from './guides/guide-url.js';
+import { isGuideOrigin } from '../guides/guide-url.js';
 import {
     ifNoneMatchHas,
     mimeTypeFor,

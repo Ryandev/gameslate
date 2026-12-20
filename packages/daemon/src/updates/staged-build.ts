@@ -16,7 +16,7 @@ import {
     type PluginManifest,
     type PluginPermission,
 } from '@gameslate/sdk';
-import { PERMISSION_CONTEXT } from '../build-pins.js';
+import { PERMISSION_CONTEXT } from '../config/build-pins.js';
 import { insideFolder, readZip, type ZipLimits } from '../install/zip.js';
 import { sha256Hex, UpdateRefused, type UpdateManifest } from './signed-files.js';
 

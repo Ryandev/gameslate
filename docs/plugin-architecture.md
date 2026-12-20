@@ -217,7 +217,7 @@ interface AssetExtractor {
     applied: the pack is served with its committed titles and a `missionLabelsProblem` naming the
     file and asking for a rebuild, which the app shows as a banner, and the daemon logs it under
     `[labels]`. Like notes, a complete run deletes the labels no current asset built or kept
-    (`packages/sdk/src/mission-labels.ts`, `packages/daemon/src/mission-labels.ts`). A core from
+    (`packages/sdk/src/mission-labels.ts`, `packages/daemon/src/pack/mission-labels.ts`). A core from
     before sdk 0.3.31 doesn't know the kind and refuses the whole asset's result, so a plugin
     returns labels from an asset of their own. (Letting an old core skip kinds it doesn't know
     would need the core to declare its kinds to the guest, a new protocol field, and the guest to
@@ -716,7 +716,7 @@ shown as a permission, and asks for consent again when it changes.
      console code. The core hashes the image the emulator loaded (`ConsoleImage.sha1`, streamed,
      off the hot path: while it hashes the player reads "checking that <file> is the image its
      plugin reads…" and the next scan asks again), keeps the hash by path, size, mtime and ctime in `~/.local/share/gameslate/image-hashes.json` so a relaunch doesn't
-     hash a 700 MB disc again (`packages/daemon/src/image-hashes.ts`), and refuses a header match
+     hash a 700 MB disc again (`packages/daemon/src/pack/image-hashes.ts`), and refuses a header match
      whose sha1 differs, or an image it can't hash, with the reason shown to the player (the file
      by its name; the full path to the journal), never the header alone; a hash that failed is
      tried again on the next scan. Two plugins may pin one header id: the image goes to the one
@@ -833,7 +833,7 @@ The boundary is made real inside this repo first, then repos are split:
    2026-12-18 (`docs/specs/pairing.md`, PAIRING-16), plugin installs, updates and removals, map
    builds and GameSlate's updates are refused to a device the PC hasn't paired too; any device
    on the network may still change pins and notes (`docs/architecture.md`, "Honest Trust
-   Model"). The daemon answers only to its own names and addresses (`host-allowlist.ts`, plus
+   Model"). The daemon answers only to its own names and addresses (`network/host-allowlist.ts`, plus
    `GAMESLATE_ALLOWED_HOSTS`), against DNS rebinding.
 7. **The rest,** grouped by engine family. *Done (2026-12-05).* gameslate-n64 holds the N64
    games; Perfect Dark, TimeSplitters 2 and the two Zelda ports moved to gameslate-perfectdark,

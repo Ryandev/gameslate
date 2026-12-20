@@ -23,12 +23,12 @@ import {
     daemonProblems,
     problemsFor,
 } from '../problems/daemon-problems.js';
-import { ImageHashes } from '../image-hashes.js';
-import { localMissionLabels } from '../mission-labels.js';
-import { PackCatalog } from '../pack-views.js';
+import { ImageHashes } from '../pack/image-hashes.js';
+import { localMissionLabels } from '../pack/mission-labels.js';
+import { PackCatalog } from '../pack/pack-views.js';
 import { gameFolderRoots, refreshKnownFolders } from '../game-folders/game-folders.js';
 import { assetJobFor, PluginControl } from '../plugins/control.js';
-import { FileGrants } from '../file-grants.js';
+import { FileGrants } from '../plugins/file-grants.js';
 import { PluginSettings } from '../plugins/settings.js';
 import {
     disposeReplaced,
@@ -39,14 +39,14 @@ import {
     type LoadOptions,
 } from '../plugins/loader.js';
 import { loadQuickJs } from '@gameslate/sdk/host';
-import { loadOrCreateDaemonConfig } from '../daemon-config.js';
+import { loadOrCreateDaemonConfig } from '../config/daemon-config.js';
 import { GameSlateDaemon } from '../server.js';
 import { runLoopbackCommand } from '../loopback-commands.js';
-import { fixedOnByEnv } from '../network-access.js';
+import { fixedOnByEnv } from '../network/network-access.js';
 import { commandOf, directAttachOn, pageToOpen, startupNotices, statusLines } from './commands.js';
 import { besideBundle, ownReaderDeps, startOwnReaders } from '../attach/own-readers.js';
-import { extraAllowedHosts } from '../host-allowlist.js';
-import { daemonPaths, type DaemonPaths } from '../daemon-paths.js';
+import { extraAllowedHosts } from '../network/host-allowlist.js';
+import { daemonPaths, type DaemonPaths } from '../config/daemon-paths.js';
 import { currentOs, startOs, wallClockMs } from '@gameslate/sources';
 import { startTesterUpdates } from '../updates/tester-updater.js';
 import type { Tray } from '../tray/tray.js';

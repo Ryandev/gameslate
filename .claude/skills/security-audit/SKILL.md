@@ -122,9 +122,9 @@ device secret or code that leaves in a log or another answer (PAIRING-22), what 
 the home network, and what a web page in the player's browser can do. "A LAN device can change a
 pin" is not a finding.
 
-Where: `packages/daemon/src/access.ts` (`fromOwnPage`, `allowsHost`), `host-allowlist.ts`, `http-routes.ts`
-(`routesFor`), `routes.ts`, `file-routes.ts` (static files, CSP), `static-files.ts`,
-`pack-routes.ts`, `server.ts`, `ws-session.ts`, `ipc-server.ts`, `daemon-config.ts`, and
+Where: `packages/daemon/src/network/access.ts` (`fromOwnPage`, `allowsHost`), `network/host-allowlist.ts`, `http/http-routes.ts`
+(`routesFor`), `routes.ts`, `http/file-routes.ts` (static files, CSP), `http/static-files.ts`,
+`http/pack-routes.ts`, `server.ts`, `http/ws-session.ts`, `ipc-server.ts`, `config/daemon-config.ts`, and
 pairing's `pairing.ts` (who asks: `askerOf`; what needs a paired device) and `pairing/store.ts`
 (codes, hashed secrets, the throttle).
 
@@ -137,7 +137,7 @@ pairing's `pairing.ts` (who asks: `askerOf`; what needs a paired device) and `pa
   `curl`, by design). Browsers always send `Origin` on a cross-site POST and WebSocket, so the
   check is what stops other web pages in the player's browser. Confirm every changing route and
   the upgrade run it.
-- **DNS rebinding.** The Host allowlist (`host-allowlist.ts`) is what stops a web page on the
+- **DNS rebinding.** The Host allowlist (`network/host-allowlist.ts`) is what stops a web page on the
   internet from reading the daemon through a rebound name. Check every route (and the WebSocket
   upgrade) goes through it.
 - **Paths.** Static files, `/local-assets`, `/registry/` and plugin files: try `..%2f`, encoded
@@ -160,7 +160,7 @@ Where: `packages/web/src/appConfig.ts` (`STORAGE_KEYS`), `hostSwitch.ts` (`#carr
 `ai/ai-settings.ts`, `ai/ai-protocols.ts`, `ai/llm-stream.ts`, `prompt/system-prompt.ts` and `completion.ts`
 (what each prompt holds), `hooks/useChat.ts`,
 `panels/AiSection.tsx`, `floorplan.ts`, any `dangerouslySetInnerHTML`; the CSP in
-`packages/daemon/src/file-routes.ts`.
+`packages/daemon/src/http/file-routes.ts`.
 
 - **The key's door.** `ai/ai-settings.ts` is the only web file that reads `apiKey` or the stored
   settings (SETTINGS-24, an ESLint rule): check every keyed request goes through `keyedHeaders`

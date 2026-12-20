@@ -11,11 +11,11 @@ import {
     type ConsoleImage,
     type MemoryReader,
 } from '@gameslate/sources';
-import type { IpcMessage } from '../boundaries.js';
-import type { PackProvider } from '../pack-views.js';
+import type { IpcMessage } from '../config/boundaries.js';
+import type { PackProvider } from '../pack/pack-views.js';
 import { matchPluginForPid } from './process-match.js';
-import type { PinnedSource } from '../build-pins.js';
-import type { ImageHashes } from '../image-hashes.js';
+import type { PinnedSource } from '../config/build-pins.js';
+import type { ImageHashes } from '../pack/image-hashes.js';
 import { UnclaimedConsoles } from './unclaimed-console.js';
 
 const POLL_MS = 200;

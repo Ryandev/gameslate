@@ -11,8 +11,13 @@ import {
 } from '@gameslate/sdk';
 import type WebSocket from 'ws';
 import { z } from 'zod';
-import { GuideSchema, MAX_GUIDES_PER_GAME, type Guide, type Guides } from './guides/guide-store.js';
-import { MAX_COMPLETED_PINS_PER_GAME, MAX_CUSTOM_PINS_PER_GAME } from './pin-store.js';
+import {
+    GuideSchema,
+    MAX_GUIDES_PER_GAME,
+    type Guide,
+    type Guides,
+} from '../guides/guide-store.js';
+import { MAX_COMPLETED_PINS_PER_GAME, MAX_CUSTOM_PINS_PER_GAME } from '../player/pin-store.js';
 
 /*
  * Untrusted input the daemon reads, validated once here: its own persisted JSON (which a crash or

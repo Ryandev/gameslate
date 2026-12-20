@@ -12,9 +12,9 @@ import {
     type UninstallResponse,
 } from '@gameslate/sdk';
 import { currentOs, monotonicMs, type OsDesktop } from '@gameslate/sources';
-import { CROSS_ORIGIN, fromOwnPage, isThisComputer } from './access.js';
-import { readRequestBody } from './boundaries.js';
-import type { Route } from './routes.js';
+import { CROSS_ORIGIN, fromOwnPage, isThisComputer } from '../network/access.js';
+import { readRequestBody } from '../config/boundaries.js';
+import type { Route } from '../http/routes.js';
 
 /*
  * Settings → Uninstall GameSlate (docs/specs/uninstall.md), from the PC's own page only:

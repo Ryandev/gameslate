@@ -29,13 +29,13 @@ Status: proposal for the maintainer, 2026-12-07, approved 2026-12-08. Ranked by 
    plugin repos (2026-12-05), which was the precondition. It's the one place the core still knows
    one game's state: the boundary rule's last exception.
 2. **The daemon's request routing.** Done 2026-12-08. `server.ts` had already lost its routes to
-   `http-routes.ts` (`1332a21`), but that was an if/else chain, and `plugins/control.ts`,
-   `install/install-routes.ts` and `host-names.ts` each matched their own paths behind a
+   `http/http-routes.ts` (`1332a21`), but that was an if/else chain, and `plugins/control.ts`,
+   `install/install-routes.ts` and `network/host-names.ts` each matched their own paths behind a
    `handle(): boolean`. Now every route is a `Route` (method, path or prefix, handler;
-   `routes.ts`, with `findRoute`, first match wins) and `http-routes.ts` `routesFor` lists them
-   in one table: `packRoutes` (`pack-routes.ts`), `PluginControl.routes` (with the install
+   `routes.ts`, with `findRoute`, first match wins) and `http/http-routes.ts` `routesFor` lists them
+   in one table: `packRoutes` (`http/pack-routes.ts`), `PluginControl.routes` (with the install
    routes), `hostRoutes`, `/healthz`, `llmRoutes` (`llm-routes.ts`) and `fileRoutes`
-   (`file-routes.ts`: local assets and registry; the web app answers whatever no route takes).
+   (`http/file-routes.ts`: local assets and registry; the web app answers whatever no route takes).
    A module's routes are tested alone through `testing/route-server.ts`; `http-routes.test.ts`
    pins every route's status, caching headers, pairing checks, traversal 404s and methods. A new
    route is an entry in its module, plus its module in `routesFor` if it's a new one. One change:

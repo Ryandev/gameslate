@@ -152,7 +152,7 @@ built with its test (`README.md`).
   player's own PC. It is said here, not fixed.
 - **Narrowed outside this spec (#46, 2026-12-18):** NETWORK-03 used to check only the socket,
   so a proxy on the PC (`tailscale serve`) could turn the switch on from the network. It now asks
-  `isThisComputer` (`packages/daemon/src/access.ts`): socket, Host and no proxy header, the rule
+  `isThisComputer` (`packages/daemon/src/network/access.ts`): socket, Host and no proxy header, the rule
   this spec uses for "the PC". That stops a proxy that says it is one (`X-Forwarded-*`,
   `Forwarded`, `Via`, `Tailscale-*`). A forwarder that says nothing (a TCP forward such as
   `ssh -L`, an nginx `proxy_pass` that rewrites Host to loopback) still looks like the PC to a
@@ -303,7 +303,7 @@ opens the landing page) and 29 (http reached only from the PC's own page), NETWO
 (what Share shows; NETWORK-10 already said it), Chat AI's help pages (a phone's https page can't
 call a plain-http server; PAIRING-38's message at setup built 2026-12-19),
 `plugin-architecture.md`'s plugin routes, `updates.md`'s table, `plugin-files.md`'s accept, the
-`GAMESLATE_REQUIRE_TOKEN` start-up line, and the comments in `access.ts`, `file-routes.ts` and
+`GAMESLATE_REQUIRE_TOKEN` start-up line, and the comments in `access.ts`, `http/file-routes.ts` and
 `game-folders/game-folders.ts`. Left: the live checks, below._
 
 - `docs/architecture.md`: those three paragraphs, the CSP header it quotes, and "LAN HTTP/WS"

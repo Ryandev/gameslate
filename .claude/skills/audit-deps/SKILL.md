@@ -51,7 +51,7 @@ Answer these, in order, and write the answers down (the commit message or the al
    "only while the UI server listens", "only with attacker-chosen options" are common outs; check
    each against how this repo really runs it (CI is ubuntu; the PC is ChimeraOS).
 3. **Who could trigger it?** For production code, follow the input: a WebSocket frame from any
-   device on the Wi-Fi (`packages/daemon/src/ws-session.ts` parses before auth), a plugin's
+   device on the Wi-Fi (`packages/daemon/src/http/ws-session.ts` parses before auth), a plugin's
    data, a registry file. Untrusted input reaching it makes it real, whatever the severity says.
 4. **Can it be fixed without a major upgrade?**
    - Inside the dependent's range: `yarn up -R <package>` refreshes the lockfile to the newest

@@ -13,7 +13,7 @@ own page (loopback http) may do anything; over the network, GameSlate is https, 
 view and change pins and notes, and only a device the PC paired may change plugins, builds and
 updates (PAIRING-16). No device on the network manages devices (PAIRING-27). Look hard at a new
 route or WebSocket message: is its `who` (`Route.who` in `routes.ts`, `WS_MESSAGE_WHO` in
-`ws-session.ts`) right for what it changes, and did `route-levels.test.ts`'s table change with it
+`http/ws-session.ts`) right for what it changes, and did `route-levels.test.ts`'s table change with it
 (PAIRING-43)? A change marked `anyone` is a finding unless PAIRING-16 lists it.
 A device secret or pairing code logged or in any answer but its own (PAIRING-22) is a finding.
 The browser side still matters: the `Origin` check against other sites' pages and DNS rebinding
@@ -34,7 +34,7 @@ Look hardest at:
   root's `*.reg` reaching a job, a case-sensitive comparison in the Wine rule, a full path in a
   reason a screen gets, or a bad root or vdf that can throw out of the daemon instead of being
   dropped and logged.
-- **Daemon routes** (`http-routes.ts`, `routes.ts`, `access.ts`, `file-routes.ts`, `ws-session.ts`):
+- **Daemon routes** (`http/http-routes.ts`, `routes.ts`, `access.ts`, `http/file-routes.ts`, `http/ws-session.ts`):
   a changing route or upgrade without `fromOwnPage`, any route without `allowsHost`, a new field
   in a response beyond the game (paths, keys, files outside the offered folders), a path built from the request without containment, CORS opened, a
   boundary schema with an unbounded array or string.

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { PluginManifestSchema } from '@gameslate/sdk';
-import type { PinnedSource } from '../build-pins.js';
-import { FileGrants } from '../file-grants.js';
+import type { PinnedSource } from '../config/build-pins.js';
+import { FileGrants } from '../plugins/file-grants.js';
 import { posixHost } from '../game-folders/folder-host.js';
 import { PluginControl } from '../plugins/control.js';
 import type { LoadedPlugins } from '../plugins/loader.js';
