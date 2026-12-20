@@ -24,6 +24,7 @@ import {
     stopHintFor,
 } from './remote-run.js';
 import { wallClockMs } from '@gameslate/sources';
+import { guard } from '@gameslate/sdk';
 
 /*
  * `drive tas --emulator bizhawk` for any console: one BizHawk run plays the movie and leaves its
@@ -255,13 +256,12 @@ function keptResumeState(opts: BizhawkRunOptions): { kept: string; frame: number
         snapshotName(frame),
         'bizhawk.state',
     );
-    if (!fs.existsSync(kept))
-        throw new Error(`no kept snapshot of frame ${frame} to resume from (${kept})`);
+    guard(fs.existsSync(kept), `no kept snapshot of frame ${frame} to resume from (${kept})`);
     const before = opts.frames.filter(f => f <= frame);
-    if (before.length > 0)
-        throw new Error(
-            `--resume ${frame} can't reach frame ${before.join(', ')}: ask for later frames`,
-        );
+    guard(
+        before.length <= 0,
+        `--resume ${frame} can't reach frame ${before.join(', ')}: ask for later frames`,
+    );
     return { kept, frame };
 }
 
@@ -335,8 +335,10 @@ export async function waitForDone(
     const doneFile = path.join(outDir, 'done.txt');
     for (pullOrLost(host, outDir); (await sizeOf(host, doneFile)) === undefined;) {
         const size = (await sizeOf(host, logFile)) ?? -1;
-        if (size < 0 && host.now() - started > STARTUP_MS)
-            throw new Error('BizHawk never started the script (a dialog waiting?); stopped it');
+        guard(
+            !(size < 0) || !(host.now() - started > STARTUP_MS),
+            'BizHawk never started the script (a dialog waiting?); stopped it',
+        );
         if (size !== logSize) [logSize, grewAt] = [size, host.now()];
         if (size >= 0 && host.now() - grewAt > STALL_MS)
             throw await stalledError(host, logFile, startHint);
@@ -353,7 +355,7 @@ export async function waitForDone(
                     : `BizHawk exited and the script wrote no log in ${outDir}: rerun it, and if it repeats, open the movie in EmuHawk by hand to see why`,
             );
         }
-        if (host.now() > deadline) throw new Error(`BizHawk ran past ${timeoutMs} ms; stopped it`);
+        guard(!(host.now() > deadline), `BizHawk ran past ${timeoutMs} ms; stopped it`);
         await host.sleep(POLL_MS);
         pullOrLost(host, outDir);
     }
@@ -443,7 +445,7 @@ export async function fileFinishedRun(
 ): Promise<Map<number, string>> {
     const log = await textOf(host, path.join(run.outDir, 'log.txt'));
     const scriptError = /^error (.*)$/m.exec(log)?.[1];
-    if (scriptError) throw new Error(`BizHawk's script failed: ${scriptError}`);
+    guard(!scriptError, `BizHawk's script failed: ${scriptError}`);
     fs.mkdirSync(run.snapshotDir, { recursive: true });
     fs.writeFileSync(path.join(run.snapshotDir, run.logName), log);
     return fileSnapshots(host, console, run, snapshotFrames(log));
@@ -460,6 +462,7 @@ export async function settleAfterFailure(
         await console.settleRunFiles?.(host, outDir, over);
         return '';
     } catch (e) {
+        /* Recovered: the run's result stands, with this note appended saying its files weren't settled. */
         return `; couldn't settle the run's own files in ${host.windowsPath(outDir)}: ${errorText(e)}`;
     }
 }

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { PSX_RAW_SECTOR_BYTES } from '@gameslate/sources/consoles/psx';
+import { guard } from '@gameslate/sdk';
 
 /*
  * BizHawk's own hash of a PlayStation disc, which a movie's header keeps as `SHA1` (8 hex digits
@@ -44,7 +45,7 @@ export interface CueSheet {
 
 const msf = (text: string, where: string): number => {
     const m = /^(\d+):(\d\d):(\d\d)$/.exec(text);
-    if (!m) throw new Error(`${where}: "${text}" isn't mm:ss:ff`);
+    guard(m, `${where}: "${text}" isn't mm:ss:ff`);
     return (Number(m[1]) * SECONDS_PER_MINUTE + Number(m[2])) * FRAMES_PER_SECOND + Number(m[3]);
 };
 
@@ -55,8 +56,7 @@ function isMode(s: string): s is CueTrack['mode'] {
 /* one TRACK line's track, its INDEX 01 still to come */
 function startTrack(args: string[], file: number, where: string): CueTrack {
     const mode = args[1]?.toUpperCase() ?? '';
-    if (!isMode(mode))
-        throw new Error(`${where}: track mode ${mode} (a raw 2352-byte image is what's read)`);
+    guard(isMode(mode), `${where}: track mode ${mode} (a raw 2352-byte image is what's read)`);
     return {
         number: Number(args[0]),
         mode,
@@ -72,13 +72,12 @@ function trackCommand(track: CueTrack, command: string, args: string[], where: s
     if (command === 'FLAGS')
         for (const flag of args) {
             const bit = CUE_FLAGS[flag.toUpperCase()];
-            if (bit === undefined) throw new Error(`${where}: FLAGS ${flag} isn't hashed here`);
+            guard(bit !== undefined, `${where}: FLAGS ${flag} isn't hashed here`);
             track.flags |= bit;
         }
     else if (command === 'PREGAP') track.pregap = msf(args[0] ?? '', where);
     else if (command === 'INDEX' && Number(args[0]) === 1) track.index1 = msf(args[1] ?? '', where);
-    else if (command !== 'INDEX')
-        throw new Error(`${where}: ${command} isn't a cue command this hash reads`);
+    else guard(command === 'INDEX', `${where}: ${command} isn't a cue command this hash reads`);
 }
 
 /** The files and tracks of a `.cue` (FILE … BINARY, TRACK, INDEX, PREGAP, FLAGS; REM and titles skipped). */
@@ -94,22 +93,22 @@ export function parseCue(text: string, cueName = 'the cue sheet'): CueSheet {
         if (upper === '' || ['REM', 'TITLE', 'PERFORMER', 'CATALOG', 'SONGWRITER'].includes(upper))
             return;
         if (upper === 'FILE') {
-            if (args.at(-1)?.toUpperCase() !== 'BINARY')
-                throw new Error(`${where}: only BINARY files are read`);
+            guard(args.at(-1)?.toUpperCase() === 'BINARY', `${where}: only BINARY files are read`);
             files.push((args[0] ?? '').replace(/^"(.*)"$/, '$1'));
         } else if (upper === 'TRACK') tracks.push(startTrack(args, files.length - 1, where));
         else {
             const track = tracks.at(-1);
-            if (!track) throw new Error(`${where}: ${command} before any TRACK`);
+            guard(track, `${where}: ${command} before any TRACK`);
             trackCommand(track, upper, args, where);
         }
     });
-    if (files.length === 0 || tracks.length === 0) throw new Error(`${cueName} has no tracks`);
+    guard(files.length !== 0 && tracks.length !== 0, `${cueName} has no tracks`);
     const first = tracks[0];
-    if (first && (first.pregap > 0 || first.index1 !== 0 || first.file !== 0))
-        throw new Error(`${cueName}: track 1 doesn't start its first file (not read here)`);
-    for (const t of tracks)
-        if (t.index1 < 0) throw new Error(`${cueName}: track ${t.number} has no INDEX 01`);
+    guard(
+        !first || (!(first.pregap > 0) && first.index1 === 0 && first.file === 0),
+        `${cueName}: track 1 doesn't start its first file (not read here)`,
+    );
+    for (const t of tracks) guard(!(t.index1 < 0), `${cueName}: track ${t.number} has no INDEX 01`);
     return { files, tracks };
 }
 
@@ -144,8 +143,10 @@ export function cueToc(sheet: CueSheet, fileSectors: readonly number[]) {
 
 /** BizHawk's PlayStation disc hash of a TOC and the disc's first 26 raw sectors: 8 hex digits, upper case. */
 export function bizIdHash(toc: ReturnType<typeof cueToc>, firstSectors: Buffer): string {
-    if (firstSectors.length !== HASHED_SECTORS * PSX_RAW_SECTOR_BYTES)
-        throw new Error(`the disc is shorter than the ${HASHED_SECTORS} sectors the hash reads`);
+    guard(
+        firstSectors.length === HASHED_SECTORS * PSX_RAW_SECTOR_BYTES,
+        `the disc is shorter than the ${HASHED_SECTORS} sectors the hash reads`,
+    );
     const ints: number[] = [toc.sessionFormat, toc.first, toc.last];
     for (let slot = 1; slot <= TOC_SLOTS; slot++) {
         const track = toc.tracks.find(t => t.number === slot);
@@ -167,8 +168,10 @@ export function psxDiscHash(cuePath: string): string {
     const files = sheet.files.map(f => path.join(dir, f));
     const fileSectors = files.map(f => {
         const bytes = fs.statSync(f).size;
-        if (bytes % PSX_RAW_SECTOR_BYTES !== 0)
-            throw new Error(`a disc image file isn't whole ${PSX_RAW_SECTOR_BYTES}-byte sectors`);
+        guard(
+            bytes % PSX_RAW_SECTOR_BYTES === 0,
+            `a disc image file isn't whole ${PSX_RAW_SECTOR_BYTES}-byte sectors`,
+        );
         return bytes / PSX_RAW_SECTOR_BYTES;
     });
     const first = Buffer.alloc(HASHED_SECTORS * PSX_RAW_SECTOR_BYTES);

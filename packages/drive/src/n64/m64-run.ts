@@ -23,6 +23,7 @@ import {
 } from './m64-bk2.js';
 import { sha1 } from './tas-run.js';
 import { wallClockMs } from '@gameslate/sources';
+import { guard } from '@gameslate/sdk';
 
 /* `gameslate drive m64`: one BizHawk pass turns a `.m64` into a `.bk2` (m64-bk2.ts says how) */
 
@@ -185,13 +186,13 @@ export async function runM64Pass(
     /* over WSL's 9P mount of C:, as the run's own reads (run-files.ts) */
     const log = await textOf(host, path.join(outDir, 'log.txt'));
     const scriptError = /^error (.*)$/m.exec(log)?.[1];
-    if (scriptError) throw new Error(`the pass's script failed: ${scriptError}`);
+    guard(!scriptError, `the pass's script failed: ${scriptError}`);
     const frames = parsePassFrames(await textOf(host, path.join(outDir, 'frames.txt')));
     const report = checkPass(frames, movie.samples);
-    if (report.samplesPlayed < movie.samples.length)
-        throw new Error(
-            `the pass read ${report.samplesPlayed} of ${movie.samples.length} samples in ${report.frames} frames, then stopped: the game stopped reading the pad (log: ${path.join(outDir, 'log.txt')})`,
-        );
+    guard(
+        !(report.samplesPlayed < movie.samples.length),
+        `the pass read ${report.samplesPlayed} of ${movie.samples.length} samples in ${report.frames} frames, then stopped: the game stopped reading the pad (log: ${path.join(outDir, 'log.txt')})`,
+    );
     return { frames, report };
 }
 
@@ -213,8 +214,10 @@ export function describeReport(report: PassReport, viCount: number): string[] {
 /* `--inexact allow` keeps a .bk2 whose frames can't give some reads the sample they were meant to */
 function allowsInexact(flags: ReadonlyMap<string, string>): boolean {
     const inexact = flags.get('inexact');
-    if (inexact !== undefined && inexact !== 'allow')
-        throw new Error(`--inexact takes "allow", not "${inexact}"`);
+    guard(
+        inexact === undefined || inexact === 'allow',
+        `--inexact takes "allow", not "${inexact}"`,
+    );
     return inexact === 'allow';
 }
 
@@ -232,7 +235,7 @@ export async function convertM64(
     host: BizhawkHost = windowsBizhawkHost,
 ): Promise<number> {
     const out = flags.get('out');
-    if (!out) throw new Error('drive m64 needs --out <movie.bk2>');
+    guard(out, 'drive m64 needs --out <movie.bk2>');
     const allowInexact = allowsInexact(flags);
     const movie = parseM64(fs.readFileSync(moviePath));
     const romFile = fs.readFileSync(romPath);

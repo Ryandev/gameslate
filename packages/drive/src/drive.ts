@@ -34,6 +34,7 @@ import { X11Keyboard } from './common/x11-input.js';
 import { headless } from './headless.js';
 import { ramCommand } from './common/ram-dump.js';
 import { USAGE, helpFor } from './usage.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * `gameslate drive …`: what an agent needs to verify a plugin against a running emulator
@@ -55,7 +56,7 @@ function frozen<T>(pid: number, read: () => T): T {
 /** One value: `0x8011acb4:2` (size 1, 2 or 4; read signed, in the console's byte order). */
 export function parsePeek(spec: string): { address: bigint; size: 1 | 2 | 4 } {
     const m = /^0x([0-9a-fA-F]{1,8}):([124])$/.exec(spec);
-    if (!m?.[1] || !m[2]) throw new Error(`"${spec}" isn't 0x<address>:<1|2|4>`);
+    guard(m?.[1] && m[2], `"${spec}" isn't 0x<address>:<1|2|4>`);
     const size = Number(m[2]);
     return { address: BigInt(`0x${m[1]}`), size: size === 1 ? 1 : size === 2 ? 2 : 4 };
 }
@@ -63,7 +64,7 @@ export function parsePeek(spec: string): { address: bigint; size: 1 | 2 | 4 } {
 function peek(memory: ConsoleMemory, spec: string): number {
     const { address, size } = parsePeek(spec);
     const buf = memory.read(address, size);
-    if (!buf) throw new Error(`can't read ${spec}`);
+    guard(buf, `can't read ${spec}`);
     return peekValue(buf, size, memory.byteOrder);
 }
 
@@ -112,7 +113,7 @@ export function splitFlags(args: readonly string[]): {
         const arg = args[i] ?? '';
         if (arg.startsWith('--')) {
             const value = args[i + 1];
-            if (value === undefined) throw new Error(`${arg} needs a value`);
+            guard(value !== undefined, `${arg} needs a value`);
             flags.set(arg.slice(2), value);
             i++;
         } else rest.push(arg);
@@ -125,14 +126,14 @@ const BIZHAWK_TIMEOUT_MS = 2 * 60 * 60 * 1000;
 
 export function resumeFrame(flag: string | undefined): number | undefined {
     if (flag === undefined) return undefined;
-    if (!/^[1-9]\d*$/.test(flag)) throw new Error(`--resume ${flag} isn't a frame`);
+    guard(/^[1-9]\d*$/.test(flag), `--resume ${flag} isn't a frame`);
     return Number(flag);
 }
 
 export function collectRunId(flag: string | undefined): string | undefined {
     if (flag === undefined) return undefined;
     /* a run's folder is named by its start time (bizhawk-run.ts); nothing else reaches outside runs\ */
-    if (!/^\d+$/.test(flag)) throw new Error(`--collect ${flag} isn't a run id`);
+    guard(/^\d+$/.test(flag), `--collect ${flag} isn't a run id`);
     return flag;
 }
 
@@ -216,9 +217,9 @@ async function attract(args: readonly string[]): Promise<number> {
     /* a missing file says so (ENOENT), not "no console reads it" */
     fs.accessSync(game, fs.constants.R_OK);
     const id = platformOfGame(game, PLATFORMS);
-    if (id === undefined) throw new Error(`${game} isn't a game any console here reads`);
+    guard(id !== undefined, `${game} isn't a game any console here reads`);
     const run = driveConsole(CONSOLES, id, 'run attract demos on').attract;
-    if (!run) throw new Error(`drive can't run attract demos on ${id} yet`);
+    guard(run, `drive can't run attract demos on ${id} yet`);
     return run({ game, length, flags, log });
 }
 
@@ -273,16 +274,14 @@ async function attractN64({
 function tasEmulator(flags: ReadonlyMap<string, string>): string {
     const emulator = flags.get('emulator') ?? 'retroarch';
     /* the RetroArch replay always starts from the movie's first frame */
-    if (flags.has('resume') && emulator !== 'bizhawk')
-        throw new Error('--resume needs --emulator bizhawk');
-    if (flags.has('collect') && emulator !== 'bizhawk')
-        throw new Error('--collect needs --emulator bizhawk');
-    if (flags.has('video') && emulator !== 'bizhawk')
-        throw new Error('--video needs --emulator bizhawk');
-    if (flags.has('cpu') && emulator !== 'bizhawk')
-        throw new Error('--cpu needs --emulator bizhawk');
-    if ((flags.has('poke') || flags.has('poke-file')) && emulator !== 'bizhawk')
-        throw new Error('--poke and --poke-file need --emulator bizhawk');
+    guard(!flags.has('resume') || emulator === 'bizhawk', '--resume needs --emulator bizhawk');
+    guard(!flags.has('collect') || emulator === 'bizhawk', '--collect needs --emulator bizhawk');
+    guard(!flags.has('video') || emulator === 'bizhawk', '--video needs --emulator bizhawk');
+    guard(!flags.has('cpu') || emulator === 'bizhawk', '--cpu needs --emulator bizhawk');
+    guard(
+        (!flags.has('poke') && !flags.has('poke-file')) || emulator === 'bizhawk',
+        '--poke and --poke-file need --emulator bizhawk',
+    );
     refusePressesOff(emulator, flags);
     return emulator;
 }
@@ -310,11 +309,12 @@ async function tasN64({
     const movie = readBk2(movieFile);
     const romSha1 = sha1(fs.readFileSync(rom));
     const wanted = movie.header.get('SHA1')?.toLowerCase();
-    if (wanted !== romSha1)
-        throw new Error(`the movie wants a ROM with SHA1 ${wanted}; ${rom} is ${romSha1}`);
+    guard(wanted === romSha1, `the movie wants a ROM with SHA1 ${wanted}; ${rom} is ${romSha1}`);
     const targets = frameList === '-' ? [] : frameList.split(',').map(Number);
-    if (targets.some(f => !Number.isInteger(f) || f <= 0))
-        throw new Error(`"${frameList}" isn't a list of frames`);
+    guard(
+        !targets.some(f => !Number.isInteger(f) || f <= 0),
+        `"${frameList}" isn't a list of frames`,
+    );
     if (emulator === 'bizhawk') {
         const input = tasInput(flags, movie.frames.length, file => fs.readFileSync(file));
         for (const p of input.presses) log(`press ${p.button} at ${p.frame}, held ${pressHold(p)}`);
@@ -331,7 +331,7 @@ async function tasN64({
             log,
         });
     }
-    if (emulator !== 'retroarch') throw new Error(`--emulator ${emulator}: retroarch or bizhawk`);
+    guard(emulator === 'retroarch', `--emulator ${emulator}: retroarch or bizhawk`);
     const retroarch = flags.get('retroarch');
     const core = flags.get('core');
     if (!retroarch || !core) return usage();

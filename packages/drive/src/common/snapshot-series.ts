@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { RamLayoutSchema, type RamLayout, type Snapshot } from './find.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * A snapshot series on disk, as every console's runs file it: one folder per frame
@@ -47,14 +48,12 @@ export function ramFileOf(
         ...(fs.existsSync(ram) ? [RAM_FILE] : []),
         ...oldFormats.map(f => f.file).filter(f => fs.existsSync(path.join(dir, f))),
     ];
-    if (present.length > 1)
-        throw new Error(`${dir} holds both ${present.join(' and ')}: which is its RAM?`);
+    guard(present.length <= 1, `${dir} holds both ${present.join(' and ')}: which is its RAM?`);
     const old = oldFormats.find(f => f.file === present[0]);
     if (old) return { file: path.join(dir, old.file), layout: old.layout };
     if (present.length === 0) return null;
     const layoutFile = path.join(dir, LAYOUT_FILE);
-    if (!fs.existsSync(layoutFile))
-        throw new Error(`${ram} has no ${LAYOUT_FILE} beside it to say how it reads`);
+    guard(fs.existsSync(layoutFile), `${ram} has no ${LAYOUT_FILE} beside it to say how it reads`);
     let json: unknown;
     try {
         json = JSON.parse(fs.readFileSync(layoutFile, 'utf8'));
@@ -69,8 +68,7 @@ export function ramFileOf(
 /** `--poked allow`: search snapshots taken after a poke (n64/poke.ts), whose RAM is partly ours. */
 export function allowsPoked(flags: ReadonlyMap<string, string>): boolean {
     const value = flags.get('poked');
-    if (value !== undefined && value !== 'allow')
-        throw new Error(`--poked takes "allow", not "${value}"`);
+    guard(value === undefined || value === 'allow', `--poked takes "allow", not "${value}"`);
     return value === 'allow';
 }
 
@@ -103,13 +101,12 @@ export function loadSeries(
         dir,
         found.map(f => f.frame),
     );
-    if (poked.length > 0 && !allowPoked)
-        throw new Error(
-            `${dir} has snapshots taken after a poke (frames ${poked.join(', ')}; pokes.json says what): their RAM isn't only the game's. --poked allow searches them anyway`,
-        );
+    guard(
+        poked.length <= 0 || allowPoked,
+        `${dir} has snapshots taken after a poke (frames ${poked.join(', ')}; pokes.json says what): their RAM isn't only the game's. --poked allow searches them anyway`,
+    );
     const platforms = new Set(found.map(f => f.layout.platform));
-    if (platforms.size > 1)
-        throw new Error(`${dir} mixes snapshots of ${[...platforms].join(' and ')}`);
+    guard(platforms.size <= 1, `${dir} mixes snapshots of ${[...platforms].join(' and ')}`);
     return found
         .map(({ frame, file, layout }) => ({ frame, ram: fs.readFileSync(file), layout }))
         .sort((a, b) => a.frame - b.frame);
@@ -119,10 +116,7 @@ export function loadSeries(
 export function snapshotsAt(series: readonly Snapshot[], frames: readonly number[]): Snapshot[] {
     return frames.map(frame => {
         const snap = series.find(s => s.frame === frame);
-        if (!snap)
-            throw new Error(
-                `no snapshot at frame ${frame} (have ${series.map(s => s.frame).join(', ')})`,
-            );
+        guard(snap, `no snapshot at frame ${frame} (have ${series.map(s => s.frame).join(', ')})`);
         return snap;
     });
 }
@@ -135,7 +129,7 @@ export function atFrames(
     const list = flags.get('at');
     if (list === undefined) return series.map(s => s.frame);
     return list.split(',').map(item => {
-        if (!/^\d+$/.test(item)) throw new Error(`--at ${list}: "${item}" isn't a frame`);
+        guard(/^\d+$/.test(item), `--at ${list}: "${item}" isn't a frame`);
         return Number(item);
     });
 }

@@ -9,6 +9,7 @@ import {
     type ConsoleMemory,
     type Platform,
 } from '@gameslate/sources';
+import { guard } from '@gameslate/sdk';
 
 /* RAM is searched for in the background: a few seconds the first time */
 const ATTACH_TRIES = 120;
@@ -47,7 +48,7 @@ export async function openConsole(
         PLATFORMS,
     );
     const reader = processes.openMemory(pid);
-    if ('refused' in reader) throw new Error(`can't read process ${pid}`);
+    guard(!('refused' in reader), `can't read process ${pid}`);
     /* as the daemon attaches (openPluginSession); each platform guards its own search against
      * what the rw-s collapse joins */
     const mem = processMemoryOf(reader);

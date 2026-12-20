@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { guard } from '@gameslate/sdk';
 
 /*
  * Replaying a TAS in BizHawk, the emulator nearly every TASVideos movie was made on
@@ -22,9 +23,8 @@ export function movieOrigin(header: ReadonlyMap<string, string>): MovieOrigin {
     const emu = header.get('emuVersion') ?? header.get('OriginalEmuVersion');
     const version = /^Version (\d+(?:\.\d+)+)/.exec(emu ?? '')?.[1];
     const core = header.get('Core');
-    if (!version)
-        throw new Error(`the movie's header has no BizHawk version (emuVersion "${emu}")`);
-    if (!core) throw new Error("the movie's header names no core");
+    guard(version, `the movie's header has no BizHawk version (emuVersion "${emu}")`);
+    guard(core, "the movie's header names no core");
     return { version, core };
 }
 
@@ -59,8 +59,10 @@ export function bizhawkVersionFor(version: string): string {
 
 /** `--bizhawk <version>`: a release number as BizHawk's tags write it (2.9.1, 2.10), checked before it names a folder or a download. */
 export function bizhawkVersionFlag(flag: string | undefined): string | undefined {
-    if (flag !== undefined && !/^\d+(\.\d+){1,3}$/.test(flag))
-        throw new Error(`--bizhawk ${flag} isn't a BizHawk version (like 2.9.1)`);
+    guard(
+        flag === undefined || /^\d+(\.\d+){1,3}$/.test(flag),
+        `--bizhawk ${flag} isn't a BizHawk version (like 2.9.1)`,
+    );
     return flag;
 }
 
@@ -74,7 +76,7 @@ export function windowsAsset(release: unknown): { name: string; url: string } {
     const r = ReleaseSchema.parse(release);
     const zips = r.assets.filter(a => a.name.endsWith('.zip') && !/linux|mac/i.test(a.name));
     const asset = zips.find(a => /win/i.test(a.name)) ?? zips[0];
-    if (!asset) throw new Error(`BizHawk ${r.tag_name} has no Windows zip`);
+    guard(asset, `BizHawk ${r.tag_name} has no Windows zip`);
     return { name: asset.name, url: asset.browser_download_url };
 }
 
@@ -118,10 +120,10 @@ export function bizhawkZipSha256(version: string): string {
     const sha256 = Object.hasOwn(BIZHAWK_WINDOWS_ZIP_SHA256, version)
         ? BIZHAWK_WINDOWS_ZIP_SHA256[version]
         : undefined;
-    if (sha256 === undefined)
-        throw new Error(
-            `BizHawk ${version} has no pinned sha256: add its Windows zip's to BIZHAWK_WINDOWS_ZIP_SHA256 (packages/drive/src/common/bizhawk.ts), or pass --bizhawk with one of ${Object.keys(BIZHAWK_WINDOWS_ZIP_SHA256).join(', ')}`,
-        );
+    guard(
+        sha256 !== undefined,
+        `BizHawk ${version} has no pinned sha256: add its Windows zip's to BIZHAWK_WINDOWS_ZIP_SHA256 (packages/drive/src/common/bizhawk.ts), or pass --bizhawk with one of ${Object.keys(BIZHAWK_WINDOWS_ZIP_SHA256).join(', ')}`,
+    );
     return sha256;
 }
 
@@ -129,7 +131,7 @@ export function bizhawkZipSha256(version: string): string {
 export function windowsPath(linuxPath: string, distro: string): string {
     const drive = /^\/mnt\/([a-z])(\/.*)?$/.exec(linuxPath);
     if (drive?.[1]) return `${drive[1].toUpperCase()}:${(drive[2] ?? '/').replace(/\//g, '\\')}`;
-    if (!linuxPath.startsWith('/')) throw new Error(`"${linuxPath}" isn't absolute`);
+    guard(linuxPath.startsWith('/'), `"${linuxPath}" isn't absolute`);
     return `\\\\wsl.localhost\\${distro}${linuxPath.replace(/\//g, '\\')}`;
 }
 

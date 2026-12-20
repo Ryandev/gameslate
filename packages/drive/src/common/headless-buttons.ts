@@ -18,6 +18,8 @@
  *   hands to Xenia's window.
  */
 
+import { guard } from '@gameslate/sdk';
+
 /** A key an emulator reads as a pad button: its X keysym name, RPCS3's name for the key, and
  * RPCS3's name for the pad input where it isn't the button's name here (the sticks: RPCS3's
  * "Left Stick Up" is the "Stick Up" every emulator's table names). */
@@ -189,10 +191,10 @@ export function retroPadKeys(pad: Readonly<Record<string, string>>): Record<stri
  * emulators known. */
 export function buttonsOf(emulator: string, more: PressMaps): readonly string[] {
     const keys = PRESS_KEYS[emulator] ?? more[emulator];
-    if (!keys)
-        throw new Error(
-            `no button map for "${emulator}" (known: ${[...Object.keys(PRESS_KEYS), ...Object.keys(more)].join(', ')}); add one in headless-buttons.ts or the console's drive folder`,
-        );
+    guard(
+        keys,
+        `no button map for "${emulator}" (known: ${[...Object.keys(PRESS_KEYS), ...Object.keys(more)].join(', ')}); add one in headless-buttons.ts or the console's drive folder`,
+    );
     return Object.keys(keys);
 }
 

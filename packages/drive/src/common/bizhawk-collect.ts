@@ -11,6 +11,7 @@ import {
     settleAfterFailure,
 } from './bizhawk-run.js';
 import { findRunRecord, sizeOf } from './run-files.js';
+import { guard } from '@gameslate/sdk';
 
 /* the run's copies of someone else's movie and the player's game (startRun) */
 const RUN_INPUT = /^(movie\.bk2|rom\..*|resume\.state)$/;
@@ -35,15 +36,15 @@ export async function collectBizhawkMovie(opts: {
         throw new Error(
             `no BizHawk run ${runId} to collect (no run.json in ${host.windowsPath(outDir)})`,
         );
-    if (record.snapshotDir !== snapshotDir)
-        throw new Error(
-            `BizHawk run ${runId} is for ${record.snapshotDir}, not this movie and ROM's ${snapshotDir}`,
-        );
+    guard(
+        record.snapshotDir === snapshotDir,
+        `BizHawk run ${runId} is for ${record.snapshotDir}, not this movie and ROM's ${snapshotDir}`,
+    );
     /* a resumed run's log goes beside the full run's, never over it */
-    if (opts.resumeFrom !== undefined && opts.resumeFrom !== record.resumeFrom)
-        throw new Error(
-            `BizHawk run ${runId} ${record.resumeFrom === undefined ? 'played from the start' : `resumed at ${record.resumeFrom}`}, not --resume ${opts.resumeFrom}`,
-        );
+    guard(
+        opts.resumeFrom === undefined || opts.resumeFrom === record.resumeFrom,
+        `BizHawk run ${runId} ${record.resumeFrom === undefined ? 'played from the start' : `resumed at ${record.resumeFrom}`}, not --resume ${opts.resumeFrom}`,
+    );
     const filing = { outDir, snapshotDir, logName: logNameFor(record.resumeFrom) };
     /* a remote BizHawk's outputs, as far as it has written them */
     host.remote?.pull(outDir);

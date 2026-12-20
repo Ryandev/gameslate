@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { guard } from '@gameslate/sdk';
 
 /*
  * Running programs on the Windows host from WSL. Windows executables are normally started by
@@ -40,6 +41,7 @@ export function powershell(
                 .replace(/\r/g, '')
                 .trim();
         } catch (e) {
+            /* Recovered: wait and try again; the last error is thrown once the attempts run out. */
             lastError = e;
             Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delayMs);
         }
@@ -86,7 +88,7 @@ export function startWindowsProgram(
 ): number {
     const out = powershell(startCommand(exe, args, workingDir));
     const pid = Number(out);
-    if (!Number.isInteger(pid) || pid <= 0) throw new Error(`couldn't start ${exe}: ${out}`);
+    guard(Number.isInteger(pid) && !(pid <= 0), `couldn't start ${exe}: ${out}`);
     return pid;
 }
 
@@ -124,8 +126,10 @@ export function windowsProcessesNamed(
         ? []
         : out.split('\n').map(line => {
               const pid = Number(line.trim());
-              if (!Number.isInteger(pid) || pid <= 0)
-                  throw new Error(`Get-Process printed "${line}", not a PID`);
+              guard(
+                  Number.isInteger(pid) && !(pid <= 0),
+                  `Get-Process printed "${line}", not a PID`,
+              );
               return pid;
           });
 }
@@ -133,6 +137,6 @@ export function windowsProcessesNamed(
 /** The WSL distribution's name, for `\\wsl.localhost\<name>\…` paths. */
 export function wslDistro(): string {
     const name = process.env.WSL_DISTRO_NAME;
-    if (!name) throw new Error('not running under WSL (no WSL_DISTRO_NAME)');
+    guard(name, 'not running under WSL (no WSL_DISTRO_NAME)');
     return name;
 }

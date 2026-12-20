@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { guard } from '@gameslate/sdk';
 
 /*
  * A boot recipe (`--steps`, `--steps-file`): the menu path from power-on to a loaded save, written
@@ -53,16 +54,16 @@ function waitFrames(amount: string, step: StepText): number {
     if (frames) return Number(frames[1]);
     const seconds = /^(\d+(?:\.\d+)?)s$/.exec(amount);
     const value = Number(seconds?.[1] ?? NaN) * FPS;
-    if (!seconds || value <= 0)
-        throw new Error(
-            `${step.where}: "${step.text}" isn't a wait (wait <seconds>s or wait <frames>f)`,
-        );
+    guard(
+        seconds && !(value <= 0),
+        `${step.where}: "${step.text}" isn't a wait (wait <seconds>s or wait <frames>f)`,
+    );
     /* 1/60 s steps are exact in decimal seconds only to a rounding error */
     const whole = Math.round(value);
-    if (Math.abs(whole - value) > 1e-6)
-        throw new Error(
-            `${step.where}: "${step.text}" isn't a whole number of frames at ${FPS} fps`,
-        );
+    guard(
+        !(Math.abs(whole - value) > 1e-6),
+        `${step.where}: "${step.text}" isn't a whole number of frames at ${FPS} fps`,
+    );
     return whole;
 }
 
@@ -80,14 +81,14 @@ export function padStepsToPresses<B extends string>(
             frame += waitFrames(wait[1] ?? '', step);
             continue;
         }
-        if (!pad.is(step.text))
-            throw new Error(
-                `${step.where}: "${step.text}" isn't a step (wait <n>s, wait <n>f, or a press: ${pad.names.join(', ')})`,
-            );
+        guard(
+            pad.is(step.text),
+            `${step.where}: "${step.text}" isn't a step (wait <n>s, wait <n>f, or a press: ${pad.names.join(', ')})`,
+        );
         presses.push({ frame, button: step.text });
         frame += holdFrames;
     }
-    if (presses.length === 0) throw new Error('the recipe presses nothing');
+    guard(presses.length !== 0, 'the recipe presses nothing');
     return { presses, endFrame: frame };
 }
 

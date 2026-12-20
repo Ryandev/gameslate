@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { guard } from '@gameslate/sdk';
 
 /*
  * `gameslate drive find`: which RAM addresses move in step with an event, across a series of
@@ -134,22 +135,28 @@ export function changesAt(series: readonly Snapshot[], address: number, width: W
 
 /** Checks the query fits the snapshots, so a miscounted list fails here and not as "no match". */
 function checkQuery(at: readonly Snapshot[], query: FindQuery): void {
-    if (at.length === 0) throw new Error('no snapshots to search');
+    guard(at.length !== 0, 'no snapshots to search');
     const size = at[0]?.ram.length;
-    if (at.some(s => s.ram.length !== size)) throw new Error('the snapshots differ in RAM size');
+    guard(!at.some(s => s.ram.length !== size), 'the snapshots differ in RAM size');
     const order = at[0]?.layout.byteOrder;
-    if (at.some(s => s.layout.byteOrder !== order))
-        throw new Error('the snapshots differ in byte order (two consoles in one search)');
+    guard(
+        !at.some(s => s.layout.byteOrder !== order),
+        'the snapshots differ in byte order (two consoles in one search)',
+    );
     if (query.kind === 'values') {
-        if (query.values.length !== at.length)
-            throw new Error(`${query.values.length} values for ${at.length} snapshots`);
-        if (query.values.every(v => v === null)) throw new Error('every value is "?"');
+        guard(
+            query.values.length === at.length,
+            `${query.values.length} values for ${at.length} snapshots`,
+        );
+        guard(!query.values.every(v => v === null), 'every value is "?"');
         return;
     }
-    if (query.steps.length !== at.length - 1)
-        throw new Error(`${query.steps.length} steps for ${at.length} snapshots (one per pair)`);
+    guard(
+        query.steps.length === at.length - 1,
+        `${query.steps.length} steps for ${at.length} snapshots (one per pair)`,
+    );
     /* without a change to look for, every quiet byte of RAM would match */
-    if (!query.steps.includes('changed')) throw new Error('the steps need at least one "changed"');
+    guard(query.steps.includes('changed'), 'the steps need at least one "changed"');
 }
 
 /**
@@ -254,7 +261,7 @@ export function parseValues(list: string): Array<number | null> {
     return list.split(',').map(v => {
         if (v === '?') return null;
         const n = Number(v);
-        if (v === '' || !Number.isInteger(n)) throw new Error(`"${v}" isn't a whole number or ?`);
+        guard(v !== '' && Number.isInteger(n), `"${v}" isn't a whole number or ?`);
         return n;
     });
 }

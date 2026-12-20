@@ -1,4 +1,5 @@
 import type { PsxAttractPlan, PsxSample, PsxWatch, SampleReason } from './psx-attract.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * The sampling loop of a PlayStation attract run, over a running RetroArch given as a `PsxHost`
@@ -88,8 +89,10 @@ async function takeSample(
     const values = read.map(r => r.value);
     const watched = Object.fromEntries(read.map(r => [r.spec, r.value]));
     const screen = await host.screenshot();
-    if (!sameBytes(ram, host.readRam()))
-        throw new Error("the RAM moved while RetroArch shot the screen: the two aren't one frame");
+    guard(
+        sameBytes(ram, host.readRam()),
+        "the RAM moved while RetroArch shot the screen: the two aren't one frame",
+    );
     const resumedAt = await resume(host, ram);
     return { ram, screen, watched, values, resumedAt };
 }
@@ -121,10 +124,10 @@ const movedWatches = (
 /* more than one --every frame due at one poll: the loop fell behind and would drop the rest */
 function refuseSkippedFrames(due: readonly number[], frame: number): void {
     const late = due.filter(e => e <= frame);
-    if (late.length > 1)
-        throw new Error(
-            `--every frames ${late.join(', ')} all came due by frame ${frame}: a sample takes longer than --every, so a longer --every is needed`,
-        );
+    guard(
+        late.length <= 1,
+        `--every frames ${late.join(', ')} all came due by frame ${frame}: a sample takes longer than --every, so a longer --every is needed`,
+    );
 }
 
 /** What the loop keeps between polls. */
@@ -144,10 +147,10 @@ interface LoopState {
 function refuseTimerWatch(state: LoopState, reason: SampleReason, moved: readonly string[]): void {
     state.watchesInARow =
         reason === 'watch' && state.pollsSinceSample === 1 ? state.watchesInARow + 1 : 0;
-    if (state.watchesInARow >= EVERY_POLL_LIMIT)
-        throw new Error(
-            `--watch ${moved.join(', ')} changed at every poll (${EVERY_POLL_LIMIT} samples in a row): a timer, not an event: sample it with --every`,
-        );
+    guard(
+        !(state.watchesInARow >= EVERY_POLL_LIMIT),
+        `--watch ${moved.join(', ')} changed at every poll (${EVERY_POLL_LIMIT} samples in a row): a timer, not an event: sample it with --every`,
+    );
 }
 
 /**

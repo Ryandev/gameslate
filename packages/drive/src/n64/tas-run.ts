@@ -12,6 +12,7 @@ import { frameDir } from '../common/snapshot-series.js';
 import { type N64Core, n64CoreOf } from './n64-cores.js';
 import { encodeReplay, padEvents } from './retroarch-replay.js';
 import { coreStateOf, rdramFromState, rdramMemory } from './retroarch-state.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * Replays a TAS movie in RetroArch (mupen64plus-next), unattended, to chosen frames, leaving a
@@ -56,22 +57,22 @@ export function replayFrames(frames: readonly MovieFrame[], play: TasPlay): Movi
 
 /** How to get from the snapshot at `from` (0: power-on) to frame `to`. */
 export function planTasRun(frames: readonly MovieFrame[], from: number, to: number): TasPlay {
-    if (to > frames.length) throw new Error(`the movie has ${frames.length} frames, not ${to}`);
-    if (to <= from) throw new Error(`frame ${to} isn't after ${from}`);
+    guard(!(to > frames.length), `the movie has ${frames.length} frames, not ${to}`);
+    guard(!(to <= from), `frame ${to} isn't after ${from}`);
     const reset = frames.slice(from, to).findIndex(f => f.reset);
-    if (reset >= 0) {
-        throw new Error(
-            `the movie resets at frame ${from + reset}, and replaying past a reset isn't supported yet (tas-run.ts says why)`,
-        );
-    }
+    guard(
+        !(reset >= 0),
+        `the movie resets at frame ${from + reset}, and replaying past a reset isn't supported yet (tas-run.ts says why)`,
+    );
     const resume = from > 0;
-    if (resume && !isNeutral(frames[from])) {
-        throw new Error(
-            `can't resume at frame ${from}: the movie holds input there, and RetroArch plays its first frame without any`,
-        );
-    }
-    if (resume && to === from + 1)
-        throw new Error(`frame ${to} is one past the snapshot at ${from}; pick another`);
+    guard(
+        !resume || isNeutral(frames[from]),
+        `can't resume at frame ${from}: the movie holds input there, and RetroArch plays its first frame without any`,
+    );
+    guard(
+        !resume || to !== from + 1,
+        `frame ${to} is one past the snapshot at ${from}; pick another`,
+    );
     return { from, to, resume };
 }
 
@@ -157,7 +158,7 @@ async function waitFor<T>(what: string, timeoutMs: number, probe: () => T | null
     for (;;) {
         const value = probe();
         if (value !== null) return value;
-        if (passed()) throw new Error(`timed out waiting for ${what}`);
+        guard(!passed(), `timed out waiting for ${what}`);
         await sleep(POLL_MS);
     }
 }
@@ -184,11 +185,10 @@ export function coreOptionsFor(
 ): Record<string, string> {
     for (const [key, value] of Object.entries(overrides)) {
         const own = core.options[key];
-        if (/astick|alt-map/.test(key) && own !== undefined && own !== value) {
-            throw new Error(
-                `${key} = "${value}" would break the stick conversion, which needs "${own}"`,
-            );
-        }
+        guard(
+            !/astick|alt-map/.test(key) || own === undefined || own === value,
+            `${key} = "${value}" would break the stick conversion, which needs "${own}"`,
+        );
     }
     return { ...core.options, ...overrides };
 }
@@ -310,9 +310,10 @@ class RetroArchRun {
                     }),
                 );
             }
-            if (this.child.exitCode !== null || this.child.signalCode !== null) {
-                throw new Error(`RetroArch exited during the replay (see ${this.logFile})`);
-            }
+            guard(
+                this.child.exitCode === null && this.child.signalCode === null,
+                `RetroArch exited during the replay (see ${this.logFile})`,
+            );
             return verdict === 'ended' ? true : null;
         });
     }
@@ -336,10 +337,7 @@ class RetroArchRun {
                 () => null,
             );
         }
-        if (!state)
-            throw new Error(
-                `RetroArch wrote no save state after ${SAVE_STATE_ATTEMPTS} SAVE_STATEs`,
-            );
+        guard(state, `RetroArch wrote no save state after ${SAVE_STATE_ATTEMPTS} SAVE_STATEs`);
         const save = fs.existsSync(savePath) ? fs.readFileSync(savePath) : null;
         return { state, save };
     }
@@ -447,20 +445,18 @@ export function checkOppositeC(
 ): string | null {
     if (frames.length === 0) return null;
     const named = `${frames.length} frames (first at ${frames.slice(0, FRAMES_NAMED).join(', ')})`;
-    if (!allow) {
-        throw new Error(
-            `${named} hold opposite C buttons, which ${core.name} sends through the right stick, one way per axis. ` +
-                'mupen64plus_next replays them exactly; --opposite-c allow sends them as neither',
-        );
-    }
+    guard(
+        allow,
+        `${named} hold opposite C buttons, which ${core.name} sends through the right stick, one way per axis. ` +
+            'mupen64plus_next replays them exactly; --opposite-c allow sends them as neither',
+    );
     return `${named} held opposite C buttons, sent as neither`;
 }
 
 /* `--opposite-c allow` lets a core that can't hold opposite C buttons send them as neither */
 export function allowsOppositeC(flags: ReadonlyMap<string, string>): boolean {
     const value = flags.get('opposite-c');
-    if (value !== undefined && value !== 'allow')
-        throw new Error(`--opposite-c takes "allow", not "${value}"`);
+    guard(value === undefined || value === 'allow', `--opposite-c takes "allow", not "${value}"`);
     return value === 'allow';
 }
 

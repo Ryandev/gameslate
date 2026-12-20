@@ -1,6 +1,7 @@
 import { storedZip } from '../common/zip.js';
 import type { N64Button, N64Pad } from './bk2.js';
 import { M64_BUTTON_BITS, type M64Movie, type M64Sample } from './m64.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * `.m64` → `.bk2`. A `.m64` holds one sample per controller read, a `.bk2` one input per frame,
@@ -79,7 +80,7 @@ export function parsePassFrames(text: string): PassFrame[] {
         .filter(l => l.trim() !== '')
         .map((line, i) => {
             const m = /^(\d+) (\d+|R)$/.exec(line.trim());
-            if (!m) throw new Error(`frames.txt line ${i + 1} isn't "<sample> <polls|R>": ${line}`);
+            guard(m, `frames.txt line ${i + 1} isn't "<sample> <polls|R>": ${line}`);
             return { sample: Number(m[1]), polls: m[2] === 'R' ? 'reset' : Number(m[2]) };
         });
 }
@@ -98,10 +99,10 @@ function samplesRead(f: { sample: number; polls: number }, samples: readonly M64
  * power cycle */
 function checkResetFrame(f: PassFrame, i: number): 'waited' | 'reset' {
     if (f.polls === 'reset') return 'reset';
-    if (f.polls !== 0)
-        throw new Error(
-            `frame ${i} read the pad ${f.polls} times waiting on reset sample ${f.sample}`,
-        );
+    guard(
+        f.polls === 0,
+        `frame ${i} read the pad ${f.polls} times waiting on reset sample ${f.sample}`,
+    );
     return 'waited';
 }
 
@@ -126,14 +127,15 @@ export function checkPass(frames: readonly PassFrame[], samples: readonly M64Sam
     let multiPollFrames = 0;
     const inexactFrames: number[] = [];
     frames.forEach((f, i) => {
-        if (f.sample !== next)
-            throw new Error(`frame ${i} set sample ${f.sample}, but sample ${next} was next`);
+        guard(f.sample === next, `frame ${i} set sample ${f.sample}, but sample ${next} was next`);
         if (samples[f.sample] === 'reset') {
             if (checkResetFrame(f, i) === 'reset') next++;
             return;
         }
-        if (f.polls === 'reset')
-            throw new Error(`frame ${i} pressed reset for sample ${f.sample}, which is a pad`);
+        guard(
+            f.polls !== 'reset',
+            `frame ${i} pressed reset for sample ${f.sample}, which is a pad`,
+        );
         const read = samplesRead({ sample: f.sample, polls: f.polls }, samples);
         if (read > 1) {
             multiPollFrames++;
@@ -149,7 +151,7 @@ export function checkPass(frames: readonly PassFrame[], samples: readonly M64Sam
 export function inputLog(frames: readonly PassFrame[], samples: readonly M64Sample[]): string {
     const lines = frames.map((f, i) => {
         const sample = samples[f.sample];
-        if (!sample) throw new Error(`frame ${i} names sample ${f.sample}, past the movie`);
+        guard(sample, `frame ${i} names sample ${f.sample}, past the movie`);
         if (sample !== 'reset') return inputLine(sample);
         /* a frame waiting on the reset reads nothing: the pass holds the stick centred */
         return inputLine(NEUTRAL, f.polls === 'reset');

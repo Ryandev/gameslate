@@ -1,3 +1,4 @@
+import { guard } from '@gameslate/sdk';
 /**
  * `fn`, with a file system error (anywhere in the error's cause chain: a platform wraps the one
  * it met) cut to its code, since its message names the file. A disc, like a BIOS, is named by
@@ -8,7 +9,7 @@ export function withoutPath<T>(what: string, fn: () => T): T {
         return fn();
     } catch (e) {
         const code = fileErrorCode(e);
-        if (code !== undefined) throw new Error(`${what} couldn't be read (${code})`);
+        guard(code === undefined, `${what} couldn't be read (${code})`);
         throw e;
     }
 }

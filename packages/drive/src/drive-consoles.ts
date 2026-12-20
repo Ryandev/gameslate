@@ -5,6 +5,7 @@ import { CODES_FLAGS } from './common/codes-report.js';
 import { FIND_FLAGS, runFind } from './common/find-run.js';
 import { platformOfSeries, type SeriesReading } from './common/snapshot-series.js';
 import { withoutPath } from './common/without-path.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * What drive does for each console, in one table the commands look up by platform id (drive.ts
@@ -45,7 +46,7 @@ export function driveConsole(
     doing: string,
 ): DriveConsole {
     const known = consoles.find(c => c.id === id);
-    if (!known) throw new Error(`drive can't ${doing} ${id} yet`);
+    guard(known, `drive can't ${doing} ${id} yet`);
     return known;
 }
 
@@ -84,7 +85,7 @@ export function tasOfGame(
         (fs.existsSync(game) && withoutPath('the game', () => platformOfGame(game, platforms))) ||
         'n64';
     const replay = driveConsole(consoles, id, 'replay a TAS on').tas;
-    if (!replay) throw new Error(`drive can't replay a TAS on ${id} yet`);
+    guard(replay, `drive can't replay a TAS on ${id} yet`);
     return replay;
 }
 
@@ -94,7 +95,7 @@ function refuseFlags(
     on: string,
 ): void {
     const other = [...flags.keys()].find(f => !allowed.includes(f));
-    if (other) throw new Error(`--${other} doesn't apply to ${on}`);
+    guard(!other, `--${other} doesn't apply to ${on}`);
 }
 
 /** `find <dir>` or `codes <dir> <cheats>`, over a series of whichever console made it. */
@@ -118,7 +119,7 @@ export function searchSeries(
         refuseFlags(flags, [...FIND_FLAGS, ...console.searchFlags.find], on);
         return runFind(dir, flags, console.series);
     }
-    if (cheats === undefined) throw new Error('codes needs a cheat list');
+    guard(cheats !== undefined, 'codes needs a cheat list');
     refuseFlags(flags, [...CODES_FLAGS, ...console.searchFlags.codes], on);
     return console.codes(dir, cheats, flags);
 }

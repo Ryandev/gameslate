@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { baseNameOf, XENIA_EXE } from '@gameslate/sources/consoles/xbox360';
+import { guard } from '@gameslate/sdk';
 
 /*
  * Which emulator a headless game runs in, from the processes under its gamescope: by each
@@ -41,7 +42,7 @@ function emulatorOfProcess(p: ProcessInfo): string | null {
     if (WINE_PRELOADER.test(name) && XENIA_EXE.test(baseNameOf(p.args[0] ?? ''))) return 'xenia';
     if (name === 'retroarch') {
         const core = retroarchCore(p.args);
-        if (core === null) throw new Error(`RetroArch (process ${p.pid}) was started with no core`);
+        guard(core !== null, `RetroArch (process ${p.pid}) was started with no core`);
         return `retroarch:${core}`;
     }
     return null;
@@ -56,10 +57,10 @@ export function findHeadlessEmulator(
         const emulator = emulatorOfProcess(p);
         return emulator === null ? [] : [{ emulator, pid: p.pid }];
     });
-    if (found.length > 1)
-        throw new Error(
-            `more than one emulator among the game's processes: ${found.map(f => `${f.emulator} (${f.pid})`).join(', ')}`,
-        );
+    guard(
+        found.length <= 1,
+        `more than one emulator among the game's processes: ${found.map(f => `${f.emulator} (${f.pid})`).join(', ')}`,
+    );
     return found[0];
 }
 

@@ -11,6 +11,8 @@
  * CARDCheck.c, CC0): a card that fails them is refused, and the card written passes them.
  */
 
+import { guard } from '@gameslate/sdk';
+
 export const CARD_BLOCK = 0x2000;
 const SYSTEM_BLOCKS = 5;
 const DIR_ENTRY = 0x40;
@@ -45,7 +47,7 @@ const BLOCKS_PER_MBIT = (1024 * 1024) / 8 / CARD_BLOCK;
 
 /** __CARDCheckSum: the u16 sum and the sum of complements, big-endian, 0xffff read as 0. */
 export function cardChecksums(bytes: Uint8Array): [number, number] {
-    if (bytes.length % 2 !== 0) throw new Error('a checksum covers whole u16s');
+    guard(bytes.length % 2 === 0, 'a checksum covers whole u16s');
     const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     let sum = 0;
     let inv = 0;
@@ -92,26 +94,30 @@ const currentCopy = (codes: [number, number], first: number): number =>
 function readLayout(card: Uint8Array): CardLayout {
     const mbits = u16(card, CARD_ID_SIZE);
     const blocks = mbits * BLOCKS_PER_MBIT;
-    if (blocks <= SYSTEM_BLOCKS || card.length !== blocks * CARD_BLOCK)
-        throw new Error(
-            `not a raw memory card: its id says ${mbits} Mbit, ${card.length} bytes on disk`,
-        );
-    if (!checksumsHold(card, 0, CARD_ID_BYTES - 4, CARD_ID_CHECKSUM))
-        throw new Error("the card's id block fails its checksum");
+    guard(
+        !(blocks <= SYSTEM_BLOCKS) && card.length === blocks * CARD_BLOCK,
+        `not a raw memory card: its id says ${mbits} Mbit, ${card.length} bytes on disk`,
+    );
+    guard(
+        checksumsHold(card, 0, CARD_ID_BYTES - 4, CARD_ID_CHECKSUM),
+        "the card's id block fails its checksum",
+    );
     for (const copy of [1, 2])
-        if (
-            !checksumsHold(
+        guard(
+            checksumsHold(
                 card,
                 copy * CARD_BLOCK,
                 CARD_BLOCK - 4,
                 copy * CARD_BLOCK + DIR_CHECKSUM,
-            )
-        )
-            throw new Error(`the card's directory copy ${copy} fails its checksum`);
+            ),
+            `the card's directory copy ${copy} fails its checksum`,
+        );
     for (const copy of [3, 4]) {
         const at = copy * CARD_BLOCK;
-        if (!checksumsHold(card, at + 4, CARD_BLOCK - 4, at))
-            throw new Error(`the card's block map copy ${copy - 2} fails its checksum`);
+        guard(
+            checksumsHold(card, at + 4, CARD_BLOCK - 4, at),
+            `the card's block map copy ${copy - 2} fails its checksum`,
+        );
         /* VerifyFAT also counts the free blocks against the map's own count */
         let free = 0;
         for (let b = SYSTEM_BLOCKS; b < blocks; b++)
@@ -168,7 +174,7 @@ function claimSlot(card: Uint8Array, layout: CardLayout, entry: Uint8Array) {
             return { slot: i, replaced: true };
         }
     }
-    if (free < 0) throw new Error('the card has no free directory entry');
+    guard(!(free < 0), 'the card has no free directory entry');
     return { slot: free, replaced: false };
 }
 
@@ -224,12 +230,12 @@ export function putGciOnCard(
     const entry = gci.subarray(0, GCI_HEADER);
     /* 0xff in the game code's first byte marks a directory entry free: written, the save would
      * vanish and its blocks be lost to the map */
-    if (entry[0] === ENTRY_FREE) throw new Error('not a .gci: its directory entry is a free one');
+    guard(entry[0] !== ENTRY_FREE, 'not a .gci: its directory entry is a free one');
     const length = gci.length < GCI_HEADER ? 0 : u16(entry, ENTRY_LENGTH);
-    if (length === 0 || gci.length !== GCI_HEADER + length * CARD_BLOCK)
-        throw new Error(
-            `not a .gci: its entry says ${length} blocks, the file holds ${gci.length} bytes`,
-        );
+    guard(
+        length !== 0 && gci.length === GCI_HEADER + length * CARD_BLOCK,
+        `not a .gci: its entry says ${length} blocks, the file holds ${gci.length} bytes`,
+    );
     const { slot, replaced } = claimSlot(card, layout, entry);
     const free: number[] = [];
     for (let b = SYSTEM_BLOCKS; b < layout.blocks && free.length < length; b++)
@@ -272,7 +278,6 @@ export function cardFileFor(gci: Uint8Array): string {
     const region = String.fromCharCode(gci[3] ?? 0);
     const name: Record<string, string> = { E: 'USA', J: 'JAP', P: 'EUR' };
     const r = name[region];
-    if (r === undefined)
-        throw new Error(`a .gci for region "${region}": only E (USA), J and P cards are known`);
+    guard(r !== undefined, `a .gci for region "${region}": only E (USA), J and P cards are known`);
     return `MemoryCardA.${r}.raw`;
 }

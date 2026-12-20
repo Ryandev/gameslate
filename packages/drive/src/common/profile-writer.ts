@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { guard } from '@gameslate/sdk';
 
 /*
  * Every write a headless profile makes goes through here, and nothing here writes outside the
@@ -34,12 +35,12 @@ export function realPathSoFar(p: string): string {
 /** Throws naming the first link at or under `p`: only plain files and folders are copied. */
 export function refuseLinks(p: string): void {
     const st = fs.lstatSync(p);
-    if (st.isSymbolicLink())
-        throw new Error(
-            `refusing to copy ${p}: it's a link, and the emulator would write through it`,
-        );
+    guard(
+        !st.isSymbolicLink(),
+        `refusing to copy ${p}: it's a link, and the emulator would write through it`,
+    );
     if (st.isDirectory()) for (const name of fs.readdirSync(p)) refuseLinks(path.join(p, name));
-    else if (!st.isFile()) throw new Error(`refusing to copy ${p}: not a file or a folder`);
+    else guard(st.isFile(), `refusing to copy ${p}: not a file or a folder`);
 }
 
 /** Writes under one folder only. */
@@ -54,16 +55,20 @@ export class ProfileWriter {
      * it's being removed) when it is a link itself. */
     private target(rel: string, removing = false): string {
         const abs = path.resolve(this.root, rel);
-        if (abs === this.root || !inside(abs, this.root))
-            throw new Error(`refusing to write ${abs}: outside the headless profile ${this.root}`);
+        guard(
+            abs !== this.root && inside(abs, this.root),
+            `refusing to write ${abs}: outside the headless profile ${this.root}`,
+        );
         fs.mkdirSync(this.root, { recursive: true });
         const parentReal = realPathSoFar(path.dirname(abs));
-        if (!inside(parentReal, fs.realpathSync(this.root)))
-            throw new Error(
-                `refusing to write ${abs}: a symlink takes it outside the headless profile ${this.root}`,
-            );
-        if (!removing && fs.lstatSync(abs, { throwIfNoEntry: false })?.isSymbolicLink())
-            throw new Error(`refusing to write ${abs}: it's a link`);
+        guard(
+            inside(parentReal, fs.realpathSync(this.root)),
+            `refusing to write ${abs}: a symlink takes it outside the headless profile ${this.root}`,
+        );
+        guard(
+            removing || !fs.lstatSync(abs, { throwIfNoEntry: false })?.isSymbolicLink(),
+            `refusing to write ${abs}: it's a link`,
+        );
         return abs;
     }
 
