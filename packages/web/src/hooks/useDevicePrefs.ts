@@ -53,7 +53,7 @@ function useRefOpen() {
             try {
                 localStorage.setItem(REF_OPEN_KEY, JSON.stringify(next));
             } catch {
-                /* storage full or blocked: the section still toggles for this visit */
+                /* Recovered: storage full or blocked: the section still toggles for this visit */
             }
             return next;
         });
@@ -74,7 +74,7 @@ function useSpoilerPrefs() {
         try {
             localStorage.setItem(SPOILERS_KEY, JSON.stringify(spoilers));
         } catch {
-            /* storage full or blocked: the level holds for this visit */
+            /* Recovered: storage full or blocked: the level holds for this visit */
         }
     }, [spoilers]);
     const updateSpoilers = (change: (prev: SpoilerPrefs) => SpoilerPrefs) => setSpoilers(change);

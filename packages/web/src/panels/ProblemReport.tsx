@@ -5,6 +5,7 @@ import type { ProblemFocus } from '../problem-focus.js';
 import {
     ProblemMessagesResponseSchema,
     ProblemsResponseSchema,
+    guard,
     type ProblemsResponse,
 } from '@gameslate/sdk';
 import { IconClose, IconCopy } from '../icons.js';
@@ -66,7 +67,7 @@ function usePluginWords(onThePc: boolean): {
         let stopped = false;
         fetch('/api/problems/messages', { cache: 'no-store' })
             .then(async r => {
-                if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                guard(r.ok, `HTTP ${r.status}`);
                 const { messages } = ProblemMessagesResponseSchema.parse(await r.json());
                 if (!stopped) setWords(new Map(messages.map(m => [m.id, m.text])));
             })

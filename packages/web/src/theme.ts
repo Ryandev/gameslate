@@ -1,4 +1,4 @@
-import { slotMutedInk, type PackTheme, type ThemeColour } from '@gameslate/sdk';
+import { guard, slotMutedInk, type PackTheme, type ThemeColour } from '@gameslate/sdk';
 import { useEffect } from 'react';
 
 /* the shell's CSS variables each theme colour sets (styles.css :root); the tints derived from
@@ -89,7 +89,7 @@ export function useApplyTheme(
 /** The page's `<meta name="theme-color">` (index.html), which colours the phone browser's bar. */
 function themeColourMeta(doc: Document): HTMLMetaElement {
     const meta = doc.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-    if (meta === null) throw new Error('index.html has no <meta name="theme-color">');
+    guard(meta !== null, 'index.html has no <meta name="theme-color">');
     return meta;
 }
 

@@ -48,6 +48,7 @@ export async function spendPairingCode(
             body: JSON.stringify({ code }),
         });
     } catch (e) {
+        /* Recovered: an unreachable PC is returned as 'unreached' with the reason, which the pairing page shows. */
         return {
             kind: 'unreached',
             reason: `The PC couldn't be reached: ${e instanceof Error ? e.message : String(e)}`,

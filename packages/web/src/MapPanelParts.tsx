@@ -2,6 +2,7 @@ import { useLayoutEffect } from 'react';
 import {
     actorLabelToSlug,
     cellViewFor,
+    guard,
     layerHidesCells,
     spoilerKey,
     type GameState,
@@ -293,7 +294,7 @@ export function MapViewport({
      * over the others. */
     useLayoutEffect(() => {
         const viewport = el.viewport.current;
-        if (!viewport) throw new Error('map viewport not mounted after its own render');
+        guard(viewport, 'map viewport not mounted after its own render');
         arrangeMapLabels(viewport);
     });
     return (

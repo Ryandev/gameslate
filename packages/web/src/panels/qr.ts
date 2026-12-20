@@ -1,5 +1,6 @@
 import debug from 'debug';
 import jsQR from 'jsqr';
+import { guard } from '@gameslate/sdk';
 
 const log = debug('gameslate:plugins');
 
@@ -47,7 +48,7 @@ export async function photoPixels(file: Blob): Promise<Pixels> {
         canvas.width = width;
         canvas.height = height;
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
-        if (ctx === null) throw new Error('no 2d canvas');
+        guard(ctx !== null, 'no 2d canvas');
         ctx.drawImage(bitmap, 0, 0, width, height);
         const { data } = ctx.getImageData(0, 0, width, height);
         return { data, width, height };
@@ -66,7 +67,7 @@ export async function readQr(
         const text = decodePixels(await pixels(file));
         return text === null ? { kind: 'none' } : { kind: 'text', text };
     } catch (e) {
-        /* the player gets a plain sentence; the cause (no canvas, a bad buffer) is kept here */
+        /* Recovered: the player gets a plain sentence; the cause (no canvas, a bad buffer) is kept here */
         log('QR read failed: %O', e);
         return { kind: 'unreadable' };
     }
@@ -86,6 +87,7 @@ export function planAddress(text: string): string | null {
             ? trimmed
             : null;
     } catch {
+        /* Recovered: text that doesn't parse as an address is not a link to take into the field, so null. */
         return null;
     }
 }

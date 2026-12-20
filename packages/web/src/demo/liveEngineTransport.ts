@@ -1,5 +1,6 @@
 import {
     diffGameState,
+    guard,
     type GameState,
     type PackViews,
     type ServerWsMessage,
@@ -89,7 +90,7 @@ class LiveEngineTransport implements LiveTransport {
         try {
             reading = run.poll();
         } catch (e) {
-            /* a plugin that threw out of its reading is said on the page, and asked no more */
+            /* Reported: a plugin that threw out of its reading is said on the page, and asked no more */
             this.stop();
             engineBridge.setStatus({
                 state: 'failed',
@@ -179,7 +180,7 @@ export function liveEngineTransport(
     line?: DemoLine,
 ): LiveTransportFactory {
     const template = messages.find((m): m is StateMessage => m.type === 'state:full');
-    if (!template) throw new Error('the demo snapshot has no state to base the live line on');
+    guard(template, 'the demo snapshot has no state to base the live line on');
     const viewsTemplate = messages.find((m): m is ViewsMessage => m.type === 'pack:views');
     return () =>
         new LiveEngineTransport(messages, { state: template, views: viewsTemplate }, getRun, line);

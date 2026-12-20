@@ -1,4 +1,4 @@
-import type { ServerWsMessage } from '@gameslate/sdk';
+import { guard, type ServerWsMessage } from '@gameslate/sdk';
 import type { LiveTransport, LiveTransportFactory } from '../session/liveSocket.js';
 import { TRANSPORT_OPEN } from '../session/liveSocket.js';
 import type { DemoLine } from './demoLine.js';
@@ -66,7 +66,7 @@ export function staticTransport(
     line?: DemoLine,
 ): LiveTransportFactory {
     const first = messages.find(m => 'sessionId' in m);
-    if (!first || !('sessionId' in first)) throw new Error('the demo snapshot has no session');
+    guard(first && 'sessionId' in first, 'the demo snapshot has no session');
     const seq = messages.reduce((top, m) => ('seq' in m ? Math.max(top, m.seq) : top), 0);
     return () => new StaticTransport(messages, first.sessionId, seq, line);
 }

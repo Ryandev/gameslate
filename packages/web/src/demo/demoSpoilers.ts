@@ -13,7 +13,7 @@ export function seedDemoSpoilers(
     try {
         saved = JSON.parse(storage.getItem(SPOILERS_KEY) ?? 'null');
     } catch {
-        /* not JSON: never saved */
+        /* Recovered: not JSON: never saved */
     }
     const have = SpoilerPrefsSchema.safeParse(saved);
     if (have.success && gameId in have.data.games) return;
@@ -26,6 +26,6 @@ export function seedDemoSpoilers(
             : { startLevel: 'all', games: { [gameId]: { level: 'all', reveals: [] } } };
         storage.setItem(SPOILERS_KEY, JSON.stringify(prefs));
     } catch {
-        /* storage refused (a private window): the question then shows, and the visitor answers it */
+        /* Recovered: storage refused (a private window): the question then shows, and the visitor answers it */
     }
 }

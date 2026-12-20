@@ -51,7 +51,7 @@ export function isCompleteAddress(raw: string): boolean {
         const url = new URL(raw.trim());
         return (url.protocol === 'http:' || url.protocol === 'https:') && url.hostname !== '';
     } catch {
-        /* not a URL (yet): nothing is asked */
+        /* Recovered: not a URL (yet): nothing is asked */
         return false;
     }
 }

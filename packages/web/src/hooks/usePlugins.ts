@@ -108,6 +108,7 @@ export function usePlugins(open: boolean, mayChange: boolean): PluginsApi {
                 await request(url, body);
                 setError(null);
             } catch (e) {
+                /* Recovered: the failure is shown as the section's error (setError); the poll's refresh shows what the PC holds. */
                 setError(errorText(e));
             }
         },

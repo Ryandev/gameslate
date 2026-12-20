@@ -58,6 +58,7 @@ export async function runJob(
             notes: result.notes,
         } satisfies MapJobReply;
     } catch (e) {
+        /* Recovered: the failure is returned to the page as an error reply, and the worker stays up. */
         return {
             type: 'error',
             message: e instanceof Error ? e.message : String(e),

@@ -65,6 +65,7 @@ export function QrCode(props: { url: string }) {
         try {
             return encodeQrMatrix(url);
         } catch {
+            /* Recovered: any encoder failure (in practice a link too long for a QR; the encoder throws plain errors, so it can't be told apart) shows no QR code, and the link itself is still shown. */
             return null;
         }
     }, [url]);
