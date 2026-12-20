@@ -21,6 +21,8 @@ const UNREACHABLE = "Can't reach GameSlate on your PC. Trying again…";
 const banner = (
     over: Partial<{
         connStatus: ConnStatus;
+        /** the held status the app passes (default: the link's own) */
+        stream: StreamStatus;
         gameRunning: boolean;
         gameUnread: boolean;
         pageStale: boolean;
@@ -33,11 +35,12 @@ const banner = (
         gameUnread: false,
         pageStale: false,
         lastPlayed: 'Test Game',
+        stream: undefined,
         ...over,
     };
     return (
         <NoGameBanner
-            stream={streamStatus(p.connStatus, p.gameRunning)}
+            stream={p.stream ?? streamStatus(p.connStatus, p.gameRunning)}
             connStatus={p.connStatus}
             gameUnread={p.gameUnread}
             pageStale={p.pageStale}
@@ -128,6 +131,45 @@ describe('NoGameBanner', () => {
     });
 });
 
+describe('SHELL-26: the no-game line is held through a blip of the link', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it('keeps saying no game for the grace, then says the PC is unreachable', () => {
+        const r = render(banner());
+        expect(r.text()).toBe(NO_GAME + LAST_PLAYED);
+        r.rerender(banner({ connStatus: 'offline' }));
+        expect(r.text()).toBe(NO_GAME + LAST_PLAYED);
+        act(() => {
+            vi.advanceTimersByTime(LINK_GRACE_MS - 1);
+        });
+        r.rerender(banner({ connStatus: 'connecting', stream: 'not-streaming' }));
+        expect(r.text()).toBe(NO_GAME + LAST_PLAYED);
+        act(() => {
+            vi.advanceTimersByTime(1);
+        });
+        expect(r.text()).toBe(UNREACHABLE + LAST_PLAYED);
+    });
+
+    it('a link back inside the grace never changes the line', () => {
+        const r = render(banner());
+        r.rerender(banner({ connStatus: 'offline' }));
+        act(() => {
+            vi.advanceTimersByTime(LINK_GRACE_MS - 1);
+        });
+        r.rerender(banner());
+        act(() => {
+            vi.advanceTimersByTime(LINK_GRACE_MS * 2);
+        });
+        expect(r.text()).toBe(NO_GAME + LAST_PLAYED);
+    });
+
+    it('a PC never seen without a game says it is unreachable at once', () => {
+        const r = render(banner({ connStatus: 'offline' }));
+        expect(r.text()).toBe(UNREACHABLE + LAST_PLAYED);
+    });
+});
+
 describe('while connecting', () => {
     it('says nothing until the daemon answers, though a game may be streaming', () => {
         expect(render(banner({ connStatus: 'connecting' })).text()).toBe('');
@@ -185,9 +227,19 @@ describe('useStreamStatus', () => {
         expect(r.text()).toBe('');
         r.rerender(screen('live', false));
         expect(r.text()).toBe(NO_GAME + LAST_PLAYED);
-        /* only the daemon can say no game streams; the held status keeps the last game named */
-        r.rerender(screen('connecting'));
-        expect(r.text()).toBe(UNREACHABLE + LAST_PLAYED);
+        /* only the daemon can say no game streams; the held status keeps the last game named,
+         * and the PC counts as out of reach only after the grace (SHELL-26) */
+        vi.useFakeTimers();
+        try {
+            r.rerender(screen('connecting'));
+            expect(r.text()).toBe(NO_GAME + LAST_PLAYED);
+            act(() => {
+                vi.advanceTimersByTime(LINK_GRACE_MS);
+            });
+            expect(r.text()).toBe(UNREACHABLE + LAST_PLAYED);
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     describe('SHELL-26: a reconnect blip does not flash the no-game screen', () => {

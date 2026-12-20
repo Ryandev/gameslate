@@ -6,6 +6,7 @@ import type { LiveTransport } from '../session/liveSocket.js';
 import { LiveTransportContext } from '../session/liveTransportContext.js';
 import { renderHook } from '../testing/renderHook.js';
 import { STORAGE_KEYS } from '../appConfig.js';
+import { LINK_GRACE_MS } from '../NoGameBanner.js';
 import { useLiveSession } from './useLiveSession.js';
 
 class FakeSocket {
@@ -132,10 +133,25 @@ describe("SHELL-28: this device's last played is never a game only on its title"
         capabilities: [],
         state,
     });
+    const hello: ServerWsMessage = {
+        type: 'hello',
+        protocolVersion: 1,
+        sessionId: 's',
+        seq: 0,
+        hostname: 'pc',
+        activeGameId: null,
+        stateSchemaVersion: null,
+    };
+    /* the link is up before a game streams, as it always is */
+    const connected = () => {
+        const hook = renderHook(() => useLiveSession());
+        receive(hello);
+        return hook;
+    };
     const keptId = () => localStorage.getItem(STORAGE_KEYS.lastGameId);
 
     it('a game on its title is shown live, and the game played before stays the one kept', () => {
-        const hook = renderHook(() => useLiveSession());
+        const hook = connected();
         receive(full('g', played, 1));
         expect(keptId()).toBe('g');
         receive(full('h', demo, 2));
@@ -148,7 +164,7 @@ describe("SHELL-28: this device's last played is never a game only on its title"
     });
 
     it('a game stopped on its title names the game played before, and shows none of the title', () => {
-        const hook = renderHook(() => useLiveSession());
+        const hook = connected();
         receive(full('g', played, 1));
         receive(full('h', demo, 2));
         receive({ type: 'game:stopped', sessionId: 's', seq: 3, timestamp: 0, gameId: 'h' });
@@ -168,12 +184,62 @@ describe("SHELL-28: this device's last played is never a game only on its title"
     });
 
     it('a game stopped on its title, with nothing played kept, names no game', () => {
-        const hook = renderHook(() => useLiveSession());
+        const hook = connected();
         receive(full('h', demo, 1));
         receive({ type: 'game:stopped', sessionId: 's', seq: 2, timestamp: 0, gameId: 'h' });
         expect(hook.result.current.gameId).toBeNull();
         expect(hook.result.current.gameState).toBeNull();
         hook.unmount();
+    });
+
+    it('a game that goes from its title to play by a patch becomes the one kept', () => {
+        const hook = connected();
+        receive(full('g', played, 1));
+        receive(full('h', demo, 2));
+        receive({
+            type: 'state:patch',
+            sessionId: 's',
+            seq: 3,
+            baseSeq: 2,
+            timestamp: 0,
+            gameId: 'h',
+            patch: { phase: 'in_stage' },
+        });
+        expect(keptId()).toBe('h');
+        hook.unmount();
+    });
+
+    it('a game stopped in play keeps its id and its state', () => {
+        const hook = connected();
+        receive(full('g', played, 1));
+        receive({ type: 'game:stopped', sessionId: 's', seq: 2, timestamp: 0, gameId: 'g' });
+        expect(hook.result.current.gameId).toBe('g');
+        expect(hook.result.current.gameState).toEqual(played);
+        hook.unmount();
+    });
+
+    describe('SHELL-26: a daemon restart is held, as the stream status is', () => {
+        beforeEach(() => vi.useFakeTimers());
+        afterEach(() => vi.useRealTimers());
+
+        it("a game on its title keeps its theme's game until the hold ends, then names the last played", () => {
+            const hook = connected();
+            receive(full('g', played, 1));
+            receive(full('h', demo, 2));
+            receive({ type: 'daemon:shutdown', timestamp: 0 });
+            expect(hook.result.current.gameId).toBe('h');
+            expect(hook.result.current.gameState).toEqual(demo);
+            act(() => {
+                vi.advanceTimersByTime(LINK_GRACE_MS - 1);
+            });
+            expect(hook.result.current.gameId).toBe('h');
+            act(() => {
+                vi.advanceTimersByTime(1);
+            });
+            expect(hook.result.current.gameId).toBe('g');
+            expect(hook.result.current.gameState).toBeNull();
+            hook.unmount();
+        });
     });
 });
 
