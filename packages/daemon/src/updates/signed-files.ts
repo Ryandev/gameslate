@@ -129,6 +129,7 @@ function parseJson(bytes: Buffer): unknown {
     try {
         return JSON.parse(bytes.toString('utf8'));
     } catch {
+        /* Recovered: unparseable bytes yield undefined, which the caller's schema check refuses */
         return undefined;
     }
 }

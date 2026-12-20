@@ -32,11 +32,13 @@ const PRECOMPRESSED = new Set(['.png', '.webp', '.jpg', '.woff2']);
 /* Below this, the gzip header and the CPU aren't worth it. */
 const MIN_GZIP_BYTES = 1024;
 
-/** A file's stats, or null when it has gone (re-extraction replaced it). */
+/** A file's stats, or null when it is not there (gone since the check: re-extraction replaced it). */
 export function statOrNull(file: string): fs.Stats | null {
     try {
         return fs.statSync(file);
-    } catch {
+    } catch (e) {
+        if (!NOT_THERE.has(String(codeOf(e)))) throw e;
+        /* Recovered: a file that is not there (NOT_THERE) is null for the caller; a folder it can't read (EACCES) throws, to be logged and answered 500 */
         return null;
     }
 }

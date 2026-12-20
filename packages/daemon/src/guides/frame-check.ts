@@ -74,7 +74,7 @@ export async function checkFraming(fetchFn: FetchFn, url: string): Promise<Frame
             );
         }
     } catch {
-        /* the site didn't answer: not a refusal */
+        /* Recovered: the site didn't answer: not a refusal */
         return done('unknown');
     }
     return done('unknown');

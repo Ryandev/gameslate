@@ -85,7 +85,7 @@ export class PackCatalog {
             this.failing.delete(gameId);
             return { type: 'pack:views', gameId, views };
         } catch (e) {
-            /* a plugin's bug mustn't take the daemon down: no views until its code works again */
+            /* Recovered: a plugin's bug mustn't take the daemon down: no views until its code works again */
             if (!this.failing.has(gameId)) console.error(`[plugins] ${gameId} views failed:`, e);
             this.failing.add(gameId);
             return null;

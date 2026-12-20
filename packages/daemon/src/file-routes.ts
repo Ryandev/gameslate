@@ -81,7 +81,8 @@ function safeStaticFile(rootDir: string, urlPath: string): string | null {
     try {
         decoded = decodeURIComponent(urlPath.split('?')[0] ?? '');
     } catch {
-        return null; // malformed percent-encoding (e.g. `%E0`) must 404, not throw out of the handler
+        /* Recovered: malformed percent-encoding (e.g. `%E0`) is a 404 (null), not a throw out of the handler */
+        return null;
     }
     /* a NUL can't name a file; fs would throw on it */
     if (decoded.includes('\0')) return null;

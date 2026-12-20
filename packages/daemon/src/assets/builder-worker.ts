@@ -3,6 +3,7 @@ import os from 'node:os';
 import type { AssetOutputWire } from '@gameslate/sdk';
 import { ASSET_LIMITS, errorText, loadQuickJs, type BuiltAsset } from '@gameslate/sdk/host';
 import { renewingSandbox, threadSandbox, type AssetBuilder, type AssetJob } from './job.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * Builder threads: a job's assets built in parallel, each thread with its own sandbox over the
@@ -41,7 +42,7 @@ const owned = (b: Uint8Array) =>
 /** The thread side: build each asset id sent, until the job closes the thread. */
 export async function runAssetBuilderWorker(data: BuilderData): Promise<void> {
     const port = parentPort;
-    if (!port) throw new Error('not in a worker');
+    guard(port, 'not in a worker');
     const post = (r: Reply, transfer: ArrayBuffer[] = []) => port.postMessage(r, transfer);
     const quickJs = await loadQuickJs();
     const sandbox = renewingSandbox(() =>
@@ -57,6 +58,8 @@ export async function runAssetBuilderWorker(data: BuilderData): Promise<void> {
             );
             post({ type: 'built', id, outputs: built.outputs, binaries }, buffers);
         } catch (e) {
+            /* Recovered: a build failure is sent back to the parent as a 'failed' message so
+             * that asset is reported to the parent, not lost with the worker */
             post({ type: 'failed', id, error: errorText(e) });
         }
     });

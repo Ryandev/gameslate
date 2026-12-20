@@ -6,6 +6,7 @@ import { currentOs } from '@gameslate/sources';
 import { pageFor } from './cli-commands.js';
 import { HostNamesSchema, hostIdentity, hostNamesFor } from './host-names.js';
 import { openPage } from './windows-tray.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * `gameslate open`: what a second double-click on GameSlate.cmd does while GameSlate runs
@@ -58,8 +59,7 @@ export function findPortHolder(
                 let size = 0;
                 res.on('data', (chunk: unknown) => {
                     /* no setEncoding: Node hands Buffers */
-                    if (!Buffer.isBuffer(chunk))
-                        throw new Error('the answer came as text, not bytes');
+                    guard(Buffer.isBuffer(chunk), 'the answer came as text, not bytes');
                     size += chunk.length;
                     chunks.push(chunk);
                     if (size <= MAX_ANSWER_BYTES) return;
@@ -110,6 +110,7 @@ function holderOf(status: number | undefined, body: string, names: readonly stri
     try {
         json = JSON.parse(body);
     } catch {
+        /* Recovered: an answer that is not JSON means whatever is on the port is not GameSlate */
         return notGameSlate(`answered ${HOSTNAMES_PATH} with something other than JSON`);
     }
     const parsed = HostNamesSchema.safeParse(json);
@@ -177,6 +178,8 @@ export function appendOrSay(
     try {
         fs.appendFileSync(log, lines.map(l => `${l}\r\n`).join(''));
     } catch (e) {
+        /* Recovered: the launcher log is a courtesy copy, so a failed write is said on the
+         * console and nothing else changes */
         say(`  (not written to ${LAUNCHER_LOG}: ${e instanceof Error ? e.message : String(e)})`);
     }
 }

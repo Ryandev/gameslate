@@ -30,6 +30,8 @@ export async function runStatus(port: number, io: StatusCliIo): Promise<number> 
         for (const line of ['GameSlate links:', ...lines]) io.say(line);
         return 0;
     } catch (e) {
+        /* Recovered: nothing answering is said as 'not running', any other failure is shown, and
+         * the command exits non-zero */
         if (e instanceof NoAnswerError)
             io.say(`GameSlate isn't running on this computer: nothing answered on port ${port}.`);
         else io.say(e instanceof Error ? e.message : String(e));

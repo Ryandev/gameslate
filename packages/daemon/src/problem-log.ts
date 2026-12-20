@@ -2,11 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import {
-    plainPluginText,
     ProblemRecordSchema,
     ProblemStatusSchema,
-    type ProblemRecord,
+    guard,
+    plainPluginText,
     type ProblemMessagesResponse,
+    type ProblemRecord,
     type ProblemStatus,
     type ProblemView,
 } from '@gameslate/sdk';
@@ -115,8 +116,10 @@ export class ProblemLog {
     add(input: ProblemRecord, said?: string): void {
         const record = ProblemRecordSchema.parse(input);
         /* only a plugin's code speaks for itself: words with a core record are a core bug */
-        if (said !== undefined && record.source !== 'plugin')
-            throw new Error(`a ${record.source} record came with a plugin's words`);
+        guard(
+            said === undefined || record.source === 'plugin',
+            `a ${record.source} record came with a plugin's words`,
+        );
         if (this.unreadable) return;
         const signature = signatureOf(record);
         const source = sourceOf(record, this.opts.coreVersion);
@@ -221,6 +224,8 @@ export class ProblemLog {
         try {
             this.write(this.opts.file, JSON.stringify(this.data));
         } catch (e) {
+            /* Recovered: a failed write is logged; the problems stay in memory and the next save
+             * tries again */
             this.opts.log(
                 `[problems] ${this.opts.file} wasn't written: ${e instanceof Error ? e.message : String(e)}`,
             );

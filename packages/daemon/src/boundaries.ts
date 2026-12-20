@@ -135,6 +135,8 @@ export function readPersistedJson<T>(
         const where = issue && issue.path.length > 0 ? `${issue.path.join('.')}: ` : '';
         console.warn(`[gameslate] Ignoring ${file}: ${where}${issue?.message ?? 'invalid'}`);
     } catch (e) {
+        /* Recovered: a persisted file that can't be read or parsed is warned about and ignored
+         * (undefined), so the caller starts from its default */
         console.warn(`[gameslate] Ignoring ${file}: ${e instanceof Error ? e.message : String(e)}`);
     }
     return undefined;
@@ -157,6 +159,8 @@ export function writePrivateFile(dir: string, file: string, text: string | Uint8
         fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
         fs.writeFileSync(file, text, { mode: 0o600 });
     } catch (e) {
+        /* Recovered: a failed save is logged with the file and the reason; the data stays in memory
+         * for this run and is written again by the next save */
         console.error(
             `[gameslate] Could not save ${file}: ${e instanceof Error ? e.message : String(e)}`,
         );

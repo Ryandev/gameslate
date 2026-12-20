@@ -86,6 +86,8 @@ function vdfLibraries(
         try {
             text = host.readText(file);
         } catch (e) {
+            /* Recovered: a missing file has no folders; an unreadable one is dropped with its
+             * reason said, so the rest still load */
             if (codeOf(e) === 'ENOENT') return [];
             drop(file, `can't be read (${codeOf(e)})`);
             return [];
@@ -116,6 +118,8 @@ export function gameFolderRoots(
         try {
             return host.realFolder(folder);
         } catch (e) {
+            /* Recovered: a folder that cannot be resolved is dropped with its reason said, so
+             * the caller skips it (null) */
             drop(folder, unreadableText(e, home), message(e));
             return null;
         }
@@ -255,6 +259,8 @@ function steamVerdict(real: string, named: string, pc: PcGameFolders): InputFold
         const why = steamInstallProblem(real, pc.homePath, pc.host);
         return why ? { verdict: 'forbidden', reason: `asks to read ${named}: ${why}` } : null;
     } catch (e) {
+        /* Recovered: a failed Steam check forbids the folder with the reason, since it cannot be
+         * shown to be safe */
         debug('%s: %s', real, message(e));
         return {
             verdict: 'forbidden',
@@ -271,6 +277,8 @@ function judgeAsked(asked: string, pc: PcGameFolders): InputFolderVerdict {
     try {
         real = host.realFolder(asked);
     } catch (e) {
+        /* Recovered: a folder that cannot be resolved is forbidden with the reason, since it
+         * cannot be shown to be safe */
         debug('%s: %s', asked, message(e));
         return {
             verdict: 'forbidden',

@@ -60,7 +60,7 @@ function readChildrenMap(): Map<number, number[]> {
     try {
         pids = processes.listPids();
     } catch {
-        /* The process table can't be listed: no descendants to find. */
+        /* Recovered: the process table can't be listed: no descendants to find. */
         return children;
     }
     for (const pid of pids) {
@@ -143,7 +143,7 @@ class DaemonLink {
             this.sock.write(JSON.stringify(msg) + '\n');
             return true;
         } catch {
-            /* Daemon restarting: the socket's 'close' handler reconnects and state resends. */
+            /* Recovered: daemon restarting: the socket's 'close' handler reconnects and state resends. */
             return false;
         }
     }
@@ -223,6 +223,8 @@ class WrappedGame {
         try {
             return openPluginSession(plugin, reader, emulated);
         } catch (e) {
+            /* Recovered: a plugin that cannot open is sent to the app as 'bridge:unsupported'
+             * once, and the caller gets no session (null) */
             const detail = `${plugin.gameId}: ${e instanceof Error ? e.message : String(e)}`;
             if (detail !== this.lastOpenError)
                 this.link.send({ type: 'bridge:unsupported', detail });
@@ -293,7 +295,7 @@ export async function runLaunchWrapper(
         try {
             child.kill(sig);
         } catch {
-            /* The game exited between the check and the signal. */
+            /* Recovered: the game exited between the check and the signal. */
         }
     };
     process.on('SIGTERM', () => forwardSig('SIGTERM'));

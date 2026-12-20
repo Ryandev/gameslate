@@ -61,6 +61,7 @@ function tellResetFailed(o: TrayOptions, hwnd: bigint | null): void {
         if (o.postMessage()(hwnd, WM_PAIRING_NOT_RESET, 0n, 0n)) return;
         o.log("[tray] Windows didn't pass the tray's window that Reset pairing failed");
     } catch (e) {
+        /* Recovered: if the tray cannot be told, it is logged; there is nothing else to notify */
         o.log(
             `[tray] ${e instanceof Error ? e.message : String(e)}: the tray can't say Reset pairing failed`,
         );
@@ -78,6 +79,8 @@ export function startTray(o: TrayOptions): Tray {
             writeStatus(status, o.status());
             failed = null;
         } catch (e) {
+            /* Recovered: a failed status read is written as the unknown status and logged once
+             * per distinct message */
             const message = e instanceof Error ? e.message : String(e);
             writeStatus(status, STATUS_UNKNOWN);
             if (message !== failed) o.log(`[tray] no status line: ${message}`);
@@ -129,6 +132,8 @@ export function startTray(o: TrayOptions): Tray {
             if (o.postMessage()(window, WM_CLOSE, 0n, 0n)) return true;
             o.log("[tray] Windows didn't pass the close to the tray's window: ended its thread");
         } catch (e) {
+            /* Recovered: a failed close is logged and the caller is told the window did not
+             * close (false), so it ends the thread */
             o.log(`[tray] ${e instanceof Error ? e.message : String(e)}: ended its thread`);
         }
         return false;

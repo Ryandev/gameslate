@@ -55,7 +55,7 @@ async function downloadIcon(fetchFn: FetchFn, origin: string): Promise<Uint8Arra
             return await readCapped(resp, ICON_MAX_FILE_BYTES);
         }
     } catch {
-        /* the site didn't answer: it has no icon here */
+        /* Recovered: the site didn't answer: it has no icon here */
     }
     return null;
 }
