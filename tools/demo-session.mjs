@@ -24,12 +24,11 @@ import { fileURLToPath } from 'node:url';
 import { writeBuildRecord } from './demo-build-record.mjs';
 import {
     DEMO_FRAMED_GUIDE,
-    doomMapFlags,
     DEMO_GUIDE_GAME,
     DEMO_LOCAL_ASSETS,
     DEMO_REFUSED_GUIDE,
-    demoPartners,
 } from './demo-games.mjs';
+import { doomFrame } from './demo-frame-doom.mjs';
 import { wwFrame } from './demo-frame-wind-waker.mjs';
 
 /* SIGUSR2 holds the demo at one moment (HOLD_T: in the Water Temple the arrow stands clear of
@@ -256,55 +255,6 @@ function sohFrame(t) {
     };
 }
 
-function doomFrame(t) {
-    return {
-        type: 'bridge:state',
-        gameId: 'doom',
-        stateSchemaVersion: 1,
-        capabilities: ['location', 'map_2d', 'inventory', 'stats', 'chat_chips'],
-        state: {
-            phase: 'in_stage',
-            provenance: { source: 'ram', asOf: Date.now(), frame: tick * 7 },
-            locationId: 'freedoom1.e1m1',
-            difficulty: 'uv',
-            /* walking a loop around the start room (Doom map units; z is Doom's y) */
-            position: {
-                x: -300 + Math.cos(t) * 160,
-                y: 0,
-                z: 256 + Math.sin(t) * 60,
-                headingDeg: (((t * 57.3 + 90) % 360) + 360) % 360,
-            },
-            partners: demoPartners('doom', t),
-            counters: {
-                health: 100,
-                armor: 0,
-                kills: 3,
-                killsTotal: 24,
-                items: 1,
-                itemsTotal: 12,
-                secrets: 0,
-                secretsTotal: 4,
-                secretsLeft: 4,
-                levelSeconds: Math.floor(tick / 5),
-                bullets: 42,
-                bulletsMax: 200,
-                shells: 0,
-                shellsMax: 50,
-                rockets: 0,
-                rocketsMax: 50,
-                cells: 0,
-                cellsMax: 300,
-            },
-            flagSets: { secrets: Array(64).fill(0) },
-            inventory: ['fist', 'pistol'],
-            equipped: 'pistol',
-            objectives: {},
-            /* idtech1 0.9.0 marks the player's own play, as against an attract demo (DOOM-12) */
-            flags: { attract_demo: false, ...doomMapFlags(ROOT, 'freedoom1.e1m1') },
-        },
-    };
-}
-
 function twoShipFrame(t) {
     return {
         type: 'bridge:state',
@@ -433,7 +383,7 @@ function sm64Frame() {
 function frameFor(t) {
     if (gameArg.startsWith('perfect')) return perfectDarkFrame(t);
     if (gameArg.includes('soh') || gameArg.includes('ship-of')) return sohFrame(t);
-    if (gameArg === 'doom') return doomFrame(t);
+    if (gameArg === 'doom') return doomFrame(t, tick, ROOT);
     if (gameArg.includes('2ship')) return twoShipFrame(t);
     if (gameArg === 'super-mario-64') return sm64Frame();
     if (gameArg === 'wind-waker') return wwFrame(tick);

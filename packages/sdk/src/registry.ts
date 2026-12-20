@@ -142,10 +142,10 @@ export const ObjectiveMetaSchema = z.object({
     difficulties: z.array(z.string()).optional(),
     completedByItems: z.array(z.string()).optional(),
     completedByFlags: z.array(z.string()).optional(),
-    /** what completes it, as one condition of the pack language (MISSIONS-27, sdk 0.19.0) */
+    /** what completes it, as one condition of the pack language (MISSIONS-27, sdk 0.20.0) */
     completedBy: ConditionSchema.optional(),
     /** a sentence more than the label, shown under it in Missions and given to the AI
-     * (MISSIONS-28, sdk 0.19.0) */
+     * (MISSIONS-28, sdk 0.20.0) */
     detail: z.string().min(1).optional(),
 });
 export type ObjectiveMeta = z.infer<typeof ObjectiveMetaSchema>;
