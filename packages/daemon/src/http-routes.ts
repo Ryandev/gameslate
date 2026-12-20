@@ -61,6 +61,8 @@ function pathnameOf(req: http.IncomingMessage): string | null {
     try {
         return new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`).pathname;
     } catch {
+        /* Recovered: an unparseable request URL has no path, so the caller gets null and refuses
+         * the request */
         return null;
     }
 }
@@ -203,6 +205,8 @@ export function handleHttp(
         if (refusal !== null) return refuse(res, found.route, refusal);
         found.route.handle(req, res, found.rest);
     } catch (e) {
+        /* Recovered: a route that throws is answered as a failed route (answerFailedRoute)
+         * instead of crashing the server */
         answerFailedRoute(req, res, e);
     }
 }

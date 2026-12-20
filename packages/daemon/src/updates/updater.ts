@@ -1,5 +1,5 @@
 import createDebug from 'debug';
-import { compareVersions, type UpdateStatus, type UpdaterView } from '@gameslate/sdk';
+import { compareVersions, guard, type UpdateStatus, type UpdaterView } from '@gameslate/sdk';
 import type { FetchFn } from '../install/fetch-plugin.js';
 import {
     fetchReleaseFile,
@@ -94,6 +94,8 @@ export class Updater {
             try {
                 removeStaged(opts.updateDir);
             } catch (e2) {
+                /* Recovered: a staged build that cannot be removed is logged; the state was
+                 * already flagged unreadable */
                 console.error('[updates] update/next not removed:', e2);
             }
             return;
@@ -198,7 +200,7 @@ export class Updater {
 
     setOn(on: boolean): void {
         const why = this.refusedWhy();
-        if (why) throw new Error(`updates are off: ${why}`);
+        guard(!why, `updates are off: ${why}`);
         if (on) {
             /* "Updates were turned off" no longer holds once they're on again */
             const said = this.state.outcome;
@@ -306,6 +308,8 @@ export class Updater {
         try {
             outcome = await this.findUpdate(mode, accepted);
         } catch (e) {
+            /* Recovered: a failed check becomes the recorded outcome (outcomeOf), so the player
+             * sees why */
             outcome = outcomeOf(e);
         }
         const next = { ...this.state, outcome, lastCheckAt: this.opts.now() };

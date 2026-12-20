@@ -3,7 +3,12 @@ import { SourceMap } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
-import { SourcePositionSchema, type CodePosition, type SourcePosition } from '@gameslate/sdk';
+import {
+    SourcePositionSchema,
+    guard,
+    type CodePosition,
+    type SourcePosition,
+} from '@gameslate/sdk';
 
 /*
  * Positions in the core's own code, for problem records (docs/specs/reports.md, REPORTS-17, 18):
@@ -31,6 +36,8 @@ const fileOf = (location: string): string => {
     try {
         return fileURLToPath(location);
     } catch {
+        /* Recovered: a location that is not a valid file URL has no path, so the caller gets an
+         * empty string */
         return '';
     }
 };
@@ -69,8 +76,10 @@ function readMap(file: string): SourceMap {
     const stat = fs.statSync(file);
     const cached = cache.get(file);
     if (cached?.mtimeMs === stat.mtimeMs) return cached.map;
-    if (!stat.isFile() || stat.size > MAX_MAP_BYTES)
-        throw new Error(`${file} isn't a source map of at most ${MAX_MAP_BYTES} bytes`);
+    guard(
+        stat.isFile() && stat.size <= MAX_MAP_BYTES,
+        `${file} isn't a source map of at most ${MAX_MAP_BYTES} bytes`,
+    );
     const payload = SourceMapFileSchema.parse(JSON.parse(fs.readFileSync(file, 'utf8')));
     const map = new SourceMap({
         file: '',
@@ -93,6 +102,8 @@ export function namedPositions(
     try {
         return positions.flatMap(at => resolvePosition(shipped, at) ?? []);
     } catch (e) {
+        /* Recovered: a failure resolving positions is said in the problem log and the caller
+         * gets no positions instead of a crash */
         say(`[problems] ${shipped.file}: ${e instanceof Error ? e.message : String(e)}`);
         return [];
     }

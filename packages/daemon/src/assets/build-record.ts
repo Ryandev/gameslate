@@ -72,6 +72,8 @@ function readEarlierRecord(outDir: string): BuildRecord | null {
     try {
         return readRecord(outDir);
     } catch {
+        /* Recovered: no readable earlier record means a first or damaged build, so the caller
+         * builds from scratch (null) */
         return null;
     }
 }
@@ -134,6 +136,8 @@ export function readMapsBuilt(outDir: string, installed: AssetCode | null): Maps
               }
             : { state: 'none' };
     } catch (e) {
+        /* Recovered: a failed inspection is reported as the 'unknown' state with its reason, not
+         * as a guess about the install */
         return { state: 'unknown', reason: e instanceof Error ? e.message : String(e), code: null };
     }
 }

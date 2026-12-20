@@ -15,6 +15,7 @@ export function hasNotices(id: string, dir: string, log: (line: string) => void)
     try {
         return noticesIn(dir) !== null;
     } catch (e) {
+        /* Recovered: unreadable notices are logged and the caller is told there are none (false) */
         log(
             `[plugins] ${id}: its notices can't be read (${e instanceof Error ? e.message : String(e)})`,
         );

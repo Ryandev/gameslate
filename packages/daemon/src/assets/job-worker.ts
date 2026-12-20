@@ -3,6 +3,7 @@ import { loadQuickJs } from '@gameslate/sdk/host';
 import { runAssetJob, type AssetJob, type JobEvent, type JobResult } from './job.js';
 import { builderCount, spawnBuilder } from './builder-worker.js';
 import { loadWebpEncoder } from './webp.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * Extraction runs in a worker thread, so a long build never blocks the daemon (or the live
@@ -33,7 +34,7 @@ export function isAssetJobWorker(data: unknown): data is WorkerJob {
 /** The worker side: run the job and report back. */
 export async function runAssetJobWorker(data: WorkerJob): Promise<void> {
     const port = parentPort;
-    if (!port) throw new Error('not in a worker');
+    guard(port, 'not in a worker');
     const post = (m: WorkerMessage) => port.postMessage(m);
     const cancelled = new Int32Array(data.cancelFlag);
     try {
@@ -57,6 +58,8 @@ export async function runAssetJobWorker(data: WorkerJob): Promise<void> {
         );
         post({ type: 'done', result });
     } catch (e) {
+        /* Recovered: the job failure is posted to the parent as an 'error' message, which owns
+         * reporting it */
         post({ type: 'error', message: e instanceof Error ? e.message : String(e) });
     }
 }

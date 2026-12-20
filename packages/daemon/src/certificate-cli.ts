@@ -47,6 +47,8 @@ async function reset(port: number, yes: boolean, io: CertificateCliIo): Promise<
             body: '{}',
         });
     } catch (e) {
+        /* Recovered: the failure is shown to the person running the command and the command
+         * exits non-zero (1) */
         io.say(e instanceof Error ? e.message : String(e));
         return 1;
     }

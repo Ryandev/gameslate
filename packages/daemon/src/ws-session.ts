@@ -260,6 +260,8 @@ export function handleWsConnection(host: WsHost, ws: WebSocket, asker: Asker): v
             if (refusal !== null) return void debug('%s refused: %s', msg.type, refusal);
             handleClientMessage(host, ws, msg);
         } catch (e) {
+            /* Recovered: a bad client message is reported (reportHandlerError) and the socket
+             * keeps serving later messages */
             reportHandlerError('WebSocket message', e);
         }
     });

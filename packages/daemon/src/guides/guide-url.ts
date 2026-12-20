@@ -26,6 +26,7 @@ export function isGuideOrigin(origin: string): boolean {
             PLAIN_HOST.test(url.hostname)
         );
     } catch {
+        /* Recovered: an unparseable address is not an allowed guide address, so false */
         return false;
     }
 }
@@ -46,6 +47,7 @@ export function parseGuideUrl(raw: string): GuideUrlResult {
     try {
         url = new URL(text);
     } catch {
+        /* Recovered: an unparseable address is refused with a problem the player can read */
         return { ok: false, problem: "that isn't a web address" };
     }
     /* GameSlate is served over https, which a browser won't let frame plain http */

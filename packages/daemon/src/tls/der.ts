@@ -4,6 +4,7 @@
  * certificate.ts writes is here: no parser, no other types.
  */
 import { isIPv4, isIPv6 } from 'node:net';
+import { guard } from '@gameslate/sdk';
 
 const TAG = {
     boolean: 0x01,
@@ -40,9 +41,10 @@ export const utf8String = (text: string): Buffer => tlv(TAG.utf8String, Buffer.f
 
 /** A BIT STRING whose last `unusedBits` bits are padding (0 for a signature or a key). */
 export function bitString(content: Buffer, unusedBits = 0): Buffer {
-    if (!Number.isInteger(unusedBits) || unusedBits < 0 || unusedBits > 7) {
-        throw new Error(`a bit string pads 0..7 bits, not ${unusedBits}`);
-    }
+    guard(
+        Number.isInteger(unusedBits) && !(unusedBits < 0) && !(unusedBits > 7),
+        `a bit string pads 0..7 bits, not ${unusedBits}`,
+    );
     return tlv(TAG.bitString, Buffer.concat([Buffer.from([unusedBits]), content]));
 }
 
@@ -58,9 +60,10 @@ export function unsignedInteger(bytes: Buffer): Buffer {
 }
 
 export const smallInteger = (value: number): Buffer => {
-    if (!Number.isInteger(value) || value < 0 || value > 0x7f) {
-        throw new Error(`smallInteger takes 0..127, not ${value}`);
-    }
+    guard(
+        Number.isInteger(value) && !(value < 0) && !(value > 0x7f),
+        `smallInteger takes 0..127, not ${value}`,
+    );
     return tlv(TAG.integer, Buffer.from([value]));
 };
 
@@ -68,13 +71,12 @@ export const smallInteger = (value: number): Buffer => {
 export function oid(dotted: string): Buffer {
     const arcs = dotted.split('.').map(Number);
     const [first, second, ...rest] = arcs;
-    if (
-        first === undefined ||
-        second === undefined ||
-        arcs.some(a => !Number.isSafeInteger(a) || a < 0)
-    ) {
-        throw new Error(`not an object identifier: ${dotted}`);
-    }
+    guard(
+        first !== undefined &&
+            second !== undefined &&
+            !arcs.some(a => !Number.isSafeInteger(a) || a < 0),
+        `not an object identifier: ${dotted}`,
+    );
     const bytes: number[] = [];
     for (const arc of [first * 40 + second, ...rest]) {
         const base128: number[] = [arc % 0x80];
@@ -90,9 +92,7 @@ export function oid(dotted: string): Buffer {
  * (IMPLICIT, replacing a primitive type's tag). */
 export function contextTag(n: number, constructed: boolean, content: Buffer): Buffer {
     /* 31 and up take the multi-byte tag form, which nothing here needs */
-    if (!Number.isInteger(n) || n < 0 || n > 30) {
-        throw new Error(`contextTag takes 0..30, not ${n}`);
-    }
+    guard(Number.isInteger(n) && !(n < 0) && !(n > 30), `contextTag takes 0..30, not ${n}`);
     return tlv(0x80 | (constructed ? 0x20 : 0) | n, content);
 }
 
@@ -103,9 +103,10 @@ const pad = (n: number, width: number): string => String(n).padStart(width, '0')
 export function x509Time(ms: number): Buffer {
     const d = new Date(ms);
     const year = d.getUTCFullYear();
-    if (Number.isNaN(year) || year < 1950 || year > 9999) {
-        throw new Error(`a certificate can't hold the time ${ms}`);
-    }
+    guard(
+        !Number.isNaN(year) && !(year < 1950) && !(year > 9999),
+        `a certificate can't hold the time ${ms}`,
+    );
     const rest =
         pad(d.getUTCMonth() + 1, 2) +
         pad(d.getUTCDate(), 2) +
@@ -121,9 +122,10 @@ export function x509Time(ms: number): Buffer {
 /** An IP address's bytes as a SAN's iPAddress holds them: 4 for IPv4, 16 for IPv6. */
 export function ipAddressBytes(address: string): Buffer {
     if (isIPv4(address)) return Buffer.from(address.split('.').map(Number));
-    if (!isIPv6(address) || address.includes('%')) {
-        throw new Error(`not an IP address a certificate can name: ${address}`);
-    }
+    guard(
+        isIPv6(address) && !address.includes('%'),
+        `not an IP address a certificate can name: ${address}`,
+    );
     /* an IPv6 address may end in dotted IPv4 (::ffff:192.168.1.2): turn that into two groups */
     const dotted = /(\d+\.\d+\.\d+\.\d+)$/.exec(address);
     const hex = dotted?.[1]

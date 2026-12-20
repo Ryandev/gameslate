@@ -37,6 +37,7 @@ export function statOrNull(file: string): fs.Stats | null {
     try {
         return fs.statSync(file);
     } catch {
+        /* Recovered: a file that cannot be stat'd is treated as absent, so the caller gets null */
         return null;
     }
 }

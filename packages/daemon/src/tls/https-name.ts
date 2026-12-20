@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { isHomeAddress, isLocalDnsName } from './certificate.js';
 import type { ServerIdentity } from './certificate-store.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * The one https name a system has (docs/specs/pairing.md, "One https name per system"): the
@@ -47,9 +48,10 @@ export async function findAvahiName(run: RunCommand): Promise<string | null> {
         throw new Error(`couldn't ask avahi for this PC's name: ${why}`);
     }
     const name = /^s "([^"]+)"\s*$/.exec(out)?.[1]?.toLowerCase();
-    if (name === undefined || !isLocalDnsName(name)) {
-        throw new Error(`avahi gave a name a certificate can't hold: ${out.trim()}`);
-    }
+    guard(
+        name !== undefined && isLocalDnsName(name),
+        `avahi gave a name a certificate can't hold: ${out.trim()}`,
+    );
     return name;
 }
 
@@ -61,7 +63,7 @@ export function keptAvahiName(find: () => Promise<string | null>): () => Promise
     return async () => {
         const name = await find();
         if (name !== null) seen = true;
-        else if (seen) throw new Error('avahi gave this PC a name before, and is gone now');
+        else guard(!seen, 'avahi gave this PC a name before, and is gone now');
         return name;
     };
 }

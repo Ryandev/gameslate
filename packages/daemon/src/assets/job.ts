@@ -155,6 +155,8 @@ async function drain(run: Run, queue: AssetDescriptor[], builder: AssetBuilder):
             const built = await builder.build(asset.id);
             if (store(run, asset, built)) storeHeld(run);
         } catch (e) {
+            /* Recovered: one asset failing to build is recorded against that asset (fail) so the
+             * rest of the run continues */
             fail(run, asset, errorText(e));
         }
         if (!builder.isAlive()) return;
@@ -175,6 +177,8 @@ function store(run: Run, asset: AssetDescriptor, built: BuiltAsset): boolean {
         run.stamps.built(asset.id, written);
         for (const id of written.index.locations) run.current.add(id);
     } catch (e) {
+        /* Recovered: a failed write is recorded against the asset (fail) and the caller is told
+         * it was not stored (false) */
         fail(run, asset, errorText(e));
         return false;
     }

@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { deviceName } from './pairing-names.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * The devices the PC has paired (docs/specs/pairing.md, PAIRING-11..15, 18, 26). The PC's own
@@ -312,13 +313,14 @@ function readPairingFile(file: string): DeviceRecord[] {
     try {
         json = JSON.parse(text);
     } catch {
+        /* Recovered: unparseable text becomes undefined, which fails the schema check below and
+         * throws the can't-be-read error */
         json = undefined;
     }
     const parsed = PairingFileSchema.safeParse(json);
-    if (!parsed.success) {
-        throw new Error(
-            `GameSlate's paired devices (${file}) can't be read. Remove the file to unpair every device, then pair them again.`,
-        );
-    }
+    guard(
+        parsed.success,
+        `GameSlate's paired devices (${file}) can't be read. Remove the file to unpair every device, then pair them again.`,
+    );
     return parsed.data.devices;
 }

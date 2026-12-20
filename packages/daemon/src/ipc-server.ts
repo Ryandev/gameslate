@@ -152,6 +152,8 @@ export class LaunchWrapperIpc {
                 try {
                     handleLine(line);
                 } catch (e) {
+                    /* Recovered: a bad IPC message is reported (reportHandlerError) and the
+                     * connection keeps serving the next line */
                     reportHandlerError('IPC message', e);
                 }
             }

@@ -1,5 +1,6 @@
 import type { KoffiModule } from '@gameslate/sources';
 import type { MenuEntry, TrayApi } from './tray-window.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * user32's and shell32's calls for the tray icon, bound through koffi (docs/specs/windows-tray.md).
@@ -145,13 +146,12 @@ function declareNewTypes(koffi: KoffiModule) {
         ptY: 'int32_t',
         lPrivate: 'uint32_t',
     });
-    if (
-        koffi.sizeof(wndClass) !== WNDCLASSEXW_BYTES ||
-        koffi.sizeof(notifyIcon) !== NOTIFYICONDATAW_BYTES ||
-        koffi.sizeof(msg) !== MSG_BYTES
-    ) {
-        throw new Error("koffi laid out the tray's structures at sizes x64 Windows doesn't use");
-    }
+    guard(
+        koffi.sizeof(wndClass) === WNDCLASSEXW_BYTES &&
+            koffi.sizeof(notifyIcon) === NOTIFYICONDATAW_BYTES &&
+            koffi.sizeof(msg) === MSG_BYTES,
+        "koffi laid out the tray's structures at sizes x64 Windows doesn't use",
+    );
     return koffi.proto(
         'intptr_t __stdcall GS_WNDPROC(uintptr_t hwnd, uint32_t msg, uintptr_t wParam, intptr_t lParam)',
     );
@@ -415,6 +415,8 @@ export function bindTrayHost(koffi: KoffiModule, trayMessage: number): TrayHost 
                     .load('user32.dll')
                     .func('intptr_t __stdcall SetThreadDpiAwarenessContext(intptr_t context)');
             } catch {
+                /* Recovered: an older Windows without the call stays unaware of DPI, so false
+                 * and the tray still works */
                 return false;
             }
             return bigOf(set(DPI_PER_MONITOR_V2), 'an awareness context') !== 0n;

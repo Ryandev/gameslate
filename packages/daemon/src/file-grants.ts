@@ -2,15 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import {
-    fileGrantKey,
     FileGrantSchema,
+    PluginIdSchema,
+    fileGrantKey,
     fileLines,
     pluginFileGrants,
-    PluginIdSchema,
-    unacceptedGrants,
     type FileGrant,
     type PluginFiles,
     type PluginManifest,
+    unacceptedGrants,
 } from '@gameslate/sdk';
 
 /*
@@ -55,6 +55,8 @@ function load(file: string): Read {
     try {
         text = fs.readFileSync(file, 'utf8');
     } catch (e) {
+        /* Recovered: a missing grants file is a first run with nothing accepted; any other read
+         * failure is returned as a problem */
         if (e instanceof Error && 'code' in e && e.code === 'ENOENT')
             return { kind: 'ok', file: { accepted: {} } };
         return { kind: 'problem', reason: GRANTS_UNREADABLE, detail: errorText(e) };
@@ -65,6 +67,8 @@ function load(file: string): Read {
         if (parsed.success) return { kind: 'ok', file: parsed.data };
         detail = parsed.error.issues[0]?.message ?? 'invalid';
     } catch (e) {
+        /* Recovered: unparseable grants are returned as a 'damaged' problem with the detail, not
+         * read as empty */
         detail = errorText(e);
     }
     return { kind: 'problem', reason: GRANTS_DAMAGED, detail };
@@ -169,6 +173,8 @@ export class FileGrants {
         try {
             this.write(file);
         } catch (e) {
+            /* Recovered: a failed write is logged and its message returned, so the caller tells
+             * the player the grant was not kept */
             this.log(`${GRANTS_UNWRITABLE} (${this.file}: ${errorText(e)})`);
             return GRANTS_UNWRITABLE;
         }

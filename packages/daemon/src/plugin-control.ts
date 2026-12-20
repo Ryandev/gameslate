@@ -445,6 +445,7 @@ export class PluginControl {
                     problem ? { error: problem } : { job: this.currentJob() },
                 );
             } catch (e) {
+                /* Recovered: a failed plugin action is answered with 400 and its message */
                 replyNoStore(res, 400, { error: e instanceof Error ? e.message : String(e) });
             }
         }, abortedBody(res));

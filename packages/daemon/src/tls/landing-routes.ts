@@ -5,6 +5,7 @@ import { hostOf } from '../host-allowlist.js';
 import { isLoopbackAddress } from '../listeners.js';
 import type { Route } from '../routes.js';
 import { CERTIFICATE_PATH, LANDING_CSP, PROBE_PATH, landingPage } from './landing-page.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * What each way in answers (PAIRING-03, 05, 30, 33). Over TLS and on this computer's own
@@ -93,9 +94,10 @@ function serveLanding(
     const secure = secureAddressFor(facts.httpsName, req.headers.host);
     /* the network is let in only once https has started (network-access.ts), and the Host
      * passed the allowlist: neither can be missing here */
-    if (facts.authority === null || secure === null) {
-        throw new Error('the landing page was asked for with no https or no Host');
-    }
+    guard(
+        facts.authority !== null && secure !== null,
+        'the landing page was asked for with no https or no Host',
+    );
     res.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'no-store',

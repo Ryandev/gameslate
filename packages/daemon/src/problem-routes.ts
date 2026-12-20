@@ -136,6 +136,7 @@ export class ProblemRoutes {
                 try {
                     parsed = JSON.parse(body.text);
                 } catch {
+                    /* Recovered: a body that is not JSON is answered with 400 */
                     return reply(400, { error: 'the body is not JSON' });
                 }
                 const checked = action.schema.safeParse(parsed);

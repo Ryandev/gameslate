@@ -223,6 +223,8 @@ class WrappedGame {
         try {
             return openPluginSession(plugin, reader, emulated);
         } catch (e) {
+            /* Recovered: a plugin that cannot open is sent to the app as 'bridge:unsupported'
+             * once, and the caller gets no session (null) */
             const detail = `${plugin.gameId}: ${e instanceof Error ? e.message : String(e)}`;
             if (detail !== this.lastOpenError)
                 this.link.send({ type: 'bridge:unsupported', detail });

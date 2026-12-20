@@ -273,6 +273,8 @@ export class ProcessAttach {
         try {
             state = s.session.poll();
         } catch (e) {
+            /* Recovered: a failed read is logged once and counted; the attach stops after enough
+             * failures in a row */
             this.logOnce(`Reading ${s.plugin.gameId} in ${s.exeName} failed: ${messageOf(e)}`);
             if (++s.failures >= FAILED_SAMPLES) this.stop('stopped');
             return;
@@ -329,6 +331,8 @@ export function runProcessAttach(
             daemonLoop.run('emulator memory read', () => attach.tick());
             last = null;
         } catch (e) {
+            /* Recovered: a failed memory read is logged once per distinct message; the next tick
+             * tries again */
             const line = `Reading the emulator's memory: ${messageOf(e)}`;
             if (line !== last) log(line);
             last = line;

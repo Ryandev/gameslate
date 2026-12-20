@@ -8,6 +8,7 @@ import {
     thisPcKnownFolders,
     type KnownFoldersState,
 } from './windows-known-folders.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * The folder rule on Windows (WINDOWS-01..09, docs/specs/windows.md): Windows resolves a path
@@ -131,7 +132,7 @@ function foldCase(s: string): string {
 /** The form the sdk's rule judges a Windows drive path in: `C:\Users\Bob` is `/c:/users/bob`
  * (WINDOWS-01, 02). Throws on a path that isn't a drive path: only resolved paths are judged. */
 export function windowsRuleForm(p: string): string {
-    if (!isWindowsPath(p)) throw new Error(`not a Windows drive path: ${p}`);
+    guard(isWindowsPath(p), `not a Windows drive path: ${p}`);
     const parts = win
         .normalize(p)
         .split('\\')

@@ -175,6 +175,8 @@ export class GuideRoutes {
             this.store.setGuideIcon(id, png);
             return true;
         } catch (e) {
+            /* Recovered: a failed icon save is logged and reported to the caller as not kept
+             * (false); the guide itself is unaffected */
             console.error(`[gameslate] Could not keep the icon of guide ${id}:`, e);
             return false;
         }
@@ -201,6 +203,7 @@ export class GuideRoutes {
                 try {
                     json = JSON.parse(body.text);
                 } catch {
+                    /* Recovered: a body that is not JSON is answered with 400 */
                     return reply(res, 400, { error: 'the body is not JSON' });
                 }
                 const checked = schema.safeParse(json);

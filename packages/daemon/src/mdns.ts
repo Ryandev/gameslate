@@ -130,6 +130,8 @@ export function startMdnsResponder(fqdn: string, getIp: () => string | null): ()
             try {
                 sock.addMembership(MDNS_GROUP);
             } catch (e) {
+                /* Recovered: no multicast membership means mDNS is off, said in the log; the LAN
+                 * URL still works */
                 console.warn(
                     `[gameslate] mDNS off (${e instanceof Error ? e.message : String(e)}); use the LAN URL.`,
                 );

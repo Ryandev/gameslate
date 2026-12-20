@@ -74,6 +74,8 @@ function savedHidden(paths: Paths): ReadonlySet<string> {
     try {
         return new Set(readInstallState(paths.installedRoot).hidden);
     } catch (e) {
+        /* Recovered: unreadable install state is logged and treated as no plugins hidden, so the
+         * daemon still starts */
         console.error(`[plugins] ${e instanceof Error ? e.message : String(e)}`);
         return new Set();
     }

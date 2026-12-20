@@ -1,3 +1,4 @@
+/* eslint-disable gameslate/no-manual-guard -- tools/unpack-preset.mjs loads this file with Node alone, which can't resolve the sdk index (code-quality.md, "Guards") */
 import path from 'node:path';
 import zlib from 'node:zlib';
 

@@ -38,6 +38,7 @@ export function allowedReleaseUrl(raw: string): boolean {
     try {
         url = new URL(raw);
     } catch {
+        /* Recovered: an unparseable address is not an allowed release address, so false */
         return false;
     }
     if (url.protocol !== 'https:' || url.port !== '' || url.username || url.password) return false;

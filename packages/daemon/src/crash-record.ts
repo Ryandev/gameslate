@@ -40,6 +40,8 @@ export function recordCrash(
     try {
         log.add(crashRecord(err, kind, bundle));
     } catch (e) {
+        /* Recovered: recording a crash must never throw while handling a crash, so the failure
+         * to record is only logged */
         console.error('[gameslate] Could not record the crash:', e);
     }
 }
