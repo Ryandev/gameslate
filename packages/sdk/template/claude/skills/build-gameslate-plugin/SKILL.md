@@ -1707,6 +1707,29 @@ looks like it is trying loses players' trust for every plugin, so:
 game could repeat, add it here (in `@gameslate/sdk`'s `template/claude/skills`, then copy it into
 the plugin repos) in the same change as the fix. The next game should not have to find it again.
 
+- **A Hedgehog-engine town's map is its navigation mesh, and its archives are LZX.** Sonic
+  Unleashed (gameslate-xbox360, 2026-12-20) keeps each town's floor as plain XML (`<mesh>.NAVI.XML`:
+  vertices and triangles) in its `CmnTown_<town>.ar`, named by the town stage's `Stage.stg.xml`,
+  and its medals in the stage's `*OBJ.set.xml` files (type, index, position). The archives are
+  XMemCompress LZX (magic 0x0FF512EE, each block a fresh LZX stream): decode Huffman codes through
+  one lookup table, not a bit-by-bit search, or QuickJS crawls; and test the decoder with
+  hand-encoded streams that reach every path (explicit offsets, repeat swaps, the length tree,
+  aligned blocks, run codes, a block across frames), since flat trees leave most of it untested.
+  Draw the border as the edges only one triangle has, wind every triangle one way (a walkway over
+  a street otherwise cancels into a hole under the nonzero fill), frame the pins too (medals sit on
+  roofs, off the floor), and read only the set files the stage lists that exist: a stage lists
+  files its disc doesn't have. An Xbox 360 disc's build is its `default.xex`'s execution info (key
+  0x40006, media id at +0, title id at +0xC), past 4 KiB: read the header's own size (u32 at 0x08)
+  first. A fake XDVDFS in tests lays directories out as trees (left pointers, folders, an empty
+  one), or a reader that only follows right pointers passes.
+- **A chain to the player checked in one place loses only the position when it reads wrong.**
+  The Sonic Unleashed chain is checked in one town, so a wrong vtable, an off-heap pointer or a
+  NaN in another drops the position, keeps the place and counters, and goes to `memory.log`
+  (`fail-loud.md`'s one-field rule); throwing lost the whole sample until the review caught it.
+- **An input folder has no space in its name.** Settings shows it in monospace, which the core's
+  `ui:demo` allows only for a path with no space (THEME-06): gameslate-xbox360 0.2.5's
+  `~/Games/Xbox 360` passed the plugin's own check and failed the core's demo on the pin
+  (2026-12-20). The template's `manifest.test.ts` doesn't check it; gameslate-xbox360's does.
 - **Show a hacked save's numbers; never blank the state over one.** Decided (the maintainer,
   2026-12-17): "If someone has hacked the game, we should be as authentic to the game memory data
   as we can, if they have stats above 999 show it, if they have explored 9000 rooms, just show
