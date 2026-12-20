@@ -293,7 +293,10 @@ describe('gs-game stop', () => {
         try {
             const stat = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
             return Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]);
-        } catch {
+        } catch (error) {
+            /* Recovered: the process exited between the listing and this read; 0 is no fake's pid. */
+            const code = (error as NodeJS.ErrnoException).code;
+            if (code !== 'ENOENT' && code !== 'ESRCH') throw error;
             return 0;
         }
     };
