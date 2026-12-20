@@ -2585,12 +2585,14 @@ the plugin repos) in the same change as the fix. The next game should not have t
   give the title a place id of its own (`title`, one that can't name a level), drop the demo's
   skill, and give any chip with no `when` a `{ not: { at: 'title' } }` so it doesn't ask about
   "the exit of title" (Doom, gameslate-idtech1, 2026-12-07).
-  A demo the Map should follow may keep its level, position and actors in the `title` phase:
+  A demo the app should follow may keep its level, position, actors and its own run (vitals,
+  ammo, held items, counters, guide flags: gameslate-idtech1 0.11.0, so Inventory and Missions
+  follow the demo as it plays) in the `title` phase, marked by the pack's demo flag:
   since sdk 0.16.1 the core keeps nothing from a `title` state (no last session, no "entered"
   event, no area visited, no item or objective; core #86), and playing on from that level enters
   it. Its chips then need the pack's own demo flag in their `when` (`attract_demo`), as
   `at: 'title'` no longer matches.
-  Since sdk 0.16.2 the same holds for everything before a run's first `in_stage` state: a boot
+  Since sdk 0.17.0 the same holds for everything before a run's first `in_stage` state: a boot
   screen, an intro movie (`cutscene`), the file select or the load into the first stage is kept
   from, and a `loading`, `menu`, `paused` or `cutscene` state after play is the player's (core
   #111: SotN's boot, `loading` in `menus`, had replaced the player's last session). So a phase

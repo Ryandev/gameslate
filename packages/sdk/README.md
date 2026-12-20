@@ -97,7 +97,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` to `0.16.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
-- **0.16.2**: a state is the player's progress only once its run (from the game's first state the
+- **0.17.0**: a state is the player's progress only once its run (from the game's first state the
   core reads to its stopping) has reached play: a state in `'in_stage'`, or any phase but
   `'title'` after one. Boot screens, an intro movie, the file select and the load into the first
   stage, as well as the title, are shown live but kept from (no last session, no "entered" event,
