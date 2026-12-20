@@ -74,9 +74,9 @@ export const spoilerKey = {
     counter: (id: string) => `counter:${id}`,
     /** an enemy in Ref's list of them (QUEST-10) */
     actor: (key: string) => `actor:${key}`,
-    /** what an enemy drops, on its card (MAP-20) */
     /** where an enemy is met, on its card (QUEST-13) */
     actorWhere: (actor: string) => `where:${actor}`,
+    /** what an enemy drops, on its card (MAP-20) */
     actorDrop: (actor: string, item: string) => `drop:${actor}/${item}`,
 };
 
