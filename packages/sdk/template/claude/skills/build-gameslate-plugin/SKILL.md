@@ -2627,7 +2627,10 @@ the plugin repos) in the same change as the fix. The next game should not have t
   `Game_Init`) not holding its value yet, never the game-state word: a PS1 BIOS loads its shell
   over the game's globals (the TAS's BIOS frame reads garbage there), and the boot executable
   then holds a sector count in `g_GameState` while it loads the engine, which can read as any
-  state; an emulator that keeps RAM over a reset reads the last frame played for that moment.
+  state, and still holds the last one (`F_MAP.BIN`'s 16) after that start-up word is set, until
+  the engine sets its first state: a value that is none of the game's states is the boot's too,
+  and a negative one, which nothing writes, refuses the sample. An emulator that keeps RAM over a
+  reset reads the last frame played for that moment.
   The intro movie is the state machine's start-up state (`Game_Init`, whose title overlay plays
   stream 0 before setting `Game_Title`), not the "movie playing" word, which a new game's opening
   (`Game_VideoPlayback`, after the file select) and in-stage scenes set too: those stay
