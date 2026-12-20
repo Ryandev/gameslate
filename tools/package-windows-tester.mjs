@@ -11,12 +11,12 @@
  * or deflated entries, fixed times), so no zip tool is needed and the same tree gives the same zip.
  */
 import crypto from 'node:crypto';
-import { removeDir } from './remove-dir.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
+import { REMOVE_AFTER_EXIT } from './remove-after-exit.mjs';
 import { readTarGzFile, seaBlob, seaExe } from './windows-exe.mjs';
 
 /** What goes in the zip: repo-relative source → path inside `GameSlate-<version>/`. */
@@ -326,7 +326,7 @@ export async function gameSlateExe(repoRoot, node, version, { cacheDir, host }) 
             icon: fs.readFileSync(path.join(repoRoot, 'deploy/windows/gameslate.ico')),
         });
     } finally {
-        removeDir(dir);
+        fs.rmSync(dir, REMOVE_AFTER_EXIT);
     }
 }
 

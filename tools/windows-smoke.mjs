@@ -1,10 +1,10 @@
 import { execFileSync, spawn } from 'node:child_process';
-import { removeDir } from './remove-dir.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
+import { REMOVE_AFTER_EXIT } from './remove-after-exit.mjs';
 import { demoPort } from './demo-daemon.mjs';
 
 /*
@@ -80,7 +80,7 @@ export async function smokeTest(
     } finally {
         if (child.exitCode === null) child.kill();
         await exited;
-        removeDir(home);
+        fs.rmSync(home, REMOVE_AFTER_EXIT);
     }
 }
 

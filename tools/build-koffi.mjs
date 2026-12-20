@@ -14,13 +14,13 @@
  * prebuilt file.
  */
 import { execFileSync } from 'node:child_process';
-import { removeDir } from './remove-dir.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { REMOVE_AFTER_EXIT } from './remove-after-exit.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const KOFFI_DIR = path.join(ROOT, 'node_modules', 'koffi');
@@ -80,7 +80,7 @@ function checkLoadsInRenamedNode(koffiFile) {
         });
         if (said !== 'true') throw new Error(`in a Node not named node.exe, koffi said ${said}`);
     } finally {
-        removeDir(dir);
+        fs.rmSync(dir, REMOVE_AFTER_EXIT);
     }
 }
 
