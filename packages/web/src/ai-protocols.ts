@@ -175,7 +175,7 @@ export function providerErrorText(status: number, bodyText: string): string {
     try {
         json = JSON.parse(bodyText);
     } catch {
-        /* a proxy page or plain text: shown as it is */
+        /* Recovered: a proxy page or plain text: shown as it is */
         json = undefined;
     }
     const r = ErrorWordsSchema.safeParse(json);

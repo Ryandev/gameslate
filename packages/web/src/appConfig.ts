@@ -98,7 +98,7 @@ export function readSaved(key: string): unknown {
         const raw = localStorage.getItem(key);
         return raw ? JSON.parse(raw) : undefined;
     } catch {
-        /* Storage blocked (private mode) or a value that isn't JSON: treat as never saved. */
+        /* Recovered: storage blocked (private mode) or a value that isn't JSON: treat as never saved. */
         return undefined;
     }
 }
@@ -140,7 +140,7 @@ export function applyInitialUrl(): void {
         /* the pairing token is gone (2026-12-12): a device that saved one keeps no copy */
         localStorage.removeItem('gameslate.pairingToken');
     } catch {
-        /* Storage blocked (private mode): there are no legacy keys to clear. */
+        /* Recovered: storage blocked (private mode): there are no legacy keys to clear. */
     }
     if (isStaleHash(window.location.hash)) {
         history.replaceState(null, '', window.location.pathname + window.location.search);

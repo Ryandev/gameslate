@@ -1,4 +1,9 @@
-import { MapsBuiltResponseSchema, PluginsResponseSchema, type JobStatus } from '@gameslate/sdk';
+import {
+    MapsBuiltResponseSchema,
+    PluginsResponseSchema,
+    guard,
+    type JobStatus,
+} from '@gameslate/sdk';
 import type { DemoRoute } from './demoData.js';
 
 /*
@@ -24,8 +29,7 @@ export interface DemoBuildJob {
 
 function getRoute(routes: Record<string, DemoRoute>, path: string): DemoRoute {
     const route = routes[path];
-    if (!route || typeof route.body !== 'string')
-        throw new Error(`the demo recording has no ${path}`);
+    guard(route && typeof route.body === 'string', `the demo recording has no ${path}`);
     return route;
 }
 

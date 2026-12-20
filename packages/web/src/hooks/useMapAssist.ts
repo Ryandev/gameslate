@@ -67,6 +67,7 @@ export function useNudge(deps: NudgeDeps) {
             const actions = withNudgeWaypoint(res.actions, target);
             setNudgeCard({ title, text: res.cleanText, loading: false, tier, actions });
         } catch (err) {
+            /* Recovered: the failure is shown on the nudge card as its text; the map stays usable. */
             setNudgeCard({ title, text: `Error: ${errorText(err)}`, loading: false, tier });
         }
     };
@@ -144,6 +145,7 @@ export function spotCard(deps: SpotDeps) {
             if (res.trail) deps.broadcastTrail(res.trail);
             return { text: res.cleanText, actions: res.actions };
         } catch (err) {
+            /* Recovered: the failure is returned as the assistant's reply text, so the chat shows what went wrong. */
             return { text: `Error: ${errorText(err)}`, actions: [] };
         }
     };

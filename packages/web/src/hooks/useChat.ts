@@ -153,7 +153,7 @@ export function useChat(deps: ChatDeps) {
             if (stillOn(gid)) setChatTurns(doneTurns);
             if (gid) localStorage.setItem(chatKeyForGame(gid), JSON.stringify(doneTurns));
         } catch (err) {
-            /* stopped for a newer question, which has the chat now */
+            /* Recovered: stopped for a newer question, which has the chat now */
             if (ctl.signal.aborted) return;
             if (stillOn(gid)) {
                 setChatTurns([

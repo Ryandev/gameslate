@@ -21,6 +21,7 @@ export function ownScript(url: string, origin: string): string | undefined {
         if (u.origin !== origin) return undefined;
         return ASSET_PATH.exec(u.pathname)?.[1];
     } catch {
+        /* Recovered: a URL that doesn't parse is not one of ours, so there is no asset path. */
         return undefined;
     }
 }

@@ -1,4 +1,5 @@
 import type { DemoRoute } from './demoData.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * `fetch` is not the only way the app reads the PC's files: pictures load through `<img src>`,
@@ -35,13 +36,12 @@ export function installDemoImages(
     const getSrc: unknown = Reflect.get(descriptor ?? {}, 'get');
     const setSrc: unknown = Reflect.get(descriptor ?? {}, 'set');
     const setAttribute: unknown = Reflect.get(proto, 'setAttribute');
-    if (
-        typeof getSrc !== 'function' ||
-        typeof setSrc !== 'function' ||
-        typeof setAttribute !== 'function'
-    ) {
-        throw new Error('this browser has no img.src to adapt for the demo');
-    }
+    guard(
+        typeof getSrc === 'function' &&
+            typeof setSrc === 'function' &&
+            typeof setAttribute === 'function',
+        'this browser has no img.src to adapt for the demo',
+    );
     Object.defineProperty(proto, 'src', {
         configurable: true,
         enumerable: true,

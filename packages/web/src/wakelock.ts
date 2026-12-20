@@ -25,7 +25,7 @@ export class ScreenStayAwake {
             this.wakeLock = await navigator.wakeLock.request('screen');
             return true;
         } catch {
-            /* Refused without a user gesture, or the page is hidden: try the video fallback. */
+            /* Recovered: refused without a user gesture, or the page is hidden: try the video fallback. */
             return false;
         }
     }
@@ -63,7 +63,7 @@ export class ScreenStayAwake {
             await video.play();
             return true;
         } catch {
-            /* Autoplay refused before a user gesture; enable() resets and the tap retries. */
+            /* Recovered: autoplay refused before a user gesture; enable() resets and the tap retries. */
             return false;
         }
     }

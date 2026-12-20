@@ -110,6 +110,7 @@ export function useGuides(gameId: string | null, readAgain = 0): GuidesApi {
                 setAddError(null);
                 return done.guide;
             } catch (e) {
+                /* Recovered: a failed add is shown beside the form (addError); the list is not updated. */
                 setAddError(messageOf(e));
                 return null;
             }
@@ -124,6 +125,7 @@ export function useGuides(gameId: string | null, readAgain = 0): GuidesApi {
                 setRemoveError(prev => (prev?.guideId === id ? null : prev));
                 return true;
             } catch (e) {
+                /* Recovered: a failed removal is shown against that guide (removeError); the list is not updated. */
                 setRemoveError({ guideId: id, message: messageOf(e) });
                 return false;
             }

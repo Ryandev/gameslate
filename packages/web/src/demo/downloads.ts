@@ -4,6 +4,8 @@
  * gzip-encoded length, and a stream yields the decoded bytes, so the two can't be compared.
  */
 
+import { guard } from '@gameslate/sdk';
+
 export interface Download {
     loaded: number;
     /** the file's size, as the build measured it */
@@ -19,7 +21,7 @@ export type FileSizes = Readonly<Record<string, number>>;
 /** The size the build wrote for `path`; a file it did not measure is a build fault, said. */
 export function getSize(sizes: FileSizes, path: string): number {
     const size = sizes[path];
-    if (size === undefined) throw new Error(`the build wrote no size for ${path}`);
+    guard(size !== undefined, `the build wrote no size for ${path}`);
     return size;
 }
 
@@ -83,8 +85,10 @@ export const downloads = {
                 set({ loaded, total, done: false, failed: false });
             });
             /* the size is the build's measure of this file: a file of another size is not it */
-            if (bytes.byteLength !== total)
-                throw new Error(`${path}: ${bytes.byteLength} bytes, the build measured ${total}`);
+            guard(
+                bytes.byteLength === total,
+                `${path}: ${bytes.byteLength} bytes, the build measured ${total}`,
+            );
             set({ loaded: bytes.byteLength, total, done: true, failed: false });
             return bytes;
         } catch (e) {

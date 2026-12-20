@@ -56,7 +56,7 @@ export function useVisitedAreas(
         try {
             localStorage.setItem(visitedKeyForGame(gameId), JSON.stringify(next));
         } catch {
-            /* storage full or blocked: the areas stay visited for this visit */
+            /* Recovered: storage full or blocked: the areas stay visited for this visit */
         }
     }, [gameId, here, events, ids, visited.gameId]);
     return useMemo(() => new Set(ids), [ids]);

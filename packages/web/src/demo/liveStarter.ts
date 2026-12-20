@@ -2,6 +2,7 @@ import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { engineBridge } from './engineBridge.js';
 import { engineMemoryOf } from './engineAccess.js';
 import { NotYetError, startLiveRun, type LiveRun } from './liveRunner.js';
+import { guard } from '@gameslate/sdk';
 
 export interface LiveStarterOptions {
     fetchFn: typeof fetch;
@@ -26,7 +27,7 @@ export async function createLiveStarter(
 ): Promise<(() => LiveRun | null) | null> {
     const response = await opts.fetchFn('plugin/live.js');
     if (response.status === 404) return null;
-    if (!response.ok) throw new Error(`plugin/live.js: HTTP ${response.status}`);
+    guard(response.ok, `plugin/live.js: HTTP ${response.status}`);
     const code = await response.text();
     let run: LiveRun | null = null;
     let failed = false;
@@ -56,7 +57,7 @@ export async function createLiveStarter(
             run = startLiveRun({ quickJs, code, memory, log: opts.log });
             engineBridge.setStatus({ state: 'running', readings: 0 });
         } catch (e) {
-            /* the engine is up but has not set up what the plugin reads (a level is loading):
+            /* Recovered: the engine is up but has not set up what the plugin reads (a level is loading):
              * asked again, for a while, then said */
             if (e instanceof NotYetError && firstTry !== null && now() - firstTry < patience) {
                 return null;

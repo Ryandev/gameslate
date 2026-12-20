@@ -19,6 +19,7 @@ import { EnginePane, type EngineFiles } from './EnginePane.js';
 import { loadSteps, type StepId } from './loadSteps.js';
 import { staticTransport } from './staticTransport.js';
 import type { LiveTransportFactory } from '../session/liveSocket.js';
+import { guard } from '@gameslate/sdk';
 
 const log = debug('gameslate:demo');
 const CHAT_OFF =
@@ -66,7 +67,7 @@ function settle<T>(id: StepId, work: Promise<T>): Promise<T> {
 
 function mountInto(id: string): HTMLElement {
     const el = document.getElementById(id);
-    if (!el) throw new Error(`index.html is missing the #${id} mount element`);
+    guard(el, `index.html is missing the #${id} mount element`);
     return el;
 }
 
@@ -122,6 +123,7 @@ async function buildBehindTheApp(
         job.finish(built);
         loadSteps.set('map', 'done');
     } catch (e) {
+        /* Recovered: the failure is logged, passed to the build job (job.fail) and shown as the map's failed load step; startDemo stops here. */
         const message = errorText(e);
         log('the map could not be built: %s', message);
         job.fail(message);
@@ -141,7 +143,7 @@ async function buildBehindTheApp(
  */
 export async function startDemo(deps: DemoDeps): Promise<void> {
     const response = await deps.realFetch('demo-data.json');
-    if (!response.ok) throw new Error(`demo-data.json: HTTP ${response.status}`);
+    guard(response.ok, `demo-data.json: HTTP ${response.status}`);
     const data = parseDemoData(await response.json());
     const job = startDemoBuildJob(data.routes, data.gameId);
     window.fetch = createDemoFetch({
@@ -158,7 +160,7 @@ export async function startDemo(deps: DemoDeps): Promise<void> {
     try {
         seedDemoSpoilers(window.localStorage, data.gameId);
     } catch {
-        /* no storage at all: the question shows */
+        /* Recovered: no storage at all: the question shows */
     }
     const got = startDownloads(deps, data);
     createRoot(mountInto('demo-top')).render(
