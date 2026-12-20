@@ -48,13 +48,21 @@ function fixture() {
 }
 
 const CONTENT = Object.fromEntries(FILES.map(f => [f, `content of ${f}`]));
-const pinnedFile = (content: Record<string, string>) => {
+/* the sha256 of the tar `git archive` makes of a commit: what PINNED holds for the source tarball */
+const tarSha = (repo: string, commit: string) =>
+    createHash('sha256')
+        .update(execFileSync('git', ['archive', '--format=tar', commit], { cwd: repo }))
+        .digest('hex');
+const pinnedFile = (content: Record<string, string>, tar: string) => {
     const file = path.join(tmp(), 'PINNED');
     fs.writeFileSync(
         file,
-        FILES.map(f => `${f.toLowerCase().replace('.', '_')}_sha256=${sha(content[f] ?? '')}`).join(
-            '\n',
-        ),
+        [
+            ...FILES.map(
+                f => `${f.toLowerCase().replace('.', '_')}_sha256=${sha(content[f] ?? '')}`,
+            ),
+            `source_tar_sha256=${tar}`,
+        ].join('\n'),
     );
     return file;
 };
@@ -62,7 +70,12 @@ const pinnedFile = (content: Record<string, string>) => {
 const build = (content: Record<string, string>) =>
     `mkdir -p dist/idtech1 && ${FILES.map(f => `printf %s '${content[f]}' > dist/idtech1/${f}`).join(' && ')}`;
 
-function run(commit: string, repo: string, content = CONTENT, pinned = pinnedFile(CONTENT)) {
+function run(
+    commit: string,
+    repo: string,
+    content = CONTENT,
+    pinned = pinnedFile(CONTENT, tarSha(repo, commit)),
+) {
     const work = tmp();
     const out = tmp();
     const commitFile = path.join(tmp(), 'COMMIT');
@@ -90,6 +103,25 @@ describe('the plugin build', () => {
         );
     });
 
+    it('DEMO-22: a source tarball that is not the pinned one is refused', () => {
+        const { repo, onMain } = fixture();
+        const r = run(onMain, repo, CONTENT, pinnedFile(CONTENT, sha('some other source')));
+        expect(r.status).not.toBe(0);
+        expect(r.stderr).toMatch(/source tar is [0-9a-f]{64}; PINNED has/);
+    });
+
+    it('DEMO-22: a PINNED with no source tarball hash is refused', () => {
+        const { repo, onMain } = fixture();
+        const pinned = pinnedFile(CONTENT, sha('x'));
+        fs.writeFileSync(
+            pinned,
+            fs.readFileSync(pinned, 'utf8').replace(/\nsource_tar_sha256=.*/, ''),
+        );
+        const r = run(onMain, repo, CONTENT, pinned);
+        expect(r.status).not.toBe(0);
+        expect(r.stderr).toMatch(/has no source_tar_sha256/);
+    });
+
     it('DEMO-23: a commit that is not on main (a branch, or a fork reached through the parent) is refused', () => {
         const { repo, offMain } = fixture();
         const r = run(offMain, repo);
@@ -106,13 +138,14 @@ describe('the plugin build', () => {
 
     it('DEMO-23: a commit that is not a full sha is refused', () => {
         const { repo } = fixture();
-        const r = run('abc123', repo);
+        const r = run('abc123', repo, CONTENT, pinnedFile(CONTENT, sha('unused')));
         expect(r.status).not.toBe(0);
         expect(r.stderr).toMatch(/not a full sha/);
     });
 
-    it('DEMO-22: the real pins name all four files by full sha256', () => {
+    it('DEMO-22: the real pins name all four files and the source tar by full sha256', () => {
         const pinned = fs.readFileSync(path.join(PLUGIN, 'PINNED'), 'utf8');
+        expect(pinned).toMatch(/^source_tar_sha256=[0-9a-f]{64}$/m);
         for (const f of FILES) {
             expect(pinned).toMatch(
                 new RegExp(`^${f.toLowerCase().replace('.', '_')}_sha256=[0-9a-f]{64}$`, 'm'),

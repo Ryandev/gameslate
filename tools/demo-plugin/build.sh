@@ -6,7 +6,8 @@
 #   tools/demo-plugin/build.sh <work folder> [<output folder>]
 #     -> <work folder>/plugin/dist/idtech1, and, when an output folder is given, only the four
 #        files the page ships (assets.js, live.js, THIRD_PARTY_LICENSES.txt,
-#        THIRD_PARTY_NOTICES.md) in <output folder>/idtech1, checked against PINNED
+#        THIRD_PARTY_NOTICES.md) and the source tarball in <output folder>/idtech1, checked
+#        against PINNED (the tarball by the sha256 of its tar, which does not depend on gzip)
 #
 # The commit must be a full sha and on the plugin repository's main (`git merge-base
 # --is-ancestor`): GitHub serves commits of a fork through the parent's address, so a full sha
@@ -46,7 +47,7 @@ if [ -n "${2:-}" ]; then
   for f in assets.js live.js THIRD_PARTY_LICENSES.txt THIRD_PARTY_NOTICES.md; do
     cp "$dir/dist/idtech1/$f" "$out/$f"
   done
-  "$here/verify-plugin.sh" "$out"
   # the plugin's source at that commit, offered beside the engine's (docs/specs/demo-page.md)
   git -C "$dir" archive --format=tar HEAD | gzip -n > "$out/idtech1-plugin-source-$commit.tar.gz"
+  "$here/verify-plugin.sh" "$out"
 fi
