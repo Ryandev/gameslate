@@ -265,6 +265,11 @@
   ("Linked to stage goal: ... (2/5 done)") and the pin's own text (its pack context, or its needs,
   or the line its kind gets), the goal's line first, never the goal in place of the pin's text.
   A pin already collected or marked done keeps the collected line alone. _(#99 item 5)_
+- **MAP-48** A pin with `collectedBy` is a pickup the game tracks (an emblem, a key), and the map
+  words it so: its card and marker title say "Collected" where the game marks it done (never
+  "Opened"), its fallback card line does not say "Mark as done once opened", and the card offers
+  no "Mark as done" (the game's state ticks it). Other pins keep "Opened" and "Mark as done".
+  _(#144: Sonic Adventure's emblems)_
 - **MAP-47** While the game's difficulty isn't known, an objective's pin that carries its own
   `hiddenWhen` is shown or hidden by that condition (hidden only when it holds), not left off
   because its objective is gated by a difficulty not yet read (MISSIONS-24); a pin with no

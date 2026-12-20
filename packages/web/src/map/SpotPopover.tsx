@@ -1,3 +1,4 @@
+import { autoDoneWord, offersMarkDone } from './pinDone.js';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type { ActorFacts, GameState, MapLandmark, PinRule } from '@gameslate/sdk';
 import { IconChat, IconCheck, IconClose, IconRoute } from '../icons.js';
@@ -50,12 +51,15 @@ export interface SpotPopoverProps extends Pick<
 
 function spotPin(p: SpotPopoverProps) {
     const spotLm = p.spotCard.payload.landmark;
+    const spotDone = spotLm
+        ? getLandmarkDoneState(spotLm, p.gameState, p.manualDoneForGame, p.pinRules)
+        : null;
     return {
         spotLm,
+        /* "Mark as done" is offered for a pin not yet done and not tracked by the game (MAP-48) */
+        markable: spotLm !== undefined && offersMarkDone(spotLm) && !spotDone?.done,
         customPin: p.spotCard.payload.customPin,
-        spotDone: spotLm
-            ? getLandmarkDoneState(spotLm, p.gameState, p.manualDoneForGame, p.pinRules)
-            : null,
+        spotDone,
     };
 }
 
@@ -277,10 +281,10 @@ function RouteAllButton({
 /** Done / undone, guided step, route, note edit/delete, Ask AI, dismiss. */
 function SpotActions(props: SpotPopoverProps) {
     const { spotCard, setSpotCard, onPlotRouteToLandmark, onTogglePinDone } = props;
-    const { spotLm, customPin, spotDone } = spotPin(props);
+    const { spotLm, customPin, spotDone, markable } = spotPin(props);
     return (
         <div className="spot-actions">
-            {spotLm && !spotDone?.done && (
+            {spotLm && markable && (
                 <button
                     type="button"
                     className="spot-action-btn done-toggle"
@@ -343,7 +347,7 @@ function SpotActions(props: SpotPopoverProps) {
 
 export function SpotPopover(props: SpotPopoverProps) {
     const { spotCard, setSpotCard } = props;
-    const { spotDone } = spotPin(props);
+    const { spotDone, spotLm } = spotPin(props);
     return (
         <div className="spot-popover" onClick={e => e.stopPropagation()}>
             <div className="pop-title">
@@ -351,7 +355,7 @@ export function SpotPopover(props: SpotPopoverProps) {
                     <span>{spotCard.payload.title}</span>
                     {spotDone?.done && (
                         <span className="spot-status-pill">
-                            {spotDone.auto ? 'Opened' : 'Done'}
+                            {spotDone.auto && spotLm ? autoDoneWord(spotLm) : 'Done'}
                         </span>
                     )}
                 </span>

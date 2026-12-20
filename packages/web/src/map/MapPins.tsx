@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import type { CustomMapPin, EnemyActor, MapLandmark } from '@gameslate/sdk';
 import { IconCheck } from '../icons.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
+import { autoDoneWord } from './pinDone.js';
 import { openNearestPin } from './pin-hit.js';
 import { MapGlyph, type GlyphId, type PinRole } from './map-glyphs.js';
 
@@ -57,7 +58,7 @@ export function MapPinButton(props: {
             style={{ left: props.left, top: props.top }}
             title={
                 done.done
-                    ? `${lm.label} (${done.auto ? 'Opened' : 'Done'})`
+                    ? `${lm.label} (${done.auto ? autoDoneWord(lm) : 'Done'})`
                     : `Tap for options: ${lm.label}`
             }
             onClick={e => openNearestPin(e, () => props.onOpen(lm))}

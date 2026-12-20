@@ -79,6 +79,13 @@ describe('buildSpotHint', () => {
         expect(line.tier1).toBe('Linked to stage goal: Find rings (2/5 done — 3 remaining).');
     });
 
+    it('MAP-48: a pin the game tracks is not told to be marked done once opened', () => {
+        const emblem = buildSpotHint(ctx(), pin('emblem', { collectedBy: { flag: 'e1' } }));
+        expect(emblem.tier1).not.toMatch(/Mark as done|opened/);
+        expect(emblem.tier1).toMatch(/Mark route/);
+        expect(buildSpotHint(ctx(), pin('door')).tier1).toMatch(/Mark as done once opened/);
+    });
+
     it('MAP-46: a goal pin says its goal and then its own text, never the goal in place of it', () => {
         const s = state({ objectiveProgress: { rings: { current: 2, target: 5 } } });
         const active = [{ id: 'rings', label: 'Find rings' }];
