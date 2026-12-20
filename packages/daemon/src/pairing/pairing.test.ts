@@ -18,6 +18,7 @@ import { emptyPluginControl, grantsFor, loaded } from '../testing/plugin-control
 import { FileGrants } from '../plugins/file-grants.js';
 import { InstallRoutes } from '../install/install-routes.js';
 import { PluginInstaller } from '../install/installer.js';
+import { ReadingBlocks } from '../attach/reading-blocks.js';
 
 /*
  * Pairing against a running daemon with other devices let in (PAIRING-10..18, 22, 26, 27). A
@@ -592,6 +593,8 @@ describe('work a removed device started (PAIRING-41)', () => {
             loaded: plugins,
             fileGrants: grantsFor(configDir, plugins),
             settings: new PluginSettings(configDir),
+            blocks: new ReadingBlocks(configDir, () => {}),
+            reading: () => ({ records: [], activeGame: null }),
             coreVersion: '2.0.0',
             entryFile: '/not-run-by-these-tests',
             localAssetsDir: path.join(home, 'local-assets'),

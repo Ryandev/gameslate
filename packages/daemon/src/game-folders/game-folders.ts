@@ -215,6 +215,20 @@ export function unreadableText(e: unknown, home: string): string {
         : message(e);
 }
 
+/** A `~/…` folder's real path (links followed); the name as written when it can't be resolved
+ * (it doesn't exist, or can't be read): then only the same name is the same folder. */
+export function resolvedFolder(folder: string, pc: PcGameFolders): string {
+    try {
+        return pc.host.realFolder(
+            folder.startsWith('~') ? expandHome(folder, pc.homePath) : folder,
+        );
+    } catch (e) {
+        /* Recovered: no real path to compare, so the name as written stands for it */
+        void e;
+        return folder;
+    }
+}
+
 /** A manifest's `~/...` folder as an absolute path in `home`, as the system writes it. */
 export const expandHome = (folder: string, home: string): string =>
     isWindowsPath(home) ? path.win32.join(home, folder.slice(2)) : path.join(home, folder.slice(2));

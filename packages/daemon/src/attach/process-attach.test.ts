@@ -135,6 +135,7 @@ function fakeDaemon() {
         reportUnsupported: vi.fn(),
         ingestGameState: vi.fn(),
         ingestGameStopped: vi.fn(),
+        readingNow: { begin: vi.fn(), end: vi.fn() },
     };
 }
 
@@ -323,6 +324,26 @@ describe('the process reader', () => {
         expect(emulator.closed).toBe(true);
         expect(attach.streaming).toBe(false);
         expect(log).toHaveBeenCalledWith('g: retroarch.exe exited');
+    });
+
+    it("SETTINGS-71: records the emulator's process while it reads, and drops the record when it stops", () => {
+        const { platform } = platformFor(new Map([[40, [consoleMemory]]]));
+        const { access, opened } = emulatorsOf([RETROARCH]);
+        const { daemon, tick } = attachWith(platform, access);
+        tick();
+        tick();
+        expect(daemon.readingNow.begin).toHaveBeenCalledWith('g', {
+            program: 'retroarch.exe',
+            pid: 40,
+            buildId: expect.any(String),
+            how: "emulator's memory",
+        });
+        expect(daemon.readingNow.end).not.toHaveBeenCalled();
+        const emulator = opened[0];
+        if (!emulator) throw new Error('not opened');
+        emulator.alive = false;
+        tick();
+        expect(daemon.readingNow.end).toHaveBeenCalledWith('g');
     });
 
     it('WINMEM-06: three failed samples in a row stop the game; one alone does not', () => {

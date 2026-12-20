@@ -200,6 +200,7 @@ describe("the web's plugin view", () => {
         },
         files: { lines: [], grants: [], accepted: true, problem: null },
         games: [],
+        mayRead: [],
         ...extra,
     });
 

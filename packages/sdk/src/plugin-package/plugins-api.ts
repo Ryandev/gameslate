@@ -83,6 +83,27 @@ export const MapsBuiltSchema = z.discriminatedUnion('state', [
 ]);
 export type MapsBuilt = z.infer<typeof MapsBuiltSchema>;
 
+/** A game being read now (SETTINGS-71): from the daemon's record of what its readers attached to.
+ * `known: false` is a game whose state arrives with no reader's record: said, never left out. The
+ * program's name is the game's own (cleaned, cut at 64 characters); the rest is the manifest's
+ * text or the core's. */
+export const ReadingEntrySchema = z.object({
+    gameId: z.string(),
+    game: plainText(CREDIT_NAME_MAX),
+    known: z.boolean(),
+    program: z.string().max(64).nullable(),
+    pid: z.number().int().nullable(),
+    /** the matched build: its manifest name, else its id's first characters */
+    build: plainText(CREDIT_NAME_MAX).nullable(),
+    how: z
+        .enum(['launch wrapper', "emulator's memory", "through RetroArch's network commands"])
+        .nullable(),
+    plugin: z.object({ name: plainText(CREDIT_NAME_MAX), version: z.string() }).nullable(),
+    /** ISO 8601 */
+    since: z.string().datetime().nullable(),
+});
+export type ReadingEntry = z.infer<typeof ReadingEntrySchema>;
+
 export const PluginViewSchema = z.object({
     id: z.string(),
     /* the manifest's rule: About shows it as a heading */
@@ -103,6 +124,9 @@ export const PluginViewSchema = z.object({
      * `shownCredits` keeps the rest when one fails */
     credits: z.preprocess(shownCredits, PluginCreditsSchema),
     features: z.object({ live: Feature, assets: Feature }),
+    /** what it may read and fetch, in the core's words: the permission lines shown at install
+     * (SETTINGS-72); each line's own text is the manifest's, shown as text */
+    mayRead: z.array(plainText(300)),
     /** the files its asset code reads, in GameSlate's words, and whether the player accepted
      * them all (FILES-06, 11) */
     files: PluginFilesSchema,
@@ -111,7 +135,17 @@ export const PluginViewSchema = z.object({
             id: z.string(),
             title: z.string(),
             /** folders the player can build this game's maps from (only those that exist) */
-            sources: z.array(z.object({ label: z.string(), folder: z.string() })),
+            sources: z.array(
+                z.object({
+                    label: z.string(),
+                    folder: z.string(),
+                    /** the player blocked map builds from it (SETTINGS-76) */
+                    blocked: z.boolean(),
+                }),
+            ),
+            /** the player blocked reading this game, or the block file can't be used and every
+             * game is treated as blocked (SETTINGS-73, 78) */
+            blocked: z.boolean(),
             /** folders found that aren't offered, since they lead outside the game folders (a
              * link to an SD card), and why (SETTINGS-43) */
             unoffered: z.array(z.object({ folder: z.string(), reason: z.string() })).default([]),
@@ -174,6 +208,14 @@ export const PluginsResponseSchema = z.object({
     /** why no folder is offered for map builds to any plugin now (on Windows, until Windows has
      * said where the player's own files are: FILES-19), or null */
     foldersError: z.string().nullable(),
+    /** what the player blocked that no loaded plugin offers now, so it can be allowed again; or
+     * why the block file can't be used (SETTINGS-78, 79) */
+    reading: z.array(ReadingEntrySchema),
+    blocks: z.object({
+        problem: z.string().nullable(),
+        games: z.array(z.string()),
+        folders: z.array(z.string()),
+    }),
 });
 export type PluginsResponse = z.infer<typeof PluginsResponseSchema>;
 

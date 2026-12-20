@@ -178,7 +178,10 @@ export function unofferedFolders(
 export function gameFolderChoices(
     game: PluginManifest['games'][number],
     pc: PcGameFolders,
-): Pick<PluginView['games'][number], 'sources' | 'unoffered'> {
+): {
+    sources: Array<{ label: string; folder: string }>;
+    unoffered: PluginView['games'][number]['unoffered'];
+} {
     return {
         sources: game.inputs.flatMap(input =>
             offeredFolders(input, pc).map(folder => ({ label: input.label, folder })),
@@ -224,10 +227,12 @@ export function readableInputs(
 export function offeredInputs(
     game: PluginManifest['games'][number],
     pc: PcGameFolders,
-): ReadableInputs | string | null {
+): (ReadableInputs & { folder: string }) | string | null {
     for (const location of game.inputs) {
         const [folder] = offeredFolders(location, pc);
-        if (folder) return readableInputs(folder, location, pc);
+        if (!folder) continue;
+        const read = readableInputs(folder, location, pc);
+        return typeof read === 'string' ? read : { ...read, folder };
     }
     return null;
 }

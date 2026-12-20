@@ -17,6 +17,7 @@ import type { PinnedSource } from '../config/build-pins.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { exposedPortWarning, portExposure, type PortExposure } from './netcmd-exposure.js';
 import { matchConsole, type PluginMatch } from './process-match.js';
+import type { ReadingNow } from './reading-now.js';
 import type { GameSlateDaemon } from '../server.js';
 import { guard } from '@gameslate/sdk';
 
@@ -76,7 +77,7 @@ type Daemon = Pick<
     | 'reportUnsupported'
     | 'ingestGameState'
     | 'ingestGameStopped'
->;
+> & { readingNow: Pick<ReadingNow, 'begin' | 'end'> };
 
 interface Streaming {
     plugin: PinnedSource;
@@ -184,6 +185,12 @@ export class NetcmdAttach {
         if (!session) return;
         this.say(null);
         this.streaming = { plugin, session, failures: 0 };
+        this.daemon.readingNow.begin(plugin.gameId, {
+            program: 'RetroArch',
+            pid: null,
+            buildId: image.buildId,
+            how: "through RetroArch's network commands",
+        });
         this.host.log(`Reading ${plugin.gameId} through RetroArch's network commands`);
         await this.warnIfExposed();
     }
@@ -257,6 +264,7 @@ export class NetcmdAttach {
         const s = this.streaming;
         if (!s) return;
         this.streaming = null;
+        this.daemon.readingNow.end(s.plugin.gameId);
         this.lookedAt = this.now();
         try {
             s.session.close();

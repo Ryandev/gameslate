@@ -90,6 +90,7 @@ describe.runIf(LIVE)('reading RetroArch over its network commands, live', () => 
                     reportUnsupported: () => {},
                     ingestGameState: (gameId, _v, _c, state) => states.push({ gameId, state }),
                     ingestGameStopped: gameId => stopped.push(gameId),
+                    readingNow: { begin: () => {}, end: () => {} },
                 },
                 loaded.sources,
                 {

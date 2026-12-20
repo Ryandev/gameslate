@@ -132,7 +132,8 @@ export class LaunchWrapperIpc {
             }
             const msg = parsed.data;
             if (msg.type === 'bridge:hello') return this.introduce(conn, msg.pid);
-            if (msg.type === 'bridge:state') streamedGameId = msg.gameId;
+            if (msg.type === 'bridge:state' || msg.type === 'bridge:reading')
+                streamedGameId = msg.gameId;
             this.handlers.onMessage(msg);
         };
         conn.on('data', chunk => {
