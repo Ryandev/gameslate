@@ -341,6 +341,7 @@ describe('release.yml rehearsals (UPDATES-28)', () => {
             '.github/workflows/release.yml',
             'tools/package-*.mjs',
             'tools/release-manifest.mjs',
+            'tools/remove-dir.mjs',
             'tools/update-signing.mjs',
             'tools/windows-exe.mjs',
             'deploy/windows/**',
