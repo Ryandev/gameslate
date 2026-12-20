@@ -122,10 +122,11 @@ function readLayout(card: Uint8Array): CardLayout {
         let free = 0;
         for (let b = SYSTEM_BLOCKS; b < blocks; b++)
             if (u16(card, at + b * 2) === FAT_AVAIL) free++;
-        if (free !== u16(card, at + FAT_FREEBLOCKS * 2))
-            throw new Error(
+        guard(
+            free === u16(card, at + FAT_FREEBLOCKS * 2),
+            () =>
                 `the card's block map copy ${copy - 2} counts ${u16(card, at + FAT_FREEBLOCKS * 2)} free blocks, it has ${free}`,
-            );
+        );
     }
     const dirCodes: [number, number] = [
         u16(card, CARD_BLOCK + DIR_CHECK_CODE),
@@ -242,10 +243,10 @@ export function putGciOnCard(
         if (u16(card, layout.fat + b * 2) === FAT_AVAIL) free.push(b);
     const first = free[0];
     const last = free.at(-1);
-    if (free.length < length || first === undefined || last === undefined)
-        throw new Error(
-            `the card has ${free.length} free blocks, ${gciName(entry)} needs ${length}`,
-        );
+    guard(
+        free.length >= length && first !== undefined && last !== undefined,
+        () => `the card has ${free.length} free blocks, ${gciName(entry)} needs ${length}`,
+    );
     free.forEach((b, i) => {
         setU16(card, layout.fat + b * 2, free[i + 1] ?? FAT_LAST);
         card.set(

@@ -1,3 +1,4 @@
+import { guard } from '@gameslate/sdk';
 import fs from 'node:fs';
 import { printCodes } from '../common/codes-report.js';
 import { allowsPoked, loadSeries, type SeriesReading } from '../common/snapshot-series.js';
@@ -21,7 +22,7 @@ export function runPsxCodes(
 ): number {
     const series = loadSeries(dir, { ...PSX_SERIES, allowPoked: allowsPoked(flags) });
     const other = series.find(s => s.layout.platform !== 'psx');
-    if (other) throw new Error(`${dir} holds ${other.layout.platform} snapshots, not PlayStation`);
+    guard(!other, () => `${dir} holds ${other?.layout.platform} snapshots, not PlayStation`);
     return printCodes({
         dir,
         series,

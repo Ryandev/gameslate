@@ -291,10 +291,11 @@ export class X11Keyboard {
     /* throws unless the target still has the keyboard (mid-hold: stop at once) */
     private async requireFocus(key: string): Promise<void> {
         const stray = await this.strayFocus();
-        if (stray !== null)
-            throw new Error(
-                `the emulator's window lost the keyboard (window 0x${stray.toString(16)} has it): stopped at "${key}" rather than type into it`,
-            );
+        guard(
+            stray === null,
+            () =>
+                `the emulator's window lost the keyboard (window 0x${stray?.toString(16)} has it): stopped at "${key}" rather than type into it`,
+        );
     }
 
     /* before a key goes down: wait for the player to click the emulator, then give up loudly */
