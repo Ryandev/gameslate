@@ -261,3 +261,12 @@
   frame) and 390 px wide, tilted or flat, showing Drawn or Outline. Found on the demo page, where they wrapped onto a second
   row with + and − (the maintainer, 2026-12-20).
 - **MAP-45** While the PC builds the current game's maps and the Map has no map to show, the Map says "Building the map…" with the build's own count where the map will be: "N of M parts built" and a bar of the same (`role=progressbar`, N of M), from the job the cog shows (`/api/plugins`, polled only while the Map waits on a game whose pack builds maps, every second while the job runs). Before the build has listed its parts it says only "Getting the game's files ready…", with no bar. A failed build says "The map could not be built:" and why. A build of another game, or one that has finished, is not said; when a build ends the PC says `assets:updated` and the map loads in place. _(the maintainer, 2026-12-20, #94: "the map page is 'building...'"; until then the Map said none were built and to press "Build maps" while a build ran)_
+- **MAP-46** The pin's card for a pin that stands for a stage goal says both: the goal's line
+  ("Linked to stage goal: ... (2/5 done)") and the pin's own text (its pack context, or its needs,
+  or the line its kind gets), the goal's line first, never the goal in place of the pin's text.
+  A pin already collected or marked done keeps the collected line alone. _(#99 item 5)_
+- **MAP-47** While the game's difficulty isn't known, an objective's pin that carries its own
+  `hiddenWhen` is shown or hidden by that condition (hidden only when it holds), not left off
+  because its objective is gated by a difficulty not yet read (MISSIONS-24); a pin with no
+  `hiddenWhen` follows its objective as before. _(#99 item 6: a Doom thing absent on the current
+  skill states so itself)_

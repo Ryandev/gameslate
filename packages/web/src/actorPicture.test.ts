@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { makeActorPictureSrc } from './actorNotes.js';
+import { makeActorPictureSrc } from './notes/actorNotes.js';
 
 describe("QUEST-11: an actor's picture URL", () => {
     const built = new Set(['bat-art']);

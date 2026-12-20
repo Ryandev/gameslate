@@ -138,10 +138,11 @@ export function checkM64Rom(movie: M64Movie, rom: Buffer): void {
     guard(z64, "the ROM isn't an N64 ROM (no known byte order)");
     const crc = Buffer.from(z64.subarray(ROM_CRC1_AT, ROM_CRC1_AT + 4));
     const country = z64[ROM_COUNTRY_AT];
-    if (!crc.equals(movie.romCrc) || country !== movie.country)
-        throw new Error(
+    guard(
+        crc.equals(movie.romCrc) && country === movie.country,
+        () =>
             `the movie was made on ${movie.romName} CRC ${movie.romCrc.toString('hex')} country ` +
-                `${String.fromCharCode(movie.country)}; this ROM is CRC ${crc.toString('hex')} ` +
-                `country ${String.fromCharCode(country ?? 0)}`,
-        );
+            `${String.fromCharCode(movie.country)}; this ROM is CRC ${crc.toString('hex')} ` +
+            `country ${String.fromCharCode(country ?? 0)}`,
+    );
 }

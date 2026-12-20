@@ -3,9 +3,9 @@ import { createElement, useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import { SHOTS, TABS, renderSitePage, type SiteShot } from '../tools/site/page.mjs';
 import { shotButtons, shotProblems, textInPicture } from '../tools/site/shots.mjs';
-import { CameraTools } from '../packages/web/src/MapChrome.js';
+import { CameraTools } from '../packages/web/src/map/MapChrome.js';
 import { TAB_LABEL } from '../packages/web/src/panels/ShellChrome.js';
-import type { Camera3DAngles } from '../packages/web/src/map-projection.js';
+import type { Camera3DAngles } from '../packages/web/src/map/map-projection.js';
 import { render } from '../packages/web/src/testing/render.js';
 
 /* The front page's section per tab and its pictures' states (docs/specs/site.md, #95). */

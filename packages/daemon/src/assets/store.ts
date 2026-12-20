@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { AssetStore } from '@gameslate/sdk/assets-core';
+import { guard } from '@gameslate/sdk';
 
 export { MemoryAssetStore, type AssetStore } from '@gameslate/sdk/assets-core';
 
@@ -14,9 +15,10 @@ export class FsAssetStore implements AssetStore {
      * folder */
     private at(file: string): string {
         const parts = file.split('/');
-        if (parts.some(p => p === '' || p === '.' || p === '..' || p.includes('\\'))) {
-            throw new Error(`not a file inside the folder: ${file}`);
-        }
+        guard(
+            !parts.some(p => p === '' || p === '.' || p === '..' || p.includes('\\')),
+            `not a file inside the folder: ${file}`,
+        );
         return path.join(this.root, ...parts);
     }
 

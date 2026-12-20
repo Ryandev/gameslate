@@ -1,7 +1,7 @@
 import type { EvaluationContext, GameState, GuideStatus, ReferenceEntry } from '@gameslate/sdk';
 import { evaluate } from '@gameslate/sdk';
-import type { GuideContext } from '../guide-context.js';
-import { entryIconSrc } from '../guide-context.js';
+import type { GuideContext } from '../prompt/guide-context.js';
+import { entryIconSrc } from '../prompt/guide-context.js';
 import { IconChat, IconRoute, IconUnknown } from '../icons.js';
 
 /* Small pieces the Reference rows and the Walkthrough share. */

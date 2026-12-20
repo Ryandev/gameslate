@@ -1,0 +1,495 @@
+import type http from 'node:http';
+import path from 'node:path';
+import { z } from 'zod';
+import {
+    FileGrantSchema,
+    MAX_FILE_GRANTS,
+    type FileGrant,
+    type JobStatus,
+    type MapsBuilt,
+    type MapsBuiltResponse,
+    type PluginManifest,
+    type PluginsResponse,
+    type PluginView,
+} from '@gameslate/sdk';
+import type { PinnedSource } from '../config/build-pins.js';
+import { downloadInputs, type DownloadCache } from '../assets/downloads.js';
+import { mapsShown, readMapsBuilt } from '../assets/build-record.js';
+import { runOutcome, type AssetJob, type JobEvent } from '../assets/job.js';
+import { startAssetJob, type RunningJob } from '../assets/job-worker.js';
+import { abortedBody, readRequestBody } from '../config/boundaries.js';
+import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
+import { resolvedFolder, type PcGameFolders } from '../game-folders/game-folders.js';
+import { gameFolderChoices, readableInputs } from '../game-folders/input-folders.js';
+import { REVIEW_FIRST, type FileGrants } from './file-grants.js';
+import type { InstallRoutes } from '../install/install-routes.js';
+import type { PluginInstaller } from '../install/installer.js';
+import type { LoadedPlugins } from './loader.js';
+import { PluginFeatureSchema, type PluginFeature, type PluginSettings } from './settings.js';
+import type { ReadingBlocks } from '../attach/reading-blocks.js';
+import { pluginViewOf } from './plugin-view.js';
+import { blockPosts } from '../attach/block-posts.js';
+import { SourceGate } from '../attach/source-gate.js';
+import { blocksSummary, readingEntries, type ReadingSource } from '../attach/reading-view.js';
+import type { Route } from '../http/routes.js';
+import { sendNotices } from './notices.js';
+
+/*
+ * The cog's Plugins section, served by the daemon: what's installed, each plugin's feature switches
+ * (read the live game, build maps from game files), and extraction jobs, one at a time, in a
+ * worker. Jobs read only from folders the plugin's manifest names and that exist, checked again as
+ * game folders when a job starts (SETTINGS-43): the phone picks from those, never browses the PC,
+ * plus the files the game declares as downloads, fetched by the core when the job starts. Plugins
+ * added by URL (install/) are listed here too, with their source, updates and rollback; their
+ * routes are install/install-routes.ts.
+ */
+
+/* the largest yes: every pair a manifest may make (the contract caps them), well under a body
+ * this size; the other routes' bodies are short */
+const MAX_BODY_CHARS = 2000;
+const MAX_ACCEPT_BODY_CHARS = 200_000;
+const MAX_FAILURES_SHOWN = 20;
+
+const FeatureRequestSchema = z.object({
+    pluginId: z.string(),
+    feature: PluginFeatureSchema,
+    on: z.boolean(),
+});
+const JobRequestSchema = z.object({ gameId: z.string(), folder: z.string() });
+const AcceptFilesSchema = z.object({
+    pluginId: z.string(),
+    grants: z.array(FileGrantSchema).max(MAX_FILE_GRANTS),
+});
+
+export interface PluginControlOptions {
+    loaded: LoadedPlugins;
+    settings: PluginSettings;
+    coreVersion: string;
+    /** the daemon's own entry file, which jobs run in a worker */
+    entryFile: string;
+    localAssetsDir: string;
+    /** the memory sources the switches leave on, whenever they change */
+    onLiveSources: (sources: PinnedSource[], blocked: PinnedSource[]) => void;
+    /** a job wrote new assets for this game: screens reload them */
+    onAssetsUpdated: (gameId: string) => void;
+    log: (line: string) => void;
+    /** runs a job (a worker thread; tests pass a stand-in) */
+    startAssetJob?: typeof startAssetJob;
+    /** fetches and keeps the games' declared downloads */
+    downloads: Pick<DownloadCache, 'fileFor'>;
+    /** the game folders on this PC, as a job starts (SETTINGS-40..43) */
+    gameFolders: () => PcGameFolders;
+    /** asks the system again where the player's own files are, before a build (FILES-19) */
+    refreshFolders: () => Promise<void>;
+    /** the files the player let each plugin read (FILES-07) */
+    fileGrants: FileGrants;
+    /** what the readers are reading now, and the game whose state is arriving (SETTINGS-71) */
+    reading: () => ReadingSource;
+    /** what the player blocked GameSlate from reading (SETTINGS-73..79) */
+    blocks: ReadingBlocks;
+    /** plugins added by URL, and their routes (absent: the cog can't add plugins) */
+    install?: { installer: PluginInstaller; routes: InstallRoutes };
+}
+
+import { assetJobFor } from '../assets/job-spec.js';
+export { assetJobFor, registryInputsFor } from '../assets/job-spec.js';
+
+/** The job being run: its status, and its worker once its downloads are in. */
+interface ActiveJob {
+    status: JobStatus;
+    running: RunningJob | null;
+    /** cancelled before its worker started (while fetching its downloads) */
+    cancelled: boolean;
+}
+
+function replyNoStore(res: http.ServerResponse, status: number, body: unknown): void {
+    res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(body));
+}
+
+export class PluginControl {
+    private job: ActiveJob | null = null;
+    private nextJobId = 1;
+    private loaded: LoadedPlugins;
+
+    constructor(private readonly opts: PluginControlOptions) {
+        this.loaded = opts.loaded;
+    }
+
+    /** The plugins loaded again (an install, update, rollback or removal). */
+    setLoaded(loaded: LoadedPlugins): void {
+        this.loaded = loaded;
+        this.opts.onLiveSources(this.liveSources(), this.blockedSources());
+    }
+
+    manifests(): LoadedPlugins['plugins'] {
+        return this.loaded.plugins;
+    }
+
+    loadedPlugins(): LoadedPlugins {
+        return this.loaded;
+    }
+
+    /** The memory sources whose plugin has live reading switched on, and not blocked. */
+    liveSources(): PinnedSource[] {
+        return this.gate().live();
+    }
+
+    /** The sources left out because the player blocked their game, or all of them while the
+     * block file can't be used (SETTINGS-73, 78): the screens say why they aren't read. */
+    blockedSources(): PinnedSource[] {
+        return this.gate().blocked();
+    }
+
+    /** Whether a game's state is refused: blocked, or the block file can't be used. */
+    gameBlocked(gameId: string): boolean {
+        return this.opts.blocks.gameRefused(gameId);
+    }
+
+    /** Which sources may read, and the titles the screens name them by (SETTINGS-73, 74). */
+    gate(): SourceGate {
+        return new SourceGate(this.loaded, this.opts.settings, this.opts.blocks);
+    }
+
+    list(pc: PcGameFolders = this.opts.gameFolders()): PluginView[] {
+        const view = {
+            ...this.opts,
+            loaded: this.loaded,
+            blocks: this.opts.blocks.now(),
+            mapsBuilt: (gameId: string) => this.mapsBuilt(gameId),
+        };
+        return this.loaded.plugins.map(entry => pluginViewOf(view, entry, pc));
+    }
+
+    /* whether the game's maps are built, and by its plugin's asset code as installed now */
+    private mapsBuilt(gameId: string): MapsBuilt {
+        const installed = this.loaded.assets.get(gameId)?.assetCode ?? null;
+        return readMapsBuilt(path.join(this.opts.localAssetsDir, gameId), installed);
+    }
+
+    /** A loaded game's plugin and maps, for the Map (MAP-17); null for a game no plugin loaded
+     * provides. */
+    mapsBuiltFor(gameId: string): MapsBuiltResponse | null {
+        const owner = this.ownerOf(gameId);
+        if (!owner) return null;
+        const plugin = { pluginId: owner.id, name: owner.name, version: owner.version };
+        return { plugin, maps: this.mapsBuilt(gameId) };
+    }
+
+    /** Why the plugin's asset code may not read files yet, or null (FILES-07, 09). */
+    private filesProblem(manifest: PluginManifest): string | null {
+        const found = this.opts.fileGrants.findUnaccepted(manifest);
+        if (found.kind === 'problem') return found.reason;
+        return found.grants.length > 0 ? REVIEW_FIRST : null;
+    }
+
+    /** Records the grants the page showed for a loaded or hidden plugin (FILES-08, 11). */
+    acceptFiles(pluginId: string, shown: readonly FileGrant[]): string | null {
+        const plugin = [...this.loaded.plugins, ...this.loaded.hidden].find(
+            p => p.manifest.id === pluginId,
+        );
+        if (!plugin) return `no plugin ${pluginId}`;
+        return this.opts.fileGrants.accept(plugin.manifest, shown);
+    }
+
+    currentJob(): JobStatus | null {
+        return this.job?.status ?? null;
+    }
+
+    setFeature(pluginId: string, feature: PluginFeature, on: boolean): string | null {
+        const plugin = this.loaded.plugins.find(p => p.manifest.id === pluginId);
+        if (!plugin) return `no plugin ${pluginId}`;
+        /* map building turned on asks first (FILES-11) */
+        if (feature === 'assets' && on) {
+            const problem = this.filesProblem(plugin.manifest);
+            if (problem) return problem;
+        }
+        this.opts.settings.set(pluginId, feature, on);
+        if (feature === 'live') this.opts.onLiveSources(this.liveSources(), this.blockedSources());
+        return null;
+    }
+
+    /** Blocks or allows reading a game (SETTINGS-73): every reader is told at once. */
+    setGameBlocked(gameId: string, blocked: boolean): string | null {
+        const problem = this.opts.blocks.setGame(gameId, blocked, this.gate().offersGame(gameId));
+        this.opts.onLiveSources(this.liveSources(), this.blockedSources());
+        return problem;
+    }
+
+    /** Blocks or allows building maps from a folder the cog offers (SETTINGS-76). */
+    setFolderBlocked(folder: string, blocked: boolean): string | null {
+        const offered = this.gate().offersFolder(folder, this.opts.gameFolders());
+        return this.opts.blocks.setFolder(folder, blocked, offered);
+    }
+
+    /** Starts building `gameId`'s assets from one of its offered folders; a reason if it can't. */
+    startJob(gameId: string, folder: string): string | null {
+        if (this.job?.status.state === 'running') return 'a job is already running';
+        const assets = this.loaded.assets.get(gameId);
+        const owner = this.ownerOf(gameId);
+        if (!assets || !owner) return `nothing extracts assets for ${gameId}`;
+        if (!this.opts.settings.isOn(owner.id, 'assets')) return 'map building is switched off';
+        const pc = this.opts.gameFolders();
+        const blocked = this.opts.blocks.folderProblem(folder, f => resolvedFolder(f, pc));
+        if (blocked) return blocked;
+        const filesProblem = this.filesProblem(owner);
+        if (filesProblem) return filesProblem;
+        const game = owner.games.find(g => g.id === gameId);
+        if (!game) return `nothing extracts assets for ${gameId}`;
+        if (pc.buildFoldersProblem !== null) return pc.buildFoldersProblem;
+        const location = game.inputs.find(i => i.folders.includes(folder));
+        const folders = gameFolderChoices(game, pc);
+        const unoffered = folders.unoffered.find(u => u.folder === folder);
+        if (unoffered) return unoffered.reason;
+        if (!location || !folders.sources.some(s => s.folder === folder))
+            return 'that folder is not offered';
+        const readable = readableInputs(folder, location, pc);
+        if (typeof readable === 'string') return readable;
+        const { dir, inputs, checkedDirs } = readable;
+        const status: JobStatus = {
+            id: this.nextJobId++,
+            gameId,
+            folder,
+            state: 'running',
+            total: 0,
+            done: 0,
+            built: 0,
+            upToDate: 0,
+            failed: 0,
+            notes: [],
+            failures: [],
+        };
+        const job: ActiveJob = { status, running: null, cancelled: false };
+        this.job = job;
+        const spec = assetJobFor({
+            coreVersion: this.opts.coreVersion,
+            gameId,
+            assets,
+            registry: this.loaded.registry,
+            from: {
+                inputs,
+                inputRoot: dir,
+                checkedDirs,
+                pick: 'folder',
+                partial: location.partial,
+            },
+            /* fetched once the job starts (runJob) */
+            downloaded: [],
+            outDir: path.join(this.opts.localAssetsDir, gameId),
+        });
+        void this.runJob(job, game.downloads, spec).catch((e: unknown) => {
+            /* a fetch cancelled meanwhile ends as the player asked, whatever it failed with */
+            status.state = job.cancelled ? 'cancelled' : 'failed';
+            status.error = e instanceof Error ? e.message : String(e);
+        });
+        return null;
+    }
+
+    /* Fetches the game's downloads (only now, when a job needs them), then runs the job. */
+    private async runJob(
+        job: ActiveJob,
+        downloads: PluginManifest['games'][number]['downloads'],
+        spec: AssetJob,
+    ): Promise<void> {
+        const { status } = job;
+        const fetched = await downloadInputs(this.opts.downloads, downloads, () => job.cancelled);
+        const shownBefore = mapsShown(spec.outDir);
+        if (job.cancelled) {
+            status.state = 'cancelled';
+            return;
+        }
+        const start = this.opts.startAssetJob ?? startAssetJob;
+        job.running = start(
+            this.opts.entryFile,
+            { ...spec, namedInputs: [...(spec.namedInputs ?? []), ...fetched] },
+            { onEvent: e => this.onEvent(status, e), log: this.opts.log },
+        );
+        const result = await job.running.done;
+        delete status.current;
+        delete status.building;
+        /* a run that built nothing may still rewrite the locations (a dropped asset's leave), or
+         * record the code that built the maps (all up to date, after an older record) */
+        if (result.built > 0 || mapsShown(spec.outDir) !== shownBefore)
+            this.opts.onAssetsUpdated(spec.gameId);
+        /* the plugin author's to fix, not the player's: the map is written and the pins draw */
+        for (const u of result.undeclaredPinCategories) this.opts.log(`pin category: ${u.line}`);
+        status.state = runOutcome(result);
+    }
+
+    cancelJob(): void {
+        if (this.job?.status.state !== 'running') return;
+        this.job.cancelled = true;
+        this.job.running?.cancel();
+    }
+
+    /** The cog's plugin and job routes, and those for plugins added by URL when the cog can add
+     * them. */
+    routes(): Route[] {
+        const posts: Record<string, (body: unknown) => Promise<string | null> | string | null> = {
+            '/api/plugins/feature': body => {
+                const r = FeatureRequestSchema.parse(body);
+                return this.setFeature(r.pluginId, r.feature, r.on);
+            },
+            ...blockPosts(this),
+            /* the build waits for the system's answer on the player's own files (FILES-19) */
+            '/api/jobs/start': async body => {
+                const r = JobRequestSchema.parse(body);
+                await this.opts.refreshFolders();
+                return this.startJob(r.gameId, r.folder);
+            },
+            '/api/jobs/cancel': () => {
+                this.cancelJob();
+                return null;
+            },
+        };
+        return [
+            {
+                method: 'GET',
+                path: '/api/plugins',
+                who: 'anyone',
+                handle: (_req, res) => replyNoStore(res, 200, this.listing()),
+            },
+            {
+                /* a game's maps and its plugin, for the Map (MAP-17) */
+                method: 'GET',
+                path: '/api/maps-built/',
+                prefix: true,
+                who: 'anyone',
+                handle: (_req, res, rest) => this.serveMapsBuilt(res, rest),
+            },
+            {
+                /* a plugin's third-party notices, for Settings → About (SETTINGS-20) */
+                method: 'GET',
+                path: '/api/plugin-notices/',
+                prefix: true,
+                who: 'anyone',
+                handle: (_req, res, rest) => this.serveNotices(res, rest),
+            },
+            ...(this.opts.install?.routes.routes() ?? []),
+            ...Object.entries(posts).map(([pathname, post]): Route => ({
+                method: 'POST',
+                path: pathname,
+                who: 'paired',
+                handle: (req, res) => this.answerPost(req, res, post),
+            })),
+            {
+                /* the player's yes to the files a plugin reads: the grants the page showed
+                 * (FILES-08) */
+                method: 'POST',
+                path: '/api/plugins/files',
+                who: 'paired',
+                handle: (req, res) =>
+                    this.answerPost(
+                        req,
+                        res,
+                        body => {
+                            const r = AcceptFilesSchema.parse(body);
+                            return this.acceptFiles(r.pluginId, r.grants);
+                        },
+                        MAX_ACCEPT_BODY_CHARS,
+                    ),
+            },
+        ];
+    }
+
+    /* the id is matched against loaded games, never joined into a path */
+    private serveMapsBuilt(res: http.ServerResponse, rawId: string): void {
+        const games = this.manifests().flatMap(p => p.manifest.games);
+        const id = games.find(g => encodeURIComponent(g.id) === rawId)?.id;
+        const answer = id ? this.mapsBuiltFor(id) : null;
+        if (answer) replyNoStore(res, 200, answer);
+        else replyNoStore(res, 404, { error: 'no loaded plugin provides that game' });
+    }
+
+    /* only a loaded plugin's own file: the id is matched, never joined into a path */
+    private serveNotices(res: http.ServerResponse, rawId: string): void {
+        const entry = this.loaded.plugins.find(p => encodeURIComponent(p.manifest.id) === rawId);
+        sendNotices(res, entry?.dir ?? null);
+    }
+
+    /** The whole answer of GET /api/plugins. */
+    listing(): PluginsResponse {
+        const pc = this.opts.gameFolders();
+        /* no answer yet, or a failed one: asked again, for the cog's next look (FILES-19) */
+        if (pc.buildFoldersProblem !== null) void this.opts.refreshFolders();
+        return {
+            plugins: this.list(pc),
+            foldersError: pc.buildFoldersProblem,
+            job: this.currentJob(),
+            known: this.opts.install?.installer.knownList() ?? [],
+            hidden: this.loaded.hidden.map(({ manifest: m }) => ({
+                id: m.id,
+                name: m.name,
+                version: m.version,
+                files: this.opts.fileGrants.view(m),
+            })),
+            refused: this.loaded.refused,
+            installError: this.opts.install?.installer.damaged ?? null,
+            blocks: blocksSummary(this.opts.blocks.now(), this.loaded, pc),
+            reading: readingEntries(this.opts.reading(), this.loaded),
+        };
+    }
+
+    private answerPost(
+        req: http.IncomingMessage,
+        res: http.ServerResponse,
+        post: (body: unknown) => Promise<string | null> | string | null,
+        maxChars = MAX_BODY_CHARS,
+    ): void {
+        if (!fromOwnPage(req)) {
+            replyNoStore(res, 403, { error: CROSS_ORIGIN });
+            return;
+        }
+        void readRequestBody(req, maxChars).then(async body => {
+            if (body.kind === 'too-large') return replyNoStore(res, 413, { error: 'too large' });
+            let parsed = false;
+            try {
+                const json: unknown = body.text ? JSON.parse(body.text) : {};
+                parsed = true;
+                const problem = await post(json);
+                replyNoStore(
+                    res,
+                    problem ? 409 : 200,
+                    problem ? { error: problem } : { job: this.currentJob() },
+                );
+            } catch (e) {
+                /* Reported: a body that isn't JSON, or a request the action's schema refuses, is
+                 * answered 400; an action that threw after that (a bug, a disk failure) is logged
+                 * and answered 500, not blamed on the request */
+                const said = e instanceof Error ? e.message : String(e);
+                const fault = parsed && !(e instanceof z.ZodError);
+                if (fault) this.opts.log(`[plugins] ${said}`);
+                replyNoStore(res, fault ? 500 : 400, { error: said });
+            }
+        }, abortedBody(res));
+    }
+
+    private onEvent(status: JobStatus, e: JobEvent): void {
+        if (e.kind === 'listed') {
+            status.total = e.total;
+            status.notes = e.notes;
+            return;
+        }
+        if (e.kind === 'started') {
+            status.building = [...(status.building ?? []), e.label];
+            return;
+        }
+        /* only this asset: another one with the same label may still be building */
+        const at = status.building?.indexOf(e.label) ?? -1;
+        if (at >= 0) status.building?.splice(at, 1);
+        status.done = e.done;
+        status.current = e.label;
+        if (e.kind === 'built') status.built++;
+        else if (e.kind === 'upToDate') status.upToDate++;
+        else {
+            status.failed++;
+            if (status.failures.length < MAX_FAILURES_SHOWN) {
+                status.failures.push({ label: e.label, error: e.error });
+            }
+        }
+    }
+
+    private ownerOf(gameId: string): PluginManifest | undefined {
+        return this.loaded.plugins.find(p => p.manifest.games.some(g => g.id === gameId))?.manifest;
+    }
+}

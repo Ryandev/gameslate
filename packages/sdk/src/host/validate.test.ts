@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SDK_API } from '../plugin-manifest.js';
+import { SDK_API } from '../plugin-package/manifest.js';
 import { unreadBuildProblems, validatePlugin } from './validate.js';
 
 /* A built plugin with one game whose pack declares `declared` and whose registry map has a pin in

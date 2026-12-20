@@ -62,6 +62,8 @@ async function removeTrial(trial: string, opts: ConfirmStartOptions): Promise<St
             fs.rmSync(trial);
             break;
         } catch (e) {
+            /* Recovered: a missing trial file means it is confirmed; otherwise it is logged once
+             * and retried until removed */
             if (isMissing(e)) {
                 opts.log('[updates] update\\trial was already gone: nothing to confirm');
                 return 'confirmed';
@@ -106,6 +108,8 @@ export function clearPutBack(updateDir: string, log: (line: string) => void): vo
     try {
         fs.rmSync(path.join(updateDir, PUT_BACK_FILE));
     } catch (e) {
+        /* Recovered: a missing put-back file is already cleared; any other failure is logged and
+         * the next start records it again */
         if (!isMissing(e)) {
             log(
                 `[updates] update\\put-back couldn't be removed; the next start records it again: ${String(e)}`,
@@ -116,6 +120,8 @@ export function clearPutBack(updateDir: string, log: (line: string) => void): vo
     try {
         fs.rmSync(path.join(updateDir, FAILED_DIR), { recursive: true, force: true });
     } catch (e) {
+        /* Recovered: a failed removal is logged and a later start tries again; a stale folder
+         * does not stop startup */
         log(
             `[updates] update\\failed couldn't be removed yet; a later start tries again: ${String(e)}`,
         );

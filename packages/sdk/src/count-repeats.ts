@@ -1,4 +1,4 @@
-import type { Catalogue } from './catalogue.js';
+import type { Catalogue } from './catalogue/catalogue.js';
 
 /* the roles the Inventory tab's vitals bar draws as meters */
 const VITAL_ROLES: ReadonlySet<string> = new Set(['health', 'magic']);

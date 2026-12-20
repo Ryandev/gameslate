@@ -228,7 +228,7 @@ From then on, only builds that the root key's chain signs are installed.
   - the Linux tarball, as before.
 - **UPDATES-28** The release workflow rehearses itself: a pull request to `main`, or a push to
   `main`, that changes the release tooling (`release.yml`, `tools/package-*.mjs`,
-  `tools/release-manifest.mjs`, `tools/update-signing.mjs`, `tools/windows-exe.mjs`,
+  `tools/release-manifest.mjs`, `tools/remove-after-exit.mjs`, `tools/update-signing.mjs`, `tools/windows-exe.mjs`,
   `deploy/windows/**` with the Node pin, `deploy/update-keys/**`, `plugins.lock.json`, which the
   manifest names, and every file of the repo's those scripts import), or a manual run, runs the build, installer and vouch jobs for real. So a release
   that would break is seen before anyone tags it. _(2026-12-19: v2.4.0 and v2.4.1 failed in

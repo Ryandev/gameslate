@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import webpModule from '@jsquash/webp/codec/enc/webp_enc_simd.js';
 import type { Rgba } from '@gameslate/sources';
+import { guard } from '@gameslate/sdk';
 
 /*
  * RGBA → WebP for the images plugins return as pixels: Google's libwebp, built for WebAssembly by
@@ -79,8 +80,7 @@ export async function loadWebpEncoder(): Promise<WebpEncoder> {
                     ? { ...BASE_OPTIONS, lossless: 1, quality: LOSSLESS_EFFORT }
                     : { ...BASE_OPTIONS, quality };
             const out = module.encode(img.pixels, img.width, img.height, options);
-            if (!out)
-                throw new Error(`libwebp could not encode a ${img.width}×${img.height} image`);
+            guard(out, `libwebp could not encode a ${img.width}×${img.height} image`);
             return out;
         },
     };

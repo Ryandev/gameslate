@@ -1,8 +1,8 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LocationMapConfig } from '@gameslate/sdk';
-import { MapPanel } from './MapPanel.js';
-import type { CellFocus } from './map-types.js';
+import { MapPanel } from './map/MapPanel.js';
+import type { CellFocus } from './map/map-types.js';
 import { mapPanelProps as props } from './testing/mapPanelProps.js';
 import { render } from './testing/render.js';
 import { oneLayerMap } from './testing/fixtures.js';

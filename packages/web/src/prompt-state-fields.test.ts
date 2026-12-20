@@ -1,11 +1,11 @@
 import type { GameManifest, GameState, HintGraph, PackData, SessionEvent } from '@gameslate/sdk';
-import { EVERYTHING_SCOPE } from './spoiler-scope.js';
+import { EVERYTHING_SCOPE } from './spoilers/spoiler-scope.js';
 import { describe, expect, it } from 'vitest';
-import { buildContextualChatPrompts } from './chat-chips.js';
-import { UNLISTED_AREA } from './prompt-names.js';
-import { knownFlagIds, PROMPT_ACTORS_MAX, PROMPT_STATE_MAX_CHARS } from './prompt-state.js';
-import { spotQuestion } from './spotHint.js';
-import { buildSpoilerSafeSystemPrompt } from './system-prompt.js';
+import { buildContextualChatPrompts } from './ai/chat-chips.js';
+import { UNLISTED_AREA } from './prompt/prompt-names.js';
+import { knownFlagIds, PROMPT_ACTORS_MAX, PROMPT_STATE_MAX_CHARS } from './prompt/prompt-state.js';
+import { spotQuestion } from './map/spotHint.js';
+import { buildSpoilerSafeSystemPrompt } from './prompt/system-prompt.js';
 import { hint, oneLayerMap, packData, state as makeState } from './testing/fixtures.js';
 import { block, many, MAX_KEYS, secret, section, type LiveState } from './testing/promptState.js';
 
@@ -166,7 +166,14 @@ describe('CHAT-08: knownFlagIds', () => {
             locations: {
                 temple: {
                     name: 'Temple',
-                    objectives: [{ id: 'o', label: 'O', completedByFlags: ['door_open'] }],
+                    objectives: [
+                        { id: 'o', label: 'O', completedByFlags: ['door_open'] },
+                        {
+                            id: 'p',
+                            label: 'P',
+                            completedBy: { all: [{ flag: 'lever' }, { not: { flag: 'trap' } }] },
+                        },
+                    ],
                 },
             },
         };
@@ -188,6 +195,8 @@ describe('CHAT-08: knownFlagIds', () => {
             'door_open',
             'is_adult',
             'is_child',
+            'lever',
+            'trap',
         ]);
     });
 });

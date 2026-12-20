@@ -8,7 +8,7 @@ import {
     type UpdateRefusal,
 } from '@gameslate/sdk';
 import { unsafeEntryName } from '../install/zip.js';
-import { windowsManifestProblem } from '../windows-folders.js';
+import { windowsManifestProblem } from '../game-folders/windows-rule.js';
 
 /*
  * The signed files of a tester release, as the updater checks them (docs/specs/updates.md,
@@ -129,6 +129,7 @@ function parseJson(bytes: Buffer): unknown {
     try {
         return JSON.parse(bytes.toString('utf8'));
     } catch {
+        /* Recovered: unparseable bytes yield undefined, which the caller's schema check refuses */
         return undefined;
     }
 }

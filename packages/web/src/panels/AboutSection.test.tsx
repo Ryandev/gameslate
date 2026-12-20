@@ -1,7 +1,7 @@
 import type { PluginView } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { render } from '../testing/render.js';
-import { CORE_VERSION } from '../version.js';
+import { CORE_VERSION } from '../connection/version.js';
 import { AboutSection } from './AboutSection.js';
 
 const plugin = (id: string, notices: boolean, over: Partial<PluginView> = {}): PluginView => ({
@@ -16,6 +16,7 @@ const plugin = (id: string, notices: boolean, over: Partial<PluginView> = {}): P
     credits: [],
     ...over,
     features: { live: { available: true, on: true }, assets: { available: false, on: false } },
+    mayRead: [],
     files: { lines: [], grants: [], accepted: true, problem: null },
     games: [],
 });

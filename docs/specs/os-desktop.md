@@ -1,8 +1,8 @@
 # The OS layer's desktop view (`Os.desktop`)
 
 What differs per OS about the desktop around the daemon, behind the `Os` interface so the daemon
-names no OS (`docs/os.md`, #28 follow-up 3). `cli-commands.ts`, `running-copy.ts`,
-`windows-tray.ts`, `uninstall.ts` and `daemon-problems.ts` asked `process.platform`; they now ask
+names no OS (`docs/os.md`, #28 follow-up 3). `cli/commands.ts`, `config/running-copy.ts`,
+`tray/windows-tray.ts`, `uninstall.ts` and `problems/daemon-problems.ts` asked `process.platform`; they now ask
 `currentOs().desktop`. Behaviour is unchanged.
 
 ## Decided
@@ -29,8 +29,8 @@ names no OS (`docs/os.md`, #28 follow-up 3). `cli-commands.ts`, `running-copy.ts
   paths with the OS's separator. Which program path is a GameSlate bundle, and its install
   folder, is the OS's to say (`installFolderOf`), not `uninstall.ts`'s.
 - **OSDESK-05** A problem report names the OS as Node does (`linux x64`, `win32 x64`), as before.
-- **OSDESK-06** `cli-commands.ts`, `running-copy.ts`, `windows-tray.ts`, `uninstall.ts` and
-  `daemon-problems.ts` name no OS: they are off `OS_NAME_DEBT`.
+- **OSDESK-06** `cli/commands.ts`, `config/running-copy.ts`, `tray/windows-tray.ts`, `uninstall.ts` and
+  `problems/daemon-problems.ts` name no OS: they are off `OS_NAME_DEBT`.
 
 ## Not in this slice
 

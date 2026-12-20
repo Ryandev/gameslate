@@ -2,8 +2,12 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { STATE_LIMITS } from '@gameslate/sdk';
-import { IpcMessageSchema, reportHandlerError, type IpcMessageParsed } from './boundaries.js';
-import { readProcStat, type KnownWrapper, type ReadProcStat } from './launch-descent.js';
+import {
+    IpcMessageSchema,
+    reportHandlerError,
+    type IpcMessageParsed,
+} from './config/boundaries.js';
+import { readProcStat, type KnownWrapper, type ReadProcStat } from './attach/launch-descent.js';
 
 /** What a wrapper streams; its `bridge:hello` is the IPC server's own business. */
 export type WrapperMessage = Exclude<IpcMessageParsed, { type: 'bridge:hello' }>;
@@ -76,7 +80,7 @@ export class LaunchWrapperIpc {
         try {
             if (fs.existsSync(socketPath)) fs.unlinkSync(socketPath);
         } catch {
-            /* Already gone (another start raced us); listen() reports a real conflict. */
+            /* Recovered: already gone (another start raced us); listen() reports a real conflict. */
         }
         const server = net.createServer(conn => this.accept(conn));
         this.server = server;
@@ -86,7 +90,7 @@ export class LaunchWrapperIpc {
                 try {
                     fs.chmodSync(socketPath, 0o600);
                 } catch {
-                    /* Belt and braces: the socket's directory is already 0700. */
+                    /* Recovered: belt and braces: the socket's directory is already 0700. */
                 }
                 resolve();
             });
@@ -105,7 +109,7 @@ export class LaunchWrapperIpc {
         try {
             if (fs.existsSync(socketPath)) fs.unlinkSync(socketPath);
         } catch {
-            /* Already removed; the next start unlinks a stale socket anyway. */
+            /* Recovered: already removed; the next start unlinks a stale socket anyway. */
         }
     }
 
@@ -128,7 +132,8 @@ export class LaunchWrapperIpc {
             }
             const msg = parsed.data;
             if (msg.type === 'bridge:hello') return this.introduce(conn, msg.pid);
-            if (msg.type === 'bridge:state') streamedGameId = msg.gameId;
+            if (msg.type === 'bridge:state' || msg.type === 'bridge:reading')
+                streamedGameId = msg.gameId;
             this.handlers.onMessage(msg);
         };
         conn.on('data', chunk => {
@@ -152,6 +157,9 @@ export class LaunchWrapperIpc {
                 try {
                     handleLine(line);
                 } catch (e) {
+                    /* Reported: reportHandlerError drops a SyntaxError quietly (a line that is not JSON, but
+                     * also a SyntaxError thrown inside the handler) and logs any other failure; the
+                     * connection keeps serving the next line */
                     reportHandlerError('IPC message', e);
                 }
             }

@@ -1,6 +1,6 @@
 import type { Catalogue, PackData } from '@gameslate/sdk';
 import { collectReferences, slotItemIds } from '@gameslate/sdk';
-import type { PanelId } from '../appConfig.js';
+import type { PanelId } from '../settings/appConfig.js';
 import type { LocalAssets } from '../session/registryData.js';
 
 /** Builds a local-assets icon URL when the icon was extracted on the PC, else null. */

@@ -1,13 +1,18 @@
 {
     "id": "dreamcast",
     "name": "Dreamcast",
-    "version": "0.2.4",
+    "version": "0.2.7",
     "sdkApi": 5,
     "credits": [
         {
             "name": "reshaped/sonic-adventure",
-            "for": "Sonic Adventure's matching decompilation: RAM addresses, types, game modes, stage and character ids",
+            "for": "Sonic Adventure's matching decompilation: RAM addresses, types, game modes, stage and character ids, the land and model layouts the maps are drawn from",
             "url": "https://github.com/reshaped/sonic-adventure"
+        },
+        {
+            "name": "reshaped/sonic-adventure's prskit",
+            "for": "The PRS format the stage files are packed in (MIT)",
+            "url": "https://github.com/reshaped/sonic-adventure/tree/main/tools/prskit"
         },
         {
             "name": "Almar's Guides",
@@ -28,6 +33,26 @@
                 "sa1",
                 "sadx"
             ],
+            "inputs": [
+                {
+                    "label": "Sonic Adventure (US disc, MK-51000 V1.005) as a .gdi with its track files beside it",
+                    "folders": [
+                        "~/.local/share/chimera/content/dreamcast",
+                        "~/Emulation/roms/dreamcast",
+                        "~/Emulation/roms/dc",
+                        "~/ROMs/dreamcast",
+                        "~/ROMs/dc",
+                        "~/roms/dreamcast",
+                        "~/roms/dc",
+                        "~/retrodeck/roms/dreamcast"
+                    ],
+                    "extensions": [
+                        ".gdi",
+                        ".bin",
+                        ".raw"
+                    ]
+                }
+            ],
             "builds": [
                 {
                     "id": "MK-51000.V1.005",
@@ -43,6 +68,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "85a657777ac07d78f3a18f4b895857e8f733b24e81247048345eb81e0596b859"
+        "sha256": "f26f5acd86f85cd11b74832f2ead1482d66b29d84b28d151ef43269ca3345118"
+    },
+    "assets": {
+        "file": "assets.js",
+        "sha256": "d652177bca59824e7c84773c03a7bebf960ecf7cd692ef0aea96f3a19637e443"
     }
 }

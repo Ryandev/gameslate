@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PackDataSchema } from './pack.js';
+import { PackDataSchema } from './pack/pack.js';
 import { GameCapabilitySchema } from './types.js';
 
 /*

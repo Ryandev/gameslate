@@ -1,6 +1,6 @@
 /* Settings → Chat AI: which AI this device's chat talks to, straight from the browser. */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ChatOptions } from '../appConfig.js';
+import type { ChatOptions } from '../settings/appConfig.js';
 import {
     AI_KIND_INFO,
     AI_KINDS,
@@ -13,20 +13,20 @@ import {
     type AiEndpoint,
     type AiKind,
     type LlmSettings,
-} from '../ai-settings.js';
-import { insecureServerProblem } from '../secure-page.js';
+} from '../ai/ai-settings.js';
+import { insecureServerProblem } from '../connection/secure-page.js';
 import {
     listModels,
     testConnection,
     type FetchFn,
     type ModelList,
     type TestResult,
-} from '../llm-stream.js';
-import type { UsageRecord } from '../llm-usage.js';
+} from '../ai/llm-stream.js';
+import type { UsageRecord } from '../ai/llm-usage.js';
 import { useLatest } from '../hooks/useLatest.js';
 import { OptionToggle } from './PanelChrome.js';
 import { AiHelpSheet, NoAiNote } from './AiHelp.js';
-import { useChatOff } from '../chatOff.js';
+import { useChatOff } from '../chat/chatOff.js';
 import { UsageBlock } from './AiUsage.js';
 
 export interface AiSectionProps {

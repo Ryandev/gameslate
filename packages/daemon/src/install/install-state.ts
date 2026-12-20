@@ -5,6 +5,7 @@ import { z } from 'zod';
 import {
     PluginBundleSchema,
     PluginIdSchema,
+    guard,
     PluginManifestSchema,
     PluginPermissionSchema,
     PluginVersionSchema,
@@ -46,7 +47,8 @@ const AcceptedSchema = z.object({
 
 export const InstalledPluginSchema = AcceptedSchema.extend({
     url: z.string(),
-    kind: z.enum(['manifest', 'zip']),
+    /** `index`: a plugin of the core's own index (SETTINGS-93): no manifest to re-read */
+    kind: z.enum(['manifest', 'zip', 'index']),
     autoUpdate: z.boolean(),
     installedAt: z.number(),
     previous: AcceptedSchema.nullable(),
@@ -68,6 +70,11 @@ export const InstallStateSchema = z.object({
 });
 export type InstallState = z.infer<typeof InstallStateSchema>;
 
+/** The auto-update switch a plugin added by URL starts with: that of the one it replaces, unless
+ * that was an index install, which has none. */
+export const keepsAutoUpdate = (previous: InstalledPlugin | undefined): boolean =>
+    previous?.kind === 'manifest' ? previous.autoUpdate : true;
+
 export const STATE_FILE = 'installed.json';
 
 /** The saved state; none yet is expected (nothing installed). A file that doesn't parse throws:
@@ -76,8 +83,10 @@ export function readInstallState(root: string): InstallState {
     const file = path.join(root, STATE_FILE);
     if (!fs.existsSync(file)) return { plugins: {}, hidden: [] };
     const parsed = InstallStateSchema.safeParse(JSON.parse(fs.readFileSync(file, 'utf8')));
-    if (!parsed.success)
-        throw new Error(`${file} is damaged: ${parsed.error.issues[0]?.message ?? 'invalid'}`);
+    guard(
+        parsed.success,
+        () => `${file} is damaged: ${parsed.error?.issues[0]?.message ?? 'invalid'}`,
+    );
     return parsed.data;
 }
 

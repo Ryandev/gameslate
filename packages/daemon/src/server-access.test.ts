@@ -1,15 +1,16 @@
 import fs from 'node:fs';
-import { FileGrants } from './file-grants.js';
+import { FileGrants } from './plugins/file-grants.js';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
-import { CROSS_ORIGIN } from './access.js';
-import { PluginControl } from './plugin-control.js';
-import { PluginSettings } from './plugin-settings.js';
+import { CROSS_ORIGIN } from './network/access.js';
+import { PluginControl } from './plugins/control.js';
+import { PluginSettings } from './plugins/settings.js';
+import { ReadingBlocks } from './attach/reading-blocks.js';
 import { GameSlateDaemon, MAX_CLIENT_FRAME_BYTES } from './server.js';
-import { posixHost } from './folder-host.js';
+import { posixHost } from './game-folders/folder-host.js';
 
 /* Who may do what (docs/architecture.md, "Honest Trust Model"): a page from another site may
  * change nothing, and the daemon answers only to its own names. Any screen may change pins and
@@ -151,6 +152,8 @@ function startDaemon() {
                 sandboxes: new Map(),
             },
             settings: new PluginSettings(tmp),
+            blocks: new ReadingBlocks(tmp, () => {}),
+            reading: () => ({ records: [], activeGame: null }),
             fileGrants: new FileGrants(tmp, () => {}),
             coreVersion: '2.0.0',
             entryFile: '/not-run-by-these-tests',

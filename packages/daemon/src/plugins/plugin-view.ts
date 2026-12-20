@@ -1,0 +1,74 @@
+import type { MapsBuilt, PluginView } from '@gameslate/sdk';
+import { pluginPermissions } from '@gameslate/sdk';
+import { PERMISSION_CONTEXT, updateNotices } from '../config/build-pins.js';
+import { resolvedFolder, type PcGameFolders } from '../game-folders/game-folders.js';
+import { gameFolderChoices } from '../game-folders/input-folders.js';
+import type { FileGrants } from './file-grants.js';
+import type { PluginInstaller } from '../install/installer.js';
+import { hasNotices } from './notices.js';
+import type { LoadedPlugins } from './loader.js';
+import type { PluginSettings } from './settings.js';
+import { folderIsBlocked, type BlocksNow } from '../attach/reading-blocks.js';
+
+/** What `pluginViewOf` reads from the control. */
+export interface PluginViewContext {
+    loaded: LoadedPlugins;
+    settings: PluginSettings;
+    blocks: BlocksNow;
+    coreVersion: string;
+    install?: { installer: PluginInstaller };
+    log: (line: string) => void;
+    fileGrants: FileGrants;
+    mapsBuilt: (gameId: string) => MapsBuilt;
+}
+
+/** One plugin as GET /api/plugins lists it: its switches, what it may read, and each game with
+ * its folders and blocks (SETTINGS-72, 73, 76). */
+export function pluginViewOf(
+    ctx: PluginViewContext,
+    { manifest, dir }: LoadedPlugins['plugins'][number],
+    pc: PcGameFolders,
+): PluginView {
+    const { loaded, settings, blocks } = ctx;
+    const gameBlocked = (id: string) => blocks.kind === 'problem' || blocks.games.has(id);
+    const folderBlocked = (f: string) =>
+        blocks.kind === 'problem' ||
+        folderIsBlocked(blocks.folders, f, name => resolvedFolder(name, pc));
+    const ids = new Set(manifest.games.map(g => g.id));
+    return {
+        id: manifest.id,
+        name: manifest.name,
+        version: manifest.version,
+        untested: !manifest.testedWith.includes(ctx.coreVersion),
+        updateNotices: updateNotices(manifest),
+        installed: ctx.install?.installer.info(manifest.id, dir) ?? null,
+        notices: hasNotices(manifest.id, dir, ctx.log),
+        author: manifest.author ?? null,
+        credits: manifest.credits ?? [],
+        mayRead: pluginPermissions(manifest, PERMISSION_CONTEXT).map(p => p.label),
+        features: {
+            live: {
+                available: loaded.sources.some(s => ids.has(s.gameId)),
+                on: settings.isOn(manifest.id, 'live'),
+            },
+            assets: {
+                available: manifest.games.some(g => loaded.assets.has(g.id)),
+                on: settings.isOn(manifest.id, 'assets'),
+            },
+        },
+        files: ctx.fileGrants.view(manifest),
+        games: manifest.games.map(g => {
+            const choices = loaded.assets.has(g.id)
+                ? gameFolderChoices(g, pc)
+                : { sources: [], unoffered: [] };
+            return {
+                id: g.id,
+                title: g.title,
+                ...choices,
+                sources: choices.sources.map(f => ({ ...f, blocked: folderBlocked(f.folder) })),
+                blocked: gameBlocked(g.id),
+                maps: ctx.mapsBuilt(g.id),
+            };
+        }),
+    };
+}

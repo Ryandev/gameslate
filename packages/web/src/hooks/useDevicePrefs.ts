@@ -1,22 +1,26 @@
 import { useEffect, useState } from 'react';
-import { loadJson, readSaved, STORAGE_KEYS } from '../appConfig.js';
-import { loadLlmSettings, saveLlmSettings, type LlmSettings } from '../ai-settings.js';
-import type { TokenUsage } from '../ai-protocols.js';
+import { loadJson, readSaved, STORAGE_KEYS } from '../settings/appConfig.js';
+import { loadLlmSettings, saveLlmSettings, type LlmSettings } from '../ai/ai-settings.js';
+import type { TokenUsage } from '../ai/ai-protocols.js';
 import {
     addReplyUsage,
     AI_USAGE_KEY,
     emptyUsage,
     UsageRecordSchema,
     type ReplyEnd,
-} from '../llm-usage.js';
+} from '../ai/llm-usage.js';
 import { z } from 'zod';
 import {
     chatOptionsFromSaved,
     inventoryOptionsFromSaved,
     mapOptionsFromSaved,
     missionsOptionsFromSaved,
-} from '../prefs.js';
-import { SPOILERS_KEY, spoilerPrefsFromSaved, type SpoilerPrefs } from '../spoiler-prefs.js';
+} from '../settings/prefs.js';
+import {
+    SPOILERS_KEY,
+    spoilerPrefsFromSaved,
+    type SpoilerPrefs,
+} from '../spoilers/spoiler-prefs.js';
 
 const REF_OPEN_KEY = 'gameslate.refOpen';
 

@@ -473,6 +473,17 @@ Script the route per game as inputs plus checks, such as "Start until game state
   Sonic Unleashed's save word 0x85BC matched the World Map's Sun "lv" on five saves and shipped as
   it; set to 12, the screen still read "lv7", and the game's own debug table named it the
   Werehog's Strength (2026-12-20).
+- **No source names the chain to the player: find it back from the node, keep what survives
+  another session, then poke it.** Sonic Unleashed (gameslate-xbox360, 2026-12-20): four
+  whole-memory dumps of a walk gave the moving float triples; the one that began at the stage's
+  own start (its level file's spawn) and sat in the engine's transform node (rotation, position,
+  then a matrix repeating the position) was the player. A reverse pointer search (the holders of
+  each address within 0x300 bytes, level by level, to a static) gave about 1,000 chains; only one
+  still reached a node of that vtable in a second session by day. Writing the position moved the
+  character on screen, and the game kept it. Record the runs, not the positions they read
+  (`data-licensing.md`): the README says "the stage's start", never its numbers.
+- **A stick that does nothing headless may want a long hold.** Xenia's World Map globe (Sonic
+  Unleashed) ignored short stick pushes in six runs; held 4 s it turned to the next country.
 - **No decomp? Read the game's own code for signedness and names.** Dump the executable's image
   from the emulator's memory (scratchpad only, never committed), find the accessors that load the
   field, and disassemble one word at a time (`llvm-mc --disassemble`, which skips words it can't

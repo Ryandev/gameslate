@@ -418,3 +418,234 @@
 - **SETTINGS-83** The decoder (jsQR, Apache-2.0, pinned, bundled, no CDN, no worker or eval, so
   the CSP is unchanged) reads a photo shrunk to 1600 px on its longest side. _(#33, security
   review)_
+
+## What GameSlate reads: Reading now, May read, Allow and Block (#25)
+
+Built in two parts. This slice holds SETTINGS-71 to SETTINGS-79 and SETTINGS-84. The first-time prompt the
+maintainer decided on 2026-12-12 ("ask the first time, remember the answer": #25's first
+comment), the never-readable programs, and the warnings beside the program line are SETTINGS-85,
+not built yet. Security audit M3 (a plugin listing no builds) is already closed by SETTINGS-47,
+so no "any build" row exists to show in red.
+
+### Security design (`.claude/rules/security-design.md`)
+
+Nothing here sends anything off the PC: no request, report, link or log line carries a block or a
+reading record. What changes is a trust decision on the PC, so each field and consent is listed.
+
+| Field or consent that changes | Who controls it | Who receives it, and how |
+|---|---|---|
+| A game's block (its game id, in `<configDir>/reading-blocks.json`) | the player, from a paired screen or the PC (the route's level, `paired`, from GameSlate's own page); a plugin never, and only the daemon writes it | the daemon and each launch wrapper, which read the file themselves (the wrapper at each poll; the daemon also drops a blocked game's state messages); every reader is given only the sources not blocked |
+| A folder's block (the folder path as the cog offers it, same file) | the player, as above | the daemon: a map build is refused; a block never reaches a plugin or its asset code |
+| The reading record (game, program name, PID, build name, how, plugin, since) | the daemon makes the record: PID and how from the reader that attached; the program's name is **the game's own** process name (hostile text: shown as text, cut at 64 characters); the game, build and plugin names are the plugin's manifest text (hostile: shown as text, SETTINGS-30) | any screen that may call `GET /api/plugins` (the same audience as the plugin list today, no more); never written to disk, never sent off the PC |
+| The program's file path and command line | the game | **nobody**: the record has no path and no arguments. A game's command line holds the player's folders and sometimes tokens; showing the executable's path is left for the follow-up (SETTINGS-85) |
+| "May read" lists (builds, download hosts, folders) | the plugin's manifest (hostile text, shown as text); what is offered is the core's judgement (SETTINGS-40..43) | the same screens |
+
+Assumptions applied: a plugin is hostile, so it can name any game but cannot block, unblock or
+read the lists, and a game id it adds later is allowed as a new game is today (the consent was at
+install). A request to block a game or a folder no loaded plugin offers is refused, so the file
+can't be filled with text a hostile caller chose, and holds at most 500 entries (unblocking any
+entry is always allowed). The blocks fail closed (SETTINGS-76). A block is by game id, not by
+plugin: a plugin installed later that serves a blocked game finds it blocked.
+
+### Criteria
+
+- **SETTINGS-71** Settings → Plugins starts with "Reading now": each game being read, with the
+  program (its process name and PID), the build it matched, how it is read ("launch wrapper",
+  "emulator's memory" or "through RetroArch's network commands"), the plugin (name and version) and since when.
+  With none it says "GameSlate isn't reading a game." A game whose state the daemon has received
+  while no reader has recorded attaching to it is listed as "reading, program unknown", never left
+  out or shown as not reading; a record goes when its reader detaches or its game stops. The
+  record is the daemon's. It is shown to every device that may read the plugin list: a process
+  name and PID are new to that audience (the running game was already visible to it).
+  _(the maintainer, 2026-12-12, #25)_
+- **SETTINGS-72** Each plugin card lists what it may read and fetch ("May read"), in the lines
+  Settings shows before an install (`pluginPermissions`): each build of each game (a program by
+  its build id, or a game image by its header id and sha1, SETTINGS-48) and the files it
+  downloads; its folders are the ones its game rows list (SETTINGS-40). A manifest's words show
+  as text. The card does not say a game is read only when launched through GameSlate: a reader
+  that needs no wrapper (the Windows emulator reader, RetroArch's commands) is named by "how it
+  is read" in Reading now. This slice does not refuse a program a manifest lists that is a
+  browser or a keyring: that is SETTINGS-85. _(the maintainer, 2026-12-12, #25)_
+- **SETTINGS-73** Each game has Block reading / Allow reading, allowed by default. A blocked
+  game is attached by no reader: every source with its game id is left out of what the launch
+  wrapper, direct attach, the Windows emulator reader and RetroArch's commands are given, whichever
+  plugin offers it, and the file is read again for each (not only when plugins reload), so a
+  plugin loaded later is judged as it attaches. The block holds after a restart, and blocking one
+  game leaves the plugin's other games and its "Read the live game" switch as they are.
+  _(the maintainer, 2026-12-12, #25)_
+- **SETTINGS-74** A launch wrapper already running when its game is blocked stops reading within
+  a second and sends no more state: the wrapper reads the block file at each poll, and the daemon
+  drops every state message for a blocked game, whatever sends it, so the daemon's answer holds
+  where a wrapper doesn't. A wrapper started with the game blocked, or with the file damaged,
+  passes the game through untouched and opens nothing. _(the maintainer, 2026-12-12, #25;
+  security review, 2026-12-20)_
+- **SETTINGS-75** A blocked game that is running shows "Not read: <game> is blocked in
+  Settings." where the app shows why a running game isn't read (the notice the screens already
+  carry, replacing "Launch <game> through GameSlate"), and the game's row in Settings says it is
+  blocked. The launch wrapper and direct attach say it; the Windows emulator reader and RetroArch's
+  commands refuse the game but stay silent about it for now (SETTINGS-85). A blocked game that
+  isn't running shows only its row. _(the maintainer, 2026-12-12, #25)_
+- **SETTINGS-76** Each folder offered for a game's maps has Block folder / Allow folder. A blocked
+  folder is refused when a build starts (checked again at that start, not only when listed): "blocked
+  in Settings", and its row says so; a build already running isn't stopped; the game's other folders
+  and its live reading are unchanged. A block is stored as the folder is named to the screens
+  (`~/…`, SETTINGS-43) and only a folder the cog offers (SETTINGS-40..43) can be blocked; a folder
+  that is refused for leading somewhere never readable isn't offered, so isn't blockable.
+  The block is kept as named, but a folder is also blocked when it is the same real folder under
+  another name (a link beside the folder it leads to, Steam's `~/.steam/steam` and
+  `~/.local/share/Steam`): both are compared by their real path, and by their names when a path
+  can't be resolved (it doesn't exist). A folder the player names to
+  `gameslate extract-assets --input-dir` is theirs and isn't checked, while the folder that
+  command offers is (SETTINGS-76, 78).
+  _(the maintainer, 2026-12-12, #25)_
+- **SETTINGS-77** Only a request from the PC's own page by a paired screen changes a block (the
+  cog's other switches' level). Blocking a game or folder no loaded plugin offers is refused with
+  the reason; allowing any name always succeeds; more than 500 of either, or a name over 200
+  (game) or 1000 (folder) characters, is refused. The file is written only by the daemon.
+  _(security review, 2026-12-20)_
+- **SETTINGS-78** `reading-blocks.json` that is absent means nothing is blocked (first run). One
+  that can't be read, is empty or truncated, or doesn't parse blocks everything: no game is read
+  by any reader, no map is built, and no block can be changed until the file is fixed or removed,
+  and the cog's error line says so and names the file (`reading-blocks.json`, in its config folder); the log carries the parser's
+  words, never the file's contents. _(security review, 2026-12-20)_
+- **SETTINGS-79** A block outlives what it names: a block on a game or folder whose plugin is
+  later removed stays in the file and applies again if it returns, counts toward the 500, and
+  Settings lists each such block under "Blocked, not offered now" with Allow, so it can be
+  undone. _(design call 3)_
+- **SETTINGS-84** Everything the screens show in these lists is text and can't pose as a core
+  label: a process name over 64 characters is cut, anything but printable characters (control and
+  bidirectional marks, zero-width characters) dropped, and it sits in its own slot after the core's
+  label; the record has no path or arguments. _(security review, 2026-12-20; SETTINGS-30)_
+- _SETTINGS-85 (not built: the prompt, the never-readable programs and the warnings each need
+  their own design and tests) "Ask the first time, remember the answer": the first time a plugin
+  would read a program, nothing is read until the player answers Allow, Not now or Never on any
+  open device, with the program's own name, path, build and how it started, from the daemon; the
+  warnings (program on a never-readable list, outside the game folders, claimed by two plugins, not
+  started through GameSlate) sit under the program line; the file path joins the reading record.
+  Until it is built, Block is the only guard beyond the manifest's listed builds.
+  (the maintainer, 2026-12-12, #25 comments)_
+
+### Design calls (the maintainer's to change: defaults picked from the ticket's own words)
+
+1. **Reading now sits first in Settings → Plugins**, a dark card above the plugin list, one line
+   per game: "Majora's Mask · 2s2h.elf (process 4123) · build 1.1.2 · launch wrapper · Ship of
+   Harkinian 0.7.0 · since 14:02". Why: the ticket names the list first.
+2. **The button says "Block reading" on a game and "Allow reading" when it is blocked**, on the
+   game's own row in the plugin card, the ticket's words ("Allow / Block reading"). The blocked
+   line is "Not read: blocked in Settings", in the attention colour.
+3. **A block stays when its plugin is removed** (SETTINGS-79): safer than forgetting a "no".
+4. **A folder's button reads "Block folder" / "Allow folder"** beside its Build button, and a blocked
+   folder's Build button is replaced by the word "Blocked".
+5. **The program's path isn't shown yet** (SETTINGS-85): the ticket's example shows it, but the
+   screens name a path as `~/…` (SETTINGS-43) and a PC with several users shows more in a full
+   path than a phone needs; it joins the record when the prompt is built.
+
+## Known plugins: an index, and install, update and remove from it (#36)
+
+Built in slices. This one holds SETTINGS-86 to SETTINGS-98: the index the core carries, and
+installing, updating and removing a known plugin from Settings → Plugins. Not built yet
+(SETTINGS-99 to 102): dropping the bundled plugins from the release, migrating a bundled install,
+the offer when a matching game runs, and Remove's question about built maps. Until then the
+presets still ship, so the Known plugins list holds only a preset the player hid
+(SETTINGS-89); migration stays out of this slice.
+
+### Security design (`.claude/rules/security-design.md`)
+
+| What goes out | Who controls it | Who receives it, how |
+|---|---|---|
+| The request for a known plugin's zip: its URL (repo, version, file name), a GET with no query string, cookie or referrer | the core: the URL is read from its own index, which is built from `plugins.lock.json`; the player chooses when | github.com, over https; its redirects (a release asset goes on to a signed CDN URL) are followed up to 5 hops, each https and on github.com or a `githubusercontent.com` host, any other refused |
+| The PC's IP address, the time, TLS client details | the network and the player's PC | the same |
+| User-Agent | the core: the generic value every fetch of the daemon already sends | the same |
+| Nothing else: no game id, build id, image hash, path or save data | - | - |
+
+| Consent or field that changes | Who controls it | Who receives it |
+|---|---|---|
+| Which plugin code runs (a known plugin installed, updated or removed) | the player, through a paired screen or the PC (the route's level, `paired`); any such screen can press Install, so the pinned set bounds the harm, and that is no wider than install-by-URL | the daemon's loader, from a zip whose sha256 the index pinned |
+| The permissions shown before an install (the memory of each game, each download) | the core, from the index; its words come from the pinned zip's manifest (hostile text, shown as text, SETTINGS-30) | the player, before any request; the manifest installed must grant exactly these |
+| What the daemon records (`installed.json`: `kind: 'index'`, the zip's URL and sha256, the accepted permissions) | the daemon | itself; never sent anywhere |
+
+Assumptions applied. A plugin is hostile: an uninstalled plugin's code never runs and none of its
+words reach the PC beyond the index, which a release builds from pinned, reviewed releases. The
+receiver may be the plugin's author: GitHub's download count shows that a zip was fetched, not by
+whom, and nothing about a game goes out (no match is made in this slice). An author has no channel
+to an index install: no manifest URL is kept, no update check is made and nothing installs by
+itself, so the code that runs is always a release the core pinned. The index is a constant of the
+core: an older core carries older pins, and moving a PC to an older core is the updater's to stop
+(UPDATES-17), not this list's.
+
+### Criteria
+
+- **SETTINGS-86** The core carries an index of known plugins and no plugin code: each entry has
+  the plugin's id, name and repo, its pinned version, its zip's URL and sha256, its games with
+  their builds (id, name, kind, image sha1) and its permissions (key and label).
+  _(the maintainer, 2026-12-15, #36)_
+- **SETTINGS-87** An entry's URL is `https://github.com/<repo>/releases/download/v<version>/<id>-<version>.zip`:
+  any other shape fails the core's build check. _(the maintainer, 2026-12-15, #36)_
+- **SETTINGS-88** The index is generated from `plugins.lock.json` and the pinned releases'
+  manifests, and a test fails when it differs from that generation, when an entry's manifest
+  needs a newer sdk than the core ships (`minSdk`, SETTINGS-65), or when a pinned manifest's
+  copy isn't the one the index was made from, so a pin can't be committed with a stale index.
+  _(the maintainer, 2026-12-15, #36)_
+- **SETTINGS-89** Settings → Plugins lists "Known plugins": each index entry with no loaded copy
+  (while presets ship, a preset the player hid), with its name, its games and Install. An id
+  that is installed or loaded never appears there, so an install can't land over another one;
+  the daemon refuses an Install for it with "already installed". Unhiding a preset that has an
+  installed copy is refused: "remove the installed copy of <id> first". _(the maintainer, 2026-12-15,
+  #36)_
+- **SETTINGS-90** Install shows the plugin's version and permissions from the index, in the
+  core's words, and asks; nothing is fetched until the player confirms, and Cancel fetches
+  nothing. _(the maintainer, 2026-12-15, #36; review finding 3)_
+- **SETTINGS-91** Install makes exactly one request, a GET of the index's zip URL with nothing
+  else in it: no manifest, no `.sha256` file, no query. Its redirects are followed only to
+  github.com and `githubusercontent.com` hosts. The request names an id and the sha256 the
+  player was shown, never a URL. _(the maintainer, 2026-12-15, #36; review finding 2)_
+- **SETTINGS-92** Install installs nothing when the bytes' sha256 isn't the index's, when the
+  zip's own manifest isn't that id and version, or when the permissions it grants aren't exactly
+  the ones shown. _(the maintainer, 2026-12-15, #36)_
+- **SETTINGS-93** An index install is recorded as `kind: 'index'` with the zip's URL and sha256
+  and no manifest URL. It is never checked for updates, never installs by itself, has no
+  auto-update switch and keeps no version to roll back to. _(the maintainer, 2026-12-15, #36;
+  review finding 1)_
+- **SETTINGS-94** A plugin added by URL under a known plugin's id isn't shown as the known one:
+  its preview says "uses the id of the known plugin <the index's name>; it is not that plugin",
+  and installing it replaces the known plugin's record by the URL's. _(the maintainer,
+  2026-12-15, #36; review finding 4)_
+- **SETTINGS-95** When the index pins a newer version than an index install holds, its card
+  says "Update to <version>" and the update installs only when the player confirms, with the
+  permissions it adds (the difference between the pin's and the accepted ones, downloads and
+  memory both) listed first, bound to that pin's sha256: another pin since asks again. An older or
+  equal pin offers nothing. _(the maintainer, 2026-12-15, #36; review finding 1)_
+- **SETTINGS-96** Removing an index install deletes its files, its record and its permissions, as
+  for a URL install, and returns it to the Known plugins list while its preset stays hidden.
+  _(the maintainer, 2026-12-15, #36)_
+- **SETTINGS-97** An Install that is refused or fails (no network, a wrong hash, a manifest that
+  doesn't match, a plugin that doesn't load) shows the reason at the plugin ("couldn't fetch <the
+  zip> (<the network's words>)" with no network) and leaves its folder and its record as they
+  were. The files its earlier yes covered are forgotten when an install starts, as for a URL
+  install (FILES-22). _(the maintainer, 2026-12-15, #36)_
+- **SETTINGS-98** Known plugins and a plugin's update are offered only to a screen that may
+  change plugins (PAIRING-17); any other screen sees the list without Install. _(PAIRING-16)_
+- _SETTINGS-99 (not built) The release contains no plugin code, and its preset folders leave the
+  loader's list. (the maintainer, 2026-12-15, #36)_
+- _SETTINGS-100 (not built) A bundled preset moves to installed-from-the-index only when its id
+  and version equal an index pin; hidden presets become uninstalled. (the maintainer, 2026-12-15,
+  #36, review finding 5)_
+- _SETTINGS-101 (not built) A running game that an uninstalled known plugin serves shows one
+  offer, Install or Not now; Not now silences it for that game until Settings; no request is made
+  before Install. (the maintainer, 2026-12-15, #36)_
+- _SETTINGS-102 (not built) Remove asks whether to also delete the maps and pictures built for
+  the plugin's games. (the maintainer, 2026-12-15, #36)_
+
+### Design calls (the maintainer's to change: defaults picked from the ticket's own words)
+
+1. **Offline fallback: none** (the ticket's proposal). No plugin ships bundled once SETTINGS-99
+   is built.
+2. **Updates of plugins added by URL: checked when Settings → Plugins opens or Check is tapped,
+   not hourly** (the ticket's proposal). Not changed in this slice: today's hourly check stays
+   (the tester's build already re-reads no URL on a timer, UPDATES-17) until the maintainer says.
+3. **"Known plugins" sits under the installed ones, inside Settings → Plugins**, each a dark card
+   with the plugin's name, its games and an Install button; Install opens the permissions in the
+   card itself, with Install and Cancel. An index install's card shows "Update to <version>" in
+   the same way. Why: SETTINGS-02 allows two levels at most, and the add-by-URL form is already
+   at the foot of the section.
+4. **Not now** (SETTINGS-101): per game until Settings, as proposed.

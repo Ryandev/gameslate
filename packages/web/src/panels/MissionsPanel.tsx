@@ -11,13 +11,13 @@ import type {
     SpotlightTarget,
 } from '@gameslate/sdk';
 import { createEvaluationContext, getObjectiveStatus, variantShuffling } from '@gameslate/sdk';
-import type { AskCompanion, MissionsOptions } from '../appConfig.js';
+import type { AskCompanion, MissionsOptions } from '../settings/appConfig.js';
 import { missionsOptionRows } from './missions-options.js';
-import { humanizeId } from '../appConfig.js';
+import { humanizeId } from '../settings/appConfig.js';
 import { MissionList, TimelineList } from '../widgets/MissionList.js';
 import type { PanelChromeProps } from './PanelChrome.js';
 import { OptionTogglesPopover } from './PanelChrome.js';
-import type { GuideContext } from '../guide-context.js';
+import type { GuideContext } from '../prompt/guide-context.js';
 import { Walkthrough } from '../widgets/Walkthrough.js';
 import { PackPending } from '../widgets/PackPending.js';
 
@@ -149,6 +149,7 @@ export function ObjectiveRow(props: ObjectiveRowProps) {
             <div className="goal-item-right">
                 <ObjectiveControl {...props} view={view} />
             </div>
+            {obj.detail && <p className="sq-fairy-reward goal-item-detail">{obj.detail}</p>}
             {view.showBar && (
                 <div className="goal-prog-bar" aria-hidden="true">
                     <div className="goal-prog-fill" style={{ width: `${view.pct}%` }} />

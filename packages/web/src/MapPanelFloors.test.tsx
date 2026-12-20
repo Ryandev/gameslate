@@ -1,8 +1,8 @@
 import { act } from 'react';
 import type { LocationMapConfig, MapTrail, NavGraph, NavLink, Position3D } from '@gameslate/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MapPanel } from './MapPanel.js';
-import type { MapPanelProps } from './map-types.js';
+import { MapPanel } from './map/MapPanel.js';
+import type { MapPanelProps } from './map/map-types.js';
 import { oneLayerMap } from './testing/fixtures.js';
 import { mapPanelProps } from './testing/mapPanelProps.js';
 import { render } from './testing/render.js';

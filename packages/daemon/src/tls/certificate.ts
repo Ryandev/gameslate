@@ -31,6 +31,7 @@ import {
     x509Time,
 } from './der.js';
 import { BlockList, isIPv4 } from 'node:net';
+import { guard } from '@gameslate/sdk';
 
 export const RSA_KEY_BITS = 2048;
 /** Apple's limit for a TLS server certificate's lifetime. */
@@ -175,11 +176,11 @@ export function signServerCertificate(request: ServerCertificateRequest): MadeCe
     /* x509Time keeps whole seconds; the lifetime counts from the backdated start, so it stays
      * within MAX_VALID_DAYS */
     const notBeforeMs = request.now() - NOT_BEFORE_SKEW_MS;
-    if (notBeforeMs + request.validDays * DAY_MS > authority.validToDate.getTime()) {
+    /* eslint-disable-next-line gameslate/no-manual-guard -- toISOString throws on an invalid date, so the message is built only when the check fails */
+    if (notBeforeMs + request.validDays * DAY_MS > authority.validToDate.getTime())
         throw new Error(
             `a server certificate can't outlast its authority (valid to ${authority.validToDate.toISOString()})`,
         );
-    }
     const { publicKey, privateKey } = generateKeyPairSync('rsa', { modulusLength: RSA_KEY_BITS });
     const spki = publicKey.export({ type: 'spki', format: 'der' });
     const der = signCertificate(
@@ -214,9 +215,10 @@ export function signServerCertificate(request: ServerCertificateRequest): MadeCe
     const leaf = new X509Certificate(der);
     /* a backstop no test reaches: issuerOf only rebuilds names Node prints unescaped, so this
      * fires only if that rule and the encoding drift apart */
-    if (!leaf.checkIssued(authority) || !leaf.verify(authority.publicKey)) {
-        throw new Error('the server certificate does not chain to its authority');
-    }
+    guard(
+        leaf.checkIssued(authority) && leaf.verify(authority.publicKey),
+        'the server certificate does not chain to its authority',
+    );
     return made(der, privateKey);
 }
 
@@ -270,22 +272,25 @@ const commonNameOnly = (name: string): Buffer =>
     sequence(set(sequence(oid(OID.commonName), utf8String(name))));
 
 function checkAuthorityName(name: string): void {
-    if (name.length > MAX_COMMON_NAME_CHARS || !AUTHORITY_NAME.test(name)) {
-        throw new Error(`not a name an authority can hold: ${name}`);
-    }
+    guard(
+        name.length <= MAX_COMMON_NAME_CHARS && AUTHORITY_NAME.test(name),
+        `not a name an authority can hold: ${name}`,
+    );
 }
 
 /** The authority's subject as DER, rebuilt from its common name, once it is an authority this
  * maker made and the key is its own. */
 function issuerOf(authority: X509Certificate, key: KeyObject): Buffer {
     const name = /^CN=(.*)$/.exec(authority.subject)?.[1];
-    if (!authority.ca || name === undefined) {
-        throw new Error(`not an authority GameSlate made: ${authority.subject}`);
-    }
+    guard(
+        authority.ca && name !== undefined,
+        `not an authority GameSlate made: ${authority.subject}`,
+    );
     checkAuthorityName(name);
-    if (!authority.checkPrivateKey(key)) {
-        throw new Error("the authority's private key does not match its certificate");
-    }
+    guard(
+        authority.checkPrivateKey(key),
+        "the authority's private key does not match its certificate",
+    );
     return commonNameOnly(name);
 }
 
@@ -298,26 +303,22 @@ function checkServerRequest({
     validDays,
 }: ServerCertificateRequest): string {
     const [commonName] = dnsNames;
-    if (commonName === undefined) throw new Error('a certificate needs at least one DNS name');
+    guard(commonName !== undefined, 'a certificate needs at least one DNS name');
     for (const dnsName of dnsNames) {
-        if (!isLocalDnsName(dnsName))
-            throw new Error(`not a .local name a certificate can hold: ${dnsName}`);
+        guard(isLocalDnsName(dnsName), `not a .local name a certificate can hold: ${dnsName}`);
     }
-    if (commonName.length > MAX_COMMON_NAME_CHARS) {
-        throw new Error(
-            `the first DNS name is over ${MAX_COMMON_NAME_CHARS} characters: ${commonName}`,
-        );
-    }
+    guard(
+        commonName.length <= MAX_COMMON_NAME_CHARS,
+        `the first DNS name is over ${MAX_COMMON_NAME_CHARS} characters: ${commonName}`,
+    );
     for (const address of ipAddresses) {
         ipAddressBytes(address);
-        if (!isHomeAddress(address))
-            throw new Error(`not a private address a certificate can hold: ${address}`);
+        guard(isHomeAddress(address), `not a private address a certificate can hold: ${address}`);
     }
-    if (!Number.isInteger(validDays) || validDays < 1 || validDays > MAX_VALID_DAYS) {
-        throw new Error(
-            `a certificate's lifetime is 1 to ${MAX_VALID_DAYS} whole days, not ${validDays}`,
-        );
-    }
+    guard(
+        Number.isInteger(validDays) && !(validDays < 1) && !(validDays > MAX_VALID_DAYS),
+        `a certificate's lifetime is 1 to ${MAX_VALID_DAYS} whole days, not ${validDays}`,
+    );
     return commonName;
 }
 

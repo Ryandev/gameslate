@@ -4,7 +4,7 @@
  */
 /* SHELL-16's bounds come from the sdk, which holds plugin themes to the same ones (themeProblems);
  * Node strips the file's types, and its only import is a type */
-import { TAB_PLATE_LIFT as PLATE_LIFT } from '../packages/sdk/src/theme-colours.ts';
+import { TAB_PLATE_LIFT as PLATE_LIFT } from '../packages/sdk/src/theme/colours.ts';
 import { contrast } from './css-colour.mjs';
 import { openPanel, PANEL_LABEL } from './ui-check-nav.mjs';
 import { checkTitleStrips } from './ui-check-titles.mjs';

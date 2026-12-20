@@ -54,7 +54,7 @@ release was installed when it failed, a few bits more for a plugin that updates 
 
 ## Criteria
 
-### The tester's report (`packages/web/src/panels/ProblemReport*.tsx`, `problem-report.ts`)
+### The tester's report (`packages/web/src/panels/ProblemReport*.tsx`, `connection/problem-report.ts`)
 
 - **REPORTS-01** Settings → About has a "Report a problem" button. It opens a sheet showing the
   report's exact text, read-only, and a box for the tester's own note; the text shown changes with
@@ -99,7 +99,7 @@ release was installed when it failed, a few bits more for a plugin that updates 
   the same problems in different orders give byte-identical reports. _(spec review 2026-12-17,
   finding 5)_
 
-### What a record holds (`packages/sdk/src/problems.ts`, `packages/daemon/src/problem-log.ts`)
+### What a record holds (`packages/sdk/src/problems.ts`, `packages/daemon/src/problems/problem-log.ts`)
 
 - **REPORTS-07** Records are made by the core at the point of failure, never read from a log or
   stderr, and their schema has no field for text: kinds and reasons are enums, ids match the id
@@ -232,7 +232,7 @@ release was installed when it failed, a few bits more for a plugin that updates 
   was given for that problem, as one line above its status: "The plugin said: “<its words>”",
   the label muted like the row's other details and the words in quotes, so they can't run on as
   GameSlate's. A failed read says "The plugins' own words couldn't be read from the PC." The
-  PC's own page is `isThisComputer` (`packages/daemon/src/access.ts`: a loopback socket, a
+  PC's own page is `isThisComputer` (`packages/daemon/src/network/access.ts`: a loopback socket, a
   loopback Host, no proxy header). A phone or tablet never gets it: it may be a guest's, and a plugin's text can carry
   what it read from the game's process (`.claude/rules/security-design.md`).
   - **Only the PC's route carries it:** `GET /api/problems/messages`, PC only (PAIRING-43),
@@ -255,7 +255,7 @@ release was installed when it failed, a few bits more for a plugin that updates 
     network"; narrowed to the PC's own page on 2026-12-19 because, since pairing (2026-12-18),
     any device on the Wi-Fi may view Settings and only the PC is surely the player's.)_
 
-### The routes (`packages/daemon/src/problem-routes.ts`)
+### The routes (`packages/daemon/src/problems/problem-routes.ts`)
 
 - **REPORTS-20** `GET /api/problems`, `POST /api/problems/page` and
   `POST /api/problems/reported` refuse another site's page (`fromOwnPage`) and a Host that isn't

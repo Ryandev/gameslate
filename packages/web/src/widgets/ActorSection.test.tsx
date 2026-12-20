@@ -1,6 +1,6 @@
 import { spoilerKey, type SpoilerLevel } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { makeActorPictureSrc, type ActorNotes } from '../actorNotes.js';
+import { makeActorPictureSrc, type ActorNotes } from '../notes/actorNotes.js';
 import { state } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';

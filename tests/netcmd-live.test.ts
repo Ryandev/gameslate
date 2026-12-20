@@ -5,10 +5,10 @@ import path from 'node:path';
 import { GameStateSchema, type GameState } from '@gameslate/sdk';
 import { deadlineIn } from '@gameslate/sources';
 import { describe, expect, it } from 'vitest';
-import { gameFolderRoots } from '../packages/daemon/src/game-folders.js';
-import { ImageHashes } from '../packages/daemon/src/image-hashes.js';
-import { NetcmdAttach } from '../packages/daemon/src/netcmd-attach.js';
-import { loadPlugins } from '../packages/daemon/src/plugin-loader.js';
+import { gameFolderRoots } from '../packages/daemon/src/game-folders/game-folders.js';
+import { ImageHashes } from '../packages/daemon/src/pack/image-hashes.js';
+import { NetcmdAttach } from '../packages/daemon/src/attach/netcmd-attach.js';
+import { loadPlugins } from '../packages/daemon/src/plugins/loader.js';
 
 /*
  * NETCMD-17, live: a real RetroArch running Castlevania: Symphony of the Night under pcsx_rearmed,
@@ -90,6 +90,7 @@ describe.runIf(LIVE)('reading RetroArch over its network commands, live', () => 
                     reportUnsupported: () => {},
                     ingestGameState: (gameId, _v, _c, state) => states.push({ gameId, state }),
                     ingestGameStopped: gameId => stopped.push(gameId),
+                    readingNow: { begin: () => {}, end: () => {} },
                 },
                 loaded.sources,
                 {

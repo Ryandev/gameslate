@@ -32,7 +32,7 @@ export async function checkPinAnchors(page, game, expect) {
 }
 
 /* No shown pin label covers another, or the player's arrow (the label collision pass,
- * packages/web/src/map-labels.ts): on Doom's E1M1 two "Secret" labels overlapped and
+ * packages/web/src/map/map-labels.ts): on Doom's E1M1 two "Secret" labels overlapped and
  * "Player Start" sat under the arrow (docs/ui-polish-notes.md, item 1). */
 export async function checkLabelCollisions(page, game, expect) {
     if ((await page.locator('.map-viewport').count()) !== 1) {

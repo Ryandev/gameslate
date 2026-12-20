@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { MutableRefObject } from 'react';
 import type { MapTrail } from '@gameslate/sdk';
-import type { AskCompanion, ChatOptions, DisplayTurn, PanelId } from '../appConfig.js';
-import { chatKeyForGame, DisplayTurnSchema, readSaved } from '../appConfig.js';
-import type { CompletionRequest, CompletionResult } from '../completion.js';
-import { errorText } from '../completion.js';
-import { cleanPersistedTurns } from '../llm.js';
-import { useChatOff } from '../chatOff.js';
+import type { AskCompanion, ChatOptions, DisplayTurn, PanelId } from '../settings/appConfig.js';
+import { chatKeyForGame, DisplayTurnSchema, readSaved } from '../settings/appConfig.js';
+import type { CompletionRequest, CompletionResult } from '../chat/completion.js';
+import { errorText } from '../chat/completion.js';
+import { cleanPersistedTurns } from '../ai/llm.js';
+import { useChatOff } from '../chat/chatOff.js';
 
 export interface ChatDeps {
     gameId: string | null;

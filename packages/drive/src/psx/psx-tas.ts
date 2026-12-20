@@ -132,10 +132,11 @@ function recipeInput(
     guard(/^[1-9]\d*$/.test(at), `--steps-at ${at} isn't a frame number (from 1)`);
     /* a recipe's seconds are 60 fps frames; a PAL disc runs at 50 */
     const timed = region === 'E' ? steps.find(s => /\bwait\s+[\d.]+s\b/i.test(s.text)) : undefined;
-    if (timed)
-        throw new Error(
-            `${timed.where}: "${timed.text}" waits in seconds, which a recipe counts at 60 fps; a PAL disc runs at 50, so give its waits in frames (wait 50f)`,
-        );
+    guard(
+        !timed,
+        () =>
+            `${timed?.where}: "${timed?.text}" waits in seconds, which a recipe counts at 60 fps; a PAL disc runs at 50, so give its waits in frames (wait 50f)`,
+    );
     const made = padStepsToPresses(steps, PRESS_FRAMES, { names: PSX_BUTTONS, is: isPsxButton });
     const from = Number(at);
     return {

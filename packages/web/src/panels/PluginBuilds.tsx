@@ -89,6 +89,9 @@ export function SourceRow(props: {
     game: Game;
     /** a folder is named only when there are several to tell apart */
     several: boolean;
+    /** the player blocked map builds from this folder (SETTINGS-76) */
+    blocked: boolean;
+    onBlock: (blocked: boolean) => void;
     working: boolean;
     builds: BuildStarts;
     running: boolean;
@@ -102,7 +105,8 @@ export function SourceRow(props: {
         <div className="plugin-source-row">
             <div className="plugin-source">
                 {props.several && <span className="plugin-source-folder">{folder}</span>}
-                {mayChange && (
+                {props.blocked && <span className="plugin-job-note is-error">Blocked</span>}
+                {mayChange && !props.blocked && (
                     <BuildButton
                         game={game}
                         working={props.working}
@@ -112,6 +116,15 @@ export function SourceRow(props: {
                             files.accepted ? builds.build(game.id, folder) : setReviewing(true)
                         }
                     />
+                )}
+                {mayChange && (
+                    <button
+                        type="button"
+                        className="text-link-btn"
+                        onClick={() => props.onBlock(!props.blocked)}
+                    >
+                        {props.blocked ? 'Allow folder' : 'Block folder'}
+                    </button>
                 )}
             </div>
             {builds.failed && isRow(builds.failed, game.id, folder) && (

@@ -46,10 +46,10 @@ CSP, memory reader, deploy). For a single diff, `/review` runs the same checklis
 Where: `packages/sdk/src/host/quickjs-guest.ts`, `live-sandbox.ts`, `asset-sandbox.ts`,
 `wasm-host.ts`, `validate.ts`, `inspect.ts` (the build pin), `plugin-registry.ts`;
 `packages/sdk/src/game-folders.ts` (which folders a plugin may read: `gameFolderProblem`,
-`homeFolderProblem` for the manifest as written), `plugin-manifest.ts`,
-`plugin-permissions.ts`, `types.ts` (the state schema's bounds);
-`packages/daemon/src/game-folders.ts` (links resolved, Steam's libraries from
-`libraryfolders.vdf`), `plugin-loader.ts`, `plugin-control.ts`, `install/` (zip unpacking,
+`homeFolderProblem` for the manifest as written), `plugin-package/manifest.ts`,
+`plugin-package/permissions.ts`, `types.ts` (the state schema's bounds);
+`packages/daemon/src/game-folders/game-folders.ts` (links resolved, Steam's libraries from
+`libraryfolders.vdf`), `plugins/loader.ts`, `plugins/control.ts`, `install/` (zip unpacking,
 `public-host.ts`'s private-address check, consent), `assets/job.ts`, `assets/builder-worker.ts`,
 `assets/downloads.ts`, `assets/writer.ts`.
 
@@ -64,7 +64,7 @@ Where: `packages/sdk/src/host/quickjs-guest.ts`, `live-sandbox.ts`, `asset-sandb
   A plugin with `needs.memory` can copy anything in the game's memory into a label. Check the
   string bounds and that this residual risk is still stated (threat model, "Residual risks").
 - **Memory beyond the game.** `readMemory` may reach only the process the core attached to:
-  follow it to `packages/daemon/src/launch-descent.ts`, `process-match.ts`, `direct-attach.ts`
+  follow it to `packages/daemon/src/attach/launch-descent.ts`, `attach/process-match.ts`, `attach/direct-attach.ts`
   and `packages/sources/src/memory.ts`. Can a manifest name a process (a browser, Steam, a
   password manager) and get it matched? Is the build-id pin checked before the first read?
 - **Asset jobs.** Run in their own sandbox; check the worker gets no `require`, the deadline holds,
@@ -84,7 +84,7 @@ Where: `packages/sdk/src/host/quickjs-guest.ts`, `live-sandbox.ts`, `asset-sandb
   `drive_c/Program Files…/Steam`, even inside an allowed one. Asset code reads every file in a
   folder it gets, and what it writes is served at `/local-assets/`. Probe the rule where it runs:
   at manifest parse, at install (`inspectForInstall`), at every load (`loadPlugins`), in the
-  cog's list and at job start (`input-folders.ts`). Try to pass it: a link from `~/Games/x` to
+  cog's list and at job start (`game-folders/input-folders.ts`). Try to pass it: a link from `~/Games/x` to
   `~/.ssh` or to `~`; a never-readable place moved into a game folder by a link
   (`~/.local/share/Steam` → `~/Games/Steam`, `~/.ssh` → `~/Games/keys`: both forms must be
   judged); a named `subfolders` entry that is a link; `..` after a link (`realFolder` must take
@@ -101,7 +101,7 @@ Where: `packages/sdk/src/host/quickjs-guest.ts`, `live-sandbox.ts`, `asset-sandb
   throw out of the daemon or `gameslate run` (each is dropped and logged), and a folder linked
   to an SD card must only be left out of the build folders, not refuse the plugin.
 - **The build pin.** A manifest with no `builds` (`inspect.ts`): what does it match?
-- **Install by URL.** `plugin-control.ts`, `install/`: the PC and any device it paired may
+- **Install by URL.** `plugins/control.ts`, `install/`: the PC and any device it paired may
   install (PAIRING-16), so what consent is shown, whether new permissions on update ask again, whether a release's
   bundle is checked against the manifest's sha256, whether zip entries can be symlinks or escape
   the folder, and whether the URL check refuses every private range (IPv6 too: `::/96`,
@@ -122,10 +122,10 @@ device secret or code that leaves in a log or another answer (PAIRING-22), what 
 the home network, and what a web page in the player's browser can do. "A LAN device can change a
 pin" is not a finding.
 
-Where: `packages/daemon/src/access.ts` (`fromOwnPage`, `allowsHost`), `host-allowlist.ts`, `http-routes.ts`
-(`routesFor`), `routes.ts`, `file-routes.ts` (static files, CSP), `static-files.ts`,
-`pack-routes.ts`, `server.ts`, `ws-session.ts`, `ipc-server.ts`, `daemon-config.ts`, and
-pairing's `pairing.ts` (who asks: `askerOf`; what needs a paired device) and `pairing-store.ts`
+Where: `packages/daemon/src/network/access.ts` (`fromOwnPage`, `allowsHost`), `network/host-allowlist.ts`, `http/http-routes.ts`
+(`routesFor`), `routes.ts`, `http/file-routes.ts` (static files, CSP), `http/static-files.ts`,
+`http/pack-routes.ts`, `server.ts`, `http/ws-session.ts`, `ipc-server.ts`, `config/daemon-config.ts`, and
+pairing's `pairing.ts` (who asks: `askerOf`; what needs a paired device) and `pairing/store.ts`
 (codes, hashed secrets, the throttle).
 
 - **Every route's guard.** List each route with the check it runs (`allowsHost` on all,
@@ -137,7 +137,7 @@ pairing's `pairing.ts` (who asks: `askerOf`; what needs a paired device) and `pa
   `curl`, by design). Browsers always send `Origin` on a cross-site POST and WebSocket, so the
   check is what stops other web pages in the player's browser. Confirm every changing route and
   the upgrade run it.
-- **DNS rebinding.** The Host allowlist (`host-allowlist.ts`) is what stops a web page on the
+- **DNS rebinding.** The Host allowlist (`network/host-allowlist.ts`) is what stops a web page on the
   internet from reading the daemon through a rebound name. Check every route (and the WebSocket
   upgrade) goes through it.
 - **Paths.** Static files, `/local-assets`, `/registry/` and plugin files: try `..%2f`, encoded
@@ -156,13 +156,13 @@ paths. Record status codes and bodies.
 
 ### 3. The web app (runs on the phone, holds AI keys, served over https on the network and plain http on the PC's loopback)
 
-Where: `packages/web/src/appConfig.ts` (`STORAGE_KEYS`), `hostSwitch.ts` (`#carry=`),
-`ai-settings.ts`, `ai-protocols.ts`, `llm-stream.ts`, `system-prompt.ts` and `completion.ts`
+Where: `packages/web/src/settings/appConfig.ts` (`STORAGE_KEYS`), `hostSwitch.ts` (`#carry=`),
+`ai/ai-settings.ts`, `ai/ai-protocols.ts`, `ai/llm-stream.ts`, `prompt/system-prompt.ts` and `completion.ts`
 (what each prompt holds), `hooks/useChat.ts`,
 `panels/AiSection.tsx`, `floorplan.ts`, any `dangerouslySetInnerHTML`; the CSP in
-`packages/daemon/src/file-routes.ts`.
+`packages/daemon/src/http/file-routes.ts`.
 
-- **The key's door.** `ai-settings.ts` is the only web file that reads `apiKey` or the stored
+- **The key's door.** `ai/ai-settings.ts` is the only web file that reads `apiKey` or the stored
   settings (SETTINGS-24, an ESLint rule): check every keyed request goes through `keyedHeaders`
   (its destination check: the provider's own origin, never the page's) and every error shown
   through `hideKey`. A new `eslint-disable` for `no-restricted-syntax` in the web app is a finding.
@@ -206,7 +206,7 @@ in a unit test and see what it changes.
 ### 4. The /proc memory reader
 
 Where: `packages/sources/src/memory.ts`, `signature-scan.ts`,
-`packages/daemon/src/launch-descent.ts`, `launch-wrapper.ts`, `direct-attach.ts`, `deploy/`
+`packages/daemon/src/attach/launch-descent.ts`, `attach/launch-wrapper.ts`, `attach/direct-attach.ts`, `deploy/`
 (the systemd unit and wrapper).
 
 - Which pids may be opened: only descendants of a connected `gameslate run` wrapper, pinned by
@@ -221,7 +221,7 @@ Probe: a unit test that asks the reader for a pid outside the wrapper's tree and
 
 Where: `tools/deploy-chimeraos.mjs`, `tools/deploy-plugins.mjs`, `tools/local-env.mjs`,
 `tools/pc.mjs`, `.githooks/pre-commit`, `.gitignore`, `.env.local.example`, `CLAUDE.md`'s publish
-line, `packages/daemon/src/cli.ts`.
+line, `packages/daemon/src/cli/cli.ts`.
 
 - `.env*` is ignored and the hook refuses staged `.env` files and token shapes. Check the token
   patterns cover what the repo now holds (npm, GitHub, Anthropic; new AI providers' key shapes:

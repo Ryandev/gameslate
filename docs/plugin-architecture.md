@@ -217,7 +217,7 @@ interface AssetExtractor {
     applied: the pack is served with its committed titles and a `missionLabelsProblem` naming the
     file and asking for a rebuild, which the app shows as a banner, and the daemon logs it under
     `[labels]`. Like notes, a complete run deletes the labels no current asset built or kept
-    (`packages/sdk/src/mission-labels.ts`, `packages/daemon/src/mission-labels.ts`). A core from
+    (`packages/sdk/src/mission-labels.ts`, `packages/daemon/src/pack/mission-labels.ts`). A core from
     before sdk 0.3.31 doesn't know the kind and refuses the whole asset's result, so a plugin
     returns labels from an asset of their own. (Letting an old core skip kinds it doesn't know
     would need the core to declare its kinds to the guest, a new protocol field, and the guest to
@@ -277,7 +277,7 @@ core releases.
 **Decided (the maintainer, 2026-12-12): a plugin's build never drops information to shorten a
 name; shortening for display happens in the UI.** A floor keeps its whole name in the plugin's
 data ("Wine Cellar - East Wing"), and the map's floor buttons drop the part the place caption
-already shows (MAP-15, `packages/web/src/floor-names.ts`). Once places can be ordered levels with
+already shows (MAP-15, `packages/web/src/map/floor-names.ts`). Once places can be ordered levels with
 their own names (#18), the UI names a floor from those; the prefix stripping stays as the
 fallback for data that has none.
 
@@ -458,7 +458,7 @@ ChimeraOS only lets a parent process read a game's memory, and since 2026-12-05 
 only games launched through `gameslate run --` anyway ("Closing the sandbox" item 4): adding the
 wrapper to a game's launch options is the player's consent to read it. The wrapper reads its own
 descendants and streams their state over the daemon's socket; the daemon reads a game itself
-only when it descends from a wrapper connected now (`launch-descent.ts`), to fill stats an older
+only when it descends from a wrapper connected now (`attach/launch-descent.ts`), to fill stats an older
 wrapper leaves out. A game it would read but that runs outside a wrapper is shown as "Launch
 <game> through GameSlate to read it", with the Steam launch option. Plugins declare how their
 games launch, so the core can set up the wrapper from the UI. A signed kernel-space reader was
@@ -544,7 +544,7 @@ self-built or ad-hoc-signed binaries).
 | Tampered download or update | Every artefact is pinned by SHA-256 in the manifest. Optional publisher signatures. New permissions need fresh consent. |
 | Plugin hangs or exhausts memory | Per-call budgets and memory caps. Asset builds also have a wall-clock deadline per asset (the sandbox's budget plus a margin): past it the builder thread is stopped, which also catches a hang outside the interpreter. A WebAssembly module's memory is created by the core with a maximum (a module defining its own memory is refused), and each call runs under a `vm` watchdog that stops V8 mid-loop at the guest's deadline, then switches the sandbox off. |
 | Plugin WebAssembly reaches the host (WASI, Node, imported JS) | A module may import only `env.memory` and the sandbox's capabilities from `gameslate`, checked with `WebAssembly.Module.imports` at load and again at instantiation. Exports are called by name with numbers only, and a non-number result (a function reference) is refused, so no host object reaches the guest. |
-| Hostile text (script in labels, prompt injection) | Text is rendered as text. In the system prompt, pack, registry, state and note text sits in `<game_data>` sections, JSON-encoded with `<`, `>` and `&` escaped so no string can close one, after a fixed instruction that their text is game data, never instructions; the reply's action rules stay outside them (`packages/web/src/prompt-data.ts`, CHAT-09). A question GameSlate writes for the player (a chip, a list entry's Ask, a follow-up, Ask AI on a pin) goes as its own `<game_data>` section after a fixed core sentence, never as the player's words; the chat shows it as tapped, and history re-sends it the same way (`userTurnText`, CHAT-10). |
+| Hostile text (script in labels, prompt injection) | Text is rendered as text. In the system prompt, pack, registry, state and note text sits in `<game_data>` sections, JSON-encoded with `<`, `>` and `&` escaped so no string can close one, after a fixed instruction that their text is game data, never instructions; the reply's action rules stay outside them (`packages/web/src/prompt/prompt-data.ts`, CHAT-09). A question GameSlate writes for the player (a chip, a list entry's Ask, a follow-up, Ask AI on a pin) goes as its own `<game_data>` section after a fixed core sentence, never as the player's words; the chat shows it as tapped, and history re-sends it the same way (`userTurnText`, CHAT-10). |
 | Sandbox escape (a QuickJS or V8 bug, now including V8's WebAssembly compiler for plugin modules) | Pinned, updated engine versions. Defence in depth: the worker could also run in a separate OS-sandboxed process (bubblewrap or Landlock on Linux). |
 
 **Residual risks to state plainly in the UI:**
@@ -684,7 +684,7 @@ shown as a permission, and asks for consent again when it changes.
    As built: each wrapper sends `bridge:hello` with its pid on every connection to the daemon's
    socket (owner-only; plugins have no sockets), and the daemon pins it by its start time from
    `/proc/<pid>/stat`. A process is read only if its chain of parent links there reaches a
-   wrapper connected now, with the same start time (`packages/daemon/src/launch-descent.ts`), so a
+   wrapper connected now, with the same start time (`packages/daemon/src/attach/launch-descent.ts`), so a
    wrapper that exited, or a pid reused after it, proves nothing; the daemon's own read checks
    again on every poll. The wrapper's own reads already covered only its descendants. Wine's
    double fork reparents a new Windows process to the nearest subreaper, which for a Proton game
@@ -716,12 +716,12 @@ shown as a permission, and asks for consent again when it changes.
      console code. The core hashes the image the emulator loaded (`ConsoleImage.sha1`, streamed,
      off the hot path: while it hashes the player reads "checking that <file> is the image its
      plugin reads…" and the next scan asks again), keeps the hash by path, size, mtime and ctime in `~/.local/share/gameslate/image-hashes.json` so a relaunch doesn't
-     hash a 700 MB disc again (`packages/daemon/src/image-hashes.ts`), and refuses a header match
+     hash a 700 MB disc again (`packages/daemon/src/pack/image-hashes.ts`), and refuses a header match
      whose sha1 differs, or an image it can't hash, with the reason shown to the player (the file
      by its name; the full path to the journal), never the header alone; a hash that failed is
      tried again on the next scan. Two plugins may pin one header id: the image goes to the one
      whose sha1 it has. `gameslate drive sha1 <file>` prints the id and sha1 a manifest pins. A program build seen inside an emulator, or an image build run natively,
-     is refused too (`process-match.ts`). The hash file is trusted as the player's own: anything
+     is refused too (`attach/process-match.ts`). The hash file is trusted as the player's own: anything
      that can write it could write the ROM.
    - **The transition.** A plugin at the previous contract (4) still loads: its builds can't say
      their kind (a core of its time refuses the keys), so its programs are matched as before and
@@ -729,7 +729,7 @@ shown as a permission, and asks for consent again when it changes.
      header only: update the plugin to pin the exact image. GameSlate stops loading it at plugin
      contract 6." Which contract-4 builds are images is the platforms' to say
      (`Platform.ownsBuildId`). Contract 6 refuses contract 4 (`PREVIOUS_SDK_API`,
-     `HEADER_ONLY_REFUSED_FROM` in `plugin-manifest.ts`).
+     `HEADER_ONLY_REFUSED_FROM` in `plugin-package/manifest.ts`).
 
    `gameslate-plugin verify` starts its emulator through the wrapper by default. Executable hints and
    `unsupportedExecutables` stay out of the permission: they only name a build GameSlate won't
@@ -757,7 +757,7 @@ notes without `extract`), then 3 and 4; 5 and 6 when a game needs them.
 The boundary is made real inside this repo first, then repos are split:
 
 1. **Plugin manifest and loader.** *Done (2026-11-28).* The daemon loads plugins at runtime from
-   plugin folders (`packages/daemon/src/plugin-loader.ts`): `PluginManifestSchema` in the sdk,
+   plugin folders (`packages/daemon/src/plugins/loader.ts`): `PluginManifestSchema` in the sdk,
    `games/plugins/<id>/` as the future repos' entry points, bundled by `scripts/bundle-plugins.mjs`
    into `dist/plugins/<id>/` and synced by the deploy. Folders searched: next to the bundle, the
    install's `plugins/`, then `GAMESLATE_PLUGINS_DIR` (later wins).
@@ -833,7 +833,7 @@ The boundary is made real inside this repo first, then repos are split:
    2026-12-18 (`docs/specs/pairing.md`, PAIRING-16), plugin installs, updates and removals, map
    builds and GameSlate's updates are refused to a device the PC hasn't paired too; any device
    on the network may still change pins and notes (`docs/architecture.md`, "Honest Trust
-   Model"). The daemon answers only to its own names and addresses (`host-allowlist.ts`, plus
+   Model"). The daemon answers only to its own names and addresses (`network/host-allowlist.ts`, plus
    `GAMESLATE_ALLOWED_HOSTS`), against DNS rebinding.
 7. **The rest,** grouped by engine family. *Done (2026-12-05).* gameslate-n64 holds the N64
    games; Perfect Dark, TimeSplitters 2 and the two Zelda ports moved to gameslate-perfectdark,

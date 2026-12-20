@@ -94,13 +94,27 @@ describe('the Windows CI job', () => {
         );
         expect(job).toMatch(/GAMESLATE_WINDOWS_LIVE: '1'/);
         for (const test of [
-            'packages/daemon/src/windows-folders.test.ts',
+            'packages/daemon/src/game-folders/windows-rule.test.ts',
             /* FILES-18: Windows' own PowerShell asked where the player's own files are */
-            'packages/daemon/src/windows-known-folders.test.ts',
-            'packages/daemon/src/steam-installs.test.ts',
+            'packages/daemon/src/game-folders/windows-known-folders.test.ts',
+            'packages/daemon/src/game-folders/steam-installs.test.ts',
             'tests/windows-setup.test.ts',
+            /* the network switch's live test, and the two koffi ones (every run step of the job) */
+            'packages/daemon/src/network/network-access.test.ts',
+            'packages/sources/src/os/windows/windows-kernel32.test.ts',
+            'packages/daemon/src/tray/user32.test.ts',
         ])
             expect(job).toContain(test);
+        /* vitest skips a path that matches no file while another one does, so the job would shrink
+         * without failing: every test file the job names must exist */
+        const named = [...job.matchAll(/(?:packages|tests)\/[\w./-]+\.test\.tsx?/g)].map(m => m[0]);
+        expect(named.length).toBeGreaterThanOrEqual(8);
+        for (const file of named) {
+            expect(
+                fs.existsSync(path.resolve(import.meta.dirname, '..', file)),
+                `${file} is named in ci.yml's Windows job but is not there`,
+            ).toBe(true);
+        }
         /* the Linux rule's own suite (POSIX links, a ChimeraOS home) isn't Windows' */
         expect(job).not.toMatch(/vitest run[^\n]*game-folders\.test\.ts/);
         const order = [

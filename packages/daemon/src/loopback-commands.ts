@@ -1,9 +1,9 @@
 import readline from 'node:readline/promises';
-import { runCertificate } from './certificate-cli.js';
-import type { Command } from './cli-commands.js';
-import { runPairing } from './pairing-cli.js';
-import { openRunningCopy } from './running-copy.js';
-import { runStatus } from './status-cli.js';
+import { runCertificate } from './cli/certificate.js';
+import type { Command } from './cli/commands.js';
+import { runPairing } from './pairing/cli.js';
+import { openRunningCopy } from './config/running-copy.js';
+import { runStatus } from './cli/status.js';
 
 /* The commands that ask the GameSlate running on this computer, through loopback, on the
  * terminal they were typed in. */

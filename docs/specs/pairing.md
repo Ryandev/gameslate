@@ -152,7 +152,7 @@ built with its test (`README.md`).
   player's own PC. It is said here, not fixed.
 - **Narrowed outside this spec (#46, 2026-12-18):** NETWORK-03 used to check only the socket,
   so a proxy on the PC (`tailscale serve`) could turn the switch on from the network. It now asks
-  `isThisComputer` (`packages/daemon/src/access.ts`): socket, Host and no proxy header, the rule
+  `isThisComputer` (`packages/daemon/src/network/access.ts`): socket, Host and no proxy header, the rule
   this spec uses for "the PC". That stops a proxy that says it is one (`X-Forwarded-*`,
   `Forwarded`, `Via`, `Tailscale-*`). A forwarder that says nothing (a TCP forward such as
   `ssh -L`, an nginx `proxy_pass` that rewrites Host to loopback) still looks like the PC to a
@@ -296,15 +296,15 @@ plain http, no key. Its "trusts the home network" threat model and its "Accepted
 paragraph go too. Sweep:
 
 _Swept with pairing (2026-12-18): `architecture.md`'s paragraphs and diagram, SETTINGS-04, 22 and
-23 and their tests, network-access's paragraph, README's step 4, `cli-commands.ts`, the review
+23 and their tests, network-access's paragraph, README's step 4, `cli/commands.ts`, the review
 lens, the `security-audit` skill and the template's skill (its sync to the plugin repos is
 separate); `windows-tray.md` with TRAY-13. Swept after it (2026-12-18): SETTINGS-08 (the link
 opens the landing page) and 29 (http reached only from the PC's own page), NETWORK-09 and 14
 (what Share shows; NETWORK-10 already said it), Chat AI's help pages (a phone's https page can't
 call a plain-http server; PAIRING-38's message at setup built 2026-12-19),
 `plugin-architecture.md`'s plugin routes, `updates.md`'s table, `plugin-files.md`'s accept, the
-`GAMESLATE_REQUIRE_TOKEN` start-up line, and the comments in `access.ts`, `file-routes.ts` and
-`game-folders.ts`. Left: the live checks, below._
+`GAMESLATE_REQUIRE_TOKEN` start-up line, and the comments in `access.ts`, `http/file-routes.ts` and
+`game-folders/game-folders.ts`. Left: the live checks, below._
 
 - `docs/architecture.md`: those three paragraphs, the CSP header it quotes, and "LAN HTTP/WS"
   in the diagram. The C3 table (http vs Tailscale) and the "Optional Secure Tier" in the diagram
@@ -331,7 +331,7 @@ call a plain-http server; PAIRING-38's message at setup built 2026-12-19),
   - TRAY-02's "the same address its QR code gives" and the security table's "the daemon's own
     LAN address" become `http://localhost:<port>/`, which the code already opens (NETWORK-11).
   - The table's "the three menu ids" row gains the fourth, Reset pairing, with its message box.
-- `README.md` Install step 4 (the "unsecured plain http" text), and `packages/daemon/src/cli-commands.ts`
+- `README.md` Install step 4 (the "unsecured plain http" text), and `packages/daemon/src/cli/commands.ts`
   (`pair` says there is no pairing).
 - `.claude/agents/review-security.md` (its "plain http with no pairing token" premise), and the
   `security-audit` skill (its trust model, and its lines on no token and the journal's links).

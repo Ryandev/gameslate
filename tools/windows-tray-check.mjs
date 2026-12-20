@@ -32,7 +32,7 @@ const WM_CANCELMODE = 0x001f;
 const VK_ESCAPE = 0x1b;
 const VK_RETURN = 0x0d;
 const VK_DOWN = 0x28;
-/* tray-window.ts: WM_APP + 1, and the menu's ids (tray-menu.ts) */
+/* tray/window.ts: WM_APP + 1, and the menu's ids (tray/menu.ts) */
 const WM_TRAY = 0x8000 + 1;
 const MENU_IDS = { open: 1, restart: 2, quit: 3 };
 

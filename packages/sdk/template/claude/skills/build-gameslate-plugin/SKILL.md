@@ -267,6 +267,13 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   Rows built from the player's files go in a `localSource` file the asset code writes. An enemy
   list is the `actorNotes` file with each actor's `name` and the game's own record of meeting it
   (`seenWhen`), drawn as a Ref section by `actorNotes.reference` (QUEST-09, QUEST-10).
+  A game that keeps no record of meeting an enemy (Doom) leaves `seenWhen` out, so the list
+  waits for the Everything level: never make one up from a session's sightings. Where the same
+  engine's games name their enemies differently (Freedoom renames every Doom monster), one table
+  names them for both the live dots and the asset code, picked by the same input (the IWAD's file
+  name on the command line and in the WAD list), with a test gated on the free game's files that
+  checks the table against the game's own strings (its DEHACKED cast names) (gameslate-idtech1
+  `monsters.ts`, DOOM-17).
   Give each actor its `picture` (sdk 0.9.0, QUEST-11): an `image` output of `purpose: 'actor'`
   the same asset builds, which its Ref row and its card show; a live dot's name note can name the
   first list entry's picture. **Before rebuilding an enemy from its sprite and animation tables,
@@ -327,6 +334,10 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   flag's in `completedByFlags`), not in the decoder's `objectives`: the sdk then reads it as
   unknown while the inventory is unread (the title), and not at all in a shuffled variant.
   Report in `objectives` only what the game itself records.
+  An objective ticked by flags reads unknown (not "not done") on a map whose flags aren't streamed,
+  so stream a map's flags only while it is the current one. `completedBy` takes any condition
+  (`{ all: [{ flag }, { counter, gte }] }`) and `detail` is a sentence under the label; both need
+  `minSdk` 0.21.0.
 
 **What to put in a pack** (Mario Kart 64 and Star Fox 64 in gameslate-n64 are worked examples):
 
@@ -1703,6 +1714,29 @@ looks like it is trying loses players' trust for every plugin, so:
 game could repeat, add it here (in `@gameslate/sdk`'s `template/claude/skills`, then copy it into
 the plugin repos) in the same change as the fix. The next game should not have to find it again.
 
+- **A Hedgehog-engine town's map is its navigation mesh, and its archives are LZX.** Sonic
+  Unleashed (gameslate-xbox360, 2026-12-20) keeps each town's floor as plain XML (`<mesh>.NAVI.XML`:
+  vertices and triangles) in its `CmnTown_<town>.ar`, named by the town stage's `Stage.stg.xml`,
+  and its medals in the stage's `*OBJ.set.xml` files (type, index, position). The archives are
+  XMemCompress LZX (magic 0x0FF512EE, each block a fresh LZX stream): decode Huffman codes through
+  one lookup table, not a bit-by-bit search, or QuickJS crawls; and test the decoder with
+  hand-encoded streams that reach every path (explicit offsets, repeat swaps, the length tree,
+  aligned blocks, run codes, a block across frames), since flat trees leave most of it untested.
+  Draw the border as the edges only one triangle has, wind every triangle one way (a walkway over
+  a street otherwise cancels into a hole under the nonzero fill), frame the pins too (medals sit on
+  roofs, off the floor), and read only the set files the stage lists that exist: a stage lists
+  files its disc doesn't have. An Xbox 360 disc's build is its `default.xex`'s execution info (key
+  0x40006, media id at +0, title id at +0xC), past 4 KiB: read the header's own size (u32 at 0x08)
+  first. A fake XDVDFS in tests lays directories out as trees (left pointers, folders, an empty
+  one), or a reader that only follows right pointers passes.
+- **A chain to the player checked in one place loses only the position when it reads wrong.**
+  The Sonic Unleashed chain is checked in one town, so a wrong vtable, an off-heap pointer or a
+  NaN in another drops the position, keeps the place and counters, and goes to `memory.log`
+  (`fail-loud.md`'s one-field rule); throwing lost the whole sample until the review caught it.
+- **An input folder has no space in its name.** Settings shows it in monospace, which the core's
+  `ui:demo` allows only for a path with no space (THEME-06): gameslate-xbox360 0.2.5's
+  `~/Games/Xbox 360` passed the plugin's own check and failed the core's demo on the pin
+  (2026-12-20). The template's `manifest.test.ts` doesn't check it; gameslate-xbox360's does.
 - **Show a hacked save's numbers; never blank the state over one.** Decided (the maintainer,
   2026-12-17): "If someone has hacked the game, we should be as authentic to the game memory data
   as we can, if they have stats above 999 show it, if they have explored 9000 rooms, just show
@@ -2618,7 +2652,20 @@ the plugin repos) in the same change as the fix. The next game should not have t
   anything else. An emulator reset reaches the boot again without the game stopping, after play,
   where a `loading` or `cutscene` boot screen is kept as the player's: read a boot, logo or intro
   you can tell apart (the BIOS before the game's code is up, a movie before any save is loaded)
-  as `title`.
+  as `title`. How SotN tells them apart (gameslate-ps1#2, 2026-12-20): the BIOS is a word the
+  game's own code sets once at start-up (`g_api.equipDefs`, copied from `g_ApiInit` just before
+  `Game_Init`) not holding its value yet, never the game-state word: a PS1 BIOS loads its shell
+  over the game's globals (the TAS's BIOS frame reads garbage there), and the boot executable
+  then holds a sector count in `g_GameState` while it loads the engine, which can read as any
+  state, and still holds the last one (`F_MAP.BIN`'s 16) after that start-up word is set, until
+  the engine sets its first state: a value that is none of the game's states is the boot's too,
+  and a negative one, which nothing writes, refuses the sample. An emulator that keeps RAM over a
+  reset reads the last frame played for that moment.
+  The intro movie is the state machine's start-up state (`Game_Init`, whose title overlay plays
+  stream 0 before setting `Game_Title`), not the "movie playing" word, which a new game's opening
+  (`Game_VideoPlayback`, after the file select) and in-stage scenes set too: those stay
+  `cutscene`. Test each row from a console left in play, as RAM is after a reset, changing only
+  the words the boot writes, so a row that reads the stale play state fails.
   Reading as the title covers `difficulty` and `variant` too: a quest id, clock or save type read
   from a save context that isn't the player's file is the demo's, so leave both fields out there
   (an absent one evaluates unknown), and make the views that take a day or phase from them (a
@@ -2942,6 +2989,20 @@ the plugin repos) in the same change as the fix. The next game should not have t
   "exit" may be the player's start position, so check it. A pin whose object appears only on
   some difficulties gets `hiddenWhen`, built from the setup entry's per-difficulty flags
   (TS2, 2026-12-05).
+- **One placement file per character: one pin a spot, hidden from the others.** Sonic Adventure
+  loads an act's set file by the character's letters (`SET0100S.BIN`, Sonic's where a character
+  has none; the fields' names, `SETSS00S`, `SETPAST00S`, come from the loader's own calls, not a
+  pattern). Read every character's file, merge a spot several place into one pin, and give it
+  `hiddenWhen: { not: { any: [{ variant }...] } }` for the characters whose file places it (none
+  when all do). An object the game shows to one character only (an upgrade) narrows that list,
+  and a pin no character sees is dropped: never write an empty `any` (the schema needs one). Know
+  each entry's kind by its step function's address in the decomp's symbols, through the act's
+  object list, never by its index. A flag array the game tests `!= 0` is pinned
+  `{ not: { byte: { set, index, eq: 0 } } }`, not `mask: 1`. A save struct's offsets with no
+  SH-4 compiler: `offsetof` over the decomp's headers with `gcc -m32` (no field wider than 4
+  bytes lays out alike), then match the bits to a screen that lists them (Emblem Results), in
+  that screen's order: it listed Sonic's stages in story order, not by stage number
+  (gameslate-dreamcast, 2026-12-20).
 - **Name an actor from its code, and check its params first.** Six of Ship of Harkinian's chest
   labels named the wrong item, and a dozen actor labels named the wrong character (an OoT
   "Grog", a "Gerudo Fighter" that the code calls a thief). Take a chest's item from the decomp's
@@ -3042,6 +3103,20 @@ the plugin repos) in the same change as the fix. The next game should not have t
   and bit numbering, as from an unlicensed decomp (data-licensing.md). A spawn's save index can name the bit as well
   as the stage (Kirby's `saveToEeprom` is stage ordinal × 3 + bit): census it on the ROM so a pin
   never guesses a bit (gameslate-n64, 2026-12-06).
+- **A numbering routine from an unlicensed decomp is code: commit its output as a table.** Sonic
+  Adventure's `emblem_mission_number` (a mask per character, a count of the bits below the stage,
+  a block per grade) was first rewritten in TypeScript branch for branch; review-data-licensing
+  called it a port. The emblem numbers it gives are facts: commit them as a table (character,
+  stage → number), with a test that they cover the range once, and write the layout in prose
+  ("B a block of 32 past A"), not the routine (gameslate-dreamcast 0.2.7, 2026-12-20).
+- **Missions checklist before the check refuses it.** The catalogue check
+  (`checkCatalogue`) refuses a `revealWhen`-gated title that an ungated mission, item or section
+  also names (Sonic's "Emerald Coast" beside Big's gated one), and a `missionSections` entry with
+  neither a `note` nor a `revealWhen`; gate a whole family alike or not at all. A story's steps
+  can't be gated one by one, so leave out a step whose name tells what's ahead (a boss). And the
+  README's `panels.missions`/`inventory` flags must match the catalogue: regenerate the support
+  table with `gameslate-plugin support plugin --built dist/<id> --write` (gameslate-dreamcast
+  0.2.7, 2026-12-20).
 - **When placed spawns fall short of the game's count, the code spawns the rest.** Kirby 64's
   entity lists place 49 of its 66 shards; the other 17 come from code. Search the ROM for `jal`s
   to the spawn routine (Kirby's `func_800FCD14`: 11 callers) and to the save helper, and read

@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { Catalogue, CatalogueChip } from './catalogue.js';
-import type { MissionSection } from './catalogue-missions.js';
+import type { Catalogue, CatalogueChip } from './catalogue/catalogue.js';
+import type { MissionSection } from './catalogue/missions.js';
 import type { Condition, ConditionResult, EvaluationContext } from './condition.js';
 import { evaluate } from './condition.js';
 import type { ReferenceEntry, Walkthrough } from './guide.js';

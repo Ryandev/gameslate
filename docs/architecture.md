@@ -67,8 +67,8 @@ Claude Code identity line the proxy sent went with it (docs/github-issues.md, is
 
 Therefore:
 - The gaming PC user account is inside the trust boundary, and the home Wi-Fi for what any device may do: view, and change pins and notes. Plugins, map builds and updates need the PC itself or a device it paired (`docs/specs/pairing.md`).
-- Release builds publish the release tarball's SHA-256 (`release.yml`). The app's scripts and styles are served same-origin by the daemon from that tarball, under a CSP of `script-src 'self'` (`packages/daemon/src/file-routes.ts`), so there are no Subresource Integrity (SRI) attributes: SRI guards a file fetched from another origin, and whoever could change the daemon's files could change `index.html`'s hashes with them (security audit 2026-12-12, L4).
-- Every request and WebSocket upgrade checks the `Host` header against this machine's names (against DNS rebinding), and every change (a POST, a WebSocket upgrade) refuses a cross-site `Origin`; a request with no `Origin` (any non-browser client) passes that check (`packages/daemon/src/access.ts`).
+- Release builds publish the release tarball's SHA-256 (`release.yml`). The app's scripts and styles are served same-origin by the daemon from that tarball, under a CSP of `script-src 'self'` (`packages/daemon/src/http/file-routes.ts`), so there are no Subresource Integrity (SRI) attributes: SRI guards a file fetched from another origin, and whoever could change the daemon's files could change `index.html`'s hashes with them (security audit 2026-12-12, L4).
+- Every request and WebSocket upgrade checks the `Host` header against this machine's names (against DNS rebinding), and every change (a POST, a WebSocket upgrade) refuses a cross-site `Origin`; a request with no `Origin` (any non-browser client) passes that check (`packages/daemon/src/network/access.ts`).
 
 **Decided (the maintainer, 2026-12-12): no pairing token over plain http.** A token crossing the
 Wi-Fi in the clear never made a device trustworthy, so it went everywhere: the daemon's config (an
@@ -123,7 +123,7 @@ Manager). A game folder a link puts in a hidden part of home (`~/Games` → `~/.
 dropped, since everything the list doesn't name there (messengers, password managers) would be
 readable; one that only holds a never-readable place (Steam linked into `~/Games`) stays. The rule is the sdk's (`packages/sdk/src/game-folders.ts`); the
 manifest schema runs it on the folder as written, and the daemon
-(`packages/daemon/src/game-folders.ts`) on the real path, links and `..` followed, with every
+(`packages/daemon/src/game-folders/game-folders.ts`) on the real path, links and `..` followed, with every
 never-readable place judged both as written and where its links lead, at install, at every load
 and when a map build starts. Two outcomes (the maintainer's call on review, 2026-12-12): a folder
 leading somewhere never readable, or that can't be read, refuses the plugin, with the folder and
@@ -144,13 +144,13 @@ it is served to the network at `/local-assets/`.
 the network trusted and the page served over http, the key is the one secret GameSlate holds, so
 it can't easily be sent anywhere but its provider:
 
-1. **One door** (SETTINGS-24): `packages/web/src/ai-settings.ts` alone reads `apiKey` and the
+1. **One door** (SETTINGS-24): `packages/web/src/ai/ai-settings.ts` alone reads `apiKey` and the
    stored settings (`gameslate.llmSettings`) and attaches the key to a request: `spendingHeaders`
    for one that spends (a chat reply, Test), which first refuses it with no usage limit chosen
    for a type that charges, or with a limit reached (SETTINGS-36), and `keyedHeaders` for one
    that costs nothing, an allowlist: only a GET of a path ending `/models`, `/key` or
    `/key/info`. Ollama / LM Studio skips the limit only at an address on the player's own
-   machine or network (`own-network.ts`), and refuses a paid provider's host (SETTINGS-34).
+   machine or network (`connection/own-network.ts`), and refuses a paid provider's host (SETTINGS-34).
    Settings edits it through `keyFieldValue` / `withApiKey`. ESLint (`no-restricted-syntax`,
    `eslint.config.mjs`) refuses the key or the storage entry in any other web file
    (`tests/platform-lint.test.ts`).
@@ -169,7 +169,7 @@ it can't easily be sent anywhere but its provider:
    `debug` or `console` (only the door reads it); every error shown has the key, and anything
    shaped like a key or a Bearer token, replaced by "[key hidden]".
 6. **CSP** (SETTINGS-29): `connect-src` allows https only to the four providers' origins
-   (`AI_PROVIDER_ORIGINS` in `file-routes.ts`, a copy of the web app's addresses held equal by
+   (`AI_PROVIDER_ORIGINS` in `http/file-routes.ts`, a copy of the web app's addresses held equal by
    `tests/csp-providers.test.ts`); `http:` (and `ws:`/`wss:`) stay open for a server of the
    player's own on the LAN. An https server of the player's own (Other OpenAI-compatible at an
    internet address) is therefore refused, by the web app first in plain words, then by the

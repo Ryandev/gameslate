@@ -1,18 +1,18 @@
 /* Settings → Chat AI's usage: the provider's figures, the device's count, the limits and their
  * bars, and the cost OpenRouter reported (SETTINGS-11, 32, 33). */
 import { useEffect, useState } from 'react';
-import type { ModelPrice } from '../ai-prices.js';
-import type { ChatOptions } from '../appConfig.js';
+import type { ModelPrice } from '../ai/ai-prices.js';
+import type { ChatOptions } from '../settings/appConfig.js';
 import {
     AI_KIND_INFO,
     hasNeededLimit,
     limitExempt,
     type AiEndpoint,
     type LlmSettings,
-} from '../ai-settings.js';
-import { estimateMix, limitEstimateLine, lookUpPrice } from '../llm-estimate.js';
-import { replyCostLines } from '../llm-cost.js';
-import { fetchProviderUsage, type FetchFn, type ProviderUsage } from '../llm-stream.js';
+} from '../ai/ai-settings.js';
+import { estimateMix, limitEstimateLine, lookUpPrice } from '../ai/llm-estimate.js';
+import { replyCostLines } from '../ai/llm-cost.js';
+import { fetchProviderUsage, type FetchFn, type ProviderUsage } from '../ai/llm-stream.js';
 import {
     formatCount,
     limitStateLine,
@@ -22,7 +22,7 @@ import {
     usageLine,
     type LimitPeriod,
     type UsageRecord,
-} from '../llm-usage.js';
+} from '../ai/llm-usage.js';
 
 export interface UsageBlockProps {
     llmSettings: LlmSettings;

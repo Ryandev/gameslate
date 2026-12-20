@@ -6,7 +6,7 @@ import {
     fetchHostNames,
     findReachableName,
     shouldOfferHostname,
-} from '../hostSwitch.js';
+} from '../banners/hostSwitch.js';
 
 export type HostSwitchState =
     | { kind: 'hidden' }

@@ -11,8 +11,8 @@ import {
     type GameState,
     type ServerWsMessage,
 } from '@gameslate/sdk';
-import { NO_MISSION_LABELS } from './mission-labels.js';
-import { PackCatalog, type PackProvider } from './pack-views.js';
+import { NO_MISSION_LABELS } from './pack/mission-labels.js';
+import { PackCatalog, type PackProvider } from './pack/pack-views.js';
 import { GameSlateDaemon } from './server.js';
 
 /*

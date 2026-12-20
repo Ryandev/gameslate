@@ -26,6 +26,48 @@ daemon's QuickJS sandbox), optionally `assets.js` (extractors, run by sandboxed 
 releases pinned in `plugins.lock.json` into `dist/plugins/<id>/`, plus any built folders named in
 `GAMESLATE_LOCAL_PLUGINS`; the daemon loads them at runtime. The core has no game code.)
 
+## Folders by concern
+
+`sdk`, `daemon` and `web` group their files by folder, one concern each, and each folder's
+`README.md` is one line naming where to start reading. Don't group by filename prefix: a new
+`catalogue-x.ts` goes in `catalogue/`. Import the leaf module, not a barrel; the sdk's public
+entry (`src/index.ts`, the `exports` map) is the one barrel and stays as it is.
+
+| Package | Folder | Concern |
+|---|---|---|
+| sdk | `catalogue/` | the `Catalogue` schema and its cross-checks |
+| sdk | `plugin-package/` | a plugin's `manifest.json` and what it declares (credits, permissions, files, grants, minimum sdk) |
+| sdk | `game-support/` | the support table's schema, YAML and icons |
+| sdk | `pack/` | the `GamePack` contract and its icon rules |
+| sdk | `map/` | pins, levels, cells, categories, notes, actor names |
+| sdk | `theme/`, `state/` | a pack's theme and colours; state diffs and limits |
+| sdk | `plugin/`, `host/` | the sandbox guest contract (`@gameslate/sdk/plugin`); the Node host: sandboxes, assets, verification |
+| daemon | `tray/` | the Windows tray icon: worker thread, menu, window, user32 calls |
+| daemon | `pairing/` | pairing codes, the paired-device store, `gameslate pair` |
+| daemon | `plugins/` | loading and running installed plugins, their settings and notices |
+| daemon | `cli/` | the `gameslate` command (the bundle's entry) and its subcommands |
+| daemon | `attach/` | finding the running game and attaching a reader (process, direct, netcmd, launch wrapper) |
+| daemon | `game-folders/` | which folders a game's files may be read from, and finding them; `windows-*.ts` is the Windows rule that moves behind `Os` (docs/os.md, follow-up 4) |
+| daemon | `problems/` | the problem log, its routes, crash records |
+| daemon | `http/` | the request handler, the `Route` type, per-concern routes, the WebSocket session |
+| daemon | `network/` | who may connect: access checks, host allowlist, listeners, mDNS |
+| daemon | `player/` | the player's saved state, pins and progress |
+| daemon | `pack/` | a pack's computed views, mission labels, objectives |
+| daemon | `config/` | the daemon's settings, paths and boundary checks |
+| daemon | `assets/`, `guides/`, `install/`, `tls/`, `updates/` | asset jobs, guides, plugin install, HTTPS, self-update (folders already) |
+| daemon | `testing/` | fakes and a route server the daemon's tests share |
+| web | `map/` | the map tab: panel, layers, pins, floors, 3D mesh, wayfinding |
+| web | `ai/` | the player's AI: settings (the key's one door), protocols, prices, streaming, replies |
+| web | `prompt/` | what the AI is told: the system prompt and its parts |
+| web | `spoilers/` | spoiler scope and preferences |
+| web | `banners/` | the shell's banners and toast |
+| web | `chat/` | the chat turn and the map's one-tap hint |
+| web | `notes/` | the player's notes (checklist, actors) and their editor |
+| web | `connection/` | pairing, the network the device is on, the version, problem reports |
+| web | `settings/` | the device's saved preferences and the app's configuration |
+| web | `panels/`, `widgets/`, `hooks/`, `session/`, `guides/`, `nav/`, `demo/` | panels, generic widgets, hooks, the live session, guides, navigation, the demo (folders already) |
+| web | `testing/` | the render helpers and fakes the web's tests share |
+
 ## The boundary
 
 - **Shared code never branches on a game id.** If the UI or daemon needs to behave differently
@@ -54,6 +96,6 @@ releases pinned in `plugins.lock.json` into `dist/plugins/<id>/`, plus any built
   (`docs/os.md`, #28). The daemon asks `currentOs()` and never names an OS; ESLint refuses an OS
   folder's import, `/proc` outside `os/linux/`, and `process.platform` or `'win32'` in the daemon
   (but for the files on `OS_NAME_DEBT`, which only shrinks). "Platform" always means a console.
-- A new daemon HTTP route → an entry in its module's `Route[]` (`packages/daemon/src/routes.ts`),
-  listed in `routesFor` (`http-routes.ts`); never a branch in the request handler.
+- A new daemon HTTP route → an entry in its module's `Route[]` (`packages/daemon/src/http/routes.ts`),
+  listed in `routesFor` (`http/http-routes.ts`); never a branch in the request handler.
 - A one-off script → `tools/` (TypeScript or `.mjs`; no new Python).

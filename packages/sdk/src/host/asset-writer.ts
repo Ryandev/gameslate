@@ -78,11 +78,10 @@ function assetFormat(
     let format = current;
     for (const o of outputs) {
         if (o.kind !== 'image') continue;
-        if (format !== null && formatOf(o) !== format) {
-            throw new Error(
-                `${o.id}: a ${formatOf(o)} image, but this game's images are ${format}`,
-            );
-        }
+        guard(
+            format === null || formatOf(o) === format,
+            () => `${o.id}: a ${formatOf(o)} image, but this game's images are ${format}`,
+        );
         format = formatOf(o);
     }
     return format;
@@ -105,7 +104,7 @@ function indexOfOutputs(outputs: readonly AssetOutputWire[]): AssetIndex {
     return index;
 }
 
-/* the file the daemon reads back (packages/daemon/src/mission-labels.ts) */
+/* the file the daemon reads back (packages/daemon/src/pack/mission-labels.ts) */
 function labelsFileText(missions: MissionLabelsFile['missions']): string {
     const file: MissionLabelsFile = { schemaVersion: 1, missions };
     return `${JSON.stringify(file)}\n`;

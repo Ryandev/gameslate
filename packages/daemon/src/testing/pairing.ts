@@ -1,5 +1,5 @@
-import { Pairing } from '../pairing.js';
-import { PairingStore } from '../pairing-store.js';
+import { Pairing } from '../pairing/pairing.js';
+import { PairingStore } from '../pairing/store.js';
 
 /** Pairing with no device paired, its file in `configDir`, and no links (the network off). The
  * clocks stand still: a test of pairing's times makes its own store (pairing-store.test.ts). */

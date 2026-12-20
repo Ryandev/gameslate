@@ -1,11 +1,12 @@
 import path from 'node:path';
 import { PluginManifestSchema } from '@gameslate/sdk';
-import type { PinnedSource } from '../build-pins.js';
-import { FileGrants } from '../file-grants.js';
-import { posixHost } from '../folder-host.js';
-import { PluginControl } from '../plugin-control.js';
-import type { LoadedPlugins } from '../plugin-loader.js';
-import { PluginSettings } from '../plugin-settings.js';
+import type { PinnedSource } from '../config/build-pins.js';
+import { FileGrants } from '../plugins/file-grants.js';
+import { posixHost } from '../game-folders/folder-host.js';
+import { PluginControl } from '../plugins/control.js';
+import type { LoadedPlugins } from '../plugins/loader.js';
+import { PluginSettings } from '../plugins/settings.js';
+import { ReadingBlocks } from '../attach/reading-blocks.js';
 
 /* A plugin with asset code, for tests of builds (plugin-control.test.ts, pairing.test.ts). */
 
@@ -115,6 +116,8 @@ export function emptyPluginControl(
             sandboxes: new Map(),
         },
         settings: new PluginSettings(dir),
+        blocks: new ReadingBlocks(dir, () => {}),
+        reading: () => ({ records: [], activeGame: null }),
         fileGrants: new FileGrants(dir, () => {}),
         coreVersion: '2.0.0',
         entryFile: '/not-run-by-these-tests',

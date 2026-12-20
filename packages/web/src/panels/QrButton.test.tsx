@@ -45,6 +45,7 @@ const preview: PluginPreview = {
     kind: 'manifest',
     checksum: 'manifest',
     replaces: null,
+    knownAs: null,
 };
 const api = (): PluginsApi => {
     const stub = vi.fn(() => Promise.reject(new Error('unexpected call')));

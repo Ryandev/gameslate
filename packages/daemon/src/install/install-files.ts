@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { insideFolder, type ZipFile } from './zip.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * The folder moves behind installs, updates and rollbacks (layout in installer.ts). Each move that
@@ -74,8 +75,10 @@ export function undoSwapIn(root: string, id: string, kept: boolean): void {
 export function swapWithKept(root: string, id: string): void {
     const current = currentDir(root, id);
     const kept = keptDir(root, id);
-    if (!fs.existsSync(current) || !fs.existsSync(kept))
-        throw new Error(`${id}: the version in use or the kept one is missing on disk`);
+    guard(
+        fs.existsSync(current) && fs.existsSync(kept),
+        `${id}: the version in use or the kept one is missing on disk`,
+    );
     const swap = path.join(root, STAGING_SUBDIR, `${id}-swap`);
     fs.mkdirSync(path.dirname(swap), { recursive: true });
     fs.rmSync(swap, { recursive: true, force: true });
@@ -93,4 +96,18 @@ export function swapWithKept(root: string, id: string): void {
 export function removeFolders(root: string, id: string): void {
     fs.rmSync(currentDir(root, id), { recursive: true, force: true });
     fs.rmSync(keptDir(root, id), { recursive: true, force: true });
+}
+
+/** Whether this version of the plugin is among those loaded, from the install folder. */
+export function loadedFrom(
+    loaded: ReadonlyArray<{ manifest: { id: string; version: string }; dir: string }>,
+    root: string,
+    manifest: { id: string; version: string },
+): boolean {
+    return loaded.some(
+        p =>
+            p.manifest.id === manifest.id &&
+            p.manifest.version === manifest.version &&
+            path.resolve(p.dir) === path.resolve(currentDir(root, manifest.id)),
+    );
 }

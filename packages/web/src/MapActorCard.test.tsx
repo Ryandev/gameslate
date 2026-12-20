@@ -1,13 +1,13 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameState, SpoilerLevel } from '@gameslate/sdk';
-import { MapPanel } from './MapPanel.js';
+import { MapPanel } from './map/MapPanel.js';
 import { mapPanelProps as props } from './testing/mapPanelProps.js';
 import { render, spokenText } from './testing/render.js';
 import { oneLayerMap, pin, state } from './testing/fixtures.js';
 import { scopeAt, underSpoilers } from './testing/spoilers.js';
 import { chanceText } from './widgets/ActorFactsCard.js';
-import type { ActorNotes } from './actorNotes.js';
+import type { ActorNotes } from './notes/actorNotes.js';
 
 /* MAP-20: an enemy's card shows what the player's own game data says of it */
 

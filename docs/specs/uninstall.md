@@ -15,7 +15,7 @@ this file starts it.
 - **Uninstall clears what GameSlate made** (2026-12-17, #23): everything GameSlate wrote, not
   only the program; only what GameSlate made, never the player's games, saves or emulator
   folders; the player sees the list first, with the size of the built maps; the list is kept in
-  one place, and a test fails when `daemon-paths.ts` names a folder the uninstall doesn't.
+  one place, and a test fails when `config/daemon-paths.ts` names a folder the uninstall doesn't.
 - **Uninstall happens in the browser UI too** (2026-12-18, #23): in Settings. Each thing it
   removes is named on the page before the player confirms (the app folder, the tray, the
   shortcuts, the setup's firewall rules, a RetroArch config change); it asks about GameSlate's
@@ -145,7 +145,7 @@ No plugin text, path or URL is in any of it, and no route takes a path.
   (`pairing.md`, risk a). The uninstaller deletes the certificates whatever the data choice
   (INSTALLER-13), and the last screen says where each device removes its trust.
 
-## Criteria (`packages/daemon/src/uninstall.ts`, `packages/web/src/panels/UninstallSection.tsx`)
+## Criteria (`packages/daemon/src/cli/uninstall.ts`, `packages/web/src/panels/UninstallSection.tsx`)
 
 - **UNINSTALL-01** Settings has an **Uninstall GameSlate** card, last. On a page
   the PC doesn't take as itself (`here` false: another device, or the PC's own browser on its
@@ -226,7 +226,7 @@ No plugin text, path or URL is in any of it, and no route takes a path.
   source checkout): "Uninstalling from this page isn't offered on this computer yet."
 - **UNINSTALL-10** The data folders the page names and the uninstaller deletes
   are one list (`~\.config\gameslate`, `~\.local\share\gameslate`, `~\.cache\gameslate`): a test
-  fails when `daemon-paths.ts` names a folder GameSlate keeps under the home folder outside it,
+  fails when `config/daemon-paths.ts` names a folder GameSlate keeps under the home folder outside it,
   or when the uninstaller's `DelTree`s differ from it. The runtime folder (the socket's, in the
   temporary folder) isn't on it: it holds only the socket, and the temporary folder is Windows'
   to clear.

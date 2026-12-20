@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { usesRetiredPinFields, LocalManifestSchema } from '@gameslate/sdk';
+import { LocalManifestSchema, guard, usesRetiredPinFields } from '@gameslate/sdk';
 import { inputName, type WasmFile } from '@gameslate/sdk/host';
 import { z } from 'zod';
 import { AssetIndexSchema, type AssetIndex } from './writer.js';
@@ -156,7 +156,7 @@ export class AssetStamps {
     /** The files an earlier run recorded for an asset it built (one that's up to date). */
     getFiles(assetId: string): readonly string[] {
         const stamp = this.assets[assetId];
-        if (!stamp) throw new Error(`${assetId} has no stamp`);
+        guard(stamp, `${assetId} has no stamp`);
         return stamp.files;
     }
 

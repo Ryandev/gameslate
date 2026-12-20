@@ -1,9 +1,9 @@
 import type http from 'node:http';
 import { z } from 'zod';
 import { PluginIdSchema, Sha256Schema } from '@gameslate/sdk';
-import { CROSS_ORIGIN, fromOwnPage } from '../access.js';
-import { readRequestBody } from '../boundaries.js';
-import type { Route } from '../routes.js';
+import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
+import { readRequestBody } from '../config/boundaries.js';
+import type { Route } from '../http/routes.js';
 import type { PluginInstaller } from './installer.js';
 import { monotonicMs } from '@gameslate/sources';
 
@@ -11,6 +11,7 @@ import { monotonicMs } from '@gameslate/sources';
  * The cog's routes for plugins added by URL, all POST from GameSlate's own page (access.ts):
  *   /api/plugins/preview      { url }           → { preview }: what the URL holds, nothing installed
  *   /api/plugins/install      { url, sha256 }   install it, if its zip is still the one previewed
+ *   /api/plugins/install-known { pluginId, sha256 }  a known plugin, or its newer pin (the index)
  *   /api/plugins/update       { pluginId, sha256 }  install the pending update the player saw
  *   /api/plugins/rollback     { pluginId }      back to the version kept
  *   /api/plugins/remove       { pluginId }      delete an installed plugin
@@ -35,6 +36,11 @@ const ACTIONS: Record<string, Action> = {
     '/api/plugins/install': async (i, body) => {
         const r = z.object({ url: Url, sha256: Sha256Schema }).parse(body);
         await i.install(r.url, r.sha256);
+        return { ok: true };
+    },
+    '/api/plugins/install-known': async (i, body) => {
+        const r = Id.extend({ sha256: Sha256Schema }).parse(body);
+        await i.installKnown(r.pluginId, r.sha256);
         return { ok: true };
     },
     '/api/plugins/update': async (i, body) => {
@@ -112,11 +118,14 @@ export class InstallRoutes {
                 try {
                     parsed = body.text ? JSON.parse(body.text) : {};
                 } catch {
+                    /* Recovered: a body that is not JSON is answered with 400 */
                     return reply(400, { error: 'the body is not JSON' });
                 }
                 try {
                     reply(200, await action(this.installer, parsed));
                 } catch (e) {
+                    /* Recovered: an install action that fails is answered with its message (400
+                     * for bad input, 409 otherwise) */
                     reply(e instanceof z.ZodError ? 400 : 409, {
                         error: e instanceof Error ? e.message : String(e),
                     });

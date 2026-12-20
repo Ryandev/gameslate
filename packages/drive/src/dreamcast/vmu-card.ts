@@ -217,10 +217,11 @@ function freeSameName(card: Uint8Array, layout: CardLayout, vmi: VmiInfo): numbe
         limit: userBlocks,
         what: `${vmi.label} on the VMU`,
     });
-    if (blocks.length !== u16(card, old + ENTRY_SIZE))
-        throw new Error(
+    guard(
+        blocks.length === u16(card, old + ENTRY_SIZE),
+        () =>
             `${vmi.label} on the VMU: its chain holds ${blocks.length} blocks, its entry says ${u16(card, old + ENTRY_SIZE)}`,
-        );
+    );
     for (const b of blocks) setFat(card, fat, b, FAT_FREE);
     return old;
 }

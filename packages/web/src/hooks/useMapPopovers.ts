@@ -8,11 +8,11 @@ import type {
     MapTrail,
     PinRule,
 } from '@gameslate/sdk';
-import { pointInPolygon } from '../floorplan.js';
-import { getLandmarkDoneState } from '../llm.js';
-import { destinationLandmark } from '../map-focus.js';
-import type { MapView3D } from '../map-projection.js';
-import type { MapPanelProps, SpotHintPayload } from '../map-types.js';
+import { pointInPolygon } from '../map/floorplan.js';
+import { getLandmarkDoneState } from '../ai/llm.js';
+import { destinationLandmark } from '../map/map-focus.js';
+import type { MapView3D } from '../map/map-projection.js';
+import type { MapPanelProps, SpotHintPayload } from '../map/map-types.js';
 import {
     clientToViewBox,
     newNoteDraft,
@@ -20,8 +20,8 @@ import {
     notePinCardText,
     playerNotePoint,
     type NoteDraft,
-} from '../note-draft.js';
-import type { SpotCardState } from '../SpotPopover.js';
+} from '../notes/note-draft.js';
+import type { SpotCardState } from '../map/SpotPopover.js';
 import { CONTROL_SELECTOR, MARKER_SELECTOR, closestFromEvent } from './stageTargets.js';
 
 /* A tap within this many viewBox units of a nudge zone's centre counts as on it. */

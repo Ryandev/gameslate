@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { minSdkProblem, PluginManifestSchema, type PluginManifest } from '@gameslate/sdk';
+import { PluginManifestSchema, guard, minSdkProblem, type PluginManifest } from '@gameslate/sdk';
 import { privateHostProblem } from './public-host.js';
 import { readZip, topFolder, type ZipFile } from './zip.js';
 
@@ -36,26 +36,36 @@ export function httpsUrl(raw: string, base?: string): string {
     } catch {
         throw new Error(`not a URL: ${raw}`);
     }
-    if (url.protocol !== 'https:') throw new Error(`only https URLs are fetched, not ${url.href}`);
+    guard(url.protocol === 'https:', `only https URLs are fetched, not ${url.href}`);
     const local = privateHostProblem(url.hostname);
-    if (local) throw new Error(`only public URLs are fetched: ${local}`);
+    guard(!local, `only public URLs are fetched: ${local}`);
     return url.href;
 }
 
 const isRedirect = (status: number) => status >= 300 && status < 400 && status !== 304;
 
 /** `url`'s response after redirects, each hop checked by `httpsUrl`. */
-async function get(fetchFn: FetchFn, url: string, what: string): Promise<Response> {
+async function get(
+    fetchFn: FetchFn,
+    url: string,
+    what: string,
+    hostOk: (url: URL) => boolean = () => true,
+): Promise<Response> {
     let at = httpsUrl(url);
+    guard(hostOk(new URL(at)), () => `${what}: ${new URL(at).hostname} is refused`);
     for (let hops = 0; ; hops++) {
         const resp = await fetchFn(at).catch((e: unknown) => {
             throw new Error(`couldn't fetch ${what} (${message(e)})`);
         });
         if (!isRedirect(resp.status)) return resp;
         const location = resp.headers.get('location');
-        if (!location) throw new Error(`${what}: HTTP ${resp.status} without a Location`);
-        if (hops >= MAX_REDIRECTS) throw new Error(`${what}: more than ${MAX_REDIRECTS} redirects`);
+        guard(location, `${what}: HTTP ${resp.status} without a Location`);
+        guard(!(hops >= MAX_REDIRECTS), `${what}: more than ${MAX_REDIRECTS} redirects`);
         at = httpsUrl(location, at);
+        guard(
+            hostOk(new URL(at)),
+            () => `${what}: redirected to ${new URL(at).hostname}, which is refused`,
+        );
     }
 }
 
@@ -92,7 +102,7 @@ export async function download(
     what: string,
 ): Promise<{ body: Buffer }> {
     const resp = await get(fetchFn, url, what);
-    if (!resp.ok) throw new Error(`${what}: HTTP ${resp.status}`);
+    guard(resp.ok, `${what}: HTTP ${resp.status}`);
     return { body: await readCapped(resp, maxBytes, what) };
 }
 
@@ -100,7 +110,7 @@ export function parseManifest(raw: unknown, what: string): PluginManifest {
     const parsed = PluginManifestSchema.safeParse(raw);
     if (parsed.success) {
         const tooNew = minSdkProblem(parsed.data);
-        if (tooNew) throw new Error(`${what}: ${parsed.data.id} ${tooNew}`);
+        guard(!tooNew, `${what}: ${parsed.data.id} ${tooNew}`);
         return parsed.data;
     }
     const issues = parsed.error.issues.map(i => `${i.path.join('.')} ${i.message}`).join('; ');
@@ -111,7 +121,7 @@ export function parseManifest(raw: unknown, what: string): PluginManifest {
 export function zipManifest(files: readonly ZipFile[]): PluginManifest {
     const top = topFolder(files);
     const file = files.find(f => f.name === `${top}/manifest.json`);
-    if (!file) throw new Error(`the zip has no ${top}/manifest.json`);
+    guard(file, `the zip has no ${top}/manifest.json`);
     let raw: unknown;
     try {
         raw = JSON.parse(file.data.toString('utf8'));
@@ -119,8 +129,8 @@ export function zipManifest(files: readonly ZipFile[]): PluginManifest {
         throw new Error(`the zip's manifest.json isn't JSON (${message(e)})`);
     }
     const manifest = parseManifest(raw, "the zip's manifest.json");
-    if (manifest.id !== top) throw new Error(`the zip's folder ${top} holds plugin ${manifest.id}`);
-    if (manifest.bundle) throw new Error("the zip's own manifest names a bundle");
+    guard(manifest.id === top, `the zip's folder ${top} holds plugin ${manifest.id}`);
+    guard(!manifest.bundle, "the zip's own manifest names a bundle");
     return manifest;
 }
 
@@ -159,10 +169,10 @@ async function sidecarHash(fetchFn: FetchFn, zipUrl: string): Promise<string | n
     const url = `${zipUrl}.sha256`;
     const resp = await get(fetchFn, url, url);
     if (resp.status === HTTP_NOT_FOUND) return null;
-    if (!resp.ok) throw new Error(`${url}: HTTP ${resp.status}`);
+    guard(resp.ok, `${url}: HTTP ${resp.status}`);
     const text = (await readCapped(resp, SIDECAR_MAX_BYTES, url)).toString('utf8');
     const hash = /^([0-9a-fA-F]{64})(\s|$)/.exec(text.trim())?.[1];
-    if (!hash) throw new Error(`${url} doesn't start with a sha256`);
+    guard(hash, `${url} doesn't start with a sha256`);
     return hash.toLowerCase();
 }
 
@@ -174,8 +184,10 @@ export async function fetchPluginSource(fetchFn: FetchFn, rawUrl: string): Promi
     if (body.subarray(0, ZIP_MAGIC.length).equals(ZIP_MAGIC)) {
         const sha256 = sha256Of(body);
         const published = await sidecarHash(fetchFn, url);
-        if (published && published !== sha256)
-            throw new Error(`the zip's sha256 is ${sha256}, its .sha256 file says ${published}`);
+        guard(
+            !published || published === sha256,
+            `the zip's sha256 is ${sha256}, its .sha256 file says ${published}`,
+        );
         const manifest = zipManifest(readZip(body));
         return {
             kind: 'zip',
@@ -186,7 +198,7 @@ export async function fetchPluginSource(fetchFn: FetchFn, rawUrl: string): Promi
             checksum: published ? 'sidecar' : 'none',
         };
     }
-    if (body.length > MANIFEST_MAX_BYTES) throw new Error(`${url} is neither a zip nor a manifest`);
+    guard(body.length <= MANIFEST_MAX_BYTES, `${url} is neither a zip nor a manifest`);
     let raw: unknown;
     try {
         raw = JSON.parse(body.toString('utf8'));
@@ -194,10 +206,10 @@ export async function fetchPluginSource(fetchFn: FetchFn, rawUrl: string): Promi
         throw new Error(`${url} is neither a zip nor a plugin manifest`);
     }
     const manifest = parseManifest(raw, url);
-    if (!manifest.bundle)
-        throw new Error(
-            `${url} names no bundle: use the release's published manifest.json, or the zip's own URL`,
-        );
+    guard(
+        manifest.bundle,
+        `${url} names no bundle: use the release's published manifest.json, or the zip's own URL`,
+    );
     return {
         kind: 'manifest',
         url,
@@ -219,7 +231,35 @@ export async function downloadBundle(
 ): Promise<Buffer> {
     const { body } = await download(fetchFn, bundle.url, BUNDLE_MAX_BYTES, bundle.url);
     const actual = sha256Of(body);
-    if (actual !== bundle.sha256)
-        throw new Error(`the zip's sha256 is ${actual}, the manifest says ${bundle.sha256}`);
+    guard(
+        actual === bundle.sha256,
+        `the zip's sha256 is ${actual}, the manifest says ${bundle.sha256}`,
+    );
+    return body;
+}
+
+/** The hosts a known plugin's zip may come from (SETTINGS-91): github.com, and the two hosts
+ * its release assets redirect to, on the https port. */
+const GITHUB_HOSTS = new Set([
+    'github.com',
+    'objects.githubusercontent.com',
+    'release-assets.githubusercontent.com',
+]);
+export const githubHost = (url: URL): boolean => GITHUB_HOSTS.has(url.hostname) && url.port === '';
+
+/** A known plugin's zip: exactly its URL, nothing beside it, redirects only to GitHub's hosts;
+ * refused unless its sha256 is the index's. */
+export async function downloadKnownZip(
+    fetchFn: FetchFn,
+    pin: { url: string; sha256: string },
+): Promise<Buffer> {
+    const resp = await get(fetchFn, pin.url, pin.url, githubHost);
+    guard(resp.ok, () => `${pin.url}: HTTP ${resp.status}`);
+    const body = await readCapped(resp, BUNDLE_MAX_BYTES, pin.url);
+    const actual = sha256Of(body);
+    guard(
+        actual === pin.sha256,
+        () => `the zip's sha256 is ${actual}, the core's index says ${pin.sha256}`,
+    );
     return body;
 }

@@ -47,11 +47,12 @@ function shown(t: CodeTarget, value: number): number {
 }
 
 function checkInRam(t: CodeTarget, ramBytes: number, pastRam: string): void {
-    if (t.address < RAM_BASE || t.address + t.width > RAM_BASE + ramBytes)
-        throw new Error(
+    guard(
+        t.address >= RAM_BASE && t.address + t.width <= RAM_BASE + ramBytes,
+        () =>
             `"${t.line}" names ${hexAddress(t.address)}, past the snapshots' ` +
-                `${ramBytes / (1024 * 1024)} MB of RAM (${pastRam})`,
-        );
+            `${ramBytes / (1024 * 1024)} MB of RAM (${pastRam})`,
+    );
 }
 
 /** A target's value in one snapshot, in its console's byte order: a lead as its module states,

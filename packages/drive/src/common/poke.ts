@@ -328,7 +328,7 @@ export function readAlterationsIn<B extends string>(
     const file = path.join(snapshotDir, POKES_FILE);
     if (!fs.existsSync(file)) return null;
     const parsed = filedSchemas(rules).safeParse(readJson(file));
-    if (!parsed.success) throw new Error(`${file} is malformed: ${parsed.error.message}`);
+    guard(parsed.success, () => `${file} is malformed: ${parsed.error?.message}`);
     const { pokes, presses = [], quiets = [] } = parsed.data;
     return { pokes, presses: presses.map(p => padPress(rules, p)), quiets };
 }
@@ -382,7 +382,7 @@ export function isPokedIn(rules: PokeRules, dir: string): boolean {
     const file = path.join(dir, POKED_FILE);
     if (!fs.existsSync(file)) return false;
     const parsed = filedSchemas(rules).safeParse(readJson(file));
-    if (!parsed.success) throw new Error(`${file} is malformed: ${parsed.error.message}`);
+    guard(parsed.success, () => `${file} is malformed: ${parsed.error?.message}`);
     return true;
 }
 

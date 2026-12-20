@@ -91,8 +91,10 @@ function movieBios(header: ReadonlyMap<string, string>): MovieBios | undefined {
     });
     guard(named.length <= 1, `the movie's header names ${named.length} BIOSes; a disc boots one`);
     const [bios] = named;
-    if (bios && !/^[0-9a-f]{40}$/.test(bios.sha1))
-        throw new Error(`the movie's BIOS hash "${bios.sha1}" isn't a SHA-1`);
+    guard(
+        !bios || /^[0-9a-f]{40}$/.test(bios.sha1),
+        () => `the movie's BIOS hash "${bios?.sha1}" isn't a SHA-1`,
+    );
     return bios;
 }
 

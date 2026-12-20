@@ -2,7 +2,7 @@ import { X509Certificate, createPrivateKey } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import createDebug from 'debug';
-import { CERTIFICATE_RESET_ADVICE, type AuthorityCheck } from '@gameslate/sdk';
+import { CERTIFICATE_RESET_ADVICE, guard, type AuthorityCheck } from '@gameslate/sdk';
 import {
     MAX_VALID_DAYS,
     NOT_BEFORE_SKEW_MS,
@@ -171,7 +171,7 @@ export class CertificateStore {
 
     /** The server certificate, for the TLS server. Throws before `prepare`. */
     serverCredentials(): ServerCredentials {
-        if (this.server === null) throw new Error('the server certificate is not made yet');
+        guard(this.server !== null, 'the server certificate is not made yet');
         return { key: this.server.privateKeyPem, cert: this.server.certificatePem };
     }
 
@@ -189,11 +189,10 @@ export class CertificateStore {
         const certFile = path.join(this.dir, FILES.authorityCert);
         const keyFile = path.join(this.dir, FILES.authorityKey);
         const hasCert = fs.existsSync(certFile);
-        if (hasCert !== fs.existsSync(keyFile)) {
-            throw new Error(
-                `GameSlate's certificate is half there: ${hasCert ? keyFile : certFile} is missing. Restore it, or remove ${this.dir} to make a new one (every device then installs it again).`,
-            );
-        }
+        guard(
+            hasCert === fs.existsSync(keyFile),
+            `GameSlate's certificate is half there: ${hasCert ? keyFile : certFile} is missing. Restore it, or remove ${this.dir} to make a new one (every device then installs it again).`,
+        );
         if (hasCert) return readAuthority(certFile, keyFile);
         const made = makeAuthority({
             name: authorityNameFor(this.files.systemHostname, this.files.now()),
@@ -220,6 +219,8 @@ export class CertificateStore {
                 name: readName({ certificatePem: fs.readFileSync(file, 'utf8') }).name,
             };
         } catch (e) {
+            /* Recovered: an unreadable certificate is returned as 'unreadable' with the reason
+             * for the caller to show */
             return { kind: 'unreadable', why: errorText(e) };
         }
     }
@@ -238,6 +239,8 @@ export class CertificateStore {
         try {
             return readPair(certFile, keyFile);
         } catch (e) {
+            /* Recovered: an unreadable kept certificate is remade by the caller (null), the
+             * reason is logged */
             debug('remaking the server certificate, the kept one is unreadable: %s', String(e));
             return null;
         }
@@ -366,7 +369,7 @@ function readName(authority: Pick<MadeCertificate, 'certificatePem'>): {
 } {
     const cert = new X509Certificate(authority.certificatePem);
     const name = /^CN=(.*)$/.exec(cert.subject)?.[1];
-    if (name === undefined) throw new Error(`GameSlate's certificate has no name: ${cert.subject}`);
+    guard(name !== undefined, `GameSlate's certificate has no name: ${cert.subject}`);
     return { der: cert.raw, name };
 }
 
@@ -385,9 +388,10 @@ function readPair(certFile: string, keyFile: string): MadeCertificate {
     const certificatePem = fs.readFileSync(certFile, 'utf8');
     const privateKeyPem = fs.readFileSync(keyFile, 'utf8');
     const cert = new X509Certificate(certificatePem);
-    if (!cert.checkPrivateKey(createPrivateKey(privateKeyPem))) {
-        throw new Error(`${keyFile} is not the key of ${certFile}`);
-    }
+    guard(
+        cert.checkPrivateKey(createPrivateKey(privateKeyPem)),
+        `${keyFile} is not the key of ${certFile}`,
+    );
     return { certificatePem, privateKeyPem, fingerprint: fingerprintOf(cert.raw) };
 }
 
@@ -400,9 +404,10 @@ function readAuthority(certFile: string, keyFile: string): MadeCertificate {
             `GameSlate's certificate in ${path.dirname(certFile)} can't be read (${e instanceof Error ? e.message : String(e)}). Restore it, or remove the folder to make a new one (every device then installs it again).`,
         );
     }
-    if (!new X509Certificate(read.certificatePem).ca) {
-        throw new Error(`${certFile} is not a certificate authority`);
-    }
+    guard(
+        new X509Certificate(read.certificatePem).ca,
+        `${certFile} is not a certificate authority`,
+    );
     return read;
 }
 

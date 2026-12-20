@@ -1,4 +1,4 @@
-import type { MapPanelProps } from '../map-types.js';
+import type { MapPanelProps } from '../map/map-types.js';
 import { oneLayerMap, pin, state } from './fixtures.js';
 
 const noop = () => {};
@@ -25,6 +25,7 @@ export function mapPanelProps(over: Partial<MapPanelProps> = {}): MapPanelProps 
         onTogglePinDone: noop,
         onResetManualPins: noop,
         activeObjectiveIds: new Set(),
+        difficultyUnknown: false,
         objectives: {},
         mapOptions: {
             showUncollected: true,

@@ -1,4 +1,4 @@
-import type { GuideContext } from '../guide-context.js';
+import type { GuideContext } from '../prompt/guide-context.js';
 import {
     findCounterChecklist,
     spoilerKey,
@@ -9,8 +9,8 @@ import {
     type PackFault,
 } from '@gameslate/sdk';
 import { useId } from 'react';
-import type { InventoryOptions } from '../appConfig.js';
-import { humanizeId } from '../appConfig.js';
+import type { InventoryOptions } from '../settings/appConfig.js';
+import { humanizeId } from '../settings/appConfig.js';
 import { itemsShownElsewhere, makeIconUrl, type ImageExt } from '../widgets/common.js';
 import { InventoryLayouts } from '../widgets/InventoryLayouts.js';
 import { VitalsStrip } from '../widgets/VitalsStrip.js';
@@ -26,7 +26,7 @@ import {
 import { UnknownMark } from '../widgets/GuideBits.js';
 import { counterSpoilerView } from '../widgets/inventory-spoilers.js';
 import { RevealButton, UnseenMark, useSpoilers } from '../widgets/Spoilers.js';
-import type { SpoilerScope } from '../spoiler-scope.js';
+import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { PackPending } from '../widgets/PackPending.js';
 
 export interface InventoryCounter {

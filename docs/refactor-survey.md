@@ -9,8 +9,8 @@ Status: proposal for the maintainer, 2026-12-07, approved 2026-12-08. Ranked by 
   nothing left to lower; this survey is about structure, not lint.
 - **Size** (source files, tests excluded): web 101 files and 16.0k lines (plus `styles.css`, 3420
   lines); daemon 80 files and 14.1k; sdk 43 files and 7.2k; sources 11 files and 1.6k.
-- **Churn, last 14 days** (commits touching the file): `daemon/server.ts` 18, `plugin-control.ts`
-  15, `cli.ts` 14, `views.ts` 13, `web/hooks/useAppModel.ts` 11, `plugin-loader.ts` 11,
+- **Churn, last 14 days** (commits touching the file): `daemon/server.ts` 18, `plugins/control.ts`
+  15, `cli.ts` 14, `views.ts` 13, `web/hooks/useAppModel.ts` 11, `plugins/loader.ts` 11,
   `web/App.tsx` 10, `sdk/catalogue.ts` 10. The daemon's server, plugin control and CLI change
   together most often.
 - **Largest files** sit just under the 400-line limit: `drive/bizhawk-run.ts` 519 and
@@ -24,18 +24,18 @@ Status: proposal for the maintainer, 2026-12-07, approved 2026-12-08. Ranked by 
    0.4.0); the sequence is in that step.* The deprecated `stats` bag is still read: `sdk/condition.ts:96`
    falls back to `state.stats`, and `web/llm.ts`, `web/widgets/pins.ts` and `web/checkNotes.ts`
    decode Zelda's `chestFlag` / `gsFlag` pin fields from it (also in `sdk/registry.ts` and
-   `game-support.ts`). These become ordinary pin rules (`collectedBy` bit conditions on declared
+   `game-support/game-support.ts`). These become ordinary pin rules (`collectedBy` bit conditions on declared
    flag sets), check notes are keyed by pin id, and `stats` goes. The registry has moved into the
    plugin repos (2026-12-05), which was the precondition. It's the one place the core still knows
    one game's state: the boundary rule's last exception.
 2. **The daemon's request routing.** Done 2026-12-08. `server.ts` had already lost its routes to
-   `http-routes.ts` (`1332a21`), but that was an if/else chain, and `plugin-control.ts`,
-   `install/install-routes.ts` and `host-names.ts` each matched their own paths behind a
+   `http/http-routes.ts` (`1332a21`), but that was an if/else chain, and `plugins/control.ts`,
+   `install/install-routes.ts` and `network/host-names.ts` each matched their own paths behind a
    `handle(): boolean`. Now every route is a `Route` (method, path or prefix, handler;
-   `routes.ts`, with `findRoute`, first match wins) and `http-routes.ts` `routesFor` lists them
-   in one table: `packRoutes` (`pack-routes.ts`), `PluginControl.routes` (with the install
+   `routes.ts`, with `findRoute`, first match wins) and `http/http-routes.ts` `routesFor` lists them
+   in one table: `packRoutes` (`http/pack-routes.ts`), `PluginControl.routes` (with the install
    routes), `hostRoutes`, `/healthz`, `llmRoutes` (`llm-routes.ts`) and `fileRoutes`
-   (`file-routes.ts`: local assets and registry; the web app answers whatever no route takes).
+   (`http/file-routes.ts`: local assets and registry; the web app answers whatever no route takes).
    A module's routes are tested alone through `testing/route-server.ts`; `http-routes.test.ts`
    pins every route's status, caching headers, pairing checks, traversal 404s and methods. A new
    route is an entry in its module, plus its module in `routesFor` if it's a new one. One change:

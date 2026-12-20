@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { ServerWsMessageSchema } from '@gameslate/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useChatOff } from '../chatOff.js';
+import { useChatOff } from '../chat/chatOff.js';
 import type { DemoData } from './demoData.js';
 import { startDemo } from './startDemo.js';
 
@@ -38,9 +38,12 @@ const data: DemoData = {
             plugins: [],
             job: null,
             hidden: [],
+            known: [],
             refused: [],
             installError: null,
             foldersError: null,
+            blocks: { problem: null, games: [], folders: [] },
+            reading: [],
         }),
         '/api/maps-built/doom': json({
             plugin: { pluginId: 'p', name: 'P', version: '1.0.0' },

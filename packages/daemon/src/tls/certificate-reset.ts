@@ -1,10 +1,10 @@
 import type http from 'node:http';
 import { z } from 'zod';
 import { AuthorityCheckSchema } from '@gameslate/sdk';
-import { CROSS_ORIGIN, fromOwnPage, isThisComputer } from '../access.js';
-import { abortedBody, readRequestBody } from '../boundaries.js';
-import { ONLY_PC } from '../pairing.js';
-import type { Route } from '../routes.js';
+import { CROSS_ORIGIN, fromOwnPage, isThisComputer } from '../network/access.js';
+import { abortedBody, readRequestBody } from '../config/boundaries.js';
+import { ONLY_PC } from '../pairing/pairing.js';
+import type { Route } from '../http/routes.js';
 
 /*
  * `gameslate certificate reset` (docs/specs/pairing.md, PAIRING-35): the command asks the
@@ -64,6 +64,8 @@ async function answer(
     try {
         body = await readRequestBody(req, MAX_BODY_CHARS);
     } catch (e) {
+        /* Recovered: a body that could not be read is answered by abortedBody, which replies for
+         * that failure */
         return abortedBody(res)(e);
     }
     if (body.kind === 'too-large') return reply(res, 413, { error: 'too large' });
@@ -73,7 +75,7 @@ async function answer(
     try {
         made = reset();
     } catch (e) {
-        /* the answer goes only to the PC (loopback), so the reason may name its files */
+        /* Reported: the answer goes only to the PC (loopback), so the reason may name its files */
         const why = e instanceof Error ? e.message : String(e);
         console.warn(`[gameslate] the certificate reset failed: ${why}`);
         return reply(res, 500, { error: why });
@@ -85,6 +87,8 @@ function parseJson(text: string): unknown {
     try {
         return JSON.parse(text || '{}');
     } catch {
+        /* Recovered: an unparseable body is returned as null, which the caller refuses as an
+         * invalid request */
         return null;
     }
 }

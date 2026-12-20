@@ -1,6 +1,6 @@
 import type { MapLandmark } from '@gameslate/sdk';
-import { categoryOfferedFor, type CategoryShown } from '../pinVisibility.js';
-import { mapOptionsFromSaved } from '../prefs.js';
+import { categoryOfferedFor, type CategoryShown } from '../map/pinVisibility.js';
+import { mapOptionsFromSaved } from '../settings/prefs.js';
 import { packData } from './fixtures.js';
 
 /*

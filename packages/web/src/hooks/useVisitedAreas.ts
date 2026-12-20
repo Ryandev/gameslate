@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { SessionEvent } from '@gameslate/sdk';
 import { z } from 'zod';
-import { loadJson } from '../appConfig.js';
+import { loadJson } from '../settings/appConfig.js';
 
 /*
  * The areas this device has seen the player in, per game (SPOILERS-12): the live state's place,

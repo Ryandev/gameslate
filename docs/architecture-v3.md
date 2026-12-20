@@ -104,7 +104,7 @@ such fields in `removed` (`OptionalStateFieldSchema`) and the screen deletes the
 One exception, for the actor lists only: a pack leaves `enemies` or `npcs` out for one poll when it
 gives up on a torn read (Banjo-Kazooie, Super Mario 64 and DK64 do it by design). Within a location,
 the daemon keeps the previous list for that one sample and removes it only when it is absent twice
-in a row (`packages/daemon/src/actor-gap.ts`), as H4 does for discrete progress. An empty list is a
+in a row (`packages/daemon/src/pack/actor-gap.ts`), as H4 does for discrete progress. An empty list is a
 real reading and is sent at once. The other optional fields are not held: the discrete ones
 (`flagSets`, `objectiveProgress`) already wait for two matching samples under H4, and the rest are
 single values a pack either reads or doesn't track, with no known one-poll gap.

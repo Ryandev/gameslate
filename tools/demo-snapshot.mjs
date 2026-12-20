@@ -75,7 +75,7 @@ export function leaks(text, hostnames, homeDirs, userNames = []) {
 }
 
 /** The local state `/api/plugins` carries: it must be empty in a recording (it is this machine's). */
-const MACHINE_FIELDS = ['refused', 'hidden', 'foldersError', 'installError', 'job'];
+const MACHINE_FIELDS = ['refused', 'hidden', 'known', 'foldersError', 'installError', 'job'];
 
 /**
  * The plugin list of the recording: the demo's plugin only (the page runs one game), and none of
@@ -91,9 +91,15 @@ export function demoPluginList(body, pluginId = DEMO_PLUGIN) {
             );
         }
     }
+    /* what the player blocked is this machine's too (SETTINGS-79) */
+    const b = list.blocks;
+    if (b && (b.problem !== null || b.games.length > 0 || b.folders.length > 0)) {
+        throw new Error("/api/plugins carries this machine's blocks: record on a clean daemon");
+    }
     const plugins = list.plugins.filter(p => p.id === pluginId);
     if (plugins.length !== 1) throw new Error(`/api/plugins does not list the plugin ${pluginId}`);
-    return JSON.stringify({ ...list, plugins });
+    /* what is being read right now is the recording's own game, live: the page shows none of it */
+    return JSON.stringify({ ...list, plugins, reading: [] });
 }
 
 /**

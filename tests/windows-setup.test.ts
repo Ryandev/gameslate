@@ -3,14 +3,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { OPEN_EXIT } from '../packages/daemon/src/running-copy.js';
+import { OPEN_EXIT } from '../packages/daemon/src/config/running-copy.js';
 import { RESTART_TO_UPDATE } from '../packages/daemon/src/updates/tester-updater.js';
 import {
     MENU_IDS,
     RESET_PAIRING_FAILED,
     RESET_PAIRING_QUESTION,
     TrayCommands,
-} from '../packages/daemon/src/tray-menu.js';
+} from '../packages/daemon/src/tray/menu.js';
 import * as RESET from '../tools/windows-tray-steps.mjs';
 import { crlf } from '../tools/package-windows-tester.mjs';
 

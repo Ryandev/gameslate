@@ -2,9 +2,9 @@ import type { PackData, GameState } from '@gameslate/sdk';
 import { createEvaluationContext } from '@gameslate/sdk';
 import { packHasReference } from '../widgets/common.js';
 import { ReferenceSections } from '../widgets/ReferenceSections.js';
-import type { GuideContext } from '../guide-context.js';
+import type { GuideContext } from '../prompt/guide-context.js';
 import type { PanelChromeProps } from './PanelChrome.js';
-import type { ActorNotes, ActorPictureSrc } from '../actorNotes.js';
+import type { ActorNotes, ActorPictureSrc } from '../notes/actorNotes.js';
 import { ActorSection } from '../widgets/ActorSection.js';
 import { PackPending } from '../widgets/PackPending.js';
 

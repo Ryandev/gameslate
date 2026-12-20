@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import type http from 'node:http';
 import { z } from 'zod';
-import { CROSS_ORIGIN, fromOwnPage } from '../access.js';
-import { readRequestBody } from '../boundaries.js';
+import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
+import { readRequestBody } from '../config/boundaries.js';
 import type { FetchFn } from '../install/fetch-plugin.js';
-import type { Route } from '../routes.js';
+import type { Route } from '../http/routes.js';
 import { checkFraming, type FrameCheck } from './frame-check.js';
 import { fetchGuideIcon } from './icon/icon-fetch.js';
 import { GUIDE_URL_MAX_CHARS, parseGuideUrl } from './guide-url.js';
@@ -175,6 +175,8 @@ export class GuideRoutes {
             this.store.setGuideIcon(id, png);
             return true;
         } catch (e) {
+            /* Recovered: a failed icon save is logged and reported to the caller as not kept
+             * (false); the guide itself is unaffected */
             console.error(`[gameslate] Could not keep the icon of guide ${id}:`, e);
             return false;
         }
@@ -201,6 +203,7 @@ export class GuideRoutes {
                 try {
                     json = JSON.parse(body.text);
                 } catch {
+                    /* Recovered: a body that is not JSON is answered with 400 */
                     return reply(res, 400, { error: 'the body is not JSON' });
                 }
                 const checked = schema.safeParse(json);
@@ -208,7 +211,7 @@ export class GuideRoutes {
                 try {
                     await run(checked.data);
                 } catch (e) {
-                    /* a bug to see in the log, as a route's throw is (http-routes.ts) */
+                    /* Reported: a bug to see in the log, as a route's throw is (http-routes.ts) */
                     console.error(`[gameslate] ${req.method} ${req.url} failed:`, e);
                     if (!res.headersSent) reply(res, 500, { error: 'Internal Server Error' });
                 }

@@ -1,5 +1,5 @@
 import net from 'node:net';
-import { localNameProblem } from '@gameslate/sdk';
+import { guard, localNameProblem } from '@gameslate/sdk';
 import type { FetchFn } from './fetch-plugin.js';
 
 /*
@@ -78,7 +78,7 @@ function embeddedV4(ip: string): string | undefined {
  * forms are judged by the IPv4 address they carry). */
 export function isPrivateAddress(ip: string): boolean {
     const family = net.isIP(ip);
-    if (family === 0) throw new Error(`not an IP address: ${ip}`);
+    guard(family !== 0, `not an IP address: ${ip}`);
     if (family === 4) return privateRanges.check(ip, 'ipv4');
     if (privateRanges.check(ip, 'ipv6') || LOCAL_USE_NAT64.check(ip, 'ipv6')) return true;
     const v4 = embeddedV4(ip);
@@ -110,7 +110,7 @@ export function publicOnlyFetch(
         const host = new URL(url).hostname.replace(/^\[|\]$/g, '');
         const addresses = net.isIP(host) !== 0 ? [host] : await lookup(host);
         const local = addresses.find(isPrivateAddress);
-        if (local !== undefined) throw new Error(`${host} is on the local network (${local})`);
+        guard(local === undefined, `${host} is on the local network (${local})`);
         return fetchImpl(url, { redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
     };
 }

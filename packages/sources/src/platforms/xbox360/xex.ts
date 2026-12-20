@@ -84,11 +84,11 @@ function optionalHeaders(view: DataView): Map<number, number> {
 function dataAt(view: DataView, headers: Map<number, number>, key: number, length: number) {
     const offset = headers.get(key);
     if (offset === undefined) return null;
-    if (offset + length > view.byteLength) {
-        throw new Error(
+    guard(
+        offset + length <= view.byteLength,
+        () =>
             `an XEX2 header whose optional header 0x${hex8(key)} lies past its end (offset 0x${offset.toString(16)})`,
-        );
-    }
+    );
     return offset;
 }
 

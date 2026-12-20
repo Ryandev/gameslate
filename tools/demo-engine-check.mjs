@@ -3,7 +3,7 @@
  * Fails unless the engine job's folder is what the checkout pins: the same step the page job
  * takes (tools/demo-engine-copy.mjs), run into a throwaway folder. The engine job runs it, so a
  * build that drifts from engine.json's or the source files' pins fails there, with the build's
- * own log beside it (DEMO-40).
+ * own log beside it (DEMO-41).
  *
  *   node tools/demo-engine-check.mjs <engine folder>   (the folder holding websockets-doom.wasm)
  */

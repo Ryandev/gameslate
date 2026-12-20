@@ -178,7 +178,7 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   frame and the page says why. This is a consistency check of what the site serves, not a
   boundary against whoever can change the site (they can change the app too); the engine job
   fails when its build is not the pin, and the Pages build takes the frame's own files (its page
-  with the policy, `shell.js`, `shell.css`) from the checkout, never from the engine job; the rest is DEMO-40.
+  with the policy, `shell.js`, `shell.css`) from the checkout, never from the engine job; the rest is DEMO-41.
 - **DEMO-05** What the plugin's live code is given of the engine is `EngineMemory`: reads are
   bounded (whole numbers, inside the memory, at most 1 MiB), are copies the plugin cannot write
   through, and a global's address is the build's own (`engine.json`'s `symbols`, from the link
@@ -244,7 +244,13 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   and follows them as they move. The reels cycle with nobody pressing anything, so the page check
   waits for it, after DEMO1 (about 3 minutes 23 seconds). _(#98, the maintainer, 2026-12-20: "no
   coop player yet?")_
-- **DEMO-40** What the page job takes from the engine and plugin jobs is only what a hash in this
+- **DEMO-40** The demo runs the plugin's Ref monsters (gameslate-idtech1 0.10.3,
+  `tools/demo-plugin/COMMIT`): once the page has built the game's files, the app offers Ref, and
+  its Monsters section lists the monsters Freedoom 1's levels place by Freedoom's own names
+  (Serpentipede, never Doom's Imp), each with its picture built in the page from the WAD
+  (DOOM-17). _(gameslate-idtech1#14, the maintainer, 2026-12-20: "theres no ref tab on the
+  freedoom demo, is that a todo?")_
+- **DEMO-41** What the page job takes from the engine and plugin jobs is only what a hash in this
   checkout names (#75): `tools/demo-engine-copy.mjs` (`copyEngine`) copies from the engine job's
   folder the wasm and JS glue (`PINNED`), `engine.json` whole (`engine_json_sha256` in `PINNED`:
   its `symbols` steer the plugin's reads) and the source files only that job has (`SOURCE-PINNED`:
@@ -254,8 +260,10 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   job's folder or its `source/`, and anything that is not a plain file (a link), fails the build
   loudly: an `.html` there would be served on the shared origin. The plugin's source archive is
   copied only for the pinned commit and only if it holds the tree `source_tar_sha256` in
-  `tools/demo-plugin/PINNED` names. A bump of `tools/demo-plugin/COMMIT` sets `source_tar_sha256` by hand with the other four hashes: `git archive --format=tar <commit> | shasum -a 256` in the plugin's repository (the archive the plugin job makes, gunzipped, is that tar). The engine job runs the same check on its own build
-  (`tools/demo-engine-check.mjs`), so a build that drifts fails there, and the engine is built on
+  `tools/demo-plugin/PINNED` names. A bump of `tools/demo-plugin/COMMIT` sets `source_tar_sha256` by hand with the other four
+  hashes: `git archive --format=tar <commit> | shasum -a 256` in the plugin's repository (the
+  archive the plugin job makes, gunzipped, is that tar). The engine job runs the same check on its
+  own build (`tools/demo-engine-check.mjs`), so a build that drifts fails there, and the engine is built on
   every Pages run, not restored from the Actions cache, which the plugin job (third-party code and
   install scripts) could write.
 - **DEMO-30** The engine starts on Doom's title screen and plays its own title and demo reels when nobody presses anything (Freedoom's WAD has DEMO1 to DEMO4; measured in headless Chromium: a demo is on screen within the first minute). It does not start a game by itself. A primary "Start playing" button asks the frame to walk the menu to a new game (first episode, the default skill: Enter pressed and let go four times, 350 ms apart); a visitor's own keys can too. The button is there once the engine is running (before that the frame does not hear keys), says "Starting…" while the menu is walked and "Playing" in a level, and is back when the app reads the title screen again (End Game, say), which is also the way back to a new game on a phone. Pressing it puts the keyboard on the game. During a reel the plugin (gameslate-idtech1 from 0.9.0, the commit in `tools/demo-plugin/COMMIT`) reads the title screen's phase at the reel's level, with the reel's marine and no progress: the Map shows the reel's level and follows the marine, the core keeps none of it (SHELL-28, SHELL-29, SPOILERS-30), and the button still says "Start playing" (it goes by the phase, not the place). Between reels, on the title screen itself, there is no position. After Start the reading is E1M1 in play and the player's position follows the keys. Checked in a browser with no input: a reel is read (a level and a position on the title phase), the app's map draws the player, the position moves, and no game starts by itself (until 2026-12-19 the reading said only "title", and the app did not follow the reels).

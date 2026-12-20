@@ -139,19 +139,19 @@ jobs:
         shell: pwsh
         run: Get-CimInstance Win32_OperatingSystem | Format-List Caption, Version, BuildNumber
 
-      # game-folders.ts on Windows is tested by windows-folders.test.ts (it judges through the
+      # game-folders.ts on Windows is tested by game-folders/windows-rule.test.ts (it judges through the
       # Windows host); game-folders.test.ts is the Linux rule on a Linux disk, and runs above.
-      # windows-known-folders.test.ts asks this Windows' own PowerShell where Documents and Steam
+      # game-folders/windows-known-folders.test.ts asks this Windows' own PowerShell where Documents and Steam
       # are, and reads its answer (docs/specs/plugin-files.md, FILES-17..20)
       - name: Windows folder rules and the setup script, on Windows
         env:
           GAMESLATE_WINDOWS_LIVE: '1'
-        run: yarn vitest run packages/daemon/src/windows-folders.test.ts packages/daemon/src/windows-known-folders.test.ts packages/daemon/src/steam-installs.test.ts tests/windows-setup.test.ts
+        run: yarn vitest run packages/daemon/src/game-folders/windows-rule.test.ts packages/daemon/src/game-folders/windows-known-folders.test.ts packages/daemon/src/game-folders/steam-installs.test.ts tests/windows-setup.test.ts
 
       # the network switch's listeners on Windows: loopback only, then every address, then back,
       # while this computer's connections stay (docs/specs/network-access.md, NETWORK-01..07)
       - name: The network switch, on Windows
-        run: yarn vitest run packages/daemon/src/network-access.test.ts
+        run: yarn vitest run packages/daemon/src/network/network-access.test.ts
 
       # koffi's native file from the source yarn.lock pins, as the koffi release builds it, and the
       # real reader through it on a child process holding known bytes (docs/specs/windows-memory.md,
@@ -159,7 +159,7 @@ jobs:
       - name: Build koffi.node from source and read a process through it
         run: |
           node tools/build-koffi.mjs "$RUNNER_TEMP/koffi-ci/koffi.node"
-          GAMESLATE_KOFFI_NODE="$RUNNER_TEMP/koffi-ci/koffi.node" yarn vitest run packages/sources/src/os/windows/windows-kernel32.test.ts packages/daemon/src/tray-user32.test.ts
+          GAMESLATE_KOFFI_NODE="$RUNNER_TEMP/koffi-ci/koffi.node" yarn vitest run packages/sources/src/os/windows/windows-kernel32.test.ts packages/daemon/src/tray/user32.test.ts
 
       - name: Build and pack the tester's zip
         run: |
@@ -203,7 +203,7 @@ jobs:
       - name: Read a process through the zip's koffi.node
         run: |
           app="$(ls -d "$(cygpath -u "$RUNNER_TEMP")"/gameslate-zip/GameSlate-*)/app"
-          GAMESLATE_KOFFI_NODE="$(cygpath -w "$app/koffi.node")" yarn vitest run packages/sources/src/os/windows/windows-kernel32.test.ts packages/daemon/src/tray-user32.test.ts
+          GAMESLATE_KOFFI_NODE="$(cygpath -w "$app/koffi.node")" yarn vitest run packages/sources/src/os/windows/windows-kernel32.test.ts packages/daemon/src/tray/user32.test.ts
 
       # the installer, from the zip, with the pinned Inno Setup; installed silently into a folder
       # of its own, run with a home folder and port of its own, and uninstalled

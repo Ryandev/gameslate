@@ -14,8 +14,8 @@ import {
     type UpdaterView,
     type UpdatesResponse,
 } from '@gameslate/sdk';
-import { isWarning, statusWords, updatesUsable } from '../updates.js';
-import { CORE_VERSION } from '../version.js';
+import { isWarning, statusWords, updatesUsable } from '../connection/updates.js';
+import { CORE_VERSION } from '../connection/version.js';
 import { OptionToggle } from './PanelChrome.js';
 import { UNPAIRED_NOTE } from './PairingSection.js';
 

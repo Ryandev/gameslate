@@ -7,7 +7,7 @@ import {
     PREVIOUS_SDK_API,
     SDK_API,
     type PluginManifest,
-} from '../plugin-manifest.js';
+} from '../plugin-package/manifest.js';
 import type { SandboxDescription } from '../sandbox-protocol.js';
 import type { PluginModule } from '../plugin/index.js';
 import { ASSET_LIMITS, AssetSandbox, assetWasmFunctions, InputSet } from './asset-sandbox.js';

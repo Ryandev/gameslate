@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import { evaluate, type MapLayer, type MapTrail, type NavLink } from '@gameslate/sdk';
-import type { MapPanelProps } from '../map-types.js';
+import type { MapPanelProps } from '../map/map-types.js';
 import type { FloorChange } from '../nav/navMap.js';
 import { routeStops, routeThrough } from '../nav/routeThrough.js';
 import { useMapAnimation } from './useMapAnimation.js';
 import { useNavMap } from './useNavMap.js';
-import { floorsNamedAsButtons } from '../floor-names.js';
+import { floorsNamedAsButtons } from '../map/floor-names.js';
 import type { useMapView } from './useMapView.js';
 
 /** The DOM nodes the camera and the per-frame animation write to directly. */

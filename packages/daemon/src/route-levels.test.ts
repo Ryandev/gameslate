@@ -6,30 +6,30 @@ import path from 'node:path';
 import WebSocket, { WebSocketServer } from 'ws';
 import { ClientWsMessageSchema } from '@gameslate/sdk';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { FileGrants } from './file-grants.js';
+import { FileGrants } from './plugins/file-grants.js';
 import {
     handleHttp,
     networkHttpRoutes,
     routesFor,
     serveOn,
     type HttpContext,
-} from './http-routes.js';
+} from './http/http-routes.js';
 import { InstallRoutes } from './install/install-routes.js';
 import { PluginInstaller } from './install/installer.js';
 import { newLiveSession } from './live-session.js';
-import { NO_MISSION_LABELS } from './mission-labels.js';
-import { NetworkAccess } from './network-access.js';
-import { PackCatalog } from './pack-views.js';
-import { ONLY_PAIRED, ONLY_PC } from './pairing.js';
-import { ProblemLog } from './problem-log.js';
-import { ProblemRoutes } from './problem-routes.js';
-import type { Route, Who } from './routes.js';
+import { NO_MISSION_LABELS } from './pack/mission-labels.js';
+import { NetworkAccess } from './network/network-access.js';
+import { PackCatalog } from './pack/pack-views.js';
+import { ONLY_PAIRED, ONLY_PC } from './pairing/pairing.js';
+import { ProblemLog } from './problems/problem-log.js';
+import { ProblemRoutes } from './problems/problem-routes.js';
+import type { Route, Who } from './http/routes.js';
 import { noPairing } from './testing/pairing.js';
 import { emptyPluginControl } from './testing/plugin-control.js';
-import { UninstallRoutes } from './uninstall.js';
+import { UninstallRoutes } from './cli/uninstall.js';
 import { UpdateRoutes } from './updates/update-routes.js';
-import { WS_MESSAGE_WHO, type WsHost } from './ws-session.js';
-import { PlayerStore } from './player-store.js';
+import { WS_MESSAGE_WHO, type WsHost } from './http/ws-session.js';
+import { PlayerStore } from './player/player-store.js';
 import { GuideRoutes } from './guides/guide-routes.js';
 
 /*
@@ -143,6 +143,7 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'GET /api/plugin-notices/…': 'anyone',
             'POST /api/plugins/preview': 'paired',
             'POST /api/plugins/install': 'paired',
+            'POST /api/plugins/install-known': 'paired',
             'POST /api/plugins/update': 'paired',
             'POST /api/plugins/rollback': 'paired',
             'POST /api/plugins/remove': 'paired',
@@ -150,6 +151,9 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'POST /api/plugins/hide': 'paired',
             'POST /api/plugins/check': 'paired',
             'POST /api/plugins/feature': 'paired',
+            /* SETTINGS-77: only a paired screen or the PC blocks reading */
+            'POST /api/plugins/block-game': 'paired',
+            'POST /api/plugins/block-folder': 'paired',
             'POST /api/jobs/start': 'paired',
             'POST /api/jobs/cancel': 'paired',
             'POST /api/plugins/files': 'paired',

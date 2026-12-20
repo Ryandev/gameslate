@@ -21,6 +21,7 @@ import {
     dragMap,
     keyboardMovesPlayer,
     levelGuideShown,
+    monstersShown,
 } from './ui-check-demo-interactions.mjs';
 import {
     checkPhone,
@@ -286,6 +287,7 @@ try {
     if (engineBuilt && liveBuilt) await keyboardMovesPlayer(wide);
     /* after the keyboard's rows: a tap on the app's tabs takes the keyboard off the game */
     if (engineBuilt && liveBuilt) await levelGuideShown(wide);
+    if (engineBuilt && liveBuilt) await monstersShown(wide);
     if (engineBuilt) await checkSound(wide);
     /* MAP-42: a real mouse drag that starts on a marker moves the zoomed map */
     await dragMap(wide);

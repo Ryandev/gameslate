@@ -141,10 +141,11 @@ function checkPressSpacing(presses: readonly Press[], source: string): void {
                 `${source} ${p.button} at ${p.frame} and ${q.button} at ${q.frame} push the stick both ways at once`,
             );
             if (p !== q && p.button === q.button && p.frame <= q.frame)
-                if (q.frame - p.frame < pressHold(p) + 1)
-                    throw new Error(
+                guard(
+                    q.frame - p.frame >= pressHold(p) + 1,
+                    () =>
                         `${source} ${p.button} at ${p.frame} and ${q.frame}: a button's presses need ${pressHold(p) + 1} frames between them`,
-                    );
+                );
         }
 }
 

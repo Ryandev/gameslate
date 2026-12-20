@@ -61,12 +61,12 @@ ESLint (`eslint.config.mjs`, `tests/os-lint.test.ts` proves each rule fires):
 ## Landed (#28, step 1 and 2)
 
 - The Linux process code moved out of `memory.ts` into `os/linux/` (`LinuxProcMemoryReader`,
-  `parseProcMaps`, the Wine PE scan, the `/proc` reads that `process-match.ts`, `launch-descent.ts`,
-  `direct-attach.ts`, `launch-wrapper.ts`, `unclaimed-console.ts`, `netcmd-exposure.ts`, drive's
+  `parseProcMaps`, the Wine PE scan, the `/proc` reads that `attach/process-match.ts`, `attach/launch-descent.ts`,
+  `attach/direct-attach.ts`, `attach/launch-wrapper.ts`, `attach/unclaimed-console.ts`, `attach/netcmd-exposure.ts`, drive's
   `console-attach.ts` and the PS3 console each made themselves).
 - The Windows memory modules (`windows-memory.ts`, `windows-kernel32.ts`, with their tests) moved to
   `os/windows/`.
-- `process-match.ts`, `direct-attach.ts` and the others take their `/proc` facts from
+- `attach/process-match.ts`, `attach/direct-attach.ts` and the others take their `/proc` facts from
   `processesOf(currentOs())`. Behaviour is unchanged: the same reads, the same errors.
 
 ## Remaining, each a follow-up named in #28
@@ -74,23 +74,23 @@ ESLint (`eslint.config.mjs`, `tests/os-lint.test.ts` proves each rule fires):
 1. ~~**Where the daemon keeps things**~~ Done but for the pipe (`docs/specs/os-dirs.md`, OSDIR-01..06):
    `Os.dirs` answers the config, data and cache folders (the same on both OSes, where the installer
    put them), the runtime folder (Linux only), the IPC endpoint and the socket-path limit.
-   `daemon-paths.ts`, `ipc-server.ts`, `server.ts` and `cli.ts` are off the debt list. Open for the
+   `config/daemon-paths.ts`, `ipc-server.ts`, `server.ts` and `cli.ts` are off the debt list. Open for the
    maintainer: whether a Windows daemon listens for launch wrappers at all (a named pipe with an
    ACL, OSDIR-07..10; the spec's pick is no, WINMEM-12). Until answered, Windows has no endpoint.
 2. ~~**Network**~~ Done (`docs/specs/os-network.md`, OSNET-): `Os.network` answers which adapters'
    addresses a phone is given, what the PC reports (`pcOs`) and the port-exposure probe (`/proc` on
-   Linux, `netstat` by full path on Windows); `mdns.ts`, `network-access.ts` and `netcmd-exposure.ts`
+   Linux, `netstat` by full path on Windows); `network/mdns.ts`, `network/network-access.ts` and `attach/netcmd-exposure.ts`
    are off the debt list.
 3. ~~**Opening, starting and uninstalling**~~ Done (`docs/specs/os-desktop.md`,
    OSDESK-): `Os.desktop` answers the page opener, whether direct attach applies, the tray, the
-   page's uninstaller and the path separator; `cli-commands.ts`, `running-copy.ts`,
-   `windows-tray.ts`, `uninstall.ts` and `daemon-problems.ts` are off the debt list.
-4. **Folders** (`game-folders.ts` in the daemon, the sdk's `game-folders.ts` and
+   page's uninstaller and the path separator; `cli/commands.ts`, `config/running-copy.ts`,
+   `tray/windows-tray.ts`, `cli/uninstall.ts` and `problems/daemon-problems.ts` are off the debt list.
+4. **Folders** (`game-folders/game-folders.ts` in the daemon, the sdk's `game-folders.ts` and
    `host/asset-sandbox.ts`): the never-readable lists per OS and `O_NOFOLLOW`'s equivalent. The sdk
    is published, so this one needs a publish.
 5. ~~**Windows behind `Os.processes`**~~ Done (#79, and one reader shape: `OSPROC-10` to `13`). The
-   daemon's emulator reader (`process-attach.ts`) names no kernel32 call, executable or Windows
-   error number; `own-readers.ts` asks `Os.ownReader`. Left: the tray (`tray-window.ts`, user32 and
+   daemon's emulator reader (`attach/process-attach.ts`) names no kernel32 call, executable or Windows
+   error number; `attach/own-readers.ts` asks `Os.ownReader`. Left: the tray (`tray/window.ts`, user32 and
    shell32 through `loadKoffi`) is not a process question; each Windows question takes a fresh
    Toolhelp snapshot, quadratic only for a launch wrapper, which is Linux only.
 6. **drive** (`headless-emulator.ts`, `pc-host.ts`, `psx/*`, `common/ram-dump.ts`): still names

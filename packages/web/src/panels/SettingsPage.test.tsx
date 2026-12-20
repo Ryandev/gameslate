@@ -1,9 +1,9 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SECURITY_NOTICE, type NetworkAccessResponse, type UpdatesResponse } from '@gameslate/sdk';
-import { STORAGE_KEYS } from '../appConfig.js';
-import { settingsForKind } from '../ai-settings.js';
-import { emptyUsage } from '../llm-usage.js';
+import { STORAGE_KEYS } from '../settings/appConfig.js';
+import { settingsForKind } from '../ai/ai-settings.js';
+import { emptyUsage } from '../ai/llm-usage.js';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { pairingApi } from '../testing/pairing.js';
 import { render, spokenText } from '../testing/render.js';
@@ -15,9 +15,12 @@ const plugins: PluginsApi = {
     setFeature: vi.fn(async () => {}),
     startJob: vi.fn(async () => {}),
     cancelJob: vi.fn(async () => {}),
+    blockGame: vi.fn(async () => {}),
+    blockFolder: vi.fn(async () => {}),
     preview: vi.fn(() => Promise.reject(new Error('not looked up'))),
     install: vi.fn(() => Promise.resolve()),
     update: vi.fn(async () => {}),
+    installKnown: vi.fn(async () => {}),
     rollback: vi.fn(async () => {}),
     remove: vi.fn(async () => {}),
     setHidden: vi.fn(async () => {}),

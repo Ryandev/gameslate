@@ -1,5 +1,5 @@
 import createDebug from 'debug';
-import { compareVersions, type UpdateStatus, type UpdaterView } from '@gameslate/sdk';
+import { compareVersions, guard, type UpdateStatus, type UpdaterView } from '@gameslate/sdk';
 import type { FetchFn } from '../install/fetch-plugin.js';
 import {
     fetchReleaseFile,
@@ -87,6 +87,8 @@ export class Updater {
         try {
             this.state = readUpdateState(opts.updateDir);
         } catch (e) {
+            /* Reported: an unreadable record refuses every update and Settings says so
+             * ('state-unreadable'); the build waiting in update/next goes with it */
             this.unreadable = true;
             log('update/state.json unreadable: %O', e);
             /* the launcher swaps in whatever waits in update/next: with no record to say what it
@@ -94,14 +96,20 @@ export class Updater {
             try {
                 removeStaged(opts.updateDir);
             } catch (e2) {
-                console.error('[updates] update/next not removed:', e2);
+                /* the removal is what keeps the launcher from swapping in update/next with no
+                 * record of it (UPDATES-20): when it fails, that build installs at the next
+                 * start, so the start fails with it rather than log and go on */
+                throw new Error(
+                    'a downloaded update could not be removed and will install at the next start unless update/next is deleted by hand',
+                    { cause: e2 },
+                );
             }
             return;
         }
         try {
             this.reconcile();
         } catch (e) {
-            /* a disk that refuses the record at the start stops updates, never GameSlate */
+            /* Recovered: a disk that refuses the record at the start stops updates, never GameSlate */
             console.error('[updates] update/state.json not written at the start:', e);
             this.state = { ...this.state, outcome: outcomeOf(e) };
         }
@@ -112,7 +120,7 @@ export class Updater {
         try {
             removeLeftovers(this.opts.updateDir);
         } catch (e) {
-            /* out of the launcher's reach (it swaps in only update/next): tried again next start */
+            /* Recovered: out of the launcher's reach (it swaps in only update/next): tried again next start */
             console.error('[updates] a leftover under update/ not removed yet:', e);
         }
         const s = { ...this.state };
@@ -145,7 +153,7 @@ export class Updater {
         try {
             this.save(s);
         } catch (e) {
-            /* this run still holds what it found; the note waits for a start that can write */
+            /* Recovered: this run still holds what it found; the note waits for a start that can write */
             console.error('[updates] update/state.json not written at the start:', e);
             this.state = { ...s, outcome: outcomeOf(e) };
             return;
@@ -198,7 +206,7 @@ export class Updater {
 
     setOn(on: boolean): void {
         const why = this.refusedWhy();
-        if (why) throw new Error(`updates are off: ${why}`);
+        guard(!why, `updates are off: ${why}`);
         if (on) {
             /* "Updates were turned off" no longer holds once they're on again */
             const said = this.state.outcome;
@@ -227,7 +235,7 @@ export class Updater {
         try {
             removeLeftovers(this.opts.updateDir);
         } catch (e) {
-            /* already out of the launcher's reach and off the record: the next start removes
+            /* Recovered: already out of the launcher's reach and off the record: the next start removes
              * it (`reconcile`), so the switch did go off */
             console.error('[updates] a discarded build not removed yet:', e);
         }
@@ -306,13 +314,15 @@ export class Updater {
         try {
             outcome = await this.findUpdate(mode, accepted);
         } catch (e) {
+            /* Recovered: a failed check becomes the recorded outcome (outcomeOf), so the player
+             * sees why */
             outcome = outcomeOf(e);
         }
         const next = { ...this.state, outcome, lastCheckAt: this.opts.now() };
         try {
             this.save(next);
         } catch (e) {
-            /* the page still learns the check ended, and why, though the record wasn't written */
+            /* Recovered: the page still learns the check ended, and why, though the record wasn't written */
             console.error('[updates] update/state.json not written:', e);
             this.state = { ...next, outcome: outcomeOf(e) };
         }

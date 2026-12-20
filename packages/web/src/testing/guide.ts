@@ -1,4 +1,4 @@
-import type { GuideContext } from '../guide-context.js';
+import type { GuideContext } from '../prompt/guide-context.js';
 
 /** A guide context for widget tests: no icons, no pins here, nothing asked. */
 export function stubGuide(overrides: Partial<GuideContext> = {}): GuideContext {

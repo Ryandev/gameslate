@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { GamePack } from '../pack.js';
+import type { GamePack } from '../pack/pack.js';
 import type { GameManifest } from '../registry.js';
 import { supportContextsFromPlugin } from './game-support.js';
 import type { InspectedPlugin } from './inspect.js';

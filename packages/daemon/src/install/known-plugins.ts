@@ -1,0 +1,129 @@
+import { z } from 'zod';
+import {
+    addedPermissions,
+    compareVersions,
+    fileLines,
+    guard,
+    guardNotNull,
+    type InstalledInfo,
+    minSdkProblem,
+    PluginIdSchema,
+    PluginManifestSchema,
+    pluginFileGrants,
+    pluginPermissions,
+    Sha256Schema,
+    type KnownPlugin,
+    type PluginManifest,
+    type PluginPermission,
+} from '@gameslate/sdk';
+import { PERMISSION_CONTEXT } from '../config/build-pins.js';
+import indexFile from './known-plugins.json' with { type: 'json' };
+
+/*
+ * The core's index of known plugins (docs/specs/settings.md, SETTINGS-86 to 88): each plugin
+ * release the core pins, with the pinned release's manifest. It holds no plugin code. What
+ * Settings → Plugins asks before an install, and what an install may fetch, come from here and
+ * from nowhere on the network. tools/known-plugins-index.mjs makes the file from
+ * plugins.lock.json; tests/known-plugins.test.ts fails when they differ.
+ */
+
+const KnownEntrySchema = z
+    .object({
+        id: PluginIdSchema,
+        repo: z.string(),
+        version: z.string(),
+        url: z.string(),
+        sha256: Sha256Schema,
+        manifest: PluginManifestSchema,
+    })
+    /* the shape SETTINGS-86, 87 name, held at runtime as well as by the build's test */
+    .refine(
+        k =>
+            k.manifest.id === k.id &&
+            k.manifest.version === k.version &&
+            k.url ===
+                `https://github.com/${k.repo}/releases/download/v${k.version}/${k.id}-${k.version}.zip`,
+        'a known plugin names its own id, version and release zip',
+    );
+export type KnownEntry = z.infer<typeof KnownEntrySchema>;
+
+export const KNOWN_PLUGINS: readonly KnownEntry[] = z
+    .object({ plugins: z.array(KnownEntrySchema) })
+    .parse(indexFile).plugins;
+
+export const knownEntry = (
+    id: string,
+    list: readonly KnownEntry[] = KNOWN_PLUGINS,
+): KnownEntry | undefined => list.find(k => k.id === id);
+
+/** The index entry as a screen shows it before an install: its words are the manifest's (hostile
+ * text, shown as text), its lines the core's. */
+export function knownView(entry: KnownEntry): KnownPlugin {
+    const m: PluginManifest = entry.manifest;
+    return {
+        id: entry.id,
+        name: m.name,
+        version: entry.version,
+        games: m.games.map(g => ({ id: g.id, title: g.title })),
+        permissions: pluginPermissions(m, PERMISSION_CONTEXT),
+        files: fileLines(pluginFileGrants(m)),
+        sha256: entry.sha256,
+        blocked: minSdkProblem(m),
+    };
+}
+
+/** What the pin of an index install would add to what the player accepted. */
+export function addedByPin(
+    entry: KnownEntry,
+    accepted: readonly PluginPermission[],
+): PluginPermission[] {
+    return addedPermissions(accepted, pluginPermissions(entry.manifest, PERMISSION_CONTEXT));
+}
+
+/** Whether the index pins a newer version than `held` (SETTINGS-95: never an older or equal one). */
+export const pinIsNewer = (entry: KnownEntry, held: string): boolean =>
+    compareVersions(entry.version, held) > 0;
+
+/** The index entry an install of `id` may fetch, or a thrown reason (SETTINGS-89, 93, 95): the
+ * player was shown this sha256, and no copy loaded or recorded under the id is replaced, but an
+ * index install of an older pin is. */
+export function knownToInstall(
+    index: readonly KnownEntry[],
+    ask: { id: string; sha256: string },
+    held: { kind: string; version: string } | undefined,
+    loaded: ReadonlyArray<{ manifest: { id: string } }>,
+): KnownEntry {
+    const pin = knownEntry(ask.id, index);
+    guardNotNull(pin, `${ask.id} isn't a plugin the core knows`);
+    guard(pin.sha256 === ask.sha256, `${ask.id} changed since you looked at it: look again`);
+    const open = held
+        ? held.kind === 'index' && pinIsNewer(pin, held.version)
+        : !loaded.some(p => p.manifest.id === ask.id);
+    guard(open, `${ask.id} is already installed`);
+    return pin;
+}
+
+/** The index's plugins with no loaded copy and no install record (SETTINGS-89). */
+export function listKnown(
+    index: readonly KnownEntry[],
+    loaded: ReadonlyArray<{ manifest: { id: string } }>,
+    recorded: object,
+): KnownPlugin[] {
+    const here = new Set(loaded.map(p => p.manifest.id));
+    return index.filter(k => !here.has(k.id) && !Object.hasOwn(recorded, k.id)).map(knownView);
+}
+
+/** An index install's newer pin: what it adds to what was accepted, and when it can't install. */
+export function pinAhead(
+    pin: KnownEntry | undefined,
+    held: { version: string; permissions: readonly PluginPermission[] },
+    fileWantsOf: (manifest: PluginManifest) => PluginPermission[],
+): InstalledInfo['index'] {
+    if (!pin || !pinIsNewer(pin, held.version)) return null;
+    return {
+        version: pin.version,
+        sha256: pin.sha256,
+        wants: [...addedByPin(pin, held.permissions), ...fileWantsOf(pin.manifest)],
+        blocked: knownView(pin).blocked,
+    };
+}

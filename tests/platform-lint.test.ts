@@ -25,7 +25,7 @@ async function errorRules(file: string, code: string): Promise<string[]> {
 
 const PSX = 'packages/sources/src/platforms/psx/psx.ts';
 const COMMON = 'packages/sources/src/platforms/common/code-search.ts';
-const DAEMON = 'packages/daemon/src/process-match.ts';
+const DAEMON = 'packages/daemon/src/attach/process-match.ts';
 const DRIVE_N64 = 'packages/drive/src/n64/tas-run.ts';
 const DRIVE_N64_TEST = 'packages/drive/src/n64/tas-run.test.ts';
 const DRIVE_COMMON = 'packages/drive/src/common/find.ts';
@@ -277,9 +277,9 @@ async function syntaxErrors(file: string, code: string): Promise<string[]> {
         .map(m => m.message);
 }
 
-const DOOR = 'packages/web/src/ai-settings.ts';
+const DOOR = 'packages/web/src/ai/ai-settings.ts';
 const SETTINGS = 'packages/web/src/panels/AiSection.tsx';
-const STREAM = 'packages/web/src/llm-stream.ts';
+const STREAM = 'packages/web/src/ai/llm-stream.ts';
 
 describe('the one door for the AI key', () => {
     it.each([
@@ -324,7 +324,7 @@ describe('text is never rendered as HTML', () => {
         ],
         [
             'innerHTML',
-            'packages/web/src/floorplan.ts',
+            'packages/web/src/map/floorplan.ts',
             'export const f = (e: Element, t: string) => { e.innerHTML = t; };',
         ],
         [

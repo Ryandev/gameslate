@@ -3,7 +3,7 @@
  * (TRAY-13) posted to the tray's window as its menu item posts it, its message box read back,
  * then answered No (nothing is reset) and Yes (GameSlate.log says it's reset), then Yes with the
  * pairing file unwritable (the tray's message says it failed); and a Node with the tray up
- * exiting at once (TRAY-06). Reset's ids and texts are copies of tray-menu.ts' (a tool runs no
+ * exiting at once (TRAY-06). Reset's ids and texts are copies of tray/menu.ts' (a tool runs no
  * TypeScript); tests/windows-setup.test.ts fails when they drift.
  */
 import { spawnSync } from 'node:child_process';
@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { pinnedNodeExe } from './package-windows-tester.mjs';
+import { REMOVE_AFTER_EXIT } from './remove-after-exit.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -18,13 +19,13 @@ const WM_COMMAND = 0x0111;
 /* MessageBoxW's buttons, as WM_COMMAND ids to its dialog */
 const IDYES = 6;
 const IDNO = 7;
-/* tray-menu.ts: MENU_IDS['reset-pairing'] and RESET_PAIRING_QUESTION, and TrayCommands' log line */
+/* tray/menu.ts: MENU_IDS['reset-pairing'] and RESET_PAIRING_QUESTION, and TrayCommands' log line */
 export const RESET_MENU_ID = 4;
 export const RESET_CAPTION = 'Reset pairing';
 export const RESET_TEXT =
     'Remove every paired device and pending code? Each device would have to be added again.';
 export const RESET_DONE = '[tray] Reset pairing: every paired device and pending code is removed';
-/* tray-menu.ts: RESET_PAIRING_FAILED, and TrayCommands' log line's start */
+/* tray/menu.ts: RESET_PAIRING_FAILED, and TrayCommands' log line's start */
 export const RESET_FAILED_TEXT = "Pairing couldn't be reset: see GameSlate's log.";
 export const RESET_FAILED_LOGGED = '[tray] Reset pairing failed: ';
 const BOX_WAIT_MS = 10_000;
@@ -152,7 +153,7 @@ export async function checkResetPairingFails(u, hwnd, { log, home }, waitFor) {
         }
         await closeFailureBox(u, thread, box, waitFor);
     } finally {
-        fs.rmSync(file, { recursive: true, force: true });
+        fs.rmSync(file, REMOVE_AFTER_EXIT);
     }
     console.log(
         "ok   TRAY-13: a reset that can't be written says so in a message box, and why in GameSlate.log",
@@ -198,7 +199,7 @@ export function checkExit(dir, koffiPath) {
             );
         }
     } finally {
-        fs.rmSync(path.dirname(node), { recursive: true, force: true });
+        fs.rmSync(path.dirname(node), REMOVE_AFTER_EXIT);
     }
     console.log('ok   TRAY-06: a Node with the tray up exits when it exits (crash, stop)');
 }

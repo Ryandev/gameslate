@@ -1,10 +1,10 @@
 import type { PackTheme, StatusStripView } from '@gameslate/sdk';
-import type { PanelId } from './appConfig.js';
+import type { PanelId } from './settings/appConfig.js';
 import { makeIconUrl } from './widgets/common.js';
-import type { GuideContext } from './guide-context.js';
-import { guideContext } from './guide-context.js';
+import type { GuideContext } from './prompt/guide-context.js';
+import { guideContext } from './prompt/guide-context.js';
 import type { AppModel } from './hooks/useAppModel.js';
-import { lastPlayedTitle, type StreamStatus } from './NoGameBanner.js';
+import { lastPlayedTitle, type StreamStatus } from './banners/NoGameBanner.js';
 
 /* What the App's slots derive from the app model, kept here so App.tsx stays a layout. */
 

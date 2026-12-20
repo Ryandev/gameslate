@@ -1,3 +1,4 @@
+import { guard } from '@gameslate/sdk';
 import dgram from 'node:dgram';
 
 /*
@@ -41,7 +42,6 @@ export async function retroArchCommand(
 /** `--port <n>`: RetroArch's network command port, COMMAND_PORT unless given. */
 export function portOf(flags: ReadonlyMap<string, string>): number {
     const port = Number(flags.get('port') ?? COMMAND_PORT);
-    if (!Number.isInteger(port) || port <= 0)
-        throw new Error(`--port ${flags.get('port')} isn't a port`);
+    guard(Number.isInteger(port) && port > 0, `--port ${flags.get('port')} isn't a port`);
     return port;
 }
