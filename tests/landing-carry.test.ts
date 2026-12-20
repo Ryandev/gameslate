@@ -13,8 +13,8 @@ import {
     loadLlmSettings,
     saveLlmSettings,
     settingsForKind,
-} from '../packages/web/src/ai-settings.js';
-import { applyCarriedSettings, CARRIED_KEYS } from '../packages/web/src/hostSwitch.js';
+} from '../packages/web/src/ai/ai-settings.js';
+import { applyCarriedSettings, CARRIED_KEYS } from '../packages/web/src/banners/hostSwitch.js';
 
 /*
  * The landing page's carry (PAIRING-06, 24), from the http address's storage into the web app

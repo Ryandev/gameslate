@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cellViewFor, type MapLayer, type SpoilerLevel } from '@gameslate/sdk';
-import { parseVectorFloorplan } from './floorplan.js';
-import { BaseMap } from './MapLayers.js';
+import { parseVectorFloorplan } from './map/floorplan.js';
+import { BaseMap } from './map/MapLayers.js';
 import { render } from './testing/render.js';
 import { state } from './testing/fixtures.js';
 

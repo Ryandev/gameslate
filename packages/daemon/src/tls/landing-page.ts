@@ -35,7 +35,7 @@ export const LANDING_COLOURS = {
 
 /*
  * What the page carries from this http address's storage to the https app (PAIRING-06), in the
- * web app's `#carry=` link (`packages/web/src/hostSwitch.ts`). Copies of the web app's names, as
+ * web app's `#carry=` link (`packages/web/src/banners/hostSwitch.ts`). Copies of the web app's names, as
  * the daemon can't import the web app: `tests/landing-carry.test.ts` runs this page's carry into
  * the web app's reader and fails when they drift.
  */

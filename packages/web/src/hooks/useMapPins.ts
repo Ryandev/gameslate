@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { CustomMapPin, MapLandmark } from '@gameslate/sdk';
-import { makePinKey } from '../llm.js';
-import { deleteCustomPin, resetGamePins, setPinDone, upsertCustomPin } from '../pinState.js';
+import { makePinKey } from '../ai/llm.js';
+import { deleteCustomPin, resetGamePins, setPinDone, upsertCustomPin } from '../map/pinState.js';
 import type { LiveSession } from './useLiveSession.js';
 
 /**

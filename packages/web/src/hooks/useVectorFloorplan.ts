@@ -3,7 +3,7 @@ import {
     parseVectorFloorplan,
     type ParsedPolygon,
     type ParsedVectorFloorplan,
-} from '../floorplan.js';
+} from '../map/floorplan.js';
 
 export interface VectorFloorplanResult {
     /** null until loaded, or when the SVG can't be fetched or parsed (the map then shows it as an image). */

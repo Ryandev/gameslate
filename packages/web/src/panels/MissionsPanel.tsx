@@ -17,7 +17,7 @@ import { humanizeId } from '../appConfig.js';
 import { MissionList, TimelineList } from '../widgets/MissionList.js';
 import type { PanelChromeProps } from './PanelChrome.js';
 import { OptionTogglesPopover } from './PanelChrome.js';
-import type { GuideContext } from '../guide-context.js';
+import type { GuideContext } from '../prompt/guide-context.js';
 import { Walkthrough } from '../widgets/Walkthrough.js';
 
 export type MissionsSubTab = 'main' | 'side';

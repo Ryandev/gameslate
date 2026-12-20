@@ -18,11 +18,11 @@ import {
     type WalkthroughReach,
 } from '@gameslate/sdk';
 import { useState } from 'react';
-import type { GuideContext } from '../guide-context.js';
+import type { GuideContext } from '../prompt/guide-context.js';
 import { AskAction, DoneMark, NeedsLine, PinAction, StatusMark } from './GuideBits.js';
 import { splitOnNames } from './key-names.js';
 import { sectionCount, UntrackedCount } from './MissionList.js';
-import type { SpoilerScope } from '../spoiler-scope.js';
+import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { keptBack, UnseenRow, useSpoilers } from './Spoilers.js';
 
 interface Shared {

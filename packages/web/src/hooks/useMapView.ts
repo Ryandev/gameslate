@@ -1,10 +1,15 @@
 import type React from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { resolveLayerSvgUrl, type MapLayer, type MapTrail } from '@gameslate/sdk';
-import { spotlightFocus, trailDestination, waypointLayer, type FocusPoint } from '../map-focus.js';
+import {
+    spotlightFocus,
+    trailDestination,
+    waypointLayer,
+    type FocusPoint,
+} from '../map/map-focus.js';
 import type { NavMap } from '../nav/navMap.js';
-import { projectWorldToMap3D, type Camera3DAngles } from '../map-projection.js';
-import type { MapPanelProps } from '../map-types.js';
+import { projectWorldToMap3D, type Camera3DAngles } from '../map/map-projection.js';
+import type { MapPanelProps } from '../map/map-types.js';
 import { useLatest } from './useLatest.js';
 import { useMapCamera } from './useMapCamera.js';
 import { useVectorFloorplan } from './useVectorFloorplan.js';

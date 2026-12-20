@@ -323,7 +323,7 @@ export const PinRuleSchema = z
 export type PinRule = z.infer<typeof PinRuleSchema>;
 
 /**
- * The map glyphs the web app draws (packages/web/src/map-glyphs.tsx draws exactly these, and its
+ * The map glyphs the web app draws (packages/web/src/map/map-glyphs.tsx draws exactly these, and its
  * test fails when the two drift). A pin category names one as its `icon`, so a pack asking for a
  * glyph nobody draws fails its schema instead of quietly drawing as an item.
  */

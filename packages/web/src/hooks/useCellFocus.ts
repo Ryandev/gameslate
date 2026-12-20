@@ -1,8 +1,8 @@
 import { useEffect, useRef } from 'react';
 import type { MapLayer } from '@gameslate/sdk';
-import type { ParsedVectorFloorplan } from '../floorplan.js';
-import { cellsBounds, type Bounds } from '../MapCellMarks.js';
-import type { CellFocus, MapPanelProps } from '../map-types.js';
+import type { ParsedVectorFloorplan } from '../map/floorplan.js';
+import { cellsBounds, type Bounds } from '../map/MapCellMarks.js';
+import type { CellFocus, MapPanelProps } from '../map/map-types.js';
 import type { useMapView } from './useMapView.js';
 
 /*

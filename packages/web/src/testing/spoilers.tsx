@@ -1,6 +1,6 @@
 import type { ReactElement } from 'react';
 import type { Catalogue, GameManifest, GameState, SpoilerLevel } from '@gameslate/sdk';
-import { buildSpoilerScope, type SpoilerScope } from '../spoiler-scope.js';
+import { buildSpoilerScope, type SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { SpoilersProvider } from '../widgets/Spoilers.js';
 
 /* A game's spoiler scope for a test, and a widget rendered under it (docs/specs/spoilers.md). */

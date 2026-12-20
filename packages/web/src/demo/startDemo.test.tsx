@@ -2,7 +2,7 @@ import { act } from 'react';
 import { ServerWsMessageSchema } from '@gameslate/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DemoData } from './demoData.js';
-import { gameToAskAbout, SPOILERS_KEY, SpoilerPrefsSchema } from '../spoiler-prefs.js';
+import { gameToAskAbout, SPOILERS_KEY, SpoilerPrefsSchema } from '../spoilers/spoiler-prefs.js';
 import { RELEASES_URL } from './DemoIntro.js';
 import { loadSteps } from './loadSteps.js';
 import { startDemo } from './startDemo.js';

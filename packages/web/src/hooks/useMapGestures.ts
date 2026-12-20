@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import type { MutableRefObject } from 'react';
-import type { Camera3DAngles } from '../map-projection.js';
+import type { Camera3DAngles } from '../map/map-projection.js';
 import { useLatest } from './useLatest.js';
 import { CONTROL_SELECTOR, MARKER_SELECTOR, closestFromEvent } from './stageTargets.js';
 import { onMouseDown, onMouseMove, onMouseUp } from './mapMouseGestures.js';

@@ -13,24 +13,24 @@ import type {
 } from '@gameslate/sdk';
 import { filterHintGraph, guard, variantShuffling } from '@gameslate/sdk';
 import type { ChatOptions } from './appConfig.js';
-import type { ChatTurn, ReplyAction } from './llm.js';
+import type { ChatTurn, ReplyAction } from './ai/llm.js';
 import {
     hasNeededLimit,
     limitExempt,
     LIMIT_NEEDED_MESSAGE,
     settingsProblem,
     type LlmSettings,
-} from './ai-settings.js';
+} from './ai/ai-settings.js';
 import { insecureServerProblem } from './secure-page.js';
-import type { TokenUsage } from './ai-protocols.js';
-import { limitMessage, limitState, type ReplyEnd, type UsageRecord } from './llm-usage.js';
-import { sanitizeChatHistoryForLlm, stripTrailTagForDisplay } from './llm.js';
-import { decodeDataEscapes, userTurnText, type Asked } from './prompt-data.js';
-import { buildSpoilerSafeSystemPrompt } from './system-prompt.js';
-import type { CategoryShown } from './pinVisibility.js';
-import { resolveTrailFromReplyOrQuery } from './reply-actions.js';
-import { streamLlmReply } from './llm-stream.js';
-import type { SpoilerScope } from './spoiler-scope.js';
+import type { TokenUsage } from './ai/ai-protocols.js';
+import { limitMessage, limitState, type ReplyEnd, type UsageRecord } from './ai/llm-usage.js';
+import { sanitizeChatHistoryForLlm, stripTrailTagForDisplay } from './ai/llm.js';
+import { decodeDataEscapes, userTurnText, type Asked } from './prompt/prompt-data.js';
+import { buildSpoilerSafeSystemPrompt } from './prompt/system-prompt.js';
+import type { CategoryShown } from './map/pinVisibility.js';
+import { resolveTrailFromReplyOrQuery } from './ai/reply-actions.js';
+import { streamLlmReply } from './ai/llm-stream.js';
+import type { SpoilerScope } from './spoilers/spoiler-scope.js';
 
 export type HintTier = 1 | 2 | 3;
 

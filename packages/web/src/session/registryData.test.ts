@@ -1,6 +1,6 @@
 import type { GameManifest } from '@gameslate/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { MAPS_BUILDER_UNLOADED } from '../mapsCode.js';
+import { MAPS_BUILDER_UNLOADED } from '../map/mapsCode.js';
 import {
     loadRegistryData,
     MAPS_UNLOADED,

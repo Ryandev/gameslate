@@ -29,7 +29,7 @@ export type TrailState = { trail: MapTrail | null; seq: number } | null;
 /** a pack's views and the game they were computed for */
 type GameViews = { gameId: string; views: PackViews };
 
-import type { CompletedPins, CustomPins } from '../pinState.js';
+import type { CompletedPins, CustomPins } from '../map/pinState.js';
 export type { CompletedPins, CustomPins };
 const CompletedPinsSchema = z.record(z.string(), z.array(z.string()));
 const CustomPinsSchema = z.record(z.string(), z.array(CustomMapPinSchema));

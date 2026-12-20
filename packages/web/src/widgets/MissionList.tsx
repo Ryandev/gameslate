@@ -21,7 +21,7 @@ import {
     type SpoilerView,
 } from '@gameslate/sdk';
 import type { AskGuide } from './common.js';
-import type { SpoilerScope } from '../spoiler-scope.js';
+import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { keptBack, KeptBackNote, UnseenRow, useSpoilers } from './Spoilers.js';
 
 export interface MissionListProps {

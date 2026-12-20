@@ -1,4 +1,4 @@
-import type { GuideContext } from '../guide-context.js';
+import type { GuideContext } from '../prompt/guide-context.js';
 import {
     findCounterChecklist,
     spoilerKey,
@@ -26,7 +26,7 @@ import {
 import { UnknownMark } from '../widgets/GuideBits.js';
 import { counterSpoilerView } from '../widgets/inventory-spoilers.js';
 import { RevealButton, UnseenMark, useSpoilers } from '../widgets/Spoilers.js';
-import type { SpoilerScope } from '../spoiler-scope.js';
+import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 
 export interface InventoryCounter {
     label: string;

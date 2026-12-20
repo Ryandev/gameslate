@@ -16,7 +16,7 @@ import {
 } from '@gameslate/sdk';
 import { GameSlateDaemon, NO_MISSION_LABELS, PackCatalog } from '@gameslate/daemon';
 import { encodeQrMatrix } from '../packages/web/src/qr.js';
-import { cleanPersistedTurns, sanitizeChatHistoryForLlm } from '../packages/web/src/llm.js';
+import { cleanPersistedTurns, sanitizeChatHistoryForLlm } from '../packages/web/src/ai/llm.js';
 
 /* Every frame the daemon sends must match the protocol schema the web app parses with. */
 type WsMsg = ServerWsMessage;
