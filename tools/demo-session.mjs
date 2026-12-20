@@ -296,7 +296,8 @@ function doomFrame(t) {
             inventory: ['fist', 'pistol'],
             equipped: 'pistol',
             objectives: {},
-            flags: {},
+            /* idtech1 0.9.0 marks the player's own play, as against an attract demo (DOOM-12) */
+            flags: { attract_demo: false },
         },
     };
 }
