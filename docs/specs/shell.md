@@ -103,17 +103,32 @@
   Reload the page." until it is reloaded, and the link no longer shows as connected. It never
   reloads itself (`gaming-pc.md`: no reload bar, decided 2026-12-12), and one stray patch,
   heartbeat, non-JSON or unknown message alone shows nothing. _(#30, 2026-12-18)_
-- **SHELL-28** A game on its title screen (its phase `title`: the title, a logo intro, an attract
-  demo playing a level) is never the player's progress. Screens show it live while it streams (the
-  Map follows a demo's player, the status strip shows the pack's text), but the PC keeps none of it
-  as the last session, and "Last played" (SHELL-25) names the game last played, from the PC and
-  from the device's own memory, never one only seen on its title; a game stopped on its title
-  leaves the one before named. When play goes back to the title, the state played last is the one
-  the PC keeps, and a file an older GameSlate kept from a title is not a last session. _(#86,
-  2026-12-19: gameslate-idtech1's attract-demo work reports Doom's demos as `title` at the demo's
-  map, and the core kept a demo's level as the last session played)_
-- **SHELL-29** Nothing that happens on the title screen is told as the player's: it sends no
+- **SHELL-28** A game's state is the player's progress only once its run has reached play. A run
+  goes from the first state the PC reads of the game (it started, or GameSlate attached to it) to
+  the game stopping. It reaches play at its first state in a stage (phase `in_stage`); after that,
+  a loading screen between stages, the pause menu or a scene (`loading`, `menu`, `paused`,
+  `cutscene`) is still the player's. Before it (boot screens, a logo or intro movie, the title and
+  its attract demos, the file select, the load into the first stage) and on the title at any time
+  (phase `title`), screens show the state live while it streams (the Map follows a demo's player,
+  the status strip shows the pack's text), but the PC keeps none of it as the last session, and
+  "Last played" (SHELL-25) names the game last played, from the PC and from the device's own
+  memory, never one only seen before play; a game stopped before play leaves the one before
+  named. The title ends play: the file select and the load that follow it are before play again,
+  until the next stage. When play goes back to the title, the state played last is the one the PC
+  keeps, and a file an older GameSlate kept from a title is not a last session. A cutscene before
+  any stage is not play: Paper Mario's attract demo and SotN's and Sonic Adventure's intro movies
+  read as `cutscene` with no save loaded, and a new game's opening scene is kept a moment later,
+  when its first stage starts. The PC counts each run from its start and tells a page that opens
+  or reconnects whether the state it sends is the player's. A last session kept by a GameSlate
+  before this rule (2026-12-20) is trusted once, as a state alone can't say whether its run had
+  reached play. A reset inside the emulator is no stop: boot screens read as `loading` or `cutscene`
+  after it are kept as play, so a plugin reports a boot or intro that can follow play as `title`. _(#86, 2026-12-19: gameslate-idtech1's attract-demo work reports Doom's
+  demos as `title` at the demo's map, and the core kept a demo's level as the last session played.
+  #111, 2026-12-20: on the gaming PC SotN's boot, `loading` in `menus`, was kept as the last
+  session)_
+- **SHELL-29** Nothing that happens before play (SHELL-28) is told as the player's: it sends no
   "entered" event for its place, and no item gained or objective finished, so neither the
-  events a screen keeps nor the chat's recent events hold a demo's. Starting to play at the place
-  the title showed (a new game on the demo's level) enters that place; a title that lasts one
-  sample in play doesn't. _(#86, 2026-12-19)_
+  events a screen keeps nor the chat's recent events hold a demo's or a boot screen's. Reaching
+  play enters the place it starts in, the one the title or the boot showed included (a new game on
+  the demo's level); a title that lasts one sample in play doesn't. _(#86, 2026-12-19; #111,
+  2026-12-20)_

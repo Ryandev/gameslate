@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { GameManifest, PlaceName, SpoilerLevel } from '@gameslate/sdk';
 import { MapPanel } from './MapPanel.js';
 import { placeNamesToDraw } from './MapPlaceNames.js';
+import { playerPlaceOf } from './spoiler-scope.js';
 import { mapPanelProps as props } from './testing/mapPanelProps.js';
 import { render } from './testing/render.js';
 import { oneLayerMap, state } from './testing/fixtures.js';
@@ -64,11 +65,12 @@ describe('MAP-31: place names on the map', () => {
         for (const n of NAMES) expect(pinTexts.join('|')).not.toContain(n.label);
     });
 
-    it("SPOILERS-30: the area an attract demo plays on the title isn't the player's own", () => {
+    it("SPOILERS-30: the area an attract demo plays before play isn't the player's own", () => {
         const demo = { ...here, phase: 'title' as const };
-        const scope = scopeAt('left', { state: demo });
-        expect(placeNamesToDraw(NAMES, scope, demo).map(n => n.label)).not.toContain('Great Hall');
-        expect(placeNamesToDraw(NAMES, scope, here).map(n => n.label)).toContain('Great Hall');
+        const before = scopeAt('left', { state: demo, here: playerPlaceOf(demo, false) });
+        expect(placeNamesToDraw(NAMES, before).map(n => n.label)).not.toContain('Great Hall');
+        const played = scopeAt('left', { state: here, here: playerPlaceOf(here, true) });
+        expect(placeNamesToDraw(NAMES, played).map(n => n.label)).toContain('Great Hall');
     });
 
     it('below level 3, keeps back a name with no area that names an area not visited', () => {
@@ -76,9 +78,9 @@ describe('MAP-31: place names on the map', () => {
             locations: { temple: { name: 'Temple' }, rampart: { name: 'Rampart' } },
         } as unknown as GameManifest;
         const scope = scopeAt('left', { state: null, manifest });
-        expect(placeNamesToDraw(NAMES, scope, null).map(n => n.label)).toEqual([]);
+        expect(placeNamesToDraw(NAMES, scope).map(n => n.label)).toEqual([]);
         const all = scopeAt('all', { state: null, manifest });
-        expect(placeNamesToDraw(NAMES, all, null)).toHaveLength(4);
+        expect(placeNamesToDraw(NAMES, all)).toHaveLength(4);
     });
 });
 

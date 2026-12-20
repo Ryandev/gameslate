@@ -223,6 +223,7 @@ function sendFullState(host: WsHost, ws: WebSocket): void {
         stateSchemaVersion: live.activeSchemaVersion,
         capabilities: live.activeCapabilities,
         state: live.currentState,
+        played: live.played,
     });
     sendViews(host.packs(), ws, live.activeGameId, live.currentState);
 }

@@ -76,16 +76,26 @@ describe('PlayerStore', () => {
         expect(new PlayerStore(dir).lastSession?.state.locationId).toBe('town');
     });
 
-    it('SHELL-28: a title-phase state neither replaces the session played nor forgets it', () => {
+    it('SHELL-28: a state before play neither replaces the session played nor forgets it', () => {
         const store = fresh();
         const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
         store.keepSession('g', plugin, state, true);
-        const title: GameState = { ...state, phase: 'title', locationId: 'demo-level' };
-        store.keepSession('g', plugin, title, true);
-        store.keepSession('h', { notKept: 'no loaded plugin provides h' }, title, true);
+        store.holdSession(true);
+        store.holdSession(false);
         expect(store.lastSession?.state).toEqual(state);
         expect(new PlayerStore(dir).lastSession?.state).toEqual(state);
         expect(err).not.toHaveBeenCalled();
+    });
+
+    it('SHELL-28: play leaving writes the state played last, which the interval held back, only when forced', () => {
+        vi.spyOn(performance, 'now').mockReturnValue(1000);
+        const store = fresh();
+        store.keepSession('g', plugin, state, true);
+        store.keepSession('g', plugin, { ...state, locationId: 'woods' }, false);
+        store.holdSession(false);
+        expect(new PlayerStore(dir).lastSession?.state.locationId).toBe('town');
+        store.holdSession(true);
+        expect(new PlayerStore(dir).lastSession?.state.locationId).toBe('woods');
     });
 
     it('SHELL-28: a last session an older daemon kept from the title is not the last played', () => {

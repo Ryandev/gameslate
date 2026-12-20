@@ -2590,6 +2590,15 @@ the plugin repos) in the same change as the fix. The next game should not have t
   event, no area visited, no item or objective; core #86), and playing on from that level enters
   it. Its chips then need the pack's own demo flag in their `when` (`attract_demo`), as
   `at: 'title'` no longer matches.
+  Since sdk 0.16.2 the same holds for everything before a run's first `in_stage` state: a boot
+  screen, an intro movie (`cutscene`), the file select or the load into the first stage is kept
+  from, and a `loading`, `menu`, `paused` or `cutscene` state after play is the player's (core
+  #111: SotN's boot, `loading` in `menus`, had replaced the player's last session). So a phase
+  read as `in_stage` before a save is loaded makes the core keep it: read boot and menus as
+  anything else. An emulator reset reaches the boot again without the game stopping, after play,
+  where a `loading` or `cutscene` boot screen is kept as the player's: read a boot, logo or intro
+  you can tell apart (the BIOS before the game's code is up, a movie before any save is loaded)
+  as `title`.
   Reading as the title covers `difficulty` and `variant` too: a quest id, clock or save type read
   from a save context that isn't the player's file is the demo's, so leave both fields out there
   (an absent one evaluates unknown), and make the views that take a day or phase from them (a

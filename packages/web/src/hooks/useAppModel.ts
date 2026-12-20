@@ -48,14 +48,14 @@ function usePack(gameId: string | null, registrySyncTick: number) {
 
 /** The game's spoiler scope and its Reveal (docs/specs/spoilers.md): read by every page, the map
  * and the chat. */
-function useSpoilerScope(
+export function useSpoilerScope(
     prefs: ReturnType<typeof useDevicePrefs>,
     live: ReturnType<typeof useLiveSession>,
     pack: ReturnType<typeof usePack>['pack'],
     manifest: ReturnType<typeof useRegistryData>['manifest'],
 ): Spoilers {
-    const { gameId, gameState } = live;
-    const visited = useVisitedAreas(gameId, gameState, live.events);
+    const { gameId, gameState, playerPlace: here } = live;
+    const visited = useVisitedAreas(gameId, here, live.events);
     const { spoilers, updateSpoilers } = prefs;
     const level = gameId ? levelFor(spoilers, gameId) : spoilers.startLevel;
     const reveals = gameId ? revealsFor(spoilers, gameId) : NO_REVEALS;
@@ -68,8 +68,9 @@ function useSpoilerScope(
                 state: gameState,
                 manifest,
                 visited,
+                here,
             }),
-        [level, reveals, pack, gameState, manifest, visited],
+        [level, reveals, pack, gameState, manifest, visited, here],
     );
     const reveal = (key: string) => {
         if (gameId) updateSpoilers(prev => withReveal(prev, gameId, key));

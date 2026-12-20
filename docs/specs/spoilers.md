@@ -104,10 +104,11 @@ the app would otherwise draw.
   daemon's "entered" events), kept per game; past 2,000 the oldest are forgotten. A pin the
   player routed to is theirs, and drawn. A drawn pin's links never name a pin the level keeps
   back, and "Route all" never goes through a "?" pin.
-- **SPOILERS-30** A place seen only on the game's title screen (its phase `title`: an attract
-  demo playing a level) is not an area visited (SPOILERS-12), neither kept on the device nor
-  counted as the player's own place while the demo plays: the demo's place reveals nothing.
-  _(#86, 2026-12-19: Doom's attract demos play E1M1 and beyond under the title)_
+- **SPOILERS-30** A place seen only before play (SHELL-28: the title and its attract demos
+  playing a level, boot screens, an intro movie, the file select) is not an area visited
+  (SPOILERS-12), neither kept on the device nor counted as the player's own place while it shows:
+  the demo's place reveals nothing. _(#86, 2026-12-19: Doom's attract demos play E1M1 and beyond
+  under the title; #111, 2026-12-20)_
 
 ## Reveal
 

@@ -254,6 +254,10 @@ describe('Daemon Integration: CSP, Sequenced Patches & Event Debounce (C4, H4, H
 
             const phoneHello = firstMsg(phoneReceived, 'hello');
             expect(phoneHello.connectedClients).toBe(2);
+            /* SHELL-28: a screen joining mid-run is told the state is the player's */
+            expect(firstMsg(received, 'state:full').played).toBe(true);
+            await framesArrived(phoneReceived, 'state:full', 1);
+            expect(firstMsg(phoneReceived, 'state:full').played).toBe(true);
             expect(phoneHello.recentEvents?.length).toBeGreaterThanOrEqual(1);
             expect(phoneHello.recentEvents?.[0]?.kind).toBe('stage_entered');
 
@@ -450,6 +454,37 @@ describe('Daemon Integration: CSP, Sequenced Patches & Event Debounce (C4, H4, H
             ws.close();
         } finally {
             await daemon2.stop();
+            fs.rmSync(tmpDir, { recursive: true, force: true });
+        }
+    });
+
+    it("SHELL-28: a screen that joins during a game's boot is told it is not the player's", async () => {
+        const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-boot-test-'));
+        fs.writeFileSync(path.join(tmpDir, 'index.html'), '<!doctype html><html></html>');
+        const daemon = new GameSlateDaemon({
+            port: 0,
+            webDistDir: tmpDir,
+            configDir: tmpDir,
+            ipcSocketPath: null,
+            network: { saved: false, fixed: false },
+        });
+        daemon.setPacks(testPacks());
+        await daemon.start();
+        try {
+            const boot: GameState = {
+                ...inStreet({ x: 0, y: 0, z: 0, headingDeg: 0 }),
+                phase: 'loading',
+                locationId: 'menus',
+            };
+            daemon.ingestGameState(GAME, 1, ['location'], boot);
+            const ws = new WebSocket(`ws://127.0.0.1:${daemon.port}/ws`);
+            const received: WsMsg[] = [];
+            ws.on('message', d => received.push(wsJson(d)));
+            await framesArrived(received, 'state:full', 1);
+            expect(firstMsg(received, 'state:full').played).toBe(false);
+            ws.close();
+        } finally {
+            await daemon.stop();
             fs.rmSync(tmpDir, { recursive: true, force: true });
         }
     });

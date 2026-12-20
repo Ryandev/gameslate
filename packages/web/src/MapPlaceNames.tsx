@@ -1,6 +1,6 @@
-import type { GameState, MapLayer, PlaceName } from '@gameslate/sdk';
+import type { MapLayer, PlaceName } from '@gameslate/sdk';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
-import { visitedPlaceOf, type SpoilerScope } from './spoiler-scope.js';
+import type { SpoilerScope } from './spoiler-scope.js';
 import { useSpoilers } from './widgets/Spoilers.js';
 
 /*
@@ -17,10 +17,9 @@ import { useSpoilers } from './widgets/Spoilers.js';
  */
 export function placeNamesToDraw(
     names: readonly PlaceName[],
-    scope: Pick<SpoilerScope, 'level' | 'visited' | 'namesUnseen'>,
-    state: Pick<GameState, 'phase' | 'locationId'> | null,
+    scope: Pick<SpoilerScope, 'level' | 'visited' | 'namesUnseen' | 'here'>,
 ): PlaceName[] {
-    const here = visitedPlaceOf(state);
+    const { here } = scope;
     const drawn =
         scope.level === 'all'
             ? [...names]
@@ -36,14 +35,14 @@ export function placeNamesToDraw(
 const pct = (n: number, of: number) => `${((n / of) * 100).toFixed(2)}%`;
 
 /** The layer's place names the game's spoiler level draws now. */
-export function usePlaceNamesDrawn(layer: MapLayer, state: GameState | null): PlaceName[] {
+export function usePlaceNamesDrawn(layer: MapLayer): PlaceName[] {
     const { scope } = useSpoilers();
-    return placeNamesToDraw(layer.placeNames ?? [], scope, state);
+    return placeNamesToDraw(layer.placeNames ?? [], scope);
 }
 
 /** The shown layer's place names, as the game's spoiler level draws them. */
-export function MapPlaceNames({ view, state }: { view: MapView3D; state: GameState | null }) {
-    const names = usePlaceNamesDrawn(view.layer, state);
+export function MapPlaceNames({ view }: { view: MapView3D }) {
+    const names = usePlaceNamesDrawn(view.layer);
     return (
         <>
             {names.map((n, i) => {

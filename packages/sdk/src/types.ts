@@ -14,11 +14,15 @@ export const GameCapabilitySchema = z.enum([
 export type GameCapability = z.infer<typeof GameCapabilitySchema>;
 
 /**
- * Where the game is. A `'title'`-phase state (the title screen, its attract demos, a logo intro)
- * is never the player's progress, even when it carries a place, a position or counters (a demo
- * playing a level): screens show it live, but the core keeps nothing from it. It isn't saved as
- * the last session played, enters no place ("entered" events, the areas visited) and gains no
- * item or objective.
+ * Where the game is. A state is the player's progress only once its run (from the game's first
+ * state the core reads to the game stopping) has reached play (`playReachedAfter`): a state in
+ * `'in_stage'`, or any other phase but `'title'` after one. Before that (boot screens, a logo or
+ * intro movie, the title and its attract demos, the file select, the load into the first stage),
+ * screens show the state live, but the core keeps nothing from it, even when it carries a place,
+ * a position or counters (a demo playing a level): it isn't saved as the last session played,
+ * enters no place ("entered" events, the areas visited) and gains no item or objective. A
+ * `'title'` state is never the player's, and ends play: what follows is before play again until
+ * the next `'in_stage'`.
  */
 export const GamePhaseSchema = z.enum([
     'title',
@@ -29,6 +33,18 @@ export const GamePhaseSchema = z.enum([
     'paused',
 ]);
 export type GamePhase = z.infer<typeof GamePhaseSchema>;
+
+/**
+ * Whether a run has reached play after a state in `phase`, given whether it had before it
+ * (`GamePhaseSchema`): `'in_stage'` reaches it, `'title'` ends it, and every other phase keeps
+ * what was (a loading screen between stages or the pause menu after play; a boot screen, an
+ * intro cutscene or the file select before it). The state is the player's own when this is true.
+ */
+export function playReachedAfter(before: boolean, phase: GamePhase): boolean {
+    if (phase === 'in_stage') return true;
+    if (phase === 'title') return false;
+    return before;
+}
 
 export const ObjectiveStatusSchema = z.enum(['incomplete', 'complete', 'failed']);
 export type ObjectiveStatus = z.infer<typeof ObjectiveStatusSchema>;
@@ -71,7 +87,7 @@ export type DataProvenance = z.infer<typeof ProvenanceSchema>;
 
 /* bounded (state-limits.ts): the state goes to every viewer and into the AI prompt */
 export const GameStateSchema = z.object({
-    /** `'title'`: shown live, never kept as the player's progress (`GamePhaseSchema`) */
+    /** before play in its run (`playReachedAfter`): shown live, never kept as the player's progress */
     phase: GamePhaseSchema,
     provenance: ProvenanceSchema,
     locationId: boundedId(),
@@ -268,6 +284,10 @@ export const ServerWsMessageSchema = z.discriminatedUnion('type', [
         stateSchemaVersion: z.number().int(),
         capabilities: z.array(GameCapabilitySchema),
         state: GameStateSchema,
+        /** whether the state is the player's: its run has reached play (`playReachedAfter`), as
+         * the PC counted it from the run's start. The daemon always says; absent from a source
+         * with no daemon (the demo page's engine), where the page counts from what it sees. */
+        played: z.boolean().optional(),
     }),
     /** An extraction job wrote new local assets for this game: reload them. */
     z.object({ type: z.literal('assets:updated'), gameId: z.string() }),

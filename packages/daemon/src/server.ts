@@ -25,7 +25,7 @@ import { NO_MISSION_LABELS } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
 import type { PluginControl } from './plugin-control.js';
 import { retiredLlmConfigNotice } from './retired-llm-config.js';
-import { isTitle, PlayerStore, sessionReader, type KeptUnder } from './player-store.js';
+import { PlayerStore, sessionReader, type KeptUnder } from './player-store.js';
 import { holdActorGap, type ActorField } from './actor-gap.js';
 import { PlayerProgress } from './player-progress.js';
 import {
@@ -310,8 +310,8 @@ export class GameSlateDaemon {
         const live = this.live;
         const prev = live.activeGameId === gameId ? live.currentState : null;
         const isNewGame = prev === null;
-        const { sample, leftTitle } = this.progress.admit(prev, nextState);
-        const isNewLocation = !isNewGame && (prev.locationId !== nextState.locationId || leftTitle);
+        const { sample, enters } = this.progress.admit(prev, nextState);
+        const isNewLocation = !isNewGame && (prev.locationId !== nextState.locationId || enters);
         if (isNewGame || isNewLocation) {
             this.enterLocation(
                 { gameId, stateSchemaVersion, capabilities, isNewGame, now },
@@ -335,8 +335,7 @@ export class GameSlateDaemon {
 
         const baseSeq = live.seq;
         live.seq++;
-        live.currentState = stabilizedState;
-        this.store.keepSession(gameId, this.keptUnder, stabilizedState, discrete);
+        this.takeSample(gameId, stabilizedState, discrete);
 
         this.broadcast(
             {
@@ -358,8 +357,17 @@ export class GameSlateDaemon {
         });
     }
 
-    /** A new game or location: reset per-stage UI, send the full state, log the stage (not the
-     * title's: it is no place the player entered). */
+    /** Shows the sample just admitted to screens that join, and keeps it as the last session when
+     * the player played it; one before play keeps nothing (SHELL-28). */
+    private takeSample(gameId: string, state: GameState, force: boolean): void {
+        this.live.currentState = state;
+        this.live.played = this.progress.played;
+        if (this.progress.played) this.store.keepSession(gameId, this.keptUnder, state, force);
+        else this.store.holdSession(force);
+    }
+
+    /** A new game or location: reset per-stage UI, send the full state, log the stage (not one
+     * before play: it is no place the player entered). */
     private enterLocation(
         entry: {
             gameId: string;
@@ -390,9 +398,8 @@ export class GameSlateDaemon {
         live.activeGameId = gameId;
         live.activeSchemaVersion = stateSchemaVersion;
         live.activeCapabilities = capabilities;
-        live.currentState = stabilizedState;
         live.unsupportedBuild = null;
-        this.store.keepSession(gameId, this.keptUnder, stabilizedState, true);
+        this.takeSample(gameId, stabilizedState, true);
 
         this.progress.enter(
             stabilizedState,
@@ -410,6 +417,7 @@ export class GameSlateDaemon {
             stateSchemaVersion,
             capabilities,
             state: stabilizedState,
+            played: this.progress.played,
         });
         broadcastChangedViews(this.viewsSchedule, this.viewsTarget, {
             gameId,
@@ -417,7 +425,7 @@ export class GameSlateDaemon {
             discrete: true,
         });
 
-        if (isTitle(stabilizedState)) return;
+        if (!this.progress.played) return;
         this.emitSessionEvent({
             id: crypto.randomBytes(6).toString('hex'),
             timestamp: now,
@@ -430,9 +438,7 @@ export class GameSlateDaemon {
     ingestGameStopped(gameId: string): void {
         const live = this.live;
         if (live.activeGameId !== gameId) return;
-        if (live.currentState) {
-            this.store.keepSession(gameId, this.keptUnder, live.currentState, true);
-        }
+        if (live.currentState) this.takeSample(gameId, live.currentState, true);
         live.activeGameId = null;
         live.currentState = null;
         live.activeSpotlight = null;
@@ -449,10 +455,7 @@ export class GameSlateDaemon {
 
     private emitSessionEvent(event: SessionEvent): void {
         const live = this.live;
-        live.recentEvents.push(event);
-        if (live.recentEvents.length > 60) {
-            live.recentEvents.splice(0, live.recentEvents.length - 60);
-        }
+        live.recentEvents = [...live.recentEvents, event].slice(-60);
         live.seq++;
         this.broadcast({ type: 'event', sessionId: live.sessionId, seq: live.seq, event });
     }

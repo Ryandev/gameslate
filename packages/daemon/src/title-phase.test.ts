@@ -8,6 +8,7 @@ import {
     type ServerWsMessage,
 } from '@gameslate/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { LiveSession } from './live-session.js';
 import { NO_MISSION_LABELS } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
 import { GameSlateDaemon } from './server.js';
@@ -299,5 +300,182 @@ describe('SHELL-28: the last session kept is the last one played, never the titl
         expect(savedState()).toEqual(played);
         ingestTwice(daemon, demo);
         expect(savedState()).toEqual(hurt);
+    });
+});
+
+/*
+ * A run's states are the player's only once it reaches play (#111): on the gaming PC, SotN's
+ * boot (`loading` in `menus`, before any save was loaded) was kept as the last session, over the
+ * player's own.
+ */
+const boot: GameState = {
+    phase: 'loading',
+    provenance: { source: 'ram', asOf: 0 },
+    locationId: 'menus',
+    position: null,
+    objectives: {},
+    flags: {},
+};
+const titleMenus: GameState = { ...boot, phase: 'title' };
+const fileSelect: GameState = { ...boot, phase: 'menu' };
+/* an intro movie before the title, at a real place, with no save loaded */
+const introMovie: GameState = { ...played, phase: 'cutscene', locationId: 'e1m2' };
+const savedSessionIn = (dir: string) => {
+    const file = path.join(dir, 'last-session.json');
+    return fs.existsSync(file)
+        ? (JSON.parse(fs.readFileSync(file, 'utf8')) as { state: unknown }).state
+        : null;
+};
+
+describe('SHELL-28, SHELL-29: a run is kept and told only once it reaches play', () => {
+    it('boot, then the title, then play: only play is kept, and only its place is entered', () => {
+        const { daemon, frames } = daemonWithFrames();
+        ingestTwice(daemon, boot);
+        expect(savedSessionIn(tmp)).toBeNull();
+        ingestTwice(daemon, titleMenus);
+        ingestTwice(daemon, fileSelect);
+        ingestTwice(daemon, { ...boot, locationId: 'e1m3' });
+        expect(savedSessionIn(tmp)).toBeNull();
+        ingestTwice(daemon, played);
+        expect(savedState()).toEqual(played);
+        expect(events(frames)).toEqual(['stage_entered e1m3']);
+        /* screens are told which full states are the player's */
+        const told = frames.flatMap(f => (f.type === 'state:full' ? [f.played] : []));
+        expect(told.at(0)).toBe(false);
+        expect(told.at(-1)).toBe(true);
+    });
+
+    it('a screen that joins is told whether the state is the player’s (the welcome sends the live record)', () => {
+        const { daemon } = daemonWithFrames();
+        const live = () => (daemon as unknown as { live: LiveSession }).live;
+        ingestTwice(daemon, boot);
+        expect(live().played).toBe(false);
+        ingestTwice(daemon, played);
+        expect(live().played).toBe(true);
+        ingestTwice(daemon, { ...played, phase: 'paused' });
+        expect(live().played).toBe(true);
+        ingestTwice(daemon, titleMenus);
+        expect(live().played).toBe(false);
+    });
+
+    it('boot keeps the session played before, through the game stopping', () => {
+        const { daemon } = daemonWithFrames();
+        ingestTwice(daemon, played);
+        daemon.ingestGameStopped('g');
+        ingestTwice(daemon, boot);
+        expect(savedState()).toEqual(played);
+        ingestTwice(daemon, titleMenus);
+        daemon.ingestGameStopped('g');
+        expect(savedState()).toEqual(played);
+    });
+
+    it('a game with no loaded plugin, seen only before play, neither replaces nor forgets the session played', () => {
+        const err = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const { daemon } = daemonWithFrames();
+        ingestTwice(daemon, played);
+        ingestTwiceAs(daemon, 'h', boot);
+        ingestTwiceAs(daemon, 'h', titleMenus);
+        daemon.ingestGameStopped('h');
+        expect(savedState()).toEqual(played);
+        expect(err).not.toHaveBeenCalled();
+    });
+
+    it('play, then a loading screen into the next stage, then play: the loading screen is the session, and the next stage is entered', () => {
+        const { daemon, frames } = daemonWithFrames();
+        ingestTwice(daemon, played);
+        const loading: GameState = { ...played, phase: 'loading', locationId: 'e1m4' };
+        ingestTwice(daemon, loading);
+        expect(savedState()).toEqual(loading);
+        const next: GameState = { ...played, locationId: 'e1m4' };
+        ingestTwice(daemon, next);
+        expect(savedState()).toEqual(next);
+        expect(events(frames)).toEqual(['stage_entered e1m3', 'stage_entered e1m4']);
+    });
+
+    it('a loading screen in play gains items for the player, as play does', () => {
+        const { daemon, frames } = daemonWithFrames();
+        ingestTwice(daemon, played);
+        ingestTwice(daemon, { ...played, phase: 'loading', inventory: ['pistol', 'shotgun'] });
+        expect(events(frames)).toEqual(['stage_entered e1m3', 'item_gained shotgun']);
+    });
+
+    it('play, then the pause menu: the paused state is the session, and the game stopping keeps it', () => {
+        const { daemon } = daemonWithFrames();
+        ingestTwice(daemon, played);
+        const paused: GameState = { ...played, phase: 'paused', counters: { health: 80 } };
+        ingestTwice(daemon, paused);
+        daemon.ingestGameStopped('g');
+        expect(savedState()).toEqual(paused);
+    });
+
+    it('play, then a menu in play (a shop, a map screen): it is the session', () => {
+        const { daemon } = daemonWithFrames();
+        ingestTwice(daemon, played);
+        const menu: GameState = { ...played, phase: 'menu', counters: { health: 70 } };
+        ingestTwice(daemon, menu);
+        expect(savedState()).toEqual(menu);
+    });
+
+    it('play, then quit to the title: the state played last stays kept, and the file select and load after the title are before play again', () => {
+        const { daemon, frames } = daemonWithFrames();
+        ingestTwice(daemon, played);
+        ingestTwice(daemon, titleMenus);
+        ingestTwice(daemon, fileSelect);
+        ingestTwice(daemon, { ...boot, locationId: 'e1m2' });
+        daemon.ingestGameStopped('g');
+        expect(savedState()).toEqual(played);
+        expect(events(frames)).toEqual(['stage_entered e1m3']);
+    });
+
+    it('a run that never reaches play keeps nothing and enters nothing', () => {
+        const { daemon, frames } = daemonWithFrames();
+        ingestTwice(daemon, boot);
+        ingestTwice(daemon, introMovie);
+        ingestTwice(daemon, titleMenus);
+        ingestTwice(daemon, { ...fileSelect, inventory: ['pistol', 'shotgun'] });
+        daemon.ingestGameStopped('g');
+        expect(savedSessionIn(tmp)).toBeNull();
+        expect(events(frames)).toEqual([]);
+    });
+
+    it("an intro cutscene before play is not play: it isn't kept or entered, and the first stage after it is", () => {
+        const { daemon, frames } = daemonWithFrames();
+        ingestTwice(daemon, played);
+        daemon.ingestGameStopped('g');
+        ingestTwice(daemon, introMovie);
+        expect(savedState()).toEqual(played);
+        /* a new game's opening scene at its first place, then the stage itself */
+        const opening: GameState = { ...introMovie, locationId: 'e1m1' };
+        ingestTwice(daemon, opening);
+        expect(savedState()).toEqual(played);
+        const first: GameState = { ...opening, phase: 'in_stage' };
+        ingestTwice(daemon, first);
+        expect(savedState()).toEqual(first);
+        expect(events(frames)).toEqual(['stage_entered e1m3', 'stage_entered e1m1']);
+    });
+
+    it('a cutscene after play is the session', () => {
+        const { daemon } = daemonWithFrames();
+        ingestTwice(daemon, played);
+        const scene: GameState = { ...played, phase: 'cutscene', counters: { health: 90 } };
+        ingestTwice(daemon, scene);
+        expect(savedState()).toEqual(scene);
+    });
+
+    it('a run attached during its pause menu counts play from its first stage', () => {
+        const { daemon, frames } = daemonWithFrames();
+        ingestTwice(daemon, { ...played, phase: 'paused' });
+        expect(savedSessionIn(tmp)).toBeNull();
+        ingestTwice(daemon, played);
+        expect(savedState()).toEqual(played);
+        expect(events(frames)).toEqual(['stage_entered e1m3']);
+    });
+
+    it('items read before play are no gain: play baselines them', () => {
+        const { daemon, frames } = daemonWithFrames();
+        ingestTwice(daemon, { ...fileSelect, locationId: 'e1m3', inventory: ['pistol'] });
+        ingestTwice(daemon, { ...played, inventory: ['pistol', 'shotgun'] });
+        ingestTwice(daemon, { ...played, inventory: ['pistol', 'shotgun', 'bfg'] });
+        expect(events(frames)).toEqual(['stage_entered e1m3', 'item_gained bfg']);
     });
 });

@@ -29,9 +29,10 @@ export type StateReader = PackProvider | 'loaded' | 'unknown';
 /** The build a session is kept under, or why none can be kept. */
 export type KeptUnder = PackProvider | { notKept: string };
 
-/** A title-phase state (the title screen, an attract demo) is never the player's progress
- * (`GamePhaseSchema`): it is shown live, and nothing is kept from it. */
-export const isTitle = (state: GameState): boolean => state.phase === 'title';
+/* A title-phase state (the title screen, an attract demo) is never the player's progress
+ * (`GamePhaseSchema`); the run's other states before play are kept from by the caller
+ * (`PlayerProgress.played`), as a state alone can't say whether its run had reached play. */
+const isTitle = (state: GameState): boolean => state.phase === 'title';
 
 /* A daemon before #86 kept title states (an attract demo's level) as the last session: such a
  * file holds no session played, so none is shown until the next play writes one (SHELL-28). */
@@ -184,21 +185,23 @@ export class PlayerStore {
         this.writeSession();
     }
 
+    /** A state before play (SHELL-28) changes nothing kept: the session kept is the last one
+     * played, written now when `force` (play just left for the title, or the game stopped) and
+     * the interval held its latest state back. */
+    holdSession(force: boolean): void {
+        if (force && this.sessionUnwritten) this.writeSession();
+    }
+
     private writeSession(): void {
         this.lastSessionWriteAt = monotonicMs();
         this.sessionUnwritten = false;
         writePrivateFile(this.dir, this.files.session, JSON.stringify(this.lastSession) + '\n');
     }
 
-    /** Records the state under the build that read it, or, when none can be kept, forgets the
-     * saved session: it is no longer the last one played (`sessionReader`). A title-phase state
-     * (`isTitle`) changes neither: the session kept is the last one played, written now when
-     * `force` (play just left for the title) and the interval held its latest state back. */
+    /** Records a state the player played under the build that read it, or, when none can be
+     * kept, forgets the saved session: it is no longer the last one played (`sessionReader`).
+     * A state before play is never passed here (`holdSession`). */
     keepSession(gameId: string, reader: KeptUnder, state: GameState, force: boolean): void {
-        if (isTitle(state)) {
-            if (force && this.sessionUnwritten) this.writeSession();
-            return;
-        }
         if (!('notKept' in reader)) {
             this.recordSession(gameId, reader, state, force);
             return;

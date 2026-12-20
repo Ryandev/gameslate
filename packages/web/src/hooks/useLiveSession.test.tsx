@@ -176,3 +176,224 @@ describe("SHELL-28: this device's last played is never a game only on its title"
         hook.unmount();
     });
 });
+
+/* #111: on the gaming PC SotN's boot (`loading` in `menus`) was kept as the last session; a run's
+ * states are the player's only once it reaches play (SHELL-28) */
+describe("SHELL-28: this device's last played and the player's state wait for the run to reach play", () => {
+    beforeEach(() => localStorage.clear());
+
+    const play: GameState = {
+        phase: 'in_stage',
+        provenance: { source: 'ram', asOf: 0 },
+        locationId: 'castle',
+        position: { x: 1, y: 0, z: 2, headingDeg: 0 },
+        objectives: {},
+        flags: {},
+    };
+    const boot: GameState = { ...play, phase: 'loading', locationId: 'menus', position: null };
+    let seq = 0;
+    const receive = (msg: ServerWsMessage) =>
+        act(() => FakeSocket.last.onmessage?.({ data: JSON.stringify(msg) }));
+    /* `played`: the PC's verdict; left out, as the demo's engine does */
+    const full = (gameId: string, state: GameState, played?: boolean) => {
+        seq++;
+        receive({
+            type: 'state:full',
+            sessionId: 's',
+            seq,
+            timestamp: 0,
+            gameId,
+            stateSchemaVersion: 2,
+            capabilities: [],
+            state,
+            ...(played === undefined ? {} : { played }),
+        });
+    };
+    const patch = (gameId: string, change: Partial<GameState>) => {
+        seq++;
+        receive({
+            type: 'state:patch',
+            sessionId: 's',
+            seq,
+            baseSeq: seq - 1,
+            timestamp: 0,
+            gameId,
+            patch: change,
+        });
+    };
+    const stop = (gameId: string) => {
+        seq++;
+        receive({ type: 'game:stopped', sessionId: 's', seq, timestamp: 0, gameId });
+    };
+    const keptId = () => localStorage.getItem(STORAGE_KEYS.lastGameId);
+    /* g was played before this page's run of h */
+    const watchAfterG = () => {
+        seq = 0;
+        const hook = renderHook(() => useLiveSession());
+        full('g', play, true);
+        stop('g');
+        return hook;
+    };
+
+    it('boot, then the title, then play: h is the last played only once it plays', () => {
+        const hook = watchAfterG();
+        full('h', boot, false);
+        expect(hook.result.current.gameState).toEqual(boot);
+        expect(hook.result.current.playerPlace).toBeUndefined();
+        patch('h', { phase: 'title' });
+        patch('h', { phase: 'menu' });
+        patch('h', { phase: 'loading' });
+        expect(keptId()).toBe('g');
+        full('h', play, true);
+        expect(hook.result.current.playerPlace).toBe('castle');
+        expect(keptId()).toBe('h');
+        hook.unmount();
+    });
+
+    it('play, then a loading screen, then play: the state stays the player’s throughout', () => {
+        const hook = watchAfterG();
+        full('h', play, true);
+        patch('h', { phase: 'loading' });
+        expect(hook.result.current.playerPlace).toBe('castle');
+        full('h', { ...play, locationId: 'keep' }, true);
+        expect(hook.result.current.playerPlace).toBe('keep');
+        expect(keptId()).toBe('h');
+        hook.unmount();
+    });
+
+    it('play, then the pause menu: still the player’s, and the game stopping there keeps it shown', () => {
+        const hook = watchAfterG();
+        full('h', play, true);
+        patch('h', { phase: 'paused' });
+        expect(hook.result.current.playerPlace).toBe('castle');
+        stop('h');
+        expect(hook.result.current.gameId).toBe('h');
+        expect(hook.result.current.gameState).toEqual({ ...play, phase: 'paused' });
+        hook.unmount();
+    });
+
+    it('play, then quit to the title: h stays the last played, and the file select after is before play', () => {
+        const hook = watchAfterG();
+        full('h', play, true);
+        patch('h', { phase: 'title' });
+        expect(hook.result.current.playerPlace).toBeUndefined();
+        patch('h', { phase: 'menu' });
+        expect(hook.result.current.playerPlace).toBeUndefined();
+        expect(keptId()).toBe('h');
+        stop('h');
+        expect(hook.result.current.gameId).toBe('h');
+        expect(hook.result.current.gameState).toBeNull();
+        hook.unmount();
+    });
+
+    it('a run that never reaches play is never the last played: stopped, the game before is named', () => {
+        const hook = watchAfterG();
+        full('h', boot, false);
+        patch('h', { phase: 'title' });
+        patch('h', { phase: 'menu' });
+        stop('h');
+        expect(keptId()).toBe('g');
+        expect(hook.result.current.gameId).toBe('g');
+        expect(hook.result.current.gameState).toBeNull();
+        hook.unmount();
+    });
+
+    it('an intro cutscene before play is not play; the first stage after it is', () => {
+        const hook = watchAfterG();
+        full('h', { ...play, phase: 'cutscene', locationId: 'prologue' }, false);
+        expect(hook.result.current.playerPlace).toBeUndefined();
+        expect(keptId()).toBe('g');
+        patch('h', { phase: 'in_stage' });
+        expect(hook.result.current.playerPlace).toBe('prologue');
+        expect(keptId()).toBe('h');
+        hook.unmount();
+    });
+
+    it('a page that joins during the pause menu takes the PC’s word that it is play, and the game stopping there keeps it shown', () => {
+        seq = 0;
+        const hook = renderHook(() => useLiveSession());
+        full('h', { ...play, phase: 'paused' }, true);
+        expect(hook.result.current.playerPlace).toBe('castle');
+        expect(keptId()).toBe('h');
+        stop('h');
+        expect(hook.result.current.gameId).toBe('h');
+        expect(hook.result.current.gameState).not.toBeNull();
+        hook.unmount();
+    });
+
+    it('a page that joins after the title, on the file select, takes the PC’s word that it is before play', () => {
+        seq = 0;
+        const hook = renderHook(() => useLiveSession());
+        full('h', { ...play, phase: 'menu', locationId: 'menus' }, false);
+        expect(hook.result.current.playerPlace).toBeUndefined();
+        expect(keptId()).toBeNull();
+        hook.unmount();
+    });
+
+    it('with no word from the source (the demo’s engine), play counts from the first stage the page sees', () => {
+        const hook = watchAfterG();
+        full('h', boot);
+        expect(hook.result.current.playerPlace).toBeUndefined();
+        full('h', play);
+        expect(hook.result.current.playerPlace).toBe('castle');
+        patch('h', { phase: 'paused' });
+        expect(hook.result.current.playerPlace).toBe('castle');
+        hook.unmount();
+    });
+
+    it('the PC’s word wins over what the page counted: told the file select is before play, it is', () => {
+        const hook = watchAfterG();
+        full('h', play, true);
+        full('h', { ...play, phase: 'menu', locationId: 'menus' }, false);
+        expect(hook.result.current.playerPlace).toBeUndefined();
+        hook.unmount();
+    });
+
+    it('a new run of the same game starts before play again', () => {
+        const hook = watchAfterG();
+        full('g', { ...play, phase: 'paused' });
+        expect(hook.result.current.playerPlace).toBeUndefined();
+        hook.unmount();
+    });
+
+    it('with no word from the source, a page that reconnects counts play afresh: a title it missed does not leave the file select counted as play', () => {
+        vi.useFakeTimers();
+        try {
+            const hook = watchAfterG();
+            full('h', play);
+            const dropped = FakeSocket.last;
+            act(() => dropped.onclose?.());
+            act(() => {
+                vi.advanceTimersByTime(60_000);
+            });
+            expect(FakeSocket.last).not.toBe(dropped);
+            /* meanwhile the player quit to the title and went on to the file select */
+            full('h', { ...play, phase: 'menu', locationId: 'menus' });
+            expect(hook.result.current.playerPlace).toBeUndefined();
+            patch('h', { phase: 'in_stage', locationId: 'castle' });
+            expect(hook.result.current.playerPlace).toBe('castle');
+            hook.unmount();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("the PC's kept session is the player's, whatever its phase", () => {
+        seq = 0;
+        const hook = renderHook(() => useLiveSession());
+        receive({
+            type: 'hello',
+            protocolVersion: 1,
+            sessionId: 's',
+            seq: 0,
+            hostname: 'pc',
+            activeGameId: null,
+            stateSchemaVersion: null,
+            lastSession: { gameId: 'h', state: { ...play, phase: 'loading' } },
+        });
+        expect(hook.result.current.playerPlace).toBe('castle');
+        expect(hook.result.current.gameId).toBe('h');
+        expect(keptId()).toBe('h');
+        hook.unmount();
+    });
+});

@@ -2,6 +2,7 @@ import type { GameManifest } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { packData, state } from './testing/fixtures.js';
 import { scopeAt } from './testing/spoilers.js';
+import { playerPlaceOf } from './spoiler-scope.js';
 
 const catalogue = packData({
     items: [
@@ -47,7 +48,7 @@ describe('SPOILERS-07: the names a level keeps back', () => {
         },
     );
 
-    it('SPOILERS-30: the place an attract demo plays on the title is no area visited', () => {
+    it('SPOILERS-30: the place an attract demo plays before play is no area visited', () => {
         const demo = { ...s, phase: 'title' as const };
         const scope = scopeAt('left', {
             catalogue,
@@ -55,8 +56,20 @@ describe('SPOILERS-07: the names a level keeps back', () => {
             manifest,
             reveals: [],
             visited: [],
+            here: playerPlaceOf(demo, false),
         });
         expect(scope.namesUnseen('Inside the Forest Temple')).toBe(true);
+    });
+
+    it.each<[string, boolean, string | undefined]>([
+        ['once its run has reached play', true, 'forest'],
+        ['before its run reaches play', false, undefined],
+    ])('SPOILERS-30: the player is in the place a state names %s', (_n, played, here) => {
+        expect(playerPlaceOf({ locationId: 'forest' }, played)).toBe(here);
+    });
+
+    it('SPOILERS-30: with no state the player is nowhere', () => {
+        expect(playerPlaceOf(null, true)).toBeUndefined();
     });
 
     it('at level 3, nothing', () => {

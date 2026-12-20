@@ -162,7 +162,7 @@ describe('handleServerMessage', () => {
         expect(sink.setConnStatus).toHaveBeenCalledWith('live');
         expect(sink.setGameRunning).toHaveBeenCalledWith(false);
         expect(sink.setConnectedClients).toHaveBeenCalledWith(1);
-        expect(sink.adoptSession).toHaveBeenCalledWith('g2', state());
+        expect(sink.adoptSession).toHaveBeenCalledWith('g2', state(), true);
         expect(sink.mergeEvents).toHaveBeenCalledWith('g2', [ev('a', 'g2')]);
     });
 
@@ -196,6 +196,7 @@ describe('handleServerMessage', () => {
             sink,
         );
         expect(sink.setGameRunning).toHaveBeenLastCalledWith(true);
+        expect(sink.adoptSession).toHaveBeenLastCalledWith('g', state(), undefined);
         handleServerMessage(
             { type: 'game:stopped', sessionId: 's2', seq: 5, timestamp: 0, gameId: 'g' },
             cursor(),

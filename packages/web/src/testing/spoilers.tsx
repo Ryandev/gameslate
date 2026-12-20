@@ -13,6 +13,8 @@ export function scopeAt(
         manifest?: GameManifest | null;
         reveals?: string[];
         visited?: string[];
+        /** the player's place now; the state's when not given */
+        here?: string;
     } = {},
 ): SpoilerScope {
     return buildSpoilerScope({
@@ -22,6 +24,7 @@ export function scopeAt(
         state: over.state ?? null,
         manifest: over.manifest ?? null,
         visited: new Set(over.visited ?? []),
+        here: 'here' in over ? over.here : over.state?.locationId,
     });
 }
 

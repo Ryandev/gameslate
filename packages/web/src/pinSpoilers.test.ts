@@ -2,6 +2,7 @@ import type { MapLandmark, PinRule, SpoilerLevel } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { pin, state } from './testing/fixtures.js';
 import { scopeAt } from './testing/spoilers.js';
+import { playerPlaceOf } from './spoiler-scope.js';
 import {
     pinAsNamed,
     pinAsShown,
@@ -83,9 +84,10 @@ describe('SPOILERS-12: a pin at each level', () => {
         expect(view(pin('way', { kind: 'exit' }), 'left', { rules })).toBe('masked');
     });
 
-    it("SPOILERS-30: a door to the area an attract demo plays on the title isn't drawn", () => {
+    it("SPOILERS-30: a door to the area an attract demo plays before play isn't drawn", () => {
         const demo = { ...here, phase: 'title' as const };
-        const c = { ...sc('found'), scope: scopeAt('found', { state: demo }), state: demo };
+        const scope = scopeAt('found', { state: demo, here: playerPlaceOf(demo, false) });
+        const c = { ...sc('found'), scope, state: demo };
         expect(pinSpoilerView(pin('stairs', { area: 'temple' }), 'temple', c)).toBe('withheld');
     });
 

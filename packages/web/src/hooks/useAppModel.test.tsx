@@ -1,0 +1,40 @@
+import type { GameManifest, GameState } from '@gameslate/sdk';
+import { beforeEach, describe, expect, it } from 'vitest';
+import { renderHook } from '../testing/renderHook.js';
+import { useSpoilerScope } from './useAppModel.js';
+import { visitedKeyForGame } from './useVisitedAreas.js';
+
+/*
+ * SPOILERS-30 through the app's wiring (#111): the place a state names counts as the player's,
+ * and as visited, only once the PC says its run has reached play (`playerPlace`).
+ */
+
+type Args = Parameters<typeof useSpoilerScope>;
+const prefs = {
+    spoilers: { startLevel: 'left', games: {} },
+    updateSpoilers: () => undefined,
+} as unknown as Args[0];
+const manifest = { locations: { castle: { name: 'Dracula Castle' } } } as unknown as GameManifest;
+const state = { phase: 'loading', locationId: 'castle' } as unknown as GameState;
+const liveAt = (playerPlace: string | undefined) =>
+    ({ gameId: 'g', gameState: state, playerPlace, events: [] }) as unknown as Args[1];
+const savedVisited = (): unknown =>
+    JSON.parse(localStorage.getItem(visitedKeyForGame('g')) ?? '[]');
+
+describe("SPOILERS-30: the app counts a place as the player's only once the run reaches play", () => {
+    beforeEach(() => localStorage.clear());
+
+    it('before play the place is neither the player’s nor visited; once played, it is both', () => {
+        let live = liveAt(undefined);
+        const hook = renderHook(() => useSpoilerScope(prefs, live, undefined, manifest));
+        expect(hook.result.current.scope.here).toBeUndefined();
+        expect(hook.result.current.scope.namesUnseen('Dracula Castle')).toBe(true);
+        expect(savedVisited()).toEqual([]);
+        live = liveAt('castle');
+        hook.rerender();
+        expect(hook.result.current.scope.here).toBe('castle');
+        expect(hook.result.current.scope.namesUnseen('Dracula Castle')).toBe(false);
+        expect(savedVisited()).toEqual(['castle']);
+        hook.unmount();
+    });
+});

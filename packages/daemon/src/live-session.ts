@@ -16,6 +16,8 @@ export interface LiveSession {
     activeSchemaVersion: number | null;
     activeCapabilities: GameCapability[];
     currentState: GameState | null;
+    /** whether `currentState` is the player's: its run has reached play (SHELL-28) */
+    played: boolean;
     unsupportedBuild: string | null;
     recentEvents: SessionEvent[];
     activeSpotlight: SpotlightTarget | null;
@@ -30,6 +32,7 @@ export function newLiveSession(): LiveSession {
         activeSchemaVersion: null,
         activeCapabilities: [],
         currentState: null,
+        played: false,
         unsupportedBuild: null,
         recentEvents: [],
         activeSpotlight: null,

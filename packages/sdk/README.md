@@ -97,6 +97,16 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` to `0.16.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.16.2**: a state is the player's progress only once its run (from the game's first state the
+  core reads to its stopping) has reached play: a state in `'in_stage'`, or any phase but
+  `'title'` after one. Boot screens, an intro movie, the file select and the load into the first
+  stage, as well as the title, are shown live but kept from (no last session, no "entered" event,
+  no area visited, no item or objective); a loading screen between stages, the pause menu or a
+  scene after play is still the player's, and the title ends play until the next stage. A
+  `'cutscene'` before any stage is not play. `playReachedAfter(before, phase)` is the rule, and the
+  live socket's `state:full` carries the daemon's count as an optional `played`. An
+  emulator reset is no stop, so a boot screen or intro that can follow play is best read as
+  `'title'`.
 - **0.16.1**: documents that a state in the `'title'` phase (the title screen, a logo intro, an
   attract demo playing a level) is never the player's progress: screens show it live, with its
   place and position, but the core keeps nothing from it. It isn't saved as the last session

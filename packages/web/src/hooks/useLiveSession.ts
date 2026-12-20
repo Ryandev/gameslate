@@ -2,6 +2,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'r
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import {
     CustomMapPinSchema,
+    playReachedAfter,
     SessionEventSchema,
     type ClientWsMessage,
     type GameState,
@@ -22,6 +23,7 @@ import {
 } from '../session/liveMessages.js';
 import { openLiveSocket, TRANSPORT_OPEN, type LiveTransport } from '../session/liveSocket.js';
 import { LiveTransportContext } from '../session/liveTransportContext.js';
+import { playerPlaceOf } from '../spoiler-scope.js';
 
 /* A counter that changes on every send, so sending the same overlay again still re-shows it. */
 export type SpotlightState = { target: SpotlightTarget | null; seq: number } | null;
@@ -58,8 +60,13 @@ function usePersisted<T>(key: string, schema: z.ZodType<T, z.ZodTypeDef, unknown
     return [value, set, update] as const;
 }
 
+/** The run this page is watching (SHELL-28): its game, and whether it has reached play as far
+ * as this page has seen. Null when none is open: none seen yet, or the game stopped. */
+type RunSeen = { gameId: string; played: boolean } | null;
+
 interface SessionRefs {
     gameIdRef: MutableRefObject<string | null>;
+    runRef: MutableRefObject<RunSeen>;
     positionRef: MutableRefObject<Position3D | null>;
     trailRef: MutableRefObject<Position3D[]>;
 }
@@ -74,6 +81,7 @@ interface SessionSetters {
     setConnectedClients: (count: number) => void;
     setGameId: (gameId: string) => void;
     setGameState: Dispatch<SetStateAction<GameState | null>>;
+    setPlayed: (played: boolean) => void;
     setPackViews: (views: GameViews) => void;
     setEvents: Dispatch<SetStateAction<SessionEvent[]>>;
     setSpotlight: Dispatch<SetStateAction<SpotlightState>>;
@@ -82,29 +90,52 @@ interface SessionSetters {
     setCustomPins: (pins: CustomPins) => void;
 }
 
-/** Remembers the game shown as this device's last played ("Last played", SHELL-25); a game only
- * on its title (`GamePhaseSchema`) wasn't played, so the one before stays (SHELL-28). Leaving the
- * title for play always comes as a full state, so a patch never has a game to remember. */
-function rememberLastPlayed(gameId: string, state: GameState): void {
-    if (state.phase === 'title') return;
-    localStorage.setItem(STORAGE_KEYS.lastGameId, gameId);
+/** Whether a state is the player's (SHELL-28), and remembers its game as this device's last
+ * played ("Last played", SHELL-25) when it is, so a game seen only before play (its boot, its
+ * title) leaves the one before named. A full state says it, as the PC counted the run from its
+ * start (always for the PC's kept session); the patches after it carry it on by the phases they
+ * change (`playReachedAfter`). */
+function seePlayed(
+    s: Pick<SessionSetters, 'setPlayed'>,
+    refs: Pick<SessionRefs, 'runRef'>,
+    seen: { gameId: string; played: boolean },
+): void {
+    refs.runRef.current = seen;
+    s.setPlayed(seen.played);
+    if (seen.played) localStorage.setItem(STORAGE_KEYS.lastGameId, seen.gameId);
+}
+
+/* whether the live run of `gameId` has reached play with a state in `phase`, for a source that
+ * doesn't say (the demo's engine): counted from the first stage this page sees */
+function livePlayed(run: RunSeen, gameId: string, phase: GameState['phase']): boolean {
+    return playReachedAfter(run?.gameId === gameId && run.played, phase);
 }
 
 function sessionSink(s: SessionSetters, refs: SessionRefs): Omit<LiveSink, 'send'> {
     return {
-        setConnStatus: s.setConnStatus,
+        setConnStatus: status => {
+            /* a (re)connecting page joins whatever run is on as a page just opened does: it may
+             * have missed the title, or the PC may have restarted, so play counts afresh */
+            if (status === 'connecting') refs.runRef.current = null;
+            s.setConnStatus(status);
+        },
         bumpRegistrySync: () => s.setRegistrySyncTick(t => t + 1),
         bumpGuides: () => s.setGuidesTick(t => t + 1),
-        setGameRunning: s.setIsGameRunning,
+        setGameRunning: running => {
+            /* a game stopped (or the PC went away) ends its run: the next state starts one */
+            if (!running) refs.runRef.current = null;
+            s.setIsGameRunning(running);
+        },
         setUnsupportedGame: s.setUnsupportedGame,
         setConnectedClients: s.setConnectedClients,
-        adoptSession: (gameId, state) => {
+        adoptSession: (gameId, state, said) => {
             refs.positionRef.current = state.position;
             refs.trailRef.current = state.position ? [state.position] : [];
             refs.gameIdRef.current = gameId;
             s.setGameId(gameId);
             s.setGameState(state);
-            rememberLastPlayed(gameId, state);
+            const played = said ?? livePlayed(refs.runRef.current, gameId, state.phase);
+            seePlayed(s, refs, { gameId, played });
         },
         setPackViews: (gameId, views) => s.setPackViews({ gameId, views }),
         mergeEvents: (gameId, incoming) =>
@@ -125,6 +156,14 @@ function sessionSink(s: SessionSetters, refs: SessionRefs): Omit<LiveSink, 'send
         setCompletedPins: s.setCompletedPins,
         setCustomPins: s.setCustomPins,
         applyPatch: (patch, removed) => {
+            /* a run is closed only by a stop or a reconnect, and a full state comes next */
+            const run = refs.runRef.current;
+            if (run && patch.phase !== undefined) {
+                seePlayed(s, refs, {
+                    gameId: run.gameId,
+                    played: playReachedAfter(run.played, patch.phase),
+                });
+            }
             if ('position' in patch) {
                 refs.positionRef.current = patch.position ?? null;
                 pushTrailPoint(refs.trailRef.current, patch.position);
@@ -147,6 +186,9 @@ function useGameSession() {
     /* no game's state is kept across visits: with none live the app shows no game (SHELL-23); only
      * its id is, for "Last played" (SHELL-25) */
     const [gameState, setGameState] = useState<GameState | null>(null);
+    /* whether the state shown is the player's: its run has reached play (SHELL-28) */
+    const [played, setPlayed] = useState(false);
+    const runRef = useRef<RunSeen>(null);
     useEffect(() => {
         localStorage.removeItem(STORAGE_KEYS.lastState);
     }, []);
@@ -165,6 +207,9 @@ function useGameSession() {
         setGameId,
         gameState,
         setGameState,
+        played,
+        setPlayed,
+        runRef,
         /* views of another game's state (a game just switched) aren't this one's */
         packViews: packViews?.gameId === gameId ? packViews.views : null,
         setPackViews,
@@ -243,19 +288,20 @@ function useCleanMapPerLocation(
     }, [locationId, setSpotlight, setActiveTrail, trailRef, positionRef]);
 }
 
-/* A game stopped while on its title (SHELL-28): it wasn't played, so "Last played" names the
- * game this device kept, as a reload would, and the title's state goes with it. */
+/* A game stopped before its run reached play (SHELL-28: on its boot, its title): it wasn't
+ * played, so "Last played" names the game this device kept, as a reload would, and the state
+ * shown goes with it. */
 function useLastPlayedOnStop(isGameRunning: boolean, session: ReturnType<typeof useGameSession>) {
     /* the game id's ref follows `setGameId` (useGameSession) */
-    const { gameState, setGameId, setGameState, positionRef, trailRef } = session;
-    const onTitle = gameState?.phase === 'title';
+    const { gameState, played, setGameId, setGameState, positionRef, trailRef } = session;
+    const beforePlay = gameState !== null && !played;
     useEffect(() => {
-        if (isGameRunning || !onTitle) return;
+        if (isGameRunning || !beforePlay) return;
         positionRef.current = null;
         trailRef.current = [];
         setGameId(localStorage.getItem(STORAGE_KEYS.lastGameId));
         setGameState(null);
-    }, [isGameRunning, onTitle, setGameId, setGameState, positionRef, trailRef]);
+    }, [isGameRunning, beforePlay, setGameId, setGameState, positionRef, trailRef]);
 }
 
 /** The link's own status: connected or not, how many screens, whether a game runs. */
@@ -305,8 +351,8 @@ export function useLiveSession() {
     const transport = useContext(LiveTransportContext);
     const session = useGameSession();
     const shared = useSharedMapState();
-    const { setGameId, setGameState, setPackViews, setEvents, gameIdRef, positionRef, trailRef } =
-        session;
+    const { setGameId, setGameState, setPlayed, setPackViews, setEvents, runRef } = session;
+    const { gameIdRef, positionRef, trailRef } = session;
     const { setSpotlight, setActiveTrail, setCompletedPins, setCustomPins } = shared;
 
     useCleanMapPerLocation(session, shared);
@@ -318,6 +364,7 @@ export function useLiveSession() {
                 ...link.setters,
                 setGameId,
                 setGameState,
+                setPlayed,
                 setPackViews,
                 setEvents,
                 setSpotlight,
@@ -325,7 +372,7 @@ export function useLiveSession() {
                 setCompletedPins,
                 setCustomPins,
             },
-            { gameIdRef, positionRef, trailRef },
+            { gameIdRef, runRef, positionRef, trailRef },
         );
         return openLiveSocket({
             sink,
@@ -340,6 +387,7 @@ export function useLiveSession() {
         link.setters,
         setGameId,
         setGameState,
+        setPlayed,
         setPackViews,
         setEvents,
         setSpotlight,
@@ -347,6 +395,7 @@ export function useLiveSession() {
         setCompletedPins,
         setCustomPins,
         gameIdRef,
+        runRef,
         positionRef,
         trailRef,
     ]);
@@ -356,6 +405,8 @@ export function useLiveSession() {
         ...link.status,
         gameId: session.gameId,
         gameState: session.gameState,
+        /* the player's place: none before the run reaches play (SHELL-28, SPOILERS-30) */
+        playerPlace: playerPlaceOf(session.gameState, session.played),
         packViews: session.packViews,
         events: session.events,
         gameIdRef,

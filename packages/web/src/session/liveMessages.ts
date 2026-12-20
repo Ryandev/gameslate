@@ -39,7 +39,9 @@ export interface LiveSink {
     /** A running game the daemon can't read, with the reason; null when there's none. */
     setUnsupportedGame: (detail: string | null) => void;
     setConnectedClients: (count: number) => void;
-    adoptSession: (gameId: string, state: GameState) => void;
+    /** A game's whole state, and whether it is the player's as the PC says (SHELL-28): always for
+     * its kept last session; undefined from a source that doesn't say (the demo's engine). */
+    adoptSession: (gameId: string, state: GameState, played: boolean | undefined) => void;
     /** the pack's views of the state, computed by the daemon */
     setPackViews: (gameId: string, views: PackViews) => void;
     mergeEvents: (gameId: string, incoming: SessionEvent[]) => void;
@@ -139,7 +141,7 @@ function onHello(msg: Hello, cursor: ConnCursor, sink: LiveSink): void {
         sink.setConnectedClients(Math.max(1, msg.connectedClients));
     /* No game running: show where the player left off */
     if (!msg.activeGameId && msg.lastSession) {
-        sink.adoptSession(msg.lastSession.gameId, msg.lastSession.state);
+        sink.adoptSession(msg.lastSession.gameId, msg.lastSession.state, true);
     }
     restoreHelloExtras(msg, sink);
 }
@@ -250,7 +252,7 @@ export function handleServerMessage(
             cursor.lastSeq = msg.seq;
             sink.setGameRunning(true);
             sink.setUnsupportedGame(null);
-            return sink.adoptSession(msg.gameId, msg.state);
+            return sink.adoptSession(msg.gameId, msg.state, msg.played);
         case 'state:patch':
             return onPatch(msg, cursor, sink);
         case 'event': {

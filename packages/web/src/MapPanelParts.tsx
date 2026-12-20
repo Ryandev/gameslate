@@ -81,7 +81,7 @@ export function MapChromeLayer({
     setManualLayerId: (id: string | null) => void;
 }) {
     const { mapOptions, gameId } = p;
-    const namesDrawn = usePlaceNamesDrawn(activeLayer, p.gameState).length > 0;
+    const namesDrawn = usePlaceNamesDrawn(activeLayer).length > 0;
     return (
         <>
             <MapTopBar

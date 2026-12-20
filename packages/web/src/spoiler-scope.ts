@@ -17,18 +17,22 @@ import {
  * own facts and the names it would draw.
  */
 
-/** The place a state puts the player in, which counts as visited (SPOILERS-12); none on the
- * title (`GamePhaseSchema`): an attract demo's level is no area visited (SPOILERS-30). */
-export function visitedPlaceOf(
-    state: Pick<GameState, 'phase' | 'locationId'> | null,
+/** The place the player is in, which counts as visited (SPOILERS-12): the state's, once its run
+ * has reached play (`played`, SHELL-28); none before: an attract demo's level or a boot screen's
+ * place is no area visited (SPOILERS-30). */
+export function playerPlaceOf(
+    state: Pick<GameState, 'locationId'> | null,
+    played: boolean,
 ): string | undefined {
-    return state && state.phase !== 'title' ? state.locationId : undefined;
+    return state && played ? state.locationId : undefined;
 }
 
 export interface SpoilerScope {
     level: SpoilerLevel;
     /** location ids this device has seen the player in (SPOILERS-12) */
     visited: ReadonlySet<string>;
+    /** the place the player is in now (`playerPlaceOf`), always visited */
+    here: string | undefined;
     isRevealed: (key: string) => boolean;
     /** whether a text names something unseen at this level (SPOILERS-07) */
     namesUnseen: (text: string) => boolean;
@@ -48,15 +52,16 @@ export interface SpoilerScopeInput {
     manifest: GameManifest | null;
     /** location ids this device has seen the player in */
     visited: ReadonlySet<string>;
+    /** the place the player is in now (`playerPlaceOf`) */
+    here: string | undefined;
 }
 
 /* The areas not visited, by the names the page would draw for them; the player's own place is
  * always visited. */
 function unvisitedAreaNames(p: SpoilerScopeInput): string[] {
     if (!p.manifest) return [];
-    const here = visitedPlaceOf(p.state);
     return Object.entries(p.manifest.locations)
-        .filter(([id]) => !p.visited.has(id) && id !== here)
+        .filter(([id]) => !p.visited.has(id) && id !== p.here)
         .map(([, loc]) => loc.name);
 }
 
@@ -80,6 +85,7 @@ export function buildSpoilerScope(p: SpoilerScopeInput): SpoilerScope {
     return {
         level: p.level,
         visited: p.visited,
+        here: p.here,
         isRevealed,
         namesUnseen,
         view: (key, facts, texts) =>
@@ -99,4 +105,5 @@ export const EVERYTHING_SCOPE: SpoilerScope = buildSpoilerScope({
     state: null,
     manifest: null,
     visited: new Set(),
+    here: undefined,
 });

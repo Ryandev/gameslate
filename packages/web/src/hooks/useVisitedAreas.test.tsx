@@ -1,6 +1,7 @@
-import type { GamePhase, SessionEvent } from '@gameslate/sdk';
+import type { SessionEvent } from '@gameslate/sdk';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { renderHook } from '../testing/renderHook.js';
+import { playerPlaceOf } from '../spoiler-scope.js';
 import {
     MAX_VISITED_AREAS,
     addVisited,
@@ -8,10 +9,11 @@ import {
     visitedKeyForGame,
 } from './useVisitedAreas.js';
 
-/* one list for every render, as the app's are: only the phase may make the hook re-run */
+/* one list for every render, as the app's are: only the place may make the hook re-run */
 const NO_EVENTS: SessionEvent[] = [];
 
-const at = (locationId: string, phase: GamePhase = 'in_stage') => ({ phase, locationId });
+/* the player's place in a state played */
+const at = (locationId: string) => playerPlaceOf({ locationId }, true);
 
 const entered = (key: string, gameId = 'g'): SessionEvent => ({
     id: key,
@@ -54,7 +56,7 @@ describe('SPOILERS-12: the visited areas, per game on this device', () => {
     it("loads each game's own areas, and saves a new place under the game it's in", () => {
         localStorage.setItem(visitedKeyForGame('g'), JSON.stringify(['town']));
         let game = 'g';
-        let place: ReturnType<typeof at> | null = null;
+        let place: string | undefined = undefined;
         const hook = renderHook(() => useVisitedAreas(game, place, []));
         expect([...hook.result.current]).toEqual(['town']);
         game = 'h';
@@ -66,31 +68,34 @@ describe('SPOILERS-12: the visited areas, per game on this device', () => {
         expect(JSON.parse(localStorage.getItem(visitedKeyForGame('h')) ?? '[]')).toEqual(['cave']);
         expect(JSON.parse(localStorage.getItem(visitedKeyForGame('g')) ?? '[]')).toEqual(['town']);
         game = 'g';
-        place = null;
+        place = undefined;
         hook.rerender();
         expect([...hook.result.current]).toEqual(['town']);
         hook.unmount();
     });
 });
 
-describe("SPOILERS-30: a place seen only on the title screen isn't visited", () => {
+describe("SPOILERS-30: a place seen only before play isn't visited", () => {
     beforeEach(() => localStorage.clear());
+
+    /* an attract demo's level, or a boot screen's place: before the run reached play */
+    const beforePlay = (locationId: string) => playerPlaceOf({ locationId }, false);
 
     it("an attract demo's level is not added, and the entered events still are", () => {
         const visited = ['town'];
-        expect(addVisited(visited, at('e1m1', 'title'), [], 'g')).toBe(visited);
-        expect(addVisited(visited, at('e1m1', 'title'), [entered('cave')], 'g')).toEqual([
+        expect(addVisited(visited, beforePlay('e1m1'), [], 'g')).toBe(visited);
+        expect(addVisited(visited, beforePlay('e1m1'), [entered('cave')], 'g')).toEqual([
             'town',
             'cave',
         ]);
     });
 
     it('the demo level is not saved; played there, it is', () => {
-        let place = at('e1m1', 'title');
+        let place = beforePlay('e1m1');
         const hook = renderHook(() => useVisitedAreas('g', place, NO_EVENTS));
         expect([...hook.result.current]).toEqual([]);
         expect(JSON.parse(localStorage.getItem(visitedKeyForGame('g')) ?? '[]')).toEqual([]);
-        place = at('e1m1', 'in_stage');
+        place = at('e1m1');
         hook.rerender();
         expect([...hook.result.current]).toEqual(['e1m1']);
         expect(JSON.parse(localStorage.getItem(visitedKeyForGame('g')) ?? '[]')).toEqual(['e1m1']);

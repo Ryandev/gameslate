@@ -263,7 +263,7 @@ export function MapMarkers(props: {
         pinTokenUrl(art, { id, kind, label });
     return (
         <>
-            {props.placeNames && <MapPlaceNames view={view} state={art.gameState} />}
+            {props.placeNames && <MapPlaceNames view={view} />}
             <LiveActors
                 npcs={props.npcs}
                 enemies={props.enemies}
