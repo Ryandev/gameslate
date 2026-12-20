@@ -25,9 +25,9 @@
     {
       "id": "n64",
       "repo": "Ryandev/gameslate-n64",
-      "version": "0.159.8",
-      "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.8/n64-0.159.8.zip",
-      "sha256": "89bea920038687e96cbd92539a483a0f5a765548388729fa99629562148e4118"
+      "version": "0.159.9",
+      "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.9/n64-0.159.9.zip",
+      "sha256": "cce42f8b6ccfacfeef1774bd35e34469f4bde32c8409eb98e75b722483cb1b04"
     },
     {
       "id": "perfect-dark",
