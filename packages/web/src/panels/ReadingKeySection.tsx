@@ -99,7 +99,7 @@ const KEY: readonly { mark: ReactNode; text: string }[] = [
         text: 'A coloured arrow, Player 2 and up: another player in co-op.',
     },
     {
-        /* MAP-49: ground shaded by height, a darker step beside a lighter one */
+        /* MAP-50: ground shaded by height, a darker step beside a lighter one */
         mark: (
             <svg
                 className="reading-key-cell reading-key-height"

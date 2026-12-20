@@ -197,7 +197,7 @@ describe('SettingsPage', () => {
         );
     });
 
-    it('MAP-49: says lighter ground is higher, beside a light and a dark swatch, not as the veil', () => {
+    it('MAP-50: says lighter ground is higher, beside a light and a dark swatch, not as the veil', () => {
         const r = settings();
         r.click(r.button('How to read GameSlate'));
         const rows = [...r.container.querySelectorAll('#settings-reading .reading-key li')];

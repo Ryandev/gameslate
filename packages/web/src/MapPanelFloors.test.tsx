@@ -133,7 +133,7 @@ describe('MapPanel routing across floors', () => {
         expect(xs.at(-1)).toBeCloseTo(90, 0);
     });
 
-    it('MAP-48: the route line has a wider dark casing under it, on the same path', async () => {
+    it('MAP-49: the route line has a wider dark casing under it, on the same path', async () => {
         serve(GRAPHS);
         const r = await routeUpstairs();
         const line = r.container.querySelector('path.map-route-line');

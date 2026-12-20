@@ -181,7 +181,7 @@ function drawWalkedTrail(env: AnimationEnv, st: LoopState): void {
     line.setAttribute('points', points);
 }
 
-/* the route's line and its casing (MAP-48) take the same path */
+/* the route's line and its casing (MAP-49) take the same path */
 function setRouteD(env: AnimationEnv, d: string): void {
     env.aiRoutePathRef.current?.setAttribute('d', d);
     env.aiRouteCasingRef.current?.setAttribute('d', d);

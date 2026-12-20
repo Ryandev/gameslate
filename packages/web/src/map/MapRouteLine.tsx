@@ -1,4 +1,4 @@
-/* The route line: a dashed red line over a dark casing of the same dash (MAP-48), so it reads
+/* The route line: a dashed red line over a dark casing of the same dash (MAP-49), so it reads
  * on mid-lightness ground. useMapAnimation sets both paths' `d` every frame. */
 import type { RefObject } from 'react';
 
