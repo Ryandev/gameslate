@@ -466,6 +466,18 @@ Script the route per game as inputs plus checks, such as "Start until game state
   place (Toad showing where the star stands), count the x, z float pairs in RAM within about 100
   units of each candidate place, frame by frame: the real place's count jumps while the others stay
   flat. This settled Mario Party's star space where a 320×240 screenshot couldn't.
+- **A word that matches the screen on every save can still be another field: write to it.** When
+  values climb together through one playthrough (levels, counts), one field tracks another by
+  chance. Set the candidate to a value no save holds (through the probe, in the headless profile's
+  memory, never the save file) and read the screen: if it doesn't change, it isn't the value.
+  Sonic Unleashed's save word 0x85BC matched the World Map's Sun "lv" on five saves and shipped as
+  it; set to 12, the screen still read "lv7", and the game's own debug table named it the
+  Werehog's Strength (2026-12-20).
+- **No decomp? Read the game's own code for signedness and names.** Dump the executable's image
+  from the emulator's memory (scratchpad only, never committed), find the accessors that load the
+  field, and disassemble one word at a time (`llvm-mc --disassemble`, which skips words it can't
+  decode, so a batch misaligns): `cmpw` and a `"%d"` print mean signed, `cmplw` unsigned. A
+  debug-parameter table (a name string beside each field's offset) names fields no header does.
 - **Check positions against the game's own current-space index.** A player stands on its space (0)
   or at a fixed offset from it (85 in Mario Party): a table of distances per frame finds stale reads.
 - **Game text in verification notes too.** Opponents' nicknames, trainer-class labels and on-screen
