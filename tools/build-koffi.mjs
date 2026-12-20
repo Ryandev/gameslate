@@ -14,6 +14,7 @@
  * prebuilt file.
  */
 import { execFileSync } from 'node:child_process';
+import { removeDir } from './remove-dir.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
@@ -79,7 +80,7 @@ function checkLoadsInRenamedNode(koffiFile) {
         });
         if (said !== 'true') throw new Error(`in a Node not named node.exe, koffi said ${said}`);
     } finally {
-        fs.rmSync(dir, { recursive: true, force: true });
+        removeDir(dir);
     }
 }
 

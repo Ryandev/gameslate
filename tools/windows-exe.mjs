@@ -9,6 +9,7 @@
  * signature is dropped: it can't survive a changed file, and this build is unsigned (UPDATES-22).
  */
 import { execFileSync } from 'node:child_process';
+import { removeDir } from './remove-dir.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -76,7 +77,7 @@ export function seaBlob(node, mainFile) {
         }
         return fs.readFileSync(path.join(dir, SEA_CONFIG.output));
     } finally {
-        fs.rmSync(dir, { recursive: true, force: true });
+        removeDir(dir);
     }
 }
 

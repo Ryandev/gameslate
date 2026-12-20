@@ -11,6 +11,7 @@
  * or deflated entries, fixed times), so no zip tool is needed and the same tree gives the same zip.
  */
 import crypto from 'node:crypto';
+import { removeDir } from './remove-dir.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -325,7 +326,7 @@ export async function gameSlateExe(repoRoot, node, version, { cacheDir, host }) 
             icon: fs.readFileSync(path.join(repoRoot, 'deploy/windows/gameslate.ico')),
         });
     } finally {
-        fs.rmSync(dir, { recursive: true, force: true });
+        removeDir(dir);
     }
 }
 

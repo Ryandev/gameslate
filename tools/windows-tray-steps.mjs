@@ -7,6 +7,7 @@
  * TypeScript); tests/windows-setup.test.ts fails when they drift.
  */
 import { spawnSync } from 'node:child_process';
+import { removeDir } from './remove-dir.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -152,7 +153,7 @@ export async function checkResetPairingFails(u, hwnd, { log, home }, waitFor) {
         }
         await closeFailureBox(u, thread, box, waitFor);
     } finally {
-        fs.rmSync(file, { recursive: true, force: true });
+        removeDir(file);
     }
     console.log(
         "ok   TRAY-13: a reset that can't be written says so in a message box, and why in GameSlate.log",
@@ -198,7 +199,7 @@ export function checkExit(dir, koffiPath) {
             );
         }
     } finally {
-        fs.rmSync(path.dirname(node), { recursive: true, force: true });
+        removeDir(path.dirname(node));
     }
     console.log('ok   TRAY-06: a Node with the tray up exits when it exits (crash, stop)');
 }

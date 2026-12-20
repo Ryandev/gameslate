@@ -1,4 +1,5 @@
 import { execFileSync, spawn } from 'node:child_process';
+import { removeDir } from './remove-dir.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -79,7 +80,7 @@ export async function smokeTest(
     } finally {
         if (child.exitCode === null) child.kill();
         await exited;
-        fs.rmSync(home, { recursive: true, force: true });
+        removeDir(home);
     }
 }
 
