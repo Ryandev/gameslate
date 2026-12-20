@@ -18,6 +18,7 @@ import type { PinnedSource } from '../config/build-pins.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { daemonLoop } from '../loop-watch.js';
 import { matchConsole, type PluginMatch } from './process-match.js';
+import type { ReadingNow } from './reading-now.js';
 import type { GameSlateDaemon } from '../server.js';
 
 /*
@@ -80,7 +81,7 @@ type Daemon = Pick<
     | 'reportUnsupported'
     | 'ingestGameState'
     | 'ingestGameStopped'
->;
+> & { readingNow: Pick<ReadingNow, 'begin' | 'end'> };
 
 interface Streaming {
     plugin: PinnedSource;
@@ -216,6 +217,12 @@ export class ProcessAttach {
         this.streamingNow = { plugin, session, emulator, exeName: entry.exeName, failures: 0 };
         this.closeOpened(new Set([entry.pid]));
         this.say(null);
+        this.daemon.readingNow.begin(plugin.gameId, {
+            program: entry.exeName,
+            pid: entry.pid,
+            buildId: image.buildId,
+            how: "emulator's memory",
+        });
         this.host.log(`Reading ${plugin.gameId} in ${entry.exeName} (PID ${entry.pid})`);
         return 'streaming';
     }
@@ -295,6 +302,7 @@ export class ProcessAttach {
         const s = this.streamingNow;
         if (!s) return;
         this.streamingNow = null;
+        this.daemon.readingNow.end(s.plugin.gameId);
         this.lookedAt = this.now();
         this.opened.delete(s.emulator.pid);
         try {

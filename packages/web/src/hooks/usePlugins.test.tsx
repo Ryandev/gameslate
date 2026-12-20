@@ -7,9 +7,12 @@ const empty = {
     plugins: [],
     job: null,
     hidden: [],
+    known: [],
     refused: [],
     installError: null,
     foldersError: null,
+    blocks: { problem: null, games: [], folders: [] },
+    reading: [],
 };
 const preview = {
     url: 'https://example.com/manifest.json',
@@ -23,6 +26,7 @@ const preview = {
     sha256: 'a'.repeat(64),
     checksum: 'manifest',
     replaces: null,
+    knownAs: null,
 };
 
 afterEach(() => vi.unstubAllGlobals());

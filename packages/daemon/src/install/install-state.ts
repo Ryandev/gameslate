@@ -47,7 +47,8 @@ const AcceptedSchema = z.object({
 
 export const InstalledPluginSchema = AcceptedSchema.extend({
     url: z.string(),
-    kind: z.enum(['manifest', 'zip']),
+    /** `index`: a plugin of the core's own index (SETTINGS-93): no manifest to re-read */
+    kind: z.enum(['manifest', 'zip', 'index']),
     autoUpdate: z.boolean(),
     installedAt: z.number(),
     previous: AcceptedSchema.nullable(),
@@ -68,6 +69,11 @@ export const InstallStateSchema = z.object({
     hidden: z.array(PluginIdSchema),
 });
 export type InstallState = z.infer<typeof InstallStateSchema>;
+
+/** The auto-update switch a plugin added by URL starts with: that of the one it replaces, unless
+ * that was an index install, which has none. */
+export const keepsAutoUpdate = (previous: InstalledPlugin | undefined): boolean =>
+    previous?.kind === 'manifest' ? previous.autoUpdate : true;
 
 export const STATE_FILE = 'installed.json';
 

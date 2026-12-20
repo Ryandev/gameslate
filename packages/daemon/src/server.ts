@@ -17,13 +17,15 @@ import { GameObjectiveRules, loadGameObjectives } from './pack/game-objectives.j
 import { serveOn, type HttpContext } from './http/http-routes.js';
 import { LaunchWrapperIpc, type WrapperMessage } from './ipc-server.js';
 import type { KnownWrapper } from './attach/launch-descent.js';
-import { clearOnEntry, newLiveSession } from './live-session.js';
+import { clearOnEntry, newLiveSession, stopLiveGame } from './live-session.js';
 import { daemonNetwork, type NetworkAccess } from './network/network-access.js';
 import { daemonPairing, type Pairing } from './pairing/pairing.js';
 import type { PcNames } from './tls/https-service.js';
 import { NO_MISSION_LABELS } from './pack/mission-labels.js';
 import { PackCatalog } from './pack/pack-views.js';
 import type { PluginControl } from './plugins/control.js';
+import { ReadingNow } from './attach/reading-now.js';
+import { ReadingBlocks } from './attach/reading-blocks.js';
 import { retiredLlmConfigNotice } from './config/retired-llm-config.js';
 import { PlayerStore, sessionReader, type KeptUnder } from './player/player-store.js';
 import { holdActorGap, type ActorField } from './pack/actor-gap.js';
@@ -118,6 +120,8 @@ export class GameSlateDaemon {
         gameId => this.packs.findCatalogue(gameId),
     );
     private pluginControl: PluginControl | null = null;
+    /** what the readers are reading now (SETTINGS-71) */
+    readonly readingNow = new ReadingNow(wallClockMs);
     private problems: { routes: ProblemRoutes; log: ProblemLog } | null = null;
     private discStatus: () => DiscStatus | null = () => null;
     /** Settings → Updates' routes (docs/specs/updates.md); the tester's build gives its updater. */
@@ -158,6 +162,11 @@ export class GameSlateDaemon {
     }
 
     /** The cog's plugin switches and extraction jobs (/api/plugins, /api/jobs). */
+    /** what the player blocked: the daemon asks the file itself from its first state on, so no game
+     * is read in the window before the plugin control is wired in (SETTINGS-74, 78) */
+    private readonly blocks: Pick<ReadingBlocks, 'gameRefused'>;
+    private gameBlocked = (gameId: string) => this.blocks.gameRefused(gameId);
+
     setPluginControl(control: PluginControl): void {
         this.pluginControl = control;
     }
@@ -207,6 +216,7 @@ export class GameSlateDaemon {
 
     constructor(opts: DaemonOptions) {
         this.opts = opts;
+        this.blocks = new ReadingBlocks(opts.configDir, line => console.error(line));
         this.policy = accessPolicy(os.hostname(), opts.extraHosts, () => this.network.httpsName);
         this.store = new PlayerStore(opts.configDir);
         this.guides = new GuideRoutes(this.store, opts.guideFetch, undefined, () =>
@@ -316,6 +326,9 @@ export class GameSlateDaemon {
         nextState: GameState,
     ): void {
         this.reading.clear(gameId);
+        /* the daemon's answer holds where a wrapper's doesn't: a blocked game's state, from
+         * whatever sends it, is dropped (SETTINGS-74) */
+        if (this.gameBlocked(gameId)) return;
         const now = wallClockMs();
         const live = this.live;
         const prev = live.activeGameId === gameId ? live.currentState : null;
@@ -435,21 +448,9 @@ export class GameSlateDaemon {
     ingestGameStopped(gameId: string): void {
         /* a game whose first reads failed stops without ever streaming */
         this.reading.clear(gameId);
-        const live = this.live;
-        if (live.activeGameId !== gameId) return;
-        if (live.currentState) this.takeSample(gameId, live.currentState, true);
-        live.activeGameId = null;
-        live.currentState = null;
-        live.activeSpotlight = null;
-        live.activeTrail = null;
-        live.seq++;
-        this.broadcast({
-            type: 'game:stopped',
-            sessionId: live.sessionId,
-            seq: live.seq,
-            timestamp: wallClockMs(),
-            gameId,
-        });
+        this.readingNow.end(gameId);
+        const keep = (id: string, state: GameState) => this.takeSample(id, state, true);
+        stopLiveGame(this.live, gameId, { keep, broadcast: m => this.broadcast(m) });
     }
 
     private emitSessionEvent(event: SessionEvent): void {
@@ -459,18 +460,26 @@ export class GameSlateDaemon {
         this.broadcast({ type: 'event', sessionId: live.sessionId, seq: live.seq, event });
     }
 
+    private ingestWrapperState(msg: Extract<WrapperMessage, { type: 'bridge:state' }>): void {
+        /* before anything of it is kept: a blocked game's state changes nothing (SETTINGS-74) */
+        if (this.gameBlocked(msg.gameId)) return;
+        const state = this.bridgeStateEnricher?.(msg.gameId, msg.state) ?? msg.state;
+        this.keptUnder = sessionReader(msg.gameId, msg.plugin ?? 'unknown', this.packs);
+        this.ingestSample(
+            msg.gameId,
+            msg.stateSchemaVersion ?? 1,
+            msg.capabilities ?? ['location'],
+            state,
+        );
+    }
+
     /** One launch-wrapper message (already validated by the IPC server). */
     private handleIpcMessage(msg: WrapperMessage): void {
         this.wrapperListener?.();
         if (msg.type === 'bridge:state') {
-            const state = this.bridgeStateEnricher?.(msg.gameId, msg.state) ?? msg.state;
-            this.keptUnder = sessionReader(msg.gameId, msg.plugin ?? 'unknown', this.packs);
-            this.ingestSample(
-                msg.gameId,
-                msg.stateSchemaVersion ?? 1,
-                msg.capabilities ?? ['location'],
-                state,
-            );
+            this.ingestWrapperState(msg);
+        } else if (msg.type === 'bridge:reading') {
+            if (!this.gameBlocked(msg.gameId)) this.readingNow.fromWrapper(msg);
         } else if (msg.type === 'bridge:unsupported') {
             this.reportUnsupported(msg.detail);
         } else if (msg.type === 'bridge:problem') {

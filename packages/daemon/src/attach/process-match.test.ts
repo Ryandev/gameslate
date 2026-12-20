@@ -318,9 +318,9 @@ describe('matchConsole with an image pinned by its sha1', () => {
 describe('programMatch', () => {
     it('SETTINGS-48: matches a program or a contract-4 build, never a build listed as an image', () => {
         const program = plugin(undefined, ['abc'], { kind: 'program' });
-        expect(programMatch(program, 'abc')).toEqual({ plugin: program });
+        expect(programMatch(program, 'abc')).toEqual({ plugin: program, buildId: 'abc' });
         const old = plugin(undefined, ['abc']);
-        expect(programMatch(old, 'abc')).toEqual({ plugin: old });
+        expect(programMatch(old, 'abc')).toEqual({ plugin: old, buildId: 'abc' });
         expect(
             programMatch(
                 plugin(undefined, ['abc'], { kind: 'image', sha1: 'd'.repeat(40) }),

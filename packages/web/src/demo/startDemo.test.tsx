@@ -35,9 +35,12 @@ const ROUTES = {
         plugins: [],
         job: null,
         hidden: [],
+        known: [],
         refused: [],
         installError: null,
         foldersError: null,
+        blocks: { problem: null, games: [], folders: [] },
+        reading: [],
     }),
     '/api/maps-built/doom': json({
         plugin: { pluginId: 'p', name: 'P', version: '1.0.0' },

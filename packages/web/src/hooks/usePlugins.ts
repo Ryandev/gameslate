@@ -29,10 +29,16 @@ export interface PluginsApi {
     /** throws the daemon's reason, for the row that was tapped */
     startJob: (gameId: string, folder: string) => Promise<void>;
     cancelJob: () => Promise<void>;
+    /** blocks or allows reading a game (SETTINGS-73) */
+    blockGame: (gameId: string, blocked: boolean) => Promise<void>;
+    /** blocks or allows building maps from a folder (SETTINGS-76) */
+    blockFolder: (folder: string, blocked: boolean) => Promise<void>;
     /** what a URL holds, for the player to confirm; throws the daemon's reason */
     preview: (url: string) => Promise<PluginPreview>;
     /** throws the daemon's reason */
     install: (url: string, sha256: string) => Promise<void>;
+    /** installs a known plugin of the core's index, or its newer pin (its zip's sha256) */
+    installKnown: (pluginId: string, sha256: string) => Promise<void>;
     /** installs the pending update the player saw (its zip's sha256) */
     update: (pluginId: string, sha256: string) => Promise<void>;
     rollback: (pluginId: string) => Promise<void>;
@@ -57,6 +63,17 @@ async function okOrThrow(resp: Response): Promise<void> {
     const failure = resp.ok ? '' : await readError(resp);
     guard(resp.ok, () => failure);
 }
+
+/* the switches posted to the daemon: a plugin's auto-update, a game's and a folder's block
+ * (SETTINGS-73, 76) */
+const switches = (post: (url: string, body: object) => Promise<void>) => ({
+    setAutoUpdate: (pluginId: string, on: boolean) =>
+        post('/api/plugins/auto-update', { pluginId, on }),
+    blockGame: (gameId: string, blocked: boolean) =>
+        post('/api/plugins/block-game', { gameId, blocked }),
+    blockFolder: (folder: string, blocked: boolean) =>
+        post('/api/plugins/block-folder', { folder, blocked }),
+});
 
 /** The cog's plugins; `open` polls them, and `mayChange` (the PC or a paired device,
  * PAIRING-16) re-reads every manifest URL when the cog opens, which only they may ask for. */
@@ -122,6 +139,9 @@ export function usePlugins(open: boolean, mayChange: boolean): PluginsApi {
         [request],
     );
 
+    /* a request whose refusal is thrown to the row that was tapped */
+    const send = (url: string, body: object) => request(url, body).then(() => undefined);
+
     useEffect(() => {
         if (open && mayChange) void post('/api/plugins/check', {});
     }, [open, mayChange, post]);
@@ -131,20 +151,18 @@ export function usePlugins(open: boolean, mayChange: boolean): PluginsApi {
         error: actionError ?? pollError,
         setFeature: (pluginId, feature, on) =>
             post('/api/plugins/feature', { pluginId, feature, on }),
-        startJob: async (gameId, folder) => {
-            await request('/api/jobs/start', { gameId, folder });
-        },
+        startJob: (gameId, folder) => send('/api/jobs/start', { gameId, folder }),
         cancelJob: () => post('/api/jobs/cancel', {}),
+        ...switches(post),
         preview: async url =>
             PreviewResponseSchema.parse(await request('/api/plugins/preview', { url })).preview,
-        install: async (url, sha256) => {
-            await request('/api/plugins/install', { url, sha256 });
-        },
+        install: (url, sha256) => send('/api/plugins/install', { url, sha256 }),
+        installKnown: (pluginId, sha256) =>
+            send('/api/plugins/install-known', { pluginId, sha256 }),
         update: (pluginId, sha256) => post('/api/plugins/update', { pluginId, sha256 }),
         rollback: pluginId => post('/api/plugins/rollback', { pluginId }),
         remove: pluginId => post('/api/plugins/remove', { pluginId }),
         setHidden: (pluginId, hidden) => post('/api/plugins/hide', { pluginId, hidden }),
-        setAutoUpdate: (pluginId, on) => post('/api/plugins/auto-update', { pluginId, on }),
         acceptFiles: (pluginId, grants) =>
             request('/api/plugins/files', { pluginId, grants }).then(() => undefined),
     };

@@ -97,6 +97,10 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` to `0.21.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **Unreleased, no bump**: the core's `/api/plugins` answer (`PluginsResponseSchema`) now requires
+  `known` (the plugins the core can install itself), `InstalledInfo` requires `index` (its pin, when
+  newer) and `PluginPreview` requires `knownAs`. No plugin reads these: only a daemon and a web
+  page built together do, so the two must ship together (as they do in the core's release).
 - **0.21.0**: an objective that only flags (or items, or a condition) complete reads **unknown**,
   not incomplete, while the state can't say (none of its flags streamed, an item unread):
   `getObjectiveStatus`, so the Missions rows, chips, the AI's objective list and the daemon's kept

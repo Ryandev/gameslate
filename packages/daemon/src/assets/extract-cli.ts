@@ -106,6 +106,9 @@ export function extractInputs(
     game: PluginManifest['games'][number],
     args: readonly string[],
     pc: PcGameFolders,
+    /** why a folder the plugin offers may not be built from (the player blocked it, SETTINGS-76),
+     * or null */
+    folderProblem: (folder: string) => string | null = () => null,
 ):
     | (Pick<AssetJob, 'inputs' | 'inputRoot' | 'checkedDirs' | 'pick'> & { outDir?: string })
     | string {
@@ -117,6 +120,8 @@ export function extractInputs(
     if (!offered)
         return `None of the folders the plugin offers for ${game.id} exist; give --input-dir.`;
     if (typeof offered === 'string') return `The plugin for ${game.id} ${offered}.`;
+    const refused = folderProblem(offered.folder);
+    if (refused) return `${offered.folder}: ${refused}.`;
     return {
         inputs: offered.inputs,
         inputRoot: offered.dir,

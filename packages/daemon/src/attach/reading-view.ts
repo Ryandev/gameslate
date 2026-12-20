@@ -1,0 +1,75 @@
+import type { PluginsResponse } from '@gameslate/sdk';
+import type { PcGameFolders } from '../game-folders/game-folders.js';
+import { gameFolderChoices } from '../game-folders/input-folders.js';
+import type { LoadedPlugins } from '../plugins/loader.js';
+import type { BlocksNow } from './reading-blocks.js';
+import { shownProgramName, type ReadingRecord } from './reading-now.js';
+
+/* What GET /api/plugins says of what is read and blocked (SETTINGS-71, 78, 79). */
+
+/** What the readers say: their records, and the game whose state is arriving. */
+export interface ReadingSource {
+    records: readonly ReadingRecord[];
+    activeGame: string | null;
+}
+
+/** The records, and the game whose state arrives with none: said as unknown, never left out. */
+export function readingEntries(
+    reading: ReadingSource,
+    loaded: LoadedPlugins,
+): PluginsResponse['reading'] {
+    const { records, activeGame } = reading;
+    const named = (gameId: string) => {
+        const owner = loaded.plugins.find(p =>
+            p.manifest.games.some(g => g.id === gameId),
+        )?.manifest;
+        const game = owner?.games.find(g => g.id === gameId);
+        return {
+            game,
+            shown: {
+                gameId,
+                game: game?.title ?? gameId,
+                plugin: owner ? { name: owner.name, version: owner.version } : null,
+            },
+        };
+    };
+    const known = records.map(r => {
+        const { game, shown } = named(r.gameId);
+        return {
+            ...shown,
+            known: true,
+            program: r.program,
+            pid: r.pid,
+            build:
+                game?.builds?.find(b => b.id === r.buildId)?.name ??
+                (r.buildId === null ? null : shownProgramName(r.buildId.slice(0, 8))),
+            how: r.how,
+            since: new Date(r.since).toISOString(),
+        };
+    });
+    if (activeGame === null || records.some(r => r.gameId === activeGame)) return known;
+    const none = { program: null, pid: null, build: null, how: null, since: null };
+    return [...known, { ...named(activeGame).shown, known: false, ...none }];
+}
+
+/** What the player blocked that no loaded plugin offers now, or why the file can't be used. */
+export function blocksSummary(
+    now: BlocksNow,
+    loaded: LoadedPlugins,
+    pc: PcGameFolders,
+): PluginsResponse['blocks'] {
+    if (now.kind === 'problem') return { problem: now.reason, games: [], folders: [] };
+    const games = new Set(loaded.plugins.flatMap(p => p.manifest.games.map(g => g.id)));
+    const folders = new Set(
+        loaded.plugins.flatMap(p =>
+            p.manifest.games.flatMap(g =>
+                loaded.assets.has(g.id) ? gameFolderChoices(g, pc).sources.map(s => s.folder) : [],
+            ),
+        ),
+    );
+    return {
+        problem: null,
+        games: [...now.games].filter(g => !games.has(g)),
+        folders: [...now.folders].filter(f => !folders.has(f)),
+    };
+}

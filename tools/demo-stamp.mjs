@@ -15,6 +15,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { indexText } from './known-plugins-index.mjs';
 
 const STAMP = '.cache/demo-passed.json';
 export const LOCK = 'plugins.lock.json';
@@ -97,6 +98,7 @@ export function undemoedReason(repoRoot, lockText) {
 }
 
 export const MANIFEST_COPIES = 'tests/fixtures/plugin-manifests';
+export const KNOWN_INDEX = 'packages/daemon/src/install/known-plugins.json';
 
 /**
  * The staged lock's pins whose staged manifest copy (pin-plugin.mjs writes one with each pin) is
@@ -125,7 +127,9 @@ export function checkStaged(repoRoot, env = process.env) {
     const lockText = git(['show', `:${LOCK}`]);
     /* the index the commit is made from: `git commit -- <paths>` hands the hook a temporary one */
     const indexed = new Set(
-        git(['ls-files', '--cached', '--', MANIFEST_COPIES]).split('\n').filter(Boolean),
+        git(['ls-files', '--cached', '--', MANIFEST_COPIES, KNOWN_INDEX])
+            .split('\n')
+            .filter(Boolean),
     );
     /* in the index or not, from ls-files: a failing git throws rather than reading as unstaged */
     const showStaged = file => (indexed.has(file) ? git(['show', `:${file}`]) : undefined);
@@ -134,6 +138,18 @@ export function checkStaged(repoRoot, env = process.env) {
         return (
             `${LOCK} is staged with pins whose manifest copies aren't: ${unmatched.join(', ')}. ` +
             `Commit each pin with its ${MANIFEST_COPIES}/<id>.json, and only your own pins`
+        );
+    /* the index the core installs known plugins from is made of the lock and the copies: a pin
+     * commit holds the index those make, or CI's tests/known-plugins.test.ts fails on it */
+    const stagedIndex = showStaged(KNOWN_INDEX);
+    const wanted = indexText(JSON.parse(lockText), id =>
+        JSON.parse(showStaged(`${MANIFEST_COPIES}/${id}.json`)),
+    );
+    if (stagedIndex !== wanted)
+        return (
+            `${LOCK} is staged without the index its pins make: ${KNOWN_INDEX} is ` +
+            `${stagedIndex === undefined ? 'not staged' : 'not what the staged lock and copies make'}. ` +
+            'Run node tools/known-plugins-index.mjs and commit it with the pins'
         );
     const reason = undemoedReason(repoRoot, lockText);
     return reason && `${LOCK} is staged, but ${reason}: run \`yarn build && yarn ui:demo\` first`;

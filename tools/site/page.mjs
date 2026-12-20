@@ -95,10 +95,10 @@ export const SHOTS = [
         id: 'missions',
         panel: 'missions',
         file: 'missions.png',
-        alt: 'The GameSlate app’s Missions page for Freedoom’s first level: get the Blue Keycard, reach the exit, and find each of the four secrets',
+        alt: 'The GameSlate app’s Missions page for Freedoom’s first level: get the Blue Passcard, reach the exit, and find each of the four secrets',
         caption: 'The keys, the exit and each secret, in one list.',
         quotes: [
-            'Find secret 1 of 4, about 8 m north-west of the Berserk',
+            'Find secret 1 of 4, about 8 m north-west of the Strength Symbiote',
             'Reach the exit',
             'On Map',
             'Ask Guide',
@@ -167,7 +167,7 @@ export const TABS = [
         id: 'missions',
         tab: 'Missions',
         title: 'What is left to do here',
-        text: 'Objectives and side quests, ticked off as the game records them. In Doom each level’s list is worked out on your PC from the level itself: the keys and the doors they open, the exit, and every secret with where to look, as in “Find secret 1 of 4, about 8 m north-west of the Berserk”. On Map shows it on the Map; Ask Guide asks Chat.',
+        text: 'Objectives and side quests, ticked off as the game records them. In Doom each level’s list is worked out on your PC from the level itself: the keys and the doors they open, the exit, and every secret with where to look, as in “Find secret 1 of 4, about 8 m north-west of the Strength Symbiote”. On Map shows it on the Map; Ask Guide asks Chat.',
         shot: 'missions',
     },
     {

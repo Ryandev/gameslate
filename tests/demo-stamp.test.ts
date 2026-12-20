@@ -11,6 +11,7 @@ import {
     unbuiltPins,
     writeDemoStamp,
 } from '../tools/demo-stamp.mjs';
+import { indexText } from '../tools/known-plugins-index.mjs';
 
 const TOOL = path.resolve(__dirname, '..', 'tools', 'demo-stamp.mjs');
 const HOOK = path.resolve(__dirname, '..', '.githooks', 'pre-commit');
@@ -19,6 +20,8 @@ const HOOK = path.resolve(__dirname, '..', '.githooks', 'pre-commit');
 const outsideGit = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
 );
+
+const INDEX = 'packages/daemon/src/install/known-plugins.json';
 
 const lockOf = (version: string) => ({
     plugins: [{ id: 'soh', repo: 'o/r', version, url: 'u', sha256: `sha-${version}` }],
@@ -47,8 +50,17 @@ function repo(pinned: string) {
             path.join(copies, 'soh.json'),
             `${JSON.stringify({ id: 'soh', version })}\n`,
         );
+    /* what tools/known-plugins-index.mjs makes of the lock and the copy */
+    const indexFile = path.join(dir, 'packages', 'daemon', 'src', 'install', 'known-plugins.json');
+    fs.mkdirSync(path.dirname(indexFile), { recursive: true });
+    const writeIndex = (version: string) =>
+        fs.writeFileSync(
+            indexFile,
+            indexText(lockOf(version), () => ({ id: 'soh', version })),
+        );
     writeLock(pinned);
     writeCopy(pinned);
+    writeIndex(pinned);
     git('add', '-A');
     git('commit', '-qm', 'first');
     const build = (version: string, local: string[] = []) =>
@@ -56,10 +68,11 @@ function repo(pinned: string) {
     const pin = (version: string) => {
         writeLock(version);
         writeCopy(version);
-        git('add', 'plugins.lock.json', 'tests/fixtures/plugin-manifests/soh.json');
+        writeIndex(version);
+        git('add', 'plugins.lock.json', 'tests/fixtures/plugin-manifests/soh.json', INDEX);
     };
     const staged = () => checkStaged(dir, outsideGit);
-    return { dir, git, pin, build, writeLock, writeCopy, staged };
+    return { dir, git, pin, build, writeLock, writeCopy, writeIndex, staged };
 }
 
 describe('the demo stamp: pins are committed only once yarn ui:demo passed on them', () => {
@@ -126,12 +139,13 @@ describe('the demo stamp: pins are committed only once yarn ui:demo passed on th
     /* 2026-12-18: 4ea88139 took another agent's uncommitted pins in the whole lock, not their
      * manifest copies, and CI failed on plugin-manifests.test.ts until 7287dc79 */
     it("refuses a staged pin whose manifest copy isn't staged with it, even demoed", () => {
-        const { dir, git, writeLock, writeCopy, build, staged } = repo('0.8.6');
+        const { dir, git, writeLock, writeCopy, writeIndex, build, staged } = repo('0.8.6');
         writeLock('0.8.7');
         writeCopy('0.8.7');
+        writeIndex('0.8.7');
         build('0.8.7');
         expect(writeDemoStamp(dir)).toBeNull();
-        git('add', 'plugins.lock.json');
+        git('add', 'plugins.lock.json', INDEX);
         expect(staged()).toBe(
             "plugins.lock.json is staged with pins whose manifest copies aren't: soh 0.8.7 (its staged manifest copy is 0.8.6). Commit each pin with its tests/fixtures/plugin-manifests/<id>.json, and only your own pins",
         );
@@ -143,10 +157,30 @@ describe('the demo stamp: pins are committed only once yarn ui:demo passed on th
         );
     });
 
-    it('reads the index the commit is made from: `git commit -- <lock>` leaves the copy out', () => {
-        const { dir, git, writeLock, writeCopy, build } = repo('0.8.6');
+    /* review of #140: pin-plugin rewrites the index, release-plugins committed only the lock and the
+     * copies, so the local check passed and CI's known-plugins test failed on every pin commit */
+    it('refuses a staged pin without the index its pins make, even demoed with its copy', () => {
+        const { dir, git, writeLock, writeCopy, writeIndex, build, staged } = repo('0.8.6');
         writeLock('0.8.7');
         writeCopy('0.8.7');
+        build('0.8.7');
+        expect(writeDemoStamp(dir)).toBeNull();
+        git('add', 'plugins.lock.json', 'tests/fixtures/plugin-manifests/soh.json');
+        expect(staged()).toMatch(
+            /without the index its pins make: .*known-plugins\.json is not what/,
+        );
+        writeIndex('0.8.7');
+        git('add', INDEX);
+        expect(staged()).toBeNull();
+        git('rm', '-q', '--cached', INDEX);
+        expect(staged()).toMatch(/known-plugins\.json is not staged/);
+    });
+
+    it('reads the index the commit is made from: `git commit -- <lock>` leaves the copy out', () => {
+        const { dir, git, writeLock, writeCopy, writeIndex, build } = repo('0.8.6');
+        writeLock('0.8.7');
+        writeCopy('0.8.7');
+        writeIndex('0.8.7');
         build('0.8.7');
         expect(writeDemoStamp(dir)).toBeNull();
         /* both staged, as an agent pinning in the same checkout would leave them */
@@ -178,9 +212,9 @@ describe('the demo stamp: pins are committed only once yarn ui:demo passed on th
         const lockOnly = commit('plugins.lock.json');
         expect(lockOnly.status).toBe(1);
         expect(lockOnly.stderr).toMatch(/soh 0\.8\.7 \(its staged manifest copy is 0\.8\.6\)/);
-        expect(commit('plugins.lock.json', 'tests/fixtures/plugin-manifests/soh.json').status).toBe(
-            0,
-        );
+        expect(
+            commit('plugins.lock.json', 'tests/fixtures/plugin-manifests/soh.json', INDEX).status,
+        ).toBe(0);
     });
 
     it("is the pre-commit hook's and release-plugins': each command exits 1 on an undemoed pin", () => {

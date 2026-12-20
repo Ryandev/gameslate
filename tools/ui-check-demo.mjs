@@ -275,7 +275,8 @@ async function checkDoom(page, game) {
     const pinLabels = await page.$$eval('.map-landmark .landmark-tag', els =>
         els.map(e => e.textContent ?? ''),
     );
-    for (const label of ['Player Start', 'Blue Keycard', 'Exit']) {
+    /* the fixture is Freedoom's, so its key is Freedoom's Blue Passcard (idtech1 0.10.4, DOOM-18) */
+    for (const label of ['Player Start', 'Blue Passcard', 'Exit']) {
         expect(game, pinLabels.includes(label), `map pin "${label}" missing`);
     }
     expect(
@@ -292,9 +293,19 @@ async function checkDoom(page, game) {
     await openPanel(page, 'Inventory');
     await page.waitForTimeout(300);
     const inv = await page.locator('body').innerText();
-    for (const k of ['WEAPONS', 'KEYS', 'AMMO', '42/200']) {
+    for (const k of ['WEAPONS', 'KEYS', 'AMMO', '42/200', 'MISSILES']) {
         expect(game, inv.toUpperCase().includes(k), `inventory missing "${k}"`);
     }
+    /* Freedoom names its things its own way: the Handgun, never Doom's Pistol (DOOM-18) */
+    const slots = await page.$$eval('.mm-mask-slot', els =>
+        els.map(e => e.getAttribute('title') ?? ''),
+    );
+    expect(game, slots.includes('Handgun'), `no Handgun slot (${JSON.stringify(slots)})`);
+    expect(
+        game,
+        !slots.some(t => /Pistol|Keycard|Skull Key|Chaingun|Rocket Launcher/.test(t)),
+        `Doom's names in a Freedoom inventory (${JSON.stringify(slots)})`,
+    );
     await page.screenshot({
         path: path.join(OUT_DIR, `demo-${game}-inventory.png`),
         fullPage: true,
