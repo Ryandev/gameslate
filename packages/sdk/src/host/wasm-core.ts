@@ -280,7 +280,10 @@ export class WasmInstances {
         guard(found, `the plugin bundles no WebAssembly module ${file}`);
         const { maxMemoryBytes } = this.setup;
         const compiled = checkedModule(found.bytes, this.allowed, maxMemoryBytes);
-        if (typeof compiled === 'string') throw new Error(`${file}: ${compiled}`);
+        guard(
+            typeof compiled !== 'string',
+            () => `${file}: ${typeof compiled === 'string' ? compiled : ''}`,
+        );
         const limits = memoryLayout(found.bytes).imported;
         guard(limits !== 'unsupported', `${file}: its memory is shared or 64-bit`);
         const capPages = Math.floor(maxMemoryBytes / WASM_PAGE_BYTES);

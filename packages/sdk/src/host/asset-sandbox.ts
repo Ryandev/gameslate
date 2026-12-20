@@ -97,8 +97,7 @@ export class InputSet extends CheckedInputs<CountedFile & { fd: number }> {
         );
         const picked = paths.map(p => ({ path: p, name: inputName(p, root) }));
         const clash = picked.find(f => named.some(n => n.name === f.name));
-        if (clash)
-            throw new Error(`a picked file is named ${clash.name}, one of the core's own inputs`);
+        guard(!clash, () => `a picked file is named ${clash?.name}, one of the core's own inputs`);
         /* a folder's files were listed as plain files (not links); one swapped for a link since
          * would lead out of the checked folder, so it's opened only as itself (O_NOFOLLOW) */
         const flags = root
