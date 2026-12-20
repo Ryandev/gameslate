@@ -2587,7 +2587,8 @@ the plugin repos) in the same change as the fix. The next game should not have t
   "the exit of title" (Doom, gameslate-idtech1, 2026-12-07).
   A demo the app should follow may keep its level, position, actors and its own run (vitals,
   ammo, held items, counters, guide flags: gameslate-idtech1 0.10.1, so Inventory and Missions
-  follow the demo as it plays) in the `title` phase, marked by the pack's demo flag:
+  follow the demo as it plays; and a co-op demo's other players as `partners`, gameslate-idtech1
+  0.10.2) in the `title` phase, marked by the pack's demo flag:
   since sdk 0.16.1 the core keeps nothing from a `title` state (no last session, no "entered"
   event, no area visited, no item or objective; core #86), and playing on from that level enters
   it. Its chips then need the pack's own demo flag in their `when` (`attract_demo`), as

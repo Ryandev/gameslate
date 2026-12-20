@@ -2,6 +2,7 @@
  * map drag, in a real browser. They report through the check's own `expect` and `dumpPage`. */
 
 import { contrast } from './css-colour.mjs';
+import { coopReelShown } from './ui-check-demo-coop.mjs';
 
 /* how long the map is given to be drawn, as in the check */
 const MAP_MS = 180_000 + 30_000;
@@ -130,6 +131,8 @@ export async function attractThenStart(page) {
         { timeout: MAP_MS },
     );
     await reelFollowed(page);
+    /* DEMO-39: the reels run on to the co-op one before anything is pressed */
+    await coopReelShown(page, expect, dumpPage);
     await page.getByTestId('start-playing').click();
     await page
         .waitForFunction(
