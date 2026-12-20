@@ -1,3 +1,4 @@
+import { guard } from '@gameslate/sdk';
 /* Reading the AI prompt's LIVE_STATE block in tests (CHAT-08). */
 
 export const MAX_KEYS = 4000;
@@ -12,10 +13,10 @@ export const many = <T>(n: number, f: (i: number) => T) =>
 export function section(prompt: string, name: string): string {
     const open = `<game_data name="${name}">\n`;
     const start = prompt.indexOf(open);
-    if (start < 0) throw new Error(`the prompt has no ${name} section`);
+    guard(start >= 0, () => `the prompt has no ${name} section`);
     const body = prompt.slice(start + open.length);
     const end = body.indexOf('\n</game_data>');
-    if (end < 0) throw new Error(`the prompt's ${name} section is never closed`);
+    guard(end >= 0, () => `the prompt's ${name} section is never closed`);
     return body.slice(0, end);
 }
 

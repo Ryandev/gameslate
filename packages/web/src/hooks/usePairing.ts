@@ -4,6 +4,7 @@ import {
     PairingViewSchema,
     type PairingCode,
     type PairingView,
+    guard,
 } from '@gameslate/sdk';
 import type { ConnStatus } from '../session/liveMessages.js';
 import { usePlugins, type PluginsApi } from './usePlugins.js';
@@ -55,7 +56,8 @@ async function ask(url: string, body?: object): Promise<unknown> {
                   body: JSON.stringify(body),
               },
     );
-    if (!res.ok) throw new Error(await reasonOf(res));
+    const failure = res.ok ? '' : await reasonOf(res);
+    guard(res.ok, () => failure);
     const json: unknown = await res.json();
     return json;
 }

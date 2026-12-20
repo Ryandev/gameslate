@@ -7,6 +7,7 @@ import {
     type PluginFeature,
     type PluginPreview,
     type PluginsResponse,
+    guard,
 } from '@gameslate/sdk';
 
 /*
@@ -51,6 +52,12 @@ async function readError(resp: Response): Promise<string> {
     return message || `HTTP ${resp.status}`;
 }
 
+/** Passes a response that is ok; throws the daemon's reason for one that isn't. */
+async function okOrThrow(resp: Response): Promise<void> {
+    const failure = resp.ok ? '' : await readError(resp);
+    guard(resp.ok, () => failure);
+}
+
 /** The cog's plugins; `open` polls them, and `mayChange` (the PC or a paired device,
  * PAIRING-16) re-reads every manifest URL when the cog opens, which only they may ask for. */
 export function usePlugins(open: boolean, mayChange: boolean): PluginsApi {
@@ -61,7 +68,7 @@ export function usePlugins(open: boolean, mayChange: boolean): PluginsApi {
 
     const refresh = useCallback(async () => {
         const resp = await fetch('/api/plugins', { cache: 'no-store' });
-        if (!resp.ok) throw new Error(await readError(resp));
+        await okOrThrow(resp);
         setData(PluginsResponseSchema.parse(await resp.json()));
     }, []);
 
@@ -92,7 +99,7 @@ export function usePlugins(open: boolean, mayChange: boolean): PluginsApi {
                     headers,
                     body: JSON.stringify(body),
                 });
-                if (!resp.ok) throw new Error(await readError(resp));
+                await okOrThrow(resp);
                 const result: unknown = await resp.json();
                 return result;
             } finally {

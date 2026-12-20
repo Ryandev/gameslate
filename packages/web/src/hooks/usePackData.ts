@@ -13,8 +13,7 @@ export async function fetchPackData(gameId: string): Promise<ServedPackData | nu
     if (resp.status === 404) return null;
     guard(resp.ok, `pack ${gameId}: HTTP ${resp.status}`);
     const parsed = ServedPackDataSchema.safeParse(await resp.json());
-    if (!parsed.success)
-        throw new Error(`pack ${gameId} fails its schema: ${parsed.error.message}`);
+    guard(parsed.success, () => `pack ${gameId} fails its schema: ${parsed.error?.message}`);
     return parsed.data;
 }
 

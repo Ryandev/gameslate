@@ -1,3 +1,4 @@
+import { guard } from '@gameslate/sdk';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -23,7 +24,7 @@ export function renderHook<T>(useHook: () => T): {
     return {
         result: {
             get current(): T {
-                if (box.current === undefined) throw new Error('hook has not rendered');
+                guard(box.current !== undefined, 'hook has not rendered');
                 return box.current;
             },
         },

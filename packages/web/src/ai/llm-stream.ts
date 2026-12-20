@@ -1,3 +1,4 @@
+import { guard } from '@gameslate/sdk';
 import { z } from 'zod';
 import {
     AI_KIND_INFO,
@@ -163,11 +164,12 @@ async function streamUnscrubbed(params: StreamParams): Promise<Partial<TokenUsag
         spend: params.spend,
     });
     const resp = await send(params.fetchFn ?? fetch, req, signal);
-    if (!resp.ok) throw new Error(providerErrorText(resp.status, await resp.text()));
+    const failure = resp.ok ? '' : providerErrorText(resp.status, await resp.text());
+    guard(resp.ok, () => failure);
     let usage: Partial<TokenUsage> | null = null;
     const handle = (event: StreamEvent) => {
         if (!event) return;
-        if ('error' in event) throw new Error(event.error);
+        guard(!('error' in event), () => ('error' in event ? event.error : ''));
         if ('usage' in event) {
             usage = mergeUsage(usage, event.usage);
             params.onUsage?.(usage);
@@ -202,7 +204,9 @@ async function testUnscrubbed(
         let text = '';
         await consumeSse(resp, payload => {
             for (const event of parseEvent(s, payload)) {
-                if (event && 'error' in event) throw new Error(event.error);
+                guard(!(event && 'error' in event), () =>
+                    event && 'error' in event ? event.error : '',
+                );
                 if (event && 'text' in event) text += event.text;
             }
         });

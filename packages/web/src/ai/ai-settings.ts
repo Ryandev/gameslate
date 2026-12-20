@@ -453,7 +453,7 @@ export function spendingHeaders(
     /* a reached limit's message always exists; 'near' only warns, in the reply */
     const state = limitState(spend.usage, s, spend.now);
     const stopped = state.status === 'reached' ? limitMessage(state) : null;
-    if (stopped) throw new Error(stopped);
+    guard(!stopped, () => `${stopped}`);
     return headersFor(s, url, pageOrigin);
 }
 
@@ -479,7 +479,7 @@ export function keyedHeaders(
 
 function headersFor(e: AiEndpoint, url: string, pageOrigin: string): Record<string, string> {
     const problem = keyDestinationProblem(e, url, pageOrigin);
-    if (problem) throw new Error(problem);
+    guard(!problem, () => `${problem}`);
     const key = e.apiKey.trim();
     const auth: Record<string, string> = key ? { authorization: `Bearer ${key}` } : {};
     if (AI_KIND_INFO[e.kind].protocol === 'anthropic') {
