@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-    limitationsOf,
     parseArgs,
     rankGames,
     renderCoverage,
@@ -24,7 +23,7 @@ const game = (id: string, over: Record<string, unknown> = {}): CoverageGame => (
     plugin: 'p',
     version: '1.0.0',
     row: summarisePack(pack(id, over)),
-    limitations: null,
+    readme: null,
 });
 const section = (id: string, title: string, entries: number) => ({
     id,
@@ -40,7 +39,7 @@ describe('game-coverage', () => {
                     { id: 'm1', group: 'main', steps: [{ id: 's1' }, { id: 's2' }] },
                     { id: 'm2', group: 'side' },
                 ],
-                reference: [section('tips', 'Tips', 3), section('x', 'Bestiary', 5)],
+                reference: [section('tips', 'Tips', 3), section('bestiary', 'Bestiary', 5)],
                 chips: [{ label: 'One' }],
             }),
         );
@@ -83,29 +82,37 @@ describe('game-coverage', () => {
         expect(ids(['full', 'thin'])).toEqual(['full', 'thin', 'empty']);
     });
 
-    it('reads the Limitations section up to the next heading', () => {
-        const readme =
-            '# G\n\n## Map\n\nm\n\n## Limitations\n\n- one\n- two\n\n## Verification\n\nv\n';
-        expect(limitationsOf(readme)).toBe('- one - two');
-        expect(limitationsOf('# G\n\n## Map\n\nm\n')).toBeNull();
-        expect(limitationsOf('## Limitations\n\n## Verification\n')).toBeNull();
+    it('matches an enemies page by its id, not by its title', () => {
+        const row = summarisePack(
+            pack('a', {
+                reference: [
+                    section('boss-rewards-x', 'Prizes', 2),
+                    section('items', 'Boss loot', 4),
+                ],
+            }),
+        );
+        expect(row.enemyEntries).toBe(2);
+        expect(row.refEntries).toBe(4);
     });
 
     it('renders every game in the table and its README limits, and says how it was made', () => {
-        const games = [game('a'), game('b', { chips: [{ label: 'Where next?' }] })];
+        const games = [
+            { ...game('a'), readme: { path: 'x/README.md', url: 'https://example.test/r' } },
+            game('b', { chips: [{ label: 'Where next?' }] }),
+        ];
         const text = renderCoverage(games, { first: ['b'], generated: 'p 1.0.0' });
         expect(text).toContain('--first b');
         expect(text.indexOf('(`b`)')).toBeLessThan(text.indexOf('(`a`)'));
-        expect(text).toContain('Where next?');
-        expect(text).toContain('no Limitations section');
+        expect(text).not.toContain('Where next?');
+        expect(text).toContain('[x/README.md](https://example.test/r)');
+        expect(text).toContain('not found where the tool looks');
     });
 
-    it('parses --first and --check and refuses anything else', () => {
-        expect(parseArgs(['--first', 'a,b', '--check'])).toEqual({
+    it('parses --first and refuses anything else', () => {
+        expect(parseArgs(['--first', 'a,b'])).toEqual({
             first: ['a', 'b'],
-            check: true,
         });
         expect(() => parseArgs(['--first'])).toThrow(/needs game ids/);
-        expect(() => parseArgs(['--nope'])).toThrow(/unknown argument/);
+        expect(() => parseArgs(['--check'])).toThrow(/unknown argument/);
     });
 });

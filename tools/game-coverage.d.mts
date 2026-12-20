@@ -16,21 +16,19 @@ export interface CoverageRow {
     walkthroughChapters: number;
     collectibleSets: number;
     chips: number;
-    chipLabels: string[];
     gaps: string[];
 }
 export interface CoverageGame {
     plugin: string;
     version: string;
     row: CoverageRow;
-    limitations: string | null;
+    readme: { path: string; url: string } | null;
 }
 export function summarisePack(pack: unknown): CoverageRow;
 export function gapsOf(row: Omit<CoverageRow, 'gaps'>): string[];
 export function rankGames(games: CoverageGame[], first?: string[]): CoverageGame[];
-export function limitationsOf(readme: string): string | null;
 export function renderCoverage(
     games: CoverageGame[],
     meta: { first: string[]; generated: string },
 ): string;
-export function parseArgs(argv: string[]): { first: string[]; check: boolean };
+export function parseArgs(argv: string[]): { first: string[] };
