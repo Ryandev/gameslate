@@ -24,6 +24,9 @@ const LIVE = KOFFI !== undefined && KOFFI !== '';
 /* room for a loaded runner: copying node.exe and starting it */
 const LIVE_TIMEOUT_MS = 120_000;
 const WAIT = { timeout: 30_000, interval: 100 };
+/* Windows keeps a program's folder busy for a moment after the program exits, so removing it can
+ * fail with EPERM on a loaded runner (#103): retry for about 2.5 s */
+const REMOVE_AFTER_EXIT = { recursive: true, force: true, maxRetries: 10, retryDelay: 250 };
 
 const CHILD = `
 const marker = Buffer.from(process.argv[1], 'hex');
@@ -92,7 +95,7 @@ describe.runIf(LIVE)('the reader through koffi (GAMESLATE_KOFFI_NODE)', () => {
             } finally {
                 if (child.exitCode === null) child.kill();
                 await exited;
-                fs.rmSync(dir, { recursive: true, force: true });
+                fs.rmSync(dir, REMOVE_AFTER_EXIT);
             }
         },
         LIVE_TIMEOUT_MS,
@@ -153,7 +156,7 @@ describe.runIf(LIVE)('the OS layer through koffi (GAMESLATE_KOFFI_NODE)', () => 
             } finally {
                 if (child.exitCode === null) child.kill();
                 await exited;
-                fs.rmSync(dir, { recursive: true, force: true });
+                fs.rmSync(dir, REMOVE_AFTER_EXIT);
             }
         },
         LIVE_TIMEOUT_MS,
