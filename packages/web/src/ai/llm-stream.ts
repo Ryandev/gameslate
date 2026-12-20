@@ -169,7 +169,7 @@ async function streamUnscrubbed(params: StreamParams): Promise<Partial<TokenUsag
     let usage: Partial<TokenUsage> | null = null;
     const handle = (event: StreamEvent) => {
         if (!event) return;
-        // eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed event's own field; a guard() closure can't narrow it
+        /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed event's own field; a guard() closure can't narrow it */
         if ('error' in event) throw new Error(event.error);
         if ('usage' in event) {
             usage = mergeUsage(usage, event.usage);
@@ -205,7 +205,7 @@ async function testUnscrubbed(
         let text = '';
         await consumeSse(resp, payload => {
             for (const event of parseEvent(s, payload)) {
-                // eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed event's own field; a guard() closure can't narrow it
+                /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed event's own field; a guard() closure can't narrow it */
                 if (event && 'error' in event) throw new Error(event.error);
                 if (event && 'text' in event) text += event.text;
             }
