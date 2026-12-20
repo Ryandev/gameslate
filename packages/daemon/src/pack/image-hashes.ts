@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
-import { guard, Sha1Schema } from '@gameslate/sdk';
+import { Sha1Schema } from '@gameslate/sdk';
 import type { ConsoleImage } from '@gameslate/sources';
 
 /*
@@ -161,7 +161,8 @@ export class ImageHashes {
         if (file === null) return;
         try {
             const saved = this.readSaved();
-            guard(typeof saved !== 'string', () => (typeof saved === 'string' ? saved : ''));
+            // eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed string's own field; a guard() closure can't narrow it
+            if (typeof saved === 'string') throw new Error(saved);
             const images = [
                 ...saved.images.filter(i => i.path !== filePath),
                 { path: filePath, ...stamp, sha1 },
