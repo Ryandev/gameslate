@@ -1,12 +1,12 @@
 import type { GameManifest } from '@gameslate/sdk';
-import { EVERYTHING_SCOPE } from './spoiler-scope.js';
+import { EVERYTHING_SCOPE } from './spoilers/spoiler-scope.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { loadLlmSettings, settingsForKind } from './ai-settings.js';
-import { addReplyUsage, emptyUsage } from './llm-usage.js';
+import { loadLlmSettings, settingsForKind } from './ai/ai-settings.js';
+import { addReplyUsage, emptyUsage } from './ai/llm-usage.js';
 import type { CompletionContext } from './completion.js';
 import { errorText, offlineHintText, runCompletion } from './completion.js';
-import type { ChatTurn } from './llm.js';
-import { userTurnText } from './prompt-data.js';
+import type { ChatTurn } from './ai/llm.js';
+import { userTurnText } from './prompt/prompt-data.js';
 import { hint, hintGraph, oneLayerMap, pin, state } from './testing/fixtures.js';
 
 /* a paid type chats only with a usage limit chosen (SETTINGS-34): these tests have one */

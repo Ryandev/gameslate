@@ -6,7 +6,7 @@ import type {
 } from '@gameslate/sdk';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { describe, expect, it } from 'vitest';
-import type { GuideContext } from '../guide-context.js';
+import type { GuideContext } from '../prompt/guide-context.js';
 import { pin, state } from '../testing/fixtures.js';
 import { render, spokenText } from '../testing/render.js';
 import { orderChapters, Walkthrough } from './Walkthrough.js';

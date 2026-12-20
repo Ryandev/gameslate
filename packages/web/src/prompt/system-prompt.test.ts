@@ -1,0 +1,321 @@
+import { EVERYTHING_SCOPE } from '../spoilers/spoiler-scope.js';
+import {
+    packToData,
+    packViewsFor,
+    type GameManifest,
+    type GamePack,
+    type GameState,
+} from '@gameslate/sdk';
+import { describe, expect, it } from 'vitest';
+import { buildSpoilerSafeSystemPrompt } from './system-prompt.js';
+import { oneLayerMap, packData, pin } from '../testing/fixtures.js';
+import { section } from '../testing/promptState.js';
+import { categoryShownForCase, PIN_CATEGORY_CASES } from '../testing/pinCategoryCases.js';
+
+/* The AI prompt over a made-up pack and its registry data, shaped as the daemon serves them. */
+const base = packData({
+    counters: [
+        { id: 'healthPct', label: 'Health', role: 'health', max: 100, format: 'percent' },
+        { id: 'rupees', label: 'Rupees' },
+        { id: 'walletTier', label: 'Wallet', display: { '0': '99', '1': '200', '2': '500' } },
+        { id: 'smallKeys', label: 'Small Keys', role: 'keys' },
+    ],
+    variants: [
+        { id: 'vanilla', label: 'Vanilla' },
+        { id: 'randomizer', label: 'Randomizer', shuffled: true },
+    ],
+});
+const testPack: GamePack = {
+    ...base,
+    world: { unitsPerMeter: 50 },
+    describeState: s => [`Wallet tier ${s.counters?.walletTier ?? '?'}`],
+};
+const testData = packToData(testPack);
+
+const manifest: GameManifest = {
+    schemaVersion: 1,
+    gameId: 'game',
+    requiresStateSchema: 2,
+    title: 'Game',
+    capabilities: ['location'],
+    locations: { town: { name: 'Town' } },
+    items: {},
+};
+const state: GameState = {
+    phase: 'in_stage',
+    provenance: { source: 'ram', asOf: 0 },
+    locationId: 'town',
+    position: null,
+    inventory: [],
+    objectives: {},
+    flags: {},
+    counters: { rupees: 95, walletTier: 1, smallKeys: 1, healthPct: 75 },
+};
+const liveState = (prompt: string) =>
+    JSON.parse(section(prompt, 'LIVE_STATE')) as {
+        counters: Record<string, string>;
+        inventory: unknown;
+        stageObjectives: { status: string }[];
+        allObjectivesStatus: Record<string, string>;
+    };
+
+describe('system prompt live state', () => {
+    const base = {
+        manifest,
+        hintGraph: null,
+        state,
+        recentEvents: [],
+        maxTier: 2 as const,
+        categoryShown: () => true,
+        spoilers: EVERYTHING_SCOPE,
+    };
+
+    /* Regression: counters were read only from the old `stats` bag under Zelda names, so packs
+     * streaming `counters` showed the model no rupees, keys or wallet at all. */
+    it("labels v2 counters with the pack's catalogue names and display text", () => {
+        const { counters } = liveState(buildSpoilerSafeSystemPrompt({ ...base, pack: testData }));
+        expect(counters).toMatchObject({ Health: '75%', Rupees: '95', Wallet: '200' });
+        expect(Object.keys(counters).length).toBeGreaterThan(2);
+    });
+
+    it("passes the pack's facts about the state, computed as the daemon does", () => {
+        const facts = packViewsFor(testPack, state, {}).facts;
+        const prompt = buildSpoilerSafeSystemPrompt({
+            ...base,
+            pack: testData,
+            progressFacts: facts,
+        });
+        expect(facts.length).toBeGreaterThan(0);
+        expect(prompt).toContain(JSON.stringify(facts[0]));
+    });
+
+    it("tells the AI items are shuffled only when the pack's declared variant says so", () => {
+        const prompt = (variant: string) =>
+            buildSpoilerSafeSystemPrompt({
+                ...base,
+                state: { ...state, variant },
+                pack: testData,
+            });
+        expect(prompt('randomizer')).toContain(
+            'SHUFFLED_ITEMS_NOTE: the game is played in a variant',
+        );
+        expect(JSON.parse(section(prompt('randomizer'), 'GAME'))).toEqual({
+            title: 'Game',
+            variant: 'Randomizer',
+        });
+        expect(prompt('vanilla')).not.toContain('SHUFFLED_ITEMS_NOTE');
+        expect(JSON.parse(section(prompt('vanilla'), 'GAME'))).toEqual({ title: 'Game' });
+        /* Pack not loaded yet: unknown, so no claim either way. */
+        expect(
+            buildSpoilerSafeSystemPrompt({ ...base, state: { ...state, variant: 'vanilla' } }),
+        ).not.toContain('SHUFFLED_ITEMS_NOTE');
+    });
+
+    it('tells the AI an unread inventory is unknown, not empty', () => {
+        const inventoryOf = (s: GameState) =>
+            liveState(buildSpoilerSafeSystemPrompt({ ...base, state: s })).inventory;
+        const { inventory: _read, ...unread } = state;
+        expect(inventoryOf(state)).toEqual([]);
+        expect(inventoryOf(unread)).toBe('not read right now (unknown, not empty)');
+    });
+
+    it("tells the AI an objective only items complete is unknown while the inventory isn't read", () => {
+        const withLamp: GameManifest = {
+            ...manifest,
+            locations: {
+                town: {
+                    name: 'Town',
+                    objectives: [{ id: 'light', label: 'Light it', completedByItems: ['lamp'] }],
+                },
+            },
+        };
+        const { inventory: _read, ...unread } = state;
+        const statusOf = (s: GameState) =>
+            liveState(buildSpoilerSafeSystemPrompt({ ...base, manifest: withLamp, state: s }))
+                .stageObjectives[0]?.status;
+        expect(statusOf(state)).toBe('incomplete');
+        expect(statusOf(unread)).toBe('unknown');
+    });
+
+    it("lists the game's objectives its items decide, wherever they are, beside the state's own", () => {
+        const elsewhere: GameManifest = {
+            ...manifest,
+            locations: {
+                town: { name: 'Town', objectives: [{ id: 'boss', label: 'Beat the boss' }] },
+                cave: {
+                    name: 'Cave',
+                    objectives: [{ id: 'light', label: 'Light it', completedByItems: ['lamp'] }],
+                },
+            },
+        };
+        const allOf = (s: GameState) =>
+            liveState(buildSpoilerSafeSystemPrompt({ ...base, manifest: elsewhere, state: s }))
+                .allObjectivesStatus;
+        const { inventory: _read, ...unread } = state;
+        const reported = { ...state, objectives: { boss: 'failed' as const } };
+        expect(allOf({ ...state, inventory: ['lamp'] })).toEqual({ light: 'complete' });
+        /* CHAT-08: the state's own status for an objective the registry names */
+        expect(allOf(reported)).toEqual({ boss: 'failed', light: 'incomplete' });
+        expect(allOf(unread)).toEqual({ light: 'unknown' });
+    });
+
+    /* a variant the pack doesn't declare (or no pack yet): items may be shuffled, so a held item
+     * proves nothing either way */
+    it('reads item-decided objectives as unknown while shuffling is unknown', () => {
+        const withLamp: GameManifest = {
+            ...manifest,
+            locations: {
+                town: {
+                    name: 'Town',
+                    objectives: [{ id: 'light', label: 'Light it', completedByItems: ['lamp'] }],
+                },
+            },
+        };
+        const live = (s: GameState) =>
+            liveState(buildSpoilerSafeSystemPrompt({ ...base, manifest: withLamp, state: s }));
+        const unsure = { ...state, inventory: ['lamp'], variant: 'mystery' };
+        expect(live(unsure).allObjectivesStatus).toEqual({ light: 'unknown' });
+        expect(live(unsure).stageObjectives[0]?.status).toBe('unknown');
+        expect(live({ ...state, inventory: ['lamp'] }).allObjectivesStatus).toEqual({
+            light: 'complete',
+        });
+    });
+
+    /* A counter is only readable through the catalogue that names it and says how to show it. */
+    it('without a pack, no counters are shown', () => {
+        expect(liveState(buildSpoilerSafeSystemPrompt(base)).counters).toEqual({});
+    });
+});
+
+describe('system prompt map pins', () => {
+    const base = {
+        manifest,
+        hintGraph: null,
+        state,
+        recentEvents: [],
+        maxTier: 2 as const,
+        categoryShown: () => true,
+        spoilers: EVERYTHING_SCOPE,
+    };
+    const pin = {
+        id: 'secret_86',
+        label: 'Secret',
+        world: [10, 0, 20] as [number, number, number],
+        context: 'Secret 2 of 3 on this map (sector 86). Through a hidden door.',
+    };
+
+    it("tells the AI the tapped pin's own map data, so it can tell similar pins apart", () => {
+        const prompt = buildSpoilerSafeSystemPrompt({ ...base, focusedLandmark: pin });
+        expect(JSON.parse(section(prompt, 'FOCUSED_PIN'))).toEqual({
+            id: 'secret_86',
+            label: 'Secret',
+            coords: [10, 0, 20],
+            context: 'Secret 2 of 3 on this map (sector 86). Through a hidden door.',
+        });
+        expect(prompt).toContain('Its "context", when present, is the game\'s own map data');
+    });
+
+    it("states the compass the pack's coordinates use", () => {
+        const doomLike = {
+            ...testData,
+            world: { unitsPerMeter: 32, northIsPositiveZ: true },
+        };
+        expect(buildSpoilerSafeSystemPrompt({ ...base, pack: doomLike })).toContain(
+            'Z (North+ / South-)',
+        );
+        expect(buildSpoilerSafeSystemPrompt({ ...base, pack: testData })).toContain(
+            'Z (South+ / North-)',
+        );
+    });
+});
+
+describe('system prompt style', () => {
+    it('tells the AI to describe places by landmarks, never by coordinates', () => {
+        const prompt = buildSpoilerSafeSystemPrompt({
+            manifest,
+            hintGraph: null,
+            state,
+            recentEvents: [],
+            maxTier: 2,
+            categoryShown: () => true,
+            spoilers: EVERYTHING_SCOPE,
+        });
+        expect(prompt).toContain('Never read coordinates out to the player');
+    });
+});
+
+describe('system prompt pin links', () => {
+    it("gives the AI a pin's links and tells it to follow them to what opens it", () => {
+        const prompt = buildSpoilerSafeSystemPrompt({
+            manifest,
+            hintGraph: null,
+            state,
+            recentEvents: [],
+            maxTier: 2,
+            categoryShown: () => true,
+            spoilers: EVERYTHING_SCOPE,
+            focusedLandmark: {
+                id: 'door_12',
+                label: 'Secret Door',
+                world: [0, 0, 0],
+                links: [{ label: 'Opened by', to: 'switch_40' }],
+            },
+        });
+        expect(JSON.parse(section(prompt, 'FOCUSED_PIN')).links).toEqual([
+            { label: 'Opened by', to: 'switch_40' },
+        ]);
+        expect(prompt).toContain('follow its links to the pin that does it');
+    });
+});
+
+describe('system prompt pins skip a category the player does not show', () => {
+    it.each(PIN_CATEGORY_CASES)('$name: listed $offered', c => {
+        const cache = pin('supply_cache', { kind: 'poi', ...c.category });
+        const prompt = buildSpoilerSafeSystemPrompt({
+            manifest: {
+                ...manifest,
+                locations: { town: { name: 'Town', map: oneLayerMap([cache]) } },
+            },
+            hintGraph: null,
+            state,
+            recentEvents: [],
+            maxTier: 2,
+            categoryShown: categoryShownForCase(c),
+            spoilers: EVERYTHING_SCOPE,
+        });
+        expect(prompt.includes('"supply_cache"')).toBe(c.offered);
+    });
+});
+
+describe('system prompt pins carry the kind the map draws them as', () => {
+    /* Regression: a kind-less pin was listed as a poi whatever the map drew it as */
+    it('lists a kind-less pin waiting on an objective as an objective, a spoiler-free one as an entry', () => {
+        const prompt = buildSpoilerSafeSystemPrompt({
+            manifest: {
+                ...manifest,
+                locations: {
+                    town: {
+                        name: 'Town',
+                        objectives: [{ id: 'ring_bell', label: 'Ring the bell' }],
+                        map: oneLayerMap([
+                            pin('bell', { requiresObjective: 'ring_bell' }),
+                            pin('gate', { spoilerFree: true }),
+                        ]),
+                    },
+                },
+            },
+            hintGraph: null,
+            state,
+            recentEvents: [],
+            maxTier: 2,
+            categoryShown: () => true,
+            spoilers: EVERYTHING_SCOPE,
+        });
+        const pins = JSON.parse(section(prompt, 'MAP_LANDMARKS')) as Array<{
+            id: string;
+            kind: string;
+        }>;
+        expect(pins.find(p => p.id === 'bell')?.kind).toBe('objective');
+        expect(pins.find(p => p.id === 'gate')?.kind).toBe('entry');
+    });
+});

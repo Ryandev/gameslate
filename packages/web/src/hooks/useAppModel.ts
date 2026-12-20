@@ -20,17 +20,17 @@ import { useRegistryData } from './useRegistryData.js';
 import { useShellState } from './useShellState.js';
 import { useStayAwake } from './useStayAwake.js';
 import { useToast } from './useToast.js';
-import { wayfinding } from '../wayfinding.js';
+import { wayfinding } from '../map/wayfinding.js';
 import { inventoryCountersFor, itemsInDisplayOrder } from '../inventoryCounters.js';
-import { buildContextualChatPrompts } from '../chat-chips.js';
+import { buildContextualChatPrompts } from '../ai/chat-chips.js';
 
 import { pickNudgeTarget } from '../nudge.js';
-import { categoryOfferedFor } from '../pinVisibility.js';
+import { categoryOfferedFor } from '../map/pinVisibility.js';
 
 import { useCollectibleEntries } from '../widgets/useCollectibleEntries.js';
 import type { Spoilers } from '../widgets/Spoilers.js';
-import { buildSpoilerScope } from '../spoiler-scope.js';
-import { levelFor, NO_REVEALS, revealsFor, withReveal } from '../spoiler-prefs.js';
+import { buildSpoilerScope } from '../spoilers/spoiler-scope.js';
+import { levelFor, NO_REVEALS, revealsFor, withReveal } from '../spoilers/spoiler-prefs.js';
 import { useVisitedAreas } from './useVisitedAreas.js';
 
 /* Games without a pack have no pin rules: pins keep their registry-only status. */

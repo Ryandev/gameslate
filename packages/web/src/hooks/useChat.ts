@@ -5,7 +5,7 @@ import type { AskCompanion, ChatOptions, DisplayTurn, PanelId } from '../appConf
 import { chatKeyForGame, DisplayTurnSchema, readSaved } from '../appConfig.js';
 import type { CompletionRequest, CompletionResult } from '../completion.js';
 import { errorText } from '../completion.js';
-import { cleanPersistedTurns } from '../llm.js';
+import { cleanPersistedTurns } from '../ai/llm.js';
 import { useChatOff } from '../chatOff.js';
 
 export interface ChatDeps {

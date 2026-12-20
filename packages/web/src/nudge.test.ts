@@ -1,7 +1,7 @@
 import type { SpoilerLevel } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { EVERYTHING_SCOPE } from './spoiler-scope.js';
-import type { ReplyAction } from './llm.js';
+import { EVERYTHING_SCOPE } from './spoilers/spoiler-scope.js';
+import type { ReplyAction } from './ai/llm.js';
 import {
     collectiblePinOnMap,
     pickNudgeTarget,

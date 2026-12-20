@@ -4,7 +4,7 @@ import {
     type CustomMapPin,
     type Position3D,
 } from '@gameslate/sdk';
-import { unprojectMap3DToWorld, type MapView3D } from './map-projection.js';
+import { unprojectMap3DToWorld, type MapView3D } from './map/map-projection.js';
 
 /*
  * A personal map note being written: where a new one goes (a tapped point, the player, or the

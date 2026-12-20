@@ -11,12 +11,12 @@ import type { getActiveObjectivesForDifficulty } from '@gameslate/sdk';
 import { effectiveLandmarkKind, getObjectiveStatus } from '@gameslate/sdk';
 import type { DisplayTurn } from './appConfig.js';
 import { pinMatchesEntry } from './widgets/pins.js';
-import type { ReplyAction } from './llm.js';
-import type { NudgeCardState } from './map-types.js';
-import { getLandmarkDoneState } from './llm.js';
-import { pinSpoilerView } from './pinSpoilers.js';
-import type { SpoilerScope } from './spoiler-scope.js';
-import { inShownCategory, type CategoryShown } from './pinVisibility.js';
+import type { ReplyAction } from './ai/llm.js';
+import type { NudgeCardState } from './map/map-types.js';
+import { getLandmarkDoneState } from './ai/llm.js';
+import { pinSpoilerView } from './spoilers/pinSpoilers.js';
+import type { SpoilerScope } from './spoilers/spoiler-scope.js';
+import { inShownCategory, type CategoryShown } from './map/pinVisibility.js';
 
 export type LocationMap = LocationMapConfig;
 export type ActiveObjective = ReturnType<typeof getActiveObjectivesForDifficulty>[number];

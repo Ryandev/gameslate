@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react';
 import type { MapLandmark, MapLayer } from '@gameslate/sdk';
-import { getLandmarkDoneState } from '../llm.js';
-import { isSpotlit } from '../map-focus.js';
-import { nudgeHighlightFor, routeWaypointsFor } from '../MapLayers.js';
-import type { MapPanelProps } from '../map-types.js';
-import { noteLandmark } from '../MapPins.js';
-import { categoryShownFor, isPinVisible } from '../pinVisibility.js';
+import { getLandmarkDoneState } from '../ai/llm.js';
+import { isSpotlit } from '../map/map-focus.js';
+import { nudgeHighlightFor, routeWaypointsFor } from '../map/MapLayers.js';
+import type { MapPanelProps } from '../map/map-types.js';
+import { noteLandmark } from '../map/MapPins.js';
+import { categoryShownFor, isPinVisible } from '../map/pinVisibility.js';
 import { useLiveActors } from './useLiveActors.js';
 import {
     pinAsNamed,
@@ -13,7 +13,7 @@ import {
     pinContextShown,
     pinSpoilerView,
     unseenPin,
-} from '../pinSpoilers.js';
+} from '../spoilers/pinSpoilers.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 import type { useMapView } from './useMapView.js';
 

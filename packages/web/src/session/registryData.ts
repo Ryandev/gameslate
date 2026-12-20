@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { GameManifest, HintGraph, LocalManifest, LocalMerge } from '@gameslate/sdk';
-import { MAPS_BUILDER_UNLOADED, olderMapsProblem } from '../mapsCode.js';
+import { MAPS_BUILDER_UNLOADED, olderMapsProblem } from '../map/mapsCode.js';
 import {
     GameManifestSchema,
     HintGraphSchema,

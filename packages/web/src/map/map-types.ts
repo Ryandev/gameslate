@@ -1,0 +1,148 @@
+import type {
+    CustomMapPin,
+    GameState,
+    LocationMapConfig,
+    MapLandmark,
+    MapTrail,
+    ObjectiveStatus,
+    PinCategory,
+    PinRule,
+    Position3D,
+    SpotlightTarget,
+} from '@gameslate/sdk';
+import type { LocalAssets } from '../session/registryData.js';
+import type { ReplyAction } from '../ai/llm.js';
+import type { ActorNotes } from '../actorNotes.js';
+import type { Place } from '../app-props.js';
+
+/* The map panel's props and the shapes its parts share. */
+
+export interface MapOptions {
+    preferRenderedMaps?: boolean;
+    enable3dGestures?: boolean;
+    showUncollected: boolean;
+    showSecrets: boolean;
+    showCustomNotes?: boolean;
+    showNpcs?: boolean;
+    showEnemies?: boolean;
+    showEntryExits: boolean;
+    hideCompleted?: boolean;
+    showWalkedTrail: boolean;
+    /** the layer's place names drawn over the map (MAP-31, MAP-33; absent: on) */
+    showPlaceNames?: boolean;
+    /** Pins group into count bubbles below this zoom (1: never). */
+    groupPinsBelowZoom: number;
+    /** The player's choice per pin category, keyed `<gameId>:<categoryId>` (absent: the pack's default). */
+    pinCategories?: Record<string, boolean>;
+    /** Map Options' "Areas not explored" switches, one a list of map cells, keyed `<gameId>:<setId>` (MAP-29; absent: off) */
+    cellsLeft?: Record<string, boolean>;
+}
+
+/** A checklist whose rows are map cells: a Map Options switch named for it (MAP-29). */
+export interface CellList {
+    id: string;
+    title: string;
+}
+
+/** The cells a tap on such a list opened the map on (MAP-30): centred on once, then outlined. */
+export interface CellFocus {
+    cells: readonly string[];
+    seq: number;
+    /** the map has centred on them (or found no floor that draws them) */
+    applied: boolean;
+}
+
+export const cellListKey = (gameId: string | null | undefined, setId: string) =>
+    `${gameId ?? ''}:${setId}`;
+
+export interface SpotHintPayload {
+    title: string;
+    tier1: string;
+    tier2?: string;
+    landmark?: MapLandmark;
+    customPin?: CustomMapPin;
+}
+
+export interface NudgeCardState {
+    title: string;
+    text: string;
+    loading: boolean;
+    tier: 1 | 2;
+    actions?: ReplyAction[];
+}
+
+export interface MapPanelProps {
+    registryBaseUrl: string;
+    gameId?: string | null;
+    localMapLayers?: Set<string>;
+    localMeshes?: Set<string>;
+    /** map floors with a navigation graph, for walkable routes */
+    localNavs?: Set<string>;
+    /** Local-assets revision (changes on every re-extraction) — appended to render URLs */
+    localAssetsRev?: string;
+    /** the game's image format, from its asset index: every built picture's (ITEMS-47) */
+    localImageExt: LocalAssets['imageExt'];
+    localActors?: Set<string>;
+    localIcons?: Set<string>;
+    /** what each kind of enemy or actor is, for its card (MAP-20); null until built */
+    actorNotes?: ActorNotes | null;
+    /** that other asset code than the installed plugin's built this game's maps, or that the PC
+     * can't say which did (MAP-17); null when they're current or none are built */
+    mapsBuild: string | null;
+    locationId: string;
+    mapConfig: LocationMapConfig;
+    positionRef: { current: Position3D | null };
+    trailRef: { current: Position3D[] };
+    roomId?: number;
+    yCoord?: number;
+    gameState: GameState | null;
+    manualDoneForGame: Set<string>;
+    /** the game pack's pin rules (status + presence); empty for games without a pack */
+    pinRules: readonly PinRule[];
+    /** pin categories the player can filter (the pack's); empty when it has none */
+    pinCategories: readonly PinCategory[];
+    /** world units per metre from the pack; undefined (no pack) hides distances */
+    unitsPerMeter: number | undefined;
+    customPinsForLocation: CustomMapPin[];
+    onUpsertCustomPin: (pin: CustomMapPin) => void;
+    onDeleteCustomPin: (pinId: string) => void;
+    onTogglePinDone: (lm: MapLandmark, done: boolean) => void;
+    onResetManualPins: () => void;
+    activeObjectiveIds: Set<string>;
+    objectives: Record<string, ObjectiveStatus>;
+    mapOptions: MapOptions;
+    onChangeMapOptions: (next: MapOptions) => void;
+    optionsOpen: boolean;
+    onToggleOptions: () => void;
+    /** the place shown, named in the map's corner */
+    place: Place;
+    spotlight?: { target: SpotlightTarget | null; seq: number } | null;
+    activeTrail?: { trail: MapTrail | null; seq: number } | null;
+    nudgeCard?: NudgeCardState | null;
+    onDismissNudgeCard: () => void;
+    onUpgradeNudge: () => void;
+    onClearOverlay: () => void;
+    onRequestNudge: () => void;
+    onPlotRouteToLandmark: (lm: MapLandmark) => void;
+    /** one route through several pins, in visiting order */
+    onPlotRouteThrough: (pins: MapLandmark[], label: string) => void;
+    onTriggerWayfind: (action: Extract<ReplyAction, { kind: 'waypoint' }>) => void;
+    onContinueNudgeInChat: (followUpPrompt?: string, tierOverride?: 1 | 2 | 3) => void;
+    /** the lists whose rows are map cells, each a switch in Map Options (MAP-29) */
+    cellLists: readonly CellList[];
+    /** the cells to veil: the rows left of the lists switched on (MAP-29) */
+    cellsLeft: ReadonlySet<string>;
+    /** MAP-29: the cells of a list switched on whose state isn't read */
+    cellsUnread: ReadonlySet<string>;
+    /** the cells a list's tap opened the map on, at this place (MAP-30) */
+    cellFocus: CellFocus | null;
+    onCellFocusApplied: (seq: number) => void;
+    getSpotHint: (
+        lm: MapLandmark | null,
+        svgPoint?: { u: number; v: number },
+    ) => SpotHintPayload | null;
+    onAskAiAboutSpot: (
+        title: string,
+        lm?: MapLandmark,
+    ) => Promise<{ text: string; actions: ReplyAction[] } | null>;
+}

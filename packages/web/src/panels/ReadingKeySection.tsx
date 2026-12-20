@@ -6,7 +6,7 @@ import { CollectPicture } from '../widgets/CollectMark.js';
 import { UntrackedCount } from '../widgets/MissionList.js';
 import { DoneMark, InlineUnknownCount, StatusMark, UnknownMark } from '../widgets/GuideBits.js';
 import { UnseenMark } from '../widgets/Spoilers.js';
-import { FOG_INK } from '../MapLayers.js';
+import { FOG_INK } from '../map/MapLayers.js';
 
 /* a neutral picture, no game's: a gem in two colours, so dimmed and greyed read against it */
 const KEY_PICTURE = `data:image/svg+xml,${encodeURIComponent(

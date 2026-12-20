@@ -41,7 +41,7 @@ const DRAWN = { title: 'Switch between the drawn map and the outline', reads: /^
 /**
  * The pictures of the app (tools/site-shots.mjs takes them from the built demo, in this order).
  * `toggles` are Map toolbar buttons the tool presses, in order, before the picture (each by its
- * title, as packages/web/src/MapChrome.tsx has it) and again after, in reverse; the picture is
+ * title, as packages/web/src/map/MapChrome.tsx has it) and again after, in reverse; the picture is
  * taken only once each button `reads` so (and is `active`, where given). `checks` are buttons it
  * only reads, the same way, without pressing them. Tilt and Follow are
  * pictured with Follow on, close in; Outline as the whole level, to set beside the Drawn one. `quotes` are words the page says of the
@@ -128,7 +128,7 @@ const shotById = id => {
  * The app's tabs, in its order and by its names (packages/web/src/panels/ShellChrome.tsx's
  * TAB_LABEL), each a section of the page. Sources: docs/specs/map.md (MAP-28: Drawn and Outline;
  * Tilt and Follow, MapChrome.tsx), items.md, missions.md, quest.md (Ref: sections, entries,
- * enemies met), chat.md and packages/web/src/ai-settings.ts (the providers); the Doom plugin
+ * enemies met), chat.md and packages/web/src/ai/ai-settings.ts (the providers); the Doom plugin
  * (gameslate-idtech1 0.10.0) for Missions' level rows and Chat's questions. Doom's plugin has no
  * Ref pages, so Ref is told as other games have it, with no picture and nothing said of Doom.
  */

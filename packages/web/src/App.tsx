@@ -3,8 +3,8 @@ import { useAppModel, type AppModel } from './hooks/useAppModel.js';
 
 import { PANEL_ORDER, type PanelId } from './appConfig.js';
 
-import { MapSlot } from './MapSlot.js';
-import { showCellsOnMap } from './map-cell-lists.js';
+import { MapSlot } from './map/MapSlot.js';
+import { showCellsOnMap } from './map/map-cell-lists.js';
 import { collectiblePinOnMap } from './nudge.js';
 import {
     contextNotInStrip,
@@ -34,10 +34,11 @@ import { vitalsFor } from './vitals.js';
 import { makeIconUrl } from './widgets/common.js';
 import { makeActorPictureSrc } from './actorNotes.js';
 import { useApplyTheme, useBarColour } from './theme.js';
-import { HostSwitchToast } from './HostSwitchToast.js';
-import { limitNeeded, settingsProblem } from './ai-settings.js';
-import { ShellBanners } from './ShellBanners.js';
-import { SpoilerQuestionSlot, spoilerQuestionFor, spoilerSettingsOf } from './SpoilerSlots.js';
+import { HostSwitchToast } from './banners/HostSwitchToast.js';
+import { limitNeeded, settingsProblem } from './ai/ai-settings.js';
+import { ShellBanners } from './banners/ShellBanners.js';
+import { SpoilerQuestionSlot } from './spoilers/SpoilerSlots.js';
+import { spoilerQuestionFor, spoilerSettingsOf } from './spoilers/SpoilerSlots.js';
 import { useHostSwitch } from './hooks/useHostSwitch.js';
 import { SpoilersProvider } from './widgets/Spoilers.js';
 

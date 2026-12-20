@@ -248,7 +248,7 @@ export function meshProblem(data: Uint8Array): string | null {
     if (magic !== GS3D_MAGIC) return 'not GS3D';
     const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
     if (view.getUint32(4, true) !== 1) return 'not GS3D version 1';
-    /* opaque vertices, then translucent ones (packages/web/src/mesh-gl.ts reads both) */
+    /* opaque vertices, then translucent ones (packages/web/src/map/mesh-gl.ts reads both) */
     const vertices = view.getUint32(8, true) + view.getUint32(12, true);
     if (data.length !== GS3D_HEADER_BYTES + vertices * GS3D_VERTEX_BYTES) {
         return `length doesn't match its ${vertices} vertices`;

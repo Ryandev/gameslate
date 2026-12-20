@@ -144,7 +144,7 @@ it is served to the network at `/local-assets/`.
 the network trusted and the page served over http, the key is the one secret GameSlate holds, so
 it can't easily be sent anywhere but its provider:
 
-1. **One door** (SETTINGS-24): `packages/web/src/ai-settings.ts` alone reads `apiKey` and the
+1. **One door** (SETTINGS-24): `packages/web/src/ai/ai-settings.ts` alone reads `apiKey` and the
    stored settings (`gameslate.llmSettings`) and attaches the key to a request: `spendingHeaders`
    for one that spends (a chat reply, Test), which first refuses it with no usage limit chosen
    for a type that charges, or with a limit reached (SETTINGS-36), and `keyedHeaders` for one

@@ -1,7 +1,7 @@
 import type { ChatOptions, InventoryOptions, MissionsOptions, PanelId } from './appConfig.js';
 import { PANEL_ORDER } from './appConfig.js';
-import { GROUP_BELOW_ZOOM } from './map-clusters.js';
-import type { MapOptions } from './map-types.js';
+import { GROUP_BELOW_ZOOM } from './map/map-clusters.js';
+import type { MapOptions } from './map/map-types.js';
 import { z } from 'zod';
 
 /*

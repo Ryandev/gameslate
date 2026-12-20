@@ -1,6 +1,6 @@
 import { act, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LINK_GRACE_MS, useStreamStatus } from './NoGameBanner.js';
+import { LINK_GRACE_MS, useStreamStatus } from './banners/NoGameBanner.js';
 import type { AppModel } from './hooks/useAppModel.js';
 import { render } from './testing/render.js';
 
@@ -37,8 +37,8 @@ vi.mock('./hooks/useHostSwitch.js', () => ({
         dismiss: () => undefined,
     }),
 }));
-vi.mock('./MapSlot.js', () => ({ MapSlot: () => <div data-testid="map-page">the map</div> }));
-vi.mock('./SpoilerSlots.js', () => ({
+vi.mock('./map/MapSlot.js', () => ({ MapSlot: () => <div data-testid="map-page">the map</div> }));
+vi.mock('./spoilers/SpoilerSlots.js', () => ({
     SpoilerQuestionSlot: () => <div data-testid="spoiler-question" />,
     spoilerQuestionFor: () => null,
     spoilerSettingsOf: () => ({}),

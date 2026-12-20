@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from 'react';
 
 import { applyInitialUrl } from '../appConfig.js';
-import { applyCarriedSettings, CARRY_KEPT, CARRY_UNREADABLE } from '../hostSwitch.js';
+import { applyCarriedSettings, CARRY_KEPT, CARRY_UNREADABLE } from '../banners/hostSwitch.js';
 
 /**
  * On arrival, once: stores what a `#carry=…` brought and tidies the address, and says so when the
