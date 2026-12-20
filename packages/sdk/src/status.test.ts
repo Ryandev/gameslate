@@ -672,6 +672,28 @@ describe('objectiveStatuses', () => {
     });
 });
 
+describe('objectiveStatuses by flags', () => {
+    const exit: ObjectiveMeta = { id: 'exit', label: 'Exit', completedByFlags: ['e1m1.finished'] };
+    const byCondition: ObjectiveMeta = { id: 'by', label: 'By', completedBy: { flag: 'k' } };
+    const objectives = new Map([
+        [exit.id, exit],
+        [byCondition.id, byCondition],
+    ]);
+    it('MISSIONS-25: an objective whose flags are not streamed is unknown, not incomplete', () => {
+        expect(objectiveStatuses(objectives, { ...base, flags: {} }, 'plain')).toEqual({
+            exit: 'unknown',
+            by: 'unknown',
+        });
+    });
+    it('MISSIONS-25: flags streamed decide it, as a condition does', () => {
+        const state = { ...base, flags: { 'e1m1.finished': true, k: false } };
+        expect(objectiveStatuses(objectives, state, 'plain')).toEqual({
+            exit: 'complete',
+            by: 'incomplete',
+        });
+    });
+});
+
 describe('layoutSlotViews', () => {
     const grid = (slots: CatalogueSlot[]) =>
         ({ kind: 'slotGrid', id: 'g', title: 'G', columns: 3, slots }) as const;

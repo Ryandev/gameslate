@@ -55,7 +55,7 @@ const liveState = (prompt: string) =>
     JSON.parse(section(prompt, 'LIVE_STATE')) as {
         counters: Record<string, string>;
         inventory: unknown;
-        stageObjectives: { status: string }[];
+        stageObjectives: { id: string; detail?: string; status: string }[];
         allObjectivesStatus: Record<string, string>;
     };
 
@@ -157,6 +157,48 @@ describe('system prompt live state', () => {
         /* CHAT-08: the state's own status for an objective the registry names */
         expect(allOf(reported)).toEqual({ boss: 'failed', light: 'incomplete' });
         expect(allOf(unread)).toEqual({ light: 'unknown' });
+    });
+
+    it("MISSIONS-25: tells the AI an objective only flags complete is unknown while its flags aren't streamed", () => {
+        const doom: GameManifest = {
+            ...manifest,
+            locations: {
+                town: {
+                    name: 'Town',
+                    objectives: [{ id: 'exit', label: 'Exit', completedByFlags: ['town.done'] }],
+                },
+                cave: {
+                    name: 'Cave',
+                    objectives: [{ id: 'far', label: 'Far', completedBy: { flag: 'cave.done' } }],
+                },
+            },
+        };
+        const live = (s: GameState) =>
+            liveState(buildSpoilerSafeSystemPrompt({ ...base, manifest: doom, state: s }));
+        expect(live(state).allObjectivesStatus).toEqual({ exit: 'unknown', far: 'unknown' });
+        expect(live(state).stageObjectives[0]?.status).toBe('unknown');
+        const streamed = { ...state, flags: { 'town.done': false, 'cave.done': true } };
+        expect(live(streamed).allObjectivesStatus).toEqual({ exit: 'incomplete', far: 'unknown' });
+    });
+
+    it("MISSIONS-28: gives the AI an objective's detail beside its label", () => {
+        const detailed: GameManifest = {
+            ...manifest,
+            locations: {
+                town: {
+                    name: 'Town',
+                    objectives: [
+                        { id: 'a', label: 'A', detail: 'Behind the blue door.' },
+                        { id: 'b', label: 'B' },
+                    ],
+                },
+            },
+        };
+        const stage = liveState(
+            buildSpoilerSafeSystemPrompt({ ...base, manifest: detailed, state }),
+        ).stageObjectives;
+        expect(stage.find(o => o.id === 'a')?.detail).toBe('Behind the blue door.');
+        expect(stage.find(o => o.id === 'b')).not.toHaveProperty('detail');
     });
 
     /* a variant the pack doesn't declare (or no pack yet): items may be shuffled, so a held item

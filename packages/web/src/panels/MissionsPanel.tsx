@@ -149,6 +149,7 @@ export function ObjectiveRow(props: ObjectiveRowProps) {
             <div className="goal-item-right">
                 <ObjectiveControl {...props} view={view} />
             </div>
+            {obj.detail && <p className="sq-fairy-reward goal-item-detail">{obj.detail}</p>}
             {view.showBar && (
                 <div className="goal-prog-bar" aria-hidden="true">
                     <div className="goal-prog-fill" style={{ width: `${view.pct}%` }} />

@@ -166,7 +166,14 @@ describe('CHAT-08: knownFlagIds', () => {
             locations: {
                 temple: {
                     name: 'Temple',
-                    objectives: [{ id: 'o', label: 'O', completedByFlags: ['door_open'] }],
+                    objectives: [
+                        { id: 'o', label: 'O', completedByFlags: ['door_open'] },
+                        {
+                            id: 'p',
+                            label: 'P',
+                            completedBy: { all: [{ flag: 'lever' }, { not: { flag: 'trap' } }] },
+                        },
+                    ],
                 },
             },
         };
@@ -188,6 +195,8 @@ describe('CHAT-08: knownFlagIds', () => {
             'door_open',
             'is_adult',
             'is_child',
+            'lever',
+            'trap',
         ]);
     });
 });

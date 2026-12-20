@@ -3,6 +3,7 @@ import type { GameManifest, GameState, MapLandmark } from '@gameslate/sdk';
 import {
     effectiveLandmarkKind,
     getActiveObjectivesForDifficulty,
+    isDifficultyUnknown,
     joinLevels,
     levelsHere,
     levelsOfPin,
@@ -27,6 +28,10 @@ export function useLocationInfo(
                 ? getActiveObjectivesForDifficulty(manifest, locationId, difficulty)
                 : [],
         [manifest, locationId, difficulty],
+    );
+    const difficultyUnknown = useMemo(
+        () => (manifest ? isDifficultyUnknown(manifest, difficulty) : false),
+        [manifest, difficulty],
     );
     const activeObjectiveIds = useMemo(
         () => new Set(activeObjectives.map(o => o.id)),
@@ -87,6 +92,7 @@ export function useLocationInfo(
         locMeta,
         activeObjectives,
         activeObjectiveIds,
+        difficultyUnknown,
         pinnableObjectiveIds,
         diffRanks,
         objectives,

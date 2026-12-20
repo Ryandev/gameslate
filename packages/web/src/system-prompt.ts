@@ -86,6 +86,7 @@ function stageObjectives(
         return {
             id: o.id,
             label: o.label,
+            ...(o.detail ? { detail: o.detail } : {}),
             status: objectiveStatusUnder(o, state, shuffling),
             ...(prog
                 ? {

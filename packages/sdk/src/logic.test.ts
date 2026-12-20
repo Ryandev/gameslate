@@ -4,6 +4,7 @@ import {
     getActiveObjectivesForDifficulty,
     getObjectiveStatus,
     hintAgeFlags,
+    isDifficultyUnknown,
     objectivesById,
 } from './logic.js';
 import type { GameManifest, HintGraph, HintNode, ObjectiveMeta } from './registry.js';
@@ -111,6 +112,186 @@ describe('getObjectiveStatus by items', () => {
     });
 });
 
+describe('getObjectiveStatus by flags and conditions', () => {
+    const exit: ObjectiveMeta = {
+        id: 'exit',
+        label: 'Reach the exit',
+        completedByFlags: ['e1m1.finished', 'e1m1.secret'],
+    };
+    const at = (flags: Record<string, boolean>, over: Partial<GameState> = {}): GameState => ({
+        ...held,
+        inventory: undefined,
+        flags,
+        ...over,
+    });
+
+    it.each<[string, GameState, string]>([
+        ['MISSIONS-25: none of its flags streamed reads unknown', at({}), 'unknown'],
+        [
+            'MISSIONS-25: other maps flags only reads unknown',
+            at({ 'e2m1.finished': true }),
+            'unknown',
+        ],
+        [
+            'MISSIONS-25: one flag unset and the other absent is incomplete',
+            at({ 'e1m1.finished': false }),
+            'incomplete',
+        ],
+        [
+            'MISSIONS-25: one flag set, the other absent reads unknown',
+            at({ 'e1m1.finished': true }),
+            'unknown',
+        ],
+        [
+            'MISSIONS-25: every flag set is complete',
+            at({ 'e1m1.finished': true, 'e1m1.secret': true }),
+            'complete',
+        ],
+        [
+            'MISSIONS-25: every flag streamed and one unset is incomplete',
+            at({ 'e1m1.finished': true, 'e1m1.secret': false }),
+            'incomplete',
+        ],
+        [
+            'MISSIONS-25: the game saying complete wins over absent flags',
+            at({}, { objectives: { exit: 'complete' } }),
+            'complete',
+        ],
+        [
+            'MISSIONS-25: the game saying failed wins over absent flags',
+            at({}, { objectives: { exit: 'failed' } }),
+            'failed',
+        ],
+    ])('%s', (_name, state, expected) => {
+        expect(getObjectiveStatus(exit, state, false)).toBe(expected);
+    });
+
+    it('MISSIONS-25: an objective with items as well is still decided by its items', () => {
+        const both = { ...exit, completedByItems: ['lamp'] };
+        expect(getObjectiveStatus(both, { ...held, inventory: [] }, false)).toBe('incomplete');
+        expect(getObjectiveStatus(both, held, false)).toBe('complete');
+        expect(
+            getObjectiveStatus(
+                both,
+                { ...held, inventory: [], flags: { 'e1m1.finished': true, 'e1m1.secret': true } },
+                false,
+            ),
+        ).toBe('complete');
+    });
+
+    it('MISSIONS-26: flags of a place that does not declare the objective say nothing', () => {
+        const homed = { ...exit, locationIds: ['e1m1'] };
+        const flags = { 'e1m1.finished': true, 'e1m1.secret': true };
+        expect(getObjectiveStatus(homed, at(flags, { locationId: 'e1m1' }), false)).toBe(
+            'complete',
+        );
+        expect(getObjectiveStatus(homed, at(flags, { locationId: 'e2m1' }), false)).toBe('unknown');
+        expect(
+            getObjectiveStatus(
+                homed,
+                at({ 'e1m1.finished': false }, { locationId: 'e2m1' }),
+                false,
+            ),
+        ).toBe('unknown');
+        expect(
+            getObjectiveStatus(
+                homed,
+                at({}, { locationId: 'e2m1', objectives: { exit: 'complete' } }),
+                false,
+            ),
+        ).toBe('complete');
+    });
+
+    it('MISSIONS-26: an items-only rule holds in any place', () => {
+        const homed = {
+            id: 'light',
+            label: 'Light',
+            completedByItems: ['lamp'],
+            locationIds: ['cave'],
+        };
+        expect(getObjectiveStatus(homed, { ...held, locationId: 'hill' }, false)).toBe('complete');
+    });
+
+    it('MISSIONS-26: objectivesById records the places that declare each objective', () => {
+        const byId = objectivesById({
+            locations: {
+                a: { name: 'A', objectives: [exit] },
+                b: { name: 'B', objectives: [exit, { id: 'x', label: 'X' }] },
+            },
+        });
+        expect(byId.get('exit')?.locationIds).toEqual(['a', 'b']);
+        expect(byId.get('x')?.locationIds).toEqual(['b']);
+    });
+
+    describe('MISSIONS-27: completedBy', () => {
+        const by = (completedBy: ObjectiveMeta['completedBy']): ObjectiveMeta => ({
+            id: 'c',
+            label: 'C',
+            completedBy,
+        });
+        const state = (over: Partial<GameState>): GameState => ({ ...held, ...over });
+        it('is complete when its condition is met, incomplete when unmet', () => {
+            const rule = by({ any: [{ flag: 'a' }, { counter: 'kills', gte: 3 }] });
+            expect(getObjectiveStatus(rule, state({ flags: { a: true } }), false)).toBe('complete');
+            expect(
+                getObjectiveStatus(
+                    rule,
+                    state({ flags: { a: false }, counters: { kills: 3 } }),
+                    false,
+                ),
+            ).toBe('complete');
+            expect(
+                getObjectiveStatus(
+                    rule,
+                    state({ flags: { a: false }, counters: { kills: 2 } }),
+                    false,
+                ),
+            ).toBe('incomplete');
+        });
+        it('is unknown when the state cannot say', () => {
+            expect(getObjectiveStatus(by({ flag: 'a' }), state({}), false)).toBe('unknown');
+            expect(getObjectiveStatus(by({ counter: 'kills', gte: 1 }), state({}), false)).toBe(
+                'unknown',
+            );
+            expect(
+                getObjectiveStatus(by({ has: 'lamp' }), { ...held, inventory: undefined }, false),
+            ).toBe('unknown');
+        });
+        it('is one of the rules that complete it', () => {
+            const rule = { ...by({ flag: 'a' }), completedByItems: ['lamp'] };
+            expect(
+                getObjectiveStatus(rule, state({ flags: { a: true }, inventory: [] }), false),
+            ).toBe('complete');
+            expect(getObjectiveStatus(rule, state({ flags: { a: false } }), false)).toBe(
+                'complete',
+            );
+        });
+        it('proves nothing in a shuffled run, and what the game reports stands', () => {
+            expect(getObjectiveStatus(by({ flag: 'a' }), state({ flags: { a: true } }), true)).toBe(
+                'unknown',
+            );
+            expect(
+                getObjectiveStatus(
+                    by({ flag: 'a' }),
+                    state({ flags: { a: true }, objectives: { c: 'incomplete' } }),
+                    true,
+                ),
+            ).toBe('incomplete');
+        });
+        it('reads flags only in the places that declare it', () => {
+            const homed = {
+                ...by({ all: [{ flag: 'a' }, { not: { flag: 'b' } }] }),
+                locationIds: ['cave'],
+            };
+            const flags = { a: true, b: false };
+            expect(getObjectiveStatus(homed, state({ flags }), false)).toBe('complete');
+            expect(getObjectiveStatus(homed, state({ flags, locationId: 'hill' }), false)).toBe(
+                'unknown',
+            );
+        });
+    });
+});
+
 /* Hints gated on an objective that a held item completes: the sdk decides it from the item, as
  * the Missions panel does, so a decoder needn't report it. */
 describe('filterHintGraph and item-completed objectives', () => {
@@ -202,6 +383,29 @@ describe('objectivesById', () => {
 describe('hintAgeFlags', () => {
     it("names the two flags a hint's age reads", () => {
         expect(hintAgeFlags('adult')).toEqual(['age_adult', 'is_adult']);
+    });
+});
+
+describe('isDifficultyUnknown', () => {
+    const bare: GameManifest = {
+        schemaVersion: 1,
+        gameId: 'g',
+        requiresStateSchema: 2,
+        title: 'G',
+        capabilities: [],
+        locations: {},
+        items: {},
+    };
+    const listed: GameManifest = { ...bare, difficulties: { easy: { label: 'Easy', rank: 0 } } };
+    const unlisted = bare;
+    it.each<[string, GameManifest, string | undefined, boolean]>([
+        ['MISSIONS-24: none read from a game that lists some', listed, undefined, true],
+        ['MISSIONS-24: one the game does not list', listed, 'difficulty_7', true],
+        ['a listed one', listed, 'easy', false],
+        ['none read from a game that lists none', unlisted, undefined, false],
+        ['a built-in one in a game that lists none', unlisted, 'hard', false],
+    ])('%s', (_name, manifest, difficulty, expected) => {
+        expect(isDifficultyUnknown(manifest, difficulty)).toBe(expected);
     });
 });
 

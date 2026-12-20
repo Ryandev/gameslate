@@ -6,8 +6,8 @@ import type {
     MapLayer,
     ObjectiveMeta,
 } from './registry.js';
-import type { ConditionResult } from './condition.js';
-import { evaluate } from './condition.js';
+import type { Condition, ConditionResult } from './condition.js';
+import { collectReferences, evaluate } from './condition.js';
 import type { GameState, ObjectiveStatus, Position3D } from './types.js';
 import { guard } from './guard.js';
 
@@ -65,10 +65,16 @@ const isComplete = (ctx: HintContext, id: string) => objectiveStatus(ctx, id) ==
  */
 export function objectivesById(
     manifest: Pick<GameManifest, 'locations'>,
-): Map<string, ObjectiveMeta> {
-    const out = new Map<string, ObjectiveMeta>();
+): Map<string, HomedObjective> {
+    const homes = new Map<string, string[]>();
+    for (const [locationId, loc] of Object.entries(manifest.locations)) {
+        for (const obj of loc.objectives ?? [])
+            homes.set(obj.id, [...(homes.get(obj.id) ?? []), locationId]);
+    }
+    const out = new Map<string, HomedObjective>();
     for (const loc of Object.values(manifest.locations)) {
-        for (const obj of loc.objectives ?? []) if (!out.has(obj.id)) out.set(obj.id, obj);
+        for (const obj of loc.objectives ?? [])
+            if (!out.has(obj.id)) out.set(obj.id, { ...obj, locationIds: homes.get(obj.id) ?? [] });
     }
     return out;
 }
@@ -276,6 +282,19 @@ export function signedTriangleArea2D(
     return 0.5 * ((p2.x - p1.x) * (p3.y - p1.y) - (p3.x - p1.x) * (p2.y - p1.y));
 }
 
+const difficultyRanks = (manifest: GameManifest): Record<string, number> =>
+    manifest.difficulties
+        ? Object.fromEntries(Object.entries(manifest.difficulties).map(([k, v]) => [k, v.rank]))
+        : DIFFICULTY_RANK;
+
+/** Whether the difficulty can't be told: one the game doesn't list, or none read yet from a game
+ * that lists some (MISSIONS-24). */
+export function isDifficultyUnknown(manifest: GameManifest, difficulty?: string): boolean {
+    return difficulty
+        ? difficultyRanks(manifest)[difficulty] === undefined
+        : !!manifest.difficulties;
+}
+
 /**
  * Filters manifest objectives down to those active for the current difficulty. A difficulty the
  * game doesn't list (a raw `difficulty_7`), or none yet read from a game that lists some, is
@@ -289,10 +308,8 @@ export function getActiveObjectivesForDifficulty(
 ) {
     const loc = manifest.locations[locationId];
     if (!loc?.objectives) return [];
-    const diffRanks = manifest.difficulties
-        ? Object.fromEntries(Object.entries(manifest.difficulties).map(([k, v]) => [k, v.rank]))
-        : DIFFICULTY_RANK;
-    const unknown = difficulty ? diffRanks[difficulty] === undefined : !!manifest.difficulties;
+    const diffRanks = difficultyRanks(manifest);
+    const unknown = isDifficultyUnknown(manifest, difficulty);
     const currentRank = difficulty ? (diffRanks[difficulty] ?? 0) : 0;
     return loc.objectives.filter(o => {
         if (o.difficulties && difficulty) return o.difficulties.includes(difficulty);
@@ -314,21 +331,61 @@ function itemsComplete(obj: ObjectiveMeta, state: GameState): ConditionResult | 
 }
 
 const hasCompletionRule = (obj: ObjectiveMeta) =>
-    !!obj.completedByItems?.length || !!obj.completedByFlags?.length;
+    !!obj.completedByItems?.length || !!obj.completedByFlags?.length || !!obj.completedBy;
 
-const flagsComplete = (obj: ObjectiveMeta, state: GameState) =>
-    obj.completedByFlags !== undefined &&
-    obj.completedByFlags.length > 0 &&
-    obj.completedByFlags.every(fl => Boolean(state.flags[fl]));
+/** An objective with the places that declare it (`objectivesById`). */
+export type HomedObjective = ObjectiveMeta & { locationIds?: readonly string[] };
+
+/* whether a condition reads flags or flag sets, which are the current place's */
+function readsPlaceState(cond: Condition): boolean {
+    const refs = collectReferences(cond);
+    return refs.flags.length > 0 || refs.flagSets.length > 0;
+}
+
+/* The flags and the condition: the rules the place's own state decides. All flags set is met; one
+ * unset is unmet; none of them streamed, or not the place that declares the objective, unknown
+ * (MISSIONS-25, MISSIONS-26). */
+function placeRulesComplete(obj: HomedObjective, state: GameState): ConditionResult | 'none' {
+    const outside = obj.locationIds !== undefined && !obj.locationIds.includes(state.locationId);
+    const parts: ConditionResult[] = [];
+    if (obj.completedByFlags?.length) {
+        parts.push(
+            outside
+                ? 'unknown'
+                : evaluate({ all: obj.completedByFlags.map(flag => ({ flag })) }, state),
+        );
+    }
+    if (obj.completedBy) {
+        parts.push(
+            outside && readsPlaceState(obj.completedBy)
+                ? 'unknown'
+                : evaluate(obj.completedBy, state),
+        );
+    }
+    if (parts.length === 0) return 'none';
+    if (parts.includes('met')) return 'met';
+    return parts.includes('unknown') ? 'unknown' : 'unmet';
+}
+
+/* Whether the rules complete it. Items decide as they always did (an objective with items is not
+ * made unknown by flags that aren't streamed); the place's rules can only add "complete". */
+function rulesComplete(obj: HomedObjective, state: GameState): ConditionResult | 'none' {
+    const byItems = itemsComplete(obj, state);
+    const byPlace = placeRulesComplete(obj, state);
+    if (byItems === 'met' || byPlace === 'met') return 'met';
+    return byItems === 'none' ? byPlace : byItems;
+}
 
 /**
  * Evaluates effective completion status for a stage goal, honoring direct `state.objectives[obj.id]`
- * as well as live inventory/flag completion rules (`completedByItems` / `completedByFlags`) in a
- * plain run. Where items may be shuffled, those rules prove nothing either way: an objective they
- * decide is what the game reports, else unknown (`objectiveStatusUnder` takes `variantShuffling`).
+ * as well as live inventory/flag completion rules (`completedByItems` / `completedByFlags` /
+ * `completedBy`) in a plain run. A rule the state can't answer (flags not streamed, an unread
+ * item) makes the objective unknown, not incomplete. Where items may be shuffled, those rules
+ * prove nothing either way: an objective they decide is what the game reports, else unknown
+ * (`objectiveStatusUnder` takes `variantShuffling`).
  */
 export function getObjectiveStatus(
-    obj: ObjectiveMeta,
+    obj: HomedObjective,
     state: GameState | null | undefined,
     /** item locations may be randomised (`variantShuffling` isn't `plain`) */
     shuffled: boolean,
@@ -337,7 +394,7 @@ export function getObjectiveStatus(
     const direct = state.objectives[obj.id];
     if (direct === 'complete' || direct === 'failed') return direct;
     if (shuffled) return direct ?? (hasCompletionRule(obj) ? 'unknown' : 'incomplete');
-    const byItems = itemsComplete(obj, state);
-    if (byItems === 'met' || flagsComplete(obj, state)) return 'complete';
-    return byItems === 'unknown' ? 'unknown' : (direct ?? 'incomplete');
+    const complete = rulesComplete(obj, state);
+    if (complete === 'met') return 'complete';
+    return complete === 'unknown' ? 'unknown' : (direct ?? 'incomplete');
 }

@@ -417,6 +417,51 @@ describe('emitDiscreteEvents and item-decided objectives', () => {
     });
 });
 
+/* An objective only flags decide (a Doom map's exit) reads unknown while its flags aren't streamed
+ * (another map, a demo): the kept progress records nothing, as for an unread inventory. */
+describe('emitDiscreteEvents and flag-decided objectives', () => {
+    const exit: ObjectiveMeta = {
+        id: 'e1m1.exit',
+        label: 'Reach the exit',
+        completedByFlags: ['e1m1.finished'],
+    };
+    const rules: ObjectiveRules = { objectives: new Map([[exit.id, exit]]), shuffling: 'plain' };
+    const elsewhere: GameState = { ...base, locationId: 'e2m1', objectives: {}, flags: {} };
+    const onMap = (finished: boolean): GameState => ({
+        ...base,
+        locationId: 'e1m1',
+        objectives: {},
+        flags: { 'e1m1.finished': finished },
+    });
+    const events = (from: GameState, states: GameState[]) => {
+        const committed = committedProgressOf(from, undefined, rules);
+        const out: SessionEvent[] = [];
+        for (const [i, state] of states.entries())
+            emitDiscreteEvents(committed, { gameId: 'g', state, now: i, rules }, e => out.push(e));
+        return { committed, kinds: out.filter(e => e.kind !== 'item_gained').map(e => e.kind) };
+    };
+
+    it('MISSIONS-25: records nothing for an objective whose flags are not streamed', () => {
+        expect(events(elsewhere, []).committed.objectives).toEqual({});
+    });
+
+    it('MISSIONS-25: the first time its flags are read, finished, is a baseline, not news', () => {
+        expect(events(elsewhere, [onMap(true)]).kinds).toEqual([]);
+    });
+
+    it('MISSIONS-25: finishing the map from an unfinished read is announced once', () => {
+        expect(events(onMap(false), [onMap(true), onMap(true)]).kinds).toEqual([
+            'objective_completed',
+        ]);
+    });
+
+    it('MISSIONS-25: leaving the map keeps what was known of it', () => {
+        const { committed, kinds } = events(onMap(false), [elsewhere]);
+        expect(committed.objectives).toEqual({ 'e1m1.exit': 'incomplete' });
+        expect(kinds).toEqual([]);
+    });
+});
+
 /* A stub catalogue that answers every state, so the test sees exactly when a send happens. */
 function viewsHarness(active: { gameId: string; state: GameState } | null) {
     const sent: { gameId: string; hearts: number | undefined }[] = [];

@@ -114,3 +114,29 @@
   _(#40: Perfect Dark's `difficulty_7` showed Agent's objectives. How such an objective shows was
   left open on the ticket; decided in this change, not by the maintainer: leave it out, the
   smallest change that stops saying what isn't known.)_
+- **MISSIONS-25** An objective that only items, flags or a condition complete (the registry's
+  `completedByItems`, `completedByFlags`, `completedBy`) reads **unknown**, never incomplete, while
+  the state can't say: none of its flags is streamed (another map's, or a demo's), an item is
+  unread, a condition's part is unknown. It reads complete once the rule holds, and incomplete
+  only when the state shows the rule doesn't hold. An objective with items as well is decided by
+  its items as before; its flags and condition only add "complete". Unknown shows the unknown mark (ITEMS-30) in
+  Missions, no chip or nudge names it as open, the AI's objective list says unknown, and the
+  daemon's kept progress records nothing for it (so a later complete is still announced as new).
+  An objective the game itself reports complete or failed is that, whatever the rule says.
+  _(#99 item 1, found by the idtech1 0.10.0 Doom level guide, #13: rows read "not done" on other
+  maps and in demos; fail-loud.md: an absent value is unknown, not false)_
+- **MISSIONS-26** An objective is judged against the place that declares it. A rule that reads
+  flags or flag sets (they are the current place's) says nothing while the player is in a place
+  that doesn't declare the objective: there the objective reads what the game reports, else
+  unknown, even when a flag of that name is present. A rule on items alone holds anywhere
+  (an inventory is the player's). _(#99 item 2; interpretation decided in this change, not by
+  the maintainer: the ticket gives the one line)_
+- **MISSIONS-27** A registry objective may say what completes it as one condition, `completedBy`
+  (any condition of the pack language: flags, items, counters, flag-set bits, `all`, `any`,
+  `not`). It reads by MISSIONS-25: met is complete, unmet is incomplete, unknown is unknown. With
+  `completedByItems` or `completedByFlags` as well, any one of the rules being met completes it.
+  Locations that share an id must agree on `completedBy` as on the others, and a plugin update's
+  `completedBy` replaces the extracted map's. _(#99 item 3)_
+- **MISSIONS-28** An objective may carry a `detail`: a sentence more than its label, shown under
+  the label in Missions and given to the AI with the objective. It adds no promise about status.
+  An objective without one shows as before. _(#99 item 4)_
