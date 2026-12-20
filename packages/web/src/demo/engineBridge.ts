@@ -1,3 +1,4 @@
+import type { GamePhase } from '@gameslate/sdk';
 import type { EngineInfo } from './engineInfo.js';
 
 /**
@@ -17,9 +18,10 @@ export type LiveStatus =
     | {
           state: 'running';
           readings: number;
-          /** the last reading's place and where the player stood: said on the page (as data
-           * attributes) so a check can see whether the app follows the player */
-          last?: { locationId: string; x: number | null; y: number | null };
+          /** the last reading's phase, place and where the player stood: said on the page (as
+           * data attributes) so a check can see whether the app follows the player. An attract
+           * demo is phase 'title' at the demo's level, with the demo's marine (idtech1 0.9.0). */
+          last?: { phase: GamePhase; locationId: string; x: number | null; y: number | null };
       }
     | { state: 'failed'; message: string };
 

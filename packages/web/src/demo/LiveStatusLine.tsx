@@ -18,6 +18,7 @@ export function LiveStatusLine() {
             aria-live="off"
             data-testid="live-status"
             data-readings={status.state === 'running' ? status.readings : undefined}
+            data-phase={status.state === 'running' ? status.last?.phase : undefined}
             data-location={status.state === 'running' ? status.last?.locationId : undefined}
             data-position={
                 status.state === 'running' && status.last

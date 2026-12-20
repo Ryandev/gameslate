@@ -111,8 +111,9 @@ export function PlayPanel(props: {
     onSound: () => void;
 }) {
     const status = useSyncExternalStore(engineBridge.subscribe, engineBridge.status);
-    const location = status.state === 'running' ? status.last?.locationId : undefined;
-    const playing = location !== undefined && location !== 'title';
+    /* the phase, not the place: an attract demo plays a real level on the title screen */
+    const phase = status.state === 'running' ? status.last?.phase : undefined;
+    const playing = phase !== undefined && phase !== 'title';
     const [starting, setStarting] = useState(false);
     useEffect(() => {
         if (!starting) return;

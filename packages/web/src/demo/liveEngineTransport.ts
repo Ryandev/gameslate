@@ -97,6 +97,7 @@ class LiveEngineTransport implements LiveTransport {
                 state: 'running',
                 readings: this.readings,
                 last: {
+                    phase: reading.state.phase,
                     locationId: reading.state.locationId,
                     x: at?.x ?? null,
                     y: at?.y ?? null,

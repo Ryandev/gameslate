@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import type { GamePhase } from '@gameslate/sdk';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -185,21 +186,24 @@ describe('the engine pane', () => {
         unmount();
     });
 
-    it('DEMO-30: once the app reads a level the button says Playing, and it is back when the game returns to its title screen', async () => {
+    it('DEMO-30: once the app reads a level the button says Playing, and it is back when the game returns to its title screen; an attract demo on a level is not playing', async () => {
         const { host, unmount } = await mount(200);
         tic(host);
         const button = () => host.querySelector<HTMLButtonElement>('[data-testid=start-playing]');
-        const reading = (locationId: string) =>
+        const reading = (phase: GamePhase, locationId: string) =>
             act(() =>
                 engineBridge.setStatus({
                     state: 'running',
                     readings: 1,
-                    last: { locationId, x: 0, y: 0 },
+                    last: { phase, locationId, x: 0, y: 0 },
                 }),
             );
-        reading('freedoom1.e1m1');
+        /* the attract demo: the title screen's phase, at the demo's level, its marine moving */
+        reading('title', 'doom.e1m1');
+        expect([button()?.textContent, button()?.disabled]).toEqual(['Start playing', false]);
+        reading('in_stage', 'freedoom1.e1m1');
         expect([button()?.textContent, button()?.disabled]).toEqual(['Playing', true]);
-        reading('title');
+        reading('title', 'title');
         expect([button()?.textContent, button()?.disabled]).toEqual(['Start playing', false]);
         unmount();
     });

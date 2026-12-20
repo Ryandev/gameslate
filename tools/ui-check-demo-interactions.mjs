@@ -28,15 +28,51 @@ export const liveAttr = (page, name) =>
         .getAttribute(name, { timeout: 1000 })
         .catch(() => null);
 
-/* DEMO-30: the engine starts on the title screen and plays its reels; nothing starts a game until
- * Start playing is pressed, then the app reads the first level */
-export async function attractThenStart(page) {
-    await page.waitForFunction(
-        () => document.querySelector('[data-testid=live-status]')?.getAttribute('data-location'),
-        undefined,
-        { timeout: MAP_MS },
+/* DEMO-30: during a reel the app follows its marine on its level, and nothing starts a game */
+async function reelFollowed(page) {
+    /* a reel: the title screen's phase at a real level (Freedoom's first is on screen within the
+     * first minute), with no input */
+    const inReel = () =>
+        page
+            .waitForFunction(
+                () => {
+                    const line = document.querySelector('[data-testid=live-status]');
+                    return (
+                        line?.getAttribute('data-phase') === 'title' &&
+                        (line.getAttribute('data-location') ?? 'title') !== 'title' &&
+                        !/null/.test(line.getAttribute('data-position') ?? 'null')
+                    );
+                },
+                undefined,
+                { timeout: 120_000 },
+            )
+            .then(
+                () => true,
+                () => false,
+            );
+    /* DEMO-30 */
+    expect(
+        await inReel(),
+        'DEMO-30: no attract reel was read (a level and a position on the title screen)',
     );
-    /* and still there some seconds of readings later: a game that starts late by itself is caught */
+    const reelAt = await liveAttr(page, 'data-position');
+    /* the app's map shows the marine: its player pin is drawn */
+    const pinShown = await page
+        .waitForFunction(
+            () => {
+                const pin = document.querySelector('#app .player-pin');
+                return pin !== null && parseFloat(window.getComputedStyle(pin).opacity) > 0;
+            },
+            undefined,
+            { timeout: 30000 },
+        )
+        .then(
+            () => true,
+            () => false,
+        );
+    /* DEMO-30 */
+    expect(pinShown, "DEMO-30: during an attract reel the app's map shows no player");
+    /* some seconds of readings later: the marine has moved, and no game has started by itself */
     const readings = Number(await liveAttr(page, 'data-readings'));
     await page
         .waitForFunction(
@@ -50,14 +86,43 @@ export async function attractThenStart(page) {
             { timeout: 30000 },
         )
         .catch(() => {});
+    const later = {
+        phase: await liveAttr(page, 'data-phase'),
+        at: await liveAttr(page, 'data-position'),
+    };
+    /* DEMO-30 */
     expect(
-        (await liveAttr(page, 'data-location')) === 'title',
-        `DEMO-30: before Start playing the game is not at its title screen (${await liveAttr(page, 'data-location')})`,
+        later.phase === 'title',
+        `DEMO-30: before Start playing the game left its title screen (${later.phase})`,
     );
+    /* DEMO-30: the app follows the reel's marine (a reel that ended put the title back: no position) */
+    expect(
+        later.at !== reelAt,
+        `DEMO-30: during an attract reel the app's position did not move (${reelAt})`,
+    );
+    /* DEMO-30: a reel is not a game: the button still offers one */
+    expect(
+        (await page.getByTestId('start-playing').textContent()) === 'Start playing',
+        'DEMO-30: during an attract reel the button does not say Start playing',
+    );
+}
+
+/* DEMO-30: the engine starts on the title screen and plays its reels; the app follows a reel's
+ * marine on the reel's level, still on the title screen's phase; nothing starts a game until Start
+ * playing is pressed, then the app reads the first level */
+export async function attractThenStart(page) {
+    await page.waitForFunction(
+        () => document.querySelector('[data-testid=live-status]')?.getAttribute('data-phase'),
+        undefined,
+        { timeout: MAP_MS },
+    );
+    await reelFollowed(page);
     await page.getByTestId('start-playing').click();
     await page
         .waitForFunction(
             () =>
+                document.querySelector('[data-testid=live-status]')?.getAttribute('data-phase') !==
+                    'title' &&
                 document
                     .querySelector('[data-testid=live-status]')
                     ?.getAttribute('data-location') === 'freedoom1.e1m1',

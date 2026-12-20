@@ -165,7 +165,7 @@ describe('the live line of a page with an engine', () => {
         expect(engineBridge.status()).toEqual({
             state: 'running',
             readings: 1,
-            last: { locationId: 'e1m1', x: 0, y: 0 },
+            last: { phase: 'in_stage', locationId: 'e1m1', x: 0, y: 0 },
         });
         await vi.advanceTimersByTimeAsync(250);
         expect(engineBridge.status()).toEqual({ state: 'failed', message: 'over-time: stopped' });
@@ -173,7 +173,7 @@ describe('the live line of a page with an engine', () => {
         expect(engineBridge.status()).toEqual({
             state: 'running',
             readings: 2,
-            last: { locationId: 'e1m1', x: 0, y: 0 },
+            last: { phase: 'in_stage', locationId: 'e1m1', x: 0, y: 0 },
         });
         transport.close();
     });
@@ -181,7 +181,12 @@ describe('the live line of a page with an engine', () => {
     it('DEMO-23: a reading with no position says where it is and no position', async () => {
         vi.useFakeTimers();
         engineBridge.setStatus({ state: 'recorded' });
-        const title = { ...at(100), locationId: 'title', position: null };
+        const title: GameState = {
+            ...at(100),
+            phase: 'title',
+            locationId: 'title',
+            position: null,
+        };
         const r = run([{ state: title, views: null }]);
         const transport = liveEngineTransport(recorded, () => r)();
         collect(transport);
@@ -189,7 +194,7 @@ describe('the live line of a page with an engine', () => {
         expect(engineBridge.status()).toEqual({
             state: 'running',
             readings: 1,
-            last: { locationId: 'title', x: null, y: null },
+            last: { phase: 'title', locationId: 'title', x: null, y: null },
         });
         transport.close();
     });
