@@ -17,6 +17,9 @@ const partnersShown = page =>
         [...document.querySelectorAll('#app .partner-pin')].map(pin => ({
             label: pin.querySelector('.partner-tag')?.textContent ?? '',
             at: pin.getAttribute('style') ?? '',
+            tag: pin.querySelector('.partner-tag')?.getBoundingClientRect().toJSON(),
+            mark: pin.querySelector('.partner-mark')?.getBoundingClientRect().toJSON(),
+            hidden: pin.dataset.labelSide === 'hidden',
         })),
     );
 
@@ -42,6 +45,16 @@ export async function coopReelShown(page, expect, dumpPage) {
     expect(
         JSON.stringify(labels) === JSON.stringify(['Player 2', 'Player 3']),
         `DEMO-39: the co-op reel's marines are labelled ${JSON.stringify(labels)}`,
+    );
+    /* COOP-07: they spawn together; neither label covers the other's label or mark */
+    const covers = (a, b) =>
+        a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    const [a, b] = first;
+    expect(
+        a.hidden ||
+            b.hidden ||
+            (!covers(a.tag, b.tag) && !covers(a.tag, b.mark) && !covers(b.tag, a.mark)),
+        "COOP-07: on the co-op reel one partner's label covers the other's label or mark",
     );
     await page.waitForTimeout(WATCH_MS);
     const later = await partnersShown(page);

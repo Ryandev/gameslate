@@ -280,4 +280,32 @@ describe('arrangeMapLabels', () => {
         expect(wide.style.getPropertyValue('--name-dx')).toBe('0.0px');
         expect(pin.dataset.labelSide).toBe('left');
     });
+
+    /* COOP-07 */
+    it('COOP-07: partner tags choose first, and keep off each other and the pins', () => {
+        const viewport = document.createElement('div');
+        placeAt(viewport, MAP);
+        const partnerPin = (at: Box) => {
+            const pin = document.createElement('div');
+            pin.className = 'partner-pin';
+            const mark = document.createElement('svg');
+            mark.className = 'partner-mark';
+            const tag = document.createElement('span');
+            tag.className = 'partner-tag';
+            pin.append(mark, tag);
+            placeAt(pin, at);
+            placeAt(mark, at);
+            placeAt(tag, box(0, 0, 40, 16));
+            return pin;
+        };
+        /* two marines on one spot, and a pin's marker beside them */
+        const p2 = partnerPin(box(90, 90, 24, 24));
+        const p3 = partnerPin(box(90, 90, 24, 24));
+        const pin = pinEl(false);
+        viewport.append(pin, p2, p3);
+        arrangeMapLabels(viewport);
+        expect([p2.dataset.labelSide, p3.dataset.labelSide]).toEqual(['right', 'left']);
+        /* the pin sits on the same spot: its label takes what's left (below is covered: the mark reaches 4 px lower) */
+        expect(pin.dataset.labelSide).toBe('above');
+    });
 });

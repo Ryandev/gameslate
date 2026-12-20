@@ -32,3 +32,8 @@ demos are the first to send them.
   they are drawn live, like the demo's own marine, and nothing about them is kept. A partner's
   place reveals nothing, in play or before it: only the player's own place is an area visited
   (SPOILERS-12, SPOILERS-30). _(#98, 2026-12-20)_
+- **COOP-07** A partner's label takes part in the Map's label placement (MAP-31): it goes first,
+  on the side of its mark that covers no other partner's label or mark, no pin, no group bubble
+  and no place name, and is hidden only where no side is free. Partners standing together
+  (co-op marines spawn on one spot) read as separate marks with their own labels. _(#142, from
+  #98's UI review: on E2M4 "Player 3" sat over "Player 2" and the Start label)_
