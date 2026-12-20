@@ -1,4 +1,5 @@
 import type { BootCodeHit, MemoryRegion, ProcessMemory } from './console-memory.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * Searching an emulator's memory for a game's code synchronously, and turning where it was found
@@ -33,7 +34,7 @@ export function codeHits(
         const span = BigInt(SCAN_CHUNK_BYTES + needle.length);
         const chunk = mem.read(at, Number(end - at < span ? end - at : span));
         /* skipping an unreadable stretch could make a second copy look unique */
-        if (!chunk) throw new Error(`could not read the emulator's memory at 0x${at.toString(16)}`);
+        guard(chunk, `could not read the emulator's memory at 0x${at.toString(16)}`);
         for (
             let i = indexOf(chunk, needle, 0);
             i >= 0 && i < SCAN_CHUNK_BYTES;
@@ -79,8 +80,6 @@ export function distinctBases(candidates: readonly RamCandidate[]): bigint[] {
 /** The one base among live candidates, null for none; throws when RAM shows up in more than one
  * place (a search may not guess which is the game's). */
 export function oneBase(live: readonly bigint[]): bigint | null {
-    if (live.length > 1) {
-        throw new Error(`the game's RAM is in ${live.length} places in the emulator's memory`);
-    }
+    guard(live.length <= 1, `the game's RAM is in ${live.length} places in the emulator's memory`);
     return live[0] ?? null;
 }

@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { cacheDirOf, configDirOf, dataDirOf } from '../home-dirs.js';
 import type { OsDirs } from '../os.js';
+import { guard } from '@gameslate/sdk';
 
 export const linuxDirs: OsDirs = {
     configDir: configDirOf,
@@ -8,11 +9,10 @@ export const linuxDirs: OsDirs = {
     cacheDir: cacheDirOf,
     runtimeDir(env, uid) {
         if (env.XDG_RUNTIME_DIR !== undefined) return env.XDG_RUNTIME_DIR;
-        if (uid === undefined) {
-            throw new Error(
-                'linux has no user id to name its runtime folder by: set XDG_RUNTIME_DIR',
-            );
-        }
+        guard(
+            uid !== undefined,
+            'linux has no user id to name its runtime folder by: set XDG_RUNTIME_DIR',
+        );
         return `/run/user/${uid}`;
     },
     socketPathMaxBytes: 108,

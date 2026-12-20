@@ -5,6 +5,7 @@ import type { MemoryMapping, MemoryReader } from '../../memory.js';
 import { parsePeFile } from '../../pe.js';
 import type { MemoryRegion, SharedMapping } from '../../platforms/common/console-memory.js';
 import type { MappedPeExecutable } from '../os.js';
+import { guard } from '@gameslate/sdk';
 
 /* Reading another process on Linux: /proc/<pid>/maps for its regions, /proc/<pid>/mem for its
  * bytes, /proc/<pid>/exe for its program (Wine's PE images are found in its maps). */
@@ -17,9 +18,10 @@ function sharedMappingOf(
 ): SharedMapping | undefined {
     const [, perms, offsetHex, dev, inode] = parts;
     if (!perms?.includes('s') || inode === '0') return undefined;
-    if (!offsetHex || !dev || !inode || !/^[0-9a-fA-F]+$/.test(offsetHex)) {
-        throw new Error(`a shared mapping in /proc/<pid>/maps without its offset or file: ${line}`);
-    }
+    guard(
+        offsetHex && dev && inode && /^[0-9a-fA-F]+$/.test(offsetHex),
+        `a shared mapping in /proc/<pid>/maps without its offset or file: ${line}`,
+    );
     return {
         id: `${dev}:${inode}`,
         fileOffset: BigInt('0x' + offsetHex),
@@ -97,6 +99,13 @@ export function findMappedPeExecutables(mappings: readonly MemoryMapping[]): Map
         }
     }
     return results;
+}
+
+/* The ways /proc/<pid>/... fails for a process that exited (ENOENT, ESRCH) or isn't ours (EACCES,
+ * EPERM). Anything else (a malformed maps line, an I/O error) is a bug or a fault to show. */
+function isGoneOrNotOurs(e: unknown): boolean {
+    const code = e instanceof Error && 'code' in e ? e.code : undefined;
+    return code === 'ENOENT' || code === 'ESRCH' || code === 'EACCES' || code === 'EPERM';
 }
 
 export class LinuxProcMemoryReader implements MemoryReader {
@@ -186,7 +195,9 @@ export class LinuxProcMemoryReader implements MemoryReader {
                 symbols: elf.symbols,
                 mappings,
             });
-        } catch {
+        } catch (e) {
+            if (!isGoneOrNotOurs(e)) throw e;
+            /* Recovered: a process that exited or isn't ours (its /proc files can't be read) has no build to attach to; any other failure is thrown. */
             return null;
         }
     }
@@ -195,8 +206,9 @@ export class LinuxProcMemoryReader implements MemoryReader {
         try {
             const mapsText = fs.readFileSync(`/proc/${this.pid}/maps`, 'utf8');
             this.mappings = parseProcMaps(mapsText);
-        } catch {
-            /* The process exited: keep the old mappings; reads now fail and the session ends. */
+        } catch (e) {
+            if (!isGoneOrNotOurs(e)) throw e;
+            /* Recovered: the process exited, so keep the old mappings; reads now fail and the session ends. */
         }
     }
 
@@ -246,6 +258,7 @@ export class LinuxProcMemoryReader implements MemoryReader {
             target.copy(copy, 0, 0, byteLength);
             return copy;
         } catch {
+            /* Recovered: a failed read of the game's memory is an unreadable address, null (the Memory contract). */
             return null;
         }
     }
@@ -259,7 +272,7 @@ export class LinuxProcMemoryReader implements MemoryReader {
             try {
                 fs.closeSync(this.fd);
             } catch {
-                /* The process exited; /proc/<pid>/mem is already gone. */
+                /* Recovered: the process exited; /proc/<pid>/mem is already gone. */
             }
             this.fd = null;
         }

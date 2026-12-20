@@ -10,6 +10,7 @@ import {
 } from '../os.js';
 import { findMappedPeExecutables, LinuxProcMemoryReader, parseProcMaps } from './proc-memory.js';
 import { procStatFromText } from './proc-stat.js';
+import { guard } from '@gameslate/sdk';
 
 const procPath = (pid: number, file: string) => `/proc/${pid}/${file}`;
 
@@ -25,7 +26,7 @@ function readStat(pid: number): ProcStat | null {
         throw e;
     }
     const stat = procStatFromText(text);
-    if (!stat) throw new Error(`unreadable /proc/${pid}/stat: ${text.slice(0, 80)}`);
+    guard(stat, `unreadable /proc/${pid}/stat: ${text.slice(0, 80)}`);
     return stat;
 }
 
@@ -33,7 +34,7 @@ function readParentPid(pid: number): number | null {
     try {
         return procStatFromText(fs.readFileSync(procPath(pid, 'stat'), 'utf8'))?.ppid ?? null;
     } catch {
-        /* The process exited mid-scan. */
+        /* Recovered: the process exited mid-scan. */
         return null;
     }
 }
@@ -45,14 +46,14 @@ function readCommandLine(pid: number): string[] {
             .split('\0')
             .filter(a => a !== '');
     } catch {
-        /* the process exited between matching and opening: it has no arguments to read */
+        /* Recovered: the process exited between matching and opening: it has no arguments to read */
         return [];
     }
 }
 
 function readUdpTables(): string[] {
     /* a kernel without IPv6 has no udp6; one without its IPv4 table can't be read at all */
-    if (!fs.existsSync('/proc/net/udp')) throw new Error('/proc/net/udp is not there');
+    guard(fs.existsSync('/proc/net/udp'), '/proc/net/udp is not there');
     return ['/proc/net/udp', '/proc/net/udp6'].flatMap(file =>
         fs.existsSync(file) ? [fs.readFileSync(file, 'utf8')] : [],
     );
@@ -84,10 +85,11 @@ export function exeNameOf(pid: number, files: ExeFiles = NODE_FILES): string | n
     try {
         return path.basename(files.readlink(procPath(pid, 'exe')).replace(DELETED_SUFFIX, ''));
     } catch {
+        /* Recovered: another user's process has no readable exe link, so its comm names it. */
         try {
             return files.readText(procPath(pid, 'comm')).trim();
         } catch {
-            /* exited while being read */
+            /* Recovered: exited while being read */
             return null;
         }
     }

@@ -1,5 +1,6 @@
 import type { ProcessMemory } from './console-memory.js';
 import { monotonicMs } from '../../clock.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * Some emulators keep a second, full copy of the console's RAM that passes every static check
@@ -55,10 +56,7 @@ export class LiveCopyPicker {
     ): bigint | 'pending' {
         const words = bases.map(base => {
             const bytes = mem.read(base, sampleBytes);
-            if (!bytes)
-                throw new Error(
-                    `could not read the copy of the game's RAM at 0x${base.toString(16)}`,
-                );
+            guard(bytes, `could not read the copy of the game's RAM at 0x${base.toString(16)}`);
             return Uint8Array.from(bytes);
         });
         const before = this.samples.get(key);
