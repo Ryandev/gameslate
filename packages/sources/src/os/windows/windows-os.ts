@@ -1,10 +1,19 @@
-import type { Os } from '../os.js';
+import type { Os, OpenRefused } from '../os.js';
 import { loadKernel32 } from './windows-kernel32.js';
 import type { Kernel32 } from './windows-memory.js';
 import { windowsDesktop } from './windows-desktop.js';
 import { windowsDirs } from './windows-dirs.js';
 import { windowsNetwork } from './windows-network.js';
 import { createWindowsProcesses } from './windows-processes.js';
+
+/* the refusals, in Windows' terms (WINMEM-07) */
+export function windowsRefusalText(exeName: string, refusal: OpenRefused): string {
+    if (refusal.refused === 'access-denied') {
+        /* never "start GameSlate as administrator": it and its plugins would get those rights */
+        return `${exeName} runs as administrator, so GameSlate can't read it. Start it as yourself (not "Run as administrator").`;
+    }
+    return `Windows wouldn't open ${exeName} for reading (error ${refusal.code ?? 'unknown'})`;
+}
 
 /** Windows, with its kernel32 bound by `kernel32` on `bind()` or the first process question. */
 export function createWindowsOs(kernel32: () => Kernel32, ownPid: number = process.pid): Os {
@@ -16,6 +25,7 @@ export function createWindowsOs(kernel32: () => Kernel32, ownPid: number = proce
         network: windowsNetwork,
         desktop: windowsDesktop,
         dirs: windowsDirs,
+        refusalText: windowsRefusalText,
         ownReader: 'process-memory',
         bind: () => void k32(),
     };

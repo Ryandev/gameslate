@@ -124,9 +124,17 @@ export function directAttachOn(
 /** The daemon's own page on this computer, and the program that opens it in the browser: its
  * localhost link, which answers whether or not other devices may connect (NETWORK-11); Share
  * draws the network link from the PC's answer. Never a URL from a plugin or the network. */
-export function pageFor(port: number, desktop: OsDesktop): { program: string; url: string } {
+export function pageFor(
+    port: number,
+    desktop: OsDesktop,
+    env: NodeJS.ProcessEnv,
+): { program: string; url: string } {
     return {
-        program: desktop.pageOpener,
+        /* read when the page is opened, so a missing SystemRoot stops an open, not a start that
+         * opens nothing (GAMESLATE_OPEN_PAGE=0) */
+        get program() {
+            return desktop.pageOpener(env);
+        },
         url: localPage(port),
     };
 }
@@ -141,6 +149,6 @@ export function pageToOpen(
     firstRun: boolean,
 ): { program: string; url: string } | null {
     const ask = env.GAMESLATE_OPEN_PAGE;
-    if (ask === '1' || (ask === 'first-run' && firstRun)) return pageFor(port, desktop);
+    if (ask === '1' || (ask === 'first-run' && firstRun)) return pageFor(port, desktop, env);
     return null;
 }

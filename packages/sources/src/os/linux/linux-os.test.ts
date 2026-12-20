@@ -57,3 +57,14 @@ describe('Linux behind Os.processes', () => {
         }
     });
 });
+
+describe('what Linux tells the player about a refused open', () => {
+    it('OSPROC-11: names no Windows, and carries the OS code when there is one', () => {
+        const said = linuxOs.refusalText('retroarch', { refused: 'failed', code: 13 });
+        expect(said).toBe("retroarch couldn't be opened for reading (failed, error 13)");
+        expect(said).not.toMatch(/windows|administrator/i);
+        expect(linuxOs.refusalText('retroarch', { refused: 'access-denied' })).toBe(
+            "retroarch couldn't be opened for reading (access-denied)",
+        );
+    });
+});

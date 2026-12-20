@@ -73,12 +73,8 @@ export function findInstall(
 ): { install: UninstallInstall; uninstaller: string | null } {
     const unsupported = { install: { kind: 'unsupported' as const }, uninstaller: null };
     if (!desktop.uninstallsFromPage) return unsupported;
-    const appDir = path.win32.dirname(execPath);
-    const isBundle =
-        path.win32.basename(execPath).toLowerCase() === 'gameslate.exe' &&
-        path.win32.basename(appDir).toLowerCase() === 'app';
-    if (!isBundle) return unsupported;
-    const folder = path.win32.dirname(appDir);
+    const folder = desktop.installFolderOf(execPath);
+    if (folder === null) return unsupported;
     const ours = recordsIn(folder).filter(isGameSlates);
     if (ours.length > 1)
         throw new Error(`${folder} holds ${ours.length} uninstall records for GameSlate`);

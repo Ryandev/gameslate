@@ -19,13 +19,15 @@ names no OS (`docs/os.md`, #28 follow-up 3). `cli-commands.ts`, `running-copy.ts
 
 ## Criteria
 
-- **OSDESK-01** Each OS names the program that opens a page: `explorer.exe` on Windows, `xdg-open`
-  on Linux; the daemon names neither.
+- **OSDESK-01** Each OS names the program that opens a page: `explorer.exe` on Windows, by its full
+  path under `SystemRoot` (a bare name is looked for in the app's folder first; no `SystemRoot`
+  is an error), `xdg-open` on Linux; the daemon names neither.
 - **OSDESK-02** The daemon scans for games itself (direct attach) where the OS has a `/proc`:
   Linux yes, Windows no (NETCMD-16 holds the behaviour).
 - **OSDESK-03** The tray starts only where the OS has one: Windows yes, Linux no.
 - **OSDESK-04** The page offers the uninstaller only where the OS has one (Windows), and shows
-  paths with the OS's separator.
+  paths with the OS's separator. Which program path is a GameSlate bundle, and its install
+  folder, is the OS's to say (`installFolderOf`), not `uninstall.ts`'s.
 - **OSDESK-05** A problem report names the OS as Node does (`linux x64`, `win32 x64`), as before.
 - **OSDESK-06** `cli-commands.ts`, `running-copy.ts`, `windows-tray.ts`, `uninstall.ts` and
   `daemon-problems.ts` name no OS: they are off `OS_NAME_DEBT`.

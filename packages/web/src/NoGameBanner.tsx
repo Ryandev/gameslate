@@ -48,6 +48,27 @@ export function useStreamStatus(connStatus: ConnStatus, gameRunning: boolean): S
     return next === 'unknown' ? known : next;
 }
 
+/**
+ * Whether the no-game line was the last thing said with the link up, held while the link is down
+ * for LINK_GRACE_MS (SHELL-26): a blip must not swap the line for "can't reach" and back, which a
+ * screen reader would read twice.
+ */
+function useNoGameHeld(connStatus: ConnStatus, noGameNow: boolean): boolean {
+    const [saidNoGame, setSaidNoGame] = useState(false);
+    const [lapsed, setLapsed] = useState(false);
+    if (connStatus === 'live' && noGameNow !== saidNoGame) setSaidNoGame(noGameNow);
+    const away = connStatus !== 'live' && saidNoGame;
+    useEffect(() => {
+        if (!away) {
+            setLapsed(false);
+            return;
+        }
+        const timer = setTimeout(() => setLapsed(true), LINK_GRACE_MS);
+        return () => clearTimeout(timer);
+    }, [away]);
+    return away && !lapsed;
+}
+
 /** The title of the last game played while none streams (SHELL-25); null otherwise. */
 export function lastPlayedTitle(s: {
     stream: StreamStatus;
@@ -81,9 +102,11 @@ export function NoGameBanner({
     /** the title of the last game played, or null when there is none */
     lastPlayed: string | null;
 }) {
+    const noGameNow = stream === 'not-streaming' && connStatus === 'live' && !gameUnread;
+    const held = useNoGameHeld(connStatus, noGameNow);
     if (stream !== 'not-streaming') return null;
-    const noGame = connStatus === 'live' && !gameUnread;
-    const unreachable = connStatus !== 'live' && !pageStale;
+    const noGame = noGameNow || (held && !pageStale);
+    const unreachable = connStatus !== 'live' && !pageStale && !noGame;
     if (!noGame && !unreachable && !lastPlayed) return null;
     return (
         <div className="no-game" role="status">

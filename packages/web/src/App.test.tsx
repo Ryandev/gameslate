@@ -1,6 +1,6 @@
 import { act, type ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LINK_GRACE_MS } from './NoGameBanner.js';
+import { LINK_GRACE_MS, useStreamStatus } from './NoGameBanner.js';
 import type { AppModel } from './hooks/useAppModel.js';
 import { render } from './testing/render.js';
 
@@ -10,7 +10,15 @@ import { render } from './testing/render.js';
  */
 
 const model = vi.hoisted(() => ({ current: undefined as AppModel | undefined }));
-vi.mock('./hooks/useAppModel.js', () => ({ useAppModel: () => model.current }));
+/* the held stream status is the live session's, computed there once: the stand-in holds it too */
+vi.mock('./hooks/useAppModel.js', () => ({
+    useAppModel: () => {
+        const m = model.current;
+        if (!m) throw new Error('no model');
+        const stream = useStreamStatus(m.live.connStatus, m.live.isGameRunning);
+        return { ...m, live: { ...m.live, stream } };
+    },
+}));
 vi.mock('./guides/useGuideTabs.js', () => ({
     useGuideTabs: () => ({
         guides: [
@@ -47,6 +55,9 @@ vi.mock('./guides/GuideSlots.js', () => ({
     GuideInFront: () => <main />,
     GuideAddSlot: () => <div data-testid="guide-add" />,
 }));
+vi.mock('./panels/CollectiblesSheet.js', () => ({
+    CollectiblesSheet: () => <div data-testid="collect-sheet" />,
+}));
 vi.mock('./hooks/usePairing.js', () => ({ usePairedPlugins: () => ({}) }));
 
 const { App } = await import('./App.js');
@@ -64,17 +75,21 @@ interface Link {
     conn: 'live' | 'offline' | 'connecting';
     running: boolean;
     settingsOpen?: boolean;
+    /** a checklist sheet is open on the game's one collectible set */
+    sheetOpen?: boolean;
 }
 
 function modelFor(link: Link): AppModel {
     const setActivePanel = vi.fn();
     return {
         toastMsg: null,
-        prefs: {},
+        prefs: { chatOptions: {}, inventoryOptions: {}, mapOptions: {} },
+        chat: {},
+        way: {},
         gameId: 'zelda-ish',
         gameState: { phase: 'in_stage' },
         manifest: { title: 'The Game' },
-        pack: { title: 'The Game', theme: THEME, catalogue: { collectibles: [] } },
+        pack: { title: 'The Game', theme: THEME, catalogue: { collectibles: [{ id: 'set1' }] } },
         packViews: null,
         packLoad: { error: link.packError ?? null, pack: null, loading: false },
         assetProblems: [],
@@ -93,7 +108,12 @@ function modelFor(link: Link): AppModel {
             openPanelOptions: null,
             setOpenPanelOptions: () => undefined,
         },
-        shell: { showGlobalSettings: link.settingsOpen ?? false, setShowGlobalSettings: vi.fn() },
+        shell: {
+            showGlobalSettings: link.settingsOpen ?? false,
+            setShowGlobalSettings: vi.fn(),
+            collectSheet: link.sheetOpen ? 'set1' : null,
+        },
+        collectibleLoad: { status: 'ready', bySet: { set1: [] } },
         loc: { placeTitle: 'Forest' },
         localAssets: { icons: new Set(['logo', 'dungeon']), imageExt: 'webp' },
         setActivePanel,
@@ -202,6 +222,15 @@ describe('the shell with no game live', () => {
         expect(colour()).toBe('');
         expect(s.text()).toContain('No game streaming');
         expect(s.r.container.querySelector('[data-testid="map-page"]')).toBeNull();
+    });
+
+    it('SHELL-23: a checklist sheet shows while its game streams, never over Settings or the message with none live', () => {
+        const sheet = (s: ReturnType<typeof shell>) =>
+            s.r.container.querySelector('[data-testid="collect-sheet"]');
+        expect(sheet(shell({ ...STREAMING, sheetOpen: true }))).not.toBeNull();
+        for (const settingsOpen of [false, true]) {
+            expect(sheet(shell({ ...NO_GAME, sheetOpen: true, settingsOpen }))).toBeNull();
+        }
     });
 
     it("SHELL-26: a reconnect blip leaves the game on screen; a PC that stays unreachable doesn't", () => {

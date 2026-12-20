@@ -1,6 +1,25 @@
 import { describe, expect, it, vi } from 'vitest';
-import { openPage, trayCommands } from './windows-tray.js';
+import type * as Sources from '@gameslate/sources';
+import { openPage, startWindowsTray, trayCommands } from './windows-tray.js';
 import { RESTART_TO_UPDATE } from './updates/tester-updater.js';
+
+/* the OS the tray asks: Linux, which has no tray, wherever the tests run */
+vi.mock('@gameslate/sources', async importOriginal => {
+    const actual = await importOriginal<typeof Sources>();
+    return { ...actual, currentOs: () => actual.osFor('linux') };
+});
+
+describe('startWindowsTray', () => {
+    it('OSDESK-03: starts no tray where the OS has none, even given the launcher folder', () => {
+        const hooks = {
+            daemon: { activeGame: () => null, pairing: { reset: vi.fn() } },
+            titleOf: (id: string) => id,
+            shutdown: () => Promise.resolve(),
+            log: () => undefined,
+        };
+        expect(startWindowsTray('/app', 4310, hooks)).toBeNull();
+    });
+});
 
 describe('openPage', () => {
     it("TRAY-14: a browser opener that won't start is said and handed back, so the second double-click's window stops", async () => {

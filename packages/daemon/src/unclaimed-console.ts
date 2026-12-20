@@ -6,6 +6,7 @@ import {
     processMemoryOf,
     type ConsoleImage,
     type ConsoleMemory,
+    type Os,
     type Platform,
     type ProcessMemory,
 } from '@gameslate/sources';
@@ -41,16 +42,23 @@ export interface UnclaimedConsoleDeps {
     open(pid: number): OpenedProcess | null;
 }
 
-function openProcess(pid: number): OpenedProcess | null {
-    const processes = processesOf(currentOs());
+/** The process opened for reading, or null when the OS refused. What is asked of the OS after the
+ * open (Windows' open holds a handle) never leaves the handle open when it throws. */
+export function openProcess(pid: number, os: Os = currentOs()): OpenedProcess | null {
+    const processes = processesOf(os);
     const reader = processes.openMemory(pid);
     if ('refused' in reader) return null;
-    return {
-        mem: processMemoryOf(reader),
-        memPath: processes.memoryFile(pid),
-        commandLine: processes.commandLine(pid),
-        close: () => reader.close(),
-    };
+    try {
+        return {
+            mem: processMemoryOf(reader),
+            memPath: processes.memoryFile(pid),
+            commandLine: processes.commandLine(pid),
+            close: () => reader.close(),
+        };
+    } catch (e) {
+        reader.close();
+        throw e;
+    }
 }
 
 const NODE_DEPS: UnclaimedConsoleDeps = {

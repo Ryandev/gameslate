@@ -23,6 +23,7 @@ import {
 } from '../session/liveMessages.js';
 import { openLiveSocket, TRANSPORT_OPEN, type LiveTransport } from '../session/liveSocket.js';
 import { LiveTransportContext } from '../session/liveTransportContext.js';
+import { useStreamStatus } from '../NoGameBanner.js';
 import { playerPlaceOf } from '../spoiler-scope.js';
 
 /* A counter that changes on every send, so sending the same overlay again still re-shows it. */
@@ -291,17 +292,17 @@ function useCleanMapPerLocation(
 /* A game stopped before its run reached play (SHELL-28: on its boot, its title): it wasn't
  * played, so "Last played" names the game this device kept, as a reload would, and the state
  * shown goes with it. */
-function useLastPlayedOnStop(isGameRunning: boolean, session: ReturnType<typeof useGameSession>) {
+function useLastPlayedOnStop(stopped: boolean, session: ReturnType<typeof useGameSession>) {
     /* the game id's ref follows `setGameId` (useGameSession) */
     const { gameState, played, setGameId, setGameState, positionRef, trailRef } = session;
     const beforePlay = gameState !== null && !played;
     useEffect(() => {
-        if (isGameRunning || !beforePlay) return;
+        if (!stopped || !beforePlay) return;
         positionRef.current = null;
         trailRef.current = [];
         setGameId(localStorage.getItem(STORAGE_KEYS.lastGameId));
         setGameState(null);
-    }, [isGameRunning, beforePlay, setGameId, setGameState, positionRef, trailRef]);
+    }, [stopped, beforePlay, setGameId, setGameState, positionRef, trailRef]);
 }
 
 /** The link's own status: connected or not, how many screens, whether a game runs. */
@@ -356,7 +357,9 @@ export function useLiveSession() {
     const { setSpotlight, setActiveTrail, setCompletedPins, setCustomPins } = shared;
 
     useCleanMapPerLocation(session, shared);
-    useLastPlayedOnStop(link.status.isGameRunning, session);
+    /* the stop counts as the screen counts it (SHELL-26): a restart's blip doesn't swap the game */
+    const stream = useStreamStatus(link.status.connStatus, link.status.isGameRunning);
+    useLastPlayedOnStop(stream === 'not-streaming', session);
 
     useEffect(() => {
         const sink = sessionSink(
@@ -403,6 +406,8 @@ export function useLiveSession() {
     const actions = overlayActions(wsRef, setSpotlight, setActiveTrail);
     return {
         ...link.status,
+        /** the held stream status the whole screen goes by (SHELL-26), computed once */
+        stream,
         gameId: session.gameId,
         gameState: session.gameState,
         /* the player's place: none before the run reaches play (SHELL-28, SPOILERS-30) */

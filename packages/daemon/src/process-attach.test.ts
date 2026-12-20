@@ -3,6 +3,7 @@ import {
     OsUnsupportedError,
     osFor,
     RamNotFoundError,
+    type MemoryReader,
     type Os,
     type OpenRefused,
     type OsProcesses,
@@ -83,6 +84,7 @@ function emulatorsOf(entries: ProcessEntry[], refused = new Map<number, number>(
     const opened: Array<OpenEmulator & { closed: boolean; alive: boolean }> = [];
     const access: EmulatorAccess = {
         list: () => entries,
+        refusalText: (entry, refusal) => osFor('win32').refusalText(entry.exeName, refusal),
         open: entry => {
             const code = refused.get(entry.pid);
             if (code !== undefined) return refusalFor(code);
@@ -271,9 +273,11 @@ describe('the process reader', () => {
                 [41, 87],
             ]),
         );
-        const { daemon, tick } = attachWith(platform, access);
+        const { daemon, tick, onProblem } = attachWith(platform, access);
         tick();
         expect(calls).toEqual([]);
+        /* a refusal the player can fix is no reader failure to report */
+        expect(onProblem).not.toHaveBeenCalled();
         expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(
             /* never "start GameSlate as administrator": it and its plugins would get those rights */
             `g: retroarch.exe runs as administrator, so GameSlate can't read it. Start it as yourself (not "Run as administrator").`,
@@ -432,7 +436,13 @@ describe('the loop (WINMEM-07)', () => {
 });
 
 /* a Windows whose process table is `entries`, its opens are kept, the rest refused by name */
-function fakeOs(entries: ProcessEntry[]) {
+function fakeOs(
+    entries: ProcessEntry[],
+    open: (pid: number) => MemoryReader | OpenRefused = () => ({
+        refused: 'access-denied',
+        code: 5,
+    }),
+) {
     const opened: number[] = [];
     const refuse = (operation: string) => () => {
         throw new OsUnsupportedError('windows', operation, 'a fake');
@@ -445,7 +455,7 @@ function fakeOs(entries: ProcessEntry[]) {
         emulators: () => entries.filter(e => e.exeName !== 'chrome.exe' && e.pid !== process.pid),
         openMemory: pid => {
             opened.push(pid);
-            return { refused: 'access-denied', code: 5 };
+            return open(pid);
         },
         ownerUid: refuse('ownerUid'),
         exePath: refuse('exePath'),
@@ -465,6 +475,7 @@ function fakeOs(entries: ProcessEntry[]) {
         network: osFor('win32').network,
         desktop: osFor('win32').desktop,
         dirs: osFor('win32').dirs,
+        refusalText: (exe, refusal) => osFor('win32').refusalText(exe, refusal),
         ownReader: 'process-memory',
         bind: () => void bound.count++,
     };
@@ -484,6 +495,37 @@ describe("the Windows reader's emulators come from the OS's process view", () =>
         expect(access.list()).toEqual([RETROARCH, DUCKSTATION]);
         expect(access.open(RETROARCH)).toEqual({ refused: 'access-denied', code: 5 });
         expect(opened).toEqual([40]);
+    });
+
+    it("OSPROC-06: an opened emulator reads through the OS's reader, and its running() and close() are the reader's own", () => {
+        const regions = [{ start: 0x1000n, end: 0x2000n }];
+        const running = vi.fn(() => false);
+        const close = vi.fn();
+        const reader = {
+            pid: 40,
+            running,
+            close,
+            sharedReadableRegions: () => regions,
+        } as unknown as MemoryReader;
+        const { os, opened } = fakeOs([RETROARCH], () => reader);
+        const emulator = osEmulators(os).open(RETROARCH);
+        if ('refused' in emulator) throw new Error('refused');
+        expect(opened).toEqual([40]);
+        expect(emulator.pid).toBe(40);
+        expect(emulator.regions()).toEqual(regions);
+        expect(emulator.running()).toBe(false);
+        expect(running).toHaveBeenCalledOnce();
+        emulator.close();
+        expect(close).toHaveBeenCalledOnce();
+    });
+
+    it("OSPROC-06: what a refusal says is the OS's own wording for that emulator", () => {
+        const { os } = fakeOs([RETROARCH]);
+        const said = osEmulators({
+            ...os,
+            refusalText: (exe, refusal) => `${exe} was ${refusal.refused}`,
+        }).refusalText(RETROARCH, { refused: 'failed' });
+        expect(said).toBe('retroarch.exe was failed');
     });
 
     it('OSPROC-07: a koffi.node that is not there stops the reader as it starts, naming the file', () => {

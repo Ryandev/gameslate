@@ -3,7 +3,7 @@ import { linuxDesktop } from './linux-desktop.js';
 
 describe('Linux behind Os.desktop', () => {
     it('OSDESK-01: opens a page with xdg-open', () => {
-        expect(linuxDesktop.pageOpener).toBe('xdg-open');
+        expect(linuxDesktop.pageOpener({})).toBe('xdg-open');
     });
 
     it('OSDESK-02: scans for games itself, by /proc', () => {
@@ -17,6 +17,10 @@ describe('Linux behind Os.desktop', () => {
     it('OSDESK-04: cannot uninstall from the page, paths shown with /', () => {
         expect(linuxDesktop.uninstallsFromPage).toBe(false);
         expect(linuxDesktop.pathSeparator).toBe('/');
+    });
+
+    it('OSDESK-04: is never asked for an install folder', () => {
+        expect(() => linuxDesktop.installFolderOf('/usr/bin/node')).toThrow(/no installer/);
     });
 
     it('OSDESK-05: reports itself as Node names it: linux', () => {

@@ -36,7 +36,6 @@ import { makeActorPictureSrc } from './actorNotes.js';
 import { useApplyTheme, useBarColour } from './theme.js';
 import { HostSwitchToast } from './HostSwitchToast.js';
 import { limitNeeded, settingsProblem } from './ai-settings.js';
-import { useStreamStatus } from './NoGameBanner.js';
 import { ShellBanners } from './ShellBanners.js';
 import { SpoilerQuestionSlot, spoilerQuestionFor, spoilerSettingsOf } from './SpoilerSlots.js';
 import { useHostSwitch } from './hooks/useHostSwitch.js';
@@ -297,8 +296,9 @@ function PageBody(props: {
     chrome: PanelChromeProps;
     place: Place;
     guides: GuideTabs;
+    live: boolean;
 }) {
-    const { m, page, chrome, guides } = props;
+    const { m, page, chrome, guides, live } = props;
     const askSpoilersFor = spoilerQuestionFor(m);
     return (
         <SpoilersProvider value={m.spoilers}>
@@ -319,7 +319,8 @@ function PageBody(props: {
                     place={props.place}
                 />
             )}
-            {page !== null && <CollectibleSheetSlot m={m} />}
+            {/* SHELL-23: a sheet belongs to a live game, never over Settings with none */}
+            {live && <CollectibleSheetSlot m={m} />}
         </SpoilersProvider>
     );
 }
@@ -353,7 +354,7 @@ export function App() {
     const m = useAppModel();
     const { toastMsg, nav, setActivePanel, loc, openSettings, shell } = m;
     const hostSwitch = useHostSwitch();
-    const stream = useStreamStatus(m.live.connStatus, m.live.isGameRunning);
+    const stream = m.live.stream;
     /* SHELL-23: the game's theme and tabs only while a game streams */
     const live = stream === 'streaming';
     useApplyTheme(themeShown(m, live));
@@ -413,6 +414,7 @@ export function App() {
                 chrome={chrome}
                 place={place}
                 guides={guides}
+                live={live}
             />
             {live && (
                 <GuideAddSlot

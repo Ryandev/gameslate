@@ -191,12 +191,17 @@ afterEach(async () => {
 
 /* the daemon asks the current OS what the PC is: pinned to the OS the tests run on, or Linux
  * where there is none (a Mac, which GameSlate doesn't support) */
+const pinned = vi.hoisted(() => ({ platform: null as 'win32' | 'linux' | null }));
 vi.mock('@gameslate/sources', async importOriginal => {
     const actual = await importOriginal<typeof Sources>();
     return {
         ...actual,
-        currentOs: () => actual.osFor(process.platform === 'win32' ? 'win32' : 'linux'),
+        currentOs: () =>
+            actual.osFor(pinned.platform ?? (process.platform === 'win32' ? 'win32' : 'linux')),
     };
+});
+afterEach(() => {
+    pinned.platform = null;
 });
 
 describe('the network switch, off (the default)', () => {
@@ -243,6 +248,21 @@ describe('the network switch, off (the default)', () => {
 });
 
 describe('what the PC is', () => {
+    it.each([
+        ['win32', 'windows'],
+        ['linux', 'other'],
+    ] as const)(
+        'OSNET-02: the running daemon reports the current OS (%s) as %s, on any host',
+        async (platform, pcOs) => {
+            pinned.platform = platform;
+            const { port } = await startDaemon();
+            const view = JSON.parse(
+                (await request('127.0.0.1', port, { path: '/api/network' })).body,
+            );
+            expect(view.pcOs).toBe(pcOs);
+        },
+    );
+
     it.each(['windows', 'other'] as const)(
         'OSNET-02: the switch reports the PC as the OS says: %s',
         async pcOs => {
