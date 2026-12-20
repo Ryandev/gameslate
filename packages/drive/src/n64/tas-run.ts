@@ -302,7 +302,7 @@ class RetroArchRun {
         await waitFor('the replay to end', timeoutMs, () => {
             /* the log first: a RetroArch that quits on a bad replay still says why */
             const verdict = replayLogVerdict(this.readLog());
-            // eslint-disable-next-line gameslate/no-manual-guard -- replayFailure() needs the verdict narrowed to 'bad-token' | 'failed' by this very test; a guard() closure can't narrow it
+            /* eslint-disable-next-line gameslate/no-manual-guard -- replayFailure() needs the verdict narrowed to 'bad-token' | 'failed' by this very test; a guard() closure can't narrow it */
             if (verdict === 'bad-token' || verdict === 'failed') {
                 throw new Error(
                     replayFailure(verdict, {

@@ -121,7 +121,7 @@ export class FileGrants {
     /** The manifest's grants not accepted yet; throws while the record can't be read. */
     getUnaccepted(manifest: PluginManifest): FileGrant[] {
         const found = this.findUnaccepted(manifest);
-        // eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it
+        /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
         if (found.kind === 'problem') throw new Error(found.reason);
         return found.grants;
     }
@@ -163,7 +163,7 @@ export class FileGrants {
      * Throws while the record can't be read or written, so its caller changes nothing. */
     forget(id: string): void {
         const loaded = this.read();
-        // eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it
+        /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
         if (loaded.kind === 'problem') throw new Error(loaded.reason);
         if (!Object.hasOwn(loaded.file.accepted, id)) return;
         const { [id]: _forgotten, ...rest } = loaded.file.accepted;
