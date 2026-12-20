@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { buttonToPressKey, type PressMaps } from './headless-buttons.js';
 import type { StepText } from './steps.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * A boot recipe for a headless run on the gaming PC (`gs-game recipe <name> <file>`): the same
@@ -39,10 +40,10 @@ function durationMs(text: string): number | null {
 const LABEL = /^[a-z0-9][a-z0-9-]*$/i;
 
 function label(text: string, step: StepText): string {
-    if (!LABEL.test(text))
-        throw new Error(
-            `${step.where}: "${step.text}": a label is letters, digits and dashes (it names a file)`,
-        );
+    guard(
+        LABEL.test(text),
+        `${step.where}: "${step.text}": a label is letters, digits and dashes (it names a file)`,
+    );
     return text;
 }
 
@@ -52,12 +53,14 @@ function parseStep(step: StepText, emulator: string, more: PressMaps): HeadlessS
     const where = step.where;
     if (first === 'wait') {
         const ms = durationMs(second ?? '');
-        if (ms === null || words.length !== 2)
-            throw new Error(`${where}: "${step.text}" isn't a wait (wait <n>s or wait <n>ms)`);
+        guard(
+            ms !== null && words.length === 2,
+            `${where}: "${step.text}" isn't a wait (wait <n>s or wait <n>ms)`,
+        );
         return { kind: 'wait', ms, where };
     }
     if (first === 'shot') {
-        if (words.length !== 2) throw new Error(`${where}: "${step.text}" isn't shot <label>`);
+        guard(words.length === 2, `${where}: "${step.text}" isn't shot <label>`);
         return { kind: 'shot', label: label(second ?? '', step), where };
     }
     /* a press: the button's name may have spaces (`PS Button`), a hold time ends it */
@@ -83,10 +86,10 @@ export function parseHeadlessRecipe(
     more: PressMaps,
 ): HeadlessStep[] {
     const parsed = steps.map(s => parseStep(s, emulator, more));
-    if (parsed.length === 0) throw new Error('the recipe has no steps');
+    guard(parsed.length !== 0, 'the recipe has no steps');
     const labels = parsed.flatMap(s => (s.kind === 'shot' ? [s.label] : []));
     const twice = labels.find((l, i) => labels.indexOf(l) !== i);
-    if (twice !== undefined) throw new Error(`the label "${twice}" is used twice`);
+    guard(twice === undefined, `the label "${twice}" is used twice`);
     return parsed;
 }
 

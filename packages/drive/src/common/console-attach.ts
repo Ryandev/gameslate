@@ -1,5 +1,5 @@
 import path from 'node:path';
-import type { Bytes } from '@gameslate/sdk';
+import { guard, type Bytes } from '@gameslate/sdk';
 import {
     currentOs,
     PLATFORMS,
@@ -47,7 +47,7 @@ export async function openConsole(
         PLATFORMS,
     );
     const reader = processes.openMemory(pid);
-    if ('refused' in reader) throw new Error(`can't read process ${pid}`);
+    guard(!('refused' in reader), `can't read process ${pid}`);
     /* as the daemon attaches (openPluginSession); each platform guards its own search against
      * what the rw-s collapse joins */
     const mem = processMemoryOf(reader);

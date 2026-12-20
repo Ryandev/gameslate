@@ -1,6 +1,7 @@
 import type { Cheat, CodeTarget } from './cheats.js';
 import { hexAddress, RAM_BASE, typeName, valueAt, type Snapshot } from './find.js';
 import { atFrames as atFramesOf, snapshotsAt } from './snapshot-series.js';
+import { guard } from '@gameslate/sdk';
 
 /* `gameslate drive codes`: each RAM value a cheat list names, read at every snapshot of a series,
  * whichever console made them (each console reads its own lists: n64/codes-run.ts, psx/psx-codes.ts) */
@@ -142,17 +143,21 @@ export function printCodes(run: CodesRun): number {
     const { dir, series, flags, cheatsFile } = run;
     const first = series[0];
     /* with one snapshot there are no steps, and "never changes" would be a verdict on nothing */
-    if (!first || series.length < 2)
-        throw new Error(
-            `${dir} has ${series.length} snapshots: need 2 or more to see what changes`,
-        );
-    if (series.some(s => s.ram.length !== first.ram.length))
-        throw new Error(`${dir}: the snapshots differ in RAM size`);
+    guard(
+        first && series.length >= 2,
+        `${dir} has ${series.length} snapshots: need 2 or more to see what changes`,
+    );
+    guard(
+        !series.some(s => s.ram.length !== first.ram.length),
+        `${dir}: the snapshots differ in RAM size`,
+    );
     const atFrames = atFramesOf(flags, series);
     const at = snapshotsAt(series, atFrames);
     const cheats = run.read();
-    if (!cheats.some(c => c.targets.length > 0))
-        throw new Error(`${cheatsFile} names no RAM value`);
+    guard(
+        cheats.some(c => c.targets.length > 0),
+        `${cheatsFile} names no RAM value`,
+    );
     for (const t of cheats.flatMap(c => c.targets)) checkInRam(t, first.ram.length, run.pastRam);
     process.stdout.write(
         `frames ${atFrames.join(', ')} (${series.length} snapshots in the series)\n`,

@@ -1,5 +1,6 @@
 import { toBigEndianRom } from '@gameslate/sources/consoles/n64';
 import type { N64Button, N64Pad } from './bk2.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * mupen64-rr movies (`.m64`, TASVideos' older N64 format): a 0x400-byte header, then one 4-byte
@@ -69,10 +70,10 @@ const text = (buf: Buffer, start: number, end: number) =>
 function sampleAt(buf: Buffer, at: number, index: number): M64Sample {
     const bits = buf.readUInt16LE(at);
     if (bits === RESET_SAMPLE) return 'reset';
-    if (bits & RESERVED_BITS)
-        throw new Error(
-            `sample ${index} (0x${bits.toString(16)}) sets reserved bits with other input`,
-        );
+    guard(
+        !(bits & RESERVED_BITS),
+        `sample ${index} (0x${bits.toString(16)}) sets reserved bits with other input`,
+    );
     const buttons = new Set(M64_BUTTON_BITS.filter((_, bit) => bits & (1 << bit)));
     return { x: buf.readInt8(at + 2), y: buf.readInt8(at + 3), buttons };
 }
@@ -80,33 +81,37 @@ function sampleAt(buf: Buffer, at: number, index: number): M64Sample {
 /* only player 1's controller, with no pak: anything else would need BizHawk's sync settings to match */
 function checkControllers(flags: number): void {
     const present = flags & PRESENT_MASK;
-    if (present !== 1)
-        throw new Error(
-            `the movie uses controllers 0b${present.toString(2).padStart(4, '0')}; only player 1's alone is supported`,
-        );
+    guard(
+        present === 1,
+        `the movie uses controllers 0b${present.toString(2).padStart(4, '0')}; only player 1's alone is supported`,
+    );
     const paks = (flags >> PAK_SHIFT) & PAK_MASK;
-    if (paks !== 0)
-        throw new Error(
-            `the movie's controller has a pak (flags 0x${flags.toString(16)}); BizHawk's default has none`,
-        );
+    guard(
+        paks === 0,
+        `the movie's controller has a pak (flags 0x${flags.toString(16)}); BizHawk's default has none`,
+    );
 }
 
 /** A `.m64` from power-on, player 1 only. Anything else (a savestate start, more players) throws. */
 export function parseM64(buf: Buffer): M64Movie {
-    if (buf.length < HEADER_BYTES || buf.readUInt32LE(0) !== SIGNATURE)
-        throw new Error('not a mupen64 movie (no M64 signature)');
+    guard(
+        buf.length >= HEADER_BYTES && buf.readUInt32LE(0) === SIGNATURE,
+        'not a mupen64 movie (no M64 signature)',
+    );
     const version = buf.readUInt32LE(0x4);
-    if (version !== VERSION) throw new Error(`m64 version ${version}; only ${VERSION} is read`);
+    guard(version === VERSION, `m64 version ${version}; only ${VERSION} is read`);
     const start = buf.readUInt16LE(0x1c);
-    if (start !== START_POWER_ON)
-        throw new Error(
-            `the movie starts from ${start === 1 ? 'a savestate' : `start type ${start}`}, not power-on`,
-        );
+    guard(
+        start === START_POWER_ON,
+        `the movie starts from ${start === 1 ? 'a savestate' : `start type ${start}`}, not power-on`,
+    );
     checkControllers(buf.readUInt32LE(0x20));
     const count = buf.readUInt32LE(0x18);
-    if (count === 0) throw new Error('the movie holds no samples');
-    if (HEADER_BYTES + count * SAMPLE_BYTES > buf.length)
-        throw new Error(`the header counts ${count} samples but the file holds fewer`);
+    guard(count !== 0, 'the movie holds no samples');
+    guard(
+        !(HEADER_BYTES + count * SAMPLE_BYTES > buf.length),
+        `the header counts ${count} samples but the file holds fewer`,
+    );
     const samples = Array.from({ length: count }, (_, i) =>
         sampleAt(buf, HEADER_BYTES + i * SAMPLE_BYTES, i),
     );
@@ -130,7 +135,7 @@ const ROM_COUNTRY_AT = 0x3e;
 /** Throws unless `rom` (any byte order) is the ROM the movie was made on, by CRC1 and country. */
 export function checkM64Rom(movie: M64Movie, rom: Buffer): void {
     const z64 = toBigEndianRom(rom);
-    if (!z64) throw new Error("the ROM isn't an N64 ROM (no known byte order)");
+    guard(z64, "the ROM isn't an N64 ROM (no known byte order)");
     const crc = Buffer.from(z64.subarray(ROM_CRC1_AT, ROM_CRC1_AT + 4));
     const country = z64[ROM_COUNTRY_AT];
     if (!crc.equals(movie.romCrc) || country !== movie.country)

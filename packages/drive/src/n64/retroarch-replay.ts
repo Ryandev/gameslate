@@ -1,5 +1,6 @@
 import type { N64Button, N64Pad } from './bk2.js';
 import type { N64Core } from './n64-cores.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * RetroArch replays (`.replay`, input/bsv/bsvmovie.c in 1.22): RetroArch plays one back by
@@ -90,11 +91,10 @@ export function encodeReplay(
     const backref = startState ? 4 : 0;
     const parts: Buffer[] = [replayHeader(frames.length, startState)];
     frames.forEach((events, frame) => {
-        if (events.length > MAX_EVENTS_PER_FRAME) {
-            throw new Error(
-                `frame ${frame} has ${events.length} input events; RetroArch keeps ${MAX_EVENTS_PER_FRAME}`,
-            );
-        }
+        guard(
+            events.length <= MAX_EVENTS_PER_FRAME,
+            `frame ${frame} has ${events.length} input events; RetroArch keeps ${MAX_EVENTS_PER_FRAME}`,
+        );
         const part = Buffer.alloc(backref + 1 + 2 + events.length * EVENT_BYTES + 1);
         /* no keyboard events */
         part.writeUInt8(0, backref);

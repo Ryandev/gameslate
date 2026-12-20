@@ -1,4 +1,5 @@
 import zlib from 'node:zlib';
+import { guard } from '@gameslate/sdk';
 
 /*
  * Zips as BizHawk's movies (`.bk2`) hold them: reading their files, and writing a stored
@@ -28,13 +29,12 @@ function zipDirectory(zip: Buffer): Map<string, ZipFile> {
             break;
         }
     }
-    if (eocd < 0) throw new Error('not a zip (no end of central directory)');
+    guard(!(eocd < 0), 'not a zip (no end of central directory)');
     const count = zip.readUInt16LE(eocd + 10);
     const files = new Map<string, ZipFile>();
     let at = zip.readUInt32LE(eocd + 16);
     for (let i = 0; i < count; i++) {
-        if (zip.readUInt32LE(at) !== CENTRAL_SIG)
-            throw new Error('zip central directory is corrupt');
+        guard(zip.readUInt32LE(at) === CENTRAL_SIG, 'zip central directory is corrupt');
         const method = zip.readUInt16LE(at + 10);
         const compressed = zip.readUInt32LE(at + 20);
         const nameBytes = zip.readUInt16LE(at + 28);
@@ -47,8 +47,8 @@ function zipDirectory(zip: Buffer): Map<string, ZipFile> {
             at + CENTRAL_HEADER_BYTES + nameBytes,
         );
         at += CENTRAL_HEADER_BYTES + nameBytes + extraBytes + commentBytes;
-        if (files.has(name)) throw new Error(`the zip lists ${name} twice`);
-        if (zip.readUInt32LE(local) !== LOCAL_SIG) throw new Error(`zip entry ${name} is corrupt`);
+        guard(!files.has(name), `the zip lists ${name} twice`);
+        guard(zip.readUInt32LE(local) === LOCAL_SIG, `zip entry ${name} is corrupt`);
         const start =
             local +
             LOCAL_HEADER_BYTES +
@@ -79,7 +79,7 @@ export function findZipEntry(zip: Buffer, name: string): Buffer | undefined {
 /** One file of a zip, by name. */
 export function readZipEntry(zip: Buffer, name: string): Buffer {
     const entry = findZipEntry(zip, name);
-    if (!entry) throw new Error(`the zip has no ${name}`);
+    guard(entry, `the zip has no ${name}`);
     return entry;
 }
 

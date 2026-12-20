@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { guard } from '@gameslate/sdk';
 
 /*
  * The PlayStation BIOS a BizHawk replay boots (BizHawk's PS1 cores need one; RetroArch's
@@ -131,13 +132,15 @@ export function identifyPsxBios(
 ): PsxBios {
     const sha1 = sha1Of(bytes);
     const known = table.find(b => b.sha1 === sha1);
-    if (!known)
-        throw new Error(
-            `PSX_BIOS isn't a known PlayStation BIOS dump (${bytes.length} bytes, sha1 ${sha1}): ` +
-                'dump the BIOS of your own console (512 KB); drive never downloads one',
-        );
-    if (bytes.length !== PSX_BIOS_BYTES)
-        throw new Error(`a PlayStation BIOS is ${PSX_BIOS_BYTES} bytes, not ${bytes.length}`);
+    guard(
+        known,
+        `PSX_BIOS isn't a known PlayStation BIOS dump (${bytes.length} bytes, sha1 ${sha1}): ` +
+            'dump the BIOS of your own console (512 KB); drive never downloads one',
+    );
+    guard(
+        bytes.length === PSX_BIOS_BYTES,
+        `a PlayStation BIOS is ${PSX_BIOS_BYTES} bytes, not ${bytes.length}`,
+    );
     return { ...known, bytes };
 }
 
@@ -174,11 +177,11 @@ export function psxBiosFromEnv(
     file = path.resolve('.env.local'),
 ): PsxBios {
     const biosPath = findEnvValue('PSX_BIOS', env, file);
-    if (biosPath === undefined)
-        throw new Error(
-            'PSX_BIOS is not set (the BIOS dumped from your own PlayStation, for BizHawk). ' +
-                'Set it in the environment or in .env.local (copy .env.local.example)',
-        );
+    guard(
+        biosPath !== undefined,
+        'PSX_BIOS is not set (the BIOS dumped from your own PlayStation, for BizHawk). ' +
+            'Set it in the environment or in .env.local (copy .env.local.example)',
+    );
     let bytes: Buffer;
     try {
         bytes = fs.readFileSync(biosPath);
@@ -243,7 +246,7 @@ const SERIAL_REGIONS: Readonly<Record<string, PsxBiosRegion>> = {
 export function serialRegion(buildId: string): PsxBiosRegion {
     const prefix = buildId.slice(0, 4).toUpperCase();
     const region = SERIAL_REGIONS[prefix];
-    if (region === undefined) throw new Error(`${buildId}: no region known for a ${prefix} serial`);
+    guard(region !== undefined, `${buildId}: no region known for a ${prefix} serial`);
     return region;
 }
 
@@ -254,12 +257,14 @@ export function checkPsxBios(
     region: PsxBiosRegion,
     otherBios: string | undefined,
 ): 'movie' | 'other' {
-    if (otherBios !== undefined && otherBios !== 'allow')
-        throw new Error(`--other-bios takes "allow", not "${otherBios}"`);
-    if (bios.region !== region)
-        throw new Error(
-            `the disc boots a ${region} BIOS; PSX_BIOS is ${bios.name} (${bios.region})`,
-        );
+    guard(
+        otherBios === undefined || otherBios === 'allow',
+        `--other-bios takes "allow", not "${otherBios}"`,
+    );
+    guard(
+        bios.region === region,
+        `the disc boots a ${region} BIOS; PSX_BIOS is ${bios.name} (${bios.region})`,
+    );
     if (movie.bios && movie.bios.region !== region)
         throw new Error(`the movie booted a ${movie.bios.region} BIOS, the disc is ${region}`);
     if (movie.bios?.sha1 === bios.sha1) return 'movie';

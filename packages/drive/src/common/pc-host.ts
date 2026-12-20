@@ -7,6 +7,7 @@ import type { BizhawkHost } from './bizhawk-run.js';
 import type { RemoteRunFolder } from './remote-run.js';
 import { windowsBizhawkHost } from './windows-bizhawk-host.js';
 import { nodeRunFiles } from './run-files.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * `drive tas --host pc`: BizHawk on the gaming PC instead of Windows (docs/emulator-driving.md,
@@ -68,11 +69,11 @@ export function bizhawkHostFor(
 ): BizhawkHost {
     if (bizhawkHostFlag(flag) === 'windows') return windowsBizhawkHost;
     const target = findEnv('GAMESLATE_PC');
-    if (target === undefined)
-        throw new Error(
-            'GAMESLATE_PC is not set (the gaming PC as an ssh target, for --host pc). ' +
-                'Set it in the environment or in .env.local (copy .env.local.example)',
-        );
+    guard(
+        target !== undefined,
+        'GAMESLATE_PC is not set (the gaming PC as an ssh target, for --host pc). ' +
+            'Set it in the environment or in .env.local (copy .env.local.example)',
+    );
     return pcBizhawkHost(target);
 }
 
@@ -80,8 +81,10 @@ export function bizhawkHostFor(
 const PLAIN_PATH = /^[A-Za-z0-9._-]+(\/[A-Za-z0-9._-]+)*$/;
 
 function plainRelative(rel: string, what: string): string {
-    if (!PLAIN_PATH.test(rel) || rel.split('/').includes('..'))
-        throw new Error(`${what} isn't a plain path under the PC's run root`);
+    guard(
+        PLAIN_PATH.test(rel) && !rel.split('/').includes('..'),
+        `${what} isn't a plain path under the PC's run root`,
+    );
     return rel;
 }
 
@@ -93,8 +96,7 @@ export function mirrorRelative(mirror: string, local: string): string {
 /** A path as the container sees it. */
 export function fromContainer(containerPath: string): string {
     const prefix = `${CONTAINER_ROOT}/`;
-    if (!containerPath.startsWith(prefix))
-        throw new Error(`${containerPath} isn't under ${CONTAINER_ROOT}`);
+    guard(containerPath.startsWith(prefix), `${containerPath} isn't under ${CONTAINER_ROOT}`);
     return plainRelative(containerPath.slice(prefix.length), containerPath);
 }
 
@@ -128,8 +130,7 @@ export function pcStartScript(run: {
     const launch = [
         `${CONTAINER_ROOT}/${bizhawk}`,
         ...run.args.map(a => {
-            if (!/^[A-Za-z0-9._/=-]+$/.test(a))
-                throw new Error(`BizHawk argument ${a} isn't plain`);
+            guard(/^[A-Za-z0-9._/=-]+$/.test(a), `BizHawk argument ${a} isn't plain`);
             return a;
         }),
     ]
@@ -262,23 +263,21 @@ function startOnPc(
     pc: PcLink,
     run: { exe: string; args: readonly string[]; workingDir: string; outDir?: string },
 ): number {
-    if (run.outDir === undefined) throw new Error('a run on the PC needs its run folder');
-    if (path.posix.basename(run.exe) !== 'EmuHawk.exe')
-        throw new Error(`${run.exe} isn't BizHawk's EmuHawk.exe`);
+    guard(run.outDir !== undefined, 'a run on the PC needs its run folder');
+    guard(path.posix.basename(run.exe) === 'EmuHawk.exe', `${run.exe} isn't BizHawk's EmuHawk.exe`);
     const runDir = mirrorRelative(pc.mirror, run.outDir);
     const bizhawkDir = fromContainer(run.workingDir);
     const script = pcStartScript({ bizhawkDir, runDir, args: run.args });
     for (let attempt = 1; ; attempt++) {
         const out = pc.ssh(script).trim();
         const pid = Number(out);
-        if (!Number.isInteger(pid) || pid <= 0)
-            throw new Error(`couldn't start BizHawk on the PC: ${out}`);
+        guard(Number.isInteger(pid) && !(pid <= 0), `couldn't start BizHawk on the PC: ${out}`);
         pc.wait(LAUNCH_CHECK_MS);
         let now: string;
         try {
             now = pc.ssh(pcStatusScript(pid, runDir));
         } catch {
-            /* unknown (the check's ssh failed): it was launched, and the run watches it from here */
+            /* Recovered: unknown (the check's ssh failed): it was launched, and the run watches it from here */
             return pid;
         }
         /* gone with no log: exited at once, which a second launch has always got past */
@@ -328,8 +327,7 @@ function parsePids(out: string): number[] {
         .filter(line => line.trim() !== '')
         .map(line => {
             const pid = Number(line.trim());
-            if (!Number.isInteger(pid) || pid <= 0)
-                throw new Error(`pgrep printed "${line}", not a PID`);
+            guard(Number.isInteger(pid) && !(pid <= 0), `pgrep printed "${line}", not a PID`);
             return pid;
         });
 }

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { findZipEntry, readZipEntries } from './bk2.js';
 import { storedZip } from './m64-bk2.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * A movie's N64 sync settings (`SyncSettings.json`, BizHawk's N64SyncSettings), and a copy that
@@ -29,8 +30,7 @@ const settingPattern = (name: SettingName) => new RegExp(`"${name}"\\s*:\\s*\\d+
 
 function choose(flag: string, table: Readonly<Record<string, number>>, name: string): number {
     const value = Object.hasOwn(table, name) ? table[name] : undefined;
-    if (value === undefined)
-        throw new Error(`--${flag} ${name}: ${Object.keys(table).join(' or ')}`);
+    guard(value !== undefined, `--${flag} ${name}: ${Object.keys(table).join(' or ')}`);
     return value;
 }
 
@@ -40,8 +40,7 @@ function settingsText(movie: Buffer): string | undefined {
     const text = settings.toString('utf8');
     for (const name of ['VideoPlugin', 'Core'] as const) {
         const named = text.match(settingPattern(name))?.length ?? 0;
-        if (named !== 1)
-            throw new Error(`the movie's ${SYNC_SETTINGS} names ${name} ${named} times`);
+        guard(named === 1, `the movie's ${SYNC_SETTINGS} names ${name} ${named} times`);
     }
     return text;
 }
@@ -68,10 +67,10 @@ export function movieForBizhawk(
         wanted.push(['VideoPlugin', choose('video', VIDEO_PLUGINS, asked.video)]);
     if (asked.cpu !== undefined) wanted.push(['Core', choose('cpu', CPU_CORES, asked.cpu)]);
     const current = movieSyncSettings(movie);
-    if (asked.video === undefined && current?.VideoPlugin === JABO)
-        throw new Error(
-            "the movie asks for Jabo (VideoPlugin 3), which BizHawk 2.x doesn't have: it would stop at a dialog. Pass --video gliden64 (or angrylion) to replay a copy using that",
-        );
+    guard(
+        asked.video !== undefined || current?.VideoPlugin !== JABO,
+        "the movie asks for Jabo (VideoPlugin 3), which BizHawk 2.x doesn't have: it would stop at a dialog. Pass --video gliden64 (or angrylion) to replay a copy using that",
+    );
     if (wanted.length === 0) return undefined;
     if (current === undefined) {
         const flags = [asked.video && '--video', asked.cpu && '--cpu']
@@ -116,9 +115,9 @@ export function moviePak(movie: Buffer): MoviePak | undefined {
     if (controllers === undefined) return undefined;
     const type = controllers[0]?.PakType ?? 0;
     const pak = PAK_NAMES[type];
-    if (pak === undefined)
-        throw new Error(
-            `the movie gives player 1 PakType ${type}, which the RetroArch replay can't`,
-        );
+    guard(
+        pak !== undefined,
+        `the movie gives player 1 PakType ${type}, which the RetroArch replay can't`,
+    );
     return pak;
 }
