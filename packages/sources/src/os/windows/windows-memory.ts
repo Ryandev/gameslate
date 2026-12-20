@@ -1,5 +1,6 @@
 import type { MemoryRegion, ProcessMemory } from '../../platforms/common/console-memory.js';
 import type { ProcessEntry } from '../os.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * Reading an emulator's memory on Windows, as /proc/<pid>/mem is read on Linux
@@ -108,9 +109,10 @@ export class WindowsProcessMemory implements ProcessMemory {
      * read.
      */
     static open(k32: Kernel32, entry: ProcessEntry): WindowsProcessMemory | OpenFailed {
-        if (!isEmulatorExecutable(entry.exeName)) {
-            throw new Error(`${entry.exeName} isn't an emulator GameSlate reads`);
-        }
+        guard(
+            isEmulatorExecutable(entry.exeName),
+            `${entry.exeName} isn't an emulator GameSlate reads`,
+        );
         const handle = k32.openProcess(READ_ACCESS, entry.pid);
         if (handle === 0n) return { refused: k32.lastError() };
         return new WindowsProcessMemory(k32, entry.pid, handle);
@@ -131,11 +133,10 @@ export class WindowsProcessMemory implements ProcessMemory {
             }
             const end = region.base + region.size;
             /* a region that doesn't move the walk on would loop for ever */
-            if (end <= at) {
-                throw new Error(
-                    `VirtualQueryEx described 0x${at.toString(16)} as a region ending at 0x${end.toString(16)}`,
-                );
-            }
+            guard(
+                !(end <= at),
+                `VirtualQueryEx described 0x${at.toString(16)} as a region ending at 0x${end.toString(16)}`,
+            );
             if (isReadable(region)) regions.push({ start: region.base, end });
             at = end;
         }
@@ -163,7 +164,7 @@ export class WindowsProcessMemory implements ProcessMemory {
     /* A closed handle throws rather than read as empty: a search still running on it would
      * otherwise finish as if the memory held nothing (WINMEM-04). */
     private openHandle(): bigint {
-        if (this.handle === null) throw new Error(`PID ${this.pid}'s handle is closed`);
+        guard(this.handle !== null, `PID ${this.pid}'s handle is closed`);
         return this.handle;
     }
 

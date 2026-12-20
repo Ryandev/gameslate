@@ -4,6 +4,8 @@
  * that says it is a GameCube disc (a Wii disc has another, at 0x18, and isn't read here).
  */
 
+import { guard } from '@gameslate/sdk';
+
 /** How much of the header identifying a disc reads. */
 export const GAMECUBE_HEADER_BYTES = 0x20;
 /** The game id's length: four characters of game code, two of maker. */
@@ -44,11 +46,10 @@ export function readGameCubeDisc(head: Uint8Array): GameCubeDisc | null {
     const view = new DataView(head.buffer, head.byteOffset, head.byteLength);
     if (view.getUint32(MAGIC_OFFSET, false) !== GAMECUBE_MAGIC) return null;
     const gameId = String.fromCharCode(...head.subarray(0, GAMECUBE_GAME_ID_BYTES));
-    if (!GAME_ID.test(gameId)) {
-        throw new Error(
-            `a GameCube disc header whose game id isn't six letters and digits (${JSON.stringify(gameId)})`,
-        );
-    }
+    guard(
+        GAME_ID.test(gameId),
+        `a GameCube disc header whose game id isn't six letters and digits (${JSON.stringify(gameId)})`,
+    );
     return {
         gameId,
         discNumber: view.getUint8(DISC_NUMBER_OFFSET),

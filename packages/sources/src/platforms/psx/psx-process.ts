@@ -18,6 +18,7 @@ import {
     type ReadDiscSlice,
 } from './psx-disc.js';
 import { livePsxRamBases, psxBootAnchors, PsxMemory, psxSearchableRegions } from './psx.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * Attaching to an emulator running a PlayStation (PSX) game: which game comes from the disc image
@@ -200,11 +201,10 @@ export function withPsxRamAnchor(
         readPsxExeBytes(p, o, l),
 ): PsxDisc {
     const code = readBytes(trackPath, anchor.romOffset, SIGNATURE_BYTES);
-    if (code?.length !== SIGNATURE_BYTES) {
-        throw new Error(
-            `${trackPath} has no ${SIGNATURE_BYTES} bytes at 0x${anchor.romOffset.toString(16)} for ${disc.serial}'s RAM anchor`,
-        );
-    }
+    guard(
+        code?.length === SIGNATURE_BYTES,
+        `${trackPath} has no ${SIGNATURE_BYTES} bytes at 0x${anchor.romOffset.toString(16)} for ${disc.serial}'s RAM anchor`,
+    );
     return { ...disc, ramAnchor: { ...anchor, code } };
 }
 

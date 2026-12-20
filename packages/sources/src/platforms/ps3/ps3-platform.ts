@@ -15,6 +15,7 @@ import {
 } from './param-sfo.js';
 import { ps3MemoryOf } from './ps3-memory.js';
 import { parseEnviron, rpcs3ConfigDir, rpcs3Hdd0 } from './rpcs3-folders.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * The PlayStation 3 behind the Platform interface, in RPCS3 (#34). Which game: the executable
@@ -64,8 +65,7 @@ function hdd0FromSettings(): (configDir: string) => string {
         const seen = known.get(configDir);
         if (seen !== undefined) return seen;
         const vfs = readFileStart(path.join(configDir, 'vfs.yml'), MAX_VFS_BYTES + 1);
-        if (vfs && vfs.length > MAX_VFS_BYTES)
-            throw new Error(`RPCS3's vfs.yml is too big to be one`);
+        guard(!vfs || vfs.length <= MAX_VFS_BYTES, `RPCS3's vfs.yml is too big to be one`);
         const hdd0 = rpcs3Hdd0(configDir, vfs ? new TextDecoder().decode(vfs) : null);
         known.set(configDir, hdd0);
         return hdd0;
@@ -83,9 +83,10 @@ const readEnvironFile = (pid: number) => processesOf(currentOs()).environment(pi
 
 function readSfoFile(filePath: string): Uint8Array | null {
     const bytes = readFileStart(filePath, MAX_SFO_BYTES + 1);
-    if (bytes && bytes.length > MAX_SFO_BYTES) {
-        throw new Error(`${path.basename(filePath)} is more than ${MAX_SFO_BYTES} bytes`);
-    }
+    guard(
+        !bytes || bytes.length <= MAX_SFO_BYTES,
+        `${path.basename(filePath)} is more than ${MAX_SFO_BYTES} bytes`,
+    );
     return bytes;
 }
 

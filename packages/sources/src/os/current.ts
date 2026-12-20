@@ -1,6 +1,7 @@
 import { linuxOs } from './linux/linux-os.js';
 import type { Os } from './os.js';
 import { windowsOsThrough } from './windows/windows-os.js';
+import { guard } from '@gameslate/sdk';
 
 /** What the OS needs from the program that starts it. */
 export interface OsOptions {
@@ -20,7 +21,7 @@ let current: Os | null = null;
 
 /** Picks this process's OS, once, with what it needs; the daemon does it at start. */
 export function startOs(options: OsOptions): Os {
-    if (current) throw new Error('the OS is already picked: startOs comes before currentOs');
+    guard(!current, 'the OS is already picked: startOs comes before currentOs');
     current = osFor(process.platform, options);
     return current;
 }

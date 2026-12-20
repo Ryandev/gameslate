@@ -1,5 +1,6 @@
 import { fileSha1, type Sha1Transform } from '../common/file-sha1.js';
 import { romWordOrder, wordsToBigEndian } from './n64.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * An N64 ROM's sha1 as plugins pin it (SETTINGS-49): of its big-endian (.z64) bytes, whichever
@@ -20,13 +21,12 @@ function bigEndianWords(): Sha1Transform {
             carry = joined.slice(whole);
             if (whole === 0) return new Uint8Array(0);
             order ??= romWordOrder(joined);
-            if (!order) throw new Error("it isn't an N64 ROM (no ROM header in any byte order)");
+            guard(order, "it isn't an N64 ROM (no ROM header in any byte order)");
             return wordsToBigEndian(joined.subarray(0, whole), order);
         },
         end() {
-            if (!order) throw new Error("it isn't an N64 ROM (shorter than a header)");
-            if (carry.length)
-                throw new Error(`it isn't a whole number of ${WORD_BYTES}-byte words`);
+            guard(order, "it isn't an N64 ROM (shorter than a header)");
+            guard(!carry.length, `it isn't a whole number of ${WORD_BYTES}-byte words`);
         },
     };
 }

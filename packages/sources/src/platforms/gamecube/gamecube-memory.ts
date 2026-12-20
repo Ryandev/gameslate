@@ -1,5 +1,5 @@
 import createDebug from 'debug';
-import { Bytes } from '@gameslate/sdk';
+import { Bytes, guard } from '@gameslate/sdk';
 import type { ConsoleMemory, MemoryRegion, ProcessMemory } from '../common/console-memory.js';
 import type { RamObject } from '../platform.js';
 import { RAM_NOT_FOUND_MS, type RamSearch } from '../common/ram-locator.js';
@@ -59,11 +59,10 @@ function isMem1View(region: MemoryRegion): boolean {
 export function findGameCubeMem1(mem: ProcessMemory): bigint | null {
     const views = mem.regions().filter(isMem1View);
     const objects = new Set(views.map(v => v.shared?.id));
-    if (objects.size > 1) {
-        throw new Error(
-            `the game's RAM is in ${objects.size} places (${objects.size} Dolphin memory objects), so which one the game uses can't be told`,
-        );
-    }
+    guard(
+        objects.size <= 1,
+        `the game's RAM is in ${objects.size} places (${objects.size} Dolphin memory objects), so which one the game uses can't be told`,
+    );
     return views[0]?.start ?? null;
 }
 
