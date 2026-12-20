@@ -5,9 +5,7 @@ import type { DemoData } from './demoData.js';
 import './demo.css';
 import { buildMap } from './buildMap.js';
 import quickJsWasm from '@jitl/quickjs-wasmfile-release-sync/wasm?url';
-import { liveEngineTransport } from './liveEngineTransport.js';
-import { createLiveStarter } from './liveStarter.js';
-import { loadQuickJsFromBytes } from './quickJsBrowser.js';
+import { makeLiveTransport } from './liveWiring.js';
 import { startDemo, type MapInputs } from './startDemo.js';
 import { guard } from '@gameslate/sdk';
 
@@ -54,14 +52,7 @@ startDemo({
     buildLocalMap: (data, files, onProgress) => buildLocalMap(realFetch, data, files, onProgress),
     /* with the plugin's live code in the build the app reads the running engine; without it the
      * recording stays */
-    liveTransport: async (data, quickJs, line) => {
-        const getRun = await createLiveStarter({
-            fetchFn: realFetch,
-            loadQuickJs: () => quickJs.then(loadQuickJsFromBytes),
-            log: text => log('%s', text),
-        });
-        return getRun ? liveEngineTransport(data.messages, getRun, line) : null;
-    },
+    liveTransport: makeLiveTransport({ realFetch, log: text => log('%s', text) }),
 }).catch((e: unknown) => {
     /* loud, on the page: a demo that can't start must not look like an empty app */
     const el = document.getElementById('app');

@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEMO_INPUTS, DEMO_PLUGIN } from './demo-snapshot.mjs';
+import { copyEngine, copyPluginSource } from './demo-engine-copy.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'packages/web/dist-demo/demo');
@@ -107,35 +108,17 @@ for (const [from, to] of Object.entries(NOTICES)) {
 }
 /* the engine, when one was built (tools/demo-engine/ci-build.sh): its folder is
  * `GAMESLATE_ENGINE_DIR`. Without it the page says the engine is not part of this build.
- * What runs in the page's origin is not taken on the engine job's word: the frame's own files
- * (index.html with its policy, shell.js, shell.css) come from this checkout, and from the job
- * only the two pinned files, engine.json (its symbols steer the plugin's reads, so its two
- * hashes are checked against PINNED too) and the source offered beside them (served, not run). */
+ * What runs in the page's origin is not taken on the engine job's word: copyEngine
+ * (tools/demo-engine-copy.mjs) takes the frame's own files from this checkout and from the job
+ * only files a hash in the checkout names (DEMO-04, DEMO-40). */
 const engineDir = process.env.GAMESLATE_ENGINE_DIR;
 if (engineDir) {
-    const ENGINE_SRC = path.join(ROOT, 'tools/demo-engine');
-    const pinned = Object.fromEntries(
-        fs
-            .readFileSync(path.join(ENGINE_SRC, 'PINNED'), 'utf8')
-            .split('\n')
-            .map(line => line.split('='))
-            .filter(parts => parts.length === 2),
-    );
-    const fromJob = path.join(engineDir, 'engine');
-    const info = JSON.parse(fs.readFileSync(path.join(fromJob, 'engine.json'), 'utf8'));
-    if (info.wasmSha256 !== pinned.wasm_sha256 || info.jsSha256 !== pinned.js_sha256) {
-        throw new Error('engine.json does not name the pinned build (tools/demo-engine/PINNED)');
-    }
     const to = path.join(OUT, 'engine');
-    fs.mkdirSync(to, { recursive: true });
-    for (const name of ['websockets-doom.wasm', 'websockets-doom.js', 'engine.json']) {
-        fs.copyFileSync(path.join(fromJob, name), path.join(to, name));
-    }
-    fs.cpSync(path.join(fromJob, 'source'), path.join(to, 'source'), { recursive: true });
-    fs.copyFileSync(path.join(ENGINE_SRC, 'shell.template'), path.join(to, 'index.html'));
-    for (const name of ['shell.js', 'shell.css']) {
-        fs.copyFileSync(path.join(ENGINE_SRC, name), path.join(to, name));
-    }
+    copyEngine({
+        jobDir: path.join(engineDir, 'engine'),
+        engineSrc: path.join(ROOT, 'tools/demo-engine'),
+        to,
+    });
     console.log(`engine -> ${to}`);
 }
 /* the page's short film, when the maintainer has one: `GAMESLATE_HERO_VIDEO` names the file; with
@@ -169,10 +152,15 @@ try {
     console.log('no git checkout: the page names no commit of its own source');
 }
 const pluginCommit = fs.readFileSync(path.join(ROOT, 'tools/demo-plugin/COMMIT'), 'utf8').trim();
-for (const f of fs.readdirSync(pluginDir)) {
-    if (/^idtech1-plugin-source-[0-9a-f]{40}\.tar\.gz$/.test(f)) {
-        fs.copyFileSync(path.join(pluginDir, f), path.join(sourceDir, f));
-    }
+/* the plugin job's archive of the plugin's source, by the pin of what it holds (only when the
+ * plugin came from that job) */
+if (process.env.GAMESLATE_DEMO_PLUGIN_DIR) {
+    copyPluginSource({
+        pluginDir,
+        commit: pluginCommit,
+        pinnedText: fs.readFileSync(path.join(ROOT, 'tools/demo-plugin/PINNED'), 'utf8'),
+        sourceDir,
+    });
 }
 fs.writeFileSync(
     path.join(sourceDir, 'SOURCE-COMMITS.txt'),

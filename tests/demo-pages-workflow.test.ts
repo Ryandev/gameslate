@@ -169,4 +169,31 @@ describe('the demo page workflow', () => {
         );
         expect(text).toMatch(/GAMESLATE_DEMO_PLUGIN_DIR/);
     });
+
+    it('DEMO-40: no job restores or saves the Actions cache, and the engine job checks its other files before handing them on', () => {
+        expect(text).not.toMatch(/actions\/cache/);
+        const wf = parse(text) as Workflow;
+        const runs = (wf.jobs?.engine?.steps ?? []).map(step => step.run ?? '');
+        const verify = runs.findIndex(run => run.includes('verify-engine.sh'));
+        const check = runs.findIndex(run => run.includes('tools/demo-engine-check.mjs'));
+        expect(verify).toBeGreaterThanOrEqual(0);
+        expect(check).toBeGreaterThan(verify);
+        const upload = (wf.jobs?.engine?.steps ?? []).findIndex(step =>
+            step.uses?.includes('upload-artifact'),
+        );
+        expect(upload).toBeGreaterThan(check);
+    });
+
+    it('DEMO-23: pull-request CI builds no engine, which the spec says (the page check of the live line is held in pages.yml only)', () => {
+        const ci = fs.readFileSync(
+            path.resolve(import.meta.dirname, '../.github/workflows/ci.yml'),
+            'utf8',
+        );
+        expect(ci).not.toMatch(/GAMESLATE_ENGINE_DIR|GAMESLATE_DEMO_PLUGIN_DIR/);
+        const spec = fs.readFileSync(
+            path.resolve(import.meta.dirname, '../docs/specs/demo-page.md'),
+            'utf8',
+        );
+        expect(spec).toContain('pull-request CI builds neither, so it is not held there');
+    });
 });

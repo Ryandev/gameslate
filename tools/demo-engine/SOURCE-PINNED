@@ -1,0 +1,18 @@
+# The files of the engine job's source/ folder that only that job has (the rest of source/ comes
+# from this checkout): the sha256 of each, `<sha256>  <path under source/>`. The page job copies
+# exactly these, each checked here, and nothing else of the job's folder (tools/demo-engine-copy.mjs,
+# DEMO-40). A .tar.gz is held by the sha256 of what it holds when gunzipped, not of its bytes (a
+# compressor's output is not the build's to promise). A changed build is a visible edit here.
+981531905127369a914f3fe6eaca8abfc1923a5a5e04b85758617e34960d8569  doom-wasm-65e0d3ae2ffa604155eebd96ed40da6567bd08f4.tar.gz
+5ea42f181e3a354792ce9ed3eb8b1eb4817169dcec39d71602df6cfe99a8cc00  AUTHORS.md
+aef8b4222b79d0dbf6bf17cfff71c90a6a6bb8917a4162abe417b469ed22da2e  COPYING.md
+89e7604aad6927e64d6c1e7aa8c31478eba9e609711cba220b772ce5e36b6cc7  README.md
+961bd80418decd2d947a0888bf4ce552d372cdc52f56e5cc53c2082a5c939834  SOURCE.txt
+bbf4188fe2e0f4d2024dac2e8f50c1ad11fb21036a3ab702b8664ca408d4ddca  config.h
+620a78084fc7ca97c0b5dea9abf891f3ffcadfdbf305276f099c9c4e12fc1d86  licences/Emscripten-LICENSE
+d2ab5758336489da61c12cc5bb757da5339c4ae9001f9bb0562b4370249af814  licences/libogg-COPYING
+5c0905d21494102e4d579a3c42216f8de1c2ac738443db4f189f93a01ca31a93  licences/libvorbis-COPYING
+f9bc4423732350eb0b3f7ed7e91d530298476f8fec0c6c427a1c04ade22655af  licences/musl-COPYRIGHT
+a0e8ce06504966e45088ee1cc7583cc8af9aac615d4cf56d47d847da9cb15139  licences/SDL2_mixer-LICENSE.txt
+b235497af93fbcb56462dd4622af3c6ebac6e11cc83aa616a1d8327cb78efcbd  licences/SDL2_net-COPYING.txt
+9b9e1764f06701bcf7ce21e942c682d5921ba0900c6fca760321b1c8837a9662  licences/SDL2-LICENSE.txt

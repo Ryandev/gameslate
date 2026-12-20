@@ -23,7 +23,10 @@ concurrency:
 jobs:
   # The engine is built in a job of its own, with nothing to publish and no permission but
   # reading: the toolchain it downloads (Emscripten, Node) runs here, not in the job that builds
-  # the page and uploads the site. Only the engine's files cross, checked against PINNED.
+  # the page and uploads the site. Only the engine's files cross, checked against PINNED and
+  # SOURCE-PINNED (the page job takes nothing the pins do not name). The engine is built on every
+  # run and not kept in the Actions cache: the plugin job (third-party code) can write that cache,
+  # so a build restored from it would be one that job chose (DEMO-40).
   engine:
     if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
@@ -33,27 +36,24 @@ jobs:
         with:
           persist-credentials: false
 
-      # a build is kept by the hash of what makes it (tools/demo-engine/, which holds the pins):
-      # a push that does not touch the engine takes it from here and builds nothing
-      - name: Look for this engine's build
-        id: cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Setup Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          path: ${{ runner.temp }}/engine-out/engine
-          key: engine-${{ hashFiles('tools/demo-engine/**') }}
+          node-version: '24'
 
       - name: Install the engine's build tools
-        if: steps.cache.outputs.cache-hit != 'true'
         run: sudo apt-get update && sudo apt-get install -y autoconf automake libtool pkg-config
 
       # Chocolate Doom for WebAssembly from its pinned source, twice, the two the same bytes and the
       # pinned ones
       - name: Build the engine
-        if: steps.cache.outputs.cache-hit != 'true'
         run: tools/demo-engine/ci-build.sh "$RUNNER_TEMP/engine-work" "$RUNNER_TEMP/engine-out"
 
       - name: Check the engine is the pinned build
         run: tools/demo-engine/verify-engine.sh "$RUNNER_TEMP/engine-out/engine"
+
+      - name: Check the engine's other files are the pinned ones
+        run: node tools/demo-engine-check.mjs "$RUNNER_TEMP/engine-out/engine"
 
       - name: Hand the engine on
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

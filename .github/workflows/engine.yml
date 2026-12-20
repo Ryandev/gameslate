@@ -6,6 +6,8 @@ on:
   pull_request:
     paths:
       - 'tools/demo-engine/**'
+      - 'tools/demo-engine-copy.mjs'
+      - 'tools/demo-engine-check.mjs'
       - '.github/workflows/engine.yml'
 
 permissions:
@@ -20,6 +22,11 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Setup Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
       - name: Install the engine's build tools
         run: sudo apt-get update && sudo apt-get install -y autoconf automake libtool pkg-config
 
@@ -27,3 +34,6 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/engine-out"
           tools/demo-engine/ci-build.sh "$RUNNER_TEMP/engine-work" "$RUNNER_TEMP/engine-out"
+
+      - name: Check the engine's other files are the pinned ones
+        run: node tools/demo-engine-check.mjs "$RUNNER_TEMP/engine-out/engine"

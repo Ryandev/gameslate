@@ -178,7 +178,7 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   frame and the page says why. This is a consistency check of what the site serves, not a
   boundary against whoever can change the site (they can change the app too); the engine job
   fails when its build is not the pin, and the Pages build takes the frame's own files (its page
-  with the policy, `shell.js`, `shell.css`) from the checkout, never from the engine job.
+  with the policy, `shell.js`, `shell.css`) from the checkout, never from the engine job; the rest is DEMO-40.
 - **DEMO-05** What the plugin's live code is given of the engine is `EngineMemory`: reads are
   bounded (whole numbers, inside the memory, at most 1 MiB), are copies the plugin cannot write
   through, and a global's address is the build's own (`engine.json`'s `symbols`, from the link
@@ -204,8 +204,11 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   that commit out (no secret), builds it with the repository's own `yarn build` and hands on four
   files (`live.js`, `assets.js`, its two licence files), which the page job checks against
   `tools/demo-plugin/PINNED` before `build:demo` copies them into the site
-  (`GAMESLATE_DEMO_PLUGIN_DIR`). Until the plugin's change is on its main, the Pages build fails
-  at that check, loudly. That is a build-time fetch;
+  (`GAMESLATE_DEMO_PLUGIN_DIR`). A commit that is not on its main fails the build at that check, loudly.
+  The page check of this criterion (the live line reads the running engine) runs only where the
+  engine and this plugin are built, which is `pages.yml` (main, or run by hand from a branch with
+  `workflow_dispatch`): pull-request CI builds neither, so it is not held there (#75). What a pull
+  request does hold is the pieces (`liveWiring.test.ts`, `liveRunner.test.ts`, `liveEngine.test.tsx`). That is a build-time fetch;
   the visitor's browser makes no request beyond its own origin. Moving the pin to a release is a
   one-line change once the maintainer has published and pinned one.
 - **DEMO-07** The plugin's own asset code can build a place's map from the engine's WAD with no
@@ -241,6 +244,20 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   and follows them as they move. The reels cycle with nobody pressing anything, so the page check
   waits for it, after DEMO1 (about 3 minutes 23 seconds). _(#98, the maintainer, 2026-12-20: "no
   coop player yet?")_
+- **DEMO-40** What the page job takes from the engine and plugin jobs is only what a hash in this
+  checkout names (#75): `tools/demo-engine-copy.mjs` (`copyEngine`) copies from the engine job's
+  folder the wasm and JS glue (`PINNED`), `engine.json` whole (`engine_json_sha256` in `PINNED`:
+  its `symbols` steer the plugin's reads) and the source files only that job has (`SOURCE-PINNED`:
+  the doom-wasm tarball by the sha256 of what it holds gunzipped, `config.h`, `SOURCE.txt`, the
+  engine's notices and the libraries' licences), each checked; the frame's page, `shell.js`,
+  `shell.css` and the build's scripts and patch come from the checkout. Any other name in the
+  job's folder or its `source/`, and anything that is not a plain file (a link), fails the build
+  loudly: an `.html` there would be served on the shared origin. The plugin's source archive is
+  copied only for the pinned commit and only if it holds the tree `source_tar_sha256` in
+  `tools/demo-plugin/PINNED` names. A bump of `tools/demo-plugin/COMMIT` sets `source_tar_sha256` by hand with the other four hashes: `git archive --format=tar <commit> | shasum -a 256` in the plugin's repository (the archive the plugin job makes, gunzipped, is that tar). The engine job runs the same check on its own build
+  (`tools/demo-engine-check.mjs`), so a build that drifts fails there, and the engine is built on
+  every Pages run, not restored from the Actions cache, which the plugin job (third-party code and
+  install scripts) could write.
 - **DEMO-30** The engine starts on Doom's title screen and plays its own title and demo reels when nobody presses anything (Freedoom's WAD has DEMO1 to DEMO4; measured in headless Chromium: a demo is on screen within the first minute). It does not start a game by itself. A primary "Start playing" button asks the frame to walk the menu to a new game (first episode, the default skill: Enter pressed and let go four times, 350 ms apart); a visitor's own keys can too. The button is there once the engine is running (before that the frame does not hear keys), says "Starting…" while the menu is walked and "Playing" in a level, and is back when the app reads the title screen again (End Game, say), which is also the way back to a new game on a phone. Pressing it puts the keyboard on the game. During a reel the plugin (gameslate-idtech1 from 0.9.0, the commit in `tools/demo-plugin/COMMIT`) reads the title screen's phase at the reel's level, with the reel's marine and no progress: the Map shows the reel's level and follows the marine, the core keeps none of it (SHELL-28, SHELL-29, SPOILERS-30), and the button still says "Start playing" (it goes by the phase, not the place). Between reels, on the title screen itself, there is no position. After Start the reading is E1M1 in play and the player's position follows the keys. Checked in a browser with no input: a reel is read (a level and a position on the title phase), the app's map draws the player, the position moves, and no game starts by itself (until 2026-12-19 the reading said only "title", and the app did not follow the reels).
 - **DEMO-31** The keyboard drives the engine only while its frame has the focus: a click on the game, or Start playing, takes it; a press anywhere outside the game gives it back (the page blurs the frame itself: a click on bare page does not move the focus out of a frame), and so does Tab (the frame does not pass Tab to the engine, so a keyboard user is never trapped, WCAG 2.1.2), every held key is let go, and the page says which it is. The engine reads the arrows, Ctrl (fire), Space (use), Shift (run), 1-7 (weapons), Enter and Esc (the menu); W A S D and E are translated in the frame's script (W forward, S back, A and D strafe, E use), so the engine is not patched and its pin does not move. Esc is the game's menu key, so it goes to the engine and does not give the keyboard back; the hint says so. Holds are counted per engine key: W and the real Up arrow held together stay held until both are let go. The page's hint has four texts: keyboard on the game, started but not focused ("Click the game to play with the keyboard"), not playing yet, and, on a touch screen with the keyboard not on the game, that the game is there to watch and is played with a keyboard (there is no touch pad, #86). Gap: Ctrl+W closes a browser tab and cannot be stopped, so fire with Ctrl while walking with W can close the tab: the arrows are safe. W A S D and E are remapped everywhere in the frame, so a cheat code or a save name typed there loses those letters. The game is played with the keyboard only (the maintainer, 2026-12-20): the engine is started with `-nomouse`, so it reads no mouse movement or button and never grabs the pointer, a click on the game only gives it the keyboard, and moving the mouse over the game does not turn the player (checked in a browser: the angle the app reads is the same after a mouse sweep over the game). The frame's shell still answers a `requestPointerLock` with nothing and counts any such request, and the page check expects none after clicks on the game, so a click outside always reaches the page (until 2026-12-19 a click on the game locked the pointer in a browser that granted it, #85; until 2026-12-20 the engine read the mouse, with `-nograbmouse`). The hint names the keys plainly: "arrows or W A S D to move, Ctrl to fire, Space to open doors, Shift to run". Start always presses Enter four times: if the menu last stood on Options, it walks into Options.
 
