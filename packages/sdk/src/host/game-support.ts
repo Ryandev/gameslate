@@ -106,6 +106,7 @@ function loadOneSupportEntry(
             problems,
         };
     } catch (e) {
+        /* Recovered: the problem is reported against this README, and the others are still read. */
         problems.push(`${rel}: ${e instanceof Error ? e.message : String(e)}`);
         return { entry: null, problems };
     }
@@ -129,6 +130,7 @@ function syncSupportTable(
             );
         }
     } catch (e) {
+        /* Recovered: reported as a problem with the top README, not thrown. */
         problems.push(
             `${path.basename(topReadmePath)}: ${e instanceof Error ? e.message : String(e)}`,
         );

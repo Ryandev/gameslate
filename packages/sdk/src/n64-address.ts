@@ -6,6 +6,8 @@
  * not at all. (Checked on 2026-11-29: 16 OoT and 16 MM save fields land on RA's notes this way.)
  */
 
+import { guard } from './guard.js';
+
 const KSEG0 = 0x80000000;
 const PHYSICAL_MASK = 0x1fffffff;
 
@@ -14,8 +16,7 @@ export type N64ValueBytes = 1 | 2 | 4;
 const swizzle = (size: N64ValueBytes): number => (size === 1 ? 3 : size === 2 ? 2 : 0);
 
 function checkAligned(address: number, size: N64ValueBytes, what: string): void {
-    if (address % size !== 0)
-        throw new Error(`${what} 0x${address.toString(16)} isn't aligned to ${size}`);
+    guard(address % size === 0, () => `${what} 0x${address.toString(16)} isn't aligned to ${size}`);
 }
 
 /** A guest address (0x80…) for a value RA notes at `ra` (an RDRAM offset), of `size` bytes. */

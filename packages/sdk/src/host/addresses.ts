@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { guard } from '../guard.js';
 
 /*
  * `gameslate-plugin addresses <spec.json>`: a game's address table from its decompilation, so a
@@ -157,7 +158,7 @@ export function triageNames(symbols: ReadonlyMap<string, number>): {
 /** `struct CourseTable.vertexStart` → the type and the member path. */
 export function splitMember(spec: string): { type: string; member: string } {
     const m = /^((?:struct |union )?[A-Za-z_][A-Za-z0-9_]*)\.(.+)$/.exec(spec);
-    if (!m?.[1] || !m[2]) throw new Error(`"${spec}" isn't Type.member`);
+    guard(m?.[1] && m[2], `"${spec}" isn't Type.member`);
     return { type: m[1], member: m[2] };
 }
 
@@ -214,7 +215,7 @@ export function parseProbeAssembly(asm: string, count: number): number[] {
     });
     return Array.from({ length: count }, (_, i) => {
         const v = values.get(i);
-        if (v === undefined) throw new Error(`clang's output has no value for probe_${i}`);
+        guard(v !== undefined, `clang's output has no value for probe_${i}`);
         return v;
     });
 }
@@ -284,26 +285,27 @@ export function liftType(text: string, file: string, type: string): string {
         /* an open that never closes and isn't this type's (two `#ifdef` function headers sharing
          * one body) is skipped */
         if (close === undefined) {
-            if (tagName === type) throw new Error(`${file}: ${type}'s braces never close`);
+            guard(tagName !== type, `${file}: ${type}'s braces never close`);
             continue;
         }
         const end = DECLARATOR_END.exec(code.slice(close + 1));
         /* a plain declaration must end at its brace: `struct S { … } var;` defines a variable */
         if (!end || (!open[1] && end[1])) continue;
         if (end[1] !== type && tagName !== type) continue;
-        if (conditionals > 0)
-            throw new Error(`${file}: ${type} is declared inside an #if region: not lifted`);
+        guard(!(conditionals > 0), `${file}: ${type} is declared inside an #if region: not lifted`);
         const declaration = text.slice(open.index, close + 1 + end[0].length);
-        if (DIRECTIVE_LINE.test(declaration))
-            throw new Error(`${file}: ${type}'s declaration holds a preprocessor line: not lifted`);
+        guard(
+            !DIRECTIVE_LINE.test(declaration),
+            `${file}: ${type}'s declaration holds a preprocessor line: not lifted`,
+        );
         found.push(declaration);
     }
     const [declaration] = found;
-    if (!declaration)
-        throw new Error(
-            `${file} declares no ${type} to lift ("typedef struct|union|enum { … } Name;" or "struct|union|enum Tag { … };" at file scope)`,
-        );
-    if (found.length > 1) throw new Error(`${file} declares ${type} ${found.length} times`);
+    guard(
+        declaration,
+        `${file} declares no ${type} to lift ("typedef struct|union|enum { … } Name;" or "struct|union|enum Tag { … };" at file scope)`,
+    );
+    guard(!(found.length > 1), `${file} declares ${type} ${found.length} times`);
     return declaration;
 }
 
@@ -330,20 +332,19 @@ function placeStatics(
     for (const [name, st] of Object.entries(spec.statics)) {
         const placements = sections.get(`${st.object}(${st.section})`) ?? [];
         const [placement] = placements;
-        if (!placement)
-            throw new Error(
-                `static ${name}: no ${st.section} for ${st.object} in ${spec.symbolFiles.join(', ')}`,
-            );
-        if (placements.length > 1)
-            throw new Error(
-                `static ${name}: ${st.object}(${st.section}) is placed ${placements.length} times in the maps`,
-            );
-        if (st.offset >= placement.size)
-            throw new Error(
-                `static ${name}: offset ${hex(st.offset)} is past ${st.object}(${st.section})'s ${hex(placement.size)} bytes`,
-            );
-        if (known.has(name))
-            throw new Error(`static ${name} is also a mapped symbol: list it under symbols`);
+        guard(
+            placement,
+            `static ${name}: no ${st.section} for ${st.object} in ${spec.symbolFiles.join(', ')}`,
+        );
+        guard(
+            !(placements.length > 1),
+            `static ${name}: ${st.object}(${st.section}) is placed ${placements.length} times in the maps`,
+        );
+        guard(
+            !(st.offset >= placement.size),
+            `static ${name}: offset ${hex(st.offset)} is past ${st.object}(${st.section})'s ${hex(placement.size)} bytes`,
+        );
+        guard(!known.has(name), `static ${name} is also a mapped symbol: list it under symbols`);
         known.set(name, placement.base + st.offset);
     }
 }
@@ -360,8 +361,7 @@ export function buildAddressTable(spec: AddressSpec, effects: AddressEffects): A
     }
     placeStatics(spec, sections, known);
     const missing = spec.symbols.filter(s => !known.has(s));
-    if (missing.length)
-        throw new Error(`not in ${spec.symbolFiles.join(', ')}: ${missing.join(', ')}`);
+    guard(!missing.length, `not in ${spec.symbolFiles.join(', ')}: ${missing.join(', ')}`);
     const table: AddressTable = { symbols: {}, offsets: {}, sizes: {}, constants: {} };
     for (const s of [...spec.symbols, ...Object.keys(spec.statics)])
         table.symbols[s] = ((known.get(s) ?? 0) - spec.subtract) >>> 0;
@@ -385,15 +385,15 @@ export function buildAddressTable(spec: AddressSpec, effects: AddressEffects): A
         });
     }
     const wrong = Object.entries(spec.expectSizes).filter(([t, size]) => table.sizes[t] !== size);
-    if (wrong.length)
-        throw new Error(
-            `the probe disagrees with the decomp on ${wrong
-                .map(
-                    ([t, size]) =>
-                        `sizeof(${t}): 0x${(table.sizes[t] ?? 0).toString(16)}, expected 0x${size.toString(16)}`,
-                )
-                .join('; ')} (check the language standard and defines)`,
-        );
+    guard(
+        !wrong.length,
+        `the probe disagrees with the decomp on ${wrong
+            .map(
+                ([t, size]) =>
+                    `sizeof(${t}): 0x${(table.sizes[t] ?? 0).toString(16)}, expected 0x${size.toString(16)}`,
+            )
+            .join('; ')} (check the language standard and defines)`,
+    );
     return table;
 }
 

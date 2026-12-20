@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { guestToRa } from '../n64-address.js';
 import { GameStateSchema, type GameState } from '../types.js';
+import { guard } from '../guard.js';
 
 /*
  * `gameslate-plugin verify`: run a game to a known moment, read what the plugin reports through
@@ -154,11 +155,10 @@ export function launchPrefixFor(
     nodePath: string,
 ): string[] {
     if (launchPrefix.length > 0) return [...launchPrefix];
-    if (gameslate === undefined) {
-        throw new Error(
-            'GameSlate reads only games launched through it: give "gameslate" (its dist/gameslate.mjs) or a "launchPrefix"',
-        );
-    }
+    guard(
+        gameslate !== undefined,
+        'GameSlate reads only games launched through it: give "gameslate" (its dist/gameslate.mjs) or a "launchPrefix"',
+    );
     return [nodePath, gameslate, 'run', '--'];
 }
 
@@ -171,7 +171,7 @@ export function expandEnv(value: unknown, env: Record<string, string | undefined
     if (typeof value === 'string')
         return value.replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (_, name: string) => {
             const set = env[name];
-            if (set === undefined) throw new Error(`the spec uses \${${name}}, which isn't set`);
+            guard(set !== undefined, `the spec uses \${${name}}, which isn't set`);
             return set;
         });
     if (Array.isArray(value)) return value.map(v => expandEnv(v, env));

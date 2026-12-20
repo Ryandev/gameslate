@@ -50,6 +50,7 @@ export function creditUrlProblem(raw: string): string | null {
     try {
         url = new URL(raw);
     } catch {
+        /* Recovered: an unparseable URL is the problem this returns. */
         return 'not a URL';
     }
     if (url.protocol !== 'https:') return 'a credit links over https only';

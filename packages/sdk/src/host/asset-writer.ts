@@ -12,6 +12,7 @@ import {
 } from '../index.js';
 import { z } from 'zod';
 import type { AssetStore } from './asset-store.js';
+import { guard } from '../guard.js';
 
 /*
  * Stores what an extraction builds, in the layout the web app reads
@@ -62,9 +63,10 @@ function atlasOf(
 ): { format: ImageFormat; inAsset: boolean } {
     const image = outputs.find(o => o.kind === 'image' && o.id === mesh.atlas);
     if (image?.kind !== 'image') return { format: fallback, inAsset: false };
-    if ((image.purpose ?? 'atlas') !== 'atlas') {
-        throw new Error(`${mesh.id}: its atlas ${mesh.atlas} is an ${image.purpose} image`);
-    }
+    guard(
+        (image.purpose ?? 'atlas') === 'atlas',
+        `${mesh.id}: its atlas ${mesh.atlas} is an ${image.purpose} image`,
+    );
     return { format: formatOf(image), inAsset: true };
 }
 
@@ -331,10 +333,10 @@ export class AssetWriter {
             location,
             ...all.filter(x => x.kind === 'floorplan'),
         ]);
-        if (missing.length)
-            throw new Error(
-                `${location.id}: its layers draw ${missing.join(', ')}, which isn't built`,
-            );
+        guard(
+            !missing.length,
+            `${location.id}: its layers draw ${missing.join(', ')}, which isn't built`,
+        );
     }
 
     /* Every image of a game in one format: the web app reads a single extension per game. */
@@ -342,13 +344,13 @@ export class AssetWriter {
         const img = { width: o.width, height: o.height, pixels };
         const enc = o.encoding;
         if (!enc || enc.format === 'png') return this.encoders.png(img);
-        if (!this.encoders.webp) throw new Error(`${o.id}: no WebP encoder loaded`);
+        guard(this.encoders.webp, `${o.id}: no WebP encoder loaded`);
         return this.encoders.webp.encode(img, 'lossless' in enc ? 'lossless' : enc.quality);
     }
 
     private binary(binaries: readonly Uint8Array[], index: number): Uint8Array {
         const data = binaries[index];
-        if (!data) throw new Error(`output refers to missing data ${index}`);
+        guard(data, `output refers to missing data ${index}`);
         return data;
     }
 
@@ -388,11 +390,13 @@ export class AssetWriter {
             case 'mesh': {
                 const data = this.binary(binaries, o.data);
                 const problem = meshProblem(data);
-                if (problem) throw new Error(`${o.id}: mesh is ${problem}`);
+                guard(!problem, `${o.id}: mesh is ${problem}`);
                 const { format: ext, inAsset } = atlasOf(o, all, format);
                 const atlas = at(atlasFile(o.atlas, ext));
-                if (!inAsset && !this.atlases.has(atlasFile(o.atlas, ext)))
-                    throw new Error(`${o.id}: its atlas ${o.atlas} isn't built`);
+                guard(
+                    inAsset || this.atlases.has(atlasFile(o.atlas, ext)),
+                    `${o.id}: its atlas ${o.atlas} isn't built`,
+                );
                 return () => {
                     this.store.write(at('meshes', `${o.id}.bin`), data);
                     this.store.link(atlas, at('meshes', `${o.id}.${ext}`));
@@ -416,11 +420,10 @@ export class AssetWriter {
                 };
             case 'image': {
                 const pixels = this.binary(binaries, o.pixels);
-                if (pixels.length !== o.width * o.height * 4) {
-                    throw new Error(
-                        `${o.id}: ${o.width}×${o.height} image with ${pixels.length} bytes`,
-                    );
-                }
+                guard(
+                    pixels.length === o.width * o.height * 4,
+                    `${o.id}: ${o.width}×${o.height} image with ${pixels.length} bytes`,
+                );
                 const bytes = this.encode(o, pixels);
                 const list = LISTED[o.purpose ?? 'atlas'];
                 return () => {
