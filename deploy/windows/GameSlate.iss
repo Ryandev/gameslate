@@ -78,7 +78,7 @@ Type: filesandordirs; Name: "{app}\update"
 [Code]
 const
   WM_COMMAND = $0111;
-  { the tray menu's Quit (packages/daemon/src/tray-menu.ts, MENU_IDS) }
+  { the tray menu's Quit (packages/daemon/src/tray/menu.ts, MENU_IDS) }
   TRAY_QUIT = 3;
   TRAY_CLASS = 'GameSlateTray';
   STOP_WAIT_MS = 20000;

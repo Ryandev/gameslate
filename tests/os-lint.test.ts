@@ -24,8 +24,8 @@ async function errorRules(file: string, code: string): Promise<string[]> {
     return (result?.messages ?? []).filter(m => m.severity === 2).map(m => m.ruleId ?? '');
 }
 
-const DAEMON = 'packages/daemon/src/process-match.ts';
-const DEBT = 'packages/daemon/src/game-folders.ts';
+const DAEMON = 'packages/daemon/src/attach/process-match.ts';
+const DEBT = 'packages/daemon/src/game-folders/game-folders.ts';
 const PSX = 'packages/sources/src/platforms/psx/psx.ts';
 const GENERIC = 'packages/sources/src/memory.ts';
 const DRIVE = 'packages/drive/src/common/console-attach.ts';
@@ -34,14 +34,22 @@ const OS_ENTRY = 'packages/sources/src/os/current.ts';
 const COMMON = 'packages/sources/src/platforms/common/ram-search.ts';
 const WINDOWS = 'packages/sources/src/os/windows/windows-memory.ts';
 
-/* the files that named an OS when the layer landed (#28): the debt list may lose some, never gain */
+/* the files that named an OS when the layer landed (#28), under today's paths (they have moved into
+ * folders since): the debt list may lose some, never gain */
 const DEBT_AT_LANDING = [
-    'packages/daemon/src/cli.ts',
+    'packages/daemon/src/cli/cli.ts',
     'packages/daemon/src/daemon-paths.ts',
-    'packages/daemon/src/game-folders.ts',
+    'packages/daemon/src/game-folders/game-folders.ts',
     'packages/daemon/src/ipc-server.ts',
     'packages/daemon/src/server.ts',
 ];
+
+/* a file that is meant to name no OS: it is there (a moved file leaves a name that checks nothing),
+ * and the debt list doesn't hold it */
+function offTheDebtList(list: string, file: string): void {
+    expect(fs.existsSync(path.join(root, file)), `${file} is not there: it moved`).toBe(true);
+    expect(list).not.toContain(file);
+}
 
 describe('the OS lint rules', () => {
     it.each([
@@ -156,13 +164,13 @@ describe('the OS lint rules', () => {
         ],
         [
             'a file that left the debt list naming an OS again',
-            'packages/daemon/src/own-readers.ts',
+            'packages/daemon/src/attach/own-readers.ts',
             "export const win = process.platform === 'x';",
             SYNTAX,
         ],
         [
             'a file that left the debt list branching on an OS by its id',
-            'packages/daemon/src/own-readers.ts',
+            'packages/daemon/src/attach/own-readers.ts',
             "export const win = (os: { id: string }) => os.id === 'windows';",
             SYNTAX,
         ],
@@ -241,8 +249,8 @@ describe('the OS lint rules', () => {
     it('OSNET-05: the network files name no OS: none is on the debt list', () => {
         const config = fs.readFileSync(path.join(root, 'eslint.config.mjs'), 'utf8');
         const list = /const OS_NAME_DEBT = \[([^\]]*)\]/.exec(config)?.[1] ?? '';
-        for (const file of ['mdns', 'netcmd-exposure', 'network-access']) {
-            expect(list).not.toContain(`packages/daemon/src/${file}.ts`);
+        for (const file of ['mdns.ts', 'attach/netcmd-exposure.ts', 'network-access.ts']) {
+            offTheDebtList(list, `packages/daemon/src/${file}`);
         }
     });
 
@@ -250,21 +258,21 @@ describe('the OS lint rules', () => {
         const config = fs.readFileSync(path.join(root, 'eslint.config.mjs'), 'utf8');
         const list = /const OS_NAME_DEBT = \[([^\]]*)\]/.exec(config)?.[1] ?? '';
         for (const file of [
-            'cli-commands',
-            'running-copy',
-            'windows-tray',
-            'uninstall',
-            'daemon-problems',
+            'cli/commands.ts',
+            'running-copy.ts',
+            'tray/windows-tray.ts',
+            'uninstall.ts',
+            'problems/daemon-problems.ts',
         ]) {
-            expect(list).not.toContain(`packages/daemon/src/${file}.ts`);
+            offTheDebtList(list, `packages/daemon/src/${file}`);
         }
     });
 
     it('OSDIR-01: the folder, endpoint and start-up files name no OS: none is on the debt list', () => {
         const config = fs.readFileSync(path.join(root, 'eslint.config.mjs'), 'utf8');
         const list = /const OS_NAME_DEBT = \[([^\]]*)\]/.exec(config)?.[1] ?? '';
-        for (const file of ['cli', 'daemon-paths', 'ipc-server', 'server']) {
-            expect(list).not.toContain(`packages/daemon/src/${file}.ts`);
+        for (const file of ['cli/cli.ts', 'daemon-paths.ts', 'ipc-server.ts', 'server.ts']) {
+            offTheDebtList(list, `packages/daemon/src/${file}`);
         }
     });
 

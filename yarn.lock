@@ -770,7 +770,7 @@ __metadata:
     ws: "npm:^8.18.0"
     zod: "npm:^3.24.1"
   bin:
-    gameslate: ./dist/cli.js
+    gameslate: ./dist/cli/cli.js
   languageName: unknown
   linkType: soft
 

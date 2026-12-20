@@ -9,8 +9,8 @@ Status: proposal for the maintainer, 2026-12-07, approved 2026-12-08. Ranked by 
   nothing left to lower; this survey is about structure, not lint.
 - **Size** (source files, tests excluded): web 101 files and 16.0k lines (plus `styles.css`, 3420
   lines); daemon 80 files and 14.1k; sdk 43 files and 7.2k; sources 11 files and 1.6k.
-- **Churn, last 14 days** (commits touching the file): `daemon/server.ts` 18, `plugin-control.ts`
-  15, `cli.ts` 14, `views.ts` 13, `web/hooks/useAppModel.ts` 11, `plugin-loader.ts` 11,
+- **Churn, last 14 days** (commits touching the file): `daemon/server.ts` 18, `plugins/control.ts`
+  15, `cli.ts` 14, `views.ts` 13, `web/hooks/useAppModel.ts` 11, `plugins/loader.ts` 11,
   `web/App.tsx` 10, `sdk/catalogue.ts` 10. The daemon's server, plugin control and CLI change
   together most often.
 - **Largest files** sit just under the 400-line limit: `drive/bizhawk-run.ts` 519 and
@@ -29,7 +29,7 @@ Status: proposal for the maintainer, 2026-12-07, approved 2026-12-08. Ranked by 
    plugin repos (2026-12-05), which was the precondition. It's the one place the core still knows
    one game's state: the boundary rule's last exception.
 2. **The daemon's request routing.** Done 2026-12-08. `server.ts` had already lost its routes to
-   `http-routes.ts` (`1332a21`), but that was an if/else chain, and `plugin-control.ts`,
+   `http-routes.ts` (`1332a21`), but that was an if/else chain, and `plugins/control.ts`,
    `install/install-routes.ts` and `host-names.ts` each matched their own paths behind a
    `handle(): boolean`. Now every route is a `Route` (method, path or prefix, handler;
    `routes.ts`, with `findRoute`, first match wins) and `http-routes.ts` `routesFor` lists them

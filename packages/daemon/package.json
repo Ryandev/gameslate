@@ -7,7 +7,7 @@
     ".": "./src/index.ts"
   },
   "bin": {
-    "gameslate": "./dist/cli.js"
+    "gameslate": "./dist/cli/cli.js"
   },
   "dependencies": {
     "@gameslate/drive": "workspace:^",

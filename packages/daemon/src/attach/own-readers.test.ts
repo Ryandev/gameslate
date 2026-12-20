@@ -1,0 +1,283 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { osFor, type Os } from '@gameslate/sources';
+import { ImageHashes } from '../image-hashes.js';
+import type * as netcmdAttach from './netcmd-attach.js';
+import { runNetcmdAttach } from './netcmd-attach.js';
+import type { PcGameFolders } from '../game-folders/game-folders.js';
+import type { DiscLook } from '../game-folders/disc-search.js';
+import {
+    DISC_SEARCH_MS,
+    namedDiscSource,
+    ownReaderFor,
+    searchedDiscSource,
+    startOwnReaders,
+} from './own-readers.js';
+import type { ProblemLog } from '../problems/problem-log.js';
+import type * as processAttach from './process-attach.js';
+import { runProcessAttach, osEmulators } from './process-attach.js';
+import type { GameSlateDaemon } from '../server.js';
+
+/* the loops are spied on, and koffi isn't loaded: which reader starts is the question */
+vi.mock('./netcmd-attach.js', async importOriginal => ({
+    ...(await importOriginal<typeof netcmdAttach>()),
+    runNetcmdAttach: vi.fn(() => () => {}),
+}));
+vi.mock('./process-attach.js', async importOriginal => ({
+    ...(await importOriginal<typeof processAttach>()),
+    runProcessAttach: vi.fn(() => () => {}),
+    osEmulators: vi.fn(() => ({ list: () => [], open: () => null })),
+}));
+
+const DISC = '/home/user/Games/PSX/game.cue';
+
+function start(platform: 'win32' | 'linux', os: Os = osFor(platform)) {
+    const setDiscStatus = vi.fn();
+    const daemon = { onWrapperMessage: vi.fn(), setDiscStatus } as unknown as GameSlateDaemon;
+    const log = vi.fn();
+    const pc = vi.fn((): PcGameFolders => {
+        throw new Error('searched');
+    });
+    const readers = startOwnReaders(
+        daemon,
+        {
+            hashes: new ImageHashes({ file: null, log: () => {} }),
+            problems: { add: vi.fn() } as unknown as ProblemLog,
+            log,
+            games: () => [],
+            pc,
+        },
+        os,
+    );
+    return { readers, log: log.mock.calls.flat().join('\n'), setDiscStatus, pc };
+}
+
+describe('the reader the daemon runs for a named disc (WINMEM-12)', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.stubEnv('GAMESLATE_NETCMD_DISC', DISC);
+        vi.stubEnv('GAMESLATE_NETCMD_PORT', undefined);
+        vi.stubEnv('GAMESLATE_DISC', undefined);
+    });
+    afterEach(() => vi.unstubAllEnvs());
+
+    it.each([
+        ['win32', 'process-memory'],
+        ['linux', 'network-commands'],
+    ] as const)('OSPROC-09: %s: %s', (platform, reader) => {
+        expect(ownReaderFor(osFor(platform))).toBe(reader);
+    });
+
+    it("on Windows, only the emulator's memory: RetroArch's network commands never start", () => {
+        const given = osFor('win32');
+        const { readers, log } = start('win32', given);
+        expect(readers).toHaveLength(1);
+        expect(osEmulators).toHaveBeenCalledTimes(1);
+        /* the OS it was given, not whichever the process would pick (and with no koffi path) */
+        expect(osEmulators).toHaveBeenCalledWith(given);
+        expect(runProcessAttach).toHaveBeenCalledTimes(1);
+        expect(runNetcmdAttach).not.toHaveBeenCalled();
+        expect(log).not.toMatch(/network commands|UDP/);
+    });
+
+    it('OSPROC-07: a Windows zip without koffi.node stops GameSlate as it starts the reader, naming the file', async () => {
+        const actual = await vi.importActual<typeof processAttach>('./process-attach.js');
+        vi.mocked(osEmulators).mockImplementationOnce(actual.osEmulators);
+        const where = '/home/user/GameSlate/app/koffi.node';
+        expect(() => start('win32', osFor('win32', { koffiPath: where }))).toThrow(
+            /app\/koffi\.node isn't there/,
+        );
+        expect(runProcessAttach).not.toHaveBeenCalled();
+    });
+
+    it('on Windows, a port setting means nothing: one that is no port stops nothing', () => {
+        vi.stubEnv('GAMESLATE_NETCMD_PORT', 'abc');
+        expect(start('win32').readers).toHaveLength(1);
+        expect(() => start('linux')).toThrow("GAMESLATE_NETCMD_PORT=abc isn't a port");
+    });
+
+    it("on Linux, RetroArch's network commands, as before; no Windows reader", () => {
+        const { readers, log } = start('linux');
+        expect(readers).toHaveLength(1);
+        expect(runNetcmdAttach).toHaveBeenCalledTimes(1);
+        expect(runProcessAttach).not.toHaveBeenCalled();
+        expect(osEmulators).not.toHaveBeenCalled();
+        expect(log).toMatch(/through RetroArch's network commands \(UDP 55355\)/);
+    });
+
+    it('DISC-01: with no disc named, Windows starts its reader, which searches; Linux starts nothing', () => {
+        vi.stubEnv('GAMESLATE_NETCMD_DISC', undefined);
+        expect(start('linux').readers).toEqual([]);
+        expect(runNetcmdAttach).not.toHaveBeenCalled();
+        const win = start('win32');
+        expect(win.readers).toHaveLength(1);
+        expect(runProcessAttach).toHaveBeenCalledTimes(1);
+        /* the screens' status comes from the search, once the plugins have loaded: before, the
+         * screens are told nothing and nothing is searched (the plugin control isn't there yet) */
+        const read = win.setDiscStatus.mock.calls[0]?.[0] as () => unknown;
+        expect(read()).toBeNull();
+        expect(win.pc).not.toHaveBeenCalled();
+        win.readers[0]?.setPlugins([]);
+        expect(() => read()).toThrow('searched');
+        expect(win.pc).toHaveBeenCalled();
+    });
+
+    it('DISC-04: GAMESLATE_DISC names the disc, and wins over the old name; nothing is searched', () => {
+        vi.stubEnv('GAMESLATE_DISC', '/home/user/Games/PSX/other.cue');
+        const win = start('win32');
+        const read = win.setDiscStatus.mock.calls[0]?.[0] as () => unknown;
+        /* a file that isn't there is said as such (there: false), not read */
+        expect(read()).toEqual({
+            kind: 'named',
+            file: 'other.cue',
+            setting: 'GAMESLATE_DISC',
+            there: false,
+        });
+        expect(win.pc).not.toHaveBeenCalled();
+        expect(win.log).not.toMatch(/old name/);
+    });
+
+    it('DISC-04: the old name is still read, and the log says once to rename it', () => {
+        const win = start('win32');
+        const read = win.setDiscStatus.mock.calls[0]?.[0] as () => unknown;
+        expect(read()).toEqual({
+            kind: 'named',
+            file: 'game.cue',
+            setting: 'GAMESLATE_NETCMD_DISC',
+            there: false,
+        });
+        expect(win.log.match(/GAMESLATE_NETCMD_DISC, the setting's old name/g)).toHaveLength(1);
+        expect(win.log).toMatch(/rename it GAMESLATE_DISC/);
+    });
+});
+
+describe('the disc found by itself (searchedDiscSource)', () => {
+    const found = (file: string): DiscLook => ({
+        kind: 'found',
+        disc: {
+            file,
+            track: file.replace(/\.cue$/, '.bin'),
+            gameId: 'game-a',
+            title: 'Game A',
+            folder: '/home/user/Games/PSX',
+        },
+    });
+    const none: DiscLook = { kind: 'none', folders: ['~/Games/PSX'], notRead: [] };
+
+    const noneStatus = {
+        kind: 'none',
+        folders: ['~/Games/PSX'],
+        unreadable: [],
+        otherVersions: [],
+    };
+
+    function source(loaded = true) {
+        let clock = 0;
+        let result: DiscLook = none;
+        const look = vi.fn(() => result);
+        const lines: string[] = [];
+        const discs = searchedDiscSource(
+            {
+                hashes: new ImageHashes({ file: null, log: () => {} }),
+                problems: { add: vi.fn() } as unknown as ProblemLog,
+                log: line => lines.push(line),
+                games: () => [],
+                pc: () => ({ homePath: '/home/user' }) as unknown as PcGameFolders,
+                now: () => clock,
+            },
+            { look },
+        );
+        if (loaded) discs.setPlugins([]);
+        return {
+            discs,
+            look,
+            lines,
+            set: (r: DiscLook) => (result = r),
+            at: (ms: number) => (clock = ms),
+        };
+    }
+
+    it('DISC-01, 02, 03: searches at most every 10 s, so a disc put in later, or taken away, is seen without a restart', () => {
+        const s = source();
+        expect(s.discs.disc()).toEqual({
+            notice: expect.stringMatching(/didn't find a game disc/),
+        });
+        expect(s.discs.status()).toEqual(noneStatus);
+        s.set(found('/home/user/Games/PSX/game.cue'));
+        s.at(DISC_SEARCH_MS - 1);
+        expect(s.discs.disc()).toEqual({ notice: expect.stringMatching(/didn't find/) });
+        expect(s.look).toHaveBeenCalledTimes(1);
+        s.at(DISC_SEARCH_MS);
+        /* the reader is handed the data track the search checked, never the cue (DISC-06) */
+        expect(s.discs.disc()).toEqual({ path: '/home/user/Games/PSX/game.bin' });
+        expect(s.discs.status()).toEqual({
+            kind: 'found',
+            game: 'Game A',
+            file: 'game.cue',
+            folder: '~/Games/PSX',
+        });
+        expect(s.look).toHaveBeenCalledTimes(2);
+        s.set(none);
+        s.at(2 * DISC_SEARCH_MS);
+        expect(s.discs.disc()).toEqual({ notice: expect.stringMatching(/didn't find/) });
+        expect(s.look).toHaveBeenCalledTimes(3);
+    });
+
+    it('DISC-01: new plugins search again at once', () => {
+        const s = source();
+        s.discs.status();
+        s.set(found('/home/user/Games/PSX/game.cue'));
+        s.discs.setPlugins([]);
+        expect(s.discs.disc()).toEqual({ path: '/home/user/Games/PSX/game.bin' });
+        expect(s.look).toHaveBeenCalledTimes(2);
+    });
+
+    it('DISC-01: before the plugins load nothing is searched; the reader is told they are loading', () => {
+        const s = source(false);
+        expect(s.discs.status()).toBeNull();
+        expect(s.discs.disc()).toEqual({ notice: 'GameSlate is loading its plugins.' });
+        expect(s.look).not.toHaveBeenCalled();
+    });
+
+    it('DISC-05: the log names the disc in full, only when what was found changes', () => {
+        const s = source();
+        s.discs.status();
+        s.at(DISC_SEARCH_MS);
+        s.discs.status();
+        s.set(found('/home/user/Games/PSX/game.cue'));
+        s.at(2 * DISC_SEARCH_MS);
+        s.discs.status();
+        s.at(3 * DISC_SEARCH_MS);
+        s.discs.status();
+        expect(s.look).toHaveBeenCalledTimes(4);
+        expect(s.lines).toEqual([
+            expect.stringMatching(/^ {2}Game disc: GameSlate didn't find a game disc/),
+            '  Game disc: /home/user/Games/PSX/game.cue',
+        ]);
+    });
+});
+
+describe('the disc the player names (namedDiscSource)', () => {
+    it("DISC-04: is read while it's there; a name that leads nowhere is said, not read", () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-named-'));
+        try {
+            const file = path.join(dir, 'Game.cue');
+            const discs = namedDiscSource({ path: file, setting: 'GAMESLATE_DISC' });
+            expect(discs.disc()).toEqual({
+                notice: "GAMESLATE_DISC names Game.cue, which isn't there: GameSlate reads no disc.",
+            });
+            fs.writeFileSync(file, 'FILE "Game.bin" BINARY\n');
+            expect(discs.disc()).toEqual({ path: file });
+            expect(discs.status()).toEqual({
+                kind: 'named',
+                file: 'Game.cue',
+                setting: 'GAMESLATE_DISC',
+                there: true,
+            });
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
+});

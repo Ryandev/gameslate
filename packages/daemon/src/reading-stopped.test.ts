@@ -11,9 +11,9 @@ import {
 } from '@gameslate/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
-import { attachProblems, problemsFor } from './daemon-problems.js';
-import { ProblemLog } from './problem-log.js';
-import { ProblemRoutes } from './problem-routes.js';
+import { attachProblems, problemsFor } from './problems/daemon-problems.js';
+import { ProblemLog } from './problems/problem-log.js';
+import { ProblemRoutes } from './problems/problem-routes.js';
 import { readingStoppedOf } from './reading-stopped.js';
 import { GameSlateDaemon } from './server.js';
 import { emptyPluginControl, loaded } from './testing/plugin-control.js';
