@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { writeBuildRecord } from './demo-build-record.mjs';
 import {
     DEMO_FRAMED_GUIDE,
+    doomMapFlags,
     DEMO_GUIDE_GAME,
     DEMO_LOCAL_ASSETS,
     DEMO_REFUSED_GUIDE,
@@ -299,7 +300,7 @@ function doomFrame(t) {
             equipped: 'pistol',
             objectives: {},
             /* idtech1 0.9.0 marks the player's own play, as against an attract demo (DOOM-12) */
-            flags: { attract_demo: false },
+            flags: { attract_demo: false, ...doomMapFlags(ROOT, 'freedoom1.e1m1') },
         },
     };
 }

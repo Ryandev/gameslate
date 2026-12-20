@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
 /*
  * The demo's games that come with a map: their local assets (a Freedoom extraction for Doom,
  * hand-made stand-ins for the Zelda ports' built maps), installed by `tools/demo-session.mjs`.
@@ -56,3 +59,16 @@ export const DEMO_REFUSED_GUIDE = {
     frame: 'refused',
     icon: false,
 };
+
+/* The flags idtech1 streams for the map it is on: each flag an objective of the map reads, unset
+ * at the start of the demo. Left out, the map's objectives read unknown (MISSIONS-25), as they do
+ * on any map whose flags aren't streamed, and the Missions page would offer none of them. */
+export function doomMapFlags(root, locationId) {
+    const manifest = JSON.parse(
+        fs.readFileSync(path.join(root, 'tools/fixtures/doom-freedoom/manifest.json'), 'utf8'),
+    );
+    const flags = {};
+    for (const obj of manifest.locations[locationId]?.objectives ?? [])
+        for (const flag of obj.completedByFlags ?? []) flags[flag] = false;
+    return flags;
+}
