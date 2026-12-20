@@ -4,6 +4,8 @@
  * a big map passes vitest and fails in the sandbox (`gameslate-plugin build` refuses the spread).
  */
 
+import { guard } from './guard.js';
+
 /**
  * The least and greatest of `values`. Throws on none, or on one that isn't a finite number: either
  * would frame or band a drawing on NaN or infinite pixels. `what` names the values in the error.
@@ -13,12 +15,12 @@ export function extent(values: Iterable<number>, what: string): { min: number; m
     let max = -Infinity;
     let seen = false;
     for (const v of values) {
-        if (!Number.isFinite(v)) throw new Error(`${what} include ${v}`);
+        guard(Number.isFinite(v), `${what} include ${v}`);
         seen = true;
         if (v < min) min = v;
         if (v > max) max = v;
     }
-    if (!seen) throw new Error(`no ${what}`);
+    guard(seen, `no ${what}`);
     return { min, max };
 }
 

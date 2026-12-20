@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { CatalogueIdSchema, type Catalogue } from './catalogue.js';
+import { guard } from './guard.js';
 
 /*
  * Mission labels: the game's own names for a pack's missions (Super Mario 64's star names). They
@@ -45,9 +46,10 @@ export function unknownMissionLabels(catalogue: Catalogue, labels: MissionLabels
 /** Throws naming the labels whose mission the catalogue doesn't have. */
 export function checkMissionLabels(catalogue: Catalogue, labels: MissionLabels): void {
     const unknown = unknownMissionLabels(catalogue, labels);
-    if (unknown.length > 0) {
-        throw new Error(`labels for missions the pack doesn't have: ${unknown.join(', ')}`);
-    }
+    guard(
+        !(unknown.length > 0),
+        `labels for missions the pack doesn't have: ${unknown.join(', ')}`,
+    );
 }
 
 /**
@@ -89,7 +91,7 @@ export function createPackViewContext(
         missionLabels: labels,
         missionTitle: id => {
             const title = titles.get(id);
-            if (title === undefined) throw new Error(`no mission "${id}" in the catalogue`);
+            guard(title !== undefined, `no mission "${id}" in the catalogue`);
             return title;
         },
     };

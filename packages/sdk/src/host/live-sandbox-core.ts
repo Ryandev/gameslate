@@ -36,6 +36,7 @@ import {
 import { ReadBudget } from './read-budget.js';
 import { parseOutput, problemOf, type ProblemContext } from './sandbox-problems.js';
 import type { WasmFile } from './wasm-core.js';
+import { guard } from '../guard.js';
 
 /*
  * The live sandbox (docs/plugin-architecture.md § The sandbox): each plugin's live code (packs and
@@ -199,7 +200,7 @@ export class PluginSandbox {
 
     describe(): SandboxDescription {
         const raw = this.call('describe', []);
-        if (typeof raw !== 'string') throw new Error(`${this.name}: describe() returned no text`);
+        guard(typeof raw === 'string', `${this.name}: describe() returned no text`);
         return SandboxDescriptionSchema.parse(JSON.parse(raw));
     }
 
@@ -235,7 +236,7 @@ export class PluginSandbox {
         }
         /* a host-enforced limit broken during the call voids its result, though the guest caught
          * the error (a call that merely ran slow keeps its result: QuickJsGuest.call) */
-        if (this.guest.hostLimitBroken) throw new Error(`${this.name} broke a sandbox limit`);
+        guard(!this.guest.hostLimitBroken, `${this.name} broke a sandbox limit`);
         return result;
     }
 
@@ -301,6 +302,7 @@ export class PluginSandbox {
                     buildId: memory.buildId,
                 }) === true;
         } catch (e) {
+            /* Recovered: logged, and `started` stays false, so the session is dropped just below. */
             this.log(`[plugins] ${this.name}: ${gameId} session failed to start: ${errorText(e)}`);
         }
         if (!started) {
@@ -320,6 +322,7 @@ export class PluginSandbox {
                     lastProblem = null;
                     return state;
                 } catch (e) {
+                    /* Recovered: the problem is reported, and this poll has no state (null). */
                     report(errorText(e));
                     return null;
                 }
@@ -328,6 +331,7 @@ export class PluginSandbox {
                 try {
                     this.call('closeSession', [handle], { gameId, buildId: memory.buildId });
                 } catch (e) {
+                    /* Recovered: reported; the session's handles are released in the finally either way. */
                     report(`close failed: ${errorText(e)}`);
                 } finally {
                     this.memories.delete(handle);
@@ -418,7 +422,7 @@ export class PluginSandbox {
 
     private memory(handle: QuickJSHandle): GameMemory {
         const memory = this.memories.get(this.guest.vm.getNumber(handle));
-        if (!memory) throw new Error('no such memory handle');
+        guard(memory, 'no such memory handle');
         return memory;
     }
 
@@ -445,9 +449,10 @@ export class PluginSandbox {
                 const memory = this.memory(handle);
                 const byteLength = vm().getNumber(length);
                 if (!Number.isInteger(byteLength) || byteLength <= 0) return vm().undefined;
-                if (byteLength > SANDBOX_LIMITS.maxReadBytes) {
-                    throw new Error(`a read of ${byteLength} bytes is over the limit`);
-                }
+                guard(
+                    byteLength <= SANDBOX_LIMITS.maxReadBytes,
+                    `a read of ${byteLength} bytes is over the limit`,
+                );
                 this.spendReadBudget(byteLength);
                 const bytes = memory.read(BigInt(vm().getString(address)), byteLength);
                 /* a copy of just the view: `data` may be a Node Buffer, whose `slice()` shares
@@ -474,8 +479,7 @@ export class PluginSandbox {
             /* the guest's signature is untrusted: parsed here, before the core scans anything */
             scan: (handle, signature) => {
                 const memory = this.memory(handle);
-                if (!memory.scan)
-                    throw new Error('signature scans are not available for this game');
+                guard(memory.scan !== undefined, 'signature scans are not available for this game');
                 const sig = SignatureSchema.parse(JSON.parse(vm().getString(signature)));
                 const at = memory.scan(sig);
                 return at === null ? vm().null : vm().newString(at.toString());

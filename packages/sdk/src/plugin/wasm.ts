@@ -1,4 +1,5 @@
 import type { SandboxWasmHostApi } from '../index.js';
+import { guard } from '../guard.js';
 
 /*
  * A plugin's own WebAssembly module, from its sandboxed code (docs/plugin-architecture.md,
@@ -30,7 +31,7 @@ export interface WasmModule {
 export function wasmModule(file: string): WasmModule {
     const host = (): SandboxWasmHostApi => {
         const bridge = globalThis.__gsWasm;
-        if (!bridge) throw new Error('the core gave no WebAssembly capability');
+        guard(bridge, 'the core gave no WebAssembly capability');
         return bridge;
     };
     /* spread-ok: a WebAssembly export's parameters, a handful of numbers */

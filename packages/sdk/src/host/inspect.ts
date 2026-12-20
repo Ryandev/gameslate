@@ -33,6 +33,7 @@ export function readPluginManifest(dir: string): ManifestResult {
     try {
         raw = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
     } catch (e) {
+        /* Recovered: the result carries the problem for the caller to report. */
         return {
             problem: `unreadable manifest.json (${e instanceof Error ? e.message : String(e)})`,
         };

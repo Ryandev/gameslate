@@ -10,6 +10,7 @@ import {
     MAX_FILE_PATTERNS,
     MAX_FOLDER_CHARS,
 } from './plugin-files.js';
+import { guard } from './guard.js';
 
 /*
  * A plugin's manifest (docs/plugin-architecture.md): who it is, which contract it speaks, the
@@ -128,6 +129,7 @@ export function downloadUrlProblem(raw: string): string | null {
     try {
         url = new URL(raw);
     } catch {
+        /* Recovered: an unparseable URL is the problem this returns. */
         return 'not a URL';
     }
     if (url.protocol !== 'https:') return 'a download is fetched over https only';
@@ -392,7 +394,7 @@ export function buildPin(build: GameBuild): BuildPin {
             return { kind: 'program' };
         case 'image':
             /* GameBuildSchema refuses an image build without one */
-            if (build.sha1 === undefined) throw new Error(`image build ${build.id} has no sha1`);
+            guard(build.sha1 !== undefined, `image build ${build.id} has no sha1`);
             return { kind: 'image', sha1: build.sha1 };
         case undefined:
             return { kind: 'unsaid' };

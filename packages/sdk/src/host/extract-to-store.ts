@@ -57,6 +57,7 @@ function store(run: Run, asset: AssetDescriptor, built: BuiltAsset): boolean {
         }
         run.writer.write(built.outputs, built.binaries);
     } catch (e) {
+        /* Recovered: one asset failing is recorded in the result, and the rest still build. */
         run.result.failed.push({ id: asset.id, error: errorText(e) });
         return false;
     }
@@ -99,6 +100,7 @@ export function extractToStore(req: ExtractRequest): ExtractResult {
                 const built = sandbox.build(req.gameId, asset.id);
                 if (store(run, asset, built)) storeHeld(run);
             } catch (e) {
+                /* Recovered: the failure is recorded in the result, and the next asset still builds. */
                 result.failed.push({ id: asset.id, error: errorText(e) });
             } finally {
                 if (sandbox.switchedOff) {

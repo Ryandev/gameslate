@@ -1,3 +1,4 @@
+/* eslint-disable gameslate/no-manual-guard -- tools/ui-check-bar.mjs loads this file with Node alone, which can't resolve the sdk index (code-quality.md, "Guards") */
 import type { PackTheme, ThemeColour } from './theme.js';
 
 /*

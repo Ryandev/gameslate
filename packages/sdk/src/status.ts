@@ -15,6 +15,7 @@ import type { ObjectiveView } from './logic.js';
 import { getObjectiveStatus } from './logic.js';
 import type { ObjectiveMeta } from './registry.js';
 import type { GameState } from './types.js';
+import { guard } from './guard.js';
 
 /*
  * Evaluators the UI calls. They turn catalogue declarations + live state into display status,
@@ -237,8 +238,7 @@ const isDuration = (ms: number) => Number.isInteger(ms);
 
 /** Milliseconds as a race time: 83456 → 1'23"456, -1000 → -0'01"000. */
 export function formatDuration(signedMs: number): string {
-    if (!Number.isInteger(signedMs))
-        throw new Error(`${signedMs} isn't a duration in whole milliseconds`);
+    guard(Number.isInteger(signedMs), `${signedMs} isn't a duration in whole milliseconds`);
     const sign = signedMs < 0 ? '-' : '';
     const ms = Math.abs(signedMs);
     const minutes = Math.floor(ms / MS_PER_MINUTE);
@@ -373,7 +373,7 @@ function counterRowView(
     switch (cell.kind) {
         case 'count': {
             const counter = catalogue.counters.find(c => c.id === cell.counter);
-            if (!counter) throw new Error(`counter row: unknown counter "${cell.counter}"`);
+            guard(counter, `counter row: unknown counter "${cell.counter}"`);
             const value = readCounter(state, cell.counter);
             if (value === undefined) return null;
             const shown = countText(counter, state, value);
