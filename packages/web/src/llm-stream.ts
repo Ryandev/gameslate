@@ -85,6 +85,7 @@ const originOf = (url: string) => {
     try {
         return new URL(url).origin;
     } catch {
+        /* Recovered: an unparseable address stands for itself in the error text, so it is returned as given. */
         return url;
     }
 };
@@ -209,6 +210,7 @@ async function testUnscrubbed(
             ? { ok: true }
             : { ok: false, message: 'The AI answered, but its reply had no text.' };
     } catch (err) {
+        /* Recovered: the failure is returned as a failed test with its message, which the settings show. */
         return { ok: false, message: messageOf(err) };
     }
 }
@@ -243,6 +245,7 @@ async function listUnscrubbed(s: AiEndpoint, fetchFn: FetchFn): Promise<ModelLis
             ? { kind: 'listed', ids: sorted, prices: parseModelPrices(json) }
             : { kind: 'listed', ids: sorted };
     } catch (err) {
+        /* Recovered: a failed model listing is returned as unlisted with the reason, and the settings show the reason. */
         return { kind: 'unlisted', reason: messageOf(err) };
     }
 }
@@ -405,6 +408,7 @@ async function usageUnscrubbed(s: AiEndpoint, fetchFn: FetchFn): Promise<Provide
             }
         );
     } catch (err) {
+        /* Recovered: a failed price lookup is returned as unavailable with the reason, which the settings show. */
         return { kind: 'unavailable', reason: messageOf(err) };
     }
 }

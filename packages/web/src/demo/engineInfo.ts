@@ -32,6 +32,7 @@ export async function loadEngineInfo(fetchFn: typeof fetch): Promise<EngineState
     try {
         response = await fetchFn('engine/engine.json', { cache: 'no-cache' });
     } catch (e) {
+        /* Recovered: a failed fetch of the engine info is reported as the broken state, which the page shows. */
         return { state: 'broken', message: e instanceof Error ? e.message : String(e) };
     }
     if (response.status === 404) return { state: 'absent' };

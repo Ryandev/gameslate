@@ -78,6 +78,7 @@ function parseMessage(data: unknown): Parsed {
     try {
         raw = JSON.parse(String(data));
     } catch {
+        /* Recovered: text that isn't JSON is reported as a bad message with its path, and the socket carries on. */
         return { ok: false, type: null, path: 'not JSON' };
     }
     const parsed = ServerWsMessageSchema.safeParse(raw);

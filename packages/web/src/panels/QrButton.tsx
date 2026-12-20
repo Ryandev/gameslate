@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { planAddress, readQr, type Pixels, type QrReading } from './qr.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * "Scan a QR code" beside Look up (issue #33). One photo through the file input's `capture` (a
@@ -19,10 +20,10 @@ export async function addressInPhoto(
     pixels?: (file: Blob) => Promise<Pixels>,
 ): Promise<string> {
     const reading: QrReading = await readQr(file, pixels);
-    if (reading.kind === 'unreadable') throw new Error(UNREADABLE);
-    if (reading.kind === 'none') throw new Error(NO_QR);
+    guard(reading.kind !== 'unreadable', UNREADABLE);
+    guard(reading.kind !== 'none', NO_QR);
     const address = planAddress(reading.text);
-    if (address === null) throw new Error(NOT_AN_ADDRESS);
+    guard(address !== null, NOT_AN_ADDRESS);
     return address;
 }
 

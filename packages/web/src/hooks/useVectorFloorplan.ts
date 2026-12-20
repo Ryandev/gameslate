@@ -24,7 +24,7 @@ async function fetchFloorplan(url: string): Promise<VectorFloorplanResult> {
         const plan = parseVectorFloorplan(await resp.text());
         return plan ? { plan, roomPolygons: plan.activePolys, settled: true } : UNAVAILABLE;
     } catch {
-        /* offline or blocked: the image fallback loads (or fails) the same URL visibly */
+        /* Recovered: offline or blocked: the image fallback loads (or fails) the same URL visibly */
         return UNAVAILABLE;
     }
 }

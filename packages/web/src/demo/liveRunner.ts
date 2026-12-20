@@ -1,4 +1,4 @@
-import { Bytes, packViewsFor, type GameState, type PackViews } from '@gameslate/sdk';
+import { Bytes, guard, packViewsFor, type GameState, type PackViews } from '@gameslate/sdk';
 import { PluginSandbox } from '@gameslate/sdk/assets-core';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { DEMO_PLUGIN } from './demoPlugin.js';
@@ -45,10 +45,10 @@ export function startLiveRun(opts: LiveRunOptions): LiveRun {
     try {
         const module = sandbox.module(sandbox.describe());
         const source = module.sources.find(s => s.supportedBuildIds.has(memory.buildId));
-        if (!source)
-            throw new Error(
-                `the plugin does not read this engine build (${memory.buildId.slice(0, 12)}…)`,
-            );
+        guard(
+            source,
+            `the plugin does not read this engine build (${memory.buildId.slice(0, 12)}…)`,
+        );
         const session = source.createSession({
             buildId: memory.buildId,
             commandLine: memory.commandLine,
@@ -74,7 +74,7 @@ export function startLiveRun(opts: LiveRunOptions): LiveRun {
                 try {
                     return { state, views: pack ? packViewsFor(pack, state, {}) : null };
                 } catch (e) {
-                    /* the good state is kept; the bad views are said */
+                    /* Reported: the good state is kept; the bad views are said */
                     problem = `views: ${e instanceof Error ? e.message : String(e)}`;
                     return { state, views: null };
                 }

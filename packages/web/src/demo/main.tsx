@@ -9,6 +9,7 @@ import { liveEngineTransport } from './liveEngineTransport.js';
 import { createLiveStarter } from './liveStarter.js';
 import { loadQuickJsFromBytes } from './quickJsBrowser.js';
 import { startDemo, type MapInputs } from './startDemo.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * The browser demo's entry (docs/specs/demo-page.md): the real app, with the PC's answers read
@@ -42,8 +43,7 @@ async function buildLocalMap(
 /* QuickJS's address as a path from the page, as the build wrote its size (DEMO-34) */
 const pageBase = new URL('.', document.baseURI).href;
 const quickJsHref = new URL(quickJsWasm, document.baseURI).href;
-if (!quickJsHref.startsWith(pageBase))
-    throw new Error(`QuickJS is not beside the page: ${quickJsHref}`);
+guard(quickJsHref.startsWith(pageBase), `QuickJS is not beside the page: ${quickJsHref}`);
 const quickJsPath = quickJsHref.slice(pageBase.length);
 
 const log = debug('gameslate:demo');

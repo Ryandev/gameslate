@@ -1,5 +1,6 @@
 import { EngineMemory } from './engineMemory.js';
 import type { RunningEngine } from './engineBridge.js';
+import { guard } from '@gameslate/sdk';
 
 /** The slice of the engine's exports this page uses (shell.js loads them into its own window). */
 interface EngineModule {
@@ -35,7 +36,7 @@ export function engineMemoryOf(engine: RunningEngine): EngineMemory | null {
     if (typeof index !== 'number' || !Number.isInteger(index) || index <= 0) return null;
     const memory = (): Uint8Array => {
         const now = moduleOf(engine.window)?.HEAPU8;
-        if (!isBytes(now)) throw new Error('the engine has no memory');
+        guard(isBytes(now), 'the engine has no memory');
         return new Uint8Array(now.buffer, now.byteOffset, now.byteLength);
     };
     return new EngineMemory(memory, engine.info, { P_MobjThinker: index });

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { discMessage, DiscResponseSchema, type DiscStatus } from '@gameslate/sdk';
+import { DiscResponseSchema, discMessage, guard, type DiscStatus } from '@gameslate/sdk';
 
 /*
  * The game disc the PC reads on Windows (docs/specs/windows-installer.md, DISC-02, 03): found by
@@ -22,7 +22,7 @@ export function useDisc(live: boolean): DiscRead {
         const ask = () =>
             fetch('/api/disc', { cache: 'no-store' })
                 .then(async r => {
-                    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                    guard(r.ok, `HTTP ${r.status}`);
                     const { disc: read } = DiscResponseSchema.parse(await r.json());
                     if (!stopped) setDisc(read);
                 })

@@ -11,6 +11,7 @@ const isHttpsAddress = (text: string): boolean => {
     try {
         return new URL(text).protocol === 'https:';
     } catch {
+        /* Recovered: an unparseable address is not https, so false. */
         return false;
     }
 };

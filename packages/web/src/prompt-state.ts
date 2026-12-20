@@ -1,6 +1,7 @@
 import {
     catalogueFlagRefs,
     getCounterView,
+    guard,
     hintAgeFlags,
     objectivesById,
     type Catalogue,
@@ -371,10 +372,9 @@ export function promptLiveState(input: PromptStateInput): string {
     const block = (f: Filled) => promptJson(assemble(fixed, listsOf(p, named, f), omitted(f)), 2);
     const none = emptyFill(p, named);
     const fixedChars = block(none).length + LISTS * LIST_OVERHEAD;
-    if (fixedChars > PROMPT_STATE_MAX_CHARS) {
-        throw new Error(
-            `The AI prompt's live state needs ${fixedChars} characters before any list, over its ${PROMPT_STATE_MAX_CHARS}`,
-        );
-    }
+    guard(
+        !(fixedChars > PROMPT_STATE_MAX_CHARS),
+        `The AI prompt's live state needs ${fixedChars} characters before any list, over its ${PROMPT_STATE_MAX_CHARS}`,
+    );
     return block(fillLists(p, named, { left: PROMPT_STATE_MAX_CHARS - fixedChars }));
 }

@@ -40,7 +40,7 @@ export function isOwnNetworkAddress(address: string, pageHost: string): boolean 
     try {
         return isOwnNetworkHost(new URL(address.trim()).hostname, pageHost);
     } catch {
-        /* not a URL (yet): not shown to be on the home network */
+        /* Recovered: not a URL (yet): not shown to be on the home network */
         return false;
     }
 }
