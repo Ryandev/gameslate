@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { PackViewsSchema } from './views.js';
-import { boundedId, boundedRecord, STATE_LIMITS } from './state-limits.js';
+import { boundedId, boundedRecord, STATE_LIMITS } from './state/state-limits.js';
 
 export const GameCapabilitySchema = z.enum([
     'location',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Catalogue, CatalogueMission } from './catalogue.js';
+import type { Catalogue, CatalogueMission } from './catalogue/catalogue.js';
 import {
     applyMissionLabels,
     createPackViewContext,

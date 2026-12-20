@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PluginIdSchema, PluginVersionSchema, Sha256Schema } from './plugin-manifest.js';
+import { PluginIdSchema, PluginVersionSchema, Sha256Schema } from './plugin-package/manifest.js';
 
 /*
  * What the PC's updater tells Settings → Updates (docs/specs/updates.md). Every outcome is one of

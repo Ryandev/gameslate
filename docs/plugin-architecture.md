@@ -729,7 +729,7 @@ shown as a permission, and asks for consent again when it changes.
      header only: update the plugin to pin the exact image. GameSlate stops loading it at plugin
      contract 6." Which contract-4 builds are images is the platforms' to say
      (`Platform.ownsBuildId`). Contract 6 refuses contract 4 (`PREVIOUS_SDK_API`,
-     `HEADER_ONLY_REFUSED_FROM` in `plugin-manifest.ts`).
+     `HEADER_ONLY_REFUSED_FROM` in `plugin-package/manifest.ts`).
 
    `gameslate-plugin verify` starts its emulator through the wrapper by default. Executable hints and
    `unsupportedExecutables` stay out of the permission: they only name a build GameSlate won't

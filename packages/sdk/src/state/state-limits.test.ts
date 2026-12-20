@@ -1,0 +1,135 @@
+import { describe, expect, it } from 'vitest';
+import { STATE_LIMITS } from './state-limits.js';
+import { GameStateSchema } from '../types.js';
+import { PackViewsSchema } from '../views.js';
+
+/* SETTINGS-51 (security audit 2026-12-12, M2): a plugin's state and views are bounded, so it can't copy game
+ * memory into what every viewer and the AI prompt receive */
+
+const state = {
+    phase: 'in_stage',
+    provenance: { source: 'ram', asOf: 0 },
+    locationId: 'here',
+    position: null,
+    objectives: {},
+    flags: {},
+};
+
+const issue = (value: unknown) => {
+    const parsed = GameStateSchema.safeParse(value);
+    return parsed.success ? null : parsed.error.issues[0];
+};
+
+describe('GameStateSchema bounds', () => {
+    it('SETTINGS-51: refuses a 1 MB locationId, naming the field and the limit', () => {
+        const refused = issue({ ...state, locationId: 'x'.repeat(1024 * 1024) });
+        expect(refused?.path).toEqual(['locationId']);
+        expect(refused?.message).toMatch(new RegExp(`${STATE_LIMITS.idChars}`));
+    });
+
+    it('SETTINGS-51: refuses a flag set over its byte limit, and takes one at it', () => {
+        const bytes = (n: number) => Array.from({ length: n }, () => 0xff);
+        const refused = issue({
+            ...state,
+            flagSets: { leak: bytes(STATE_LIMITS.flagSetBytes + 1) },
+        });
+        expect(refused?.path).toEqual(['flagSets', 'leak']);
+        expect(refused?.message).toMatch(new RegExp(`${STATE_LIMITS.flagSetBytes}`));
+        expect(issue({ ...state, flagSets: { ok: bytes(STATE_LIMITS.flagSetBytes) } })).toBeNull();
+    });
+
+    it.each([
+        [
+            'an inventory',
+            { inventory: Array.from({ length: STATE_LIMITS.listEntries + 1 }, () => 'i') },
+        ],
+        [
+            'enemies',
+            {
+                enemies: Array.from({ length: STATE_LIMITS.listEntries + 1 }, (_, i) => ({
+                    id: `e${i}`,
+                    label: 'E',
+                    x: 0,
+                    y: 0,
+                    z: 0,
+                })),
+            },
+        ],
+        ['a key', { flags: { ['k'.repeat(STATE_LIMITS.idChars + 1)]: true } }],
+        [
+            'an actor label',
+            { npcs: [{ id: 'n', label: 'l'.repeat(STATE_LIMITS.idChars + 1), x: 0, y: 0, z: 0 }] },
+        ],
+        ['an item id', { inventory: ['i'.repeat(STATE_LIMITS.idChars + 1)] }],
+    ])('refuses %s over its limit', (_what, over) => {
+        expect(issue({ ...state, ...over })).not.toBeNull();
+    });
+
+    it('SETTINGS-51: bounds the unread items as it does the inventory', () => {
+        const ids = (n: number) => Array.from({ length: n }, (_, i) => `i${i}`);
+        expect(issue({ ...state, inventoryUnread: ids(STATE_LIMITS.listEntries) })).toBeNull();
+        expect(
+            issue({ ...state, inventoryUnread: ids(STATE_LIMITS.listEntries + 1) })?.path,
+        ).toEqual(['inventoryUnread']);
+        expect(
+            issue({ ...state, inventoryUnread: ['i'.repeat(STATE_LIMITS.idChars + 1)] })?.path,
+        ).toEqual(['inventoryUnread', 0]);
+    });
+
+    it('refuses a record with too many keys, naming the limit', () => {
+        const flags = Object.fromEntries(
+            Array.from({ length: STATE_LIMITS.recordKeys + 1 }, (_, i) => [`f${i}`, true]),
+        );
+        const refused = issue({ ...state, flags });
+        expect(refused?.path).toEqual(['flags']);
+        expect(refused?.message).toMatch(new RegExp(`${STATE_LIMITS.recordKeys}`));
+    });
+});
+
+describe('PackViewsSchema bounds', () => {
+    const views = { facts: [], statusStrip: null, timelines: [] };
+    it('refuses a fact over the text limit and too many facts', () => {
+        const long = PackViewsSchema.safeParse({
+            ...views,
+            facts: ['f'.repeat(STATE_LIMITS.textChars + 1)],
+        });
+        expect(long.success).toBe(false);
+        const many = PackViewsSchema.safeParse({
+            ...views,
+            facts: Array.from({ length: STATE_LIMITS.facts + 1 }, () => 'f'),
+        });
+        expect(many.success).toBe(false);
+    });
+
+    it('refuses a status strip label over the text limit, and too many timelines', () => {
+        const label = PackViewsSchema.safeParse({
+            ...views,
+            statusStrip: { label: 's'.repeat(STATE_LIMITS.textChars + 1) },
+        });
+        expect(label.success).toBe(false);
+        expect(
+            PackViewsSchema.safeParse({ ...views, statusStrip: { label: 'Day 1' } }).success,
+        ).toBe(true);
+        const timeline = { id: 't', title: 'T', entries: [] };
+        const many = PackViewsSchema.safeParse({
+            ...views,
+            timelines: Array.from({ length: STATE_LIMITS.timelines + 1 }, () => timeline),
+        });
+        expect(many.success).toBe(false);
+    });
+
+    it('refuses a timeline with too many entries', () => {
+        const entry = { id: 'e', title: 't', when: 'w', status: 'now' };
+        const parsed = PackViewsSchema.safeParse({
+            ...views,
+            timelines: [
+                {
+                    id: 't',
+                    title: 'T',
+                    entries: Array.from({ length: STATE_LIMITS.timelineEntries + 1 }, () => entry),
+                },
+            ],
+        });
+        expect(parsed.success).toBe(false);
+    });
+});

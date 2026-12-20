@@ -46,8 +46,8 @@ CSP, memory reader, deploy). For a single diff, `/review` runs the same checklis
 Where: `packages/sdk/src/host/quickjs-guest.ts`, `live-sandbox.ts`, `asset-sandbox.ts`,
 `wasm-host.ts`, `validate.ts`, `inspect.ts` (the build pin), `plugin-registry.ts`;
 `packages/sdk/src/game-folders.ts` (which folders a plugin may read: `gameFolderProblem`,
-`homeFolderProblem` for the manifest as written), `plugin-manifest.ts`,
-`plugin-permissions.ts`, `types.ts` (the state schema's bounds);
+`homeFolderProblem` for the manifest as written), `plugin-package/manifest.ts`,
+`plugin-package/permissions.ts`, `types.ts` (the state schema's bounds);
 `packages/daemon/src/game-folders.ts` (links resolved, Steam's libraries from
 `libraryfolders.vdf`), `plugin-loader.ts`, `plugin-control.ts`, `install/` (zip unpacking,
 `public-host.ts`'s private-address check, consent), `assets/job.ts`, `assets/builder-worker.ts`,

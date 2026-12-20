@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CatalogueIdSchema as Id } from './catalogue-id.js';
+import { CatalogueIdSchema as Id } from './catalogue/id.js';
 import type { Condition, EvaluationContext } from './condition.js';
 import { ConditionSchema, evaluate } from './condition.js';
 import { entryFactProblems, RewardSchema } from './facts.js';

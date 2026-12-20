@@ -2252,7 +2252,7 @@ the plugin repos) in the same change as the fix. The next game should not have t
 - **Declare every pin `category` in the pack's `catalogue.pinCategories`.** An undeclared one still
   draws and is still offered by chips, the nudge and the AI, but the player gets no toggle for it,
   so a spoiler can't be hidden. Write it as `PIN_CATEGORIES.<key>` from the game's
-  `pin-categories.ts`, which the pack's declarations read too, never as an expression; shared
+  `map/pin-categories.ts`, which the pack's declarations read too, never as an expression; shared
   builders (`topdown.ts`) set none. `plugin/pin-categories.test.ts` (in every scaffold; it scans
   each game's folder, or `plugin/` in a one-game plugin) refuses anything else, and a
   map test checks the built pins' categories. The core checks too: `gameslate-plugin validate`
