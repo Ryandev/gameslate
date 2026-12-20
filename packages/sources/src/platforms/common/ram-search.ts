@@ -140,7 +140,8 @@ export class MemorySearches {
         const known = this.searches.get(key);
         if (known?.state === 'running') return 'pending';
         if (known && this.now() - known.finishedAt < RETRY_MS) {
-            guard(known.state !== 'failed', () => (known.state === 'failed' ? known.error : ''));
+            // eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed job's own error; a guard() closure can't narrow it
+            if (known.state === 'failed') throw new Error(known.error);
             return known.hits;
         }
         this.start(key, job());
