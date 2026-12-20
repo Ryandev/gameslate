@@ -3096,6 +3096,20 @@ the plugin repos) in the same change as the fix. The next game should not have t
   and bit numbering, as from an unlicensed decomp (data-licensing.md). A spawn's save index can name the bit as well
   as the stage (Kirby's `saveToEeprom` is stage ordinal × 3 + bit): census it on the ROM so a pin
   never guesses a bit (gameslate-n64, 2026-12-06).
+- **A numbering routine from an unlicensed decomp is code: commit its output as a table.** Sonic
+  Adventure's `emblem_mission_number` (a mask per character, a count of the bits below the stage,
+  a block per grade) was first rewritten in TypeScript branch for branch; review-data-licensing
+  called it a port. The emblem numbers it gives are facts: commit them as a table (character,
+  stage → number), with a test that they cover the range once, and write the layout in prose
+  ("B a block of 32 past A"), not the routine (gameslate-dreamcast 0.2.7, 2026-12-20).
+- **Missions checklist before the check refuses it.** The catalogue check
+  (`checkCatalogue`) refuses a `revealWhen`-gated title that an ungated mission, item or section
+  also names (Sonic's "Emerald Coast" beside Big's gated one), and a `missionSections` entry with
+  neither a `note` nor a `revealWhen`; gate a whole family alike or not at all. A story's steps
+  can't be gated one by one, so leave out a step whose name tells what's ahead (a boss). And the
+  README's `panels.missions`/`inventory` flags must match the catalogue: regenerate the support
+  table with `gameslate-plugin support plugin --built dist/<id> --write` (gameslate-dreamcast
+  0.2.7, 2026-12-20).
 - **When placed spawns fall short of the game's count, the code spawns the rest.** Kirby 64's
   entity lists place 49 of its 66 shards; the other 17 come from code. Search the ROM for `jal`s
   to the spawn routine (Kirby's `func_800FCD14`: 11 callers) and to the save helper, and read
