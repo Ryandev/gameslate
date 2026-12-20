@@ -12,6 +12,8 @@
  * its mode at 0x64 (bit 0 copy-protected, bit 1 a game) and its size in bytes at 0x68.
  */
 
+import { guard } from '@gameslate/sdk';
+
 export const VMU_BLOCK = 512;
 export const VMU_BLOCKS = 256;
 const ROOT_BLOCK = 255;
@@ -75,14 +77,15 @@ const nameLabel = (name: Uint8Array) =>
 
 /** Reads a `.VMI`; throws on one that isn't 108 bytes, names no file or describes a game. */
 export function parseVmi(vmi: Uint8Array): VmiInfo {
-    if (vmi.length !== VMI_BYTES)
-        throw new Error(`not a .VMI: ${vmi.length} bytes, not ${VMI_BYTES}`);
+    guard(vmi.length === VMI_BYTES, `not a .VMI: ${vmi.length} bytes, not ${VMI_BYTES}`);
     const name = vmi.slice(VMI_NAME, VMI_NAME + NAME_BYTES);
     const label = nameLabel(name);
-    if (label === '') throw new Error('not a .VMI: it names no file on the VMU');
+    guard(label !== '', 'not a .VMI: it names no file on the VMU');
     const mode = u16(vmi, VMI_MODE);
-    if (mode & MODE_GAME)
-        throw new Error(`${label} is a VMU game, which goes at block 0: only data files import`);
+    guard(
+        !(mode & MODE_GAME),
+        `${label} is a VMU game, which goes at block 0: only data files import`,
+    );
     const year = u16(vmi, VMI_DATE);
     const [month, day, hour, minute, second, weekday] = [
         ...vmi.subarray(VMI_DATE + 2, VMI_DATE + 8),
@@ -127,8 +130,10 @@ function chain(
 ): number[] {
     const out: number[] = [];
     for (let b = first; ;) {
-        if (b >= limit || out.includes(b))
-            throw new Error(`${what}: its block chain runs to block ${b}, which it can't`);
+        guard(
+            !(b >= limit) && !out.includes(b),
+            `${what}: its block chain runs to block ${b}, which it can't`,
+        );
         out.push(b);
         const next = fatAt(card, fat, b);
         if (next === FAT_LAST) return out;
@@ -138,28 +143,34 @@ function chain(
 
 /** The card's layout from its root block; throws on an image that isn't a formatted VMU. */
 function readLayout(card: Uint8Array): CardLayout {
-    if (card.length !== VMU_BLOCKS * VMU_BLOCK)
-        throw new Error(`not a VMU image: ${card.length} bytes, not ${VMU_BLOCKS * VMU_BLOCK}`);
+    guard(
+        card.length === VMU_BLOCKS * VMU_BLOCK,
+        `not a VMU image: ${card.length} bytes, not ${VMU_BLOCKS * VMU_BLOCK}`,
+    );
     const root = card.subarray(ROOT_BLOCK * VMU_BLOCK, (ROOT_BLOCK + 1) * VMU_BLOCK);
-    if (!root.subarray(0, ROOT_MAGIC_BYTES).every(b => b === ROOT_MAGIC))
-        throw new Error("the VMU isn't formatted: its root block doesn't start with 0x55s");
+    guard(
+        root.subarray(0, ROOT_MAGIC_BYTES).every(b => b === ROOT_MAGIC),
+        "the VMU isn't formatted: its root block doesn't start with 0x55s",
+    );
     const fat = u16(root, ROOT_FAT_BLOCK);
     const dirLast = u16(root, ROOT_DIR_BLOCK);
     const dirSize = u16(root, ROOT_DIR_SIZE);
     const userBlocks = u16(root, ROOT_USER_BLOCKS);
-    if (u16(root, ROOT_FAT_SIZE) !== 1 || fat >= VMU_BLOCKS || userBlocks > dirLast - dirSize + 1)
-        throw new Error(
-            `the VMU's root block doesn't add up (FAT at ${fat}, directory ${dirLast} for ${dirSize}, ${userBlocks} user blocks)`,
-        );
+    guard(
+        u16(root, ROOT_FAT_SIZE) === 1 &&
+            !(fat >= VMU_BLOCKS) &&
+            !(userBlocks > dirLast - dirSize + 1),
+        `the VMU's root block doesn't add up (FAT at ${fat}, directory ${dirLast} for ${dirSize}, ${userBlocks} user blocks)`,
+    );
     const dirBlocks = chain(card, fat, {
         first: dirLast,
         limit: VMU_BLOCKS,
         what: 'the VMU directory',
     });
-    if (dirBlocks.length !== dirSize)
-        throw new Error(
-            `the VMU directory chains ${dirBlocks.length} blocks, its root says ${dirSize}`,
-        );
+    guard(
+        dirBlocks.length === dirSize,
+        `the VMU directory chains ${dirBlocks.length} blocks, its root says ${dirSize}`,
+    );
     return { fat, dirBlocks, userBlocks };
 }
 
@@ -191,12 +202,16 @@ function freeSameName(card: Uint8Array, layout: CardLayout, vmi: VmiInfo): numbe
     const named = entryOffsets(layout).filter(
         at => card[at + ENTRY_TYPE] !== TYPE_NONE && sameName(card, at, vmi.name),
     );
-    if (named.length > 1)
-        throw new Error(`the VMU holds ${named.length} files named ${vmi.label}: not choosing one`);
+    guard(
+        named.length <= 1,
+        `the VMU holds ${named.length} files named ${vmi.label}: not choosing one`,
+    );
     const old = named[0];
     if (old === undefined) return undefined;
-    if (card[old + ENTRY_TYPE] === TYPE_GAME)
-        throw new Error(`${vmi.label} on the VMU is a game, not a save: not replacing it`);
+    guard(
+        card[old + ENTRY_TYPE] !== TYPE_GAME,
+        `${vmi.label} on the VMU is a game, not a save: not replacing it`,
+    );
     const blocks = chain(card, fat, {
         first: u16(card, old + ENTRY_FIRST),
         limit: userBlocks,
@@ -220,23 +235,25 @@ export function putVmsOnCard(
     vms: Uint8Array,
 ): { card: Uint8Array; replaced: boolean; name: string } {
     const vmi = parseVmi(vmiBytes);
-    if (vms.length !== vmi.sizeBytes || vms.length === 0 || vms.length % VMU_BLOCK !== 0)
-        throw new Error(
-            `${vmi.label}: the .VMS holds ${vms.length} bytes, its .VMI says ${vmi.sizeBytes} (whole ${VMU_BLOCK}-byte blocks)`,
-        );
+    guard(
+        vms.length === vmi.sizeBytes && vms.length !== 0 && vms.length % VMU_BLOCK === 0,
+        `${vmi.label}: the .VMS holds ${vms.length} bytes, its .VMI says ${vmi.sizeBytes} (whole ${VMU_BLOCK}-byte blocks)`,
+    );
     const card = Uint8Array.from(cardIn);
     const layout = readLayout(card);
     const { fat, userBlocks } = layout;
     const entries = entryOffsets(layout);
     const old = freeSameName(card, layout, vmi);
     const at = old ?? entries.find(e => card[e + ENTRY_TYPE] === TYPE_NONE);
-    if (at === undefined) throw new Error(`the VMU's directory is full: no entry for ${vmi.label}`);
+    guard(at !== undefined, `the VMU's directory is full: no entry for ${vmi.label}`);
     const need = vms.length / VMU_BLOCK;
     const free: number[] = [];
     for (let b = userBlocks - 1; b >= 0 && free.length < need; b--)
         if (fatAt(card, fat, b) === FAT_FREE) free.push(b);
-    if (free.length < need)
-        throw new Error(`the VMU has ${free.length} free blocks, ${vmi.label} needs ${need}`);
+    guard(
+        free.length >= need,
+        `the VMU has ${free.length} free blocks, ${vmi.label} needs ${need}`,
+    );
     free.forEach((b, i) => {
         card.set(vms.subarray(i * VMU_BLOCK, (i + 1) * VMU_BLOCK), b * VMU_BLOCK);
         setFat(card, fat, b, i === need - 1 ? FAT_LAST : free[i + 1]!);

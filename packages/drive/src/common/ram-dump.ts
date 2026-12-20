@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { PLATFORMS, type Platform, type RamObject } from '@gameslate/sources';
+import { guard } from '@gameslate/sdk';
 
 /*
  * `gameslate drive ram <pid> <out>`: a console's RAM, for evidence from a headless run on the
@@ -68,11 +69,10 @@ export function findOpenRam(
         const names = platforms.flatMap(p => (p.ramObject ? [p.ramObject.label] : []));
         throw new Error(`process ${pid} has no console RAM object open (${names.join(', ')})`);
     }
-    if (more.length > 0) {
-        throw new Error(
-            `process ${pid} has ${byInode.size} console RAM objects open, so which one the game uses can't be told`,
-        );
-    }
+    guard(
+        more.length <= 0,
+        `process ${pid} has ${byInode.size} console RAM objects open, so which one the game uses can't be told`,
+    );
     return first;
 }
 
@@ -87,9 +87,7 @@ export function readRamSpan(fdPath: string, bytes: number): Uint8Array {
             if (n === 0) break;
             at += n;
         }
-        if (at < bytes) {
-            throw new Error(`the RAM object holds ${at} bytes, fewer than the console's ${bytes}`);
-        }
+        guard(!(at < bytes), `the RAM object holds ${at} bytes, fewer than the console's ${bytes}`);
         return ram;
     } finally {
         fs.closeSync(fd);

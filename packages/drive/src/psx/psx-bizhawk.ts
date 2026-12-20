@@ -16,6 +16,7 @@ import { withoutPath } from '../common/without-path.js';
 import { type PsxBios, PSX_BIOS_BYTES, sha1Of } from './psx-bios.js';
 import { type PsxButton, isPsxButton } from './psx-bk2.js';
 import type { PsxWatch } from './psx-attract.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * The PlayStation's side of a BizHawk replay (common/bizhawk-run.ts runs BizHawk): the 2 MB main
@@ -109,12 +110,13 @@ export async function filePsxSnapshot(
 ): Promise<FiledSnapshot> {
     const dir = path.join(run.snapshotDir, snapshotName(frame));
     const ram = await bytesOf(r, path.join(run.outDir, `${frame}.${PSX_LUA_RAM.dumpExt}`));
-    if (ram.length !== PSX_RAM_BYTES)
-        throw new Error(`frame ${frame}'s RAM dump is ${ram.length} bytes, not the PS1's 2 MB`);
+    guard(
+        ram.length === PSX_RAM_BYTES,
+        `frame ${frame}'s RAM dump is ${ram.length} bytes, not the PS1's 2 MB`,
+    );
     writeRamSnapshot(dir, ram, { platform: 'psx', byteOrder: 'little' });
     const shot = path.join(run.outDir, `${frame}.png`);
-    if ((await sizeOf(r, shot)) === undefined)
-        throw new Error(`BizHawk took no screenshot of frame ${frame}`);
+    guard((await sizeOf(r, shot)) !== undefined, `BizHawk took no screenshot of frame ${frame}`);
     await copyOf(r, shot, path.join(dir, 'screen.png'));
     const state = path.join(run.outDir, `${frame}.state`);
     if ((await sizeOf(r, state)) !== undefined)
@@ -154,13 +156,15 @@ export async function settlePsxRunFiles(
 /** Checks the BIOS BizHawk booted (the record settlePsxRunFiles kept) is `bios`; throws naming both hashes. */
 export async function checkBootedBios(r: RunReader, outDir: string, bios: PsxBios): Promise<void> {
     const record = path.join(outDir, BIOS_CHECKED);
-    if ((await sizeOf(r, record)) === undefined)
-        throw new Error("the run left no dump of the BIOS BizHawk booted, so it can't be checked");
+    guard(
+        (await sizeOf(r, record)) !== undefined,
+        "the run left no dump of the BIOS BizHawk booted, so it can't be checked",
+    );
     const booted = (await textOf(r, record)).trim();
-    if (booted !== bios.sha1)
-        throw new Error(
-            `BizHawk booted a BIOS with sha1 ${booted}, not the ${bios.name} installed (${bios.sha1}); no frame was filed`,
-        );
+    guard(
+        booted === bios.sha1,
+        `BizHawk booted a BIOS with sha1 ${booted}, not the ${bios.name} installed (${bios.sha1}); no frame was filed`,
+    );
 }
 
 /** A PS1 disc copied into the run folder: the cue rewritten to name the copies (`rom.cue`, `rom.track01.bin`…). */
@@ -181,7 +185,7 @@ export function copyDisc(cue: string, outDir: string): { open: string; copies: s
                 return `${lead}"${path.basename(copy)}"${rest}`;
             },
         );
-    if (copies.length === 0) throw new Error('the cue sheet names no FILE to copy');
+    guard(copies.length !== 0, 'the cue sheet names no FILE to copy');
     const open = path.join(outDir, 'rom.cue');
     fs.writeFileSync(open, text);
     return { open, copies: [open, ...copies] };
@@ -217,10 +221,10 @@ export function psxBizhawkConsole(run: {
         beforeFiling: (r, outDir) => checkBootedBios(r, outDir, run.bios),
         afterFiling: (_r, _outDir, snapshotDir, filed) => {
             const empty = [...filed.values()].filter(f => f.reset).length;
-            if (filed.size > 0 && empty === filed.size)
-                throw new Error(
-                    `every RAM dump of this run is empty (${empty}): the script read the wrong memory`,
-                );
+            guard(
+                filed.size <= 0 || empty !== filed.size,
+                `every RAM dump of this run is empty (${empty}): the script read the wrong memory`,
+            );
             markPokedSnapshotsIn(
                 PSX_POKES,
                 snapshotDir,

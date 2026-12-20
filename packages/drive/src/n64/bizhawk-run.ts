@@ -12,6 +12,7 @@ import {
     runBizhawkMovie,
 } from '../common/bizhawk-run.js';
 import { type RunReader, bytesOf, copyOf, sizeOf } from '../common/run-files.js';
+import { guard } from '@gameslate/sdk';
 
 /* the run's API in one place for drive.ts, m64-run.ts and the tests */
 export {
@@ -78,12 +79,11 @@ export async function fileSnapshot(
      * RAM on that frame: all zeros, before boot writes osRomBase */
     const reset = rdram.length === RDRAM_BYTES && rdram.every(b => b === 0);
     /* osRomBase, which the boot code leaves in every game: a misread dump fails here, not later */
-    if (
-        !reset &&
-        (rdram.length !== RDRAM_BYTES || rdram.readUInt32BE(OS_ROM_BASE_AT) !== OS_ROM_BASE)
-    ) {
-        throw new Error(`frame ${frame}'s RDRAM dump isn't the console's RAM (osRomBase missing)`);
-    }
+    guard(
+        reset ||
+            (rdram.length === RDRAM_BYTES && rdram.readUInt32BE(OS_ROM_BASE_AT) === OS_ROM_BASE),
+        `frame ${frame}'s RDRAM dump isn't the console's RAM (osRomBase missing)`,
+    );
     fs.writeFileSync(path.join(dir, 'rdram.bin'), rdram);
     const memory = rdramMemory(rdram);
     /* boot's first frames have no video context yet: BizHawk's own bizhawk.png still shows them */
@@ -117,10 +117,10 @@ export function n64BizhawkConsole(
         afterFiling: (_r, _outDir, snapshotDir, filed) => {
             const resets = [...filed.values()].filter(f => f.reset).length;
             /* a reset is a frame or two; every dump empty means the script read the wrong memory */
-            if (filed.size > 0 && resets === filed.size)
-                throw new Error(
-                    `every RDRAM dump of this run is empty (${resets}): the script read the wrong memory`,
-                );
+            guard(
+                filed.size <= 0 || resets !== filed.size,
+                `every RDRAM dump of this run is empty (${resets}): the script read the wrong memory`,
+            );
             markPokedSnapshots(snapshotDir, new Map([...filed].map(([f, s]) => [f, s.dir])));
             return Promise.resolve();
         },

@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { LuaRam } from './bizhawk.js';
 import { pressHold, quietSchema, type Press, type Quiet } from './steps.js';
 import { frameDir } from './snapshot-series.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * `--poke`: writes a value into the console's RAM at a set frame of a BizHawk run, so the screen
@@ -149,18 +150,19 @@ export function pokeProblem(
 export function parsePokeIn(ram: LuaRam, spec: string, reason?: string): Poke {
     const m = POKE_SPEC.exec(spec);
     const [, frame, type, address, value, hold] = m ?? [];
-    if (!frame || !type || !address || value === undefined)
-        throw new Error(
-            `--poke ${spec} isn't <frame>:<${POKE_TYPES.join('|')}>@0x80xxxxxx=<value>[:hold]`,
-        );
-    if (!isPokeType(type))
-        throw new Error(`--poke ${spec}: ${type} isn't one of ${POKE_TYPES.join(', ')}`);
+    guard(
+        frame && type && address && value !== undefined,
+        `--poke ${spec} isn't <frame>:<${POKE_TYPES.join('|')}>@0x80xxxxxx=<value>[:hold]`,
+    );
+    guard(isPokeType(type), `--poke ${spec}: ${type} isn't one of ${POKE_TYPES.join(', ')}`);
     const at = Number.parseInt(address, 16);
     const n = Number(value);
-    if (/0x/i.test(value) && type === 'f32')
-        throw new Error(`--poke ${spec}: an f32 is given as a number, not hex`);
+    guard(
+        !/0x/i.test(value) || type !== 'f32',
+        `--poke ${spec}: an f32 is given as a number, not hex`,
+    );
     const problem = pokeProblem(ram, { type, address: at, value: n });
-    if (problem) throw new Error(`--poke ${spec}: ${problem}`);
+    guard(!problem, `--poke ${spec}: ${problem}`);
     return {
         frame: Number(frame),
         type,
@@ -186,7 +188,7 @@ export function parsePokeFileIn(ram: LuaRam, text: string, file: string): Poke[]
             });
         }
     });
-    if (pokes.length === 0) throw new Error(`${file} has no pokes`);
+    guard(pokes.length !== 0, `${file} has no pokes`);
     return pokes;
 }
 
@@ -203,10 +205,10 @@ function checkOverlaps(pokes: readonly Poke[]): void {
         for (const b of pokes.slice(i + 1)) {
             if (!overlaps(a, b)) continue;
             const sameField = a.address === b.address && a.type === b.type;
-            if (!sameField || a.frame === b.frame)
-                throw new Error(
-                    `pokes at ${a.frame} and ${b.frame} both write 0x${a.address.toString(16)}: only the same field at different frames may`,
-                );
+            guard(
+                sameField && a.frame !== b.frame,
+                `pokes at ${a.frame} and ${b.frame} both write 0x${a.address.toString(16)}: only the same field at different frames may`,
+            );
         }
 }
 
@@ -236,10 +238,10 @@ export function pokesFromIn(
     ].sort((a, b) => a.frame - b.frame);
     const last = Math.max(...POKE_AFTER_FRAMES);
     for (const p of pokes)
-        if (p.frame + last > length)
-            throw new Error(
-                `the poke at frame ${p.frame} needs its snapshot ${last} frames on, past the movie's ${length} frames`,
-            );
+        guard(
+            !(p.frame + last > length),
+            `the poke at frame ${p.frame} needs its snapshot ${last} frames on, past the movie's ${length} frames`,
+        );
     checkOverlaps(pokes);
     return pokes;
 }
@@ -337,7 +339,7 @@ function padPress<B extends string>(
     p: { frame: number; button: string; hold: number },
 ): Press<B> {
     const { button } = p;
-    if (!rules.isButton(button)) throw new Error(`${button} isn't a button of this pad`);
+    guard(rules.isButton(button), `${button} isn't a button of this pad`);
     return { frame: p.frame, button, hold: p.hold };
 }
 

@@ -12,6 +12,7 @@
 
 import { RAM_BASE, type Width } from '../common/find.js';
 import { newCheat, type Cheat, type Lead } from '../common/cheats.js';
+import { guard } from '@gameslate/sdk';
 
 /** One `Game.Memory` entry: an address per release. */
 export interface HawkEntry {
@@ -39,7 +40,7 @@ export function isScriptHawk(text: string): boolean {
 /* the text between `Memory = {` and its closing brace */
 function memoryBlock(text: string): string {
     const found = MEMORY.exec(text);
-    if (!found) throw new Error('no ScriptHawk Memory table');
+    guard(found, 'no ScriptHawk Memory table');
     const open = found.index + found[0].length - 1;
     let depth = 0;
     for (let i = open; i < text.length; i++) {
@@ -63,7 +64,7 @@ function versionNames(header: string): string[] {
 function parseAddress(raw: string, line: string): number | null {
     const value = raw.trim();
     if (value === 'nil') return null;
-    if (!NUMBER.test(value)) throw new Error(`"${line}": ${value} isn't an address`);
+    guard(NUMBER.test(value), `"${line}": ${value} isn't an address`);
     return Number(value);
 }
 
@@ -79,21 +80,20 @@ export function parseScriptHawk(text: string): HawkModule {
         .filter(l => l !== '' && !l.startsWith('--'))
         .map(line => {
             const m = ENTRY.exec(line);
-            if (!m?.[1] || m[2] === undefined)
-                throw new Error(`"${line}" isn't a ScriptHawk Memory entry`);
+            guard(m?.[1] && m[2] !== undefined, `"${line}" isn't a ScriptHawk Memory entry`);
             const addresses = m[2]
                 .split(',')
                 .filter(a => a.trim() !== '')
                 .map(a => parseAddress(a, line));
             return { name: m[1], addresses, note: m[3]?.trim() ?? '' };
         });
-    if (entries.length === 0) throw new Error('the ScriptHawk Memory table names no address');
+    guard(entries.length !== 0, 'the ScriptHawk Memory table names no address');
     const count = Math.max(...entries.map(e => e.addresses.length));
     const named = versionNames(header);
-    if (named.length > 0 && named.length !== count)
-        throw new Error(
-            `the Memory table's comment names ${named.length} releases (${named.join(', ')}) but its entries give up to ${count} addresses`,
-        );
+    guard(
+        named.length <= 0 || named.length === count,
+        `the Memory table's comment names ${named.length} releases (${named.join(', ')}) but its entries give up to ${count} addresses`,
+    );
     const versions =
         named.length > 0 ? named : Array.from({ length: count }, (_, i) => String(i + 1));
     return { versions, entries };
@@ -173,7 +173,7 @@ export function isHawkFlags(text: string): boolean {
 
 function flagField(body: string, field: string, line: string): string {
     const value = FLAG_FIELD(field).exec(body)?.[1];
-    if (value === undefined) throw new Error(`"${line}" has no ${field}`);
+    guard(value !== undefined, `"${line}" has no ${field}`);
     return value.startsWith('"') ? value.slice(1, -1).replace(/\\(.)/g, '$1') : value;
 }
 
@@ -185,13 +185,14 @@ export function parseHawkFlags(text: string): HawkFlag[] {
         .filter(l => !l.startsWith('--') && (l.startsWith('{') || /\bbyte\s*=/.test(l)))
         .map(line => {
             const body = FLAG_ENTRY.exec(line)?.[1];
-            if (body === undefined) throw new Error(`"${line}" isn't a ScriptHawk flag`);
+            guard(body !== undefined, `"${line}" isn't a ScriptHawk flag`);
             const bit = Number(flagField(body, 'bit', line));
-            if (!Number.isInteger(bit) || bit < 0 || bit >= BITS_PER_BYTE)
-                throw new Error(`"${line}": bit ${bit} isn't 0 to 7`);
+            guard(
+                Number.isInteger(bit) && !(bit < 0) && !(bit >= BITS_PER_BYTE),
+                `"${line}": bit ${bit} isn't 0 to 7`,
+            );
             const byte = Number(flagField(body, 'byte', line));
-            if (!Number.isInteger(byte) || byte < 0)
-                throw new Error(`"${line}": byte ${byte} isn't an offset`);
+            guard(Number.isInteger(byte) && !(byte < 0), `"${line}": byte ${byte} isn't an offset`);
             return {
                 byte,
                 bit,
@@ -199,7 +200,7 @@ export function parseHawkFlags(text: string): HawkFlag[] {
                 type: FLAG_FIELD('type').test(body) ? flagField(body, 'type', line) : '',
             };
         });
-    if (flags.length === 0) throw new Error('the ScriptHawk flag list names no flag');
+    guard(flags.length !== 0, 'the ScriptHawk flag list names no flag');
     return flags;
 }
 

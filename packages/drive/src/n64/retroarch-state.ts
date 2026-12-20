@@ -1,4 +1,4 @@
-import { Bytes } from '@gameslate/sdk';
+import { Bytes, guard } from '@gameslate/sdk';
 import type { GameMemory } from '@gameslate/sources';
 
 /*
@@ -27,11 +27,10 @@ const KSEG_SPAN = 0x20000000n;
 
 /** The core's own state: a RetroArch state file's `MEM ` block. */
 export function coreStateOf(file: Buffer): Buffer {
-    if (file.toString('latin1', 0, CONTAINER_MAGIC.length) !== CONTAINER_MAGIC) {
-        throw new Error(
-            'not a RetroArch state (compressed? set savestate_file_compression = "false")',
-        );
-    }
+    guard(
+        file.toString('latin1', 0, CONTAINER_MAGIC.length) === CONTAINER_MAGIC,
+        'not a RetroArch state (compressed? set savestate_file_compression = "false")',
+    );
     let at = BLOCK_HEADER_BYTES;
     while (at + BLOCK_HEADER_BYTES <= file.length) {
         const id = file.toString('latin1', at, at + 4);
@@ -47,9 +46,10 @@ export function coreStateOf(file: Buffer): Buffer {
 /** RDRAM (8 MB, in the console's big-endian order) from a mupen64plus-next state file. */
 export function rdramFromState(file: Buffer): Buffer {
     const core = coreStateOf(file);
-    if (core.toString('latin1', 0, CORE_MAGIC.length) !== CORE_MAGIC) {
-        throw new Error("the state isn't mupen64plus's (no M64+SAVE)");
-    }
+    guard(
+        core.toString('latin1', 0, CORE_MAGIC.length) === CORE_MAGIC,
+        "the state isn't mupen64plus's (no M64+SAVE)",
+    );
     for (const offset of RDRAM_OFFSETS) {
         if (core.length < offset + RDRAM_BYTES) continue;
         /* little-endian words: the console's word at 0x308 is the host word there */

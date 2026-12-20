@@ -1,5 +1,6 @@
 import path from 'node:path';
 import type { N64Button } from './bk2.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * The libretro N64 cores `drive tas` can replay a movie in, and what each needs. Both read the
@@ -127,11 +128,7 @@ export const N64_CORES: Readonly<Record<string, N64Core>> = {
 export function n64CoreOf(library: string): N64Core {
     const id = path.basename(library).replace(/_libretro\.(so|dll|dylib)$/, '');
     const core = N64_CORES[id];
-    if (!core) {
-        throw new Error(
-            `${library} isn't a core drive tas knows (${Object.keys(N64_CORES).join(', ')})`,
-        );
-    }
+    guard(core, `${library} isn't a core drive tas knows (${Object.keys(N64_CORES).join(', ')})`);
     return core;
 }
 
@@ -141,7 +138,7 @@ export function parseCoreOptions(text: string): Record<string, string> {
     for (const line of text.split(/\r?\n/)) {
         if (line.trim() === '' || line.trim().startsWith('#')) continue;
         const m = /^\s*([\w-]+)\s*=\s*"([^"]*)"\s*$/.exec(line);
-        if (!m?.[1] || m[2] === undefined) throw new Error(`"${line}" isn't key = "value"`);
+        guard(m?.[1] && m[2] !== undefined, `"${line}" isn't key = "value"`);
         options[m[1]] = m[2];
     }
     return options;

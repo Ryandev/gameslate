@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { guard } from '@gameslate/sdk';
 
 /*
  * The save RAM BizHawk 2.x's N64 core (its Mupen64Plus fork) takes, as one buffer: what a movie
@@ -78,14 +79,14 @@ const ORDERED: readonly SaveKind[] = ['sram', 'flash'];
 function saveKind(name: string, bytes: number): SaveKind {
     const ext = path.extname(name).toLowerCase();
     const known = KINDS[ext];
-    if (!known)
-        throw new Error(
-            `--save ${name}: a save is ${Object.keys(KINDS).join(', ')} (BizHawk's own .SaveRAM)`,
-        );
-    if (!known.sizes.includes(bytes))
-        throw new Error(
-            `--save ${name} is ${bytes} bytes; a ${ext} is ${known.sizes.join(' or ')}`,
-        );
+    guard(
+        known,
+        `--save ${name}: a save is ${Object.keys(KINDS).join(', ')} (BizHawk's own .SaveRAM)`,
+    );
+    guard(
+        known.sizes.includes(bytes),
+        `--save ${name} is ${bytes} bytes; a ${ext} is ${known.sizes.join(' or ')}`,
+    );
     if (known.kind === 'pak' && bytes === PAKS * PAK_BYTES) return 'paks';
     return known.kind;
 }
@@ -100,12 +101,14 @@ export function saveToSaveRam(
     order: SaveOrder | undefined,
 ): { saveRam: Buffer; kind: SaveKind } {
     const kind = saveKind(save.name, save.bytes.length);
-    if (ORDERED.includes(kind) && order === undefined)
-        throw new Error(
-            `--save ${save.name}: say its byte order with --save-order cart (the cartridge's own order) or swapped (each 32-bit word reversed, as Mupen64Plus writes it); the file can't tell`,
-        );
-    if (!ORDERED.includes(kind) && order !== undefined)
-        throw new Error(`--save-order is for a .sra or .fla; ${save.name} has one byte order`);
+    guard(
+        !ORDERED.includes(kind) || order !== undefined,
+        `--save ${save.name}: say its byte order with --save-order cart (the cartridge's own order) or swapped (each 32-bit word reversed, as Mupen64Plus writes it); the file can't tell`,
+    );
+    guard(
+        ORDERED.includes(kind) || order === undefined,
+        `--save-order is for a .sra or .fla; ${save.name} has one byte order`,
+    );
     if (kind === 'saveram') return { saveRam: Buffer.from(save.bytes), kind };
     const ram = blankSaveRam();
     const core = order === 'cart' ? swapWords(save.bytes) : save.bytes;

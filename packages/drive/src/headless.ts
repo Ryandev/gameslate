@@ -24,6 +24,7 @@ import { parseStepsFile, parseStepsFlag } from './common/steps.js';
 import { X11Keyboard } from './common/x11-input.js';
 import { ensureRpcs3Profile, importRpcs3Save } from './ps3/rpcs3-profile.js';
 import { ensureXeniaProfile, importXeniaSave } from './xbox360/xenia-profile.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * `gameslate drive headless …`: what gs-game (deploy/gs-game) asks of GameSlate for a game it
@@ -108,10 +109,9 @@ const CONSOLE_PRESS_MAPS = { ...PSX_PRESS_MAPS };
 
 /** `headless press <emulator> "Cross, wait 2s, Circle 0.5s"`: steps without shots. */
 async function press(emulator: string | undefined, steps: string | undefined): Promise<number> {
-    if (!emulator || !steps)
-        throw new Error('usage: gameslate drive headless press <emulator> <steps>');
+    guard(emulator && steps, 'usage: gameslate drive headless press <emulator> <steps>');
     const parsed = parseHeadlessRecipe(parseStepsFlag(steps), emulator, CONSOLE_PRESS_MAPS);
-    if (parsed.some(s => s.kind === 'shot')) throw new Error('press takes no shot: use a recipe');
+    guard(!parsed.some(s => s.kind === 'shot'), 'press takes no shot: use a recipe');
     await runHeadlessRecipe(
         parsed,
         '',
@@ -123,10 +123,10 @@ async function press(emulator: string | undefined, steps: string | undefined): P
 /** `headless recipe <emulator> <file> <out dir> <gs-game> <name>`: shots through gs-game shot. */
 async function recipe(args: readonly string[]): Promise<number> {
     const [emulator, file, outDir, gsGame, name] = args;
-    if (!emulator || !file || !outDir || !gsGame || !name)
-        throw new Error(
-            'usage: gameslate drive headless recipe <emulator> <file> <out dir> <gs-game> <name>',
-        );
+    guard(
+        emulator && file && outDir && gsGame && name,
+        'usage: gameslate drive headless recipe <emulator> <file> <out dir> <gs-game> <name>',
+    );
     const steps = parseHeadlessRecipe(
         parseStepsFile(fs.readFileSync(file, 'utf8'), file),
         emulator,
@@ -145,18 +145,18 @@ async function recipe(args: readonly string[]): Promise<number> {
 /** `headless emulator <pid>…`: the emulator among those processes, "none" without one. */
 function emulator(rest: readonly string[]): number {
     const pids = rest.map(Number);
-    if (pids.length === 0 || !pids.every(Number.isInteger))
-        throw new Error('usage: gameslate drive headless emulator <pid>…');
+    guard(
+        pids.length !== 0 && pids.every(Number.isInteger),
+        'usage: gameslate drive headless emulator <pid>…',
+    );
     const processes = pids.flatMap(pid => findProcessInfo(pid) ?? []);
     const found = findHeadlessEmulator(processes);
     const args = processes.find(p => p.pid === found?.pid)?.args ?? [];
-    if (
-        found?.emulator.startsWith('retroarch:') &&
-        !startedThroughProfile(args, profileRoot(RETROARCH_ROOT))
-    )
-        throw new Error(
-            "RetroArch didn't start through the headless profile (no network pad; the player's saves): stop it",
-        );
+    guard(
+        !found?.emulator.startsWith('retroarch:') ||
+            startedThroughProfile(args, profileRoot(RETROARCH_ROOT)),
+        "RetroArch didn't start through the headless profile (no network pad; the player's saves): stop it",
+    );
     /* none: a game with no emulator gs-game knows, which shot grabs through X instead */
     process.stdout.write(found ? `${found.emulator} ${found.pid}\n` : 'none\n');
     return 0;
@@ -173,10 +173,10 @@ export function saveTargetOf(src: string): 'retroarch' | 'xenia' | 'rpcs3' {
 }
 
 function saveSource(src: string | undefined): string {
-    if (!src)
-        throw new Error(
-            'usage: gameslate drive headless save-import|save-target <PS3 save folder | GameCube .gci | Dreamcast .VMS | Xbox 360 title folder>',
-        );
+    guard(
+        src,
+        'usage: gameslate drive headless save-import|save-target <PS3 save folder | GameCube .gci | Dreamcast .VMS | Xbox 360 title folder>',
+    );
     return src;
 }
 

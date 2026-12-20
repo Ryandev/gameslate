@@ -8,6 +8,7 @@ import {
     type StickPush,
 } from './boot-steps.js';
 import { LOG_BUTTONS, storedZip } from './m64-bk2.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * `--press` and recipes on a TAS replay (`drive tas --emulator bizhawk`): buttons held on top of
@@ -52,7 +53,7 @@ const setFlag = (flags: string, at: number, to: string) =>
 /* where a button's flag sits on a line */
 function buttonColumn(button: string, key: LogKey): number {
     const at = key.buttonNames.indexOf(button);
-    if (at < 0) throw new Error(`the movie's input log has no P1 ${button} column`);
+    guard(!(at < 0), `the movie's input log has no P1 ${button} column`);
     return at;
 }
 
@@ -70,7 +71,7 @@ function pressLine(line: string, press: Press, key: LogKey): string {
         return joinLine(parts, fields);
     }
     const mnemonic = LOG_BUTTONS.find(b => b.button === press.button)?.mnemonic;
-    if (mnemonic === undefined) throw new Error(`${press.button} has no input-log mnemonic`);
+    guard(mnemonic !== undefined, `${press.button} has no input-log mnemonic`);
     fields[2] = setFlag(fields[2] ?? '', buttonColumn(press.button, key), mnemonic);
     return joinLine(parts, fields);
 }
@@ -101,15 +102,17 @@ export function pressedMovie(
 ): Buffer {
     const files = readZipEntries(zip);
     const log = files.get('Input Log.txt');
-    if (!log) throw new Error('the movie has no Input Log.txt');
+    guard(log, 'the movie has no Input Log.txt');
     const lines = log.toString('utf8').split(/(?<=\n)/);
     const key = readN64LogKey(lines);
     const frameLines = lines.flatMap((l, i) => (l.startsWith('|') ? [i] : []));
     const edit = (frame: number, change: (line: string) => string, what: string) => {
         const at = frameLines[frame];
         const line = at === undefined ? undefined : lines[at];
-        if (at === undefined || line === undefined)
-            throw new Error(`${what} runs past the movie's ${frameLines.length} frames`);
+        guard(
+            at !== undefined && line !== undefined,
+            `${what} runs past the movie's ${frameLines.length} frames`,
+        );
         const end = /\r?\n$/.exec(line)?.[0] ?? '';
         lines[at] = change(line.slice(0, line.length - end.length)) + end;
     };
@@ -119,10 +122,10 @@ export function pressedMovie(
     /* a button the movie already holds on the press's frame, or the one before, isn't pressed by it */
     for (const p of presses)
         for (const f of [p.frame - 1, p.frame])
-            if (holds(lines[frameLines[f] ?? -1], p.button, key))
-                throw new Error(
-                    `the movie already holds ${p.button} at frame ${f}: a press of it at ${p.frame} would change nothing (quiet the frames before it, or press elsewhere)`,
-                );
+            guard(
+                !holds(lines[frameLines[f] ?? -1], p.button, key),
+                `the movie already holds ${p.button} at frame ${f}: a press of it at ${p.frame} would change nothing (quiet the frames before it, or press elsewhere)`,
+            );
     for (const p of presses)
         for (let f = p.frame; f < p.frame + pressHold(p); f++)
             edit(f, l => pressLine(l, p, key), `the press of ${p.button} at ${p.frame}`);

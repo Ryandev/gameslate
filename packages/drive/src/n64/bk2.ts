@@ -1,4 +1,5 @@
 import { readZipEntry } from '../common/zip.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * BizHawk movies (`.bk2`, TASVideos' format for N64 runs): a zip holding `Header.txt` and an
@@ -92,17 +93,16 @@ export function readN64LogKey(lines: readonly string[]): {
     buttonNames: string[];
 } {
     const keyLine = lines.find(l => l.startsWith('LogKey:'));
-    if (!keyLine) throw new Error('the input log has no LogKey line');
+    guard(keyLine, 'the input log has no LogKey line');
     const columns = logColumns(keyLine);
     /* BizHawk 2.10+ logs `P1 Y Axis` before `P1 X Axis`; the fields follow the LogKey either way */
     const axes = columns.slice(2, 4);
     const xField = axes.indexOf('P1 X Axis');
     const yField = axes.indexOf('P1 Y Axis');
-    if (columns[0] !== 'Reset' || columns[1] !== 'Power' || xField < 0 || yField < 0) {
-        throw new Error(
-            `not an N64 player-1 input log (columns ${columns.slice(0, 4).join(', ')})`,
-        );
-    }
+    guard(
+        columns[0] === 'Reset' && columns[1] === 'Power' && !(xField < 0) && !(yField < 0),
+        `not an N64 player-1 input log (columns ${columns.slice(0, 4).join(', ')})`,
+    );
     const buttonNames = columns
         .slice(4)
         .filter(c => c.startsWith('P1 '))
@@ -127,9 +127,10 @@ export function parseN64InputLog(log: string): N64InputLog {
         if ((system[1] ?? '.') !== '.') powerFrames++;
         const fields = p1.split(',');
         const flags = fields[2] ?? '';
-        if (fields.length !== 3 || flags.length !== buttonNames.length) {
-            throw new Error(`input line ${frames.length} doesn't match the LogKey: ${line}`);
-        }
+        guard(
+            fields.length === 3 && flags.length === buttonNames.length,
+            `input line ${frames.length} doesn't match the LogKey: ${line}`,
+        );
         const buttons = new Set<N64Button>();
         const held = new Set<string>();
         buttonNames.forEach((name, i) => {
