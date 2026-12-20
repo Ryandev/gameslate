@@ -140,7 +140,7 @@ export class MemorySearches {
         const known = this.searches.get(key);
         if (known?.state === 'running') return 'pending';
         if (known && this.now() - known.finishedAt < RETRY_MS) {
-            if (known.state === 'failed') throw new Error(known.error);
+            guard(known.state !== 'failed', () => (known.state === 'failed' ? known.error : ''));
             return known.hits;
         }
         this.start(key, job());

@@ -1,3 +1,4 @@
+import { guard } from '@gameslate/sdk';
 import type { MemoryRegion, ProcessMemory } from '../../common/console-memory.js';
 import { PS3_ELF_ADDRESS, PS3_ELF_HEADER, PS3_RESERVATION_BYTES } from '../ps3-memory.js';
 
@@ -45,7 +46,7 @@ export function fakeParamSfo(values: Readonly<Record<string, string | number>>):
     keys.forEach((_, i) => {
         const key = keyBytes[i];
         const value = data[i];
-        if (!key || !value) throw new Error('unreachable');
+        guard(key && value, 'unreachable');
         const entry = 20 + 16 * i;
         view.setUint16(entry, keyAt, true);
         view.setUint16(entry + 2, value.format, true);

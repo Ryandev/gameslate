@@ -81,11 +81,11 @@ export function findPs3GuestBase(mem: ProcessMemory): bigint | null {
     const mirrors = hits.filter(h => !hitAt.has(h.at + PS3_RESERVATION_BYTES));
     for (const mirror of mirrors) {
         const twin = hitAt.get(mirror.at - PS3_RESERVATION_BYTES);
-        if (twin && backingOf(twin) !== backingOf(mirror)) {
-            throw new Error(
-                `the PS3's executable header at ${hex(twin.at)} and ${hex(mirror.at)}, 4 GiB apart, isn't one memory (${backingOf(twin)}, ${backingOf(mirror)}), so which is the guest's can't be told`,
-            );
-        }
+        guard(
+            !twin || backingOf(twin) === backingOf(mirror),
+            () =>
+                `the PS3's executable header at ${hex(twin?.at ?? 0n)} and ${hex(mirror.at)}, 4 GiB apart, isn't one memory (${twin ? backingOf(twin) : ''}, ${backingOf(mirror)}), so which is the guest's can't be told`,
+        );
     }
     const [mirror, ...others] = mirrors;
     if (!mirror) return null;
