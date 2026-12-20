@@ -5,6 +5,7 @@ import type { ConsoleImage, Platform } from '../platform.js';
 import { readXbox360Disc, XBOX360_BUILD_ID, xbox360BuildId } from './xbox360-disc.js';
 import { xbox360MemoryOf } from './xbox360-memory.js';
 import { xexVersionText, type Xex } from './xex.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * The Xbox 360 behind the Platform interface, in Xenia's Windows build under Wine/Proton
@@ -101,12 +102,14 @@ export function createXbox360Platform(files: Xbox360Files = {}): Platform<Xbox36
                 let xex: Xex | null;
                 try {
                     /* Xenia's own disc: one that isn't there is said, never taken for no game */
-                    if (WINDOWS_PATH.test(arg))
-                        throw new Error('it was given by its Windows path, which is not read yet');
-                    if (reads.readAt(arg, 0, 1) === null) throw new Error("it isn't there");
+                    guard(
+                        !WINDOWS_PATH.test(arg),
+                        'it was given by its Windows path, which is not read yet',
+                    );
+                    guard(reads.readAt(arg, 0, 1) !== null, "it isn't there");
                     xex = readXbox360Disc((offset, length) => {
                         const bytes = reads.readAt(arg, offset, length);
-                        if (!bytes) throw new Error('it went away while it was read');
+                        guard(bytes, 'it went away while it was read');
                         return bytes;
                     });
                 } catch (e) {

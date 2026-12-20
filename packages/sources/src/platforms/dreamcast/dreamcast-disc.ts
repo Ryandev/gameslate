@@ -6,6 +6,8 @@
  * 0x8C008000, so the same bytes are how the running game is recognised in RAM.
  */
 
+import { guard } from '@gameslate/sdk';
+
 /** Where the high-density area starts: the sector IP.BIN is in. */
 export const HIGH_DENSITY_LBA = 45000;
 /** How much of IP.BIN identifying a disc reads (its metadata, before the title's text ends). */
@@ -65,11 +67,12 @@ export function parseGdi(text: string): GdiTrack[] | null {
         .filter(l => l !== '')
         .map(line => {
             const m = TRACK_LINE.exec(line);
-            if (!m) throw new Error(`a .gdi line that isn't a track (${JSON.stringify(line)})`);
+            guard(m, `a .gdi line that isn't a track (${JSON.stringify(line)})`);
             const sectorBytes = Number(m[4]);
-            if (!SECTOR_SIZES.includes(sectorBytes)) {
-                throw new Error(`a .gdi track with ${sectorBytes}-byte sectors`);
-            }
+            guard(
+                SECTOR_SIZES.includes(sectorBytes),
+                `a .gdi track with ${sectorBytes}-byte sectors`,
+            );
             return {
                 number: Number(m[1]),
                 lba: Number(m[2]),
@@ -78,9 +81,7 @@ export function parseGdi(text: string): GdiTrack[] | null {
                 file: m[5] ?? m[6] ?? '',
             };
         });
-    if (tracks.length !== count) {
-        throw new Error(`a .gdi that says ${count} tracks and lists ${tracks.length}`);
-    }
+    guard(tracks.length === count, `a .gdi that says ${count} tracks and lists ${tracks.length}`);
     return tracks;
 }
 
@@ -93,11 +94,10 @@ export function highDensityDataTracks(tracks: readonly GdiTrack[]): GdiTrack[] {
     if (area[0]?.lba !== HIGH_DENSITY_LBA) {
         /* a CD-ROM's tracks (a MIL-CD game, a homebrew disc) all start below the high-density
          * area: its IP.BIN is elsewhere, and only GD-ROM images are read */
-        if (tracks.every(t => t.lba < HIGH_DENSITY_LBA)) {
-            throw new Error(
-                `a .gdi laid out as a CD, with no data track at sector ${HIGH_DENSITY_LBA}: only GD-ROM images are read`,
-            );
-        }
+        guard(
+            !tracks.every(t => t.lba < HIGH_DENSITY_LBA),
+            `a .gdi laid out as a CD, with no data track at sector ${HIGH_DENSITY_LBA}: only GD-ROM images are read`,
+        );
         throw new Error(`a .gdi with no data track at sector ${HIGH_DENSITY_LBA} (no IP.BIN)`);
     }
     return area;
@@ -108,13 +108,15 @@ export function highDensityDataTracks(tracks: readonly GdiTrack[]): GdiTrack[] {
 export function firstSectorData(head: Uint8Array, sectorBytes: number): Uint8Array | null {
     if (head.length < sectorBytes) return null;
     if (sectorBytes === COOKED_SECTOR_BYTES) return head.subarray(0, COOKED_SECTOR_BYTES);
-    if (!SYNC.every((b, i) => head[i] === b)) {
-        throw new Error('a raw data track whose first sector has no sync pattern');
-    }
+    guard(
+        SYNC.every((b, i) => head[i] === b),
+        'a raw data track whose first sector has no sync pattern',
+    );
     const mode = head[MODE_BYTE_OFFSET];
-    if (mode !== 1 && mode !== 2) {
-        throw new Error(`a raw data track whose first sector is in mode ${String(mode)}`);
-    }
+    guard(
+        mode === 1 || mode === 2,
+        `a raw data track whose first sector is in mode ${String(mode)}`,
+    );
     const at = mode === 2 ? MODE2_DATA_OFFSET : MODE1_DATA_OFFSET;
     return head.subarray(at, at + COOKED_SECTOR_BYTES);
 }
@@ -155,11 +157,10 @@ export function readIpBin(sector: Uint8Array): DreamcastDisc | null {
     /* padded with spaces, or NULs by some mastering tools */
     const product = text(sector, PRODUCT_OFFSET, PRODUCT_BYTES).replace(/[ \0]+$/, '');
     const version = text(sector, VERSION_OFFSET, VERSION_BYTES);
-    if (!PRODUCT.test(product) || !VERSION.test(version)) {
-        throw new Error(
-            `a Dreamcast IP.BIN whose product number or version isn't one (${JSON.stringify(product)}, ${JSON.stringify(version)})`,
-        );
-    }
+    guard(
+        PRODUCT.test(product) && VERSION.test(version),
+        `a Dreamcast IP.BIN whose product number or version isn't one (${JSON.stringify(product)}, ${JSON.stringify(version)})`,
+    );
     const of = DISC_OF.exec(text(sector, DEVICE_INFO_OFFSET, 16));
     const discNumber = of ? Number(of[1]) : 1;
     return { product, version, discNumber, ipBin: sector.slice(0, IP_BIN_META_BYTES) };

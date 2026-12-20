@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import { parseProcMaps, readableRegionsOf, sharedReadableRegionsOf } from './proc-memory.js';
+import fs from 'node:fs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+    LinuxProcMemoryReader,
+    parseProcMaps,
+    readableRegionsOf,
+    sharedReadableRegionsOf,
+} from './proc-memory.js';
 
 /* lines from RetroArch's maps on the gaming PC, 2026-12-05, running Mario Tennis */
 const MAPS = `
@@ -60,5 +66,62 @@ describe('sharedReadableRegionsOf', () => {
 
     it('throws on a shared mapping line missing its offset or file', () => {
         expect(() => parseProcMaps('7e8740000000-7e8740200000 rw-s')).toThrow(/without its offset/);
+    });
+});
+
+const fsError = (code: string): Error => Object.assign(new Error(code), { code });
+
+describe('LinuxProcMemoryReader.open', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    it.each(['ENOENT', 'ESRCH', 'EACCES', 'EPERM'])(
+        'is null for a process whose files fail with %s (exited, or not ours)',
+        code => {
+            vi.spyOn(fs, 'readFileSync').mockImplementation(() => {
+                throw fsError(code);
+            });
+            expect(LinuxProcMemoryReader.open(4242)).toBeNull();
+        },
+    );
+
+    it('throws an I/O error instead of reading it as "not ours"', () => {
+        vi.spyOn(fs, 'readFileSync').mockImplementation(() => {
+            throw fsError('EIO');
+        });
+        expect(() => LinuxProcMemoryReader.open(4242)).toThrow('EIO');
+    });
+
+    it('throws a malformed maps line (a parse bug) instead of reading it as "not ours"', () => {
+        vi.spyOn(fs, 'readFileSync').mockReturnValue(
+            '7e8673000000-7e8673800000 rw-s zz 00:06 1234 /dev/x\n',
+        );
+        expect(() => LinuxProcMemoryReader.open(4242)).toThrow(/shared mapping/);
+    });
+});
+
+describe('LinuxProcMemoryReader.refreshMappings', () => {
+    afterEach(() => vi.restoreAllMocks());
+    /* the constructor is private (it needs a live fd); a bare instance has all refresh reads */
+    const bare = (): LinuxProcMemoryReader =>
+        Object.assign(Object.create(LinuxProcMemoryReader.prototype) as LinuxProcMemoryReader, {
+            pid: 4242,
+            mappings: [{ start: 1n, end: 2n, readable: true, pathname: '' }],
+        });
+
+    it('keeps the old mappings when the process exited', () => {
+        vi.spyOn(fs, 'readFileSync').mockImplementation(() => {
+            throw fsError('ENOENT');
+        });
+        const reader = bare();
+        reader.refreshMappings();
+        expect(reader.isValidRange(0x10000n, 1)).toBe(false);
+        expect(reader.imageRegions()).toEqual([]);
+    });
+
+    it('throws an I/O error instead of keeping stale mappings', () => {
+        vi.spyOn(fs, 'readFileSync').mockImplementation(() => {
+            throw fsError('EIO');
+        });
+        expect(() => bare().refreshMappings()).toThrow('EIO');
     });
 });

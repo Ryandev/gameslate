@@ -29,14 +29,14 @@ export function withBinaryFile<T>(file: string, parse: (r: BinaryReader) => T | 
             },
         });
     } catch {
-        /* Unreadable or truncated mid-read: not a binary we can identify. */
+        /* Recovered: unreadable or truncated mid-read: not a binary we can identify. */
         return null;
     } finally {
         if (fd !== null) {
             try {
                 fs.closeSync(fd);
             } catch {
-                /* Closing a read-only fd can't lose data; the result is already decided. */
+                /* Recovered: closing a read-only fd can't lose data; the result is already decided. */
             }
         }
     }

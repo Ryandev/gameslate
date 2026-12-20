@@ -1,6 +1,7 @@
 import dgram from 'node:dgram';
 import createDebug from 'debug';
 import { z } from 'zod';
+import { guard } from '@gameslate/sdk';
 
 /*
  * RetroArch's network commands (`network_cmd_enable`, UDP), as GameSlate reads a console's RAM
@@ -90,9 +91,7 @@ export function readCommandText(ram: NetcmdRam, read: NetcmdRead): string {
 
 /** Refuses any datagram that isn't one of the three commands in their one form (NETCMD-01). */
 export function assertAllowedCommand(text: string): void {
-    if (!ALLOWED_DATAGRAM.test(text)) {
-        throw new Error(`GameSlate never sends RetroArch "${text.slice(0, 40)}"`);
-    }
+    guard(ALLOWED_DATAGRAM.test(text), `GameSlate never sends RetroArch "${text.slice(0, 40)}"`);
 }
 
 const ReplyText = z.string().max(MAX_DATAGRAM_BYTES);

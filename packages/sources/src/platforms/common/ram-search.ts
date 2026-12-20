@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { codeHits } from './code-search.js';
 import type { BootCodeHit, MemoryRegion, ProcessMemory } from './console-memory.js';
 import { monotonicMs } from '../../clock.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * Searching an emulator's memory for the game's code without stalling the daemon: an emulator
@@ -283,11 +284,10 @@ async function searchMemory(job: MemoryJob): Promise<BootCodeHit[]> {
                 throw e;
             }
             for (const hit of found) {
-                if (hits.length === job.maxHits) {
-                    throw new Error(
-                        `the game's code was found in more than ${job.maxHits} places in the emulator's memory, so it can't say where RAM is`,
-                    );
-                }
+                guard(
+                    hits.length !== job.maxHits,
+                    `the game's code was found in more than ${job.maxHits} places in the emulator's memory, so it can't say where RAM is`,
+                );
                 hits.push({ at: hit.at, region });
             }
             await nextTurn();

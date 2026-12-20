@@ -16,6 +16,7 @@ import {
 } from './dreamcast-disc.js';
 import { dreamcastMemoryOf, FLYCAST_RAM_OBJECT } from './dreamcast-memory.js';
 import { RETROARCH_PROGRAM } from '../common/emulator-programs.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * The Dreamcast behind the Platform interface, in RetroArch's Flycast core (ChimeraOS's
@@ -69,7 +70,7 @@ export async function tracksSha1(files: readonly string[]): Promise<string> {
             }
             const stream = fs.createReadStream('', { fd, highWaterMark: 1024 * 1024 });
             for await (const chunk of stream) {
-                if (!(chunk instanceof Uint8Array)) throw new Error('read as text');
+                guard(chunk instanceof Uint8Array, 'read as text');
                 hash.update(chunk);
             }
         } catch (e) {
@@ -124,17 +125,15 @@ function readGdiDisc(
     const [firstFile] = tracks;
     if (!first || !firstFile) return null;
     const sector = readHead(firstFile, first.sectorBytes);
-    if (!sector) throw new Error(`the .gdi's track ${first.number} isn't there`);
+    guard(sector, `the .gdi's track ${first.number} isn't there`);
     const data = firstSectorData(sector, first.sectorBytes);
-    if (!data) throw new Error(`track ${first.number} is shorter than a sector`);
+    guard(data, `track ${first.number} is shorter than a sector`);
     const disc = readIpBin(data);
-    if (!disc) throw new Error(`track ${first.number} doesn't start with a Dreamcast IP.BIN`);
+    guard(disc, `track ${first.number} doesn't start with a Dreamcast IP.BIN`);
     /* the later tracks are hashed whole: each must be a file (readHead says null for a FIFO or
      * a device, as for a missing file) */
     area.slice(1).forEach((track, i) => {
-        if (!readHead(tracks[i + 1] ?? '', 1)) {
-            throw new Error(`the .gdi's track ${track.number} isn't there`);
-        }
+        guard(readHead(tracks[i + 1] ?? '', 1), `the .gdi's track ${track.number} isn't there`);
     });
     return { disc, tracks };
 }

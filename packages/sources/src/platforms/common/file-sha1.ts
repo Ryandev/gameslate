@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import { guard } from '@gameslate/sdk';
 
 /*
  * The sha1 a plugin pins a game image by (SETTINGS-49), read as a stream: a PlayStation disc is
@@ -28,7 +29,7 @@ export async function fileSha1(
     const hash = createHash('sha1');
     try {
         for await (const chunk of fs.createReadStream(filePath, { highWaterMark: chunkBytes })) {
-            if (!(chunk instanceof Uint8Array)) throw new Error('read as text');
+            guard(chunk instanceof Uint8Array, 'read as text');
             hash.update(transform.chunk(chunk));
         }
         transform.end();
