@@ -387,14 +387,14 @@ export class PluginInstaller {
     ): Promise<void> {
         /* a yes the record can't take is refused before anything changes (FILES-07) */
         const recordProblem = how === 'by-itself' ? null : this.opts.fileGrants.problem();
-        if (recordProblem) throw new Error(recordProblem);
+        guard(!recordProblem, () => `${recordProblem}`);
         const files = readZip(zip);
         const manifest = zipManifest(files);
         const mismatch = published ? zipMismatch(published, manifest) : null;
-        if (mismatch) throw new Error(mismatch);
+        guard(!mismatch, () => `${mismatch}`);
         const others = this.opts.loaded().filter(p => p.manifest.id !== manifest.id);
         const claimed = claimProblem(manifest, others);
-        if (claimed) throw new Error(claimed);
+        guard(!claimed, () => `${claimed}`);
         /* an earlier yes under this id never covers the plugin added now, not even when its own
          * yes fails to save after the swap below: its builds then wait for a Review (FILES-22) */
         if (how === 'added') this.opts.fileGrants.forget(manifest.id);

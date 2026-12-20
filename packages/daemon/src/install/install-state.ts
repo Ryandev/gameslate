@@ -5,6 +5,7 @@ import { z } from 'zod';
 import {
     PluginBundleSchema,
     PluginIdSchema,
+    guard,
     PluginManifestSchema,
     PluginPermissionSchema,
     PluginVersionSchema,
@@ -76,8 +77,10 @@ export function readInstallState(root: string): InstallState {
     const file = path.join(root, STATE_FILE);
     if (!fs.existsSync(file)) return { plugins: {}, hidden: [] };
     const parsed = InstallStateSchema.safeParse(JSON.parse(fs.readFileSync(file, 'utf8')));
-    if (!parsed.success)
-        throw new Error(`${file} is damaged: ${parsed.error.issues[0]?.message ?? 'invalid'}`);
+    guard(
+        parsed.success,
+        () => `${file} is damaged: ${parsed.error?.issues[0]?.message ?? 'invalid'}`,
+    );
     return parsed.data;
 }
 

@@ -78,11 +78,11 @@ export function runTrayOn(
         });
     }
     const icon = host.loadIcon(data.iconPath);
-    if (icon === 0n) {
-        throw new Error(
+    guard(
+        icon !== 0n,
+        () =>
             `Windows couldn't load the tray icon ${data.iconPath} (error ${host.api.lastError()})`,
-        );
-    }
+    );
     try {
         runWindow(host, icon, data, send);
     } finally {
