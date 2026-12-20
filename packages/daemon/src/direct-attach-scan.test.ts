@@ -33,9 +33,10 @@ const closed: number[] = [];
 let failsToOpen = new Set<number>();
 
 /* a match per pid, where a test needs processes to differ */
-let matchOf: ((pid: number) => typeof match) | null = null;
+let matchOf: ((pid: number, plugins: readonly PinnedSource[]) => typeof match) | null = null;
 vi.mock('./attach/process-match.js', () => ({
-    matchPluginForPid: (pid: number) => (matchOf ? matchOf(pid) : match),
+    matchPluginForPid: (pid: number, plugins: readonly PinnedSource[]) =>
+        matchOf ? matchOf(pid, plugins) : match,
 }));
 const actual = await vi.importActual<typeof Consoles>('@gameslate/sources/consoles');
 const { n64Platform, psxPlatform } = actual;
@@ -96,6 +97,10 @@ function setup(opts: {
     active?: string | null;
     /** a connected wrapper that hasn't sent `bridge:hello` (an older bundle's) */
     unintroduced?: boolean;
+    /** the player blocked the game: it is no source, but is named (SETTINGS-75) */
+    blocked?: boolean;
+    /** why the block file can't be used (SETTINGS-78) */
+    blocksProblem?: string;
 }) {
     vi.spyOn(fs, 'readdirSync').mockImplementation(((p: string) =>
         p === '/proc' ? opts.pids : []) as unknown as typeof fs.readdirSync);
@@ -112,14 +117,16 @@ function setup(opts: {
     };
     const direct = new DirectAttach(
         daemon,
-        [plugin],
+        opts.blocked ? [] : [plugin],
         {
             titleOf: id => (id === 'oot' ? 'Ocarina of Time' : 'unknown'),
+            blocksProblem: () => opts.blocksProblem ?? null,
             log: line => lines.push(line),
             hashes: new ImageHashes({ file: null, log: () => {} }),
         },
         readStat,
     );
+    if (opts.blocked) direct.setBlocked([plugin]);
     return { direct, notices, lines, daemon: opts };
 }
 
@@ -144,6 +151,34 @@ describe('a game running outside a launch wrapper', () => {
         expect(opened).toEqual([]);
         expect(notices).toEqual([
             'Launch Ocarina of Time through GameSlate to read it: in Steam, set its launch options to ~/.local/bin/gameslate run -- %command%',
+        ]);
+    });
+
+    it('SETTINGS-75: a blocked game is never opened, and the player is told it is blocked, not how to launch it', () => {
+        matchOf = (_pid, plugins) => (plugins.includes(plugin) ? { plugin } : {});
+        const { direct, notices } = setup({
+            bridge: false,
+            wrappers: [],
+            pids: ['50'],
+            blocked: true,
+        });
+        direct.pollTick();
+        expect(opened).toEqual([]);
+        expect(notices).toEqual(['Not read: Ocarina of Time is blocked in Settings.']);
+    });
+
+    it('SETTINGS-78: with the block file damaged the notice says that, not that the game is blocked', () => {
+        matchOf = (_pid, plugins) => (plugins.includes(plugin) ? { plugin } : {});
+        const { direct, notices } = setup({
+            bridge: false,
+            wrappers: [],
+            pids: ['50'],
+            blocked: true,
+            blocksProblem: "Can't read what you blocked GameSlate from reading: damaged",
+        });
+        direct.pollTick();
+        expect(notices).toEqual([
+            "Not read: Ocarina of Time. Can't read what you blocked GameSlate from reading: damaged.",
         ]);
     });
 

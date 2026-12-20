@@ -24,6 +24,7 @@ const plugin: PluginView = {
     author: null,
     credits: [],
     features: { live: { available: true, on: true }, assets: { available: true, on: true } },
+    mayRead: [],
     files: {
         lines: [{ folder: '~/Steam/rerelease', files: 'every .wad file' }],
         grants: [{ folder: '~/Steam/rerelease', pattern: '*.wad' }],
@@ -34,8 +35,11 @@ const plugin: PluginView = {
         {
             id: 'doom',
             title: 'Doom',
-            sources: [{ label: 'Steam DOOM + DOOM II', folder: '~/Steam/rerelease' }],
+            sources: [
+                { label: 'Steam DOOM + DOOM II', folder: '~/Steam/rerelease', blocked: false },
+            ],
             unoffered: [],
+            blocked: false,
             maps: { state: 'none' },
         },
     ],
@@ -67,11 +71,15 @@ function api(over: Partial<PluginsApi> = {}): PluginsApi {
             refused: [],
             installError: null,
             foldersError: null,
+            blocks: { problem: null, games: [], folders: [] },
+            reading: [],
         },
         error: null,
         setFeature: vi.fn(async () => {}),
         startJob: vi.fn(async () => {}),
         cancelJob: vi.fn(async () => {}),
+        blockGame: vi.fn(async () => {}),
+        blockFolder: vi.fn(async () => {}),
         preview: vi.fn(() => Promise.reject(new Error('not looked up'))),
         install: vi.fn(() => Promise.resolve()),
         update: vi.fn(async () => {}),
@@ -110,6 +118,8 @@ describe('PluginsSection', () => {
                 refused: [],
                 installError: null,
                 foldersError: null,
+                blocks: { problem: null, games: [], folders: [] },
+                reading: [],
             },
         });
         const r = render(<PluginsSection mayChange api={a} />);
@@ -131,6 +141,8 @@ describe('PluginsSection', () => {
                 refused: [],
                 installError: null,
                 foldersError: null,
+                blocks: { problem: null, games: [], folders: [] },
+                reading: [],
             },
         });
         const r = render(<PluginsSection mayChange api={a} />);
@@ -164,6 +176,8 @@ describe('PluginsSection', () => {
                         refused: [],
                         installError: null,
                         foldersError: null,
+                        blocks: { problem: null, games: [], folders: [] },
+                        reading: [],
                     },
                 })}
             />,
@@ -192,6 +206,8 @@ describe('PluginsSection', () => {
                         refused: [],
                         installError: null,
                         foldersError: null,
+                        blocks: { problem: null, games: [], folders: [] },
+                        reading: [],
                     },
                 })}
             />,
@@ -218,6 +234,8 @@ describe('PluginsSection', () => {
                                 refused: [],
                                 installError: null,
                                 foldersError: null,
+                                blocks: { problem: null, games: [], folders: [] },
+                                reading: [],
                             },
                         })}
                     />,
@@ -248,6 +266,8 @@ describe('PluginsSection: which plugin is open', () => {
                 refused: [],
                 installError: null,
                 foldersError: null,
+                blocks: { problem: null, games: [], folders: [] },
+                reading: [],
             },
         });
     const blocks = (r: ReturnType<typeof render>) => [
@@ -440,6 +460,8 @@ const data = (plugins: PluginView[], over: Partial<PluginsResponse> = {}): Plugi
     refused: [],
     installError: null,
     foldersError: null,
+    blocks: { problem: null, games: [], folders: [] },
+    reading: [],
     ...over,
 });
 
@@ -455,14 +477,14 @@ describe('PluginsSection: building maps', () => {
     const alpha = game({
         id: 'alpha',
         title: 'Alpha Game',
-        sources: [{ label: 'Your Alpha ROM', folder: '~/a' }],
+        sources: [{ label: 'Your Alpha ROM', folder: '~/a', blocked: false }],
     });
     const beta = game({
         id: 'beta',
         title: 'Beta Game',
         sources: [
-            { label: 'Your Beta ROM', folder: '~/a' },
-            { label: 'Your Beta ROM', folder: '~/b' },
+            { label: 'Your Beta ROM', folder: '~/a', blocked: false },
+            { label: 'Your Beta ROM', folder: '~/b', blocked: false },
         ],
     });
     const rows = (r: ReturnType<typeof render>) => [
@@ -570,7 +592,7 @@ describe('PluginsSection: building maps', () => {
             const hidden = render(
                 <PluginsSection mayChange api={withGames([game({ ...none })])} />,
             );
-            expect(hidden.text()).not.toContain('Doom');
+            expect(hidden.container.querySelector('.plugin-game')).toBeNull();
             const r = render(
                 <PluginsSection
                     mayChange
@@ -1179,5 +1201,178 @@ describe('PluginsSection: the files a plugin reads', () => {
         type(r.container.querySelector('input[type="url"]'), 'https://example.com/m.json');
         await clickAsync(r.button('Look up'));
         expect(r.text()).toContain('~/Games/N64: every .z64 file');
+    });
+});
+
+describe('what GameSlate reads (#25)', () => {
+    const data = (over: Partial<PluginsResponse>, p: PluginView = plugin): PluginsResponse => ({
+        plugins: [p],
+        job: null,
+        hidden: [],
+        refused: [],
+        installError: null,
+        foldersError: null,
+        blocks: { problem: null, games: [], folders: [] },
+        reading: [],
+        ...over,
+    });
+    const first = <T,>(items: T[]): T => {
+        const item = items[0];
+        if (item === undefined) throw new Error('empty');
+        return item;
+    };
+
+    it("SETTINGS-71: says GameSlate isn't reading a game, or lists each game with its program, build, way and plugin", () => {
+        expect(render(<PluginsSection mayChange api={api()} />).text()).toContain(
+            'Reading now' + "GameSlate isn't reading a game.",
+        );
+        const reading = [
+            {
+                gameId: 'doom',
+                game: 'Doom',
+                known: true,
+                program: 'dsda-doom',
+                pid: 4123,
+                build: '1.1.2',
+                how: 'launch wrapper' as const,
+                plugin: { name: 'idTech 1', version: '0.1.0' },
+                since: '2026-12-20T14:02:00.000Z',
+            },
+        ];
+        const text = render(
+            <PluginsSection mayChange api={api({ data: data({ reading }) })} />,
+        ).text();
+        expect(text).toContain(
+            'Doom · dsda-doom (process 4123) · build 1.1.2 · launch wrapper · idTech 1 0.1.0 · since',
+        );
+        expect(text).not.toContain("isn't reading a game");
+    });
+
+    it('SETTINGS-71: a game read with no reader record shows as reading, program unknown', () => {
+        const reading = [
+            {
+                gameId: 'doom',
+                game: 'Doom',
+                known: false,
+                program: null,
+                pid: null,
+                build: null,
+                how: null,
+                plugin: null,
+                since: null,
+            },
+        ];
+        const text = render(
+            <PluginsSection mayChange api={api({ data: data({ reading }) })} />,
+        ).text();
+        expect(text).toContain('Doom · reading, program unknown');
+        expect(text).not.toContain("isn't reading a game");
+    });
+
+    it("SETTINGS-72: lists what the plugin may read in the core's lines, as text", () => {
+        const p: PluginView = { ...plugin, mayRead: ['Read <b>the memory</b> of doom.exe'] };
+        const r = render(<PluginsSection mayChange api={api({ data: data({}, p) })} />);
+        expect(r.text()).toContain('May readRead <b>the memory</b> of doom.exe');
+        expect(r.container.querySelector('b')).toBeNull();
+    });
+
+    it('SETTINGS-73, 75: a game has Block reading, and once blocked Allow reading with why it is not read', () => {
+        const a = api();
+        const r = render(<PluginsSection mayChange api={a} />);
+        r.click(r.button('Block reading'));
+        expect(a.blockGame).toHaveBeenCalledWith('doom', true);
+        const blocked: PluginView = {
+            ...plugin,
+            games: [{ ...first(plugin.games), blocked: true }],
+        };
+        const b = api({ data: data({}, blocked) });
+        const rb = render(<PluginsSection mayChange api={b} />);
+        expect(rb.text()).toContain('Not read: blocked in Settings');
+        rb.click(rb.button('Allow reading'));
+        expect(b.blockGame).toHaveBeenCalledWith('doom', false);
+    });
+
+    it('SETTINGS-76: a folder has Block folder; a blocked one says Blocked, offers Allow folder and no Build', () => {
+        const a = api();
+        const r = render(<PluginsSection mayChange api={a} />);
+        r.click(r.button('Block folder'));
+        expect(a.blockFolder).toHaveBeenCalledWith('~/Steam/rerelease', true);
+        const game = first(plugin.games);
+        const blocked: PluginView = {
+            ...plugin,
+            games: [
+                {
+                    ...game,
+                    sources: game.sources.map(s => ({ ...s, blocked: true })),
+                },
+            ],
+        };
+        const b = api({ data: data({}, blocked) });
+        const rb = render(<PluginsSection mayChange api={b} />);
+        expect(rb.text()).toContain('Blocked');
+        expect([...rb.container.querySelectorAll('button')].map(b => b.textContent)).not.toContain(
+            'Build maps',
+        );
+        rb.click(rb.button('Allow folder'));
+        expect(b.blockFolder).toHaveBeenCalledWith('~/Steam/rerelease', false);
+    });
+
+    it('SETTINGS-77: a screen that may not change things sees no Block button', () => {
+        const r = render(<PluginsSection mayChange={false} api={api()} />);
+        expect(r.container.textContent).not.toContain('Block reading');
+        expect(r.container.textContent).not.toContain('Block folder');
+    });
+
+    it('SETTINGS-77: a screen that may not change things sees no Allow button either', () => {
+        const r = render(
+            <PluginsSection
+                mayChange={false}
+                api={api({
+                    data: data({
+                        blocks: { problem: null, games: ['gone'], folders: ['~/Games/gone'] },
+                    }),
+                })}
+            />,
+        );
+        expect(r.text()).toContain('Blocked, not offered now');
+        expect(r.container.querySelectorAll('button[aria-label^="Allow"]')).toHaveLength(0);
+    });
+
+    it('SETTINGS-78: a damaged block file is said, with that nothing is read', () => {
+        const text = render(
+            <PluginsSection
+                mayChange
+                api={api({
+                    data: data({
+                        blocks: {
+                            problem: "Can't read what you blocked GameSlate from reading: damaged",
+                            games: [],
+                            folders: [],
+                        },
+                    }),
+                })}
+            />,
+        ).text();
+        expect(text).toContain("Can't read what you blocked GameSlate from reading: damaged");
+        expect(text).toContain('reads no game');
+    });
+
+    it('SETTINGS-79: a block on what no plugin offers now is listed with Allow', () => {
+        const a = api({
+            data: data({ blocks: { problem: null, games: ['gone'], folders: ['~/Games/gone'] } }),
+        });
+        const r = render(<PluginsSection mayChange api={a} />);
+        expect(r.text()).toContain('Blocked, not offered now');
+        const game = r.container.querySelector<HTMLButtonElement>(
+            'button[aria-label="Allow gone"]',
+        );
+        const folder = [...r.container.querySelectorAll<HTMLButtonElement>('button')].find(
+            b => b.getAttribute('aria-label') === 'Allow ~/Games/gone',
+        );
+        expect(folder).toBeDefined();
+        game?.click();
+        folder?.click();
+        expect(a.blockGame).toHaveBeenCalledWith('gone', false);
+        expect(a.blockFolder).toHaveBeenCalledWith('~/Games/gone', false);
     });
 });

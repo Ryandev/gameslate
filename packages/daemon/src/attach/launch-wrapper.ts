@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import path from 'node:path';
 import net from 'node:net';
 import { plainPluginText, type GameState, type ProblemRecord } from '@gameslate/sdk';
 import {
@@ -13,10 +14,20 @@ import {
 } from '@gameslate/sources';
 import type { IpcMessage } from '../config/boundaries.js';
 import type { PackProvider } from '../pack/pack-views.js';
-import { matchPluginForPid } from './process-match.js';
+import { buildIdOf, matchPluginForPid } from './process-match.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
+import { notReadNotice } from './reading-blocks.js';
 import { UnclaimedConsoles } from './unclaimed-console.js';
+
+/** What the wrapper asks before it opens a game and while it reads one (SETTINGS-74): the block
+ * file is read at each ask, so a block made after launch stops the reading within a poll. */
+export interface ReadingGate {
+    refused(gameId: string): boolean;
+    titleOf(gameId: string): string;
+    /** why the file can't be used, said instead of "blocked" (SETTINGS-78) */
+    problem?(): string | null;
+}
 
 const POLL_MS = 200;
 
@@ -213,20 +224,27 @@ export interface WrapperReading {
     hashes: ImageHashes;
     /** the plugins' failures, sent on to the daemon */
     problems: WrapperProblems;
+    /** what the player blocked, asked again at every poll (SETTINGS-74) */
+    gate: ReadingGate;
 }
 
 /** Finds the game among the wrapped process and its descendants, then streams its state. */
-class WrappedGame {
+export class WrappedGame {
     private pid: number | null = null;
     private plugin: PinnedSource | null = null;
     private session: PluginSession | null = null;
     private lastOpenError: string | null = null;
     private readonly unclaimed = new UnclaimedConsoles();
+    private lastBlockedNotice: string | null = null;
 
     constructor(
         private readonly reading: WrapperReading,
         private readonly link: DaemonLink,
     ) {}
+
+    private get gate() {
+        return this.reading.gate;
+    }
 
     tick(rootPid: number): void {
         if (this.session && this.pid !== null) this.poll();
@@ -243,6 +261,11 @@ class WrappedGame {
     }
 
     private poll(): void {
+        /* blocked since it was opened: stop reading now (SETTINGS-74) */
+        if (this.plugin && this.gate.refused(this.plugin.gameId)) {
+            this.stop();
+            return;
+        }
         if (this.pid !== null && !processesOf(currentOs()).isRunning(this.pid)) {
             this.stop();
             return;
@@ -278,16 +301,24 @@ class WrappedGame {
     /* A verified build id is required; a game with an unknown build is reported, never read. */
     private scan(rootPid: number): void {
         for (const pid of [rootPid, ...descendantPids(rootPid, readChildrenMap())]) {
-            const {
-                plugin,
-                peExePath,
-                console: emulated,
-                unsupportedDetail,
-            } = matchPluginForPid(pid, this.reading.plugins, this.reading.hashes);
+            const match = matchPluginForPid(pid, this.reading.plugins, this.reading.hashes);
+            const { plugin, peExePath, console: emulated, unsupportedDetail } = match;
             if (unsupportedDetail)
                 this.link.send({ type: 'bridge:unsupported', detail: unsupportedDetail });
             else if (!plugin) this.unclaimed.check(pid);
             if (!plugin) continue;
+            /* blocked: named to the player, never opened (SETTINGS-74, 75) */
+            if (this.gate.refused(plugin.gameId)) {
+                const detail = notReadNotice(
+                    this.gate.titleOf(plugin.gameId),
+                    this.gate.problem?.() ?? null,
+                );
+                if (detail !== this.lastBlockedNotice)
+                    this.link.send({ type: 'bridge:unsupported', detail });
+                this.lastBlockedNotice = detail;
+                continue;
+            }
+            this.lastBlockedNotice = null;
             const reader = processesOf(currentOs()).openMemory(pid, peExePath);
             if ('refused' in reader) continue;
             const created = this.open(plugin, reader, emulated);
@@ -295,6 +326,13 @@ class WrappedGame {
             this.pid = pid;
             this.plugin = plugin;
             this.session = created;
+            this.link.send({
+                type: 'bridge:reading',
+                gameId: plugin.gameId,
+                program: path.basename(peExePath ?? processesOf(currentOs()).exePath(pid)),
+                pid,
+                buildId: buildIdOf(match),
+            });
             return;
         }
     }

@@ -88,16 +88,24 @@ describe('the demo snapshot tool', () => {
                 known: [],
                 refused: [],
                 installError: null,
+                reading: [],
+                blocks: { problem: null, games: [], folders: [] },
                 ...extra,
             });
         const kept = JSON.parse(demoPluginList(list())) as { plugins: Array<{ id: string }> };
         expect(kept.plugins.map(p => p.id)).toEqual(['idtech1']);
+        const live = JSON.parse(demoPluginList(list({ reading: [{ gameId: 'g' }] }))) as {
+            reading: unknown[];
+        };
+        expect(live.reading).toEqual([]);
         for (const extra of [
             { refused: [{ id: 'x' }] },
             { hidden: ['x'] },
             { foldersError: 'cannot read /srv/x' },
             { installError: 'boom' },
             { job: { id: 1 } },
+            { blocks: { problem: null, games: ['g'], folders: [] } },
+            { blocks: { problem: 'damaged', games: [], folders: [] } },
         ]) {
             expect(() => demoPluginList(list(extra))).toThrow(/this machine's/);
         }

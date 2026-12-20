@@ -11,6 +11,7 @@ import type { ImageHashes } from '../pack/image-hashes.js';
 import { bridgeStateNeedsEnrich, enrichBridgeState } from '../pack/enrich-bridge-state.js';
 import { readProcStat, wrapperOf, type ReadProcStat } from './launch-descent.js';
 import { matchPluginForPid } from './process-match.js';
+import { notReadNotice } from './reading-blocks.js';
 import type { GameSlateDaemon } from '../server.js';
 
 /**
@@ -75,6 +76,8 @@ export class DirectAttach {
     private attached: { pid: number; startTime: string } | null = null;
     private plugin: PinnedSource | null = null;
     private session: PluginSession | null = null;
+    /* sources the player blocked: never opened, only named when their game runs (SETTINGS-75) */
+    private blocked: readonly PinnedSource[] = [];
     private lastScanAt = -Infinity;
     private lastAttachError: string | null = null;
     /* whether the notice up now is this scan's "Launch <game> through GameSlate" */
@@ -95,6 +98,8 @@ export class DirectAttach {
         private readonly host: {
             /** A game's title, as the player knows it (its plugin's manifest). */
             titleOf: (gameId: string) => string;
+            /** why the block file can't be used, said instead of "blocked" (SETTINGS-78) */
+            blocksProblem?: () => string | null;
             /** Where attach notices go (the gameslate command's stdout). */
             log: (line: string) => void;
             /** the sha1s of the game images emulators run, checked against their pins */
@@ -108,6 +113,11 @@ export class DirectAttach {
     setPlugins(plugins: readonly PinnedSource[]): void {
         this.plugins = plugins;
         if (this.plugin && !plugins.includes(this.plugin)) this.close();
+    }
+
+    /** The sources left out because the player blocked their game. */
+    setBlocked(blocked: readonly PinnedSource[]): void {
+        this.blocked = blocked;
     }
 
     close(): void {
@@ -202,6 +212,17 @@ export class DirectAttach {
                 };
             }
             unsupported ??= unsupportedDetail ?? null;
+            /* a blocked game is named, never opened (SETTINGS-75) */
+            const blocked = matchPluginForPid(pid, this.blocked, this.host.hashes).plugin;
+            if (blocked) {
+                return {
+                    kind: 'unsupported',
+                    notice: notReadNotice(
+                        this.host.titleOf(blocked.gameId),
+                        this.host.blocksProblem?.() ?? null,
+                    ),
+                };
+            }
         }
         return unsupported === null ? null : { kind: 'unsupported', notice: unsupported };
     }

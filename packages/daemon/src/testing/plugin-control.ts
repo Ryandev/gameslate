@@ -6,6 +6,7 @@ import { posixHost } from '../game-folders/folder-host.js';
 import { PluginControl } from '../plugins/control.js';
 import type { LoadedPlugins } from '../plugins/loader.js';
 import { PluginSettings } from '../plugins/settings.js';
+import { ReadingBlocks } from '../attach/reading-blocks.js';
 
 /* A plugin with asset code, for tests of builds (plugin-control.test.ts, pairing.test.ts). */
 
@@ -115,6 +116,8 @@ export function emptyPluginControl(
             sandboxes: new Map(),
         },
         settings: new PluginSettings(dir),
+        blocks: new ReadingBlocks(dir, () => {}),
+        reading: () => ({ records: [], activeGame: null }),
         fileGrants: new FileGrants(dir, () => {}),
         coreVersion: '2.0.0',
         entryFile: '/not-run-by-these-tests',

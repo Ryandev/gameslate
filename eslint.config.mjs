@@ -368,6 +368,7 @@ export default tseslint.config(
             'packages/daemon/src/**/*.{ts,tsx}',
             'packages/web/src/**/*.{ts,tsx}',
             'packages/sdk/src/**/*.{ts,tsx}',
+            'packages/sources/src/**/*.{ts,tsx}',
         ],
         ignores: ['**/*.test.ts', '**/*.test.tsx'],
         rules: {

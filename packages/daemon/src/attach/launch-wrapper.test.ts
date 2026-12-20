@@ -121,6 +121,7 @@ describe('runLaunchWrapper', () => {
                 providers: new Map(),
                 hashes: new ImageHashes({ file: null, log: () => {} }),
                 problems,
+                gate: { refused: () => false, titleOf: id => id },
             },
         );
         try {

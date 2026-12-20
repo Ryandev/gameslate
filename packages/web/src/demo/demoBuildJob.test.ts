@@ -21,10 +21,11 @@ const plugin = {
     author: 'a',
     credits: [],
     features: { live: { available: true, on: true }, assets: { available: true, on: true } },
+    mayRead: [],
     files: { lines: [], grants: [], accepted: false, problem: null },
     games: [
-        { id: 'g', title: 'G', sources: [], unoffered: [], maps: BUILT },
-        { id: 'other', title: 'Other', sources: [], unoffered: [], maps: BUILT },
+        { id: 'g', title: 'G', sources: [], unoffered: [], blocked: false, maps: BUILT },
+        { id: 'other', title: 'Other', sources: [], unoffered: [], blocked: false, maps: BUILT },
     ],
 };
 const recorded = () => ({
@@ -36,6 +37,8 @@ const recorded = () => ({
         refused: [],
         installError: null,
         foldersError: null,
+        blocks: { problem: null, games: [], folders: [] },
+        reading: [],
     }),
     '/api/maps-built/g': route({
         plugin: { pluginId: 'p', name: 'P', version: '1.0.0' },

@@ -162,11 +162,10 @@ function entryOf(e: unknown): ProcessEntry {
 /* Every process in a Toolhelp snapshot, which opens none of them. */
 function listProcesses(fn: Calls): ProcessEntry[] {
     const snap = asBigInt(fn.snapshot(TH32CS_SNAPPROCESS, 0), 'a snapshot handle');
-    if (snap === INVALID_HANDLE) {
-        throw new Error(
-            `Windows listed no processes (error ${asNumber(fn.lastError(), 'an error')})`,
-        );
-    }
+    guard(
+        snap !== INVALID_HANDLE,
+        () => `Windows listed no processes (error ${asNumber(fn.lastError(), 'an error')})`,
+    );
     try {
         const entries: ProcessEntry[] = [];
         const entry = blankEntry();

@@ -40,6 +40,74 @@ function daemonWithFrames(): { daemon: GameSlateDaemon; frames: ServerWsMessage[
 const patches = (frames: ServerWsMessage[]) =>
     frames.flatMap(f => (f.type === 'state:patch' ? [f.patch] : []));
 
+describe('a blocked game (SETTINGS-74, 78)', () => {
+    afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
+    const blockFile = () => path.join(tmp, 'reading-blocks.json');
+    const writeBlocks = (text: string) => fs.writeFileSync(blockFile(), text);
+    const reading = {
+        type: 'bridge:reading',
+        gameId: 'g',
+        program: 'x',
+        pid: 1,
+        buildId: null,
+    };
+    const fromWrapper = (daemon: GameSlateDaemon) =>
+        (daemon as unknown as { handleIpcMessage: (m: object) => void }).handleIpcMessage(reading);
+
+    /* the daemon asks the file itself, with no plugin control wired in yet (the window while it
+     * starts), whatever sends the state */
+    it("drops the game's state and its reading record, and takes them again once allowed", () => {
+        const { daemon, frames } = daemonWithFrames();
+        writeBlocks('{"games":["g"],"folders":[]}');
+        daemon.ingestGameState('g', 2, ['location'], base);
+        fromWrapper(daemon);
+        expect(daemon.activeGame()).toBeNull();
+        expect(frames).toEqual([]);
+        expect(daemon.readingNow.list()).toEqual([]);
+        writeBlocks('{"games":[],"folders":[]}');
+        daemon.ingestGameState('g', 2, ['location'], base);
+        expect(daemon.activeGame()).toBe('g');
+    });
+
+    it('drops every game while the block file is damaged', () => {
+        const { daemon } = daemonWithFrames();
+        writeBlocks('{broken');
+        daemon.ingestGameState('g', 2, ['location'], base);
+        fromWrapper(daemon);
+        expect(daemon.activeGame()).toBeNull();
+        expect(daemon.readingNow.list()).toEqual([]);
+    });
+
+    it('takes a game while no block file exists', () => {
+        const { daemon } = daemonWithFrames();
+        daemon.ingestGameState('g', 2, ['location'], base);
+        expect(daemon.activeGame()).toBe('g');
+    });
+});
+
+describe("a launch wrapper's reading record (SETTINGS-71)", () => {
+    afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
+    const message = {
+        type: 'bridge:reading',
+        gameId: 'g',
+        program: 'soh\u202E.elf',
+        pid: 4123,
+        buildId: 'abc',
+    } as const;
+    const handle = (d: GameSlateDaemon, m: object) =>
+        (d as unknown as { handleIpcMessage: (m: object) => void }).handleIpcMessage(m);
+
+    it('is kept, with the name cleaned, until the game stops', () => {
+        const { daemon } = daemonWithFrames();
+        handle(daemon, message);
+        expect(daemon.readingNow.list()).toMatchObject([
+            { gameId: 'g', program: 'soh.elf', pid: 4123, buildId: 'abc', how: 'launch wrapper' },
+        ]);
+        daemon.ingestGameStopped('g');
+        expect(daemon.readingNow.list()).toEqual([]);
+    });
+});
+
 describe('ingestGameState patches', () => {
     afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
 

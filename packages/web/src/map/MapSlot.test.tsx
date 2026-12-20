@@ -38,6 +38,8 @@ describe('NoMap', () => {
         refused: [],
         installError: null,
         foldersError: null,
+        blocks: { problem: null, games: [], folders: [] },
+        reading: [],
     });
     const running = (gameId: string) => ({
         id: 1,

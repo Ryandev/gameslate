@@ -70,6 +70,7 @@ async function readerProblems(platform: Platform, plugins = [plugin]): Promise<P
             reportUnsupported: vi.fn(),
             ingestGameState: vi.fn(),
             ingestGameStopped: vi.fn(),
+            readingNow: { begin: vi.fn(), end: vi.fn() },
         },
         plugins,
         {

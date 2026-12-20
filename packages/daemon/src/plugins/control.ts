@@ -12,22 +12,27 @@ import {
     type PluginsResponse,
     type PluginView,
 } from '@gameslate/sdk';
-import { updateNotices, type PinnedSource } from '../config/build-pins.js';
+import type { PinnedSource } from '../config/build-pins.js';
 import { downloadInputs, type DownloadCache } from '../assets/downloads.js';
 import { mapsShown, readMapsBuilt } from '../assets/build-record.js';
 import { runOutcome, type AssetJob, type JobEvent } from '../assets/job.js';
 import { startAssetJob, type RunningJob } from '../assets/job-worker.js';
 import { abortedBody, readRequestBody } from '../config/boundaries.js';
 import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
-import type { PcGameFolders } from '../game-folders/game-folders.js';
+import { resolvedFolder, type PcGameFolders } from '../game-folders/game-folders.js';
 import { gameFolderChoices, readableInputs } from '../game-folders/input-folders.js';
 import { REVIEW_FIRST, type FileGrants } from './file-grants.js';
 import type { InstallRoutes } from '../install/install-routes.js';
 import type { PluginInstaller } from '../install/installer.js';
 import type { LoadedPlugins } from './loader.js';
 import { PluginFeatureSchema, type PluginFeature, type PluginSettings } from './settings.js';
+import type { ReadingBlocks } from '../attach/reading-blocks.js';
+import { pluginViewOf } from './plugin-view.js';
+import { blockPosts } from '../attach/block-posts.js';
+import { SourceGate } from '../attach/source-gate.js';
+import { blocksSummary, readingEntries, type ReadingSource } from '../attach/reading-view.js';
 import type { Route } from '../http/routes.js';
-import { hasNotices, sendNotices } from './notices.js';
+import { sendNotices } from './notices.js';
 
 /*
  * The cog's Plugins section, served by the daemon: what's installed, each plugin's feature switches
@@ -64,7 +69,7 @@ export interface PluginControlOptions {
     entryFile: string;
     localAssetsDir: string;
     /** the memory sources the switches leave on, whenever they change */
-    onLiveSources: (sources: PinnedSource[]) => void;
+    onLiveSources: (sources: PinnedSource[], blocked: PinnedSource[]) => void;
     /** a job wrote new assets for this game: screens reload them */
     onAssetsUpdated: (gameId: string) => void;
     log: (line: string) => void;
@@ -78,6 +83,10 @@ export interface PluginControlOptions {
     refreshFolders: () => Promise<void>;
     /** the files the player let each plugin read (FILES-07) */
     fileGrants: FileGrants;
+    /** what the readers are reading now, and the game whose state is arriving (SETTINGS-71) */
+    reading: () => ReadingSource;
+    /** what the player blocked GameSlate from reading (SETTINGS-73..79) */
+    blocks: ReadingBlocks;
     /** plugins added by URL, and their routes (absent: the cog can't add plugins) */
     install?: { installer: PluginInstaller; routes: InstallRoutes };
 }
@@ -110,7 +119,7 @@ export class PluginControl {
     /** The plugins loaded again (an install, update, rollback or removal). */
     setLoaded(loaded: LoadedPlugins): void {
         this.loaded = loaded;
-        this.opts.onLiveSources(this.liveSources());
+        this.opts.onLiveSources(this.liveSources(), this.blockedSources());
     }
 
     manifests(): LoadedPlugins['plugins'] {
@@ -121,48 +130,35 @@ export class PluginControl {
         return this.loaded;
     }
 
-    /** The memory sources whose plugin has live reading switched on. */
+    /** The memory sources whose plugin has live reading switched on, and not blocked. */
     liveSources(): PinnedSource[] {
-        return this.loaded.sources.filter(s => {
-            const owner = this.ownerOf(s.gameId);
-            return owner ? this.opts.settings.isOn(owner.id, 'live') : false;
-        });
+        return this.gate().live();
+    }
+
+    /** The sources left out because the player blocked their game, or all of them while the
+     * block file can't be used (SETTINGS-73, 78): the screens say why they aren't read. */
+    blockedSources(): PinnedSource[] {
+        return this.gate().blocked();
+    }
+
+    /** Whether a game's state is refused: blocked, or the block file can't be used. */
+    gameBlocked(gameId: string): boolean {
+        return this.opts.blocks.gameRefused(gameId);
+    }
+
+    /** Which sources may read, and the titles the screens name them by (SETTINGS-73, 74). */
+    gate(): SourceGate {
+        return new SourceGate(this.loaded, this.opts.settings, this.opts.blocks);
     }
 
     list(pc: PcGameFolders = this.opts.gameFolders()): PluginView[] {
-        const { loaded } = this;
-        const { settings } = this.opts;
-        return loaded.plugins.map(({ manifest, dir }) => {
-            const ids = new Set(manifest.games.map(g => g.id));
-            const hasAssets = manifest.games.some(g => loaded.assets.has(g.id));
-            return {
-                id: manifest.id,
-                name: manifest.name,
-                version: manifest.version,
-                untested: !manifest.testedWith.includes(this.opts.coreVersion),
-                updateNotices: updateNotices(manifest),
-                installed: this.opts.install?.installer.info(manifest.id, dir) ?? null,
-                notices: hasNotices(manifest.id, dir, this.opts.log),
-                author: manifest.author ?? null,
-                credits: manifest.credits ?? [],
-                features: {
-                    live: {
-                        available: loaded.sources.some(s => ids.has(s.gameId)),
-                        on: settings.isOn(manifest.id, 'live'),
-                    },
-                    assets: { available: hasAssets, on: settings.isOn(manifest.id, 'assets') },
-                },
-                files: this.opts.fileGrants.view(manifest),
-                games: manifest.games.map(g => ({
-                    id: g.id,
-                    title: g.title,
-                    ...(loaded.assets.has(g.id)
-                        ? gameFolderChoices(g, pc)
-                        : { sources: [], unoffered: [] }),
-                    maps: this.mapsBuilt(g.id),
-                })),
-            };
-        });
+        const view = {
+            ...this.opts,
+            loaded: this.loaded,
+            blocks: this.opts.blocks.now(),
+            mapsBuilt: (gameId: string) => this.mapsBuilt(gameId),
+        };
+        return this.loaded.plugins.map(entry => pluginViewOf(view, entry, pc));
     }
 
     /* whether the game's maps are built, and by its plugin's asset code as installed now */
@@ -209,8 +205,21 @@ export class PluginControl {
             if (problem) return problem;
         }
         this.opts.settings.set(pluginId, feature, on);
-        if (feature === 'live') this.opts.onLiveSources(this.liveSources());
+        if (feature === 'live') this.opts.onLiveSources(this.liveSources(), this.blockedSources());
         return null;
+    }
+
+    /** Blocks or allows reading a game (SETTINGS-73): every reader is told at once. */
+    setGameBlocked(gameId: string, blocked: boolean): string | null {
+        const problem = this.opts.blocks.setGame(gameId, blocked, this.gate().offersGame(gameId));
+        this.opts.onLiveSources(this.liveSources(), this.blockedSources());
+        return problem;
+    }
+
+    /** Blocks or allows building maps from a folder the cog offers (SETTINGS-76). */
+    setFolderBlocked(folder: string, blocked: boolean): string | null {
+        const offered = this.gate().offersFolder(folder, this.opts.gameFolders());
+        return this.opts.blocks.setFolder(folder, blocked, offered);
     }
 
     /** Starts building `gameId`'s assets from one of its offered folders; a reason if it can't. */
@@ -220,11 +229,13 @@ export class PluginControl {
         const owner = this.ownerOf(gameId);
         if (!assets || !owner) return `nothing extracts assets for ${gameId}`;
         if (!this.opts.settings.isOn(owner.id, 'assets')) return 'map building is switched off';
+        const pc = this.opts.gameFolders();
+        const blocked = this.opts.blocks.folderProblem(folder, f => resolvedFolder(f, pc));
+        if (blocked) return blocked;
         const filesProblem = this.filesProblem(owner);
         if (filesProblem) return filesProblem;
         const game = owner.games.find(g => g.id === gameId);
         if (!game) return `nothing extracts assets for ${gameId}`;
-        const pc = this.opts.gameFolders();
         if (pc.buildFoldersProblem !== null) return pc.buildFoldersProblem;
         const location = game.inputs.find(i => i.folders.includes(folder));
         const folders = gameFolderChoices(game, pc);
@@ -319,6 +330,7 @@ export class PluginControl {
                 const r = FeatureRequestSchema.parse(body);
                 return this.setFeature(r.pluginId, r.feature, r.on);
             },
+            ...blockPosts(this),
             /* the build waits for the system's answer on the player's own files (FILES-19) */
             '/api/jobs/start': async body => {
                 const r = JobRequestSchema.parse(body);
@@ -395,7 +407,8 @@ export class PluginControl {
         sendNotices(res, entry?.dir ?? null);
     }
 
-    private listing(): PluginsResponse {
+    /** The whole answer of GET /api/plugins. */
+    listing(): PluginsResponse {
         const pc = this.opts.gameFolders();
         /* no answer yet, or a failed one: asked again, for the cog's next look (FILES-19) */
         if (pc.buildFoldersProblem !== null) void this.opts.refreshFolders();
@@ -412,6 +425,8 @@ export class PluginControl {
             })),
             refused: this.loaded.refused,
             installError: this.opts.install?.installer.damaged ?? null,
+            blocks: blocksSummary(this.opts.blocks.now(), this.loaded, pc),
+            reading: readingEntries(this.opts.reading(), this.loaded),
         };
     }
 
