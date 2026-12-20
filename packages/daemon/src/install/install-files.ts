@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { insideFolder, type ZipFile } from './zip.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * The folder moves behind installs, updates and rollbacks (layout in installer.ts). Each move that
@@ -74,8 +75,10 @@ export function undoSwapIn(root: string, id: string, kept: boolean): void {
 export function swapWithKept(root: string, id: string): void {
     const current = currentDir(root, id);
     const kept = keptDir(root, id);
-    if (!fs.existsSync(current) || !fs.existsSync(kept))
-        throw new Error(`${id}: the version in use or the kept one is missing on disk`);
+    guard(
+        fs.existsSync(current) && fs.existsSync(kept),
+        `${id}: the version in use or the kept one is missing on disk`,
+    );
     const swap = path.join(root, STAGING_SUBDIR, `${id}-swap`);
     fs.mkdirSync(path.dirname(swap), { recursive: true });
     fs.rmSync(swap, { recursive: true, force: true });

@@ -87,6 +87,8 @@ export class ImageHashes {
         try {
             stamp = stampOf([image.path, ...(image.otherFiles ?? [])]);
         } catch (e) {
+            /* Recovered: a file that cannot be stamped is recorded as a failed hash with its
+             * message */
             return this.failed(image.path, messageOf(e));
         }
         const key = keyOf(image.path, stamp);
@@ -138,6 +140,8 @@ export class ImageHashes {
         try {
             text = fs.readFileSync(file, 'utf8');
         } catch (e) {
+            /* Recovered: a missing file is an empty store; any other read failure is returned as
+             * a problem text */
             if (e instanceof Error && 'code' in e && e.code === 'ENOENT')
                 return { version: 1, images: [] };
             return `the image hashes in ${shownPath(file)} can't be read: ${messageOf(e).split(file).join(shownPath(file))}`;
@@ -145,6 +149,8 @@ export class ImageHashes {
         try {
             return SavedSchema.parse(JSON.parse(text));
         } catch (e) {
+            /* Recovered: a damaged store is logged and returned as a problem text telling the
+             * player to delete it and hash again */
             this.opts.log(`[images] ${file} is damaged: ${messageOf(e)}`);
             return `the image hashes in ${shownPath(file)} are damaged (delete the file to hash again)`;
         }
@@ -165,6 +171,8 @@ export class ImageHashes {
             fs.writeFileSync(temp, `${JSON.stringify({ version: 1, images })}\n`, { mode: 0o600 });
             fs.renameSync(temp, file);
         } catch (e) {
+            /* Recovered: a sha1 that could not be saved is logged; it is hashed again next time,
+             * so nothing is lost */
             this.opts.log(`[images] ${filePath}'s sha1 wasn't saved: ${messageOf(e)}`);
         }
     }

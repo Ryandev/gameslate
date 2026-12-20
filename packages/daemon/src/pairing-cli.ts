@@ -1,4 +1,4 @@
-import { PairingCodeSchema, PairingViewSchema } from '@gameslate/sdk';
+import { PairingCodeSchema, PairingViewSchema, guard } from '@gameslate/sdk';
 import { localPage } from './cli-commands.js';
 
 /*
@@ -78,6 +78,8 @@ async function addDevice(port: number, io: PairingCliIo): Promise<number> {
         io.say(`  2. Then open this link on it: ${code.link}`);
         return 0;
     } catch (e) {
+        /* Recovered: the failure is shown to the person running the command and the command
+         * exits non-zero (1) */
         io.say(e instanceof Error ? e.message : String(e));
         return 1;
     }
@@ -95,10 +97,12 @@ async function reset(port: number, yes: boolean, io: PairingCliIo): Promise<numb
     }
     try {
         const view = PairingViewSchema.parse(await post(port, '/api/pairing/reset', io));
-        if (view.asker !== 'pc') throw new Error('GameSlate didn’t take this as the PC itself.');
+        guard(view.asker === 'pc', 'GameSlate didn’t take this as the PC itself.');
         io.say('Every paired device and pending code is removed.');
         return 0;
     } catch (e) {
+        /* Recovered: the failure is shown to the person running the command and the command
+         * exits non-zero (1) */
         io.say(e instanceof Error ? e.message : String(e));
         return 1;
     }

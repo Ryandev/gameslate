@@ -1,4 +1,3 @@
-import fs from 'node:fs';
 import type http from 'node:http';
 import path from 'node:path';
 import { z } from 'zod';
@@ -15,9 +14,8 @@ import {
 } from '@gameslate/sdk';
 import { updateNotices, type PinnedSource } from './build-pins.js';
 import { downloadInputs, type DownloadCache } from './assets/downloads.js';
-import { readMapsBuilt, recordText } from './assets/build-record.js';
+import { mapsShown, readMapsBuilt } from './assets/build-record.js';
 import { runOutcome, type AssetJob, type JobEvent } from './assets/job.js';
-import { MANIFEST } from './assets/writer.js';
 import { startAssetJob, type RunningJob } from './assets/job-worker.js';
 import { abortedBody, readRequestBody } from './boundaries.js';
 import { CROSS_ORIGIN, fromOwnPage } from './access.js';
@@ -94,15 +92,6 @@ interface ActiveJob {
     /** cancelled before its worker started (while fetching its downloads) */
     cancelled: boolean;
 }
-
-/* the extracted locations manifest as written, or null before any */
-function localManifestText(outDir: string): string | null {
-    const file = path.join(outDir, MANIFEST);
-    return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
-}
-
-/* what screens show of the maps: the locations, and which code built them (MAP-17) */
-const mapsShown = (outDir: string) => [localManifestText(outDir), recordText(outDir)].join('\n');
 
 function replyNoStore(res: http.ServerResponse, status: number, body: unknown): void {
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -437,15 +426,24 @@ export class PluginControl {
         }
         void readRequestBody(req, maxChars).then(async body => {
             if (body.kind === 'too-large') return replyNoStore(res, 413, { error: 'too large' });
+            let parsed = false;
             try {
-                const problem = await post(body.text ? JSON.parse(body.text) : {});
+                const json: unknown = body.text ? JSON.parse(body.text) : {};
+                parsed = true;
+                const problem = await post(json);
                 replyNoStore(
                     res,
                     problem ? 409 : 200,
                     problem ? { error: problem } : { job: this.currentJob() },
                 );
             } catch (e) {
-                replyNoStore(res, 400, { error: e instanceof Error ? e.message : String(e) });
+                /* Reported: a body that isn't JSON, or a request the action's schema refuses, is
+                 * answered 400; an action that threw after that (a bug, a disk failure) is logged
+                 * and answered 500, not blamed on the request */
+                const said = e instanceof Error ? e.message : String(e);
+                const fault = parsed && !(e instanceof z.ZodError);
+                if (fault) this.opts.log(`[plugins] ${said}`);
+                replyNoStore(res, fault ? 500 : 400, { error: said });
             }
         }, abortedBody(res));
     }

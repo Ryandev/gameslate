@@ -161,6 +161,8 @@ function loadSafely(
     try {
         return loadOne(quickJs, candidate, opts);
     } catch (e) {
+        /* Recovered: a plugin that fails to load is returned as a 'failed to load' reason shown
+         * to the player, and others still load */
         return `failed to load (${e instanceof Error ? e.message : String(e)})`;
     }
 }

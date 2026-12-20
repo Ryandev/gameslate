@@ -91,6 +91,7 @@ export class UpdateRoutes {
                 try {
                     parsed = JSON.parse(body.text || '{}');
                 } catch {
+                    /* Recovered: a body that is not JSON is answered with 400 */
                     return reply(400, { error: 'the body is not JSON' });
                 }
                 const checked = action.schema.safeParse(parsed);
@@ -101,7 +102,7 @@ export class UpdateRoutes {
                 try {
                     started = action.run(updater, checked.data);
                 } catch (e) {
-                    /* the switch's record, or the staged build it removes, couldn't be written:
+                    /* Reported: the switch's record, or the staged build it removes, couldn't be written:
                      * said in the window */
                     console.error('[updates]', e);
                     return reply(500, { error: "the switch couldn't be saved" });

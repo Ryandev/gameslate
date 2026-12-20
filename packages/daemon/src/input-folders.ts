@@ -141,7 +141,7 @@ function holdsInputs(location: InputLocation, dir: string): boolean {
     try {
         return folderInputs(dir, declaredFiles(location)).length > 0;
     } catch (e) {
-        /* over a limit it holds inputs, too many: offered, so picking it says why */
+        /* Recovered: over a limit it holds inputs, too many: offered, so picking it says why */
         if (e instanceof InputLimitError) return true;
         /* offered still, so a build says why it can't read it (readableInputs) */
         debug('%s: %s', dir, e instanceof Error ? e.message : String(e));
@@ -213,7 +213,7 @@ export function readableInputs(
             checkedDirs: Object.fromEntries(listed.map(d => [d, pc.host.realFolder(d)])),
         };
     } catch (e) {
-        /* changed since it was judged (a permission taken away): said, not thrown at the route */
+        /* Recovered: changed since it was judged (a permission taken away): said, not thrown at the route */
         debug('%s: %s', judged.dir, e instanceof Error ? e.message : String(e));
         return `${shown(judged.dir, pc.homePath)}: ${unreadableText(e, pc.homePath)}`;
     }

@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { acceptsGzip, fileInside, ifNoneMatchHas, sendFile } from './static-files.js';
+import { acceptsGzip, fileInside, ifNoneMatchHas, sendFile, statOrNull } from './static-files.js';
 
 describe('acceptsGzip', () => {
     it.each([
@@ -147,6 +147,31 @@ describe('fileInside (security audit L6)', () => {
         fs.chmodSync(locked, 0o000);
         try {
             expect(() => fileInside(root, path.join(locked, 'x'))).toThrow(/EACCES/);
+        } finally {
+            fs.chmodSync(locked, 0o755);
+        }
+    });
+});
+
+describe('statOrNull', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-stat-'));
+    afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+    it('stats a file that is there, and says null for one that is not', () => {
+        fs.writeFileSync(path.join(dir, 'a'), 'a');
+        expect(statOrNull(path.join(dir, 'a'))?.size).toBe(1);
+        expect(statOrNull(path.join(dir, 'missing'))).toBeNull();
+        expect(statOrNull(path.join(dir, 'a', 'below-a-file'))).toBeNull();
+    });
+
+    /* root reads every folder, so there is no EACCES to see */
+    it.skipIf(process.getuid?.() === 0)('throws for an unreadable folder: not "absent"', () => {
+        const locked = path.join(dir, 'locked');
+        fs.mkdirSync(locked);
+        fs.writeFileSync(path.join(locked, 'x'), 'x');
+        fs.chmodSync(locked, 0o000);
+        try {
+            expect(() => statOrNull(path.join(locked, 'x'))).toThrow(/EACCES/);
         } finally {
             fs.chmodSync(locked, 0o755);
         }

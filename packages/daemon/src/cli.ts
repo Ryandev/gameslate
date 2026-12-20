@@ -74,6 +74,8 @@ function savedHidden(paths: Paths): ReadonlySet<string> {
     try {
         return new Set(readInstallState(paths.installedRoot).hidden);
     } catch (e) {
+        /* Recovered: unreadable install state hides no presets here; the installer reports it as
+         * damaged and refuses changes, so the daemon still starts */
         console.error(`[plugins] ${e instanceof Error ? e.message : String(e)}`);
         return new Set();
     }

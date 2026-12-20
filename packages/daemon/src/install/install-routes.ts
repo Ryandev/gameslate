@@ -112,11 +112,14 @@ export class InstallRoutes {
                 try {
                     parsed = body.text ? JSON.parse(body.text) : {};
                 } catch {
+                    /* Recovered: a body that is not JSON is answered with 400 */
                     return reply(400, { error: 'the body is not JSON' });
                 }
                 try {
                     reply(200, await action(this.installer, parsed));
                 } catch (e) {
+                    /* Recovered: an install action that fails is answered with its message (400
+                     * for bad input, 409 otherwise) */
                     reply(e instanceof z.ZodError ? 400 : 409, {
                         error: e instanceof Error ? e.message : String(e),
                     });

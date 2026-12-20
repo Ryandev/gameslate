@@ -1,14 +1,15 @@
 import path from 'node:path';
 import createDebug from 'debug';
 import {
+    FILE_GRANT_KEY_PREFIX,
     addedPermissions,
     compareVersions,
     fileGrantPermissions,
     fileLines,
+    guard,
     pluginFileGrants,
     pluginPermissions,
     type InstalledInfo,
-    FILE_GRANT_KEY_PREFIX,
     type PluginManifest,
     type PluginPermission,
     type PluginPreview,
@@ -100,6 +101,8 @@ export class PluginInstaller {
         try {
             this.state = readInstallState(opts.root);
         } catch (e) {
+            /* Recovered: unreadable install state is kept as 'damaged' and logged, so the
+             * installer starts and says so */
             this.damaged = errorText(e);
             log('install state unreadable: %s', this.damaged);
         }
@@ -181,8 +184,10 @@ export class PluginInstaller {
         return this.serial(async () => {
             const fetched = await fetchPluginSource(this.opts.fetch, url);
             const confirmed = fetched.kind === 'manifest' ? fetched.bundle.sha256 : fetched.sha256;
-            if (confirmed !== sha256)
-                throw new Error('the plugin changed since you looked at it: look it up again');
+            guard(
+                confirmed === sha256,
+                'the plugin changed since you looked at it: look it up again',
+            );
             const zip =
                 fetched.kind === 'manifest'
                     ? await downloadBundle(this.opts.fetch, fetched.bundle)
@@ -201,8 +206,10 @@ export class PluginInstaller {
      * version has been found since, whose permissions they haven't seen. */
     update(id: string, sha256: string): Promise<void> {
         return this.serial(async () => {
-            if (this.entry(id).pending?.bundle.sha256 !== sha256)
-                throw new Error(`${id}'s update changed since you looked at it: look again`);
+            guard(
+                this.entry(id).pending?.bundle.sha256 === sha256,
+                `${id}'s update changed since you looked at it: look again`,
+            );
             await this.applyPending(id, 'confirmed');
         });
     }
@@ -211,7 +218,7 @@ export class PluginInstaller {
     rollback(id: string): Promise<void> {
         return this.serial(async () => {
             const entry = this.entry(id);
-            if (!entry.previous) throw new Error(`${id} has no earlier version kept`);
+            guard(entry.previous, `${id} has no earlier version kept`);
             swapWithKept(this.opts.root, id);
             const { version, sha256, permissions } = entry;
             this.save(id, {
@@ -245,8 +252,8 @@ export class PluginInstaller {
             const preset = this.opts
                 .loaded()
                 .some(p => p.manifest.id === id && !this.isInstalledDir(p.dir));
-            if (hidden && !preset) throw new Error(`${id} isn't a built-in plugin in use`);
-            if (!hidden && !this.state.hidden.includes(id)) throw new Error(`${id} isn't hidden`);
+            guard(!hidden || preset, `${id} isn't a built-in plugin in use`);
+            guard(hidden || this.state.hidden.includes(id), `${id} isn't hidden`);
             const others = this.state.hidden.filter(h => h !== id);
             this.write({ ...this.state, hidden: hidden ? [...others, id] : others });
             await this.opts.reload();
@@ -319,9 +326,9 @@ export class PluginInstaller {
     private async check(id: string, entry: InstalledPlugin): Promise<void> {
         try {
             const fetched = await fetchPluginSource(this.opts.fetch, entry.url);
-            if (fetched.kind !== 'manifest') throw new Error(`${entry.url} now serves a zip`);
+            guard(fetched.kind === 'manifest', `${entry.url} now serves a zip`);
             const { manifest } = fetched;
-            if (manifest.id !== id) throw new Error(`${entry.url} now serves ${manifest.id}`);
+            guard(manifest.id === id, `${entry.url} now serves ${manifest.id}`);
             const newer = compareVersions(manifest.version, entry.version) > 0;
             const wants = [
                 ...addedPermissions(
@@ -337,6 +344,8 @@ export class PluginInstaller {
                 checkError: failed ? entry.checkError : null,
             });
         } catch (e) {
+            /* Recovered: a failed update check is logged and saved as that plugin's checkError,
+             * so the player sees it */
             log('update check for %s failed: %s', id, errorText(e));
             this.save(id, { ...entry, checkError: errorText(e) });
         }
@@ -345,7 +354,7 @@ export class PluginInstaller {
     private async applyPending(id: string, how: HowInstalled): Promise<void> {
         const entry = this.entry(id);
         const pending = entry.pending;
-        if (!pending) throw new Error(`${id} has no update waiting`);
+        guard(pending, `${id} has no update waiting`);
         /* the yes covers only the file lines shown: a pending found before they were listed (an
          * older core's), or a record changed since, shows them again first (FILES-08, 13) */
         const shown = new Set(pending.wants.map(w => w.key));
@@ -395,8 +404,7 @@ export class PluginInstaller {
         let kept: boolean;
         try {
             const problem = this.opts.inspect(staged.dir, manifest);
-            if (problem)
-                throw new Error(`${manifest.id} ${manifest.version} can't load: ${problem}`);
+            guard(!problem, `${manifest.id} ${manifest.version} can't load: ${problem}`);
             kept = swapIn(this.opts.root, staged.dir, manifest.id, was !== undefined);
         } finally {
             staged.cleanup();
@@ -466,7 +474,7 @@ export class PluginInstaller {
 
     private entry(id: string): InstalledPlugin {
         const entry = this.find(id);
-        if (!entry) throw new Error(`${id} wasn't added by URL`);
+        guard(entry, `${id} wasn't added by URL`);
         return entry;
     }
 
@@ -483,7 +491,7 @@ export class PluginInstaller {
     private serial<T>(op: () => Promise<T>): Promise<T> {
         const damaged = this.damaged;
         const run = this.queue.then(() => {
-            if (damaged) throw new Error(`plugin installs are off: ${damaged}`);
+            guard(!damaged, `plugin installs are off: ${damaged}`);
             return op();
         });
         this.queue = run.catch(() => undefined);

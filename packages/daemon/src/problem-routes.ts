@@ -136,6 +136,7 @@ export class ProblemRoutes {
                 try {
                     parsed = JSON.parse(body.text);
                 } catch {
+                    /* Recovered: a body that is not JSON is answered with 400 */
                     return reply(400, { error: 'the body is not JSON' });
                 }
                 const checked = action.schema.safeParse(parsed);
@@ -143,7 +144,7 @@ export class ProblemRoutes {
                 try {
                     action.run(checked.data);
                 } catch (e) {
-                    /* a bug to see in the log, as a route's throw is (http-routes.ts) */
+                    /* Reported: a bug to see in the log, as a route's throw is (http-routes.ts) */
                     console.error(`[gameslate] ${req.method} ${req.url} failed:`, e);
                     return reply(500, { error: 'Internal Server Error' });
                 }

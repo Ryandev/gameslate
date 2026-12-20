@@ -30,6 +30,8 @@ function readLocalManifest(file: string): LocalManifest | string {
     try {
         raw = JSON.parse(fs.readFileSync(file, 'utf8'));
     } catch (e) {
+        /* Recovered: an unreadable objectives file is returned as a problem text for the caller
+         * to show, not read as empty */
         return `unreadable (${e instanceof Error ? e.message : String(e)})`;
     }
     if (usesRetiredPinFields(raw)) return STALE_MAPS;

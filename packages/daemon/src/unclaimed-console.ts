@@ -104,6 +104,8 @@ export class UnclaimedConsoles {
         try {
             memory = image.attach(opened.mem, opened.commandLine, { memPath: opened.memPath });
         } catch (e) {
+            /* Recovered: a console whose memory can't be attached is settled with the reason said,
+             * and not attached */
             this.settle(pid, image, `${what}: its RAM wasn't found (PID ${pid}): ${messageOf(e)}`);
             return;
         } finally {
@@ -129,6 +131,8 @@ export class UnclaimedConsoles {
                 if (image) return image;
             }
         } catch {
+            /* Recovered: a process that is gone or not ours, or whose game can't be identified,
+             * yields null; unreadable games are said by the match (matchConsole) */
             return null;
         }
         return null;

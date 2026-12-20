@@ -271,6 +271,8 @@ export class Pairing {
         try {
             body = await readRequestBody(req, MAX_BODY_CHARS);
         } catch (e) {
+            /* Recovered: a body that could not be read is answered by abortedBody, which replies
+             * for that failure */
             return abortedBody(res)(e);
         }
         if (body.kind === 'too-large') return reply(res, 413, { error: 'too large' });
@@ -278,14 +280,16 @@ export class Pairing {
         try {
             json = JSON.parse(body.text || '{}');
         } catch {
+            /* Recovered: a body that is not JSON is answered with 400 */
             return reply(res, 400, { error: 'invalid body' });
         }
         try {
             run(json);
         } catch (e) {
             if (e instanceof ZodError) return reply(res, 400, { error: 'invalid body' });
-            /* the paired-devices file couldn't be written: said, never a crash of the daemon; its
-             * path stays in the PC's log, out of a device's answer */
+            /* Reported: the paired-devices file couldn't be written: answered 500 with a fixed
+             * sentence, never a crash of the daemon; its path stays in the PC's log, out of a
+             * device's answer */
             console.warn(`pairing: ${e instanceof Error ? e.message : String(e)}`);
             reply(res, 500, { error: "GameSlate couldn't save its paired devices." });
         }

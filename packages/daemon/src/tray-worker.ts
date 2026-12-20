@@ -4,6 +4,7 @@ import { loadKoffi } from '@gameslate/sources';
 import { readStatus, TRAY_COMMANDS } from './tray-menu.js';
 import { bindTrayHost, type TrayHost } from './tray-user32.js';
 import { TrayWindow, WM_TRAY } from './tray-window.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * The tray's own thread (docs/specs/windows-tray.md, TRAY-08): it owns the hidden window and runs
@@ -50,7 +51,7 @@ export const TrayMessageSchema = z.discriminatedUnion('type', [
 export type TrayMessage = z.infer<typeof TrayMessageSchema>;
 
 function post(message: TrayMessage): void {
-    if (!parentPort) throw new Error('the tray runs in a worker thread');
+    guard(parentPort, 'the tray runs in a worker thread');
     parentPort.postMessage(message);
 }
 
@@ -103,6 +104,8 @@ function runWindow(
         try {
             return tray ? tray.handle(message, wParam, lParam) : null;
         } catch (e) {
+            /* Recovered: a throwing message handler is logged and Windows gets null, so the
+             * tray's window procedure never throws */
             log(`[tray] ${e instanceof Error ? e.message : String(e)}`);
             return null;
         }

@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { PluginVersionSchema } from '@gameslate/sdk';
+import { PluginVersionSchema, guard } from '@gameslate/sdk';
 import { wallClockMs } from '@gameslate/sources';
 import type { FetchFn } from '../install/fetch-plugin.js';
 import type { GameSlateDaemon } from '../server.js';
@@ -63,13 +63,12 @@ export function startTesterUpdates(
 ): NodeJS.Timeout[] {
     const { appDir, rootKey = UPDATE_ROOT_KEY } = build;
     if (appDir === undefined) return [];
-    if (!path.isAbsolute(appDir))
-        throw new Error(
-            `GAMESLATE_APP_DIR must be GameSlate's folder, an absolute path: "${appDir}"`,
-        );
+    guard(
+        path.isAbsolute(appDir),
+        `GAMESLATE_APP_DIR must be GameSlate's folder, an absolute path: "${appDir}"`,
+    );
     const installed = PluginVersionSchema.safeParse(build.installed);
-    if (!installed.success)
-        throw new Error(`a tester build needs a release version, not "${build.installed}"`);
+    guard(installed.success, `a tester build needs a release version, not "${build.installed}"`);
     const restart = () => void shutdown(RESTART_TO_UPDATE);
     const opts = { appDir, installed: installed.data, daemon, fetch, restart, rootKey };
     const { timer } = testerUpdater(opts);

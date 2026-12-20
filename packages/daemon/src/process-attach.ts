@@ -203,7 +203,7 @@ export class ProcessAttach {
                 readThroughMemory: true,
             });
         } catch (e) {
-            /* an emulator running something else: the named disc is the player's choice, not
+            /* Recovered: an emulator running something else: the named disc is the player's choice, not
              * what this emulator was started with, so its absence is quiet (WINMEM-05) */
             if (e instanceof RamNotFoundError) return null;
             this.record('attach-failed', image.platform.id);
@@ -274,6 +274,8 @@ export class ProcessAttach {
         try {
             state = s.session.poll();
         } catch (e) {
+            /* Recovered: a failed read is logged once and counted; the attach stops after enough
+             * failures in a row */
             this.logOnce(`Reading ${s.plugin.gameId} in ${s.exeName} failed: ${messageOf(e)}`);
             if (++s.failures >= FAILED_SAMPLES) this.stop('stopped');
             return;
@@ -330,6 +332,8 @@ export function runProcessAttach(
             daemonLoop.run('emulator memory read', () => attach.tick());
             last = null;
         } catch (e) {
+            /* Reported: any failure of the whole tick (a memory read, or a bug in it) is logged once
+             * per distinct message; the next tick tries again */
             const line = `Reading the emulator's memory: ${messageOf(e)}`;
             if (line !== last) log(line);
             last = line;

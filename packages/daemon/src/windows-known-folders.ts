@@ -210,6 +210,8 @@ export function parseLookupAnswer(stdout: string, log: (line: string) => void): 
     try {
         parsed = JSON.parse(Buffer.from(text, 'base64').toString('utf8'));
     } catch (e) {
+        /* Recovered: an answer that is not JSON is logged and returned as unreadable, so no
+         * folders are guessed */
         log(`[folders] Windows' known folders: the answer isn't JSON (${String(e)})`);
         return unreadable;
     }

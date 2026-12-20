@@ -15,6 +15,9 @@ export function hasNotices(id: string, dir: string, log: (line: string) => void)
     try {
         return noticesIn(dir) !== null;
     } catch (e) {
+        /* Reported: the failure goes to the PC's log, naming the plugin; the listing then says
+         * false, which Settings words as "no notices" (the listing's notices field has no third
+         * state for "unreadable" yet) */
         log(
             `[plugins] ${id}: its notices can't be read (${e instanceof Error ? e.message : String(e)})`,
         );

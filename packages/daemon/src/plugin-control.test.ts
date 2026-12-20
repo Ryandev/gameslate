@@ -283,6 +283,33 @@ describe('PluginControl', () => {
         }
     });
 
+    it('answers a body that is not JSON with 400, and an action that throws with 500 and a log line', async () => {
+        const logged: string[] = [];
+        const c = control({
+            log: line => logged.push(line),
+            refreshFolders: () => Promise.reject(new Error('the disk is gone')),
+        });
+        const server = routeServer(c.routes());
+        await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+        const port = (server.address() as { port: number }).port;
+        const post = (path: string, body: string) =>
+            fetch(`http://127.0.0.1:${port}${path}`, { method: 'POST', body });
+        try {
+            const notJson = await post('/api/plugins/feature', '{"pluginId":');
+            expect(notJson.status).toBe(400);
+            expect(logged).toEqual([]);
+            const threw = await post(
+                '/api/jobs/start',
+                JSON.stringify({ gameId: 'g', folder: '~/Games/g' }),
+            );
+            expect(threw.status).toBe(500);
+            expect(await threw.json()).toEqual({ error: 'the disk is gone' });
+            expect(logged).toEqual(['[plugins] the disk is gone']);
+        } finally {
+            await new Promise(r => server.close(r));
+        }
+    });
+
     it("serves the list to anyone, and takes changes from any page but another site's", async () => {
         const c = control();
         const server = routeServer(c.routes());

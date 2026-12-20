@@ -126,6 +126,8 @@ export class PlayerStore {
         try {
             fs.rmSync(path.join(this.dir, 'guide-icons', `${id}.png`), { force: true });
         } catch (e) {
+            /* Recovered: a guide icon that cannot be removed is logged; a leftover icon file is
+             * harmless */
             console.error(
                 `[gameslate] Could not remove the icon of guide ${id}: ${e instanceof Error ? e.message : String(e)}`,
             );
@@ -218,6 +220,8 @@ export class PlayerStore {
         try {
             fs.rmSync(this.files.session, { force: true });
         } catch (e) {
+            /* Recovered: a session file that can't be removed is logged; it is replaced the next time
+             * a session is saved, or left stale */
             const why = e instanceof Error ? e.message : String(e);
             console.error(`[gameslate] Could not remove ${this.files.session}: ${why}`);
         }

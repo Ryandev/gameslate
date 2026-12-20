@@ -115,7 +115,7 @@ export class DirectAttach {
             try {
                 this.session.close();
             } catch {
-                /* The game already exited; its memory file is gone with it. */
+                /* Recovered: the game already exited; its memory file is gone with it. */
             }
             this.session = null;
         }
@@ -140,7 +140,7 @@ export class DirectAttach {
         try {
             found = this.unreadGame();
         } catch (e) {
-            /* a timer's throw would stop the daemon: say so, rather than leave an old notice up */
+            /* Reported: a timer's throw would stop the daemon: say so, rather than leave an old notice up */
             const message = logIfNew(this.lastAttachError, 'Process scan failed', e);
             this.lastAttachError = message;
             this.daemon.reportUnsupported(`GameSlate couldn't check the running games: ${message}`);
@@ -170,7 +170,7 @@ export class DirectAttach {
         try {
             this.ensureSessionFor(gameId);
         } catch (e) {
-            /* descent couldn't be proved (wrapperOf threw): read nothing, keep the wrapper's state */
+            /* Recovered: descent couldn't be proved (wrapperOf threw): read nothing, keep the wrapper's state */
             this.lastAttachError = logIfNew(this.lastAttachError, 'Direct attach failed', e);
             this.close();
             return state;
@@ -242,7 +242,7 @@ export class DirectAttach {
                 if (this.attachTo(pid, gameId)) return true;
             }
         } catch (e) {
-            /* Usually a plugin bug in createSession; retried every scan, so log each new one once. */
+            /* Recovered: usually a plugin bug in createSession; retried every scan, so log each new one once. */
             this.lastAttachError = logIfNew(this.lastAttachError, 'Direct attach failed', e);
         }
         return false;
@@ -256,7 +256,7 @@ export class DirectAttach {
             try {
                 if (this.myUid >= 0 && processes.ownerUid(pid) !== this.myUid) return [];
             } catch {
-                /* The process exited between listing and stat. */
+                /* Recovered: the process exited between listing and stat. */
                 return [];
             }
             if (isGameSlateProcess(processes.commandLine(pid), process.argv[1])) return [];
@@ -280,7 +280,7 @@ export class DirectAttach {
         try {
             created = openPluginSession(plugin, reader, emulated);
         } catch (e) {
-            /* One process that matched but can't be read (an emulator's RAM not found, or found
+            /* Recovered: one process that matched but can't be read (an emulator's RAM not found, or found
              * twice) mustn't end the scan: the next pid may be the game. */
             this.lastAttachError = logIfNew(this.lastAttachError, 'Direct attach failed', e);
             return false;
