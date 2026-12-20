@@ -27,6 +27,7 @@ import { UnknownMark } from '../widgets/GuideBits.js';
 import { counterSpoilerView } from '../widgets/inventory-spoilers.js';
 import { RevealButton, UnseenMark, useSpoilers } from '../widgets/Spoilers.js';
 import type { SpoilerScope } from '../spoiler-scope.js';
+import { PackPending } from '../widgets/PackPending.js';
 
 export interface InventoryCounter {
     label: string;
@@ -41,6 +42,8 @@ export interface InventoryCounter {
 
 interface InventoryPanelProps extends PanelChromeProps {
     pack: PackData | undefined;
+    /** the pack has not answered yet: its grids say so in their place (SHELL-30) */
+    packLoading: boolean;
     gameId: string | null;
     gameState: GameState | null;
     manifest: GameManifest | null;
@@ -234,6 +237,18 @@ function UnseenCounterCell({ id }: { id: string }) {
     );
 }
 
+/* health and magic head the page, with the age or form; the place is the map's */
+function InventoryHead(props: { vitals: Vital[]; contextLabel: string }) {
+    if (props.vitals.length > 0)
+        return <VitalsStrip vitals={props.vitals} context={props.contextLabel} />;
+    if (!props.contextLabel) return null;
+    return (
+        <div className="vitals-strip">
+            <span className="vital-context">{props.contextLabel}</span>
+        </div>
+    );
+}
+
 /** Inventory: counters, the pack's subscreen layouts, and the equipment list. */
 export function InventoryPanel(props: InventoryPanelProps) {
     const { pack, gameId, gameState, localIcons, options } = props;
@@ -257,18 +272,13 @@ export function InventoryPanel(props: InventoryPanelProps) {
                         onClose={() => props.setOpenPanelOptions(null)}
                     />
                 )}
-                {/* health and magic head the page, with the age or form; the place is the map's */}
-                {props.vitals.length > 0 ? (
-                    <VitalsStrip vitals={props.vitals} context={props.contextLabel} />
-                ) : (
-                    props.contextLabel && (
-                        <div className="vitals-strip">
-                            <span className="vital-context">{props.contextLabel}</span>
-                        </div>
-                    )
-                )}
+                <InventoryHead vitals={props.vitals} contextLabel={props.contextLabel} />
 
                 {options.showCounters && props.counters.length > 0 && <CountersGrid {...props} />}
+
+                {!pack && props.packLoading && options.showFieldManual !== false && (
+                    <PackPending what="item grids" />
+                )}
 
                 {/* Game pack subscreen: counter cards and slot grids from the catalogue */}
                 {pack && options.showFieldManual !== false && gameState && (

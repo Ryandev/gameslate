@@ -19,11 +19,14 @@ import type { PanelChromeProps } from './PanelChrome.js';
 import { OptionTogglesPopover } from './PanelChrome.js';
 import type { GuideContext } from '../guide-context.js';
 import { Walkthrough } from '../widgets/Walkthrough.js';
+import { PackPending } from '../widgets/PackPending.js';
 
 export type MissionsSubTab = 'main' | 'side';
 
 interface MissionsPanelProps extends PanelChromeProps {
     pack: PackData | undefined;
+    /** the pack has not answered yet: the objectives say so, not "none here" (SHELL-30) */
+    packLoading: boolean;
     /** the pack's timelines for the live state (e.g. the Bombers' Notebook), from the daemon */
     timelines: readonly TimelineView[];
     gameState: GameState | null;
@@ -333,6 +336,7 @@ type TabProps = MissionsPanelProps & {
 export function MainQuests(props: TabProps) {
     const { pack, gameState, ctx, onAsk: ask } = props;
     const walkthrough = pack?.catalogue.walkthrough;
+    if (!pack && props.packLoading) return <PackPending what="missions" />;
     return (
         <>
             {pack && walkthrough && gameState && ctx && (

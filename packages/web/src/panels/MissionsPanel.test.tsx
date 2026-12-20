@@ -32,6 +32,7 @@ function panel(over: Partial<PanelProps>, level: SpoilerLevel = 'all') {
         openPanelOptions: null,
         setOpenPanelOptions: () => undefined,
         pack: undefined,
+        packLoading: false,
         timelines: [],
         gameState: state(),
         manifest: null,
@@ -176,5 +177,18 @@ describe('SPOILERS-01, SPOILERS-10: the spoiler level on the Missions panel', ()
         expect(on.container.querySelector('.goal-ahead-note')?.textContent).toBe(
             '1 more not reached yet',
         );
+    });
+});
+
+describe('Missions while the pack loads (SHELL-30)', () => {
+    it('SHELL-30: says the missions are loading, not that there are none, until the pack answers', () => {
+        const loading = panel({ packLoading: true });
+        expect(loading.container.querySelector('.pack-pending')?.textContent).toBe(
+            "Loading this game's missions…",
+        );
+        expect(loading.container.textContent).not.toContain('No objectives here yet');
+        const none = panel({ packLoading: false });
+        expect(none.container.querySelector('.pack-pending')).toBeNull();
+        expect(none.container.textContent).toContain('No objectives here yet');
     });
 });

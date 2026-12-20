@@ -26,6 +26,7 @@ function panel(
         optionsOpen?: boolean;
         icons?: Set<string>;
         imageExt?: 'webp' | 'png';
+        packLoading?: boolean;
     } = {},
 ) {
     return (
@@ -34,6 +35,7 @@ function panel(
             openPanelOptions={more.optionsOpen === true ? 'inventory' : null}
             setOpenPanelOptions={noop}
             pack={pack}
+            packLoading={more.packLoading ?? false}
             gameId="game"
             gameState={state()}
             manifest={null}
@@ -210,6 +212,7 @@ function mountCounterRow(
                 openPanelOptions={null}
                 setOpenPanelOptions={noop}
                 pack={pack}
+                packLoading={false}
                 gameId="game"
                 gameState={gameState}
                 manifest={null}
@@ -506,6 +509,7 @@ describe('SPOILERS-21: the key and token row at each spoiler level', () => {
                     openPanelOptions={null}
                     setOpenPanelOptions={noop}
                     pack={pack}
+                    packLoading={false}
                     gameId="game"
                     gameState={before}
                     manifest={null}
@@ -557,6 +561,7 @@ it("ITEMS-41: a counters card opens the sheet of the checklist it names, not onl
                 openPanelOptions={null}
                 setOpenPanelOptions={noop}
                 pack={pack}
+                packLoading={false}
                 gameId="game"
                 gameState={st}
                 manifest={null}
@@ -614,4 +619,23 @@ it('ITEMS-46: a cell that opens a checklist is described by its Pack error and w
         ['Best checklist', "Pack error 1.5 isn't whole milliseconds"],
         ['Coin checklist', null],
     ]);
+});
+
+describe('Inventory while the pack loads (SHELL-30)', () => {
+    it('SHELL-30: the live values are there at once, and the grids say they are loading in their place until the pack answers', () => {
+        const vitals: Vital[] = [{ role: 'health', label: 'Health', pct: 80 }];
+        const loading = render(panel(['sword'], undefined, { vitals, packLoading: true }));
+        expect(loading.container.querySelector('.vitals-strip')).not.toBeNull();
+        expect(loading.container.textContent).toContain('Sword');
+        expect(loading.container.querySelector('.pack-pending')?.textContent).toBe(
+            "Loading this game's item grids…",
+        );
+        expect(loading.container.querySelector('[role=status].pack-pending')).not.toBeNull();
+        /* a game no plugin covers has no grids to wait for: no loading line */
+        const none = render(panel(['sword'], undefined, { vitals, packLoading: false }));
+        expect(none.container.querySelector('.pack-pending')).toBeNull();
+        /* loaded, the grids stand where the line was */
+        const loaded = render(panel(['sword'], swordGrid, { vitals }));
+        expect(loaded.container.querySelector('.pack-pending')).toBeNull();
+    });
 });

@@ -76,7 +76,7 @@ function modelFor(link: Link): AppModel {
         manifest: { title: 'The Game' },
         pack: { title: 'The Game', theme: THEME, catalogue: { collectibles: [] } },
         packViews: null,
-        packLoad: { error: link.packError ?? null, pack: null },
+        packLoad: { error: link.packError ?? null, pack: null, loading: false },
         assetProblems: [],
         pairingLink: { refused: null, dismiss: () => undefined, paired: false },
         live: {

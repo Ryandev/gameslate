@@ -86,6 +86,7 @@ function InventorySlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps })
         <InventoryPanel
             {...chrome}
             pack={pack}
+            packLoading={m.packLoad.loading}
             gameId={gameId}
             gameState={gameState}
             manifest={manifest}
@@ -111,6 +112,7 @@ function MissionsSlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps }) 
         <MissionsPanel
             {...chrome}
             pack={pack}
+            packLoading={m.packLoad.loading}
             timelines={m.packViews?.timelines ?? []}
             gameState={gameState}
             manifest={manifest}
@@ -139,6 +141,7 @@ function ReferenceSlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps })
         <ReferencePanel
             {...chrome}
             pack={pack}
+            packLoading={m.packLoad.loading}
             gameState={gameState}
             refOpen={prefs.refOpen}
             onToggleSection={prefs.toggleRefSection}

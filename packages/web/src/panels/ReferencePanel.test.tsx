@@ -11,14 +11,15 @@ const actorsOnly = packData({
 });
 const NOTES: ActorNotes = { zombie: { name: 'Zombie', seenWhen: { flag: 'z' } } };
 
-function panel(actorNotes: ActorNotes | null, toggled: string[] = []) {
+function panel(actorNotes: ActorNotes | null, toggled: string[] = [], packLoading = false) {
     return render(
         underSpoilers(
             <ReferencePanel
                 titleStrip={null}
                 openPanelOptions={null}
                 setOpenPanelOptions={() => undefined}
-                pack={actorsOnly}
+                pack={packLoading ? undefined : actorsOnly}
+                packLoading={packLoading}
                 gameState={state({ flags: { z: true } })}
                 refOpen={{}}
                 onToggleSection={key => toggled.push(key)}
@@ -45,5 +46,36 @@ describe('ReferencePanel: the actor list (QUEST-09)', () => {
         const r = panel(NOTES, toggled);
         r.click(r.button(/^Enemies/));
         expect(toggled).toEqual([`${actorsOnly.id}:enemies`]);
+    });
+});
+
+describe('ReferencePanel while the pack loads (SHELL-30)', () => {
+    it('SHELL-30: the page says its reference is loading rather than stand blank', () => {
+        const { container } = panel(NOTES, [], true);
+        expect(container.querySelector('.pack-pending')?.textContent).toBe(
+            "Loading this game's reference…",
+        );
+    });
+
+    it('SHELL-30: a game no plugin covers has no reference to wait for: nothing is drawn', () => {
+        const { container } = render(
+            underSpoilers(
+                <ReferencePanel
+                    titleStrip={null}
+                    openPanelOptions={null}
+                    setOpenPanelOptions={() => undefined}
+                    pack={undefined}
+                    packLoading={false}
+                    gameState={state()}
+                    refOpen={{}}
+                    onToggleSection={() => undefined}
+                    guide={stubGuide()}
+                    actorNotes={null}
+                    actorPictureSrc={() => null}
+                />,
+                scopeAt('all'),
+            ),
+        );
+        expect(container.textContent).toBe('');
     });
 });

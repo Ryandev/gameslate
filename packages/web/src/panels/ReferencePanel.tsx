@@ -6,9 +6,12 @@ import type { GuideContext } from '../guide-context.js';
 import type { PanelChromeProps } from './PanelChrome.js';
 import type { ActorNotes, ActorPictureSrc } from '../actorNotes.js';
 import { ActorSection } from '../widgets/ActorSection.js';
+import { PackPending } from '../widgets/PackPending.js';
 
 interface ReferencePanelProps extends PanelChromeProps {
     pack: PackData | undefined;
+    /** the pack has not answered yet: the page says so rather than stand blank (SHELL-30) */
+    packLoading: boolean;
     gameState: GameState | null;
     /** open/closed per section, keyed `${packId}:${sectionId}` */
     refOpen: Record<string, boolean>;
@@ -23,6 +26,15 @@ interface ReferencePanelProps extends PanelChromeProps {
 /** Quick Reference: the pack's catalogue reference sections, as accordions. */
 export function ReferencePanel(props: ReferencePanelProps) {
     const { pack, gameState, refOpen } = props;
+    if (!pack && props.packLoading)
+        return (
+            <section className="standalone-panel inv-panel quickref-panel">
+                <div className="p-body">
+                    {props.titleStrip}
+                    <PackPending what="reference" />
+                </div>
+            </section>
+        );
     if (!pack || !packHasReference(pack, props.actorNotes !== null)) return null;
     const ctx = gameState ? createEvaluationContext(pack.catalogue, gameState) : {};
     const actorRef = pack.catalogue.actorNotes?.reference;

@@ -23,6 +23,9 @@ export interface PackLoad {
     pack: ServedPackData | undefined;
     /** why the pack couldn't be fetched, or null */
     error: string | null;
+    /** this game's pack has not answered yet (a re-sync of the same game keeps the one it had,
+     * and is not loading): the panels that read it say so (SHELL-30) */
+    loading: boolean;
 }
 
 type Loaded = { gameId: string; pack: ServedPackData | null; error: string | null };
@@ -47,6 +50,7 @@ export function usePackData(gameId: string | null, syncTick: number): PackLoad {
             cancelled = true;
         };
     }, [gameId, syncTick]);
-    if (!loaded || loaded.gameId !== gameId) return { pack: undefined, error: null };
-    return { pack: loaded.pack ?? undefined, error: loaded.error };
+    if (!loaded || loaded.gameId !== gameId)
+        return { pack: undefined, error: null, loading: gameId !== null };
+    return { pack: loaded.pack ?? undefined, error: loaded.error, loading: false };
 }

@@ -132,3 +132,13 @@
   play enters the place it starts in, the one the title or the boot showed included (a new game on
   the demo's level); a title that lasts one sample in play doesn't. _(#86, 2026-12-19; #111,
   2026-12-20)_
+- **SHELL-30** Each panel draws what it already has and says what it's still waiting for, in
+  its own place: with a game live and its pack not yet answered, Inventory shows the live values
+  (health, counters, gear) at once with "Loading this game's item grids…" where its grids go,
+  Missions says "Loading this game's missions…" (never "No objectives here yet" before the pack
+  has said so), and Ref says "Loading this game's reference…" rather than stand blank. A re-sync
+  of the same game keeps the pack it has and says nothing; a game no plugin covers has nothing to
+  wait for. A picture not built yet shows the slot's label (ITEMS-31), and the Map its own build
+  (MAP-45). The pack is one fetch with no size to count, so it gets a sentence, not a bar. _(#94,
+  2026-12-20, the maintainer: "maybe it loads in, but the map page is 'building...' maybe tapping
+  to the inventory page shows the correct status, but no icons yet")_

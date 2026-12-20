@@ -28,7 +28,7 @@ describe('PackProblemBanner', () => {
     it('says a pack could not be loaded, instead of showing a game without one', () => {
         const r = render(
             <PackProblemBanner
-                load={{ pack: undefined, error: 'pack g: HTTP 500' }}
+                load={{ pack: undefined, error: 'pack g: HTTP 500', loading: false }}
                 assetProblems={[null, null]}
             />,
         );
@@ -39,7 +39,11 @@ describe('PackProblemBanner', () => {
         const problem = 'Labels built for another version of this pack: … rebuilt.';
         const r = render(
             <PackProblemBanner
-                load={{ pack: pack({ missionLabelsProblem: problem }), error: null }}
+                load={{
+                    pack: pack({ missionLabelsProblem: problem }),
+                    error: null,
+                    loading: false,
+                }}
                 assetProblems={[null, null]}
             />,
         );
@@ -50,7 +54,7 @@ describe('PackProblemBanner', () => {
         const problem = "This game's maps were built by an older plugin: rebuild them.";
         const r = render(
             <PackProblemBanner
-                load={{ pack: pack(), error: null }}
+                load={{ pack: pack(), error: null, loading: false }}
                 assetProblems={[problem, null]}
             />,
         );
@@ -63,14 +67,14 @@ describe('PackProblemBanner', () => {
         const maps = "This game's maps were built by an older plugin: rebuild them.";
         const r = render(
             <PackProblemBanner
-                load={{ pack: pack({ missionLabelsProblem: labels }), error: null }}
+                load={{ pack: pack({ missionLabelsProblem: labels }), error: null, loading: false }}
                 assetProblems={[maps, null]}
             />,
         );
         expect(status(r)).toBe(labels + maps);
         const failed = render(
             <PackProblemBanner
-                load={{ pack: undefined, error: 'HTTP 500' }}
+                load={{ pack: undefined, error: 'HTTP 500', loading: false }}
                 assetProblems={[maps, null]}
             />,
         );
@@ -82,7 +86,7 @@ describe('PackProblemBanner', () => {
         const notes = "This game's pin notes were built by an older GameSlate: rebuild them.";
         const r = render(
             <PackProblemBanner
-                load={{ pack: pack(), error: null }}
+                load={{ pack: pack(), error: null, loading: false }}
                 assetProblems={[maps, notes]}
             />,
         );
@@ -90,8 +94,9 @@ describe('PackProblemBanner', () => {
     });
 
     it.each([
-        ['a pack with nothing wrong', { pack: pack(), error: null }],
-        ['a game without a pack', { pack: undefined, error: null }],
+        ['a pack with nothing wrong', { pack: pack(), error: null, loading: false }],
+        ['a game without a pack', { pack: undefined, error: null, loading: false }],
+        ['a pack still loading', { pack: undefined, error: null, loading: true }],
     ])('shows nothing for %s', (_what, load) => {
         expect(
             status(render(<PackProblemBanner load={load} assetProblems={[null, null]} />)),
