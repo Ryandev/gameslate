@@ -4,9 +4,9 @@
     {
       "id": "dreamcast",
       "repo": "Ryandev/gameslate-dreamcast",
-      "version": "0.2.6",
-      "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.2.6/dreamcast-0.2.6.zip",
-      "sha256": "a3bb4c8da5a8b5c5dd9c678d9a4f65d739361546f27b4605a835f267186252b2"
+      "version": "0.2.7",
+      "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.2.7/dreamcast-0.2.7.zip",
+      "sha256": "4783e214483fc58a252125a9212d3a6be74a06526dcd6377c509d0e44e661d90"
     },
     {
       "id": "gamecube",
