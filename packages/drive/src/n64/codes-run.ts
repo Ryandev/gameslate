@@ -129,7 +129,7 @@ export function runCodes(
 ): number {
     const series = loadSeries(dir, { ...N64_SERIES, allowPoked: allowsPoked(flags) });
     const other = series.find(s => s.layout.platform !== 'n64');
-    if (other) throw new Error(`${dir} holds ${other.layout.platform} snapshots, not N64`);
+    guard(!other, () => `${dir} holds ${other?.layout.platform} snapshots, not N64`);
     const text = fs.readFileSync(cheatsFile, 'utf8');
     return printCodes({
         dir,

@@ -157,10 +157,9 @@ export function readBk2(zip: Buffer): Bk2Movie {
         const space = line.indexOf(' ');
         if (space > 0) header.set(line.slice(0, space), line.slice(space + 1));
     }
-    if (header.get('Platform') !== 'N64') {
-        throw new Error(
-            `the movie is for ${header.get('Platform') ?? 'an unknown platform'}, not N64`,
-        );
-    }
+    guard(
+        header.get('Platform') === 'N64',
+        () => `the movie is for ${header.get('Platform') ?? 'an unknown platform'}, not N64`,
+    );
     return { header, ...parseN64InputLog(readZipEntry(zip, 'Input Log.txt').toString('utf8')) };
 }

@@ -61,7 +61,7 @@ export function ramFileOf(
         throw new Error(`${layoutFile} isn't JSON`, { cause });
     }
     const parsed = RamLayoutSchema.safeParse(json);
-    if (!parsed.success) throw new Error(`${layoutFile} is malformed: ${parsed.error.message}`);
+    guard(parsed.success, () => `${layoutFile} is malformed: ${parsed.error?.message}`);
     return { file: ram, layout: parsed.data };
 }
 

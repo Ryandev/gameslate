@@ -32,10 +32,10 @@ export async function collectBizhawkMovie(opts: {
     const { host, runId, snapshotDir } = opts;
     const outDir = path.join(host.gameslateDir(), 'runs', runId);
     const record = await findRunRecord(host, outDir);
-    if (!record)
-        throw new Error(
-            `no BizHawk run ${runId} to collect (no run.json in ${host.windowsPath(outDir)})`,
-        );
+    guard(
+        record,
+        () => `no BizHawk run ${runId} to collect (no run.json in ${host.windowsPath(outDir)})`,
+    );
     guard(
         record.snapshotDir === snapshotDir,
         `BizHawk run ${runId} is for ${record.snapshotDir}, not this movie and ROM's ${snapshotDir}`,

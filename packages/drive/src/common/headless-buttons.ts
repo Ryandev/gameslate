@@ -201,9 +201,9 @@ export function buttonsOf(emulator: string, more: PressMaps): readonly string[] 
 /** The `drive press` key that presses `button` in `emulator` (an X keysym, or `pad:<BUTTON>`). */
 export function buttonToPressKey(emulator: string, button: string, more: PressMaps): string {
     const key = (PRESS_KEYS[emulator] ?? more[emulator])?.[button];
-    if (key === undefined)
-        throw new Error(
-            `"${button}" isn't a button of ${emulator} (${buttonsOf(emulator, more).join(', ')})`,
-        );
+    guard(
+        key !== undefined,
+        () => `"${button}" isn't a button of ${emulator} (${buttonsOf(emulator, more).join(', ')})`,
+    );
     return key;
 }

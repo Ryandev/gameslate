@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { guard } from '@gameslate/sdk';
 import { z } from 'zod';
 import { frameDir } from '../common/snapshot-series.js';
 
@@ -36,7 +37,7 @@ export function readInexact(dir: string): InexactPlay | null {
         throw new Error(`${file} isn't JSON`, { cause });
     }
     const parsed = inexactSchema.safeParse(json);
-    if (!parsed.success) throw new Error(`${file} is malformed: ${parsed.error.message}`);
+    guard(parsed.success, () => `${file} is malformed: ${parsed.error?.message}`);
     return parsed.data;
 }
 

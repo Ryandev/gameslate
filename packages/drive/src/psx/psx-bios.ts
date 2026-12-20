@@ -265,8 +265,10 @@ export function checkPsxBios(
         bios.region === region,
         `the disc boots a ${region} BIOS; PSX_BIOS is ${bios.name} (${bios.region})`,
     );
-    if (movie.bios && movie.bios.region !== region)
-        throw new Error(`the movie booted a ${movie.bios.region} BIOS, the disc is ${region}`);
+    guard(
+        !movie.bios || movie.bios.region === region,
+        () => `the movie booted a ${movie.bios?.region} BIOS, the disc is ${region}`,
+    );
     if (movie.bios?.sha1 === bios.sha1) return 'movie';
     if (otherBios === 'allow') return 'other';
     throw new Error(
