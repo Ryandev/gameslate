@@ -93,6 +93,8 @@ describe('findInstall', () => {
             unsupported,
         );
         expect(findInstall(osFor('linux').desktop, '/usr/bin/node', never)).toEqual(unsupported);
+        /* a Windows bundle's path where the OS has no uninstaller: only the gate refuses it */
+        expect(findInstall(osFor('linux').desktop, EXE, never)).toEqual(unsupported);
     });
 
     it('UNINSTALL-03: reads each record’s start, only beside a plain unins<NNN>.exe, never through a link', () => {
@@ -322,6 +324,28 @@ describe('GET /api/uninstall', () => {
                 mapBuildsBytes: 42,
                 certificates: true,
                 started: false,
+            });
+        } finally {
+            fs.rmSync(home, { recursive: true, force: true });
+        }
+    });
+
+    it("OSDESK-04: the data folders are shown with the OS's own separator, whichever OS the daemon runs on", async () => {
+        const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-uninstall-home-'));
+        try {
+            const { deps } = fakeDeps({
+                home,
+                configDir: path.join(home, '.config', 'gameslate'),
+                desktop: osFor('linux').desktop,
+            });
+            const port = await serve(new UninstallRoutes(deps));
+            const view = UninstallResponseSchema.parse((await ask(port)).json);
+            expect(view).toMatchObject({
+                dataFolders: [
+                    '~/.config/gameslate',
+                    '~/.local/share/gameslate',
+                    '~/.cache/gameslate',
+                ],
             });
         } finally {
             fs.rmSync(home, { recursive: true, force: true });

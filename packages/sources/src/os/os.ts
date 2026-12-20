@@ -126,8 +126,9 @@ export interface OsNetwork {
 export interface OsDesktop {
     /** the OS's name as Node and the problem reports give it (`process.platform`) */
     platformName: NodeJS.Platform;
-    /** the program that opens a page in the browser (Windows' explorer.exe, Linux's xdg-open) */
-    pageOpener: string;
+    /** the program that opens a page in the browser (Windows' explorer.exe by its full path,
+     * Linux's xdg-open); throws when the OS can't say where it is */
+    pageOpener(env: NodeJS.ProcessEnv): string;
     /** whether the daemon scans for running games itself, by their command lines (NETCMD-16):
      * Linux's `/proc` only */
     directAttach: boolean;
@@ -135,6 +136,10 @@ export interface OsDesktop {
     tray: boolean;
     /** whether the page can run GameSlate's uninstaller (Windows' Inno one, UNINSTALL-) */
     uninstallsFromPage: boolean;
+    /** the folder GameSlate was put in, from the running program's path (Windows: the
+     * `<folder>\\app\\GameSlate.exe` of the installer's and the zip's), or null when it isn't a
+     * bundle there. Only asked where `uninstallsFromPage`: another OS throws. */
+    installFolderOf(execPath: string): string | null;
     /** the separator a path is shown with */
     pathSeparator: '/' | '\\';
 }
@@ -167,6 +172,9 @@ export interface Os {
     network: OsNetwork;
     desktop: OsDesktop;
     dirs: OsDirs;
+    /** what the player is told when the OS refused to open an emulator for reading (WINMEM-07): the
+     * refusal's cause is the OS's own, so the wording is too; `gone` is never said */
+    refusalText(exeName: string, refusal: OpenRefused): string;
     /** how the daemon reads the game disc the player named (WINMEM-12) */
     ownReader: 'process-memory' | 'network-commands';
     /** binds what the OS needs to answer, now: throws, naming what's missing, when it can't.

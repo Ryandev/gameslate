@@ -44,6 +44,8 @@ export interface OpenEmulator extends ProcessMemory {
 export interface EmulatorAccess {
     list(): ProcessEntry[];
     open(entry: ProcessEntry): OpenEmulator | OpenRefused;
+    /** what the player is told about a refusal that isn't `gone`, in the OS's own words */
+    refusalText(entry: ProcessEntry, refusal: OpenRefused): string;
 }
 
 /** The emulators the OS's process view lists (known ones only, never this process), opened by
@@ -57,6 +59,7 @@ export function osEmulators(os: Os): EmulatorAccess {
     const processes = processesOf(os);
     return {
         list: () => processes.emulators(),
+        refusalText: (entry, refusal) => os.refusalText(entry.exeName, refusal),
         open: entry => {
             const reader = processes.openMemory(entry.pid);
             if ('refused' in reader) return reader;
@@ -225,11 +228,9 @@ export class ProcessAttach {
         if ('refused' in opened) {
             /* gone between the list and the open: nothing to say */
             if (opened.refused === 'gone') return null;
-            if (opened.refused === 'access-denied') {
-                return `${gameId}: ${entry.exeName} runs as administrator, so GameSlate can't read it. Start it as yourself (not "Run as administrator").`;
-            }
-            this.record('attach-failed', undefined);
-            return `${gameId}: Windows wouldn't open ${entry.exeName} for reading (error ${opened.code ?? 'unknown'})`;
+            const said = `${gameId}: ${this.host.emulators.refusalText(entry, opened)}`;
+            if (opened.refused !== 'access-denied') this.record('attach-failed', undefined);
+            return said;
         }
         this.opened.set(entry.pid, opened);
         return opened;

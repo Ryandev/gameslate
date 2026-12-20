@@ -145,12 +145,19 @@ describe('the lines printed by status and at start', () => {
     });
 });
 
+const WIN_ENV = { SystemRoot: 'C:\\WINDOWS' };
+
 describe('pageToOpen', () => {
     it("WINDOWS-13, NETWORK-11: the launcher's ask opens this computer's own link, by the system's opener", () => {
         expect(
-            pageToOpen({ GAMESLATE_OPEN_PAGE: '1' }, 4310, osFor('win32').desktop, false),
+            pageToOpen(
+                { GAMESLATE_OPEN_PAGE: '1', ...WIN_ENV },
+                4310,
+                osFor('win32').desktop,
+                false,
+            ),
         ).toEqual({
-            program: 'explorer.exe',
+            program: 'C:\\WINDOWS\\explorer.exe',
             url: 'http://localhost:4310/',
         });
         expect(
@@ -167,13 +174,23 @@ describe('pageToOpen', () => {
 
     it("TRAY-07: GameSlate.cmd's first-run ask opens the page only on the start that made GameSlate's settings", () => {
         expect(
-            pageToOpen({ GAMESLATE_OPEN_PAGE: 'first-run' }, 4310, osFor('win32').desktop, true),
+            pageToOpen(
+                { GAMESLATE_OPEN_PAGE: 'first-run', ...WIN_ENV },
+                4310,
+                osFor('win32').desktop,
+                true,
+            ),
         ).toEqual({
-            program: 'explorer.exe',
+            program: 'C:\\WINDOWS\\explorer.exe',
             url: 'http://localhost:4310/',
         });
         expect(
-            pageToOpen({ GAMESLATE_OPEN_PAGE: 'first-run' }, 4310, osFor('win32').desktop, false),
+            pageToOpen(
+                { GAMESLATE_OPEN_PAGE: 'first-run', ...WIN_ENV },
+                4310,
+                osFor('win32').desktop,
+                false,
+            ),
         ).toBe(null);
     });
 });

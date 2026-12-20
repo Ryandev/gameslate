@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
-import type { ConsoleImage, ConsoleMemory, Platform } from '@gameslate/sources';
+import { describe, expect, it, vi } from 'vitest';
+import type { ConsoleImage, ConsoleMemory, Os, Platform } from '@gameslate/sources';
 import {
+    openProcess,
     UnclaimedConsoles,
     type OpenedProcess,
     type UnclaimedConsoleDeps,
@@ -184,5 +185,37 @@ describe('UnclaimedConsoles', () => {
         expect(() => unclaimed.check(pid)).not.toThrow();
         expect(lines).toEqual([]);
         expect(opened).toEqual([]);
+    });
+});
+
+describe('openProcess', () => {
+    const reader = () => ({ close: vi.fn(), sharedReadableRegions: () => [], read: () => null });
+    const osOf = (open: ReturnType<typeof reader>, commandLine: () => string[]) =>
+        ({
+            processes: {
+                openMemory: () => open,
+                memoryFile: () => '/proc/7/mem',
+                commandLine,
+            },
+        }) as unknown as Os;
+
+    it("lets go of the OS's handle when what is asked of it after the open throws", () => {
+        const handle = reader();
+        const os = osOf(handle, () => {
+            throw new Error('gone');
+        });
+        expect(() => openProcess(7, os)).toThrow('gone');
+        expect(handle.close).toHaveBeenCalledOnce();
+    });
+
+    it('keeps the handle open for the caller, who closes it', () => {
+        const handle = reader();
+        const opened = openProcess(
+            7,
+            osOf(handle, () => ['emu']),
+        );
+        expect(handle.close).not.toHaveBeenCalled();
+        opened?.close();
+        expect(handle.close).toHaveBeenCalledOnce();
     });
 });

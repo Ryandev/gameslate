@@ -193,7 +193,7 @@ export async function openRunningCopy(
     const log = appDir && path.join(appDir, LAUNCHER_LOG);
     return actOnPortHolder(holder, {
         port,
-        page: pageFor(port, currentOs().desktop),
+        page: pageFor(port, currentOs().desktop, process.env),
         openAllowed: process.env.GAMESLATE_OPEN_PAGE !== '0',
         openPage: page => new Promise(started => openPage(page, say, started)),
         say,

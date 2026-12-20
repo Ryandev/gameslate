@@ -45,7 +45,7 @@ export interface TrayHooks {
 /** What the tray's commands do in the daemon: Reset pairing is the daemon's own (TRAY-13). */
 export function trayCommands(port: number, hooks: TrayHooks): TrayCommands {
     return new TrayCommands({
-        openPage: () => openPage(pageFor(port, currentOs().desktop), hooks.log),
+        openPage: () => openPage(pageFor(port, currentOs().desktop, process.env), hooks.log),
         resetPairing: () => hooks.daemon.pairing.reset(),
         restart: () => void hooks.shutdown(RESTART_TO_UPDATE),
         quit: () => void hooks.shutdown(0),
