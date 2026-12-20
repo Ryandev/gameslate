@@ -24,53 +24,176 @@ export const SITE_CSP = [
     "form-action 'none'",
 ].join('; ');
 
-/** The pictures of the app (tools/site-shots.mjs takes them from the built demo). */
+/** A picture's size in CSS pixels: the app's in the demo at a phone's width. */
+const SHOT_WIDTH = 352;
+const SHOT_HEIGHT = 760;
+/* the Chat picture stops above the panel's foot, where the demo says its chat is off */
+const CHAT_HEIGHT = 490;
+/* Missions' rows end about two thirds down, Inventory's keys about nine tenths: the empty page
+ * under the one and the ammunition cut by the frame under the other are left out */
+const MISSIONS_HEIGHT = 640;
+const INVENTORY_HEIGHT = 690;
+const FOLLOW = { title: 'Follow player position', reads: /^Follow$/, active: true };
+const NOT_FOLLOWING = { ...FOLLOW, active: false };
+const FLAT = { title: 'Tilt 3D geometry', reads: /^Tilt$/, active: false };
+const DRAWN = { title: 'Switch between the drawn map and the outline', reads: /^Drawn$/ };
+
+/**
+ * The pictures of the app (tools/site-shots.mjs takes them from the built demo, in this order).
+ * `toggles` are Map toolbar buttons the tool presses, in order, before the picture (each by its
+ * title, as packages/web/src/MapChrome.tsx has it) and again after, in reverse; the picture is
+ * taken only once each button `reads` so (and is `active`, where given). `checks` are buttons it
+ * only reads, the same way, without pressing them. Tilt and Follow are
+ * pictured with Follow on, close in; Outline as the whole level, to set beside the Drawn one. `quotes` are words the page says of the
+ * tab, which the tool finds on it before the picture; `packQuotes` are words it finds in the
+ * labels of the pack's chips the demo recorded (Chat's suggested questions, which the demo, with its chat off,
+ * doesn't show). `above` crops the picture to above an element of the panel, which must start
+ * below its `height`.
+ */
 export const SHOTS = [
     {
+        id: 'map',
         panel: 'map',
         file: 'map.png',
-        alt: 'The GameSlate app on a phone, showing the map of Freedoom’s first level with the player’s marker and the pins around it',
-        caption: 'The Map, following the player through Freedoom’s first level.',
+        alt: 'The GameSlate app on a phone, showing the drawn map of Freedoom’s first level with the player’s marker and the pins around it',
+        caption: 'The Map, Drawn: Freedoom’s first level as its own files draw it.',
+        checks: [DRAWN, NOT_FOLLOWING, FLAT],
     },
     {
+        id: 'outline',
+        panel: 'map',
+        file: 'outline.png',
+        alt: 'The Map of Freedoom’s first level as an outline: a clean plan of its rooms, with its pins',
+        toggles: [{ ...DRAWN, reads: /^Outline$/ }],
+        checks: [NOT_FOLLOWING, FLAT],
+    },
+    {
+        id: 'tilt',
+        panel: 'map',
+        file: 'tilt.png',
+        alt: 'The Map of Freedoom’s first level tilted into 3D, close in on the player, its walls, stairs and ledges standing up, the pins on them',
+        toggles: [FOLLOW, { title: 'Tilt 3D geometry', reads: /^\d+°$/, active: true }],
+        checks: [DRAWN],
+    },
+    {
+        id: 'follow',
+        panel: 'map',
+        file: 'follow.png',
+        alt: 'The Map of Freedoom’s first level with Follow on: close in on the player’s marker, the doors, switches and items around it named',
+        toggles: [FOLLOW],
+        checks: [DRAWN, FLAT],
+    },
+    {
+        id: 'inventory',
         panel: 'inventory',
         file: 'items.png',
-        alt: 'The GameSlate app’s Inventory page for Freedoom: weapons, ammunition, keys and the level’s counts',
-        caption: 'Inventory: what you carry, as the game has it.',
+        alt: 'The GameSlate app’s Inventory page for Freedoom: health, the level’s kills, items and secrets, and the weapons and keys',
+        caption: 'Weapons and keys, greyed until you pick them up.',
+        height: INVENTORY_HEIGHT,
+    },
+    {
+        id: 'missions',
+        panel: 'missions',
+        file: 'missions.png',
+        alt: 'The GameSlate app’s Missions page for Freedoom’s first level: get the Blue Keycard, reach the exit, and find each of the four secrets',
+        caption: 'The keys, the exit and each secret, in one list.',
+        quotes: [
+            'Find secret 1 of 4, about 8 m north-west of the Berserk',
+            'Reach the exit',
+            'On Map',
+            'Ask Guide',
+        ],
+        height: MISSIONS_HEIGHT,
+    },
+    {
+        id: 'chat',
+        panel: 'chat',
+        file: 'chat.png',
+        alt: 'The GameSlate app’s Chat page for Freedoom’s first level: the hint style, Subtle, Guided or Direct, and what you can ask about',
+        caption: 'How much the answers give away is yours to pick.',
+        quotes: ['Subtle', 'Guided', 'Direct'],
+        packQuotes: ['Where is the blue key?', 'How do I reach the exit?'],
+        above: '.chat-footer',
+        height: CHAT_HEIGHT,
+    },
+];
+
+const shotById = id => {
+    const s = SHOTS.find(x => x.id === id);
+    if (!s) throw new Error(`no picture "${id}" in SHOTS`);
+    return s;
+};
+
+/**
+ * The app's tabs, in its order and by its names (packages/web/src/panels/ShellChrome.tsx's
+ * TAB_LABEL), each a section of the page. Sources: docs/specs/map.md (MAP-28: Drawn and Outline;
+ * Tilt and Follow, MapChrome.tsx), items.md, missions.md, quest.md (Ref: sections, entries,
+ * enemies met), chat.md and packages/web/src/ai-settings.ts (the providers); the Doom plugin
+ * (gameslate-idtech1 0.10.0) for Missions' level rows and Chat's questions. Doom's plugin has no
+ * Ref pages, so Ref is told as other games have it, with no picture and nothing said of Doom.
+ */
+export const TABS = [
+    {
+        id: 'map',
+        tab: 'Map',
+        title: 'A map that follows you',
+        text: 'Where you are, which way you face, and the pins around you: keys, doors, exits, secrets. Drawn on your PC from your own copy of the game, with your own notes on it.',
+        tools: [
+            {
+                id: 'tilt',
+                title: 'Tilt',
+                text: 'Lean the map back into 3D and see the level’s heights, stairs and ledges; the button then shows its angle. Drag two fingers up or down to lean it further, and twist them to turn it. In games whose plugin builds the level in 3D, as Doom’s does.',
+            },
+            {
+                id: 'outline',
+                title: 'Drawn or Outline',
+                text: 'Drawn shows the level as your own copy of the game draws it, as at the top of this page. Outline shows a clean plan of its rooms. One tap switches.',
+            },
+            {
+                id: 'follow',
+                title: 'Follow',
+                text: 'Keeps you in the middle as you move, close enough to read the names of the doors, switches and items around you.',
+            },
+        ],
+    },
+    {
+        id: 'inventory',
+        tab: 'Inventory',
+        title: 'What you carry, as the game has it',
+        text: 'Each game’s own things, counted live. In Doom: your health, your weapons, the keys you hold, your ammunition, and this level’s kills, items and secrets.',
+        shot: 'inventory',
+    },
+    {
+        id: 'missions',
+        tab: 'Missions',
+        title: 'What is left to do here',
+        text: 'Objectives and side quests, ticked off as the game records them. In Doom each level’s list is worked out on your PC from the level itself: the keys and the doors they open, the exit, and every secret with where to look, as in “Find secret 1 of 4, about 8 m north-west of the Berserk”. On Map shows it on the Map; Ask Guide asks Chat.',
+        shot: 'missions',
+    },
+    {
+        id: 'reference',
+        tab: 'Ref',
+        title: 'The game’s quick reference',
+        text: 'Where a game’s plugin has them, its reference pages: sections you open and close, each entry with where to get it, what it needs and what it gives, and in some games a list of the enemies you have met, with what hurts them and what they drop. They fill in as you play, as far as your spoiler level allows.',
+    },
+    {
+        id: 'chat',
+        tab: 'Chat',
+        title: 'A hint chat with your own key',
+        text: 'Ask about a room, a key or a puzzle. It knows your progress, is kept from what your spoiler level hides, and can mark a route on your Map. Pick how much it gives away: Subtle, Guided or Direct. For Doom its plugin suggests questions such as “Where is the blue key?” and “How do I reach the exit?”. It asks Claude, OpenAI, Gemini, OpenRouter or a model on your own machine, straight from your device, with a key kept on that device.',
+        shot: 'chat',
     },
 ];
 
 /**
- * What GameSlate does, each card a feature that ships, in the app's own words (its tabs are Map,
- * Inventory, Missions, Ref and Chat). Sources: README.md ("What you get", "Install"),
- * docs/specs/map.md, items.md, missions.md, guides.md (GUIDES-11..18, the tab), quest.md, chat.md
- * and packages/web/src/ai-settings.ts (the providers), spoilers.md, network-access.md, pairing.md.
+ * The rest of what GameSlate does, each card a feature that ships. Sources: guides.md
+ * (GUIDES-11..18, the tab), spoilers.md, network-access.md, pairing.md.
  */
 export const FEATURES = [
-    {
-        id: 'map',
-        title: 'A map that follows you',
-        text: 'Where you are, which way you face, and the pins around you: chests, exits, collectibles. Drawn on your PC from your own copy of the game, with your own notes on it.',
-    },
-    {
-        id: 'items',
-        title: 'Inventory and Missions, live',
-        text: 'What you carry, your counters, objectives and side quests, updated as you play.',
-    },
     {
         id: 'guide',
         title: 'Your own guide in a tab',
         text: 'Save the web guide you like for a game with the + in the bar, and it opens as a tab of its own on every screen.',
-    },
-    {
-        id: 'reference',
-        title: 'Reference',
-        text: 'The Ref tab: the game’s quick-reference pages, revealed as you progress.',
-    },
-    {
-        id: 'chat',
-        title: 'A hint chat with your own key',
-        text: 'Ask Claude, OpenAI, Gemini, OpenRouter or a model on your own machine. It knows your progress, is kept from what your spoiler level hides, and goes straight from your device to the AI you chose, with a key kept on that device.',
     },
     {
         id: 'spoilers',
@@ -121,8 +244,30 @@ const esc = s =>
 const card = f =>
     `<li class="card" data-feature="${esc(f.id)}"><h3>${esc(f.title)}</h3><p>${esc(f.text)}</p></li>`;
 
-const shot = (s, width, height) =>
-    `<figure class="shot"><div class="phone"><img src="shots/${esc(s.file)}" alt="${esc(s.alt)}" width="${width}" height="${height}" loading="lazy"></div><figcaption>${esc(s.caption)}</figcaption></figure>`;
+const img = s =>
+    `<div class="phone"><img src="shots/${esc(s.file)}" alt="${esc(s.alt)}" width="${SHOT_WIDTH}" height="${s.height ?? SHOT_HEIGHT}" loading="lazy"></div>`;
+
+const shot = s =>
+    `<figure class="shot">${img(s)}<figcaption>${esc(s.caption)}</figcaption></figure>`;
+
+/* a Map tool: its picture, its name as the toolbar has it, and what it does */
+const tool = t =>
+    `<figure class="shot tool" data-tool="${esc(t.id)}">${img(shotById(t.id))}<figcaption><h3>${esc(t.title)}</h3>\n<p>${esc(t.text)}</p></figcaption></figure>`;
+
+const tabHead = t =>
+    `<p class="kicker">${esc(t.tab)}</p>\n<h2 id="${esc(t.id)}-title">${esc(t.title)}</h2>\n<p class="intro">${esc(t.text)}</p>`;
+
+/* a tab's section: the Map with its tools; the others beside their picture, Ref with none */
+const tabSection = (t, i) => {
+    const attrs = `id="${esc(t.id)}" class="wrap tab" data-tab="${esc(t.tab)}" aria-labelledby="${esc(t.id)}-title"`;
+    if (t.tools) {
+        return `<section ${attrs}>${tabHead(t)}<div class="tools">${t.tools.map(tool).join('')}</div></section>`;
+    }
+    /* the pictures alternate sides, counting only the tabs that have one */
+    const side = TABS.slice(0, i).filter(x => x.shot).length % 2 === 0 ? '' : ' flip';
+    const picture = t.shot ? shot(shotById(t.shot)) : '';
+    return `<section ${attrs}><div class="split${side}${picture ? '' : ' no-shot'}">${picture}<div>${tabHead(t)}</div></div></section>`;
+};
 
 /** The first `:root` block of the app's stylesheet: its stock theme's variables. */
 export function stockThemeBlock(css) {
@@ -131,9 +276,8 @@ export function stockThemeBlock(css) {
     return block;
 }
 
-/** The page. Pictures are 352 by 760 CSS pixels, the app's size in the demo at a phone's width. */
+/** The page. */
 export function renderSitePage() {
-    const [hero, ...rest] = SHOTS;
     return `<!doctype html>
 <html lang="en">
 <head>
@@ -163,12 +307,14 @@ export function renderSitePage() {
 <p class="cta"><a class="btn" href="${DEMO_PATH}" data-testid="try-demo">Try the live demo</a><a class="btn btn-ghost" href="#get">Get GameSlate</a></p>
 <p class="note">The demo runs Freedoom in your browser with the real app beside it. Nothing to install.</p>
 </div>
-${shot(hero, 352, 760)}
+${shot(shotById('map'))}
 </div>
-<section id="features" class="wrap" aria-labelledby="features-title">
-<h2 id="features-title">What it shows you</h2>
-<p class="intro">Everything updates as you play, on the tabs you would expect: Map, Inventory, Missions, Ref and Chat.</p>
-<div class="split">${rest.map(s => shot(s, 352, 760)).join('')}<ul class="cards">${FEATURES.map(card).join('')}</ul></div>
+<div id="features">
+${TABS.map(tabSection).join('\n')}
+</div>
+<section id="more" class="wrap" aria-labelledby="more-title">
+<h2 id="more-title">Around the tabs</h2>
+<ul class="cards">${FEATURES.map(card).join('')}</ul>
 </section>
 <section id="trust" class="wrap" aria-labelledby="trust-title">
 <h2 id="trust-title">Yours, on your own network</h2>

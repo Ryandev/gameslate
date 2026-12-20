@@ -2,10 +2,15 @@
  * demo button in the first screen, its pictures loading, its touch sizes, contrast and width, at
  * 1440 and 390 px. Requests and console errors are gathered by the check's own `openAt`. */
 import { contrast } from './css-colour.mjs';
+import { TABS } from './site/page.mjs';
 
 /* WCAG's minimum for body text */
 const BODY_CONTRAST = 4.5;
 const TOUCH_PX = 44;
+/* a picture of the app narrower than this is too small to read */
+const PICTURE_MIN_PX = 240;
+/* the app's tabs, in the tab bar's order (tests/site-tabs.test.ts): a section each on the page */
+const TAB_NAMES = TABS.map(t => t.tab);
 
 export async function checkSite(page, width, expect) {
     const demo = page.getByTestId('try-demo');
@@ -61,6 +66,7 @@ export async function checkSite(page, width, expect) {
         shots.length > 0 && shots.every(p => p.loaded && (p.alt?.length ?? 0) > 0),
         `SITE-05: at ${width}px a picture of the app does not load (${JSON.stringify(shots)})`,
     );
+    await checkTabs(page, width, expect);
     /* SITE-06 */
     expect(
         seen.small.length === 0,
@@ -94,4 +100,34 @@ export async function checkSite(page, width, expect) {
     expect(seen.stored === 0, `SITE-04: the front page stored something (${seen.stored})`);
     /* SITE-04 */
     expect((await page.locator('script').count()) === 0, 'SITE-04: the front page has a script');
+}
+
+/* SITE-07: a section per tab, in order down the page, each but Ref with a readable picture */
+async function checkTabs(page, width, expect) {
+    /* the pictures were brought in and decoded by checkSite's first look */
+    const tabs = await page.evaluate(() =>
+        [...document.querySelectorAll('section[data-tab]')].map(sec => ({
+            tab: sec.getAttribute('data-tab'),
+            top: sec.getBoundingClientRect().top,
+            pictures: [...sec.querySelectorAll('img')].map(i => ({
+                src: i.getAttribute('src'),
+                loaded: i.complete && i.naturalWidth > 0,
+                width: i.getBoundingClientRect().width,
+            })),
+        })),
+    );
+    expect(
+        tabs.map(t => t.tab).join() === TAB_NAMES.join() &&
+            tabs.every((t, i) => i === 0 || t.top > tabs[i - 1].top),
+        `SITE-07: at ${width}px the tabs' sections are ${JSON.stringify(tabs.map(t => [t.tab, t.top]))}`,
+    );
+    const unreadable = tabs.filter(
+        t =>
+            (t.tab === 'Ref') !== (t.pictures.length === 0) ||
+            t.pictures.some(p => !p.loaded || p.width < PICTURE_MIN_PX),
+    );
+    expect(
+        unreadable.length === 0,
+        `SITE-07: at ${width}px these tabs' pictures are missing, extra, not loaded or under ${PICTURE_MIN_PX}px wide: ${JSON.stringify(unreadable)}`,
+    );
 }

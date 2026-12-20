@@ -192,6 +192,7 @@ h2 {
     margin: 0 0 32px;
     max-width: 680px;
     color: var(--muted);
+    text-wrap: pretty;
 }
 h3 {
     margin: 0 0 6px;
@@ -217,19 +218,50 @@ h3 {
     font-size: 15.5px;
     color: var(--muted);
 }
+/* a tab beside its picture */
 .split {
     display: grid;
     grid-template-columns: 340px minmax(0, 1fr);
-    gap: 40px;
-    align-items: start;
+    gap: 56px;
+    align-items: center;
 }
-.split .cards,
+.split.flip {
+    grid-template-columns: minmax(0, 1fr) 340px;
+}
+.split.flip > .shot {
+    order: 2;
+}
+.split.no-shot {
+    grid-template-columns: minmax(0, 1fr);
+}
 .cards.two {
     grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 /* an odd card out spans the row rather than leave a hole */
 .cards > :last-child:nth-child(odd) {
     grid-column: 1 / -1;
+}
+
+/* a tab's section: its name over the heading, as the hero's kicker */
+.tab .kicker {
+    margin-bottom: 10px;
+}
+/* the Map's tools, each its own picture, name and words */
+.tools {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 32px;
+}
+.tool .phone {
+    width: min(100%, 300px);
+}
+.tool figcaption {
+    margin-top: 18px;
+    text-align: left;
+    font-size: 15.5px;
+}
+.tool figcaption p {
+    margin: 0;
 }
 
 /* getting it */
@@ -277,8 +309,25 @@ footer a {
     .cards {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .split {
+    .split,
+    .split.flip {
         grid-template-columns: 1fr;
+    }
+    /* on one column a tab's name and words come first, then its picture */
+    .split > .shot,
+    .split.flip > .shot {
+        order: 2;
+    }
+    .tools {
+        grid-template-columns: 1fr;
+        gap: 48px;
+    }
+    .tool .phone {
+        width: min(100%, 340px);
+    }
+    .tool figcaption {
+        max-width: 340px;
+        margin-inline: auto;
     }
 }
 @media (max-width: 640px) {
@@ -289,7 +338,6 @@ footer a {
         display: none;
     }
     .cards,
-    .split .cards,
     .cards.two,
     .get {
         grid-template-columns: 1fr;

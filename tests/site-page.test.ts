@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
     DEMO_PATH,
     FEATURES,
+    TABS,
     INSTALL_URL,
     RELEASES_URL,
     REPO_URL,
@@ -30,13 +31,14 @@ describe("the site's front page", () => {
     });
 
     it('SITE-02: it names every feature that ships, and never macOS', () => {
-        const ids = [...FEATURES, ...TRUST].map(f => f.id);
+        const ids = [...TABS, ...FEATURES, ...TRUST].map(f => f.id);
         expect(ids).toEqual([
             'map',
-            'items',
-            'guide',
+            'inventory',
+            'missions',
             'reference',
             'chat',
+            'guide',
             'spoilers',
             'screens',
             'private',
@@ -46,7 +48,8 @@ describe("the site's front page", () => {
         ]);
         for (const words of [
             /map that follows you/i,
-            /Inventory and Missions/,
+            /\bInventory\b/,
+            /\bMissions\b/,
             /your own guide in a tab/i,
             /\bRef\b/,
             /own key/i,
@@ -58,8 +61,9 @@ describe("the site's front page", () => {
             /Windows and Linux/,
         ])
             expect(text).toMatch(words);
-        /* each card on the page, once */
-        expect(doc.querySelectorAll('[data-feature]')).toHaveLength(ids.length);
+        /* each tab's section and each card on the page, once */
+        expect(doc.querySelectorAll('section[data-tab]')).toHaveLength(TABS.length);
+        expect(doc.querySelectorAll('[data-feature]')).toHaveLength(FEATURES.length + TRUST.length);
         expect(html).not.toMatch(/mac ?os|os x|apple silicon/i);
         /* Chat sends the game's state to the AI the player picks: "nothing leaves" is never
          * claimed without saying so */
@@ -105,7 +109,9 @@ describe("the site's front page", () => {
         const imgs = [...doc.querySelectorAll('img')].filter(i =>
             i.getAttribute('src')?.startsWith('shots/'),
         );
-        expect(imgs.map(i => i.getAttribute('src'))).toEqual(SHOTS.map(s => `shots/${s.file}`));
+        expect(imgs.map(i => i.getAttribute('src')).sort()).toEqual(
+            SHOTS.map(s => `shots/${s.file}`).sort(),
+        );
         for (const i of imgs) expect(i.getAttribute('alt')?.length).toBeGreaterThan(20);
         for (const s of SHOTS) expect(s.alt).toMatch(/Freedoom/);
     });

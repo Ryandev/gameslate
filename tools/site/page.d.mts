@@ -4,11 +4,23 @@ export const RELEASES_URL: string;
 export const INSTALL_URL: string;
 export const PLUGIN_DOCS_URL: string;
 export const SITE_CSP: string;
+export interface SiteButton {
+    title: string;
+    reads: RegExp;
+    active?: boolean;
+}
 export interface SiteShot {
+    id: string;
     panel: string;
     file: string;
     alt: string;
-    caption: string;
+    caption?: string;
+    toggles?: readonly SiteButton[];
+    checks?: readonly SiteButton[];
+    quotes?: readonly string[];
+    packQuotes?: readonly string[];
+    above?: string;
+    height?: number;
 }
 export const SHOTS: readonly SiteShot[];
 export interface SiteCard {
@@ -16,6 +28,12 @@ export interface SiteCard {
     title: string;
     text: string;
 }
+export interface SiteTab extends SiteCard {
+    tab: string;
+    shot?: string;
+    tools?: readonly SiteCard[];
+}
+export const TABS: readonly SiteTab[];
 export const FEATURES: readonly SiteCard[];
 export const TRUST: readonly SiteCard[];
 export function stockThemeBlock(css: string): string;
