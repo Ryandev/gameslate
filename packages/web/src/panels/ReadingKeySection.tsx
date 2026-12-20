@@ -98,6 +98,22 @@ const KEY: readonly { mark: ReactNode; text: string }[] = [
         mark: <PartnerMark player={2} screenHeadingDeg={0} />,
         text: 'A coloured arrow, Player 2 and up: another player in co-op.',
     },
+    {
+        /* MAP-49: ground shaded by height, a darker step beside a lighter one */
+        mark: (
+            <svg
+                className="reading-key-cell reading-key-height"
+                viewBox="0 0 24 24"
+                width="24"
+                height="24"
+                aria-hidden
+            >
+                <rect x="3" y="3" width="9" height="18" fill="#5b6b82" />
+                <rect x="12" y="3" width="9" height="18" fill="#9fb0c8" />
+            </svg>
+        ),
+        text: 'Lighter ground on the map is higher ground, not the veil.',
+    },
 ];
 
 function MapCellKey({ className }: { className: string }) {

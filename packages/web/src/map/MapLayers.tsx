@@ -1,3 +1,4 @@
+import { MapRouteLine } from './MapRouteLine.js';
 import { useId, type RefObject } from 'react';
 import type { CellView, MapLandmark, MapTrail } from '@gameslate/sdk';
 import {
@@ -392,6 +393,7 @@ export function MapOverlay(props: {
     nudgeHighlight: NudgeHighlight | null;
     walkedLineRef: RefObject<SVGPolylineElement | null>;
     routePathRef: RefObject<SVGPathElement | null>;
+    routeCasingRef: RefObject<SVGPathElement | null>;
 }) {
     const { view } = props;
     return (
@@ -414,18 +416,7 @@ export function MapOverlay(props: {
                 vectorEffect="non-scaling-stroke"
                 points=""
             />
-            <path
-                ref={props.routePathRef}
-                className="map-route-line"
-                fill="none"
-                stroke="#C83E2B"
-                strokeWidth="3"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeDasharray="8 6"
-                vectorEffect="non-scaling-stroke"
-                d=""
-            />
+            <MapRouteLine casingRef={props.routeCasingRef} lineRef={props.routePathRef} />
         </svg>
     );
 }

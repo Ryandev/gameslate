@@ -24,6 +24,7 @@ function useMapElements(): MapElements {
         playerPin: useRef<HTMLDivElement | null>(null),
         walkedLine: useRef<SVGPolylineElement | null>(null),
         routePath: useRef<SVGPathElement | null>(null),
+        routeCasing: useRef<SVGPathElement | null>(null),
         wayfindArrow: useRef<SVGSVGElement | null>(null),
         wayfindDist: useRef<HTMLSpanElement | null>(null),
     };
