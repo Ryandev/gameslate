@@ -1,7 +1,7 @@
 {
     "id": "xbox360",
     "name": "Xbox 360",
-    "version": "0.2.4",
+    "version": "0.2.6",
     "sdkApi": 5,
     "credits": [
         {
@@ -23,6 +23,21 @@
                 "swa",
                 "sonic-world-adventure"
             ],
+            "inputs": [
+                {
+                    "label": "Sonic Unleashed (Xbox 360 disc, 53450812 77A0CF1B, no title update) as a disc image: .iso",
+                    "folders": [
+                        "~/.local/share/chimera/content/xbox360",
+                        "~/Emulation/roms/xbox360",
+                        "~/ROMs/xbox360",
+                        "~/roms/xbox360",
+                        "~/Games/Xbox360"
+                    ],
+                    "extensions": [
+                        ".iso"
+                    ]
+                }
+            ],
             "builds": [
                 {
                     "id": "53450812.77A0CF1B",
@@ -38,6 +53,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "1b361573e52249153e2bf19146674bfc3d8d83df4ba8ed7d8b260a01f83b1989"
+        "sha256": "b4e4b762080cd484b5172b50e528de0d82433fac2960bc1a18e16eb2173d45f7"
+    },
+    "assets": {
+        "file": "assets.js",
+        "sha256": "a14088077129ba25cadcc853ed4d65f359113b9290d6436cc2c1b140dbc37f6b"
     }
 }
