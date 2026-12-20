@@ -130,7 +130,11 @@ export function pageFor(
     env: NodeJS.ProcessEnv,
 ): { program: string; url: string } {
     return {
-        program: desktop.pageOpener(env),
+        /* read when the page is opened, so a missing SystemRoot stops an open, not a start that
+         * opens nothing (GAMESLATE_OPEN_PAGE=0) */
+        get program() {
+            return desktop.pageOpener(env);
+        },
         url: localPage(port),
     };
 }

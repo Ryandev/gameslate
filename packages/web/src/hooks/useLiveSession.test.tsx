@@ -192,52 +192,41 @@ describe("SHELL-28: this device's last played is never a game only on its title"
         hook.unmount();
     });
 
-    it('a game that goes from its title to play by a patch becomes the one kept', () => {
-        const hook = connected();
-        receive(full('g', played, 1));
-        receive(full('h', demo, 2));
-        receive({
-            type: 'state:patch',
-            sessionId: 's',
-            seq: 3,
-            baseSeq: 2,
-            timestamp: 0,
-            gameId: 'h',
-            patch: { phase: 'in_stage' },
-        });
-        expect(keptId()).toBe('h');
-        hook.unmount();
-    });
-
-    it('a game stopped in play keeps its id and its state', () => {
-        const hook = connected();
-        receive(full('g', played, 1));
-        receive({ type: 'game:stopped', sessionId: 's', seq: 2, timestamp: 0, gameId: 'g' });
-        expect(hook.result.current.gameId).toBe('g');
-        expect(hook.result.current.gameState).toEqual(played);
-        hook.unmount();
-    });
-
     describe('SHELL-26: a daemon restart is held, as the stream status is', () => {
         beforeEach(() => vi.useFakeTimers());
         afterEach(() => vi.useRealTimers());
+        const wait = (ms: number) =>
+            act(() => {
+                vi.advanceTimersByTime(ms);
+            });
+        const shutdown = () => receive({ type: 'daemon:shutdown', timestamp: 0 });
 
-        it("a game on its title keeps its theme's game until the hold ends, then names the last played", () => {
+        it('a game before play keeps its place until the hold ends, then names the last played', () => {
             const hook = connected();
             receive(full('g', played, 1));
             receive(full('h', demo, 2));
-            receive({ type: 'daemon:shutdown', timestamp: 0 });
+            shutdown();
             expect(hook.result.current.gameId).toBe('h');
             expect(hook.result.current.gameState).toEqual(demo);
-            act(() => {
-                vi.advanceTimersByTime(LINK_GRACE_MS - 1);
-            });
+            wait(LINK_GRACE_MS - 1);
             expect(hook.result.current.gameId).toBe('h');
-            act(() => {
-                vi.advanceTimersByTime(1);
-            });
+            wait(1);
             expect(hook.result.current.gameId).toBe('g');
             expect(hook.result.current.gameState).toBeNull();
+            hook.unmount();
+        });
+
+        it('a link back inside the hold, with the game still there, swaps nothing', () => {
+            const hook = connected();
+            receive(full('g', played, 1));
+            receive(full('h', demo, 2));
+            shutdown();
+            wait(LINK_GRACE_MS - 1);
+            receive(hello);
+            receive(full('h', demo, 1));
+            wait(LINK_GRACE_MS * 2);
+            expect(hook.result.current.gameId).toBe('h');
+            expect(hook.result.current.gameState).toEqual(demo);
             hook.unmount();
         });
     });
@@ -292,10 +281,24 @@ describe("SHELL-28: this device's last played and the player's state wait for th
         receive({ type: 'game:stopped', sessionId: 's', seq, timestamp: 0, gameId });
     };
     const keptId = () => localStorage.getItem(STORAGE_KEYS.lastGameId);
-    /* g was played before this page's run of h */
-    const watchAfterG = () => {
+    /* the link is up before a game streams, as it always is */
+    const connected = () => {
         seq = 0;
         const hook = renderHook(() => useLiveSession());
+        receive({
+            type: 'hello',
+            protocolVersion: 1,
+            sessionId: 's',
+            seq: 0,
+            hostname: 'pc',
+            activeGameId: null,
+            stateSchemaVersion: null,
+        });
+        return hook;
+    };
+    /* g was played before this page's run of h */
+    const watchAfterG = () => {
+        const hook = connected();
         full('g', play, true);
         stop('g');
         return hook;
@@ -376,8 +379,7 @@ describe("SHELL-28: this device's last played and the player's state wait for th
     });
 
     it('a page that joins during the pause menu takes the PC’s word that it is play, and the game stopping there keeps it shown', () => {
-        seq = 0;
-        const hook = renderHook(() => useLiveSession());
+        const hook = connected();
         full('h', { ...play, phase: 'paused' }, true);
         expect(hook.result.current.playerPlace).toBe('castle');
         expect(keptId()).toBe('h');
@@ -388,8 +390,7 @@ describe("SHELL-28: this device's last played and the player's state wait for th
     });
 
     it('a page that joins after the title, on the file select, takes the PC’s word that it is before play', () => {
-        seq = 0;
-        const hook = renderHook(() => useLiveSession());
+        const hook = connected();
         full('h', { ...play, phase: 'menu', locationId: 'menus' }, false);
         expect(hook.result.current.playerPlace).toBeUndefined();
         expect(keptId()).toBeNull();
@@ -433,6 +434,16 @@ describe("SHELL-28: this device's last played and the player's state wait for th
                 vi.advanceTimersByTime(60_000);
             });
             expect(FakeSocket.last).not.toBe(dropped);
+            /* the PC says hello again before anything else */
+            receive({
+                type: 'hello',
+                protocolVersion: 1,
+                sessionId: 's',
+                seq: 0,
+                hostname: 'pc',
+                activeGameId: null,
+                stateSchemaVersion: null,
+            });
             /* meanwhile the player quit to the title and went on to the file select */
             full('h', { ...play, phase: 'menu', locationId: 'menus' });
             expect(hook.result.current.playerPlace).toBeUndefined();

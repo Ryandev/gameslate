@@ -131,6 +131,15 @@ export async function checkGameReturns(page, game, expect) {
  * once it starts again, the game. SIGUSR1 toggles the demo's game (demo-session.mjs). */
 export async function checkGameQuits(page, game, demo, expect) {
     expect(game, (await page.locator('.no-game').count()) === 0, 'no-game banner while live');
+    /* a checklist sheet left open as the game quits must not outlive it (SHELL-23); the sheets
+     * exist only for a pack with collectible sets whose notes are built, so the check runs where
+     * the demo has one */
+    const sheetButton = page.locator('button[aria-label$=" checklist"]').first();
+    const hadSheet = (await sheetButton.count()) > 0;
+    if (hadSheet) {
+        await sheetButton.click();
+        await page.waitForSelector('.collect-sheet', { timeout: 5000 });
+    }
     demo.kill('SIGUSR1');
     try {
         await page.waitForSelector('.no-game', { timeout: 5000 });
@@ -139,6 +148,14 @@ export async function checkGameQuits(page, game, demo, expect) {
         return expect(game, false, 'no "No game streaming" banner after the game quit');
     }
     await checkNoGameScreen(page, game, expect);
+    /* Settings is open now (checkNoGameScreen): the stopped game's sheet is not drawn over it */
+    if (hadSheet) {
+        expect(
+            game,
+            (await page.locator('.collect-sheet').count()) === 0,
+            "the stopped game's checklist sheet is drawn with no game live",
+        );
+    }
     demo.kill('SIGUSR1');
     await checkGameReturns(page, game, expect);
 }

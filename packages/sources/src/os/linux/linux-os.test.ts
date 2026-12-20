@@ -63,5 +63,8 @@ describe('what Linux tells the player about a refused open', () => {
         const said = linuxOs.refusalText('retroarch', { refused: 'failed', code: 13 });
         expect(said).toBe("retroarch couldn't be opened for reading (failed, error 13)");
         expect(said).not.toMatch(/windows|administrator/i);
+        expect(linuxOs.refusalText('retroarch', { refused: 'access-denied' })).toBe(
+            "retroarch couldn't be opened for reading (access-denied)",
+        );
     });
 });

@@ -273,9 +273,11 @@ describe('the process reader', () => {
                 [41, 87],
             ]),
         );
-        const { daemon, tick } = attachWith(platform, access);
+        const { daemon, tick, onProblem } = attachWith(platform, access);
         tick();
         expect(calls).toEqual([]);
+        /* a refusal the player can fix is no reader failure to report */
+        expect(onProblem).not.toHaveBeenCalled();
         expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(
             /* never "start GameSlate as administrator": it and its plugins would get those rights */
             `g: retroarch.exe runs as administrator, so GameSlate can't read it. Start it as yourself (not "Run as administrator").`,

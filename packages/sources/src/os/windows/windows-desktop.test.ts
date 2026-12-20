@@ -7,6 +7,9 @@ describe('Windows behind Os.desktop', () => {
             'C:\\WINDOWS\\explorer.exe',
         );
         expect(() => windowsDesktop.pageOpener({})).toThrow('SystemRoot is not set');
+        expect(() => windowsDesktop.pageOpener({ SystemRoot: '' })).toThrow(
+            'SystemRoot is not set',
+        );
     });
 
     it('OSDESK-02: does not scan /proc for games', () => {
@@ -25,6 +28,8 @@ describe('Windows behind Os.desktop', () => {
     it('OSDESK-04, UNINSTALL-09: the install folder is the one above app\\GameSlate.exe, and nothing else is a bundle', () => {
         const folder = 'C:\\Users\\u\\AppData\\Local\\Programs\\GameSlate';
         expect(windowsDesktop.installFolderOf(`${folder}\\app\\gameslate.EXE`)).toBe(folder);
+        expect(windowsDesktop.installFolderOf(`${folder}\\APP\\GameSlate.exe`)).toBe(folder);
+        expect(windowsDesktop.installFolderOf(`${folder}\\apps\\GameSlate.exe`)).toBeNull();
         expect(windowsDesktop.installFolderOf(`${folder}\\GameSlate.exe`)).toBeNull();
         expect(windowsDesktop.installFolderOf(`${folder}\\app\\node.exe`)).toBeNull();
     });

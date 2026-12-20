@@ -87,8 +87,10 @@
   played" game's theme until the hold ends (SHELL-28), and with no game live the no-game line stays
   for those 5 seconds of a dropped link before it says the PC can't be reached, so the line is
   not re-announced to a screen reader on every blip. A checklist sheet belongs to a live game: it
-  never draws over Settings with none. _(the maintainer, 2026-12-19, #74: "a reconnect blip must
-  not flash this screen"; #100's review)_
+  never draws over Settings with none. The hold restarts each time the link drops: a link that
+  drops and comes back every few seconds never says the PC can't be reached (decided in #106's
+  review: "can't reach" would flip as often). _(the maintainer, 2026-12-19, #74: "a reconnect
+  blip must not flash this screen"; #100's review)_
 - **SHELL-27** When a game starts its theme, tabs and page return, and when it stops the app
   returns to the no-game screen, each without a reload. Settings, Build maps included, works as
   usual in between, and stays open until a game starts, as no tab can leave it. _(the

@@ -164,6 +164,45 @@ describe('SHELL-26: the no-game line is held through a blip of the link', () => 
         expect(r.text()).toBe(NO_GAME + LAST_PLAYED);
     });
 
+    it('a second blip gets its own full grace, after a first that came back inside it', () => {
+        const r = render(banner());
+        r.rerender(banner({ connStatus: 'offline' }));
+        act(() => {
+            vi.advanceTimersByTime(LINK_GRACE_MS - 1);
+        });
+        r.rerender(banner());
+        act(() => {
+            vi.advanceTimersByTime(LINK_GRACE_MS * 2);
+        });
+        r.rerender(banner({ connStatus: 'offline' }));
+        expect(r.text()).toBe(NO_GAME + LAST_PLAYED);
+        act(() => {
+            vi.advanceTimersByTime(LINK_GRACE_MS - 1);
+        });
+        expect(r.text()).toBe(NO_GAME + LAST_PLAYED);
+        act(() => {
+            vi.advanceTimersByTime(1);
+        });
+        expect(r.text()).toBe(UNREACHABLE + LAST_PLAYED);
+    });
+
+    it('a second blip gets its own full grace, after a first that lapsed', () => {
+        const r = render(banner());
+        r.rerender(banner({ connStatus: 'offline' }));
+        act(() => {
+            vi.advanceTimersByTime(LINK_GRACE_MS);
+        });
+        expect(r.text()).toBe(UNREACHABLE + LAST_PLAYED);
+        r.rerender(banner());
+        expect(r.text()).toBe(NO_GAME + LAST_PLAYED);
+        r.rerender(banner({ connStatus: 'offline' }));
+        expect(r.text()).toBe(NO_GAME + LAST_PLAYED);
+        act(() => {
+            vi.advanceTimersByTime(LINK_GRACE_MS);
+        });
+        expect(r.text()).toBe(UNREACHABLE + LAST_PLAYED);
+    });
+
     it('a PC never seen without a game says it is unreachable at once', () => {
         const r = render(banner({ connStatus: 'offline' }));
         expect(r.text()).toBe(UNREACHABLE + LAST_PLAYED);

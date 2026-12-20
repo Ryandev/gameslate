@@ -1,7 +1,14 @@
 import { osFor } from '@gameslate/sources';
 import { describe, expect, it } from 'vitest';
 import { SECURITY_NOTICE, type NetworkAccessResponse, type PairingView } from '@gameslate/sdk';
-import { commandOf, pageToOpen, startupNotices, statusLines, USAGE } from './cli-commands.js';
+import {
+    commandOf,
+    pageFor,
+    pageToOpen,
+    startupNotices,
+    statusLines,
+    USAGE,
+} from './cli-commands.js';
 
 describe('gameslate <command>', () => {
     it.each([
@@ -146,6 +153,14 @@ describe('the lines printed by status and at start', () => {
 });
 
 const WIN_ENV = { SystemRoot: 'C:\\WINDOWS' };
+
+describe('pageFor', () => {
+    it("OSDESK-01: asks the OS for the opener only when the page is opened, so a Windows with no SystemRoot still gives the page's link", () => {
+        const page = pageFor(4310, osFor('win32').desktop, {});
+        expect(page.url).toBe('http://localhost:4310/');
+        expect(() => page.program).toThrow('SystemRoot is not set');
+    });
+});
 
 describe('pageToOpen', () => {
     it("WINDOWS-13, NETWORK-11: the launcher's ask opens this computer's own link, by the system's opener", () => {
