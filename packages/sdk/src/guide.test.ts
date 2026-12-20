@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Catalogue } from './catalogue.js';
-import { checkCatalogue } from './catalogue.js';
+import type { Catalogue } from './catalogue/catalogue.js';
+import { checkCatalogue } from './catalogue/catalogue.js';
 import type { Condition, EvaluationContext } from './condition.js';
 import type { ReferenceEntry, Walkthrough, WalkthroughChapter } from './guide.js';
 import {

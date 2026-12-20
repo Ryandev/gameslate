@@ -1,4 +1,4 @@
-import { PluginIdSchema } from '../plugin-manifest.js';
+import { PluginIdSchema } from '../plugin-package/manifest.js';
 import { BuildIdSchema, PluginProblemSchema, type PluginProblem } from '../problems.js';
 import type { PluginFault } from './quickjs-guest-core.js';
 

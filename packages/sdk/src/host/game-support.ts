@@ -6,7 +6,7 @@ import {
     spliceSupportTable,
     type GameSupport,
     type SupportCodeContext,
-} from '../game-support.js';
+} from '../game-support/game-support.js';
 import { inspectPlugin, readPluginManifest, type InspectedPlugin } from './inspect.js';
 import { loadQuickJs } from './quickjs-guest.js';
 import { readRegistryManifest } from './plugin-registry.js';

@@ -1,4 +1,4 @@
-import type { PluginManifest } from '../plugin-manifest.js';
+import type { PluginManifest } from '../plugin-package/manifest.js';
 import type { GamePlugin } from '../plugin/contract.js';
 import { repeatedCountWarnings } from '../count-repeats.js';
 import { progressCountProblems } from '../counter-opens.js';

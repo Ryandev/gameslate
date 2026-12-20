@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { STATE_LIMITS } from './state-limits.js';
+import { STATE_LIMITS } from './state/state-limits.js';
 import { PackViewsSchema, StatusStripViewSchema, TimelineViewSchema } from './views.js';
 
 describe('StatusStripViewSchema', () => {

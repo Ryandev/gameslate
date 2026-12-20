@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { ConditionSchema } from './condition.js';
-import { levelProblems } from './levels.js';
+import { levelProblems } from './map/levels.js';
 import { GameCapabilitySchema } from './types.js';
 
 // --- Registry Schemas (C1, C7, H6, H11) ---

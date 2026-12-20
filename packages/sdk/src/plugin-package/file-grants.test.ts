@@ -1,0 +1,125 @@
+import { describe, expect, it } from 'vitest';
+import {
+    fileGrantPermissions,
+    fileLines,
+    patternWords,
+    pluginFileGrants,
+    unacceptedGrants,
+} from './file-grants.js';
+import { PluginManifestSchema } from './manifest.js';
+
+const sha = '0'.repeat(64);
+
+const manifest = (inputs: unknown[], assets = true) =>
+    PluginManifestSchema.parse({
+        id: 'p',
+        name: 'P',
+        version: '1.0.0',
+        sdkApi: 5,
+        minSdk: '0.15.0',
+        code: { file: 'live.js', sha256: sha },
+        ...(assets ? { assets: { file: 'assets.js', sha256: sha } } : {}),
+        games: [{ id: 'a', title: 'A', inputs }],
+    });
+
+describe('pluginFileGrants', () => {
+    it('FILES-07: pairs every folder with every pattern, once, whether or not it is on this PC', () => {
+        const m = manifest([
+            {
+                label: 'Port',
+                folders: ['~/Games/soh', '~/Games/Soh2'],
+                files: ['a.json', 'mods/*.o2r'],
+            },
+            { label: 'ROM', folders: ['~/Games/soh'], extensions: ['.z64'] },
+            { label: 'Again', folders: ['~/Games/soh'], files: ['a.json'] },
+        ]);
+        expect(pluginFileGrants(m)).toEqual([
+            { folder: '~/Games/soh', pattern: 'a.json' },
+            { folder: '~/Games/soh', pattern: 'mods/*.o2r' },
+            { folder: '~/Games/Soh2', pattern: 'a.json' },
+            { folder: '~/Games/Soh2', pattern: 'mods/*.o2r' },
+            { folder: '~/Games/soh', pattern: '*.z64' },
+        ]);
+    });
+
+    it('FILES-07: a plugin without asset code reads no files', () => {
+        expect(pluginFileGrants(manifest([{ label: 'R', folders: ['~/Games/x'] }], false))).toEqual(
+            [],
+        );
+    });
+});
+
+describe('unacceptedGrants', () => {
+    const a = { folder: '~/Games/soh', pattern: '*.json' };
+    const b = { folder: '~/Games/soh', pattern: 'shipofharkinian.json' };
+    const c = { folder: '~/Games/Other', pattern: '*.json' };
+
+    it.each([
+        ['a pattern added asks', [a, b], [a], [b]],
+        ['a pattern removed never asks', [a], [a, b], []],
+        ['a narrower rewrite asks: patterns are compared word for word', [b], [a], [b]],
+        ['the same pattern in another folder asks', [a, c], [a], [c]],
+        ['nothing new asks for nothing', [a, b], [b, a], []],
+    ])('FILES-10: %s', (_name, wanted, accepted, want) => {
+        expect(unacceptedGrants(wanted, accepted)).toEqual(want);
+    });
+});
+
+describe('fileLines', () => {
+    it.each([
+        ['*', 'every file'],
+        ['*.o2r', 'every .o2r file'],
+        ['shipofharkinian.json', 'shipofharkinian.json'],
+        ['game*', 'files named like game*'],
+        ['*.*', 'files named like *.*'],
+        ['a*.bin', 'files named like a*.bin'],
+    ])('FILES-06: %s reads "%s"', (pattern, words) => {
+        expect(patternWords(pattern)).toBe(words);
+    });
+
+    it('FILES-06: one line per folder, its subfolders after its own files', () => {
+        expect(
+            fileLines([
+                { folder: '~/Games/soh', pattern: 'mods/*.o2r' },
+                { folder: '~/Games/soh', pattern: 'shipofharkinian.json' },
+                { folder: '~/Games/soh', pattern: '*.o2r' },
+                { folder: '~/Games/soh', pattern: 'mods/*.otr' },
+            ]),
+        ).toEqual([
+            {
+                folder: '~/Games/soh',
+                files: 'shipofharkinian.json, every .o2r file; in its mods folder: every .o2r file, every .otr file',
+            },
+        ]);
+    });
+
+    it('FILES-06: every file first, then names, then the rest', () => {
+        const lines = fileLines([
+            { folder: '~/ROMs/n64', pattern: '*.z64' },
+            { folder: '~/Games/soh', pattern: 'shipofharkinian.json' },
+            { folder: '~/Games/doom', pattern: 'base/*' },
+        ]);
+        expect(lines.map(l => l.folder)).toEqual(['~/Games/doom', '~/Games/soh', '~/ROMs/n64']);
+        expect(lines[0]?.files).toBe('in its base folder: every file');
+    });
+});
+
+describe('fileGrantPermissions', () => {
+    it('FILES-10: one line a grant, keyed by it, naming the subfolder', () => {
+        expect(
+            fileGrantPermissions([
+                { folder: '~/Games/soh', pattern: 'mods/*.o2r' },
+                { folder: '~/Games/soh', pattern: '*' },
+            ]),
+        ).toEqual([
+            {
+                key: 'files:["~/Games/soh","mods/*.o2r"]',
+                label: 'Read every .o2r file in ~/Games/soh/mods to build maps',
+            },
+            {
+                key: 'files:["~/Games/soh","*"]',
+                label: 'Read every file in ~/Games/soh to build maps',
+            },
+        ]);
+    });
+});

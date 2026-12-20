@@ -53,9 +53,9 @@ how to tell when it can be removed.
   over as their packages are migrated, new code starts at zero).
 - **Files a tool loads without a bundler can't import `@gameslate/sdk`.** `tools/*.mjs` and
   `scripts/*.mjs` run some `.ts` files with Node's own type stripping (`tools/unpack-preset.mjs` →
-  `daemon/src/install/zip.ts`; `tools/ui-check-bar.mjs` → `sdk/src/theme-colours.ts`), which can't
+  `daemon/src/install/zip.ts`; `tools/ui-check-bar.mjs` → `sdk/src/theme/colours.ts`), which can't
   resolve the sdk index's `./x.js` specifiers. Those files keep their `if (...) throw` under an
-  `eslint-disable gameslate/no-manual-guard` that says so. `yarn build` fails on a `zip.ts` that does (through `fetch-presets.mjs`); for `theme-colours.ts`
+  `eslint-disable gameslate/no-manual-guard` that says so. `yarn build` fails on a `zip.ts` that does (through `fetch-presets.mjs`); for `theme/colours.ts`
   it is `tests/ui-check-bar.test.ts` that fails.
 - Every `if / else if` chain over a closed set ends in an `else` that guards or says why it skips.
 

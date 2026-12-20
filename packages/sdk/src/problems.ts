@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PluginIdSchema, PluginVersionSchema } from './plugin-manifest.js';
+import { PluginIdSchema, PluginVersionSchema } from './plugin-package/manifest.js';
 
 /*
  * Problem records (docs/specs/reports.md): what the core writes down when a plugin, the daemon,

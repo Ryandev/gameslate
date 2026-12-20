@@ -26,6 +26,23 @@ daemon's QuickJS sandbox), optionally `assets.js` (extractors, run by sandboxed 
 releases pinned in `plugins.lock.json` into `dist/plugins/<id>/`, plus any built folders named in
 `GAMESLATE_LOCAL_PLUGINS`; the daemon loads them at runtime. The core has no game code.)
 
+## Folders by concern
+
+`sdk`, `daemon` and `web` group their files by folder, one concern each, and each folder's
+`README.md` is one line naming where to start reading. Don't group by filename prefix: a new
+`catalogue-x.ts` goes in `catalogue/`. Import the leaf module, not a barrel; the sdk's public
+entry (`src/index.ts`, the `exports` map) is the one barrel and stays as it is.
+
+| Package | Folder | Concern |
+|---|---|---|
+| sdk | `catalogue/` | the `Catalogue` schema and its cross-checks |
+| sdk | `plugin-package/` | a plugin's `manifest.json` and what it declares (credits, permissions, files, grants, minimum sdk) |
+| sdk | `game-support/` | the support table's schema, YAML and icons |
+| sdk | `pack/` | the `GamePack` contract and its icon rules |
+| sdk | `map/` | pins, levels, cells, categories, notes, actor names |
+| sdk | `theme/`, `state/` | a pack's theme and colours; state diffs and limits |
+| sdk | `plugin/`, `host/` | the sandbox guest contract (`@gameslate/sdk/plugin`); the Node host: sandboxes, assets, verification |
+
 ## The boundary
 
 - **Shared code never branches on a game id.** If the UI or daemon needs to behave differently
