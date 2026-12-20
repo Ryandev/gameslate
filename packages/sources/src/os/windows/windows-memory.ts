@@ -155,9 +155,7 @@ export class WindowsProcessMemory implements ProcessMemory {
      * but its memory is gone. */
     running(): boolean {
         const code = this.k32.exitCode(this.openHandle());
-        if (code === null) {
-            throw new Error(`GetExitCodeProcess failed (error ${this.k32.lastError()})`);
-        }
+        guard(code !== null, () => `GetExitCodeProcess failed (error ${this.k32.lastError()})`);
         return code === STILL_ACTIVE;
     }
 
