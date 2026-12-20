@@ -35,3 +35,18 @@ describe('MAP-30: the cells a list opened the map on', () => {
         expect(hook.result.current.cellFocus?.seq).toBe(2);
     });
 });
+
+describe("REPORTS-25: a stopped line's Details", () => {
+    it('opens Settings at the problem, numbered per tap, and the focus goes with Settings', () => {
+        const hook = renderHook(() => useShellState());
+        act(() => hook.result.current.openProblem(4));
+        expect(hook.result.current.showGlobalSettings).toBe(true);
+        expect(hook.result.current.problemFocus).toEqual({ problemId: 4, seq: 1 });
+        act(() => hook.result.current.openProblem(4));
+        expect(hook.result.current.problemFocus).toEqual({ problemId: 4, seq: 2 });
+        act(() => hook.result.current.setShowGlobalSettings(false));
+        expect(hook.result.current.problemFocus).toBeNull();
+        act(() => hook.result.current.setShowGlobalSettings(true));
+        expect(hook.result.current.problemFocus).toBeNull();
+    });
+});

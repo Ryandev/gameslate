@@ -51,7 +51,10 @@ const isSectionId = (v: unknown): v is SectionId => SECTION_IDS.some(id => id ==
 
 /* which sections were open, per device; Connection opens by itself while the PC or the game
  * isn't connected (SETTINGS-03), and Chat AI while its usage limit isn't chosen (SETTINGS-36) */
-function useOpenSections(connStatus: ConnStatus, isGameRunning: boolean, aiNeedsLimit: boolean) {
+function useOpenSections(
+    { connStatus, isGameRunning, problemFocus }: SettingsPageProps,
+    aiNeedsLimit: boolean,
+) {
     const [open, setOpen] = useState<ReadonlySet<SectionId>>(() => {
         const saved = readSaved(STORAGE_KEYS.settingsOpen);
         const ids = Array.isArray(saved) ? saved.filter(isSectionId) : [];
@@ -59,13 +62,27 @@ function useOpenSections(connStatus: ConnStatus, isGameRunning: boolean, aiNeeds
         if (aiNeedsLimit) ids.push('ai');
         return new Set(ids);
     });
+    /* REPORTS-25: a stopped line's Details opens About, each tap; not kept, as it wasn't the
+     * player's choice */
+    const [focusOpened, setFocusOpened] = useState(false);
+    const focusSeq = problemFocus?.seq;
+    useEffect(() => {
+        if (focusSeq !== undefined) setFocusOpened(true);
+    }, [focusSeq]);
     const toggle = (id: SectionId) => {
+        if (id === 'about' && focusOpened) {
+            setFocusOpened(false);
+            if (!open.has(id)) return;
+        }
         const next = new Set(open);
         if (!next.delete(id)) next.add(id);
         setOpen(next);
         localStorage.setItem(STORAGE_KEYS.settingsOpen, JSON.stringify([...next]));
     };
-    return { isOpen: (id: SectionId) => open.has(id), toggle };
+    return {
+        isOpen: (id: SectionId) => open.has(id) || (id === 'about' && focusOpened),
+        toggle,
+    };
 }
 
 function SettingsCard(props: {
@@ -124,7 +141,7 @@ function useShare() {
  * in a pop-up. */
 export function SettingsPage(props: SettingsPageProps) {
     const aiNeedsLimit = limitNeeded(props.llmSettings);
-    const { isOpen, toggle } = useOpenSections(props.connStatus, props.isGameRunning, aiNeedsLimit);
+    const { isOpen, toggle } = useOpenSections(props, aiNeedsLimit);
     const share = useShare();
     const disc = useDisc(props.connStatus === 'live');
     const plugins = props.plugins.data?.plugins;
@@ -193,14 +210,21 @@ export function SettingsPage(props: SettingsPageProps) {
             )}
             {card('reading', 'How to read GameSlate', undefined, <ReadingKeySection />)}
             {updatesCard(updates, card, mayChange)}
-            {card(
-                'about',
-                'About',
-                undefined,
-                <AboutSection plugins={plugins} onThePc={props.pairing.view?.asker === 'pc'} />,
-            )}
+            {card('about', 'About', undefined, <AboutOf {...props} />)}
             {card('uninstall', 'Uninstall GameSlate', undefined, <UninstallSection />)}
         </div>
+    );
+}
+
+/* About, with a plugin's own words on the PC's page (REPORTS-26), opened at the problem a stopped
+ * line's Details named (REPORTS-25) */
+function AboutOf(props: SettingsPageProps) {
+    return (
+        <AboutSection
+            plugins={props.plugins.data?.plugins}
+            onThePc={props.pairing.view?.asker === 'pc'}
+            focus={props.problemFocus ?? null}
+        />
     );
 }
 

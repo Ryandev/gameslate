@@ -248,6 +248,24 @@ describe('ProblemLog', () => {
         );
     });
 
+    it("REPORTS-25: says a record's id in the list, the same for it again, and null when it records nothing", () => {
+        const { log, day } = newLog();
+        expect(log.add(pageRecord(1))).toBe(1);
+        const first = log.add(pluginRecord(7));
+        expect(first).toBe(2);
+        expect(log.add(pluginRecord(7))).toBe(first);
+        expect(log.add(pluginRecord(7))).toBe(first);
+        day.value = '2026-12-18';
+        expect(log.add(pluginRecord(7))).toBe(first);
+        expect(log.idOf(pluginRecord(7))).toBe(first);
+        expect(log.idOf(pluginRecord(8))).toBeNull();
+        const file = tmpFile();
+        fs.writeFileSync(file, '{"nextId": "not a number"');
+        const unreadable = newLog(file).log;
+        expect(unreadable.add(pluginRecord(7))).toBeNull();
+        expect(unreadable.idOf(pluginRecord(7))).toBeNull();
+    });
+
     it('REPORTS-07: refuses a record with text in it', () => {
         const { log } = newLog();
         expect(() =>

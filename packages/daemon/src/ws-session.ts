@@ -143,6 +143,7 @@ function sendWelcomeToClient(host: WsHost, ws: WebSocket): void {
         activeGameId: live.activeGameId,
         stateSchemaVersion: live.activeSchemaVersion,
         unsupportedBuild: live.unsupportedBuild,
+        readingStopped: live.readingStopped,
         connectedClients: openCount,
         recentEvents: live.recentEvents,
         activeSpotlight: live.activeSpotlight,

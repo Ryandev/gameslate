@@ -5,6 +5,7 @@ import type {
     OptionalStateField,
     PackViews,
     Position3D,
+    ReadingStopped,
     ServerWsMessage,
     ClientWsMessage,
     SessionEvent,
@@ -38,6 +39,8 @@ export interface LiveSink {
     setGameRunning: (running: boolean) => void;
     /** A running game the daemon can't read, with the reason; null when there's none. */
     setUnsupportedGame: (detail: string | null) => void;
+    /** The game whose plugin failed a read, until it reads again or stops (REPORTS-25). */
+    setReadingStopped: (stopped: ReadingStopped | null) => void;
     setConnectedClients: (count: number) => void;
     /** A game's whole state, and whether it is the player's as the PC says (SHELL-28): always for
      * its kept last session; undefined from a source that doesn't say (the demo's engine). */
@@ -137,6 +140,7 @@ function onHello(msg: Hello, cursor: ConnCursor, sink: LiveSink): void {
     sink.bumpGuides();
     sink.setGameRunning(Boolean(msg.activeGameId));
     sink.setUnsupportedGame(msg.unsupportedBuild ?? null);
+    sink.setReadingStopped(msg.readingStopped ?? null);
     if (msg.connectedClients !== undefined)
         sink.setConnectedClients(Math.max(1, msg.connectedClients));
     /* No game running: show where the player left off */
@@ -196,6 +200,7 @@ type GameMessage = Extract<
     {
         type:
             | 'game:unsupported'
+            | 'game:reading'
             | 'game:stopped'
             | 'pack:views'
             | 'assets:updated'
@@ -204,6 +209,7 @@ type GameMessage = Extract<
 >;
 const GAME_TYPES: ReadonlySet<ServerWsMessage['type']> = new Set([
     'game:unsupported',
+    'game:reading',
     'game:stopped',
     'pack:views',
     'assets:updated',
@@ -219,6 +225,8 @@ function onGameMessage(msg: GameMessage, sink: LiveSink): void {
     switch (msg.type) {
         case 'game:unsupported':
             return sink.setUnsupportedGame(msg.detail);
+        case 'game:reading':
+            return sink.setReadingStopped(msg.stopped);
         case 'game:stopped':
             return sink.setGameRunning(false);
         case 'pack:views':

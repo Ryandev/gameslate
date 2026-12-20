@@ -1,6 +1,7 @@
 /* Settings → About: the problems the PC recorded, and "Report a problem" (docs/specs/reports.md,
  * REPORTS-01..06). Nothing leaves the PC or this page until the tester taps Open or Copy. */
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import type { ProblemFocus } from '../problem-focus.js';
 import {
     ProblemMessagesResponseSchema,
     ProblemsResponseSchema,
@@ -83,7 +84,12 @@ function usePluginWords(onThePc: boolean): {
 
 /** The PC's records; null until they come (or when the PC can't be reached). On the PC's own
  * page, the plugins' own words too (REPORTS-26). */
-export function useProblems(onThePc: boolean): {
+/** `reloadKey`: a new one reads the list again (REPORTS-25: a Details tap while About is open
+ * lands on a problem logged since it was read). */
+export function useProblems(
+    onThePc: boolean,
+    reloadKey = 0,
+): {
     data: ProblemsResponse | null;
     error: string | null;
     words: ReadonlyMap<number, string>;
@@ -107,7 +113,7 @@ export function useProblems(onThePc: boolean): {
         return () => {
             stopped = true;
         };
-    }, []);
+    }, [reloadKey]);
     /* sent as the link opens: keepalive, so leaving for GitHub doesn't cancel it. A lost mark
      * lets nothing more out: the PC chose what can be reported when it wrote it (REPORTS-13) */
     const markReported = useCallback((ids: readonly number[]) => {
@@ -127,6 +133,26 @@ export function useProblems(onThePc: boolean): {
     return { data, error, words, wordsError, markReported };
 }
 
+/** REPORTS-25: brings the problem a stopped line's Details named into view, and moves focus to
+ * it, once the list is there; a problem the list doesn't hold brings the list itself. */
+/* `listed`: the list as last read (or why it couldn't be), so a list read again lands again */
+function useFocusedProblem(focus: ProblemFocus | null, listed: object | string | null) {
+    const block = useRef<HTMLDivElement>(null);
+    const seq = focus?.seq;
+    const problemId = focus?.problemId ?? null;
+    useEffect(() => {
+        if (seq === undefined || listed === null) return;
+        const row =
+            problemId === null
+                ? null
+                : block.current?.querySelector<HTMLElement>(`#problem-${problemId}`);
+        const target = row ?? block.current;
+        target?.scrollIntoView({ block: 'center' });
+        row?.focus({ preventScroll: true });
+    }, [seq, problemId, listed]);
+    return block;
+}
+
 /** The list (REPORTS-06) and the button that opens the report sheet. */
 export function ProblemsBlock(props: {
     data: ProblemsResponse | null;
@@ -136,11 +162,15 @@ export function ProblemsBlock(props: {
     /** why the words couldn't be read, on the PC's own page */
     wordsError?: string | null;
     markReported: (ids: readonly number[]) => void;
+    /** the problem a stopped line's Details opened About at (REPORTS-25) */
+    focus?: ProblemFocus | null;
 }) {
     const [open, setOpen] = useState(false);
     const problems = props.data?.problems ?? [];
+    const focusedId = props.focus?.problemId ?? null;
+    const block = useFocusedProblem(props.focus ?? null, props.data ?? props.error);
     return (
-        <div className="about-problems">
+        <div className="about-problems" ref={block}>
             <span>Problems</span>
             {props.error && <p className="problem-help">{props.error}</p>}
             {props.wordsError && <p className="problem-help">{props.wordsError}</p>}
@@ -152,7 +182,14 @@ export function ProblemsBlock(props: {
             ) : (
                 <ul>
                     {problems.map(p => (
-                        <li key={p.id}>
+                        <li
+                            key={p.id}
+                            id={`problem-${p.id}`}
+                            /* REPORTS-25: marked, and focusable for the move to it */
+                            {...(p.id === focusedId
+                                ? { className: 'is-focused', tabIndex: -1 }
+                                : {})}
+                        >
                             <span className="problem-what">{problemWords(p.record)}</span>
                             {problemWhere(p.record) !== null && (
                                 <span className="problem-where">{problemWhere(p.record)}</span>

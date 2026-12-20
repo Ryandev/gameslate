@@ -28,8 +28,8 @@ const plugins: PluginsApi = {
 /* the PC's own page with nothing paired */
 const pairing = pairingApi();
 
-function settings(over: Partial<SettingsPageProps> = {}) {
-    const props: SettingsPageProps = {
+function props(over: Partial<SettingsPageProps> = {}): SettingsPageProps {
+    return {
         titleStrip: null,
         connStatus: 'live',
         isGameRunning: true,
@@ -54,7 +54,10 @@ function settings(over: Partial<SettingsPageProps> = {}) {
         },
         ...over,
     };
-    return render(<SettingsPage {...props} />);
+}
+
+function settings(over: Partial<SettingsPageProps> = {}) {
+    return render(<SettingsPage {...props(over)} />);
 }
 
 /** Settings with the PC letting other devices connect (NETWORK-09): Share then has its QR code. */
@@ -291,6 +294,26 @@ describe('SettingsPage', () => {
         const limited = settings({ llmSettings: { ...keyed, tokensPerDay: 1000 } });
         expect(heads(limited)[5]).toEqual(['Chat AI', 'false']);
         expect(limited.container.textContent).not.toContain('Limit needed');
+    });
+
+    it("REPORTS-25: a stopped line's Details opens About, again on a second tap, and isn't kept as the player's choice", () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response('{}', { status: 404 }))),
+        );
+        const about = (r: ReturnType<typeof settings>) => heads(r)[7];
+        expect(about(settings())).toEqual(['About', 'false']);
+        const r = settings({ problemFocus: { problemId: 3, seq: 1 } });
+        expect(about(r)).toEqual(['About', 'true']);
+        expect(localStorage.getItem(STORAGE_KEYS.settingsOpen)).toBeNull();
+        r.click(r.button(/^Plugins/));
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEYS.settingsOpen) ?? '[]')).toEqual([
+            'plugins',
+        ]);
+        r.click(r.button(/^About/));
+        expect(about(r)).toEqual(['About', 'false']);
+        r.rerender(<SettingsPage {...props()} problemFocus={{ problemId: 3, seq: 2 }} />);
+        expect(about(r)).toEqual(['About', 'true']);
     });
 
     it('SETTINGS-03: opens Connection by itself while no game runs', () => {

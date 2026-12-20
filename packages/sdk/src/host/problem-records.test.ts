@@ -13,6 +13,7 @@ import {
     type PluginProblem,
 } from '../index.js';
 import { loadQuickJs, PluginSandbox, SANDBOX_LIMITS } from './live-sandbox.js';
+import type { SandboxCall } from './sandbox-problems.js';
 import { stillClock } from './testing/still-clock.js';
 
 /*
@@ -88,23 +89,26 @@ const HEAVY_CALL_TIMEOUT_MS = 60_000;
 function run(code: string, times = 1, now: () => number = stillClock) {
     const problems: PluginProblem[] = [];
     const said: Array<string | undefined> = [];
+    const calls: SandboxCall[] = [];
     const lines: string[] = [];
     const sandbox = new PluginSandbox(quickJs, code, 'demo', {
         log: l => lines.push(l),
-        onProblem: (p, words) => {
+        onProblem: (p, words, call) => {
             problems.push(p);
             said.push(words);
+            calls.push(call);
         },
         now,
     });
     const [source] = sandbox.module(sandbox.describe()).sources;
     const session = source?.createSession(memory());
     const states = Array.from({ length: times }, () => session?.poll());
-    return { problems, said, lines, states, sandbox };
+    return { problems, said, calls, lines, states, sandbox };
 }
 
-/* the problems a pack's views recorded when they return what `viewsBody` returns */
-function viewsProblems(viewsBody: string): PluginProblem[] {
+/* the problems a pack's views recorded when they return what `viewsBody` returns, and the calls
+ * each was told in */
+function viewsProblems(viewsBody: string, calls: SandboxCall[] = []): PluginProblem[] {
     const pack = {
         id: 'g',
         title: 'G',
@@ -128,7 +132,10 @@ function viewsProblems(viewsBody: string): PluginProblem[] {
     );
     const sandbox = new PluginSandbox(quickJs, code, 'demo', {
         log: () => undefined,
-        onProblem: p => problems.push(p),
+        onProblem: (p, _words, call) => {
+            problems.push(p);
+            calls.push(call);
+        },
         now: stillClock,
     });
     const [p] = sandbox.module(sandbox.describe()).packs;
@@ -559,5 +566,35 @@ describe("a plugin's words as the PC's page may show them (REPORTS-26)", () => {
             const once = plainPluginText(raw);
             expect(once === null ? null : plainPluginText(once)).toBe(once);
         }
+    });
+});
+
+describe('REPORTS-25: the call a fault was told in', () => {
+    it.each([
+        ['a throw', 'throw new Error("x");'],
+        ['an invalid state', 'return "{}";'],
+        ['text that is not JSON', 'return "not json";'],
+    ])("%s in poll is told as the poll's, which stops the reading", (_what, body) => {
+        const { problems, calls, states } = run(guest(body));
+        expect(states).toEqual([null]);
+        expect(problems).toHaveLength(1);
+        expect(calls).toEqual(['poll']);
+    });
+
+    it("a fault in the pack's views is the views', and the reads go on", () => {
+        const calls: SandboxCall[] = [];
+        expect(viewsProblems('throw new Error("x");', calls)).toHaveLength(1);
+        expect(calls).toEqual(['views']);
+    });
+
+    it('a fault in starting a session is told as that, never as a failed read', () => {
+        const code = guest(okState).replace(
+            'createSession: (gameId, h, info) => {',
+            'createSession: (gameId, h, info) => { throw new Error("x");',
+        );
+        const { problems, calls, states } = run(code);
+        expect(states).toEqual([undefined]);
+        expect(problems).toHaveLength(1);
+        expect(calls).toEqual(['createSession']);
     });
 });

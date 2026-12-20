@@ -277,6 +277,12 @@ export const IpcMessageSchema = z.discriminatedUnion('type', [
         record: ProblemRecordSchema.refine(r => r.source === 'plugin', 'a plugin record'),
         said: PluginSaidSchema.optional(),
     }),
+    /* the plugin failed a read of the game (REPORTS-25), once a run of failures, after the
+     * record's own bridge:problem: the record names the plugin and the game, and no text */
+    z.object({
+        type: z.literal('bridge:reading-stopped'),
+        record: ProblemRecordSchema.refine(r => r.source === 'plugin', 'a plugin record'),
+    }),
     /* a wrapper's first message on each connection: the daemon reads only its descendants */
     z.object({ type: z.literal('bridge:hello'), pid: z.number().int().gt(1) }),
 ]);

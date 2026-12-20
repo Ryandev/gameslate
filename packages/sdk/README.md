@@ -97,6 +97,11 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` to `0.19.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.20.0**: the live socket says when the plugin reading the game failed a read: a
+  `game:reading` message, and `hello`'s optional `readingStopped`, carry `ReadingStopped` (the
+  plugin's and the game's names from the manifest, and the problem's id) or null. In
+  `@gameslate/sdk/host`, `onProblem` is also told the call a fault was in (`SandboxCall`): a
+  failed `poll` stops the reading. Nothing a plugin writes changes.
 - **0.19.0**: co-op partners (COOP-01): a state's optional `partners`, each
   `{ player, locationId?, position? }` (`PartnerSchema`, `MAX_PLAYER_NUMBER`). `player` is their
   number on the map, 2 to 16, each once (the local player is 1); a position needs a

@@ -18,7 +18,6 @@ import { runDrive } from '@gameslate/drive';
 import { runLaunchWrapper, type WrapperProblems } from './launch-wrapper.js';
 import { recordCrash } from './crash-record.js';
 import { attachProblems, DAEMON_BUNDLE, daemonProblems, problemsFor } from './daemon-problems.js';
-import type { ProblemLog } from './problem-log.js';
 import { ImageHashes } from './image-hashes.js';
 import { localMissionLabels } from './mission-labels.js';
 import { PackCatalog } from './pack-views.js';
@@ -32,6 +31,7 @@ import {
     loadPlugins,
     packProvidersOf,
     type LoadedPlugins,
+    type LoadOptions,
 } from './plugin-loader.js';
 import { loadQuickJs } from '@gameslate/sdk/host';
 import { loadOrCreateDaemonConfig } from './daemon-config.js';
@@ -206,7 +206,7 @@ async function pluginInstaller(
     paths: Paths,
     daemon: GameSlateDaemon,
     control: () => PluginControl,
-    problems: ProblemLog,
+    onProblem: NonNullable<LoadOptions['onProblem']>,
 ): Promise<{ installer: PluginInstaller; routes: InstallRoutes }> {
     const quickJs = await loadQuickJs();
     const log = (line: string) => console.error(line);
@@ -233,7 +233,7 @@ async function pluginInstaller(
             const loaded = await loadPlugins(paths.pluginDirs, {
                 coreVersion: CORE_VERSION,
                 log,
-                onProblem: (record, said) => problems.add(record, said),
+                onProblem,
                 isHidden: hiddenPresets(paths.installedRoot, installer.hiddenIds()),
                 previous,
                 gameFolders: gameFolderRoots(os.homedir(), line => console.error(line)),
@@ -384,7 +384,7 @@ async function main() {
     };
 
     const daemon = new GameSlateDaemon(daemonOptions);
-    const problemLog = attachProblems(daemon, problems.log, paths.webDistDir, CORE_VERSION);
+    const problemLog = attachProblems(daemon, problems, paths.webDistDir, CORE_VERSION);
     warnIfIpChanged(ipChangedFrom, config.lastKnownIp);
 
     daemon.setPacks(packCatalogOf(plugins, paths));
@@ -397,7 +397,7 @@ async function main() {
     const log = (line: string) => console.log(line);
     const deps = ownReaderDeps({ hashes, problems: problemLog, log, control: () => control });
     const own = startOwnReaders(daemon, deps, currentOs());
-    const install = await pluginInstaller(paths, daemon, () => control, problemLog);
+    const install = await pluginInstaller(paths, daemon, () => control, problems.add);
     const control = pluginControl(paths, plugins, {
         onLiveSources: sources => [direct, ...own].forEach(r => r.setPlugins(sources)),
         onAssetsUpdated: gameId => daemon.announceAssetsUpdated(gameId),

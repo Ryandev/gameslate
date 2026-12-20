@@ -297,9 +297,28 @@ export const ClientWsMessageSchema = z.discriminatedUnion('type', [
 ]);
 export type ClientWsMessage = z.infer<typeof ClientWsMessageSchema>;
 
+/**
+ * The game whose plugin failed a read (REPORTS-25): the page says "<plugin> stopped reading
+ * <game>." Only what the core knows: the names from the plugin's manifest as the daemon loaded
+ * it, and the id of the problem it recorded (null when the log couldn't take it), never the
+ * plugin's own words.
+ */
+export const ReadingStoppedSchema = z
+    .object({
+        gameId: z.string(),
+        plugin: z.string().min(1),
+        game: z.string().min(1),
+        problemId: z.number().int().min(1).nullable(),
+    })
+    .strict();
+export type ReadingStopped = z.infer<typeof ReadingStoppedSchema>;
+
 export const ServerWsMessageSchema = z.discriminatedUnion('type', [
     /** A running game GameSlate can't read (e.g. an unverified build), or null once it's gone. */
     z.object({ type: z.literal('game:unsupported'), detail: z.string().nullable() }),
+    /** A plugin failed a read of the running game, or null once reading works again or the game
+     * stops (REPORTS-25). */
+    z.object({ type: z.literal('game:reading'), stopped: ReadingStoppedSchema.nullable() }),
     z.object({
         type: z.literal('hello'),
         protocolVersion: z.literal(1),
@@ -309,6 +328,8 @@ export const ServerWsMessageSchema = z.discriminatedUnion('type', [
         activeGameId: z.string().nullable(),
         stateSchemaVersion: z.number().int().nullable(),
         unsupportedBuild: z.string().nullable().optional(),
+        /** a game whose reads stopped on its plugin's failure (REPORTS-25) */
+        readingStopped: ReadingStoppedSchema.nullable().optional(),
         connectedClients: z.number().int().nonnegative().optional(),
         recentEvents: z.array(SessionEventSchema).optional(),
         activeSpotlight: SpotlightTargetSchema.nullable().optional(),

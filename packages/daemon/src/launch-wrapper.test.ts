@@ -110,6 +110,9 @@ describe('runLaunchWrapper', () => {
         const me = { pid: process.pid, startTime: readProcStat(process.pid)?.startTime };
         let ipc = new LaunchWrapperIpc(sock, handlers);
         await ipc.start();
+        const problems = new WrapperProblems();
+        const relinked = vi.spyOn(problems, 'relinked');
+        const tellAgain = vi.spyOn(problems, 'tellAgain');
         const run = runLaunchWrapper(
             ['sleep', '60'],
             { kind: 'unix-socket', path: sock },
@@ -117,7 +120,7 @@ describe('runLaunchWrapper', () => {
                 plugins: [],
                 providers: new Map(),
                 hashes: new ImageHashes({ file: null, log: () => {} }),
-                problems: new WrapperProblems(),
+                problems,
             },
         );
         try {
@@ -129,11 +132,15 @@ describe('runLaunchWrapper', () => {
             /* no game found, so nothing to send: it reconnects by itself */
             await until('the hello after a restart', () => ipc.wrappers().length > 0);
             expect(ipc.wrappers()).toEqual([me]);
+            /* REPORTS-25: each connection lets a failed read be told again */
+            expect(relinked).toHaveBeenCalledTimes(2);
         } finally {
             process.kill(sleepChild() ?? 0, 'SIGTERM');
             await run;
             await ipc.stop();
             fs.rmSync(dir, { recursive: true, force: true });
         }
+        /* and so does the game's end (its session stops) */
+        expect(tellAgain).toHaveBeenCalledTimes(relinked.mock.calls.length + 1);
     });
 });

@@ -6,6 +6,7 @@ import type { LlmSettings } from '../ai-settings.js';
 import type { UsageRecord } from '../llm-usage.js';
 import { DiscLine, type DiscRead } from './DiscLine.js';
 import type { PairingApi } from '../hooks/usePairing.js';
+import type { ProblemFocus } from '../problem-focus.js';
 import { PairingSection } from './PairingSection.js';
 import {
     AddressFallback,
@@ -40,6 +41,8 @@ export interface SettingsPageProps {
     pairing: PairingApi;
     /** the game's spoiler level and reveals (SPOILERS-01, SPOILERS-14) */
     spoilers: SpoilerSettings;
+    /** the problem a stopped line's Details opened Settings at (REPORTS-25), if any */
+    problemFocus?: ProblemFocus | null;
 }
 
 function statusLabel(p: SettingsPageProps): string {

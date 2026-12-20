@@ -9,10 +9,10 @@ import {
     type Platform,
 } from '@gameslate/sources';
 import { describe, expect, it, vi } from 'vitest';
-import { IpcMessageSchema } from './boundaries.js';
+import { IpcMessageSchema, type IpcMessage } from './boundaries.js';
 import type { PinnedSource } from './build-pins.js';
 import { ImageHashes } from './image-hashes.js';
-import { problemMessage, WrapperProblems, type WrapperProblem } from './launch-wrapper.js';
+import { sendState, WrapperProblems, type WrapperProblem } from './launch-wrapper.js';
 import { NetcmdAttach } from './netcmd-attach.js';
 
 /* Where problem records come from besides the sandbox (docs/specs/reports.md): the RetroArch
@@ -148,7 +148,7 @@ describe("a launch wrapper's records", () => {
     it("REPORTS-26: sends a record's plugin words beside it, plain, and the record without them when it threw none", () => {
         const problems = new WrapperProblems();
         const sent: unknown[] = [];
-        problems.attach(p => sent.push(problemMessage(p)) > 0);
+        problems.attach(m => sent.push(m) > 0);
         problems.add(record(1), 'line one\n\u202Eline two');
         problems.add(record(2));
         /* words that clean to nothing: the record goes alone, never with words the daemon
@@ -177,7 +177,7 @@ describe("a launch wrapper's records", () => {
         problems.add(record(2));
         const sent: ProblemRecord[] = [];
         let connected = false;
-        problems.attach(p => connected && sent.push(p.record) > 0);
+        problems.attach(m => connected && m.type === 'bridge:problem' && sent.push(m.record) > 0);
         expect(sent).toEqual([]);
         connected = true;
         problems.flush();
@@ -319,7 +319,7 @@ describe("the daemon's side of the records", () => {
                 installed.push(log),
             );
             const sent: WrapperProblem[] = [];
-            problems.wrapper.attach(p => sent.push(p) > 0);
+            problems.wrapper.attach(m => m.type === 'bridge:problem' && sent.push(m) > 0);
             problems.add(record(1), 'boom');
             expect(installed).toHaveLength(crashes);
             expect(
@@ -330,4 +330,90 @@ describe("the daemon's side of the records", () => {
             expect(words).toEqual(to === 'nowhere' ? [] : ['boom']);
         },
     );
+});
+
+describe('REPORTS-25: a failed read, from a wrapper and from the daemon', () => {
+    it('a wrapper tells it once a run of failures, after its record, and again once told to (a read worked, the session ended, the daemon reconnected)', () => {
+        const problems = new WrapperProblems();
+        const sent: IpcMessage[] = [];
+        problems.attach(m => sent.push(m) > 0);
+        problems.add(record(1));
+        problems.readingFailed(record(1));
+        problems.readingFailed(record(1));
+        problems.tellAgain();
+        problems.readingFailed(record(1));
+        expect(sent).toEqual([
+            { type: 'bridge:problem', record: record(1) },
+            { type: 'bridge:reading-stopped', record: record(1) },
+            { type: 'bridge:reading-stopped', record: record(1) },
+        ]);
+        for (const message of sent) expect(IpcMessageSchema.safeParse(message).success).toBe(true);
+    });
+
+    it('a wrapper tells it again after a state was read and sent, which took the line down', () => {
+        const problems = new WrapperProblems();
+        const sent: IpcMessage[] = [];
+        const link = { send: (m: IpcMessage) => sent.push(m) > 0 };
+        problems.attach(link.send);
+        /* the message itself is the link's business: what matters is that one went */
+        const sentOne: IpcMessage = { type: 'bridge:stopped', gameId: 'g' };
+        problems.readingFailed(record(1));
+        sendState(link, problems, sentOne);
+        problems.readingFailed(record(1));
+        expect(sent.map(m => m.type)).toEqual([
+            'bridge:reading-stopped',
+            'bridge:stopped',
+            'bridge:reading-stopped',
+        ]);
+    });
+
+    it('a wrapper tells it again on a new connection, whose daemon has no line up', () => {
+        const problems = new WrapperProblems();
+        const sent: IpcMessage[] = [];
+        problems.attach(m => sent.push(m) > 0);
+        problems.readingFailed(record(1));
+        problems.relinked();
+        problems.readingFailed(record(1));
+        expect(sent.filter(m => m.type === 'bridge:reading-stopped')).toHaveLength(2);
+    });
+
+    it("the daemon takes a failed read's plugin record, and nothing with text", () => {
+        expect(
+            IpcMessageSchema.safeParse({ type: 'bridge:reading-stopped', record: record(3) })
+                .success,
+        ).toBe(true);
+        for (const bad of [
+            { ...record(3), message: 'Steam ticket' },
+            { source: 'page', kind: 'uncaught-error' },
+        ])
+            expect(
+                IpcMessageSchema.safeParse({ type: 'bridge:reading-stopped', record: bad }).success,
+            ).toBe(false);
+    });
+
+    it.each([
+        ['poll', 1],
+        ['views', 0],
+        ['createSession', 0],
+    ] as const)('a fault in %s stops the reading %i times', async (call, stops) => {
+        const { problemsFor } = await import('./daemon-problems.js');
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-problem-call-'));
+        /* the daemon: told with the record's id in its log */
+        const daemonSide = problemsFor('daemon', { configDir: dir }, '2.3.0', () => {});
+        const told: Array<[ProblemRecord, number | null]> = [];
+        const daemon = {
+            reading: { failed: (r: ProblemRecord, id: number | null) => told.push([r, id]) },
+        };
+        daemonSide.tellReading(daemon);
+        daemonSide.add(record(1), undefined, call);
+        expect(told).toEqual(stops ? [[record(1), daemonSide.log.idOf(record(1))]] : []);
+        expect(daemonSide.log.idOf(record(1))).not.toBeNull();
+        /* a wrapper: sent on to the daemon */
+        const runSide = problemsFor('run', { configDir: dir }, '2.3.0', () => {});
+        const sent: IpcMessage[] = [];
+        runSide.wrapper.attach(m => sent.push(m) > 0);
+        runSide.add(record(1), undefined, call);
+        expect(sent.filter(m => m.type === 'bridge:reading-stopped')).toHaveLength(stops);
+        fs.rmSync(dir, { recursive: true, force: true });
+    });
 });

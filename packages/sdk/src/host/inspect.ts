@@ -16,6 +16,7 @@ import { wasmImportNames, wasmModuleProblem, type WasmFile } from './wasm-host.j
 import { inspectPluginRegistry } from './plugin-registry.js';
 import type { GameManifest } from '../registry.js';
 import type { ProblemRecord } from '../problems.js';
+import type { SandboxCall } from './sandbox-problems.js';
 
 /*
  * Checks a built plugin folder exactly as the GameSlate core does before running it: the manifest
@@ -149,8 +150,9 @@ export interface InspectOptions {
      * passes its own */
     now?: () => number;
     /** each failure of the plugin's live code, as a record (docs/specs/reports.md), and what
-     * the plugin's error said, for the PC's own page alone (REPORTS-26) */
-    onProblem?: (record: ProblemRecord, said?: string) => void;
+     * the plugin's error said, for the PC's own page alone (REPORTS-26), and the call it
+     * failed in: a failed `poll` stops the game's reading (REPORTS-25) */
+    onProblem?: (record: ProblemRecord, said: string | undefined, call: SandboxCall) => void;
 }
 
 function loadLive(
@@ -172,8 +174,8 @@ function loadLive(
         ...(now ? { now } : {}),
         ...(onProblem
             ? {
-                  onProblem: (problem, said) =>
-                      onProblem({ source: 'plugin', plugin, problem }, said),
+                  onProblem: (problem, said, call) =>
+                      onProblem({ source: 'plugin', plugin, problem }, said, call),
               }
             : {}),
     });

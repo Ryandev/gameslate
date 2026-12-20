@@ -7,8 +7,21 @@ import type { PluginFault } from './quickjs-guest-core.js';
  * and build its call was serving, as a record holding nothing of the plugin's text.
  */
 
-/** What a failure was serving: the game's session, or its pack's views. */
+/** The plugin's functions the core calls: a failure in `poll` stops the game's reading
+ * (REPORTS-25); one anywhere else leaves the reads going. */
+export type SandboxCall = 'describe' | 'createSession' | 'poll' | 'closeSession' | 'views';
+
+/** Told of each failure: its problem, what the plugin's error said (for the PC's own page alone,
+ * never the record: REPORTS-26) and the call it failed in (REPORTS-25). */
+export type OnProblem = (
+    problem: PluginProblem,
+    said: string | undefined,
+    call: SandboxCall,
+) => void;
+
+/** What a failure was serving: the call, and the game's session or its pack's views. */
 export interface ProblemContext {
+    call: SandboxCall;
     gameId?: string;
     buildId?: string | null;
 }

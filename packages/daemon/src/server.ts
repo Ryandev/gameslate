@@ -17,7 +17,7 @@ import { GameObjectiveRules, loadGameObjectives } from './game-objectives.js';
 import { serveOn, type HttpContext } from './http-routes.js';
 import { LaunchWrapperIpc, type WrapperMessage } from './ipc-server.js';
 import type { KnownWrapper } from './launch-descent.js';
-import { newLiveSession } from './live-session.js';
+import { clearOnEntry, newLiveSession } from './live-session.js';
 import { daemonNetwork, type NetworkAccess } from './network-access.js';
 import { daemonPairing, type Pairing } from './pairing.js';
 import type { PcNames } from './tls/https-service.js';
@@ -37,6 +37,7 @@ import {
 import { broadcastTo, closeAllClients, startHeartbeat, type WsHost } from './ws-session.js';
 import { wallClockMs } from '@gameslate/sources';
 import type { ProblemLog } from './problem-log.js';
+import { ReadingStoppedState } from './reading-stopped.js';
 import { GuideRoutes } from './guides/guide-routes.js';
 import type { FetchFn } from './install/fetch-plugin.js';
 import type { ProblemRoutes } from './problem-routes.js';
@@ -79,6 +80,14 @@ export class GameSlateDaemon {
     private readonly store: PlayerStore;
     private readonly guides: GuideRoutes;
     private readonly live = newLiveSession();
+    /** the game whose plugin failed a read (REPORTS-25), told to every screen */
+    readonly reading = new ReadingStoppedState(
+        () => (this.pluginControl?.manifests() ?? []).map(p => p.manifest),
+        stopped => {
+            this.live.readingStopped = stopped;
+            this.broadcast({ type: 'game:reading', stopped });
+        },
+    );
 
     private readonly progress = new PlayerProgress();
     /* Actor lists absent for one sample, shown from the sample before (actor-gap.ts) */
@@ -306,6 +315,7 @@ export class GameSlateDaemon {
         capabilities: GameCapability[],
         nextState: GameState,
     ): void {
+        this.reading.clear(gameId);
         const now = wallClockMs();
         const live = this.live;
         const prev = live.activeGameId === gameId ? live.currentState : null;
@@ -380,20 +390,7 @@ export class GameSlateDaemon {
     ): void {
         const { gameId, stateSchemaVersion, capabilities, isNewGame, now } = entry;
         const live = this.live;
-        if (isNewGame) {
-            live.recentEvents = [];
-            live.activeSpotlight = null;
-            live.activeTrail = null;
-        } else {
-            if (live.activeSpotlight) {
-                live.activeSpotlight = null;
-                this.broadcast({ type: 'ui:spotlight', timestamp: now, target: null });
-            }
-            if (live.activeTrail) {
-                live.activeTrail = null;
-                this.broadcast({ type: 'ui:trail', timestamp: now, trail: null });
-            }
-        }
+        clearOnEntry(live, { isNewGame, now }, msg => this.broadcast(msg));
         this.actorGap.clear();
         live.activeGameId = gameId;
         live.activeSchemaVersion = stateSchemaVersion;
@@ -436,6 +433,8 @@ export class GameSlateDaemon {
     }
 
     ingestGameStopped(gameId: string): void {
+        /* a game whose first reads failed stops without ever streaming */
+        this.reading.clear(gameId);
         const live = this.live;
         if (live.activeGameId !== gameId) return;
         if (live.currentState) this.takeSample(gameId, live.currentState, true);
@@ -476,6 +475,9 @@ export class GameSlateDaemon {
             this.reportUnsupported(msg.detail);
         } else if (msg.type === 'bridge:problem') {
             this.problems?.log.add(msg.record, msg.said);
+        } else if (msg.type === 'bridge:reading-stopped') {
+            /* sent after the record's own bridge:problem, so the log holds it */
+            this.reading.failed(msg.record, this.problems?.log.idOf(msg.record) ?? null);
         } else {
             this.ingestGameStopped(msg.gameId);
         }

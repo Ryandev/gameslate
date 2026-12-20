@@ -1,0 +1,210 @@
+/* Offline check of the stopped line (docs/specs/reports.md, REPORTS-25) in the real app at a
+ * phone's width: the PC's word that a plugin failed a read is put on the demo's live socket (the
+ * demo's plugins don't fail), and the line must sit under the tabs on every page in the danger red,
+ * readable, with a Details a finger can hit that opens Settings → About at the problem, and go
+ * when the PC says reading works again. The unit tests hold when the daemon sets and clears it
+ * (reading-stopped.test.ts) and the page's handling (ReadingStoppedLine.test.tsx); this holds its
+ * wiring and its layout. The phone's screenshots (the line, and where Details lands) are `<outDir>/demo-reading-stopped-*.png`. */
+
+import fs from 'node:fs';
+import path from 'node:path';
+
+const MIN_TOUCH_PX = 44;
+/* WCAG AA for body text */
+const MIN_CONTRAST = 4.5;
+const PROBLEM_ID = 3;
+
+/* the problem the line points at, as the PC lists it: plain objects, as in ui-check-reports.mjs */
+const problemsFor = (pluginId, gameId) => ({
+    coreVersion: 'dev',
+    os: 'linux x64',
+    problems: [
+        {
+            id: PROBLEM_ID + 1,
+            status: 'new',
+            record: {
+                source: 'plugin',
+                plugin: { id: pluginId, version: '1.0.0', sdkApi: 5 },
+                problem: { kind: 'over-time', gameId },
+            },
+        },
+        {
+            id: PROBLEM_ID,
+            status: 'new',
+            record: {
+                source: 'plugin',
+                plugin: { id: pluginId, version: '1.0.0', sdkApi: 5 },
+                problem: { kind: 'threw', gameId, line: 12 },
+            },
+        },
+    ],
+});
+
+/** The plugin that lists `game`, and the names its listing gives: the line's own words. */
+function listingOf(root, game) {
+    const dir = path.join(root, 'dist/plugins');
+    for (const id of fs.readdirSync(dir)) {
+        const file = path.join(dir, id, 'manifest.json');
+        if (!fs.existsSync(file)) continue;
+        const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+        const listed = manifest.games.find(g => g.id === game);
+        if (listed) return { pluginId: manifest.id, plugin: manifest.name, title: listed.title };
+    }
+    throw new Error(`no built plugin lists ${game}`);
+}
+
+/* the line's text colour against what shows behind it, both read from the page */
+function lineContrast(el) {
+    const parse = c => {
+        const m = c.match(/[\d.]+/g)?.map(Number) ?? [];
+        if (c.startsWith('color(')) return [m[0] * 255, m[1] * 255, m[2] * 255, m[3] ?? 1];
+        return [m[0], m[1], m[2], m[3] ?? 1];
+    };
+    /* the backgrounds from the page's root up to the line, laid one over the other */
+    const layers = [];
+    for (let n = el; n; n = n.parentElement)
+        layers.unshift(window.getComputedStyle(n).backgroundColor);
+    let bg = [0, 0, 0];
+    for (const layer of layers) {
+        const [r, g, b, a] = parse(layer);
+        bg = [r * a + bg[0] * (1 - a), g * a + bg[1] * (1 - a), b * a + bg[2] * (1 - a)];
+    }
+    const lum = ([r, g, b]) => {
+        const lin = v => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+        return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    };
+    const fg = parse(window.getComputedStyle(el).color);
+    const [hi, lo] = [lum(fg), lum(bg)].sort((x, y) => y - x);
+    const danger = window
+        .getComputedStyle(document.documentElement)
+        .getPropertyValue('--danger-text')
+        .trim();
+    const probe = document.createElement('span');
+    probe.style.color = danger;
+    document.body.append(probe);
+    const dangerColour = window.getComputedStyle(probe).color;
+    probe.remove();
+    return {
+        ratio: (hi + 0.05) / (lo + 0.05),
+        isDanger: window.getComputedStyle(el).color === dangerColour,
+    };
+}
+
+/** REPORTS-25, in Chrome and WebKit at a phone's width. */
+export async function checkReadingStopped({ browser, engine, game, url, root, expect, outDir }) {
+    const at = `${engine}, the stopped line:`;
+    const { pluginId, plugin, title } = listingOf(root, game);
+    const stopped = { gameId: game, plugin, game: title, problemId: PROBLEM_ID };
+    const ctx = await browser.newContext({ viewport: { width: 360, height: 780 } });
+    try {
+        const page = await ctx.newPage();
+        let socket = null;
+        await page.routeWebSocket('**/ws', ws => {
+            socket = ws;
+            const server = ws.connectToServer();
+            server.onMessage(m => {
+                ws.send(m);
+                if (typeof m === 'string' && JSON.parse(m).type === 'hello')
+                    ws.send(JSON.stringify({ type: 'game:reading', stopped }));
+            });
+            ws.onMessage(m => server.send(m));
+        });
+        const body = JSON.stringify(problemsFor(pluginId, game));
+        await page.route('**/api/problems', r =>
+            r.fulfill({ contentType: 'application/json', body }),
+        );
+        await page.goto(url);
+        await page.waitForSelector('[data-panel-tab]');
+        const line = page.locator('.reading-stopped[role="alert"]');
+        await line.waitFor({ timeout: 5000 }).catch(() => {});
+        const said = await line
+            .locator('p')
+            .textContent()
+            .catch(() => null);
+        expect(
+            game,
+            said === `${plugin} stopped reading ${title}.`,
+            `${at} it says ${JSON.stringify(said)}`,
+        );
+        if (said === null) return;
+        await checkOnEveryPage(page, { game, at, expect });
+        const look = await line.evaluate(lineContrast);
+        expect(game, look.isDanger, `${at} its text isn't the theme's danger colour`);
+        expect(
+            game,
+            look.ratio >= MIN_CONTRAST,
+            `${at} its text reads at ${look.ratio.toFixed(2)}:1`,
+        );
+        const details = line.getByRole('button', { name: 'Details' });
+        const box = await details.boundingBox();
+        expect(
+            game,
+            box !== null && box.width >= MIN_TOUCH_PX && box.height >= MIN_TOUCH_PX,
+            `${at} Details is ${box?.width ?? 0}×${box?.height ?? 0} px, under ${MIN_TOUCH_PX}`,
+        );
+        /* the picture on the first page, the Map where a game has one */
+        await page.locator('[data-panel-tab]:not([aria-disabled="true"]):visible').first().click();
+        await page.waitForTimeout(150);
+        await page.screenshot({
+            path: path.join(outDir, `demo-reading-stopped-${engine}-phone.png`),
+        });
+        await details.click();
+        await checkLanded(page, { game, at, expect });
+        await page.screenshot({
+            path: path.join(outDir, `demo-reading-stopped-${engine}-about.png`),
+        });
+        socket?.send(JSON.stringify({ type: 'game:reading', stopped: null }));
+        await line.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+        expect(game, (await line.count()) === 0, `${at} still there once reading works again`);
+    } finally {
+        await ctx.close();
+    }
+}
+
+/* under the tabs on every page the bar offers, Settings too */
+async function checkOnEveryPage(page, { game, at, expect }) {
+    const tabs = page.locator('[data-panel-tab]:not([aria-disabled="true"]):visible');
+    const names = await tabs.evaluateAll(els => els.map(e => e.getAttribute('data-panel-tab')));
+    for (const name of new Set(names)) {
+        await page.locator(`[data-panel-tab="${name}"]`).first().click();
+        await page.waitForTimeout(150);
+        const placed = await page.evaluate(() => {
+            const line = document.querySelector('.reading-stopped')?.getBoundingClientRect();
+            const bar = document
+                .querySelector('.fm-panel-tabs')
+                ?.closest('header')
+                ?.getBoundingClientRect();
+            return line && bar ? { gap: line.top - bar.bottom, right: line.right } : null;
+        });
+        expect(
+            game,
+            placed !== null && placed.gap >= -0.5 && placed.gap <= 1 && placed.right <= 360.5,
+            `${at} on ${name} it isn't under the tabs within the screen (${JSON.stringify(placed)})`,
+        );
+    }
+}
+
+/* Details: Settings, About open, the problem's row marked, focused and on screen */
+async function checkLanded(page, { game, at, expect }) {
+    const row = page.locator(`#problem-${PROBLEM_ID}`);
+    await row.waitFor({ timeout: 5000 }).catch(() => {});
+    const landed = await page.evaluate(id => {
+        const el = document.getElementById(`problem-${id}`);
+        const r = el?.getBoundingClientRect();
+        const about = [...document.querySelectorAll('.settings-card .ref-acc-head')].find(
+            h => h.textContent?.trim() === 'About',
+        );
+        return {
+            aboutOpen: about?.getAttribute('aria-expanded') === 'true',
+            marked: el?.classList.contains('is-focused') ?? false,
+            focused: el !== null && document.activeElement === el,
+            onScreen: r ? r.top >= 0 && r.bottom <= window.innerHeight : false,
+        };
+    }, PROBLEM_ID);
+    expect(game, landed.aboutOpen, `${at} Details didn't open Settings → About`);
+    expect(
+        game,
+        landed.marked && landed.focused && landed.onScreen,
+        `${at} Details didn't land on the problem (${JSON.stringify(landed)})`,
+    );
+}

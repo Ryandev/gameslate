@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CellFocus } from '../map-types.js';
+import type { ProblemFocus } from '../problem-focus.js';
 
 /** MAP-30: the cells a list's tap opened the map on, at the place it was tapped in. */
 export type PlacedCellFocus = CellFocus & { locationId: string };
@@ -7,6 +8,15 @@ export type PlacedCellFocus = CellFocus & { locationId: string };
 /** Screen-level UI state: modals, sheets and choices that survive switching panels. */
 export function useShellState() {
     const [showGlobalSettings, setShowGlobalSettings] = useState(false);
+    const [problemFocus, setProblemFocus] = useState<ProblemFocus | null>(null);
+    const openProblem = useCallback((problemId: number | null) => {
+        setProblemFocus(prev => ({ problemId, seq: (prev?.seq ?? 0) + 1 }));
+        setShowGlobalSettings(true);
+    }, []);
+    /* the focus was for that visit: Settings opened later from the cog opens as it was left */
+    useEffect(() => {
+        if (!showGlobalSettings) setProblemFocus(null);
+    }, [showGlobalSettings]);
     const [collectSheet, setCollectSheet] = useState<string | null>(null);
     const [missionsSubTab, setMissionsSubTab] = useState<'main' | 'side'>('main');
     const [cellFocus, setCellFocus] = useState<PlacedCellFocus | null>(null);
@@ -41,6 +51,8 @@ export function useShellState() {
     return {
         showGlobalSettings,
         setShowGlobalSettings,
+        problemFocus,
+        openProblem,
         collectSheet,
         setCollectSheet,
         missionsSubTab,

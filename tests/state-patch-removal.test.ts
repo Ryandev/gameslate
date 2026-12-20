@@ -65,6 +65,7 @@ function screen(): { sink: LiveSink; current: () => GameState | null } {
         bumpGuides: ignore,
         setGameRunning: ignore,
         setUnsupportedGame: ignore,
+        setReadingStopped: ignore,
         setConnectedClients: ignore,
         adoptSession: (_gameId, state) => {
             current = state;

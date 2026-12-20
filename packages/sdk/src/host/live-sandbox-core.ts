@@ -9,7 +9,6 @@ import {
     STATE_LIMITS,
     schemaPathShape,
     type PluginFaultKind,
-    type PluginProblem,
     type GamePack,
     type GameState,
     type MissionLabels,
@@ -34,7 +33,7 @@ import {
     type HostFunction,
 } from './quickjs-guest-core.js';
 import { ReadBudget } from './read-budget.js';
-import { parseOutput, problemOf, type ProblemContext } from './sandbox-problems.js';
+import { parseOutput, problemOf, type ProblemContext, type OnProblem } from './sandbox-problems.js';
 import type { WasmFile } from './wasm-core.js';
 import { guard } from '../guard.js';
 
@@ -134,7 +133,7 @@ export class PluginSandbox {
         number,
         { gameId: string; buildId: string | null; lastLog: string | null }
     >();
-    private readonly onProblem: (problem: PluginProblem, said?: string) => void;
+    private readonly onProblem: OnProblem;
     private nextHandle = 1;
     private readBudget = PluginSandbox.newReadBudget();
     /* each state's views, so a pack's three view accessors cost one call */
@@ -150,8 +149,9 @@ export class PluginSandbox {
             wasm?: readonly WasmFile[];
             /** each failure of the plugin's code, as a problem record (docs/specs/reports.md),
              * and what the plugin's own error said when it threw, for the PC's page alone
-             * (REPORTS-26): never put in the record */
-            onProblem?: (problem: PluginProblem, said?: string) => void;
+             * (REPORTS-26): never put in the record; and the call it failed in, since a failed
+             * `poll` stops the game's reading (REPORTS-25) */
+            onProblem?: OnProblem;
         },
     ) {
         this.log = opts.log;
@@ -220,10 +220,11 @@ export class PluginSandbox {
     /* A guest call; a failure, or a limit it broke on the way, is recorded once here (a call
      * refused because the guest is already off records nothing: SwitchedOffError). */
     private call(
-        fn: string,
+        fn: ProblemContext['call'],
         args: ReadonlyArray<string | number>,
-        at: ProblemContext = {},
+        served: Omit<ProblemContext, 'call'> = {},
     ): unknown {
+        const at: ProblemContext = { ...served, call: fn };
         let result: unknown;
         try {
             result = this.guest.call(fn, args);
@@ -253,7 +254,7 @@ export class PluginSandbox {
     }
 
     private record(fault: PluginFault, at: ProblemContext, path?: string): void {
-        this.onProblem(problemOf(fault, at, path), fault.said);
+        this.onProblem(problemOf(fault, at, path), fault.said, at.call);
     }
 
     private source(s: SandboxSource): GamePlugin {
@@ -344,7 +345,7 @@ export class PluginSandbox {
     /** One poll's state, checked against the schema (a plugin can't hand the UI anything else). */
     private poll(handle: number): GameState | null {
         const meta = this.sessionGames.get(handle);
-        const at: ProblemContext = meta ? { gameId: meta.gameId, buildId: meta.buildId } : {};
+        const at: ProblemContext = { call: 'poll', gameId: meta?.gameId, buildId: meta?.buildId };
         const raw = this.call('poll', [handle], at);
         if (raw === null) return null;
         if (typeof raw !== 'string')
@@ -391,7 +392,7 @@ export class PluginSandbox {
         const labels = JSON.stringify(missionLabels);
         const cached = this.viewsCache.get(state);
         if (cached?.labels === labels) return cached.views;
-        const at: ProblemContext = { gameId };
+        const at: ProblemContext = { call: 'views', gameId };
         const raw = this.call('views', [gameId, JSON.stringify(state), labels], at);
         if (typeof raw !== 'string')
             throw this.fault('unparseable-output', `${this.name}: views returned no text`, at);

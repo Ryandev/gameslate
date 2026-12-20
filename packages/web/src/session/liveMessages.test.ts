@@ -26,6 +26,7 @@ function fakeSink(currentGameId: string | null = 'g') {
         bumpGuides: vi.fn(),
         setGameRunning: vi.fn(),
         setUnsupportedGame: vi.fn(),
+        setReadingStopped: vi.fn(),
         setConnectedClients: vi.fn(),
         adoptSession: vi.fn((id: string) => {
             gid = id;
@@ -240,6 +241,20 @@ describe('handleServerMessage', () => {
             sink,
         );
         expect(sink.setUnsupportedGame).toHaveBeenLastCalledWith(null);
+    });
+
+    it("REPORTS-25: a plugin's failed read is shown from hello and game:reading, and cleared by them", () => {
+        const sink = fakeSink();
+        const stopped = { gameId: 'g', plugin: 'Demo plugin', game: 'Game', problemId: 4 };
+        handleServerMessage(hello({ readingStopped: stopped }), cursor(), sink);
+        expect(sink.setReadingStopped).toHaveBeenLastCalledWith(stopped);
+        handleServerMessage({ type: 'game:reading', stopped: null }, cursor(), sink);
+        expect(sink.setReadingStopped).toHaveBeenLastCalledWith(null);
+        handleServerMessage({ type: 'game:reading', stopped }, cursor(), sink);
+        expect(sink.setReadingStopped).toHaveBeenLastCalledWith(stopped);
+        /* a PC that doesn't say (an older daemon) has no line up */
+        handleServerMessage(hello({}), cursor(), sink);
+        expect(sink.setReadingStopped).toHaveBeenLastCalledWith(null);
     });
 
     it('asks for a resync on a gap instead of applying the patch', () => {

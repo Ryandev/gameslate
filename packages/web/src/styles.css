@@ -1007,6 +1007,43 @@ select {
     margin: 8px 0;
 }
 
+/* REPORTS-25: a plugin's failed read, in the danger colour whatever the theme's accent (red is
+ * for warnings); the names run to two or three lines on a phone, Details under them. The tint is
+ * mixed over the page's own solid colour, so a theme's lighter page can't thin its contrast */
+.reading-stopped {
+    padding-bottom: 0;
+    background: color-mix(in srgb, var(--danger) 16%, var(--app-bg));
+    border-bottom-color: color-mix(in srgb, var(--danger) 40%, transparent);
+    color: var(--danger-text);
+    font-weight: 600;
+}
+
+.reading-stopped p {
+    margin: 0;
+}
+
+.reading-stopped-details {
+    display: inline-flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+    margin-left: -6px;
+    padding: 0 6px;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: 400;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.reading-stopped-details:hover,
+.reading-stopped-details:focus-visible {
+    background: color-mix(in srgb, currentColor 12%, transparent);
+}
+
 .pairing-refused-close {
     display: inline-flex;
     align-items: center;
@@ -5285,10 +5322,25 @@ select {
     padding-left: 18px;
 }
 .about-problems li {
+    position: relative;
     padding: 6px 0;
 }
 .about-problems li > span {
     display: block;
+}
+/* REPORTS-25: the problem a stopped line's Details opened About at; a bar beside it, so the
+ * row keeps its neighbours' shape */
+.about-problems li.is-focused {
+    outline: none;
+}
+.about-problems li.is-focused::before {
+    content: '';
+    position: absolute;
+    left: -8px;
+    top: 6px;
+    bottom: 6px;
+    width: 3px;
+    background: var(--danger);
 }
 .problem-where,
 .problem-status,

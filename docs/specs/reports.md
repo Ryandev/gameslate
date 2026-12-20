@@ -262,6 +262,31 @@ release was installed when it failed, a few bits more for a plugin that updates 
   this machine (`allowsHost`), and take only bodies under 2,000 characters that a zod schema of
   enums, patterns and bounded integers accepts. _(#37 review, findings 9, 15)_
 
+### The stopped line (`packages/web/src/ReadingStoppedLine.tsx`, `packages/daemon/src/reading-stopped.ts`)
+
+- **REPORTS-25** When the plugin reading the running game fails a read, a red line sits under the
+  tabs on every page: "<plugin> stopped reading <game>.", then **Details**. Today the page keeps
+  the last state it was given and just stops changing, so it looks live.
+  - **What fails a read:** a fault the core recorded in the plugin's `poll` (a throw, a broken
+    limit, an invalid, unparseable or oversized state), in the daemon or in a launch wrapper
+    (`bridge:reading-stopped`, sent once a run of failed reads, after its `bridge:problem`). A
+    failure in the pack's views, or in starting or closing a session, isn't one: the reads go on.
+  - **The names are the plugin's listing,** as the daemon loaded it: the plugin's `name` and the
+    game's `title` from its manifest (Ship of Harkinian's runs to two or three lines on a phone). The line
+    holds nothing the plugin's code said: no message, no stack, no state (`security-design.md`).
+    A plugin or game the daemon's manifests don't list gets no line (the daemon logs why).
+  - **Details** opens Settings → About, scrolled to that problem's row, marked; a row the list
+    no longer holds (the log is unreadable, or the record was dropped) opens About at its
+    Problems. It is at least 44 px tall.
+  - **It goes** when the game's next state is read, or when the game stops; a screen that
+    connects while it's up is told in `hello`.
+  - **Red is the theme's danger colour** (`--danger`, `--danger-text`), as a refused pairing
+    link's, whatever the game's accent: the text reads at 4.5:1 or more on the line.
+  - **No "Offer to report problems" switch:** Report a problem stays as it is, since nothing is
+    sent until the tester sends it.
+  - _(decided by the maintainer, 2026-12-20, #27: "1-ok", "2-ok", on the design sheet's two
+    calls)_
+
 ### Not built yet
 
 - _REPORTS-23 (not built: needs the manifest's `issues` field, an `SDK_API` bump) A plugin's
@@ -270,6 +295,3 @@ release was installed when it failed, a few bits more for a plugin that updates 
 - _REPORTS-24 (not built: needs a pinned source map in the plugin's manifest, an `SDK_API` bump)
   A plugin frame is named through the plugin's own pinned source map. Today it's the line in the
   released `live.js`, which the author has at the release's tag._
-- _REPORTS-25 (not built: a design call, #27's UI plan) The panel of a game whose plugin stopped
-  says so in one line with a Details link, and Settings has an "Offer to report problems"
-  switch._

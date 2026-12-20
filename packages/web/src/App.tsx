@@ -61,6 +61,7 @@ function SettingsSlot({ m, titleStrip }: { m: AppModel; titleStrip: ReactNode })
             chatOptions={prefs.chatOptions}
             onChangeChatOptions={prefs.setChatOptions}
             spoilers={spoilerSettingsOf(m)}
+            problemFocus={m.shell.problemFocus}
         />
     );
 }

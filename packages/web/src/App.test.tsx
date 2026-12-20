@@ -77,6 +77,8 @@ interface Link {
     settingsOpen?: boolean;
     /** a checklist sheet is open on the game's one collectible set */
     sheetOpen?: boolean;
+    /** the game's plugin failed a read (REPORTS-25) */
+    readingStopped?: { gameId: string; plugin: string; game: string; problemId: number | null };
 }
 
 function modelFor(link: Link): AppModel {
@@ -98,6 +100,7 @@ function modelFor(link: Link): AppModel {
             connStatus: link.conn,
             isGameRunning: link.running,
             unsupportedGame: null,
+            readingStopped: link.readingStopped ?? null,
             pageIsStale: false,
             gameId: 'zelda-ish',
             guidesTick: 0,
@@ -111,6 +114,8 @@ function modelFor(link: Link): AppModel {
         shell: {
             showGlobalSettings: link.settingsOpen ?? false,
             setShowGlobalSettings: vi.fn(),
+            problemFocus: null,
+            openProblem: vi.fn(),
             collectSheet: link.sheetOpen ? 'set1' : null,
         },
         collectibleLoad: { status: 'ready', bySet: { set1: [] } },
@@ -180,6 +185,29 @@ describe('the shell with no game live', () => {
         expect(s.text()).toContain('Last played: The Game');
         expect(s.text()).not.toContain('Forest');
         expect(s.r.container.querySelector('[data-testid="spoiler-question"]')).toBeNull();
+    });
+
+    it('REPORTS-25: the stopped line sits under the tabs on every page, Settings too, and Details opens the problem', () => {
+        const readingStopped = { gameId: 'zelda-ish', plugin: 'P', game: 'G', problemId: 4 };
+        for (const settingsOpen of [false, true]) {
+            const s = shell({ ...STREAMING, readingStopped, settingsOpen });
+            const line = s.r.container.querySelector<HTMLElement>('.reading-stopped');
+            const tabs = s.r.container.querySelector('.fm-panel-tabs');
+            const page = s.r.container.querySelector(
+                settingsOpen ? '[data-testid="settings-page"]' : '[data-testid="map-page"]',
+            );
+            expect(line?.textContent).toBe('P stopped reading G.Details');
+            /* after the tabs in the page's order, before the page itself */
+            expect(tabs && line && tabs.compareDocumentPosition(line)).toBe(
+                Node.DOCUMENT_POSITION_FOLLOWING,
+            );
+            expect(page && line && line.compareDocumentPosition(page)).toBe(
+                Node.DOCUMENT_POSITION_FOLLOWING,
+            );
+            s.r.click([...(line?.querySelectorAll('button') ?? [])][0]);
+            expect((model.current as AppModel).shell.openProblem).toHaveBeenCalledWith(4);
+            s.r.unmount();
+        }
     });
 
     it("SHELL-23: the last game's pack problems are not the message", () => {

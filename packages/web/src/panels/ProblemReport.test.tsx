@@ -2,6 +2,7 @@ import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ProblemsResponse } from '@gameslate/sdk';
 import { render } from '../testing/render.js';
+import type { ProblemFocus } from '../problem-focus.js';
 import { ProblemsBlock, ReportSheet, useProblems } from './ProblemReport.js';
 
 const data: ProblemsResponse = {
@@ -45,9 +46,9 @@ afterEach(() => vi.restoreAllMocks());
 const NO_WORDS: ReadonlyMap<number, string> = new Map();
 
 /* the block as About draws it, with the PC's list fetched */
-function Block(props: { onThePc?: boolean }) {
-    const problems = useProblems(props.onThePc ?? false);
-    return <ProblemsBlock {...problems} />;
+function Block(props: { onThePc?: boolean; focus?: ProblemFocus }) {
+    const problems = useProblems(props.onThePc ?? false, props.focus?.seq);
+    return <ProblemsBlock {...problems} focus={props.focus ?? null} />;
 }
 
 describe('Report a problem', () => {
@@ -371,5 +372,73 @@ describe("a plugin's own words, on the PC's own page only (REPORTS-26)", () => {
         await act(async () => {});
         expect(fetchSpy.mock.calls.map(c => c[0])).toEqual(['/api/problems']);
         expect(r.text()).not.toContain('The plugin said');
+    });
+});
+
+describe('REPORTS-25: Details lands on the problem', () => {
+    /* attached, so focus moves; the list comes after, as the PC's answer does */
+    function landed(problemId: number | null) {
+        const scrolled: Element[] = [];
+        vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
+            scrolled.push(this);
+        });
+        const focus = { problemId, seq: 1 };
+        const block = (d: ProblemsResponse | null) => (
+            <ProblemsBlock
+                data={d}
+                error={null}
+                words={NO_WORDS}
+                markReported={() => {}}
+                focus={focus}
+            />
+        );
+        const r = render(block(null));
+        document.body.append(r.container);
+        expect(scrolled).toEqual([]);
+        r.rerender(block(data));
+        const marked = [...r.container.querySelectorAll('li.is-focused')];
+        const result = { r, scrolled, marked, active: document.activeElement };
+        r.container.remove();
+        return result;
+    }
+
+    it("marks the problem's row, moves focus to it and brings it into view, once the list is there", () => {
+        const { r, scrolled, marked, active } = landed(3);
+        const row = r.container.querySelector('#problem-3');
+        expect(row).not.toBeNull();
+        expect(marked).toEqual([row]);
+        expect(active).toBe(row);
+        expect(scrolled).toEqual([row]);
+    });
+
+    it('brings the list into view when it no longer holds the problem, marking none', () => {
+        const { r, scrolled, marked } = landed(99);
+        expect(marked).toEqual([]);
+        expect(scrolled).toEqual([r.container.querySelector('.about-problems')]);
+    });
+
+    it('a second Details reads the list again, and lands on a problem logged since', async () => {
+        const logged = { ...data, problems: [{ ...data.problems[1], id: 5 }, ...data.problems] };
+        const fetchSpy = vi
+            .spyOn(globalThis, 'fetch')
+            .mockResolvedValueOnce(new Response(JSON.stringify(data)))
+            .mockResolvedValueOnce(new Response(JSON.stringify(logged)));
+        const r = render(<Block focus={{ problemId: 5, seq: 1 }} />);
+        document.body.append(r.container);
+        await act(async () => {});
+        expect(r.container.querySelector('#problem-5')).toBeNull();
+        r.rerender(<Block focus={{ problemId: 5, seq: 2 }} />);
+        await act(async () => {});
+        expect(fetchSpy).toHaveBeenCalledTimes(2);
+        const row = r.container.querySelector('#problem-5');
+        expect(row?.classList.contains('is-focused')).toBe(true);
+        expect(document.activeElement).toBe(row);
+        r.container.remove();
+    });
+
+    it("brings the list into view when the PC's log had no id for it", () => {
+        const { r, scrolled, marked } = landed(null);
+        expect(marked).toEqual([]);
+        expect(scrolled).toEqual([r.container.querySelector('.about-problems')]);
     });
 });

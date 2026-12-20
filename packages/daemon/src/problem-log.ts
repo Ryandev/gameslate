@@ -111,28 +111,26 @@ export class ProblemLog {
     }
 
     /** Writes a record down: a new one takes a place under its source's cap while any is left.
-     * `said` is a plugin's own words, kept in memory for the PC's page (REPORTS-26). */
-    add(input: ProblemRecord, said?: string): void {
+     * `said` is a plugin's own words, kept in memory for the PC's page (REPORTS-26). Returns the
+     * record's id in the list, null when the log is unreadable and records nothing. */
+    add(input: ProblemRecord, said?: string): number | null {
         const record = ProblemRecordSchema.parse(input);
         /* only a plugin's code speaks for itself: words with a core record are a core bug */
         if (said !== undefined && record.source !== 'plugin')
             throw new Error(`a ${record.source} record came with a plugin's words`);
-        if (this.unreadable) return;
-        const signature = signatureOf(record);
-        const source = sourceOf(record, this.opts.coreVersion);
+        if (this.unreadable) return null;
         const day = this.today();
         const words = said === undefined ? null : plainPluginText(said);
-        /* the same record under another core version is that version's to place (REPORTS-13) */
-        const known = this.data.problems.find(
-            p => p.source === source && signatureOf(p.record) === signature,
-        );
+        const known = this.find(record);
         if (known) {
             if (words !== null) this.said.set(known.id, words);
-            if (known.day === day && known.several) return;
+            if (known.day === day && known.several) return known.id;
             known.several = true;
             known.day = day;
-            return this.save();
+            this.save();
+            return known.id;
         }
+        const source = sourceOf(record, this.opts.coreVersion);
         const taken = this.data.places[source] ?? 0;
         const reportable = taken < PLACES_PER_SOURCE;
         if (reportable) this.data.places[source] = taken + 1;
@@ -150,6 +148,21 @@ export class ProblemLog {
         });
         this.trim(source);
         this.save();
+        return id;
+    }
+
+    /** The id of a record the list holds (REPORTS-25's Details), or null. */
+    idOf(record: ProblemRecord): number | null {
+        return this.find(record)?.id ?? null;
+    }
+
+    /* the same record under another core version is that version's to place (REPORTS-13) */
+    private find(record: ProblemRecord): Stored | undefined {
+        const signature = signatureOf(record);
+        const source = sourceOf(record, this.opts.coreVersion);
+        return this.data.problems.find(
+            p => p.source === source && signatureOf(p.record) === signature,
+        );
     }
 
     /** Marks records reported once the tester opened or copied a report of them. */

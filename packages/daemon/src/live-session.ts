@@ -3,6 +3,8 @@ import type {
     GameCapability,
     GameState,
     MapTrail,
+    ReadingStopped,
+    ServerWsMessage,
     SessionEvent,
     SpotlightTarget,
 } from '@gameslate/sdk';
@@ -19,6 +21,8 @@ export interface LiveSession {
     /** whether `currentState` is the player's: its run has reached play (SHELL-28) */
     played: boolean;
     unsupportedBuild: string | null;
+    /** a game whose plugin failed a read, until it reads again or stops (REPORTS-25) */
+    readingStopped: ReadingStopped | null;
     recentEvents: SessionEvent[];
     activeSpotlight: SpotlightTarget | null;
     activeTrail: MapTrail | null;
@@ -34,8 +38,32 @@ export function newLiveSession(): LiveSession {
         currentState: null,
         played: false,
         unsupportedBuild: null,
+        readingStopped: null,
         recentEvents: [],
         activeSpotlight: null,
         activeTrail: null,
     };
+}
+
+/** Entering a place: a new game forgets the last one's events and overlays; a new place in the
+ * same game takes the spotlight and trail off every screen. */
+export function clearOnEntry(
+    live: LiveSession,
+    entry: { isNewGame: boolean; now: number },
+    broadcast: (msg: ServerWsMessage) => void,
+): void {
+    if (entry.isNewGame) {
+        live.recentEvents = [];
+        live.activeSpotlight = null;
+        live.activeTrail = null;
+        return;
+    }
+    if (live.activeSpotlight) {
+        live.activeSpotlight = null;
+        broadcast({ type: 'ui:spotlight', timestamp: entry.now, target: null });
+    }
+    if (live.activeTrail) {
+        live.activeTrail = null;
+        broadcast({ type: 'ui:trail', timestamp: entry.now, trail: null });
+    }
 }

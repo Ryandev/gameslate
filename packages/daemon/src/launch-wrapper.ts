@@ -86,12 +86,14 @@ const MAX_SENT_PROBLEMS = 100;
 /**
  * A plugin's failures in the wrapper, for the daemon's problem log (REPORTS-16): each distinct
  * record once, queued while the daemon isn't connected (the plugins load, and may fail, before
- * the link exists).
+ * the link exists). A failed read is told once a run of them, after its record (REPORTS-25).
  */
 export class WrapperProblems {
     private readonly seen = new Set<string>();
-    private readonly pending: WrapperProblem[] = [];
-    private send: ((problem: WrapperProblem) => boolean) | null = null;
+    private readonly pending: IpcMessage[] = [];
+    private send: ((message: IpcMessage) => boolean) | null = null;
+    /* told the daemon the reads stopped, and no state was read since */
+    private stopTold = false;
 
     /** `said` is the plugin's error's own words, sent beside the record, plain, for the PC's page
      * alone (REPORTS-26): the first a record was made with. */
@@ -100,12 +102,32 @@ export class WrapperProblems {
         if (this.seen.has(signature) || this.seen.size >= MAX_SENT_PROBLEMS) return;
         this.seen.add(signature);
         const words = said === undefined ? null : plainPluginText(said);
-        this.pending.push(words === null ? { record } : { record, said: words });
+        this.pending.push(problemMessage(words === null ? { record } : { record, said: words }));
+        this.flush();
+    }
+
+    /** The plugin's `poll` failed: the daemon says its game's reading stopped (REPORTS-25). */
+    readingFailed(record: ProblemRecord): void {
+        if (this.stopTold) return;
+        this.stopTold = true;
+        this.pending.push({ type: 'bridge:reading-stopped', record });
+        this.flush();
+    }
+
+    /** The next failed read is told again: a state was read and sent, or the game's session ended. */
+    tellAgain(): void {
+        this.stopTold = false;
+    }
+
+    /** A connection to the daemon: a restarted daemon has no line up, so a failed read is told
+     * again, and what queued while it was away goes now. */
+    relinked(): void {
+        this.tellAgain();
         this.flush();
     }
 
     /** Where records go: true once one is written to the daemon's socket. */
-    attach(send: (problem: WrapperProblem) => boolean): void {
+    attach(send: (message: IpcMessage) => boolean): void {
         this.send = send;
         this.flush();
     }
@@ -113,6 +135,17 @@ export class WrapperProblems {
     flush(): void {
         while (this.send && this.pending[0] && this.send(this.pending[0])) this.pending.shift();
     }
+}
+
+/** A read state goes to the daemon, which takes its stopped line down: the next failed read is
+ * told again (REPORTS-25). */
+export function sendState(
+    link: { send(message: IpcMessage): boolean },
+    problems: Pick<WrapperProblems, 'tellAgain'>,
+    message: IpcMessage,
+): void {
+    link.send(message);
+    problems.tellAgain();
 }
 
 /**
@@ -172,6 +205,16 @@ class DaemonLink {
     }
 }
 
+/** What a wrapper reads its game with, and where the plugins' failures go. */
+export interface WrapperReading {
+    plugins: readonly PinnedSource[];
+    providers: ReadonlyMap<string, PackProvider>;
+    /** the sha1s of the game images emulators run, checked against their pins */
+    hashes: ImageHashes;
+    /** the plugins' failures, sent on to the daemon */
+    problems: WrapperProblems;
+}
+
 /** Finds the game among the wrapped process and its descendants, then streams its state. */
 class WrappedGame {
     private pid: number | null = null;
@@ -181,10 +224,8 @@ class WrappedGame {
     private readonly unclaimed = new UnclaimedConsoles();
 
     constructor(
-        private readonly plugins: readonly PinnedSource[],
-        private readonly providers: ReadonlyMap<string, PackProvider>,
+        private readonly reading: WrapperReading,
         private readonly link: DaemonLink,
-        private readonly hashes: ImageHashes,
     ) {}
 
     tick(rootPid: number): void {
@@ -193,6 +234,7 @@ class WrappedGame {
     }
 
     stop(): void {
+        this.reading.problems.tellAgain();
         this.session?.close();
         this.session = null;
         if (this.plugin) this.link.send({ type: 'bridge:stopped', gameId: this.plugin.gameId });
@@ -207,8 +249,8 @@ class WrappedGame {
         }
         const state = this.session?.poll();
         if (!state || !this.plugin) return;
-        const readBy = this.providers.get(this.plugin.gameId);
-        this.link.send(bridgeStateMessage(this.plugin, readBy, state));
+        const readBy = this.reading.providers.get(this.plugin.gameId);
+        sendState(this.link, this.reading.problems, bridgeStateMessage(this.plugin, readBy, state));
     }
 
     /*
@@ -239,7 +281,7 @@ class WrappedGame {
                 peExePath,
                 console: emulated,
                 unsupportedDetail,
-            } = matchPluginForPid(pid, this.plugins, this.hashes);
+            } = matchPluginForPid(pid, this.reading.plugins, this.reading.hashes);
             if (unsupportedDetail)
                 this.link.send({ type: 'bridge:unsupported', detail: unsupportedDetail });
             else if (!plugin) this.unclaimed.check(pid);
@@ -264,16 +306,9 @@ class WrappedGame {
 export async function runLaunchWrapper(
     cmdArgs: string[],
     endpoint: IpcEndpoint,
-    reading: {
-        plugins: readonly PinnedSource[];
-        providers: ReadonlyMap<string, PackProvider>;
-        /** the sha1s of the game images emulators run, checked against their pins */
-        hashes: ImageHashes;
-        /** the plugins' failures, sent on to the daemon */
-        problems: WrapperProblems;
-    },
+    reading: WrapperReading,
 ): Promise<number> {
-    const { plugins, providers, hashes, problems } = reading;
+    const { problems } = reading;
     if (endpoint.kind === 'none') {
         console.error(`gameslate run: ${endpoint.why}`);
         return 2;
@@ -299,9 +334,9 @@ export async function runLaunchWrapper(
     process.on('SIGTERM', () => forwardSig('SIGTERM'));
     process.on('SIGINT', () => forwardSig('SIGINT'));
 
-    const link = new DaemonLink(socketPath, () => problems.flush());
-    problems.attach(problem => link.send(problemMessage(problem)));
-    const game = new WrappedGame(plugins, providers, link, hashes);
+    const link = new DaemonLink(socketPath, () => problems.relinked());
+    problems.attach(message => link.send(message));
+    const game = new WrappedGame(reading, link);
     const timer = setInterval(() => {
         link.keepConnected();
         if (child.pid) game.tick(child.pid);

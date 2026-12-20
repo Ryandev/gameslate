@@ -1,6 +1,7 @@
 /* Settings → About (SETTINGS-20): what GameSlate is, its version, licence, source and credits,
  * each plugin's under its name (SETTINGS-53). */
 import type { PluginView } from '@gameslate/sdk';
+import type { ProblemFocus } from '../problem-focus.js';
 import { CORE_VERSION, SOURCE_URL } from '../version.js';
 import { hasCredits, PluginCreditList } from './PluginCredits.js';
 import { ProblemsBlock, useProblems } from './ProblemReport.js';
@@ -15,9 +16,11 @@ export function AboutSection(props: {
     plugins: readonly PluginView[] | undefined;
     /** whether this is the PC's own page, which alone sees a plugin's own words (REPORTS-26) */
     onThePc: boolean;
+    /** the problem a stopped line's Details opened About at (REPORTS-25) */
+    focus?: ProblemFocus | null;
 }) {
     const credited = (props.plugins ?? []).filter(hasCredits);
-    const problems = useProblems(props.onThePc);
+    const problems = useProblems(props.onThePc, props.focus?.seq);
     return (
         <div className="settings-section about-section">
             {/* one block of text, not a card per fact (the maintainer, 2026-12-12) */}
@@ -62,7 +65,7 @@ export function AboutSection(props: {
                         </div>
                     ))}
                 </div>
-                <ProblemsBlock {...problems} />
+                <ProblemsBlock {...problems} focus={props.focus ?? null} />
             </div>
         </div>
     );

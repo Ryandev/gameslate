@@ -9,6 +9,7 @@ import {
     type MapTrail,
     type PackViews,
     type Position3D,
+    type ReadingStopped,
     type SessionEvent,
     type SpotlightTarget,
 } from '@gameslate/sdk';
@@ -79,6 +80,7 @@ interface SessionSetters {
     setGuidesTick: Dispatch<SetStateAction<number>>;
     setIsGameRunning: (running: boolean) => void;
     setUnsupportedGame: (detail: string | null) => void;
+    setReadingStopped: (stopped: ReadingStopped | null) => void;
     setConnectedClients: (count: number) => void;
     setGameId: (gameId: string) => void;
     setGameState: Dispatch<SetStateAction<GameState | null>>;
@@ -137,6 +139,7 @@ function sessionSink(s: SessionSetters, refs: SessionRefs): Omit<LiveSink, 'send
             s.setIsGameRunning(running);
         },
         setUnsupportedGame: s.setUnsupportedGame,
+        setReadingStopped: s.setReadingStopped,
         setConnectedClients: s.setConnectedClients,
         adoptSession: (gameId, state, said) => {
             refs.positionRef.current = state.position;
@@ -320,6 +323,7 @@ function useLinkStatus() {
     const [connectedClients, setConnectedClients] = useState(1);
     const [isGameRunning, setIsGameRunning] = useState(false);
     const [unsupportedGame, setUnsupportedGame] = useState<string | null>(null);
+    const [readingStopped, setReadingStopped] = useState<ReadingStopped | null>(null);
     const [registrySyncTick, setRegistrySyncTick] = useState(0);
     const [guidesTick, setGuidesTick] = useState(0);
     const [pageIsStale, setPageIsStale] = useState(false);
@@ -330,6 +334,7 @@ function useLinkStatus() {
             setConnectedClients,
             setIsGameRunning,
             setUnsupportedGame,
+            setReadingStopped,
             setRegistrySyncTick,
             setGuidesTick,
             setPageIsStale,
@@ -343,6 +348,8 @@ function useLinkStatus() {
             connectedClients,
             isGameRunning,
             unsupportedGame,
+            /* REPORTS-25: what the PC said last, which a dropped link leaves untold: none then */
+            readingStopped: connStatus === 'live' && !pageIsStale ? readingStopped : null,
             registrySyncTick,
             guidesTick,
             pageIsStale,

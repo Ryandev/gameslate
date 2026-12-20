@@ -2,6 +2,7 @@ import type { AppModel } from './hooks/useAppModel.js';
 import { NoGameBanner, type StreamStatus } from './NoGameBanner.js';
 import { PackProblemBanner } from './PackProblemBanner.js';
 import { PairingRefusedBanner } from './PairingRefusedBanner.js';
+import { ReadingStoppedLine } from './ReadingStoppedLine.js';
 import { StalePageBanner } from './StalePageBanner.js';
 import { UnreadGameBanner } from './UnreadGameBanner.js';
 
@@ -23,6 +24,7 @@ export function ShellBanners({
                 onDismiss={m.pairingLink.dismiss}
             />
             <UnreadGameBanner detail={m.live.unsupportedGame} gameRunning={m.live.isGameRunning} />
+            <ReadingStoppedLine stopped={m.live.readingStopped} onDetails={m.shell.openProblem} />
             <NoGameBanner
                 stream={stream}
                 connStatus={m.live.connStatus}

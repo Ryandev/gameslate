@@ -1,12 +1,14 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ProblemRecord } from '@gameslate/sdk';
+import type { SandboxCall } from '@gameslate/sdk/host';
 import { currentOs } from '@gameslate/sources';
 import { recordCrashes, type DaemonBundle } from './crash-record.js';
 import type { DaemonPaths } from './daemon-paths.js';
 import { WrapperProblems } from './launch-wrapper.js';
 import { ProblemLog } from './problem-log.js';
 import { ProblemRoutes } from './problem-routes.js';
+import type { ReadingStoppedState } from './reading-stopped.js';
 import type { GameSlateDaemon } from './server.js';
 
 /*
@@ -44,22 +46,35 @@ export function problemsFor(
         daemonProblems.log = log;
         installCrashes(log, DAEMON_BUNDLE);
     }
+    /* the daemon, once it's made: a failed `poll` stops its game's reading (REPORTS-25) */
+    let readingFailed: ((record: ProblemRecord, problemId: number | null) => void) | null = null;
     /* `said`: a plugin's own words, for the PC's own page alone (REPORTS-26) */
-    const add = (record: ProblemRecord, said?: string): void => {
-        if (sub === 'daemon') log.add(record, said);
-        else if (sub === 'run') wrapper.add(record, said);
+    const add = (record: ProblemRecord, said?: string, call?: SandboxCall): void => {
+        if (sub === 'daemon') {
+            const id = log.add(record, said);
+            if (call === 'poll') readingFailed?.(record, id);
+        } else if (sub === 'run') {
+            wrapper.add(record, said);
+            if (call === 'poll') wrapper.readingFailed(record);
+        }
     };
-    return { log, wrapper, add };
+    const tellReading = (to: { reading: Pick<ReadingStoppedState, 'failed'> }) => {
+        readingFailed = (record, problemId) => to.reading.failed(record, problemId);
+    };
+    return { log, wrapper, add, tellReading };
 }
 
-/** Serves the log's routes and takes wrappers' records into it. */
+/** Serves the log's routes, takes wrappers' records into it, and tells the daemon of a failed
+ * read (REPORTS-25). */
 export function attachProblems(
     daemon: GameSlateDaemon,
-    log: ProblemLog,
+    problems: Pick<ReturnType<typeof problemsFor>, 'log' | 'tellReading'>,
     webDistDir: string,
     coreVersion: string,
 ): ProblemLog {
+    const { log } = problems;
     const os = `${currentOs().desktop.platformName} ${process.arch}`;
     daemon.setProblems({ log, routes: new ProblemRoutes({ log, coreVersion, webDistDir, os }) });
+    problems.tellReading(daemon);
     return log;
 }
