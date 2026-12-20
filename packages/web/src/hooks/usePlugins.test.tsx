@@ -10,6 +10,8 @@ const empty = {
     refused: [],
     installError: null,
     foldersError: null,
+    blocks: { problem: null, games: [], folders: [] },
+    reading: [],
 };
 const preview = {
     url: 'https://example.com/manifest.json',

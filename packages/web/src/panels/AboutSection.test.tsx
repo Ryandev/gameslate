@@ -16,6 +16,7 @@ const plugin = (id: string, notices: boolean, over: Partial<PluginView> = {}): P
     credits: [],
     ...over,
     features: { live: { available: true, on: true }, assets: { available: false, on: false } },
+    mayRead: [],
     files: { lines: [], grants: [], accepted: true, problem: null },
     games: [],
 });

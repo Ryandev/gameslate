@@ -20,7 +20,7 @@ import type { PinnedSource } from '../config/build-pins.js';
 import { recordRun } from '../assets/build-record.js';
 import type { JobResult } from '../assets/job.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { assetJobFor, PluginControl, registryInputsFor } from './control.js';
+import { assetJobFor, PluginControl, registryInputsFor, type PluginControlOptions } from './control.js';
 import {
     gameFolderRoots,
     pluginFolderProblem,
@@ -39,6 +39,7 @@ import {
 import { PluginSettings } from './settings.js';
 import { ASSET_CODE, grantsFor, loaded, PIN_CATEGORIES } from '../testing/plugin-control.js';
 import { routeServer } from '../testing/route-server.js';
+import { ReadingBlocks } from '../attach/reading-blocks.js';
 
 let home = '';
 const pcFolders = () => gameFolderRoots(home, () => {});
@@ -68,6 +69,7 @@ function control(
         /* this PC's folders, and asking again before a build (FILES-19) */
         gameFolders?: () => PcGameFolders;
         refreshFolders?: () => Promise<void>;
+        reading?: PluginControlOptions['reading'];
     } = {},
 ) {
     const configDir = path.join(home, '.config');
@@ -93,6 +95,8 @@ function control(
         },
         downloads: noDownloads,
         settings: new PluginSettings(configDir),
+        blocks: new ReadingBlocks(configDir, () => {}),
+        reading: opts.reading ?? (() => ({ records: [], activeGame: null })),
         coreVersion: '2.0.0',
         entryFile: '/not-run-by-these-tests',
         localAssetsDir: path.join(home, 'local-assets'),
@@ -107,6 +111,8 @@ function control(
 const noDownloads = {
     fileFor: () => Promise.reject(new Error('this test declares no downloads')),
 };
+/* the blocks part of GET /api/plugins */
+const routeBlocks = (c: PluginControl) => c.listing().blocks;
 /* lets the job's own steps (fetching its downloads, starting its worker) run */
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
@@ -183,8 +189,8 @@ describe('PluginControl', () => {
         fs.mkdirSync(path.join(home, 'Games/g'), { recursive: true });
         const [view] = control().list();
         expect(view?.games[0]?.sources).toEqual([
-            { label: 'Steam copy', folder: '~/ROMs/g' },
-            { label: 'Steam copy', folder: '~/Games/g' },
+            { label: 'Steam copy', folder: '~/ROMs/g', blocked: false },
+            { label: 'Steam copy', folder: '~/Games/g', blocked: false },
         ]);
     });
 
@@ -237,6 +243,174 @@ describe('PluginControl', () => {
         expect(control().liveSources()).toEqual([]);
         expect(control().list()[0]?.features.live.on).toBe(false);
         expect(c.setFeature('nope', 'live', false)).toMatch(/no plugin/);
+    });
+
+    it("SETTINGS-73: blocking a game drops its memory source for every reader, and only that game's", () => {
+        const seen: PinnedSource[][] = [];
+        const c = control({ onLiveSources: s => seen.push(s) });
+        expect(c.liveSources().map(s => s.gameId)).toEqual(['g']);
+        expect(c.setGameBlocked('g', true)).toBeNull();
+        expect(seen.at(-1)).toEqual([]);
+        /* kept: a new control (a restart, the wrapper) sees it; the plugin's switch is untouched */
+        expect(control().liveSources()).toEqual([]);
+        expect(control().list()[0]?.features.live.on).toBe(true);
+        expect(control().list()[0]?.games[0]?.blocked).toBe(true);
+        expect(c.blockedSources().map(s => s.gameId)).toEqual(['g']);
+        expect(c.setGameBlocked('g', false)).toBeNull();
+        expect(seen.at(-1)?.map(s => s.gameId)).toEqual(['g']);
+        expect(control().list()[0]?.games[0]?.blocked).toBe(false);
+    });
+
+    it('SETTINGS-77: blocking a game no plugin offers is refused', () => {
+        const c = control();
+        expect(c.setGameBlocked('nobody', true)).toMatch(/nothing offers that game/);
+        expect(c.list()[0]?.games[0]?.blocked).toBe(false);
+    });
+
+    it('SETTINGS-78: a damaged block file reads nothing, builds nothing and says so', () => {
+        fs.mkdirSync(path.join(home, 'Games/g'), { recursive: true });
+        const c = control();
+        c.setFeature('demo', 'assets', true);
+        fs.writeFileSync(path.join(home, '.config', 'reading-blocks.json'), '{broken');
+        expect(c.liveSources()).toEqual([]);
+        expect(c.blockedSources().map(s => s.gameId)).toEqual(['g']);
+        expect(c.startJob('g', '~/Games/g')).toMatch(/can't read what you blocked/i);
+        expect(c.setGameBlocked('g', false)).toMatch(/can't read what you blocked/i);
+        const view = c.list()[0]?.games[0];
+        expect(view?.blocked).toBe(true);
+        expect(view?.sources.every(s => s.blocked)).toBe(true);
+    });
+
+    it('SETTINGS-76: a blocked folder is refused at build start; the other folder and live reading are not', () => {
+        fs.mkdirSync(path.join(home, 'Games/g'), { recursive: true });
+        fs.mkdirSync(path.join(home, 'ROMs/g'), { recursive: true });
+        const c = control();
+        c.setFeature('demo', 'assets', true);
+        expect(c.setFolderBlocked('~/Games/g', true)).toBeNull();
+        const game = c.list()[0]?.games[0];
+        expect(game?.sources.map(s => [s.folder, s.blocked])).toEqual([
+            ['~/ROMs/g', false],
+            ['~/Games/g', true],
+        ]);
+        expect(c.startJob('g', '~/Games/g')).toMatch(/blocked in Settings/);
+        expect(c.currentJob()).toBeNull();
+        expect(c.liveSources().map(s => s.gameId)).toEqual(['g']);
+        expect(c.startJob('g', '~/ROMs/g')).toBeNull();
+    });
+
+    it('SETTINGS-76: a folder offered under another name that leads to a blocked folder is blocked too', () => {
+        fs.mkdirSync(path.join(home, 'Games/g'), { recursive: true });
+        /* a junction needs no rights on Windows; elsewhere it is a plain link */
+        fs.mkdirSync(path.join(home, 'ROMs'), { recursive: true });
+        fs.symlinkSync(path.join(home, 'Games/g'), path.join(home, 'ROMs/g'), 'junction');
+        const c = control();
+        c.setFeature('demo', 'assets', true);
+        expect(c.setFolderBlocked('~/Games/g', true)).toBeNull();
+        const game = c.list()[0]?.games[0];
+        expect(game?.sources.map(s => [s.folder, s.blocked])).toEqual([
+            ['~/ROMs/g', true],
+            ['~/Games/g', true],
+        ]);
+        expect(c.startJob('g', '~/ROMs/g')).toMatch(/blocked in Settings/);
+    });
+
+    it('SETTINGS-76: only a folder the cog offers can be blocked', () => {
+        fs.mkdirSync(path.join(home, 'Games/g'), { recursive: true });
+        const c = control();
+        expect(c.setFolderBlocked('/etc', true)).toMatch(/nothing offers that folder/);
+        expect(c.setFolderBlocked('~/roms/missing', true)).toMatch(/nothing offers that folder/);
+    });
+
+    it('SETTINGS-79: a block on what no plugin offers now is listed, to be allowed', () => {
+        fs.mkdirSync(path.join(home, 'Games/g'), { recursive: true });
+        const c = control();
+        c.setGameBlocked('g', true);
+        c.setFolderBlocked('~/Games/g', true);
+        const config = path.join(home, '.config', 'reading-blocks.json');
+        fs.writeFileSync(
+            config,
+            JSON.stringify({ games: ['g', 'gone'], folders: ['~/Games/g', '~/Games/gone'] }),
+        );
+        const view = routeBlocks(c);
+        expect(view).toEqual({ problem: null, games: ['gone'], folders: ['~/Games/gone'] });
+        expect(c.setGameBlocked('gone', false)).toBeNull();
+        expect(c.setFolderBlocked('~/Games/gone', false)).toBeNull();
+        expect(routeBlocks(c)).toEqual({ problem: null, games: [], folders: [] });
+    });
+
+    it('SETTINGS-71: lists each game being read with its program, build, way, plugin and start', () => {
+        const since = Date.UTC(2026, 11, 20, 14, 2);
+        const c = control({
+            reading: () => ({
+                records: [
+                    {
+                        gameId: 'g',
+                        program: 'game.elf',
+                        pid: 4123,
+                        buildId: 'abcdef0123456789',
+                        how: 'launch wrapper',
+                        since,
+                    },
+                ],
+                activeGame: 'g',
+            }),
+        });
+        expect(c.listing().reading).toEqual([
+            {
+                gameId: 'g',
+                game: 'Game',
+                known: true,
+                program: 'game.elf',
+                pid: 4123,
+                build: 'abcdef01',
+                how: 'launch wrapper',
+                plugin: { name: 'Demo plugin', version: '1.0.0' },
+                since: '2026-12-20T14:02:00.000Z',
+            },
+        ]);
+    });
+
+    it('SETTINGS-71: a game whose state arrives with no reader record is listed as unknown, never left out', () => {
+        const c = control({ reading: () => ({ records: [], activeGame: 'g' }) });
+        expect(c.listing().reading).toEqual([
+            {
+                gameId: 'g',
+                game: 'Game',
+                known: false,
+                program: null,
+                pid: null,
+                build: null,
+                how: null,
+                plugin: { name: 'Demo plugin', version: '1.0.0' },
+                since: null,
+            },
+        ]);
+        expect(control().listing().reading).toEqual([]);
+    });
+
+    it('SETTINGS-77: the block routes keep an offered game, and refuse another with the reason', async () => {
+        const c = control();
+        const server = routeServer(c.routes());
+        await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+        const port = (server.address() as { port: number }).port;
+        const post = (route: string, body: object) =>
+            fetch(`http://127.0.0.1:${port}/api/plugins/${route}`, {
+                method: 'POST',
+                body: JSON.stringify(body),
+            });
+        try {
+            expect((await post('block-game', { gameId: 'g', blocked: true })).status).toBe(200);
+            expect(c.list()[0]?.games[0]?.blocked).toBe(true);
+            const refused = await post('block-game', { gameId: 'nobody', blocked: true });
+            expect(refused.status).toBe(409);
+            expect(await refused.json()).toEqual({ error: 'nothing offers that game' });
+            expect((await post('block-folder', { folder: '/etc', blocked: true })).status).toBe(
+                409,
+            );
+            expect((await post('block-game', { gameId: 'g' })).status).toBe(400);
+        } finally {
+            server.close();
+        }
     });
 
     it('refuses a job from a folder it did not offer, or with map building off', () => {
@@ -791,6 +965,8 @@ describe('PluginControl jobs', () => {
             fileGrants: grantsFor(path.join(home, '.config'), loaded()),
             downloads: noDownloads,
             settings: new PluginSettings(path.join(home, '.config')),
+            blocks: new ReadingBlocks(path.join(home, '.config'), () => {}),
+            reading: () => ({ records: [], activeGame: null }),
             coreVersion: '2.0.0',
             entryFile: '/not-run-by-these-tests',
             localAssetsDir: path.join(home, 'local-assets'),
@@ -825,6 +1001,8 @@ describe('PluginControl jobs', () => {
             fileGrants: grantsFor(path.join(home, '.config'), loaded()),
             downloads: noDownloads,
             settings: new PluginSettings(path.join(home, '.config')),
+            blocks: new ReadingBlocks(path.join(home, '.config'), () => {}),
+            reading: () => ({ records: [], activeGame: null }),
             coreVersion: '2.0.0',
             entryFile: '/not-run-by-these-tests',
             localAssetsDir: path.join(home, 'local-assets'),
@@ -979,6 +1157,8 @@ describe('PluginControl jobs with downloads', () => {
                 },
             },
             settings: new PluginSettings(path.join(home, '.config')),
+            blocks: new ReadingBlocks(path.join(home, '.config'), () => {}),
+            reading: () => ({ records: [], activeGame: null }),
             coreVersion: '2.0.0',
             entryFile: '/not-run-by-these-tests',
             localAssetsDir: path.join(home, 'local-assets'),

@@ -278,6 +278,15 @@ export const IpcMessageSchema = z.discriminatedUnion('type', [
     }),
     z.object({ type: z.literal('bridge:unsupported'), detail: z.string().min(1) }),
     z.object({ type: z.literal('bridge:stopped'), gameId: z.string().min(1) }),
+    /* a wrapper opened a game: the process it reads and the build matched (SETTINGS-71). The
+     * daemon cleans the name, and takes the plugin and the words from its own records. */
+    z.object({
+        type: z.literal('bridge:reading'),
+        gameId: z.string().min(1),
+        program: z.string().max(4096),
+        pid: z.number().int().gt(1),
+        buildId: z.string().max(200).nullable(),
+    }),
     /* a plugin's failure in the wrapper, as the wrapper's core recorded it: a plugin record only,
      * no text (docs/specs/reports.md, REPORTS-16); beside it, never in it, what the plugin's
      * error said, plain, for the PC's own page (REPORTS-26) */

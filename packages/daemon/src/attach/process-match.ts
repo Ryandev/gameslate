@@ -31,6 +31,8 @@ export function knownUnsupported(
 
 export interface PluginMatch<I extends ConsoleImage = ConsoleImage> {
     plugin?: PinnedSource;
+    /** the build id of the program it matched (a console game's is its image's) */
+    buildId?: string;
     peExePath?: string;
     /** the console game an emulator is running, with the platform that read it (the plugin
      * reads the console's memory) */
@@ -206,6 +208,11 @@ export function matchConsole<I extends ConsoleImage>(
     return unsupported;
 }
 
+/** The build id a match was made on: the program's, or the game image's. */
+export function buildIdOf(match: PluginMatch): string | null {
+    return match.buildId ?? match.console?.buildId ?? null;
+}
+
 /** `plugin` for a program it verified, unless its manifest lists that build as a game image
  * (read only inside an emulator, by its sha1) or not at all (SETTINGS-48). */
 export function programMatch(plugin: PinnedSource, buildId: string): PluginMatch {
@@ -213,7 +220,7 @@ export function programMatch(plugin: PinnedSource, buildId: string): PluginMatch
     switch (pin?.kind) {
         case 'program':
         case 'unsaid':
-            return { plugin };
+            return { plugin, buildId };
         case 'image':
             return {
                 unsupportedDetail: `${plugin.gameId}: ${buildId} is listed as a game image, not a program`,

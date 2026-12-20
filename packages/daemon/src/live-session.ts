@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { wallClockMs } from '@gameslate/sources';
 import type {
     GameCapability,
     GameState,
@@ -66,4 +67,31 @@ export function clearOnEntry(
         live.activeTrail = null;
         broadcast({ type: 'ui:trail', timestamp: entry.now, trail: null });
     }
+}
+
+/** The game stopped: its last state is kept, and every screen is told. Nothing for a game that
+ * isn't the active one. */
+export function stopLiveGame(
+    live: LiveSession,
+    gameId: string,
+    host: {
+        keep: (gameId: string, state: GameState) => void;
+        broadcast: (msg: ServerWsMessage) => void;
+        now?: () => number;
+    },
+): void {
+    if (live.activeGameId !== gameId) return;
+    if (live.currentState) host.keep(gameId, live.currentState);
+    live.activeGameId = null;
+    live.currentState = null;
+    live.activeSpotlight = null;
+    live.activeTrail = null;
+    live.seq++;
+    host.broadcast({
+        type: 'game:stopped',
+        sessionId: live.sessionId,
+        seq: live.seq,
+        timestamp: (host.now ?? wallClockMs)(),
+        gameId,
+    });
 }

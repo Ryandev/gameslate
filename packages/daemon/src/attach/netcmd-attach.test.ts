@@ -86,6 +86,7 @@ function fakeDaemon() {
         reportUnsupported: vi.fn(),
         ingestGameState: vi.fn(),
         ingestGameStopped: vi.fn(),
+        readingNow: { begin: vi.fn(), end: vi.fn() },
     };
 }
 
@@ -232,6 +233,21 @@ describe('the attach loop', () => {
         await tick();
         expect(daemon.ingestGameStopped).toHaveBeenCalledWith('g');
         expect(memory.closed).toBe(true);
+    });
+
+    it("SETTINGS-71: records RetroArch's commands as the way it reads, until it stops", async () => {
+        const lost = () => new NetcmdUnansweredError('RetroArch answered 0 of 3 reads');
+        const memory = memoryGiving([state('a'), lost(), lost(), lost()]);
+        const { daemon, tick } = attachWith(platformFor(() => Promise.resolve(memory)));
+        await tick();
+        expect(daemon.readingNow.begin).toHaveBeenCalledWith('g', {
+            program: 'RetroArch',
+            pid: null,
+            buildId: expect.any(String),
+            how: "through RetroArch's network commands",
+        });
+        for (let i = 0; i < 4; i++) await tick();
+        expect(daemon.readingNow.end).toHaveBeenCalledWith('g');
     });
 
     it('NETCMD-14: RAM no longer holding the game stops it at once, and the loop looks again', async () => {

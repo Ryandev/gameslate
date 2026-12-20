@@ -26,10 +26,13 @@ import {
 import { ImageHashes } from '../pack/image-hashes.js';
 import { localMissionLabels } from '../pack/mission-labels.js';
 import { PackCatalog } from '../pack/pack-views.js';
-import { gameFolderRoots, refreshKnownFolders } from '../game-folders/game-folders.js';
+import { gameFolderRoots, refreshKnownFolders, resolvedFolder } from '../game-folders/game-folders.js';
 import { assetJobFor, PluginControl } from '../plugins/control.js';
 import { FileGrants } from '../plugins/file-grants.js';
 import { PluginSettings } from '../plugins/settings.js';
+import { readerSources, watchBlocks } from '../attach/block-watch.js';
+import { ReadingBlocks } from '../attach/reading-blocks.js';
+import { wrapperGate } from '../attach/source-gate.js';
 import {
     disposeReplaced,
     inspectForInstall,
@@ -44,7 +47,7 @@ import { GameSlateDaemon } from '../server.js';
 import { runLoopbackCommand } from '../loopback-commands.js';
 import { fixedOnByEnv } from '../network/network-access.js';
 import { commandOf, directAttachOn, pageToOpen, startupNotices, statusLines } from './commands.js';
-import { besideBundle, ownReaderDeps, startOwnReaders } from '../attach/own-readers.js';
+import { besideBundle, ownReaderDeps, startOwnReaders, type OwnReader } from '../attach/own-readers.js';
 import { extraAllowedHosts } from '../network/host-allowlist.js';
 import { daemonPaths, type DaemonPaths } from '../config/daemon-paths.js';
 import { currentOs, startOs, wallClockMs } from '@gameslate/sources';
@@ -107,6 +110,7 @@ function newDirectAttach(
 ): DirectAttach {
     return new DirectAttach(daemon, [], {
         titleOf: gameId => gameTitle(control().manifests(), gameId),
+        blocksProblem: () => control().gate().problem(),
         log: line => console.log(line),
         hashes,
     });
@@ -153,7 +157,10 @@ async function runExtractAssets(
     }
     for (const line of readsText(game.inputs)) console.log(line);
     const pc = gameFolderRoots(os.homedir(), line => console.error(line));
-    const inputs = extractInputs(game, args.slice(2), pc);
+    const blocks = new ReadingBlocks(paths.configDir, line => console.error(line));
+    const inputs = extractInputs(game, args.slice(2), pc, folder =>
+        blocks.folderProblem(folder, f => resolvedFolder(f, pc)),
+    );
     if (typeof inputs === 'string') {
         console.error(inputs);
         return 1;
@@ -183,12 +190,13 @@ function pluginControl(
     plugins: LoadedPlugins,
     hooks: Pick<
         ConstructorParameters<typeof PluginControl>[0],
-        'onLiveSources' | 'onAssetsUpdated' | 'install'
+        'onLiveSources' | 'onAssetsUpdated' | 'install' | 'reading'
     >,
 ): PluginControl {
     return new PluginControl({
         loaded: plugins,
         settings: new PluginSettings(paths.configDir),
+        blocks: new ReadingBlocks(paths.configDir, line => console.error(line)),
         fileGrants: new FileGrants(paths.configDir, line => console.error(line)),
         coreVersion: CORE_VERSION,
         entryFile: fileURLToPath(import.meta.url),
@@ -263,11 +271,15 @@ async function runWrapped(
     const control = pluginControl(paths, plugins, {
         onLiveSources: () => {},
         onAssetsUpdated: () => {},
+        /* the wrapper reads no listing */
+        reading: () => ({ records: [], activeGame: null }),
     });
-    const sources = control.liveSources();
     const providers = packProvidersOf(plugins.plugins);
     return runLaunchWrapper(cmdArgs, paths.ipcEndpoint, {
-        plugins: sources,
+        /* every source whose plugin reads live: the gate judges each against the blocks as the
+         * wrapper goes (SETTINGS-74) */
+        plugins: control.gate().switchedOn(),
+        gate: wrapperGate(control),
         providers,
         hashes: imageHashes(paths),
         problems,
@@ -316,12 +328,20 @@ function startDirectAttach(
     );
 }
 
-/* the daemon's own timers: the watch on its event loop (REPORTS-28) and direct attach */
-function startDaemonTimers(daemon: GameSlateDaemon, direct: DirectAttach): () => void {
+/* the daemon's own timers: the watch on its event loop (REPORTS-28), direct attach, and the block
+ * file's watch (SETTINGS-73) */
+function startDaemonTimers(
+    daemon: GameSlateDaemon,
+    readers: { direct: DirectAttach; own: readonly OwnReader[] },
+    control: PluginControl,
+): () => void {
+    const { direct, own } = readers;
+    const stopBlockWatch = watchBlocks(control, readerSources(direct, own));
     const stopLoopWatch = daemonLoop.start();
     const directPollTimer = startDirectAttach(daemon, direct);
     return () => {
         stopLoopWatch();
+        stopBlockWatch();
         clearInterval(directPollTimer);
     };
 }
@@ -395,20 +415,19 @@ async function main() {
 
     const hashes = imageHashes(paths);
     const direct: DirectAttach = newDirectAttach(daemon, () => control, hashes);
-    const log = (line: string) => console.log(line);
+    const log = console.log;
     const deps = ownReaderDeps({ hashes, problems: problemLog, log, control: () => control });
     const own = startOwnReaders(daemon, deps, currentOs());
     const install = await pluginInstaller(paths, daemon, () => control, problems.add);
     const control = pluginControl(paths, plugins, {
-        onLiveSources: sources => [direct, ...own].forEach(r => r.setPlugins(sources)),
+        onLiveSources: readerSources(direct, own),
         onAssetsUpdated: gameId => daemon.announceAssetsUpdated(gameId),
+        reading: () => ({ records: daemon.readingNow.list(), activeGame: daemon.activeGame() }),
         install,
     });
-    direct.setPlugins(control.liveSources());
-    for (const r of own) r.setPlugins(control.liveSources());
     const updateTimers = schedulePluginUpdates(install.installer, TESTER.appDir !== undefined);
     daemon.setPluginControl(control);
-    const stopTimers = startDaemonTimers(daemon, direct);
+    const stopTimers = startDaemonTimers(daemon, { direct, own }, control);
 
     let tray: Tray | null = null;
     const shutdown = async (code = 0) => {

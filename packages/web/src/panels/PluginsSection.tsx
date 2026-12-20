@@ -9,6 +9,7 @@ import { isRow, SourceRow, useBuildStarts, type BuildStarts } from './PluginBuil
 import { AssetsSwitch, HiddenRow, MayChange } from './PluginFiles.js';
 import { UNPAIRED_NOTE } from './PairingSection.js';
 import { AddPlugin, InstalledControls } from './PluginInstall.js';
+import { BlocksNotOffered, GameReading, MayRead, ReadingNow } from './PluginReading.js';
 
 /*
  * Settings' Plugins section: a card per installed plugin, one open at a time, with its feature switches
@@ -156,10 +157,12 @@ function GameMaps(props: {
                     extract-assets {game.id} --input-dir &lt;folder&gt;
                 </p>
             )}
-            {game.sources.map(({ folder }) => (
+            {game.sources.map(({ folder, blocked }) => (
                 <SourceRow
                     key={folder}
                     folder={folder}
+                    blocked={blocked}
+                    onBlock={b => void api.blockFolder(folder, b)}
                     game={game}
                     several={game.sources.length > 1}
                     working={
@@ -235,6 +238,8 @@ function PluginBlock(props: {
                 {live.available && !live.on && (
                     <p className="plugin-job-note">Takes effect the next time the game starts.</p>
                 )}
+                <GameReading plugin={plugin} api={api} />
+                <MayRead plugin={plugin} />
                 {games.map(game => (
                     <GameMaps
                         key={game.id}
@@ -319,6 +324,7 @@ export function PluginsSection(props: {
             <div className="settings-section">
                 {props.mayChange === false && <p className="plugin-job-note">{UNPAIRED_NOTE}</p>}
                 <SectionNotes data={data} error={error} />
+                {data && <ReadingNow reading={data.reading} />}
                 {plugins.map(p => (
                     <PluginBlock
                         key={p.id}
@@ -332,6 +338,7 @@ export function PluginsSection(props: {
                         builds={builds}
                     />
                 ))}
+                {data && <BlocksNotOffered blocks={data.blocks} api={props.api} />}
                 {data?.hidden.map(h => (
                     <HiddenRow key={h.id} hidden={h} api={props.api} />
                 ))}
