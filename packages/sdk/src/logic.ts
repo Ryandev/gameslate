@@ -333,7 +333,8 @@ function itemsComplete(obj: ObjectiveMeta, state: GameState): ConditionResult | 
 const hasCompletionRule = (obj: ObjectiveMeta) =>
     !!obj.completedByItems?.length || !!obj.completedByFlags?.length || !!obj.completedBy;
 
-/** An objective with the places that declare it (`objectivesById`). */
+/** An objective with the places that declare it (`objectivesById`). Without them it is judged as
+ * in its own place: the callers that list the current place's objectives pass it so. */
 export type HomedObjective = ObjectiveMeta & { locationIds?: readonly string[] };
 
 /* whether a condition reads flags or flag sets, which are the current place's */

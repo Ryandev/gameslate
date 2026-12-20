@@ -138,5 +138,5 @@
   Locations that share an id must agree on `completedBy` as on the others, and a plugin update's
   `completedBy` replaces the extracted map's. _(#99 item 3)_
 - **MISSIONS-28** An objective may carry a `detail`: a sentence more than its label, shown under
-  the label in Missions and given to the AI with the objective. It adds no promise about status.
+  the label in Missions and given to the AI with the objective, so it holds nothing the label may not. It adds no promise about status.
   An objective without one shows as before. _(#99 item 4)_
