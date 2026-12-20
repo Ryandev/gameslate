@@ -370,11 +370,11 @@ async function main() {
         gameFolders: await startingFolders(sub),
     });
 
+    stopForSocketPath(paths);
     if (sub === 'run') process.exit(await runWrapped(args, paths, plugins, problems.wrapper));
 
     if (sub === 'extract-assets') process.exit(await runExtractAssets(args, paths, plugins));
 
-    stopForSocketPath(paths);
     const { config, ipChangedFrom, firstRun } = loadOrCreateDaemonConfig(paths.configDir);
     const daemonOptions = {
         ...paths,
