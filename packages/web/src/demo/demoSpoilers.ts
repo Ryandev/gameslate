@@ -1,4 +1,4 @@
-import { SPOILERS_KEY, SpoilerPrefsSchema, type SpoilerPrefs } from '../spoiler-prefs.js';
+import { SPOILERS_KEY, SpoilerPrefsSchema, type SpoilerPrefs } from '../spoilers/spoiler-prefs.js';
 
 /**
  * The demo shows everything and asks nothing (DEMO-27): the app hides its page body until its

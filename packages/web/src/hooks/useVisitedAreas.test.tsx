@@ -1,7 +1,7 @@
 import type { SessionEvent } from '@gameslate/sdk';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { renderHook } from '../testing/renderHook.js';
-import { playerPlaceOf } from '../spoiler-scope.js';
+import { playerPlaceOf } from '../spoilers/spoiler-scope.js';
 import {
     MAX_VISITED_AREAS,
     addVisited,

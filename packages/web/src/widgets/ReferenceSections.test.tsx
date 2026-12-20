@@ -1,7 +1,7 @@
 import type { GameState, ReferenceSection, SpoilerLevel } from '@gameslate/sdk';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { describe, expect, it } from 'vitest';
-import type { GuideContext } from '../guide-context.js';
+import type { GuideContext } from '../prompt/guide-context.js';
 import { state } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';
 import { ReferenceSections } from './ReferenceSections.js';

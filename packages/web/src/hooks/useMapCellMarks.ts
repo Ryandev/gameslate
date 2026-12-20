@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { cellFocusHere, cellListsOf, cellsLeftOn } from '../map-cell-lists.js';
+import { cellFocusHere, cellListsOf, cellsLeftOn } from '../map/map-cell-lists.js';
 import type { AppModel } from './useAppModel.js';
 
 /** MAP-29, MAP-30: the map's cell lists, the cells they mark and the focus a list's tap opened. */

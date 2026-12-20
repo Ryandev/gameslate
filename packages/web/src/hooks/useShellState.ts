@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { CellFocus } from '../map-types.js';
+import type { CellFocus } from '../map/map-types.js';
 import type { ProblemFocus } from '../problem-focus.js';
 
 /** MAP-30: the cells a list's tap opened the map on, at the place it was tapped in. */

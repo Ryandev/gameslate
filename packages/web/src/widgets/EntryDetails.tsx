@@ -1,5 +1,5 @@
 import type { EvaluationContext, GameState, ReferenceEntry } from '@gameslate/sdk';
-import type { GuideContext } from '../guide-context.js';
+import type { GuideContext } from '../prompt/guide-context.js';
 import { IconNoteBadge } from '../icons.js';
 import { FactLines } from './FactLines.js';
 import { NeedItems } from './GuideBits.js';

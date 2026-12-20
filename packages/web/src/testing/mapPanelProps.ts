@@ -1,4 +1,4 @@
-import type { MapPanelProps } from '../map-types.js';
+import type { MapPanelProps } from '../map/map-types.js';
 import { oneLayerMap, pin, state } from './fixtures.js';
 
 const noop = () => {};

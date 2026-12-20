@@ -13,9 +13,9 @@ Each can be reproduced with `yarn build && yarn ui:demo`; the screenshot named s
    middle, the "Player Start" label sits under the player arrow, and the black monster-count
    badges ("3", "4", "5") cover the secret pins next to them. A collision pass on pin labels
    (hide or nudge a label that overlaps another label or the player) would fix most of it.
-   **Fixed** (a25d844): `packages/web/src/map-labels.ts` places each shown label on the first free
+   **Fixed** (a25d844): `packages/web/src/map/map-labels.ts` places each shown label on the first free
    side (right, left, below, above) clear of other labels, pins, bubbles and the player, else
-   hides it until a tap, hover or closer zoom; `clearOfPins` (`map-clusters.ts`) moves a count
+   hides it until a tap, hover or closer zoom; `clearOfPins` (`map/map-clusters.ts`) moves a count
    bubble off a secret or key pin. `ui:demo` now fails on overlapping labels
    (`checkLabelCollisions`). On E1M1 the "Player Start" label is hidden while the player stands on
    it at the map's left edge (no side is free).

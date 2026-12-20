@@ -1,5 +1,5 @@
 import type { MapLayer, MapTrail, NavLink } from '@gameslate/sdk';
-import { waypointLayer } from '../map-focus.js';
+import { waypointLayer } from '../map/map-focus.js';
 import type { NavMap, Route, RouteLeg, Spot } from './navMap.js';
 
 /*

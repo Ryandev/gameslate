@@ -2,7 +2,7 @@
  * The spoiler level the demo's browsers start at (docs/specs/spoilers.md). The demo's checks read
  * every name a page draws, so their browsers start each demo game at "Everything", answered (no
  * first-open pop-up); tools/ui-check-spoilers.mjs sets its own level, and starts one browser with
- * nothing saved to see the pop-up. The key and shape are the app's (packages/web/src/spoiler-prefs.ts).
+ * nothing saved to see the pop-up. The key and shape are the app's (packages/web/src/spoilers/spoiler-prefs.ts).
  */
 
 export const SPOILERS_KEY = 'gameslate.spoilers';

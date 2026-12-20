@@ -2,7 +2,7 @@ import { useContext, useEffect, useState } from 'react';
 import type { JobStatus, MapsBuilder, MapsBuilt, PluginView } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
-import { mapsAreOlder, olderMapsNote } from '../mapsCode.js';
+import { mapsAreOlder, olderMapsNote } from '../map/mapsCode.js';
 import { OptionToggle } from './PanelChrome.js';
 import { CreditsDropdown } from './PluginCredits.js';
 import { isRow, SourceRow, useBuildStarts, type BuildStarts } from './PluginBuilds.js';

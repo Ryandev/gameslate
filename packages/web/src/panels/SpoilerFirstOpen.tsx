@@ -1,7 +1,12 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { SPOILER_LEVEL_LABELS, SPOILER_LEVELS, type SpoilerLevel } from '@gameslate/sdk';
-import { gameToAskAbout, levelFor, withLevel, type SpoilerPrefs } from '../spoiler-prefs.js';
+import {
+    gameToAskAbout,
+    levelFor,
+    withLevel,
+    type SpoilerPrefs,
+} from '../spoilers/spoiler-prefs.js';
 import { SPOILER_LEVEL_HELP } from './SpoilerSection.js';
 
 /*

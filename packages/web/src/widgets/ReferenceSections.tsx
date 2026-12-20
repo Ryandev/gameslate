@@ -12,10 +12,10 @@ import {
     spoilerKey,
     type SpoilerView,
 } from '@gameslate/sdk';
-import type { SpoilerScope } from '../spoiler-scope.js';
+import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { UnseenRow, useSpoilers } from './Spoilers.js';
 import { useState } from 'react';
-import type { GuideContext } from '../guide-context.js';
+import type { GuideContext } from '../prompt/guide-context.js';
 import { EntryDetails, Sequence } from './EntryDetails.js';
 import { AskAction, EntryIcon, PinAction, StatusMark } from './GuideBits.js';
 import { ReferenceSlotGrid } from './ReferenceSlots.js';

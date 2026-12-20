@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameState, SpoilerLevel } from '@gameslate/sdk';
-import { MapPanel } from './MapPanel.js';
+import { MapPanel } from './map/MapPanel.js';
 import { mapPanelProps as props } from './testing/mapPanelProps.js';
 import { render, spokenText } from './testing/render.js';
 import { oneLayerMap, pin, state } from './testing/fixtures.js';

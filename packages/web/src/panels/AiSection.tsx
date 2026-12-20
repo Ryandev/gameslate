@@ -13,7 +13,7 @@ import {
     type AiEndpoint,
     type AiKind,
     type LlmSettings,
-} from '../ai-settings.js';
+} from '../ai/ai-settings.js';
 import { insecureServerProblem } from '../secure-page.js';
 import {
     listModels,
@@ -21,8 +21,8 @@ import {
     type FetchFn,
     type ModelList,
     type TestResult,
-} from '../llm-stream.js';
-import type { UsageRecord } from '../llm-usage.js';
+} from '../ai/llm-stream.js';
+import type { UsageRecord } from '../ai/llm-usage.js';
 import { useLatest } from '../hooks/useLatest.js';
 import { OptionToggle } from './PanelChrome.js';
 import { AiHelpSheet, NoAiNote } from './AiHelp.js';
