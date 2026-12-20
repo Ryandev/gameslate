@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MapPanel } from './MapPanel.js';
 import { mapPanelProps as props } from './testing/mapPanelProps.js';
 import { render } from './testing/render.js';
-import { oneLayerMap } from './testing/fixtures.js';
+import { oneLayerMap, pos, state } from './testing/fixtures.js';
 import { stubFloorWidths } from './testing/floorWidths.js';
 
 /* The map panel mounted in jsdom: what it does on arrival, before any interaction. */
@@ -40,6 +40,91 @@ describe('MapPanel on arrival', () => {
     afterEach(() => {
         vi.unstubAllGlobals();
         vi.restoreAllMocks();
+    });
+
+    it('COOP-05: draws each partner here as a coloured arrow apart from the player, and none from another level', () => {
+        const r = render(
+            <MapPanel
+                {...props({
+                    gameState: state({
+                        position: pos(10, 0, 10),
+                        partners: [
+                            {
+                                player: 2,
+                                locationId: 'temple',
+                                position: { ...pos(40, 0, 40), headingDeg: 90 },
+                            },
+                            { player: 3, locationId: 'temple', position: { x: 60, y: 0, z: 60 } },
+                            { player: 4, locationId: 'elsewhere', position: pos(50, 0, 50) },
+                        ],
+                    }),
+                })}
+            />,
+        );
+        const drawn = [...r.container.querySelectorAll<HTMLElement>('.partner-pin')];
+        expect(drawn.map(el => el.dataset.player)).toEqual(['2', '3']);
+        expect(drawn.map(el => el.querySelector('.partner-tag')?.textContent)).toEqual([
+            'Player 2',
+            'Player 3',
+        ]);
+        /* each its own colour, and not the player's marker */
+        expect(drawn[0]?.className).toMatch(/\bpartner-hue-1\b/);
+        expect(drawn[1]?.className).toMatch(/\bpartner-hue-2\b/);
+        expect(drawn.map(el => el.querySelector('.partner-mark')?.getAttribute('class'))).toEqual([
+            'partner-mark partner-hue-1',
+            'partner-mark partner-hue-2',
+        ]);
+        expect(drawn.some(el => el.classList.contains('player-pin'))).toBe(false);
+        /* a heading draws the arrow; a partner whose heading the game doesn't give is a dot */
+        expect(drawn[0]?.querySelector('[data-testid=partner-facing]')).not.toBeNull();
+        expect(drawn[1]?.querySelector('[data-testid=partner-facing]')).toBeNull();
+        expect(r.container.textContent).not.toContain('Player 4');
+    });
+
+    it("COOP-05: a partner's arrow turns with where they face", () => {
+        const facing = (headingDeg: number) => {
+            const r = render(
+                <MapPanel
+                    {...props({
+                        gameState: state({
+                            partners: [
+                                {
+                                    player: 2,
+                                    locationId: 'temple',
+                                    position: { ...pos(40, 0, 40), headingDeg },
+                                },
+                            ],
+                        }),
+                    })}
+                />,
+            );
+            const arrow = r.container.querySelector('[data-testid=partner-facing]');
+            const turn = arrow?.getAttribute('transform') ?? null;
+            r.unmount();
+            return turn;
+        };
+        expect(facing(0)).toMatch(/^rotate\(/);
+        expect(facing(90)).not.toBe(facing(0));
+        expect(facing(180)).not.toBe(facing(90));
+    });
+
+    it("COOP-06: an attract demo's co-op reel draws its partners live, on the title", () => {
+        const r = render(
+            <MapPanel
+                {...props({
+                    gameState: state({
+                        phase: 'title',
+                        flags: { attract_demo: true },
+                        partners: [{ player: 2, locationId: 'temple', position: pos(40, 0, 40) }],
+                    }),
+                })}
+            />,
+        );
+        expect(
+            [...r.container.querySelectorAll<HTMLElement>('.partner-pin')].map(
+                el => el.dataset.player,
+            ),
+        ).toEqual(['2']);
     });
 
     it('MAP-01: names the place under its floor buttons (the maintainer, 2026-12-09)', () => {

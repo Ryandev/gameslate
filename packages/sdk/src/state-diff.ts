@@ -27,6 +27,7 @@ const COMPARED_SEPARATELY = new Set<keyof GameState>([
     'position',
     'enemies',
     'npcs',
+    'partners',
     /* changes continuously (MM clock), so it is a live frame, not a discrete one */
     'counters',
 ]);
@@ -78,6 +79,34 @@ function actorChange(a: Actors, b: Actors): ActorChange {
     return moved ? 'moved' : 'none';
 }
 
+type Partners = GameState['partners'];
+type PartnerPosition = NonNullable<NonNullable<Partners>[number]['position']>;
+
+function partnerMoved(a: PartnerPosition, b: PartnerPosition): boolean {
+    const raw = Math.abs((b.headingDeg ?? 0) - (a.headingDeg ?? 0)) % 360;
+    const turned = raw > 180 ? 360 - raw : raw;
+    return (
+        Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z) >= ACTOR_EPSILON ||
+        turned >= HEADING_EPSILON_DEG ||
+        (a.headingDeg === undefined) !== (b.headingDeg === undefined)
+    );
+}
+
+/** 'changed' when a partner joins, leaves or changes place; 'moved' when they only walk about. */
+function partnerChange(a: Partners, b: Partners): ActorChange {
+    if (a === undefined || b === undefined) return a === b ? 'none' : 'changed';
+    if (a.length !== b.length) return 'changed';
+    let moved = false;
+    for (const [i, x] of a.entries()) {
+        const y = b[i];
+        if (!y || x.player !== y.player || x.locationId !== y.locationId) return 'changed';
+        if (!x.position || !y.position) {
+            if (x.position !== y.position) return 'changed';
+        } else if (partnerMoved(x.position, y.position)) moved = true;
+    }
+    return moved ? 'moved' : 'none';
+}
+
 export function diffGameState(prev: GameState, next: GameState): StateDiff {
     const patch: Partial<GameState> = {};
     let discrete = false;
@@ -100,6 +129,12 @@ export function diffGameState(prev: GameState, next: GameState): StateDiff {
         if (change === 'none') continue;
         patch[k] = next[k];
         if (change === 'changed') discrete = true;
+        else live = true;
+    }
+    const partners = partnerChange(prev.partners, next.partners);
+    if (partners !== 'none') {
+        patch.partners = next.partners;
+        if (partners === 'changed') discrete = true;
         else live = true;
     }
     const removed = OptionalStateFieldSchema.options.filter(

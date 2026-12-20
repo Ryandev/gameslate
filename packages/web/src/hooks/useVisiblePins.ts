@@ -7,6 +7,7 @@ import type { MapPanelProps } from '../map-types.js';
 import { noteLandmark } from '../MapPins.js';
 import { categoryShownFor, isPinVisible } from '../pinVisibility.js';
 import { useLiveActors } from './useLiveActors.js';
+import { partnersOnMap } from '../partners.js';
 import {
     pinAsNamed,
     pinAsShown,
@@ -86,6 +87,16 @@ export function useVisiblePins(
     const spotTarget = p.spotlight?.target ?? null;
     const isSpotlighted = (lm: MapLandmark) => isSpotlit(lm, spotTarget, trail);
     const actors = useLiveActors(gameState, mapOptions, activeLayer, p.mapConfig.layers);
+    const partners = useMemo(
+        () =>
+            partnersOnMap(
+                gameState?.partners,
+                p.locationId,
+                activeLayer,
+                p.mapConfig.layers.length,
+            ),
+        [gameState?.partners, p.locationId, activeLayer, p.mapConfig.layers.length],
+    );
     const categoryShown = categoryShownFor(p);
     /* Opened chests and marked pins stay, greyed out, unless the player hides completed ones. */
     const passed = activeLayer.landmarks.filter(lm =>
@@ -125,6 +136,7 @@ export function useVisiblePins(
         heldContext,
         notes,
         actors,
+        partners,
         isSpotlighted,
         categoryShown,
         nudgeHighlight,

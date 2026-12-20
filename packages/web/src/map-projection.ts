@@ -107,3 +107,7 @@ export function unprojectMap3DToWorld(
     const z = (-c * duTx + a * dvTy) / det;
     return [Math.round(x * 10) / 10, Math.round(fallbackY * 10) / 10, Math.round(z * 10) / 10];
 }
+
+/** A map point's offset as a CSS percentage of the map, kept 1% inside its edges. */
+export const mapPercent = (n: number, of: number): string =>
+    `${Math.max(1, Math.min(99, (n / of) * 100)).toFixed(2)}%`;

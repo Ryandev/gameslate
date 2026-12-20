@@ -27,6 +27,7 @@ import {
     DEMO_GUIDE_GAME,
     DEMO_LOCAL_ASSETS,
     DEMO_REFUSED_GUIDE,
+    demoPartners,
 } from './demo-games.mjs';
 import { wwFrame } from './demo-frame-wind-waker.mjs';
 
@@ -272,6 +273,7 @@ function doomFrame(t) {
                 z: 256 + Math.sin(t) * 60,
                 headingDeg: (((t * 57.3 + 90) % 360) + 360) % 360,
             },
+            partners: demoPartners('doom', t),
             counters: {
                 health: 100,
                 armor: 0,

@@ -19,6 +19,7 @@
 
 import { checkMapTilt, unmeasured } from './ui-check-tilt.mjs';
 import { checkMapTools } from './ui-check-map-tools.mjs';
+import { checkPartners, partnersUnreached } from './ui-check-partners.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -155,6 +156,7 @@ async function checkGame(browser, game, demo) {
         const url = `http://localhost:${PORT}/`;
         await checkMapTools(browser, { url, game, expect, outDir: OUT_DIR });
         await checkLiveMarker(page, game, expect);
+        await checkPartners(page, game, expect);
         await checkMapsBuild(page, game, expect, OUT_DIR);
     }
     await checkGameQuits(page, game, demo, expect);
@@ -457,7 +459,7 @@ try {
 
 const only = process.env.GAMESLATE_DEMO_GAMES;
 failures.push(...unmeasured(), ...counterRowUnreached(only), ...placeNamesUnreached(only));
-failures.push(...pluginFilesUnreached(only));
+failures.push(...pluginFilesUnreached(only), ...partnersUnreached(only));
 if (!process.env.GAMESLATE_DEMO_GAMES)
     for (const [what, n] of Object.entries(marksReached))
         if (n === 0) failures.push(`ui-check-marks reached no ${what} in any demo game`);

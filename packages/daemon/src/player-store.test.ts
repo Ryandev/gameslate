@@ -54,6 +54,15 @@ describe('PlayerStore', () => {
         expect(new PlayerStore(dir).lastSession?.state.locationId).toBe('woods');
     });
 
+    it('COOP-03: a saved session keeps no partners, in memory or on disk', () => {
+        const store = fresh();
+        const withPartner: GameState = { ...state, partners: [{ player: 2, locationId: 'woods' }] };
+        store.keepSession('g', plugin, withPartner, true);
+        expect(store.lastSession?.state.locationId).toBe(state.locationId);
+        expect(store.lastSession?.state).not.toHaveProperty('partners');
+        expect(new PlayerStore(dir).lastSession?.state).not.toHaveProperty('partners');
+    });
+
     /* WSL steps the wall clock about 3.6 s every 36 s (2026-12-17): kept by Date.now, the
      * throttle let a write through a moment after the last. Here the wall clock moves 10 s a
      * reading and the monotonic one a millisecond. */

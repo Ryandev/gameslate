@@ -7,6 +7,7 @@ import { UntrackedCount } from '../widgets/MissionList.js';
 import { DoneMark, InlineUnknownCount, StatusMark, UnknownMark } from '../widgets/GuideBits.js';
 import { UnseenMark } from '../widgets/Spoilers.js';
 import { FOG_INK } from '../MapLayers.js';
+import { PartnerMark } from '../MapPartners.js';
 
 /* a neutral picture, no game's: a gem in two colours, so dimmed and greyed read against it */
 const KEY_PICTURE = `data:image/svg+xml,${encodeURIComponent(
@@ -91,6 +92,11 @@ const KEY: readonly { mark: ReactNode; text: string }[] = [
             </svg>
         ),
         text: 'A grey shadow on the map: a place you haven’t been to yet.',
+    },
+    {
+        /* COOP-05: the Map's own partner mark */
+        mark: <PartnerMark player={2} screenHeadingDeg={0} />,
+        text: 'A coloured arrow, Player 2 and up: another player in co-op.',
     },
 ];
 

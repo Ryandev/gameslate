@@ -101,6 +101,20 @@ describe('CHAT-08: the prompt carries only what the pack names, capped', () => {
         );
     });
 
+    it('COOP-04: partners, where they are and their numbers stay off the prompt', () => {
+        const prompt = promptFor(
+            makeState({
+                locationId: 'temple',
+                partners: [
+                    { player: 2, locationId: 'temple', position: { x: 4321, y: 5, z: 6789 } },
+                    { player: 3, locationId: 'leakplace' },
+                ],
+            }),
+        );
+        expect(prompt).toContain('LIVE_STATE');
+        expect(prompt).not.toMatch(/partner|P2|Player 2|4321|6789|leakplace/i);
+    });
+
     it('CHAT-08: flags the pack reads and items it names appear, items by their names', () => {
         const s = makeState({
             flags: { is_adult: true, bridge_down: false, [secret(0)]: true },

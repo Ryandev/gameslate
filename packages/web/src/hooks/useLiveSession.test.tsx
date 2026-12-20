@@ -183,6 +183,16 @@ describe("SHELL-28: this device's last played is never a game only on its title"
         hook.unmount();
     });
 
+    it('COOP-03: a stopped game keeps its last state, without its partners', () => {
+        const hook = connected();
+        const withPartner = { ...played, partners: [{ player: 2, locationId: 'woods' }] };
+        receive(full('g', withPartner, 1));
+        expect(hook.result.current.gameState?.partners).toHaveLength(1);
+        receive({ type: 'game:stopped', sessionId: 's', seq: 2, timestamp: 0, gameId: 'g' });
+        expect(hook.result.current.gameState).toEqual(played);
+        hook.unmount();
+    });
+
     it('a game stopped on its title, with nothing played kept, names no game', () => {
         const hook = connected();
         receive(full('h', demo, 1));

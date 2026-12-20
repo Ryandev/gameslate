@@ -124,7 +124,16 @@ function sessionSink(s: SessionSetters, refs: SessionRefs): Omit<LiveSink, 'send
         bumpGuides: () => s.setGuidesTick(t => t + 1),
         setGameRunning: running => {
             /* a game stopped (or the PC went away) ends its run: the next state starts one */
-            if (!running) refs.runRef.current = null;
+            if (!running) {
+                refs.runRef.current = null;
+                /* the partners were other people, playing then: a stopped game's last state
+                 * doesn't keep showing them where they stood (COOP-03) */
+                s.setGameState(prev => {
+                    if (prev?.partners === undefined) return prev;
+                    const { partners: _gone, ...kept } = prev;
+                    return kept;
+                });
+            }
             s.setIsGameRunning(running);
         },
         setUnsupportedGame: s.setUnsupportedGame,

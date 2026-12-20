@@ -11,6 +11,22 @@ export const DEMO_LOCAL_ASSETS = {
 };
 
 /*
+ * The co-op partners a game's demo state streams at time `t` (COOP-05): Doom's is a Player 2
+ * walking a small loop beside the player's, made up as the player's loop is. `tools/demo-session.mjs`
+ * sends them; `tools/ui-check-partners.mjs` expects as many on the Map, and none for the others.
+ */
+export function demoPartners(gameId, t) {
+    if (gameId !== 'doom') return [];
+    const position = {
+        x: -160 + Math.cos(-t) * 40,
+        y: 0,
+        z: 256 + Math.sin(-t) * 20,
+        headingDeg: (((-t * 57.3 - 90) % 360) + 360) % 360,
+    };
+    return [{ player: 2, locationId: 'freedoom1.e1m1', position }];
+}
+
+/*
  * Stand-in maps the demo says an older version of their plugin built (SETTINGS-45, MAP-17), by
  * the version it names; the others say the installed plugin's asset code built them.
  */

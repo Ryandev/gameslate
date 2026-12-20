@@ -2767,6 +2767,17 @@ the plugin repos) in the same change as the fix. The next game should not have t
 - **`position` needs a heading.** The sdk's position requires `headingDeg` (0.3.14). An actor
   with no heading in memory can't be the position; send it as an `enemies`/`npcs` dot and say so
   in Limitations rather than inventing an angle (2026-12-05).
+- **Co-op partners go in `partners`, never `npcs`** (sdk 0.19.0, COOP-01). Each is
+  `{ player, locationId?, position? }`: `player` is their number on the map (2 up; the local
+  player is 1), kept while they stay so their colour doesn't change (number by the game's own
+  player slot, skipping the local player's); `locationId` is the pack's place id for where they
+  are; `position` only while the game streams it, in the same coordinates as yours. Read only
+  those and what tells partners apart (a slot or client index, used and dropped): never a
+  partner's name, team, room code or server, which are other people's text or secrets, and test
+  that a decode with them seeded carries none (COOP-02). A partner the game draws as an actor in
+  your scene (a stand-in player) is left out of `npcs` and `enemies`, or they are drawn twice. An
+  attract demo's co-op reel sends its partners too, in its `'title'` state (COOP-06). Leave
+  `partners` out when no other player is in the game, rather than sending `[]`. (Doom, #98.)
 - **Changing a README's frontmatter changes the root support table.** Run
   `gameslate-plugin support plugin --built dist/<repo> --write` after editing `npcs`, `enemies` or
   capabilities, or the check refuses (2026-12-05).

@@ -331,6 +331,7 @@ export function MapViewport({
                 view={v.view3d}
                 npcs={pins.actors.npcs}
                 enemies={pins.actors.enemies}
+                partners={pins.partners}
                 landmarks={pins.landmarks}
                 notes={pins.notes}
                 noteDraft={pop.noteDraft}

@@ -179,7 +179,10 @@ export class PlayerStore {
         force: boolean,
     ): void {
         this.notKeptReported = null;
-        this.lastSession = { gameId, plugin: { ...plugin }, state, updatedAt: wallClockMs() };
+        /* partners are other people, playing now: a restored session must not show where they
+         * were when the game closed (COOP-03) */
+        const { partners: _live, ...kept } = state;
+        this.lastSession = { gameId, plugin: { ...plugin }, state: kept, updatedAt: wallClockMs() };
         this.sessionUnwritten = true;
         if (!force && monotonicMs() - this.lastSessionWriteAt < SESSION_WRITE_INTERVAL_MS) return;
         this.writeSession();

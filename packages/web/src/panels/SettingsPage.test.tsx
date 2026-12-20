@@ -181,6 +181,16 @@ describe('SettingsPage', () => {
         );
     });
 
+    it('COOP-05: explains a co-op partner by the Map’s own partner mark', () => {
+        const r = settings();
+        r.click(r.button('How to read GameSlate'));
+        const rows = [...r.container.querySelectorAll('#settings-reading .reading-key li')];
+        expect(rows[15]?.querySelector('.reading-key-mark svg.partner-mark')).not.toBeNull();
+        expect(rows[15]?.textContent).toBe(
+            'A coloured arrow, Player 2 and up: another player in co-op.',
+        );
+    });
+
     it('SETTINGS-63: explains each mark beside the mark itself, drawn by the screens’ own code', () => {
         const r = settings();
         expect(r.container.querySelector('#settings-reading')).toBeNull();
@@ -192,7 +202,7 @@ describe('SettingsPage', () => {
             return m ? spokenText(m) : '';
         });
         /* Missions' count is two lines: its parts are checked below */
-        expect(said).toHaveLength(15);
+        expect(said).toHaveLength(16);
         /* SPOILERS-08: the "?" a level keeps a thing back with, said by its name */
         expect(said[10]).toBe('[Not seen yet]');
         expect(said.slice(0, 9)).toEqual([

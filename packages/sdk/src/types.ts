@@ -78,6 +78,51 @@ export type EnemyActor = z.infer<typeof EnemyActorSchema>;
 export const NpcActorSchema = EnemyActorSchema;
 export type NpcActor = z.infer<typeof NpcActorSchema>;
 
+/** The highest number a co-op partner may have on the map: the local player is P1, partners P2 to P16. */
+export const MAX_PLAYER_NUMBER = 16;
+
+/**
+ * Another player in a co-op session (sdk 0.19.0): their number on the map, where they are (the
+ * pack's location id) and, while the game streams it, their position. Nothing that says who they
+ * are: no name, team or room, which other people typed. An unknown key is dropped by the schema,
+ * so a plugin can't pass one through. `position` needs `locationId`, since a position means
+ * nothing without the map it is on.
+ */
+export const PartnerSchema = z
+    .object({
+        /** P2, P3 …: kept by the plugin while the partner stays, so their colour doesn't change */
+        player: z.number().int().min(2).max(MAX_PLAYER_NUMBER),
+        /** absent: the game doesn't say where they are (on a menu, say) */
+        locationId: boundedId().optional(),
+        position: z
+            .object({
+                x: z.number().finite(),
+                y: z.number().finite(),
+                z: z.number().finite(),
+                headingDeg: z.number().finite().optional(),
+            })
+            .optional(),
+    })
+    .refine(p => p.position === undefined || p.locationId !== undefined, {
+        message: 'a partner with a position needs a locationId',
+        path: ['position'],
+    });
+export type Partner = z.infer<typeof PartnerSchema>;
+
+/* no `.max`: numbers 2 to 16, each once, already allow at most 15 */
+const PartnersSchema = z.array(PartnerSchema).superRefine((list, ctx) => {
+    const seen = new Set<number>();
+    for (const [i, p] of list.entries()) {
+        if (seen.has(p.player))
+            ctx.addIssue({
+                code: 'custom',
+                message: `two partners are P${p.player}`,
+                path: [i, 'player'],
+            });
+        seen.add(p.player);
+    }
+});
+
 export const ProvenanceSchema = z.object({
     source: z.enum(['ram', 'save', 'socket']),
     asOf: z.number(),
@@ -97,6 +142,8 @@ export const GameStateSchema = z.object({
     position: Position3DSchema.nullable(),
     enemies: z.array(EnemyActorSchema).max(STATE_LIMITS.listEntries).optional(),
     npcs: z.array(NpcActorSchema).max(STATE_LIMITS.listEntries).optional(),
+    /** co-op partners (sdk 0.19.0); absent: the game has none or isn't in a session */
+    partners: PartnersSchema.optional(),
     /** v2: named numbers (hearts, keys, capacities) read by `{ counter }` conditions. */
     counters: boundedRecord(z.number()).optional(),
     /** v2: bitsets as byte arrays (e.g. `gs`, `chest:85`) read by `{ bit }` conditions. */
@@ -139,6 +186,7 @@ export const OptionalStateFieldSchema = z.enum([
     'variant',
     'enemies',
     'npcs',
+    'partners',
     'counters',
     'flagSets',
     'inventory',

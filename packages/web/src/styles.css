@@ -30,6 +30,12 @@
     --danger-text: #f08a7d;
     --health: #d8483a;
     --magic: #3fae6a;
+    /* co-op partners on the Map (COOP-05), Player 2 first: none is the player's red, an enemy's
+     * red, an NPC's green, an item's blue or a secret's gold; each mark is edged in white */
+    --partner-1: #7b4fc9;
+    --partner-2: #0f7c86;
+    --partner-3: #2f62c9;
+    --partner-4: #6b7a12;
     --active-bg: #ecebe4;
     --active-ink: #121311;
 
@@ -1219,6 +1225,53 @@ select {
     pointer-events: none;
     z-index: 5;
     filter: drop-shadow(0 2px 4px rgba(24, 23, 21, 0.2));
+}
+
+/* COOP-05: a co-op partner, the player's arrow in their own colour, edged in white */
+.partner-pin {
+    position: absolute;
+    transform: translate(-12px, -50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    pointer-events: none;
+    z-index: 5;
+    --partner: var(--partner-1);
+}
+
+.partner-mark {
+    --partner: var(--partner-1);
+    flex: none;
+    filter: drop-shadow(0 2px 4px rgba(24, 23, 21, 0.3));
+}
+
+.partner-hue-2 {
+    --partner: var(--partner-2);
+}
+
+.partner-hue-3 {
+    --partner: var(--partner-3);
+}
+
+.partner-hue-4 {
+    --partner: var(--partner-4);
+}
+
+.partner-fill {
+    fill: var(--partner);
+    stroke: #fcfbf8;
+}
+
+.partner-tag {
+    padding: 1px 6px;
+    border-radius: var(--radius-xs);
+    border: 1.5px solid var(--partner);
+    background: var(--surface);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
 }
 
 .map-landmark {

@@ -399,6 +399,16 @@ describe('PluginSandbox', () => {
         expect(poll(guest(`return ${JSON.stringify(withActor(null))};`)).state).toBeNull();
     });
 
+    it("COOP-02: a partner's name, team or room never leaves the sandbox", () => {
+        const reply = JSON.stringify({
+            ...state,
+            partners: [{ player: 2, locationId: 'woods', name: 'Saria', teamId: 'secret-room' }],
+        });
+        const got = poll(guest(`return ${JSON.stringify(reply)};`)).state;
+        expect(got?.partners).toEqual([{ player: 2, locationId: 'woods' }]);
+        expect(JSON.stringify(got)).not.toMatch(/Saria|secret-room/);
+    });
+
     it("drops a state that doesn't match the schema", () => {
         const { state: got, lines } = poll(guest('return JSON.stringify({ phase: "dancing" });'));
         expect(got).toBeNull();

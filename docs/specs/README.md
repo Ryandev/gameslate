@@ -34,6 +34,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 |---|---|
 | [shell.md](shell.md) | `SHELL-`: the page, the bar, what every screen shows |
 | [map.md](map.md) | `MAP-`: the map page |
+| [coop.md](coop.md) | `COOP-`: co-op partners on the map |
 | [items.md](items.md) | `ITEMS-`: the items page and its checklists |
 | [missions.md](missions.md) | `MISSIONS-`: missions and the walkthrough |
 | [quest.md](quest.md) | `QUEST-`: the reference page (Quest in a skinned game) |

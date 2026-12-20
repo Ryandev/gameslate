@@ -61,6 +61,27 @@ describe('SPOILERS-07: the names a level keeps back', () => {
         expect(scope.namesUnseen('Inside the Forest Temple')).toBe(true);
     });
 
+    it.each<[string, boolean]>([
+        ['in play', true],
+        ["in an attract demo's co-op reel, before play", false],
+    ])("COOP-06: a partner's place reveals nothing, %s", (_n, played) => {
+        const withPartner = state({
+            ...s,
+            phase: played ? 'in_stage' : 'title',
+            partners: [{ player: 2, locationId: 'cellar', position: { x: 1, y: 2, z: 3 } }],
+        });
+        const scope = scopeAt('left', {
+            catalogue,
+            state: withPartner,
+            manifest,
+            reveals: [],
+            visited: [],
+            here: playerPlaceOf(withPartner, played),
+        });
+        expect(scope.namesUnseen('Inside the Shadow Cellar')).toBe(true);
+        expect(playerPlaceOf(withPartner, true)).toBe('temple');
+    });
+
     it.each<[string, boolean, string | undefined]>([
         ['once its run has reached play', true, 'forest'],
         ['before its run reaches play', false, undefined],

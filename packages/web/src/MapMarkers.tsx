@@ -10,12 +10,14 @@ import {
     type PinCategory,
     type PinRule,
 } from '@gameslate/sdk';
-import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
+import { mapPercent, projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { LiveActorPin, MapPinButton, NotePin, noteLandmark } from './MapPins.js';
 import type { NoteDraft } from './note-draft.js';
 import { glyphFor } from './map-glyphs.js';
 import { clearOfPins, clusterPins, type PlacedCluster } from './map-clusters.js';
 import { MapPlaceNames } from './MapPlaceNames.js';
+import { PartnerPins } from './MapPartners.js';
+import type { PartnerOnMap } from './partners.js';
 import type { ImageExt } from './widgets/common.js';
 import type { MapPanelProps } from './map-types.js';
 
@@ -63,7 +65,7 @@ export function pinTokenUrl(
     return null;
 }
 
-const pct = (n: number, of: number) => `${Math.max(1, Math.min(99, (n / of) * 100)).toFixed(2)}%`;
+const pct = mapPercent;
 
 /** A registry pin, placed by projecting its world position. */
 function LandmarkPin(props: {
@@ -240,6 +242,8 @@ export function MapMarkers(props: {
     view: MapView3D;
     npcs: readonly EnemyActor[];
     enemies: readonly EnemyActor[];
+    /** co-op partners on this floor (COOP-05) */
+    partners: readonly PartnerOnMap[];
     landmarks: readonly MapLandmark[];
     notes: readonly CustomMapPin[];
     noteDraft: NoteDraft | null;
@@ -317,6 +321,7 @@ export function MapMarkers(props: {
                 />
             )}
 
+            <PartnerPins partners={props.partners} view={view} />
             <PlayerPin pinRef={props.playerPinRef} />
         </>
     );

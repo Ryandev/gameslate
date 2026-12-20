@@ -20,15 +20,22 @@ export function actorsOnFloor<T extends EnemyActor>(
         ) {
             return false;
         }
-        /* Height only tells floors apart: on a one-floor map it would just hide actors that hover or
-         * sit outside a loose yRange (e.g. Ganondorf floating over his arena). */
-        if (floor.yRange && floorCount > 1) {
-            const [yLo, yHi] = floor.yRange;
-            const margin = Math.max(4, (yHi - yLo) * 0.2);
-            if (a.y < yLo - margin || a.y > yHi + margin) return false;
-        }
-        return true;
+        return withinFloorHeight(a.y, floor, floorCount);
     });
+}
+
+/** Whether height `y` is on this floor, with a margin; always on a one-floor map. */
+export function withinFloorHeight(
+    y: number,
+    floor: Pick<MapLayer, 'yRange'>,
+    floorCount: number,
+): boolean {
+    /* Height only tells floors apart: on a one-floor map it would just hide actors that hover or
+     * sit outside a loose yRange (e.g. Ganondorf floating over his arena). */
+    if (!floor.yRange || floorCount <= 1) return true;
+    const [yLo, yHi] = floor.yRange;
+    const margin = Math.max(4, (yHi - yLo) * 0.2);
+    return y >= yLo - margin && y <= yHi + margin;
 }
 
 /** The player's room and every room with a live actor; empty when actors aren't streamed at all. */

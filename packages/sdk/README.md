@@ -95,8 +95,16 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x` to `0.16.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.19.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.19.0**: co-op partners (COOP-01): a state's optional `partners`, each
+  `{ player, locationId?, position? }` (`PartnerSchema`, `MAX_PLAYER_NUMBER`). `player` is their
+  number on the map, 2 to 16, each once (the local player is 1); a position needs a
+  `locationId`, and its `headingDeg` is optional. Anything else on a partner (a name, a team) is
+  dropped by the schema (COOP-02). The Map draws each partner in the place it shows as an arrow
+  in a colour of its own, labelled "Player 2" (COOP-05); nothing about them is kept, and
+  their place is never the player's (COOP-03, COOP-06). A core before 0.19.0 drops the field, so
+  a plugin sending it still works there, without partners.
 - **0.18.0**: `guard(condition, message)` and `guardNotNull(value, message)`, for a plugin's own
   preconditions: they throw `Error(message)` (a function message is built only on failure) and
   narrow the type of what they checked. Nothing else changes.
