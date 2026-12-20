@@ -1,4 +1,4 @@
-import type { Catalogue, CatalogueChip, CatalogueCounter } from './catalogue.js';
+import type { Catalogue, CatalogueChip, CatalogueCounter } from './catalogue/catalogue.js';
 import type { EvaluationContext } from './condition.js';
 import { evaluate, readCounter } from './condition.js';
 import { getCounterView } from './status.js';

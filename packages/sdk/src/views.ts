@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { entryFactProblems } from './facts.js';
-import { boundedId, boundedText, STATE_LIMITS } from './state-limits.js';
+import { boundedId, boundedText, STATE_LIMITS } from './state/state-limits.js';
 
 /*
  * Views a pack computes from the live state. The daemon runs the pack's code and streams the result

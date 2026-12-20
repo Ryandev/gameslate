@@ -24,7 +24,7 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
 
 ## Criteria
 
-### The declaration (`packages/sdk/src/plugin-files.ts`, `plugin-manifest.ts`, `packages/daemon/src/input-folders.ts`)
+### The declaration (`packages/sdk/src/plugin-package/files.ts`, `plugin-package/manifest.ts`, `packages/daemon/src/input-folders.ts`)
 
 - **FILES-01** Each of a game's input locations in a plugin's manifest may list
   the files its asset code reads, as `files`: patterns relative to the folder the player picks,
@@ -69,7 +69,7 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   built, installed and loaded, as a credit's text is (SETTINGS-53): a folder is shown to the
   player in FILES-06's lines.
 
-### What the player sees (`packages/sdk/src/plugin-files.ts`, `packages/daemon/src/install/`, `packages/web/src/panels/`)
+### What the player sees (`packages/sdk/src/plugin-package/files.ts`, `packages/daemon/src/install/`, `packages/web/src/panels/`)
 
 - **FILES-06** The files a plugin reads are said in GameSlate's own words, one
   line per folder its manifest names (whether or not that folder is on this PC), built from
@@ -143,7 +143,7 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   from the security audit's Note 1: the yes was kept per id, so a plugin from another URL under
   a removed plugin's id could add that plugin's lines in an update that installed itself.)
 
-### Plugins already out there (`packages/sdk/src/plugin-manifest.ts`)
+### Plugins already out there (`packages/sdk/src/plugin-package/manifest.ts`)
 
 - **FILES-12** A location without `files` keeps working through the current
   contract (5): its declaration is what its `subfolders` and `extensions` already say, `*.z64`

@@ -7,7 +7,7 @@ import type {
     CounterRowCell,
     CatalogueMission,
     CollectibleEntry,
-} from './catalogue.js';
+} from './catalogue/catalogue.js';
 import type { ReferenceEntry } from './guide.js';
 import type { ConditionResult, EvaluationContext } from './condition.js';
 import { evaluate, readCounter } from './condition.js';

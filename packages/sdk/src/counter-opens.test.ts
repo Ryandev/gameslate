@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Catalogue, CatalogueCounter, CollectibleSet } from './catalogue.js';
-import { checkCatalogue } from './catalogue.js';
+import type { Catalogue, CatalogueCounter, CollectibleSet } from './catalogue/catalogue.js';
+import { checkCatalogue } from './catalogue/catalogue.js';
 import { findCounterChecklist, progressCountProblems } from './counter-opens.js';
 
 const set = (id: string, counter?: string): CollectibleSet => ({

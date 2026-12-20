@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import type { PluginManifest } from '../plugin-manifest.js';
-import type { Catalogue } from '../catalogue.js';
+import type { PluginManifest } from '../plugin-package/manifest.js';
+import type { Catalogue } from '../catalogue/catalogue.js';
 import {
     inspectPluginRegistry,
     readRegistryManifest,

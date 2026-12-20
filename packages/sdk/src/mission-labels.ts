@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CatalogueIdSchema, type Catalogue } from './catalogue.js';
+import { CatalogueIdSchema, type Catalogue } from './catalogue/catalogue.js';
 import { guard } from './guard.js';
 
 /*
