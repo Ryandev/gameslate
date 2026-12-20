@@ -287,6 +287,20 @@ release was installed when it failed, a few bits more for a plugin that updates 
   - _(decided by the maintainer, 2026-12-20, #27: "1-ok", "2-ok", on the design sheet's two
     calls)_
 
+Beside REPORTS-25, from its security review (#137):
+
+- **REPORTS-30** The names are plain and short, at the boundary and again at the line. A manifest's
+  plugin `name` and game `title` are each one plain line of at most 80 characters (no control,
+  bidirectional or other format character, no line break), or the manifest is refused; the line
+  cleans both once more (`plainPluginText`) and gets none if a name is empty once cleaned.
+- **REPORTS-31** Over the IPC socket only a launch wrapper that introduced itself (`bridge:hello`
+  with a live pid, pinned to its start time) may raise the line (`bridge:reading-stopped`); a
+  connection that sent no hello, or whose pid had gone, is ignored (warned once). **Decided
+  choice (not the maintainer's, taken as the most restrictive that fits):** the daemon launches
+  no wrapper (the player's Steam launch option does), so "introduced" is the strictest check there
+  is, on a socket already owner-only (0600 in a 0700 folder). The hello's pid is the wrapper's own
+  word, so this stops a stray connection, not a same-user process that lies.
+
 ### Not built yet
 
 - _REPORTS-23 (not built: needs the manifest's `issues` field, an `SDK_API` bump) A plugin's

@@ -11,6 +11,8 @@ import { isIpLiteral, localNameProblem } from '../host-names.js';
 
 /** The longest credit or plugin name, author included. */
 export const CREDIT_NAME_MAX = 80;
+/** The longest game title in a plugin's manifest: the stopped line shows it (REPORTS-30). */
+export const GAME_TITLE_MAX = 80;
 /** The longest "what it's credited for". */
 export const CREDIT_FOR_MAX = 160;
 /** The longest credit link. */
