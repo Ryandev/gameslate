@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { SETUP_URL } from '../appConfig.js';
+import { SETUP_URL } from '../settings/appConfig.js';
 import type { ConnStatus } from '../session/liveMessages.js';
 
 /**

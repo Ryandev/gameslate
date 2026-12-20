@@ -150,7 +150,7 @@ it can't easily be sent anywhere but its provider:
    for a type that charges, or with a limit reached (SETTINGS-36), and `keyedHeaders` for one
    that costs nothing, an allowlist: only a GET of a path ending `/models`, `/key` or
    `/key/info`. Ollama / LM Studio skips the limit only at an address on the player's own
-   machine or network (`own-network.ts`), and refuses a paid provider's host (SETTINGS-34).
+   machine or network (`connection/own-network.ts`), and refuses a paid provider's host (SETTINGS-34).
    Settings edits it through `keyFieldValue` / `withApiKey`. ESLint (`no-restricted-syntax`,
    `eslint.config.mjs`) refuses the key or the storage entry in any other web file
    (`tests/platform-lint.test.ts`).

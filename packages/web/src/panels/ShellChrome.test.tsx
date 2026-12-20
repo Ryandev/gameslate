@@ -1,7 +1,7 @@
 import type { GamePhase, JobStatus } from '@gameslate/sdk';
 import type { Guide } from '../guides/guides.js';
 import { describe, expect, it } from 'vitest';
-import type { PanelId } from '../appConfig.js';
+import type { PanelId } from '../settings/appConfig.js';
 import { render } from '../testing/render.js';
 import { MapPlaceholder, mapBuildFor, TopBar, type MapBuild, type Page } from './ShellChrome.js';
 

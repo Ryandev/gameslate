@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { ServerWsMessageSchema } from '@gameslate/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { useChatOff } from '../chatOff.js';
+import { useChatOff } from '../chat/chatOff.js';
 import type { DemoData } from './demoData.js';
 import { startDemo } from './startDemo.js';
 

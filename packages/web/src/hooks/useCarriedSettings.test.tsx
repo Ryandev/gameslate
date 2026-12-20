@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { STORAGE_KEYS } from '../appConfig.js';
+import { STORAGE_KEYS } from '../settings/appConfig.js';
 import { CARRY_KEPT, CARRY_UNREADABLE } from '../banners/hostSwitch.js';
 import { renderHook } from '../testing/renderHook.js';
 import { useCarriedSettings } from './useCarriedSettings.js';

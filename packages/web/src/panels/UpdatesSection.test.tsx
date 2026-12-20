@@ -6,8 +6,8 @@ import type { UpdaterView, UpdateStatus } from '@gameslate/sdk';
 import { UPDATE_REFUSALS } from '@gameslate/sdk';
 import { render } from '../testing/render.js';
 import { renderHook } from '../testing/renderHook.js';
-import { REFUSAL_WORDS, statusWords, updateBadge } from '../updates.js';
-import { CORE_VERSION } from '../version.js';
+import { REFUSAL_WORDS, statusWords, updateBadge } from '../connection/updates.js';
+import { CORE_VERSION } from '../connection/version.js';
 import { UNPAIRED_NOTE } from './PairingSection.js';
 import { UpdatesSection, useUpdates, type UpdateAction } from './UpdatesSection.js';
 

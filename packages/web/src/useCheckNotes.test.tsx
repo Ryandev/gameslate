@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchCheckNotes, NOTES_UNREADABLE, useCheckNotes } from './checkNotes.js';
+import { fetchCheckNotes, NOTES_UNREADABLE, useCheckNotes } from './notes/checkNotes.js';
 import { renderHook } from './testing/renderHook.js';
 
 const settle = () => act(async () => new Promise(r => setTimeout(r, 0)));

@@ -1,7 +1,7 @@
 import { act } from 'react';
 import { describe, expect, it } from 'vitest';
-import type { CompletionRequest } from '../completion.js';
-import { nudgeQuery } from '../nudge.js';
+import type { CompletionRequest } from '../chat/completion.js';
+import { nudgeQuery } from '../chat/nudge.js';
 import { SUGGESTED_LEAD, userTurnText } from '../prompt/prompt-data.js';
 import { pin, state } from '../testing/fixtures.js';
 import { section } from '../testing/promptState.js';

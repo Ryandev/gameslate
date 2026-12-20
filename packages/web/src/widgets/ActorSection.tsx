@@ -7,7 +7,7 @@ import type {
 } from '@gameslate/sdk';
 import { evaluate, spoilerKey } from '@gameslate/sdk';
 import { useState } from 'react';
-import type { ActorNotes, ActorPictureSrc } from '../actorNotes.js';
+import type { ActorNotes, ActorPictureSrc } from '../notes/actorNotes.js';
 import { ActorFactsCard } from './ActorFactsCard.js';
 import { StatusMark } from './GuideBits.js';
 import { useSpoilers } from './Spoilers.js';

@@ -1,5 +1,5 @@
 import type { ChangeEvent, Dispatch, MutableRefObject, SetStateAction } from 'react';
-import { IconClose } from './icons.js';
+import { IconClose } from '../icons.js';
 import type { NoteDraft } from './note-draft.js';
 
 /* One-tap labels for the most common reasons to come back to a spot. */

@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.js';
-import { postPageProblem, reportPageProblems } from './page-problems.js';
+import { postPageProblem, reportPageProblems } from './connection/page-problems.js';
 import './styles.css';
 import './widgets/guide.css';
 import { guard } from '@gameslate/sdk';

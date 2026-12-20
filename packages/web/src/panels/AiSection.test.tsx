@@ -1,7 +1,7 @@
 import { act, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { endpointId, settingsForKind, type LlmSettings } from '../ai/ai-settings.js';
-import type { ChatOptions } from '../appConfig.js';
+import type { ChatOptions } from '../settings/appConfig.js';
 import type { FetchFn } from '../ai/llm-stream.js';
 import { addReplyUsage, emptyUsage, type UsageRecord } from '../ai/llm-usage.js';
 import { render } from '../testing/render.js';

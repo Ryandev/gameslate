@@ -3,7 +3,7 @@ import type { ActorFacts, GameState, MapLandmark, PinRule } from '@gameslate/sdk
 import { IconChat, IconCheck, IconClose, IconRoute } from '../icons.js';
 import { getLandmarkDoneState, type ReplyAction } from '../ai/llm.js';
 import type { MapPanelProps, SpotHintPayload } from './map-types.js';
-import type { NoteDraft } from '../note-draft.js';
+import type { NoteDraft } from '../notes/note-draft.js';
 import { RevealButton, UnseenMark } from '../widgets/Spoilers.js';
 import { ActorFactsCard } from '../widgets/ActorFactsCard.js';
 

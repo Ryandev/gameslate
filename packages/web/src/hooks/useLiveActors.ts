@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { GameState, MapLayer } from '@gameslate/sdk';
-import { actorsOnFloor, roomsCoveredLive } from '../liveActors.js';
+import { actorsOnFloor, roomsCoveredLive } from '../map/liveActors.js';
 import type { MapOptions } from '../map/map-types.js';
 
 /** Live actors on this floor, and the rooms they cover (static actor pins there would repeat them). */

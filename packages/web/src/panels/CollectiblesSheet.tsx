@@ -6,7 +6,7 @@ import type {
     GameState,
     MapLandmark,
 } from '@gameslate/sdk';
-import type { AskCompanion, WaypointAction } from '../appConfig.js';
+import type { AskCompanion, WaypointAction } from '../settings/appConfig.js';
 import { createEvaluationContext, getCounterView } from '@gameslate/sdk';
 import type { GuideContext } from '../prompt/guide-context.js';
 import { ChecklistSheet } from '../widgets/ChecklistSheet.js';

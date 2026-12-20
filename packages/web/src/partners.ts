@@ -1,5 +1,5 @@
 import type { GameState, MapLayer, Partner } from '@gameslate/sdk';
-import { withinFloorHeight } from './liveActors.js';
+import { withinFloorHeight } from './map/liveActors.js';
 
 /* Co-op partners on the Map (COOP-05): which are drawn on the floor shown, and the colour each
  * takes. A partner is never kept or counted as the player's: this only reads the live state. */

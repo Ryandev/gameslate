@@ -9,7 +9,7 @@ import {
     type MapLayer,
     type NavLink,
 } from '@gameslate/sdk';
-import { findActorFacts, makeActorPictureSrc } from '../actorNotes.js';
+import { findActorFacts, makeActorPictureSrc } from '../notes/actorNotes.js';
 import { IconClose } from '../icons.js';
 import { RevealButton, useSpoilers } from '../widgets/Spoilers.js';
 import type { FloorChange, NavMap } from '../nav/navMap.js';
@@ -26,8 +26,8 @@ import { arrangeMapLabels } from './map-labels.js';
 import { CameraTools, MapTopBar, RouteBanner } from './MapChrome.js';
 import { MapOptionsPopover, pinCategoryOptions } from './MapOptions.js';
 import type { MapPanelProps } from './map-types.js';
-import { NoteEditor } from '../NoteEditor.js';
-import { NudgeCard } from '../NudgeCard.js';
+import { NoteEditor } from '../notes/NoteEditor.js';
+import { NudgeCard } from '../chat/NudgeCard.js';
 import { routeAllFor } from '../nav/routeAll.js';
 import { pinsToRoute } from '../spoilers/pinSpoilers.js';
 import { SpotPopover } from './SpotPopover.js';

@@ -17,8 +17,8 @@ import {
     problemWhere,
     problemWords,
     type Report,
-} from '../problem-report.js';
-import { CORE_VERSION } from '../version.js';
+} from '../connection/problem-report.js';
+import { CORE_VERSION } from '../connection/version.js';
 
 const STATUS_WORDS = {
     new: 'goes in the next report',

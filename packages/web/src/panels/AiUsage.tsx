@@ -2,7 +2,7 @@
  * bars, and the cost OpenRouter reported (SETTINGS-11, 32, 33). */
 import { useEffect, useState } from 'react';
 import type { ModelPrice } from '../ai/ai-prices.js';
-import type { ChatOptions } from '../appConfig.js';
+import type { ChatOptions } from '../settings/appConfig.js';
 import {
     AI_KIND_INFO,
     hasNeededLimit,

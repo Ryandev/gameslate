@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 
-import { applyInitialUrl } from '../appConfig.js';
+import { applyInitialUrl } from '../settings/appConfig.js';
 import { applyCarriedSettings, CARRY_KEPT, CARRY_UNREADABLE } from '../banners/hostSwitch.js';
 
 /**

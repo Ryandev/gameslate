@@ -12,25 +12,25 @@ import type {
     SessionEvent,
 } from '@gameslate/sdk';
 import { filterHintGraph, guard, variantShuffling } from '@gameslate/sdk';
-import type { ChatOptions } from './appConfig.js';
-import type { ChatTurn, ReplyAction } from './ai/llm.js';
+import type { ChatOptions } from '../settings/appConfig.js';
+import type { ChatTurn, ReplyAction } from '../ai/llm.js';
 import {
     hasNeededLimit,
     limitExempt,
     LIMIT_NEEDED_MESSAGE,
     settingsProblem,
     type LlmSettings,
-} from './ai/ai-settings.js';
-import { insecureServerProblem } from './secure-page.js';
-import type { TokenUsage } from './ai/ai-protocols.js';
-import { limitMessage, limitState, type ReplyEnd, type UsageRecord } from './ai/llm-usage.js';
-import { sanitizeChatHistoryForLlm, stripTrailTagForDisplay } from './ai/llm.js';
-import { decodeDataEscapes, userTurnText, type Asked } from './prompt/prompt-data.js';
-import { buildSpoilerSafeSystemPrompt } from './prompt/system-prompt.js';
-import type { CategoryShown } from './map/pinVisibility.js';
-import { resolveTrailFromReplyOrQuery } from './ai/reply-actions.js';
-import { streamLlmReply } from './ai/llm-stream.js';
-import type { SpoilerScope } from './spoilers/spoiler-scope.js';
+} from '../ai/ai-settings.js';
+import { insecureServerProblem } from '../connection/secure-page.js';
+import type { TokenUsage } from '../ai/ai-protocols.js';
+import { limitMessage, limitState, type ReplyEnd, type UsageRecord } from '../ai/llm-usage.js';
+import { sanitizeChatHistoryForLlm, stripTrailTagForDisplay } from '../ai/llm.js';
+import { decodeDataEscapes, userTurnText, type Asked } from '../prompt/prompt-data.js';
+import { buildSpoilerSafeSystemPrompt } from '../prompt/system-prompt.js';
+import type { CategoryShown } from '../map/pinVisibility.js';
+import { resolveTrailFromReplyOrQuery } from '../ai/reply-actions.js';
+import { streamLlmReply } from '../ai/llm-stream.js';
+import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 
 export type HintTier = 1 | 2 | 3;
 

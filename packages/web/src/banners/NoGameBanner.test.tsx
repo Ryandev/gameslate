@@ -1,6 +1,6 @@
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SETUP_URL } from '../appConfig.js';
+import { SETUP_URL } from '../settings/appConfig.js';
 import {
     LINK_GRACE_MS,
     lastPlayedTitle,
