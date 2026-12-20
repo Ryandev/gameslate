@@ -270,6 +270,55 @@ export async function levelGuideShown(page) {
     await page.click('[data-panel-tab="map"]');
 }
 
+/* DEMO-40: Ref lists Freedoom's monsters, built in the page from the game's own file, by
+ * Freedoom's names (never Doom's), each with its picture. The demo shows everything (DEMO-27), so
+ * every entry is named. */
+export async function monstersShown(page) {
+    const tab = page.locator('[data-panel-tab="reference"]');
+    const offered = await tab.waitFor({ timeout: 15000 }).then(
+        () => true,
+        () => false,
+    );
+    expect(offered, 'DEMO-40: the app offers no Ref tab once the map is built');
+    if (!offered) {
+        await dumpPage(page, 'no-ref-tab');
+        return;
+    }
+    await tab.click();
+    await page.locator('.ref-acc-head', { hasText: 'Monsters' }).click();
+    const listed = await page
+        .locator('.actor-entry .guide-entry-title', { hasText: /^Serpentipede$/ })
+        .waitFor({ timeout: 15000 })
+        .then(
+            () => true,
+            () => false,
+        );
+    const names = await page.locator('.actor-entry .guide-entry-title').allInnerTexts();
+    expect(listed, `DEMO-40: Ref's Monsters has no Serpentipede (${JSON.stringify(names)})`);
+    expect(
+        !names.some(n => ['Imp', 'Zombieman', 'Demon', 'Cacodemon'].includes(n)),
+        `DEMO-40: Ref's Monsters shows Doom's names on Freedoom (${JSON.stringify(names)})`,
+    );
+    const pictures = await page
+        .waitForFunction(
+            () => {
+                const thumbs = [...document.querySelectorAll('.actor-entry img.actor-thumb')];
+                return (
+                    thumbs.length > 0 && thumbs.every(img => img.complete && img.naturalWidth > 0)
+                );
+            },
+            undefined,
+            { timeout: 15000 },
+        )
+        .then(
+            () => true,
+            () => false,
+        );
+    expect(pictures, "DEMO-40: Ref's monsters have no pictures, or one didn't load");
+    if (!listed || !pictures) await dumpPage(page, 'ref-monsters');
+    await page.click('[data-panel-tab="map"]');
+}
+
 /* DEMO-31: the game is played with the keyboard only: with the keyboard on the game, a mouse
  * sweep over it leaves the player facing the same way (the heading the app reads), and the
  * engine never asked to lock the pointer */

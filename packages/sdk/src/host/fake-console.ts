@@ -53,10 +53,11 @@ export function fakeConsoleMemory(
 ): FakeConsoleMemory {
     const { byteOrder, sizes } = CONSOLE_RAM[console];
     const held = Math.max(...sizes);
-    if (snapshot !== undefined && !sizes.includes(snapshot.length))
-        throw new Error(
-            `a ${console} RAM snapshot is ${sizes.map(s => `${s / MB} MB`).join(' or ')}, not ${snapshot.length} bytes`,
-        );
+    guard(
+        snapshot === undefined || sizes.includes(snapshot.length),
+        () =>
+            `a ${console} RAM snapshot is ${sizes.map(s => `${s / MB} MB`).join(' or ')}, not ${snapshot?.length} bytes`,
+    );
     const ram = snapshot?.length === held ? snapshot : new Uint8Array(held);
     if (snapshot !== undefined && snapshot !== ram) ram.set(snapshot);
     const view = new DataView(ram.buffer, ram.byteOffset, ram.byteLength);
