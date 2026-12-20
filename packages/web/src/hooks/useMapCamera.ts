@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
-import { MAX_ZOOM, MIN_ZOOM, type Camera } from './useMapGestures.js';
+import { MAX_ZOOM, MIN_ZOOM } from './mapZoomGestures.js';
+import type { Camera } from './useMapGestures.js';
 
 /*
  * The map camera: zoom and pan of the map viewport inside the stage, kept in refs and applied

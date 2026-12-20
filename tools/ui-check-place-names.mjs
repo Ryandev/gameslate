@@ -6,6 +6,7 @@
  */
 
 import { openPanel } from './ui-check-nav.mjs';
+import { zoomByKeys } from './ui-check-map-zoom.mjs';
 
 const MIN_NAME_PX = 12;
 /* names checked over the run's games: a full run that checked none fails */
@@ -115,7 +116,7 @@ export async function checkPlaceNames(page, game, expect) {
     judge(overview, { game, at: 'overview:', expect, heading });
     namesReached += overview.length;
     if (overview.length === 0) return;
-    for (let i = 0; i < 2; i++) await page.click('button[aria-label="Zoom in"]');
+    await zoomByKeys(page, '+', 2);
     await page.waitForTimeout(400);
     const zoomed = await readNames(page);
     judge(zoomed, { game, at: 'zoomed in:', expect, heading });
@@ -128,7 +129,7 @@ export async function checkPlaceNames(page, game, expect) {
                 `the place name "${z.name}" changed size with the zoom (${before.height} -> ${z.height}px)`,
             );
     }
-    for (let i = 0; i < 2; i++) await page.click('button[aria-label="Zoom out"]');
+    await zoomByKeys(page, '-', 2);
     await page.waitForTimeout(200);
     await checkAreaNamesSwitch(page, game, expect);
 }

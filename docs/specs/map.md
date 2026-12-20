@@ -239,3 +239,24 @@
   whose list doesn't start with its place's and go deeper, and a floor whose own level is
   another floor's level above. _(#18)_
 - **MAP-42** With a mouse, a press that starts on a marker (a landmark or pin, which is a button laid over the map) drags the map like a press on the bare map, once the map is zoomed in. A press on a marker is a click until it has moved more than 4 px (a shaky hand: the map stays, Follow stays on, the marker is pressed); past that it is a drag, the pan counts from where the press began, the stage shows the grabbing hand, the marker lets go of the keyboard focus, and the click that ends the drag does not press the marker. A drag on the bare map ends in its click as before (it closes an open card). Found on the demo page, where the map is covered in markers and a mouse drag mostly began on one and did nothing (#24). At the full-map zoom there is nothing to pan, and a drag still does nothing there. This does not change touch (not covered by a row here).
+- **MAP-43** The map has no + and − zoom buttons (the maintainer, 2026-12-20: "on phone we have
+  pinch, and on desktop I assume scroll … so maybe we can drop this button (+/-)"). It zooms:
+  on a touch screen by pinching, or by double-tapping (one finger, for anyone who can't pinch:
+  WCAG 2.5.1); with a mouse by the plain wheel over the map (no Shift or Ctrl: the app's Map fills
+  its page, so there is nothing else for it to scroll) or by double-clicking; on a trackpad by
+  scrolling or pinching over it, a little per movement rather than a whole step per event (a
+  mouse's notch is one whole step); and from the keyboard by + and − (or = and _, the same keys
+  unshifted or shifted) while the map has the focus: Tab reaches it, a screen reader hears
+  "Press + or − to zoom the map", and a focus ring shows round it over the map. A double-tap or
+  double-click zooms in about the spot it lands on, and the same again on a zoomed map goes back
+  to the whole map; on a pin, a button or a card it is theirs, not a zoom, and so are the keys on
+  a card's own buttons. A key with Ctrl, Alt or Meta is the browser's own page zoom, and typing in
+  a note never zooms. The wheel at a limit (out on the whole map, in at the closest zoom) is left
+  to the page, so the demo page scrolls past the map. Once zoomed, the zoom readout in the tools
+  ("2.5×") takes the map back to the whole of it; its name and tooltip say so. (Until
+  2026-12-20 the tools had + and − buttons, a double-click and the keyboard did nothing, and a
+  trackpad took a whole step per event.)
+- **MAP-44** The map's bottom tools (Tilt or North, Drawn or Outline, Follow, and the zoom
+  readout once zoomed) sit on one row inside the map on a phone 340 px wide (the demo page's phone
+  frame) and 390 px wide, tilted or flat, showing Drawn or Outline. Found on the demo page, where they wrapped onto a second
+  row with + and − (the maintainer, 2026-12-20).

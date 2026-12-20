@@ -236,15 +236,24 @@ export async function keyboardMovesPlayer(page) {
     );
 }
 
-export async function zoomUntilItHolds(page, zoomIn) {
+export async function zoomUntilItHolds(page, mapStage) {
     /* the app's camera goes back to fit only when the place changes (Start moves the game from its
      * title screen into the level, before this runs): press, and see the zoom hold */
     const fitted = (await mapAt(page))?.[2] ?? 0;
-    /* pressed in the page, not with the pointer: the button can be off the window's edge on some
-     * layouts, and a click in the page is the same press */
+    /* + on the map (MAP-43: the tools have no zoom buttons), sent in the page: the map can be off
+     * the window's edge on some layouts, and the key in the page is the same press */
     const tried = [];
     for (let attempt = 0; attempt < 6; attempt++) {
-        for (let i = 0; i < 3; i++) await zoomIn.evaluate(b => b.click());
+        for (let i = 0; i < 3; i++)
+            await mapStage.evaluate(el =>
+                el.dispatchEvent(
+                    new window.KeyboardEvent('keydown', {
+                        key: '+',
+                        bubbles: true,
+                        cancelable: true,
+                    }),
+                ),
+            );
         /* the zoom animates: wait for the width itself, not a fixed time */
         const held = await page
             .waitForFunction(
@@ -270,8 +279,7 @@ export async function zoomUntilItHolds(page, zoomIn) {
 
 export async function dragMap(page) {
     /* zoomed in (the whole map fits at 1x, so there is nothing to pan until then) */
-    const zoomIn = page.locator('button[aria-label="Zoom in"]');
-    await zoomUntilItHolds(page, zoomIn);
+    await zoomUntilItHolds(page, page.locator('.map-stage'));
     /* the app is below the game in the page: bring its map into the window to use the mouse on it */
     await page.locator('.map-stage').scrollIntoViewIfNeeded();
     const marker = await page.evaluate(() => {

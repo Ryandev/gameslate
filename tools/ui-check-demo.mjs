@@ -18,6 +18,7 @@
  */
 
 import { checkMapTilt, unmeasured } from './ui-check-tilt.mjs';
+import { checkMapTools } from './ui-check-map-tools.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -151,6 +152,8 @@ async function checkGame(browser, game, demo) {
         await checkMapNotes(page, game, expect);
         await checkMapGestures(page, game, expect);
         await checkMapTilt(page, game, expect);
+        const url = `http://localhost:${PORT}/`;
+        await checkMapTools(browser, { url, game, expect, outDir: OUT_DIR });
         await checkLiveMarker(page, game, expect);
         await checkMapsBuild(page, game, expect, OUT_DIR);
     }

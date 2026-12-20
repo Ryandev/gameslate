@@ -4,16 +4,23 @@ import type { Camera3DAngles } from '../map-projection.js';
 import { useLatest } from './useLatest.js';
 import { CONTROL_SELECTOR, MARKER_SELECTOR, closestFromEvent } from './stageTargets.js';
 import { onMouseDown, onMouseMove, onMouseUp } from './mapMouseGestures.js';
+import {
+    MAX_ZOOM,
+    MIN_ZOOM,
+    onDoubleClick,
+    onWheel,
+    onZoomKey,
+    toggleZoomAt,
+} from './mapZoomGestures.js';
 
 /*
  * The map's touch and mouse gestures: one-finger pan when zoomed, two-finger pinch zoom (twist to
  * rotate, two-finger drag to tilt when a 3D mesh is shown), double-tap zoom, long-press / right-
- * click for a note, mouse drag pan, shift/middle-drag orbit and wheel zoom. Registered once on the
+ * click for a note, mouse drag pan, shift/middle-drag orbit, and the wheel, double-click and key
+ * zoom (mapZoomGestures). Registered once on the
  * stage; the map's camera helpers are read through a ref, so they are always the current ones.
  */
 
-export const MIN_ZOOM = 1;
-export const MAX_ZOOM = 6;
 const LONG_PRESS_MS = 430;
 const DOUBLE_TAP_MS = 280;
 /* A gesture that starts on an overlay card (Ask AI reply, Nudge, options) belongs to that card:
@@ -263,7 +270,6 @@ function onTouchMove(ctx: GestureCtx, e: TouchEvent): void {
 
 /* After a bare tap, the browser may still send a click for it: ignore taps on the stage this long. */
 const TAP_CLICK_SUPPRESS_MS = 420;
-const DOUBLE_TAP_ZOOM = 2.35;
 
 /** A lifted finger that didn't move and isn't on a button, pin or card: the touch point, else null. */
 function bareTapPoint(g: GestureState, e: TouchEvent): Touch | null {
@@ -288,8 +294,7 @@ function onLastFingerUp(ctx: GestureCtx, e: TouchEvent): void {
     const now = Date.now();
     const tap = bareTapPoint(g, e);
     if (tap && g.lastTapAt > 0 && now - g.lastTapAt < DOUBLE_TAP_MS) {
-        const targetZ = env.camRef.current.zoom > 1.3 ? 1 : DOUBLE_TAP_ZOOM;
-        env.zoomAroundPointRef.current(targetZ, tap.clientX, tap.clientY);
+        toggleZoomAt(env, tap.clientX, tap.clientY);
         g.lastTapAt = 0;
         return;
     }
@@ -321,14 +326,6 @@ function onTouchEnd(ctx: GestureCtx, e: TouchEvent): void {
         g.lastY = remaining.clientY;
         g.dragActive = ctx.env().camRef.current.zoom > 1.02;
     }
-}
-
-function onWheel(ctx: GestureCtx, e: WheelEvent): void {
-    const env = ctx.env();
-    if (closestFromEvent(e, '.panel-config-pop, .spot-popover')) return;
-    e.preventDefault();
-    const factor = e.deltaY < 0 ? 1.18 : 1 / 1.18;
-    env.zoomAroundPointRef.current(env.camRef.current.zoom * factor, e.clientX, e.clientY);
 }
 
 export function useMapGestures(env: GestureEnv): void {
@@ -370,6 +367,8 @@ export function useMapGestures(env: GestureEnv): void {
             mousemove: (e: MouseEvent) => onMouseMove(ctx, e),
             mouseup: () => onMouseUp(ctx),
             wheel: (e: WheelEvent) => onWheel(ctx, e),
+            dblclick: (e: MouseEvent) => onDoubleClick(ctx, e),
+            keydown: (e: KeyboardEvent) => onZoomKey(ctx, e),
         };
         stage.addEventListener('touchstart', on.touchstart, { passive: false });
         stage.addEventListener('touchmove', on.touchmove, { passive: false });
@@ -379,6 +378,8 @@ export function useMapGestures(env: GestureEnv): void {
         window.addEventListener('mousemove', on.mousemove);
         window.addEventListener('mouseup', on.mouseup);
         stage.addEventListener('wheel', on.wheel, { passive: false });
+        stage.addEventListener('dblclick', on.dblclick);
+        stage.addEventListener('keydown', on.keydown);
         return () => {
             clearLongPress(ctx);
             stage.removeEventListener('touchstart', on.touchstart);
@@ -389,6 +390,8 @@ export function useMapGestures(env: GestureEnv): void {
             window.removeEventListener('mousemove', on.mousemove);
             window.removeEventListener('mouseup', on.mouseup);
             stage.removeEventListener('wheel', on.wheel);
+            stage.removeEventListener('dblclick', on.dblclick);
+            stage.removeEventListener('keydown', on.keydown);
         };
     }, [envRef]);
 }

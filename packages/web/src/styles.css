@@ -605,6 +605,20 @@ select {
     -webkit-touch-callout: default;
 }
 
+/* a ring of its own over the map: the stage's outline lies under the map that covers it */
+.map-stage:focus-visible {
+    outline: none;
+}
+
+.map-stage:focus-visible::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border: 2px solid var(--accent);
+    pointer-events: none;
+    z-index: 9;
+}
+
 .map-stage.is-zoomed {
     cursor: grab;
 }

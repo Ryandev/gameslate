@@ -3,6 +3,14 @@
  * a user would. Each check was seen failing against a deliberately broken handler.
  */
 
+import {
+    checkDoubleClick,
+    findEmptySpot,
+    settledWidth,
+    viewportWidth,
+    zoomByKeys,
+    zoomedPast,
+} from './ui-check-map-zoom.mjs';
 import { openPanel } from './ui-check-nav.mjs';
 
 /*
@@ -22,14 +30,9 @@ export async function tapPin(pin) {
     return onTop;
 }
 
-const viewportWidth = page =>
-    page.$eval(
-        '.map-viewport',
-        el => parseFloat(el.style.width) || el.getBoundingClientRect().width,
-    );
 const viewportLeft = page => page.$eval('.map-viewport', el => parseFloat(el.style.left) || 0);
 
-/** Mouse wheel zooms in; a zoomed map pans by dragging; the zoom-out button zooms back out. */
+/** Mouse wheel zooms in; a zoomed map pans by dragging; − on the keyboard zooms back out. */
 async function checkZoomAndPan(page, { cx, cy }, report) {
     const w0 = await viewportWidth(page);
     await page.mouse.move(cx, cy);
@@ -39,9 +42,11 @@ async function checkZoomAndPan(page, { cx, cy }, report) {
     report(w1 > w0 * 1.1, `wheel did not zoom (${w0} -> ${w1})`);
     report((await page.locator('.map-stage.is-zoomed').count()) === 1, 'zoomed stage not marked');
 
-    /* zoom in with the button first, so the drag check doesn't depend on the wheel */
-    for (let i = 0; i < 3; i++) await page.click('button[aria-label="Zoom in"]');
-    await page.waitForTimeout(150);
+    /* zoom in with the keyboard first, so the drag check doesn't depend on the wheel */
+    const wheeled = await viewportWidth(page);
+    await zoomByKeys(page, '+', 3);
+    /* MAP-43 */
+    report(await zoomedPast(page, wheeled * 1.5), 'MAP-43: + on the map did not zoom in');
     const l0 = await viewportLeft(page);
     /* start on bare map: a press on a pin or live actor opens it instead of panning */
     const from = (await findEmptySpot(page)) ?? { x: cx, y: cy };
@@ -53,9 +58,9 @@ async function checkZoomAndPan(page, { cx, cy }, report) {
     report(Math.abs(l1 - l0) > 5, `drag did not pan (${l0} -> ${l1})`);
 
     const zoomed = await viewportWidth(page);
-    for (let i = 0; i < 6; i++) await page.click('button[aria-label="Zoom out"]');
-    await page.waitForTimeout(150);
-    report((await viewportWidth(page)) < zoomed, 'zoom-out button did not zoom out');
+    await zoomByKeys(page, '-', 6);
+    /* MAP-43 */
+    report((await settledWidth(page)) < zoomed, 'MAP-43: − on the map did not zoom out');
 }
 
 /** Two-finger pinch with synthetic touch events, as Safari sends them. */
@@ -91,33 +96,6 @@ async function checkPinch(page, { cx, cy }, report) {
     );
 }
 
-/* A point on the map with no pin, button or card under it (pins open their own card instead). */
-function findEmptySpot(page) {
-    return page.evaluate(() => {
-        /* inside the drawn map (the viewport), not the letterbox around it */
-        const stage = document.querySelector('.map-stage').getBoundingClientRect();
-        const vp = document.querySelector('.map-viewport').getBoundingClientRect();
-        const r = {
-            left: Math.max(stage.left, vp.left),
-            top: Math.max(stage.top, vp.top),
-            right: Math.min(stage.right, vp.right),
-            bottom: Math.min(stage.bottom, vp.bottom),
-        };
-        for (let fy = 0.15; fy <= 0.85; fy += 0.05) {
-            for (let fx = 0.1; fx <= 0.9; fx += 0.05) {
-                const x = r.left + (r.right - r.left) * fx;
-                const y = r.top + (r.bottom - r.top) * fy;
-                const hit = document.elementFromPoint(x, y);
-                const blocked = hit?.closest(
-                    'button, .map-landmark, .spot-popover, .panel-config-pop, .map-bar-bottom',
-                );
-                if (hit?.closest('.map-stage') && !blocked) return { x, y };
-            }
-        }
-        return null;
-    });
-}
-
 /* Synthetic touch on the stage; a lifted finger is in changedTouches but no longer in touches. */
 /*
  * Both taps in one call, 80 ms apart by the page's own timer: the app takes a double-tap only
@@ -147,16 +125,6 @@ const doubleTapAt = (page, spot) =>
 /* the app's DOUBLE_TAP_MS (useMapGestures.ts): two taps further apart are two single taps */
 const DOUBLE_TAP_MS = 280;
 
-/* the zoom eases in: wait for it, with room for a loaded runner */
-async function zoomedPast(page, width, timeoutMs = 3000) {
-    const until = Date.now() + timeoutMs;
-    while (Date.now() < until) {
-        if ((await viewportWidth(page)) > width) return true;
-        await page.waitForTimeout(100);
-    }
-    return false;
-}
-
 const touchAt = (page, type, spot) =>
     page.evaluate(
         ({ type, spot }) => {
@@ -181,7 +149,7 @@ const touchAt = (page, type, spot) =>
  * outside the shrunk map (a note opens only inside it), failing once in three runs under load.
  */
 async function zoomAllTheWayOut(page, timeoutMs = 5000) {
-    for (let i = 0; i < 8; i++) await page.click('button[aria-label="Zoom out"]');
+    await zoomByKeys(page, '-', 8);
     const widths = [];
     for (const until = Date.now() + timeoutMs; Date.now() < until;) {
         widths.push(await viewportWidth(page));
@@ -258,6 +226,7 @@ async function checkNoteGestures(page, report) {
         zoomed,
         `double-tap did not zoom in (taps ${Math.round(gapMs)} ms apart; map ${Math.round(w0)} px wide before, ${Math.round(await viewportWidth(page))} after)`,
     );
+    await checkDoubleClick(page, w0, report);
 }
 
 const markerPos = page =>

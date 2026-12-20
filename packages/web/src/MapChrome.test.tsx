@@ -7,7 +7,7 @@ import { render } from './testing/render.js';
 
 /* MAP-28: the picture / line plan switch says "Drawn" and "Outline" in every game. */
 
-function tools(showRendered3d: boolean) {
+function tools(showRendered3d: boolean, zoomPct = 100, onResetView = () => {}) {
     return render(
         <CameraTools
             hasMeshLayer={false}
@@ -19,9 +19,8 @@ function tools(showRendered3d: boolean) {
             onToggleRendered={vi.fn()}
             follow={false}
             onToggleFollow={() => {}}
-            zoomPct={100}
-            onZoom={() => {}}
-            onResetView={() => {}}
+            zoomPct={zoomPct}
+            onResetView={onResetView}
         />,
     );
 }
@@ -34,6 +33,26 @@ describe('the Drawn / Outline switch (MAP-28)', () => {
         const ui = tools(shown);
         expect(ui.button(label)).toBeDefined();
         expect(ui.text()).not.toMatch(/3D|Line/);
+    });
+
+    it('MAP-43: the tools hold no + and − zoom buttons', () => {
+        const names = [...tools(true).container.querySelectorAll('button')].map(
+            b => b.getAttribute('aria-label') ?? b.textContent,
+        );
+        expect(names).toEqual(['Drawn', 'Follow']);
+    });
+
+    it('MAP-43: zoomed, the readout says it goes back to the whole map, and does', () => {
+        const reset = vi.fn();
+        const ui = tools(true, 250, reset);
+        const names = [...ui.container.querySelectorAll('button')].map(
+            b => b.getAttribute('aria-label') ?? b.textContent,
+        );
+        expect(names).toEqual(['Drawn', 'Follow', '2.5×: back to the whole map']);
+        const readout = ui.button('2.5×');
+        expect(readout?.title).toMatch(/^Back to the whole map/);
+        ui.click(readout);
+        expect(reset).toHaveBeenCalledOnce();
     });
 
     it('Map Options names the default "Drawn map"', () => {

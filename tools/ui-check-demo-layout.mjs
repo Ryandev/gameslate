@@ -185,9 +185,9 @@ export async function checkPhoneMap(page) {
             }),
     );
     const cut = tools.filter(t => !inside(t.box, screen)).map(t => t.name);
-    /* DEMO-13: every map button, the zoom buttons among them */
+    /* DEMO-13: every map button, Follow among them (MAP-43: no zoom buttons) */
     expect(
-        tools.some(t => t.name === 'Zoom in') && cut.length === 0,
+        tools.some(t => t.name?.trim() === 'Follow') && cut.length === 0,
         `DEMO-13: at 390px the map's buttons ${JSON.stringify(cut)} are cut off (of ${tools.length})`,
     );
     const marker = page.locator('.map-stage .map-landmark').first();

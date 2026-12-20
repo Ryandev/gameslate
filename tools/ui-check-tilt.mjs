@@ -19,7 +19,7 @@ export function unmeasured() {
 }
 
 /** GS3D version 1 with one degenerate triangle: drawn, it covers nothing. */
-function emptyMesh() {
+export function emptyMesh() {
     const header = Buffer.alloc(32);
     header.write('GS3D', 0, 'latin1');
     header.writeUInt32LE(1, 4);
@@ -28,7 +28,7 @@ function emptyMesh() {
 }
 
 /** The map layer ids the game's local manifest names; the check runs only on games with one. */
-async function mapLayerIds(origin, game) {
+export async function mapLayerIds(origin, game) {
     const resp = await fetch(`${origin}/local-assets/${game}/manifest.json`);
     if (!resp.ok) throw new Error(`MAP-02: ${game}'s local manifest: HTTP ${resp.status}`);
     const manifest = await resp.json();

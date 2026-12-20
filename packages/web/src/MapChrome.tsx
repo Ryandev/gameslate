@@ -1,23 +1,12 @@
 import type { RefObject } from 'react';
 import { levelAbove, type MapLayer } from '@gameslate/sdk';
 import type { Camera3DAngles } from './map-projection.js';
-import {
-    IconClose,
-    IconCompass,
-    IconLayers,
-    IconLocate,
-    IconMinus,
-    IconPin,
-    IconPlus,
-    IconSliders,
-} from './icons.js';
+import { IconClose, IconCompass, IconLayers, IconLocate, IconPin, IconSliders } from './icons.js';
 import { MapFloorPicker } from './MapFloorPicker.js';
 import { PlaceCaption } from './panels/PlaceCaption.js';
 import type { Place } from './app-props.js';
 
 /* The map's bottom bar: the active route banner and the camera tools. */
-
-const ZOOM_STEP = 1.35;
 
 /**
  * The route or spotlight label; while wayfinding, a compass arrow and distance readout that the
@@ -85,7 +74,6 @@ type CameraToolsProps = {
     follow: boolean;
     onToggleFollow: () => void;
     zoomPct: number;
-    onZoom: (factor: number) => void;
     onResetView: () => void;
 };
 
@@ -132,8 +120,13 @@ function ViewModeButtons(props: CameraToolsProps) {
     );
 }
 
-/** Tilt / North, drawn map vs outline, follow the player, zoom in/out and reset. */
+/**
+ * Tilt / North, drawn map vs outline, follow the player, and back to the whole map once zoomed.
+ * No + and − buttons: the map zooms by pinch, double-tap or double-click, the wheel, and + and −
+ * with the keyboard on it (MAP-43); without them the row stays one row on a phone (MAP-44).
+ */
 export function CameraTools(props: CameraToolsProps) {
+    const zoomText = `${Math.round(props.zoomPct / 10) / 10}×`;
     return (
         <div className="panel-tools">
             <ViewModeButtons {...props} />
@@ -146,30 +139,15 @@ export function CameraTools(props: CameraToolsProps) {
                 <IconLocate />
                 <span>Follow</span>
             </button>
-            <button
-                type="button"
-                className="tool-btn icon-only"
-                aria-label="Zoom in"
-                onClick={() => props.onZoom(ZOOM_STEP)}
-            >
-                <IconPlus />
-            </button>
-            <button
-                type="button"
-                className="tool-btn icon-only"
-                aria-label="Zoom out"
-                onClick={() => props.onZoom(1 / ZOOM_STEP)}
-            >
-                <IconMinus />
-            </button>
             {props.zoomPct > 103 && (
                 <button
                     type="button"
                     className="tool-btn mono-btn"
-                    aria-label="Reset zoom"
+                    aria-label={`${zoomText}: back to the whole map`}
+                    title="Back to the whole map (pinch, double-tap, the wheel, or + and − zoom it)"
                     onClick={props.onResetView}
                 >
-                    {Math.round(props.zoomPct / 10) / 10}×
+                    {zoomText}
                 </button>
             )}
         </div>

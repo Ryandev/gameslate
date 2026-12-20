@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useId, useRef } from 'react';
 import { destinationLandmark, routeDestination, waypointLayer } from './map-focus.js';
 import { useOnPlaceChange } from './hooks/useOnPlaceChange.js';
 import { useMapGestures } from './hooks/useMapGestures.js';
@@ -59,6 +59,25 @@ function useStageGestures(v: ReturnType<typeof useMapView>, pop: MapPopovers, el
 const zoomClassFor = (zoomPct: number) =>
     `${zoomPct > ZOOMED_PCT ? 'is-zoomed' : ''} ${zoomPct >= DETAIL_ZOOM_PCT ? 'is-detail-zoom' : ''}`;
 
+/* The stage is focusable, so + and − zoom it from the keyboard, and says so (MAP-43). */
+function useZoomKeysA11y() {
+    const hintId = useId();
+    return {
+        attrs: {
+            tabIndex: 0,
+            role: 'region',
+            'aria-label': 'Map',
+            'aria-keyshortcuts': 'Plus -',
+            'aria-describedby': hintId,
+        },
+        hint: (
+            <span id={hintId} className="visually-hidden">
+                Press + or − to zoom the map.
+            </span>
+        ),
+    };
+}
+
 export function MapPanel(p: MapPanelProps) {
     const { mapConfig } = p;
     const el = useMapElements();
@@ -115,6 +134,7 @@ export function MapPanel(p: MapPanelProps) {
     };
     const parts = { p, activeLayer, playerLayer, v, pins, pop, el };
     /* back to following the player's floor when it's theirs */
+    const zoomKeys = useZoomKeysA11y();
     const showFloor = (id: string) => layer.setManualLayerId(id === playerLayer.id ? null : id);
 
     return (
@@ -122,9 +142,11 @@ export function MapPanel(p: MapPanelProps) {
             <div
                 ref={el.stage}
                 className={`map-stage is-flexible-stage ${zoomClassFor(v.hudState.zoomPct)}`}
+                {...zoomKeys.attrs}
                 onClick={pop.onStageClick}
                 onContextMenu={pop.onStageContextMenu}
             >
+                {zoomKeys.hint}
                 <MapChromeLayer {...parts} {...layer} />
                 <MapPopoverLayer {...parts} nav={routing.nav} canPass={routing.canPass} />
                 <MapViewport

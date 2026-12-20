@@ -422,7 +422,6 @@ export function MapBottomBar({
                 follow={hudState.follow}
                 onToggleFollow={camera.toggleFollow}
                 zoomPct={hudState.zoomPct}
-                onZoom={factor => camera.zoomAroundPoint(camera.camRef.current.zoom * factor)}
                 onResetView={camera.resetView}
             />
         </div>
