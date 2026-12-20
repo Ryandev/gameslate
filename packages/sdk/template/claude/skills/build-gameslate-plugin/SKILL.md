@@ -267,6 +267,13 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   Rows built from the player's files go in a `localSource` file the asset code writes. An enemy
   list is the `actorNotes` file with each actor's `name` and the game's own record of meeting it
   (`seenWhen`), drawn as a Ref section by `actorNotes.reference` (QUEST-09, QUEST-10).
+  A game that keeps no record of meeting an enemy (Doom) leaves `seenWhen` out, so the list
+  waits for the Everything level: never make one up from a session's sightings. Where the same
+  engine's games name their enemies differently (Freedoom renames every Doom monster), one table
+  names them for both the live dots and the asset code, picked by the same input (the IWAD's file
+  name on the command line and in the WAD list), with a test gated on the free game's files that
+  checks the table against the game's own strings (its DEHACKED cast names) (gameslate-idtech1
+  `monsters.ts`, DOOM-17).
   Give each actor its `picture` (sdk 0.9.0, QUEST-11): an `image` output of `purpose: 'actor'`
   the same asset builds, which its Ref row and its card show; a live dot's name note can name the
   first list entry's picture. **Before rebuilding an enemy from its sprite and animation tables,
