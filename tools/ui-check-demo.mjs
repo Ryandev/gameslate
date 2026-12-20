@@ -92,12 +92,11 @@ async function checkGame(browser, game, demo) {
             errors.push(m.text());
     });
     page.on('response', r => {
-        // Optional local-assets files the demo doesn't extract: their 404s are expected.
+        // Optional local-assets files the demo doesn't extract: their 404s are expected. A notes
+        // file (check notes, a pack's actorNotes) is "not built" when missing (checkNotes.ts).
         if (
             r.status() >= 400 &&
-            !/\/local-assets\/[^/]+\/(assets-manifest|manifest|notes\/check-notes)\.json$/.test(
-                r.url(),
-            )
+            !/\/local-assets\/[^/]+\/(assets-manifest|manifest|notes\/[\w.-]+)\.json$/.test(r.url())
         )
             errors.push(`${r.status()} ${r.url()}`);
     });
