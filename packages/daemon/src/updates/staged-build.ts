@@ -81,6 +81,7 @@ function parseJson(data: Buffer): unknown {
     try {
         return JSON.parse(data.toString('utf8'));
     } catch {
+        /* Recovered: unparseable data yields undefined, which the caller's schema check refuses */
         return undefined;
     }
 }

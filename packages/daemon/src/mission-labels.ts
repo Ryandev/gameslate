@@ -2,9 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {
     MissionLabelsFileSchema,
-    unknownMissionLabels,
+    guard,
     type Catalogue,
     type MissionLabels,
+    unknownMissionLabels,
 } from '@gameslate/sdk';
 
 /*
@@ -60,8 +61,10 @@ export function readMissionLabels(dir: string): ExtractedLabels {
         const file = path.join(dir, name);
         for (const [id, label] of Object.entries(parseLabelsFile(file))) {
             const earlier = fileOf.get(id);
-            if (earlier !== undefined)
-                throw new Error(`mission ${id} is labelled by both ${earlier} and ${file}`);
+            guard(
+                earlier === undefined,
+                `mission ${id} is labelled by both ${earlier} and ${file}`,
+            );
             fileOf.set(id, file);
             labels[id] = label;
         }
@@ -85,6 +88,8 @@ function outcomeOf(dir: string): Outcome {
     try {
         return { ok: true, value: readMissionLabels(dir) };
     } catch (error) {
+        /* Recovered: a failed read is returned as a not-ok outcome carrying the error for the
+         * caller to report */
         return { ok: false, error };
     }
 }
@@ -122,6 +127,8 @@ export function missionLabelsFor(
     try {
         extracted = load();
     } catch (e) {
+        /* Recovered: labels that cannot be loaded are returned as an empty set with the problem
+         * and how to rebuild */
         return { labels: {}, problem: `${e instanceof Error ? e.message : String(e)}. ${REBUILD}` };
     }
     const unknown = unknownMissionLabels(catalogue, extracted.labels);
@@ -129,7 +136,7 @@ export function missionLabelsFor(
     const byFile = new Map<string, string[]>();
     for (const id of unknown) {
         const file = extracted.fileOf.get(id);
-        if (file === undefined) throw new Error(`label ${id} has no file`);
+        guard(file !== undefined, `label ${id} has no file`);
         byFile.set(file, [...(byFile.get(file) ?? []), id]);
     }
     const files = [...byFile].map(([file, ids]) => `${file} labels ${ids.join(', ')}`);

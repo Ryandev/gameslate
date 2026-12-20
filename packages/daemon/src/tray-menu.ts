@@ -140,6 +140,8 @@ export class TrayCommands {
         try {
             this.actions.resetPairing();
         } catch (e) {
+            /* Recovered: a failed reset is logged and the menu's outcome reports it, so the
+             * player is told */
             this.actions.log(
                 `[tray] Reset pairing failed: ${e instanceof Error ? e.message : String(e)}`,
             );

@@ -4,6 +4,7 @@ import os from 'node:os';
 import { finished } from 'node:stream/promises';
 import {
     NetworkAccessBodySchema,
+    guard,
     type AuthorityCheck,
     type NetworkAccessBody,
     type NetworkAccessResponse,
@@ -58,14 +59,14 @@ const MAX_BODY_CHARS = 100;
  * http, which every device can open before it has GameSlate's certificate. Throws before https
  * has started, which is before the network is let in. */
 export function landingLink(httpsName: string | null, port: number): string {
-    if (httpsName === null) throw new Error("there is no link yet: https hasn't started");
+    guard(httpsName !== null, "there is no link yet: https hasn't started");
     return `http://${httpsName}:${port}/`;
 }
 
 /** The https app on the one https name (PAIRING-20), on the same port as the landing page.
  * Throws before https has started. */
 export function secureLink(httpsName: string | null, port: number): string {
-    if (httpsName === null) throw new Error("there is no secure link yet: https hasn't started");
+    guard(httpsName !== null, "there is no secure link yet: https hasn't started");
     return `https://${httpsName}:${port}/`;
 }
 
@@ -284,8 +285,7 @@ export class NetworkAccess {
     /* while other devices may connect, https has started, so GameSlate's certificate is read */
     private getAuthorityCheck(): AuthorityCheck {
         const check = this.opts.https.findAuthorityCheck();
-        if (check === null)
-            throw new Error("other devices may connect, but GameSlate's certificate isn't read");
+        guard(check !== null, "other devices may connect, but GameSlate's certificate isn't read");
         return check;
     }
 
@@ -364,6 +364,8 @@ export class NetworkAccess {
         try {
             await this.opts.https.start();
         } catch (e) {
+            /* Recovered: a certificate that cannot be made is logged and answered with 500, so
+             * the network is not let in over http */
             const why = e instanceof Error ? e.message : String(e);
             this.opts.log(`[gameslate] couldn't make the https certificate: ${why}`);
             return reply(res, 500, {
@@ -376,7 +378,7 @@ export class NetworkAccess {
             this.problem = null;
             this.problemIsHttps = false;
         } catch (e) {
-            /* the network address couldn't be listened on (another program holds the port
+            /* Reported: the network address couldn't be listened on (another program holds the port
              * there): back to this computer only, listening first, and said */
             const why = e instanceof Error ? e.message : String(e);
             this.opts.https.stop();
@@ -403,6 +405,8 @@ export class NetworkAccess {
         try {
             this.opts.save(false);
         } catch (e) {
+            /* Recovered: a failed save is logged and kept as saveFailed, which the reply
+             * reports; the switch is off regardless */
             saveFailed = e instanceof Error ? e.message : String(e);
             this.opts.log(`[gameslate] the network switch is off, but not saved: ${saveFailed}`);
         }
@@ -427,6 +431,8 @@ export class NetworkAccess {
             this.problem = null;
             this.problemIsHttps = false;
         } catch (e) {
+            /* Recovered: a failed listen is kept as this.problem, shown to the player, rather
+             * than pretending the switch took */
             const why = e instanceof Error ? e.message : String(e);
             this.problemIsHttps = false;
             this.problem = `GameSlate couldn't listen on ${lan ? 'the network' : 'this computer'}: ${why}. Restart GameSlate.`;
@@ -440,6 +446,8 @@ function parseBody(text: string): NetworkAccessBody | null {
         const checked = NetworkAccessBodySchema.safeParse(JSON.parse(text || '{}'));
         return checked.success ? checked.data : null;
     } catch {
+        /* Recovered: an unparseable body is not a valid request, so null and the caller refuses
+         * it */
         return null;
     }
 }

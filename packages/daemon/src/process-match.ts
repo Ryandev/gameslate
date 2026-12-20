@@ -72,6 +72,8 @@ function identify<I extends ConsoleImage>(
         const image = platform.identify(args, pid);
         return image ? { kind: 'image', image } : null;
     } catch (e) {
+        /* Recovered: a game that cannot be identified is returned as 'unreadable' with the
+         * detail, so it is said, not skipped */
         return { kind: 'unreadable', detail: messageOf(e) };
     }
 }
@@ -112,6 +114,8 @@ function matchOn<I extends ConsoleImage>(
     try {
         return { plugin, console: image.withRamAnchor(anchor) };
     } catch (e) {
+        /* Recovered: a RAM anchor that is not found is returned as an unsupported-game result
+         * with the reason */
         return {
             unsupportedDetail: `${plugin.gameId}: ${messageOf(e)}`,
             unsupportedReason: 'memory-not-found',
@@ -343,7 +347,7 @@ export function matchPluginForPid(
             matchMappedPe(pid, plugins, platforms)
         );
     } catch {
-        /* /proc/<pid> vanished or isn't ours to read: not a game we can attach to. */
+        /* Recovered: /proc/<pid> vanished or isn't ours to read: not a game we can attach to. */
         return {};
     }
 }

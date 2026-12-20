@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { MapsBuilderSchema, Sha256Schema, type MapsBuilt, type MapsCode } from '@gameslate/sdk';
 import { z } from 'zod';
+import { MANIFEST } from './writer.js';
 
 /*
  * When a game's maps were last built whole: written after every run, but the time moves only for
@@ -59,6 +60,14 @@ type BuildRecord = z.infer<typeof BuildRecordSchema>;
 export const recordText = (outDir: string): string | null =>
     readIfThere(path.join(outDir, RECORD_FILE));
 
+/**
+ * What screens show of the maps: the extracted locations manifest as written (null before any) and
+ * which code built them (MAP-17). A change means they should look again.
+ */
+export const mapsShown = (outDir: string): string => {
+    return [readIfThere(path.join(outDir, MANIFEST)), recordText(outDir)].join('\n');
+};
+
 /** null when absent (before a first run, or a build from before this was recorded) */
 function readRecord(outDir: string): BuildRecord | null {
     const text = readIfThere(path.join(outDir, RECORD_FILE));
@@ -72,6 +81,8 @@ function readEarlierRecord(outDir: string): BuildRecord | null {
     try {
         return readRecord(outDir);
     } catch {
+        /* Recovered: a damaged or unreadable earlier record (an absent one never reaches here) means
+         * the caller builds from scratch (null) */
         return null;
     }
 }
@@ -134,6 +145,8 @@ export function readMapsBuilt(outDir: string, installed: AssetCode | null): Maps
               }
             : { state: 'none' };
     } catch (e) {
+        /* Recovered: a failed inspection is reported as the 'unknown' state with its reason, not
+         * as a guess about the install */
         return { state: 'unknown', reason: e instanceof Error ? e.message : String(e), code: null };
     }
 }

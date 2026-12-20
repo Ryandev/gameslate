@@ -2,6 +2,7 @@ import {
     SECURITY_NOTICE,
     authorityEndingText,
     authorityText,
+    guard,
     type NetworkAccessResponse,
     type PairingView,
 } from '@gameslate/sdk';
@@ -67,7 +68,7 @@ export function statusLines(
             `  Open on this computer: ${localPage(port)}`,
             "  Other devices on the network can't connect: to let them, open Settings → Share with another device on this computer.",
         ];
-    if (network.authority === null || pairing.asker !== 'pc') throw new Error(NOT_THE_PC);
+    guard(network.authority !== null && pairing.asker === 'pc', NOT_THE_PC);
     return [
         `  Set up a phone or tablet: ${network.link}`,
         ...(network.addressLink === null ? [] : [`  If that doesn't open: ${network.addressLink}`]),

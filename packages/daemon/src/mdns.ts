@@ -122,7 +122,7 @@ export function startMdnsResponder(fqdn: string, getIp: () => string | null): ()
         try {
             sock.send(answer, MDNS_PORT, MDNS_GROUP);
         } catch {
-            /* Socket closing; the next query gets an answer. */
+            /* Recovered: socket closing; the next query gets an answer. */
         }
     });
     try {
@@ -130,19 +130,21 @@ export function startMdnsResponder(fqdn: string, getIp: () => string | null): ()
             try {
                 sock.addMembership(MDNS_GROUP);
             } catch (e) {
+                /* Recovered: no multicast membership means mDNS is off, said in the log; the LAN
+                 * URL still works */
                 console.warn(
                     `[gameslate] mDNS off (${e instanceof Error ? e.message : String(e)}); use the LAN URL.`,
                 );
             }
         });
     } catch {
-        /* Port 5353 taken (e.g. avahi): the LAN URL still works. */
+        /* Recovered: port 5353 taken (e.g. avahi): the LAN URL still works. */
     }
     return () => {
         try {
             sock.close();
         } catch {
-            /* Never bound, or already closed. */
+            /* Recovered: never bound, or already closed. */
         }
     };
 }

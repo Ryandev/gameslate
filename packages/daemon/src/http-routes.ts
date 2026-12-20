@@ -61,6 +61,8 @@ function pathnameOf(req: http.IncomingMessage): string | null {
     try {
         return new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`).pathname;
     } catch {
+        /* Recovered: an unparseable request URL has no path, so the caller gets null and refuses
+         * the request */
         return null;
     }
 }
@@ -75,7 +77,7 @@ export function handleUpgrade(
     try {
         upgradeChecked(policy, wss, upgrade, onConnection);
     } catch (e) {
-        /* like a route's throw: logged, and only this socket closes */
+        /* Recovered: like a route's throw: logged, and only this socket closes */
         console.error(`[gameslate] WebSocket upgrade for ${upgrade.req.url} failed:`, e);
         upgrade.socket.destroy();
     }
@@ -203,6 +205,8 @@ export function handleHttp(
         if (refusal !== null) return refuse(res, found.route, refusal);
         found.route.handle(req, res, found.rest);
     } catch (e) {
+        /* Recovered: a route that throws is logged and answered 500 (answerFailedRoute) instead of
+         * crashing the server */
         answerFailedRoute(req, res, e);
     }
 }

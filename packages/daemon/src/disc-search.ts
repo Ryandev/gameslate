@@ -221,6 +221,8 @@ export class DiscSearch {
             const cue = (f: string) => path.extname(f).toLowerCase() === '.cue';
             return { files: [...files.filter(cue), ...files.filter(f => !cue(f))] };
         } catch (e) {
+            /* Recovered: an unreadable folder is returned as an 'unreadable' result carrying the
+             * reason, shown to the player */
             return {
                 unreadable: `Looking for a disc in ${dir}: ${unreadableText(e, pc.homePath)}`,
             };
@@ -263,6 +265,8 @@ export class DiscSearch {
             this.known.set(key, identified);
             return identified;
         } catch (e) {
+            /* Recovered: an unidentifiable disc is returned as an 'unreadable' result carrying
+             * the reason, shown to the player */
             return { unreadable: e instanceof Error ? e.message : String(e) };
         }
     }

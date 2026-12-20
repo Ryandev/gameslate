@@ -18,6 +18,7 @@ import type { ImageHashes } from './image-hashes.js';
 import { exposedPortWarning, portExposure, type PortExposure } from './netcmd-exposure.js';
 import { matchConsole, type PluginMatch } from './process-match.js';
 import type { GameSlateDaemon } from './server.js';
+import { guard } from '@gameslate/sdk';
 
 /*
  * The daemon's own reader for a game in RetroArch, through its network commands on this machine
@@ -46,9 +47,10 @@ export function netcmdSettings(env: NodeJS.ProcessEnv): NetcmdSettings | null {
     if (!disc) return null;
     const portText = env.GAMESLATE_NETCMD_PORT;
     const port = portText === undefined || portText === '' ? NETCMD_DEFAULT_PORT : Number(portText);
-    if (!Number.isInteger(port) || port < 1 || port > 65535) {
-        throw new Error(`GAMESLATE_NETCMD_PORT=${portText} isn't a port`);
-    }
+    guard(
+        Number.isInteger(port) && !(port < 1) && !(port > 65535),
+        `GAMESLATE_NETCMD_PORT=${portText} isn't a port`,
+    );
     return { disc, port };
 }
 
@@ -165,7 +167,7 @@ export class NetcmdAttach {
         try {
             memory = await image.attachOverNetcmd(this.open);
         } catch (e) {
-            /* RetroArch not running, or its port off: expected, and said nowhere */
+            /* Recovered: RetroArch not running, or its port off: expected, and said nowhere */
             if (e instanceof NetcmdUnansweredError) return this.say(null);
             /* the console's RAM not found is its own branch; anything else, reading failed */
             this.record(
@@ -215,6 +217,8 @@ export class NetcmdAttach {
                 this.host.log(`[WARN] ${exposedPortWarning(port)}`);
             }
         } catch (e) {
+            /* Recovered: the exposure check is advisory, so a failure to run it is logged and
+             * attaching goes on */
             this.host.log(`Couldn't check where RetroArch's command port listens: ${messageOf(e)}`);
         }
     }
@@ -224,6 +228,8 @@ export class NetcmdAttach {
         try {
             state = await s.session.poll();
         } catch (e) {
+            /* Reported: RetroArch's game going away stops the stream (logged); any other failed
+             * poll is logged once, and the stream stops after enough in a row */
             if (this.streaming !== s) return;
             if (e instanceof NetcmdGameGoneError) {
                 this.host.log(`${s.plugin.gameId}: ${e.message}`);

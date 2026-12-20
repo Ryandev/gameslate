@@ -1,5 +1,6 @@
 import http from 'node:http';
 import net from 'node:net';
+import { guard } from '@gameslate/sdk';
 
 /*
  * The addresses GameSlate listens on (docs/specs/network-access.md). Off, only the loopback
@@ -99,7 +100,7 @@ export class Listeners {
 
     /** The port listened on. Throws before the first listen. */
     get listeningPort(): number {
-        if (this.boundPort === null) throw new Error('the daemon is not listening yet');
+        guard(this.boundPort !== null, 'the daemon is not listening yet');
         return this.boundPort;
     }
 
@@ -166,8 +167,7 @@ export class Listeners {
             return;
         }
         const bound = server.address();
-        if (bound === null || typeof bound === 'string')
-            throw new Error(`no port for the server on ${address}`);
+        guard(bound !== null && typeof bound !== 'string', `no port for the server on ${address}`);
         this.boundPort = bound.port;
         /* a listening server's later error (rare) is logged, never an uncaught throw */
         server.on('error', e => this.log(`[gameslate] the server on ${address}: ${e.message}`));

@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
     UninstallBodySchema,
+    guard,
     type UninstallFailure,
     type UninstallInstall,
     type UninstallPostResponse,
@@ -76,8 +77,7 @@ export function findInstall(
     const folder = desktop.installFolderOf(execPath);
     if (folder === null) return unsupported;
     const ours = recordsIn(folder).filter(isGameSlates);
-    if (ours.length > 1)
-        throw new Error(`${folder} holds ${ours.length} uninstall records for GameSlate`);
+    guard(ours.length <= 1, `${folder} holds ${ours.length} uninstall records for GameSlate`);
     const [record] = ours;
     return record
         ? { install: { kind: 'installer', folder }, uninstaller: record.exe }
@@ -268,6 +268,7 @@ export class UninstallRoutes {
         try {
             answer(200, await this.view());
         } catch (e) {
+            /* Recovered: a failed look at the folders is logged and answered with 500 'refused' */
             this.deps.log(`[uninstall] couldn't read what an uninstall would remove: ${String(e)}`);
             answer(500, { kind: 'refused', error: "the PC couldn't read its own folders" });
         }
@@ -288,6 +289,7 @@ export class UninstallRoutes {
                 try {
                     parsed = JSON.parse(body.text);
                 } catch {
+                    /* Recovered: a body that is not JSON is answered with 400 */
                     return refuse(400, 'the body is not JSON');
                 }
                 const checked = UninstallBodySchema.safeParse(parsed);
@@ -315,6 +317,8 @@ export class UninstallRoutes {
             }
             await this.deps.start(uninstaller, uninstallArgs(keepData));
         } catch (e) {
+            /* Recovered: a failed uninstaller start is logged, the start state cleared and
+             * answered with 500 'failed' */
             this.startedAt = null;
             this.deps.log(`[uninstall] the uninstaller didn't start: ${String(e)}`);
             return replyPost(res, 500, { kind: 'failed', reason: failureOf(e) });

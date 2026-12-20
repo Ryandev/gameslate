@@ -31,6 +31,7 @@ function decodedOrNull(segment: string): string | null {
     try {
         return decodeURIComponent(segment);
     } catch {
+        /* Recovered: a malformed percent-escape in the path is not a pack id, so null */
         return null;
     }
 }

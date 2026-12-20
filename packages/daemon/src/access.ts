@@ -64,6 +64,8 @@ export function fromOwnPage(req: Pick<http.IncomingMessage, 'headers' | 'socket'
     try {
         page = new URL(origin);
     } catch {
+        /* Recovered: an unparseable origin cannot be a trusted page, so it is not allowed
+         * (false) */
         return false;
     }
     /* Over TLS, only the https page itself (PAIRING-25): the http landing page on the same host

@@ -175,6 +175,22 @@ describe('Updater: the switch and when it checks', () => {
         expect(s.staged()).toBe(false);
     });
 
+    it('UPDATES-20: a build that cannot be dropped fails the start, not a log line: the launcher would swap it in', async () => {
+        const s = setup();
+        const updater = switchedOn(s);
+        s.game.read = true;
+        await checkAfterStart(s, updater);
+        expect(s.staged()).toBe(true);
+        fs.writeFileSync(path.join(s.updateDir, 'state.json'), '{"format":1,');
+        fs.chmodSync(s.updateDir, 0o500);
+        try {
+            expect(() => s.make()).toThrow(/will install at the next start/);
+        } finally {
+            fs.chmodSync(s.updateDir, 0o700);
+        }
+        expect(s.staged()).toBe(true);
+    });
+
     it('UPDATES-09: turned off and on again after this run’s check, it checks at the next tick', async () => {
         const s = setup();
         const updater = switchedOn(s);

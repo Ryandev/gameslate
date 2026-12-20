@@ -1,7 +1,8 @@
 import {
-    buildPin,
     HEADER_ONLY_REFUSED_FROM,
     PREVIOUS_SDK_API,
+    buildPin,
+    guard,
     type BuildPin,
     type PermissionContext,
     type PluginManifest,
@@ -28,8 +29,7 @@ export function pinnedSources(
 ): PinnedSource[] {
     return sources.map(source => {
         const game = manifest.games.find(g => g.id === source.gameId);
-        if (!game?.builds)
-            throw new Error(`${manifest.id}'s manifest lists no builds for ${source.gameId}`);
+        guard(game?.builds, `${manifest.id}'s manifest lists no builds for ${source.gameId}`);
         return { ...source, pins: new Map(game.builds.map(b => [b.id, buildPin(b)])) };
     });
 }

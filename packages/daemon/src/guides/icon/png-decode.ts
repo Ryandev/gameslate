@@ -200,6 +200,8 @@ export function decodePng(bytes: Uint8Array, inflate: Inflate = inflateSync): De
         /* the cap is the size the header promises: a bomb is refused, not inflated */
         raw = inflate(idat, { maxOutputLength: expected });
     } catch {
+        /* Recovered: an inflate that overruns or fails means the image is not what its header
+         * says, so the decode is refused */
         return fail('the image data is not the size its header says');
     }
     if (raw.length !== expected) return fail('the image data is not the size its header says');

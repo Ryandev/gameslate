@@ -1,4 +1,5 @@
 import { currentOs, processesOf, type ProcStat } from '@gameslate/sources';
+import { guard } from '@gameslate/sdk';
 
 export type { ProcStat };
 
@@ -46,10 +47,9 @@ export function wrapperOf(
         if (wrapper && wrapper.startTime === stat.startTime) return wrapper;
         ppid = stat.ppid;
     }
-    if (ppid !== undefined && ppid > 1) {
-        throw new Error(
-            `process ${pid}'s parents run deeper than ${MAX_DEPTH}: a loop in a racing read`,
-        );
-    }
+    guard(
+        ppid === undefined || !(ppid > 1),
+        `process ${pid}'s parents run deeper than ${MAX_DEPTH}: a loop in a racing read`,
+    );
     return null;
 }

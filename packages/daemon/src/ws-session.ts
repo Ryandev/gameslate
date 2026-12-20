@@ -85,7 +85,7 @@ export function closeAllClients(clients: Set<WebSocket>): void {
         try {
             ws.close();
         } catch {
-            /* Shutting down: a socket that is already closed needs nothing more. */
+            /* Recovered: shutting down: a socket that is already closed needs nothing more. */
         }
     }
     clients.clear();
@@ -262,6 +262,9 @@ export function handleWsConnection(host: WsHost, ws: WebSocket, asker: Asker): v
             if (refusal !== null) return void debug('%s refused: %s', msg.type, refusal);
             handleClientMessage(host, ws, msg);
         } catch (e) {
+            /* Reported: reportHandlerError drops a SyntaxError quietly (a frame that is not JSON, but
+             * also a SyntaxError thrown inside the handler) and logs any other failure; the
+             * socket keeps serving later messages */
             reportHandlerError('WebSocket message', e);
         }
     });
