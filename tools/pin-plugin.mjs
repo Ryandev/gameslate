@@ -17,6 +17,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { writeIndex } from './known-plugins-index.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LOCK = path.join(ROOT, 'plugins.lock.json');
@@ -163,6 +164,7 @@ function pinOne({ id, version }) {
         );
         fs.writeFileSync(LOCK, `${JSON.stringify(next, null, 2)}\n`);
         fs.writeFileSync(path.join(MANIFEST_COPIES, `${id}.json`), copy);
+        writeIndex();
         const pinned = next.plugins.find(p => p.id === id);
         console.log(`pinned ${id} ${version} ${pinned?.sha256}`);
     } finally {

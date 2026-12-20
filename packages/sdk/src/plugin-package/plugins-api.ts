@@ -44,6 +44,17 @@ export const InstalledInfoSchema = z.object({
         .nullable(),
     /** why the last update check or automatic update failed */
     checkError: z.string().nullable(),
+    /** an index install (SETTINGS-93): the core's newer pin, not installed until the player
+     * confirms it (SETTINGS-95); null for any other, or when the pin isn't newer */
+    index: z
+        .object({
+            version: z.string(),
+            sha256: Sha256Schema,
+            wants: z.array(PluginPermissionSchema),
+            /** why it can't be installed (it needs a newer sdk), or null */
+            blocked: z.string().nullable(),
+        })
+        .nullable(),
 });
 export type InstalledInfo = z.infer<typeof InstalledInfoSchema>;
 
@@ -103,6 +114,22 @@ export const ReadingEntrySchema = z.object({
     since: z.string().datetime().nullable(),
 });
 export type ReadingEntry = z.infer<typeof ReadingEntrySchema>;
+
+/** A plugin of the core's index that isn't installed (SETTINGS-86, 89): what installing asks,
+ * from the index and not from anywhere on the network. */
+export const KnownPluginSchema = z.object({
+    id: z.string(),
+    name: z.string(),
+    version: z.string(),
+    games: z.array(z.object({ id: z.string(), title: z.string() })),
+    permissions: z.array(PluginPermissionSchema),
+    files: z.array(FileLineSchema),
+    /** the zip's sha256: Install sends it back and installs only that zip */
+    sha256: Sha256Schema,
+    /** why it can't be installed here (it needs a newer sdk), or null */
+    blocked: z.string().nullable(),
+});
+export type KnownPlugin = z.infer<typeof KnownPluginSchema>;
 
 export const PluginViewSchema = z.object({
     id: z.string(),
@@ -200,6 +227,8 @@ export const PluginsResponseSchema = z.object({
             files: PluginFilesSchema,
         }),
     ),
+    /** the index's plugins with no loaded copy and no install record (SETTINGS-89) */
+    known: z.array(KnownPluginSchema),
     /** plugins found but not loaded, with the reason */
     refused: z.array(RefusedPluginSchema),
     /** why plugins can't be added, updated or removed right now (the daemon's install record is
@@ -239,6 +268,9 @@ export const PluginPreviewSchema = z.object({
     checksum: z.enum(['manifest', 'sidecar', 'none']),
     /** the version of this plugin already here, if any */
     replaces: z.object({ version: z.string(), preset: z.boolean() }).nullable(),
+    /** the name the core's index gives this id, when the plugin takes a known plugin's id: it
+     * isn't that plugin (SETTINGS-94) */
+    knownAs: z.string().nullable(),
 });
 export type PluginPreview = z.infer<typeof PluginPreviewSchema>;
 

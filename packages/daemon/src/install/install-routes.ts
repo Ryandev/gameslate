@@ -11,6 +11,7 @@ import { monotonicMs } from '@gameslate/sources';
  * The cog's routes for plugins added by URL, all POST from GameSlate's own page (access.ts):
  *   /api/plugins/preview      { url }           → { preview }: what the URL holds, nothing installed
  *   /api/plugins/install      { url, sha256 }   install it, if its zip is still the one previewed
+ *   /api/plugins/install-known { pluginId, sha256 }  a known plugin, or its newer pin (the index)
  *   /api/plugins/update       { pluginId, sha256 }  install the pending update the player saw
  *   /api/plugins/rollback     { pluginId }      back to the version kept
  *   /api/plugins/remove       { pluginId }      delete an installed plugin
@@ -35,6 +36,11 @@ const ACTIONS: Record<string, Action> = {
     '/api/plugins/install': async (i, body) => {
         const r = z.object({ url: Url, sha256: Sha256Schema }).parse(body);
         await i.install(r.url, r.sha256);
+        return { ok: true };
+    },
+    '/api/plugins/install-known': async (i, body) => {
+        const r = Id.extend({ sha256: Sha256Schema }).parse(body);
+        await i.installKnown(r.pluginId, r.sha256);
         return { ok: true };
     },
     '/api/plugins/update': async (i, body) => {

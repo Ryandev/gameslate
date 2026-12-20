@@ -85,6 +85,7 @@ describe('the demo snapshot tool', () => {
                 foldersError: null,
                 job: null,
                 hidden: [],
+                known: [],
                 refused: [],
                 installError: null,
                 reading: [],

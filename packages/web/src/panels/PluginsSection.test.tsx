@@ -67,6 +67,7 @@ function api(over: Partial<PluginsApi> = {}): PluginsApi {
             plugins: [plugin],
             job: null,
             hidden: [],
+            known: [],
             refused: [],
             installError: null,
             foldersError: null,
@@ -82,6 +83,7 @@ function api(over: Partial<PluginsApi> = {}): PluginsApi {
         preview: vi.fn(() => Promise.reject(new Error('not looked up'))),
         install: vi.fn(() => Promise.resolve()),
         update: vi.fn(async () => {}),
+        installKnown: vi.fn(async () => {}),
         rollback: vi.fn(async () => {}),
         remove: vi.fn(async () => {}),
         setHidden: vi.fn(async () => {}),
@@ -112,6 +114,7 @@ describe('PluginsSection', () => {
                 plugins: [credited],
                 job: null,
                 hidden: [],
+                known: [],
                 refused: [],
                 installError: null,
                 foldersError: null,
@@ -134,6 +137,7 @@ describe('PluginsSection', () => {
                 plugins: [plugin],
                 job: job({}),
                 hidden: [],
+                known: [],
                 refused: [],
                 installError: null,
                 foldersError: null,
@@ -168,6 +172,7 @@ describe('PluginsSection', () => {
                         plugins: [plugin],
                         job: done,
                         hidden: [],
+                        known: [],
                         refused: [],
                         installError: null,
                         foldersError: null,
@@ -197,6 +202,7 @@ describe('PluginsSection', () => {
                         plugins: [off],
                         job: null,
                         hidden: [],
+                        known: [],
                         refused: [],
                         installError: null,
                         foldersError: null,
@@ -224,6 +230,7 @@ describe('PluginsSection', () => {
                                 plugins: [plugin],
                                 job: j,
                                 hidden: [],
+                                known: [],
                                 refused: [],
                                 installError: null,
                                 foldersError: null,
@@ -255,6 +262,7 @@ describe('PluginsSection: which plugin is open', () => {
                 plugins: [other, plugin],
                 job: null,
                 hidden: [],
+                known: [],
                 refused: [],
                 installError: null,
                 foldersError: null,
@@ -311,10 +319,144 @@ describe('PluginsSection: which plugin is open', () => {
     });
 });
 
+describe('known plugins (#36)', () => {
+    const known = {
+        id: 'n64',
+        name: 'Nintendo 64',
+        version: '0.158.1',
+        games: [{ id: 'mk64', title: 'Mario Kart 64' }],
+        permissions: [{ key: 'memory:mk64:a', label: "Read Mario Kart 64's memory while it runs" }],
+        files: [],
+        sha256: 'c'.repeat(64),
+        blocked: null,
+    };
+    const withKnown = (over: Partial<PluginsApi> = {}, list = [known]) =>
+        api({ data: data([], { known: list }), ...over });
+    it('SETTINGS-89: lists each known plugin with its games', () => {
+        const r = render(<PluginsSection mayChange api={withKnown()} />);
+        expect(r.text()).toContain('Known plugins');
+        expect(r.text()).toContain('Nintendo 64');
+        expect(r.text()).toContain('Mario Kart 64');
+    });
+
+    it('SETTINGS-89: says nothing of known plugins when there are none to add', () => {
+        const r = render(<PluginsSection mayChange api={withKnown({}, [])} />);
+        expect(r.text()).not.toContain('Known plugins');
+    });
+
+    it('SETTINGS-90: Install shows what it may do and asks; nothing is installed until confirmed, and Cancel installs nothing', async () => {
+        const a = withKnown();
+        const r = render(<PluginsSection mayChange api={a} />);
+        await clickAsync(r.button('Install'));
+        expect(r.text()).toContain("Read Mario Kart 64's memory while it runs");
+        expect(a.installKnown).not.toHaveBeenCalled();
+        await clickAsync(r.button('Cancel'));
+        expect(a.installKnown).not.toHaveBeenCalled();
+        expect(r.text()).not.toContain("Read Mario Kart 64's memory");
+    });
+
+    it('SETTINGS-90: confirming installs exactly the version shown, by its sha256', async () => {
+        const a = withKnown();
+        const r = render(<PluginsSection mayChange api={a} />);
+        await clickAsync(r.button('Install'));
+        await clickAsync(r.button('Install Nintendo 64'));
+        expect(a.installKnown).toHaveBeenCalledWith('n64', known.sha256);
+    });
+
+    it('SETTINGS-97: a refused install shows its reason at the plugin', async () => {
+        const a = withKnown({
+            installKnown: vi.fn(() =>
+                Promise.reject(new Error("couldn't fetch the zip (offline)")),
+            ),
+        });
+        const r = render(<PluginsSection mayChange api={a} />);
+        await clickAsync(r.button('Install'));
+        await clickAsync(r.button('Install Nintendo 64'));
+        expect(r.text()).toContain("couldn't fetch the zip (offline)");
+    });
+
+    it('SETTINGS-89: with installs off (the record is damaged) no known plugin is offered', () => {
+        const a = api({
+            data: data([], { known: [known], installError: 'plugin installs are off: damaged' }),
+        });
+        const r = render(<PluginsSection mayChange api={a} />);
+        expect(r.text()).not.toContain('Known plugins');
+    });
+
+    it('SETTINGS-98: a screen that may not change plugins sees the list without Install', () => {
+        const r = render(<PluginsSection mayChange={false} api={withKnown()} />);
+        expect(r.text()).toContain('Nintendo 64');
+        expect([...r.container.querySelectorAll('button')].map(b => b.textContent)).not.toContain(
+            'Install',
+        );
+    });
+
+    it('SETTINGS-95: an index install with a newer pin offers Update to it, asking for what it adds', async () => {
+        const a = api({
+            data: data([
+                {
+                    ...plugin,
+                    installed: installedInfo({
+                        updates: false,
+                        index: {
+                            version: '0.159.0',
+                            sha256: 'd'.repeat(64),
+                            wants: [{ key: 'memory:x', label: "Read X's memory while it runs" }],
+                            blocked: null,
+                        },
+                    }),
+                },
+            ]),
+        });
+        const r = render(<PluginsSection mayChange api={a} gameId={plugin.games[0]?.id} />);
+        expect(r.text()).toContain('Update to 0.159.0');
+        expect(r.text()).toContain("Read X's memory while it runs");
+        await clickAsync(r.button('Allow and update'));
+        expect(a.installKnown).toHaveBeenCalledWith(plugin.id, 'd'.repeat(64));
+    });
+
+    it('SETTINGS-97: a refused update to the pin shows its reason at the plugin', async () => {
+        const a = api({
+            data: data([
+                {
+                    ...plugin,
+                    installed: installedInfo({
+                        updates: false,
+                        index: {
+                            version: '0.159.0',
+                            sha256: 'd'.repeat(64),
+                            wants: [],
+                            blocked: null,
+                        },
+                    }),
+                },
+            ]),
+            installKnown: vi.fn(() => Promise.reject(new Error('the download did not match'))),
+        });
+        const r = render(<PluginsSection mayChange api={a} gameId={plugin.games[0]?.id} />);
+        await clickAsync(r.button('Update'));
+        expect(r.text()).toContain('the download did not match');
+    });
+
+    it('SETTINGS-94: a URL plugin with a known id says it is not the known plugin', async () => {
+        const a = api({
+            data: data([]),
+            preview: vi.fn(() => Promise.resolve({ ...preview, knownAs: 'Nintendo 64' })),
+        });
+        const r = render(<PluginsSection mayChange api={a} />);
+        type(r.container.querySelector('input[type="url"]'), preview.url);
+        await clickAsync(r.button('Look up'));
+        expect(r.text()).toContain(
+            'Uses the id of the known plugin Nintendo 64; it is not that plugin.',
+        );
+    });
+});
+
 const data = (plugins: PluginView[], over: Partial<PluginsResponse> = {}): PluginsResponse => ({
     plugins,
     job: null,
     hidden: [],
+    known: [],
     refused: [],
     installError: null,
     foldersError: null,
@@ -646,6 +788,7 @@ const installedInfo = (over: Partial<InstalledInfo> = {}): InstalledInfo => ({
     previous: null,
     update: null,
     checkError: null,
+    index: null,
     ...over,
 });
 
@@ -661,6 +804,7 @@ const preview: PluginPreview = {
     sha256: 'a'.repeat(64),
     checksum: 'manifest',
     replaces: null,
+    knownAs: null,
 };
 
 /* sets an input's value the way typing does, so React's onChange sees it */
@@ -1065,6 +1209,7 @@ describe('what GameSlate reads (#25)', () => {
         plugins: [p],
         job: null,
         hidden: [],
+        known: [],
         refused: [],
         installError: null,
         foldersError: null,

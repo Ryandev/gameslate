@@ -7,6 +7,7 @@ const empty = {
     plugins: [],
     job: null,
     hidden: [],
+    known: [],
     refused: [],
     installError: null,
     foldersError: null,
@@ -25,6 +26,7 @@ const preview = {
     sha256: 'a'.repeat(64),
     checksum: 'manifest',
     replaces: null,
+    knownAs: null,
 };
 
 afterEach(() => vi.unstubAllGlobals());

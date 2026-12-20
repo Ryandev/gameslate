@@ -75,7 +75,7 @@ export function leaks(text, hostnames, homeDirs, userNames = []) {
 }
 
 /** The local state `/api/plugins` carries: it must be empty in a recording (it is this machine's). */
-const MACHINE_FIELDS = ['refused', 'hidden', 'foldersError', 'installError', 'job'];
+const MACHINE_FIELDS = ['refused', 'hidden', 'known', 'foldersError', 'installError', 'job'];
 
 /**
  * The plugin list of the recording: the demo's plugin only (the page runs one game), and none of

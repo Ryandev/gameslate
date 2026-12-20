@@ -34,6 +34,7 @@ describe('NoMap', () => {
         plugins: [],
         job,
         hidden: [],
+        known: [],
         refused: [],
         installError: null,
         foldersError: null,

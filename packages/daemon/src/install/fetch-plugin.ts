@@ -45,8 +45,14 @@ export function httpsUrl(raw: string, base?: string): string {
 const isRedirect = (status: number) => status >= 300 && status < 400 && status !== 304;
 
 /** `url`'s response after redirects, each hop checked by `httpsUrl`. */
-async function get(fetchFn: FetchFn, url: string, what: string): Promise<Response> {
+async function get(
+    fetchFn: FetchFn,
+    url: string,
+    what: string,
+    hostOk: (url: URL) => boolean = () => true,
+): Promise<Response> {
     let at = httpsUrl(url);
+    guard(hostOk(new URL(at)), () => `${what}: ${new URL(at).hostname} is refused`);
     for (let hops = 0; ; hops++) {
         const resp = await fetchFn(at).catch((e: unknown) => {
             throw new Error(`couldn't fetch ${what} (${message(e)})`);
@@ -56,6 +62,10 @@ async function get(fetchFn: FetchFn, url: string, what: string): Promise<Respons
         guard(location, `${what}: HTTP ${resp.status} without a Location`);
         guard(!(hops >= MAX_REDIRECTS), `${what}: more than ${MAX_REDIRECTS} redirects`);
         at = httpsUrl(location, at);
+        guard(
+            hostOk(new URL(at)),
+            () => `${what}: redirected to ${new URL(at).hostname}, which is refused`,
+        );
     }
 }
 
@@ -224,6 +234,32 @@ export async function downloadBundle(
     guard(
         actual === bundle.sha256,
         `the zip's sha256 is ${actual}, the manifest says ${bundle.sha256}`,
+    );
+    return body;
+}
+
+/** The hosts a known plugin's zip may come from (SETTINGS-91): github.com, and the two hosts
+ * its release assets redirect to, on the https port. */
+const GITHUB_HOSTS = new Set([
+    'github.com',
+    'objects.githubusercontent.com',
+    'release-assets.githubusercontent.com',
+]);
+export const githubHost = (url: URL): boolean => GITHUB_HOSTS.has(url.hostname) && url.port === '';
+
+/** A known plugin's zip: exactly its URL, nothing beside it, redirects only to GitHub's hosts;
+ * refused unless its sha256 is the index's. */
+export async function downloadKnownZip(
+    fetchFn: FetchFn,
+    pin: { url: string; sha256: string },
+): Promise<Buffer> {
+    const resp = await get(fetchFn, pin.url, pin.url, githubHost);
+    guard(resp.ok, () => `${pin.url}: HTTP ${resp.status}`);
+    const body = await readCapped(resp, BUNDLE_MAX_BYTES, pin.url);
+    const actual = sha256Of(body);
+    guard(
+        actual === pin.sha256,
+        () => `the zip's sha256 is ${actual}, the core's index says ${pin.sha256}`,
     );
     return body;
 }

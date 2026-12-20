@@ -5,11 +5,10 @@ import {
     addedPermissions,
     compareVersions,
     fileGrantPermissions,
-    fileLines,
     guard,
-    pluginFileGrants,
     pluginPermissions,
     type InstalledInfo,
+    type KnownPlugin,
     type PluginManifest,
     type PluginPermission,
     type PluginPreview,
@@ -19,6 +18,7 @@ import type { FileGrants } from '../plugins/file-grants.js';
 import { claimProblem } from '../plugins/loader.js';
 import {
     downloadBundle,
+    downloadKnownZip,
     fetchPluginSource,
     sha256Of,
     zipManifest,
@@ -26,13 +26,14 @@ import {
     type FetchFn,
 } from './fetch-plugin.js';
 import {
+    keepsAutoUpdate,
     readInstallState,
     writeInstallState,
     type InstalledPlugin,
     type InstallState,
 } from './install-state.js';
 import {
-    currentDir,
+    loadedFrom,
     PLUGINS_SUBDIR,
     removeFolders,
     swapIn,
@@ -40,6 +41,9 @@ import {
     undoSwapIn,
     unpackToStaging,
 } from './install-files.js';
+import * as known from './known-plugins.js';
+import { previewOf } from './preview.js';
+import { recordYes } from './record-yes.js';
 import { readZip } from './zip.js';
 
 /*
@@ -82,6 +86,8 @@ export interface InstallerOptions {
         FileGrants,
         'findUnaccepted' | 'getUnaccepted' | 'acceptAll' | 'forget' | 'problem'
     >;
+    /** the core's index of known plugins; tests pass their own */
+    known?: readonly known.KnownEntry[];
 }
 
 /** `added`: installed from a URL whose preview the player confirmed; `confirmed`: an update
@@ -96,8 +102,11 @@ export class PluginInstaller {
     /** why the saved state couldn't be read: every change is refused until it's fixed */
     readonly damaged: string | null = null;
     private queue: Promise<unknown> = Promise.resolve();
+    /** the core's index of known plugins (SETTINGS-86) */
+    private readonly index: readonly known.KnownEntry[];
 
     constructor(private readonly opts: InstallerOptions) {
+        this.index = opts.known ?? known.KNOWN_PLUGINS;
         try {
             this.state = readInstallState(opts.root);
         } catch (e) {
@@ -142,7 +151,18 @@ export class PluginInstaller {
                   }
                 : null,
             checkError: entry.checkError,
+            index: known.pinAhead(
+                entry.kind === 'index' ? known.knownEntry(id, this.index) : undefined,
+                entry,
+                m => fileGrantPermissions(this.opts.fileGrants.getUnaccepted(m)),
+            ),
         };
+    }
+
+    /** The index's plugins with no loaded copy and no install record (SETTINGS-89). */
+    knownList(): KnownPlugin[] {
+        const { plugins } = this.state;
+        return this.damaged ? [] : known.listKnown(this.index, this.opts.loaded(), plugins);
     }
 
     /* the games of the version in use and of the pending one: either may be running */
@@ -156,26 +176,12 @@ export class PluginInstaller {
     preview(url: string): Promise<PluginPreview> {
         return this.serial(async () => {
             const fetched = await fetchPluginSource(this.opts.fetch, url);
-            const { manifest } = fetched;
-            const here = this.opts.loaded().find(p => p.manifest.id === manifest.id);
-            return {
-                url: fetched.url,
-                kind: fetched.kind,
-                id: manifest.id,
-                name: manifest.name,
-                version: manifest.version,
-                games: manifest.games.map(g => ({ id: g.id, title: g.title })),
-                permissions: pluginPermissions(manifest, PERMISSION_CONTEXT),
-                files: fileLines(pluginFileGrants(manifest)),
-                sha256: fetched.kind === 'manifest' ? fetched.bundle.sha256 : fetched.sha256,
-                checksum: fetched.kind === 'manifest' ? 'manifest' : fetched.checksum,
-                replaces: here
-                    ? {
-                          version: here.manifest.version,
-                          preset: this.info(here.manifest.id, here.dir) === null,
-                      }
-                    : null,
-            };
+            const { id } = fetched.manifest;
+            const here = this.opts.loaded().find(p => p.manifest.id === id);
+            const replaces = here
+                ? { version: here.manifest.version, preset: this.info(id, here.dir) === null }
+                : null;
+            return previewOf(fetched, replaces, known.knownEntry(id, this.index)?.manifest.name);
         });
     }
 
@@ -196,8 +202,25 @@ export class PluginInstaller {
             await this.activate(
                 zip,
                 fetched.kind === 'manifest' ? fetched.manifest : null,
-                { url: fetched.url, kind: fetched.kind, autoUpdate: previous?.autoUpdate ?? true },
+                { url: fetched.url, kind: fetched.kind, autoUpdate: keepsAutoUpdate(previous) },
                 'added',
+            );
+        });
+    }
+
+    /** Installs a known plugin of the core's index, or its newer pin over an index install: the
+     * zip at the index's URL and nothing else is fetched, and only when its sha256 is the one the
+     * player was shown (SETTINGS-89 to 93, 95). */
+    installKnown(id: string, sha256: string): Promise<void> {
+        return this.serial(async () => {
+            const held = this.find(id);
+            const pin = known.knownToInstall(this.index, { id, sha256 }, held, this.opts.loaded());
+            const zip = await downloadKnownZip(this.opts.fetch, pin);
+            await this.activate(
+                zip,
+                pin.manifest,
+                { url: pin.url, kind: 'index', autoUpdate: false },
+                held ? 'confirmed' : 'added',
             );
         });
     }
@@ -254,6 +277,7 @@ export class PluginInstaller {
                 .some(p => p.manifest.id === id && !this.isInstalledDir(p.dir));
             guard(!hidden || preset, `${id} isn't a built-in plugin in use`);
             guard(hidden || this.state.hidden.includes(id), `${id} isn't hidden`);
+            guard(hidden || !this.find(id), `remove the installed copy of ${id} first`);
             const others = this.state.hidden.filter(h => h !== id);
             this.write({ ...this.state, hidden: hidden ? [...others, id] : others });
             await this.opts.reload();
@@ -262,6 +286,7 @@ export class PluginInstaller {
 
     setAutoUpdate(id: string, on: boolean): Promise<void> {
         return this.serial(async () => {
+            guard(this.entry(id).kind === 'manifest', `${id} has no update switch`);
             this.save(id, { ...this.entry(id), autoUpdate: on });
             if (on) await this.applyWaiting();
         });
@@ -427,11 +452,11 @@ export class PluginInstaller {
             checkError: null,
         });
         await this.opts.reload();
-        if (this.loadedHere(manifest)) {
+        if (loadedFrom(this.opts.loaded(), this.opts.root, manifest)) {
             /* the player confirmed this zip, its file lines shown (FILES-10); one installing itself
              * asked for nothing new */
             log('installed %s %s from %s', manifest.id, manifest.version, source.url);
-            if (how !== 'by-itself') this.recordYes(manifest);
+            if (how !== 'by-itself') recordYes(this.opts.fileGrants, manifest);
             return;
         }
         undoSwapIn(this.opts.root, manifest.id, kept);
@@ -440,31 +465,6 @@ export class PluginInstaller {
         throw new Error(
             `${manifest.id} ${manifest.version} didn't load (the daemon's log says why)`,
         );
-    }
-
-    /* the yes to an installed version's files; one that can't be saved (checked before the
-     * swap, so a disk that filled since) leaves the version in use and says so, its builds held
-     * until a Review (FILES-09) */
-    private recordYes(manifest: PluginManifest): void {
-        try {
-            this.opts.fileGrants.acceptAll(manifest);
-        } catch (e) {
-            throw new Error(
-                `${manifest.id} ${manifest.version} is installed, but the files it reads weren't saved as allowed: ${errorText(e)}`,
-            );
-        }
-    }
-
-    /** Whether this version of the plugin is loaded from the install folder. */
-    private loadedHere(manifest: PluginManifest): boolean {
-        return this.opts
-            .loaded()
-            .some(
-                p =>
-                    p.manifest.id === manifest.id &&
-                    p.manifest.version === manifest.version &&
-                    path.resolve(p.dir) === path.resolve(currentDir(this.opts.root, manifest.id)),
-            );
     }
 
     /* own keys only: an id like `constructor` must not find Object.prototype's */

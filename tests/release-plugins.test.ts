@@ -156,7 +156,7 @@ describe('release-plugins', () => {
         const gh = (id: string) =>
             `gameslate-${id}: gh run list --repo Owner/gameslate-${id} --workflow release.yml --limit 10 --json headBranch,status,conclusion`;
         const pinStatus =
-            'gameslate: git status --porcelain --untracked-files=all -- plugins.lock.json tests/fixtures/plugin-manifests';
+            'gameslate: git status --porcelain --untracked-files=all -- plugins.lock.json tests/fixtures/plugin-manifests packages/daemon/src/install/known-plugins.json';
         expect(w.calls.map(line)).toEqual([
             pinStatus,
             ...release('gamecube', '0.8.19', 'the guide states amounts'),
@@ -170,7 +170,7 @@ describe('release-plugins', () => {
             'gameslate: yarn build',
             'gameslate: yarn ui:demo',
             'gameslate: node tools/demo-stamp.mjs check-lock',
-            `gameslate: yarn check-and-commit -m ${message('chore(plugins): pin gamecube 0.8.19, ps1 0.4.3 (rewards apart)')} plugins.lock.json tests/fixtures/plugin-manifests/gamecube.json tests/fixtures/plugin-manifests/ps1.json`,
+            `gameslate: yarn check-and-commit -m ${message('chore(plugins): pin gamecube 0.8.19, ps1 0.4.3 (rewards apart)')} plugins.lock.json packages/daemon/src/install/known-plugins.json tests/fixtures/plugin-manifests/gamecube.json tests/fixtures/plugin-manifests/ps1.json`,
         ]);
         expect(w.files.get('/home/user/src/gameslate-gamecube/package.json')).toBe(pkg('0.8.19'));
         expect(w.files.get('/home/user/src/gameslate-gamecube/plugin/manifest.json')).toBe(
@@ -193,7 +193,7 @@ describe('release-plugins', () => {
         const after = w.calls.slice(w.calls.findIndex(c => c.cwd.endsWith('ps1')));
         expect(after.some(c => c.args.includes('tag') || c.args.includes('push'))).toBe(false);
         expect(w.calls.filter(c => c.cwd === CORE).map(line)).toEqual([
-            'gameslate: git status --porcelain --untracked-files=all -- plugins.lock.json tests/fixtures/plugin-manifests',
+            'gameslate: git status --porcelain --untracked-files=all -- plugins.lock.json tests/fixtures/plugin-manifests packages/daemon/src/install/known-plugins.json',
         ]);
         expect(w.logs).toContain(
             'released before the failure, not pinned: node tools/pin-plugin.mjs gamecube@0.8.19',
@@ -213,7 +213,7 @@ describe('release-plugins', () => {
             false,
         );
         expect(w.logs).toContain(
-            'pinned, not committed: once yarn build && yarn ui:demo pass, yarn check-and-commit -m "<message>" plugins.lock.json tests/fixtures/plugin-manifests/gamecube.json tests/fixtures/plugin-manifests/ps1.json',
+            'pinned, not committed: once yarn build && yarn ui:demo pass, yarn check-and-commit -m "<message>" plugins.lock.json packages/daemon/src/install/known-plugins.json tests/fixtures/plugin-manifests/gamecube.json tests/fixtures/plugin-manifests/ps1.json',
         );
     });
 
@@ -243,7 +243,7 @@ describe('release-plugins', () => {
             /gamecube 0.8.19: the release run ended failure/,
         );
         expect(w.calls.filter(c => c.cwd === CORE).map(line)).toEqual([
-            'gameslate: git status --porcelain --untracked-files=all -- plugins.lock.json tests/fixtures/plugin-manifests',
+            'gameslate: git status --porcelain --untracked-files=all -- plugins.lock.json tests/fixtures/plugin-manifests packages/daemon/src/install/known-plugins.json',
         ]);
     });
 
@@ -379,6 +379,22 @@ describe('release-plugins', () => {
         fs.writeFileSync(path.join(copies, 'dreamcast.json'), '{}\n');
         await expect(attempt()).rejects.toThrow(
             /uncommitted pin changes:\n M plugins.lock.json\n\?\? tests\/fixtures\/plugin-manifests\/dreamcast.json\n/,
+        );
+        /* review of #140: another agent's regenerated index is theirs too */
+        git('checkout', '-q', '--', '.');
+        fs.rmSync(path.join(copies, 'dreamcast.json'));
+        const indexFile = path.join(
+            dir,
+            'packages',
+            'daemon',
+            'src',
+            'install',
+            'known-plugins.json',
+        );
+        fs.mkdirSync(path.dirname(indexFile), { recursive: true });
+        fs.writeFileSync(indexFile, '{}\n');
+        await expect(attempt()).rejects.toThrow(
+            /uncommitted pin changes:\n\?\? packages\/daemon\/src\/install\/known-plugins.json\n/,
         );
     });
     it('finds the main checkout, where the plugin repos sit beside it, from a worktree too', () => {

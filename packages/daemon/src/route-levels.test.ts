@@ -143,6 +143,7 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'GET /api/plugin-notices/…': 'anyone',
             'POST /api/plugins/preview': 'paired',
             'POST /api/plugins/install': 'paired',
+            'POST /api/plugins/install-known': 'paired',
             'POST /api/plugins/update': 'paired',
             'POST /api/plugins/rollback': 'paired',
             'POST /api/plugins/remove': 'paired',
