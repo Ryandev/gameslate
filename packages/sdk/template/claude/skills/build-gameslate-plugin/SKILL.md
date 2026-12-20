@@ -274,6 +274,15 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   name on the command line and in the WAD list), with a test gated on the free game's files that
   checks the table against the game's own strings (its DEHACKED cast names) (gameslate-idtech1
   `monsters.ts`, DOOM-17).
+  Where the game names no enemies anywhere on the disc (only a set editor's internal names, which
+  stay uncommitted), key a committed table of guide names by each kind's code address (its step
+  or create routine, a fact), and look each placed kind up through the act's own object list; a
+  stage module's address is that stage's only, as the same address in another module is
+  something else (gameslate-dreamcast's `enemies.ts`, SA-09). A tip there is written from what
+  the player sees, never reworded from the decomp's comment on the enemy: two such tips shared
+  six or more words with the headers, and `gameslate-plugin overlap` against them caught it. A
+  place list longer than one fact's 80 characters takes a different label per row ("Where",
+  "Also in"): the core keys a card's rows by label.
   Give each actor its `picture` (sdk 0.9.0, QUEST-11): an `image` output of `purpose: 'actor'`
   the same asset builds, which its Ref row and its card show; a live dot's name note can name the
   first list entry's picture. **Before rebuilding an enemy from its sprite and animation tables,
