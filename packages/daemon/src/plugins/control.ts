@@ -403,6 +403,7 @@ export class PluginControl {
             plugins: this.list(pc),
             foldersError: pc.buildFoldersProblem,
             job: this.currentJob(),
+            known: this.opts.install?.installer.knownList() ?? [],
             hidden: this.loaded.hidden.map(({ manifest: m }) => ({
                 id: m.id,
                 name: m.name,

@@ -418,3 +418,113 @@
 - **SETTINGS-83** The decoder (jsQR, Apache-2.0, pinned, bundled, no CDN, no worker or eval, so
   the CSP is unchanged) reads a photo shrunk to 1600 px on its longest side. _(#33, security
   review)_
+
+## Known plugins: an index, and install, update and remove from it (#36)
+
+Built in slices. This one holds SETTINGS-86 to SETTINGS-98: the index the core carries, and
+installing, updating and removing a known plugin from Settings → Plugins. Not built yet
+(SETTINGS-99 to 102): dropping the bundled plugins from the release, migrating a bundled install,
+the offer when a matching game runs, and Remove's question about built maps. Until then the
+presets still ship, so the Known plugins list holds only a preset the player hid
+(SETTINGS-89); migration stays out of this slice.
+
+### Security design (`.claude/rules/security-design.md`)
+
+| What goes out | Who controls it | Who receives it, how |
+|---|---|---|
+| The request for a known plugin's zip: its URL (repo, version, file name), a GET with no query string, cookie or referrer | the core: the URL is read from its own index, which is built from `plugins.lock.json`; the player chooses when | github.com, over https; its redirects (a release asset goes on to a signed CDN URL) are followed up to 5 hops, each https and on github.com or a `githubusercontent.com` host, any other refused |
+| The PC's IP address, the time, TLS client details | the network and the player's PC | the same |
+| User-Agent | the core: the generic value every fetch of the daemon already sends | the same |
+| Nothing else: no game id, build id, image hash, path or save data | - | - |
+
+| Consent or field that changes | Who controls it | Who receives it |
+|---|---|---|
+| Which plugin code runs (a known plugin installed, updated or removed) | the player, through a paired screen or the PC (the route's level, `paired`); any such screen can press Install, so the pinned set bounds the harm, and that is no wider than install-by-URL | the daemon's loader, from a zip whose sha256 the index pinned |
+| The permissions shown before an install (the memory of each game, each download) | the core, from the index; its words come from the pinned zip's manifest (hostile text, shown as text, SETTINGS-30) | the player, before any request; the manifest installed must grant exactly these |
+| What the daemon records (`installed.json`: `kind: 'index'`, the zip's URL and sha256, the accepted permissions) | the daemon | itself; never sent anywhere |
+
+Assumptions applied. A plugin is hostile: an uninstalled plugin's code never runs and none of its
+words reach the PC beyond the index, which a release builds from pinned, reviewed releases. The
+receiver may be the plugin's author: GitHub's download count shows that a zip was fetched, not by
+whom, and nothing about a game goes out (no match is made in this slice). An author has no channel
+to an index install: no manifest URL is kept, no update check is made and nothing installs by
+itself, so the code that runs is always a release the core pinned. The index is a constant of the
+core: an older core carries older pins, and moving a PC to an older core is the updater's to stop
+(UPDATES-17), not this list's.
+
+### Criteria
+
+- **SETTINGS-86** The core carries an index of known plugins and no plugin code: each entry has
+  the plugin's id, name and repo, its pinned version, its zip's URL and sha256, its games with
+  their builds (id, name, kind, image sha1) and its permissions (key and label).
+  _(the maintainer, 2026-12-15, #36)_
+- **SETTINGS-87** An entry's URL is `https://github.com/<repo>/releases/download/v<version>/<id>-<version>.zip`:
+  any other shape fails the core's build check. _(the maintainer, 2026-12-15, #36)_
+- **SETTINGS-88** The index is generated from `plugins.lock.json` and the pinned releases'
+  manifests, and a test fails when it differs from that generation, when an entry's manifest
+  needs a newer sdk than the core ships (`minSdk`, SETTINGS-65), or when a pinned manifest's
+  copy isn't the one the index was made from, so a pin can't be committed with a stale index.
+  _(the maintainer, 2026-12-15, #36)_
+- **SETTINGS-89** Settings → Plugins lists "Known plugins": each index entry with no loaded copy
+  (while presets ship, a preset the player hid), with its name, its games and Install. An id
+  that is installed or loaded never appears there, so an install can't land over another one;
+  the daemon refuses an Install for it with "already installed". Unhiding a preset that has an
+  installed copy is refused: "remove the installed copy of <id> first". _(the maintainer, 2026-12-15,
+  #36)_
+- **SETTINGS-90** Install shows the plugin's version and permissions from the index, in the
+  core's words, and asks; nothing is fetched until the player confirms, and Cancel fetches
+  nothing. _(the maintainer, 2026-12-15, #36; review finding 3)_
+- **SETTINGS-91** Install makes exactly one request, a GET of the index's zip URL with nothing
+  else in it: no manifest, no `.sha256` file, no query. Its redirects are followed only to
+  github.com and `githubusercontent.com` hosts. The request names an id and the sha256 the
+  player was shown, never a URL. _(the maintainer, 2026-12-15, #36; review finding 2)_
+- **SETTINGS-92** Install installs nothing when the bytes' sha256 isn't the index's, when the
+  zip's own manifest isn't that id and version, or when the permissions it grants aren't exactly
+  the ones shown. _(the maintainer, 2026-12-15, #36)_
+- **SETTINGS-93** An index install is recorded as `kind: 'index'` with the zip's URL and sha256
+  and no manifest URL. It is never checked for updates, never installs by itself, has no
+  auto-update switch and keeps no version to roll back to. _(the maintainer, 2026-12-15, #36;
+  review finding 1)_
+- **SETTINGS-94** A plugin added by URL under a known plugin's id isn't shown as the known one:
+  its preview says "uses the id of the known plugin <the index's name>; it is not that plugin",
+  and installing it replaces the known plugin's record by the URL's. _(the maintainer,
+  2026-12-15, #36; review finding 4)_
+- **SETTINGS-95** When the index pins a newer version than an index install holds, its card
+  says "Update to <version>" and the update installs only when the player confirms, with the
+  permissions it adds (the difference between the pin's and the accepted ones, downloads and
+  memory both) listed first, bound to that pin's sha256: another pin since asks again. An older or
+  equal pin offers nothing. _(the maintainer, 2026-12-15, #36; review finding 1)_
+- **SETTINGS-96** Removing an index install deletes its files, its record and its permissions, as
+  for a URL install, and returns it to the Known plugins list while its preset stays hidden.
+  _(the maintainer, 2026-12-15, #36)_
+- **SETTINGS-97** An Install that is refused or fails (no network, a wrong hash, a manifest that
+  doesn't match, a plugin that doesn't load) shows the reason at the plugin ("couldn't fetch <the
+  zip> (<the network's words>)" with no network) and leaves its folder and its record as they
+  were. The files its earlier yes covered are forgotten when an install starts, as for a URL
+  install (FILES-22). _(the maintainer, 2026-12-15, #36)_
+- **SETTINGS-98** Known plugins and a plugin's update are offered only to a screen that may
+  change plugins (PAIRING-17); any other screen sees the list without Install. _(PAIRING-16)_
+- _SETTINGS-99 (not built) The release contains no plugin code, and its preset folders leave the
+  loader's list. (the maintainer, 2026-12-15, #36)_
+- _SETTINGS-100 (not built) A bundled preset moves to installed-from-the-index only when its id
+  and version equal an index pin; hidden presets become uninstalled. (the maintainer, 2026-12-15,
+  #36, review finding 5)_
+- _SETTINGS-101 (not built) A running game that an uninstalled known plugin serves shows one
+  offer, Install or Not now; Not now silences it for that game until Settings; no request is made
+  before Install. (the maintainer, 2026-12-15, #36)_
+- _SETTINGS-102 (not built) Remove asks whether to also delete the maps and pictures built for
+  the plugin's games. (the maintainer, 2026-12-15, #36)_
+
+### Design calls (the maintainer's to change: defaults picked from the ticket's own words)
+
+1. **Offline fallback: none** (the ticket's proposal). No plugin ships bundled once SETTINGS-99
+   is built.
+2. **Updates of plugins added by URL: checked when Settings → Plugins opens or Check is tapped,
+   not hourly** (the ticket's proposal). Not changed in this slice: today's hourly check stays
+   (the tester's build already re-reads no URL on a timer, UPDATES-17) until the maintainer says.
+3. **"Known plugins" sits under the installed ones, inside Settings → Plugins**, each a dark card
+   with the plugin's name, its games and an Install button; Install opens the permissions in the
+   card itself, with Install and Cancel. An index install's card shows "Update to <version>" in
+   the same way. Why: SETTINGS-02 allows two levels at most, and the add-by-URL form is already
+   at the foot of the section.
+4. **Not now** (SETTINGS-101): per game until Settings, as proposed.

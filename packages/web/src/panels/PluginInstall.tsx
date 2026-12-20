@@ -43,6 +43,11 @@ function PreviewCard(props: {
                 <span className="plugin-version">{preview.version}</span>
             </div>
             <p className="plugin-job-note plugin-source-folder">From {preview.url}</p>
+            {preview.knownAs && (
+                <p className="plugin-job-note is-error">
+                    Uses the id of the known plugin {preview.knownAs}; it is not that plugin.
+                </p>
+            )}
             <p className="plugin-job-note">Games: {preview.games.map(g => g.title).join(', ')}</p>
             <p className="plugin-job-note">It may:</p>
             <PermissionList permissions={preview.permissions} />
@@ -228,6 +233,41 @@ function UpdateLine(props: {
     );
 }
 
+/** SETTINGS-95: the core's newer pin of an index install, installed only when confirmed. */
+function PinLine(props: {
+    name: string;
+    info: InstalledInfo;
+    busy: boolean;
+    onInstall: (sha256: string) => void;
+}) {
+    const pin = props.info.index;
+    if (!pin) return null;
+    return (
+        <div className="plugin-update">
+            <div className="plugin-job-line">
+                <span>
+                    Update to {pin.version}
+                    {pin.wants.length > 0 ? ', wants:' : ''}
+                </span>
+                {pin.blocked ? (
+                    <span className="plugin-job-note is-error">{pin.blocked}</span>
+                ) : (
+                    <button
+                        type="button"
+                        className="spot-action-btn primary"
+                        disabled={props.busy}
+                        aria-label={`${pin.wants.length > 0 ? 'Allow and update' : 'Update'} ${props.name}`}
+                        onClick={() => props.onInstall(pin.sha256)}
+                    >
+                        {pin.wants.length > 0 ? 'Allow and update' : 'Update'}
+                    </button>
+                )}
+            </div>
+            {pin.wants.length > 0 && <PermissionList permissions={pin.wants} />}
+        </div>
+    );
+}
+
 export function InstalledControls(props: { id: string; info: InstalledInfo; api: PluginsApi }) {
     const { id, info, api } = props;
     /* one request at a time: a double tap mustn't roll back twice */
@@ -243,6 +283,12 @@ export function InstalledControls(props: { id: string; info: InstalledInfo; api:
                 info={info}
                 busy={busy}
                 onUpdate={sha256 => run(() => api.update(id, sha256))}
+            />
+            <PinLine
+                name={id}
+                info={info}
+                busy={busy}
+                onInstall={sha256 => run(() => api.installKnown(id, sha256))}
             />
             {info.checkError && <p className="plugin-job-note is-error">{info.checkError}</p>}
             {info.updates && (

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { FileGrants, GRANTS_DAMAGED, GRANTS_UNWRITABLE } from '../plugins/file-grants.js';
 import os from 'node:os';
@@ -16,6 +17,7 @@ import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { inspectForInstall } from '../plugins/loader.js';
 import { STATE_FILE } from './install-state.js';
 import { PluginInstaller } from './installer.js';
+import type { KnownEntry } from './known-plugins.js';
 
 const BASE = 'https://github.com/o/gameslate-demo/releases';
 const LATEST = `${BASE}/latest/download/manifest.json`;
@@ -36,6 +38,8 @@ function setup(
         refuse?: string;
         /** false: the tester's build (UPDATES-17) */
         selfUpdates?: boolean;
+        /** the core's index of known plugins (SETTINGS-86) */
+        known?: KnownEntry[];
     } = {},
 ) {
     const routes = new Map<string, FakeRoute>();
@@ -70,6 +74,7 @@ function setup(
         reload: () => Promise.resolve(reloadNow()),
         selfUpdates: opts.selfUpdates ?? true,
         fileGrants: grants,
+        ...(opts.known ? { known: opts.known } : {}),
     });
     const make = () => new PluginInstaller(options());
     const latest = (o: ReleaseOptions = {}) => {
@@ -879,5 +884,275 @@ describe('PluginInstaller: rollback, remove, hide', () => {
         const installer = setup().make();
         expect(installer.damaged).toMatch(/installed\.json is damaged/);
         await expect(installer.setHidden('x', true)).rejects.toThrow(/plugin installs are off/);
+    });
+});
+
+/* a plugin of the core's index: the release the pin names, served where the pin says */
+const pinOf = (o: ReleaseOptions = {}) => {
+    const release = makeRelease({ id: 'demo', ...o });
+    const version = release.manifest.version;
+    const url = `${BASE}/download/v${version}/demo-${version}.zip`;
+    const entry: KnownEntry = {
+        id: 'demo',
+        repo: 'o/gameslate-demo',
+        version,
+        url,
+        sha256: createHash('sha256').update(release.zip).digest('hex'),
+        manifest: release.manifest,
+    };
+    return { release, entry };
+};
+
+describe('PluginInstaller: known plugins (#36)', () => {
+    it('SETTINGS-89: lists an index plugin only while no copy is loaded or recorded', async () => {
+        const { entry, release } = pinOf();
+        const loadedElsewhere = setup({ known: [entry], others: [release.manifest] });
+        expect(loadedElsewhere.make().knownList()).toEqual([]);
+        const s = setup({ known: [entry] });
+        s.routes.set(entry.url, release.zip);
+        const installer = s.make();
+        expect(installer.knownList().map(k => [k.id, k.version, k.sha256])).toEqual([
+            ['demo', '1.0.0', entry.sha256],
+        ]);
+        await installer.installKnown('demo', entry.sha256);
+        expect(installer.knownList()).toEqual([]);
+        await expect(installer.installKnown('demo', entry.sha256)).rejects.toThrow(
+            /already installed/,
+        );
+    });
+
+    it('SETTINGS-89: a plugin recorded as installed is not listed even while it is not loaded', async () => {
+        const { entry, release } = pinOf();
+        const s = setup({ known: [entry] });
+        s.routes.set(entry.url, release.zip);
+        await s.make().installKnown('demo', entry.sha256);
+        /* the loader refused it (a newer sdk, say): the record and folder stay */
+        const refused = setup({ known: [entry], refuse: '1.0.0' });
+        expect(refused.make().knownList()).toEqual([]);
+    });
+
+    it('SETTINGS-91: fetches the pinned zip and nothing else, kept as an index install (SETTINGS-93)', async () => {
+        const { entry, release } = pinOf();
+        const s = setup({ known: [entry] });
+        s.routes.set(entry.url, release.zip);
+        const installer = s.make();
+        await installer.installKnown('demo', entry.sha256);
+        expect(s.net.requests).toEqual([entry.url]);
+        expect(versionOn()).toBe('1.0.0');
+        const saved = JSON.parse(fs.readFileSync(path.join(root, STATE_FILE), 'utf8'));
+        expect(saved.plugins.demo).toMatchObject({
+            kind: 'index',
+            url: entry.url,
+            autoUpdate: false,
+            previous: null,
+        });
+        /* never looked at again by itself, and nothing to go back to */
+        await installer.checkForUpdates();
+        expect(s.net.requests).toEqual([entry.url]);
+        await expect(installer.rollback('demo')).rejects.toThrow(/no earlier version/);
+        expect(installer.info('demo', path.join(root, 'plugins', 'demo'))).toMatchObject({
+            updates: false,
+            autoUpdate: false,
+            index: null,
+        });
+    });
+
+    it("SETTINGS-91: follows a redirect to GitHub's CDN, and refuses one to any other host", async () => {
+        const { entry, release } = pinOf();
+        const cdn = 'https://objects.githubusercontent.com/signed/demo-1.0.0.zip';
+        const ok = setup({ known: [entry] });
+        ok.routes.set(entry.url, { location: cdn });
+        ok.routes.set(cdn, release.zip);
+        await ok.make().installKnown('demo', entry.sha256);
+        expect(versionOn()).toBe('1.0.0');
+        fs.rmSync(path.join(root, 'plugins'), { recursive: true, force: true });
+        fs.rmSync(path.join(root, STATE_FILE));
+        const bad = setup({ known: [entry] });
+        bad.routes.set(entry.url, { location: 'https://evil.example.com/demo.zip' });
+        bad.routes.set('https://evil.example.com/demo.zip', release.zip);
+        await expect(bad.make().installKnown('demo', entry.sha256)).rejects.toThrow(/refused/);
+        for (const other of [
+            'https://raw.githubusercontent.com/o/r/demo.zip',
+            'https://github.com:8443/o/r/demo.zip',
+        ]) {
+            const w = setup({ known: [entry] });
+            w.routes.set(entry.url, { location: other });
+            w.routes.set(other, release.zip);
+            await expect(w.make().installKnown('demo', entry.sha256)).rejects.toThrow(/refused/);
+        }
+        expect(bad.net.requests).toEqual([entry.url]);
+    });
+
+    it("SETTINGS-92, 97: bytes or a manifest that are not the index's install nothing and leave nothing", async () => {
+        const { entry } = pinOf();
+        const other = makeRelease({ id: 'demo', games: ['another'] });
+        const wrongBytes = setup({ known: [entry] });
+        wrongBytes.routes.set(entry.url, other.zip);
+        await expect(wrongBytes.make().installKnown('demo', entry.sha256)).rejects.toThrow(
+            /sha256/,
+        );
+        /* the right hash for a zip whose manifest asks for something else */
+        const lying: KnownEntry = {
+            ...entry,
+            sha256: createHash('sha256').update(other.zip).digest('hex'),
+        };
+        const s = setup({ known: [lying] });
+        s.routes.set(entry.url, other.zip);
+        await expect(s.make().installKnown('demo', lying.sha256)).rejects.toThrow(/differs|holds/);
+        for (const world of [wrongBytes, s]) {
+            expect(world.installed()).toEqual([]);
+        }
+        expect(fs.existsSync(path.join(root, STATE_FILE))).toBe(false);
+        expect(fs.existsSync(path.join(root, 'plugins', 'demo'))).toBe(false);
+    });
+
+    it('SETTINGS-97: with no network it says why and leaves no folder and no record', async () => {
+        const { entry } = pinOf();
+        const s = setup({ known: [entry] });
+        await expect(s.make().installKnown('demo', entry.sha256)).rejects.toThrow(/HTTP 404/);
+        expect(fs.existsSync(path.join(root, 'plugins', 'demo'))).toBe(false);
+        expect(fs.existsSync(path.join(root, STATE_FILE))).toBe(false);
+    });
+
+    it('SETTINGS-89, 90: installs only what the player was shown, and only a plugin the core knows', async () => {
+        const { entry } = pinOf();
+        const s = setup({ known: [entry] });
+        const installer = s.make();
+        await expect(installer.installKnown('demo', 'b'.repeat(64))).rejects.toThrow(/changed/);
+        await expect(installer.installKnown('nope', entry.sha256)).rejects.toThrow(/know/);
+        expect(s.net.requests).toEqual([]);
+    });
+
+    it('SETTINGS-95: offers a newer pin with what it adds, installs it when confirmed, never an older one', async () => {
+        const first = pinOf();
+        const s = setup({ known: [first.entry] });
+        s.routes.set(first.entry.url, first.release.zip);
+        const installer = s.make();
+        await installer.installKnown('demo', first.entry.sha256);
+        const dir = path.join(root, 'plugins', 'demo');
+        const newer = pinOf({ version: '1.1.0', games: ['demo-game', 'extra'] });
+        const ahead = setup({ known: [newer.entry] });
+        ahead.routes.set(newer.entry.url, newer.release.zip);
+        const again = ahead.make();
+        const offered = again.info('demo', dir)?.index;
+        expect(offered).toMatchObject({ version: '1.1.0', sha256: newer.entry.sha256 });
+        expect(offered?.wants.map(w => w.key)).toEqual([expect.stringMatching(/^memory:extra:/)]);
+        expect(ahead.net.requests).toEqual([]);
+        await again.installKnown('demo', newer.entry.sha256);
+        expect(versionOn()).toBe('1.1.0');
+        expect(again.info('demo', dir)?.index).toBeNull();
+        /* an older pin than the one held is neither offered nor installable */
+        const older = setup({ known: [first.entry] });
+        const back = older.make();
+        expect(back.info('demo', dir)?.index).toBeNull();
+        await expect(back.installKnown('demo', first.entry.sha256)).rejects.toThrow(
+            /already installed/,
+        );
+        expect(older.net.requests).toEqual([]);
+    });
+
+    it('SETTINGS-96: removing it returns it to the known list', async () => {
+        const { entry, release } = pinOf();
+        const s = setup({ known: [entry] });
+        s.routes.set(entry.url, release.zip);
+        const installer = s.make();
+        await installer.installKnown('demo', entry.sha256);
+        await installer.remove('demo');
+        expect(fs.existsSync(path.join(root, 'plugins', 'demo'))).toBe(false);
+        expect(installer.knownList().map(k => k.id)).toEqual(['demo']);
+    });
+
+    it('SETTINGS-89, 96: a hidden preset is listed and installs; it stays hidden after Remove, and is not unhidden over the installed copy', async () => {
+        const { entry, release } = pinOf();
+        fs.mkdirSync(root, { recursive: true });
+        fs.writeFileSync(
+            path.join(root, STATE_FILE),
+            JSON.stringify({ plugins: {}, hidden: ['demo'] }),
+        );
+        const s = setup({ known: [entry] });
+        s.routes.set(entry.url, release.zip);
+        const installer = s.make();
+        expect(installer.knownList().map(k => k.id)).toEqual(['demo']);
+        await installer.installKnown('demo', entry.sha256);
+        await expect(installer.setHidden('demo', false)).rejects.toThrow(
+            'remove the installed copy of demo first',
+        );
+        await installer.remove('demo');
+        expect([...installer.hiddenIds()]).toEqual(['demo']);
+        expect(installer.knownList().map(k => k.id)).toEqual(['demo']);
+    });
+
+    it('SETTINGS-97: a refused update of an index install leaves the version in use and its record', async () => {
+        const first = pinOf();
+        const s = setup({ known: [first.entry] });
+        s.routes.set(first.entry.url, first.release.zip);
+        await s.make().installKnown('demo', first.entry.sha256);
+        const before = fs.readFileSync(path.join(root, STATE_FILE), 'utf8');
+        const newer = pinOf({ version: '1.1.0' });
+        const ahead = setup({ known: [newer.entry] });
+        ahead.routes.set(newer.entry.url, first.release.zip);
+        await expect(ahead.make().installKnown('demo', newer.entry.sha256)).rejects.toThrow(
+            /sha256/,
+        );
+        expect(versionOn()).toBe('1.0.0');
+        expect(fs.readFileSync(path.join(root, STATE_FILE), 'utf8')).toBe(before);
+    });
+
+    it('SETTINGS-97: a known plugin the loader will not load is undone, leaving nothing', async () => {
+        const { entry, release } = pinOf();
+        const s = setup({ known: [entry], refuse: '1.0.0' });
+        s.routes.set(entry.url, release.zip);
+        await expect(s.make().installKnown('demo', entry.sha256)).rejects.toThrow(/didn't load/);
+        expect(fs.existsSync(path.join(root, 'plugins', 'demo'))).toBe(false);
+        expect(
+            s
+                .make()
+                .knownList()
+                .map(k => k.id),
+        ).toEqual(['demo']);
+    });
+
+    it('SETTINGS-97: an unreachable network says what the network said', async () => {
+        const { entry } = pinOf();
+        const s = setup({ known: [entry] });
+        const down = new PluginInstaller({
+            ...s.options(),
+            fetch: () => Promise.reject(new Error('getaddrinfo ENOTFOUND github.com')),
+        });
+        await expect(down.installKnown('demo', entry.sha256)).rejects.toThrow(
+            /couldn't fetch .*\(getaddrinfo ENOTFOUND github.com\)/,
+        );
+        expect(fs.existsSync(path.join(root, STATE_FILE))).toBe(false);
+    });
+
+    it('SETTINGS-93: an index install has no auto-update switch', async () => {
+        const { entry, release } = pinOf();
+        const s = setup({ known: [entry] });
+        s.routes.set(entry.url, release.zip);
+        const installer = s.make();
+        await installer.installKnown('demo', entry.sha256);
+        await expect(installer.setAutoUpdate('demo', true)).rejects.toThrow(/no update switch/);
+    });
+
+    it('SETTINGS-89: with the install record damaged nothing is offered', () => {
+        const { entry } = pinOf();
+        const s = setup({ known: [entry] });
+        fs.writeFileSync(path.join(root, STATE_FILE), '{broken');
+        expect(s.make().knownList()).toEqual([]);
+    });
+
+    it('SETTINGS-94: a plugin added by URL under a known id says so, and takes the id over', async () => {
+        const { entry, release } = pinOf();
+        const s = setup({ known: [entry] });
+        s.routes.set(entry.url, release.zip);
+        const installer = s.make();
+        await installer.installKnown('demo', entry.sha256);
+        s.latest({ version: '2.0.0' });
+        const preview = await installer.preview(LATEST);
+        expect(preview.knownAs).toBe(entry.manifest.name);
+        await installer.install(LATEST, preview.sha256);
+        const saved = JSON.parse(fs.readFileSync(path.join(root, STATE_FILE), 'utf8'));
+        expect(saved.plugins.demo.kind).toBe('manifest');
+        expect(installer.info('demo', path.join(root, 'plugins', 'demo'))?.index).toBeNull();
     });
 });

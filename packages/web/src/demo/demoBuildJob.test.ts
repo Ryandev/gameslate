@@ -32,6 +32,7 @@ const recorded = () => ({
         plugins: [plugin],
         job: null,
         hidden: [],
+        known: [],
         refused: [],
         installError: null,
         foldersError: null,

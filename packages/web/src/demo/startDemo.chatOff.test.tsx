@@ -38,6 +38,7 @@ const data: DemoData = {
             plugins: [],
             job: null,
             hidden: [],
+            known: [],
             refused: [],
             installError: null,
             foldersError: null,

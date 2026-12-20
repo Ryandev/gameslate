@@ -33,6 +33,8 @@ export interface PluginsApi {
     preview: (url: string) => Promise<PluginPreview>;
     /** throws the daemon's reason */
     install: (url: string, sha256: string) => Promise<void>;
+    /** installs a known plugin of the core's index, or its newer pin (its zip's sha256) */
+    installKnown: (pluginId: string, sha256: string) => Promise<void>;
     /** installs the pending update the player saw (its zip's sha256) */
     update: (pluginId: string, sha256: string) => Promise<void>;
     rollback: (pluginId: string) => Promise<void>;
@@ -122,6 +124,9 @@ export function usePlugins(open: boolean, mayChange: boolean): PluginsApi {
         [request],
     );
 
+    /* a request whose refusal is thrown to the row that was tapped */
+    const send = (url: string, body: object) => request(url, body).then(() => undefined);
+
     useEffect(() => {
         if (open && mayChange) void post('/api/plugins/check', {});
     }, [open, mayChange, post]);
@@ -131,15 +136,13 @@ export function usePlugins(open: boolean, mayChange: boolean): PluginsApi {
         error: actionError ?? pollError,
         setFeature: (pluginId, feature, on) =>
             post('/api/plugins/feature', { pluginId, feature, on }),
-        startJob: async (gameId, folder) => {
-            await request('/api/jobs/start', { gameId, folder });
-        },
+        startJob: (gameId, folder) => send('/api/jobs/start', { gameId, folder }),
         cancelJob: () => post('/api/jobs/cancel', {}),
         preview: async url =>
             PreviewResponseSchema.parse(await request('/api/plugins/preview', { url })).preview,
-        install: async (url, sha256) => {
-            await request('/api/plugins/install', { url, sha256 });
-        },
+        install: (url, sha256) => send('/api/plugins/install', { url, sha256 }),
+        installKnown: (pluginId, sha256) =>
+            send('/api/plugins/install-known', { pluginId, sha256 }),
         update: (pluginId, sha256) => post('/api/plugins/update', { pluginId, sha256 }),
         rollback: pluginId => post('/api/plugins/rollback', { pluginId }),
         remove: pluginId => post('/api/plugins/remove', { pluginId }),

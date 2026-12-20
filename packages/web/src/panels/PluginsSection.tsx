@@ -8,6 +8,7 @@ import { CreditsDropdown } from './PluginCredits.js';
 import { isRow, SourceRow, useBuildStarts, type BuildStarts } from './PluginBuilds.js';
 import { AssetsSwitch, HiddenRow, MayChange } from './PluginFiles.js';
 import { UNPAIRED_NOTE } from './PairingSection.js';
+import { KnownPlugins } from './KnownPlugins.js';
 import { AddPlugin, InstalledControls } from './PluginInstall.js';
 
 /*
@@ -342,6 +343,7 @@ export function PluginsSection(props: {
                         {r.version ? ` ${r.version}` : ''}: {r.reason}
                     </p>
                 ))}
+                {data && !data.installError && <KnownPlugins known={data.known} api={props.api} />}
                 {data && !data.installError && mayChange && <AddPlugin api={props.api} />}
             </div>
         </MayChange.Provider>

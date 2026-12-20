@@ -18,6 +18,7 @@ const plugins: PluginsApi = {
     preview: vi.fn(() => Promise.reject(new Error('not looked up'))),
     install: vi.fn(() => Promise.resolve()),
     update: vi.fn(async () => {}),
+    installKnown: vi.fn(async () => {}),
     rollback: vi.fn(async () => {}),
     remove: vi.fn(async () => {}),
     setHidden: vi.fn(async () => {}),

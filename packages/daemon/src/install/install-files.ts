@@ -97,3 +97,17 @@ export function removeFolders(root: string, id: string): void {
     fs.rmSync(currentDir(root, id), { recursive: true, force: true });
     fs.rmSync(keptDir(root, id), { recursive: true, force: true });
 }
+
+/** Whether this version of the plugin is among those loaded, from the install folder. */
+export function loadedFrom(
+    loaded: ReadonlyArray<{ manifest: { id: string; version: string }; dir: string }>,
+    root: string,
+    manifest: { id: string; version: string },
+): boolean {
+    return loaded.some(
+        p =>
+            p.manifest.id === manifest.id &&
+            p.manifest.version === manifest.version &&
+            path.resolve(p.dir) === path.resolve(currentDir(root, manifest.id)),
+    );
+}

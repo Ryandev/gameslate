@@ -1,0 +1,1998 @@
+{
+    "plugins": [
+        {
+            "id": "dreamcast",
+            "repo": "Ryandev/gameslate-dreamcast",
+            "version": "0.2.4",
+            "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.2.4/dreamcast-0.2.4.zip",
+            "sha256": "46ee6a397a38a9e88df39eb9624e4cb888667384b5c939cc1a5120c780bf674f",
+            "manifest": {
+                "id": "dreamcast",
+                "name": "Dreamcast",
+                "version": "0.2.4",
+                "sdkApi": 5,
+                "credits": [
+                    {
+                        "name": "reshaped/sonic-adventure",
+                        "for": "Sonic Adventure's matching decompilation: RAM addresses, types, game modes, stage and character ids",
+                        "url": "https://github.com/reshaped/sonic-adventure"
+                    },
+                    {
+                        "name": "Almar's Guides",
+                        "for": "Sonic Adventure's US CodeBreaker codes, a lead for the lives, time and rings",
+                        "url": "https://www.almarsguides.com/retro/walkthroughs/Dreamcast/Games/SonicAdventure/CodeBreaker/"
+                    },
+                    {
+                        "name": "RetroArch and its Flycast core",
+                        "for": "The emulator the reads were confirmed in",
+                        "url": "https://github.com/flyinghead/flycast"
+                    }
+                ],
+                "games": [
+                    {
+                        "id": "sonic-adventure",
+                        "title": "Sonic Adventure",
+                        "aliases": [
+                            "sa1",
+                            "sadx"
+                        ],
+                        "builds": [
+                            {
+                                "id": "MK-51000.V1.005",
+                                "name": "MK-51000 V1.005 (Sonic Adventure US)",
+                                "kind": "image",
+                                "sha1": "965dc5def50f6b8c6e9776c292c1a13a0947c403"
+                            }
+                        ]
+                    }
+                ],
+                "testedWith": [
+                    "2.3.0"
+                ],
+                "code": {
+                    "file": "live.js",
+                    "sha256": "85a657777ac07d78f3a18f4b895857e8f733b24e81247048345eb81e0596b859"
+                }
+            }
+        },
+        {
+            "id": "gamecube",
+            "repo": "Ryandev/gameslate-gamecube",
+            "version": "0.8.23",
+            "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.23/gamecube-0.8.23.zip",
+            "sha256": "e63410dde4e9fc10117d7c35538a6a823da0655e9abbb9b92c3a24eda6ff60ca",
+            "manifest": {
+                "id": "gamecube",
+                "name": "GameCube",
+                "version": "0.8.23",
+                "sdkApi": 5,
+                "credits": [
+                    {
+                        "name": "zeldaret/tww",
+                        "for": "The Wind Waker decompilation (CC0-1.0): RAM addresses, struct layouts, item and stage ids",
+                        "url": "https://github.com/zeldaret/tww"
+                    },
+                    {
+                        "name": "Wind Waker Randomizer (LagoLunatic)",
+                        "for": "Stage and island names (MIT)",
+                        "url": "https://github.com/LagoLunatic/wwrando"
+                    },
+                    {
+                        "name": "CryZe/WindWakerSaves and gc-saves.com",
+                        "for": "Shared memory-card saves the addresses were checked against (not included)",
+                        "url": "https://github.com/CryZe/WindWakerSaves"
+                    },
+                    {
+                        "name": "RetroArch and its Dolphin core",
+                        "for": "The emulator the reads were confirmed in",
+                        "url": "https://github.com/libretro/dolphin"
+                    }
+                ],
+                "games": [
+                    {
+                        "id": "wind-waker",
+                        "title": "The Legend of Zelda: The Wind Waker",
+                        "aliases": [
+                            "tww",
+                            "ww"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "The Wind Waker (US disc, GZLE01, first revision) as a plain disc image: .iso or .gcm",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ngc",
+                                    "~/Emulation/roms/gc",
+                                    "~/ROMs/gc",
+                                    "~/roms/gc",
+                                    "~/Games/GameCube"
+                                ],
+                                "extensions": [
+                                    ".iso",
+                                    ".gcm"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "GZLE01.00",
+                                "name": "GZLE01 rev 0 (The Wind Waker US)",
+                                "kind": "image",
+                                "sha1": "baef7b91023a42336cb1e16677a205986fe54e34"
+                            }
+                        ]
+                    }
+                ],
+                "testedWith": [
+                    "2.3.0"
+                ],
+                "code": {
+                    "file": "live.js",
+                    "sha256": "2693ea093778c2de52dd713e5c97c1bbb2152721580938443334aa8ed3a47e73"
+                },
+                "assets": {
+                    "file": "assets.js",
+                    "sha256": "5ee0d885037702d602e9dec558fe58e85ac6d2ce95a1a0c069db25320953b519"
+                }
+            }
+        },
+        {
+            "id": "idtech1",
+            "repo": "Ryandev/gameslate-idtech1",
+            "version": "0.10.1",
+            "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.10.1/idtech1-0.10.1.zip",
+            "sha256": "69fd2dfa11823bf97a32a568651e0e8a8cc1020682bd3fb4e231a38ac63a9c1c",
+            "manifest": {
+                "id": "idtech1",
+                "name": "Doom",
+                "author": "Ryandev",
+                "version": "0.10.1",
+                "sdkApi": 5,
+                "games": [
+                    {
+                        "id": "doom",
+                        "title": "Doom",
+                        "inputs": [
+                            {
+                                "label": "Steam DOOM + DOOM II (all nine campaigns)",
+                                "folders": [
+                                    "~/.local/share/Steam/steamapps/common/Ultimate Doom/rerelease",
+                                    "~/.steam/steam/steamapps/common/Ultimate Doom/rerelease"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "4c82b6ce72a4173179c49c6b13538376fe92e3e4",
+                                "name": "dsda-doom",
+                                "kind": "program"
+                            },
+                            {
+                                "id": "d7571049a9455d37f275caf452832f9fee9fc7d7802128c2beffe7d9011eb2ce",
+                                "name": "Chocolate Doom (WebAssembly, the demo page)",
+                                "kind": "program"
+                            }
+                        ]
+                    }
+                ],
+                "credits": [
+                    {
+                        "name": "dsda-doom",
+                        "for": "the Doom source port the plugin reads live; its headers verify the memory offsets",
+                        "url": "https://github.com/dsda-org/dsda-doom"
+                    },
+                    {
+                        "name": "Freedoom",
+                        "for": "free game data the map extractor's golden test runs on",
+                        "url": "https://freedoom.github.io/"
+                    },
+                    {
+                        "name": "earcut (Mapbox)",
+                        "for": "polygon triangulation for the 3D map meshes, bundled in the asset code",
+                        "url": "https://github.com/mapbox/earcut"
+                    },
+                    {
+                        "name": "Zod",
+                        "for": "data validation, bundled in the plugin's code",
+                        "url": "https://github.com/colinhacks/zod"
+                    }
+                ],
+                "testedWith": [
+                    "2.3.0",
+                    "2.4.2"
+                ],
+                "code": {
+                    "file": "live.js",
+                    "sha256": "57c941cf23fb795b4f8c71176298ed8fb2cfbe20ac2ef2b82bc587700f3deb4e"
+                },
+                "assets": {
+                    "file": "assets.js",
+                    "sha256": "49564395c024c15761f0da365d72c7fc3334f440c39c0e832b8405f91387903b"
+                }
+            }
+        },
+        {
+            "id": "n64",
+            "repo": "Ryandev/gameslate-n64",
+            "version": "0.159.8",
+            "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.8/n64-0.159.8.zip",
+            "sha256": "89bea920038687e96cbd92539a483a0f5a765548388729fa99629562148e4118",
+            "manifest": {
+                "id": "n64",
+                "name": "Nintendo 64",
+                "author": "Ryandev",
+                "version": "0.159.8",
+                "sdkApi": 5,
+                "games": [
+                    {
+                        "id": "mario-kart-64",
+                        "title": "Mario Kart 64",
+                        "inputs": [
+                            {
+                                "label": "Mario Kart 64 (US) ROM: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "NKTE.0",
+                                "name": "MARIOKART64",
+                                "kind": "image",
+                                "sha1": "579c48e211ae952530ffc8738709f078d5dd215e"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "star-fox-64",
+                        "title": "Star Fox 64",
+                        "inputs": [
+                            {
+                                "label": "Star Fox 64 (US 1.0) ROM: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "NFXE.0",
+                                "name": "STARFOX64",
+                                "kind": "image",
+                                "sha1": "d8b1088520f7c5f81433292a9258c1184afa1457"
+                            },
+                            {
+                                "id": "NFXE.1",
+                                "name": "Star Fox 64 (U) (V1.1)",
+                                "kind": "image",
+                                "sha1": "09f0d105f476b00efa5303a3ebc42e60a7753b7a"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "paper-mario-64",
+                        "title": "Paper Mario",
+                        "inputs": [
+                            {
+                                "label": "Paper Mario (US) ROM: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "NMQE.0",
+                                "name": "PAPER MARIO",
+                                "kind": "image",
+                                "sha1": "3837f44cda784b466c9a2d99df70d77c322b97a0"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "dr-mario-64",
+                        "title": "Dr. Mario 64",
+                        "builds": [
+                            {
+                                "id": "NN6E.0",
+                                "name": "DR.MARIO 64",
+                                "kind": "image",
+                                "sha1": "a130d3622ce40e0158db2da4247101f6e92206fc"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "smash-bros-64",
+                        "title": "Super Smash Bros.",
+                        "inputs": [
+                            {
+                                "label": "Super Smash Bros. (US) ROM: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "NALE.0",
+                                "name": "SMASH BROTHERS",
+                                "kind": "image",
+                                "sha1": "e2929e10fccc0aa84e5776227e798abc07cedabf"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "harvest-moon-64",
+                        "title": "Harvest Moon 64",
+                        "inputs": [
+                            {
+                                "label": "Harvest Moon 64 (US) ROM: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "NYWE.0",
+                                "name": "HARVESTMOON64",
+                                "kind": "image",
+                                "sha1": "90631460f1876a14849df0541d534012b410a34c"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "kirby-64",
+                        "title": "Kirby 64: The Crystal Shards",
+                        "inputs": [
+                            {
+                                "label": "Kirby 64: The Crystal Shards (US) ROM: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "NK4E.0",
+                                "name": "Kirby64",
+                                "kind": "image",
+                                "sha1": "6cea2d46b929a3bb347b060a77fccc83526fb855"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "quest-64",
+                        "title": "Quest 64",
+                        "inputs": [
+                            {
+                                "label": "Quest 64 (US) ROM: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "NETE.0",
+                                "name": "Quest 64",
+                                "kind": "image",
+                                "sha1": "91b96e938c6d91699057fad91d726ee5a23ce33a"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "mario-party-3",
+                        "title": "Mario Party 3",
+                        "inputs": [
+                            {
+                                "label": "Mario Party 3 (US) ROM: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "NMVE.0",
+                                "name": "MarioParty3",
+                                "kind": "image",
+                                "sha1": "6beb80ff822b96bcf85dcdb512e8b2b7969d8259"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "f-zero-x",
+                        "title": "F-Zero X",
+                        "inputs": [
+                            {
+                                "label": "F-Zero X (US) ROM: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "CFZE.0",
+                                "name": "F-ZERO X",
+                                "kind": "image",
+                                "sha1": "5f658e88ffa9de23cba6986a8fd3d3a90d7b4340"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "wave-race-64",
+                        "title": "Wave Race 64",
+                        "inputs": [
+                            {
+                                "label": "Wave Race 64 (US rev1) ROM: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "NWRE.1",
+                                "name": "WAVE RACE 64",
+                                "kind": "image",
+                                "sha1": "508dfc2d4caa42b6f6de5263d0aed5e44ac7966a"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "goldeneye-007",
+                        "title": "GoldenEye 007",
+                        "aliases": [
+                            "goldeneye",
+                            "ge007"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "GoldenEye 007 (US) ROM: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "NGEE.0",
+                                "name": "GOLDENEYE",
+                                "kind": "image",
+                                "sha1": "abe01e4aeb033b6c0836819f549c791b26cfde83"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "yoshis-story",
+                        "title": "Yoshi's Story",
+                        "inputs": [
+                            {
+                                "label": "Yoshi's Story (US) ROM: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "NYSE.0",
+                                "name": "YOSHI STORY",
+                                "kind": "image",
+                                "sha1": "b13072fef6c6df48c07d8822c01e5bc59036f6da"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "super-mario-64",
+                        "title": "Super Mario 64",
+                        "inputs": [
+                            {
+                                "label": "Super Mario 64 (US) ROM: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "NSME.0",
+                                "name": "SUPER MARIO 64",
+                                "kind": "image",
+                                "sha1": "9bef1128717f958171a4afac3ed78ee2bb4e86ce"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "diddy-kong-racing",
+                        "title": "Diddy Kong Racing",
+                        "inputs": [
+                            {
+                                "label": "Diddy Kong Racing (US) ROM: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "NDYE.1",
+                                "name": "Diddy Kong Racing",
+                                "kind": "image",
+                                "sha1": "6d96743d46f8c0cd0edb0ec5600b003c89b93755"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "banjo-kazooie",
+                        "title": "Banjo-Kazooie",
+                        "inputs": [
+                            {
+                                "label": "Banjo-Kazooie (US) ROM: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "NBKE.0",
+                                "name": "Banjo-Kazooie",
+                                "kind": "image",
+                                "sha1": "1fe1632098865f639e22c11b9a81ee8f29c75d7a"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "mario-party",
+                        "title": "Mario Party",
+                        "inputs": [
+                            {
+                                "label": "Mario Party (US) ROM: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "CLBE.0",
+                                "name": "MarioParty",
+                                "kind": "image",
+                                "sha1": "1159bd56730094bfc71be30113e1cfc8bacf34f3"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "conkers-bad-fur-day",
+                        "title": "Conker's Bad Fur Day",
+                        "inputs": [
+                            {
+                                "label": "Conker's Bad Fur Day (US) ROM: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "NFUE.0",
+                                "name": "CONKER BFD",
+                                "kind": "image",
+                                "sha1": "4cbadd3c4e0729dec46af64ad018050eada4f47a"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "donkey-kong-64",
+                        "title": "Donkey Kong 64",
+                        "inputs": [
+                            {
+                                "label": "Donkey Kong 64 (US) ROM: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "NDOE.0",
+                                "name": "DONKEY KONG 64",
+                                "kind": "image",
+                                "sha1": "cf806ff2603640a748fca5026ded28802f1f4a50"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "pokemon-puzzle-league",
+                        "title": "Pokémon Puzzle League",
+                        "builds": [
+                            {
+                                "id": "NPNE.0",
+                                "name": "PUZZLE LEAGUE N64",
+                                "kind": "image",
+                                "sha1": "8173866fc8c7652abd44c48efcab85441c6806a1"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "castlevania-legacy-of-darkness",
+                        "title": "Castlevania: Legacy of Darkness",
+                        "inputs": [
+                            {
+                                "label": "Castlevania: Legacy of Darkness (US) ROM: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "ND4E.0",
+                                "name": "CASTLEVANIA2",
+                                "kind": "image",
+                                "sha1": "879ead98f197fd05edda867655da5b1ce25aa5b8"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "bomberman-hero",
+                        "title": "Bomberman Hero",
+                        "inputs": [
+                            {
+                                "label": "Bomberman Hero (US) ROM: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "NBDE.0",
+                                "name": "BOMBERMAN HERO",
+                                "kind": "image",
+                                "sha1": "a36364b7e59351f7551ab351cb3b41ebc4be285b"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "doom-64",
+                        "title": "Doom 64",
+                        "inputs": [
+                            {
+                                "label": "Doom 64 (US 1.0) ROM: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "NDME.0",
+                                "name": "Doom64",
+                                "kind": "image",
+                                "sha1": "799a588d73da3fcce8031026a8187da92b91c817"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "space-station-silicon-valley",
+                        "title": "Space Station Silicon Valley",
+                        "inputs": [
+                            {
+                                "label": "Space Station Silicon Valley (US) ROM: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "NSVE.0",
+                                "name": "Silicon Valley",
+                                "kind": "image",
+                                "sha1": "e5e09205aa743a9e5043a42df72adc379c746b0b"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "mario-golf",
+                        "title": "Mario Golf",
+                        "inputs": [
+                            {
+                                "label": "Mario Golf (US) ROM: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "NMFE.0",
+                                "name": "MarioGolf64",
+                                "kind": "image",
+                                "sha1": "c7b9e24f214386c40bf97e924f88055fe6ef8404"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "mario-tennis",
+                        "title": "Mario Tennis",
+                        "builds": [
+                            {
+                                "id": "NM8E.0",
+                                "name": "MarioTennis",
+                                "kind": "image",
+                                "sha1": "999047f07cec931ffbdcc7b33b8502ef602807ee"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "pokemon-stadium",
+                        "title": "Pokémon Stadium",
+                        "builds": [
+                            {
+                                "id": "NPOE.0",
+                                "name": "POKEMON STADIUM",
+                                "kind": "image",
+                                "sha1": "ed7bef5a306f88c0a6e96b15e71fee2ef32058f3"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "body-harvest",
+                        "title": "Body Harvest",
+                        "inputs": [
+                            {
+                                "label": "Body Harvest (US) ROM: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "NBHE.0",
+                                "name": "BODY HARVEST",
+                                "kind": "image",
+                                "sha1": "bbb6666f5014a473747ee4145f036d9fb25d7348"
+                            }
+                        ]
+                    }
+                ],
+                "credits": [
+                    {
+                        "name": "n64decomp",
+                        "for": "Super Mario 64, Mario Kart 64 and GoldenEye 007 decompilations: symbol addresses and struct layouts",
+                        "url": "https://github.com/n64decomp"
+                    },
+                    {
+                        "name": "banjo.decomp",
+                        "for": "Banjo-Kazooie decompilation: addresses, struct layouts and map formats",
+                        "url": "https://gitlab.com/banjo.decomp/banjo-kazooie"
+                    },
+                    {
+                        "name": "Body Harvest decompilation (jaytheham)",
+                        "for": "Body Harvest addresses, struct layouts and level data format (facts only)",
+                        "url": "https://github.com/jaytheham/body-harvest-decompilation"
+                    },
+                    {
+                        "name": "Bomberhackers",
+                        "for": "Bomberman Hero decompilation: facts used to check addresses",
+                        "url": "https://github.com/Bomberhackers/bmhero"
+                    },
+                    {
+                        "name": "k64ret",
+                        "for": "Castlevania 64 decompilation and ROM decompressor notes: facts for Legacy of Darkness",
+                        "url": "https://github.com/k64ret"
+                    },
+                    {
+                        "name": "cvlod_extendedStageSelect (moisesPC)",
+                        "for": "Castlevania: Legacy of Darkness headers: model, game state and save layouts",
+                        "url": "https://github.com/moisesPC/cvlod_extendedStageSelect"
+                    },
+                    {
+                        "name": "conker-decomp (sholdee)",
+                        "for": "Conker's Bad Fur Day decompilation: addresses, struct layouts and task scripts",
+                        "url": "https://github.com/sholdee/conker-decomp"
+                    },
+                    {
+                        "name": "Diddy Kong Racing decompilation (DavidSM64)",
+                        "for": "Diddy Kong Racing addresses and struct layouts",
+                        "url": "https://github.com/DavidSM64/Diddy-Kong-Racing"
+                    },
+                    {
+                        "name": "decomp_dk64 (Unstripped)",
+                        "for": "Donkey Kong 64 decompilation: addresses, struct layouts and flag tables",
+                        "url": "https://github.com/Unstripped/decomp_dk64"
+                    },
+                    {
+                        "name": "DOOM64-RE (Erick194)",
+                        "for": "Doom 64 reverse-engineered source: addresses, structs and the WAD and level formats",
+                        "url": "https://github.com/Erick194/DOOM64-RE"
+                    },
+                    {
+                        "name": "AngheloAlf",
+                        "for": "Dr. Mario 64 and Pokémon Puzzle League decompilations: addresses and struct layouts",
+                        "url": "https://github.com/AngheloAlf"
+                    },
+                    {
+                        "name": "fzerox (inspectredc)",
+                        "for": "F-Zero X decompilation: addresses, struct layouts and course data",
+                        "url": "https://github.com/inspectredc/fzerox"
+                    },
+                    {
+                        "name": "hm64-decomp (harvestwhisperer)",
+                        "for": "Harvest Moon 64 decompilation: addresses, struct layouts and sprite banks",
+                        "url": "https://github.com/harvestwhisperer/hm64-decomp"
+                    },
+                    {
+                        "name": "Kirby64Ret",
+                        "for": "Kirby 64: The Crystal Shards decompilation: addresses and struct layouts",
+                        "url": "https://github.com/Kirby64Ret/kirby64"
+                    },
+                    {
+                        "name": "mariogolf64 (monde-lointain)",
+                        "for": "Mario Golf decompilation: addresses, struct layouts and course records",
+                        "url": "https://github.com/monde-lointain/mariogolf64"
+                    },
+                    {
+                        "name": "mariopartyrd",
+                        "for": "Mario Party and Mario Party 3 decompilations: addresses and struct layouts",
+                        "url": "https://github.com/mariopartyrd"
+                    },
+                    {
+                        "name": "pmret",
+                        "for": "Paper Mario decompilation: addresses and struct layouts",
+                        "url": "https://github.com/pmret/papermario"
+                    },
+                    {
+                        "name": "pret",
+                        "for": "Pokémon Stadium decompilation, and Pokémon Red's party struct the battle reader follows",
+                        "url": "https://github.com/pret"
+                    },
+                    {
+                        "name": "Quest64-Decomp (Rainchus)",
+                        "for": "Quest 64 decompilation: addresses and struct layouts",
+                        "url": "https://github.com/Rainchus/Quest64-Decomp"
+                    },
+                    {
+                        "name": "ssb-decomp-re (VetriTheRetri)",
+                        "for": "Super Smash Bros. decompilation: addresses and struct layouts",
+                        "url": "https://github.com/VetriTheRetri/ssb-decomp-re"
+                    },
+                    {
+                        "name": "sssv (mkst)",
+                        "for": "Space Station Silicon Valley decompilation: addresses and struct layouts",
+                        "url": "https://github.com/mkst/sssv"
+                    },
+                    {
+                        "name": "sf64 (sonicdcer)",
+                        "for": "Star Fox 64 decompilation: addresses, struct layouts and save data",
+                        "url": "https://github.com/sonicdcer/sf64"
+                    },
+                    {
+                        "name": "Wave-Race-64 (LLONSIT)",
+                        "for": "Wave Race 64 decompilation: addresses and struct layouts",
+                        "url": "https://github.com/LLONSIT/Wave-Race-64"
+                    },
+                    {
+                        "name": "decompals",
+                        "for": "Yoshi's Story decompilation: addresses checked against it, and the asset compression the clean-room decoder was specified from",
+                        "url": "https://github.com/decompals/yoshis-story"
+                    },
+                    {
+                        "name": "ScriptHawk (Isotarge)",
+                        "for": "Donkey Kong 64 actor type names",
+                        "url": "https://github.com/Isotarge/ScriptHawk"
+                    },
+                    {
+                        "name": "RetroAchievements",
+                        "for": "community code notes used as address leads for Star Fox 64 and Mario Kart 64",
+                        "url": "https://retroachievements.org/"
+                    },
+                    {
+                        "name": "GameShark code lists",
+                        "for": "cheat codes used as address leads: almarsguides.com (four games), Project64 and libretro cheat files (Doom 64)",
+                        "url": "https://almarsguides.com/"
+                    },
+                    {
+                        "name": "GameFAQs",
+                        "for": "saves shared by players, loaded to verify Bomberman Hero and Castlevania: Legacy of Darkness",
+                        "url": "https://gamefaqs.gamespot.com/"
+                    },
+                    {
+                        "name": "Super Mario Wiki",
+                        "for": "the spelling of Mario Party 3's board, minigame and partner names",
+                        "url": "https://www.mariowiki.com/"
+                    },
+                    {
+                        "name": "zlib (Mark Adler)",
+                        "for": "puff.c, the reference inflate the ROM decompressor is ported from",
+                        "url": "https://github.com/madler/zlib"
+                    },
+                    {
+                        "name": "BizHawk",
+                        "for": "the emulator the TAS movies are replayed in to verify addresses",
+                        "url": "https://github.com/TASEmulators/BizHawk"
+                    },
+                    {
+                        "name": "RetroArch and mupen64plus-next",
+                        "for": "the emulator and N64 core the plugin reads live on the PC",
+                        "url": "https://github.com/libretro/RetroArch"
+                    },
+                    {
+                        "name": "ares",
+                        "for": "an N64 emulator the plugin reads live",
+                        "url": "https://github.com/ares-emulator/ares"
+                    },
+                    {
+                        "name": "Gopher64",
+                        "for": "an N64 emulator the verify routes and live checks run in",
+                        "url": "https://github.com/gopher64/gopher64"
+                    },
+                    {
+                        "name": "Hyperresonance, Captain_Forehead and zggzdydp",
+                        "for": "TAS movies replayed to verify addresses: Banjo-Kazooie (3260M), Bomberman Hero (8700S), Castlevania: Legacy of Darkness (10360S)",
+                        "url": "https://tasvideos.org/"
+                    },
+                    {
+                        "name": "theballaam96, Headshot and 0xwas",
+                        "for": "TAS movies replayed to verify addresses: Donkey Kong 64 (7165S), Doom 64 (3799M), Kirby 64 (7288M)",
+                        "url": "https://tasvideos.org/"
+                    },
+                    {
+                        "name": "g0goTBC, Lightmopp, dalerben61, Doomsday31415, alec_kermit and Beccachu",
+                        "for": "TAS movies replayed to verify addresses: Mario Party 3 (8696S), Mario Party (6114S), Pokémon Stadium (5014S)",
+                        "url": "https://tasvideos.org/"
+                    },
+                    {
+                        "name": "Gibran, KM, mcill and puppy610",
+                        "for": "TAS movies replayed to verify addresses: Super Smash Bros. (6069M), Space Station Silicon Valley (4012M), Mario Tennis (user file)",
+                        "url": "https://tasvideos.org/"
+                    },
+                    {
+                        "name": "Bobmario511 and WMJ",
+                        "for": "TAS movies replayed to verify addresses: Yoshi's Story 100% and Body Harvest's level-1 test movie"
+                    },
+                    {
+                        "name": "Zod",
+                        "for": "data validation, bundled in the plugin's code",
+                        "url": "https://github.com/colinhacks/zod"
+                    }
+                ],
+                "testedWith": [
+                    "2.3.0"
+                ],
+                "code": {
+                    "file": "live.js",
+                    "sha256": "8b794a4833ac7743c761cdb2a585004311063eb49d39ca81494a583f854c0601"
+                },
+                "assets": {
+                    "file": "assets.js",
+                    "sha256": "87903917e242856672adb6078cd25db5773282a3fa5b5d749f00b5c4cbdea83d"
+                }
+            }
+        },
+        {
+            "id": "perfect-dark",
+            "repo": "Ryandev/gameslate-perfectdark",
+            "version": "0.5.4",
+            "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.4/perfect-dark-0.5.4.zip",
+            "sha256": "a077a905451952b0a05ebc40894a90c3250aecf26a35c16422b3d61cc316864d",
+            "manifest": {
+                "id": "perfect-dark",
+                "name": "Perfect Dark",
+                "author": "Ryandev",
+                "version": "0.5.4",
+                "sdkApi": 5,
+                "games": [
+                    {
+                        "id": "perfect-dark",
+                        "title": "Perfect Dark",
+                        "inputs": [
+                            {
+                                "label": "Perfect Dark (US 1.1) ROM: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/Games/PerfectDark/data",
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "0925a5f6e0de10051c35266dac91f2e6771078bd",
+                                "name": "pd.pal.x86_64",
+                                "kind": "program"
+                            },
+                            {
+                                "id": "78eeb068a6707049c30a08e925e643cc3cab9e6c",
+                                "name": "pd.x86_64",
+                                "kind": "program"
+                            }
+                        ]
+                    }
+                ],
+                "credits": [
+                    {
+                        "name": "Perfect Dark PC port (fgsfdsfgs)",
+                        "for": "the PC port the plugin reads live: memory offsets from its headers, and the ROM file, tiles, pads and setup formats from its tools",
+                        "url": "https://github.com/perfect-dark-pc-port/perfect_dark"
+                    },
+                    {
+                        "name": "Perfect Dark decompilation (Ryan Dwyer)",
+                        "for": "the decompilation the PC port is built from",
+                        "url": "https://github.com/n64decomp/perfect_dark"
+                    },
+                    {
+                        "name": "CPython",
+                        "for": "set iteration order and hypot, followed so the map builder matches its Python original",
+                        "url": "https://github.com/python/cpython"
+                    },
+                    {
+                        "name": "Zod",
+                        "for": "data validation, bundled in the plugin's code",
+                        "url": "https://github.com/colinhacks/zod"
+                    }
+                ],
+                "testedWith": [
+                    "2.3.0"
+                ],
+                "code": {
+                    "file": "live.js",
+                    "sha256": "20a771143273fedb9794cf7f09f276cbf817276a266951c7f87975b06d06ccd5"
+                },
+                "assets": {
+                    "file": "assets.js",
+                    "sha256": "dc3db62ef89073297c06300ae05fe56990df28f43bb459c8ed18148371d19819"
+                }
+            }
+        },
+        {
+            "id": "ps1",
+            "repo": "Ryandev/gameslate-ps1",
+            "version": "0.4.15",
+            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.15/ps1-0.4.15.zip",
+            "sha256": "8eae22cd03ddb2bb9c37722ded2c37c0c4810ae8137d20997d53088f33af93c1",
+            "manifest": {
+                "id": "ps1",
+                "name": "PlayStation",
+                "author": "Ryandev",
+                "version": "0.4.15",
+                "sdkApi": 5,
+                "games": [
+                    {
+                        "id": "chrono-cross",
+                        "title": "Chrono Cross",
+                        "aliases": [
+                            "cc"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "Chrono Cross (US Disc 1 & Disc 2)",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ps1",
+                                    "~/Emulation/roms/psx",
+                                    "~/ROMs/psx",
+                                    "~/Games/PSX"
+                                ],
+                                "extensions": [
+                                    ".bin",
+                                    ".cue",
+                                    ".iso",
+                                    ".img"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SLUS-01041.3d7086f2",
+                                "name": "CHRONOCROSS (US Disc 1, SLUS-01041)",
+                                "kind": "image",
+                                "sha1": "91ce7726d264111c068a0bee89784f6ebd42ac54"
+                            },
+                            {
+                                "id": "SLUS-01080.3d7086f2",
+                                "name": "CHRONOCROSS (US Disc 2, SLUS-01080)",
+                                "kind": "image",
+                                "sha1": "0ad65d093b36ae9ecf02aa9abb15952503cb5adf"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "vagrant-story",
+                        "title": "Vagrant Story",
+                        "aliases": [
+                            "vs"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "Vagrant Story (US Disc, SLUS-01040)",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ps1",
+                                    "~/Emulation/roms/psx",
+                                    "~/ROMs/psx",
+                                    "~/Games/PSX"
+                                ],
+                                "extensions": [
+                                    ".bin",
+                                    ".cue",
+                                    ".iso",
+                                    ".img"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SLUS-01040.130240e8",
+                                "name": "SLUS-01040 (Vagrant Story US)",
+                                "kind": "image",
+                                "sha1": "38c63db6c49a06b91d87cd5a4e31b1ec68fe212c"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "legend-of-mana",
+                        "title": "Legend of Mana",
+                        "aliases": [
+                            "lom"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "Legend of Mana (US Disc, SLUS-01013)",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ps1",
+                                    "~/Emulation/roms/psx",
+                                    "~/ROMs/psx",
+                                    "~/Games/PSX"
+                                ],
+                                "extensions": [
+                                    ".bin",
+                                    ".cue",
+                                    ".iso",
+                                    ".img"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SLUS-01013.f8c50409",
+                                "name": "SLUS-01013 (Legend of Mana US)",
+                                "kind": "image",
+                                "sha1": "c1b536c99f0d390584eb30462a7e37f2bbef3902"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "castlevania-sotn",
+                        "title": "Castlevania: Symphony of the Night",
+                        "aliases": [
+                            "sotn"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "Castlevania: Symphony of the Night (US Disc, SLUS-00067)",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ps1",
+                                    "~/Emulation/roms/psx",
+                                    "~/ROMs/psx",
+                                    "~/Games/PSX"
+                                ],
+                                "extensions": [
+                                    ".bin",
+                                    ".cue",
+                                    ".iso",
+                                    ".img"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SLUS-00067.f9c90ea5",
+                                "name": "SLUS-00067 (Castlevania: Symphony of the Night US)",
+                                "kind": "image",
+                                "sha1": "f967119e006695a59a6442237f9fc7c7811cf7bf"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "final-fantasy-tactics",
+                        "title": "Final Fantasy Tactics",
+                        "aliases": [
+                            "fft"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "Final Fantasy Tactics (US Disc, SCUS-94221)",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ps1",
+                                    "~/Emulation/roms/psx",
+                                    "~/ROMs/psx",
+                                    "~/Games/PSX"
+                                ],
+                                "extensions": [
+                                    ".bin",
+                                    ".cue",
+                                    ".iso",
+                                    ".img"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SCUS-94221.62bf6c0a",
+                                "name": "SCUS-94221 (Final Fantasy Tactics US)",
+                                "kind": "image",
+                                "sha1": "2b5d4db3229cdc7bbd0358b95fcba33dddae8bba"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "chrono-trigger",
+                        "title": "Chrono Trigger",
+                        "aliases": [
+                            "ct"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "Chrono Trigger (US Disc, SLUS-01363 / Final Fantasy Chronicles)",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ps1",
+                                    "~/Emulation/roms/psx",
+                                    "~/ROMs/psx",
+                                    "~/Games/PSX"
+                                ],
+                                "extensions": [
+                                    ".bin",
+                                    ".cue",
+                                    ".iso",
+                                    ".img"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SLUS-01363.12d8bb23",
+                                "name": "SLUS-01363 (Chrono Trigger US)",
+                                "kind": "image",
+                                "sha1": "d169c65f4d2ed543ac9bcb961e429c04a2674f28"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "xenogears",
+                        "title": "Xenogears",
+                        "aliases": [
+                            "xg"
+                        ],
+                        "inputs": [
+                            {
+                                "label": "Xenogears (US Disc 1 & Disc 2, SLUS-00664 / SLUS-00669)",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ps1",
+                                    "~/Emulation/roms/psx",
+                                    "~/ROMs/psx",
+                                    "~/Games/PSX"
+                                ],
+                                "extensions": [
+                                    ".bin",
+                                    ".cue",
+                                    ".iso",
+                                    ".img"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "SLUS-00664.25adc86e",
+                                "name": "SLUS-00664 (Xenogears US Disc 1)",
+                                "kind": "image",
+                                "sha1": "12db8ccb93516c391630f046a143762337cc21f4"
+                            },
+                            {
+                                "id": "SLUS-00669.f566b6af",
+                                "name": "SLUS-00669 (Xenogears US Disc 2)",
+                                "kind": "image",
+                                "sha1": "0a4c56e6c64db11f8eada43545c2af08e948665c"
+                            }
+                        ]
+                    }
+                ],
+                "credits": [
+                    {
+                        "name": "rood-reverse (ser-pounce)",
+                        "for": "Vagrant Story decompilation: RAM addresses, struct layouts and map formats",
+                        "url": "https://github.com/ser-pounce/rood-reverse"
+                    },
+                    {
+                        "name": "lom-decomp (celophi)",
+                        "for": "Legend of Mana decompilation: addresses, struct layouts and map formats",
+                        "url": "https://github.com/celophi/lom-decomp"
+                    },
+                    {
+                        "name": "Noah (yaz0r)",
+                        "for": "Xenogears re-implementation: struct offsets used as address leads",
+                        "url": "https://github.com/yaz0r/Noah"
+                    },
+                    {
+                        "name": "sotn-decomp (Xeeynamo)",
+                        "for": "Castlevania: Symphony of the Night decompilation: addresses and struct layouts (facts only)",
+                        "url": "https://github.com/Xeeynamo/sotn-decomp"
+                    },
+                    {
+                        "name": "fft_decomp (adamrt)",
+                        "for": "Final Fantasy Tactics decompilation: symbol addresses and struct layouts (facts only)",
+                        "url": "https://github.com/adamrt/fft_decomp"
+                    },
+                    {
+                        "name": "RetroArch",
+                        "for": "the emulator the plugin reads live on the PC, with its PS1 cores",
+                        "url": "https://github.com/libretro/RetroArch"
+                    },
+                    {
+                        "name": "Beetle PSX",
+                        "for": "a PS1 emulator core the plugin reads live",
+                        "url": "https://github.com/libretro/beetle-psx-libretro"
+                    },
+                    {
+                        "name": "SwanStation",
+                        "for": "a PS1 emulator core the plugin reads live",
+                        "url": "https://github.com/libretro/swanstation"
+                    },
+                    {
+                        "name": "PCSX-ReARMed",
+                        "for": "a PS1 emulator core the plugin reads live and runs attract checks in",
+                        "url": "https://github.com/libretro/pcsx_rearmed"
+                    },
+                    {
+                        "name": "BizHawk",
+                        "for": "the emulator the TAS movies and boot recipes are replayed in to verify addresses",
+                        "url": "https://github.com/TASEmulators/BizHawk"
+                    },
+                    {
+                        "name": "Darko",
+                        "for": "TAS movie replayed to verify addresses: Vagrant Story (6315M)",
+                        "url": "https://tasvideos.org/6315M"
+                    },
+                    {
+                        "name": "despoa and forgonemoos",
+                        "for": "TAS movie replayed to verify addresses: Castlevania: Symphony of the Night (6684M)",
+                        "url": "https://tasvideos.org/6684M"
+                    },
+                    {
+                        "name": "Zod",
+                        "for": "data validation, bundled in the plugin's code",
+                        "url": "https://github.com/colinhacks/zod"
+                    }
+                ],
+                "testedWith": [
+                    "2.3.0"
+                ],
+                "code": {
+                    "file": "live.js",
+                    "sha256": "f0baadb0a1f3e18230b3dbbbb37805af80f930a16d6d4425bb91822a76057cf0"
+                },
+                "assets": {
+                    "file": "assets.js",
+                    "sha256": "92c7d0d4ef9846da040ec37804563f2629a6a7f50e2fd487008610087f59550c"
+                }
+            }
+        },
+        {
+            "id": "ps3",
+            "repo": "Ryandev/gameslate-ps3",
+            "version": "0.2.3",
+            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.3/ps3-0.2.3.zip",
+            "sha256": "cedf620a270a45c2a94c6762294397c59ae1c55a3cfac03b8a534f52e51d5d28",
+            "manifest": {
+                "id": "ps3",
+                "name": "PlayStation 3",
+                "version": "0.2.3",
+                "sdkApi": 5,
+                "credits": [
+                    {
+                        "name": "Soulbrandt (JonathanDC64)",
+                        "for": "Leads for Demon's Souls' European game-data and area pointers (addresses only; each shipped one confirmed on the game's screen)",
+                        "url": "https://github.com/JonathanDC64/Soulbrandt"
+                    },
+                    {
+                        "name": "DemonSave-PS3 (jij3x)",
+                        "for": "Demon's Souls' save layout and its secure file id, to read a shared save and move it into each world on the PC (MIT)",
+                        "url": "https://github.com/jij3x/DemonSave-PS3"
+                    },
+                    {
+                        "name": "DeS-SaveEdit (Wulf2k)",
+                        "for": "The warp positions a shared save was moved to on the PC, through DemonSave-PS3's table (not included)",
+                        "url": "https://github.com/Wulf2k/DeS-SaveEdit"
+                    },
+                    {
+                        "name": "Apollo Save Tool's save database (bucanero)",
+                        "for": "A shared save the addresses were checked against (not included)",
+                        "url": "https://bucanero.github.io/apollo-saves/"
+                    },
+                    {
+                        "name": "RPCS3",
+                        "for": "The emulator the reads were confirmed in",
+                        "url": "https://github.com/RPCS3/rpcs3"
+                    }
+                ],
+                "games": [
+                    {
+                        "id": "demons-souls",
+                        "title": "Demon's Souls",
+                        "aliases": [
+                            "des"
+                        ],
+                        "builds": [
+                            {
+                                "id": "BLES00932.01.00",
+                                "name": "BLES00932 01.00 (Demon's Souls, Europe)",
+                                "kind": "image",
+                                "sha1": "f30a2b1ccfb22d5762e83c3cc62ea1333951db46"
+                            }
+                        ]
+                    }
+                ],
+                "testedWith": [
+                    "2.3.0"
+                ],
+                "code": {
+                    "file": "live.js",
+                    "sha256": "de2548e5474caa47f43d2e472e8303ba2abd781608739d4b440ce09101d08ef0"
+                },
+                "assets": {
+                    "file": "assets.js",
+                    "sha256": "aa7724559817ceab22ae91f6c31f3b63085b6343594c32d77d819b0975a4db26"
+                }
+            }
+        },
+        {
+            "id": "shipofharkinian",
+            "repo": "Ryandev/gameslate-shipofharkinian",
+            "version": "0.8.10",
+            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.10/shipofharkinian-0.8.10.zip",
+            "sha256": "b97740b3842b062e9a40022e0fc527ae8f9d6182c4aec1215002a22d7c45b79b",
+            "manifest": {
+                "id": "shipofharkinian",
+                "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
+                "author": "Ryandev",
+                "version": "0.8.10",
+                "sdkApi": 5,
+                "games": [
+                    {
+                        "id": "ship-of-harkinian",
+                        "title": "The Legend of Zelda: Ocarina of Time (Ship of Harkinian)",
+                        "inputs": [
+                            {
+                                "label": "Ship of Harkinian's oot.o2r",
+                                "folders": [
+                                    "~/Games/ShipOfHarkinan"
+                                ],
+                                "subfolders": [
+                                    "mods"
+                                ],
+                                "extensions": [
+                                    ".o2r",
+                                    ".otr",
+                                    ".json"
+                                ]
+                            },
+                            {
+                                "label": "Ocarina of Time (US 1.2) ROM, for icons without Ship of Harkinian: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "partial": true,
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "downloads": [
+                            {
+                                "id": "soh-source",
+                                "url": "https://codeload.github.com/HarbourMasters/Shipwright/tar.gz/0dc6989438d29513b960866539f63455701d296f",
+                                "sha256": "f92743582439ccc0e06547810bfe98b8c71778ced9f977fc8ca96e93d32b4e64"
+                            }
+                        ],
+                        "aliases": [
+                            "oot"
+                        ],
+                        "builds": [
+                            {
+                                "id": "0cd3fd52dd8834afa2fee593e555cb3ea893fab2",
+                                "name": "soh.elf",
+                                "kind": "program"
+                            },
+                            {
+                                "id": "CZLE.2",
+                                "name": "THE LEGEND OF ZELDA",
+                                "kind": "image",
+                                "sha1": "41b3bdc48d98c48529219919015a1af22f5057c2"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "2ship2harkinian",
+                        "title": "The Legend of Zelda: Majora's Mask (2 Ship 2 Harkinian)",
+                        "inputs": [
+                            {
+                                "label": "2 Ship 2 Harkinian's mm.o2r",
+                                "folders": [
+                                    "~/Games/2Ship2Harkinan"
+                                ],
+                                "subfolders": [
+                                    "mods"
+                                ],
+                                "extensions": [
+                                    ".o2r",
+                                    ".otr",
+                                    ".json"
+                                ]
+                            },
+                            {
+                                "label": "Majora's Mask (US) ROM, for icons without 2 Ship 2 Harkinian: .z64, .v64 or .n64",
+                                "folders": [
+                                    "~/ROMs/n64",
+                                    "~/roms/n64",
+                                    "~/Emulation/roms/n64",
+                                    "~/retrodeck/roms/n64",
+                                    "~/.local/share/chimera/content/n64"
+                                ],
+                                "partial": true,
+                                "extensions": [
+                                    ".z64",
+                                    ".v64",
+                                    ".n64"
+                                ]
+                            }
+                        ],
+                        "downloads": [
+                            {
+                                "id": "2s2h-source",
+                                "url": "https://codeload.github.com/HarbourMasters/2ship2harkinian/tar.gz/99a989d7a697ee551b2ba8bcc12f6624ad2eabf0",
+                                "sha256": "a2fb6b5d706e54498ba7afc381bdad00a5a804b3173d06d68f6f8a7dea337b6b"
+                            }
+                        ],
+                        "aliases": [
+                            "mm"
+                        ],
+                        "builds": [
+                            {
+                                "id": "6d7eb1038a1eab8e024a0fa78c02b9ac4ccdff86",
+                                "name": "2s2h.elf",
+                                "kind": "program"
+                            },
+                            {
+                                "id": "NZSE.0",
+                                "name": "ZELDA MAJORA'S MASK",
+                                "kind": "image",
+                                "sha1": "d6133ace5afaa0882cf214cf88daba39e266c078"
+                            }
+                        ]
+                    }
+                ],
+                "credits": [
+                    {
+                        "name": "Ship of Harkinian (Harbour Masters)",
+                        "for": "the Ocarina of Time PC port the plugin reads live: offsets verified against its headers, check notes from its source",
+                        "url": "https://github.com/HarbourMasters/Shipwright"
+                    },
+                    {
+                        "name": "2 Ship 2 Harkinian (Harbour Masters)",
+                        "for": "the Majora's Mask PC port the plugin reads live: offsets verified against its headers, cartridge icon layouts",
+                        "url": "https://github.com/2ship2harkinian/2ship2harkinian"
+                    },
+                    {
+                        "name": "libultraship",
+                        "for": "the O2R archive, texture and resource-path formats the map and icon builder reads",
+                        "url": "https://github.com/Kenix3/libultraship"
+                    },
+                    {
+                        "name": "zeldaret/oot",
+                        "for": "Ocarina of Time decompilation: N64 cartridge offsets, door rules and actor and item ids",
+                        "url": "https://github.com/zeldaret/oot"
+                    },
+                    {
+                        "name": "zeldaret/mm",
+                        "for": "Majora's Mask decompilation: N64 cartridge offsets, door rules and actor and item ids",
+                        "url": "https://github.com/zeldaret/mm"
+                    },
+                    {
+                        "name": "Pillow",
+                        "for": "texture resizing, followed so the map and icon builder draws pixel for pixel as its Python original",
+                        "url": "https://github.com/python-pillow/Pillow"
+                    },
+                    {
+                        "name": "Gopher64",
+                        "for": "the N64 emulator the cartridge verify routes run in",
+                        "url": "https://github.com/gopher64/gopher64"
+                    },
+                    {
+                        "name": "Zelda Wiki",
+                        "for": "character names for map labels where the decompilations leave an actor undescribed",
+                        "url": "https://zeldawiki.wiki/"
+                    },
+                    {
+                        "name": "OoT Reloaded and MM Reloaded",
+                        "for": "HD texture packs the map and icon builder was tested with"
+                    },
+                    {
+                        "name": "fflate",
+                        "for": "gzip decompression of the port source downloads and cartridge icons, bundled in the asset code",
+                        "url": "https://github.com/101arrowz/fflate"
+                    },
+                    {
+                        "name": "Zod",
+                        "for": "data validation, bundled in the plugin's code",
+                        "url": "https://github.com/colinhacks/zod"
+                    }
+                ],
+                "testedWith": [
+                    "2.3.0"
+                ],
+                "code": {
+                    "file": "live.js",
+                    "sha256": "9ad8f25f601575b57edd50ef1926fcf71553428af2978d27b11cd0b5b755cf00"
+                },
+                "assets": {
+                    "file": "assets.js",
+                    "sha256": "5e6446d6ff8686401970500dbc11c50a26ce6de0454905124364a19cf6e06f04"
+                }
+            }
+        },
+        {
+            "id": "timesplitters-2",
+            "repo": "Ryandev/gameslate-timesplitters2",
+            "version": "0.4.5",
+            "url": "https://github.com/Ryandev/gameslate-timesplitters2/releases/download/v0.4.5/timesplitters-2-0.4.5.zip",
+            "sha256": "840ef5f911973e0930d88f996f794d9a8b9debfaf98fb8a4da76324e049c3ca5",
+            "manifest": {
+                "id": "timesplitters-2",
+                "name": "TimeSplitters 2",
+                "author": "Ryandev",
+                "version": "0.4.5",
+                "sdkApi": 5,
+                "games": [
+                    {
+                        "id": "timesplitters-2",
+                        "title": "TimeSplitters 2",
+                        "inputs": [
+                            {
+                                "label": "TS2 Story level paks (l_<level>_ST.pak) and TimeSplitters2.exe (in Bin64)",
+                                "folders": [
+                                    "~/.local/share/Steam/steamapps/common/Homefront_The_Revolution"
+                                ],
+                                "subfolders": [
+                                    "Bin64"
+                                ]
+                            }
+                        ],
+                        "builds": [
+                            {
+                                "id": "8a9aa6d976cb69489e87c4330cf86369",
+                                "name": "TimeSplitters2.exe",
+                                "kind": "program"
+                            }
+                        ]
+                    }
+                ],
+                "credits": [
+                    {
+                        "name": "TS2 Redux",
+                        "for": "the TimeSplitters 2 build inside Homefront: The Revolution that the plugin reads live and builds maps from"
+                    },
+                    {
+                        "name": "Proton (Valve)",
+                        "for": "runs the Windows game on Linux, where the plugin reads it",
+                        "url": "https://github.com/ValveSoftware/Proton"
+                    },
+                    {
+                        "name": "CPython",
+                        "for": "math.hypot's algorithm, followed so the map geometry matches the Python builder",
+                        "url": "https://github.com/python/cpython"
+                    },
+                    {
+                        "name": "Zod",
+                        "for": "data validation, bundled in the plugin's code",
+                        "url": "https://github.com/colinhacks/zod"
+                    }
+                ],
+                "testedWith": [
+                    "2.3.0"
+                ],
+                "code": {
+                    "file": "live.js",
+                    "sha256": "5da54bb1cfd1019217b5f1e0afa508bdeaa233a0a820d0d4d30f13b2fe85f6ce"
+                },
+                "assets": {
+                    "file": "assets.js",
+                    "sha256": "c74254e0715370cd0a4cfe423eee036e82a06b7a611eaca32e7400cda6692b26"
+                }
+            }
+        },
+        {
+            "id": "xbox360",
+            "repo": "Ryandev/gameslate-xbox360",
+            "version": "0.2.3",
+            "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.3/xbox360-0.2.3.zip",
+            "sha256": "3c91b22f162b3346e807b0723b4dbe3e50635a9bdc08bb2f7a28dd51611bbe49",
+            "manifest": {
+                "id": "xbox360",
+                "name": "Xbox 360",
+                "version": "0.2.3",
+                "sdkApi": 5,
+                "credits": [
+                    {
+                        "name": "hedge-dev/SWA",
+                        "for": "Sonic Unleashed's reverse-engineered headers: the documents' and save data's field offsets, leads confirmed on the game's screen",
+                        "url": "https://github.com/hedge-dev/SWA"
+                    },
+                    {
+                        "name": "Xenia Canary",
+                        "for": "The emulator the reads were confirmed in",
+                        "url": "https://github.com/xenia-canary/xenia-canary"
+                    }
+                ],
+                "games": [
+                    {
+                        "id": "sonic-unleashed",
+                        "title": "Sonic Unleashed",
+                        "aliases": [
+                            "swa",
+                            "sonic-world-adventure"
+                        ],
+                        "builds": [
+                            {
+                                "id": "53450812.77A0CF1B",
+                                "name": "53450812 77A0CF1B (Sonic Unleashed)",
+                                "kind": "image",
+                                "sha1": "b03e4afbc3a379d58f9c14bdf5b23f9fb284d09f"
+                            }
+                        ]
+                    }
+                ],
+                "testedWith": [
+                    "2.3.0"
+                ],
+                "code": {
+                    "file": "live.js",
+                    "sha256": "befb851536edc901456d64e68e3484bd910be6e1509953c203aea62eaf6c8127"
+                }
+            }
+        }
+    ]
+}
