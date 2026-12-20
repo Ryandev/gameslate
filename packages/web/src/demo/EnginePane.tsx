@@ -118,7 +118,7 @@ function GameHead() {
             </h2>
             <p className="demo-cap">Freedoom, running in your browser.</p>
             <p className="demo-content-note" data-testid="content-note">
-                <strong>Contains cartoon violence</strong>: Freedoom is a Doom-style shooter.
+                <strong>Contains violence</strong>: Freedoom is a Doom-style shooter.
             </p>
         </div>
     );

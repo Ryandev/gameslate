@@ -259,8 +259,8 @@ try {
         };
     });
     expect(
-        /^Contains cartoon violence/.test(early.note) && early.noteFirst,
-        `DEMO-28: no cartoon-violence note above the game (${early.note})`,
+        /^Contains violence:/.test(early.note) && early.noteFirst,
+        `DEMO-28: no violence note above the game (${early.note})`,
     );
     expect(!/rated|rating/i.test(early.note), `DEMO-28: the note claims a rating (${early.note})`);
     const drew = await mapDrawn(wide);

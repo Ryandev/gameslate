@@ -73,13 +73,11 @@ afterEach(() => {
 });
 
 describe('the engine pane', () => {
-    it('DEMO-28: the cartoon-violence note is above the game, with nothing to click through', async () => {
+    it('DEMO-28: the violence note is above the game, with nothing to click through', async () => {
         const { host, unmount } = await mount(200);
         const note = host.querySelector('[data-testid=content-note]');
-        expect(note?.textContent).toContain('Contains cartoon violence');
-        expect(note?.textContent).toBe(
-            'Contains cartoon violence: Freedoom is a Doom-style shooter.',
-        );
+        expect(note?.textContent).toContain('Contains violence');
+        expect(note?.textContent).toBe('Contains violence: Freedoom is a Doom-style shooter.');
         /* a rating nobody published is not claimed */
         expect(note?.textContent).not.toMatch(/rated|rating|ESRB/i);
         const frame = host.querySelector('iframe');
