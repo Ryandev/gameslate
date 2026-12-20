@@ -1,8 +1,8 @@
 # The OS layer's desktop view (`Os.desktop`)
 
 What differs per OS about the desktop around the daemon, behind the `Os` interface so the daemon
-names no OS (`docs/os.md`, #28 follow-up 3). `cli-commands.ts`, `running-copy.ts`,
-`windows-tray.ts`, `uninstall.ts` and `daemon-problems.ts` asked `process.platform`; they now ask
+names no OS (`docs/os.md`, #28 follow-up 3). `cli/commands.ts`, `running-copy.ts`,
+`tray/windows-tray.ts`, `uninstall.ts` and `problems/daemon-problems.ts` asked `process.platform`; they now ask
 `currentOs().desktop`. Behaviour is unchanged.
 
 ## Decided
@@ -27,8 +27,8 @@ names no OS (`docs/os.md`, #28 follow-up 3). `cli-commands.ts`, `running-copy.ts
 - **OSDESK-04** The page offers the uninstaller only where the OS has one (Windows), and shows
   paths with the OS's separator.
 - **OSDESK-05** A problem report names the OS as Node does (`linux x64`, `win32 x64`), as before.
-- **OSDESK-06** `cli-commands.ts`, `running-copy.ts`, `windows-tray.ts`, `uninstall.ts` and
-  `daemon-problems.ts` name no OS: they are off `OS_NAME_DEBT`.
+- **OSDESK-06** `cli/commands.ts`, `running-copy.ts`, `tray/windows-tray.ts`, `uninstall.ts` and
+  `problems/daemon-problems.ts` name no OS: they are off `OS_NAME_DEBT`.
 
 ## Not in this slice
 

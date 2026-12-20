@@ -12,8 +12,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { IpcMessageSchema } from './boundaries.js';
 import type { PinnedSource } from './build-pins.js';
 import { ImageHashes } from './image-hashes.js';
-import { problemMessage, WrapperProblems, type WrapperProblem } from './launch-wrapper.js';
-import { NetcmdAttach } from './netcmd-attach.js';
+import { problemMessage, WrapperProblems, type WrapperProblem } from './attach/launch-wrapper.js';
+import { NetcmdAttach } from './attach/netcmd-attach.js';
 
 /* Where problem records come from besides the sandbox (docs/specs/reports.md): the RetroArch
  * reader, and a launch wrapper's link to the daemon. */
@@ -203,8 +203,8 @@ describe("a launch wrapper's records", () => {
 
 describe('records from a plugin the daemon loads', () => {
     it("REPORTS-16, REPORTS-26: a failure in its load's calls is recorded with its pinned manifest's id, version and contract, its own words beside the record", async () => {
-        const { loadPlugins } = await import('./plugin-loader.js');
-        const { posixHost } = await import('./folder-host.js');
+        const { loadPlugins } = await import('./plugins/loader.js');
+        const { posixHost } = await import('./game-folders/folder-host.js');
         const { createHash } = await import('node:crypto');
         const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-problem-load-'));
         const dir = path.join(root, 'broken');
@@ -261,8 +261,8 @@ describe('records from a plugin the daemon loads', () => {
 describe("the daemon's side of the records", () => {
     it("REPORTS-16, REPORTS-26: a wrapper's record over the IPC socket goes in the daemon's log, its plugin's words beside it", async () => {
         const { GameSlateDaemon } = await import('./server.js');
-        const { ProblemLog } = await import('./problem-log.js');
-        const { ProblemRoutes } = await import('./problem-routes.js');
+        const { ProblemLog } = await import('./problems/problem-log.js');
+        const { ProblemRoutes } = await import('./problems/problem-routes.js');
         const net = await import('node:net');
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-problem-ipc-'));
         const daemon = new GameSlateDaemon({
@@ -312,7 +312,7 @@ describe("the daemon's side of the records", () => {
     ])(
         "REPORTS-16, REPORTS-17, REPORTS-26: `%s` installs %i crash handler and sends a plugin's records, and their words, to its %s",
         async (sub, crashes, to) => {
-            const { problemsFor } = await import('./daemon-problems.js');
+            const { problemsFor } = await import('./problems/daemon-problems.js');
             const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-problem-sub-'));
             const installed: unknown[] = [];
             const problems = problemsFor(sub, { configDir: dir }, '2.3.0', log =>

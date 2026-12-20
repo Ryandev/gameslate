@@ -8,7 +8,7 @@ import {
     type UpdateRefusal,
 } from '@gameslate/sdk';
 import { unsafeEntryName } from '../install/zip.js';
-import { windowsManifestProblem } from '../windows-folders.js';
+import { windowsManifestProblem } from '../windows/folders.js';
 
 /*
  * The signed files of a tester release, as the updater checks them (docs/specs/updates.md,

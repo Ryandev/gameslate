@@ -10,7 +10,7 @@ import {
     RESET_PAIRING_FAILED,
     RESET_PAIRING_QUESTION,
     TrayCommands,
-} from '../packages/daemon/src/tray-menu.js';
+} from '../packages/daemon/src/tray/menu.js';
 import * as RESET from '../tools/windows-tray-steps.mjs';
 import { crlf } from '../tools/package-windows-tester.mjs';
 

@@ -24,7 +24,7 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
 
 ## Criteria
 
-### The declaration (`packages/sdk/src/plugin-package/files.ts`, `plugin-package/manifest.ts`, `packages/daemon/src/input-folders.ts`)
+### The declaration (`packages/sdk/src/plugin-package/files.ts`, `plugin-package/manifest.ts`, `packages/daemon/src/game-folders/input-folders.ts`)
 
 - **FILES-01** Each of a game's input locations in a plugin's manifest may list
   the files its asset code reads, as `files`: patterns relative to the folder the player picks,
@@ -163,7 +163,7 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   A contract-5 plugin still loads under a contract-6 core, as the previous contract does
   (SETTINGS-50's rule), declared as FILES-12 says; a contract-7 core refuses it._
 
-### The folder rule still comes first (`packages/daemon/src/game-folders.ts`, `disc-search.ts`)
+### The folder rule still comes first (`packages/daemon/src/game-folders/game-folders.ts`, `game-folders/disc-search.ts`)
 
 - **FILES-15** A declaration only narrows. The picked folder and every subfolder
   a pattern names (`mods` in `mods/*.o2r`) are judged by the folder rule (SETTINGS-40..43,
@@ -176,7 +176,7 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   taken as each of those types in its folder, and any other pattern ending in `*` with what it
   matches kept to those types.
 
-### Windows' own folders where Windows says they are (`packages/daemon/src/windows-folders.ts`)
+### Windows' own folders where Windows says they are (`packages/daemon/src/windows/folders.ts`)
 
 - **FILES-17** On Windows the player's Documents, Desktop,
   Downloads, Pictures, Music and Videos are never readable where Windows says they are, nor
@@ -231,7 +231,7 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   "No game files found"). `gameslate run`, the launch wrapper, doesn't wait for it. On Linux
   and macOS no lookup runs.
 
-### Steam wherever it is (`packages/daemon/src/windows-folders.ts`, `game-folders.ts`)
+### Steam wherever it is (`packages/daemon/src/windows/folders.ts`, `game-folders/game-folders.ts`)
 
 - **FILES-20** On Windows, Steam's installs also include the ones
   the registry names, read by FILES-18's lookup: `SteamPath` under the player's

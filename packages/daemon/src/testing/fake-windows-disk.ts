@@ -1,6 +1,6 @@
 import path from 'node:path';
-import { UnreadablePath } from '../folder-host.js';
-import type { WindowsFs } from '../windows-folders.js';
+import { UnreadablePath } from '../game-folders/folder-host.js';
+import type { WindowsFs } from '../windows/folders.js';
 
 const win = path.win32;
 

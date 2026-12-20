@@ -5,7 +5,7 @@ import { ImageHashes } from './image-hashes.js';
 import type * as Consoles from '@gameslate/sources/consoles';
 import type * as Sources from '@gameslate/sources';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { KnownWrapper, ProcStat } from './launch-descent.js';
+import type { KnownWrapper, ProcStat } from './attach/launch-descent.js';
 
 /*
  * "Closing the sandbox" item 4: the daemon reads memory only from a game descended from a
@@ -34,7 +34,7 @@ let failsToOpen = new Set<number>();
 
 /* a match per pid, where a test needs processes to differ */
 let matchOf: ((pid: number) => typeof match) | null = null;
-vi.mock('./process-match.js', () => ({
+vi.mock('./attach/process-match.js', () => ({
     matchPluginForPid: (pid: number) => (matchOf ? matchOf(pid) : match),
 }));
 const actual = await vi.importActual<typeof Consoles>('@gameslate/sources/consoles');
@@ -67,7 +67,7 @@ vi.mock('@gameslate/sources', () => ({
 }));
 
 const { DirectAttach, isGameSlateProcess, launchThroughGameSlate } =
-    await import('./direct-attach.js');
+    await import('./attach/direct-attach.js');
 
 /* a wrapper's state missing npcs, which the daemon's own read fills */
 const wrapperState: GameState = {

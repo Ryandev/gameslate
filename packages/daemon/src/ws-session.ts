@@ -19,7 +19,7 @@ import {
     type CustomPins,
 } from './pin-store.js';
 import { usableLastSession, type PlayerStore } from './player-store.js';
-import { refusalFor, type Asker } from './pairing.js';
+import { refusalFor, type Asker } from './pairing/pairing.js';
 import type { Who } from './routes.js';
 import { wallClockMs } from '@gameslate/sources';
 

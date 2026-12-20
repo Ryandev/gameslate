@@ -24,8 +24,8 @@ async function errorRules(file: string, code: string): Promise<string[]> {
     return (result?.messages ?? []).filter(m => m.severity === 2).map(m => m.ruleId ?? '');
 }
 
-const DAEMON = 'packages/daemon/src/process-match.ts';
-const DEBT = 'packages/daemon/src/game-folders.ts';
+const DAEMON = 'packages/daemon/src/attach/process-match.ts';
+const DEBT = 'packages/daemon/src/game-folders/game-folders.ts';
 const PSX = 'packages/sources/src/platforms/psx/psx.ts';
 const GENERIC = 'packages/sources/src/memory.ts';
 const DRIVE = 'packages/drive/src/common/console-attach.ts';
@@ -36,9 +36,9 @@ const WINDOWS = 'packages/sources/src/os/windows/windows-memory.ts';
 
 /* the files that named an OS when the layer landed (#28): the debt list may lose some, never gain */
 const DEBT_AT_LANDING = [
-    'packages/daemon/src/cli.ts',
+    'packages/daemon/src/cli/cli.ts',
     'packages/daemon/src/daemon-paths.ts',
-    'packages/daemon/src/game-folders.ts',
+    'packages/daemon/src/game-folders/game-folders.ts',
     'packages/daemon/src/ipc-server.ts',
     'packages/daemon/src/server.ts',
 ];
@@ -156,13 +156,13 @@ describe('the OS lint rules', () => {
         ],
         [
             'a file that left the debt list naming an OS again',
-            'packages/daemon/src/own-readers.ts',
+            'packages/daemon/src/attach/own-readers.ts',
             "export const win = process.platform === 'x';",
             SYNTAX,
         ],
         [
             'a file that left the debt list branching on an OS by its id',
-            'packages/daemon/src/own-readers.ts',
+            'packages/daemon/src/attach/own-readers.ts',
             "export const win = (os: { id: string }) => os.id === 'windows';",
             SYNTAX,
         ],

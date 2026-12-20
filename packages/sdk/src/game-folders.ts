@@ -4,7 +4,7 @@
  * a plugin from a link does (only the PC or a device it paired may install one since
  * 2026-12-18, PAIRING-16). So a plugin gets game folders only, and never the places
  * secrets live, even inside one of those. Pure string rules over resolved paths: the daemon
- * resolves links and `..` and finds Steam's libraries (packages/daemon/src/game-folders.ts); the
+ * resolves links and `..` and finds Steam's libraries (packages/daemon/src/game-folders/game-folders.ts); the
  * manifest schema runs the same rule on the folder as written (`homeFolderProblem`).
  */
 

@@ -85,7 +85,7 @@ const PROC_RULES = ['Literal[value=/\\/proc\\//]', 'TemplateElement[value.raw=/\
  * branch on process.platform (the follow-ups in docs/os.md); only this list may, it only shrinks
  * (tests/os-lint.test.ts fails for a file that no longer needs its place), and a new file never
  * joins it. */
-const OS_NAME_DEBT = ['packages/daemon/src/game-folders.ts'];
+const OS_NAME_DEBT = ['packages/daemon/src/game-folders/game-folders.ts'];
 const OS_NAME_MESSAGE =
     'The daemon never names an operating system: add what differs to the Os interface and ask currentOs() (docs/os.md).';
 const OS_NAME_RULES = [
@@ -519,7 +519,7 @@ export default tseslint.config(
         /* Emulator driving is a developer tool: only the CLI's `drive` subcommand reaches it, never
          * the server (architecture.md). */
         files: ['packages/daemon/src/**'],
-        ignores: ['packages/daemon/src/cli.ts'],
+        ignores: ['packages/daemon/src/cli/cli.ts'],
         rules: {
             'no-restricted-imports': [
                 'error',
@@ -566,7 +566,7 @@ export default tseslint.config(
     {
         /* The gameslate commands are CLIs: stdout is their output. */
         files: [
-            'packages/daemon/src/cli.ts',
+            'packages/daemon/src/cli/cli.ts',
             'packages/daemon/src/assets/extract-cli.ts',
             'packages/sdk/bin/**',
         ],

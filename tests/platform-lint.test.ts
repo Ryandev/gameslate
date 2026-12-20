@@ -25,7 +25,7 @@ async function errorRules(file: string, code: string): Promise<string[]> {
 
 const PSX = 'packages/sources/src/platforms/psx/psx.ts';
 const COMMON = 'packages/sources/src/platforms/common/code-search.ts';
-const DAEMON = 'packages/daemon/src/process-match.ts';
+const DAEMON = 'packages/daemon/src/attach/process-match.ts';
 const DRIVE_N64 = 'packages/drive/src/n64/tas-run.ts';
 const DRIVE_N64_TEST = 'packages/drive/src/n64/tas-run.test.ts';
 const DRIVE_COMMON = 'packages/drive/src/common/find.ts';

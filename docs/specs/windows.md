@@ -18,7 +18,7 @@ never-readable list named only Linux places (the spike, 2026-12-16).
 
 ## Criteria
 
-### Game folders on Windows (`packages/daemon/src/windows-folders.ts`, `game-folders.ts`)
+### Game folders on Windows (`packages/daemon/src/windows/folders.ts`, `game-folders/game-folders.ts`)
 
 - **WINDOWS-01** On Windows a plugin's folders are judged by the same rule as on Linux
   (SETTINGS-40..43) over Windows paths: `~/Games/PSX` in a manifest is `C:\Users\<you>\Games\PSX`,
@@ -174,7 +174,7 @@ never-readable list named only Linux places (the spike, 2026-12-16).
   2026-12-18, `network-access.md`); the switch's note says to turn it off on public Wi-Fi
   (NETWORK-13)._
 - **WINDOWS-24** CI runs a `windows-latest` job on every push: the daemon's Windows folder tests
-  (`windows-folders.test.ts`, which judges through `game-folders.ts` with the Windows host;
+  (`windows-folders.test.ts`, which judges through `game-folders/game-folders.ts` with the Windows host;
   `game-folders.test.ts` is the Linux rule on a Linux disk, and fails on Windows by design,
   measured on the first run) and the setup script's tests in Windows PowerShell
   (`GAMESLATE_WINDOWS_LIVE=1`), then `yarn build && yarn package:windows`, then the zip unpacked

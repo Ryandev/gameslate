@@ -16,7 +16,7 @@ import {
 } from '@gameslate/sdk';
 import { PERMISSION_CONTEXT } from '../build-pins.js';
 import type { FileGrants } from '../file-grants.js';
-import { claimProblem } from '../plugin-loader.js';
+import { claimProblem } from '../plugins/loader.js';
 import {
     downloadBundle,
     fetchPluginSource,

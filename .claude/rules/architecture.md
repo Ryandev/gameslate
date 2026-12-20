@@ -42,6 +42,15 @@ entry (`src/index.ts`, the `exports` map) is the one barrel and stays as it is.
 | sdk | `map/` | pins, levels, cells, categories, notes, actor names |
 | sdk | `theme/`, `state/` | a pack's theme and colours; state diffs and limits |
 | sdk | `plugin/`, `host/` | the sandbox guest contract (`@gameslate/sdk/plugin`); the Node host: sandboxes, assets, verification |
+| daemon | `tray/` | the Windows tray icon: worker thread, menu, window, user32 calls |
+| daemon | `pairing/` | pairing codes, the paired-device store, `gameslate pair` |
+| daemon | `plugins/` | loading and running installed plugins, their settings and notices |
+| daemon | `cli/` | the `gameslate` command (the bundle's entry) and its subcommands |
+| daemon | `attach/` | finding the running game and attaching a reader (process, direct, netcmd, launch wrapper) |
+| daemon | `game-folders/` | which folders a game's files may be read from, and finding them |
+| daemon | `problems/` | the problem log, its routes, crash records |
+| daemon | `windows/` | where Windows keeps GameSlate's files |
+| daemon | `assets/`, `guides/`, `install/`, `tls/`, `updates/` | asset jobs, guides, plugin install, HTTPS, self-update (folders already) |
 
 ## The boundary
 

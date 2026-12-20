@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { REGISTRY_INPUT_NAME } from '@gameslate/sdk';
 import type { AssetJob } from './job.js';
-import type { GameAssets } from '../plugin-loader.js';
+import type { GameAssets } from '../plugins/loader.js';
 
 /* An extraction job's spec, as the cog (plugin-control.ts) and `extract-assets` both build it. */
 

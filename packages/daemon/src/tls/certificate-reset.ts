@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { AuthorityCheckSchema } from '@gameslate/sdk';
 import { CROSS_ORIGIN, fromOwnPage, isThisComputer } from '../access.js';
 import { abortedBody, readRequestBody } from '../boundaries.js';
-import { ONLY_PC } from '../pairing.js';
+import { ONLY_PC } from '../pairing/pairing.js';
 import type { Route } from '../routes.js';
 
 /*

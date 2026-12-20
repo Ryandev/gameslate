@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import tls from 'node:tls';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { runCertificate } from '../certificate-cli.js';
+import { runCertificate } from '../cli/certificate.js';
 import { GameSlateDaemon } from '../server.js';
 import { CertificateResetSchema, certificateResetRoutes } from './certificate-reset.js';
 

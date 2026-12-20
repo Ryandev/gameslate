@@ -458,7 +458,7 @@ ChimeraOS only lets a parent process read a game's memory, and since 2026-12-05 
 only games launched through `gameslate run --` anyway ("Closing the sandbox" item 4): adding the
 wrapper to a game's launch options is the player's consent to read it. The wrapper reads its own
 descendants and streams their state over the daemon's socket; the daemon reads a game itself
-only when it descends from a wrapper connected now (`launch-descent.ts`), to fill stats an older
+only when it descends from a wrapper connected now (`attach/launch-descent.ts`), to fill stats an older
 wrapper leaves out. A game it would read but that runs outside a wrapper is shown as "Launch
 <game> through GameSlate to read it", with the Steam launch option. Plugins declare how their
 games launch, so the core can set up the wrapper from the UI. A signed kernel-space reader was
@@ -684,7 +684,7 @@ shown as a permission, and asks for consent again when it changes.
    As built: each wrapper sends `bridge:hello` with its pid on every connection to the daemon's
    socket (owner-only; plugins have no sockets), and the daemon pins it by its start time from
    `/proc/<pid>/stat`. A process is read only if its chain of parent links there reaches a
-   wrapper connected now, with the same start time (`packages/daemon/src/launch-descent.ts`), so a
+   wrapper connected now, with the same start time (`packages/daemon/src/attach/launch-descent.ts`), so a
    wrapper that exited, or a pid reused after it, proves nothing; the daemon's own read checks
    again on every poll. The wrapper's own reads already covered only its descendants. Wine's
    double fork reparents a new Windows process to the nearest subreaper, which for a Proton game
@@ -721,7 +721,7 @@ shown as a permission, and asks for consent again when it changes.
      by its name; the full path to the journal), never the header alone; a hash that failed is
      tried again on the next scan. Two plugins may pin one header id: the image goes to the one
      whose sha1 it has. `gameslate drive sha1 <file>` prints the id and sha1 a manifest pins. A program build seen inside an emulator, or an image build run natively,
-     is refused too (`process-match.ts`). The hash file is trusted as the player's own: anything
+     is refused too (`attach/process-match.ts`). The hash file is trusted as the player's own: anything
      that can write it could write the ROM.
    - **The transition.** A plugin at the previous contract (4) still loads: its builds can't say
      their kind (a core of its time refuses the keys), so its programs are matched as before and
@@ -757,7 +757,7 @@ notes without `extract`), then 3 and 4; 5 and 6 when a game needs them.
 The boundary is made real inside this repo first, then repos are split:
 
 1. **Plugin manifest and loader.** *Done (2026-11-28).* The daemon loads plugins at runtime from
-   plugin folders (`packages/daemon/src/plugin-loader.ts`): `PluginManifestSchema` in the sdk,
+   plugin folders (`packages/daemon/src/plugins/loader.ts`): `PluginManifestSchema` in the sdk,
    `games/plugins/<id>/` as the future repos' entry points, bundled by `scripts/bundle-plugins.mjs`
    into `dist/plugins/<id>/` and synced by the deploy. Folders searched: next to the bundle, the
    install's `plugins/`, then `GAMESLATE_PLUGINS_DIR` (later wins).

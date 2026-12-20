@@ -10,11 +10,11 @@ import type { GuideRoutes } from './guides/guide-routes.js';
 import { hostNamesFor, hostRoutes } from './host-names.js';
 import { packRoutes } from './pack-routes.js';
 import type { PackCatalog } from './pack-views.js';
-import type { PluginControl } from './plugin-control.js';
-import type { ProblemRoutes } from './problem-routes.js';
+import type { PluginControl } from './plugins/control.js';
+import type { ProblemRoutes } from './problems/problem-routes.js';
 import { findRoute, type Route } from './routes.js';
 import type { NetworkAccess } from './network-access.js';
-import { refusalFor, type Pairing } from './pairing.js';
+import { refusalFor, type Pairing } from './pairing/pairing.js';
 import type { UpdateRoutes } from './updates/update-routes.js';
 import type { UninstallRoutes } from './uninstall.js';
 import {
