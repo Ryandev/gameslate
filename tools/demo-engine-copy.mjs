@@ -31,6 +31,8 @@ const JOB_TOP = ['websockets-doom.wasm', 'websockets-doom.js', 'engine.json'];
 /* what build.sh also leaves at the top of the job's folder, which is never read from it */
 const JOB_TOP_IGNORED = ['index.html', 'shell.js', 'shell.css', 'source'];
 
+const MAX_BYTES = 256 * 1024 * 1024;
+
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 
 /** `key=value` lines of a PINNED file */
@@ -46,11 +48,12 @@ export function parsePinned(text) {
 
 /** `<sha256>  <path>` lines of a SOURCE-PINNED file, as `{ path: sha256 }` */
 export function parseManifest(text) {
-    const entries = {};
+    const entries = Object.create(null);
     for (const line of text.split('\n')) {
         if (line.trim() === '' || line.startsWith('#')) continue;
         const m = /^([0-9a-f]{64}) {2}(\S+)$/.exec(line);
-        if (!m) throw new Error(`SOURCE-PINNED has a line that is not "<sha256>  <path>": ${line}`);
+        if (!m || m[2].split('/').some(part => part === '..' || part === ''))
+            throw new Error(`SOURCE-PINNED has a line that is not "<sha256>  <path>": ${line}`);
         entries[m[2]] = m[1];
     }
     return entries;
@@ -60,11 +63,18 @@ export function parseManifest(text) {
 function readPlain(file) {
     const stat = fs.lstatSync(file, { throwIfNoEntry: false });
     if (!stat?.isFile()) throw new Error(`${file} is not a plain file`);
+    if (stat.size > MAX_BYTES) throw new Error(`${file} is larger than ${MAX_BYTES} bytes`);
     return fs.readFileSync(file);
 }
 
 /** the bytes the pin is of: a .tar.gz is held by what it holds, gunzipped */
-const pinnedBytes = (name, bytes) => (name.endsWith('.tar.gz') ? zlib.gunzipSync(bytes) : bytes);
+const pinnedBytes = (name, bytes) =>
+    name.endsWith('.tar.gz') ? zlib.gunzipSync(bytes, { maxOutputLength: MAX_BYTES }) : bytes;
+
+/** the bytes to serve: a .tar.gz is made again from what was checked, so nothing the job added
+ * (bytes after the archive, a header's name or comment) is served */
+const servedBytes = (name, bytes) =>
+    name.endsWith('.tar.gz') ? zlib.gzipSync(pinnedBytes(name, bytes), { level: 9 }) : bytes;
 
 function expectHash(what, name, bytes, want) {
     const got = sha256(pinnedBytes(name, bytes));
@@ -110,9 +120,12 @@ export function copyEngine({ jobDir, engineSrc, to }) {
     expectHash('the engine', 'engine.json', info, pinned.engine_json_sha256);
 
     const jobSource = path.join(jobDir, 'source');
+    if (!fs.lstatSync(jobSource, { throwIfNoEntry: false })?.isDirectory()) {
+        throw new Error(`${jobSource} is not a folder`);
+    }
     const files = listPlain(jobSource);
     for (const name of files) {
-        if (!(name in manifest) && !CHECKOUT_SOURCE.includes(name)) {
+        if (!Object.hasOwn(manifest, name) && !CHECKOUT_SOURCE.includes(name)) {
             throw new Error(
                 `the engine job's source/ holds ${name}, which SOURCE-PINNED does not name`,
             );
@@ -122,7 +135,7 @@ export function copyEngine({ jobDir, engineSrc, to }) {
     for (const [name, want] of Object.entries(manifest)) {
         const bytes = fromJob(path.join('source', name));
         expectHash('the engine source', name, bytes, want);
-        sourceFiles[name] = bytes;
+        sourceFiles[name] = servedBytes(name, bytes);
     }
 
     fs.mkdirSync(path.join(to, 'source/licences'), { recursive: true });
@@ -148,8 +161,9 @@ export function copyEngine({ jobDir, engineSrc, to }) {
  * @param {{ pluginDir: string, commit: string, pinnedText: string, sourceDir: string }} where
  */
 export function copyPluginSource({ pluginDir, commit, pinnedText, sourceDir }) {
+    if (!/^[0-9a-f]{40}$/.test(commit)) throw new Error('the plugin commit is not a full sha');
     const name = `idtech1-plugin-source-${commit}.tar.gz`;
     const bytes = readPlain(path.join(pluginDir, name));
     expectHash('the plugin source', name, bytes, parsePinned(pinnedText).source_tar_sha256);
-    fs.writeFileSync(path.join(sourceDir, name), bytes);
+    fs.writeFileSync(path.join(sourceDir, name), servedBytes(name, bytes));
 }

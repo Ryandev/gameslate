@@ -148,6 +148,16 @@ describe('the engine step of the demo build', () => {
         expect(g.run).toThrow(/not a plain file/);
     });
 
+    it('DEMO-40: bytes appended after a pinned gzip are refused', () => {
+        const f = fixture();
+        const name = 'source/doom-wasm-abc.tar.gz';
+        put(
+            path.join(f.jobDir, name),
+            Buffer.concat([zlib.gzipSync('the upstream tree'), Buffer.from('<script>x</script>')]),
+        );
+        expect(f.run).toThrow();
+    });
+
     it('DEMO-40: SOURCE-PINNED lines that are not "<sha256>  <path>" are refused', () => {
         expect(() => parseManifest('abc  file')).toThrow(/not "<sha256> {2}<path>"/);
     });
