@@ -302,12 +302,13 @@ async function checkDoom(page, game) {
     await openPanel(page, 'Chat');
     await page.waitForTimeout(300);
     const chat = await page.locator('body').innerText();
-    for (const chip of ['Secrets left (4)', 'How do I reach the exit?']) {
+    /* the level guide's own goal (idtech1 0.10.0) takes the exit chip's place: chips hold four */
+    for (const chip of ['Secrets left (4)', 'Reach the exit']) {
         expect(game, chat.includes(chip), `chat chip "${chip}" missing`);
     }
 
     /* Asking via a chip answers (offline fallback; the demo has no LLM) and the turn survives a reload. */
-    await page.click("button:has-text('How do I reach the exit?')");
+    await page.click("button:has-text('Reach the exit')");
     const reply = page.locator('.msg-reply-text').last();
     await reply.waitFor({ timeout: 5000 }).catch(() => undefined);
     expect(game, (await page.locator('.msg-user').count()) >= 1, 'chip did not post a user turn');

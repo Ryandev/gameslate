@@ -4,6 +4,50 @@
     "freedoom1.e1m1": {
       "name": "E1M1: Outer Prison",
       "act": "Episode 1",
+      "objectives": [
+        {
+          "id": "freedoom1.e1m1.key.blue_keycard",
+          "label": "Get the Blue Keycard (opens 2 doors)",
+          "completedByFlags": [
+            "freedoom1.e1m1.key_done.blue_keycard"
+          ]
+        },
+        {
+          "id": "freedoom1.e1m1.exit",
+          "label": "Reach the exit (no key needed)",
+          "completedByFlags": [
+            "freedoom1.e1m1.finished"
+          ]
+        },
+        {
+          "id": "freedoom1.e1m1.secret.52",
+          "label": "Find secret 1 of 4, about 8 m north-west of the Berserk",
+          "completedByFlags": [
+            "freedoom1.e1m1.secret_found.52"
+          ]
+        },
+        {
+          "id": "freedoom1.e1m1.secret.86",
+          "label": "Find secret 2 of 4, about 8 m south-west of the Stimpack",
+          "completedByFlags": [
+            "freedoom1.e1m1.secret_found.86"
+          ]
+        },
+        {
+          "id": "freedoom1.e1m1.secret.128",
+          "label": "Find secret 3 of 4, about 30 m east of the Shotgun",
+          "completedByFlags": [
+            "freedoom1.e1m1.secret_found.128"
+          ]
+        },
+        {
+          "id": "freedoom1.e1m1.secret.132",
+          "label": "Find secret 4 of 4, about 3 m north of the Green Armor",
+          "completedByFlags": [
+            "freedoom1.e1m1.secret_found.132"
+          ]
+        }
+      ],
       "map": {
         "viewBox": [
           1000,
@@ -246,12 +290,23 @@
                   576
                 ],
                 "kind": "objective",
+                "requiresObjective": "freedoom1.e1m1.key.blue_keycard",
                 "collectedBy": {
                   "not": {
                     "flag": "item_2192_576_5"
                   }
                 },
                 "category": "keys",
+                "links": [
+                  {
+                    "label": "Opens",
+                    "to": "door_71"
+                  },
+                  {
+                    "label": "Opens",
+                    "to": "door_51"
+                  }
+                ],
                 "tint": "blue"
               },
               {
@@ -1724,7 +1779,8 @@
                   -120,
                   1296
                 ],
-                "kind": "exit"
+                "kind": "exit",
+                "requiresObjective": "freedoom1.e1m1.exit"
               },
               {
                 "id": "secret_52",
@@ -1904,6 +1960,10 @@
                   {
                     "label": "Leads to",
                     "to": "secret_86"
+                  },
+                  {
+                    "label": "Opened with",
+                    "to": "thing_87"
                   }
                 ],
                 "tint": "blue",
@@ -1991,6 +2051,10 @@
                   {
                     "label": "Leads to",
                     "to": "secret_86"
+                  },
+                  {
+                    "label": "Opened with",
+                    "to": "thing_87"
                   }
                 ],
                 "tint": "blue",

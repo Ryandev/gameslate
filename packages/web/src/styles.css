@@ -2601,6 +2601,15 @@ select {
     color: var(--accent-text);
     cursor: pointer;
     white-space: nowrap;
+    position: relative;
+}
+
+/* a 44px touch area around the small drawn button (THEME-05), so a goal row keeps its height */
+.goal-map-btn::before {
+    content: '';
+    position: absolute;
+    /* negative when the button is under 44px; never shrinks a bigger one */
+    inset: min(0px, calc((100% - 44px) / 2));
 }
 
 .goal-map-btn.active {
