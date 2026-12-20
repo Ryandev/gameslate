@@ -15,7 +15,7 @@ import type { CheckNote, CheckNotes } from '../notes/checkNotes.js';
 import { checkNoteTitle, findCheckNote, formatNeeds } from '../notes/checkNotes.js';
 import { getLandmarkDoneState } from '../ai/llm.js';
 import type { SpotHintPayload } from './map-types.js';
-import { offersMarkDone } from './pinDone.js';
+import { autoDoneWord } from './pinDone.js';
 import { promptPinLabel } from '../prompt/prompt-names.js';
 
 /* What the map's spot card says about a pin before the player asks the AI anything. */
@@ -78,11 +78,7 @@ function pinLine(ctx: SpotContext, lm: MapLandmark, needsText: string | null): s
         return own ? `${goal} ${own}` : goal;
     }
     if (own) return own;
-    if (!offersMarkDone(lm)) {
-        /* the game tracks this pin: it ticks itself when taken, so no hand tick is offered */
-        return `${lm.label} in ${where} — tap Mark route to highlight it, or Ask AI for how to reach it.`;
-    }
-    return `${lm.label} in ${where} — tap Mark as done once opened, Mark route to highlight it, or Ask AI for how to reach it.`;
+    return `${lm.label} in ${where} — tap Mark as done once ${autoDoneWord(ctx.pinCategories, lm).toLowerCase()}, Mark route to highlight it, or Ask AI for how to reach it.`;
 }
 
 function pinTier1(ctx: SpotContext, lm: MapLandmark, specific: FilteredHint | undefined): string {

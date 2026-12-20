@@ -18,6 +18,7 @@ function pinButton(over: Partial<Parameters<typeof MapPinButton>[0]> = {}) {
             tokenUrl={null}
             isSpotlighted={false}
             done={{ done: false, auto: false }}
+            doneWord="Opened"
             onOpen={onOpen}
             {...over}
         />,
@@ -71,10 +72,9 @@ describe('a map pin', () => {
         expect(button.querySelector('svg') !== null).toBe(ticked);
     });
 
-    it('MAP-48: a pin the game tracks reads Collected when the game ticks it', () => {
-        const lm = pin('emblem', { collectedBy: { flag: 'e1' } });
-        const { button } = pinButton({ lm, done: { done: true, auto: true } });
-        expect(button.title).toBe('emblem (Collected)');
+    it("MAP-48: the game's tick reads as the pack's word for the pin", () => {
+        const { button } = pinButton({ done: { done: true, auto: true }, doneWord: 'Collected' });
+        expect(button.title).toBe('blue key (Collected)');
     });
 
     it('opens its own landmark on a press with no pointer (a keyboard, or a tap handed on)', () => {

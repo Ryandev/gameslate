@@ -101,6 +101,12 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `known` (the plugins the core can install itself), `InstalledInfo` requires `index` (its pin, when
   newer) and `PluginPreview` requires `knownAs`. No plugin reads these: only a daemon and a web
   page built together do, so the two must ship together (as they do in the core's release).
+- **Unreleased** (the version is bumped by the release, #144): a pin category may set `doneWord`
+  (`PIN_DONE_WORDS`: `Opened`, `Collected`, `Activated`, `Unlocked`), what its pins are called when
+  the game itself marks them done (the map's tooltip and the spot card's pill, and the fallback
+  line's "Mark as done once ..."). Absent: `Opened`. `collectedBy` says only that the game tracks
+  a pin, so each pack names the true word (an emblem is `Collected`, an owl statue `Activated`).
+  A plugin that sets it requires the sdk that ships it: an older core's catalogue schema refuses it.
 - **0.23.0**: an asset the plugin lists may carry `locations` (the location ids its part builds the
   map of). The core builds the part of the place the player is in first and writes each place's
   map into the index as its part lands, so the Map draws that level while the rest of the game

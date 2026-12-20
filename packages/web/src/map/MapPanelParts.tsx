@@ -232,6 +232,7 @@ export function MapPopoverLayer({
                     gameState={gameState}
                     manualDoneForGame={manualDoneForGame}
                     pinRules={pinRules}
+                    pinCategories={p.pinCategories}
                     onAskAiAboutSpot={p.onAskAiAboutSpot}
                     onContinueNudgeInChat={p.onContinueNudgeInChat}
                     onDeleteCustomPin={p.onDeleteCustomPin}

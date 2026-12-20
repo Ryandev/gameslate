@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
-import type { CustomMapPin, EnemyActor, MapLandmark } from '@gameslate/sdk';
+import type { CustomMapPin, EnemyActor, MapLandmark, PinDoneWord } from '@gameslate/sdk';
 import { IconCheck } from '../icons.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
-import { autoDoneWord } from './pinDone.js';
 import { openNearestPin } from './pin-hit.js';
 import { MapGlyph, type GlyphId, type PinRole } from './map-glyphs.js';
 
@@ -45,6 +44,8 @@ export function MapPinButton(props: {
     tokenUrl: string | null | undefined;
     isSpotlighted: boolean;
     done: { done: boolean; auto: boolean };
+    /** what the game's own tick is called (its category's `doneWord`) */
+    doneWord: PinDoneWord;
     onOpen: (lm: MapLandmark) => void;
     /** the glyph and ring when there's no token image */
     glyph?: { glyph: GlyphId; role: PinRole } | null;
@@ -58,7 +59,7 @@ export function MapPinButton(props: {
             style={{ left: props.left, top: props.top }}
             title={
                 done.done
-                    ? `${lm.label} (${done.auto ? autoDoneWord(lm) : 'Done'})`
+                    ? `${lm.label} (${done.auto ? props.doneWord : 'Done'})`
                     : `Tap for options: ${lm.label}`
             }
             onClick={e => openNearestPin(e, () => props.onOpen(lm))}
