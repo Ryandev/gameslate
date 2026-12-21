@@ -103,6 +103,17 @@ describe('macOS stays unsupported for real use', () => {
         expect(read('tools/demo-daemon-main.ts')).toMatch(/runCli\(demoOs\)/);
     });
 
+    /* skipped, and shown as skipped, where `yarn build` hasn't run; CI builds before it tests */
+    it.skipIf(!fs.existsSync(path.join(root, 'dist/gameslate.mjs')))(
+        'OSPROC-16: the built shipped bundle holds no string only the demo OS holds',
+        () => {
+            const built = read('dist/gameslate.mjs');
+            expect(built).not.toContain('the demo OS reads no process');
+            expect(built).not.toContain('the demo OS needs GAMESLATE_SOCK');
+            expect(built).not.toContain('demoProcesses');
+        },
+    );
+
     it('OSPROC-16: no package or deploy lists the demo bundle', () => {
         for (const file of [
             'tools/package-release.mjs',
