@@ -1,5 +1,5 @@
 import { useContext } from 'react';
-import type { PluginsResponse, PluginView } from '@gameslate/sdk';
+import { NEVER_READ, type PluginsResponse, type PluginView } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { MayChange } from './PluginFiles.js';
 
@@ -143,5 +143,28 @@ export function BlocksNotOffered({
                 </div>
             )}
         </>
+    );
+}
+
+/** SETTINGS-106: the programs no plugin ever reads, by kind. The core's fixed text: no process, no
+ * plugin text, nothing of this PC, and it can't be changed from here. */
+export function NeverRead() {
+    return (
+        <div className="plugin-reading never-read">
+            <div className="sec-kicker">
+                <span>Never read</span>
+            </div>
+            <p className="plugin-job-note">
+                No plugin can read these programs, whatever it lists, and you can&apos;t turn this
+                off.
+            </p>
+            {NEVER_READ.map(kind => (
+                <p key={kind.id} className="plugin-job-note">
+                    <strong>{kind.title}</strong>
+                    {': '}
+                    {kind.programs.map(p => p.label).join(', ')}
+                </p>
+            ))}
+        </div>
     );
 }

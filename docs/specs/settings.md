@@ -428,8 +428,8 @@
 
 Built in two parts. This slice holds SETTINGS-71 to SETTINGS-79 and SETTINGS-84. The first-time prompt the
 maintainer decided on 2026-12-12 ("ask the first time, remember the answer": #25's first
-comment), the never-readable programs, and the warnings beside the program line are SETTINGS-85,
-not built yet. Security audit M3 (a plugin listing no builds) is already closed by SETTINGS-47,
+comment) and the warnings beside the program line are SETTINGS-85, not built yet; the
+never-readable programs are SETTINGS-104 to 106. Security audit M3 (a plugin listing no builds) is already closed by SETTINGS-47,
 so no "any build" row exists to show in red.
 
 ### Security design (`.claude/rules/security-design.md`)
@@ -469,8 +469,8 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
   downloads; its folders are the ones its game rows list (SETTINGS-40). A manifest's words show
   as text. The card does not say a game is read only when launched through GameSlate: a reader
   that needs no wrapper (the Windows emulator reader, RetroArch's commands) is named by "how it
-  is read" in Reading now. This slice does not refuse a program a manifest lists that is a
-  browser or a keyring: that is SETTINGS-85. _(the maintainer, 2026-12-12, #25)_
+  is read" in Reading now. A program a manifest lists that is a browser or a
+  keyring is refused (SETTINGS-104). _(the maintainer, 2026-12-12, #25)_
 - **SETTINGS-73** Each game has Block reading / Allow reading, allowed by default. A blocked
   game is attached by no reader: every source with its game id is left out of what the launch
   wrapper, direct attach, the Windows emulator reader and RetroArch's commands are given, whichever
@@ -530,7 +530,7 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
   Until it is built, Block is the only guard beyond the manifest's listed builds. Its never-readable
   programs are split out as SETTINGS-104 to 106, the first slice.
   (the maintainer, 2026-12-12, #25 comments)_
-- _SETTINGS-104 (not built: the list and the refusal in the attach path) A program on the core's
+- **SETTINGS-104** A program on the core's
   never-readable list is read by no plugin, whatever build id a manifest pins and whichever
   reader finds it (launch wrapper, direct attach, the Windows emulator reader): browsers (Firefox,
   Chrome, Chromium, Edge, Brave, Opera, Vivaldi, Safari), password managers and keyrings
@@ -550,21 +550,21 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
   Holds with a test for each name's kind and for the case, the `.exe` ending and the Wine PE;
   and, when built, one row for a wrapper, then the `steam.exe` stub, then the game: the game is
   read and the stub is not opened.
-  (the maintainer, 2026-12-12, #25: "These are refused outright, not asked about")_
-- _SETTINGS-105 (not built: needs SETTINGS-104) A refused program leaves no trace of being read:
+  (the maintainer, 2026-12-12, #25: "These are refused outright, not asked about")
+- **SETTINGS-105** A refused program leaves no trace of being read:
   no record in "Reading now" (SETTINGS-71), no state taken from it, nothing opened in it, nothing
   written to disk, and nothing off the PC; a refused process's children are still walked to
   (SETTINGS-104). Where the app shows why a running game isn't read
   (SETTINGS-75) it says "Not read: <program> is never read by GameSlate." The program's name is
   the game's own text (hostile): shown as text, cleaned and cut at 64 characters (SETTINGS-84),
   in its own slot after the core's label; no path and no arguments are shown or kept. The PC's log
-  carries the name and the word refused, not the command line. (#25, security lens)_
-- _SETTINGS-106 (not built: needs SETTINGS-104) Settings → Plugins shows "Never read": the list of
+  carries the name and the word refused, not the command line. (#25, security lens)
+- **SETTINGS-106** Settings → Plugins shows "Never read": the list of
   SETTINGS-104 by kind (browsers, password managers and keyrings, Steam's client, chat apps,
   GameSlate itself), closed with the plugins' "May read" lines, so the player sees both what a
   plugin may read and what none ever can. It is the same on every device that may read the plugin
   list, holds only the core's own fixed text (no process, no plugin text, nothing of this PC), and
-  is never sent anywhere. (#25: "the list in this ticket", security lens)_
+  is never sent anywhere. (#25: "the list in this ticket", security lens)
 
 ### Design calls (the maintainer's to change: defaults picked from the ticket's own words)
 

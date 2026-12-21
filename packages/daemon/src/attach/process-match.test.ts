@@ -758,3 +758,63 @@ describe('programs a plugin never reads', () => {
         );
     });
 });
+
+/* SETTINGS-104, 105: the list in the matcher. A plugin pinning the build is not enough. */
+describe('never-readable programs in the matcher', () => {
+    const image = (exePath: string, buildId: string) => ({ exePath, pe: { buildId } });
+    const pinned = (buildId: string, hints: string[] = []) => ({
+        ...plugin(undefined, [buildId], { kind: 'program' }),
+        executableHints: hints,
+    });
+
+    it.each(['firefox', 'Chrome', 'discord', 'gpg-agent', 'steamwebhelper', 'gameslate'])(
+        'SETTINGS-104: a native %s is not matched whatever build the plugin pins or hints',
+        name => {
+            expect(matchElfProgram(name, () => 'B', [pinned('B')], [])).toEqual({});
+            expect(matchElfProgram(name, () => 'B', [pinned('B', [name])], [])?.plugin).toBe(
+                undefined,
+            );
+        },
+    );
+
+    it('SETTINGS-104: the build id of a refused program is never read', () => {
+        let read = 0;
+        matchElfProgram('firefox', () => (read++, 'B'), [pinned('B')], []);
+        expect(read).toBe(0);
+    });
+
+    it('SETTINGS-104: a Wine PE named steam.exe, Discord.EXE or Slack.exe is not matched, wherever it sits', () => {
+        for (const exe of [
+            '/home/user/pfx/drive_c/windows/system32/steam.exe',
+            '/home/user/Games/steam.exe',
+            '/home/user/pfx/drive_c/Program Files/Discord/Discord.EXE',
+            '/home/user/pfx/drive_c/Slack/slack.exe',
+        ])
+            expect(matchPeImages([image(exe, 'PE')], [pinned('PE')], []), exe).toEqual({});
+    });
+
+    it('SETTINGS-104: a refused PE mapped beside the game does not stop the game being matched', () => {
+        const p = pinned('PE');
+        const match = matchPeImages(
+            [image('/x/Games/steam.exe', 'PE'), image('/x/Game/game.exe', 'PE')],
+            [p],
+            [],
+        );
+        expect(match.plugin).toBe(p);
+        expect(match.peExePath).toBe('/x/Game/game.exe');
+    });
+
+    it('SETTINGS-105: the name rides along only when a plugin lists the program', () => {
+        expect(matchElfProgram('firefox', () => 'B', [pinned('B', ['Firefox'])], [])).toEqual({
+            refusedProgram: 'firefox',
+        });
+        const stub = '/pfx/drive_c/windows/system32/steam.exe';
+        expect(matchPeImages([image(stub, 'PE')], [pinned('PE', ['steam.exe'])], [])).toEqual({
+            refusedProgram: 'steam.exe',
+        });
+    });
+
+    it('SETTINGS-104: a game that is not on the list is matched as before', () => {
+        expect(matchElfProgram('dsda-doom', () => 'B', [pinned('B')], [])?.plugin).toBeDefined();
+    });
+});

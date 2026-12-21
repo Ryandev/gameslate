@@ -10,6 +10,7 @@ import type { PinnedSource } from '../config/build-pins.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { bridgeStateNeedsEnrich, enrichBridgeState } from '../pack/enrich-bridge-state.js';
 import { readProcStat, wrapperOf, type ReadProcStat } from './launch-descent.js';
+import { logRefused, neverReadNotice } from './never-read.js';
 import { matchPluginForPid } from './process-match.js';
 import { notReadNotice } from './reading-blocks.js';
 import type { GameSlateDaemon } from '../server.js';
@@ -203,7 +204,14 @@ export class DirectAttach {
                 plugin,
                 console: emulated,
                 unsupportedDetail,
+                refusedProgram,
             } = matchPluginForPid(pid, this.plugins, this.host.hashes);
+            /* never read (SETTINGS-104, 105): named, never opened; the scan goes on to the rest */
+            if (refusedProgram !== undefined) {
+                logRefused(refusedProgram);
+                unsupported ??= neverReadNotice(refusedProgram);
+                continue;
+            }
             if (plugin) {
                 const title = this.host.titleOf(plugin.gameId);
                 return {

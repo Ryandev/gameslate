@@ -1270,6 +1270,48 @@ describe('what GameSlate reads (#25)', () => {
         expect(text).not.toContain("isn't reading a game");
     });
 
+    it("SETTINGS-106: Never read lists the core's fixed programs by kind, on a device that may not change anything too", () => {
+        for (const mayChange of [true, false]) {
+            const text = render(<PluginsSection mayChange={mayChange} api={api()} />).text();
+            expect(text).toContain('Never read');
+            expect(text).toContain(
+                'Browsers: Firefox, Chrome, Chromium, Edge, Brave, Opera, Vivaldi, Safari',
+            );
+            expect(text).toContain(
+                'Password managers, keyrings and key agents: KeePassXC, Bitwarden, 1Password',
+            );
+            expect(text).toContain(
+                "Steam's client: steam, steamwebhelper, steam.exe, steamservice.exe",
+            );
+            expect(text).toContain(
+                'Chat apps: Discord, Slack, Telegram, Signal, Element, Teams, Zoom',
+            );
+            expect(text).toContain('GameSlate itself: GameSlate');
+        }
+    });
+
+    it('SETTINGS-106: it has no control, and holds no plugin or process text', () => {
+        const p: PluginView = { ...plugin, mayRead: ['Read doom.exe'] };
+        const reading = [
+            {
+                gameId: 'doom',
+                game: 'Doom',
+                known: true,
+                program: 'dsda-doom',
+                pid: 4123,
+                build: null,
+                how: 'launch wrapper' as const,
+                plugin: { name: 'idTech 1', version: '0.1.0' },
+                since: null,
+            },
+        ];
+        const r = render(<PluginsSection mayChange api={api({ data: data({ reading }, p) })} />);
+        const block = r.container.querySelector('.never-read');
+        expect(block).not.toBeNull();
+        expect(block?.querySelector('button, input')).toBeNull();
+        expect(block?.textContent).not.toMatch(/dsda-doom|4123|idTech|doom\.exe/);
+    });
+
     it("SETTINGS-72: lists what the plugin may read in the core's lines, as text", () => {
         const p: PluginView = { ...plugin, mayRead: ['Read <b>the memory</b> of doom.exe'] };
         const r = render(<PluginsSection mayChange api={api({ data: data({}, p) })} />);

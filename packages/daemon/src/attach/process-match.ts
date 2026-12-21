@@ -10,6 +10,8 @@ import {
 } from '@gameslate/sources';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
+import { isNeverRead } from '@gameslate/sdk';
+import { namedRefusal } from './never-read.js';
 
 /**
  * The plugin whose verified build id matches a running process: its native ELF, or a Wine/Proton
@@ -43,6 +45,11 @@ export interface PluginMatch<I extends ConsoleImage = ConsoleImage> {
     unsupportedReason?: UnsupportedReason;
     /** the platform that recognised the game, when one did */
     platformId?: string;
+    /** this process is on the never-readable list (SETTINGS-104) and a plugin names its program:
+     * nothing was matched, the caller opens nothing and walks on to its children, and the notice
+     * says the program is never read (SETTINGS-105). The name is raw: a notice cleans it. A
+     * refused program no plugin names is just not matched. */
+    refusedProgram?: string;
 }
 
 /** why a game found can't be read: a reader reason (REPORTS-19), or still `checking` its image */
@@ -274,6 +281,12 @@ export function matchElfProgram(
     plugins: readonly PinnedSource[],
     platforms: readonly Platform[] = PLATFORMS,
 ): PluginMatch | null {
+    if (isNeverRead(baseName)) {
+        /* judged by its name alone: its build id is never read. `{}` and not null, so no other
+         * way of matching it (a console on its command line) is tried */
+        const refusedProgram = namedRefusal([baseName], plugins);
+        return refusedProgram === undefined ? {} : { refusedProgram };
+    }
     /* a Wine process's own program is wine-preloader: its game is the PE mapped into it */
     if (isUnreadableProgram(baseName, platforms)) return null;
     const reason = knownUnsupported(plugins, baseName);
@@ -314,7 +327,13 @@ export function matchPeImages(
     platforms: readonly Platform[] = PLATFORMS,
 ): PluginMatch {
     let unsupportedDetail: string | undefined;
+    /* a never-readable PE is skipped like Wine's own: the game mapped beside it still matches */
+    const refusedProgram = namedRefusal(
+        images.map(img => img.exePath),
+        plugins,
+    );
     for (const img of images) {
+        if (isNeverRead(img.exePath)) continue;
         if (isUnreadableProgram(img.exePath, platforms)) continue;
         const peBase = path.basename(img.exePath);
         const reason = knownUnsupported(plugins, peBase);
@@ -329,7 +348,8 @@ export function matchPeImages(
             }
         }
     }
-    return unsupportedDetail ? { unsupportedDetail } : {};
+    if (unsupportedDetail) return { unsupportedDetail };
+    return refusedProgram === undefined ? {} : { refusedProgram };
 }
 
 /** A process's arguments with relative paths resolved against its own working directory, not

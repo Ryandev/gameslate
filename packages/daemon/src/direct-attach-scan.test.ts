@@ -27,6 +27,7 @@ let match: {
     plugin?: PinnedSource;
     console?: { platform: { launcherHint?: string } };
     unsupportedDetail?: string;
+    refusedProgram?: string;
 } = {};
 const opened: number[] = [];
 const closed: number[] = [];
@@ -165,6 +166,23 @@ describe('a game running outside a launch wrapper', () => {
         direct.pollTick();
         expect(opened).toEqual([]);
         expect(notices).toEqual(['Not read: Ocarina of Time is blocked in Settings.']);
+    });
+
+    it('SETTINGS-105: a never-readable program a plugin names is never opened, and the player is told with its cleaned name only', () => {
+        matchOf = pid => (pid === 50 ? { refusedProgram: 'firefox' } : {});
+        const { direct, notices, lines } = setup({ bridge: false, wrappers: [], pids: ['50'] });
+        direct.pollTick();
+        expect(opened).toEqual([]);
+        expect(notices).toEqual(['Not read: firefox is never read by GameSlate.']);
+        expect(lines.join('\n')).not.toContain('firefox --');
+    });
+
+    it('SETTINGS-104: a refused process does not stop the scan: a game after it is still named', () => {
+        matchOf = pid => (pid === 50 ? { refusedProgram: 'steam.exe' } : { plugin });
+        const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50', '60'] });
+        tree[60] = [1, 600];
+        direct.pollTick();
+        expect(notices[0]).toMatch(/^Launch Ocarina of Time through GameSlate/);
     });
 
     it('SETTINGS-78: with the block file damaged the notice says that, not that the game is blocked', () => {
