@@ -1977,13 +1977,13 @@
         {
             "id": "xbox360",
             "repo": "Ryandev/gameslate-xbox360",
-            "version": "0.2.9",
-            "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.9/xbox360-0.2.9.zip",
-            "sha256": "53eef60331b609608ea65df837af3eb9570d98bfc46bd9f49324287f48633838",
+            "version": "0.2.10",
+            "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.10/xbox360-0.2.10.zip",
+            "sha256": "a9bd5841ccaf2fea2226902fbcc4f94df4f186976347a18182047e51f05fbcee",
             "manifest": {
                 "id": "xbox360",
                 "name": "Xbox 360",
-                "version": "0.2.9",
+                "version": "0.2.10",
                 "sdkApi": 5,
                 "credits": [
                     {
@@ -2035,11 +2035,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "36f27a09fd73507efae0a5a531921b58ec11e98f0d33d27b6af08380aff42bac"
+                    "sha256": "30d20360db7a26d3c70a9bb0fdf834e196c4bc5543fab2d2d1d6de54dc2490b6"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "a004133915ee9601a2710e770120225ce39773851239ef63c9830f4411f5b2bd"
+                    "sha256": "f2c146b915be8d3943e930ba17c783a1fc971de479c6fb098b60116a4fb2a98a"
                 }
             }
         }
