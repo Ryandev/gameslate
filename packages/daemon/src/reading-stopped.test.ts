@@ -76,6 +76,22 @@ describe("REPORTS-25: the line's words", () => {
         expect(readingStoppedOf(r, 4, [aliased])).toEqual(expected);
     });
 
+    it('REPORTS-30: cleans both names again at the line', () => {
+        const dirty = {
+            ...aliased,
+            name: 'Demo\u202E plugin\n',
+            games: [{ ...aliased.games[0], title: 'Ga\u2066me\u0007' }],
+        };
+        expect(readingStoppedOf(record(), 4, [dirty])).toEqual({
+            gameId: 'g',
+            plugin: 'Demo plugin',
+            game: 'Game',
+            problemId: 4,
+        });
+        const empty = { ...dirty, games: [{ ...dirty.games[0], title: '\u202E' }] };
+        expect(readingStoppedOf(record(), 4, [empty])).toEqual(expect.stringContaining('empty'));
+    });
+
     it("never holds the plugin's own words or anything but the names and the id", () => {
         const line = readingStoppedOf(record({ line: 12, buildId: 'abc' }), 4, [aliased]);
         expect(Object.keys(line).sort()).toEqual(['game', 'gameId', 'plugin', 'problemId']);

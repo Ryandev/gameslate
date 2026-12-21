@@ -21,6 +21,10 @@ export const MAX_FILE_GRANTS = 500;
 
 /* a subfolder as `subfolders` takes it: a plain name not starting with `.` */
 const FOLDER_PART = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
+/** The folder part that stands for any one plainly-named subfolder of the picked folder
+ * (FILES-24): `*` whole, never a part of a name (`d*` is refused). */
+export const ANY_SUBFOLDER = '*';
+
 /* a file name part: the same characters and `*`, not starting with `.` */
 const NAME_PART = /^[A-Za-z0-9_*-][A-Za-z0-9_.*-]*$/;
 /* a name Windows opens as a device whatever follows its first dot (`nul.txt`) */
@@ -35,6 +39,7 @@ function windowsNameProblem(part: string): string | null {
 
 /* why a pattern's subfolder isn't one plain, short name, or null */
 function folderPartProblem(folder: string): string | null {
+    if (folder === ANY_SUBFOLDER) return null;
     if (!FOLDER_PART.test(folder))
         return 'its folder is not a plain name (letters, digits, "_", "." and "-", not starting with ".")';
     if (folder.length > MAX_FILE_PATTERN_NAME)
@@ -81,14 +86,24 @@ export function declaredFiles(location: DeclaresFiles): string[] {
     return folders.flatMap(f => names.map(n => `${f}${n}`));
 }
 
-/** The subfolders a set of patterns reaches into, each once, in the order first named. */
+/** The subfolders a set of patterns names, each once, in the order first named. The any-named
+ * subfolder (`*`, FILES-24) is no name: see `patternsReachAnySubfolder`. */
 export function patternSubfolders(patterns: readonly string[]): string[] {
     const subs = patterns.flatMap(p => {
         const slash = p.indexOf('/');
         return slash < 0 ? [] : [p.slice(0, slash)];
     });
-    return [...new Set(subs)];
+    return [...new Set(subs)].filter(s => s !== ANY_SUBFOLDER);
 }
+
+/** Whether a pattern reaches into any one subfolder, whatever it is named (`*` as the folder part, FILES-24). */
+export const patternsReachAnySubfolder = (patterns: readonly string[]): boolean =>
+    patterns.some(p => p.startsWith(`${ANY_SUBFOLDER}/`));
+
+/** Whether a real folder's name is one a pattern could name (a plain, short name Windows can
+ * open): the only subfolders `*` reaches (FILES-24). */
+export const isPlainSubfolderName = (name: string): boolean =>
+    folderPartProblem(name) === null && name !== ANY_SUBFOLDER && windowsNameProblem(name) === null;
 
 /* Letter case folded for A-Z alone, as patterns hold ASCII only: a Unicode fold would let the
  * Kelvin sign match `k` (FILES-03). */
@@ -122,14 +137,18 @@ function globMatches(glob: string, name: string): boolean {
 }
 
 /** Whether a file named `name`, at the top of the picked folder (`folder` '') or in its
- * subfolder `folder` (as the pattern writes it), is one `patterns` declare: its whole name, in
+ * subfolder `folder` (as the pattern writes it; a `*` folder part takes any plain one), is one `patterns` declare: its whole name, in
  * any letter case of A-Z, and never a hidden file (FILES-03). */
 export function declaresFile(patterns: readonly string[], folder: string, name: string): boolean {
     if (name.startsWith('.')) return false;
     const lower = foldAscii(name);
     return patterns.some(p => {
         const s = splitPattern(p);
-        return s.folder === folder && globMatches(s.name, lower);
+        const folderOk =
+            s.folder === ANY_SUBFOLDER
+                ? folder !== '' && isPlainSubfolderName(folder)
+                : s.folder === folder;
+        return folderOk && globMatches(s.name, lower);
     });
 }
 

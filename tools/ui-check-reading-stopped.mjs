@@ -148,7 +148,10 @@ export async function checkReadingStopped({ browser, engine, game, url, root, ex
         await page.screenshot({
             path: path.join(outDir, `demo-reading-stopped-${engine}-phone.png`),
         });
+        await growAboveOnceInView(page);
         await details.click();
+        const grown = await waitForGrowth(page);
+        expect(game, grown, `${at} Details never brought the problem on screen to test it`);
         await checkLanded(page, { game, at, expect });
         await page.screenshot({
             path: path.join(outDir, `demo-reading-stopped-${engine}-about.png`),
@@ -159,6 +162,39 @@ export async function checkReadingStopped({ browser, engine, game, url, root, ex
     } finally {
         await ctx.close();
     }
+}
+
+/* Settings' sections above the list can grow after the app has scrolled to the row (they did in
+ * WebKit, leaving it thousands of pixels down): grow the page above it on purpose, in the first
+ * frame the row is on screen, with the browser's scroll anchoring off */
+async function growAboveOnceInView(page) {
+    await page.evaluate(id => {
+        const until = window.performance.now() + 10_000;
+        const watch = () => {
+            const row = document.getElementById(`problem-${id}`);
+            const r = row?.getBoundingClientRect();
+            const scroller = row?.closest('.settings-page');
+            const onScreen = r && r.top >= 0 && r.bottom <= window.innerHeight;
+            if (onScreen && scroller instanceof window.HTMLElement) {
+                scroller.style.overflowAnchor = 'none';
+                const above = document.createElement('div');
+                /* flex: none, or a flex column squeezes it to nothing */
+                above.style.cssText = 'flex: none; height: 6000px';
+                scroller.prepend(above);
+                window.__gsGrownAbove = true;
+                return;
+            }
+            if (window.performance.now() < until) window.requestAnimationFrame(watch);
+        };
+        window.requestAnimationFrame(watch);
+    }, PROBLEM_ID);
+}
+
+async function waitForGrowth(page) {
+    return page
+        .waitForFunction(() => window.__gsGrownAbove === true, null, { timeout: 10_000 })
+        .then(() => true)
+        .catch(() => false);
 }
 
 /* under the tabs on every page the bar offers, Settings too */
@@ -188,6 +224,17 @@ async function checkOnEveryPage(page, { game, at, expect }) {
 async function checkLanded(page, { game, at, expect }) {
     const row = page.locator(`#problem-${PROBLEM_ID}`);
     await row.waitFor({ timeout: 5000 }).catch(() => {});
+    /* the app keeps the row in view while the page settles (up to 3 s), so give it that long */
+    await page
+        .waitForFunction(
+            id => {
+                const r = document.getElementById(`problem-${id}`)?.getBoundingClientRect();
+                return r !== undefined && r.top >= 0 && r.bottom <= window.innerHeight;
+            },
+            PROBLEM_ID,
+            { timeout: 4000 },
+        )
+        .catch(() => {});
     const landed = await page.evaluate(id => {
         const el = document.getElementById(`problem-${id}`);
         const r = el?.getBoundingClientRect();

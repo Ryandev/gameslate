@@ -19,6 +19,7 @@ import {
     type Report,
 } from '../connection/problem-report.js';
 import { CORE_VERSION } from '../connection/version.js';
+import { settleIntoView } from './settle-into-view.js';
 
 const STATUS_WORDS = {
     new: 'goes in the next report',
@@ -134,8 +135,9 @@ export function useProblems(
     return { data, error, words, wordsError, markReported };
 }
 
-/** REPORTS-25: brings the problem a stopped line's Details named into view, and moves focus to
- * it, once the list is there; a problem the list doesn't hold brings the list itself. */
+/** REPORTS-25: brings the problem a stopped line's Details named into view, and keeps it there
+ * while Settings above it fills in, and moves focus to it, once the list is there; a problem the
+ * list doesn't hold brings the list itself. */
 /* `listed`: the list as last read (or why it couldn't be), so a list read again lands again */
 function useFocusedProblem(focus: ProblemFocus | null, listed: object | string | null) {
     const block = useRef<HTMLDivElement>(null);
@@ -148,8 +150,9 @@ function useFocusedProblem(focus: ProblemFocus | null, listed: object | string |
                 ? null
                 : block.current?.querySelector<HTMLElement>(`#problem-${problemId}`);
         const target = row ?? block.current;
-        target?.scrollIntoView({ block: 'center' });
+        if (!target) return;
         row?.focus({ preventScroll: true });
+        return settleIntoView(target);
     }, [seq, problemId, listed]);
     return block;
 }

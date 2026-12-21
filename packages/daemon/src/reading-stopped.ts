@@ -1,4 +1,9 @@
-import type { PluginManifest, ProblemRecord, ReadingStopped } from '@gameslate/sdk';
+import {
+    plainPluginText,
+    type PluginManifest,
+    type ProblemRecord,
+    type ReadingStopped,
+} from '@gameslate/sdk';
 
 /*
  * The game whose plugin failed a read (docs/specs/reports.md, REPORTS-25): set when a plugin's
@@ -20,7 +25,13 @@ export function readingStoppedOf(
     if (!manifest) return `${record.plugin.id} isn't among the loaded plugins`;
     const game = manifest.games.find(g => g.id === gameId || (g.aliases ?? []).includes(gameId));
     if (!game) return `${record.plugin.id}'s manifest doesn't list ${gameId}`;
-    return { gameId, plugin: manifest.name, game: game.title, problemId };
+    /* the manifest schema holds both to one plain line already; cleaned again here, since the
+     * line is the one place a name reaches the player's screen unchecked by a reader (REPORTS-30) */
+    const plugin = plainPluginText(manifest.name);
+    const title = plainPluginText(game.title);
+    if (plugin === null || title === null)
+        return `${record.plugin.id}'s names are empty once cleaned`;
+    return { gameId, plugin, game: title, problemId };
 }
 
 /** The one game whose reading stopped, if any, and the page told of each change. */
