@@ -12,6 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DEMO_INPUTS, DEMO_PLUGIN } from './demo-snapshot.mjs';
+import { assertPluginBuilt, demoPluginDir } from './build-demo-preflight.mjs';
 import { copyEngine, copyPluginSource } from './demo-engine-copy.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -24,9 +25,9 @@ const OUT = path.join(ROOT, 'packages/web/dist-demo/demo');
  * DEMO-22). That plugin's live code reads the engine, so the app is live; without it the
  * released plugin's asset code builds the map and the page shows the recording of the game, which
  * it says. */
+const pluginDir = demoPluginDir(ROOT);
+assertPluginBuilt(ROOT, pluginDir);
 fs.mkdirSync(path.join(OUT, 'plugin'), { recursive: true });
-const pluginDir =
-    process.env.GAMESLATE_DEMO_PLUGIN_DIR ?? path.join(ROOT, `dist/plugins/${DEMO_PLUGIN}`);
 fs.copyFileSync(path.join(pluginDir, 'assets.js'), path.join(OUT, 'plugin/assets.js'));
 if (process.env.GAMESLATE_DEMO_PLUGIN_DIR) {
     fs.copyFileSync(path.join(pluginDir, 'live.js'), path.join(OUT, 'plugin/live.js'));
