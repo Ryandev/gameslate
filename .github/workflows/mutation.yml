@@ -27,15 +27,14 @@ concurrency:
 
 jobs:
   mutate:
-    # a scope is skipped when a manual run names another one
-    if: ${{ inputs.scope == '' || inputs.scope == 'all' || inputs.scope == matrix.scope }}
     runs-on: ubuntu-latest
     # a hung run ends here: Actions bills every minute of it
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        scope: [sdk, daemon, web]
+        # a manual run may name one scope; the nightly (no inputs) and "all" run the three
+        scope: ${{ fromJSON((inputs.scope == '' || inputs.scope == 'all') && '["sdk","daemon","web"]' || format('["{0}"]', inputs.scope)) }}
     env:
       GAMESLATE_MUTATION_SCOPE: ${{ matrix.scope }}
     steps:

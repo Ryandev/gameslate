@@ -44,7 +44,7 @@ export function scoreOf(report) {
     const total = detected + counts.Survived + counts.NoCoverage;
     if (total === 0) throw new Error('the mutation report holds no mutant that counts');
     return {
-        score: Math.round((detected / total) * 1000) / 10,
+        score: (detected / total) * 100,
         killed: counts.Killed,
         survived: counts.Survived,
         noCoverage: counts.NoCoverage,
@@ -63,9 +63,12 @@ export function parseFloors(text) {
     return floors;
 }
 
-/** The floors with one scope's raised to the score: never lowered; a new scope starts at it. */
+/**
+ * The floors with one scope's raised to the score: never lowered; a new scope starts at it. The
+ * stored floor is the score cut down to 2 decimals, never rounded up, so it is never above it.
+ */
 export function raise(floors, scope, score) {
-    return { ...floors, [scope]: Math.max(floors[scope] ?? 0, score) };
+    return { ...floors, [scope]: Math.max(floors[scope] ?? 0, Math.floor(score * 100) / 100) };
 }
 
 export function judge(floors, scope, score) {
@@ -77,16 +80,20 @@ export function judge(floors, scope, score) {
         return {
             ok: false,
             floor,
-            message: `${scope}: mutation score ${score}% is below its floor ${floor}%. Kill the surviving mutants with tests; never lower the floor.`,
+            message: `${scope}: mutation score ${score.toFixed(2)}% is below its floor ${floor}%. Kill the surviving mutants with tests; never lower the floor.`,
         };
     }
-    return { ok: true, floor, message: `${scope}: mutation score ${score}% (floor ${floor}%)` };
+    return {
+        ok: true,
+        floor,
+        message: `${scope}: mutation score ${score.toFixed(2)}% (floor ${floor}%)`,
+    };
 }
 
 /** Markdown for the job summary: the score and the first surviving mutants. */
 export function summary(scope, result, floor) {
     const lines = [
-        `### Mutation score, ${scope}: ${result.score}% (floor ${floor}%)`,
+        `### Mutation score, ${scope}: ${result.score.toFixed(2)}% (floor ${floor}%)`,
         '',
         `Killed ${result.killed}, timed out ${result.timeout}, survived ${result.survived}, no coverage ${result.noCoverage}.`,
         '',

@@ -16,7 +16,9 @@ runaway watchdog killing about 650 test runs (`unattended-work.md`).
 - **MUTATION-04** A floor only rises: updating it from a run raises it to the score, and leaves
   it alone when the score is lower.
 - **MUTATION-05** The score is Stryker's own: mutants killed or timed out, over those and the
-  ones that survived or no test reached; compile errors and ignored mutants don't count.
+  ones that survived or no test reached; compile errors and ignored mutants don't count. The
+  score is compared with its floor unrounded (79.96 is below a floor of 80); a floor is stored cut
+  down to 2 decimals, never up.
 
 ## Design calls made while building (2026-12-21, for the maintainer's review)
 

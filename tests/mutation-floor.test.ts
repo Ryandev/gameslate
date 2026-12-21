@@ -49,6 +49,8 @@ describe('the mutation score floor (issue #178)', () => {
         expect(raise({ sdk: 40, web: 10 }, 'sdk', 55.5)).toEqual({ sdk: 55.5, web: 10 });
         expect(raise({ sdk: 40, web: 10 }, 'sdk', 30)).toEqual({ sdk: 40, web: 10 });
         expect(raise({ sdk: 40 }, 'daemon', 12)).toEqual({ sdk: 40, daemon: 12 });
+        /* cut down, never rounded up: the floor is never above the score it came from */
+        expect(raise({}, 'sdk', 79.999)).toEqual({ sdk: 79.99 });
     });
 
     it('MUTATION-03: fails a score below its floor, passes one at or above it', () => {
@@ -56,6 +58,8 @@ describe('the mutation score floor (issue #178)', () => {
         expect(judge({ sdk: 40 }, 'sdk', 40)).toMatchObject({ ok: true });
         expect(judge({ sdk: 40 }, 'sdk', 90)).toMatchObject({ ok: true });
         expect(judge({ sdk: 40 }, 'web', 90).ok).toBe(false);
+        /* the score is not rounded before it is compared: 79.96 is below 80 */
+        expect(judge({ sdk: 80 }, 'sdk', 79.96).ok).toBe(false);
     });
 
     it('rejects a floor file with a value that is not a percentage', () => {
@@ -66,7 +70,7 @@ describe('the mutation score floor (issue #178)', () => {
 
     it('MUTATION-02: the summary names each surviving mutant, and says when none survive', () => {
         const md = summary('sdk', scoreOf(report('Killed', 'Survived')), 0);
-        expect(md).toContain('Mutation score, sdk: 50% (floor 0%)');
+        expect(md).toContain('Mutation score, sdk: 50.00% (floor 0%)');
         expect(md).toContain(
             '| packages/sdk/src/a.ts | 2 | ConditionalExpression | Survived | `true` |',
         );
@@ -121,7 +125,7 @@ describe('the nightly workflow', () => {
             string,
             {
                 'timeout-minutes'?: number;
-                strategy?: { matrix?: { scope?: string[] } };
+                strategy?: { matrix?: { scope?: string } };
                 steps: Array<{ run?: string; uses?: string }>;
             }
         >;
@@ -132,7 +136,12 @@ describe('the nightly workflow', () => {
     it('MUTATION-01: runs nightly and by hand, one job per scope, with a time limit and a group', () => {
         expect(wf.on.schedule?.length).toBe(1);
         expect(wf.on).toHaveProperty('workflow_dispatch');
-        expect(job?.strategy?.matrix?.scope).toEqual(Object.keys(SCOPES));
+        /* a job's own `if` can't read the matrix (GitHub rejects the file): the matrix itself is
+           built from the input, all three when there is none */
+        expect(job).not.toHaveProperty('if');
+        const matrix = String(job?.strategy?.matrix?.scope);
+        expect(matrix).toContain("inputs.scope == ''");
+        for (const scope of Object.keys(SCOPES)) expect(matrix).toContain(`"${scope}"`);
         expect(job?.['timeout-minutes']).toBeGreaterThan(0);
         expect(job?.['timeout-minutes']).toBeLessThanOrEqual(180);
         expect(wf.concurrency?.group).toMatch(/mutation/);
