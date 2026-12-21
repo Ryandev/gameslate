@@ -11,6 +11,7 @@ import net from 'node:net';
 import tls from 'node:tls';
 import { CODE_REFUSED, ONLY_PAIRED, ONLY_PC, Pairing } from './pairing.js';
 import { DEVICE_COOKIE, PairingStore } from './store.js';
+import { RESET_PAGE_CSP, RESET_PAGE_PATH } from './reset-page.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
 import { PluginControl } from '../plugins/control.js';
 import { PluginSettings } from '../plugins/settings.js';
@@ -475,6 +476,63 @@ describe('Remove and Reset', () => {
             expect(await devicesOnPc()).toEqual([]);
         },
     );
+});
+
+describe("the Steam shortcut's Reset page (PAIRING-19)", () => {
+    it('PAIRING-19: the PC gets the page, with its own policy and what pairing holds', async () => {
+        await pairDevice();
+        await newCode();
+        await newCode();
+        const page = await fromPc({ path: RESET_PAGE_PATH });
+        expect(page.status).toBe(200);
+        expect(page.headers['content-type']).toBe('text/html; charset=utf-8');
+        expect(page.headers['content-security-policy']).toBe(RESET_PAGE_CSP);
+        expect(page.headers['cross-origin-opener-policy']).toBe('same-origin');
+        expect(page.headers['cache-control']).toBe('no-store');
+        /* read from the PC's own view: earlier tests leave devices and codes of their own */
+        const view = json(await fromPc({ path: '/api/pairing' })) as {
+            devices: unknown[];
+            pending: unknown[];
+        };
+        const devices = view.devices.length;
+        const pending = view.pending.length;
+        /* apart, so a page that swapped them reads wrong */
+        expect(pending).not.toBe(devices);
+        expect(page.body).toContain(
+            `${devices} ${devices === 1 ? 'device is' : 'devices are'} paired, and ${pending} pairing codes are waiting.`,
+        );
+    });
+
+    it.each([
+        ['an unpaired device', () => fromDevice({ path: RESET_PAGE_PATH })],
+        [
+            'a paired device',
+            async () => fromDevice({ path: RESET_PAGE_PATH }, (await pairDevice()).cookie),
+        ],
+        [
+            'a network socket naming localhost',
+            () => fromDevice({ path: RESET_PAGE_PATH, headers: { host: `localhost:${port}` } }),
+        ],
+        [
+            'a loopback socket with a proxy header',
+            () => fromPc({ path: RESET_PAGE_PATH, headers: { 'x-forwarded-for': '192.168.1.40' } }),
+        ],
+    ])('PAIRING-19: %s is refused the page, and learns nothing of pairing', async (_, ask) => {
+        const res = await ask();
+        expect(res.status).toBe(403);
+        expect(json(res)).toEqual({ error: ONLY_PC });
+    });
+
+    it("PAIRING-19: the page's Remove posts the PC's reset route, which the page's own Origin passes", async () => {
+        await pairDevice();
+        const reset = await fromPc({
+            path: '/api/pairing/reset',
+            body: {},
+            headers: { origin: `http://localhost:${port}` },
+        });
+        expect(reset.status).toBe(200);
+        expect(await devicesOnPc()).toEqual([]);
+    });
 });
 
 describe('secrets (PAIRING-22)', () => {

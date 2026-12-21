@@ -233,7 +233,9 @@ No plugin text, path or URL is in any of it, and no route takes a path.
 
 ## Not in this slice
 
-Uninstalling from the page on Linux, macOS or the gaming PC (owed: no uninstaller there yet);
+Uninstalling from the page on Linux, macOS or the gaming PC (owed: no uninstaller there yet; on
+the gaming PC its steps include `~/.local/bin/gs-reset-pairing shortcut remove`, which takes the
+"Reset GameSlate pairing" shortcut out of Steam at its next start, `pairing.md` PAIRING-19);
 undoing the zip setup's changes from the page, or removing the rule Windows made at its own
 prompt (both need administrator rights); clearing other devices' browsers; a `sandbox` policy on
 registry and local-asset files (above).
