@@ -400,6 +400,9 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     that names a late collection (a Triforce grid, a Pearls counter). Use the game's own "met"
     or "seen" flag, not "beaten". While it doesn't hold, level 2 draws a "?" with a Reveal
     button and level 1 leaves it out.
+    A boss the game keeps no "met" flag for waits on its own clear flag, not on its country's or
+    chapter's opening, which names it before the player meets it: the "?" and its Reveal serve
+    the player stuck in the fight (gameslate-xbox360 SU-22, 2026-12-21).
   - A pin's `area` (the location id it is in or leads to): its label is held back until the
     player has been there. `contextRevealWhen` holds back what a chest holds apart from the pin.
     `storyLayer` on a pin, matched by a pin rule's `match.storyLayer` with `hiddenWhen` on the
@@ -464,6 +467,13 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     OCR'd guide's misread letters hide a match too. Reword a tip until its sentence is your own,
     not until the check goes quiet (Banjo-Kazooie's data-licensing review found six such lines,
     2026-12-21).
+  - **Read which release a guide walks before counting it.** A guide site files a guide under
+    every platform the game came out on, so its page title doesn't say which release it covers;
+    the guide's own notes do. Sonic Unleashed's three GameFAQs walkthroughs, filed under
+    PlayStation 3, all cover the Wii and PS2 release, whose stages, fights and enemies differ
+    from the Xbox 360's. A fact the releases share (a boss's name, country and who fights it)
+    counts where a source on the pack's own release agrees; a tip or a first appearance doesn't
+    (gameslate-xbox360 SU-22, 2026-12-21).
   - **Fetch sources that serve plain pages, and never work around a bot wall.** GameFAQs,
     StrategyWiki, the Fandom and wiki.gg wikis, IGN, Neoseeker and SuperCheats answer a script
     with a challenge page (403); fetching their archived copies instead was refused as getting
