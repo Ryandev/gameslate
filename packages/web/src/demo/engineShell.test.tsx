@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /*
  * The engine frame's own script (tools/demo-engine/shell.js), run in a stand-in page: what it
@@ -70,6 +70,11 @@ it('DEMO-31: the engine library cannot lock the pointer: asking for it is answer
     expect(typeof canvas.requestPointerLock).toBe('function');
     expect(canvas.requestPointerLock()).toBeUndefined();
     expect(asks()).toBe(1);
+});
+
+/* the page is left: the shell's own timers stop, and the file's environment goes with none running */
+afterAll(() => {
+    window.dispatchEvent(new PageTransitionEvent('pagehide'));
 });
 
 beforeEach(() => {
@@ -310,5 +315,21 @@ describe("the engine frame's script", () => {
         document.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyW', bubbles: true }));
         expect(sent.filter(s => s.type === 'keyup')).toEqual([]);
         document.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowUp', bubbles: true }));
+    });
+});
+
+describe("the engine frame's timers", () => {
+    it("DEMO-47: leaving the page stops the shell's timers, and a page kept whole for the back button keeps them", () => {
+        vi.useRealTimers();
+        const cleared = vi.spyOn(globalThis, 'clearInterval');
+        try {
+            window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+            expect(cleared).not.toHaveBeenCalled();
+            window.dispatchEvent(new PageTransitionEvent('pagehide'));
+            /* the tic count's and the focus check's */
+            expect(cleared).toHaveBeenCalledTimes(2);
+        } finally {
+            cleared.mockRestore();
+        }
     });
 });
