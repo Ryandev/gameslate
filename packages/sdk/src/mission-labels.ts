@@ -37,24 +37,51 @@ export const MissionLabelsFileSchema = z
     .strict();
 export type MissionLabelsFile = z.infer<typeof MissionLabelsFileSchema>;
 
-/** The labelled mission ids the catalogue doesn't have: labels built for another version. */
+/* every id a label may name, and how many things the catalogue gives it to: a mission's id, and
+ * each of its steps' ids (MISSIONS-29) */
+function labelTargets(catalogue: Catalogue): Map<string, number> {
+    const targets = new Map<string, number>();
+    const add = (id: string) => targets.set(id, (targets.get(id) ?? 0) + 1);
+    for (const m of catalogue.missions) {
+        add(m.id);
+        for (const step of m.steps ?? []) add(step.id);
+    }
+    return targets;
+}
+
+/** The labelled ids that name no mission and no step of the catalogue: labels built for another
+ * version (MISSIONS-30). */
 export function unknownMissionLabels(catalogue: Catalogue, labels: MissionLabels): string[] {
-    const known = new Set(catalogue.missions.map(m => m.id));
+    const known = labelTargets(catalogue);
     return Object.keys(labels).filter(id => !known.has(id));
 }
 
-/** Throws naming the labels whose mission the catalogue doesn't have. */
+/** The labelled ids that name more than one thing: a mission and a step, or steps of two
+ * missions (MISSIONS-30). A label would have to pick one. */
+export function ambiguousMissionLabels(catalogue: Catalogue, labels: MissionLabels): string[] {
+    const known = labelTargets(catalogue);
+    return Object.keys(labels).filter(id => (known.get(id) ?? 0) > 1);
+}
+
+/** Throws naming the labels whose mission or step the catalogue doesn't have, or that name more
+ * than one thing. */
 export function checkMissionLabels(catalogue: Catalogue, labels: MissionLabels): void {
     const unknown = unknownMissionLabels(catalogue, labels);
     guard(
         !(unknown.length > 0),
-        `labels for missions the pack doesn't have: ${unknown.join(', ')}`,
+        `labels for missions or steps the pack doesn't have: ${unknown.join(', ')}`,
+    );
+    const ambiguous = ambiguousMissionLabels(catalogue, labels);
+    guard(
+        !(ambiguous.length > 0),
+        `labels that name more than one mission or step: ${ambiguous.join(', ')}`,
     );
 }
 
 /**
- * The catalogue with each extracted label as its mission's title. A mission without one keeps
- * the committed, numbered title: nothing extracted yet is the normal case before a build.
+ * The catalogue with each extracted label as its mission's title, or its step's text (MISSIONS-29).
+ * One without a label keeps the committed text: nothing extracted yet is the normal case before a
+ * build.
  */
 export function applyMissionLabels(catalogue: Catalogue, labels: MissionLabels): Catalogue {
     checkMissionLabels(catalogue, labels);
@@ -62,7 +89,15 @@ export function applyMissionLabels(catalogue: Catalogue, labels: MissionLabels):
         ...catalogue,
         missions: catalogue.missions.map(m => {
             const title = labels[m.id];
-            return title === undefined ? m : { ...m, title };
+            const steps = m.steps?.map(step => {
+                const label = labels[step.id];
+                return label === undefined ? step : { ...step, label };
+            });
+            return {
+                ...m,
+                ...(title === undefined ? {} : { title }),
+                ...(steps === undefined ? {} : { steps }),
+            };
         }),
     };
 }

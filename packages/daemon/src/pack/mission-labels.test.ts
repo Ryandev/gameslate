@@ -125,6 +125,52 @@ describe('missionLabelsFor', () => {
         );
     });
 
+    it('MISSIONS-29: gives a label naming a step of the pack', () => {
+        const stepped: Catalogue = {
+            ...catalogue,
+            missions: [
+                {
+                    id: 'm1',
+                    title: 'Star 1',
+                    group: 'main',
+                    done: { flag: 'a' },
+                    steps: [{ id: 'm1.a', label: 'Do it', done: { flag: 'a' } }],
+                },
+            ],
+        };
+        expect(missionLabelsFor(stepped, from({ 'm1.a': 'Do it under 1:30' }))).toEqual({
+            labels: { 'm1.a': 'Do it under 1:30' },
+            problem: null,
+        });
+    });
+
+    it('MISSIONS-30: applies none, naming the file, when a label names a step the pack lacks', () => {
+        const out = missionLabelsFor(catalogue, from({ 'm1.zz': 'x' }));
+        expect(out.labels).toEqual({});
+        expect(out.problem).toMatch(
+            /another version of this pack: \/la\/g\/labels\/a\.json labels m1\.zz/,
+        );
+    });
+
+    it('MISSIONS-30: applies none, naming the file, when a label names more than one thing', () => {
+        const clash: Catalogue = {
+            ...catalogue,
+            missions: [
+                {
+                    id: 'm1',
+                    title: 'Star 1',
+                    group: 'main',
+                    done: { flag: 'a' },
+                    steps: [{ id: 'm2', label: 'Do it', done: { flag: 'a' } }],
+                },
+                { id: 'm2', title: 'Star 2', group: 'main', done: { flag: 'b' } },
+            ],
+        };
+        const out = missionLabelsFor(clash, from({ m2: 'x' }));
+        expect(out.labels).toEqual({});
+        expect(out.problem).toMatch(/name more than one thing.*\/la\/g\/labels\/a\.json labels m2/);
+    });
+
     it('applies none, saying why, when the labels cannot be read', () => {
         const out = missionLabelsFor(catalogue, () => {
             throw new Error('/la/g/labels/a.json is not JSON');

@@ -135,3 +135,15 @@
 - **MISSIONS-28** An objective may carry a `detail`: a sentence more than its label, shown under
   the label in Missions and given to the AI with the objective, so it holds nothing the label may not. It adds no promise about status.
   An objective without one shows as before. _(#99 item 4)_
+- **MISSIONS-29** A `labels` output may name a mission step's id as well as a mission's: the
+  label is then that step's text in Missions, as a mission's label is its title, and the AI is
+  given the step as shown. A step without a label keeps its committed text, and a labelled
+  step's mission keeps its own title unless it is labelled too. The text is built on the
+  player's PC from their own files, so it is local-tier (`data-licensing.md`), one line of at
+  most 200 characters, and held only in `local-assets/`. _(#185: Sonic Adventure's A step
+  could not say the stage's target time, read from the player's disc, so it went in the title)_
+- **MISSIONS-30** A label whose id is no mission's and no step's in the pack (labels built
+  for another version of it), or whose id names more than one of them (a mission and a step, or
+  steps of two missions), is refused: the pack is served with its committed text and the
+  problem names the file. A pack contract test holds that every step label a plugin's extractor
+  can write names a known step. _(#185)_
