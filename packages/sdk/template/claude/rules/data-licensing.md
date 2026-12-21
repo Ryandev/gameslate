@@ -48,6 +48,11 @@ GameSlate is public, so data goes in three tiers:
   fact like a memory offset or flag number: commit it, with a test gated on the ROM that checks the
   copy. Gameplay values from the same tables (start cash, payouts, prices) are local tier: read them
   on the player's PC or leave them out.
+- **Decided (the maintainer, 2026-12-16): a few amounts stated as text may be committed.**
+  "Leave the payout tables in, its just numbers, Id be worried about text, but numbers should be
+  fine." A reward or fee written into a pack's own sentence (Tingle Island's 50 Rupees a statue,
+  Tingle's chart fee) is committed, from guide sources that agree. Game text and copied assets
+  stay out, as before; a whole table dumped from the disc is still read on the PC.
 - **Decided (the maintainer, 2026-12-06): game rules stated as text may be committed.** A carry
   limit, a health maximum or a cap a code doubles (Banjo-Kazooie's eggs 100/200, feathers 50/100)
   is a rule the player reads off the screen, not a copied asset. Copied assets (graphics, models,
