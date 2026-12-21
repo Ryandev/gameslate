@@ -22,6 +22,9 @@ export interface DemoBuildJob {
     /** whether a read of `path` is one the PC would answer 404 now: nothing built yet */
     notBuiltYet: (path: string) => boolean;
     progress: (done: number, total: number) => void;
+    /** files one part has written become the PC's answers while the build goes on, so the place
+     * they build draws at once (MAP-52); the PC still reports the job running */
+    part: (built: Record<string, DemoRoute>) => void;
     /** the built files become the PC's answers, and the job is done */
     finish: (built: Record<string, DemoRoute>) => void;
     fail: (message: string) => void;
@@ -44,6 +47,8 @@ export function startDemoBuildJob(routes: Record<string, DemoRoute>, gameId: str
     const recordedBuilt = MapsBuiltResponseSchema.parse(JSON.parse(String(builtRoute.body)));
     const localBase = `/local-assets/${gameId}/`;
     let building = true;
+    /* what parts have put in `routes`, taken out again if the build fails (DEMO-21) */
+    const early = new Set<string>();
     let job: JobStatus = {
         id: 1,
         gameId,
@@ -84,6 +89,10 @@ export function startDemoBuildJob(routes: Record<string, DemoRoute>, gameId: str
             job = { ...job, done, total };
             write(true);
         },
+        part: built => {
+            Object.assign(routes, built);
+            for (const path of Object.keys(built)) early.add(path);
+        },
         finish: built => {
             Object.assign(routes, built);
             building = false;
@@ -91,6 +100,9 @@ export function startDemoBuildJob(routes: Record<string, DemoRoute>, gameId: str
             write(false);
         },
         fail: message => {
+            /* a map half built is never shown as built (DEMO-21) */
+            for (const path of early) delete routes[path];
+            early.clear();
             job = { ...job, state: 'failed', error: message };
             write(true);
         },

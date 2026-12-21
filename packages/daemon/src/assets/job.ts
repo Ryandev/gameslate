@@ -16,7 +16,12 @@ import {
     type WasmFile,
 } from '@gameslate/sdk/host';
 import { recordRun, type AssetCode } from './build-record.js';
-import { heldFailure, waitsForParts, type Held } from '@gameslate/sdk/assets-core';
+import {
+    currentLocationFirst,
+    heldFailure,
+    waitsForParts,
+    type Held,
+} from '@gameslate/sdk/assets-core';
 import { listedNavs, unjoinedNavs } from './nav-check.js';
 import { AssetStamps, runKey } from './stamps.js';
 import type { WebpEncoder } from './webp.js';
@@ -59,13 +64,23 @@ export interface AssetJob {
     /** the pin categories the game's pack declares, which the pins it extracts are checked
      * against */
     pinCategories: DeclaredPinCategories;
+    /** the place the player is in now: the part that builds it is built first (MAP-51) */
+    firstLocation?: string | null;
 }
 
 export type JobEvent =
     | { kind: 'listed'; total: number; notes: string[] }
     /* a builder took it: several run at once across builder threads */
     | { kind: 'started'; id: string; label: string }
-    | { kind: 'built'; id: string; label: string; done: number; total: number }
+    /* `locations`: the places whose maps this part has just written into the index (MAP-52) */
+    | {
+          kind: 'built';
+          id: string;
+          label: string;
+          done: number;
+          total: number;
+          locations: string[];
+      }
     | { kind: 'upToDate'; id: string; label: string; done: number; total: number }
     | { kind: 'failed'; id: string; label: string; error: string; done: number; total: number };
 
@@ -167,13 +182,14 @@ async function drain(run: Run, queue: AssetDescriptor[], builder: AssetBuilder):
  * another asset hasn't written yet (builder threads finish in any order); then it's held, and
  * false. */
 function store(run: Run, asset: AssetDescriptor, built: BuiltAsset): boolean {
+    let written: ReturnType<AssetWriter['write']>;
     try {
         const waitsFor = waitsForParts(run.writer, built);
         if (waitsFor.length) {
             run.held.push({ asset, built, waitsFor });
             return false;
         }
-        const written = run.writer.write(built.outputs, built.binaries);
+        written = run.writer.write(built.outputs, built.binaries);
         run.stamps.built(asset.id, written);
         for (const id of written.index.locations) run.current.add(id);
     } catch (e) {
@@ -184,7 +200,14 @@ function store(run: Run, asset: AssetDescriptor, built: BuiltAsset): boolean {
     }
     run.result.built++;
     run.builtIds.add(asset.id);
-    run.hooks.onEvent({ kind: 'built', ...asset, done: doneCount(run), total: run.total });
+    run.hooks.onEvent({
+        kind: 'built',
+        id: asset.id,
+        label: asset.label,
+        done: doneCount(run),
+        total: run.total,
+        locations: written.index.locations,
+    });
     return true;
 }
 
@@ -216,7 +239,14 @@ function fail(run: Run, asset: AssetDescriptor, error: string): void {
     run.failedIds.push(asset.id);
     run.writer.keep(run.stamps.indexOf(asset.id));
     run.stamps.failed(asset.id);
-    run.hooks.onEvent({ kind: 'failed', ...asset, error, done: doneCount(run), total: run.total });
+    run.hooks.onEvent({
+        kind: 'failed',
+        id: asset.id,
+        label: asset.label,
+        error,
+        done: doneCount(run),
+        total: run.total,
+    });
 }
 
 /* what's left when every builder died: failed, so the job ends instead of waiting forever */
@@ -355,10 +385,10 @@ export async function runAssetJob(
             builtIds: new Set(),
             current: new Set(),
         };
-        const queue: AssetDescriptor[] = [];
+        const stale: AssetDescriptor[] = [];
         for (const asset of assets) {
             if (!run.stamps.isUpToDate(asset.id)) {
-                queue.push(asset);
+                stale.push(asset);
                 continue;
             }
             run.result.upToDate++;
@@ -366,8 +396,16 @@ export async function runAssetJob(
             run.writer.keep(index);
             for (const id of index.locations) run.current.add(id);
             run.writer.keepFiles(run.stamps.getFiles(asset.id));
-            hooks.onEvent({ kind: 'upToDate', ...asset, done: doneCount(run), total: run.total });
+            hooks.onEvent({
+                kind: 'upToDate',
+                id: asset.id,
+                label: asset.label,
+                done: doneCount(run),
+                total: run.total,
+            });
         }
+        /* the player's place first, so its map is stored while the rest build (MAP-51) */
+        const queue = currentLocationFirst(stale, job.firstLocation);
         const count = Math.min(parallel?.count ?? 1, queue.length);
         for (let i = 0; i < count; i++)
             builders.push(parallel ? parallel.spawn() : localBuilder(quickJs, job, hooks.log));

@@ -79,6 +79,21 @@ describe('the map build as the PC would report it (DEMO-37)', () => {
         expect(plugins(routes).job).toMatchObject({ state: 'done', done: 10, built: 10 });
     });
 
+    it('MAP-52, DEMO-37: a part stored while it builds is answered at once, the rest still 404, and the PC still reports the job running', () => {
+        const routes: Record<string, DemoRoute> = recorded();
+        const job = startDemoBuildJob(routes, 'g');
+        job.progress(1, 10);
+        job.part({ '/local-assets/g/manifest.json': route('{}') });
+        expect(routes['/local-assets/g/manifest.json']?.status).toBe(200);
+        expect(job.notBuiltYet('/local-assets/g/maps/b.svg')).toBe(true);
+        expect(plugins(routes).job).toMatchObject({ state: 'running', done: 1, total: 10 });
+        expect(mapsOf(routes)).toEqual(['g:none', 'other:built']);
+        /* DEMO-21: a build that then fails takes them back: a map half built is never shown */
+        job.fail('the plugin stopped');
+        expect(routes['/local-assets/g/manifest.json']).toBeUndefined();
+        expect(job.notBuiltYet('/local-assets/g/manifest.json')).toBe(true);
+    });
+
     it('DEMO-21: failed partway, the job keeps its count and says why, and nothing built is answered', () => {
         const routes = recorded();
         const job = startDemoBuildJob(routes, 'g');

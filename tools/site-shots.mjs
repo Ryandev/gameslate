@@ -97,7 +97,11 @@ try {
     });
     await page.goto(base);
     await page.getByText('E1M1: OUTER PRISON').first().waitFor({ timeout: MAP_MS });
-    await page.locator('[data-testid=demo-loading]').waitFor({ state: 'detached' });
+    /* the first level draws as soon as its part is built (MAP-52), well before the build, and the
+     * loading list with it, ends */
+    await page
+        .locator('[data-testid=demo-loading]')
+        .waitFor({ state: 'detached', timeout: MAP_MS });
     fs.mkdirSync(OUT, { recursive: true });
     const packText = chipLabels(path.join(DIST, 'demo/demo-data.json'));
     const app = page.locator('#app');

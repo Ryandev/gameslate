@@ -112,6 +112,32 @@ describe('building the map in a worker', () => {
         await expect(buildMap(bad, job)).rejects.toThrow(/not its own/);
     });
 
+    it("MAP-52, DEMO-36: the files of a part the Worker has stored reach the page as the PC's answers before the run ends", async () => {
+        const parts: Array<Record<string, unknown>> = [];
+        const w = fakeWorker(x => {
+            say(x, { type: 'part', files: [['manifest.json', '{}']] });
+            say(x, { type: 'part', files: [['maps/b.svg', '<svg/>']] });
+            say(x, {
+                type: 'done',
+                files: [['manifest.json', '{}']],
+                built: 2,
+                failed: [],
+                notes: [],
+            });
+        });
+        await buildMap(w, job, { onPart: routes => parts.push(routes) });
+        expect(parts.map(p => Object.keys(p))).toEqual([
+            ['/local-assets/doom/manifest.json'],
+            ['/local-assets/doom/maps/b.svg'],
+        ]);
+        expect(parts[1]?.['/local-assets/doom/maps/b.svg']).toMatchObject({
+            contentType: 'image/svg+xml',
+            body: '<svg/>',
+        });
+        const bad = fakeWorker(x => say(x, { type: 'part', files: [['a', 1]] }));
+        await expect(buildMap(bad, job)).rejects.toThrow(/not its own/);
+    });
+
     it('DEMO-07: the Worker is sent the files as transferables, so they are not copied', async () => {
         const sent: Transferable[][] = [];
         const w = fakeWorker(x => say(x, { type: 'error', message: 'stop' }));

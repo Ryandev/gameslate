@@ -188,7 +188,7 @@ function pluginControl(
     plugins: LoadedPlugins,
     hooks: Pick<
         ConstructorParameters<typeof PluginControl>[0],
-        'onLiveSources' | 'onAssetsUpdated' | 'install' | 'reading'
+        'onLiveSources' | 'onAssetsUpdated' | 'currentLocation' | 'install' | 'reading'
     >,
 ): PluginControl {
     return new PluginControl({
@@ -420,6 +420,7 @@ async function main() {
     const control = pluginControl(paths, plugins, {
         onLiveSources: readerSources(direct, own),
         onAssetsUpdated: coalescedAssetsUpdated(gameId => daemon.announceAssetsUpdated(gameId)),
+        currentLocation: gameId => daemon.locationOf(gameId),
         reading: () => ({ records: daemon.readingNow.list(), activeGame: daemon.activeGame() }),
         install,
     });

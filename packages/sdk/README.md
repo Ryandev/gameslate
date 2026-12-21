@@ -95,12 +95,17 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x` to `0.22.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.23.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
 - **Unreleased, no bump**: the core's `/api/plugins` answer (`PluginsResponseSchema`) now requires
   `known` (the plugins the core can install itself), `InstalledInfo` requires `index` (its pin, when
   newer) and `PluginPreview` requires `knownAs`. No plugin reads these: only a daemon and a web
   page built together do, so the two must ship together (as they do in the core's release).
+- **0.23.0**: an asset the plugin lists may carry `locations` (the location ids its part builds the
+  map of). The core builds the part of the place the player is in first and writes each place's
+  map into the index as its part lands, so the Map draws that level while the rest of the game
+  builds (MAP-51, MAP-52). A plugin that names none keeps its listed order; an older core ignores
+  the field, so none requires `^0.23.0` to run, only to be ordered.
 - **0.22.0**: an actor note may carry `where` (lines, up to 8 of 400 characters: where it is met,
   drawn first as the Where line) and `tip` (a sentence on how to fight it, drawn last), both longer
   than a `stats` value (QUEST-13); and the catalogue's `actorNotes.reference` may set `namesSafe`,
@@ -167,7 +172,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   (`AuthorityCheckSchema`, `authorityText`), `foldersError` and the disc status `cant-tell`.
 - **0.15.0**: an input location may list the files its asset code reads, `files`: patterns
   relative to the folder the player picks (`*.z64`, `shipofharkinian.json`, `mods/*.o2r`), one
-  folder level, `*` the only wildcard (`filePatternProblem`, `declaredFiles`, `declaresFile`;
+  folder level, `*` the only wildcard (and, whole, the folder part: `*/*.gdi` reaches each plainly-named folder inside, FILES-24..26) (`filePatternProblem`, `declaredFiles`, `declaresFile`;
   FILES-01..03). A build hands the asset code only the files that match, never a hidden one;
   `subfolders` and `extensions` still say the same thing (`*.z64`, `mods/*.z64`) and can't be
   given beside `files`. A manifest using `files` must declare `minSdk: "0.15.0"`. Don't move a
