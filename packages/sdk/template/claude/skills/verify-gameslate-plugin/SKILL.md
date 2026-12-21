@@ -56,6 +56,16 @@ had no network pad, so its presses went nowhere). Instead:
    the AppImage. A paused emulator can't be screenshotted: read memory just before and just
    after the shot instead. Wait on a PID, never `pgrep -f '<pattern>'` in a loop: the loop's own
    command line matches and it never ends (twice on 2026-12-15).
+   A save editor's layout is a lead for memory, never a map of it: in Demon's Souls the stats sit
+   0x44 bytes before the save's offsets, the equipment 0xE4 before, and the inventory isn't
+   inline at all (a count, its room and a pointer to the records, which keep the save's 32-byte
+   shape). Find each block by scanning one snapshot for a run of a known save's values (its
+   equipped ids in order, its first records) rather than carrying one shift over (2026-12-21).
+   Open every menu screen once in a mapping run with a `shot` after each press, and write the
+   real run from those shots: the equipment screen's cursor wraps between two rows, so the ring
+   slots were six presses right of the helmet, not below it. Changes the game makes from a menu
+   are blind-safe: using the quick item (one press in play) moves a record's count, and the
+   equipment screen's unequip empties a slot, so an inventory or a worn slot needs no pickup.
    GameCube lessons (The Wind Waker, 2026-12-14): a headless game reports to the daemon at
    `GAMESLATE_SOCK` with the plugins in `GAMESLATE_PLUGINS_DIR`, so launch it (`gs-game headless`)
    with your scratch daemon's values; launched without them it reports to the PC's daemon, and
