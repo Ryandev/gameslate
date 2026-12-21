@@ -243,6 +243,11 @@
   partial source, such as icons from a cartridge, added over maps built before). Otherwise the
   earlier record stands, so a partial or failed build never hides that the rest is older.
   _(the maintainer, 2026-12-13, with SETTINGS-45)_
+- **SETTINGS-103** A build from the command line never drops maps another source built, as the
+  cog's doesn't: `extract-assets --input` names only some of the game's files, so it is partial;
+  a folder build (`--input-dir`, or the folder the plugin offers) is partial when the manifest
+  location it reads from is. _(#168, found on the gaming PC: Freedoom's `--input` build dropped
+  the nine Steam campaigns' 319 maps from the index)_
 - _SETTINGS-44 (not built: no screen lets the player choose a folder yet) A folder the player
   chooses for a game in the cog may be read for it, as a game folder, though never a place
   SETTINGS-41 names. (the maintainer, 2026-12-12, #17)_
