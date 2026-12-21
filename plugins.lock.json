@@ -53,9 +53,9 @@
     {
       "id": "shipofharkinian",
       "repo": "Ryandev/gameslate-shipofharkinian",
-      "version": "0.8.10",
-      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.10/shipofharkinian-0.8.10.zip",
-      "sha256": "b97740b3842b062e9a40022e0fc527ae8f9d6182c4aec1215002a22d7c45b79b"
+      "version": "0.8.12",
+      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.12/shipofharkinian-0.8.12.zip",
+      "sha256": "f6b0b1a0f942564a5048eaf802522dda8c697d4941319cb8607284ef78e72590"
     },
     {
       "id": "timesplitters-2",
@@ -67,9 +67,9 @@
     {
       "id": "xbox360",
       "repo": "Ryandev/gameslate-xbox360",
-      "version": "0.2.13",
-      "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.13/xbox360-0.2.13.zip",
-      "sha256": "86de3b660caf4d48063d1a19cc2d1c56090f9c345b739c0ce10aae396c72bf61"
+      "version": "0.2.14",
+      "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.14/xbox360-0.2.14.zip",
+      "sha256": "4fb8dde181b81b5c54b512b8796e1fe61eeb36e131bfe4a5ead78e2d2c5781d4"
     }
   ]
 }
