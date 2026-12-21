@@ -141,7 +141,9 @@ echo "stub build $n"
             'WASM',
         );
         expect(fs.readFileSync(path.join(dir, 'calls'), 'utf8').trim()).toBe('2');
-    });
+        /* runs two builds and their checks as processes: past vitest's 5 s once under load
+         * (2026-12-20). The timeout has room for a loaded machine and is not a budget. */
+    }, 60_000);
 
     it('DEMO-22: two builds that differ in the wasm, or in the JS, fail', () => {
         const dir = tmp();

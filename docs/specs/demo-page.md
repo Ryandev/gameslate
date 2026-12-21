@@ -202,7 +202,8 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   (`tools/demo-plugin/COMMIT`, a full sha that must be on the plugin repository's main, so a
   commit reached through a fork is refused): a job of its own, with read permission only, checks
   that commit out (no secret), builds it with the repository's own `yarn build` and hands on four
-  files (`live.js`, `assets.js`, its two licence files), which the page job checks against
+  files (`live.js`, `assets.js`, its two licence files) and the source tarball (pinned by the
+  sha256 of its tar, which no gzip version changes), which the page job checks against
   `tools/demo-plugin/PINNED` before `build:demo` copies them into the site
   (`GAMESLATE_DEMO_PLUGIN_DIR`). Until the plugin's change is on its main, the Pages build fails
   at that check, loudly. That is a build-time fetch;
