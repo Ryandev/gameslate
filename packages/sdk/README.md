@@ -95,12 +95,16 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x` to `0.24.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.25.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
 - **Unreleased, no bump**: the core's `/api/plugins` answer (`PluginsResponseSchema`) now requires
   `known` (the plugins the core can install itself), `InstalledInfo` requires `index` (its pin, when
   newer) and `PluginPreview` requires `knownAs`. No plugin reads these: only a daemon and a web
   page built together do, so the two must ship together (as they do in the core's release).
+- **0.25.0** (SETTINGS-104 to 106, #25, #199): `NEVER_READ`, the core's fixed list of programs no
+  plugin may read (browsers, password managers and keyrings, chat apps, mail, Steam's client and
+  GameSlate itself), with `isNeverRead` and `neverReadName` to match a program's name (case and
+  `.exe` ignored, a replaced file's ` (deleted)` dropped). A plugin can't add to it or turn it off.
 - **0.24.0** (MISSIONS-29, MISSIONS-30, #185): a `labels` output may name a mission step's id as well as a mission's, and
   the label is then that step's text. An id that names no mission and no step, or more than one
   of them, is refused: `unknownMissionLabels` and the new `ambiguousMissionLabels` say which.
