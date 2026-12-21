@@ -335,6 +335,16 @@ had no network pad, so its presses went nowhere). Instead:
    Smash's How to Play and two VS demos, DKR's six attract races and three BK demos all
    sampled this way on 2026-12-06. Never `pkill -f` a pattern your own ssh command line
    contains: bracket a letter (`"gs-sampl[e]"`).
+   A game the core's demo page runs in the browser (Freedoom, through gameslate-idtech1's wasm
+   reader) needs no PC for this: build the page with the last Pages run's `engine` and `plugin`
+   artifacts (`gh run download <run> -n engine`, then `GAMESLATE_ENGINE_DIR` and
+   `GAMESLATE_DEMO_PLUGIN_DIR` for `yarn build:demo`), serve `packages/web/dist-demo` and read
+   the app in headless Chromium while the reels play. Read the panels, not the strip: Doom's
+   strip says "Watching the game's demo" during a reel while the Inventory's "This level" cards
+   still show the live counts. A check of what a reel does takes its baselines per run of a
+   level at test time (`tools/ui-check-demo-pickups.mjs`, DEMO-42), and a reel proves only what
+   its marine does: on 2026-12-21 Freedoom 1's four reels killed and picked up within seconds
+   but found no secret, so the wasm build's secret read stayed unconfirmed.
 3. **A person** proves the rest with a few quick sanity checks: panel, label as the UI writes it,
    expected value, and how to reach it in under a minute.
 
