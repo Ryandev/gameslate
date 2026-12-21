@@ -60,6 +60,21 @@ describe('the demo OS', () => {
         }
     });
 
+    it('OSDESK-07: answers unsupported from findInstall, as every OS that cannot uninstall from the page does', () => {
+        const desktops = [osFor('linux'), osFor('win32'), demoOs]
+            .map(os => os.desktop)
+            .filter(desktop => !desktop.uninstallsFromPage);
+        /* the demo and Linux both; a list that lost one would pass on nothing */
+        expect(desktops).toContain(demoOs.desktop);
+        expect(desktops).toContain(osFor('linux').desktop);
+        for (const desktop of desktops) {
+            expect(desktop.findInstall('/usr/bin/node')).toEqual({
+                install: { kind: 'unsupported' },
+                uninstaller: null,
+            });
+        }
+    });
+
     it('OSPROC-15: is no platform: no osFor platform maps to it, and no os/ folder holds it', () => {
         expect(osFor('linux')).not.toBe(demoOs);
         expect(osFor('win32')).not.toBe(demoOs);
