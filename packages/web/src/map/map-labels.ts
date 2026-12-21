@@ -181,7 +181,10 @@ const spotRank = (pin: HTMLElement) => (pin.classList.contains('is-spotlight') ?
 /** What every label keeps clear of: pin markers and group bubbles. */
 function markerBoxes(pins: readonly HTMLElement[], viewport: HTMLElement): Box[] {
     const markers = pins.flatMap(pin => (pin.firstElementChild ? [pin.firstElementChild] : []));
-    return [...markers, ...viewport.querySelectorAll('.map-cluster')].filter(isShown).map(boxOf);
+    const partnerMarks = viewport.querySelectorAll('.partner-mark');
+    return [...markers, ...partnerMarks, ...viewport.querySelectorAll('.map-cluster')]
+        .filter(isShown)
+        .map(boxOf);
 }
 
 /* The player as drawn: pin labels keep clear of it, and place names where they can (they lie
@@ -228,6 +231,14 @@ export function arrangeMapLabels(viewport: HTMLElement): void {
     const markers = markerBoxes(pins, viewport);
     const player = playerBoxes(viewport);
     const names = arrangePlaceNames(viewport, markers, player);
+    /* partner tags (COOP-07) choose first: each is the legend of a mark the player must tell apart */
+    const partners = [...viewport.querySelectorAll<HTMLElement>('.partner-pin')].flatMap(pin => {
+        const mark = pin.querySelector('.partner-mark');
+        const tag = pin.querySelector('.partner-tag');
+        if (!mark || !tag || !isShown(tag)) return [];
+        const { width, height } = boxOf(tag);
+        return [{ anchor: boxOf(mark), width, height, pin }];
+    });
     /* spotlit pins first, then the rest top-most first (priority pins are drawn last) */
     const ordered = [...pins].reverse().sort((a, b) => spotRank(a) - spotRank(b));
     const labels = ordered.flatMap(pin => {
@@ -237,7 +248,11 @@ export function arrangeMapLabels(viewport: HTMLElement): void {
         return [{ anchor: boxOf(pin), width, height, pin }];
     });
     const obstacles = [...markers, ...player, ...names];
-    for (const { label, side } of placeLabels(labels, obstacles, boxOf(viewport))) {
+    for (const { label, side } of placeLabels(
+        [...partners, ...labels],
+        obstacles,
+        boxOf(viewport),
+    )) {
         label.pin.dataset.labelSide = side;
     }
 }

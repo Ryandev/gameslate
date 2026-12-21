@@ -177,6 +177,8 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'POST /api/pairing/remove': 'pc',
             'POST /api/pairing/reset': 'pc',
             'POST /api/pairing/pair': 'anyone',
+            /* PAIRING-19: the Steam shortcut's Reset page */
+            'GET /reset-pairing': 'pc',
             'OPTIONS /api/ping': 'anyone',
             'GET /api/guides': 'anyone',
             'POST /api/guides': 'paired',

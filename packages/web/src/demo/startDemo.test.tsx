@@ -3,13 +3,14 @@ import { ServerWsMessageSchema } from '@gameslate/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DemoData, DemoRoute } from './demoData.js';
 import type { DemoLine } from './demoLine.js';
+import { state } from '../testing/fixtures.js';
 import { staticTransport } from './staticTransport.js';
 import type { MapInputs } from './startDemo.js';
 import { gameToAskAbout, SPOILERS_KEY, SpoilerPrefsSchema } from '../spoilers/spoiler-prefs.js';
 import { RELEASES_URL } from './DemoIntro.js';
 import { downloads } from './downloads.js';
 import { loadSteps } from './loadSteps.js';
-import { startDemo } from './startDemo.js';
+import { firstLocationOf, startDemo } from './startDemo.js';
 
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -24,6 +25,17 @@ const hello = ServerWsMessageSchema.parse({
     unsupportedBuild: null,
     lastSession: null,
 });
+/* the recording's first reading: the player is in e1m1 (MAP-51) */
+const opening: DemoData['messages'][number] = {
+    type: 'state:full',
+    sessionId: 's',
+    seq: 2,
+    timestamp: 0,
+    gameId: 'doom',
+    stateSchemaVersion: 1,
+    capabilities: [],
+    state: state({ locationId: 'e1m1' }),
+};
 const json = (body: unknown) => ({
     status: 200,
     contentType: 'application/json',
@@ -98,6 +110,15 @@ afterEach(() => {
     document.body.innerHTML = '';
 });
 
+describe('the place the recording opens on', () => {
+    it("MAP-51: is the first full reading's place, or none when the recording has none", () => {
+        expect(firstLocationOf([hello])).toBeUndefined();
+        expect(
+            firstLocationOf([hello, opening, { ...opening, state: state({ locationId: 'e2m1' }) }]),
+        ).toBe('e1m1');
+    });
+});
+
 describe('starting the demo page', () => {
     it("DEMO-27: the app's first-open spoiler question is answered for the demo's game before the app starts", async () => {
         window.localStorage.clear();
@@ -160,6 +181,8 @@ describe('starting the demo page', () => {
     it("DEMO-37: the app is on the page before the map is built, the PC's answers say nothing is built yet and the job counts; when it ends the map's files are answered and the app's line says so", async () => {
         let finish: (routes: Record<string, DemoRoute>) => void = () => undefined;
         let progress: (done: number, total: number) => void = () => undefined;
+        let part: (routes: Record<string, DemoRoute>) => void = () => undefined;
+        const firstLocations: Array<string | undefined> = [];
         const given: MapInputs[] = [];
         const built = new Promise<Record<string, DemoRoute>>(resolve => {
             finish = resolve;
@@ -172,9 +195,11 @@ describe('starting the demo page', () => {
         await act(async () => {
             await startDemo(
                 deps({
-                    buildLocalMap: (_d, files, onProgress) => {
+                    buildLocalMap: (_d, files, hooks) => {
                         given.push(files);
-                        progress = onProgress;
+                        progress = hooks.onProgress;
+                        part = hooks.onPart;
+                        firstLocations.push(hooks.firstLocation);
                         return built;
                     },
                     liveTransport: factory,
@@ -182,10 +207,14 @@ describe('starting the demo page', () => {
             );
         });
         await flush();
-        /* the app before the map: its shell and the loading list over it, no outline */
+        /* the app before the map: its shell, no outline, and with everything else through (this
+         * test's page has no engine to wait for) the list is gone and the app is live while the
+         * map builds, its count only in the app (DEMO-44) */
         expect(document.querySelector('#app .fm-shell')).not.toBeNull();
-        expect(document.querySelector('#app [data-testid=demo-loading]')).not.toBeNull();
-        expect(document.querySelector('#app [inert]')).toBeNull();
+        expect(document.querySelector('#app [data-testid=demo-loading]')).toBeNull();
+        expect(
+            document.querySelector('#app [data-testid=demo-app-body]')?.hasAttribute('inert'),
+        ).toBe(false);
         expect(loadSteps.get()).toMatchObject({
             gameFiles: 'done',
             sandbox: 'done',
@@ -209,6 +238,15 @@ describe('starting the demo page', () => {
         expect(await job()).toMatchObject({ gameId: 'doom', state: 'running', done: 3, total: 10 });
         expect(loadSteps.mapProgress()).toEqual({ done: 3, total: 10 });
         expect(said).toEqual([]);
+        /* MAP-51: the build is told the place the recording opens on (this one opens on none) */
+        expect(firstLocations).toEqual([undefined]);
+        /* MAP-52, DEMO-36: a part stored while the build goes on is answered at once and said on
+         * the line, and the PC still reports the job running, the rest not built */
+        act(() => part({ '/local-assets/doom/manifest.json': json({ locations: {} }) }));
+        expect((await window.fetch('/local-assets/doom/manifest.json')).status).toBe(200);
+        expect((await window.fetch('/local-assets/doom/assets-manifest.json')).status).toBe(404);
+        expect(await job()).toMatchObject({ state: 'running', done: 3, total: 10 });
+        expect(said).toEqual([{ type: 'assets:updated', gameId: 'doom' }]);
         await act(async () => {
             finish({
                 '/local-assets/doom/assets-manifest.json': json({ icons: ['a'] }),
@@ -223,7 +261,38 @@ describe('starting the demo page', () => {
             maps: { state: string };
         };
         expect(after.maps.state).toBe('built');
-        expect(said).toEqual([{ type: 'assets:updated', gameId: 'doom' }]);
+        expect(said).toEqual([
+            { type: 'assets:updated', gameId: 'doom' },
+            { type: 'assets:updated', gameId: 'doom' },
+        ]);
+    });
+
+    it('DEMO-21, MAP-52: a build that fails after a part was shown takes it back and tells the app, so a map half built is never shown', async () => {
+        const said: unknown[] = [];
+        await act(async () => {
+            await startDemo(
+                deps({
+                    buildLocalMap: (_d, _files, hooks) => {
+                        hooks.onPart({
+                            '/local-assets/doom/manifest.json': json({ locations: {} }),
+                        });
+                        return Promise.reject(new Error('the plugin stopped'));
+                    },
+                    liveTransport: (d2, _q, line) => {
+                        line.subscribe(m => said.push(m));
+                        return Promise.resolve(staticTransport(d2.messages, line));
+                    },
+                }),
+            );
+        });
+        await flush();
+        expect((await window.fetch('/local-assets/doom/manifest.json')).status).toBe(404);
+        const plugins = (await (await window.fetch('/api/plugins')).json()) as { job: unknown };
+        expect(plugins.job).toMatchObject({ state: 'failed', error: 'the plugin stopped' });
+        expect(said).toEqual([
+            { type: 'assets:updated', gameId: 'doom' },
+            { type: 'assets:updated', gameId: 'doom' },
+        ]);
     });
 
     it('DEMO-37: a listener that throws on the update leaves the build done for the PC, and the map step failed with why in the console', async () => {

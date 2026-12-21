@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ActorNotesFileSchema } from './actor-notes.js';
-import { checkCatalogue } from '../catalogue/catalogue.js';
+import { CatalogueSchema, checkCatalogue } from '../catalogue/catalogue.js';
 
 describe('actor notes', () => {
     it('MAP-20: take an actor’s HP, stats, weaknesses and drops', () => {
@@ -79,5 +79,31 @@ describe("QUEST-11: an actor's picture", () => {
         ['empty', '', false],
     ])('%s', (_what, picture, ok) => {
         expect(ActorNotesFileSchema.safeParse({ actors: { bat: { picture } } }).success).toBe(ok);
+    });
+});
+
+describe('QUEST-13: where it is met and how to fight it', () => {
+    const long = 'x'.repeat(200);
+    it.each([
+        ['a tip longer than a stats value', { tip: long }, true],
+        ['where lines longer than a stats value', { where: [long, 'E1M1'] }, true],
+        ['a stats value stays capped', { stats: [{ label: 'Tip', value: long }] }, false],
+        ['an empty where', { where: [] }, false],
+        ['an empty tip', { tip: '' }, false],
+    ])('%s', (_what, facts, ok) => {
+        expect(ActorNotesFileSchema.safeParse({ actors: { bat: facts } }).success).toBe(ok);
+    });
+});
+
+describe('QUEST-14: the names are safe', () => {
+    const cat = (reference: Record<string, unknown>) =>
+        CatalogueSchema.shape.actorNotes.safeParse({
+            file: 'n.json',
+            reference: { id: 'enemies', title: 'E', ...reference },
+        }).success;
+    it('is an optional flag on the Ref section', () => {
+        expect(cat({})).toBe(true);
+        expect(cat({ namesSafe: true })).toBe(true);
+        expect(cat({ namesSafe: 'yes' })).toBe(false);
     });
 });

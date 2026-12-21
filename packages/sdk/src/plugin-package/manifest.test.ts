@@ -351,3 +351,22 @@ describe('isCoreInput', () => {
         expect(isCoreInput(name)).toBe(core);
     });
 });
+
+/* REPORTS-30: the stopped line shows the plugin's name and the game's title */
+describe('REPORTS-30: the names the stopped line shows', () => {
+    it.each<[string, Record<string, unknown>, Record<string, unknown>]>([
+        ['a plugin name past 80 characters', { name: 'n'.repeat(81) }, {}],
+        ['a plugin name with a bidi override', { name: 'a‮b' }, {}],
+        ['a game title past 80 characters', {}, { title: 't'.repeat(81) }],
+        ['a game title with a bidi isolate', {}, { title: 'a⁦b' }],
+        ['a game title with a control character', {}, { title: 'a\u0007b' }],
+        ['a game title with a line break', {}, { title: 'a\nb' }],
+        ['an empty game title', {}, { title: '' }],
+    ])('refuses %s', (_what, over, game) => {
+        expect(issues(manifest(over, game))).not.toEqual([]);
+    });
+
+    it('takes an 80-character title', () => {
+        expect(issues(manifest({}, { title: 't'.repeat(80) }))).toEqual([]);
+    });
+});

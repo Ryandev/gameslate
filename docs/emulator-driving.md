@@ -1335,6 +1335,28 @@ Under Wine, Xenia's parent becomes the nearest subreaper (Wine starts a Windows 
 double fork), so `xbox360-gameslate` runs it under its own `gamescopereaper`, inside the launch
 wrapper, and the daemon can read it.
 
+**A web page headless** (GNOME Web, 2026-12-21, `pairing.md`'s open question 4): run
+`gamescope --backend headless -W 1280 -H 720 -- epiphany --private-instance <url>` the same
+way (from a script that records `$!`; in a `… && … &` chain `$!` is the subshell's). What the
+run found:
+- gamescope writes a `gamescopectl screenshot` only at its next composited frame, and an idle
+  page composites none: send a key (`xdotool key shift`) after asking;
+- an X grab of the window (`xwd -id`) can lag a change behind, and once stuck it stayed stuck, so
+  read the outcome from the daemon (a file, `gameslate status`) or the window title, not the
+  picture alone;
+- `xdotool` clicks take the window's own X coordinates (its 1024×720), not the 1280×720 frame
+  gamescope scales it into: a click read off a gamescope screenshot lands 128 px off;
+- GNOME Web asks "Set as Default Browser?" on every start (dconf's `ask-for-default`), and
+  dismissing it leaves the focus in the address bar: give it its own settings
+  (`GSETTINGS_BACKEND=keyfile` and an `XDG_CONFIG_HOME` holding `ask-for-default=false`), as
+  `deploy/gs-reset-pairing` does;
+- a `data:` URL given on GNOME Web's command line opens as a blank page ("Blank page"); a
+  `file://` page opens;
+- to try an unreleased daemon page without deploying, run the built bundle (its `.wasm` files
+  beside it) as a second daemon on another port, with `HOME`, the `XDG_*` folders and the
+  runtime folder all in a scratch folder, so the player's config, socket and pairing stay
+  untouched; seed its files with timestamps of now (pairing drops a device unseen for 400 days).
+
 **What a run found**: the Dolphin core's process calls itself "Video thread" and RPCS3's
 "AppRun.wrapped", so `gs-game` knows an emulator by its executable (`headless-emulator.ts`);
 `shot` had looked for a process named `retroarch` and grabbed a black X window instead. And

@@ -416,6 +416,11 @@ export const CatalogueSchema = z
                         title: z.string().min(1),
                         /** a line under the heading */
                         intro: z.string().min(1).optional(),
+                        /** the game's own manual names every one, so a name is no spoiler: the
+                         * list names them below level 3 though the game keeps no record of
+                         * meeting them; what they hold (`where`) still waits (QUEST-14, sdk
+                         * 0.22.0) */
+                        namesSafe: z.boolean().optional(),
                     })
                     .strict()
                     .optional(),

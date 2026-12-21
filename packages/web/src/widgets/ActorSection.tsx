@@ -5,11 +5,12 @@ import type {
     GameState,
     SpoilerView,
 } from '@gameslate/sdk';
-import { evaluate, spoilerKey } from '@gameslate/sdk';
+import { spoilerKey } from '@gameslate/sdk';
 import { useState } from 'react';
 import type { ActorNotes, ActorPictureSrc } from '../notes/actorNotes.js';
-import { ActorFactsCard } from './ActorFactsCard.js';
-import { StatusMark } from './GuideBits.js';
+import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
+import { actorMet, ActorFactsCard } from './ActorFactsCard.js';
+import { StatusMark, UnknownMark } from './GuideBits.js';
 import { useSpoilers } from './Spoilers.js';
 
 /*
@@ -39,23 +40,20 @@ interface ActorRow {
     view: SpoilerView;
 }
 
-function metOf(facts: ActorFacts, state: GameState | null): ConditionResult {
-    if (!facts.seenWhen || !state) return 'unknown';
-    return evaluate(facts.seenWhen, state);
-}
-
-function useActorRows(notes: ActorNotes, state: GameState | null): ActorRow[] {
+function useActorRows(notes: ActorNotes, state: GameState | null, namesSafe: boolean): ActorRow[] {
     const { scope } = useSpoilers();
     return Object.entries(notes).flatMap(([key, facts]) => {
         if (facts.name === undefined) return [];
-        const met = metOf(facts, state);
+        const met = actorMet(facts, state);
         const view = scope.view(
             spoilerKey.actor(key),
             {
                 found: met,
+                /* the pack says the names are no spoiler (QUEST-14): named at every level */
+                ...(namesSafe ? { safe: 'met' as const } : {}),
                 /* no record of meeting it, or none read yet: nothing says it's been seen, so it
                    waits for level 3 rather than being named on an unknown */
-                ...(facts.seenWhen && state ? {} : { safe: 'unknown' as const }),
+                ...(!namesSafe && !(facts.seenWhen && state) ? { safe: 'unknown' as const } : {}),
                 kind: 'find',
             },
             [facts.name],
@@ -71,20 +69,31 @@ function ActorEntry({
     row,
     pictureSrc,
     state,
+    open,
+    onToggle,
+    showMark,
 }: {
     row: ActorRow;
     pictureSrc: ActorPictureSrc;
     state: GameState | null;
+    open: boolean;
+    onToggle: () => void;
+    /** false when no entry of the section has a record: the section's title says it once */
+    showMark: boolean;
 }) {
-    const [open, setOpen] = useState(false);
+    /* what opens comes into view (design rule 11 of the UI checklist) */
+    const ref = useScrolledIntoView<HTMLDivElement>(open);
     const picture = pictureSrc(row.facts.picture);
     return (
-        <div className={`guide-entry actor-entry is-${MARK[row.met]} ${open ? 'is-open' : ''}`}>
+        <div
+            ref={ref}
+            className={`guide-entry actor-entry is-${MARK[row.met]} ${open ? 'is-open' : ''}`}
+        >
             <button
                 type="button"
                 className="guide-entry-head"
                 aria-expanded={open}
-                onClick={() => setOpen(!open)}
+                onClick={onToggle}
             >
                 {/* open, the card below shows it large: once is enough */}
                 {picture && !open && (
@@ -99,7 +108,7 @@ function ActorEntry({
                 <span className="guide-entry-text">
                     <span className="guide-entry-title">{row.name}</span>
                 </span>
-                <StatusMark status={MARK[row.met]} kind="actor" />
+                {showMark && <StatusMark status={MARK[row.met]} kind="actor" />}
             </button>
             {open && (
                 <div className="guide-entry-body">
@@ -107,6 +116,7 @@ function ActorEntry({
                         actor={row.key}
                         facts={row.facts}
                         picture={picture}
+                        mark={MARK[row.met]}
                         state={state}
                     />
                 </div>
@@ -124,11 +134,21 @@ function badgeText(rows: readonly ActorRow[], foundOnly: boolean): string | null
 }
 
 /* on the Ref page's own plate, as its other notes are: a bare kicker sits on the page's colour */
-function KeptCount({ label, count }: { label: string; count: number }) {
+function KeptCount({
+    label,
+    count,
+    unknown = false,
+}: {
+    label: string;
+    count: number;
+    /** the count is of those the game keeps no record of: said with the unknown mark too */
+    unknown?: boolean;
+}) {
     if (count === 0) return null;
     return (
         <p className="empty-note actor-kept">
             {label}: {count}
+            {unknown && <UnknownMark size={14} className="actor-kept-mark" />}
         </p>
     );
 }
@@ -142,7 +162,8 @@ export function ActorSection({
     pictureSrc,
 }: ActorSectionProps) {
     const { scope } = useSpoilers();
-    const rows = useActorRows(notes, state);
+    const [openKey, setOpenKey] = useState<string | null>(null);
+    const rows = useActorRows(notes, state, section.namesSafe === true);
     if (rows.length === 0) return null;
     const shown = rows.filter(r => r.view === 'shown');
     const masked = rows.filter(r => r.view === 'masked');
@@ -150,6 +171,8 @@ export function ActorSection({
     const notTracked = masked.length - notMet;
     const withheld = rows.some(r => r.view === 'withheld' && r.met === 'unmet');
     const badge = badgeText(rows, scope.level === 'found');
+    /* no entry has a record of being met: one mark by the title, not the same "?" on every row */
+    const noRecords = rows.every(r => !r.facts.seenWhen);
     return (
         <section className={`ref-acc ${open ? 'is-open' : ''}`}>
             <button
@@ -161,16 +184,25 @@ export function ActorSection({
             >
                 <span className="ref-acc-title">{section.title}</span>
                 {badge && <span className="ref-acc-badge">{badge}</span>}
+                {noRecords && <UnknownMark size={16} className="ref-acc-unknown" />}
                 <span className="ref-acc-chev" aria-hidden="true" />
             </button>
             {open && (
                 <div id={`ref-acc-${section.id}`} className="ref-acc-body">
                     {section.intro && <p className="guide-intro">{section.intro}</p>}
                     {shown.map(r => (
-                        <ActorEntry key={r.key} row={r} pictureSrc={pictureSrc} state={state} />
+                        <ActorEntry
+                            key={r.key}
+                            row={r}
+                            pictureSrc={pictureSrc}
+                            state={state}
+                            open={openKey === r.key}
+                            onToggle={() => setOpenKey(openKey === r.key ? null : r.key)}
+                            showMark={!noRecords}
+                        />
                     ))}
                     <KeptCount label="Not met yet" count={notMet} />
-                    <KeptCount label="Not tracked" count={notTracked} />
+                    <KeptCount label="Not tracked" count={notTracked} unknown />
                     {withheld && <p className="empty-note">More not met yet</p>}
                 </div>
             )}

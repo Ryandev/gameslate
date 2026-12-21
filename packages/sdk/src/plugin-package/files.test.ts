@@ -17,6 +17,8 @@ describe('filePatternProblem', () => {
         'mods/*',
         'a*b*c*.bin',
         'Bin64/x',
+        '*/*.gdi',
+        '*/*',
     ])('FILES-02: %s is a pattern a manifest may declare', p =>
         expect(filePatternProblem(p)).toBeNull(),
     );
@@ -31,6 +33,8 @@ describe('filePatternProblem', () => {
         ['[ab].bin', 'other than letters'],
         ['{a,b}.bin', 'other than letters'],
         ['**/x', 'folder is not a plain name'],
+        ['d*/x.bin', 'folder is not a plain name'],
+        ['*/*/x.bin', 'more than one folder down'],
         ['a b', 'other than letters'],
         ['a\\b', 'other than letters'],
         ['~x', 'other than letters'],
@@ -152,5 +156,21 @@ describe('patternSubfolders and patternsNameTheirFiles', () => {
     it('FILES-02: refuses one subfolder named in two letter cases', () => {
         expect(filePatternsProblem(['mods/*.o2r', 'Mods/*.otr'])).toContain('two letter cases');
         expect(filePatternsProblem(['mods/*.o2r', 'mods/*.otr', '*.json'])).toBeNull();
+    });
+});
+
+describe('a * folder part', () => {
+    it('FILES-24: takes any plain subfolder, never the top, a hidden or an odd name', () => {
+        const p = ['*/*.gdi'];
+        expect(declaresFile(p, 'Sonic_Adventure', 'disc.GDI')).toBe(true);
+        expect(declaresFile(p, '', 'disc.gdi')).toBe(false);
+        expect(declaresFile(p, '.hidden', 'disc.gdi')).toBe(false);
+        expect(declaresFile(p, 'a b', 'disc.gdi')).toBe(false);
+        expect(declaresFile(p, 'nul', 'disc.gdi')).toBe(false);
+        expect(declaresFile(p, 'x', 'disc.bin')).toBe(false);
+    });
+
+    it('FILES-24: names no subfolder of its own', () => {
+        expect(patternSubfolders(['*/*.gdi', 'mods/*.o2r'])).toEqual(['mods']);
     });
 });

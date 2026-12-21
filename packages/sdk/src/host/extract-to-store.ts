@@ -3,7 +3,8 @@ import type { AssetDescriptor, InputPick } from '../index.js';
 import { heldFailure, waitsForParts, type Held } from './asset-held.js';
 import { AssetSandbox, type AssetInputs, type BuiltAsset } from './asset-sandbox-core.js';
 import type { AssetStore } from './asset-store.js';
-import { AssetWriter, type ImageEncoders } from './asset-writer.js';
+import { currentLocationFirst } from './asset-order.js';
+import { ASSETS_MANIFEST, AssetWriter, MANIFEST, type ImageEncoders } from './asset-writer.js';
 import { errorText } from './quickjs-guest-core.js';
 import type { WasmFile } from './wasm-core.js';
 
@@ -35,6 +36,11 @@ export interface ExtractRequest {
     /** how many of the run's assets are through (built or failed) of how many it found: called
      * once the list is known (0 of them) and after each asset, as the daemon's job reports it */
     onProgress?: (done: number, total: number) => void;
+    /** the place the player is in now: its part is built first (MAP-51), as the job's is */
+    firstLocation?: string | null;
+    /** the files (relative to the game's folder, the two index files among them) one part has just
+     * written, as it lands, so a page can draw its place before the run ends (MAP-52, DEMO-36) */
+    onStored?: (files: readonly string[]) => void;
 }
 
 export interface ExtractResult {
@@ -48,23 +54,27 @@ interface Run {
     writer: AssetWriter;
     result: ExtractResult;
     held: Held[];
+    onStored?: (files: readonly string[]) => void;
 }
 
 /* writes `built` unless it waits for a part another asset writes (then it is held, and false) */
 function store(run: Run, asset: AssetDescriptor, built: BuiltAsset): boolean {
+    let files: string[];
     try {
         const waitsFor = waitsForParts(run.writer, built);
         if (waitsFor.length) {
             run.held.push({ asset, built, waitsFor });
             return false;
         }
-        run.writer.write(built.outputs, built.binaries);
+        files = run.writer.write(built.outputs, built.binaries).files;
     } catch (e) {
         /* Recovered: one asset failing is recorded in the result, and the rest still build. */
         run.result.failed.push({ id: asset.id, error: errorText(e) });
         return false;
     }
     run.result.built += 1;
+    /* outside the try: a listener's fault is not a failed asset */
+    run.onStored?.([...new Set([...files, MANIFEST, ASSETS_MANIFEST])].sort());
     return true;
 }
 
@@ -97,10 +107,11 @@ export function extractToStore(req: ExtractRequest): ExtractResult {
             writer: new AssetWriter(req.store, req.gameId, req.encoders),
             result,
             held: [],
+            onStored: req.onStored,
         };
         let done = 0;
         req.onProgress?.(done, assets.length);
-        for (const asset of assets) {
+        for (const asset of currentLocationFirst(assets, req.firstLocation)) {
             try {
                 const built = sandbox.build(req.gameId, asset.id);
                 if (store(run, asset, built)) storeHeld(run);

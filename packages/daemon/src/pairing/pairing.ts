@@ -14,6 +14,7 @@ import { landingLink, secureLink, type NetworkAccess } from '../network/network-
 import { DEVICE_COOKIE, DEVICE_LIFETIME_MS, PairingStore, type PairedDevice } from './store.js';
 import type { Route, Who } from '../http/routes.js';
 import { wayOf } from '../tls/landing-routes.js';
+import { RESET_PAGE_PATH, serveResetPage } from './reset-page.js';
 
 /*
  * Pairing (docs/specs/pairing.md): who may change what the PC runs or reads.
@@ -24,6 +25,7 @@ import { wayOf } from '../tls/landing-routes.js';
  *   POST /api/pairing/remove   { id }   remove a device, closing its sockets  the PC only
  *   POST /api/pairing/reset    {}       every device and code goes            the PC only
  *   POST /api/pairing/pair     { code } spend a code: sets the device cookie  over TLS only
+ *   GET  /reset-pairing        the Steam shortcut's Reset page (PAIRING-19)  the PC only
  *
  * The PC is its own primary (the maintainer, 2026-12-18): no device on the network manages
  * devices (PAIRING-27): those routes are `who: 'pc'`, refused to the rest by `handleHttp`. Every
@@ -175,6 +177,20 @@ export class Pairing {
                     void this.withBody(req, res, body => run(body, res));
                 },
             })),
+            {
+                method: 'GET',
+                path: RESET_PAGE_PATH,
+                /* the Steam shortcut's page (PAIRING-19): what pairing holds is the PC's alone */
+                who: 'pc',
+                handle: (req, res) => {
+                    /* `who` refused it already in the daemon; kept as on the PC's routes above */
+                    if (!isThisComputer(req)) return reply(res, 403, { error: ONLY_PC });
+                    serveResetPage(res, {
+                        devices: this.opts.store.devices().length,
+                        pending: this.opts.store.pendingCodes().length,
+                    });
+                },
+            },
             {
                 method: 'POST',
                 path: '/api/pairing/pair',

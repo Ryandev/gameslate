@@ -15,75 +15,91 @@ const updateRootKey = readRootKey(
 const outDir = path.join(root, 'dist');
 fs.mkdirSync(outDir, { recursive: true });
 
-const { metafile } = await esbuild.build({
-    absWorkingDir: root,
-    metafile: true,
-    entryPoints: [path.join(root, 'packages/daemon/src/cli/cli.ts')],
-    outfile: path.join(outDir, 'gameslate.mjs'),
-    bundle: true,
-    platform: 'node',
-    target: 'node20',
-    format: 'esm',
-    /* a crash's frames are named through this map (docs/specs/reports.md, REPORTS-17, 22): not
-     * linked from the bundle, and without the sources' text */
-    sourcemap: 'external',
-    sourcesContent: false,
-    alias: {
-        '@gameslate/sdk/assets-core': path.join(root, 'packages/sdk/src/host/assets-core.ts'),
-        '@gameslate/sdk/host': path.join(root, 'packages/sdk/src/host/index.ts'),
-        '@gameslate/sdk/plugin': path.join(root, 'packages/sdk/src/plugin/index.ts'),
-        '@gameslate/sdk': path.join(root, 'packages/sdk/src/index.ts'),
-        '@gameslate/sources/consoles/n64': path.join(root, 'packages/sources/src/consoles/n64.ts'),
-        '@gameslate/sources/consoles/psx': path.join(root, 'packages/sources/src/consoles/psx.ts'),
-        '@gameslate/sources/consoles/ps3': path.join(root, 'packages/sources/src/consoles/ps3.ts'),
-        '@gameslate/sources/consoles/xbox360': path.join(
-            root,
-            'packages/sources/src/consoles/xbox360.ts',
-        ),
-        '@gameslate/sources/consoles': path.join(root, 'packages/sources/src/consoles.ts'),
-        '@gameslate/sources': path.join(root, 'packages/sources/src/index.ts'),
-        '@gameslate/drive': path.join(root, 'packages/drive/src/index.ts'),
-        /* explicit, so a Plug'n'Play manifest in a parent directory can't intercept resolution */
-        zod: path.join(root, 'node_modules/zod'),
-        ws: path.join(root, 'node_modules/ws'),
-        debug: path.join(root, 'node_modules/debug'),
-        ms: path.join(root, 'node_modules/ms'),
-        /* the sandbox's engine, by file: an alias can't follow package export maps */
-        'quickjs-emscripten-core': path.join(
-            root,
-            'node_modules/quickjs-emscripten-core/dist/index.mjs',
-        ),
-        '@jitl/quickjs-ffi-types': path.join(
-            root,
-            'node_modules/@jitl/quickjs-ffi-types/dist/index.mjs',
-        ),
-        '@jitl/quickjs-wasmfile-release-sync/emscripten-module': path.join(
-            root,
-            'node_modules/@jitl/quickjs-wasmfile-release-sync/dist/emscripten-module.mjs',
-        ),
-        '@jitl/quickjs-wasmfile-release-sync': path.join(
-            root,
-            'node_modules/@jitl/quickjs-wasmfile-release-sync/dist/index.mjs',
-        ),
-        /* the image writer's WebP encoder (Emscripten glue; its .wasm is copied below) */
-        '@jsquash/webp/codec/enc/webp_enc_simd.js': path.join(
-            root,
-            'node_modules/@jsquash/webp/codec/enc/webp_enc_simd.js',
-        ),
-    },
-    /* the plugin loader warns about plugins not tested with this version */
-    define: {
-        __GAMESLATE_VERSION__: JSON.stringify(version),
-        __GAMESLATE_UPDATE_ROOT_KEY__: JSON.stringify(updateRootKey),
-    },
-    banner: {
-        js: [
-            '#!/usr/bin/env node',
-            "import { createRequire as __gsCreateRequire } from 'node:module';",
-            'const require = __gsCreateRequire(import.meta.url);',
-        ].join('\n'),
-    },
-});
+/* the shipped daemon (cli/main.ts: the real OS) and, beside it, the demo's (the demo's own OS,
+ * OSPROC-14/16: dist/gameslate-demo.mjs is started by tools/demo-session.mjs and listed by no
+ * package) */
+const bundle = (entry, outfile) =>
+    esbuild.build({
+        absWorkingDir: root,
+        metafile: true,
+        entryPoints: [path.join(root, entry)],
+        outfile: path.join(outDir, outfile),
+        bundle: true,
+        platform: 'node',
+        target: 'node20',
+        format: 'esm',
+        /* a crash's frames are named through this map (docs/specs/reports.md, REPORTS-17, 22): not
+         * linked from the bundle, and without the sources' text */
+        sourcemap: 'external',
+        sourcesContent: false,
+        alias: {
+            '@gameslate/sdk/assets-core': path.join(root, 'packages/sdk/src/host/assets-core.ts'),
+            '@gameslate/sdk/host': path.join(root, 'packages/sdk/src/host/index.ts'),
+            '@gameslate/sdk/plugin': path.join(root, 'packages/sdk/src/plugin/index.ts'),
+            '@gameslate/sdk': path.join(root, 'packages/sdk/src/index.ts'),
+            '@gameslate/sources/consoles/n64': path.join(
+                root,
+                'packages/sources/src/consoles/n64.ts',
+            ),
+            '@gameslate/sources/consoles/psx': path.join(
+                root,
+                'packages/sources/src/consoles/psx.ts',
+            ),
+            '@gameslate/sources/consoles/ps3': path.join(
+                root,
+                'packages/sources/src/consoles/ps3.ts',
+            ),
+            '@gameslate/sources/consoles/xbox360': path.join(
+                root,
+                'packages/sources/src/consoles/xbox360.ts',
+            ),
+            '@gameslate/sources/consoles': path.join(root, 'packages/sources/src/consoles.ts'),
+            '@gameslate/sources': path.join(root, 'packages/sources/src/index.ts'),
+            '@gameslate/drive': path.join(root, 'packages/drive/src/index.ts'),
+            /* explicit, so a Plug'n'Play manifest in a parent directory can't intercept resolution */
+            zod: path.join(root, 'node_modules/zod'),
+            ws: path.join(root, 'node_modules/ws'),
+            debug: path.join(root, 'node_modules/debug'),
+            ms: path.join(root, 'node_modules/ms'),
+            /* the sandbox's engine, by file: an alias can't follow package export maps */
+            'quickjs-emscripten-core': path.join(
+                root,
+                'node_modules/quickjs-emscripten-core/dist/index.mjs',
+            ),
+            '@jitl/quickjs-ffi-types': path.join(
+                root,
+                'node_modules/@jitl/quickjs-ffi-types/dist/index.mjs',
+            ),
+            '@jitl/quickjs-wasmfile-release-sync/emscripten-module': path.join(
+                root,
+                'node_modules/@jitl/quickjs-wasmfile-release-sync/dist/emscripten-module.mjs',
+            ),
+            '@jitl/quickjs-wasmfile-release-sync': path.join(
+                root,
+                'node_modules/@jitl/quickjs-wasmfile-release-sync/dist/index.mjs',
+            ),
+            /* the image writer's WebP encoder (Emscripten glue; its .wasm is copied below) */
+            '@jsquash/webp/codec/enc/webp_enc_simd.js': path.join(
+                root,
+                'node_modules/@jsquash/webp/codec/enc/webp_enc_simd.js',
+            ),
+        },
+        /* the plugin loader warns about plugins not tested with this version */
+        define: {
+            __GAMESLATE_VERSION__: JSON.stringify(version),
+            __GAMESLATE_UPDATE_ROOT_KEY__: JSON.stringify(updateRootKey),
+        },
+        banner: {
+            js: [
+                '#!/usr/bin/env node',
+                "import { createRequire as __gsCreateRequire } from 'node:module';",
+                'const require = __gsCreateRequire(import.meta.url);',
+            ].join('\n'),
+        },
+    });
+
+const { metafile } = await bundle('packages/daemon/src/cli/main.ts', 'gameslate.mjs');
+await bundle('tools/demo-daemon-main.ts', 'gameslate-demo.mjs');
 
 fs.chmodSync(path.join(outDir, 'gameslate.mjs'), 0o755);
 /* the plugin sandbox's engine; sandbox.ts looks for it next to the bundle */

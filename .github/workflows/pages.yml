@@ -64,7 +64,7 @@ jobs:
 
   # The plugin that reads the engine is built in a job of its own too (reading is all it may do):
   # its dependencies' install scripts and its build run here, not beside the upload of the site.
-  # Only four files cross, checked against tools/demo-plugin/PINNED, and the commit must be on the
+  # Only four files and the source tarball cross, checked against tools/demo-plugin/PINNED, and the commit must be on the
   # plugin repository's main (build.sh).
   plugin:
     if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'

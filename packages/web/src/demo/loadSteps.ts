@@ -21,7 +21,10 @@ export interface LoadSteps {
     live: StepState;
 }
 
-export const STEP_ORDER = ['engineFiles', 'gameFiles', 'engine', 'sandbox', 'map', 'live'] as const;
+/** The steps the page's list shows. The map build is a step too (`LoadSteps.map`), but its
+ * progress is shown only in the app, on the Map and in its notification area (DEMO-44), so the
+ * list has no row for it. */
+export const STEP_ORDER = ['engineFiles', 'gameFiles', 'engine', 'sandbox', 'live'] as const;
 export type StepId = (typeof STEP_ORDER)[number];
 
 export const STEP_LABELS: Record<StepId, string> = {
@@ -29,7 +32,6 @@ export const STEP_LABELS: Record<StepId, string> = {
     gameFiles: "Download the game's files",
     engine: 'Start the game engine',
     sandbox: "Download the plugin's sandbox",
-    map: 'Build the map in your browser',
     live: 'Connect the app to the game',
 };
 
@@ -51,6 +53,7 @@ export function shownSteps(reported: LoadSteps, live: LiveStatus): LoadSteps {
     return { ...reported, live: liveStep };
 }
 
+/** How many of the listed steps are through (the map build is not one of them, DEMO-44). */
 export const settledCount = (s: LoadSteps): number =>
     STEP_ORDER.filter(id => isSettled(s[id])).length;
 
@@ -75,7 +78,7 @@ const listeners = new Set<Listener>();
 
 export const loadSteps = {
     get: (): LoadSteps => steps,
-    set: (id: StepId, state: StepState): void => {
+    set: (id: keyof LoadSteps, state: StepState): void => {
         if (steps[id] === state) return;
         steps = { ...steps, [id]: state };
         for (const l of listeners) l();

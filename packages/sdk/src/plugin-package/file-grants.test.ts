@@ -93,6 +93,20 @@ describe('fileLines', () => {
         ]);
     });
 
+    it('FILES-26: a * folder part reads as each folder inside the picked one', () => {
+        expect(
+            fileLines([
+                { folder: '~/.local/share/chimera/content/dreamcast', pattern: '*/*.gdi' },
+                { folder: '~/.local/share/chimera/content/dreamcast', pattern: '*/*.bin' },
+            ]),
+        ).toEqual([
+            {
+                folder: '~/.local/share/chimera/content/dreamcast',
+                files: 'in each folder inside it: every .gdi file, every .bin file',
+            },
+        ]);
+    });
+
     it('FILES-06: every file first, then names, then the rest', () => {
         const lines = fileLines([
             { folder: '~/ROMs/n64', pattern: '*.z64' },

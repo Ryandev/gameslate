@@ -1,5 +1,6 @@
 import {
     evaluate,
+    type ConditionResult,
     spoilerKey,
     type ActorDrop,
     type ActorFacts,
@@ -16,6 +17,15 @@ import { RevealButton, UnseenMark, useSpoilers } from './Spoilers.js';
  */
 
 const PERCENT = 100;
+
+/** whether the game records the player has met it; unknown with no record or no state read */
+export function actorMet(facts: ActorFacts, state: GameState | null): ConditionResult {
+    if (!facts.seenWhen || !state) return 'unknown';
+    return evaluate(facts.seenWhen, state);
+}
+
+/** a row's mark, which its picture is dimmed by too (the ticked and the met are in colour) */
+export type ActorMark = 'done' | 'not_done' | 'untracked';
 
 /* 1/32 → "3.1%", 1/4 → "25%": the fewest digits that still tell rates apart */
 export function chanceText(chance: number): string {
@@ -74,16 +84,26 @@ export function ActorFactsCard({
     actor,
     facts,
     picture = null,
+    mark,
     state,
 }: {
     actor: string;
     facts: ActorFacts;
     picture?: string | null;
+    /** the row's mark, so the card's picture is dimmed as the row's was (not for a pin's card) */
+    mark?: ActorMark;
     state: GameState | null;
 }) {
     return (
         <>
-            {picture && <img className="actor-picture" src={picture} alt="" decoding="async" />}
+            {picture && (
+                <img
+                    className={`actor-picture ${mark ? `is-${mark}` : ''}`}
+                    src={picture}
+                    alt=""
+                    decoding="async"
+                />
+            )}
             <ActorFactLines actor={actor} facts={facts} state={state} />
         </>
     );
@@ -100,9 +120,10 @@ function ActorFactLines({
 }) {
     return (
         <dl className="facts actor-facts">
+            {facts.where && <Where actor={actor} facts={facts} lines={facts.where} state={state} />}
             {facts.hp !== undefined && <Line label="HP">{facts.hp}</Line>}
-            {facts.stats?.map(s => (
-                <Line key={s.label} label={s.label}>
+            {facts.stats?.map((s, i) => (
+                <Line key={`${s.label}:${i}`} label={s.label}>
                     {s.value}
                 </Line>
             ))}
@@ -123,6 +144,42 @@ function ActorFactLines({
                     </ul>
                 </Line>
             )}
+            {facts.tip && <Line label="Tip">{facts.tip}</Line>}
         </dl>
+    );
+}
+
+/* QUEST-13: where it is met is what spoils: below level 3 it waits for the game's record of
+   meeting it or the player's Reveal, a "?" until then */
+function Where({
+    actor,
+    facts,
+    lines,
+    state,
+}: {
+    actor: string;
+    facts: ActorFacts;
+    lines: readonly string[];
+    state: GameState | null;
+}) {
+    const { scope } = useSpoilers();
+    const key = spoilerKey.actorWhere(actor);
+    if (scope.level !== 'all' && !scope.isRevealed(key) && actorMet(facts, state) !== 'met')
+        return (
+            <Line label="Where">
+                <span className="actor-where is-unseen" data-unseen={key}>
+                    <UnseenMark />
+                    <RevealButton revealKey={key} />
+                </span>
+            </Line>
+        );
+    return (
+        <Line label="Where">
+            <ul className="fact-tiers">
+                {lines.map((l, i) => (
+                    <li key={`${i}:${l}`}>{l}</li>
+                ))}
+            </ul>
+        </Line>
     );
 }

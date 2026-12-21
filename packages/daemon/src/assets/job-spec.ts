@@ -31,6 +31,8 @@ export function assetJobFor(o: {
     from: Pick<AssetJob, 'inputs' | 'inputRoot' | 'checkedDirs' | 'pick' | 'partial'>;
     downloaded: ReadonlyArray<{ path: string; name: string }>;
     outDir: string;
+    /** the place the player is in now, whose part is built first (MAP-51) */
+    firstLocation?: string | null;
 }): AssetJob {
     return {
         coreVersion: o.coreVersion,
@@ -43,5 +45,6 @@ export function assetJobFor(o: {
         ...o.from,
         namedInputs: [...registryInputsFor(o.registry, o.gameId), ...o.downloaded],
         outDir: o.outDir,
+        ...(o.firstLocation ? { firstLocation: o.firstLocation } : {}),
     };
 }

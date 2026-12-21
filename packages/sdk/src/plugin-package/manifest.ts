@@ -1,6 +1,12 @@
 import { z } from 'zod';
 import { homeFolderProblem } from '../game-folders.js';
-import { CREDIT_NAME_MAX, NOT_PLAIN, plainText, PluginCreditsSchema } from './credits.js';
+import {
+    CREDIT_NAME_MAX,
+    GAME_TITLE_MAX,
+    NOT_PLAIN,
+    plainText,
+    PluginCreditsSchema,
+} from './credits.js';
 import { gamesFileGrants } from './file-grants.js';
 import {
     filePatternProblem,
@@ -297,7 +303,8 @@ export const PluginManifestSchema = z
                 z
                     .object({
                         id: Id,
-                        title: z.string().min(1),
+                        /* shown in the stopped line (REPORTS-30): one plain line */
+                        title: plainText(GAME_TITLE_MAX),
                         /** short names a player may type for it (`gameslate extract-assets oot`) */
                         aliases: z.array(Id).max(5).optional(),
                         /** where the player's own files for asset extraction usually are */
