@@ -197,6 +197,18 @@ describe('SettingsPage', () => {
         );
     });
 
+    it('MAP-50: says lighter ground is higher, beside a light and a dark swatch, not as the veil', () => {
+        const r = settings();
+        r.click(r.button('How to read GameSlate'));
+        const rows = [...r.container.querySelectorAll('#settings-reading .reading-key li')];
+        const fills = [...(rows[16]?.querySelectorAll('.reading-key-mark rect') ?? [])].map(x =>
+            x.getAttribute('fill'),
+        );
+        expect(fills).toHaveLength(2);
+        expect(rows[16]?.textContent).toMatch(/^Lighter ground on the map is higher ground/);
+        expect(rows[16]?.querySelector('.map-cell-left')).toBeNull();
+    });
+
     it('SETTINGS-63: explains each mark beside the mark itself, drawn by the screens’ own code', () => {
         const r = settings();
         expect(r.container.querySelector('#settings-reading')).toBeNull();
@@ -208,7 +220,7 @@ describe('SettingsPage', () => {
             return m ? spokenText(m) : '';
         });
         /* Missions' count is two lines: its parts are checked below */
-        expect(said).toHaveLength(16);
+        expect(said).toHaveLength(17);
         /* SPOILERS-08: the "?" a level keeps a thing back with, said by its name */
         expect(said[10]).toBe('[Not seen yet]');
         expect(said.slice(0, 9)).toEqual([

@@ -15,6 +15,7 @@ export interface MapElements {
     playerPin: { current: HTMLDivElement | null };
     walkedLine: { current: SVGPolylineElement | null };
     routePath: { current: SVGPathElement | null };
+    routeCasing: { current: SVGPathElement | null };
     wayfindArrow: { current: SVGSVGElement | null };
     wayfindDist: { current: HTMLSpanElement | null };
 }
@@ -89,6 +90,7 @@ export function useMapRouting(
         pinElRef: el.playerPin,
         walkedLineRef: el.walkedLine,
         aiRoutePathRef: el.routePath,
+        aiRouteCasingRef: el.routeCasing,
         wayfindArrowRef: el.wayfindArrow,
         wayfindDistRef: el.wayfindDist,
         clampPan: v.camera.clampPan,

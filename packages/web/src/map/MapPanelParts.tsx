@@ -320,6 +320,7 @@ export function MapViewport({
                 nudgeHighlight={pins.nudgeHighlight}
                 walkedLineRef={el.walkedLine}
                 routePathRef={el.routePath}
+                routeCasingRef={el.routeCasing}
             />
             <RouteWaypoints waypoints={pins.waypoints} view={v.view3d} />
             <FloorChangeTags

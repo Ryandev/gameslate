@@ -44,6 +44,7 @@ export interface AnimationEnv {
     pinElRef: Ref<HTMLDivElement | null>;
     walkedLineRef: Ref<SVGPolylineElement | null>;
     aiRoutePathRef: Ref<SVGPathElement | null>;
+    aiRouteCasingRef: Ref<SVGPathElement | null>;
     wayfindArrowRef: Ref<SVGSVGElement | null>;
     wayfindDistRef: Ref<HTMLSpanElement | null>;
     clampPan: (zoom: number, panX: number, panY: number) => { panX: number; panY: number };
@@ -180,15 +181,20 @@ function drawWalkedTrail(env: AnimationEnv, st: LoopState): void {
     line.setAttribute('points', points);
 }
 
+/* the route's line and its casing (MAP-49) take the same path */
+function setRouteD(env: AnimationEnv, d: string): void {
+    env.aiRoutePathRef.current?.setAttribute('d', d);
+    env.aiRouteCasingRef.current?.setAttribute('d', d);
+}
+
 /* From the player (when known) through each waypoint; the trail's own "Start" is replaced by them.
  * With walk graphs the line follows walkable ground, each floor's stretch drawn on that floor
  * only; otherwise it goes straight. */
 function drawRoute(env: AnimationEnv, pos: Position3D | null, walk: Route | null): void {
-    const path = env.aiRoutePathRef.current;
-    if (!path) return;
+    if (!env.aiRoutePathRef.current) return;
     const route = activeRoute(env.trail);
     if (!route) {
-        path.setAttribute('d', '');
+        setRouteD(env, '');
         return;
     }
     const view = viewOf(env);
@@ -202,7 +208,7 @@ function drawRoute(env: AnimationEnv, pos: Position3D | null, walk: Route | null
                 }),
             )
             .join(' ');
-        path.setAttribute('d', d);
+        setRouteD(env, d);
         return;
     }
     const pts: Array<[number, number]> = [];
@@ -221,7 +227,7 @@ function drawRoute(env: AnimationEnv, pos: Position3D | null, walk: Route | null
                   .map(([u, v], i) => `${i === 0 ? 'M' : 'L'} ${u.toFixed(1)},${v.toFixed(1)}`)
                   .join(' ')
             : '';
-    path.setAttribute('d', d);
+    setRouteD(env, d);
 }
 
 /** "12m · ↑ Higher · Upper Floor": distance, height hint and the destination's floor if different. */

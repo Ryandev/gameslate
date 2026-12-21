@@ -114,6 +114,7 @@ const routeXs = (r: Rendered) => {
     const d = r.container.querySelector('path.map-route-line')?.getAttribute('d') ?? '';
     return [...d.matchAll(/[ML] ([\d.]+),/g)].map(m => Number(m[1]));
 };
+const routeCasing = (r: Rendered) => r.container.querySelector('path.map-route-casing');
 const problem = (r: Rendered) => r.container.querySelector('.map-nav-problem');
 const readout = (r: Rendered) => r.container.querySelector('.wayfind-dist-mono')?.textContent;
 
@@ -130,6 +131,23 @@ describe('MapPanel routing across floors', () => {
         expect(xs.length).toBeGreaterThan(1);
         expect(Math.max(...xs)).toBeCloseTo(90, 0);
         expect(xs.at(-1)).toBeCloseTo(90, 0);
+    });
+
+    it('MAP-49: the route line has a wider dark casing under it, on the same path', async () => {
+        serve(GRAPHS);
+        const r = await routeUpstairs();
+        const line = r.container.querySelector('path.map-route-line');
+        const casing = routeCasing(r);
+        expect(line?.getAttribute('d')).toMatch(/^M /);
+        expect(casing?.getAttribute('d')).toBe(line?.getAttribute('d'));
+        expect(Number(casing?.getAttribute('stroke-width'))).toBeGreaterThan(
+            Number(line?.getAttribute('stroke-width')),
+        );
+        expect(casing?.getAttribute('stroke')).toBe('rgba(12, 12, 36, 0.7)');
+        /* under the dash: earlier in the same svg */
+        expect(casing?.compareDocumentPosition(line as Node)).toBe(
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        );
     });
 
     it('MAP-13: tapping the tag shows the floor it names, tagged where the route arrives', async () => {
