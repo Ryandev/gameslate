@@ -26,6 +26,15 @@ export function startOs(options: OsOptions): Os {
     return current;
 }
 
+/** Uses the OS the program gives, in place of the one this platform maps to. Only the demo's own
+ * entry calls it (`tools/demo-daemon-main.ts`, OSPROC-14): the real entry (`cli/main.ts`) never does,
+ * so `osFor` still refuses a platform GameSlate doesn't support. */
+export function startGivenOs(os: Os): Os {
+    guard(!current, 'the OS is already picked: startGivenOs comes before currentOs');
+    current = os;
+    return current;
+}
+
 /** The OS this process runs on, picked on first use when `startOs` hasn't been called. */
 export function currentOs(): Os {
     current ??= osFor(process.platform);

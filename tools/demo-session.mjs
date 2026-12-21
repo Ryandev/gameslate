@@ -67,7 +67,7 @@ fs.writeFileSync(
     JSON.stringify({ [DEMO_GUIDE_GAME]: [DEMO_FRAMED_GUIDE, DEMO_REFUSED_GUIDE] }),
 );
 
-const daemon = spawn(process.execPath, [path.join(ROOT, 'dist/gameslate.mjs'), 'daemon'], {
+const daemon = spawn(process.execPath, [path.join(ROOT, 'dist/gameslate-demo.mjs'), 'daemon'], {
     env: {
         ...process.env,
         HOME: tmpHome,

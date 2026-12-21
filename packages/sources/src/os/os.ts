@@ -9,7 +9,8 @@ import type { PeBinaryInfo } from '../pe.js';
  * never touch `/proc` themselves.
  */
 
-export type OsId = 'linux' | 'windows';
+/** `demo` is the demo daemon's own, which reads no process (`tools/demo-os.ts`, OSPROC-15). */
+export type OsId = 'linux' | 'windows' | 'demo';
 
 /** A PE `.exe` mapped into a process (Wine and Proton run a game's Windows executable this way),
  * with where its `MZ` header sits. */

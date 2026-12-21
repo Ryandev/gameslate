@@ -61,6 +61,20 @@ code names neither `/proc` nor kernel32.
 - **OSPROC-13** Linux reads as before: a process opened through `openMemory` gives the same regions,
   reads, build id and symbols, and a process that can't be opened gives `failed`, where it gave
   null.
+- **OSPROC-14** The daemon takes its OS as an explicit option: `runCli(os)` uses the OS it is
+  given (`startGivenOs`: picked once, before `currentOs`, and `startOs` after it is refused), and with none
+  picks the one its platform maps to. No environment variable or `NODE_ENV` chooses an OS (#181).
+- **OSPROC-15** The demo OS (`tools/demo-os.ts`, id `demo`) reads no process: its process table is
+  empty, nothing is running, and every read that needs a process (memory, command line, program
+  path, environment, build id, sockets) throws `OsUnsupportedError` naming `demo`. It is not a
+  platform folder under `os/`, and no `osFor` platform maps to it.
+- **OSPROC-16** macOS stays unsupported for real use (decided 2026-12-18): `osFor('darwin')` still
+  throws, a real start on darwin (no OS given) throws the same, and the bundle's real entry
+  (`cli/main.ts`) gives no OS and contains no demo OS: the demo's code is in `dist/gameslate-demo.mjs`
+  only, which no package lists.
+- **OSPROC-17** The demo session (`yarn demo`, `yarn ui:demo`) starts the demo daemon
+  (`dist/gameslate-demo.mjs`, built by `yarn build` from `tools/demo-daemon-main.ts`), so it runs
+  where `osFor` refuses the platform (a Mac), and never starts the shipped bundle.
 
 ## Security design (`.claude/rules/security-design.md`)
 
