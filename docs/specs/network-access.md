@@ -132,6 +132,12 @@ address.
   setup script, whose normal run only offers back an earlier setup's RetroArch changes; its
   `-Undo` still removes the phone rules an earlier setup added (WINDOWS-19). Windows asks
   itself when the switch is first turned on (NETWORK-13).
+- **NETWORK-16** A one-shot query, asked from a port other than 5353, is answered straight back
+  to that address and port as plain DNS (RFC 6762 §6.7): the query's ID, its question repeated,
+  no cache-flush bit and a TTL of 10 s; a query from 5353 is answered to the group as before.
+  Android's resolver asks this way and listens only on its own port, so without it no Android
+  phone opened `gameslate-<pc>.local`. _(Found 2026-12-21, #17: a Pixel 7a on Android 17 asked
+  from its own port and got no answer.)_
 
 ## Proof on the laptop (Windows 11, 2026-12-18)
 

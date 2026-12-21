@@ -18,9 +18,9 @@
     {
       "id": "idtech1",
       "repo": "Ryandev/gameslate-idtech1",
-      "version": "0.10.7",
-      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.10.7/idtech1-0.10.7.zip",
-      "sha256": "338842242068629afe0873ae8b760969c5e9fe39fae992176cf4e753b81548fd"
+      "version": "0.10.8",
+      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.10.8/idtech1-0.10.8.zip",
+      "sha256": "314f31608612dad4fdb86274b280f940c6d082422c59548a8b03dda434764df1"
     },
     {
       "id": "n64",
@@ -67,9 +67,9 @@
     {
       "id": "xbox360",
       "repo": "Ryandev/gameslate-xbox360",
-      "version": "0.2.12",
-      "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.12/xbox360-0.2.12.zip",
-      "sha256": "a2f1b4db69527471e43b826c8cb5ff364231754aa77dcd38fed73199a436c92e"
+      "version": "0.2.13",
+      "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.13/xbox360-0.2.13.zip",
+      "sha256": "86de3b660caf4d48063d1a19cc2d1c56090f9c345b739c0ce10aae396c72bf61"
     }
   ]
 }

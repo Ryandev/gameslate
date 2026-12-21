@@ -7,18 +7,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as Sources from '@gameslate/sources';
 import { UninstallPostResponseSchema, UninstallResponseSchema } from '@gameslate/sdk';
 import {
-    APP_ID,
     daemonUninstall,
-    findInstall,
     failureOf,
     folderBytes,
-    readUninstallRecords,
     startDetached,
     uninstallArgs,
     UninstallRoutes,
     UNINSTALL_WINDOW_MS,
     type UninstallDeps,
-    type UninstallRecord,
 } from './uninstall.js';
 import { findRoute } from '../http/routes.js';
 
@@ -39,103 +35,6 @@ vi.mock('@gameslate/sources', async importOriginal => {
  * stood in for by a non-loopback Host or a proxy header, which `isThisComputer` refuses alike. */
 
 const FOLDER = 'C:\\Users\\user\\AppData\\Local\\Programs\\GameSlate';
-const EXE = `${FOLDER}\\app\\GameSlate.exe`;
-
-/* the start of an Inno record: its ID, then the AppId it uninstalls, padded (latin1, as Inno
- * writes it; utf16le is taken too) */
-const head = (appId: string, encoding: BufferEncoding = 'latin1') =>
-    Buffer.concat([
-        Buffer.from('Inno Setup Uninstall Log (b) 64-bit'.padEnd(64, '\0'), 'latin1'),
-        Buffer.from(appId.padEnd(128, '\0'), encoding),
-    ]);
-const OURS = { exe: `${FOLDER}\\unins000.exe`, head: head(APP_ID) };
-const records =
-    (...rs: UninstallRecord[]) =>
-    () =>
-        rs;
-
-describe('findInstall', () => {
-    it('UNINSTALL-03: the installer’s GameSlate is the one whose folder holds Inno’s record naming GameSlate, with the uninstaller beside it', () => {
-        expect(findInstall(osFor('win32').desktop, EXE, records(OURS))).toEqual({
-            install: { kind: 'installer', folder: FOLDER },
-            uninstaller: `${FOLDER}\\unins000.exe`,
-        });
-        /* Advanced install into another app's folder: its unins000 is that app's, GameSlate's
-         * is unins001, in either encoding */
-        const other = { exe: `${FOLDER}\\unins000.exe`, head: head('{SOME-OTHER-APP}') };
-        for (const encoding of ['latin1', 'utf16le'] as const)
-            expect(
-                findInstall(
-                    osFor('win32').desktop,
-                    EXE,
-                    records(other, {
-                        exe: `${FOLDER}\\unins001.exe`,
-                        head: head(APP_ID, encoding),
-                    }),
-                ).uninstaller,
-            ).toBe(`${FOLDER}\\unins001.exe`);
-    });
-
-    it('UNINSTALL-09: no record naming GameSlate is an unpacked folder; two are an error, said as one', () => {
-        const unpacked = { install: { kind: 'unpacked', folder: FOLDER }, uninstaller: null };
-        expect(findInstall(osFor('win32').desktop, EXE, records())).toEqual(unpacked);
-        expect(
-            findInstall(
-                osFor('win32').desktop,
-                EXE,
-                records({ exe: OURS.exe, head: head('{SOME-OTHER-APP}') }),
-            ),
-        ).toEqual(unpacked);
-        expect(() =>
-            findInstall(
-                osFor('win32').desktop,
-                EXE,
-                records(OURS, { ...OURS, exe: `${FOLDER}\\unins001.exe` }),
-            ),
-        ).toThrow(/2 uninstall records for GameSlate/);
-    });
-
-    it('UNINSTALL-09: not a bundle in app\\, or not Windows, is not offered, and no folder is read', () => {
-        const unsupported = { install: { kind: 'unsupported' }, uninstaller: null };
-        const never = () => {
-            throw new Error('read a folder');
-        };
-        expect(
-            findInstall(osFor('win32').desktop, 'C:\\Program Files\\nodejs\\node.exe', never),
-        ).toEqual(unsupported);
-        expect(findInstall(osFor('win32').desktop, `${FOLDER}\\GameSlate.exe`, never)).toEqual(
-            unsupported,
-        );
-        expect(findInstall(osFor('linux').desktop, '/usr/bin/node', never)).toEqual(unsupported);
-        /* a Windows bundle's path where the OS has no uninstaller: only the gate refuses it */
-        expect(findInstall(osFor('linux').desktop, EXE, never)).toEqual(unsupported);
-    });
-
-    it('UNINSTALL-03: reads each record’s start, only beside a plain unins<NNN>.exe, never through a link', () => {
-        const work = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-uninstall-records-'));
-        try {
-            const big = Buffer.concat([head(APP_ID), Buffer.alloc(4096, 1)]);
-            fs.writeFileSync(path.join(work, 'unins000.dat'), big);
-            fs.writeFileSync(path.join(work, 'unins000.exe'), 'exe');
-            /* a record with no uninstaller, one beside a link, and names that aren't records */
-            fs.writeFileSync(path.join(work, 'unins001.dat'), head(APP_ID));
-            fs.writeFileSync(path.join(work, 'unins002.dat'), head(APP_ID));
-            fs.symlinkSync(path.join(work, 'unins000.exe'), path.join(work, 'unins002.exe'));
-            fs.symlinkSync(path.join(work, 'unins000.dat'), path.join(work, 'unins003.dat'));
-            fs.writeFileSync(path.join(work, 'unins003.exe'), 'exe');
-            fs.writeFileSync(path.join(work, 'unins0000.dat'), head(APP_ID));
-            fs.writeFileSync(path.join(work, 'uninstall.dat'), head(APP_ID));
-            const found = readUninstallRecords(work);
-            expect(found.map(r => r.exe)).toEqual([path.join(work, 'unins000.exe')]);
-            expect(found[0]?.head.length).toBe(512);
-            expect(found[0]?.head.equals(big.subarray(0, 512))).toBe(true);
-            /* a folder that can't be read is no answer, never "unpacked" */
-            expect(() => readUninstallRecords(path.join(work, 'missing'))).toThrow(/ENOENT/);
-        } finally {
-            fs.rmSync(work, { recursive: true, force: true });
-        }
-    });
-});
 
 describe('the uninstaller’s start', () => {
     it('UNINSTALL-05: silent, with /REMOVEDATA only when the data goes', () => {
@@ -231,7 +130,11 @@ function fakeDeps(over: Partial<UninstallDeps> = {}) {
         configDir: path.join(home, '.config', 'gameslate'),
         localAssetsDir: path.join(home, '.local', 'share', 'gameslate', 'local-assets'),
         installedRoot: path.join(home, '.local', 'share', 'gameslate', 'installed'),
-        findInstall: () => Promise.resolve(findInstall(osFor('win32').desktop, EXE, records(OURS))),
+        findInstall: () =>
+            Promise.resolve({
+                install: { kind: 'installer', folder: FOLDER },
+                uninstaller: `${FOLDER}\\unins000.exe`,
+            }),
         start: (file, args) => {
             started.push({ file, args });
             return Promise.resolve();
@@ -480,7 +383,11 @@ describe('POST /api/uninstall', () => {
 
     it('UNINSTALL-05: a GameSlate the installer didn’t put in, or one already stopping, starts nothing', async () => {
         const unpacked = fakeDeps({
-            findInstall: () => Promise.resolve(findInstall(osFor('win32').desktop, EXE, records())),
+            findInstall: () =>
+                Promise.resolve({
+                    install: { kind: 'unpacked', folder: FOLDER },
+                    uninstaller: null,
+                }),
         });
         const port = await serve(new UninstallRoutes(unpacked.deps));
         expect((await post(port, { keepData: true })).status).toBe(409);

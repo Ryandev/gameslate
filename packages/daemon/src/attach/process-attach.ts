@@ -12,11 +12,12 @@ import {
     type ProcessEntry,
     type ProcessMemory,
 } from '@gameslate/sources';
-import type { ProblemRecord } from '@gameslate/sdk';
+import { isNeverRead, type ProblemRecord } from '@gameslate/sdk';
 import type { PluginSession } from '@gameslate/sdk/plugin';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { daemonLoop } from '../loop-watch.js';
+import { logRefused } from './never-read.js';
 import { matchConsole, type PluginMatch } from './process-match.js';
 import type { ReadingNow } from './reading-now.js';
 import type { GameSlateDaemon } from '../server.js';
@@ -175,7 +176,12 @@ export class ProcessAttach {
             this.recordUnread(match);
             return this.say(match?.unsupportedDetail ?? null);
         }
-        const running = this.host.emulators.list();
+        /* never read (SETTINGS-104): not opened, not recorded; the rest are looked in */
+        const running = this.host.emulators.list().filter(entry => {
+            if (!isNeverRead(entry.exeName)) return true;
+            logRefused(entry.exeName);
+            return false;
+        });
         this.closeOpened(new Set(running.map(e => e.pid)));
         let detail: string | null = null;
         for (const entry of running) {

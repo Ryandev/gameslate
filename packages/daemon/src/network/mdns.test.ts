@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { osFor } from '@gameslate/sources';
-import { decodeQName, mdnsAnswerFor, primaryLanIp } from './mdns.js';
+import { decodeQName, mdnsAnswerFor, mdnsReplyTo, primaryLanIp } from './mdns.js';
 
 const NAME = 'gameslate-chimera.local';
 const label = (s: string) => [s.length, ...Buffer.from(s)];
 const qname = (name: string) => [...name.split('.').flatMap(label), 0];
-function query(name: string, qtype = 1, flags = 0): Buffer {
-    const header = [0, 0, flags >> 8, flags & 0xff, 0, 1, 0, 0, 0, 0, 0, 0];
+function query(name: string, qtype = 1, flags = 0, id = 0): Buffer {
+    const header = [id >> 8, id & 0xff, flags >> 8, flags & 0xff, 0, 1, 0, 0, 0, 0, 0, 0];
     return Buffer.from([...header, ...qname(name), 0, qtype, 0, 1]);
 }
 
@@ -87,5 +87,54 @@ describe('primaryLanIp', () => {
         expect(primaryLanIp({ 'vEthernet (x)': [v4('172.24.80.1')] }, osFor('linux').network)).toBe(
             '172.24.80.1',
         );
+    });
+});
+
+/* Android's resolver asks once, from a port of its own, and listens only there (seen on a Pixel,
+ * 2026-12-21, #17): a multicast answer to 5353 never reaches it. */
+describe('NETWORK-16: a one-shot query from another port gets a plain DNS answer back', () => {
+    const ip = () => '192.168.1.20';
+    const ID = 0x06a2;
+
+    it("NETWORK-16: answers to the query's own address and port, and a 5353 query to the group", () => {
+        expect(mdnsReplyTo({ address: '192.168.1.247', port: 20381 })).toEqual({
+            legacy: true,
+            address: '192.168.1.247',
+            port: 20381,
+        });
+        expect(mdnsReplyTo({ address: '192.168.1.34', port: 5353 })).toEqual({
+            legacy: false,
+            address: '224.0.0.251',
+            port: 5353,
+        });
+    });
+    it("NETWORK-16: carries the query's ID, repeats its question, and has no cache-flush bit and a 10 s TTL", () => {
+        const answer = mdnsAnswerFor(query(NAME, 1, 0, ID), NAME, ip, true);
+        expect(answer).not.toBeNull();
+        if (!answer) return;
+        expect(answer.readUInt16BE(0)).toBe(ID);
+        expect(answer.readUInt16BE(2)).toBe(0x8400);
+        expect(answer.readUInt16BE(4)).toBe(1); // QDCOUNT
+        expect(answer.readUInt16BE(6)).toBe(1); // ANCOUNT
+        const q = decodeQName(answer, 12);
+        expect(q?.name).toBe(NAME);
+        const qEnd = (q?.nextOffset ?? 0) + 4;
+        expect(answer.readUInt16BE(qEnd - 4)).toBe(1); // QTYPE A
+        expect(answer.readUInt16BE(qEnd - 2)).toBe(1); // QCLASS IN
+        const a = decodeQName(answer, qEnd);
+        expect(a?.name).toBe(NAME);
+        const rr = a?.nextOffset ?? 0;
+        expect(answer.readUInt16BE(rr + 2)).toBe(0x0001); // IN, no cache-flush
+        expect(answer.readUInt32BE(rr + 4)).toBe(10);
+        expect([...answer.subarray(-4)]).toEqual([192, 168, 1, 20]);
+    });
+    it('NETWORK-16: a multicast answer keeps ID 0, no question, the cache-flush bit and 120 s', () => {
+        const answer = mdnsAnswerFor(query(NAME, 1, 0, ID), NAME, ip);
+        expect(answer).not.toBeNull();
+        if (!answer) return;
+        expect(answer.readUInt16BE(0)).toBe(0);
+        expect(answer.readUInt16BE(4)).toBe(0);
+        const a = decodeQName(answer, 12);
+        expect(answer.readUInt16BE((a?.nextOffset ?? 0) + 2)).toBe(0x8001);
     });
 });
