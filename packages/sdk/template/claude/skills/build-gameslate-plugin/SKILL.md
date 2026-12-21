@@ -486,6 +486,22 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     disagree on the order parts open in, each part's text stands alone: no "with the professor
     free" in a part that may open before the rescue. Pin each person's first part in the test as
     a literal, not through the lookup the code makes.
+  - **With no proven flag, a part waits for the Reveal.** A part whose flag no run has proved
+    (an evidence group still off) is gated on that flag anyway: left out of the state, it reads
+    unknown, so the part stays a "?" until the player reveals it, and opens by itself once a run
+    lifts the group. Test both: the shipped state (flags absent) holds it back, a state with the
+    flags read opens it just past its flag. A game whose arcs run in any order and whose sources
+    don't agree three ways on which quest opens each arc may hold them all on the final story's
+    own quest while it is unread (Legend of Mana, gameslate-ps1 `manual.ts`, LOM-02), but that
+    gate would open unplayed arcs once read: add a test that fails when the group is lifted
+    while the arcs share one gate. The people the game's own manual
+    introduces are safe to name from the start, at the manual's depth: their twists go in the
+    gated parts, and a test of always-shown text against a twist-word list keeps them there.
+  - **Sources that serve plain pages, besides Wikipedia:** archive.org's scanned manuals (the
+    item's `_djvu.txt` is the OCR) and Miraheze wikis (`/w/index.php?title=<page>&action=raw`).
+    Wikipedia's other languages are other writers but one site to `gameslate-plugin overlap`;
+    the Japanese article often has the most story, with the Japanese names (Larc's master), so
+    write around a name the English sources don't share.
   - **Write the pack's skeleton first, then brief the writer.** Lay out the chapters and steps
     with every `done`, `needs`, `pinId`, `locationId` and `revealWhen` wired and `'TODO'` text,
     plus a guide test that fails while any `TODO` is left; the writer fills only text, so the
