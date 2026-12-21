@@ -20,9 +20,11 @@ function checkout(pinned: string, built: string): string {
 
 describe('the built plugin against its pin', () => {
     it('DEMO-43: a dist build older than the pin is named, with "run yarn build first"', () => {
-        expect(stalePluginBuild(checkout('0.10.4', '0.10.3'), 'p')).toBe(
+        const message = stalePluginBuild(checkout('0.10.4', '0.10.3'), 'p');
+        expect(message).toContain(
             'dist/plugins/p is 0.10.3 but plugins.lock.json pins 0.10.4: run yarn build first',
         );
+        expect(message).toContain('GAMESLATE_LOCAL_PLUGINS');
     });
 
     it('DEMO-43: a build at the pinned version passes', () => {

@@ -21,5 +21,5 @@ export function stalePluginBuild(root: string, id: string): string | null {
     );
     return built.version === pinned.version
         ? null
-        : `dist/plugins/${id} is ${built.version} but plugins.lock.json pins ${pinned.version}: run yarn build first`;
+        : `dist/plugins/${id} is ${built.version} but plugins.lock.json pins ${pinned.version}: run yarn build first (or, if GAMESLATE_LOCAL_PLUGINS points at an unreleased build, run this test with that build's version pinned or leave it unset)`;
 }
