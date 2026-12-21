@@ -109,8 +109,9 @@ async function sampleLoad(page) {
     while (Date.now() - started < BUILD_MS) {
         const now = await sample(page).catch(() => null);
         if (now) seen.push(now);
-        /* once the engine runs and while the map still builds */
-        if (now && inventory === null && now.steps.engine === 'done' && building(now))
+        /* once the app is connected (not inert: the list's steps are gone with it, so they say
+         * nothing then) and while the map still builds */
+        if (now && inventory === null && now.frame && !now.frame.inert && building(now))
             inventory = await readInventory(page);
         /* the list goes at the app's connection, before the build ends: go on until its count does */
         const listGone = now?.listBottom === null && seen.some(s => s.listBottom !== null);
@@ -151,7 +152,12 @@ function expectOverlay(seen, expect) {
         `DEMO-44: the loading list is not on top of a dimmed, inert app (${JSON.stringify(bad?.frame ?? 'never shown')})`,
     );
     const after = seen.filter(s => s.listBottom === null && s.frame);
-    const stuck = after.find(s => s.frame.inert || s.frame.opacity !== 1);
+    /* inert goes with the list; the dimming fades out over 0.3 s, so a sample taken in the first
+     * frame after the list went still reads the dimmed value: the app must be at full strength by
+     * the last sample (the loop runs on until the map's build ends, seconds later) */
+    const stuck =
+        after.find(s => s.frame.inert) ??
+        (after.at(-1)?.frame.opacity === 1 ? undefined : after.at(-1));
     expect(
         after.length > 0 && stuck === undefined,
         `DEMO-44: once the app was connected it was still dimmed or inert (${JSON.stringify(stuck?.frame ?? 'no sample after')})`,

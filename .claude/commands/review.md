@@ -24,6 +24,10 @@ For code:
    `review-correctness`, `review-fail-loud`, `review-test-quality`, `review-type-safety`,
    `review-pack-boundary`, `review-data-licensing`, `review-security`, `review-ui`. Give each
    the range and nothing else. They read the rules themselves.
+   When the change claims spec criteria (ids in its commits or PR), launch `blind-approver`
+   in the same message. Give it only the criterion ids, the base commit and a worktree of the
+   head; never the range, the PR text or a summary (`docs/mfic.md`). A criterion it calls "not
+   met", or "can't tell blind", that the lenses passed is reported as its own finding, unresolved.
 3. Verify before reporting: for each high/medium finding, open the cited code yourself and
    confirm it. Drop anything you can't confirm, and say how many you dropped.
 4. Report one merged list ranked by severity, de-duplicated across lenses, each with file:line,

@@ -90,7 +90,12 @@ describe('parseExtractArgs', () => {
         );
         expect(
             parseExtractArgs(['--input', '/x/Game.Z64', '--input', '/y/hd.o2r'], patterns),
-        ).toEqual({ inputs: ['/x/Game.Z64', '/y/hd.o2r'], pick: 'files', outDir: undefined });
+        ).toEqual({
+            inputs: ['/x/Game.Z64', '/y/hd.o2r'],
+            pick: 'files',
+            partial: true,
+            outDir: undefined,
+        });
         expect(parseExtractArgs(['--input', '/x/.hidden.z64'], patterns)).toMatch(/doesn't list/);
     });
 
@@ -119,6 +124,7 @@ describe('parseExtractArgs', () => {
         expect(parseExtractArgs(['--out-dir', '/tmp/out'], ['*'])).toEqual({
             inputs: [],
             pick: 'folder',
+            partial: false,
             outDir: '/tmp/out',
         });
         expect(parseExtractArgs([], ['*'])).toMatch(/usage/);
@@ -126,6 +132,46 @@ describe('parseExtractArgs', () => {
 });
 
 describe('extractInputs', () => {
+    it('SETTINGS-103: --input is a partial build; a folder is as partial as the location it reads', () => {
+        const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-cli-')));
+        try {
+            fs.mkdirSync(path.join(home, 'Games', 'full'), { recursive: true });
+            fs.mkdirSync(path.join(home, 'Games', 'icons'));
+            fs.writeFileSync(path.join(home, 'Games', 'full', 'a.wad'), '');
+            fs.writeFileSync(path.join(home, 'Games', 'icons', 'b.z64'), '');
+            const game = {
+                id: 'g',
+                title: 'G',
+                inputs: [
+                    { label: 'WAD', folders: ['~/Games/full'], files: ['*.wad'] },
+                    { label: 'ROM', folders: ['~/Games/icons'], files: ['*.z64'], partial: true },
+                ],
+                downloads: [],
+                builds: [],
+            };
+            const pc = gameFolderRoots(home, () => {}, {
+                ...posixHost,
+                buildFoldersProblem: () => null,
+            });
+            const file = path.join(home, 'Games', 'full', 'a.wad');
+            expect(extractInputs(game, ['--input', file], pc)).toMatchObject({ partial: true });
+            expect(
+                extractInputs(game, ['--input-dir', path.join(home, 'Games', 'full')], pc),
+            ).toMatchObject({ partial: false });
+            expect(
+                extractInputs(game, ['--input-dir', path.join(home, 'Games', 'icons')], pc),
+            ).toMatchObject({ partial: true });
+            expect(extractInputs(game, [], pc)).toMatchObject({ partial: false });
+            expect(extractInputs(game, ['--out-dir', path.join(home, 'o')], pc)).toMatchObject({
+                partial: false,
+            });
+            fs.rmSync(path.join(home, 'Games', 'full'), { recursive: true });
+            expect(extractInputs(game, [], pc)).toMatchObject({ partial: true });
+        } finally {
+            fs.rmSync(home, { recursive: true, force: true });
+        }
+    });
+
     it("FILES-19: offers no folder while the system can't say where the player's own files are; a folder given still builds", () => {
         const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-cli-')));
         try {

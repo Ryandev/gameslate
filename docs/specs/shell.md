@@ -149,3 +149,7 @@
   (MAP-45). The pack is one fetch with no size to count, so it gets a sentence, not a bar. _(#94,
   2026-12-20, the maintainer: "maybe it loads in, but the map page is 'building...' maybe tapping
   to the inventory page shows the correct status, but no icons yet")_
+- **SHELL-31** The no-game line's live region (`role="status"`) is on the screen, empty, whenever
+  no game streams, before any line is in it, so a screen reader announces the first line
+  (iOS VoiceOver may miss a region created together with its text); an empty one takes no room.
+  _(#100, review finding)_

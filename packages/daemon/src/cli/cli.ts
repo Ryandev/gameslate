@@ -28,6 +28,7 @@ import { localMissionLabels } from '../pack/mission-labels.js';
 import { PackCatalog } from '../pack/pack-views.js';
 import { gameFolderRoots, refreshKnownFolders } from '../game-folders/game-folders.js';
 import { assetJobFor, PluginControl } from '../plugins/control.js';
+import { coalescedAssetsUpdated } from '../plugins/assets-announcer.js';
 import { FileGrants } from '../plugins/file-grants.js';
 import { PluginSettings } from '../plugins/settings.js';
 import { folderCheck, readerSources, watchBlocks } from '../attach/block-watch.js';
@@ -418,7 +419,7 @@ async function main(given: Os | undefined) {
     const install = await pluginInstaller(paths, daemon, () => control, problems.add);
     const control = pluginControl(paths, plugins, {
         onLiveSources: readerSources(direct, own),
-        onAssetsUpdated: gameId => daemon.announceAssetsUpdated(gameId),
+        onAssetsUpdated: coalescedAssetsUpdated(gameId => daemon.announceAssetsUpdated(gameId)),
         currentLocation: gameId => daemon.locationOf(gameId),
         reading: () => ({ records: daemon.readingNow.list(), activeGame: daemon.activeGame() }),
         install,
