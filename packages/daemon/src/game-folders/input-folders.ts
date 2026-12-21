@@ -236,6 +236,8 @@ export interface ReadableInputs {
     dir: string;
     inputs: string[];
     checkedDirs: Record<string, string>;
+    /** whether the location it was read from builds only some of the game's assets */
+    partial: boolean;
 }
 
 /** An offered folder's real path (links followed) and files, or why a job may not read it. */
@@ -264,6 +266,7 @@ export function readableInputs(
                     listed.includes(d) ? pc.host.realFolder(d) : d,
                 ]),
             ),
+            partial: location.partial === true,
         };
     } catch (e) {
         /* Recovered: changed since it was judged (a permission taken away): said, not thrown at the route */
