@@ -376,25 +376,38 @@ body {
     color: inherit;
 }
 
-/* the app at once, with the loading list over it while anything loads (DEMO-32, DEMO-37): the
- * list at the top of the frame, so it is in the first screen, and the app below it, live */
+/* the app at once, greyed out and inert under the page's own loading list until it is connected
+ * (DEMO-44): the list is a panel on top of the frame, in its first screen, clearly not the app's */
 .demo-app-stack {
-    display: flex;
-    flex-direction: column;
+    position: relative;
     height: 100%;
 }
 .demo-app-body {
     position: relative;
-    flex: 1 1 auto;
-    min-height: 0;
+    height: 100%;
     overflow: hidden;
     transform: translateZ(0); /* the containing block for the app's fixed bars */
+    transition: opacity 0.3s;
+}
+.demo-app-stack[data-loading='true'] .demo-app-body {
+    opacity: 0.35;
+    filter: grayscale(1);
+    pointer-events: none;
+    user-select: none;
 }
 .demo-loading {
-    flex: 0 0 auto;
-    padding: 10px 14px 12px;
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    z-index: 5;
+    max-height: calc(100% - 24px);
+    overflow: auto;
+    padding: 12px 14px 14px;
+    border: 1px solid var(--border-strong);
+    border-radius: 10px;
+    box-shadow: 0 8px 28px rgb(0 0 0 / 45%);
     background: var(--panel-bg);
-    border-bottom: 1px solid var(--border-strong);
     font: 13px/1.35 var(--font-body);
     color: var(--ink);
 }

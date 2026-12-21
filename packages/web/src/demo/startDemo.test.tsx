@@ -207,10 +207,14 @@ describe('starting the demo page', () => {
             );
         });
         await flush();
-        /* the app before the map: its shell and the loading list over it, no outline */
+        /* the app before the map: its shell, no outline, and with everything else through (this
+         * test's page has no engine to wait for) the list is gone and the app is live while the
+         * map builds, its count only in the app (DEMO-44) */
         expect(document.querySelector('#app .fm-shell')).not.toBeNull();
-        expect(document.querySelector('#app [data-testid=demo-loading]')).not.toBeNull();
-        expect(document.querySelector('#app [inert]')).toBeNull();
+        expect(document.querySelector('#app [data-testid=demo-loading]')).toBeNull();
+        expect(
+            document.querySelector('#app [data-testid=demo-app-body]')?.hasAttribute('inert'),
+        ).toBe(false);
         expect(loadSteps.get()).toMatchObject({
             gameFiles: 'done',
             sandbox: 'done',
