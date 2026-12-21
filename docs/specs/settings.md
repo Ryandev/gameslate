@@ -543,11 +543,18 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
   list's refusals can't be (SETTINGS-41). The list is in the core, a plugin can't add to it or
   take from it, and it is the core's judgement and not a promise against a game that renames its
   own program: the boundary against a hostile plugin stays the builds it lists (SETTINGS-47).
-  Holds with a test for each name's kind and for the case, the `.exe` ending and the Wine PE.
+  The refusal is per process, not per subtree: a refused program is never read, but the walk
+  down from a launch wrapper still passes through it to its children. Under Proton a game starts
+  through a `steam.exe` stub in the prefix (with Steam's `reaper` above both) that launches the
+  game's own program, so the stub is refused and the game below it is still found and read.
+  Holds with a test for each name's kind and for the case, the `.exe` ending and the Wine PE;
+  and, when built, one row for a wrapper, then the `steam.exe` stub, then the game: the game is
+  read and the stub is not opened.
   (the maintainer, 2026-12-12, #25: "These are refused outright, not asked about")_
 - _SETTINGS-105 (not built: needs SETTINGS-104) A refused program leaves no trace of being read:
   no record in "Reading now" (SETTINGS-71), no state taken from it, nothing opened in it, nothing
-  written to disk, and nothing off the PC. Where the app shows why a running game isn't read
+  written to disk, and nothing off the PC; a refused process's children are still walked to
+  (SETTINGS-104). Where the app shows why a running game isn't read
   (SETTINGS-75) it says "Not read: <program> is never read by GameSlate." The program's name is
   the game's own text (hostile): shown as text, cleaned and cut at 64 characters (SETTINGS-84),
   in its own slot after the core's label; no path and no arguments are shown or kept. The PC's log
