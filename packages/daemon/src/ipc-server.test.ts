@@ -147,6 +147,33 @@ describe('LaunchWrapperIpc', () => {
         expect(ipc?.hasUnintroduced()).toBe(true);
     });
 
+    it('REPORTS-31: only an introduced wrapper may raise the stopped line', async () => {
+        const stop = {
+            type: 'bridge:reading-stopped',
+            record: {
+                source: 'plugin',
+                plugin: { id: 'demo', version: '1.0.0', sdkApi: 5 },
+                problem: { kind: 'threw', gameId: 'g' },
+            },
+        };
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const { conn, messages } = await started();
+        conn.write(JSON.stringify(stop) + '\n');
+        await settle();
+        expect(messages).toEqual([]);
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('no known launch wrapper'));
+        /* a hello whose pid has gone introduces nothing */
+        conn.write(JSON.stringify({ type: 'bridge:hello', pid: 5000 }) + '\n');
+        conn.write(JSON.stringify(stop) + '\n');
+        await settle();
+        expect(messages).toEqual([]);
+        conn.write(JSON.stringify({ type: 'bridge:hello', pid: 4242 }) + '\n');
+        conn.write(JSON.stringify(stop) + '\n');
+        await settle();
+        expect(messages.map(m => m.type)).toEqual(['bridge:reading-stopped']);
+        warn.mockRestore();
+    });
+
     it('stop removes the socket file', async () => {
         const { sock, conn } = await started();
         conn.destroy();
