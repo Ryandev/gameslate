@@ -60,7 +60,7 @@ cp "$here/shell.js" "$here/shell.css" "$out/engine/"
 # the complete corresponding source (GPL-2 section 3): the upstream tree at the pinned commit
 # itself, so the offer stands if the fork's repository goes, and everything that builds it
 git -C "$checkout" archive --format=tar HEAD | gzip -n > "$out/engine/source/doom-wasm-$head.tar.gz"
-cp "$here/gameslate.patch" "$here/build.sh" "$here/ci-build.sh" "$here/build-twice.sh" "$here/PINNED" \
+cp "$here/gameslate.patch" "$here/build.sh" "$here/ci-build.sh" "$here/build-twice.sh" "$here/PINNED" "$here/SOURCE-PINNED" \
   "$here/shell.template" "$here/shell.js" "$here/shell.css" "$out/engine/source/"
 cp "$work/config.h" "$out/engine/source/config.h"
 # the engine's own notices (GPL-2 section 1: each copy carries its notices), from the checkout
