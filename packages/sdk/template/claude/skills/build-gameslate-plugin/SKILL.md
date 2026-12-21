@@ -459,6 +459,11 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     or `<site>-<page>.txt`): `gameslate-plugin overlap` fails with fewer. Why: on 2026-12-15
     The Wind Waker's guide was written from 113 pages of one wiki, and a fact the review
     doubted had nothing to be checked against.
+    `overlap` matches six words exactly, so a source's sentence with one word swapped ("Wait
+    until his claws stop moving", from "Wait until Nipper's claws stop moving") passes it, and an
+    OCR'd guide's misread letters hide a match too. Reword a tip until its sentence is your own,
+    not until the check goes quiet (Banjo-Kazooie's data-licensing review found six such lines,
+    2026-12-21).
   - **Fetch sources that serve plain pages, and never work around a bot wall.** GameFAQs,
     StrategyWiki, the Fandom and wiki.gg wikis, IGN, Neoseeker and SuperCheats answer a script
     with a challenge page (403); fetching their archived copies instead was refused as getting
@@ -467,6 +472,12 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     its map cell), LevelWinner, Ludo.guide and old fan sites. Save each page with its URL and
     the date at the top. A list of links read in zsh goes through `while read`, never an
     unquoted `$var` (one word: every page fetched as one bad name, 2026-12-17).
+    For an older game, archive.org's search API (`advancedsearch.php?q=<game>+AND+mediatype%3Atexts
+    &fl[]=identifier&output=json`) finds the scanned instruction booklet and the official player's
+    guides, each with OCR text beside it (the "find a scanned guide's text" pitfall below): for
+    Banjo-Kazooie, with StrategyWiki, the Fandom wiki, GameFAQs and TCRF all walled, the US and
+    PAL booklets, Nintendo Power's and Prima's guides and a magazine tips book made five sites
+    with Wikipedia (gameslate-n64, 2026-12-21).
   - **Read which version a source covers before counting it.** A game released twice (Sonic
     Unleashed on Xbox 360 and PS3, and a different game of the same name on Wii and PS2) has
     guides of each: all three saved GameFAQs walkthroughs were the Wii's, so they back the shared
@@ -486,6 +497,16 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     disagree on the order parts open in, each part's text stands alone: no "with the professor
     free" in a part that may open before the rescue. Pin each person's first part in the test as
     a literal, not through the lookup the code makes.
+    A part whose own flag the pack hasn't seen set in a run (a note door, a final door) opens on
+    `all` of that flag and a proven one before it (every world's entrance): a misread bit can
+    then only hold the part back, never tell it early; a person first met behind such a flag
+    waits for the next proven one (Banjo-Kazooie's Brentilda, past the first note door, waits
+    for Treasure Trove Cove's entrance beyond it). Title a gated person "Name, the description"
+    ("Chimpy, the monkey") where the bare name is an always-drawn mission title, or
+    `spoilerProblems` flags the mission (gameslate-n64 `manual.ts`, BKREF-02, BKREF-03). Then
+    test always-shown text by each gated entry's own name (the title before the comma), less the
+    names the pack draws at every level anyway (item labels, counters, mission titles): a test
+    by full title passed "Mumbo's spells" and a bare "Snacker" (BKREF-05, the test-quality lens).
   - **With no proven flag, a part waits for the Reveal.** A part whose flag no run has proved
     (an evidence group still off) is gated on that flag anyway: left out of the state, it reads
     unknown, so the part stays a "?" until the player reveals it, and opens by itself once a run
