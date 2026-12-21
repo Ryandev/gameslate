@@ -67,9 +67,9 @@
     {
       "id": "xbox360",
       "repo": "Ryandev/gameslate-xbox360",
-      "version": "0.2.14",
-      "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.14/xbox360-0.2.14.zip",
-      "sha256": "4fb8dde181b81b5c54b512b8796e1fe61eeb36e131bfe4a5ead78e2d2c5781d4"
+      "version": "0.2.15",
+      "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.15/xbox360-0.2.15.zip",
+      "sha256": "d0a7b8eda385807bc9241be9679fc1a05f3b1b059e65d745e7cee4f8d217f0f2"
     }
   ]
 }
