@@ -16,7 +16,7 @@ export interface NeverReadProgram {
 }
 
 export interface NeverReadKind {
-    id: 'browsers' | 'secrets' | 'steam' | 'chat' | 'gameslate';
+    id: 'browsers' | 'secrets' | 'steam' | 'chat' | 'mail' | 'gameslate';
     title: string;
     programs: readonly NeverReadProgram[];
 }
@@ -26,7 +26,7 @@ export const NEVER_READ: readonly NeverReadKind[] = [
         id: 'browsers',
         title: 'Browsers',
         programs: [
-            { label: 'Firefox', names: ['firefox', 'firefox-bin'] },
+            { label: 'Firefox', names: ['firefox', 'firefox-bin', 'firefox-esr', 'firefox.real'] },
             { label: 'Chrome', names: ['chrome', 'google-chrome', 'google-chrome-stable'] },
             { label: 'Chromium', names: ['chromium', 'chromium-browser'] },
             { label: 'Edge', names: ['msedge', 'microsoft-edge', 'microsoft-edge-stable'] },
@@ -34,12 +34,17 @@ export const NEVER_READ: readonly NeverReadKind[] = [
             { label: 'Opera', names: ['opera'] },
             { label: 'Vivaldi', names: ['vivaldi', 'vivaldi-bin'] },
             { label: 'Safari', names: ['safari'] },
+            { label: 'LibreWolf', names: ['librewolf'] },
+            { label: 'Waterfox', names: ['waterfox'] },
+            { label: 'Floorp', names: ['floorp'] },
         ],
     },
     {
         id: 'secrets',
         title: 'Password managers, keyrings and key agents',
         programs: [
+            /* KeePass under mono runs as `mono`: a name check can't catch it */
+            { label: 'KeePass', names: ['keepass'] },
             { label: 'KeePassXC', names: ['keepassxc'] },
             { label: 'Bitwarden', names: ['bitwarden'] },
             { label: '1Password', names: ['1password'] },
@@ -47,6 +52,7 @@ export const NEVER_READ: readonly NeverReadKind[] = [
             { label: 'kwalletd', names: ['kwalletd', 'kwalletd5', 'kwalletd6'] },
             { label: 'ssh-agent', names: ['ssh-agent'] },
             { label: 'gpg-agent', names: ['gpg-agent'] },
+            { label: 'gcr-ssh-agent', names: ['gcr-ssh-agent'] },
         ],
     },
     {
@@ -63,7 +69,8 @@ export const NEVER_READ: readonly NeverReadKind[] = [
         id: 'chat',
         title: 'Chat apps',
         programs: [
-            { label: 'Discord', names: ['discord'] },
+            { label: 'Discord', names: ['discord', 'discordcanary', 'discordptb'] },
+            { label: 'Vesktop', names: ['vesktop'] },
             { label: 'Slack', names: ['slack'] },
             { label: 'Telegram', names: ['telegram', 'telegram-desktop'] },
             { label: 'Signal', names: ['signal', 'signal-desktop'] },
@@ -71,6 +78,11 @@ export const NEVER_READ: readonly NeverReadKind[] = [
             { label: 'Teams', names: ['teams', 'ms-teams', 'teams-for-linux'] },
             { label: 'Zoom', names: ['zoom', 'zoom.us'] },
         ],
+    },
+    {
+        id: 'mail',
+        title: 'Mail',
+        programs: [{ label: 'Thunderbird', names: ['thunderbird'] }],
     },
     {
         id: 'gameslate',
@@ -87,7 +99,11 @@ const NAMES: ReadonlySet<string> = new Set(
  * a `.exe` ending dropped. */
 export function neverReadName(program: string): string {
     const base = program.split(/[/\\]/).pop() ?? program;
-    return base.toLowerCase().replace(/\.exe$/, '');
+    /* Linux names a running program whose file was replaced `firefox (deleted)` */
+    return base
+        .replace(/ \(deleted\)$/, '')
+        .toLowerCase()
+        .replace(/\.exe$/, '');
 }
 
 /** Whether `program` (an executable's name or path) is one no plugin ever reads. */

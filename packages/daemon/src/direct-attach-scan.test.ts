@@ -27,6 +27,7 @@ let match: {
     plugin?: PinnedSource;
     console?: { platform: { launcherHint?: string } };
     unsupportedDetail?: string;
+    refused?: true;
     refusedProgram?: string;
 } = {};
 const opened: number[] = [];
@@ -169,7 +170,7 @@ describe('a game running outside a launch wrapper', () => {
     });
 
     it('SETTINGS-105: a never-readable program a plugin names is never opened, and the player is told with its cleaned name only', () => {
-        matchOf = pid => (pid === 50 ? { refusedProgram: 'firefox' } : {});
+        matchOf = pid => (pid === 50 ? { refused: true, refusedProgram: 'firefox' } : {});
         const { direct, notices, lines } = setup({ bridge: false, wrappers: [], pids: ['50'] });
         direct.pollTick();
         expect(opened).toEqual([]);
@@ -178,7 +179,7 @@ describe('a game running outside a launch wrapper', () => {
     });
 
     it('SETTINGS-104: a refused process does not stop the scan: a game after it is still named', () => {
-        matchOf = pid => (pid === 50 ? { refusedProgram: 'steam.exe' } : { plugin });
+        matchOf = pid => (pid === 50 ? { refused: true, refusedProgram: 'steam.exe' } : { plugin });
         const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50', '60'] });
         tree[60] = [1, 600];
         direct.pollTick();

@@ -10,8 +10,7 @@ import {
 } from '@gameslate/sources';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
-import { isNeverRead } from '@gameslate/sdk';
-import { namedRefusal } from './never-read.js';
+import { isGameSlateItself, neverReadRefusal } from './never-read.js';
 
 /**
  * The plugin whose verified build id matches a running process: its native ELF, or a Wine/Proton
@@ -50,6 +49,9 @@ export interface PluginMatch<I extends ConsoleImage = ConsoleImage> {
      * says the program is never read (SETTINGS-105). The name is raw: a notice cleans it. A
      * refused program no plugin names is just not matched. */
     refusedProgram?: string;
+    /** the process is never-readable (SETTINGS-104), named by a plugin or not: no other way of
+     * matching it was tried, and the caller opens nothing in it, not even to look for a console */
+    refused?: true;
 }
 
 /** why a game found can't be read: a reader reason (REPORTS-19), or still `checking` its image */
@@ -281,12 +283,9 @@ export function matchElfProgram(
     plugins: readonly PinnedSource[],
     platforms: readonly Platform[] = PLATFORMS,
 ): PluginMatch | null {
-    if (isNeverRead(baseName)) {
-        /* judged by its name alone: its build id is never read. `{}` and not null, so no other
-         * way of matching it (a console on its command line) is tried */
-        const refusedProgram = namedRefusal([baseName], plugins);
-        return refusedProgram === undefined ? {} : { refusedProgram };
-    }
+    /* judged by its name alone: its build id is never read */
+    const refusal = neverReadRefusal([baseName], plugins);
+    if (refusal) return refusal;
     /* a Wine process's own program is wine-preloader: its game is the PE mapped into it */
     if (isUnreadableProgram(baseName, platforms)) return null;
     const reason = knownUnsupported(plugins, baseName);
@@ -310,15 +309,6 @@ export interface MappedImage {
     pe: { buildId: string | null };
 }
 
-/* Wine / Proton: PE64 `.exe` images mapped into the process (the process's memory mappings). */
-function matchMappedPe(
-    pid: number,
-    plugins: readonly PinnedSource[],
-    platforms: readonly Platform[],
-): PluginMatch {
-    return matchPeImages(processesOf(currentOs()).mappedPeExecutables(pid), plugins, platforms);
-}
-
 /** The plugin that verified one of a process's mapped PE images, skipping Wine's own programs
  * and a platform's emulator (#35): a plugin's `program` never reads those, whatever it pins. */
 export function matchPeImages(
@@ -327,13 +317,13 @@ export function matchPeImages(
     platforms: readonly Platform[] = PLATFORMS,
 ): PluginMatch {
     let unsupportedDetail: string | undefined;
-    /* a never-readable PE is skipped like Wine's own: the game mapped beside it still matches */
-    const refusedProgram = namedRefusal(
+    /* one never-readable PE refuses the whole process: openMemory would read all of it */
+    const refusal = neverReadRefusal(
         images.map(img => img.exePath),
         plugins,
     );
+    if (refusal) return refusal;
     for (const img of images) {
-        if (isNeverRead(img.exePath)) continue;
         if (isUnreadableProgram(img.exePath, platforms)) continue;
         const peBase = path.basename(img.exePath);
         const reason = knownUnsupported(plugins, peBase);
@@ -348,8 +338,7 @@ export function matchPeImages(
             }
         }
     }
-    if (unsupportedDetail) return { unsupportedDetail };
-    return refusedProgram === undefined ? {} : { refusedProgram };
+    return unsupportedDetail ? { unsupportedDetail } : {};
 }
 
 /** A process's arguments with relative paths resolved against its own working directory, not
@@ -367,11 +356,22 @@ export function matchPluginForPid(
     platforms: readonly Platform[] = PLATFORMS,
 ): PluginMatch {
     try {
+        const processes = processesOf(currentOs());
+        const exePath = processes.exePath(pid);
+        /* Wine / Proton: PE64 `.exe` images mapped into the process (its memory mappings) */
+        const images = processes.mappedPeExecutables(pid);
+        /* never read (SETTINGS-104): decided once, before any way of matching runs */
+        const refusal =
+            neverReadRefusal([exePath, ...images.map(img => img.exePath)], plugins) ??
+            (isGameSlateItself(pid, exePath, processes.commandLine(pid))
+                ? { refused: true }
+                : null);
+        if (refusal) return refusal;
         const argPaths = argumentsAsPaths(pid);
         return (
             matchNative(pid, plugins, platforms) ??
             matchConsole({ args: argPaths, pid }, plugins, platforms, hashes) ??
-            matchMappedPe(pid, plugins, platforms)
+            matchPeImages(images, plugins, platforms)
         );
     } catch {
         /* Recovered: /proc/<pid> vanished or isn't ours to read: not a game we can attach to. */

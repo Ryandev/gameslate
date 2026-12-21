@@ -1275,17 +1275,18 @@ describe('what GameSlate reads (#25)', () => {
             const text = render(<PluginsSection mayChange={mayChange} api={api()} />).text();
             expect(text).toContain('Never read');
             expect(text).toContain(
-                'Browsers: Firefox, Chrome, Chromium, Edge, Brave, Opera, Vivaldi, Safari',
+                'Browsers: Firefox, Chrome, Chromium, Edge, Brave, Opera, Vivaldi, Safari, LibreWolf, Waterfox, Floorp',
             );
             expect(text).toContain(
-                'Password managers, keyrings and key agents: KeePassXC, Bitwarden, 1Password',
+                'Password managers, keyrings and key agents: KeePass, KeePassXC, Bitwarden, 1Password',
             );
             expect(text).toContain(
                 "Steam's client: steam, steamwebhelper, steam.exe, steamservice.exe",
             );
             expect(text).toContain(
-                'Chat apps: Discord, Slack, Telegram, Signal, Element, Teams, Zoom',
+                'Chat apps: Discord, Vesktop, Slack, Telegram, Signal, Element, Teams, Zoom',
             );
+            expect(text).toContain('Mail: Thunderbird');
             expect(text).toContain('GameSlate itself: GameSlate');
         }
     });

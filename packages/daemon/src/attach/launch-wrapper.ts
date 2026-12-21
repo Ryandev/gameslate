@@ -236,6 +236,7 @@ export class WrappedGame {
     private session: PluginSession | null = null;
     private lastOpenError: string | null = null;
     private readonly unclaimed = new UnclaimedConsoles();
+    private readonly refusedNotices = new Set<string>();
     private lastBlockedNotice: string | null = null;
 
     constructor(
@@ -306,12 +307,16 @@ export class WrappedGame {
             const { plugin, peExePath, console: emulated, unsupportedDetail } = match;
             /* never read (SETTINGS-104, 105): nothing opened or recorded, but its children are
              * still walked to: the loop goes on to the next pid */
-            if (match.refusedProgram !== undefined) {
-                logRefused(match.refusedProgram);
-                this.link.send({
-                    type: 'bridge:unsupported',
-                    detail: neverReadNotice(match.refusedProgram),
-                });
+            if (match.refused) {
+                if (match.refusedProgram !== undefined) {
+                    logRefused(match.refusedProgram);
+                    const detail = neverReadNotice(match.refusedProgram);
+                    /* said once, not on every scan tick */
+                    if (!this.refusedNotices.has(detail)) {
+                        this.refusedNotices.add(detail);
+                        this.link.send({ type: 'bridge:unsupported', detail });
+                    }
+                }
                 continue;
             }
             if (unsupportedDetail)

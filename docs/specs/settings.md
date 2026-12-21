@@ -533,12 +533,21 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
 - **SETTINGS-104** A program on the core's
   never-readable list is read by no plugin, whatever build id a manifest pins and whichever
   reader finds it (launch wrapper, direct attach, the Windows emulator reader): browsers (Firefox,
-  Chrome, Chromium, Edge, Brave, Opera, Vivaldi, Safari), password managers and keyrings
-  (KeePassXC, Bitwarden, 1Password, `gnome-keyring-daemon`, `kwalletd`), `ssh-agent`, `gpg-agent`,
-  Steam's own client (`steam`, `steamwebhelper`, `steam.exe`, `steamservice.exe`), chat apps
-  (Discord, Slack, Telegram, Signal, Element, Teams, Zoom) and GameSlate's own processes. It
-  is judged by the name of the program's executable file, as the system reports it (case ignored, a
-  `.exe` ending dropped), and for a Wine or Proton program by the name of the PE mapped into it. It
+  Chrome, Chromium, Edge, Brave, Opera, Vivaldi, Safari, and the Firefox forks and Debian and Tor
+  names: LibreWolf, Waterfox, Floorp, `firefox-esr`, `firefox.real`), password managers and
+  keyrings (KeePass, KeePassXC, Bitwarden, 1Password, `gnome-keyring-daemon`, `kwalletd`),
+  `ssh-agent`, `gpg-agent`, `gcr-ssh-agent`, Steam's own client (`steam`, `steamwebhelper`,
+  `steam.exe`, `steamservice.exe`), chat apps (Discord with its Canary and PTB builds, Vesktop,
+  Slack, Telegram, Signal, Element, Teams, Zoom), mail (Thunderbird) and GameSlate's own
+  processes. It is judged by the name of the program's executable file, as the system reports it
+  (case ignored, a `.exe` ending dropped, Linux's ` (deleted)` ending, for a file replaced while
+  it runs, dropped), and for a Wine or Proton program by the names of the PEs mapped into it: one
+  listed PE refuses the process, whatever else is mapped beside it, and the check runs once,
+  before any way of matching it (its command line included). A name check can't catch a program
+  run through another (KeePass under `mono` runs as `mono`). GameSlate itself is refused by
+  identity, not by name: the daemon's pid, a launch wrapper (it runs the daemon's script) and any
+  process running the daemon's own Node binary (by real path: the deployed Node is
+  `.../gameslate/node/bin/node`, `app\node\node.exe` on older Windows builds). It
   is refused outright, with no prompt and no Allow: the player can't turn it off, as the folder
   list's refusals can't be (SETTINGS-41). The list is in the core, a plugin can't add to it or
   take from it, and it is the core's judgement and not a promise against a game that renames its
@@ -561,7 +570,7 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
   carries the name and the word refused, not the command line. (#25, security lens)
 - **SETTINGS-106** Settings → Plugins shows "Never read": the list of
   SETTINGS-104 by kind (browsers, password managers and keyrings, Steam's client, chat apps,
-  GameSlate itself), closed with the plugins' "May read" lines, so the player sees both what a
+  mail, GameSlate itself), closed with the plugins' "May read" lines, so the player sees both what a
   plugin may read and what none ever can. It is the same on every device that may read the plugin
   list, holds only the core's own fixed text (no process, no plugin text, nothing of this PC), and
   is never sent anywhere. (#25: "the list in this ticket", security lens)
