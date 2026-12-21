@@ -136,6 +136,33 @@ describe('AssetWriter', () => {
         expect(JSON.parse(read(dir, 'manifest.json')).locations).toEqual({});
     });
 
+    /* MAP-52: parts are listed as they land, so a run that stops leaves them listed; the next
+     * complete run's final write still drops the place of a part that no longer exists. */
+    it('MAP-52: a complete run after one that stopped partway drops the places of parts that are gone', () => {
+        const dir = tmp();
+        const places = (d: string) =>
+            Object.keys(JSON.parse(read(d, 'manifest.json')).locations as object);
+        const first = new AssetWriter(dir, 'game');
+        const a = first.write([floorplan, location('maps/c.map01.svg')], []);
+        first.finish({ complete: true });
+        expect(places(dir)).toEqual(['c.map01']);
+        /* a run that writes another place, then stops without finishing: both are listed */
+        const stopped = new AssetWriter(dir, 'game');
+        stopped.write(
+            [
+                { ...floorplan, id: 'c.map02' },
+                { ...location('maps/c.map02.svg'), id: 'c.map02' },
+            ],
+            [],
+        );
+        expect(places(dir)).toEqual(['c.map01', 'c.map02']);
+        /* the next complete run keeps only the part it still lists, and finishes */
+        const next = new AssetWriter(dir, 'game');
+        next.keep(a.index);
+        next.finish({ complete: true });
+        expect(places(dir)).toEqual(['c.map01']);
+    });
+
     it.each<[string, AssetOutputWire[], Uint8Array[], RegExp]>([
         [
             'a mesh that is not GS3D',

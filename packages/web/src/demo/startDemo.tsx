@@ -31,16 +31,26 @@ export interface MapInputs {
     quickJs: ArrayBuffer;
 }
 
+/** What a build is told and what it tells the page as it goes. */
+export interface BuildHooks {
+    /** the place the player is in: its part is built first */
+    firstLocation?: string;
+    onProgress: (done: number, total: number) => void;
+    onPart: (routes: Record<string, DemoRoute>) => void;
+}
+
 export interface DemoDeps {
     /** the page's own `fetch`, before the demo replaces it */
     realFetch: typeof fetch;
     /** where QuickJS's WebAssembly is, from the page (its size is in the page's data) */
     quickJsPath: string;
-    /** builds the game's map from its own files (DEMO-07), saying each asset through (DEMO-36) */
+    /** builds the game's map from its own files (DEMO-07), the part of the place the recording
+     * opens on first (MAP-51), saying each asset through (DEMO-36) and the files of each part as
+     * it lands (MAP-52) */
     buildLocalMap(
         data: DemoData,
         files: MapInputs,
-        onProgress: (done: number, total: number) => void,
+        hooks: BuildHooks,
     ): Promise<Record<string, DemoRoute>>;
     /** the app's line: with the plugin's live code in the build it reads the running engine; when
      * this is absent or answers null the recording stays */
@@ -93,6 +103,13 @@ function startDownloads(deps: DemoDeps, data: DemoData) {
     return { allInputs, quickJs, files, paths };
 }
 
+/** The place the recording opens on, where the live reading will start (MAP-51): its part is
+ * built first. */
+export function firstLocationOf(messages: DemoData['messages']): string | undefined {
+    for (const m of messages) if (m.type === 'state:full') return m.state?.locationId;
+    return undefined;
+}
+
 /** The map, built behind the running app (DEMO-37): its count is the job the app's Map shows,
  * and its end is said on the app's line, so the map and the pictures load in place. */
 async function buildBehindTheApp(
@@ -105,6 +122,7 @@ async function buildBehindTheApp(
     },
 ): Promise<void> {
     const { got, job, line } = page;
+    let early = false;
     try {
         const [inputs, quickJs] = await Promise.all([got.allInputs, got.quickJs]);
         loadSteps.set('map', 'working');
@@ -115,9 +133,18 @@ async function buildBehindTheApp(
                 inputs: inputs.map(i => ({ ...i, bytes: i.bytes.slice(0) })),
                 quickJs: quickJs.slice(0),
             },
-            (done, total) => {
-                loadSteps.setMapProgress({ done, total });
-                job.progress(done, total);
+            {
+                firstLocation: firstLocationOf(data.messages),
+                onProgress: (done, total) => {
+                    loadSteps.setMapProgress({ done, total });
+                    job.progress(done, total);
+                },
+                /* a part stored: its files are the page's answers and the app loads them in place */
+                onPart: routes => {
+                    early = true;
+                    job.part(routes);
+                    line.announce({ type: 'assets:updated', gameId: data.gameId });
+                },
             },
         );
         job.finish(built);
@@ -128,6 +155,8 @@ async function buildBehindTheApp(
         log('the map could not be built: %s', message);
         job.fail(message);
         loadSteps.set('map', 'failed');
+        /* the parts the app was told of are withdrawn: it loads again without them (DEMO-21) */
+        if (early) line.announce({ type: 'assets:updated', gameId: data.gameId });
         return;
     }
     /* outside the build's try: a listener's fault is not a failed build */

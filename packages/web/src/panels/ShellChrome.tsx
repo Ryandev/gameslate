@@ -242,7 +242,9 @@ function placeholderText(p: MapPlaceholderProps): string {
     }
     /* before the run has listed its parts it has not started building: say what it does */
     if (p.mapsJob?.state === 'running')
-        return p.mapsJob.total === 0 ? "Getting the game's files ready…" : 'Building the map…';
+        return p.mapsJob.total === 0
+            ? "Getting the game's files ready…"
+            : "Building this level's map…";
     if (p.mapsJob?.state === 'failed') {
         const why = p.mapsJob.error ?? `${p.mapsJob.failed} of ${p.mapsJob.total} parts failed`;
         return `The map could not be built: ${why}`;
@@ -254,40 +256,11 @@ function placeholderText(p: MapPlaceholderProps): string {
     return noMapText(p);
 }
 
-/** A map build's count where the map will be (MAP-45): parts through of the run's total, as the
- * PC reports them; before the run has listed its parts, no bar (nothing to count yet). */
-function MapsJobProgress(props: { job: JobStatus }) {
-    const { done, total } = props.job;
-    if (total === 0) return null;
-    const text = `${done} of ${total} parts built`;
-    return (
-        <div
-            className="map-build"
-            data-testid="map-build-progress"
-            data-done={done}
-            data-total={total}
-        >
-            <div
-                className="map-build-bar"
-                role="progressbar"
-                aria-label="Building the map"
-                aria-valuemin={0}
-                aria-valuemax={total}
-                aria-valuenow={done}
-                aria-valuetext={text}
-            >
-                <span style={{ width: `${Math.round((done / total) * 100)}%` }} />
-            </div>
-            <p className="map-build-count">{text}</p>
-        </div>
-    );
-}
-
-/* the count goes with the building sentence only: the registry's own loading or failure, and
- * no game, come first in the text */
-function buildShown(p: MapPlaceholderProps): JobStatus | null {
-    if (!p.hasGame || p.mapStatus === 'loading' || p.mapStatus === 'failed') return null;
-    return p.mapsJob?.state === 'running' ? p.mapsJob : null;
+/* the building sentence goes only with the game's own state: the registry's loading or failure,
+ * and no game, come first in the text */
+function buildShown(p: MapPlaceholderProps): boolean {
+    if (!p.hasGame || p.mapStatus === 'loading' || p.mapStatus === 'failed') return false;
+    return p.mapsJob?.state === 'running';
 }
 
 /** The Map panel for a location without a floorplan: the nudge still works, as text. */
@@ -299,7 +272,6 @@ export function MapPlaceholder(props: MapPlaceholderProps) {
             <div className="empty-panels-card" aria-busy={building ? true : undefined}>
                 <h2>{props.locationTitle}</h2>
                 <p role={building ? 'status' : undefined}>{placeholderText(props)}</p>
-                {building && <MapsJobProgress job={building} />}
                 {props.hasGame && props.mapStatus === 'ready' && (
                     <div className="empty-restore-row">
                         <button

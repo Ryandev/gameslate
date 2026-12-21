@@ -181,6 +181,8 @@ export class AssetWriter {
         navs: new Set(),
         sources: new Set(),
     };
+    /** the locations an earlier run left (earlierLocations) */
+    private earlier: LocalManifest['locations'] | undefined;
     /** the asset index an earlier run left (the Python renderer writes one too) */
     private readonly before: unknown;
     /** the game's image format: an earlier run's, until this run writes an image */
@@ -227,6 +229,9 @@ export class AssetWriter {
         const writes = ordered.map(o => this.fileFor(o, outputs, binaries, format ?? 'png'));
         this.imageFormat = format;
         const files = [...new Set(writes.flatMap(write => write()))].sort();
+        /* listed as it lands, not at the end: the Map draws this place while the rest build
+         * (MAP-52); `finish` stays the complete write */
+        this.writeIndexes({ complete: false });
         return { files, index: indexOfOutputs(outputs) };
     }
 
@@ -277,17 +282,33 @@ export class AssetWriter {
     }
 
     /**
-     * Writes the index files. A complete run lists exactly what the plugin's current assets
-     * built or kept, so renamed and dropped assets leave the index; a cancelled one adds to what
-     * the earlier index had. Returns the locations manifest it wrote.
+     * Writes the index files for good. A complete run lists exactly what the plugin's current
+     * assets built or kept, so renamed and dropped assets leave the index; a cancelled one adds to
+     * what the earlier index had. Returns the locations manifest it wrote.
      */
     finish({ complete }: { complete: boolean }): LocalManifest {
+        const manifest = this.writeIndexes({ complete });
+        if (complete) {
+            removeStale(this.store, 'notes', this.notes);
+            removeStale(this.store, 'labels', this.labels);
+        }
+        return manifest;
+    }
+
+    /* the locations an earlier run left, read once: this writer's own writes come after them */
+    private earlierLocations(): LocalManifest['locations'] {
+        if (this.earlier) return this.earlier;
         const previous = readJson(this.store, MANIFEST);
         /* one whose pins carry retired fields keeps nothing: all of it rebuilds (stamps.ts) */
-        const earlier =
+        this.earlier =
             previous === undefined || usesRetiredPinFields(previous)
                 ? {}
                 : LocalManifestSchema.parse(previous).locations;
+        return this.earlier;
+    }
+
+    private writeIndexes({ complete }: { complete: boolean }): LocalManifest {
+        const earlier = this.earlierLocations();
         const kept = complete
             ? Object.fromEntries(
                   Object.entries(earlier).filter(([id]) => this.keptLocations.has(id)),
@@ -302,10 +323,6 @@ export class AssetWriter {
             locations: Object.fromEntries(locations),
         });
         this.store.writeAtomic(MANIFEST, `${JSON.stringify(manifest, null, 2)}\n`);
-        if (complete) {
-            removeStale(this.store, 'notes', this.notes);
-            removeStale(this.store, 'labels', this.labels);
-        }
         const lists = Object.fromEntries(
             ALL_LISTS.map(key => [
                 key,

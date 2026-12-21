@@ -29,6 +29,11 @@ export interface LiveSession {
     activeTrail: MapTrail | null;
 }
 
+/** The place the player is in now in `gameId`, when that game is the one streaming. */
+export function locationIn(live: LiveSession, gameId: string): string | null {
+    return live.activeGameId === gameId ? (live.currentState?.locationId ?? null) : null;
+}
+
 export function newLiveSession(): LiveSession {
     return {
         sessionId: crypto.randomBytes(8).toString('hex'),

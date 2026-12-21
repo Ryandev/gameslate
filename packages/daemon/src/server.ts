@@ -17,7 +17,7 @@ import { GameObjectiveRules, loadGameObjectives } from './pack/game-objectives.j
 import { serveOn, type HttpContext } from './http/http-routes.js';
 import { LaunchWrapperIpc, type WrapperMessage } from './ipc-server.js';
 import type { KnownWrapper } from './attach/launch-descent.js';
-import { clearOnEntry, newLiveSession, stopLiveGame } from './live-session.js';
+import { clearOnEntry, locationIn, newLiveSession, stopLiveGame } from './live-session.js';
 import { daemonNetwork, type NetworkAccess } from './network/network-access.js';
 import { daemonPairing, type Pairing } from './pairing/pairing.js';
 import type { PcNames } from './tls/https-service.js';
@@ -144,9 +144,10 @@ export class GameSlateDaemon {
     }
 
     /** The game streaming now, or null. */
-    activeGame(): string | null {
-        return this.live.activeGameId;
-    }
+    activeGame = (): string | null => this.live.activeGameId;
+
+    /** The place the player is in now in `gameId`, when that game is the one streaming. */
+    locationOf = (gameId: string): string | null => locationIn(this.live, gameId);
 
     hasIpcBridge(): boolean {
         return this.ipc.hasBridge();

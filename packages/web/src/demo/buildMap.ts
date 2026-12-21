@@ -30,6 +30,9 @@ export interface BuildMapOptions {
     limitMs?: number;
     /** each asset through of the run's total, as the Worker reports it (DEMO-36) */
     onProgress?(done: number, total: number): void;
+    /** the files one part has written, as the PC's answers, as it lands (MAP-52): its place can
+     * be drawn before the run ends */
+    onPart?(routes: Record<string, DemoRoute>): void;
 }
 
 export function buildMap(
@@ -59,6 +62,10 @@ export function buildMap(
                 return stop(new Error('the map builder sent a reply that is not its own'));
             if (reply.data.type === 'progress') {
                 opts.onProgress?.(reply.data.done, reply.data.total);
+                return;
+            }
+            if (reply.data.type === 'part') {
+                opts.onPart?.(routesOf(job.gameId, reply.data.files));
                 return;
             }
             if (reply.data.type === 'error') return stop(new Error(reply.data.message));
