@@ -31,6 +31,14 @@ until they're back, or until every backlog item has a written reason it's blocke
 Why: on 2026-12-01 "stepping out for 1hr, carry on" got 7 minutes of work (07:24-07:31), then a
 summary, then nothing until 08:30, the same day the overnight loop idled.
 
+## A ticket says only what was checked
+
+A ticket or a review comment states as fact only what you read in the code or saw in a run;
+an agent's claim you haven't checked is written as its claim ("the PC run reports …"). Why: on
+2026-12-21 idtech1#16 said a Freedoom build through "the cog's file pick" dropped the Steam
+campaigns' maps, relayed from an agent's report; the cog has no file pick, and the next agent
+spent its run finding the bug was CLI-only and in the core.
+
 ## Check an item isn't done before briefing it
 
 A backlog line can be stale. Before writing an agent's brief, read the target's own record:

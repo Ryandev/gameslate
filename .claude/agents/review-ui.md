@@ -32,6 +32,13 @@ above the lines; a reward in tiers run into one sentence or not leading with its
 plugin's data) a reward or its tiers written into a `where` sentence, a Ref entry's notes or a
 timeline entry's `detail` instead of the entry's `reward`.
 
+For screen readers: a live region (`role="status"`, `role="alert"`, `aria-live`) must be in the
+page before its first message, so it can't be created with its text; and it must not be hidden
+with `display: none` or `visibility: hidden` while empty, since both take it out of the
+accessibility tree (an empty one takes no room by dropping its padding, border and margin). A
+jsdom test sees the DOM node, not what the browser exposes, so the CSS needs a browser check.
+_(#175, 2026-12-21)_
+
 ## Output
 
 A markdown list, most severe first. Each finding:

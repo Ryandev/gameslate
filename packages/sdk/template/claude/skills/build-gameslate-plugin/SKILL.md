@@ -590,6 +590,13 @@ when it descends from a `gameslate run --` launch wrapper that is connected to t
 to read it" in the app instead. Test live runs that way too: `gameslate-plugin verify` starts
 the emulator through the spec's `gameslate` wrapper by default.
 
+**Read a flag array at its declared length.** A flag or event array (`weekEventReg[100]`,
+`eventChkInf[14]`) is read whole, at the length the source declares (`sizeof` or the array's
+bound, from the probe), never a length chosen for the flags wanted first; and a test sets a bit
+in the array's last byte and sees it read. Why: until 2026-12-21 2ship2harkinian read 32 of
+weekEventReg's 100 bytes, so Snowhead's and Great Bay's cleared flags (bytes 33 and 55) always
+read 0, and the temples counted cleared only by their remains.
+
 **Open-source ports.** Compile a probe against the game's headers: print `sizeof` of a big struct
 (it must equal what the shipped build uses) and the `offsetof` of each field. Put each value in
 `offsets.ts`, with a comment naming the struct field and where the number came from. Header
