@@ -467,6 +467,25 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     its map cell), LevelWinner, Ludo.guide and old fan sites. Save each page with its URL and
     the date at the top. A list of links read in zsh goes through `while read`, never an
     unquoted `$var` (one word: every page fetched as one bad name, 2026-12-17).
+  - **Read which version a source covers before counting it.** A game released twice (Sonic
+    Unleashed on Xbox 360 and PS3, and a different game of the same name on Wii and PS2) has
+    guides of each: all three saved GameFAQs walkthroughs were the Wii's, so they back the shared
+    story but never a button or a stage list. The header names the platform ("Platform: Wii").
+    A wiki draws its controls table's buttons as pictures, so its saved `.txt` has empty cells:
+    read the `.htm`'s `<img alt>` (StrategyWiki's "A button", the Sonic Wiki Zone's "XboxA"). A
+    scanned manual's OCR turns the PlayStation's face buttons into `@`, `®` and `©`: tell them
+    apart by the moves that share a sign, and count a row as agreeing only where the sign is
+    legible. A control the sources don't name alike three ways is left out of the pack's
+    controls text and named in the README's Limitations (gameslate-xbox360's How to Play, SU-21,
+    2026-12-21).
+  - **A manual's story can open by the game's own progress flags.** With no walkthrough to
+    reach, gate each part of The Story So Far, and the people and enemies first met in it, on the
+    flag the game sets when that part opens (Sonic Unleashed: each country's open-on-the-globe
+    flag, the last battle on the final boss's clear), and test a save just past each flag: its
+    part opens, the next stays back (gameslate-xbox360 `manual.ts`, SU-19). Where the sources
+    disagree on the order parts open in, each part's text stands alone: no "with the professor
+    free" in a part that may open before the rescue. Pin each person's first part in the test as
+    a literal, not through the lookup the code makes.
   - **Write the pack's skeleton first, then brief the writer.** Lay out the chapters and steps
     with every `done`, `needs`, `pinId`, `locationId` and `revealWhen` wired and `'TODO'` text,
     plus a guide test that fails while any `TODO` is left; the writer fills only text, so the
