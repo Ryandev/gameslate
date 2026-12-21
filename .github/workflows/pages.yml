@@ -146,6 +146,51 @@ jobs:
           GAMESLATE_ENGINE_DIR: ${{ runner.temp }}/engine-out
           GAMESLATE_DEMO_PLUGIN_DIR: ${{ runner.temp }}/plugin-out/idtech1
 
+      # the built page crosses to the next jobs as a plain artifact: the page, the web app's own
+      # index.html (the check compares the demo's to it) and the released plugin's asset code (the
+      # front page's pictures use it). No browser is installed in this job (DEMO-48).
+      - name: Hand the built page on
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: demo-page
+          path: |
+            packages/web/dist-demo
+            packages/web/dist/index.html
+            dist/plugins
+          include-hidden-files: true
+          if-no-files-found: error
+
+  # The browser runs here and nowhere else (DEMO-48, #75): the Playwright download is not pinned
+  # by any hash, so it gets a read-only token, nothing else to read, and no way to put anything on the
+  # site: its only output is the front page's pictures, and the deploy job takes those only if
+  # they are PNGs.
+  check:
+    needs: build
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout gameslate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24 & Corepack (Yarn 4)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Enable Corepack & install dependencies
+        run: |
+          corepack enable
+          yarn install --immutable
+
+      # the page the build job made, at the paths the tools read it from
+      - name: Take the page from the build job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: demo-page
+          path: .
+
       - name: Install the browser the page check uses
         run: yarn playwright install --with-deps chromium
 
@@ -170,16 +215,19 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      - name: Set up Pages
-        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-
-      - name: Upload the page
-        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+      # the only thing that leaves this job for the site: the pictures, by the pattern *.png
+      - name: Hand the pictures on
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: packages/web/dist-demo
+          name: demo-shots
+          path: packages/web/dist-demo/shots/*.png
+          if-no-files-found: error
 
+  # The only job with a write permission, and it runs nothing of the repo's (no checkout, no
+  # install): it takes the page from the build job and, from the check job, only files that are
+  # plain PNGs, and publishes them.
   deploy:
-    needs: build
+    needs: [build, check]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -189,6 +237,50 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Take the page from the build job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: demo-page
+          path: ${{ runner.temp }}/in
+
+      - name: Take the pictures from the check job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: demo-shots
+          path: ${{ runner.temp }}/shots-in
+
+      # a picture is a plain file (no link, no folder) named with letters, digits, dots, dashes
+      # and underscores and ending .png, and begins with the PNG signature; anything else stops
+      # the deploy. The page's own shots folder (the build job makes none) is replaced.
+      - name: Put the pictures in the page, if they are PNGs
+        shell: bash
+        run: |
+          site="$RUNNER_TEMP/in/packages/web/dist-demo"
+          src="$RUNNER_TEMP/shots-in"
+          test -f "$site/index.html"
+          rm -rf "$site/shots"
+          mkdir "$site/shots"
+          count=0
+          while IFS= read -r -d '' f; do
+            name="${f#"$src"/}"
+            [[ "$name" =~ ^[A-Za-z0-9._-]+\.png$ ]] || { echo "not a picture name: $name"; exit 1; }
+            [ -f "$f" ] && [ ! -L "$f" ] || { echo "not a plain file: $name"; exit 1; }
+            magic="$(head -c 8 "$f" | od -An -tx1 | tr -d ' \n')"
+            [ "$magic" = "89504e470d0a1a0a" ] || { echo "not a PNG: $name"; exit 1; }
+            cp -- "$f" "$site/shots/$name"
+            count=$((count + 1))
+          done < <(find "$src" -mindepth 1 -print0)
+          [ "$count" -gt 0 ] || { echo "no pictures"; exit 1; }
+          echo "$count pictures"
+
+      - name: Set up Pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+
+      - name: Upload the page
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: ${{ runner.temp }}/in/packages/web/dist-demo
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
