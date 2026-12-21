@@ -16,6 +16,16 @@ For each build, pick one to three moments with distinct, visible values: a town 
 count, a dungeon with keys, a menu. For each, write down what the screen shows. Include at least
 one moment that's **not** gameplay (title or file select), so "no save loaded" is checked too.
 
+**A value no screen shows can still be checked against one that does.** Sonic Adventure's A
+target times appear on no screen. But the save keeps each stage's best time, which the Trial stage
+list draws, and the A emblem won.
+- Read both from two shared saves' RAM dumps. Every A won had a best time inside the disc's
+  target, and every A missing had one outside it. A table read at the wrong address or row can't
+  split the stages that cleanly.
+- Then match a run's stage-list screens to the same reads.
+- Name every dump the README cites by its run id and save, never "a Station Square run": the
+  evidence lens couldn't trace one (2026-12-21).
+
 ## 2. Get to the moment
 
 **Get there in this order: a TAS replay here, the attract demos on the PC, then a short list for a
