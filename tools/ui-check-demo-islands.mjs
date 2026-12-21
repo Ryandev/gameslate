@@ -200,10 +200,13 @@ function expectIslands(seen, inventory, expect) {
         drawnEarly !== undefined,
         `MAP-52: no level was drawn before the build ended (the Map drew at ${seen.find(s => s.drawn)?.built ?? 'no count'} of ${seen.find(s => s.drawn)?.builtOf ?? '?'})`,
     );
+    /* the player's level is built and drawn first (MAP-51, MAP-52), so its pictures land while the
+     * rest builds (#163): what the build has not reached still shows its name in place of a
+     * picture (ITEMS-31), so names are there while it builds, and the live values */
     const inv = inventory ?? { mapBuilding: false, values: 0, names: 0, pictures: -1 };
     expect(
-        inv.mapBuilding && inv.values > 0 && inv.names > 0 && inv.pictures === 0,
-        `DEMO-37: during the build Inventory did not show live values and names with no pictures (${JSON.stringify(inventory)})`,
+        inv.mapBuilding && inv.values > 0 && inv.names > 0,
+        `DEMO-37: during the build Inventory did not show live values and names for what is not built yet (${JSON.stringify(inventory)})`,
     );
 }
 
