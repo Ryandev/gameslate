@@ -194,7 +194,11 @@ describe('PluginSandbox bounds', () => {
         );
         expect(facts).toBeLessThanOrEqual(STATE_LIMITS.facts);
         expect(() =>
-            views?.describeState?.(state, { missionLabels: {}, missionTitle: () => '' }),
+            views?.describeState?.(state, {
+                missionLabels: {},
+                missionTitle: () => '',
+                stepText: () => '',
+            }),
         ).toThrow(new RegExp(`over the limit of ${STATE_LIMITS.viewsJsonChars}`));
     });
 

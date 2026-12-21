@@ -101,6 +101,16 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `known` (the plugins the core can install itself), `InstalledInfo` requires `index` (its pin, when
   newer) and `PluginPreview` requires `knownAs`. No plugin reads these: only a daemon and a web
   page built together do, so the two must ship together (as they do in the core's release).
+- **Unreleased, no bump** (the version is bumped by the release, as #144's `doneWord`; MISSIONS-29,
+  MISSIONS-30, #185): a `labels` output may name a mission step's id as well as a mission's, and
+  the label is then that step's text. An id that names no mission and no step, or more than one
+  of them, is refused: `unknownMissionLabels` and the new `ambiguousMissionLabels` say which.
+  The pack code's context gains `stepText(missionId, stepId)` (new API: the step's label, else its
+  committed text), so `describeState` names a step as the app shows it; `missionLabels` is now
+  keyed by mission or step id. The text is built on the player's PC from their own files, one line of at most 200 characters, and
+  stays in `local-assets/`. A plugin that labels a step requires the sdk that ships it: an older
+  core refuses the whole labels file as built for another version of the pack. A collectible's
+  Where line is not labellable yet (its ids are per set; a separate ticket).
 - **Unreleased** (the version is bumped by the release, #144): a pin category may set `doneWord`
   (`PIN_DONE_WORDS`: `Opened`, `Collected`, `Activated`, `Unlocked`), what its pins are called when
   the game itself marks them done (the map's tooltip and the spot card's pill, and the fallback

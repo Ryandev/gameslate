@@ -1079,7 +1079,8 @@ Keys are the catalogue's mission ids; each title is one line of 1 to 200 charact
 titles it serves, so the Missions panel shows them after a build with no change to the pack.
 
 - **For the AI**, name a mission with the context's `missionTitle(id)` (the label, else the
-  committed title), never from a table of names of your own. The core always passes the
+  committed title), and a step with `stepText(missionId, stepId)`, never from a table of names of
+  your own (a labels id may be a step's, MISSIONS-29). The core always passes the
   context; your own tests may not, so default it:
   `describeState: (state, context = noLabelsContext(catalogue)) => [...]`.
 - **Build label ids and catalogue ids from one table.** Labels naming a mission the pack doesn't
@@ -1542,6 +1543,19 @@ bundles; a package without a licence file fails the build) and copies the repo's
    pin the groups that share one: water and forest water are one picture in two files, and a
    wrong read shows as many ids on one picture. Its mean luminance is pinned there, beside the
    ungated contrast test, so a theme change is still checked without the disc.
+   **A HUD's sprites (Sonic Adventure in gameslate-dreamcast, 2026-12-21).** A Dreamcast game's
+   HUD pictures are PVR textures in a PVM (often PRS-packed, `CON_REGULAR_E.PRS`), drawn through
+   Ninja sprites: take each picture from the sprite the HUD draws, not by cropping by eye. The
+   sprite's `NJS_TEXANIM` (twenty bytes, every field a Sint16: `texid` is one too) gives the texture
+   and its cut, u and v with 256 spanning the texture; a smaller sprite that draws part of a
+   combined label (SA's `field_label_sprite`, the ring alone under TIME) is the cut to use. The
+   boot file's `NJS_TEXNAME` names are zero until the PVM loads them, so a texture id is the PVM
+   entry's index: check the sprite's texture list points at the list the PVM fills, and read the
+   struct layout from the decomp's header before a probe (the first probe here read `texid` as a
+   Uint32). A picture that depends on the character played (the HUD's face beside the lives)
+   can't ride one counter, whose icon is fixed: give each character its own counter
+   (`lives-<character>`, the same label, each its icon) in a `hideMissing` layout, and the plain
+   counter, with no picture, when no character is known.
    **An item the evidence never showed both ways, in an inventory that ships.** List its id in
    the state's `inventoryUnread` (sdk >= 0.5.12) and leave it out of `inventory`: `{ has }` on it
    reads unknown and its slot "Not tracked", not missing (an id in both lists is refused). Tie the

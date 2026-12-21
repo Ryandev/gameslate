@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Catalogue, CatalogueMission } from './catalogue/catalogue.js';
 import {
+    ambiguousMissionLabels,
     applyMissionLabels,
     createPackViewContext,
     MissionLabelsFileSchema,
+    unknownMissionLabels,
 } from './mission-labels.js';
 
 const mission = (id: string, title: string): CatalogueMission => ({
@@ -39,7 +41,7 @@ describe('applyMissionLabels', () => {
 
     it('refuses a label for a mission the catalogue does not have', () => {
         expect(() => applyMissionLabels(catalogue, { 'c9.s1': 'Gone', 'c1.s1': 'x' })).toThrow(
-            /missions the pack doesn't have: c9\.s1/,
+            /missions or steps the pack doesn't have: c9\.s1/,
         );
     });
 });
@@ -71,5 +73,80 @@ describe('MissionLabelsFileSchema', () => {
             false,
         );
         expect(MissionLabelsFileSchema.safeParse({ ...file, extra: 1 }).success).toBe(false);
+    });
+});
+
+/* MISSIONS-29, MISSIONS-30: a label may name a step */
+describe('step labels', () => {
+    const withSteps: Catalogue = {
+        ...catalogue,
+        missions: [
+            {
+                ...mission('c1.s1', 'Star 1'),
+                steps: [
+                    { id: 'c1.s1.a', label: 'Clear the stage fast', done: { flag: 'a' } },
+                    { id: 'c1.s1.b', label: 'Find the emblem', done: { flag: 'b' } },
+                ],
+            },
+            mission('c1.s2', 'Star 2'),
+        ],
+    };
+
+    it('MISSIONS-29: puts a label over its step and leaves the mission title and other steps', () => {
+        const out = applyMissionLabels(withSteps, { 'c1.s1.a': 'Clear it under 1:30' });
+        expect(out.missions[0]?.title).toBe('Star 1');
+        expect(out.missions[0]?.steps?.map(s => s.label)).toEqual([
+            'Clear it under 1:30',
+            'Find the emblem',
+        ]);
+        expect(out.missions[0]?.steps?.[0]?.done).toEqual({ flag: 'a' });
+    });
+
+    it('MISSIONS-29: labels a mission and its step together', () => {
+        const out = applyMissionLabels(withSteps, {
+            'c1.s1': 'Emerald Coast',
+            'c1.s1.b': 'Emblem',
+        });
+        expect(out.missions[0]?.title).toBe('Emerald Coast');
+        expect(out.missions[0]?.steps?.[1]?.label).toBe('Emblem');
+    });
+
+    it('MISSIONS-30: refuses a label naming no mission and no step', () => {
+        expect(() => applyMissionLabels(withSteps, { 'c1.s1.z': 'Gone' })).toThrow(/c1\.s1\.z/);
+    });
+
+    it('MISSIONS-30: names no step the catalogue lacks (the pack contract)', () => {
+        expect(unknownMissionLabels(withSteps, { 'c1.s1.a': 'x', 'c1.s1.q': 'y' })).toEqual([
+            'c1.s1.q',
+        ]);
+    });
+
+    it('MISSIONS-30: refuses an id that names a mission and a step, or steps of two missions', () => {
+        const twice: Catalogue = {
+            ...withSteps,
+            missions: [
+                ...withSteps.missions.slice(0, 1),
+                {
+                    ...mission('c1.s2', 'Star 2'),
+                    steps: [{ id: 'c1.s1.a', label: 'Again', done: { flag: 'c' } }],
+                },
+                { ...mission('c1.s1.b', 'Clash'), steps: [] },
+            ],
+        };
+        expect(
+            ambiguousMissionLabels(twice, { 'c1.s1.a': 'x', 'c1.s1.b': 'y', 'c1.s2': 'z' }),
+        ).toEqual(['c1.s1.a', 'c1.s1.b']);
+        expect(() => applyMissionLabels(twice, { 'c1.s1.a': 'x' })).toThrow(/more than one/);
+        expect(() => createPackViewContext(twice, { 'c1.s1.b': 'x' })).toThrow(/more than one/);
+    });
+
+    it('MISSIONS-29: stepText gives a step as shown, its label else its committed text', () => {
+        const context = createPackViewContext(withSteps, { 'c1.s1.a': 'Clear it under 1:30' });
+        expect(context.stepText('c1.s1', 'c1.s1.a')).toBe('Clear it under 1:30');
+        expect(context.stepText('c1.s1', 'c1.s1.b')).toBe('Find the emblem');
+        expect(() => context.stepText('c1.s1', 'nope')).toThrow(
+            /no step "nope" in mission "c1.s1"/,
+        );
+        expect(() => context.stepText('c9', 'c1.s1.a')).toThrow(/no mission "c9"/);
     });
 });

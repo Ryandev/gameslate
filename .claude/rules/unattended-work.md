@@ -1,5 +1,5 @@
 ---
-description: How an unattended plan (an overnight /loop) keeps working when its next item is blocked
+description: How work keeps going (an overnight /loop, a free agent slot) when an item is blocked or done
 ---
 
 # Unattended work
@@ -30,6 +30,18 @@ until they're back, or until every backlog item has a written reason it's blocke
 
 Why: on 2026-12-01 "stepping out for 1hr, carry on" got 7 minutes of work (07:24-07:31), then a
 summary, then nothing until 08:30, the same day the overnight loop idled.
+
+## A free agent slot takes the next backlog item, the maintainer here or not
+
+When an agent hands back and a slot is free (`Sharing the tree with agents` below), start the
+next game-support item at once, unless the maintainer has said to stop or to wait. The backlog,
+ranked: what the maintainer asked for that isn't done, then the packs' own README "Limitations"
+and open "Support" tickets, then review notes and gaps found on the way. A PR watch or waiting on
+an answer doesn't fill a slot. Say in a line what was started.
+
+Why: on 2026-12-21 three agents handed back by 12:00 and nothing new started until 13:30, while
+both Sonic packs listed gaps; the backlog rule above covered only time the maintainer was away.
+The maintainer: "why did you stop then?"
 
 ## A ticket says only what was checked
 

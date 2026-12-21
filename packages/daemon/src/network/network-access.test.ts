@@ -10,6 +10,9 @@ import type * as Sources from '@gameslate/sources';
 import WebSocket, { WebSocketServer } from 'ws';
 import { CROSS_ORIGIN, isThisComputer } from './access.js';
 import { serveOn } from '../http/http-routes.js';
+import type * as Mdns from './mdns.js';
+import { hostIdentity } from './host-names.js';
+import { getPrimaryLanIp } from './mdns.js';
 import { isLoopbackAddress, isNoIpv6, listenAddresses } from './listeners.js';
 import { newLiveSession } from '../live-session.js';
 import { NO_MISSION_LABELS } from '../pack/mission-labels.js';
@@ -161,7 +164,9 @@ function loopbackHandshake(port: number): Promise<'handshake' | 'closed'> {
 
 const running: Array<{ daemon: GameSlateDaemon; tmp: string }> = [];
 
-async function startDaemon(opts: { saved?: boolean; fixed?: boolean; tmp?: string } = {}) {
+async function startDaemon(
+    opts: { saved?: boolean; fixed?: boolean; tmp?: string; ownMdns?: boolean } = {},
+) {
     const tmp = opts.tmp ?? fs.mkdtempSync(path.join(os.tmpdir(), 'gs-network-'));
     const mdns = { starts: 0, stops: 0 };
     const daemon = new GameSlateDaemon({
@@ -170,10 +175,13 @@ async function startDaemon(opts: { saved?: boolean; fixed?: boolean; tmp?: strin
         configDir: tmp,
         ipcSocketPath: null,
         network: { saved: opts.saved ?? false, fixed: opts.fixed ?? false },
-        startMdns: () => {
-            mdns.starts++;
-            return () => mdns.stops++;
-        },
+        /* `ownMdns`: the daemon's own responder (the mocked one below), not the test's */
+        startMdns: opts.ownMdns
+            ? undefined
+            : () => {
+                  mdns.starts++;
+                  return () => mdns.stops++;
+              },
         pcNames: () => Promise.resolve({ httpsName: HTTPS_NAME, ip: LAN }),
     });
     await daemon.start();
@@ -187,6 +195,22 @@ afterEach(async () => {
         await daemon.stop();
         fs.rmSync(tmp, { recursive: true, force: true });
     }
+});
+
+/* the daemon's own mDNS responder binds UDP 5353 for real: stood in for, to read what it's given */
+const responder = vi.hoisted(() => ({ calls: [] as Array<[string, () => string | null]> }));
+vi.mock('./mdns.js', async importOriginal => {
+    const actual = await importOriginal<typeof Mdns>();
+    return {
+        ...actual,
+        startMdnsResponder: (fqdn: string, getIp: () => string | null) => {
+            responder.calls.push([fqdn, getIp]);
+            return () => undefined;
+        },
+    };
+});
+afterEach(() => {
+    responder.calls.length = 0;
 });
 
 /* the daemon asks the current OS what the PC is: pinned to the OS the tests run on, or Linux
@@ -375,6 +399,12 @@ describe('turning it on', () => {
         expect(mdns).toEqual({ starts: 1, stops: 0 });
         await turn('127.0.0.1', port, false);
         expect(mdns).toEqual({ starts: 1, stops: 1 });
+    });
+
+    it("NETWORK-07: the daemon's own responder answers for its own gameslate-<pc>.local, with the LAN address a phone is given", async () => {
+        const { port } = await startDaemon({ ownMdns: true });
+        await turn('127.0.0.1', port, true);
+        expect(responder.calls).toEqual([[hostIdentity(os.hostname()).mdnsFqdn, getPrimaryLanIp]]);
     });
 
     it('NETWORK-06: keeps the connections this computer already has', async () => {

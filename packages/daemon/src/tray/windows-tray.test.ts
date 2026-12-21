@@ -1,23 +1,51 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as Sources from '@gameslate/sources';
 import { openPage, startWindowsTray, trayCommands } from './windows-tray.js';
 import { RESTART_TO_UPDATE } from '../updates/tester-updater.js';
 
-/* the OS the tray asks: Linux, which has no tray, wherever the tests run */
+/* the OS the tray asks: Linux, which has no tray, wherever the tests run, unless a test pins
+ * Windows */
+const pinned = vi.hoisted<{ platform: 'linux' | 'win32' }>(() => ({ platform: 'linux' }));
 vi.mock('@gameslate/sources', async importOriginal => {
     const actual = await importOriginal<typeof Sources>();
-    return { ...actual, currentOs: () => actual.osFor('linux') };
+    return { ...actual, currentOs: () => actual.osFor(pinned.platform) };
+});
+/* the tray's own thread is not started: what the gate hands it is what the tests read */
+const started = vi.hoisted(() => ({ calls: [] as unknown[] }));
+vi.mock('./tray.js', () => ({
+    startTray: (options: unknown) => {
+        started.calls.push(options);
+        return { stop: () => Promise.resolve() };
+    },
+}));
+afterEach(() => {
+    pinned.platform = 'linux';
+    started.calls.length = 0;
 });
 
 describe('startWindowsTray', () => {
+    const hooks = {
+        daemon: { activeGame: () => null, pairing: { reset: vi.fn() } },
+        titleOf: (id: string) => id,
+        shutdown: () => Promise.resolve(),
+        log: () => undefined,
+    };
+
+    it("OSDESK-03: starts no tray without the launcher's folder (a plain `gameslate daemon`), even on Windows", () => {
+        pinned.platform = 'win32';
+        expect(startWindowsTray(undefined, 4310, hooks)).toBeNull();
+        expect(started.calls).toEqual([]);
+    });
+
+    it('OSDESK-03: starts the tray on Windows given the launcher folder, on the daemon port', () => {
+        pinned.platform = 'win32';
+        expect(startWindowsTray('/app', 4310, hooks)).not.toBeNull();
+        expect(started.calls).toEqual([expect.objectContaining({ port: 4310 })]);
+    });
+
     it('OSDESK-03: starts no tray where the OS has none, even given the launcher folder', () => {
-        const hooks = {
-            daemon: { activeGame: () => null, pairing: { reset: vi.fn() } },
-            titleOf: (id: string) => id,
-            shutdown: () => Promise.resolve(),
-            log: () => undefined,
-        };
         expect(startWindowsTray('/app', 4310, hooks)).toBeNull();
+        expect(started.calls).toEqual([]);
     });
 });
 
