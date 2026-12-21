@@ -4824,12 +4824,17 @@ select {
 }
 /* loose lines of a section (the AI's status, a plugin note, adding a plugin) sit on dark plates
  * like its items: text never sits on the gold */
-.settings-page :is(.settings-plate, .plugin-add),
+.settings-page :is(.settings-plate, .plugin-add, .never-read),
 .settings-page .settings-section > :is(.plugin-job-note, .plugin-job-line) {
     background: var(--surface);
     border: 1px solid var(--border-strong);
     border-radius: 16px;
     padding: 12px 14px;
+}
+.settings-page .never-read {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
 }
 /* Share's network switch: its note and its lines on dark plates (NETWORK-13) */
 .settings-page .share-section .settings-plate {
