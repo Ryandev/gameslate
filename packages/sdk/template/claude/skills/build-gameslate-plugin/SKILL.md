@@ -3538,6 +3538,18 @@ the plugin repos) in the same change as the fix. The next game should not have t
   world map: leave its pin out, name it in the gated disc test and the README's Limitations,
   never pin it at a guessed spot
   (gameslate-gamecube, 2026-12-16).
+- **A game's flags looked up by name are read by position, and only the positions commit.**
+  Sonic Unleashed (gameslate-xbox360, 2026-12-21) names its save flags in a FlagList.xml on the
+  disc and its code looks each one up by name, then reads it by its place among the list's flags
+  of its type. A plugin's live code gets only game memory and a catalogue's conditions are fixed,
+  so a table built from the disc can't feed them: commit the positions of the flags the pack reads
+  (an id, data-licensing's "ids commit"), never the list or its names, and check them against the
+  player's own file in a gated test that compares a digest of the "position=name" lines, so the
+  names stay out of the repo too. Read the records the game allocates one by one in a few reads
+  of neighbours (never across a wide gap the game may not have mapped), check the vector's length
+  against the list's count and each value against 0/1 (a wrong read drops the flags alone), and
+  show nothing until a flag every played save has (the World Map visited) is set, so a blank save
+  never reads as nothing cleared.
 - **A gated test pairs things the way the core does.** A disc test that paired each
   `render.<place>` with a `map.<place>` asset by name failed once a shared sea asset built the
   sectors' layers ("A layer several locations share is built by one asset", above): the core
