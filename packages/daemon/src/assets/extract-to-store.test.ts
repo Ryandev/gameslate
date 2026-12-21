@@ -6,6 +6,7 @@ import { LocalManifestSchema } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { encodePng } from '@gameslate/sources';
 import { extractToStore, type ExtractRequest } from '@gameslate/sdk/assets-core';
+import { stalePluginBuild } from './built-plugin.js';
 import { FsAssetStore, MemoryAssetStore } from './store.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
@@ -181,6 +182,7 @@ describe("an extraction with no disk: what the daemon's job does too", () => {
 
 describe.skipIf(!WAD || !fs.existsSync(PLUGIN))('the real Doom extractor in memory', () => {
     it("DEMO-07: Freedoom 1 through the plugin built by `yarn build` gives in memory the files it gives on disk, and the committed fixture's route graph and place", async () => {
+        expect(stalePluginBuild(ROOT, 'idtech1')).toBeNull();
         const store = new MemoryAssetStore();
         const result = extractToStore({
             quickJs: await loadQuickJs(),
