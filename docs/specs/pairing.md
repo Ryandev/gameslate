@@ -940,7 +940,8 @@ PAIRING-21):
     can't (GameSlate stopped, the port another program's, the service naming no port), it says
     why on the TV, in a page of its own words, and how to close it.
   - The page (`GET /reset-pairing`) is the PC's only (PAIRING-10, 43): another device, paired
-    or not, gets "Only GameSlate on the PC itself can do this" and nothing of what pairing holds.
+    or not, gets "Only GameSlate on the PC itself can do this" over https, and over plain http
+    the landing page, as every path there does (PAIRING-03); nothing of what pairing holds.
     It says how many devices are paired and codes wait (leaving out a count of none), asks "Remove every paired device and
     pending code?", and starts on "Keep them", so a stray press keeps them. Left and Up go to
     "Keep them", Right and Down to "Remove them all", Enter presses, Escape keeps. A press in

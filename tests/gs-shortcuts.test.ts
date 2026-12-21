@@ -170,7 +170,39 @@ describe('gs-shortcuts: the command line gs-game calls', () => {
     });
 });
 
+/** Lines of a bash script under `pipefail` that pipe into `grep -q`, which can exit before the
+ * writer finishes: the writer's SIGPIPE then fails the pipeline, and the test reads as a miss. */
+function pipesIntoQuietGrep(script: string): string[] {
+    if (!/^set -[a-z]*o pipefail|^set -o pipefail/m.test(script)) return [];
+    return script
+        .split('\n')
+        .filter(line => !line.trimStart().startsWith('#'))
+        .filter(line => /\|\s*grep\s+(-[A-Za-z]*q|--quiet)\b/.test(line));
+}
+
 describe('deploy scripts', () => {
+    it('pipe nothing into `grep -q` under pipefail (gs-reset-pairing, 2026-12-21)', () => {
+        const deploy = fileURLToPath(new URL('../deploy/', import.meta.url));
+        const scripts = fs
+            .readdirSync(deploy)
+            .map(name => path.join(deploy, name))
+            .filter(file => fs.statSync(file).isFile())
+            .map(file => ({ file, text: fs.readFileSync(file, 'utf8') }))
+            .filter(({ text }) => text.startsWith('#!/usr/bin/env bash'));
+        expect(scripts.length).toBeGreaterThanOrEqual(3);
+        for (const { file, text } of scripts) expect(pipesIntoQuietGrep(text), file).toEqual([]);
+    });
+
+    it.each([
+        ['set -euo pipefail\nss -l | grep -q x\n', 1],
+        ['set -euo pipefail\nss -l | grep -cq x\n', 1],
+        ['set -euo pipefail\n# ss -l | grep -q x\n', 0],
+        ['set -eu\nss -l | grep -q x\n', 0],
+        ['set -euo pipefail\nx=$(ss -l); grep -q y <<<"$x"\n', 0],
+    ])('finds a quiet grep at the end of a pipe: %j', (script, found) => {
+        expect(pipesIntoQuietGrep(script)).toHaveLength(found);
+    });
+
     it('gs-game and the launch wrappers parse as bash', () => {
         const deploy = fileURLToPath(new URL('../deploy/', import.meta.url));
         const wrappers = fs.readdirSync(deploy).filter(n => n.endsWith('-gameslate'));

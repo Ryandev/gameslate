@@ -523,6 +523,27 @@ describe("the Steam shortcut's Reset page (PAIRING-19)", () => {
         expect(json(res)).toEqual({ error: ONLY_PC });
     });
 
+    it('PAIRING-19: over plain http from the network the page is the landing page, as every path there', async () => {
+        const res = await new Promise<Answer>((resolve, reject) => {
+            http.request(
+                {
+                    host: LAN,
+                    port,
+                    method: 'GET',
+                    path: RESET_PAGE_PATH,
+                    agent: false,
+                    headers: { host: `${HTTPS_NAME}:${port}` },
+                },
+                collect(resolve),
+            )
+                .on('error', reject)
+                .end();
+        });
+        expect(res.status).toBe(302);
+        expect(res.headers.location).toBe('/');
+        expect(res.body).not.toContain('paired');
+    });
+
     it("PAIRING-19: the page's Remove posts the PC's reset route, which the page's own Origin passes", async () => {
         await pairDevice();
         const reset = await fromPc({
