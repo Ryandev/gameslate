@@ -135,6 +135,7 @@ describe('PluginSandbox', () => {
         const context = (labels: Record<string, string>) => ({
             missionLabels: labels,
             missionTitle: () => '',
+            stepText: () => '',
         });
         const facts = (labels: Record<string, string>) =>
             sandboxed?.describeState?.(state, context(labels));

@@ -108,26 +108,34 @@ export function applyMissionLabels(catalogue: Catalogue, labels: MissionLabels):
  * a hook that names missions defaults it: `(state, context = noLabelsContext(catalogue)) => …`.
  */
 export interface PackViewContext {
-    /** the labels extracted on the player's PC, by mission id (empty before a build) */
+    /** the labels extracted on the player's PC, by mission id or step id (empty before a build) */
     readonly missionLabels: Readonly<MissionLabels>;
     /** the title the app shows for a mission: its extracted label, else the catalogue's title.
      * Throws for an id the catalogue doesn't have. */
     missionTitle(missionId: string): string;
+    /** the text the app shows for a mission's step: its extracted label, else the catalogue's
+     * text (MISSIONS-29). Throws for a mission or step the catalogue doesn't have. */
+    stepText(missionId: string, stepId: string): string;
 }
 
 export function createPackViewContext(
     catalogue: Catalogue,
     labels: MissionLabels,
 ): PackViewContext {
-    const titles = new Map(
-        applyMissionLabels(catalogue, labels).missions.map(m => [m.id, m.title]),
-    );
+    const missions = new Map(applyMissionLabels(catalogue, labels).missions.map(m => [m.id, m]));
     return {
         missionLabels: labels,
         missionTitle: id => {
-            const title = titles.get(id);
-            guard(title !== undefined, `no mission "${id}" in the catalogue`);
-            return title;
+            const mission = missions.get(id);
+            guard(mission !== undefined, `no mission "${id}" in the catalogue`);
+            return mission.title;
+        },
+        stepText: (missionId, stepId) => {
+            const mission = missions.get(missionId);
+            guard(mission !== undefined, `no mission "${missionId}" in the catalogue`);
+            const step = mission.steps?.find(s => s.id === stepId);
+            guard(step !== undefined, `no step "${stepId}" in mission "${missionId}"`);
+            return step.label;
         },
     };
 }

@@ -1079,7 +1079,8 @@ Keys are the catalogue's mission ids; each title is one line of 1 to 200 charact
 titles it serves, so the Missions panel shows them after a build with no change to the pack.
 
 - **For the AI**, name a mission with the context's `missionTitle(id)` (the label, else the
-  committed title), never from a table of names of your own. The core always passes the
+  committed title), and a step with `stepText(missionId, stepId)`, never from a table of names of
+  your own (a labels id may be a step's, MISSIONS-29). The core always passes the
   context; your own tests may not, so default it:
   `describeState: (state, context = noLabelsContext(catalogue)) => [...]`.
 - **Build label ids and catalogue ids from one table.** Labels naming a mission the pack doesn't

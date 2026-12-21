@@ -140,7 +140,11 @@ function viewsProblems(viewsBody: string, calls: SandboxCall[] = []): PluginProb
     });
     const [p] = sandbox.module(sandbox.describe()).packs;
     expect(() =>
-        p?.describeState?.(state, { missionLabels: {}, missionTitle: id => id }),
+        p?.describeState?.(state, {
+            missionLabels: {},
+            missionTitle: id => id,
+            stepText: (_m, s) => s,
+        }),
     ).toThrow();
     return problems;
 }

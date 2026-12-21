@@ -139,4 +139,14 @@ describe('step labels', () => {
         expect(() => applyMissionLabels(twice, { 'c1.s1.a': 'x' })).toThrow(/more than one/);
         expect(() => createPackViewContext(twice, { 'c1.s1.b': 'x' })).toThrow(/more than one/);
     });
+
+    it('MISSIONS-29: stepText gives a step as shown, its label else its committed text', () => {
+        const context = createPackViewContext(withSteps, { 'c1.s1.a': 'Clear it under 1:30' });
+        expect(context.stepText('c1.s1', 'c1.s1.a')).toBe('Clear it under 1:30');
+        expect(context.stepText('c1.s1', 'c1.s1.b')).toBe('Find the emblem');
+        expect(() => context.stepText('c1.s1', 'nope')).toThrow(
+            /no step "nope" in mission "c1.s1"/,
+        );
+        expect(() => context.stepText('c9', 'c1.s1.a')).toThrow(/no mission "c9"/);
+    });
 });
