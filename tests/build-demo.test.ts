@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const SCRIPT = path.join(ROOT, 'tools/build-demo.mjs');
+const PREFLIGHT = path.join(ROOT, 'tools/build-demo-preflight.mjs');
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -32,4 +33,24 @@ describe('tools/build-demo.mjs guard', () => {
         expect(r.stderr).toContain(`${path.join(empty, 'assets.js')} is missing`);
         expect(r.stderr).toContain('GAMESLATE_DEMO_PLUGIN_DIR');
     }, 60_000);
+
+    it('DEMO-46: the preflight stops with the same message, before anything is built', () => {
+        const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-build-demo-'));
+        dirs.push(empty);
+        const r = spawnSync(process.execPath, [PREFLIGHT], {
+            cwd: ROOT,
+            encoding: 'utf8',
+            env: { ...process.env, GAMESLATE_DEMO_PLUGIN_DIR: empty },
+            timeout: 60_000,
+        });
+        expect(r.status).not.toBe(0);
+        expect(r.stderr).toContain(`${path.join(empty, 'assets.js')} is missing`);
+    }, 60_000);
+
+    it("DEMO-46: the build:demo script's first step is the preflight, ahead of the web build that empties dist-demo", () => {
+        const pkg: unknown = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+        const scripts = (pkg as { scripts: Record<string, string> }).scripts;
+        const steps = (scripts['build:demo'] ?? '').split('&&').map(s => s.trim());
+        expect(steps[0]).toBe('node tools/build-demo-preflight.mjs');
+    });
 });
