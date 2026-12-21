@@ -346,6 +346,21 @@ describe('the process reader', () => {
         expect(daemon.readingNow.end).toHaveBeenCalledWith('g');
     });
 
+    it('SETTINGS-104, 105: a never-readable program among the running ones is not opened or recorded; the emulator beside it is read', () => {
+        const { platform } = platformFor(new Map([[40, [consoleMemory]]]));
+        const NEVER = { ...DUCKSTATION, pid: 77, exeName: 'Discord.exe' };
+        const { access, opened } = emulatorsOf([NEVER, RETROARCH]);
+        const { daemon, tick } = attachWith(platform, access);
+        tick();
+        tick();
+        expect(opened.map(e => e.pid)).toEqual([40]);
+        expect(daemon.readingNow.begin).toHaveBeenCalledTimes(1);
+        expect(daemon.readingNow.begin).toHaveBeenCalledWith(
+            'g',
+            expect.objectContaining({ program: 'retroarch.exe', pid: 40 }),
+        );
+    });
+
     it('WINMEM-06: three failed samples in a row stop the game; one alone does not', () => {
         const { platform } = platformFor(new Map([[40, [consoleMemory]]]));
         const { access } = emulatorsOf([RETROARCH]);

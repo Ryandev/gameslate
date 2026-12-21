@@ -400,6 +400,9 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     that names a late collection (a Triforce grid, a Pearls counter). Use the game's own "met"
     or "seen" flag, not "beaten". While it doesn't hold, level 2 draws a "?" with a Reveal
     button and level 1 leaves it out.
+    A boss the game keeps no "met" flag for waits on its own clear flag, not on its country's or
+    chapter's opening, which names it before the player meets it: the "?" and its Reveal serve
+    the player stuck in the fight (gameslate-xbox360 SU-22, 2026-12-21).
   - A pin's `area` (the location id it is in or leads to): its label is held back until the
     player has been there. `contextRevealWhen` holds back what a chest holds apart from the pin.
     `storyLayer` on a pin, matched by a pin rule's `match.storyLayer` with `hiddenWhen` on the
@@ -459,6 +462,18 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     or `<site>-<page>.txt`): `gameslate-plugin overlap` fails with fewer. Why: on 2026-12-15
     The Wind Waker's guide was written from 113 pages of one wiki, and a fact the review
     doubted had nothing to be checked against.
+    `overlap` matches six words exactly, so a source's sentence with one word swapped ("Wait
+    until his claws stop moving", from "Wait until Nipper's claws stop moving") passes it, and an
+    OCR'd guide's misread letters hide a match too. Reword a tip until its sentence is your own,
+    not until the check goes quiet (Banjo-Kazooie's data-licensing review found six such lines,
+    2026-12-21).
+  - **Read which release a guide walks before counting it.** A guide site files a guide under
+    every platform the game came out on, so its page title doesn't say which release it covers;
+    the guide's own notes do. Sonic Unleashed's three GameFAQs walkthroughs, filed under
+    PlayStation 3, all cover the Wii and PS2 release, whose stages, fights and enemies differ
+    from the Xbox 360's. A fact the releases share (a boss's name, country and who fights it)
+    counts where a source on the pack's own release agrees; a tip or a first appearance doesn't
+    (gameslate-xbox360 SU-22, 2026-12-21).
   - **Fetch sources that serve plain pages, and never work around a bot wall.** GameFAQs,
     StrategyWiki, the Fandom and wiki.gg wikis, IGN, Neoseeker and SuperCheats answer a script
     with a challenge page (403); fetching their archived copies instead was refused as getting
@@ -467,6 +482,73 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     its map cell), LevelWinner, Ludo.guide and old fan sites. Save each page with its URL and
     the date at the top. A list of links read in zsh goes through `while read`, never an
     unquoted `$var` (one word: every page fetched as one bad name, 2026-12-17).
+    For an older game, archive.org's search API (`advancedsearch.php?q=<game>+AND+mediatype%3Atexts
+    &fl[]=identifier&output=json`) finds the scanned instruction booklet and the official player's
+    guides, each with OCR text beside it (the "find a scanned guide's text" pitfall below): for
+    Banjo-Kazooie, with StrategyWiki, the Fandom wiki, GameFAQs and TCRF all walled, the US and
+    PAL booklets, Nintendo Power's and Prima's guides and a magazine tips book made five sites
+    with Wikipedia (gameslate-n64, 2026-12-21).
+  - **Read which version a source covers before counting it.** A game released twice (Sonic
+    Unleashed on Xbox 360 and PS3, and a different game of the same name on Wii and PS2) has
+    guides of each: all three saved GameFAQs walkthroughs were the Wii's, so they back the shared
+    story but never a button or a stage list. The header names the platform ("Platform: Wii").
+    A wiki draws its controls table's buttons as pictures, so its saved `.txt` has empty cells:
+    read the `.htm`'s `<img alt>` (StrategyWiki's "A button", the Sonic Wiki Zone's "XboxA"). A
+    scanned manual's OCR turns the PlayStation's face buttons into `@`, `®` and `©`: tell them
+    apart by the moves that share a sign, and count a row as agreeing only where the sign is
+    legible. A control the sources don't name alike three ways is left out of the pack's
+    controls text and named in the README's Limitations (gameslate-xbox360's How to Play, SU-21,
+    2026-12-21).
+  - **A manual's story can open by the game's own progress flags.** With no walkthrough to
+    reach, gate each part of The Story So Far, and the people and enemies first met in it, on the
+    flag the game sets when that part opens (Sonic Unleashed: each country's open-on-the-globe
+    flag, the last battle on the final boss's clear), and test a save just past each flag: its
+    part opens, the next stays back (gameslate-xbox360 `manual.ts`, SU-19). Where the sources
+    disagree on the order parts open in, each part's text stands alone: no "with the professor
+    free" in a part that may open before the rescue. Pin each person's first part in the test as
+    a literal, not through the lookup the code makes.
+    A part whose own flag the pack hasn't seen set in a run (a note door, a final door) opens on
+    `all` of that flag and a proven one before it (every world's entrance): a misread bit can
+    then only hold the part back, never tell it early; a person first met behind such a flag
+    waits for the next proven one (Banjo-Kazooie's Brentilda, past the first note door, waits
+    for Treasure Trove Cove's entrance beyond it). Title a gated person "Name, the description"
+    ("Chimpy, the monkey") where the bare name is an always-drawn mission title, or
+    `spoilerProblems` flags the mission (gameslate-n64 `manual.ts`, BKREF-02, BKREF-03). Then
+    test always-shown text by each gated entry's own name (the title before the comma), less the
+    names the pack draws at every level anyway (item labels, counters, mission titles): a test
+    by full title passed "Mumbo's spells" and a bare "Snacker" (BKREF-05, the test-quality lens).
+  - **With no proven flag, a part waits for the Reveal.** A part whose flag no run has proved
+    (an evidence group still off) is gated on that flag anyway: left out of the state, it reads
+    unknown, so the part stays a "?" until the player reveals it, and opens by itself once a run
+    lifts the group. Test both: the shipped state (flags absent) holds it back, a state with the
+    flags read opens it just past its flag. A game whose arcs run in any order and whose sources
+    don't agree three ways on which quest opens each arc may hold them all on the final story's
+    own quest while it is unread (Legend of Mana, gameslate-ps1 `manual.ts`, LOM-02), but that
+    gate would open unplayed arcs once read: add a test that fails when the group is lifted
+    while the arcs share one gate. The people the game's own manual
+    introduces are safe to name from the start, at the manual's depth: their twists go in the
+    gated parts, and a test of always-shown text against a twist-word list keeps them there.
+  - **A door's or key's flag no run has seen set goes with what the door asks.** Where a part
+    opens on a save bit read from the decomp's constants but never seen set, take it with a
+    proven value the bit can't be set without (Super Mario 64: each star door's bit with the
+    stars that door asks, `savedStars`, read in a run), so a misread bit opens a part only for a
+    player who already holds those stars; test each part opening alone just past its gate, and
+    staying back with its bit but one star fewer, and with the stars but no bit
+    (gameslate-n64 `plugin/super-mario-64/manual.ts`, SM64REF-02).
+  - **A booklet's prologue can be wrong about the game; the pack's own data can't be.** Super
+    Mario 64's booklet says the Toads are missing, and three sources repeat the prologue, but the
+    castle is full of Toads and the pack pins the ones that give stars. Before the manual says
+    who is gone or where something is, check it against the pack's own pins and catalogue.
+  - **A character named inside an always-drawn heading is titled apart.** A course heading "Big
+    Boo's Haunt" names a gated "Big Boo", and `spoilerProblems` flags it though the name is no
+    secret: title the entry "Big Boo, the ghost of the house" (or "Boos", "Whomps"). The
+    reveal-word test that skips names drawn anyway pins the skipped list as a literal, so a new
+    label can't quietly drop a gated name from the check (gameslate-n64 SM64REF-05).
+  - **Sources that serve plain pages, besides Wikipedia:** archive.org's scanned manuals (the
+    item's `_djvu.txt` is the OCR) and Miraheze wikis (`/w/index.php?title=<page>&action=raw`).
+    Wikipedia's other languages are other writers but one site to `gameslate-plugin overlap`;
+    the Japanese article often has the most story, with the Japanese names (Larc's master), so
+    write around a name the English sources don't share.
   - **Write the pack's skeleton first, then brief the writer.** Lay out the chapters and steps
     with every `done`, `needs`, `pinId`, `locationId` and `revealWhen` wired and `'TODO'` text,
     plus a guide test that fails while any `TODO` is left; the writer fills only text, so the
@@ -795,6 +877,16 @@ missed Mario Tennis's black screen (court byte 6) and its 24-frame walk-on (play
 the menu court byte), so 0.34.0 threw for the three seconds before every match. Give every pair
 the watch log shows a phase, and keep throwing on the rest.
 
+**A screen inside another mode** (a title the menus draw): when the game mode says only "the
+menus", the decomp's menu module keeps which screen is up (Sonic Adventure: `advertise_task`'s
+work, its `screen`, and `last_screen` while the menus close into a demo). Read it only in the
+mode that loads the module: elsewhere its bytes are another module's (a trial's dump held a
+pointer outside RAM there). Check the screen enum's numbering on the module's own create table
+in a dump (Sonic Adventure's `screen_creates[6]` held `card_screen_create`), then read the
+pointer chain in the menu dumps earlier runs kept, checking each value against its screenshot.
+A screen no dump shows (the title, there) ships as an untested caveat until a snapshot of it is
+read (gameslate-dreamcast, 2026-12-21).
+
 **A game with no decomp (Castlevania: Legacy of Darkness is the worked example):** the leads and
 the screen are all the evidence there is, so `addresses.ts` is hand-written with each address's
 frames and what the screen showed.
@@ -1074,9 +1166,11 @@ read from the player's files:
 { kind: 'labels', id: 'star-names', missions: { 'bob.1': '…', 'bob.2': '…' } }
 ```
 
-Keys are the catalogue's mission ids; each title is one line of 1 to 200 characters, at most
-5000 per output. The core writes `labels/<id>.json`, and the daemon puts the labels over the
-titles it serves, so the Missions panel shows them after a build with no change to the pack.
+Keys are the catalogue's mission ids, or (sdk 0.24.0, MISSIONS-29) a mission step's id, whose
+label is then that step's whole text; each is one line of 1 to 200 characters, at most 5000 per
+output. The core writes `labels/<id>.json`, and the daemon puts the labels over the titles and
+steps it serves, so the Missions panel shows them after a build with no change to the pack. A
+plugin that labels a step sets `minSdk` to `0.24.0`: an older core refuses the whole labels file.
 
 - **For the AI**, name a mission with the context's `missionTitle(id)` (the label, else the
   committed title), and a step with `stepText(missionId, stepId)`, never from a table of names of
@@ -1092,11 +1186,18 @@ titles it serves, so the Missions panel shows them after a build with no change 
 - **Labels need a core with sdk 0.3.31 or later** (core 2.3.0 doesn't have them). An older core
   refuses the whole result of an asset that returns one, maps included, so return labels from
   an asset of their own, never one that also builds maps or locations.
-- **A game table's value for a mission (a target time, a par) can go in its title** when it
-  can't be committed (data-licensing.md: "ids commit, values don't"). Read the table on the
-  player's PC and return a `labels` output with the stage's name and the value ("Emerald Coast
-  (A: under m:ss)"). Labels retitle missions only, never a step or a Where line, so the committed
-  step keeps words that read right without the value.
+- **A game table's value for a goal (a target time, a par) goes in the step that asks it** when
+  it can't be committed (data-licensing.md: "ids commit, values don't"). Read the table on the
+  player's PC and return a `labels` output keyed by the step's id ("A: Clear it in under m:ss."),
+  so the player reads it where the goal is; the mission keeps its committed title. The committed
+  step keeps words that read right without the value ("the stage's target time"), shown before a
+  build. A collectible's Where line isn't labellable yet, so it keeps those words too.
+  - A step's label replaces its whole text, so build it with the function that builds the
+    committed text (Sonic Adventure's `gradeStepText`, the "A: " included), and build the label's
+    key with the function that builds the step's id.
+  - The AI reads the step through `stepText`, not the labels map: one line for every grade,
+    labelled or not, worded as Missions shows it. Where the AI line drops part of the text (the
+    "A: " prefix), drop it with a function that guards the part is there.
   - Have the extractor refuse a table whose zeros don't fall where the pack's own data puts them
     (a time only where the character has that stage's emblems). A wrong address then fails the
     build, not the screen.
@@ -1213,6 +1314,25 @@ In the sandbox:
     to the prop alone: frame those whole, by name, pinned in a test (`TWW_FIGURINES_FRAMED_WHOLE`).
     Trimming the bounds by drawn area didn't help: a staff's head and a puppet's strings cover
     real area. Leave out by name what reads neither way (a puppet under its strings).
+  - A Ref entry for a person (a manual's Characters) takes the same renderer through `icon`, one
+    asset per person, offered only where the archive has the person's object (as a map only where
+    it has the scene). Take the object from the decomp's actor for that person, then draw every
+    candidate and look: the first guesses go wrong. An object can list another model's skeleton
+    first (2 Ship's `object_osn` draws the Deku Mask before the Happy Mask Salesman), name no
+    texture "Eye" (Gorman's eyes took the first texture), or put the head's shading in segment 9,
+    which a renderer drawing it as a mouth paints black (Ingo); name the skeleton, animation and
+    segment textures from the actor's `Draw` (`gSPSegment(0x08, …)`), and let a named file the
+    archive lacks fail the asset. Pick the form the text allows: Pamela's father as a Gibdo would
+    tell what his entry keeps back. Leave out lights with no model (Navi, Tatl), people drawn as
+    part of a scene, and an object with no animation (a bind pose reads as garbled). Test who has
+    no picture by hand-written ids, so an emptied table fails, and build every portrait from the
+    real archives through the extractor in a gated test. Keep a pictured row's summary to one
+    short line (80 characters): the picture is centred on its row, and a three-line summary
+    leaves the title above it; and test that no summary repeats three words of its title in a
+    row ("Ganondorf, the Gerudo king" over "The Gerudo king, a man …"). Run
+    `plugin/live.test.ts` before committing a new asset kind: it builds every listed asset from
+    the fixture archive in the sandbox, which a portrait that threw on a missing object failed
+    (gameslate-shipofharkinian 0.8.11, OOT-23, MM-21).
   - A creature whose own model the code doesn't name (an unmatched actor file) or doesn't read
     alone may have a whole, posed model elsewhere in the game: The Wind Waker's Nintendo Gallery
     figurines are one file each. Draw its token from that, framed as the figurine's own picture,
@@ -2432,7 +2552,19 @@ the plugin repos) in the same change as the fix. The next game should not have t
   before a space.
   A category's `doneWord` (`Opened` by default, else `Collected`, `Activated` or `Unlocked`) is what
   its pins are called once the game ticks them (`collectedBy` only says the game tracks a pin, so
-  the pack names the word: an emblem is "Collected", a statue "Activated"; unreleased sdk, #144).
+  the pack names the word: an emblem is "Collected", a statue "Activated"; sdk 0.23.0, #144, so
+  `minSdk` 0.23.0). Set it on every category whose pins carry `collectedBy`, with a test that
+  walks the categories the pin builder emits: Doom's pickups read "Pump-action Shotgun (Opened)"
+  on the demo page until idtech1 0.10.8 (#167). No word yet says found (a secret area): #198.
+- **Text a pack draws is read by the core's checks: grep the core for the old text before
+  releasing a change to it.** A pin's title, a label or a done word can be what a core check
+  matches (`tools/ui-check-demo*.mjs`, `tests/`), so a plugin release that changes it can turn
+  the core red where the plugin's own check never looks. Before the release,
+  `git -C <core> grep -n '<old text>' -- tools tests` and fix what reads it in the same work.
+  `yarn release-plugins` runs `ui:demo`, but not the Demo page workflow's checks (its attract
+  reels, DEMO-42 and the like), which run only on the core's `main`. Why: idtech1 0.10.8's
+  "Collected" (#167) passed its release, then the Demo page failed DEMO-42, whose check stripped
+  only " (Opened|Done)" from a pin's title, so a taken pin's key changed and never read done.
 - **A collected state that lasts one visit lives in the spawn list, not the save.** SM64 keeps
   no save bit for a red coin or a secret: collecting one deactivates it, and the unload marks
   its macro list entry in RAM (`RESPAWN_INFO_DONT_RESPAWN` in the params word's high byte) until

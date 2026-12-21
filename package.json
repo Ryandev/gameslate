@@ -30,6 +30,7 @@
     "check": "node tools/wait-for-quiet.mjs -- yarn check:run",
     "check:run": "yarn typecheck && yarn lint:caps && yarn format:check && yarn test",
     "check-and-commit": "node tools/wait-for-quiet.mjs -- node tools/check-and-commit.mjs",
+    "mutation:floor": "node tools/mutation-floor.mjs",
     "audit:deps": "node tools/audit-deps.mjs",
     "plugins:claude": "node tools/plugin-claude-sync.mjs",
     "release-plugins": "node tools/wait-for-quiet.mjs -- node tools/release-plugins.mjs",
@@ -39,6 +40,8 @@
   },
   "devDependencies": {
     "@eslint/js": "^9",
+    "@stryker-mutator/core": "^10.2.0",
+    "@stryker-mutator/vitest-runner": "^10.2.0",
     "@testing-library/react": "^16",
     "@types/debug": "^4",
     "@types/node": "^22.10.0",

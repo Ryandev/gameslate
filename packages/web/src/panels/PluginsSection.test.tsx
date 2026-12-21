@@ -5,6 +5,8 @@ import type {
     PluginsResponse,
     PluginView,
 } from '@gameslate/sdk';
+import fs from 'node:fs';
+import path from 'node:path';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
@@ -1268,6 +1270,63 @@ describe('what GameSlate reads (#25)', () => {
         ).text();
         expect(text).toContain('Doom · reading, program unknown');
         expect(text).not.toContain("isn't reading a game");
+    });
+
+    it("SETTINGS-106: Never read lists the core's fixed programs by kind, on a device that may not change anything too", () => {
+        for (const mayChange of [true, false]) {
+            const text = render(<PluginsSection mayChange={mayChange} api={api()} />).text();
+            expect(text).toContain('Never read');
+            expect(text).toContain(
+                'Browsers: Firefox, Chrome, Chromium, Edge, Brave, Opera, Vivaldi, Safari, LibreWolf, Waterfox, Floorp',
+            );
+            expect(text).toContain(
+                'Password managers, keyrings and key agents: KeePass, KeePassXC, Bitwarden, 1Password',
+            );
+            expect(text).toContain(
+                "Steam's client: steam, steamwebhelper, steam.exe, steamservice.exe",
+            );
+            expect(text).toContain(
+                'Chat apps: Discord, Vesktop, Slack, Telegram, Signal, Element, Teams, Zoom',
+            );
+            expect(text).toContain('Mail: Thunderbird');
+            expect(text).toContain('GameSlate itself: GameSlate');
+        }
+    });
+
+    it('SETTINGS-106: Never read sits in a plugin card (dark plate), never bare on the gold page', () => {
+        const s = render(<PluginsSection mayChange api={api()} />);
+        const list = s.container.querySelector('.never-read');
+        expect(list?.textContent).toContain('Never read');
+        expect(list?.classList.contains('plugin-block')).toBe(true);
+        const css = fs
+            .readFileSync(path.resolve(__dirname, '../styles.css'), 'utf8')
+            .replace(/\/\*[\s\S]*?\*\//g, '');
+        const card = [...css.matchAll(/([^{}]*)\{([^}]*)\}/g)].find(
+            ([, sel]) => sel?.trim() === '.settings-page .plugin-block',
+        );
+        expect(card?.[2]).toMatch(/background:\s*var\(--surface\)/);
+    });
+
+    it('SETTINGS-106: it has no control, and holds no plugin or process text', () => {
+        const p: PluginView = { ...plugin, mayRead: ['Read doom.exe'] };
+        const reading = [
+            {
+                gameId: 'doom',
+                game: 'Doom',
+                known: true,
+                program: 'dsda-doom',
+                pid: 4123,
+                build: null,
+                how: 'launch wrapper' as const,
+                plugin: { name: 'idTech 1', version: '0.1.0' },
+                since: null,
+            },
+        ];
+        const r = render(<PluginsSection mayChange api={api({ data: data({ reading }, p) })} />);
+        const block = r.container.querySelector('.never-read');
+        expect(block).not.toBeNull();
+        expect(block?.querySelector('button, input')).toBeNull();
+        expect(block?.textContent).not.toMatch(/dsda-doom|4123|idTech|doom\.exe/);
     });
 
     it("SETTINGS-72: lists what the plugin may read in the core's lines, as text", () => {

@@ -18,6 +18,7 @@ import {
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { PinnedSource } from '../config/build-pins.js';
 import { ImageHashes } from '../pack/image-hashes.js';
+import type * as neverRead from './never-read.js';
 import {
     isUnreadableProgram,
     knownUnsupported,
@@ -41,6 +42,13 @@ vi.mock('@gameslate/sources', async importOriginal => {
         },
     };
 });
+
+/* these tests start node itself as a stand-in emulator or game: GameSlate's own Node (refused by
+ * identity, SETTINGS-104) is not this one here; never-read-self.test.ts holds that refusal */
+vi.mock('./never-read.js', async importOriginal => ({
+    ...(await importOriginal<typeof neverRead>()),
+    ownNodePath: () => '',
+}));
 
 /* hashes kept in memory only; a test that saves them names its own file */
 const memoryHashes = () => new ImageHashes({ file: null, log: () => {} });
@@ -649,13 +657,13 @@ describe('matchPluginForPid', { timeout: 30_000 }, () => {
 /* #35: a plugin's `program` pin never takes Wine's own programs or an emulator. Each case is a
  * fake process tree (its mapped PE images), so it runs on any system. */
 describe('programs a plugin never reads', () => {
-    const WINE_PE = '/home/user/.steam/compatdata/1/pfx/drive_c/windows/system32/steam.exe';
+    const WINE_PE = '/home/user/.steam/compatdata/1/pfx/drive_c/windows/system32/winedevice.exe';
     const GAME_PE = '/home/user/.steam/compatdata/1/pfx/drive_c/Program Files/Game/game.exe';
     const pinned = (buildId: string) => plugin(undefined, [buildId], { kind: 'program' });
     const image = (exePath: string, buildId: string) => ({ exePath, pe: { buildId } });
 
     it.each([
-        ['Proton steam.exe', WINE_PE],
+        ['a Wine system program', WINE_PE],
         ['explorer.exe', '/home/user/pfx/drive_c/windows/explorer.exe'],
         ["a Wine build's own program", '/usr/lib/wine/x86_64-windows/winedevice.exe'],
         ['Xenia', '/home/user/emu/xenia_canary.exe'],
@@ -677,7 +685,7 @@ describe('programs a plugin never reads', () => {
     });
 
     it('SETTINGS-70: a Wine program the plugin names unsupported is skipped too, never reported', () => {
-        const p = plugin([{ executable: 'steam.exe', reason: 'no' }], ['X']);
+        const p = plugin([{ executable: 'winedevice.exe', reason: 'no' }], ['X']);
         expect(matchPeImages([image(WINE_PE, 'X')], [p])).toEqual({});
     });
 
@@ -756,5 +764,83 @@ describe('programs a plugin never reads', () => {
                 expect(match(name, [])).toBeNull();
             },
         );
+    });
+});
+
+/* SETTINGS-104, 105: the list in the matcher. A plugin pinning the build is not enough. */
+describe('never-readable programs in the matcher', () => {
+    const image = (exePath: string, buildId: string) => ({ exePath, pe: { buildId } });
+    const pinned = (buildId: string, hints: string[] = []) => ({
+        ...plugin(undefined, [buildId], { kind: 'program' }),
+        executableHints: hints,
+    });
+
+    it.each(['firefox', 'Chrome', 'discord', 'gpg-agent', 'steamwebhelper', 'gameslate'])(
+        'SETTINGS-104: a native %s is not matched whatever build the plugin pins or hints',
+        name => {
+            expect(matchElfProgram(name, () => 'B', [pinned('B')], [])).toEqual({ refused: true });
+            expect(matchElfProgram(name, () => 'B', [pinned('B', [name])], [])?.plugin).toBe(
+                undefined,
+            );
+        },
+    );
+
+    it('SETTINGS-104: the build id of a refused program is never read', () => {
+        let read = 0;
+        matchElfProgram('firefox', () => (read++, 'B'), [pinned('B')], []);
+        expect(read).toBe(0);
+    });
+
+    it('SETTINGS-104: a Wine PE named steam.exe, Discord.EXE or Slack.exe is not matched, wherever it sits', () => {
+        for (const exe of [
+            '/home/user/pfx/drive_c/windows/system32/steam.exe',
+            '/home/user/Games/steam.exe',
+            '/home/user/pfx/drive_c/Program Files/Discord/Discord.EXE',
+            '/home/user/pfx/drive_c/Slack/slack.exe',
+        ])
+            expect(matchPeImages([image(exe, 'PE')], [pinned('PE')], []), exe).toEqual({
+                refused: true,
+            });
+    });
+
+    it('SETTINGS-104: a refused PE mapped beside the game refuses the whole process, as openMemory reads all of it', () => {
+        const match = matchPeImages(
+            [image('/x/Games/steam.exe', 'PE'), image('/x/Game/game.exe', 'PE')],
+            [pinned('PE')],
+            [],
+        );
+        expect(match).toEqual({ refused: true });
+        const after = matchPeImages(
+            [image('/x/Game/game.exe', 'PE'), image('/x/Games/steam.exe', 'PE')],
+            [pinned('PE')],
+            [],
+        );
+        expect(after).toEqual({ refused: true });
+    });
+
+    it('SETTINGS-104: a native program whose file was replaced while it ran is refused, whatever the plugin pins', () => {
+        let read = 0;
+        const match = matchElfProgram('firefox (deleted)', () => (read++, 'B'), [pinned('B')], []);
+        expect(match).toEqual({ refused: true });
+        expect(read).toBe(0);
+        expect(
+            matchElfProgram('firefox (deleted)', () => 'B', [pinned('B', ['firefox'])], []),
+        ).toEqual({ refused: true, refusedProgram: 'firefox' });
+    });
+
+    it('SETTINGS-105: the name rides along only when a plugin lists the program', () => {
+        expect(matchElfProgram('firefox', () => 'B', [pinned('B', ['Firefox'])], [])).toEqual({
+            refused: true,
+            refusedProgram: 'firefox',
+        });
+        const stub = '/pfx/drive_c/windows/system32/steam.exe';
+        expect(matchPeImages([image(stub, 'PE')], [pinned('PE', ['steam.exe'])], [])).toEqual({
+            refused: true,
+            refusedProgram: 'steam.exe',
+        });
+    });
+
+    it('SETTINGS-104: a game that is not on the list is matched as before', () => {
+        expect(matchElfProgram('dsda-doom', () => 'B', [pinned('B')], [])?.plugin).toBeDefined();
     });
 });

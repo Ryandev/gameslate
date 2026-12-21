@@ -17,6 +17,7 @@ import type { PackProvider } from '../pack/pack-views.js';
 import { buildIdOf, matchPluginForPid } from './process-match.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
+import { logRefused, neverReadNotice } from './never-read.js';
 import { notReadNotice } from './reading-blocks.js';
 import { UnclaimedConsoles } from './unclaimed-console.js';
 
@@ -235,6 +236,7 @@ export class WrappedGame {
     private session: PluginSession | null = null;
     private lastOpenError: string | null = null;
     private readonly unclaimed = new UnclaimedConsoles();
+    private readonly refusedNotices = new Set<string>();
     private lastBlockedNotice: string | null = null;
 
     constructor(
@@ -303,6 +305,20 @@ export class WrappedGame {
         for (const pid of [rootPid, ...descendantPids(rootPid, readChildrenMap())]) {
             const match = matchPluginForPid(pid, this.reading.plugins, this.reading.hashes);
             const { plugin, peExePath, console: emulated, unsupportedDetail } = match;
+            /* never read (SETTINGS-104, 105): nothing opened or recorded, but its children are
+             * still walked to: the loop goes on to the next pid */
+            if (match.refused) {
+                if (match.refusedProgram !== undefined) {
+                    logRefused(match.refusedProgram);
+                    const detail = neverReadNotice(match.refusedProgram);
+                    /* said once, not on every scan tick */
+                    if (!this.refusedNotices.has(detail)) {
+                        this.refusedNotices.add(detail);
+                        this.link.send({ type: 'bridge:unsupported', detail });
+                    }
+                }
+                continue;
+            }
             if (unsupportedDetail)
                 this.link.send({ type: 'bridge:unsupported', detail: unsupportedDetail });
             else if (!plugin) this.unclaimed.check(pid);
