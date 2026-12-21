@@ -126,6 +126,19 @@ describe('NoGameBanner', () => {
         expect(render(banner({ connStatus: 'offline', pageStale: true })).text()).toBe(LAST_PLAYED);
     });
 
+    it('SHELL-31: the status region is there, empty, before its first line, and is the same element after', () => {
+        const r = render(banner({ gameUnread: true, lastPlayed: null }));
+        const region = r.container.querySelector('[role="status"]');
+        expect(region).not.toBeNull();
+        expect(region?.textContent).toBe('');
+        r.rerender(banner({ gameUnread: false, lastPlayed: null }));
+        expect(r.container.querySelector('[role="status"]')).toBe(region);
+        expect(region?.textContent).toBe(NO_GAME);
+        /* a game streaming has no region at all */
+        r.rerender(banner({ gameRunning: true, lastPlayed: null }));
+        expect(r.container.querySelector('[role="status"]')).toBeNull();
+    });
+
     it('SHELL-25: names no last game when none was played', () => {
         expect(render(banner({ lastPlayed: null })).text()).toBe(NO_GAME);
     });
