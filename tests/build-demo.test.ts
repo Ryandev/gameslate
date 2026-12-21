@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { assertPluginBuilt } from '../tools/build-demo-preflight.mjs';
 
 /*
  * The demo build's first step (DEMO-46): with no plugin build to copy it says what to do. The
@@ -30,8 +31,9 @@ describe('tools/build-demo.mjs guard', () => {
         });
         expect(r.status).not.toBe(0);
         expect(r.stderr).not.toContain('ENOENT');
-        expect(r.stderr).toContain(`${path.join(empty, 'assets.js')} is missing`);
-        expect(r.stderr).toContain('GAMESLATE_DEMO_PLUGIN_DIR');
+        expect(r.stderr).toContain(
+            `Error: ${path.join(empty, 'assets.js')} is missing: GAMESLATE_DEMO_PLUGIN_DIR names a folder without the plugin's build\n`,
+        );
     }, 60_000);
 
     it('DEMO-46: the preflight stops with the same message, before anything is built', () => {
@@ -44,8 +46,31 @@ describe('tools/build-demo.mjs guard', () => {
             timeout: 60_000,
         });
         expect(r.status).not.toBe(0);
-        expect(r.stderr).toContain(`${path.join(empty, 'assets.js')} is missing`);
+        expect(r.stderr).toContain(
+            `Error: ${path.join(empty, 'assets.js')} is missing: GAMESLATE_DEMO_PLUGIN_DIR names a folder without the plugin's build\n`,
+        );
     }, 60_000);
+
+    it.each(['/tmp/gs-root', '/home/u/gs-root', '/x/y/z/gs-root'])(
+        'DEMO-46: the message shows the named folder as given, wherever the checkout (%s) is',
+        root => {
+            const named = path.join(os.tmpdir(), 'gs-named-plugin');
+            expect(() =>
+                assertPluginBuilt(root, named, { GAMESLATE_DEMO_PLUGIN_DIR: named }),
+            ).toThrow(
+                new Error(
+                    `${path.join(named, 'assets.js')} is missing: GAMESLATE_DEMO_PLUGIN_DIR names a folder without the plugin's build`,
+                ),
+            );
+        },
+    );
+
+    it('DEMO-46: without the env var the message is relative to the root and says to build', () => {
+        const root = path.join(os.tmpdir(), 'gs-root');
+        expect(() => assertPluginBuilt(root, path.join(root, 'dist/plugins/p'), {})).toThrow(
+            new Error('dist/plugins/p/assets.js is missing: run yarn build first'),
+        );
+    });
 
     it("DEMO-46: the build:demo script's first step is the preflight, ahead of the web build that empties dist-demo", () => {
         const pkg: unknown = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
