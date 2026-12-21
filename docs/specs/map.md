@@ -265,6 +265,13 @@
   ("Linked to stage goal: ... (2/5 done)") and the pin's own text (its pack context, or its needs,
   or the line its kind gets), the goal's line first, never the goal in place of the pin's text.
   A pin already collected or marked done keeps the collected line alone. _(#99 item 5)_
+- **MAP-48** What a pin is called once the game itself marks it done comes from its pack, not the
+  core: the pin's category may set `doneWord` (`Opened`, `Collected`, `Activated` or `Unlocked`),
+  and the marker's tooltip ("<label> (Collected)"), the card's status pill and the fallback card
+  line ("Mark as done once collected") use it; absent, `Opened`, as before. `collectedBy` only says
+  the game tracks a pin (a chest, a statue, an emblem), so it changes no word, and "Mark as done"
+  is offered as before. A pin the player marked done by hand still reads "Done". _(#144: Sonic
+  Adventure's emblems read "Opened")_
 - **MAP-47** While the game's difficulty isn't known, an objective's pin that carries its own
   `hiddenWhen` is shown or hidden by that condition (hidden only when it holds), not left off
   because its objective is gated by a difficulty not yet read (MISSIONS-24); a pin with no

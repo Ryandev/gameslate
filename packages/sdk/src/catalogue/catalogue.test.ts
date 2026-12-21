@@ -336,6 +336,12 @@ describe('checkCatalogue', () => {
         ['with cardSentences', { cardSentences: 2 }, []],
         ['with a glyph the web draws', { icon: 'door' }, []],
         ['with a glyph no one draws', { icon: 'flag' }, ['pinCategories.0.icon']],
+        ['with a done word', { doneWord: 'Collected' }, []],
+        [
+            'with a done word the web has no word for',
+            { doneWord: 'Smashed' },
+            ['pinCategories.0.doneWord'],
+        ],
         ['with zero cardSentences', { cardSentences: 0 }, ['pinCategories.0.cardSentences']],
         [
             'with fractional cardSentences',

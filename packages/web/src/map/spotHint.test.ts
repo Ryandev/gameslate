@@ -79,6 +79,22 @@ describe('buildSpotHint', () => {
         expect(line.tier1).toBe('Linked to stage goal: Find rings (2/5 done — 3 remaining).');
     });
 
+    it("MAP-48: the fallback line says the word of the pin's category, Opened by default", () => {
+        const emblem = pin('emblem', { category: 'emblems', collectedBy: { flag: 'e1' } });
+        const categories = [
+            {
+                id: 'emblems',
+                label: 'Emblems',
+                shownByDefault: true,
+                doneWord: 'Collected' as const,
+            },
+        ];
+        expect(buildSpotHint(ctx({ pinCategories: categories }), emblem).tier1).toMatch(
+            /Mark as done once collected,/,
+        );
+        expect(buildSpotHint(ctx(), emblem).tier1).toMatch(/Mark as done once opened,/);
+    });
+
     it('MAP-46: a goal pin says its goal and then its own text, never the goal in place of it', () => {
         const s = state({ objectiveProgress: { rings: { current: 2, target: 5 } } });
         const active = [{ id: 'rings', label: 'Find rings' }];
