@@ -31,8 +31,16 @@ names no OS (`docs/os.md`, #28 follow-up 3). `cli/commands.ts`, `config/running-
 - **OSDESK-05** A problem report names the OS as Node does (`linux x64`, `win32 x64`), as before.
 - **OSDESK-06** `cli/commands.ts`, `config/running-copy.ts`, `tray/windows-tray.ts`, `uninstall.ts` and
   `problems/daemon-problems.ts` name no OS: they are off `OS_NAME_DEBT`.
+- **OSDESK-07** Which install the running program is, and its uninstaller, is the OS's to say
+  (`desktop.findInstall`): Windows reads Inno's `unins<NNN>.dat` records beside the bundle and
+  takes the one naming GameSlate's AppId (`windows-install.ts`; behaviour as UNINSTALL-03 and 09);
+  Linux says `unsupported` and reads no folder. `uninstall.ts` holds no Inno record format or
+  AppId. (The uninstaller's command-line flags, `uninstallArgs`, are still there: see below.)
 
 ## Not in this slice
+
+`uninstallArgs` (`/VERYSILENT …`, Inno's flags) and `startDetached` still sit in `uninstall.ts`: the
+next piece of #100 is an `OsDesktop.uninstallArgs(keepData)`.
 
 `cli.ts` still names an OS where it gives `daemonPaths` the platform (follow-up 1, `os-dirs.md`),
 so it stays on the debt list; moving the tray's own code into `os/windows/`; the browser's

@@ -23,6 +23,17 @@ describe('Linux behind Os.desktop', () => {
         expect(() => linuxDesktop.installFolderOf('/usr/bin/node')).toThrow(/no installer/);
     });
 
+    it('OSDESK-07: finds no install to uninstall, whatever the program, and reads no folder', () => {
+        expect(linuxDesktop.findInstall('/usr/bin/node')).toEqual({
+            install: { kind: 'unsupported' },
+            uninstaller: null,
+        });
+        expect(linuxDesktop.findInstall('C:\\Users\\u\\GameSlate\\app\\GameSlate.exe')).toEqual({
+            install: { kind: 'unsupported' },
+            uninstaller: null,
+        });
+    });
+
     it('OSDESK-05: reports itself as Node names it: linux', () => {
         expect(linuxDesktop.platformName).toBe('linux');
     });

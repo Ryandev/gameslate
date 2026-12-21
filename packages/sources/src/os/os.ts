@@ -1,4 +1,5 @@
 import type { MemoryReader } from '../memory.js';
+import type { UninstallInstall } from '@gameslate/sdk';
 import type { PeBinaryInfo } from '../pe.js';
 
 /*
@@ -122,6 +123,12 @@ export interface OsNetwork {
     udpPortExposure(port: number): Promise<PortExposure>;
 }
 
+/** One `unins<NNN>.dat` in an install folder: the start of it, and the `.exe` beside it. */
+export interface UninstallRecord {
+    exe: string;
+    head: Buffer;
+}
+
 /** What differs per OS about the desktop: opening a page, scanning for games, the tray, the
  * uninstaller (docs/specs/os-desktop.md). */
 export interface OsDesktop {
@@ -141,6 +148,10 @@ export interface OsDesktop {
      * `<folder>\\app\\GameSlate.exe` of the installer's and the zip's), or null when it isn't a
      * bundle there. Only asked where `uninstallsFromPage`: another OS throws. */
     installFolderOf(execPath: string): string | null;
+    /** how the running GameSlate was put on the PC, and the uninstaller to run (UNINSTALL-03, 09):
+     * Windows reads Inno's records in the install folder; an OS with no uninstaller from the page
+     * says `unsupported` and reads nothing. Throws when the records are ambiguous or unreadable. */
+    findInstall(execPath: string): { install: UninstallInstall; uninstaller: string | null };
     /** the separator a path is shown with */
     pathSeparator: '/' | '\\';
 }
