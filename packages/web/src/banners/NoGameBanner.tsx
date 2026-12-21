@@ -107,7 +107,7 @@ export function NoGameBanner({
     if (stream !== 'not-streaming') return null;
     const noGame = noGameNow || (held && !pageStale);
     const unreachable = connStatus !== 'live' && !pageStale && !noGame;
-    if (!noGame && !unreachable && !lastPlayed) return null;
+    /* SHELL-31: the live region is there, empty, before its first line */
     return (
         <div className="no-game" role="status">
             {noGame && (

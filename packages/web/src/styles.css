@@ -980,6 +980,10 @@ select {
     overflow-wrap: anywhere;
 }
 
+.no-game:empty {
+    display: none;
+}
+
 .no-game p {
     margin: 0;
 }
