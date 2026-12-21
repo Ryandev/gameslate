@@ -53,7 +53,12 @@ had no network pad, so its presses went nowhere). Instead:
    recipe runs in a headless game: `gs-game recipe <name> <file.steps>` (`wait 30s`, `Cross 0.5s`,
    `shot <label>`), in the headless emulator profiles, never the player's; a PS3 save goes in with
    `gs-game save-import <folder>` (docs/emulator-driving.md (in the core repo), "Headless runs on
-   the gaming PC").
+   the gaming PC"). Its screenshots land in a new
+   `~/.local/share/gameslate-dev/runs/headless/<stamp>-<app id>/`, which `recipe` prints first:
+   keep that line (`| grep -o "runs/headless/[^ ]*"`) rather than `tail` its output, or you go
+   looking in `~/.cache/gameslate-dev/runs/`, where `drive` runs go (2026-12-21). For a picture
+   that differs by character, one recipe per character (the select's Right pressed 1 to n times)
+   gets every face in a few minutes each.
    PS3 lessons (Demon's Souls, 2026-12-14): a shared save is often PFD-encrypted and from another
    region. Decrypt its data files with the game's secure file id (save editors list it), rename
    the folder to the pinned disc's title id with the `PARAM.SFO`'s directory name to match, and
