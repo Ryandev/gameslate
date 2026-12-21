@@ -10,7 +10,13 @@ import {
 } from '@gameslate/sdk';
 import type { Platform } from '@gameslate/sources';
 import type { PinnedSource } from '../config/build-pins.js';
-import { judgeInputFolder, shown, unreadableText, type PcGameFolders } from './game-folders.js';
+import {
+    judgeInputFolder,
+    shown,
+    subfolderIsGame,
+    unreadableText,
+    type PcGameFolders,
+} from './game-folders.js';
 import { folderInputs } from './input-folders.js';
 
 /*
@@ -217,7 +223,9 @@ export class DiscSearch {
         pc: PcGameFolders,
     ): { files: string[] } | { unreadable: string } {
         try {
-            const files = folderInputs(dir, patterns).filter(isDiscFile);
+            const files = folderInputs(dir, patterns, d => subfolderIsGame(d, pc)).filter(
+                isDiscFile,
+            );
             const cue = (f: string) => path.extname(f).toLowerCase() === '.cue';
             return { files: [...files.filter(cue), ...files.filter(f => !cue(f))] };
         } catch (e) {

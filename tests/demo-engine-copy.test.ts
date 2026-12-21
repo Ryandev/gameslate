@@ -12,7 +12,7 @@ import {
 } from '../tools/demo-engine-copy.mjs';
 
 /*
- * The engine step of the demo build (DEMO-04, DEMO-42): what the page job takes from the engine
+ * The engine step of the demo build (DEMO-04, DEMO-45): what the page job takes from the engine
  * job's folder is only what a hash in the checkout names. Each rule is seen to fail with a job
  * folder that breaks it.
  */
@@ -108,7 +108,7 @@ describe('the engine step of the demo build', () => {
         }
     });
 
-    it('DEMO-42: a source file that is not the pinned one is refused, a gzip by what it holds', () => {
+    it('DEMO-45: a source file that is not the pinned one is refused, a gzip by what it holds', () => {
         const f = fixture();
         put(path.join(f.jobDir, 'source/config.h'), 'tampered');
         expect(f.run).toThrow(/config\.h is/);
@@ -124,7 +124,7 @@ describe('the engine step of the demo build', () => {
         expect(h.run).not.toThrow();
     });
 
-    it('DEMO-42: a file the pin does not name in source/ is refused, and so is one at the top', () => {
+    it('DEMO-45: a file the pin does not name in source/ is refused, and so is one at the top', () => {
         const f = fixture();
         put(path.join(f.jobDir, 'source/evil.html'), '<script>alert(1)</script>');
         expect(f.run).toThrow(/evil\.html, which SOURCE-PINNED does not name/);
@@ -136,7 +136,7 @@ describe('the engine step of the demo build', () => {
         expect(h.run).toThrow(/holds evil\.html/);
     });
 
-    it('DEMO-42: a missing pinned file, and a link in place of a file, are refused', () => {
+    it('DEMO-45: a missing pinned file, and a link in place of a file, are refused', () => {
         const f = fixture();
         fs.rmSync(path.join(f.jobDir, 'source/COPYING.md'));
         expect(f.run).toThrow(/not a plain file/);
@@ -148,7 +148,7 @@ describe('the engine step of the demo build', () => {
         expect(g.run).toThrow(/not a plain file/);
     });
 
-    it('DEMO-42: bytes appended after a pinned gzip are refused', () => {
+    it('DEMO-45: bytes appended after a pinned gzip are refused', () => {
         const f = fixture();
         const name = 'source/doom-wasm-abc.tar.gz';
         put(
@@ -158,11 +158,11 @@ describe('the engine step of the demo build', () => {
         expect(f.run).toThrow();
     });
 
-    it('DEMO-42: SOURCE-PINNED lines that are not "<sha256>  <path>" are refused', () => {
+    it('DEMO-45: SOURCE-PINNED lines that are not "<sha256>  <path>" are refused', () => {
         expect(() => parseManifest('abc  file')).toThrow(/not "<sha256> {2}<path>"/);
     });
 
-    it('DEMO-42: the real pins hold the engine.json and each source file the build leaves, by full sha256', () => {
+    it('DEMO-45: the real pins hold the engine.json and each source file the build leaves, by full sha256', () => {
         const pinned = text(path.join(ROOT, 'tools/demo-engine/PINNED'));
         expect(pinned).toMatch(/^engine_json_sha256=[0-9a-f]{64}$/m);
         const manifest = parseManifest(text(path.join(ROOT, 'tools/demo-engine/SOURCE-PINNED')));
@@ -203,20 +203,20 @@ describe('the plugin source step of the demo build', () => {
         };
     };
 
-    it('DEMO-42: the archive of the pinned commit, holding the pinned tree, is copied', () => {
+    it('DEMO-45: the archive of the pinned commit, holding the pinned tree, is copied', () => {
         const s = setup(tar);
         s.run();
         expect(fs.readdirSync(s.sourceDir)).toEqual([`idtech1-plugin-source-${commit}.tar.gz`]);
     });
 
-    it('DEMO-42: an archive that holds another tree, or none for the commit, is refused', () => {
+    it('DEMO-45: an archive that holds another tree, or none for the commit, is refused', () => {
         expect(setup(zlib.gzipSync('other tree')).run).toThrow(/the pin has/);
         expect(setup(tar, `idtech1-plugin-source-${'b'.repeat(40)}.tar.gz`).run).toThrow(
             /not a plain file/,
         );
     });
 
-    it('DEMO-42: the real plugin PINNED holds the source archive by full sha256', () => {
+    it('DEMO-45: the real plugin PINNED holds the source archive by full sha256', () => {
         expect(text(path.join(ROOT, 'tools/demo-plugin/PINNED'))).toMatch(
             /^source_tar_sha256=[0-9a-f]{64}$/m,
         );

@@ -1,10 +1,10 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { BUILDING, BUILDING_LONG, DemoLoading, USUAL_BUILD_MS } from './DemoLoading.js';
+import { DemoFrame, DemoLoading } from './DemoLoading.js';
 import { downloads } from './downloads.js';
 import { engineBridge } from './engineBridge.js';
-import { loadSteps, type StepId } from './loadSteps.js';
+import { loadSteps, type LoadSteps } from './loadSteps.js';
 
 Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -54,9 +54,10 @@ function reading(path: string, loaded: number): Promise<ArrayBuffer> {
     return downloads.track(path, total, new Response(body));
 }
 
-const settle = (steps: Partial<Record<StepId, Parameters<typeof loadSteps.set>[1]>>) =>
+const settle = (steps: Partial<Record<keyof LoadSteps, Parameters<typeof loadSteps.set>[1]>>) =>
     act(() => {
-        for (const [id, state] of Object.entries(steps)) loadSteps.set(id as StepId, state);
+        for (const [id, state] of Object.entries(steps))
+            loadSteps.set(id as keyof LoadSteps, state);
     });
 
 describe('the loading list', () => {
@@ -87,67 +88,68 @@ describe('the loading list', () => {
         act(() => root.unmount());
     });
 
-    it('DEMO-36: the map step counts its parts built of the total once the run has listed them, and nothing before', () => {
+    it('DEMO-44: the list has no row, bar or sentence for the map build, so its count is on the page only in the app', () => {
         const { host, root } = show();
-        settle({ map: 'working' });
-        expect(row(host, 'map')?.querySelector('[role=progressbar]')).toBeNull();
-        act(() => loadSteps.setMapProgress({ done: 0, total: 0 }));
-        expect(row(host, 'map')?.querySelector('[role=progressbar]')).toBeNull();
         act(() => loadSteps.setMapProgress({ done: 12, total: 40 }));
-        expect(
-            row(host, 'map')?.querySelector('[role=progressbar]')?.getAttribute('aria-valuetext'),
-        ).toBe('12 of 40 parts');
-        expect(
-            row(host, 'map')?.querySelector('[role=progressbar]')?.getAttribute('aria-valuenow'),
-        ).toBe('12');
-        /* a step that is through says so with its tick, not with its count */
-        settle({ map: 'done' });
-        expect(row(host, 'map')?.querySelector('[role=progressbar]')).toBeNull();
-        expect(row(host, 'map')?.querySelector('[role=img]')?.getAttribute('aria-label')).toBe(
-            'Done',
-        );
+        settle({ map: 'working' });
+        expect(row(host, 'map')).toBeNull();
+        expect(host.textContent).not.toMatch(/map|12 of 40|parts/i);
+        expect(status(host)).not.toMatch(/map/i);
         act(() => root.unmount());
     });
 
-    it('DEMO-32: the bar counts the six steps really through, each step says its state, the message follows the step under way, and the list is gone when all are', () => {
+    it('DEMO-44: until the app is connected it is dimmed and inert with the list on top of it, and then the list is gone and the app is as it is', () => {
+        const host = document.createElement('div');
+        const root = createRoot(host);
+        act(() =>
+            root.render(
+                <DemoFrame paths={PATHS} sizes={SIZES}>
+                    <button>app</button>
+                </DemoFrame>,
+            ),
+        );
+        const body = () => host.querySelector<HTMLElement>('[data-testid=demo-app-body]');
+        const frame = () => host.querySelector<HTMLElement>('.demo-app-stack');
+        expect(body()?.hasAttribute('inert')).toBe(true);
+        expect(frame()?.getAttribute('data-loading')).toBe('true');
+        expect(host.querySelector('[data-testid=demo-loading]')).not.toBeNull();
+        /* the list is a sibling of the app, not inside it */
+        expect(body()?.querySelector('[data-testid=demo-loading]')).toBeNull();
+        settle({
+            engineFiles: 'done',
+            gameFiles: 'done',
+            sandbox: 'done',
+            engine: 'done',
+            live: 'working',
+        });
+        expect(body()?.hasAttribute('inert')).toBe(true);
+        act(() => engineBridge.setStatus({ state: 'running', readings: 1 }));
+        expect(body()?.hasAttribute('inert')).toBe(false);
+        expect(frame()?.getAttribute('data-loading')).toBe('false');
+        expect(host.querySelector('[data-testid=demo-loading]')).toBeNull();
+        act(() => root.unmount());
+    });
+
+    it('DEMO-32: the bar counts the five steps really through, each step says its state, the message follows the step under way, and the list is gone when all are', () => {
         const { host, root } = show();
         const value = () => bar(host)?.getAttribute('aria-valuenow');
-        expect(bar(host)?.getAttribute('aria-valuemax')).toBe('6');
+        expect(bar(host)?.getAttribute('aria-valuemax')).toBe('5');
         expect(value()).toBe('0');
         expect(stepState(host, 'engineFiles')).toBe('working');
         expect(stepState(host, 'engine')).toBe('waiting');
         expect(status(host)).toBe('Downloading what the demo runs on. Nothing is installed.');
         settle({ engineFiles: 'done', gameFiles: 'done', sandbox: 'done', engine: 'working' });
         expect(value()).toBe('3');
-        expect(bar(host)?.getAttribute('aria-valuetext')).toBe('3 of 6 steps done');
+        expect(bar(host)?.getAttribute('aria-valuetext')).toBe('3 of 5 steps done');
         expect(status(host)).toBe('Starting the game engine in your browser…');
-        settle({ map: 'working' });
-        expect(status(host)).toBe(BUILDING);
-        settle({ engine: 'done', map: 'done', live: 'working' });
-        expect(value()).toBe('5');
+        settle({ engine: 'done', live: 'working' });
+        expect(value()).toBe('4');
         expect(status(host)).toBe('Connecting the app to the game…');
         /* the live line has started but has read nothing yet: still connecting */
         act(() => engineBridge.setStatus({ state: 'running', readings: 0 }));
-        expect(value()).toBe('5');
+        expect(value()).toBe('4');
         act(() => engineBridge.setStatus({ state: 'running', readings: 1 }));
         expect(host.querySelector('[data-testid=demo-loading]')).toBeNull();
-        act(() => root.unmount());
-    });
-
-    it('DEMO-32: past the usual minute of building the one live message is swapped for "may take longer", once, and nothing counts seconds', () => {
-        vi.useFakeTimers();
-        const { host, root } = show();
-        settle({ map: 'working' });
-        act(() => {
-            vi.advanceTimersByTime(USUAL_BUILD_MS - 1);
-        });
-        expect(status(host)).toBe(BUILDING);
-        act(() => {
-            vi.advanceTimersByTime(1);
-        });
-        expect(status(host)).toBe(BUILDING_LONG);
-        expect(host.querySelectorAll('[role=status]')).toHaveLength(1);
-        expect(host.textContent).not.toMatch(/\d+ s\b/);
         act(() => root.unmount());
     });
 
@@ -175,8 +177,8 @@ describe('the loading list', () => {
             row(host, 'live')?.querySelector('.demo-step-state.visually-hidden')?.textContent,
         ).toBe('in progress');
         expect(
-            row(host, 'map')?.querySelector('.demo-step-state.visually-hidden')?.textContent,
-        ).toBe('waiting');
+            row(host, 'sandbox')?.querySelector('.demo-step-state.visually-hidden')?.textContent,
+        ).toBe('in progress');
         settle({ live: 'failed' });
         const failed = row(host, 'live')?.querySelector('.demo-step-state');
         expect(failed?.textContent).toBe('failed');

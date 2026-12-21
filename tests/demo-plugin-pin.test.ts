@@ -6,7 +6,7 @@ import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 /*
- * tools/demo-plugin/pin.sh (DEMO-42): PINNED is written in one step from COMMIT, the four files'
+ * tools/demo-plugin/pin.sh (DEMO-45): PINNED is written in one step from COMMIT, the four files'
  * hashes and the source archive's, so a bump of the demo plugin is a script run and a diff to read.
  */
 
@@ -60,7 +60,7 @@ function pin(which: 'first' | 'second') {
 }
 
 describe('pinning the demo plugin', () => {
-    it('DEMO-42: one run writes the four files hashes and the source archive hash from COMMIT', () => {
+    it('DEMO-45: one run writes the four files hashes and the source archive hash from COMMIT', () => {
         const { r, pinned, tarSha } = pin('second');
         expect(r.status, r.stderr).toBe(0);
         expect(fs.readFileSync(pinned, 'utf8')).toBe(
@@ -73,7 +73,7 @@ describe('pinning the demo plugin', () => {
         );
     });
 
-    it('DEMO-42: the source archive hash follows the commit', () => {
+    it('DEMO-45: the source archive hash follows the commit', () => {
         const a = pin('first');
         const b = pin('second');
         expect(a.tarSha).not.toBe(b.tarSha);
@@ -81,7 +81,7 @@ describe('pinning the demo plugin', () => {
         expect(fs.readFileSync(b.pinned, 'utf8')).toContain(`source_tar_sha256=${b.tarSha}`);
     });
 
-    it('DEMO-42: a build that leaves a file out writes no PINNED', () => {
+    it('DEMO-45: a build that leaves a file out writes no PINNED', () => {
         const repo = tmp();
         git(repo, 'init', '-q', '-b', 'main');
         fs.writeFileSync(path.join(repo, 'f'), 'x');

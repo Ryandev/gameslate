@@ -160,7 +160,7 @@ export function inspectPluginRegistry(
 export function readRegistryManifest(dir: string, gameId: string): GameManifest {
     const file = path.join(dir, REGISTRY_DIR, 'games', gameId, 'manifest.json');
     const manifest = readJson(file, GameManifestSchema);
-    // eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed string itself; a guard() closure can't narrow it
+    /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed string itself; a guard() closure can't narrow it */
     if (typeof manifest === 'string') throw new Error(`${file}: ${manifest}`);
     return manifest;
 }

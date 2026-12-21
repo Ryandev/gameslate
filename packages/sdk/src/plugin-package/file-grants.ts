@@ -82,7 +82,11 @@ function folderWords(patterns: readonly string[]): string {
     const subs = [...groups].filter(([sub]) => sub !== '');
     return [
         ...(top.length > 0 ? [top.join(', ')] : []),
-        ...subs.map(([sub, words]) => `in its ${sub} folder: ${words.join(', ')}`),
+        ...subs.map(([sub, words]) =>
+            sub === '*'
+                ? `in each folder inside it: ${words.join(', ')}`
+                : `in its ${sub} folder: ${words.join(', ')}`,
+        ),
     ].join('; ');
 }
 

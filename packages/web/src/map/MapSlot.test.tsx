@@ -65,15 +65,16 @@ describe('NoMap', () => {
         });
     afterEach(() => vi.unstubAllGlobals());
 
-    it("MAP-45: for a game whose maps the PC builds, the PC's running build of this game stands where the map will be; another game's build does not", async () => {
+    it("MAP-45: for a game whose maps the PC builds, the PC's running build of this game is said where the map will be; another game's build is not", async () => {
         const building = { pack: { buildsAssets: true }, localAssets: { extraction: 'not-built' } };
         stubPlugins(plugins(running('g')));
         const t = render(
             <NoMap m={model({ ...building, gameState: state({ locationId: 'e1m1' }) })} />,
         );
         await settle();
-        expect(t.text()).toContain('Building the map…');
-        expect(t.text()).toContain('4 of 10 parts built');
+        expect(t.text()).toContain("Building this level's map…");
+        /* the count is the notification area's (MAP-53), not the Map's */
+        expect(t.text()).not.toContain('4 of 10');
         t.unmount();
         stubPlugins(plugins(running('other')));
         const other = render(

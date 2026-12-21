@@ -51,3 +51,27 @@
   the drop has no mark (never "not had"). A drop with no record has none. _(the lead's brief,
   2026-12-17, from Symphony of the Night's completionist audit: "rare drops on each enemy card
   with a tick once had, only if the game records it")_
+- **QUEST-13** An actor note may give `where` (lines: where it is met, a line to a group) and
+  `tip` (a sentence on how to fight it), each longer than a `stats` value may be. The card, on a
+  pin or opened from Ref's list, draws **Where** first and **Tip** last, after the labelled lines
+  (design rule 10), and a pack's `stats` rows may repeat a label. Below level 3 the Where line is
+  a "?" with its Reveal until the game records the actor met or the player reveals it; a line the
+  pack gave nothing for is left out. _(#143, from Doom's Ref monsters: the tip and the levels sat
+  in `stats`, capped at 80 characters and drawn before Drops)_
+- **QUEST-14** A pack may say its actors' names are no spoiler (`actorNotes.reference.namesSafe`,
+  as the game's own manual lists them): Ref's list then names every one at every level, met or
+  not, with no "Not met yet" or "Not tracked" count, while what they hold (QUEST-13's Where) waits
+  as before. Without it the list behaves as QUEST-10 says. _(#143: for Doom, with no record of
+  meeting a monster, the whole list was "Not tracked: 19" until the level was Everything. The
+  ticket offered "a pack- or section-level way" or a decision that the behaviour stands; this is
+  the section-level way, the smaller of the two)_
+- **QUEST-15** The actors the list keeps back that the game keeps no record of are said as the
+  count "Not tracked: N" with the unknown mark. A section in which no actor has a record of being
+  met says "not tracked" once, by its title, and its rows carry no mark each. _(#143 points 1 and
+  4)_
+- **QUEST-16** An actor the game keeps no record of is drawn grey at full brightness in a dashed
+  frame; one known not met is dimmed as well, as an item not held is (design rule 2). The card a
+  row opens draws its picture in the same state as the row's, so opening a row never looks like
+  marking it met; a pin's card, which has no row, is in colour. _(#143 points 2 and 3)_
+- **QUEST-17** Opening an actor in Ref's list brings it into view and closes the one open before:
+  one is open at a time. _(#143 point 5; design rule 11 of the UI checklist)_

@@ -4,6 +4,7 @@
  * disk: files as inputs, a folder as the store, Node's watchdog for plugin WebAssembly.
  */
 export * from './asset-held.js';
+export * from './asset-order.js';
 export * from './asset-sandbox-core.js';
 export * from './asset-store.js';
 export * from './asset-writer.js';

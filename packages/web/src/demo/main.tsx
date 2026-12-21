@@ -6,7 +6,7 @@ import './demo.css';
 import { buildMap } from './buildMap.js';
 import quickJsWasm from '@jitl/quickjs-wasmfile-release-sync/wasm?url';
 import { makeLiveTransport } from './liveWiring.js';
-import { startDemo, type MapInputs } from './startDemo.js';
+import { startDemo, type BuildHooks, type MapInputs } from './startDemo.js';
 import { guard } from '@gameslate/sdk';
 
 /*
@@ -19,7 +19,7 @@ async function buildLocalMap(
     get: typeof fetch,
     data: DemoData,
     files: MapInputs,
-    onProgress: (done: number, total: number) => void,
+    hooks: BuildHooks,
 ) {
     const code = await get('plugin/assets.js').then(r =>
         r.ok ? r.text() : Promise.reject(new Error(`plugin/assets.js: HTTP ${r.status}`)),
@@ -33,8 +33,9 @@ async function buildLocalMap(
             gameId: data.gameId,
             inputs: files.inputs,
             quickJsWasm: files.quickJs,
+            firstLocation: hooks.firstLocation,
         },
-        { onProgress },
+        { onProgress: hooks.onProgress, onPart: hooks.onPart },
     );
 }
 
@@ -49,7 +50,7 @@ const realFetch = window.fetch.bind(window);
 startDemo({
     realFetch,
     quickJsPath,
-    buildLocalMap: (data, files, onProgress) => buildLocalMap(realFetch, data, files, onProgress),
+    buildLocalMap: (data, files, hooks) => buildLocalMap(realFetch, data, files, hooks),
     /* with the plugin's live code in the build the app reads the running engine; without it the
      * recording stays */
     liveTransport: makeLiveTransport({ realFetch, log: text => log('%s', text) }),

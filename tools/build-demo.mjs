@@ -110,7 +110,7 @@ for (const [from, to] of Object.entries(NOTICES)) {
  * `GAMESLATE_ENGINE_DIR`. Without it the page says the engine is not part of this build.
  * What runs in the page's origin is not taken on the engine job's word: copyEngine
  * (tools/demo-engine-copy.mjs) takes the frame's own files from this checkout and from the job
- * only files a hash in the checkout names (DEMO-04, DEMO-42). */
+ * only files a hash in the checkout names (DEMO-04, DEMO-45). */
 const engineDir = process.env.GAMESLATE_ENGINE_DIR;
 if (engineDir) {
     const to = path.join(OUT, 'engine');

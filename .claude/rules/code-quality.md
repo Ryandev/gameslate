@@ -49,8 +49,8 @@ how to tell when it can be removed.
   runs only on failure. A message that has to `await` or does other work can't be lazy: keep the
   `if` under `/* eslint-disable-next-line gameslate/no-manual-guard -- <why> */`. The rule is
   about `throw new Error(...)`; `throw Error(...)` (no `new`) is not covered.
-  Backed by `gameslate/no-manual-guard` (a capped warning in `lint-caps.json`: the old throws move
-  over as their packages are migrated, new code starts at zero).
+  Backed by `gameslate/no-manual-guard`, an `error` in every package: a guard that can't be a
+  `guard()` stays an `if` under the disable above.
 - **Files a tool loads without a bundler can't import `@gameslate/sdk`.** `tools/*.mjs` and
   `scripts/*.mjs` run some `.ts` files with Node's own type stripping (`tools/unpack-preset.mjs` →
   `daemon/src/install/zip.ts`; `tools/ui-check-bar.mjs` → `sdk/src/theme/colours.ts`), which can't

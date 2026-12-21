@@ -64,6 +64,35 @@ describe('the extraction the Worker runs', () => {
         ]);
     });
 
+    it("MAP-51, MAP-52: the part of the player's place is built first, and each part's files are reported as it lands, the index among them", async () => {
+        const place = (
+            id: string,
+        ) => `{ kind: 'location', id: '${id}', location: { name: '${id}', map: { viewBox: [1, 1], layers: [{
+            id: 'floor', name: 'Floor', priority: 0, rooms: [], svg: 'maps/${id}.svg',
+            affine: [1, 0, 0, 0, 1, 0], headingOffsetDeg: 0, headingSign: 1,
+            landmarks: ['x', 'y', 'z'].map(p => ({ id: p, label: p, world: [0, 0, 0] })) }] } } }`;
+        const pluginCode = `
+globalThis.__gsAssets = {
+    games: () => ['g'],
+    listAssets: () => JSON.stringify({
+        assets: ['m1', 'm2'].map(id => ({ id, label: id, locations: [id] })), notes: [] }),
+    buildAsset: (gameId, id) => JSON.stringify([
+        { kind: 'floorplan', id, drawing: { width: 1, height: 1, background: '#000000', layers: [] } },
+        id === 'm1' ? ${place('m1')} : ${place('m2')},
+    ]),
+};`;
+        const parts: string[][] = [];
+        const reply = await runJob(request({ pluginCode, firstLocation: 'm2' }), {
+            ...deps,
+            onPart: files => parts.push(files.map(([name]) => name)),
+        });
+        expect(reply.type).toBe('done');
+        expect(parts).toEqual([
+            ['assets-manifest.json', 'manifest.json', 'maps/m2.svg'],
+            ['assets-manifest.json', 'manifest.json', 'maps/m1.svg'],
+        ]);
+    });
+
     it('DEMO-07: a thrown error, a message of the wrong shape and a sandbox that will not load are error replies', async () => {
         const failing: JobDeps = { loadQuickJs: () => Promise.reject(new Error('no wasm')) };
         expect(await runJob(request(), failing)).toEqual({ type: 'error', message: 'no wasm' });

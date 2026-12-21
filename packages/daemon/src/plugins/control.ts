@@ -16,6 +16,7 @@ import type { PinnedSource } from '../config/build-pins.js';
 import { downloadInputs, type DownloadCache } from '../assets/downloads.js';
 import { mapsShown, readMapsBuilt } from '../assets/build-record.js';
 import { runOutcome, type AssetJob, type JobEvent } from '../assets/job.js';
+import { applyJobEvent } from './job-status.js';
 import { startAssetJob, type RunningJob } from '../assets/job-worker.js';
 import { abortedBody, readRequestBody } from '../config/boundaries.js';
 import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
@@ -48,7 +49,6 @@ import { sendNotices } from './notices.js';
  * this size; the other routes' bodies are short */
 const MAX_BODY_CHARS = 2000;
 const MAX_ACCEPT_BODY_CHARS = 200_000;
-const MAX_FAILURES_SHOWN = 20;
 
 const FeatureRequestSchema = z.object({
     pluginId: z.string(),
@@ -72,6 +72,8 @@ export interface PluginControlOptions {
     onLiveSources: (sources: PinnedSource[], blocked: PinnedSource[]) => void;
     /** a job wrote new assets for this game: screens reload them */
     onAssetsUpdated: (gameId: string) => void;
+    /** the place the player is in now in this game, if it's the one read: built first (MAP-51) */
+    currentLocation?: (gameId: string) => string | null;
     log: (line: string) => void;
     /** runs a job (a worker thread; tests pass a stand-in) */
     startAssetJob?: typeof startAssetJob;
@@ -276,6 +278,7 @@ export class PluginControl {
             /* fetched once the job starts (runJob) */
             downloaded: [],
             outDir: path.join(this.opts.localAssetsDir, gameId),
+            firstLocation: this.liveLocation(gameId),
         });
         void this.runJob(job, game.downloads, spec).catch((e: unknown) => {
             /* a fetch cancelled meanwhile ends as the player asked, whatever it failed with */
@@ -314,6 +317,10 @@ export class PluginControl {
         /* the plugin author's to fix, not the player's: the map is written and the pins draw */
         for (const u of result.undeclaredPinCategories) this.opts.log(`pin category: ${u.line}`);
         status.state = runOutcome(result);
+    }
+
+    private liveLocation(gameId: string): string | null {
+        return this.opts.currentLocation?.(gameId) ?? null;
     }
 
     cancelJob(): void {
@@ -465,28 +472,9 @@ export class PluginControl {
     }
 
     private onEvent(status: JobStatus, e: JobEvent): void {
-        if (e.kind === 'listed') {
-            status.total = e.total;
-            status.notes = e.notes;
-            return;
-        }
-        if (e.kind === 'started') {
-            status.building = [...(status.building ?? []), e.label];
-            return;
-        }
-        /* only this asset: another one with the same label may still be building */
-        const at = status.building?.indexOf(e.label) ?? -1;
-        if (at >= 0) status.building?.splice(at, 1);
-        status.done = e.done;
-        status.current = e.label;
-        if (e.kind === 'built') status.built++;
-        else if (e.kind === 'upToDate') status.upToDate++;
-        else {
-            status.failed++;
-            if (status.failures.length < MAX_FAILURES_SHOWN) {
-                status.failures.push({ label: e.label, error: e.error });
-            }
-        }
+        applyJobEvent(status, e);
+        /* a place's map is in the index now: screens draw it while the rest build (MAP-52) */
+        if (e.kind === 'built' && e.locations.length > 0) this.opts.onAssetsUpdated(status.gameId);
     }
 
     private ownerOf(gameId: string): PluginManifest | undefined {

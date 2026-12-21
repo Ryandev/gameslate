@@ -132,6 +132,17 @@ export class LaunchWrapperIpc {
             }
             const msg = parsed.data;
             if (msg.type === 'bridge:hello') return this.introduce(conn, msg.pid);
+            /* the line is raised by a wrapper that introduced itself with a live pid, not by any
+             * process that can open the socket (REPORTS-31) */
+            if (msg.type === 'bridge:reading-stopped' && !this.introduced.has(conn)) {
+                if (!warned) {
+                    warned = true;
+                    console.warn(
+                        '[gameslate] Ignoring a stopped-reading message from a connection that is no known launch wrapper',
+                    );
+                }
+                return;
+            }
             if (msg.type === 'bridge:state' || msg.type === 'bridge:reading')
                 streamedGameId = msg.gameId;
             this.handlers.onMessage(msg);

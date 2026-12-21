@@ -1,8 +1,9 @@
 {
     "id": "dreamcast",
     "name": "Dreamcast",
-    "version": "0.2.8",
+    "version": "0.2.11",
     "sdkApi": 5,
+    "minSdk": "0.22.0",
     "credits": [
         {
             "name": "reshaped/sonic-adventure",
@@ -68,10 +69,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "92056140fa4b97c4f1071d168a96de1995c5c15f4def2ff8714f999e32ca47f0"
+        "sha256": "1a8f3e577a3d0f59bf3ec11084a54feb67ba98d7b118e99520ed65e25a6b8a7d"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "6d811c1c5e0f17f1b6735abcf878c3cc0c89ab6d72b1c14a7e40a05bdf06f2e3"
+        "sha256": "29a4d197056e9d7aaac00b19c783405320574b8d9e5197339c2db5520ebb9388"
     }
 }

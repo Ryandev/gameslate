@@ -276,7 +276,14 @@ try {
     /* DEMO-32: and once the app has its line (live: its first reading), the loading bar too */
     await wide
         .locator('[data-testid=demo-loading]')
-        .waitFor({ state: 'detached', timeout: 60000 })
+        .waitFor({ state: 'detached', timeout: MAP_MS })
+        .catch(() => {});
+    /* the list goes when the app is connected, before the map's build ends (DEMO-44): the build's
+     * own bar in the notification area (MAP-53) goes with the build's end, a poll later */
+    await wide
+        .waitForFunction(() => !document.querySelector('#app [role=progressbar]'), undefined, {
+            timeout: MAP_MS,
+        })
         .catch(() => {});
     expect(
         (await wide.locator('[data-testid=demo-loading], #app [role=progressbar]').count()) === 0,

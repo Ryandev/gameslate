@@ -19,6 +19,22 @@ design adds that, for one game first, and iterates from there.
 - The look uses the game's own iconography, from the player's files (the extracted icons).
 - Per-game skins come from the game's own assets. IGDB is parked.
 
+**Decided (the maintainer, 2026-12-21): Ref reads like the manual that came with the game.** "think
+of [the Ref page] a little like the manuals that used to come with some games, maybe it tells you
+the backstory, maybe it reveals the story up to where you are currently in the game, maybe it has
+an NPC list as well as enemies, maybe it has a items list in the game", and: "add it to SoH OOT/MM
+games, they are already well built & can be done separately. we can trial run it on that, revise
+& then build out the rules for the rest."
+
+- Sections in a manual's order: Backstory (shown from the start), The story so far (one entry
+  per walkthrough chapter, revealed as the chapter is reached), Characters (revealed when met,
+  by the game's own flag or the chapter they first appear in), Enemies (QUEST-09), Items, How
+  to play.
+- The spoiler levels decide what shows, as for every Ref entry; text is in our own words.
+- Trial first on Ocarina of Time and Majora's Mask, using the sdk's Ref entries as they are
+  (`revealWhen`, `summary`, `notes`, `rows`). The rules for the other games, and any contract
+  change, come after the maintainer has revised the trial.
+
 ## What the player sees
 
 ### Reference: Items

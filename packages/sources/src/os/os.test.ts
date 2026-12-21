@@ -41,6 +41,35 @@ describe('osFor', () => {
     );
 });
 
+describe('startGivenOs', () => {
+    it('OSPROC-14: uses the OS it is given, whatever the platform maps to', async () => {
+        vi.resetModules();
+        const fresh = await import('./current.js');
+        const given = { ...fresh.osFor('linux'), refusalText: () => 'given' };
+        expect(fresh.startGivenOs(given)).toBe(given);
+        expect(fresh.currentOs()).toBe(given);
+    });
+
+    it('OSPROC-14: is picked once, and startOs after it is refused', async () => {
+        vi.resetModules();
+        const fresh = await import('./current.js');
+        const given = fresh.osFor('linux');
+        fresh.startGivenOs(given);
+        expect(() => fresh.startGivenOs(given)).toThrow(/already picked/);
+        expect(() => fresh.startOs({ koffiPath: 'koffi.node' })).toThrow(/already picked/);
+    });
+
+    it.runIf(process.platform === 'linux' || process.platform === 'win32')(
+        'OSPROC-14: comes before currentOs: after it picked one, startGivenOs is refused',
+        async () => {
+            vi.resetModules();
+            const fresh = await import('./current.js');
+            const picked = fresh.currentOs();
+            expect(() => fresh.startGivenOs(picked)).toThrow(/startGivenOs comes before/);
+        },
+    );
+});
+
 const onLinux = process.platform === 'linux';
 
 describe('processesOf', () => {

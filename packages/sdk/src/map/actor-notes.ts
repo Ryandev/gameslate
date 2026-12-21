@@ -11,6 +11,8 @@ import { ConditionSchema } from '../condition.js';
  */
 
 const Text = z.string().min(1).max(80);
+/* a sentence or a run of places, which a `stats` value (80) is too short for */
+const Long = z.string().min(1).max(400);
 const Words = z.array(Text).min(1).max(20);
 
 export const ActorDropSchema = z
@@ -38,6 +40,9 @@ export const ActorFactsSchema = z
          * builds, drawn on its Ref row and its card once built (QUEST-11, sdk 0.9.0). Several
          * actors may name one picture: a list entry and the live dot of its name */
         picture: AssetIdSchema.optional(),
+        /** where it is met, one line a group ("Skills 1-2: E1M1-E1M7"), drawn first as the Where
+         * line (design rule 10); longer than a `stats` value may be (QUEST-13, sdk 0.22.0) */
+        where: z.array(Long).min(1).max(8).optional(),
         hp: z.number().int().nonnegative().optional(),
         /** other numbers the game keeps (Attack, Defence, EXP), in the game's own words */
         stats: z
@@ -49,6 +54,9 @@ export const ActorFactsSchema = z
         immuneTo: Words.optional(),
         absorbs: Words.optional(),
         drops: z.array(ActorDropSchema).min(1).max(12).optional(),
+        /** a sentence on how to fight it, drawn last, after the labelled lines (QUEST-13, sdk
+         * 0.22.0) */
+        tip: Long.optional(),
     })
     .strict();
 export type ActorFacts = z.infer<typeof ActorFactsSchema>;

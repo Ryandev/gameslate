@@ -41,15 +41,12 @@ describe('MapPlaceholder', () => {
         ...over,
     });
 
-    it('MAP-45: while the PC builds the maps it says "Building the map…" with the parts built of the total and a bar of the same, before the title screen\'s words', () => {
+    it("MAP-45, MAP-53: while the PC builds the maps and this level is not built it says \"Building this level's map…\", before the title screen's words, and carries no count: the count is the notification area's", () => {
         const t = show('not-built', 'title', job({}));
-        expect(t.text()).toContain('Building the map…');
-        expect(t.text()).toContain('12 of 40 parts built');
-        expect(t.text()).not.toMatch(/none are built yet|title screen/);
-        const bar = t.container.querySelector('[role=progressbar]');
-        expect(bar?.getAttribute('aria-valuenow')).toBe('12');
-        expect(bar?.getAttribute('aria-valuemax')).toBe('40');
-        expect(bar?.querySelector('span')?.getAttribute('style')).toContain('width: 30%');
+        expect(t.text()).toContain("Building this level's map…");
+        expect(t.text()).not.toMatch(/none are built yet|title screen|12 of 40|parts built/);
+        expect(t.container.querySelector('[role=progressbar]')).toBeNull();
+        expect(t.container.querySelector('[data-testid=map-build-progress]')).toBeNull();
         expect(t.container.querySelector('[aria-busy=true]')).not.toBeNull();
     });
 
@@ -57,7 +54,7 @@ describe('MapPlaceholder', () => {
         const ready = show('not-built', 'in_stage', job({ total: 0, done: 0 }));
         expect(ready.text()).toContain("Getting the game's files ready…");
         /* not building yet: the card does not say so before the run has listed its parts */
-        expect(ready.text()).not.toContain('Building the map');
+        expect(ready.text()).not.toContain('Building');
         expect(ready.container.querySelector('[role=progressbar]')).toBeNull();
         const failed = show('not-built', 'in_stage', job({ state: 'failed', error: 'no WAD' }));
         expect(failed.text()).toContain('The map could not be built: no WAD');

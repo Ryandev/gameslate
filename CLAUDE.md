@@ -36,6 +36,9 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
    sends data off the PC or to another party (reports, links, exports, AI prompts) needs
    `security-design.md`, and its ticket or spec gets `/review #<issue>` before it's built.
 2. Find the most recent change of the same kind (`git log`) and follow its pattern.
+   Ask the premise questions first (`docs/mfic.md`, "Premise first"): is each constraint
+   you're working around still live, and does this change make an existing check's premise
+   stale?
 3. Game-specific behaviour goes in a plugin repo (`../gameslate-n64`, `-idtech1`, `-perfectdark`,
    `-timesplitters2`, `-shipofharkinian`, `-ps1`, `-ps3`, `-xbox360`) and nowhere else, registry data included
    (`plugin/registry/games/<id>/`). Shared code reads behaviour from the pack. ESLint flags
@@ -68,8 +71,12 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
   `docs/` and `.claude/rules/` for a recorded decision (`grep -rn "Decided" docs/`) and quote it.
   Why: on 2026-12-05 the registry was called "needed", against the recorded 2026-11-28 decision
   to retire it (`docs/plugin-architecture.md`).
-- A changed decision sweeps what enforced the old one: in the same change, grep the core's and
-  the plugin repos' tests, lint rules and skills for the old rule and fix them. Why: on
+- A changed decision, or a changed behaviour (an order, a default, what loads first), sweeps
+  what enforced the old one: in the same change, grep the core's and the plugin repos' tests,
+  checks, lint rules and skills for the old rule and fix them. Why, for behaviour: on
+  2026-12-21 #163 drew the player's level first, and the demo page's DEMO-37 check, which
+  asserted no Inventory pictures during the build, kept main's Demo page red until #174.
+  For decisions: Why: on
   2026-12-16 the "numbers are fine" ruling (`data-licensing.md`) left gameslate-gamecube's
   "names no amount" test blocking digits, and an agent wrote vaguer text around it ("a second
   batch" for 40 Joy Pendants) until `71ea43c`.
@@ -92,6 +99,17 @@ When you produce wrong output and the user catches it, don't just apologise. Fin
 cause, then propose a permanent fix: a rule in `.claude/rules/`, a test, or a doc. Ask whether
 to commit it now. Every failure should leave the project better.
 
+The same holds for every bug or slip you or an agent find, not only those the maintainer
+catches: a review finding, a check that passed on broken code, a stale premise, a wrong claim
+relayed. Ask why it happened and whether that kind can be stopped from recurring, cheapest
+first: a test or lint rule that fails on it (best: nothing to remember), a tool that removes the
+step, a line in a review lens (`.claude/agents/review-*.md`), a rule here or in
+`.claude/rules/`, a plugin skill lesson (`packages/sdk/template/claude/skills`). Put it in the
+same change as the fix, or file it as a ticket if it's core work for another session; when no
+guard is worth its cost, say why in the commit. Brief agents to do the same. _(the maintainer,
+2026-12-21: "I'd like you to be in a place to self-improve, or at least document the pitfalls so
+they don't re-occur")_
+
 ## Saving knowledge
 
 Default to the repo, not personal memory:
@@ -102,4 +120,8 @@ Default to the repo, not personal memory:
 ## Reviews
 
 `/review` runs the review lenses in `.claude/agents/review-*.md` over the current change. Use it
-before finishing any non-trivial change. `/add-game` scaffolds a new game pack.
+before finishing any non-trivial change. `/add-game` scaffolds a new game pack. A change that
+claims spec criteria also gets `blind-approver`, which judges them without seeing the diff or
+the tests (`docs/mfic.md`: prefer an oracle, then a blind check, over a lens reading the writer's
+work). The core's PRs are this session's to review and merge once every check passes
+(`.claude/rules/pull-requests.md`).

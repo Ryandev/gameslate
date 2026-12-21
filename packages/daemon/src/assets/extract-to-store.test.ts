@@ -6,6 +6,7 @@ import { LocalManifestSchema } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { encodePng } from '@gameslate/sources';
 import { extractToStore, type ExtractRequest } from '@gameslate/sdk/assets-core';
+import { stalePluginBuild } from './built-plugin.js';
 import { FsAssetStore, MemoryAssetStore } from './store.js';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../..');
@@ -113,6 +114,49 @@ describe("an extraction with no disk: what the daemon's job does too", () => {
         ]);
     });
 
+    it("MAP-51, MAP-52, DEMO-36: the part of the player's place is built first, and each part's files are told as it lands, the place's index with them", async () => {
+        const place = (
+            id: string,
+        ) => `{ kind: 'location', id: '${id}', location: { name: '${id}', map: { viewBox: [1, 1], layers: [{
+            id: 'floor', name: 'Floor', priority: 0, rooms: [], svg: 'maps/${id}.svg',
+            affine: [1, 0, 0, 0, 1, 0], headingOffsetDeg: 0, headingSign: 1,
+            landmarks: ['x', 'y', 'z'].map(p => ({ id: p, label: p, world: [0, 0, 0] })) }] } } }`;
+        const code = `
+globalThis.__gsAssets = {
+    games: () => ['g'],
+    listAssets: () => JSON.stringify({
+        assets: ['m1', 'm2'].map(id => ({ id, label: id, locations: [id] })), notes: [] }),
+    buildAsset: (gameId, id) => JSON.stringify([
+        { kind: 'floorplan', id, drawing: { width: 1, height: 1, background: '#000000', layers: [] } },
+        id === 'm1' ? ${place('m1')} : ${place('m2')},
+    ]),
+};`;
+        const store = new MemoryAssetStore();
+        const told: Array<{ files: string[]; listed: string[] }> = [];
+        const result = await run(code, store, {
+            firstLocation: 'm2',
+            onStored: files =>
+                told.push({
+                    files: [...files],
+                    listed: Object.keys(
+                        LocalManifestSchema.parse(JSON.parse(store.readText('manifest.json') ?? ''))
+                            .locations,
+                    ),
+                }),
+        });
+        expect(result.failed).toEqual([]);
+        expect(told).toEqual([
+            {
+                files: ['assets-manifest.json', 'manifest.json', 'maps/m2.svg'],
+                listed: ['m2'],
+            },
+            {
+                files: ['assets-manifest.json', 'manifest.json', 'maps/m1.svg'],
+                listed: ['m1', 'm2'],
+            },
+        ]);
+    });
+
     it('DEMO-07: a map whose atlas is never built fails with why, as the job says it', async () => {
         const result = await run(atlasGuest(['m1']), new MemoryAssetStore());
         expect(result.built).toBe(0);
@@ -181,6 +225,7 @@ describe("an extraction with no disk: what the daemon's job does too", () => {
 
 describe.skipIf(!WAD || !fs.existsSync(PLUGIN))('the real Doom extractor in memory', () => {
     it("DEMO-07: Freedoom 1 through the plugin built by `yarn build` gives in memory the files it gives on disk, and the committed fixture's route graph and place", async () => {
+        expect(stalePluginBuild(ROOT, 'idtech1')).toBeNull();
         const store = new MemoryAssetStore();
         const result = extractToStore({
             quickJs: await loadQuickJs(),

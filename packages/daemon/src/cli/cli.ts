@@ -2,10 +2,7 @@ import dns from 'node:dns/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isMainThread, workerData } from 'node:worker_threads';
 import { extractInputs, readsText, runExtractJob } from '../assets/extract-cli.js';
-import { isAssetBuilderWorker, runAssetBuilderWorker } from '../assets/builder-worker.js';
-import { isAssetJobWorker, runAssetJobWorker } from '../assets/job-worker.js';
 import { downloadInputsOrReport, publicDownloadCache } from '../assets/downloads.js';
 import { DirectAttach, DIRECT_POLL_MS } from '../attach/direct-attach.js';
 import { daemonLoop } from '../loop-watch.js';
@@ -16,18 +13,13 @@ import { PluginInstaller } from '../install/installer.js';
 import { publicOnlyFetch } from '../install/public-host.js';
 import { runDrive } from '@gameslate/drive';
 import { runLaunchWrapper, type WrapperProblems } from '../attach/launch-wrapper.js';
-import { recordCrash } from '../problems/crash-record.js';
-import {
-    attachProblems,
-    DAEMON_BUNDLE,
-    daemonProblems,
-    problemsFor,
-} from '../problems/daemon-problems.js';
+import { attachProblems, problemsFor } from '../problems/daemon-problems.js';
 import { ImageHashes } from '../pack/image-hashes.js';
 import { localMissionLabels } from '../pack/mission-labels.js';
 import { PackCatalog } from '../pack/pack-views.js';
 import { gameFolderRoots, refreshKnownFolders } from '../game-folders/game-folders.js';
 import { assetJobFor, PluginControl } from '../plugins/control.js';
+import { coalescedAssetsUpdated } from '../plugins/assets-announcer.js';
 import { FileGrants } from '../plugins/file-grants.js';
 import { PluginSettings } from '../plugins/settings.js';
 import { folderCheck, readerSources, watchBlocks } from '../attach/block-watch.js';
@@ -47,13 +39,13 @@ import { GameSlateDaemon } from '../server.js';
 import { runLoopbackCommand } from '../loopback-commands.js';
 import { fixedOnByEnv } from '../network/network-access.js';
 import { commandOf, directAttachOn, pageToOpen, startupNotices, statusLines } from './commands.js';
-import { besideBundle, ownReaderDeps, startOwnReaders } from '../attach/own-readers.js';
+import { ownReaderDeps, startOwnReaders } from '../attach/own-readers.js';
+import { pickOs } from './pick-os.js';
 import { extraAllowedHosts } from '../network/host-allowlist.js';
 import { daemonPaths, type DaemonPaths } from '../config/daemon-paths.js';
-import { currentOs, startOs, wallClockMs } from '@gameslate/sources';
+import { currentOs, wallClockMs, type Os } from '@gameslate/sources';
 import { startTesterUpdates } from '../updates/tester-updater.js';
 import type { Tray } from '../tray/tray.js';
-import { isTrayWorker, runTrayWorker } from '../tray/worker.js';
 import { openPage, startWindowsTray } from '../tray/windows-tray.js';
 import { schedulePluginUpdates } from '../install/update-timers.js';
 
@@ -187,7 +179,7 @@ function pluginControl(
     plugins: LoadedPlugins,
     hooks: Pick<
         ConstructorParameters<typeof PluginControl>[0],
-        'onLiveSources' | 'onAssetsUpdated' | 'install' | 'reading'
+        'onLiveSources' | 'onAssetsUpdated' | 'currentLocation' | 'install' | 'reading'
     >,
 ): PluginControl {
     return new PluginControl({
@@ -358,9 +350,8 @@ function stopForSocketPath(paths: Paths): void {
     process.exit(1);
 }
 
-async function main() {
-    /* the OS, picked once with what it needs: Windows binds kernel32 through koffi.node on first use */
-    startOs({ koffiPath: besideBundle('koffi.node') });
+export async function main(given: Os | undefined) {
+    pickOs(given);
     const paths = daemonPaths({
         env: process.env,
         home: os.homedir(),
@@ -418,7 +409,8 @@ async function main() {
     const install = await pluginInstaller(paths, daemon, () => control, problems.add);
     const control = pluginControl(paths, plugins, {
         onLiveSources: readerSources(direct, own),
-        onAssetsUpdated: gameId => daemon.announceAssetsUpdated(gameId),
+        onAssetsUpdated: coalescedAssetsUpdated(gameId => daemon.announceAssetsUpdated(gameId)),
+        currentLocation: gameId => daemon.locationOf(gameId),
         reading: () => ({ records: daemon.readingNow.list(), activeGame: daemon.activeGame() }),
         install,
     });
@@ -447,21 +439,4 @@ async function main() {
     });
     process.on('SIGINT', () => void shutdown());
     process.on('SIGTERM', () => void shutdown());
-}
-
-/* the same file runs extraction jobs and their builder threads (assets/job-worker.ts, builder-worker.ts) */
-const job: unknown = isMainThread ? undefined : workerData;
-if (isAssetJobWorker(job)) {
-    void runAssetJobWorker(job);
-} else if (isAssetBuilderWorker(job)) {
-    void runAssetBuilderWorker(job);
-} else if (isTrayWorker(job)) {
-    runTrayWorker(job);
-} else {
-    main().catch(err => {
-        if (daemonProblems.log)
-            recordCrash(daemonProblems.log, err, 'uncaught-exception', DAEMON_BUNDLE);
-        console.error('Fatal GameSlate error:', err);
-        process.exit(1);
-    });
 }

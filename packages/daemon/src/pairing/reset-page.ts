@@ -1,0 +1,172 @@
+import { createHash } from 'node:crypto';
+import type http from 'node:http';
+import { LANDING_COLOURS } from '../tls/landing-page.js';
+
+/*
+ * The gaming PC's "Reset GameSlate pairing" page (docs/specs/pairing.md, PAIRING-19): the Steam
+ * shortcut opens it in GNOME Web on the TV, where the controller sends only what Steam's desktop
+ * configuration maps (arrows, Enter, Escape). It asks, as PAIRING-18 does, and resets through the
+ * PC's own route (`POST /api/pairing/reset`), so it can do nothing that route doesn't already let
+ * the PC do. Everything is in this one answer, its style and script allowed by hash.
+ */
+
+/** Where the shortcut opens the page (deploy/gs-reset-pairing). */
+export const RESET_PAGE_PATH = '/reset-pairing';
+
+/** What the page says, so its test reads the same words. */
+export const RESET_WORDS = {
+    question: 'Remove every paired device and pending code?',
+    again: 'Each device would have to be added again from GameSlate on the PC.',
+    keep: 'Keep them',
+    remove: 'Remove them all',
+    nothing: 'No device is paired and no pairing code is waiting: there is nothing to reset.',
+    kept: 'Nothing changed.',
+    removed: 'Every paired device and pending code is removed.',
+    failed: "GameSlate couldn't reset pairing. Nothing changed. Try again, or run `gameslate pairing reset` over SSH.",
+    /* the request may have reached the PC before the connection dropped */
+    unanswered:
+        "GameSlate didn't answer, so this page can't tell whether pairing was reset: open it again to see what pairing holds.",
+    close: 'To close this, press the Steam button and choose Exit Game.',
+} as const;
+
+/** How long a press is ignored after the page loads, shows again or the window gains focus. */
+export const SETTLE_MS = 500;
+
+/* "Keep them" has the focus from the start, so a stray press keeps them. Left and Up go to
+ * Keep, Right and Down to Remove; Escape keeps. A press in the first half second after the page
+ * loads, shows again (back/forward cache, a hidden tab) or the window gains focus is ignored, so a page that opened this one can't time a click
+ * onto "Remove them all". Once answered, the buttons go and the page says what happened,
+ * through textContent only. */
+const SCRIPT = `(() => {
+const W = ${JSON.stringify({ ...RESET_WORDS, settleMs: SETTLE_MS })};
+const keep = document.getElementById('keep');
+const remove = document.getElementById('remove');
+const said = document.getElementById('said');
+let answered = false;
+let readyAt = performance.now() + W.settleMs;
+const unsettle = () => { readyAt = performance.now() + W.settleMs; };
+addEventListener('focus', unsettle);
+addEventListener('pageshow', unsettle);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') unsettle(); });
+const settled = () => performance.now() >= readyAt;
+function finish(text) {
+  answered = true;
+  document.getElementById('ask').hidden = true;
+  said.textContent = text + ' ' + W.close;
+}
+if (keep && remove) {
+  keep.focus();
+  keep.addEventListener('click', () => { if (settled() && !answered) finish(W.kept); });
+  remove.addEventListener('click', () => {
+    if (answered || !settled()) return;
+    answered = true;
+    keep.disabled = true;
+    remove.disabled = true;
+    fetch('/api/pairing/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
+      .then(res => finish(res.ok ? W.removed : W.failed), () => finish(W.unanswered));
+  });
+  addEventListener('keydown', e => {
+    if (answered || !settled()) return;
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { keep.focus(); e.preventDefault(); }
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { remove.focus(); e.preventDefault(); }
+    else if (e.key === 'Escape') { e.preventDefault(); finish(W.kept); }
+  });
+}
+})();
+`;
+
+const colourVariables = Object.entries(LANDING_COLOURS)
+    .map(([name, value]) => `${name}: ${value};`)
+    .join(' ');
+
+/* read from across a room: large type, and a focus ring that can't be missed */
+const STYLE = `
+:root { color-scheme: dark; ${colourVariables}
+  background: var(--app-bg); color: var(--ink); font-family: system-ui, sans-serif; line-height: 1.5; }
+body { margin: 0; padding: 3rem 2rem; font-size: 1.6rem; }
+main { max-width: 44rem; margin: 0 auto; }
+h1 { font-size: 2.2rem; margin: 0 0 1rem; }
+.row { display: flex; gap: 1.5rem; margin-top: 2rem; }
+button { font: inherit; font-weight: 600; padding: 0.8rem 1.6rem; min-height: 3.5rem; border-radius: 0.6rem;
+  background: var(--surface); color: var(--ink); border: 2px solid var(--muted); }
+button:focus { outline: 4px solid var(--accent); outline-offset: 4px; }
+.note { color: var(--muted); }
+`;
+
+const sha256 = (text: string) => `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
+
+/** The page's own policy: its one script and style by hash, requests to its own origin only
+ * (the reset route), and nothing else. */
+export const RESET_PAGE_CSP = [
+    "default-src 'none'",
+    `script-src ${sha256(SCRIPT)}`,
+    `style-src ${sha256(STYLE)}`,
+    "connect-src 'self'",
+    "img-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+].join('; ');
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/** What pairing holds, leaving out a part that is none. */
+function heldSentence(devices: number, pending: number): string {
+    const parts = [
+        ...(devices > 0 ? [`${plural(devices, 'device is', 'devices are')} paired`] : []),
+        ...(pending > 0
+            ? [`${plural(pending, 'pairing code is', 'pairing codes are')} waiting`]
+            : []),
+    ];
+    return `${parts.join(', and ')}.`;
+}
+
+/** The page, for what pairing holds now: with nothing to reset it asks nothing. */
+export function resetPage(held: { devices: number; pending: number }): string {
+    const { devices, pending } = held;
+    const body =
+        devices + pending === 0
+            ? `<p>${RESET_WORDS.nothing}</p>
+<p class="note">${RESET_WORDS.close}</p>`
+            : `<div id="ask">
+<p>${RESET_WORDS.question} ${heldSentence(devices, pending)}</p>
+<p class="note">${RESET_WORDS.again}</p>
+<div class="row">
+<button type="button" id="keep" autofocus>${RESET_WORDS.keep}</button>
+<button type="button" id="remove">${RESET_WORDS.remove}</button>
+</div>
+</div>
+<p id="said" role="status"></p>`;
+    return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reset GameSlate pairing</title>
+<style>${STYLE}</style>
+</head>
+<body>
+<main>
+<h1>Reset GameSlate pairing</h1>
+${body}
+</main>
+<script>${SCRIPT}</script>
+</body>
+</html>
+`;
+}
+
+/** Answers the page (the route's `who: 'pc'` has let only the PC this far). */
+export function serveResetPage(
+    res: http.ServerResponse,
+    held: { devices: number; pending: number },
+): void {
+    res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'Content-Security-Policy': RESET_PAGE_CSP,
+        /* a page that opened this one keeps no handle on it */
+        'Cross-Origin-Opener-Policy': 'same-origin',
+    });
+    res.end(resetPage(held));
+}

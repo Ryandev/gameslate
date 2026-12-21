@@ -170,7 +170,7 @@ describe('the demo page workflow', () => {
         expect(text).toMatch(/GAMESLATE_DEMO_PLUGIN_DIR/);
     });
 
-    it('DEMO-42: no job restores or saves the Actions cache, and the engine job checks its other files before handing them on', () => {
+    it('DEMO-45: no job restores or saves the Actions cache, and the engine job checks its other files before handing them on', () => {
         expect(text).not.toMatch(/actions\/cache/);
         const wf = parse(text) as Workflow;
         const runs = (wf.jobs?.engine?.steps ?? []).map(step => step.run ?? '');

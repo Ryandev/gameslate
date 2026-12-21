@@ -25,6 +25,9 @@ export interface ExtractRequest {
     /** the folder given, which inputs are named relative to */
     inputRoot?: string;
     pick: InputPick;
+    /** builds only some of the game's assets: the run drops none an earlier one built
+     * (SETTINGS-103) */
+    partial: boolean;
     outDir: string | undefined;
 }
 
@@ -63,7 +66,7 @@ function folderRequest(
     }
     if (inputs.length === 0)
         return `no files in ${dir} that the plugin reads (${patterns.join(', ')})`;
-    return { inputs, inputRoot: dir, pick: 'folder', outDir };
+    return { inputs, inputRoot: dir, pick: 'folder', partial: false, outDir };
 }
 
 /** `patterns`: the files the game's plugin declares (FILES-04): the only ones a folder given
@@ -90,14 +93,31 @@ export function parseExtractArgs(
         return 'the plugin lists no files it reads for this game, so none can be given';
     if (dir) return folderRequest(dir, patterns, outDir);
     /* only an output folder: the inputs are the folder the plugin offers */
-    if (files.length === 0 && outDir) return { inputs: [], pick: 'folder', outDir };
+    if (files.length === 0 && outDir) return { inputs: [], pick: 'folder', partial: false, outDir };
     if (files.length === 0)
         return 'usage: extract-assets <game> --input <file> ... | --input-dir <folder>';
     /* refused, never dropped: the player named it */
     const undeclared = files.find(f => !namedFileDeclared(patterns, f));
     if (undeclared !== undefined)
         return `${undeclared}: the plugin doesn't list this file among those it reads (${patterns.join(', ')})`;
-    return { inputs: files, pick: 'files', outDir };
+    /* the player named only some of the game's files (SETTINGS-103) */
+    return { inputs: files, pick: 'files', partial: true, outDir };
+}
+
+/* Whether a folder given reads from a partial location (SETTINGS-103): the locations whose
+ * files it holds, as the cog's pick carries its location's `partial`. One partial among them
+ * makes the run partial: it then drops nothing. */
+function folderIsPartial(game: PluginManifest['games'][number], dir: string): boolean {
+    return game.inputs.some(l => {
+        if (!l.partial) return false;
+        try {
+            return folderInputs(dir, declaredFiles(l)).length > 0;
+        } catch (e) {
+            if (!(e instanceof InputLimitError)) throw e;
+            /* Recovered: over a limit it holds files of the location, which counts as holding some */
+            return true;
+        }
+    });
 }
 
 /** The job's inputs: the files or folder given, else the folder the plugin offers; or why
@@ -110,11 +130,16 @@ export function extractInputs(
      * or null */
     folderProblem: (folder: string) => string | null = () => null,
 ):
-    | (Pick<AssetJob, 'inputs' | 'inputRoot' | 'checkedDirs' | 'pick'> & { outDir?: string })
+    | (Pick<AssetJob, 'inputs' | 'inputRoot' | 'checkedDirs' | 'pick' | 'partial'> & {
+          outDir?: string;
+      })
     | string {
     const given = args.length ? parseExtractArgs(args, gamePatterns(game.inputs)) : null;
     if (typeof given === 'string') return given;
-    if (given?.inputs.length) return given;
+    if (given?.inputs.length) {
+        if (given.pick !== 'folder' || given.inputRoot === undefined) return given;
+        return { ...given, partial: folderIsPartial(game, given.inputRoot) };
+    }
     if (pc.buildFoldersProblem !== null) return pc.buildFoldersProblem;
     const offered = offeredInputs(game, pc);
     if (!offered)
@@ -127,6 +152,7 @@ export function extractInputs(
         inputRoot: offered.dir,
         checkedDirs: offered.checkedDirs,
         pick: 'folder',
+        partial: offered.partial,
         outDir: given?.outDir,
     };
 }

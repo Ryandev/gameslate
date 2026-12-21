@@ -2,7 +2,7 @@
 # Writes tools/demo-plugin/PINNED from the build of the commit in COMMIT: the four files' sha256
 # and the source archive's (`source_tar_sha256`, the sha256 of `git archive --format=tar` of that
 # commit), in one step. Run it after changing COMMIT, then read `git diff tools/demo-plugin/PINNED`
-# as the review of what the page will now run (docs/specs/demo-page.md, DEMO-22, DEMO-42).
+# as the review of what the page will now run (docs/specs/demo-page.md, DEMO-22, DEMO-45).
 #
 #   tools/demo-plugin/pin.sh <work folder>
 #
