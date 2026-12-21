@@ -47,10 +47,11 @@ import { GameSlateDaemon } from '../server.js';
 import { runLoopbackCommand } from '../loopback-commands.js';
 import { fixedOnByEnv } from '../network/network-access.js';
 import { commandOf, directAttachOn, pageToOpen, startupNotices, statusLines } from './commands.js';
-import { besideBundle, ownReaderDeps, startOwnReaders } from '../attach/own-readers.js';
+import { ownReaderDeps, startOwnReaders } from '../attach/own-readers.js';
+import { pickOs } from './pick-os.js';
 import { extraAllowedHosts } from '../network/host-allowlist.js';
 import { daemonPaths, type DaemonPaths } from '../config/daemon-paths.js';
-import { currentOs, startOs, wallClockMs } from '@gameslate/sources';
+import { currentOs, wallClockMs, type Os } from '@gameslate/sources';
 import { startTesterUpdates } from '../updates/tester-updater.js';
 import type { Tray } from '../tray/tray.js';
 import { isTrayWorker, runTrayWorker } from '../tray/worker.js';
@@ -358,9 +359,8 @@ function stopForSocketPath(paths: Paths): void {
     process.exit(1);
 }
 
-async function main() {
-    /* the OS, picked once with what it needs: Windows binds kernel32 through koffi.node on first use */
-    startOs({ koffiPath: besideBundle('koffi.node') });
+async function main(given: Os | undefined) {
+    pickOs(given);
     const paths = daemonPaths({
         env: process.env,
         home: os.homedir(),
@@ -450,19 +450,21 @@ async function main() {
     process.on('SIGTERM', () => void shutdown());
 }
 
-/* the same file runs extraction jobs and their builder threads (assets/job-worker.ts, builder-worker.ts) */
-const job: unknown = isMainThread ? undefined : workerData;
-if (isAssetJobWorker(job)) {
-    void runAssetJobWorker(job);
-} else if (isAssetBuilderWorker(job)) {
-    void runAssetBuilderWorker(job);
-} else if (isTrayWorker(job)) {
-    runTrayWorker(job);
-} else {
-    main().catch(err => {
-        if (daemonProblems.log)
-            recordCrash(daemonProblems.log, err, 'uncaught-exception', DAEMON_BUNDLE);
-        console.error('Fatal GameSlate error:', err);
-        process.exit(1);
-    });
+/* the entry's file runs extraction jobs and their builder threads too; `os` is the demo's own (OSPROC-14) */
+export function runCli(os?: Os): void {
+    const job: unknown = isMainThread ? undefined : workerData;
+    if (isAssetJobWorker(job)) {
+        void runAssetJobWorker(job);
+    } else if (isAssetBuilderWorker(job)) {
+        void runAssetBuilderWorker(job);
+    } else if (isTrayWorker(job)) {
+        runTrayWorker(job);
+    } else {
+        main(os).catch(err => {
+            if (daemonProblems.log)
+                recordCrash(daemonProblems.log, err, 'uncaught-exception', DAEMON_BUNDLE);
+            console.error('Fatal GameSlate error:', err);
+            process.exit(1);
+        });
+    }
 }

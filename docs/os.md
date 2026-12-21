@@ -4,7 +4,7 @@
 because "platform" in the core already means a console (`docs/platforms.md`, the pattern this
 follows). Windows work (#21) then never edits the Linux code.
 
-**Decided (the maintainer, 2026-12-18): GameSlate supports Linux and Windows only; macOS is ruled out** (`plugin-architecture.md`), so there is no `macos/` folder and `osFor('darwin')` throws.
+**Decided (the maintainer, 2026-12-18): GameSlate supports Linux and Windows only; macOS is ruled out** (`plugin-architecture.md`), so there is no `macos/` folder and `osFor('darwin')` throws. **One exception (#181, OSPROC-14 to 17):** the demo daemon (`yarn demo`, `yarn ui:demo`) takes its OS as an explicit option, `tools/demo-os.ts`, which reads no process, because the demo feeds scripted state and attaches to no game; it is what lets the demo (and the `ui:demo` stamp) run on a Mac. It is given only by `tools/demo-daemon-main.ts` (`dist/gameslate-demo.mjs`, which no package lists); the shipped bundle's entry (`cli/main.ts`) gives none, and no environment variable or `NODE_ENV` chooses an OS.
 
 ## Layout
 
