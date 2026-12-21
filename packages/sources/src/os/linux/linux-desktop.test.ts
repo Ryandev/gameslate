@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import { describe, expect, it, vi } from 'vitest';
 import { linuxDesktop } from './linux-desktop.js';
 
 describe('Linux behind Os.desktop', () => {
@@ -24,14 +25,22 @@ describe('Linux behind Os.desktop', () => {
     });
 
     it('OSDESK-07: finds no install to uninstall, whatever the program, and reads no folder', () => {
-        expect(linuxDesktop.findInstall('/usr/bin/node')).toEqual({
-            install: { kind: 'unsupported' },
-            uninstaller: null,
-        });
-        expect(linuxDesktop.findInstall('C:\\Users\\u\\GameSlate\\app\\GameSlate.exe')).toEqual({
-            install: { kind: 'unsupported' },
-            uninstaller: null,
-        });
+        const readdir = vi.spyOn(fs, 'readdirSync');
+        try {
+            expect(linuxDesktop.findInstall('/usr/bin/node')).toEqual({
+                install: { kind: 'unsupported' },
+                uninstaller: null,
+            });
+            expect(linuxDesktop.findInstall('C:\\Users\\u\\GameSlate\\app\\GameSlate.exe')).toEqual(
+                {
+                    install: { kind: 'unsupported' },
+                    uninstaller: null,
+                },
+            );
+            expect(readdir).not.toHaveBeenCalled();
+        } finally {
+            readdir.mockRestore();
+        }
     });
 
     it('OSDESK-05: reports itself as Node names it: linux', () => {
