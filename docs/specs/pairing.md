@@ -499,6 +499,7 @@ past its warning, and nothing in this design serves one.
 | GameSlate's certificate's fingerprint and end date | the core | the PC's own page (`GET /api/network`'s answer to the PC only), `gameslate status` (loopback), the start-up lines, `GameSlate.log` |
 | That the minute check failed (PAIRING-39), with the https link in use | the core's own words; the reason (avahi's output, a file error) stays in the PC's log | every device that opens Share, in `GET /api/network`'s answer |
 | Settings carried from the landing page's http address to the https app (the URL fragment, as `hostSwitch.ts` does between names) | the player; the http page carrying them can be rewritten by anyone in the middle | the https app on the same device; of the AI settings only the type, the model and whether there was a key travel (PAIRING-06): never the key, the address or the limits, and the https app starts a self-hosted address from its default (SETTINGS-27), so a rewritten carry can't choose where the key goes. Once carried, the http address's AI settings are deleted (PAIRING-24) |
+| The install's one-time token, in the address the installer opens (PAIRING-47..55): the page's address `http://localhost:<port>/#install=<token>`, its fragment | the core (random, 128 bits at least, made by the install) | the PC's own browser, through the OS's opener (a command line the PC's other accounts can list while it runs, which is why the token is single use and short-lived), then the PC over loopback; never the network, a plugin or a report |
 | An error's text | the core's own words | the device that asked |
 
 **Anything a plugin controls is hostile.** No field above holds plugin text. Plugins never see a
@@ -1021,6 +1022,100 @@ PAIRING-21):
   which a browser counts as secure. It doesn't ask for an https address, which SETTINGS-29
   refuses for a server of the player's own, and nothing relays (the maintainer, 2026-12-18: "I
   don't run any self-hosted AI server, I wouldn't put that as a requirement (not yet anyway)").
+
+### Install opens the PC's own page, paired (#194; not built)
+
+The maintainer, 2026-12-21, on #194: "we force pairing at install time, they open the browser & on
+page load its paired. issue solved, they can then add more devices from there if they wish."
+
+**Premise to read first.** Since 2026-12-18 the PC's own page is the primary with no key
+(PAIRING-10): nothing is claimed, so "paired at install" can't be a claim that someone wins or
+loses. What install can do is put the PC's page in front of the player at the moment it
+matters, show that the PC is set up, and put Add a device within reach. The criteria below
+keep PAIRING-10 as it stands and add a **set-up record** (the PC's page has been opened by its
+install) and a **token** that earns it. Whether the primary should instead become a real
+credential is the first open decision (commit message, #194), and these criteria change if it
+is.
+
+- _**PAIRING-47** (not built: #194) The install opens GameSlate's own page, `http://localhost:<port>/`,
+  in the PC's browser once, as its last step, and says so on its last screen or line: "Opening
+  GameSlate in your browser to set up this PC." The Windows installer's "Run GameSlate now"
+  (INSTALLER-05) and a silent install that runs it are that step; on Linux the install's own
+  command is, when it runs in the PC's own desktop session (PAIRING-52). Nothing else opens it
+  with the token: not a daemon start, an update, a restart, the tray's Open, a Start menu icon,
+  or the install's own reruns that found a set-up record (PAIRING-49)._
+- _**PAIRING-48** (not built: #194) The opened address is the loopback page only: `localhost`
+  and GameSlate's port, never a `.local` name, the PC's IP, or an https address; the address
+  has no path but `/`. A browser that can't take it is told nothing further and the page's
+  address is printed as PAIRING-52 does._
+- _**PAIRING-49** (not built: #194) The install opens the page, and mints a token, only when
+  this PC has no set-up record yet: a first install, or a reinstall after the settings were
+  removed or the record was cleared by Reset (PAIRING-18, which keeps the PC the primary but
+  clears the record, so the next install may set it up again). An install over a PC that has
+  the record opens nothing new, mints no token, and changes nothing about who is paired; it
+  says "This PC is already set up." and prints the page's address._
+- _**PAIRING-50** (not built: #194) The token is made by the install, at least 128 bits from
+  `crypto.randomBytes`, carried only in the opened address's fragment (so it never reaches a
+  request line, the daemon's log, `Referer` or the journal), and the daemon keeps only its
+  hash. It is valid for 10 minutes and works once: the first time the page presents it over
+  loopback it is spent, whoever presents it, and a second presenting is refused with PAIRING-42's
+  "expired or was used" words. It is checked in constant time and slowed after wrong tries as
+  PAIRING-26 slows codes. It is never in `gameslate status`, the start-up lines, `GameSlate.log`
+  or a report (PAIRING-22)._
+- _**PAIRING-51** (not built: #194) On load, the opened page presents the token to the PC,
+  over loopback and through the page's own origin only (PAIRING-10's checks, PAIRING-25's
+  Origin rule): a valid token writes the set-up record, the page takes the token out of the
+  address bar (PAIRING-12's way) and says "This PC is set up. Add a phone or tablet from
+  Settings → Share with another device → Add a device, whenever you like." A network device,
+  a request with a proxy header, a foreign Host or Origin, or a page of another site cannot
+  present it: the PC-only level (PAIRING-43) is on the route, and a test has the same rows as
+  PAIRING-10 plus a spent token, an expired token and a wrong token. An opened page with a bad
+  token still loads GameSlate, as the PC, and says "This PC wasn't set up by its install. Open
+  Settings → Share with another device." Nothing is lost: the PC's page can do all it did._
+- _**PAIRING-52** (not built: #194) With no display to open a page on, the install doesn't try
+  to open one and doesn't mint a token. "No display" is: an install over SSH (the gaming PC's
+  `install-chimeraos.sh` and deploy, which run from another machine), a session with no
+  `DISPLAY` and no `WAYLAND_DISPLAY`, a machine whose only session is gaming mode, or an Os
+  that has no opener. It prints, and says that it didn't open anything: "No screen to open
+  GameSlate on from here, so nothing was opened. On this PC, open http://localhost:<port>/ in
+  its browser. To pair a phone or tablet, use Settings → Share with another device → Add a
+  device, or run `gameslate pairing` over SSH." On the gaming PC the Steam shortcut
+  (PAIRING-19's) is the way to the page on the TV. The install exits 0: no display is not a
+  failure._
+- _**PAIRING-53** (not built: #194) The opener is the Os interface's, one per supported OS
+  and called by the install (OSDESK-01: `explorer.exe` on Windows, `xdg-open` on Linux; the
+  install names neither); macOS stays unsupported and prints PAIRING-52's lines. An opener
+  that fails or isn't there is not an install failure: the install prints PAIRING-52's lines,
+  naming what failed in its own words (never the opener's output), and the token it minted is
+  left to expire._
+- _**PAIRING-54** (not built: #194) The install never opens a page while a game runs (the
+  PC's own scan says one does: OSPROC-), and the daemon never starts the opener: it runs only
+  from the install's own process. With a game running, the install prints PAIRING-52's lines
+  instead, and keeps the token for its 10 minutes without opening anything; the address it
+  prints holds no token, so a later open is the "wasn't set up by its install" page of
+  PAIRING-51, and the player can set up from there._
+- _**PAIRING-55** (not built: #194) Nothing leaves the PC: the opened address, the token, the
+  set-up record and the install's printed lines are the PC's own, sent only to the PC's own
+  browser and the daemon on loopback. No network request, report, plugin or log carries the
+  token (PAIRING-22 holds it). `gameslate status` says "This PC was set up by its install" or
+  "This PC hasn't been set up yet", and no more (PAIRING-20)._
+
+**What stops another account or a web page claiming first (the design, for the maintainer's
+choice).** Under PAIRING-10 there is nothing to claim, so what is protected is the set-up record
+and a clean first screen, not the PC's powers. The threat, by the notes above:
+another account on the PC reaches loopback and is the PC already ("Other accounts on the PC"
+below; accepted), so it could already open the page and add a device; and a web page in the
+player's browser can't pass PAIRING-10's Host and Origin checks. What the token adds is that a
+page that **loads with the token** is the one the install opened, not one somebody else
+opened first. Recommended: a one-time token in the fragment, as above, single use, 10 minutes,
+loopback only. Alternatives: (1) no token, the record is written on the first loopback load
+after install: simpler, but another account's browser opening the page first writes it; (2)
+the token in the query string: simpler for an opener, but it reaches the daemon's request log
+and `Referer`; (3) a code printed in the terminal for the player to type: stronger for a
+shared PC, but it fails the "they open the browser and it's paired" the maintainer asked for;
+(4) a real primary credential (a cookie as `__Host-gameslate-device`, on loopback http it
+can't be `__Host-` and `Secure`): this reverses the 2026-12-18 "PC's own browser is the primary,
+no key" decision and needs the claim story this spec withdrew (PAIRING-07..09).
 
 ## Not in this slice
 
