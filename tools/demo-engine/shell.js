@@ -60,6 +60,17 @@ var stopped = function (text) {
 };
 
 /* the frame's own policy forbids an inline handler, so the right-click menu is stopped here */
+/* the frame's own timers, so that leaving the page stops them: a timer that outlives its page runs
+ * against a document that is gone (DEMO-47). A page kept whole for the back button
+ * (`persisted`) is frozen and thawed with its timers, which carry on. */
+var timers = [];
+function every(fn, ms) {
+    timers.push(setInterval(fn, ms));
+}
+window.addEventListener('pagehide', function (e) {
+    if (e.persisted) return;
+    timers.splice(0).forEach(clearInterval);
+});
 document.getElementById('canvas').addEventListener('contextmenu', function (e) {
     e.preventDefault();
 });
@@ -114,7 +125,7 @@ var Module = {
         callMain(['-iwad', 'freedoom1.wad', '-window', '-nogui', '-nomusic', '-nomouse']);
         var last = 0;
         var lastAt = Date.now();
-        setInterval(function () {
+        every(function () {
             var now = Module._gs_tics();
             var at = Date.now();
             /* per second of wall clock: a hidden tab slows its timers, and an interval can be
@@ -235,7 +246,7 @@ window.addEventListener('blur', function () {
 /* and asked now and then as well: a focus that leaves without an event (the page behind a
  * dialog, a window switch) must not leave the page saying the keyboard is on the game */
 var lastFocused = false;
-setInterval(function () {
+every(function () {
     var now = document.hasFocus();
     if (now !== lastFocused) {
         lastFocused = now;
