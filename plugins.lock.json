@@ -4,9 +4,9 @@
     {
       "id": "dreamcast",
       "repo": "Ryandev/gameslate-dreamcast",
-      "version": "0.2.8",
-      "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.2.8/dreamcast-0.2.8.zip",
-      "sha256": "d6675651b0f7ff4cc6bc599138e641a760302df2a6f9032e7d235cbe3444e2cf"
+      "version": "0.2.10",
+      "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.2.10/dreamcast-0.2.10.zip",
+      "sha256": "8dc3b68863053524148428df344b0426402e68a5b3494f7ec1a79ffc2b0d984d"
     },
     {
       "id": "gamecube",
@@ -18,9 +18,9 @@
     {
       "id": "idtech1",
       "repo": "Ryandev/gameslate-idtech1",
-      "version": "0.10.5",
-      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.10.5/idtech1-0.10.5.zip",
-      "sha256": "fb159be6e1a51ae2a7c3dfe5c0f53e74dbf2677a66dcb26c026396edcf4c6d37"
+      "version": "0.10.7",
+      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.10.7/idtech1-0.10.7.zip",
+      "sha256": "338842242068629afe0873ae8b760969c5e9fe39fae992176cf4e753b81548fd"
     },
     {
       "id": "n64",
@@ -46,9 +46,9 @@
     {
       "id": "ps3",
       "repo": "Ryandev/gameslate-ps3",
-      "version": "0.2.3",
-      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.3/ps3-0.2.3.zip",
-      "sha256": "cedf620a270a45c2a94c6762294397c59ae1c55a3cfac03b8a534f52e51d5d28"
+      "version": "0.2.5",
+      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.5/ps3-0.2.5.zip",
+      "sha256": "64e2caf995a89cbdf726b138e94a59cfcdc72decc2abbf5a19ee3baf12d24f0a"
     },
     {
       "id": "shipofharkinian",
@@ -67,9 +67,9 @@
     {
       "id": "xbox360",
       "repo": "Ryandev/gameslate-xbox360",
-      "version": "0.2.9",
-      "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.9/xbox360-0.2.9.zip",
-      "sha256": "53eef60331b609608ea65df837af3eb9570d98bfc46bd9f49324287f48633838"
+      "version": "0.2.11",
+      "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.11/xbox360-0.2.11.zip",
+      "sha256": "46d43cc8c44686d9e21aff65ef29ea882799468fc48c39d6ca58c6d577b1cae1"
     }
   ]
 }
