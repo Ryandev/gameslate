@@ -494,6 +494,20 @@ Script the route per game as inputs plus checks, such as "Start until game state
   (`data-licensing.md`): the README says "the stage's start", never its numbers.
 - **A stick that does nothing headless may want a long hold.** Xenia's World Map globe (Sonic
   Unleashed) ignored short stick pushes in six runs; held 4 s it turned to the next country.
+- **A count no word holds may be a sum of bits spread over records.** Sonic Unleashed's World
+  Map medal counts matched no u32, u16 or u8 in four save files, and a search for a run of bits
+  missed them: they are the bits set in two words of each of 512 stage records (0x40 bytes, one
+  per stage the save has been to, in no fixed order), summed. Find a repeating record by a word
+  every one holds at one offset (0xFFFFFFFF there), count each word's bits per save, compare
+  with the screen on every save; a panel that counts per country ties the record ids to
+  countries (gameslate-xbox360, 2026-12-21).
+- **No save has the moment before a change? Poke the stage, never the value under test.** None
+  of five shared saves had a town open but unvisited; writing the town's visit flag to 0 and
+  entering the town showed the game write it back, but a poke of the address under test is
+  exploration only (`memory-offsets.md`, the last-resort poke rule), so the flag stayed
+  untested in play. What counts: write the player's position onto a medal the save's record
+  lacks (the stage, not the record), and the game's own pickup moved the HUD's count and the
+  record's bit within a second (gameslate-xbox360 runs su5-visit and su5-medal, 2026-12-21).
 - **No decomp? Read the game's own code for signedness and names.** Dump the executable's image
   from the emulator's memory (scratchpad only, never committed), find the accessors that load the
   field, and disassemble one word at a time (`llvm-mc --disassemble`, which skips words it can't
