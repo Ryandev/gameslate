@@ -272,7 +272,12 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   own manual lists every enemy, set `namesSafe` on `actorNotes.reference` (sdk 0.22.0, QUEST-14):
   the list names them at every level and only `where` (places, lines up to 400 characters, drawn
   first) waits behind a Reveal; a `tip` (a sentence, drawn last) is no spoiler. Put neither in
-  `stats` (80 characters, drawn before Drops). Where the same
+  `stats` (80 characters, drawn before Drops). A Where line that starts with its group
+  ("Not on skill 3: MAP02") counts that label in its 400: budget the text after it, as
+  gameslate-idtech1's `levelsText` does, or the core refuses the whole file. A golden hash of
+  the extractor's outputs (gameslate-idtech1's `yarn golden`) runs in CI and the release run, not
+  in `yarn run check`: run it before releasing a change to what the asset code writes, or the
+  release fails (idtech1 0.10.6, 2026-12-21). Where the same
   engine's games name their enemies differently (Freedoom renames every Doom monster), one table
   names them for both the live dots and the asset code, picked by the same input (the IWAD's file
   name on the command line and in the WAD list), with a test gated on the free game's files that
@@ -1766,6 +1771,13 @@ looks like it is trying loses players' trust for every plugin, so:
 game could repeat, add it here (in `@gameslate/sdk`'s `template/claude/skills`, then copy it into
 the plugin repos) in the same change as the fix. The next game should not have to find it again.
 
+- **List things in the order the game's own screen does.** A save's numbering (emblem bits, flag
+  order) and the stage ids are rarely the order a menu shows: Sonic Adventure's Emblem Results
+  page lists a character's stages in its story's order (Casinopolis third, Ice Cap fourth), not
+  by stage or emblem number. Read the page's own table from the menus' module (its items' story,
+  stage and place, sorted row by row), commit the order as ids, and hold it with a test gated on
+  the disc (gameslate-dreamcast's SA-11, `tools/disc.test.ts`). A RAM dump taken on the page
+  holds the same module, to check the table against what the screen drew.
 - **A Hedgehog-engine town's map is its navigation mesh, and its archives are LZX.** Sonic
   Unleashed (gameslate-xbox360, 2026-12-20) keeps each town's floor as plain XML (`<mesh>.NAVI.XML`:
   vertices and triangles) in its `CmnTown_<town>.ar`, named by the town stage's `Stage.stg.xml`,
