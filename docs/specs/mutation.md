@@ -19,6 +19,10 @@ runaway watchdog killing about 650 test runs (`unattended-work.md`).
   ones that survived or no test reached; compile errors and ignored mutants don't count. The
   score is compared with its floor unrounded (79.96 is below a floor of 80); a floor is stored cut
   down to 2 decimals, never up.
+- **MUTATION-06** A workflow file GitHub would reject (a bad expression, a context a key can't
+  read) fails the pull request's CI: every file in `.github/workflows/` is linted with actionlint,
+  pinned by version and by the sha256 of its download. Why: #195's first version held a job `if`
+  reading `matrix`, which no run would have started with (found by review, 2026-12-21).
 
 ## Design calls made while building (2026-12-21, for the maintainer's review)
 

@@ -163,3 +163,18 @@ describe('the nightly workflow', () => {
         expect(wf.on).not.toHaveProperty('push');
     });
 });
+
+describe('the workflow lint in CI', () => {
+    const ci = fs.readFileSync(path.join(ROOT, '.github/workflows/ci.yml'), 'utf8');
+
+    it('MUTATION-06: runs actionlint over every workflow, pinned by version and sha256', () => {
+        expect(ci).toMatch(/ACTIONLINT_VERSION: \d+\.\d+\.\d+\n/);
+        expect(ci).toMatch(/ACTIONLINT_SHA256: [0-9a-f]{64}\n/);
+        expect(ci).toContain('sha256sum --check');
+        expect(ci).toMatch(/actionlint"? \.github\/workflows\/\*\.yml/);
+        /* a step that builds or tests would hide behind a failure here: lint first, in the job */
+        const lint = ci.indexOf('Lint the workflow files');
+        expect(lint).toBeGreaterThan(-1);
+        expect(lint).toBeLessThan(ci.indexOf('Dependency audit'));
+    });
+});
