@@ -31,6 +31,7 @@ export * from './plugin-package/min-sdk.js';
 export * from './plugin-package/credits.js';
 export * from './host-names.js';
 export * from './game-folders.js';
+export * from './never-read.js';
 export * from './plugin-package/permissions.js';
 export * from './plugin-package/files.js';
 export * from './plugin-package/file-grants.js';

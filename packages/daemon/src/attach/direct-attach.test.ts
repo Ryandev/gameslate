@@ -6,6 +6,7 @@ import { ImageHashes } from '../pack/image-hashes.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DirectAttach } from './direct-attach.js';
 import type * as Sources from '@gameslate/sources';
+import type * as neverRead from './never-read.js';
 
 /* these tests drive the Linux code paths (a fake or the real /proc): the barrel's currentOs is
  * pinned to Linux, so the daemon's own calls do; code inside sources that reads os/current
@@ -14,6 +15,13 @@ vi.mock('@gameslate/sources', async importOriginal => {
     const actual = await importOriginal<typeof Sources>();
     return { ...actual, currentOs: () => actual.osFor('linux') };
 });
+
+/* these tests start node itself as a stand-in game: GameSlate's own Node (refused by identity,
+ * SETTINGS-104) is not this one here; never-read-self.test.ts holds that refusal */
+vi.mock('./never-read.js', async importOriginal => ({
+    ...(await importOriginal<typeof neverRead>()),
+    ownNodePath: () => '',
+}));
 
 const plugin: PinnedSource = {
     gameId: 'g',

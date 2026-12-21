@@ -10,7 +10,7 @@ import { AssetsSwitch, HiddenRow, MayChange } from './PluginFiles.js';
 import { UNPAIRED_NOTE } from './PairingSection.js';
 import { KnownPlugins } from './KnownPlugins.js';
 import { AddPlugin, InstalledControls } from './PluginInstall.js';
-import { BlocksNotOffered, GameReading, MayRead, ReadingNow } from './PluginReading.js';
+import { BlocksNotOffered, GameReading, MayRead, NeverRead, ReadingNow } from './PluginReading.js';
 
 /*
  * Settings' Plugins section: a card per installed plugin, one open at a time, with its feature switches
@@ -340,6 +340,7 @@ export function PluginsSection(props: {
                     />
                 ))}
                 {data && <BlocksNotOffered blocks={data.blocks} api={props.api} />}
+                <NeverRead />
                 {data?.hidden.map(h => (
                     <HiddenRow key={h.id} hidden={h} api={props.api} />
                 ))}
