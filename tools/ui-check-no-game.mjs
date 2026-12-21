@@ -127,6 +127,32 @@ export async function checkGameReturns(page, game, expect) {
     expect(game, s.tabs.length >= 1, 'no tabs after the game started again');
 }
 
+/* SHELL-31: an empty no-game live region is drawn (never display:none or visibility:hidden, which
+ * take it out of the accessibility tree) and takes no room. A stand-in is measured, because the
+ * demo never leaves the real one empty. */
+export async function checkEmptyRegion(page, game, expect) {
+    const m = await page.evaluate(() => {
+        const el = document.createElement('div');
+        el.className = 'no-game';
+        el.setAttribute('role', 'status');
+        document.body.append(el);
+        const style = window.getComputedStyle(el);
+        const out = {
+            display: style.display,
+            visibility: style.visibility,
+            height: el.getBoundingClientRect().height,
+        };
+        el.remove();
+        return out;
+    });
+    expect(
+        game,
+        m.display !== 'none' && m.visibility === 'visible',
+        `the empty no-game region is hidden (display ${m.display}, visibility ${m.visibility})`,
+    );
+    expect(game, m.height === 0, `the empty no-game region takes ${m.height}px`);
+}
+
 /* No banner while the game streams; once it quits, the no-game screen (SHELL-23 to SHELL-27) and,
  * once it starts again, the game. SIGUSR1 toggles the demo's game (demo-session.mjs). */
 export async function checkGameQuits(page, game, demo, expect) {
@@ -148,6 +174,7 @@ export async function checkGameQuits(page, game, demo, expect) {
         return expect(game, false, 'no "No game streaming" banner after the game quit');
     }
     await checkNoGameScreen(page, game, expect);
+    await checkEmptyRegion(page, game, expect);
     /* Settings is open now (checkNoGameScreen): the stopped game's sheet is not drawn over it */
     if (hadSheet) {
         expect(
