@@ -5,6 +5,8 @@ import type {
     PluginsResponse,
     PluginView,
 } from '@gameslate/sdk';
+import fs from 'node:fs';
+import path from 'node:path';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
@@ -1289,6 +1291,20 @@ describe('what GameSlate reads (#25)', () => {
             expect(text).toContain('Mail: Thunderbird');
             expect(text).toContain('GameSlate itself: GameSlate');
         }
+    });
+
+    it('SETTINGS-106: Never read sits in a plugin card (dark plate), never bare on the gold page', () => {
+        const s = render(<PluginsSection mayChange api={api()} />);
+        const list = s.container.querySelector('.never-read');
+        expect(list?.textContent).toContain('Never read');
+        expect(list?.classList.contains('plugin-block')).toBe(true);
+        const css = fs
+            .readFileSync(path.resolve(__dirname, '../styles.css'), 'utf8')
+            .replace(/\/\*[\s\S]*?\*\//g, '');
+        const card = [...css.matchAll(/([^{}]*)\{([^}]*)\}/g)].find(
+            ([, sel]) => sel?.trim() === '.settings-page .plugin-block',
+        );
+        expect(card?.[2]).toMatch(/background:\s*var\(--surface\)/);
     });
 
     it('SETTINGS-106: it has no control, and holds no plugin or process text', () => {
