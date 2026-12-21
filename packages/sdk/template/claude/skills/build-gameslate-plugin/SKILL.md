@@ -1778,6 +1778,13 @@ the plugin repos) in the same change as the fix. The next game should not have t
   stage and place, sorted row by row), commit the order as ids, and hold it with a test gated on
   the disc (gameslate-dreamcast's SA-11, `tools/disc.test.ts`). A RAM dump taken on the page
   holds the same module, to check the table against what the screen drew.
+  Then sweep every list built from the same tables, not only the one reported: SA-11 put the
+  stage missions in the page's order, but the story checklists still ran in the flag table's
+  order (Ice Cap seventh) until SA-12 (2026-12-21). A story's order comes from the decomp's
+  story tables (Sonic Adventure's `progress/story.c` sections) or a menu's per-story list (the
+  trial lists), never from the flags. And a flag table can hold flags no path sets: Tails' clear
+  flags name Emerald Coast and Red Mountain, which his story never plays, so they were steps that
+  could never tick. Before listing a flag as a step, find the story section or menu that reaches it.
 - **A Hedgehog-engine town's map is its navigation mesh, and its archives are LZX.** Sonic
   Unleashed (gameslate-xbox360, 2026-12-20) keeps each town's floor as plain XML (`<mesh>.NAVI.XML`:
   vertices and triangles) in its `CmnTown_<town>.ar`, named by the town stage's `Stage.stg.xml`,
