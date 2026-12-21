@@ -3,6 +3,7 @@
 
 import { contrast } from './css-colour.mjs';
 import { coopReelShown } from './ui-check-demo-coop.mjs';
+import { reelPickupsShown } from './ui-check-demo-pickups.mjs';
 
 /* how long the map is given to be drawn, as in the check */
 const MAP_MS = 180_000 + 30_000;
@@ -131,6 +132,8 @@ export async function attractThenStart(page) {
         { timeout: MAP_MS },
     );
     await reelFollowed(page);
+    /* DEMO-42: the reel's pickups and kills are read as they happen */
+    await reelPickupsShown(page, expect, dumpPage);
     /* DEMO-39: the reels run on to the co-op one before anything is pressed */
     await coopReelShown(page, expect, dumpPage);
     await page.getByTestId('start-playing').click();
