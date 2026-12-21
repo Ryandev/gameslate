@@ -24,9 +24,19 @@ const OUT = path.join(ROOT, 'packages/web/dist-demo/demo');
  * DEMO-22). That plugin's live code reads the engine, so the app is live; without it the
  * released plugin's asset code builds the map and the page shows the recording of the game, which
  * it says. */
-fs.mkdirSync(path.join(OUT, 'plugin'), { recursive: true });
 const pluginDir =
     process.env.GAMESLATE_DEMO_PLUGIN_DIR ?? path.join(ROOT, `dist/plugins/${DEMO_PLUGIN}`);
+/* a checkout that has not run `yarn build` has no plugin to copy (DEMO-46) */
+const pluginAssets = path.join(pluginDir, 'assets.js');
+if (!fs.existsSync(pluginAssets)) {
+    const shown = path.relative(ROOT, pluginAssets) || pluginAssets;
+    throw new Error(
+        process.env.GAMESLATE_DEMO_PLUGIN_DIR
+            ? `${shown} is missing: GAMESLATE_DEMO_PLUGIN_DIR names a folder without the plugin's build`
+            : `${shown} is missing: run yarn build first`,
+    );
+}
+fs.mkdirSync(path.join(OUT, 'plugin'), { recursive: true });
 fs.copyFileSync(path.join(pluginDir, 'assets.js'), path.join(OUT, 'plugin/assets.js'));
 if (process.env.GAMESLATE_DEMO_PLUGIN_DIR) {
     fs.copyFileSync(path.join(pluginDir, 'live.js'), path.join(OUT, 'plugin/live.js'));
