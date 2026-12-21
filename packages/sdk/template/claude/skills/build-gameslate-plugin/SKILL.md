@@ -2445,6 +2445,15 @@ the plugin repos) in the same change as the fix. The next game should not have t
   `minSdk` 0.23.0). Set it on every category whose pins carry `collectedBy`, with a test that
   walks the categories the pin builder emits: Doom's pickups read "Pump-action Shotgun (Opened)"
   on the demo page until idtech1 0.10.8 (#167). No word yet says found (a secret area): #198.
+- **Text a pack draws is read by the core's checks: grep the core for the old text before
+  releasing a change to it.** A pin's title, a label or a done word can be what a core check
+  matches (`tools/ui-check-demo*.mjs`, `tests/`), so a plugin release that changes it can turn
+  the core red where the plugin's own check never looks. Before the release,
+  `git -C <core> grep -n '<old text>' -- tools tests` and fix what reads it in the same work.
+  `yarn release-plugins` runs `ui:demo`, but not the Demo page workflow's checks (its attract
+  reels, DEMO-42 and the like), which run only on the core's `main`. Why: idtech1 0.10.8's
+  "Collected" (#167) passed its release, then the Demo page failed DEMO-42, whose check stripped
+  only " (Opened|Done)" from a pin's title, so a taken pin's key changed and never read done.
 - **A collected state that lasts one visit lives in the spawn list, not the save.** SM64 keeps
   no save bit for a red coin or a secret: collecting one deactivates it, and the unload marks
   its macro list entry in RAM (`RESPAWN_INFO_DONT_RESPAWN` in the params word's high byte) until
