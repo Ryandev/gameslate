@@ -314,6 +314,15 @@ function judgeAsked(asked: string, pc: PcGameFolders): InputFolderVerdict {
     return { verdict: judged.verdict, reason: `asks to read ${named}${via}: ${judged.reason}` };
 }
 
+/** Whether a real folder inside a game folder, reached by a `*` folder part, is itself offered
+ * as a game folder (FILES-24): judged as a named subfolder is, on its own. */
+export function subfolderIsGame(dir: string, pc: PcGameFolders): boolean {
+    const judged = judgeAsked(dir, pc);
+    /* it must lead nowhere but where it was listed (the picked folder is already real): one
+     * swapped for a link since is not the folder that was listed */
+    return judged.verdict === 'game' && judged.dir === dir;
+}
+
 /** The verdict on a manifest folder (`~/...`) and the subfolders it names in it: the worst of
  * them. */
 export function judgeInputFolder(

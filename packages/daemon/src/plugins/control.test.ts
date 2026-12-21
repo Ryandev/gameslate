@@ -1023,8 +1023,22 @@ describe('PluginControl jobs', () => {
                 hooks.onEvent({ kind: 'started', id: 'b', label: 'B' });
                 /* review fix: two assets with one label; finishing one keeps the other */
                 hooks.onEvent({ kind: 'started', id: 'b2', label: 'B' });
-                hooks.onEvent({ kind: 'built', id: 'a', label: 'A', done: 1, total: 3 });
-                hooks.onEvent({ kind: 'built', id: 'b', label: 'B', done: 2, total: 3 });
+                hooks.onEvent({
+                    kind: 'built',
+                    id: 'a',
+                    label: 'A',
+                    done: 1,
+                    total: 3,
+                    locations: [],
+                });
+                hooks.onEvent({
+                    kind: 'built',
+                    id: 'b',
+                    label: 'B',
+                    done: 2,
+                    total: 3,
+                    locations: [],
+                });
                 return { done: new Promise(() => {}), cancel: () => {} };
             },
         });
@@ -1032,6 +1046,57 @@ describe('PluginControl jobs', () => {
         expect(c.startJob('g', '~/Games/g')).toBeNull();
         await settle();
         expect(c.currentJob()).toMatchObject({ done: 2, building: ['B'], current: 'B' });
+    });
+
+    it('MAP-51, MAP-52: the job is told the place the player is in, and a part that lands with a place is announced while the job still runs', async () => {
+        fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
+        const updated: string[] = [];
+        const seen: unknown[] = [];
+        const c = new PluginControl({
+            loaded: loaded(),
+            fileGrants: grantsFor(path.join(home, '.config'), loaded()),
+            downloads: noDownloads,
+            settings: new PluginSettings(path.join(home, '.config')),
+            blocks: new ReadingBlocks(path.join(home, '.config'), () => {}),
+            reading: () => ({ records: [], activeGame: null }),
+            coreVersion: '2.0.0',
+            entryFile: '/not-run-by-these-tests',
+            localAssetsDir: path.join(home, 'local-assets'),
+            onLiveSources: () => {},
+            onAssetsUpdated: id => updated.push(id),
+            currentLocation: id => (id === 'g' ? 'e1m1' : null),
+            log: () => {},
+            gameFolders: () => pcFolders(),
+            refreshFolders: () => Promise.resolve(),
+            /* a job that never ends: two parts through, only the second one wrote a place */
+            startAssetJob: (_entry, job, hooks) => {
+                seen.push(job.firstLocation);
+                hooks.onEvent({ kind: 'listed', total: 3, notes: [] });
+                hooks.onEvent({
+                    kind: 'built',
+                    id: 'a',
+                    label: 'A',
+                    done: 1,
+                    total: 3,
+                    locations: [],
+                });
+                hooks.onEvent({
+                    kind: 'built',
+                    id: 'b',
+                    label: 'B',
+                    done: 2,
+                    total: 3,
+                    locations: ['e1m1'],
+                });
+                return { done: new Promise(() => {}), cancel: () => {} };
+            },
+        });
+        c.setFeature('demo', 'assets', true);
+        expect(c.startJob('g', '~/Games/g')).toBeNull();
+        await settle();
+        expect(seen).toEqual(['e1m1']);
+        expect(c.currentJob()).toMatchObject({ state: 'running', done: 2 });
+        expect(updated).toEqual(['g']);
     });
 
     it('announces new assets, and reports a cancelled run as cancelled', async () => {

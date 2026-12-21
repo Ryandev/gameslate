@@ -56,6 +56,9 @@ async function run(
         pinCategories?: DeclaredPinCategories;
         partial?: boolean;
         assetCode?: AssetCode;
+        firstLocation?: string | null;
+        /* told each event as it happens, with the folder the run writes to */
+        onEvent?: (e: JobEvent, out: string) => void;
     } = {},
 ) {
     const dir = opts.dir ?? tmp();
@@ -78,9 +81,13 @@ async function run(
             pick: 'files',
             partial: opts.partial,
             outDir: out,
+            firstLocation: opts.firstLocation,
         },
         {
-            onEvent: e => events.push(e),
+            onEvent: e => {
+                events.push(e);
+                opts.onEvent?.(e, out);
+            },
             isCancelled: () => events.length > (opts.cancelAfter ?? Infinity),
             log: () => {},
         },
@@ -1301,5 +1308,60 @@ globalThis.__gsAssets = {
         /* failed, so the next run builds it again instead of keeping it as up to date */
         const again = await run({ dir: first.dir, code: NAV_GUEST.replace('TARGET', 'cellar') });
         expect(again.result).toMatchObject({ built: 0, upToDate: 0, failed: 1 });
+    });
+});
+
+describe('the current place first, and each place listed as its part lands', () => {
+    /* three parts, each building the map of the place it names (listed as `locations`) */
+    const PLACES = `
+globalThis.__gsAssets = {
+    games: () => ['g'],
+    listAssets: () => JSON.stringify({
+        assets: ['m1', 'm2', 'm3'].map(id => ({ id, label: id.toUpperCase(), locations: [id] })),
+        notes: [],
+    }),
+    buildAsset: (gameId, id) => JSON.stringify([
+        { kind: 'floorplan', id, drawing: { width: 1, height: 1, background: '#000000', layers: [] } },
+        { kind: 'location', id, location: { name: id, map: { viewBox: [1, 1], layers: [{
+            id: 'floor', name: 'Floor', priority: 0, rooms: [], svg: 'maps/' + id + '.svg',
+            affine: [1, 0, 0, 0, 1, 0], headingOffsetDeg: 0, headingSign: 1,
+            landmarks: ['x', 'y', 'z'].map(p => ({ id: p, label: p, world: [0, 0, 0] })),
+        }] } } },
+    ]),
+};`;
+    const listed = (out: string) =>
+        Object.keys(
+            LocalManifestSchema.parse(
+                JSON.parse(fs.readFileSync(path.join(out, 'manifest.json'), 'utf8')),
+            ).locations,
+        );
+
+    it('MAP-51: builds the part of the place the player is in first, the rest in their listed order', async () => {
+        const order = async (firstLocation: string | null) => {
+            const { events } = await run({ code: PLACES, firstLocation });
+            return events.flatMap(e => (e.kind === 'started' ? [e.id] : []));
+        };
+        expect(await order('m3')).toEqual(['m3', 'm1', 'm2']);
+        expect(await order('m2')).toEqual(['m2', 'm1', 'm3']);
+        expect(await order(null)).toEqual(['m1', 'm2', 'm3']);
+        expect(await order('nowhere')).toEqual(['m1', 'm2', 'm3']);
+    });
+
+    it("MAP-52: a place is in the index as soon as its part is stored, while the others have not been built, and the run's end lists them all", async () => {
+        const seen: Array<{ built: string; listed: string[]; places: string[] }> = [];
+        const { out } = await run({
+            code: PLACES,
+            firstLocation: 'm2',
+            onEvent: (e, dir) => {
+                if (e.kind === 'built')
+                    seen.push({ built: e.id, listed: listed(dir), places: e.locations });
+            },
+        });
+        expect(seen).toEqual([
+            { built: 'm2', listed: ['m2'], places: ['m2'] },
+            { built: 'm1', listed: ['m1', 'm2'], places: ['m1'] },
+            { built: 'm3', listed: ['m1', 'm2', 'm3'], places: ['m3'] },
+        ]);
+        expect(listed(out)).toEqual(['m1', 'm2', 'm3']);
     });
 });

@@ -263,6 +263,31 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   deploy with FILES-21 refused Doom's and TimeSplitters 2's plugins ("can't be read:
   ~/.local/share/Steam/config (EACCES)"). A folder above that can't be listed still refuses.
 
+### A disc kept in a folder of its own (#135)
+
+A `.gdi` disc and its tracks are usually one folder per game, each with the same file names, so
+no fixed `subfolders` name reaches them. **Decided here (2026-12-21, for review), the smallest
+form:** one wildcard, `*` as the whole folder part, one level, and nothing else changes.
+
+- **FILES-24** A pattern's folder part may be `*` alone (`*/*.gdi`, `*/*.bin`): it stands for
+  each folder directly inside the picked one whose name is a plain name as FILES-02 takes one
+  (ASCII letters, digits, `_`, `.` and `-`, not starting with `.`, not one Windows opens as a
+  device, at most 64 characters). A `*` inside a folder name (`d*/x`) or a second folder level
+  stays refused. Each file is handed with its folder in its name (`Sonic_Adventure/track03.bin`),
+  so a plugin keeps a `.gdi` with its own tracks. Such a pattern takes no file at the top of the
+  picked folder; folders named another way (a space, a leading `.`) are left out.
+- **FILES-25** The folder rule and the limits hold for each folder `*` reaches, as for a named
+  subfolder: a link to a folder is never followed; each folder is judged by the folder rule
+  (FILES-15) and one it refuses is left out, not a reason to refuse the others; the file limits
+  of SETTINGS-52 count all the files together, and more than 256 folders
+  (MAX_ANY_SUBFOLDERS: each is judged on the daemon's event loop) is a limit too. A subfolder
+  a pattern names that is a link gets only the patterns naming it, never a `*` one. A `*`
+  folder is recorded as checked at the real path the folder rule judged, and one that no longer
+  leads there when listed is left out. The folder each file was listed from is checked again when it is opened, as now.
+- **FILES-26** The player is shown it in FILES-06's words: "in each folder inside it: every
+  .gdi file, every .bin file". The grant is the folder and the pattern word for word (FILES-07,
+  10), so a plugin gaining `*/*.gdi` asks like any new pattern.
+
 ## Tests
 
 - **FILES-01..03, 05, the schema:** table rows for each pattern form that passes (`*.z64`,
@@ -301,6 +326,10 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
 - **FILES-23:** `steam-installs.test.ts`: Steam's install with an unlistable `config`
   (mode 0) leaves Doom's rerelease folder a game folder and refuses the install's top as
   Steam's; the FILES-21 case of an unlistable folder above still refuses.
+- **FILES-24..26:** `input-folders.test.ts` (a disc folder per game: only the named types,
+  with the folder in each name; no top-level file, link, hidden, odd-named or deeper folder;
+  a refused folder left out; the file limit across folders; the checked folders) and the
+  `*`-folder rows of `files.test.ts` and `file-grants.test.ts`.
 - **FILES-12..13:** a contract-5 manifest's derived patterns, with and without `extensions`;
   a plugin installed by URL under the folder-only wording lists its file lines at its next
   update.
