@@ -51,7 +51,7 @@ describe('tools/build-demo.mjs guard', () => {
         );
     }, 60_000);
 
-    it.each(['/tmp/gs-root', '/home/u/gs-root', '/x/y/z/gs-root'])(
+    it.each([path.join(os.tmpdir(), 'gs-root'), '/srv/gs-root', '/x/y/z/gs-root'])(
         'DEMO-46: the message shows the named folder as given, wherever the checkout (%s) is',
         root => {
             const named = path.join(os.tmpdir(), 'gs-named-plugin');
