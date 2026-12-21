@@ -13,5 +13,6 @@ self.onmessage = (ev: MessageEvent<unknown>) => {
     void runJob(ev.data, {
         loadQuickJs: loadQuickJsFromBytes,
         onProgress: (done, total) => post({ type: 'progress', done, total }),
+        onPart: files => post({ type: 'part', files }),
     }).then(post);
 };
