@@ -1091,6 +1091,21 @@ titles it serves, so the Missions panel shows them after a build with no change 
 - **Labels need a core with sdk 0.3.31 or later** (core 2.3.0 doesn't have them). An older core
   refuses the whole result of an asset that returns one, maps included, so return labels from
   an asset of their own, never one that also builds maps or locations.
+- **A game table's value for a mission (a target time, a par) can go in its title** when it
+  can't be committed (data-licensing.md: "ids commit, values don't"). Read the table on the
+  player's PC and return a `labels` output with the stage's name and the value ("Emerald Coast
+  (A: under m:ss)"). Labels retitle missions only, never a step or a Where line, so the committed
+  step keeps words that read right without the value.
+  - Have the extractor refuse a table whose zeros don't fall where the pack's own data puts them
+    (a time only where the character has that stage's emblems). A wrong address then fails the
+    build, not the screen.
+  - An example in a comment, spec or README is a placeholder (`m:ss`) or a made-up value. A
+    "typical" value written from memory can be the real cell: a first draft here wrote one.
+  - A test of a hook that looks a label up by id gives it decoys listed first: another
+    character's mission on the stage, and the same character's on another stage. With one label,
+    `Object.values(labels)[0]` passed in place of the lookup.
+
+  Sonic Adventure's `mission_times`, 2026-12-21.
 - Objective labels of a registry location aren't missions: return them as the `objectives` of a
   `location` output, which merges over the registry's numbered ones (it replaces the whole list,
   so carry each objective's difficulty fields too).
