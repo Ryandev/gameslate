@@ -8,6 +8,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { performance } from 'node:perf_hooks';
 
 const MIN_TOUCH_PX = 44;
 /* WCAG AA for body text */
@@ -184,27 +185,50 @@ async function checkOnEveryPage(page, { game, at, expect }) {
     }
 }
 
-/* Details: Settings, About open, the problem's row marked, focused and on screen */
-async function checkLanded(page, { game, at, expect }) {
+/* How long Details has to land, and how often it is looked at. The scroll to the row isn't
+ * awaited by the app, and the sections above it may lay out after it (Safari at 360 px), so the
+ * row is read until it lands, not once (REPORTS-32). */
+const LANDS_WITHIN_MS = 5000;
+const LOOK_EVERY_MS = 100;
+
+const readLanding = id => {
+    const el = document.getElementById(`problem-${id}`);
+    const r = el?.getBoundingClientRect();
+    const about = [...document.querySelectorAll('.settings-card .ref-acc-head')].find(
+        h => h.textContent?.trim() === 'About',
+    );
+    return {
+        aboutOpen: about?.getAttribute('aria-expanded') === 'true',
+        marked: el?.classList.contains('is-focused') ?? false,
+        focused: el !== null && document.activeElement === el,
+        onScreen: r ? r.top >= 0 && r.bottom <= window.innerHeight : false,
+    };
+};
+const hasLanded = l => l.aboutOpen && l.marked && l.focused && l.onScreen;
+
+/* Details: Settings, About open, the problem's row marked, focused and on screen. A row that
+ * never gets there within LANDS_WITHIN_MS fails with the last reading; one that lands late still
+ * passes, and says how late. `now` and `sleep` are the test's clock. */
+export async function checkLanded(
+    page,
+    { game, at, expect },
+    { now = () => performance.now(), sleep = ms => new Promise(r => setTimeout(r, ms)) } = {},
+) {
     const row = page.locator(`#problem-${PROBLEM_ID}`);
     await row.waitFor({ timeout: 5000 }).catch(() => {});
-    const landed = await page.evaluate(id => {
-        const el = document.getElementById(`problem-${id}`);
-        const r = el?.getBoundingClientRect();
-        const about = [...document.querySelectorAll('.settings-card .ref-acc-head')].find(
-            h => h.textContent?.trim() === 'About',
-        );
-        return {
-            aboutOpen: about?.getAttribute('aria-expanded') === 'true',
-            marked: el?.classList.contains('is-focused') ?? false,
-            focused: el !== null && document.activeElement === el,
-            onScreen: r ? r.top >= 0 && r.bottom <= window.innerHeight : false,
-        };
-    }, PROBLEM_ID);
+    const started = now();
+    let landed = await page.evaluate(readLanding, PROBLEM_ID);
+    while (!hasLanded(landed) && now() - started < LANDS_WITHIN_MS) {
+        await sleep(LOOK_EVERY_MS);
+        landed = await page.evaluate(readLanding, PROBLEM_ID);
+    }
+    const late = Math.round(now() - started);
+    if (late >= LOOK_EVERY_MS && hasLanded(landed))
+        console.warn(`${at} Details landed on the problem ${late} ms after the row appeared`);
     expect(game, landed.aboutOpen, `${at} Details didn't open Settings → About`);
     expect(
         game,
-        landed.marked && landed.focused && landed.onScreen,
-        `${at} Details didn't land on the problem (${JSON.stringify(landed)})`,
+        hasLanded(landed),
+        `${at} Details didn't land on the problem within ${LANDS_WITHIN_MS} ms (${JSON.stringify(landed)})`,
     );
 }

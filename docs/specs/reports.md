@@ -287,6 +287,13 @@ release was installed when it failed, a few bits more for a plugin that updates 
   - _(decided by the maintainer, 2026-12-20, #27: "1-ok", "2-ok", on the design sheet's two
     calls)_
 
+- **REPORTS-32** The offline check of Details (`tools/ui-check-reading-stopped.mjs`) reads the
+  problem's row until it is marked, focused and on screen, for up to 5 seconds, not once straight
+  after the row appears: the page's scroll to the row isn't awaited and sections above it may lay
+  out after it, and the check failed Release runs on WebKit and local `ui:demo` runs on that
+  single read (#137). A row that never lands still fails, with the last reading; one that lands
+  late passes and the check says how late, so a real jump isn't hidden.
+
 ### Not built yet
 
 - _REPORTS-23 (not built: needs the manifest's `issues` field, an `SDK_API` bump) A plugin's
