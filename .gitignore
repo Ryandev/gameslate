@@ -46,3 +46,7 @@ release/
 private/
 dist-demo/
 check-out/
+
+# Stryker's reports and scratch copy (the nightly mutation run, docs/specs/mutation.md)
+/reports/
+/.stryker-tmp/

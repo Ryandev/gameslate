@@ -33,9 +33,13 @@ const itemPins = (page, notPickups) =>
             [...document.querySelectorAll('#app .map-landmark:not(.is-live-enemy)')].flatMap(
                 pin => {
                     const title = pin.getAttribute('title') ?? '';
-                    const label = title
-                        .replace(/^Tap for options: /, '')
-                        .replace(/ \((Opened|Done)\)$/, '');
+                    /* a done pin's title ends in its pack's done word ("Opened", "Collected",
+                     * "Found"), so the label is the title without it: a fixed list of words
+                     * missed Doom's "Collected" (2026-12-21) and the pin never read done */
+                    const named = title.replace(/^Tap for options: /, '');
+                    const label = pin.classList.contains('is-done')
+                        ? named.replace(/ \([^()]+\)$/, '')
+                        : named;
                     if (skip.includes(label) || pin.classList.contains('kind-note')) return [];
                     return [
                         {

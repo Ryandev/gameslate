@@ -224,6 +224,19 @@ Why: on 2026-12-05 and 06 the endless-loop test (1963 ms against a 1000 ms bound
 deadline (2 s) and the WebAssembly reach test (300 ms, first call compiling) failed in loaded
 full checks and passed on rerun, blocking commits and deploys.
 
+## Mutation testing (nightly, in GitHub Actions)
+
+`.github/workflows/mutation.yml` runs Stryker (`stryker.config.mjs`) on the sdk, daemon and web
+every night, and by hand from the Actions tab (never on a dev machine: `unattended-work.md`).
+A **surviving mutant** is a change to the code that no test noticed: a test that can't fail.
+The report (an artifact) and the job summary name each one, with its file and line.
+
+- **Kill it with a test**: one that fails on the mutant and passes on the code (break the code by
+  hand as above, watch it fail). Never lower `mutation-score-floor.json` to make a night green.
+- The floor per scope only rises: after a better run, `yarn mutation:floor <scope> --update` on
+  that run's downloaded `mutation.json` (in `reports/mutation/<scope>/`) raises it, never lowers it.
+- Spec: `docs/specs/mutation.md` (MUTATION-01 to 05).
+
 ## Coverage
 
 Aim for 60% on new code. `yarn test:coverage` reports it. Floors are set per package as packages

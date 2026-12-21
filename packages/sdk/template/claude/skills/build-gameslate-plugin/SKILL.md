@@ -1074,9 +1074,11 @@ read from the player's files:
 { kind: 'labels', id: 'star-names', missions: { 'bob.1': '…', 'bob.2': '…' } }
 ```
 
-Keys are the catalogue's mission ids; each title is one line of 1 to 200 characters, at most
-5000 per output. The core writes `labels/<id>.json`, and the daemon puts the labels over the
-titles it serves, so the Missions panel shows them after a build with no change to the pack.
+Keys are the catalogue's mission ids, or (sdk 0.24.0, MISSIONS-29) a mission step's id, whose
+label is then that step's whole text; each is one line of 1 to 200 characters, at most 5000 per
+output. The core writes `labels/<id>.json`, and the daemon puts the labels over the titles and
+steps it serves, so the Missions panel shows them after a build with no change to the pack. A
+plugin that labels a step sets `minSdk` to `0.24.0`: an older core refuses the whole labels file.
 
 - **For the AI**, name a mission with the context's `missionTitle(id)` (the label, else the
   committed title), and a step with `stepText(missionId, stepId)`, never from a table of names of
@@ -1092,11 +1094,18 @@ titles it serves, so the Missions panel shows them after a build with no change 
 - **Labels need a core with sdk 0.3.31 or later** (core 2.3.0 doesn't have them). An older core
   refuses the whole result of an asset that returns one, maps included, so return labels from
   an asset of their own, never one that also builds maps or locations.
-- **A game table's value for a mission (a target time, a par) can go in its title** when it
-  can't be committed (data-licensing.md: "ids commit, values don't"). Read the table on the
-  player's PC and return a `labels` output with the stage's name and the value ("Emerald Coast
-  (A: under m:ss)"). Labels retitle missions only, never a step or a Where line, so the committed
-  step keeps words that read right without the value.
+- **A game table's value for a goal (a target time, a par) goes in the step that asks it** when
+  it can't be committed (data-licensing.md: "ids commit, values don't"). Read the table on the
+  player's PC and return a `labels` output keyed by the step's id ("A: Clear it in under m:ss."),
+  so the player reads it where the goal is; the mission keeps its committed title. The committed
+  step keeps words that read right without the value ("the stage's target time"), shown before a
+  build. A collectible's Where line isn't labellable yet, so it keeps those words too.
+  - A step's label replaces its whole text, so build it with the function that builds the
+    committed text (Sonic Adventure's `gradeStepText`, the "A: " included), and build the label's
+    key with the function that builds the step's id.
+  - The AI reads the step through `stepText`, not the labels map: one line for every grade,
+    labelled or not, worded as Missions shows it. Where the AI line drops part of the text (the
+    "A: " prefix), drop it with a function that guards the part is there.
   - Have the extractor refuse a table whose zeros don't fall where the pack's own data puts them
     (a time only where the character has that stage's emblems). A wrong address then fails the
     build, not the screen.
