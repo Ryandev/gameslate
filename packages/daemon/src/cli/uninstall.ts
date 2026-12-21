@@ -5,9 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {
     UninstallBodySchema,
-    guard,
     type UninstallFailure,
-    type UninstallInstall,
     type UninstallPostResponse,
     type UninstallResponse,
 } from '@gameslate/sdk';
@@ -32,12 +30,6 @@ export const DATA_FOLDERS: readonly (readonly string[])[] = [
     ['.cache', 'gameslate'],
 ];
 
-/** GameSlate's Inno Setup AppId (GameSlate.iss, `AppId={{…}`): Inno's record of an install,
- * `unins<NNN>.dat`, names the app it uninstalls by it. */
-export const APP_ID = '{D2D3C5E2-4180-4A75-84D4-E2C3676AC77C}';
-/* the record's header holds the AppId near its start (Inno's TUninstallLogHeader) */
-const RECORD_HEAD_BYTES = 512;
-
 /** The uninstaller's arguments: silent, with the data choice (INSTALLER-08's /REMOVEDATA). */
 export function uninstallArgs(keepData: boolean): string[] {
     return ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', ...(keepData ? [] : ['/REMOVEDATA'])];
@@ -48,77 +40,11 @@ export function uninstallArgs(keepData: boolean): string[] {
 export const UNINSTALL_WINDOW_MS = 60_000;
 const MAX_BODY_CHARS = 1024;
 
-/** One `unins<NNN>.dat` in an install folder: the start of it, and the `.exe` beside it. */
-export interface UninstallRecord {
-    exe: string;
-    head: Buffer;
-}
-
-/** Whether a record is GameSlate's: its header names GameSlate's AppId (as bytes, in either of
- * the encodings Inno writes text in). */
-function isGameSlates(record: UninstallRecord): boolean {
-    return (
-        record.head.includes(Buffer.from(APP_ID, 'latin1')) ||
-        record.head.includes(Buffer.from(APP_ID, 'utf16le'))
-    );
-}
-
-/** How the running GameSlate was put on the PC (UNINSTALL-03, 09): `execPath` is
- * `<folder>\app\GameSlate.exe` for the installer's and the zip's; the installer's folder holds
- * Inno's record naming GameSlate, beside the uninstaller it records. Another app's uninstaller
- * in the same folder (Advanced install into its folder) is never GameSlate's. */
-export function findInstall(
-    desktop: OsDesktop,
-    execPath: string,
-    recordsIn: (folder: string) => UninstallRecord[],
-): { install: UninstallInstall; uninstaller: string | null } {
-    const unsupported = { install: { kind: 'unsupported' as const }, uninstaller: null };
-    if (!desktop.uninstallsFromPage) return unsupported;
-    const folder = desktop.installFolderOf(execPath);
-    if (folder === null) return unsupported;
-    const ours = recordsIn(folder).filter(isGameSlates);
-    guard(ours.length <= 1, `${folder} holds ${ours.length} uninstall records for GameSlate`);
-    const [record] = ours;
-    return record
-        ? { install: { kind: 'installer', folder }, uninstaller: record.exe }
-        : { install: { kind: 'unpacked', folder }, uninstaller: null };
-}
-
-/** The `unins<NNN>.dat` records in `folder` whose `unins<NNN>.exe` is there as a plain file:
- * read only their first bytes, never following a link. */
-export function readUninstallRecords(folder: string): UninstallRecord[] {
-    const records: UninstallRecord[] = [];
-    for (const entry of fs.readdirSync(folder, { withFileTypes: true })) {
-        const m = /^(unins\d{3})\.dat$/i.exec(entry.name);
-        if (!m || !entry.isFile()) continue;
-        const exe = path.join(folder, `${m[1] ?? ''}.exe`);
-        if (!isPlainFile(exe)) continue;
-        const fd = fs.openSync(path.join(folder, entry.name), 'r');
-        try {
-            const head = Buffer.alloc(RECORD_HEAD_BYTES);
-            const read = fs.readSync(fd, head, 0, RECORD_HEAD_BYTES, 0);
-            records.push({ exe, head: head.subarray(0, read) });
-        } finally {
-            fs.closeSync(fd);
-        }
-    }
-    return records;
-}
-
 /** Whether `file` is there at all: absent is an answer, any other failure isn't. */
 function isThere(file: string): boolean {
     try {
         fs.lstatSync(file);
         return true;
-    } catch (e) {
-        if (codeOf(e) === 'ENOENT') return false;
-        throw e;
-    }
-}
-
-function isPlainFile(file: string): boolean {
-    try {
-        return fs.lstatSync(file).isFile();
     } catch (e) {
         if (codeOf(e) === 'ENOENT') return false;
         throw e;
@@ -196,7 +122,7 @@ export interface UninstallDeps {
     localAssetsDir?: string | undefined;
     installedRoot?: string | undefined;
     /** how this GameSlate was installed, asked afresh each time (the Apps list can change) */
-    findInstall: () => Promise<ReturnType<typeof findInstall>>;
+    findInstall: () => Promise<ReturnType<OsDesktop['findInstall']>>;
     start: (file: string, args: readonly string[]) => Promise<void>;
     now?: () => number;
     log: (line: string) => void;
@@ -346,8 +272,7 @@ export function daemonUninstall(opts: {
         configDir: opts.configDir,
         localAssetsDir: opts.localAssetsDir,
         installedRoot: opts.installedRoot,
-        findInstall: () =>
-            Promise.resolve(findInstall(currentOs().desktop, execPath, readUninstallRecords)),
+        findInstall: () => Promise.resolve(currentOs().desktop.findInstall(execPath)),
         start: startDetached,
         log: line => console.error(line),
     });

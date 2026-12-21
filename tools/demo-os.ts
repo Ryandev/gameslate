@@ -55,6 +55,7 @@ const demoDesktop: OsDesktop = {
     tray: false,
     uninstallsFromPage: false,
     installFolderOf: () => refuse('find an installer'),
+    findInstall: () => ({ install: { kind: 'unsupported' }, uninstaller: null }),
     pathSeparator: '/',
 };
 

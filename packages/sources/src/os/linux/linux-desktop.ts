@@ -9,5 +9,6 @@ export const linuxDesktop: OsDesktop = {
     installFolderOf: () => {
         throw new Error('Linux has no installer to find: uninstallsFromPage is false');
     },
+    findInstall: () => ({ install: { kind: 'unsupported' }, uninstaller: null }),
     pathSeparator: '/',
 };
