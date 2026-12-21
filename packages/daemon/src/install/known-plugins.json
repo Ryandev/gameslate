@@ -3,14 +3,15 @@
         {
             "id": "dreamcast",
             "repo": "Ryandev/gameslate-dreamcast",
-            "version": "0.2.8",
-            "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.2.8/dreamcast-0.2.8.zip",
-            "sha256": "d6675651b0f7ff4cc6bc599138e641a760302df2a6f9032e7d235cbe3444e2cf",
+            "version": "0.2.9",
+            "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.2.9/dreamcast-0.2.9.zip",
+            "sha256": "ea8f72d845572fd1e18ce628bdfb0f18e376fb59a91fd89b3836ac0d656f9fc2",
             "manifest": {
                 "id": "dreamcast",
                 "name": "Dreamcast",
-                "version": "0.2.8",
+                "version": "0.2.9",
                 "sdkApi": 5,
+                "minSdk": "0.22.0",
                 "credits": [
                     {
                         "name": "reshaped/sonic-adventure",
@@ -76,11 +77,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "92056140fa4b97c4f1071d168a96de1995c5c15f4def2ff8714f999e32ca47f0"
+                    "sha256": "97211f1b7e0beb92258b5ff5700fa85464d4bea7fe22c513aa777fa577d5f5a9"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "6d811c1c5e0f17f1b6735abcf878c3cc0c89ab6d72b1c14a7e40a05bdf06f2e3"
+                    "sha256": "f11e405db213b2acbc0634bbee8784cf7f3d46b6a0f12ddf7f297979fbdae9b5"
                 }
             }
         },
