@@ -58,6 +58,8 @@ execFileSync(
             'xbox360-gameslate',
             'gs-game',
             'gs-shortcuts.mjs',
+            /* the Reset pairing shortcut's script (PAIRING-19) */
+            'gs-reset-pairing',
         ].map(name => path.join(repoRoot, 'deploy', name)),
         `${host}:~/.local/bin/`,
     ],
@@ -86,7 +88,9 @@ execFileSync(
     [
         host,
         'mkdir -p ~/.local/share/gameslate/installed ~/.local/share/gameslate/local-assets ~/.local/share/gameslate/downloads ~/.cache/gameslate/gs-xtools' +
-            ' && systemctl --user daemon-reload && systemctl --user restart gameslate.service',
+            ' && systemctl --user daemon-reload && systemctl --user restart gameslate.service' +
+            /* the "Reset GameSlate pairing" Steam shortcut (PAIRING-19), as install-chimeraos.sh adds it */
+            ' && ~/.local/bin/gs-reset-pairing shortcut add',
     ],
     { stdio: 'inherit' },
 );

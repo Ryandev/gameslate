@@ -6,8 +6,9 @@ After=network-online.target
 Type=simple
 WorkingDirectory=%h/.local/share/gameslate
 Environment=GAMESLATE_PORT=4310
-# The PC's own browser is on the TV, under Steam, and not yet checked to open GameSlate: other
-# devices on the network may always connect, and Settings can't turn that off, so a phone that
+# The PC's own browser is on the TV, under Steam: GNOME Web opens GameSlate there (checked
+# headless 2026-12-21, pairing.md's open question 4), but not yet with the TV and controller, so
+# other devices on the network may always connect, and Settings can't turn that off, so a phone that
 # turned it off can't strand it (docs/specs/network-access.md, NETWORK-08). Without it GameSlate
 # answers only this computer.
 Environment=GAMESLATE_NETWORK_ACCESS=always

@@ -12,6 +12,9 @@ Look for:
   "not collected" or 0 instead of "not tracked" / unknown.
 - `catch` blocks that log and continue with fabricated state.
 - Memory reads against an unpinned or unknown build id, or offsets with no `offsetof` source.
+- A script that something with no terminal runs (a Steam shortcut, a systemd unit, the tray)
+  and refuses only on stderr: nobody sees it, and the shortcut just closes. It says why where the
+  player looks (on the TV, in a window), as `deploy/gs-reset-pairing`'s `refuse` does.
 
 ## Input
 

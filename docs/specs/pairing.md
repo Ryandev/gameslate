@@ -18,7 +18,8 @@ refused code kept on screen (PAIRING-40..42), and what the 2026-12-19 security a
 for: who may use each route and message, written on each (PAIRING-43), the cookie renewed only
 by the app's who-am-I (PAIRING-15), plugins' files sandboxed (PAIRING-44), and a settings carry taken only by an address not
 used yet (PAIRING-45), and the landing page checking the device before it shows the steps, in
-the app's colours (PAIRING-46). Every other criterion is in italics until it is
+the app's colours (PAIRING-46), and the gaming PC's "Reset GameSlate pairing" Steam shortcut
+(PAIRING-19). Every other criterion is in italics until it is
 built with its test (`README.md`).
 
 ## Decided (the maintainer, 2026-12-12, #17)
@@ -72,8 +73,9 @@ built with its test (`README.md`).
   device on the network adds, removes or resets devices (PAIRING-27). This replaces the
   2026-12-12 "the first device claims the PC" and settles the "tap or first open" question this
   spec asked. On the gaming PC (ChimeraOS), adding a phone means opening GameSlate in the PC's
-  browser on the TV (its default is GNOME Web; whether that runs under gamescope from a Steam
-  shortcut is unchecked), or `gameslate pairing` over SSH as the fallback (#17, 2026-12-18).
+  browser on the TV (its default is GNOME Web, which runs under gamescope and is taken as the PC:
+  open question 4, checked headless on 2026-12-21), or `gameslate pairing` over SSH as the
+  fallback (#17, 2026-12-18).
 - **Self-hosted AI on http is not a requirement.** The maintainer: "I don't run any
   self-hosted AI server, I wouldn't put that as a requirement (not yet anyway)." GameSlate
   doesn't require a self-hosted server to serve https, and doesn't relay. Once the app is on
@@ -386,9 +388,32 @@ The spike served test certificates from the gaming PC to the maintainer's device
    "Decided (the maintainer, 2026-12-18)")._
 3. _Closed by the maintainer on 2026-12-18: uninstalling deletes GameSlate's certificate's key
    and reminds the player to remove the profile (`uninstall.md`)._
-4. **Does GNOME Web open GameSlate on the gaming PC's TV?** It is the PC's default browser; whether
-   a Steam shortcut can run it under gamescope is unchecked. If not, `gameslate pairing` over
-   SSH adds a device from the gaming PC.
+4. _Answered on 2026-12-21, headless: **yes, GNOME Web runs under gamescope and opens
+   GameSlate's own page as the PC.** The run, on the gaming PC (GNOME Web 48.3, gamescope
+   3.16.9), started `epiphany --private-instance http://localhost:4310/` in a headless gamescope
+   (`gamescope --backend headless -W 1280 -H 720 -- …`), the way `gs-game headless` runs a
+   shortcut's command, with no Steam and no display. What showed:_
+   - _the app on loopback, with Settings → Share with another device as only the PC sees it:
+     GameSlate's certificate's fingerprint and "Add a device". Add a device answered with its QR
+     code, and `gameslate status` then said "1 pairing code waiting", so the PC-only routes took
+     GNOME Web as the PC (PAIRING-10);_
+   - _keys reach the page: Tab, Shift+Tab, Enter, Escape, Ctrl+L and Page Down did what they do
+     on a desktop, and a page's `autofocus` button takes the first key;_
+   - _GNOME Web asks "Set as Default Browser?" over the page on every start, even a private
+     one (dconf's `ask-for-default`), and a dismissed dialog leaves the focus in the address
+     bar. A launcher that sets `GSETTINGS_BACKEND=keyfile` with its own `XDG_CONFIG_HOME`
+     holding `ask-for-default=false` stops it without touching the player's settings
+     (`deploy/gs-reset-pairing`);_
+   - _the window opens at 1024×720 and gamescope scales it to the screen;_
+   - _a fresh (private) profile asks the app's first-run questions again (Spoilers), so a page
+     opened from a shortcut is best a page of its own, as PAIRING-19's is._
+
+   _Not checked headless: the controller. Under Steam, a non-Steam shortcut gets Steam Input's
+   desktop configuration (ChimeraOS's shortcut file sets `AllowDesktopConfig`), whose default
+   layout is expected to give a pointer on a stick, the arrow keys on the D-pad, and Enter and
+   Escape on A and B; none of that was seen here. Whether it holds on the player's controller, how the window looks on the TV, and that Steam's "Exit Game" closes it are for
+   the maintainer with the TV on. Nor was a Steam shortcut added: ChimeraOS adds PAIRING-19's at
+   Steam's next start, and Steam is never restarted without a display (`gaming-pc.md`)._
 
 (The questions on claiming by a tap and where the fingerprint shows were settled on 2026-12-18.)
 
@@ -870,7 +895,7 @@ PAIRING-21):
   | `POST /api/guides`, `POST /api/guides/remove` (a guide saved makes the PC ask its site and changes the page's frame policy, GUIDES-10) | paired |
   | Every POST under `/api/plugins/` (preview, install, update, rollback, remove, auto-update, hide, check, feature, files), `/api/jobs/start`, `/api/jobs/cancel` | paired |
   | Every POST under `/api/updates/` (switch, check, install, accept) | paired |
-  | `POST /api/pairing/add`, `/cancel`, `/remove`, `/reset` | PC |
+  | `POST /api/pairing/add`, `/cancel`, `/remove`, `/reset`; `GET /reset-pairing` (PAIRING-19) | PC |
   | `POST /api/uninstall` (UNINSTALL-) | PC |
   | `GET /api/problems/messages` (a plugin's own words, REPORTS-26) | PC |
 - **PAIRING-43** Every route and every WebSocket message says who may use it (anyone, paired,
@@ -900,10 +925,38 @@ PAIRING-21):
   paired device and pending code and closes their connections. The PC's own browser stays the
   primary. The tray's item asks in a Windows message box. The command asks "y/N" unless given
   `--yes`.
-- _PAIRING-19 (not built: a shortcut has no window to ask in or answer from, under gamescope; the
-  maintainer's 2026-12-12 "Steam shortcut … now" waits on a way to confirm with the controller)
-  A Steam shortcut "Reset GameSlate pairing", added by `install-chimeraos.sh`, resets as
-  PAIRING-18 after a confirmation on the TV._
+- **PAIRING-19** A Steam shortcut "Reset GameSlate pairing" on the gaming PC opens the PC's own
+  Reset page in GNOME Web on the TV, which asks and resets as PAIRING-18 does, answered with
+  only the keys Steam's desktop configuration gives a controller (open question 4):
+  - `install-chimeraos.sh` and the deploy install `gs-reset-pairing` and write ChimeraOS's
+    shortcut file for it (`chimera.gameslate.yaml`), which ChimeraOS adds to Steam at Steam's
+    next start: nothing restarts Steam. `gs-reset-pairing shortcut remove` marks it deleted,
+    which ChimeraOS takes out of Steam the same way (the gaming PC's removal steps,
+    `uninstall.md`).
+  - The shortcut opens `http://localhost:<the unit's port>/reset-pairing` in a private GNOME
+    Web with its own settings, so the "Set as Default Browser?" question doesn't take the
+    first press and the player's own settings are untouched; and only when the port's listener
+    is GameSlate's own service, so another program on the port can't fill the TV. When it
+    can't (GameSlate stopped, the port another program's, the service naming no port), it says
+    why on the TV, in a page of its own words, and how to close it.
+  - The page (`GET /reset-pairing`) is the PC's only (PAIRING-10, 43): another device, paired
+    or not, gets "Only GameSlate on the PC itself can do this" over https, and over plain http
+    the landing page, as every path there does (PAIRING-03); nothing of what pairing holds.
+    It says how many devices are paired and codes wait (leaving out a count of none), asks "Remove every paired device and
+    pending code?", and starts on "Keep them", so a stray press keeps them. Left and Up go to
+    "Keep them", Right and Down to "Remove them all", Enter presses, Escape keeps. A press in
+    the first half second after the page opens, shows again or the window gains focus is
+    ignored. "Remove
+    them all" posts PAIRING-18's own route (`POST /api/pairing/reset`); the page then says
+    "Every paired device and pending code is removed." (or that nothing changed, when it was
+    kept or the PC refused; or, when the PC didn't answer, that it can't tell and to open the
+    page again) and "To close this, press the Steam button and choose Exit
+    Game." With nothing paired and no code waiting it asks nothing.
+  - Its policy allows only its own script and style (by hash) and requests to its own origin,
+    and no page may frame it or keep a handle on it.
+
+  (Decided here, 2026-12-21, from open question 4's run; the review lens read the design first.
+  Until then PAIRING-19 waited on a window to ask in under gamescope.)
 
 ### Saying where it stands
 

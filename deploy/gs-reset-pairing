@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# The gaming PC's "Reset GameSlate pairing" Steam shortcut (docs/specs/pairing.md, PAIRING-19).
+#   gs-reset-pairing                  open GameSlate's Reset page in GNOME Web (what the shortcut runs)
+#   gs-reset-pairing shortcut add     write ChimeraOS's shortcut file for it (install-chimeraos.sh)
+#   gs-reset-pairing shortcut remove  mark that shortcut deleted (removing GameSlate from the PC)
+# ChimeraOS adds or removes the shortcut in Steam at the next Steam session start (its
+# steam-tweaks runs `chimera --tweaks` before Steam starts), so nothing here restarts Steam.
+# GNOME Web runs under gamescope, its controller through Steam's desktop configuration
+# (arrows, Enter, Escape): checked headless on 2026-12-21, open question 4 in pairing.md.
+set -euo pipefail
+umask 077
+SELF="$HOME/.local/bin/gs-reset-pairing"
+SHORTCUTS="${XDG_DATA_HOME:-$HOME/.local/share}/chimera/shortcuts"
+SHORTCUT_FILE="$SHORTCUTS/chimera.gameslate.yaml"
+NAME="Reset GameSlate pairing"
+# tests point this at a stand-in; the shortcut runs with none set
+EPIPHANY="${GS_RESET_EPIPHANY:-/usr/bin/epiphany}"
+UNIT=gameslate.service
+CONFIG="$HOME/.local/share/gameslate/reset-browser"
+
+usage() { sed -n '2,5p' "$0"; exit 2; }
+
+# GNOME Web with its own settings, so its "Set as default browser?" doesn't take the first press
+# and the player's own settings aren't touched; a private instance keeps no cookies or history
+browse() {
+  mkdir -p "$CONFIG/glib-2.0/settings"
+  printf '[org/gnome/epiphany]\nask-for-default=false\n' > "$CONFIG/glib-2.0/settings/keyfile"
+  GSETTINGS_BACKEND=keyfile XDG_CONFIG_HOME="$CONFIG" exec "$EPIPHANY" --private-instance "$1"
+}
+
+# why the page can't open, on the TV as well as stderr: from Steam no one sees stderr, and a
+# shortcut that closes at once says nothing. A file of its own: GNOME Web opens a `data:` URL
+# given on its command line as a blank page (seen 2026-12-21). The words are this script's own.
+refuse() {
+  echo "$1" >&2
+  mkdir -p "$CONFIG"
+  local text="$1"
+  text=${text//&/&amp;}
+  text=${text//</&lt;}
+  printf '<!doctype html><meta charset="utf-8"><title>Reset GameSlate pairing</title><body style="background:#121311;color:#ecebe4;font:1.6rem system-ui,sans-serif;padding:3rem 2rem"><h1>Reset GameSlate pairing</h1><p>%s</p><p>To close this, press the Steam button and choose Exit Game.</p>\n' "$text" > "$CONFIG/refused.html"
+  browse "file://$CONFIG/refused.html"
+}
+
+# the shortcut file ChimeraOS reads (chimera_app/shortcuts.py, SteamShortcutsFile.add_shortcut:
+# a shortcut's id is its cmd and name, and `deleted: true` drops it from Steam); its values are
+# single-quoted, so a home folder holding a quote or a line break is refused rather than written
+write_shortcut() {
+  case "$HOME$SHORTCUTS" in *"'"* | *'"'* | *$'\n'*) echo "can't write a shortcut for a home folder with a quote or a line break in it" >&2; exit 1 ;; esac
+  mkdir -p "$SHORTCUTS"
+  {
+    echo "- name: $NAME"
+    echo "  cmd: '\"$SELF\"'"
+    echo "  dir: '$HOME'"
+    echo "  hidden: false"
+    if [ "$1" = deleted ]; then echo "  deleted: true"; fi
+  } > "$SHORTCUT_FILE"
+}
+
+# the port GameSlate's unit listens on, from its own environment (deploy/gameslate.service); the
+# last assignment, as systemd takes it
+unit_port() {
+  systemctl --user show -p Environment --value "$UNIT" | tr ' ' '\n' | sed -n 's/^GAMESLATE_PORT=//p' | tail -n1
+}
+
+case "${1:-}" in
+  shortcut)
+    case "${2:-}" in
+      add) write_shortcut kept; echo "wrote $SHORTCUT_FILE: \"$NAME\" shows in Steam after its next start" ;;
+      remove) write_shortcut deleted; echo "marked \"$NAME\" deleted in $SHORTCUT_FILE: Steam drops it at its next start" ;;
+      *) usage ;;
+    esac
+    ;;
+  '')
+    port=$(unit_port)
+    [ -n "$port" ] || refuse "GameSlate's service names no port (GAMESLATE_PORT in $UNIT)."
+    # only GameSlate's own listener: another program on the port could fill the TV with a page of
+    # its own (the design review, 2026-12-21)
+    pid=$(systemctl --user show -p MainPID --value "$UNIT")
+    [ -n "$pid" ] && [ "$pid" != 0 ] || refuse "GameSlate isn't running. Start it (or restart the PC), then try again."
+    # read whole first: `ss | grep -q` under pipefail can fail on ss's SIGPIPE
+    listeners=$(ss -ltnpH "sport = :$port")
+    case "$listeners" in *"pid=$pid,"*) ;; *) refuse "Port $port isn't GameSlate's, so this won't open it." ;; esac
+    browse "http://localhost:$port/reset-pairing"
+    ;;
+  *) usage ;;
+esac
