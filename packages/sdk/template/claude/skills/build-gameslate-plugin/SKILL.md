@@ -2432,7 +2432,10 @@ the plugin repos) in the same change as the fix. The next game should not have t
   before a space.
   A category's `doneWord` (`Opened` by default, else `Collected`, `Activated` or `Unlocked`) is what
   its pins are called once the game ticks them (`collectedBy` only says the game tracks a pin, so
-  the pack names the word: an emblem is "Collected", a statue "Activated"; unreleased sdk, #144).
+  the pack names the word: an emblem is "Collected", a statue "Activated"; sdk 0.23.0, #144, so
+  `minSdk` 0.23.0). Set it on every category whose pins carry `collectedBy`, with a test that
+  walks the categories the pin builder emits: Doom's pickups read "Pump-action Shotgun (Opened)"
+  on the demo page until idtech1 0.10.8 (#167). No word yet says found (a secret area): #198.
 - **A collected state that lasts one visit lives in the spawn list, not the save.** SM64 keeps
   no save bit for a red coin or a secret: collecting one deactivates it, and the unload marks
   its macro list entry in RAM (`RESPAWN_INFO_DONT_RESPAWN` in the params word's high byte) until
