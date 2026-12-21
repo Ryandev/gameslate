@@ -178,7 +178,10 @@ describe('PluginSandbox bounds', () => {
         );
         clock += 5000;
         expect(session?.poll()).toBeNull();
-    });
+        /* vitest times a synchronous test too: 9.4 s under a load of 20 failed the 5 s default
+         * (#184). The guest's budget is on the injected clock; this timeout is room for a loaded
+         * machine, not a budget (testing.md, "Time under load"). */
+    }, 60_000);
 
     it('SETTINGS-51: refuses views whose JSON is over the size limit though each field is within its own', () => {
         const fact = 'f'.repeat(STATE_LIMITS.textChars);
