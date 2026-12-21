@@ -17,7 +17,8 @@ export const demoPluginDir = (root, env = process.env) =>
 export function assertPluginBuilt(root, pluginDir, env = process.env) {
     const assets = path.join(pluginDir, 'assets.js');
     if (fs.existsSync(assets)) return;
-    const shown = path.relative(root, assets) || assets;
+    // a folder named by the env var may sit anywhere: show it as given, not relative to the root
+    const shown = env.GAMESLATE_DEMO_PLUGIN_DIR ? assets : path.relative(root, assets) || assets;
     throw new Error(
         env.GAMESLATE_DEMO_PLUGIN_DIR
             ? `${shown} is missing: GAMESLATE_DEMO_PLUGIN_DIR names a folder without the plugin's build`
