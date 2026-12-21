@@ -28,6 +28,8 @@ export function getPrimaryLanIp(): string | null {
 const MDNS_GROUP = '224.0.0.251';
 const MDNS_PORT = 5353;
 const ANSWER_TTL_S = 120;
+/* RFC 6762 §6.7: a one-shot (legacy) answer's TTL is at most 10 s */
+const LEGACY_TTL_S = 10;
 const QTYPE_A = 1;
 const QTYPE_ANY = 255;
 /* Bounds a malicious compression-pointer loop. */
@@ -73,14 +75,46 @@ function encodeName(name: string): Buffer {
     return Buffer.concat([...labels, Buffer.from([0])]);
 }
 
+/* The answer's bytes. `legacyId`: a one-shot query's ID, echoed with its question, no cache-flush
+ * bit and a 10 s TTL (RFC 6762 6.7); null for a multicast answer. */
+function encodeAnswer(targetName: string, octets: number[], legacyId: number | null): Buffer {
+    const legacy = legacyId !== null;
+    const header = Buffer.alloc(12);
+    header.writeUInt16BE(legacyId ?? 0, 0);
+    header.writeUInt16BE(0x8400, 2); // QR=1, AA=1
+    header.writeUInt16BE(legacy ? 1 : 0, 4); // QDCOUNT: a legacy answer repeats the question
+    header.writeUInt16BE(1, 6); // ANCOUNT=1
+    const question = Buffer.alloc(4);
+    question.writeUInt16BE(QTYPE_A, 0);
+    question.writeUInt16BE(1, 2); // CLASS IN
+    const rr = Buffer.alloc(10);
+    rr.writeUInt16BE(QTYPE_A, 0);
+    rr.writeUInt16BE(legacy ? 0x0001 : 0x8001, 2); // CLASS IN, + cache-flush when multicast
+    rr.writeUInt32BE(legacy ? LEGACY_TTL_S : ANSWER_TTL_S, 4);
+    rr.writeUInt16BE(4, 8); // RDLENGTH
+    const name = encodeName(targetName);
+    return Buffer.concat([
+        header,
+        ...(legacy ? [name, question] : []),
+        name,
+        rr,
+        Buffer.from(octets),
+    ]);
+}
+
 /**
  * The authoritative A record for targetName, if this query packet asks for it (A or ANY). The IP is
  * looked up only then: the LAN carries a constant stream of other mDNS traffic.
+ *
+ * `legacy`: the query came from a port other than 5353, a one-shot query (Android's resolver asks
+ * so, NETWORK-16). Its answer goes back to that address and port as plain DNS (RFC 6762 §6.7):
+ * the query's ID, its question repeated, no cache-flush bit and a TTL of 10 s.
  */
 export function mdnsAnswerFor(
     msg: Buffer,
     targetName: string,
     getIp: () => string | null,
+    legacy = false,
 ): Buffer | null {
     if (msg.length < 12) return null;
     if ((msg.readUInt16BE(2) & 0x8000) !== 0) return null; // a response, not a query
@@ -93,17 +127,21 @@ export function mdnsAnswerFor(
         if (decoded.name !== targetName || (qtype !== QTYPE_A && qtype !== QTYPE_ANY)) continue;
         const octets = (getIp() ?? '').split('.').map(Number);
         if (octets.length !== 4 || octets.some(n => !Number.isInteger(n))) return null;
-        const header = Buffer.alloc(12);
-        header.writeUInt16BE(0x8400, 2); // QR=1, AA=1
-        header.writeUInt16BE(1, 6); // ANCOUNT=1
-        const rr = Buffer.alloc(10);
-        rr.writeUInt16BE(QTYPE_A, 0);
-        rr.writeUInt16BE(0x8001, 2); // CLASS IN + cache-flush
-        rr.writeUInt32BE(ANSWER_TTL_S, 4);
-        rr.writeUInt16BE(4, 8); // RDLENGTH
-        return Buffer.concat([header, encodeName(targetName), rr, Buffer.from(octets)]);
+        return encodeAnswer(targetName, octets, legacy ? msg.readUInt16BE(0) : null);
     }
     return null;
+}
+
+/** Where an answer to a query from `from` goes: the mDNS group, or straight back to a one-shot
+ * query's own port (RFC 6762 §6.7, NETWORK-16). */
+export function mdnsReplyTo(from: { address: string; port: number }): {
+    legacy: boolean;
+    address: string;
+    port: number;
+} {
+    return from.port === MDNS_PORT
+        ? { legacy: false, address: MDNS_GROUP, port: MDNS_PORT }
+        : { legacy: true, address: from.address, port: from.port };
 }
 
 /**
@@ -116,11 +154,12 @@ export function startMdnsResponder(fqdn: string, getIp: () => string | null): ()
     sock.on('error', () => {
         /* Non-fatal if port 5353 is restricted or unavailable: the LAN URL still works. */
     });
-    sock.on('message', msg => {
-        const answer = mdnsAnswerFor(msg, targetName, getIp);
+    sock.on('message', (msg, from) => {
+        const to = mdnsReplyTo(from);
+        const answer = mdnsAnswerFor(msg, targetName, getIp, to.legacy);
         if (!answer) return;
         try {
-            sock.send(answer, MDNS_PORT, MDNS_GROUP);
+            sock.send(answer, to.port, to.address);
         } catch {
             /* Recovered: socket closing; the next query gets an answer. */
         }
