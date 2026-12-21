@@ -1,8 +1,9 @@
 /**
  * The demo's loading in islands, on a slowed network (docs/specs/demo-page.md, DEMO-32, DEMO-34,
- * DEMO-37; map.md, MAP-45, MAP-51 to MAP-53): the page is opened with Chromium's own throughput limit, so the files
+ * DEMO-37, DEMO-44; map.md, MAP-45, MAP-51 to MAP-53): the page is opened with Chromium's own throughput limit, so the files
  * arrive over seconds and the map builds for tens of seconds, and what it shows is sampled as it
- * loads. It fails when a download's bytes or the map's count do not rise, when the loading list is
+ * loads. It fails when the loading list is not a panel on top of a dimmed, inert app, when it is
+ * still there once the app is connected (DEMO-44), when a download's bytes or the map's count do not rise, when the loading list is
  * not in the first screen, when the app waits for the map, when the player's level is not drawn
  * before the build ends (MAP-51, MAP-52), when the notification area's "Building maps: N of M" does
  * not count up or is not the only count in the app (MAP-53), or when Inventory has pictures before
@@ -21,6 +22,21 @@ function sample(page) {
         const list = document.querySelector('[data-testid=demo-loading]');
         const step = id => document.querySelector(`[data-step=${id}]`);
         const build = document.querySelector('[data-testid=map-build-progress]');
+        /* DEMO-44: where the list stands against the app's frame, and the app's own state */
+        const frame = () => {
+            const body = document.querySelector('[data-testid=demo-app-body]');
+            if (!body) return null;
+            const b = body.getBoundingClientRect();
+            const l = list?.getBoundingClientRect();
+            const mid = l ? document.elementFromPoint(l.left + l.width / 2, l.top + 8) : null;
+            return {
+                inert: body.hasAttribute('inert'),
+                opacity: Number(window.getComputedStyle(body).opacity),
+                listInsideApp: list ? body.contains(list) : false,
+                listOverApp: l ? l.top >= b.top && l.bottom <= b.bottom && l.left >= b.left : false,
+                listOnTop: list && mid ? list.contains(mid) : false,
+            };
+        };
         return {
             downloads: Object.fromEntries(
                 [...document.querySelectorAll('.demo-download')].map(d => [
@@ -46,6 +62,11 @@ function sample(page) {
             counts: document.querySelectorAll(
                 '#app [data-testid=map-build-progress], #app .map-build',
             ).length,
+            /* every build count on the page, the loading list's included (DEMO-44) */
+            pageCounts: document.querySelectorAll(
+                '[data-testid=map-build-progress], .map-build, [data-step=map]',
+            ).length,
+            frame: frame(),
         };
     });
 }
@@ -71,12 +92,14 @@ async function readInventory(page) {
         values: document.querySelectorAll('#app main .counter-val').length,
         names: document.querySelectorAll('#app main .mm-mask-fallback').length,
         pictures: document.querySelectorAll('#app main img').length,
-        mapBuilding:
-            document.querySelector('[data-step=map]')?.getAttribute('data-state') === 'working',
+        mapBuilding: document.querySelector('[data-testid=map-build-progress]') !== null,
     }));
     await page.click('[data-panel-tab="map"]');
     return inventory;
 }
+
+/* the map is building: the app's own count says so (the page's list has no row for it, DEMO-44) */
+const building = s => s.built !== null && s.builtOf !== null && s.built < s.builtOf;
 
 /* Samples the page from its reload until the loading list goes (every step settled) */
 async function sampleLoad(page) {
@@ -87,10 +110,12 @@ async function sampleLoad(page) {
         const now = await sample(page).catch(() => null);
         if (now) seen.push(now);
         /* once the engine runs and while the map still builds */
-        if (now && inventory === null && now.steps.engine === 'done' && now.steps.map === 'working')
+        if (now && inventory === null && now.steps.engine === 'done' && building(now))
             inventory = await readInventory(page);
+        /* the list goes at the app's connection, before the build ends: go on until its count does */
         const listGone = now?.listBottom === null && seen.some(s => s.listBottom !== null);
-        if (now?.steps.map === 'failed' || listGone) break;
+        const buildEnded = now?.built === null && seen.some(s => s.built !== null);
+        if (listGone && buildEnded) break;
         await page.waitForTimeout(SAMPLE_MS);
     }
     return { seen, inventory };
@@ -110,36 +135,65 @@ function expectBytesRising(seen, expect) {
     );
 }
 
+/* DEMO-44: the list is a panel on top of a dimmed, inert app, and gone once the app is connected */
+function expectOverlay(seen, expect) {
+    const shown = seen.filter(s => s.listBottom !== null && s.frame);
+    const bad = shown.find(
+        s =>
+            !s.frame.inert ||
+            !(s.frame.opacity < 1) ||
+            s.frame.listInsideApp ||
+            !s.frame.listOverApp ||
+            !s.frame.listOnTop,
+    );
+    expect(
+        shown.length > 0 && bad === undefined,
+        `DEMO-44: the loading list is not on top of a dimmed, inert app (${JSON.stringify(bad?.frame ?? 'never shown')})`,
+    );
+    const after = seen.filter(s => s.listBottom === null && s.frame);
+    const stuck = after.find(s => s.frame.inert || s.frame.opacity !== 1);
+    expect(
+        after.length > 0 && stuck === undefined,
+        `DEMO-44: once the app was connected it was still dimmed or inert (${JSON.stringify(stuck?.frame ?? 'no sample after')})`,
+    );
+}
+
 /* DEMO-32, DEMO-37, MAP-51 to MAP-53: what the samples show while it loads */
 function expectIslands(seen, inventory, expect) {
     const last = seen.at(-1);
     const lastListed = seen.findLast(s => s.listBottom !== null);
     expect(
-        last?.listBottom === null && lastListed?.steps.map !== 'failed',
+        last?.listBottom === null && last.built === null && seen.some(s => s.drawn),
         `DEMO-37: the map was not built (${JSON.stringify(lastListed?.steps)})`,
     );
-    /* six steps, the list in the first screen whenever it is there */
+    /* five steps, the list in the first screen whenever it is there */
     const shown = seen.filter(s => s.listBottom !== null);
-    const off = shown.find(s => s.listMax !== '6' || s.listBottom > 900);
+    const off = shown.find(s => s.listMax !== '5' || s.listBottom > 900);
     expect(
         shown.length > 0 && off === undefined,
-        `DEMO-32: the loading list is not six steps in the first screen (${JSON.stringify(off ?? 'never shown')})`,
+        `DEMO-32: the loading list is not five steps in the first screen (${JSON.stringify(off ?? 'never shown')})`,
     );
     /* the app is there while the engine and the map are still to come */
     const early = ['waiting', 'working'];
     expect(
-        seen.some(s => s.app && early.includes(s.steps.engine) && early.includes(s.steps.map)),
+        seen.some(s => s.app && early.includes(s.steps.engine) && s.built === null && !s.drawn),
         'DEMO-37: the app waited (it was not on the page before the engine ran and the map was built)',
     );
+    expectOverlay(seen, expect);
     /* the notification area counted up (MAP-53) ... */
     const counts = rising(seen.map(s => s.built).filter(v => v !== null));
     expect(
         counts.length >= 2,
         `MAP-53: the notification area did not show "Building maps: N of M" counting up (${counts.join(', ')})`,
     );
-    /* ... and was the only count the app held (the loading list's own row is #132's) */
+    /* ... and was the only count the app held, and the only one on the page (DEMO-44) */
     const most = Math.max(0, ...seen.map(s => s.counts));
     expect(most === 1, `MAP-53: the app held ${most} build counts, not one`);
+    const onPage = Math.max(0, ...seen.filter(building).map(s => s.pageCounts));
+    expect(
+        onPage === 1,
+        `DEMO-44: the page held ${onPage} build counts while the map built, not exactly one`,
+    );
     /* the player's level was drawn while the rest still built (MAP-51, MAP-52) */
     const drawnEarly = seen.find(s => s.drawn && s.built !== null && s.built < s.builtOf);
     expect(

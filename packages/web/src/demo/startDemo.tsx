@@ -10,7 +10,7 @@ import { createDemoFetch } from './demoFetch.js';
 import { installDemoImages } from './demoImages.js';
 import { createDemoLine, type DemoLine } from './demoLine.js';
 import { DemoFooter } from './DemoFooter.js';
-import { DemoLoading, type StepDownloads } from './DemoLoading.js';
+import { DemoFrame, type StepDownloads } from './DemoLoading.js';
 import { seedDemoSpoilers } from './demoSpoilers.js';
 import { DemoIntro } from './DemoIntro.js';
 import { downloads, getSize } from './downloads.js';
@@ -165,8 +165,8 @@ async function buildBehindTheApp(
 
 /**
  * Starts the demo page in islands (DEMO-37): the header, the game's stage with its own downloads,
- * and the app at once, with the loading list over it; the map builds behind the app, which shows
- * its progress on the Map and loads it in place when it is done. A failure to read the page's own
+ * and the app at once, dimmed under the loading list until it is connected (DEMO-44); the map builds
+ * behind the app, which shows its progress on the Map and loads it in place when it is done. A failure to read the page's own
  * data throws (the caller shows it); a map that could not be built is said on the Map and in the
  * list, and the rest of the app runs on.
  */
@@ -216,16 +216,13 @@ export async function startDemo(deps: DemoDeps): Promise<void> {
     const transport = live ?? staticTransport(data.messages, line);
     createRoot(rootElement).render(
         <StrictMode>
-            <div className="demo-app-stack">
-                <DemoLoading paths={got.paths} sizes={data.sizes} />
-                <div className="demo-app-body">
-                    <ChatOffContext.Provider value={CHAT_OFF}>
-                        <LiveTransportContext.Provider value={transport}>
-                            <App />
-                        </LiveTransportContext.Provider>
-                    </ChatOffContext.Provider>
-                </div>
-            </div>
+            <DemoFrame paths={got.paths} sizes={data.sizes}>
+                <ChatOffContext.Provider value={CHAT_OFF}>
+                    <LiveTransportContext.Provider value={transport}>
+                        <App />
+                    </LiveTransportContext.Provider>
+                </ChatOffContext.Provider>
+            </DemoFrame>
         </StrictMode>,
     );
     buildBehindTheApp(deps, data, { got, job, line }).catch((e: unknown) => {
