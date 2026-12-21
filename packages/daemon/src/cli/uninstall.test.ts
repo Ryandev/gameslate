@@ -1,12 +1,14 @@
-import { osFor } from '@gameslate/sources';
+import { osFor, type Os } from '@gameslate/sources';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type * as Sources from '@gameslate/sources';
 import { UninstallPostResponseSchema, UninstallResponseSchema } from '@gameslate/sdk';
 import {
     APP_ID,
+    daemonUninstall,
     findInstall,
     failureOf,
     folderBytes,
@@ -19,6 +21,18 @@ import {
     type UninstallRecord,
 } from './uninstall.js';
 import { findRoute } from '../http/routes.js';
+
+/* the OS the daemon's own wiring asks (`daemonUninstall`): pinned by the test that checks it,
+ * the real one elsewhere */
+const pinned = vi.hoisted(() => ({ platform: null as 'win32' | 'linux' | null }));
+vi.mock('@gameslate/sources', async importOriginal => {
+    const actual = await importOriginal<typeof Sources>();
+    return {
+        ...actual,
+        currentOs: (): Os =>
+            pinned.platform === null ? actual.currentOs() : actual.osFor(pinned.platform),
+    };
+});
 
 /* Settings → Uninstall GameSlate (docs/specs/uninstall.md). The routes run on a real server on
  * 127.0.0.1: a request from the PC is one with a loopback socket and Host; another device is
@@ -204,6 +218,7 @@ let server: http.Server | null = null;
 afterEach(() => {
     server?.close();
     server = null;
+    pinned.platform = null;
 });
 
 function fakeDeps(over: Partial<UninstallDeps> = {}) {
@@ -351,6 +366,31 @@ describe('GET /api/uninstall', () => {
             fs.rmSync(home, { recursive: true, force: true });
         }
     });
+
+    it.each([
+        ['win32', '\\'],
+        ['linux', '/'],
+    ] as const)(
+        "OSDESK-04: the daemon's own wiring shows the data folders with the current OS's separator (%s)",
+        async (platform, sep) => {
+            pinned.platform = platform;
+            const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-uninstall-home-'));
+            try {
+                const port = await serve(daemonUninstall({ configDir: path.join(home, 'cfg') }));
+                const view = UninstallResponseSchema.parse((await ask(port)).json);
+                expect(view).toMatchObject({
+                    here: true,
+                    dataFolders: [
+                        ['~', '.config', 'gameslate'].join(sep),
+                        ['~', '.local', 'share', 'gameslate'].join(sep),
+                        ['~', '.cache', 'gameslate'].join(sep),
+                    ],
+                });
+            } finally {
+                fs.rmSync(home, { recursive: true, force: true });
+            }
+        },
+    );
 
     it('UNINSTALL-03: no certificates and no map-builds folder are said as such, not as a size of 0', async () => {
         const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-uninstall-home-'));
