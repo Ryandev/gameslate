@@ -872,6 +872,22 @@ no cell: an inventory kept in save data (Body Harvest's `weaponSlots`) may carry
 it. Test the grid per level with the sdk's `layoutSlotViews` (which cells each level draws), not
 just the slot list (gameslate-n64, 2026-12-07).
 
+**A grid over a game's whole item list draws only what's held, one condition a slot.** Demon's
+Souls names some 1,800 weapons, shields, armour and goods (every upgrade level of every weapon is
+its own id), and a grid of all of them, the missing greyed, buries the few the player has. Give
+each slot `{ id, when: { has: id } }`, and a worn grid `{ id, when: { flag: 'worn-<id>' } }`, with
+the worn flag set, true or false, for every wearable item each poll (an absent flag is unknown, and
+an unknown slot is drawn not tracked). At the title, and before the inventory is set up, state
+nothing carried and nothing worn: `inventory: []`, every worn flag false, and the items whose grids
+list every slot (keys, rings) in `inventoryUnread`, so they stay not tracked. Keep it to one
+condition a slot: the app parses the whole catalogue with zod when it opens the pack, and
+`{ all: [flag, has, flag] }` slots made Demon's Souls' 500 KB and 1.2 s to parse on the dev
+machine, against 346 KB and 0.4 s with one. Watch for the empty slot's placeholder: an empty hand
+holds the Bare Fists' id and an empty armour slot a bare piece's, the equipment screen says "No
+Equipment", and taking a helmet off can add a Bare Head record to the inventory that no tab lists:
+leave the placeholders out of the names, and prove each one with an unequip in a run
+(gameslate-ps3 0.2.5, 2026-12-21).
+
 **Values no run backs yet: evidence groups.** An address found in a decomp or a lead but not yet
 confirmed by a run stays in the code, off. Group such reads by the run that would back them
 (`<GAME>_EVIDENCE_GROUPS` in `plugin/<game>/evidence.ts`, with `<GAME>_TRACKED`, the groups
