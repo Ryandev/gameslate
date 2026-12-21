@@ -528,6 +528,22 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     while the arcs share one gate. The people the game's own manual
     introduces are safe to name from the start, at the manual's depth: their twists go in the
     gated parts, and a test of always-shown text against a twist-word list keeps them there.
+  - **A door's or key's flag no run has seen set goes with what the door asks.** Where a part
+    opens on a save bit read from the decomp's constants but never seen set, take it with a
+    proven value the bit can't be set without (Super Mario 64: each star door's bit with the
+    stars that door asks, `savedStars`, read in a run), so a misread bit opens a part only for a
+    player who already holds those stars; test each part opening alone just past its gate, and
+    staying back with its bit but one star fewer, and with the stars but no bit
+    (gameslate-n64 `plugin/super-mario-64/manual.ts`, SM64REF-02).
+  - **A booklet's prologue can be wrong about the game; the pack's own data can't be.** Super
+    Mario 64's booklet says the Toads are missing, and three sources repeat the prologue, but the
+    castle is full of Toads and the pack pins the ones that give stars. Before the manual says
+    who is gone or where something is, check it against the pack's own pins and catalogue.
+  - **A character named inside an always-drawn heading is titled apart.** A course heading "Big
+    Boo's Haunt" names a gated "Big Boo", and `spoilerProblems` flags it though the name is no
+    secret: title the entry "Big Boo, the ghost of the house" (or "Boos", "Whomps"). The
+    reveal-word test that skips names drawn anyway pins the skipped list as a literal, so a new
+    label can't quietly drop a gated name from the check (gameslate-n64 SM64REF-05).
   - **Sources that serve plain pages, besides Wikipedia:** archive.org's scanned manuals (the
     item's `_djvu.txt` is the OCR) and Miraheze wikis (`/w/index.php?title=<page>&action=raw`).
     Wikipedia's other languages are other writers but one site to `gameslate-plugin overlap`;
