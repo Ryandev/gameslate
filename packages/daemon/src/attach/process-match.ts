@@ -10,7 +10,7 @@ import {
 } from '@gameslate/sources';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
-import { isGameSlateItself, neverReadRefusal } from './never-read.js';
+import { isGameSlateItself, neverReadRefusal, ownNodePath } from './never-read.js';
 
 /**
  * The plugin whose verified build id matches a running process: its native ELF, or a Wine/Proton
@@ -363,7 +363,7 @@ export function matchPluginForPid(
         /* never read (SETTINGS-104): decided once, before any way of matching runs */
         const refusal =
             neverReadRefusal([exePath, ...images.map(img => img.exePath)], plugins) ??
-            (isGameSlateItself(pid, exePath, processes.commandLine(pid))
+            (isGameSlateItself(pid, exePath, processes.commandLine(pid), ownNodePath())
                 ? { refused: true }
                 : null);
         if (refusal) return refusal;

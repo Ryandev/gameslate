@@ -110,8 +110,12 @@ export function ownNodePath(): string {
 
 /** GameSlate by identity, not by name (SETTINGS-104): the daemon's own pid, a wrapper (it runs the
  * daemon's script) or any process running the daemon's own Node binary. */
-export function isGameSlateItself(pid: number, exePath: string, args: readonly string[]): boolean {
+export function isGameSlateItself(
+    pid: number,
+    exePath: string,
+    args: readonly string[],
+    own: string,
+): boolean {
     if (pid === process.pid || isGameSlateProcess(args, process.argv[1])) return true;
-    const own = ownNodePath();
     return own !== '' && comparable(realPathOf(exePath)) === own;
 }
