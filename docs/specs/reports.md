@@ -277,7 +277,10 @@ release was installed when it failed, a few bits more for a plugin that updates 
     A plugin or game the daemon's manifests don't list gets no line (the daemon logs why).
   - **Details** opens Settings → About, scrolled to that problem's row, marked; a row the list
     no longer holds (the log is unreadable, or the record was dropped) opens About at its
-    Problems. It is at least 44 px tall.
+    Problems. It is at least 44 px tall. The row stays in view while Settings above it is still
+    laying out (its sections can grow after About opens): it is brought back each time it moves,
+    until it has kept still for 0.4 s, for 3 s at most, and never after the player scrolls, taps
+    or presses a key (#137: one scroll landed in WebKit with the row thousands of pixels below).
   - **It goes** when the game's next state is read, or when the game stops; a screen that
     connects while it's up is told in `hello`.
   - **Red is the theme's danger colour** (`--danger`, `--danger-text`), as a refused pairing
