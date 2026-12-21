@@ -270,3 +270,4 @@
   because its objective is gated by a difficulty not yet read (MISSIONS-24); a pin with no
   `hiddenWhen` follows its objective as before. _(#99 item 6: a Doom thing absent on the current
   skill states so itself)_
+- **MAP-54** While a build's parts land, the PC says `assets:updated` for a game at most once per 500 ms: the first announcement goes out at once (the player's place draws as soon as its part is stored), those that follow within the window become one, sent when the window ends, so none is lost and the last one always goes. A game's window does not hold back another game's. _(#164, from the review of #163: a Freedoom 1 build of 38 parts made a screen reload its map data up to 38 times)_
