@@ -1,5 +1,7 @@
 # GameSlate
 
+[![CI](https://github.com/Ryandev/gameslate/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ryandev/gameslate/actions/workflows/ci.yml?query=branch%3Amain) [![Demo page](https://github.com/Ryandev/gameslate/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/Ryandev/gameslate/actions/workflows/pages.yml?query=branch%3Amain) [![Release](https://github.com/Ryandev/gameslate/actions/workflows/release.yml/badge.svg)](https://github.com/Ryandev/gameslate/actions/workflows/release.yml)
+
 A second screen for PC games. GameSlate runs on your gaming PC, reads what's happening in the game
 you're playing, and shows it on your phone or tablet: where you are on a map, what you're carrying,
 what's left to do, and a hint chat that knows your progress and won't spoil what's ahead.

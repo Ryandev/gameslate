@@ -527,8 +527,44 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
   open device, with the program's own name, path, build and how it started, from the daemon; the
   warnings (program on a never-readable list, outside the game folders, claimed by two plugins, not
   started through GameSlate) sit under the program line; the file path joins the reading record.
-  Until it is built, Block is the only guard beyond the manifest's listed builds.
+  Until it is built, Block is the only guard beyond the manifest's listed builds. Its never-readable
+  programs are split out as SETTINGS-104 to 106, the first slice.
   (the maintainer, 2026-12-12, #25 comments)_
+- _SETTINGS-104 (not built: the list and the refusal in the attach path) A program on the core's
+  never-readable list is read by no plugin, whatever build id a manifest pins and whichever
+  reader finds it (launch wrapper, direct attach, the Windows emulator reader): browsers (Firefox,
+  Chrome, Chromium, Edge, Brave, Opera, Vivaldi, Safari), password managers and keyrings
+  (KeePassXC, Bitwarden, 1Password, `gnome-keyring-daemon`, `kwalletd`), `ssh-agent`, `gpg-agent`,
+  Steam's own client (`steam`, `steamwebhelper`, `steam.exe`, `steamservice.exe`), chat apps
+  (Discord, Slack, Telegram, Signal, Element, Teams, Zoom) and GameSlate's own processes. It
+  is judged by the name of the program's executable file, as the system reports it (case ignored, a
+  `.exe` ending dropped), and for a Wine or Proton program by the name of the PE mapped into it. It
+  is refused outright, with no prompt and no Allow: the player can't turn it off, as the folder
+  list's refusals can't be (SETTINGS-41). The list is in the core, a plugin can't add to it or
+  take from it, and it is the core's judgement and not a promise against a game that renames its
+  own program: the boundary against a hostile plugin stays the builds it lists (SETTINGS-47).
+  The refusal is per process, not per subtree: a refused program is never read, but the walk
+  down from a launch wrapper still passes through it to its children. Under Proton a game starts
+  through a `steam.exe` stub in the prefix (with Steam's `reaper` above both) that launches the
+  game's own program, so the stub is refused and the game below it is still found and read.
+  Holds with a test for each name's kind and for the case, the `.exe` ending and the Wine PE;
+  and, when built, one row for a wrapper, then the `steam.exe` stub, then the game: the game is
+  read and the stub is not opened.
+  (the maintainer, 2026-12-12, #25: "These are refused outright, not asked about")_
+- _SETTINGS-105 (not built: needs SETTINGS-104) A refused program leaves no trace of being read:
+  no record in "Reading now" (SETTINGS-71), no state taken from it, nothing opened in it, nothing
+  written to disk, and nothing off the PC; a refused process's children are still walked to
+  (SETTINGS-104). Where the app shows why a running game isn't read
+  (SETTINGS-75) it says "Not read: <program> is never read by GameSlate." The program's name is
+  the game's own text (hostile): shown as text, cleaned and cut at 64 characters (SETTINGS-84),
+  in its own slot after the core's label; no path and no arguments are shown or kept. The PC's log
+  carries the name and the word refused, not the command line. (#25, security lens)_
+- _SETTINGS-106 (not built: needs SETTINGS-104) Settings → Plugins shows "Never read": the list of
+  SETTINGS-104 by kind (browsers, password managers and keyrings, Steam's client, chat apps,
+  GameSlate itself), closed with the plugins' "May read" lines, so the player sees both what a
+  plugin may read and what none ever can. It is the same on every device that may read the plugin
+  list, holds only the core's own fixed text (no process, no plugin text, nothing of this PC), and
+  is never sent anywhere. (#25: "the list in this ticket", security lens)_
 
 ### Design calls (the maintainer's to change: defaults picked from the ticket's own words)
 
