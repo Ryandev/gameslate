@@ -851,6 +851,16 @@ missed Mario Tennis's black screen (court byte 6) and its 24-frame walk-on (play
 the menu court byte), so 0.34.0 threw for the three seconds before every match. Give every pair
 the watch log shows a phase, and keep throwing on the rest.
 
+**A screen inside another mode** (a title the menus draw): when the game mode says only "the
+menus", the decomp's menu module keeps which screen is up (Sonic Adventure: `advertise_task`'s
+work, its `screen`, and `last_screen` while the menus close into a demo). Read it only in the
+mode that loads the module: elsewhere its bytes are another module's (a trial's dump held a
+pointer outside RAM there). Check the screen enum's numbering on the module's own create table
+in a dump (Sonic Adventure's `screen_creates[6]` held `card_screen_create`), then read the
+pointer chain in the menu dumps earlier runs kept, checking each value against its screenshot.
+A screen no dump shows (the title, there) ships as an untested caveat until a snapshot of it is
+read (gameslate-dreamcast, 2026-12-21).
+
 **A game with no decomp (Castlevania: Legacy of Darkness is the worked example):** the leads and
 the screen are all the evidence there is, so `addresses.ts` is hand-written with each address's
 frames and what the screen showed.
