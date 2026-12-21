@@ -279,8 +279,11 @@ form:** one wildcard, `*` as the whole folder part, one level, and nothing else 
 - **FILES-25** The folder rule and the limits hold for each folder `*` reaches, as for a named
   subfolder: a link to a folder is never followed; each folder is judged by the folder rule
   (FILES-15) and one it refuses is left out, not a reason to refuse the others; the file limits
-  of SETTINGS-52 count all the files together, and more than MAX_INPUT_FILES folders is the same
-  limit. The folder each file was listed from is checked again when it is opened, as now.
+  of SETTINGS-52 count all the files together, and more than 256 folders
+  (MAX_ANY_SUBFOLDERS: each is judged on the daemon's event loop) is a limit too. A subfolder
+  a pattern names that is a link gets only the patterns naming it, never a `*` one. A `*`
+  folder is recorded as checked at the real path the folder rule judged, and one that no longer
+  leads there when listed is left out. The folder each file was listed from is checked again when it is opened, as now.
 - **FILES-26** The player is shown it in FILES-06's words: "in each folder inside it: every
   .gdi file, every .bin file". The grant is the folder and the pattern word for word (FILES-07,
   10), so a plugin gaining `*/*.gdi` asks like any new pattern.

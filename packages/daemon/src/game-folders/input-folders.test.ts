@@ -2,8 +2,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { gameFolderRoots } from './game-folders.js';
-import { folderInputs, InputLimitError, MAX_INPUT_FILES, readableInputs } from './input-folders.js';
+import { gameFolderRoots, subfolderIsGame } from './game-folders.js';
+import {
+    folderInputs,
+    InputLimitError,
+    MAX_ANY_SUBFOLDERS,
+    MAX_INPUT_FILES,
+    readableInputs,
+} from './input-folders.js';
 
 /* a disc kept in a folder of its own, as ChimeraOS keeps a Dreamcast .gdi (#135) */
 let home = '';
@@ -88,6 +94,66 @@ describe('the folder rule and the limits on a * folder (FILES-25)', () => {
             fs.writeFileSync(path.join(sub, `t${i}.bin`), '');
         }
         expect(() => folderInputs(dir, ['*/*.bin'])).toThrow(InputLimitError);
+    });
+
+    it('FILES-25: more folders than MAX_ANY_SUBFOLDERS is a limit', () => {
+        const dir = path.join(home, 'content');
+        for (let i = 0; i <= MAX_ANY_SUBFOLDERS; i++)
+            fs.mkdirSync(path.join(dir, `g${i}`), { recursive: true });
+        expect(() => folderInputs(dir, ['*/*.gdi'])).toThrow(InputLimitError);
+        fs.rmdirSync(path.join(dir, 'g0'));
+        expect(folderInputs(dir, ['*/*.gdi'])).toEqual([]);
+    });
+
+    it('FILES-25: a named folder that is a link gets only the patterns naming it, not */ ones', () => {
+        const dir = path.join(home, 'content');
+        const other = path.join(home, 'other');
+        touch(dir, 'g1/disc.gdi');
+        touch(other, 'a.o2r', 'secret.txt');
+        fs.symlinkSync(other, path.join(dir, 'mods'), 'junction');
+        expect(rel(dir, folderInputs(dir, ['mods/*.o2r', '*/*']))).toEqual([
+            path.join('g1', 'disc.gdi'),
+            path.join('mods', 'a.o2r'),
+        ]);
+    });
+
+    it('FILES-25: a folder swapped for a link since it was listed is not the folder that was', () => {
+        const dir = path.join(home, 'Games', 'content');
+        const other = path.join(home, 'Games', 'other');
+        touch(dir, 'g1/disc.gdi');
+        touch(other, 'disc.gdi');
+        const pc = gameFolderRoots(home, () => {});
+        expect(subfolderIsGame(path.join(dir, 'g1'), pc)).toBe(true);
+        fs.rmSync(path.join(dir, 'g1'), { recursive: true });
+        fs.symlinkSync(other, path.join(dir, 'g1'), 'junction');
+        expect(subfolderIsGame(path.join(dir, 'g1'), pc)).toBe(false);
+    });
+
+    it('FILES-25: a * folder is checked at the real path it was judged at', () => {
+        const dir = path.join(home, 'Games', 'content');
+        touch(dir, 'g1/disc.gdi');
+        const pc = gameFolderRoots(home, () => {});
+        const g1 = path.join(fs.realpathSync(dir), 'g1');
+        /* the folder leads elsewhere once the folder rule has judged it */
+        let judged = false;
+        const host = Object.create(pc.host, {
+            realFolder: {
+                value: (d: string) => {
+                    const real = pc.host.realFolder(d);
+                    if (d !== g1) return real;
+                    const then = judged ? path.join(home, '.ssh') : real;
+                    judged = true;
+                    return then;
+                },
+            },
+        });
+        const read = readableInputs(
+            '~/Games/content',
+            { label: 'Disc', folders: ['~/Games/content'], files: ['*/*.gdi'] },
+            { ...pc, host },
+        );
+        if (typeof read === 'string') throw new Error(read);
+        expect(read.checkedDirs[g1]).toBe(g1);
     });
 
     it('FILES-25: a build is offered the folder name in each file, and each folder as checked', () => {

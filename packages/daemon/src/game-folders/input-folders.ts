@@ -57,6 +57,10 @@ export const MAX_INPUT_FILE_BYTES = 4 * 1024 ** 3;
  * 2026-12-16). Only a plugin that says which files it wants gets files this big. */
 export const MAX_TYPED_INPUT_FILE_BYTES = 64 * 1024 ** 3;
 
+/** The most folders a `*` folder part may reach (FILES-25): each is judged by the folder rule
+ * (a Steam-install walk) on the daemon's event loop, and a disc folder per game needs few. */
+export const MAX_ANY_SUBFOLDERS = 256;
+
 const gib = (bytes: number) => `${bytes / 1024 ** 3} GiB`;
 
 /** A folder over a limit: the message names only the file, so it can go on a screen. */
@@ -112,7 +116,7 @@ function checkLimits(files: readonly string[], typed: boolean): void {
 /* The plainly-named real folders of `dir` that a `*` folder part reaches (FILES-24): never a
  * link (one leading out isn't the game's), never a name no pattern could write, and, when the
  * folder rule is asked (`keep`), only those it offers as game folders: a refused one is left
- * out, not a reason to refuse the build. Over MAX_INPUT_FILES of them is a limit, as for files. */
+ * out, not a reason to refuse the build. Over MAX_ANY_SUBFOLDERS of them is a limit, as for files. */
 function anySubfolders(dir: string, keep: ((subdir: string) => boolean) | undefined): string[] {
     let entries: fs.Dirent[];
     try {
@@ -124,9 +128,9 @@ function anySubfolders(dir: string, keep: ((subdir: string) => boolean) | undefi
         );
     }
     const subs = entries.filter(e => e.isDirectory() && isPlainSubfolderName(e.name));
-    if (subs.length > MAX_INPUT_FILES)
+    if (subs.length > MAX_ANY_SUBFOLDERS)
         throw new InputLimitError(
-            `holds ${subs.length} folders to build from, more than ${MAX_INPUT_FILES}`,
+            `holds ${subs.length} folders to build from, more than ${MAX_ANY_SUBFOLDERS}`,
         );
     return subs.map(e => e.name).filter(n => keep?.(path.join(dir, n)) ?? true);
 }
@@ -142,12 +146,14 @@ export function folderInputs(
     patterns: readonly string[],
     keep?: (subdir: string) => boolean,
 ): string[] {
-    const subs = new Set(patternSubfolders(patterns));
-    if (patternsReachAnySubfolder(patterns))
-        for (const name of anySubfolders(dir, keep)) subs.add(name);
+    /* a named folder takes only the patterns that name it: `*` reaches the real folders listed
+     * here and no link, so a named link never gets a `*` pattern's files (FILES-25) */
+    const named = patterns.filter(p => !p.startsWith('*/'));
+    const any = new Set(patternsReachAnySubfolder(patterns) ? anySubfolders(dir, keep) : []);
+    const subs = new Set([...patternSubfolders(patterns), ...any]);
     const files = [
         ...filesIn(dir, '', patterns),
-        ...[...subs].flatMap(s => filesIn(path.join(dir, s), s, patterns)),
+        ...[...subs].flatMap(s => filesIn(path.join(dir, s), s, any.has(s) ? patterns : named)),
     ].sort();
     checkLimits(files, patternsNameTheirFiles(patterns));
     return files;
@@ -250,10 +256,12 @@ export function readableInputs(
         return {
             dir: judged.dir,
             inputs,
+            /* a `*` folder is recorded as the real path the folder rule judged it at, not where
+             * it leads now: one swapped for a link since then must fail the check at open */
             checkedDirs: Object.fromEntries(
                 [...new Set([...listed, ...inputs.map(f => path.dirname(f))])].map(d => [
                     d,
-                    pc.host.realFolder(d),
+                    listed.includes(d) ? pc.host.realFolder(d) : d,
                 ]),
             ),
         };
