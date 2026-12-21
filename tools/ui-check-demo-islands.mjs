@@ -1,9 +1,11 @@
 /**
  * The demo's loading in islands, on a slowed network (docs/specs/demo-page.md, DEMO-32, DEMO-34,
- * DEMO-37; map.md, MAP-45): the page is opened with Chromium's own throughput limit, so the files
+ * DEMO-37; map.md, MAP-45, MAP-51 to MAP-53): the page is opened with Chromium's own throughput limit, so the files
  * arrive over seconds and the map builds for tens of seconds, and what it shows is sampled as it
  * loads. It fails when a download's bytes or the map's count do not rise, when the loading list is
- * not in the first screen, when the app waits for the map, or when Inventory has pictures before
+ * not in the first screen, when the app waits for the map, when the player's level is not drawn
+ * before the build ends (MAP-51, MAP-52), when the notification area's "Building maps: N of M" does
+ * not count up or is not the only count in the app (MAP-53), or when Inventory has pictures before
  * they are built (or none after). Run by tools/ui-check-demo-page.mjs.
  */
 
@@ -36,10 +38,14 @@ function sample(page) {
             listBottom: list ? list.getBoundingClientRect().bottom : null,
             listMax: list?.querySelector('.demo-progress')?.getAttribute('aria-valuemax') ?? null,
             app: document.querySelector('#app .fm-shell') !== null,
-            building: /Building the map…/.test(
-                document.querySelector('#app main')?.textContent ?? '',
-            ),
+            /* the Map has drawn a level (not its placeholder) */
+            drawn: document.querySelector('#app main .map-viewport') !== null,
+            /* the notification area's count (MAP-53), and how many counts the app holds */
             built: build ? Number(build.getAttribute('data-done')) : null,
+            builtOf: build ? Number(build.getAttribute('data-total')) : null,
+            counts: document.querySelectorAll(
+                '#app [data-testid=map-build-progress], #app .map-build',
+            ).length,
         };
     });
 }
@@ -104,7 +110,7 @@ function expectBytesRising(seen, expect) {
     );
 }
 
-/* DEMO-32, DEMO-37, MAP-45: what the samples show while it loads */
+/* DEMO-32, DEMO-37, MAP-51 to MAP-53: what the samples show while it loads */
 function expectIslands(seen, inventory, expect) {
     const last = seen.at(-1);
     const lastListed = seen.findLast(s => s.listBottom !== null);
@@ -125,11 +131,20 @@ function expectIslands(seen, inventory, expect) {
         seen.some(s => s.app && early.includes(s.steps.engine) && early.includes(s.steps.map)),
         'DEMO-37: the app waited (it was not on the page before the engine ran and the map was built)',
     );
-    /* the Map said it was building, with a count that rose */
+    /* the notification area counted up (MAP-53) ... */
     const counts = rising(seen.map(s => s.built).filter(v => v !== null));
     expect(
-        seen.some(s => s.building) && counts.length >= 2,
-        `MAP-45: the Map did not say "Building the map…" with a rising count (${counts.join(', ')})`,
+        counts.length >= 2,
+        `MAP-53: the notification area did not show "Building maps: N of M" counting up (${counts.join(', ')})`,
+    );
+    /* ... and was the only count the app held (the loading list's own row is #132's) */
+    const most = Math.max(0, ...seen.map(s => s.counts));
+    expect(most === 1, `MAP-53: the app held ${most} build counts, not one`);
+    /* the player's level was drawn while the rest still built (MAP-51, MAP-52) */
+    const drawnEarly = seen.find(s => s.drawn && s.built !== null && s.built < s.builtOf);
+    expect(
+        drawnEarly !== undefined,
+        `MAP-52: no level was drawn before the build ended (the Map drew at ${seen.find(s => s.drawn)?.built ?? 'no count'} of ${seen.find(s => s.drawn)?.builtOf ?? '?'})`,
     );
     const inv = inventory ?? { mapBuilding: false, values: 0, names: 0, pictures: -1 };
     expect(

@@ -17,6 +17,24 @@ export interface JobDeps {
     loadQuickJs(wasm: ArrayBuffer): Promise<QuickJSWASMModule>;
     /** each asset through, as it happens (DEMO-36): the Worker posts it to the page */
     onProgress?: (done: number, total: number) => void;
+    /** the files one part has just written, as it lands (MAP-52): the Worker posts them */
+    onPart?: (files: Files) => void;
+}
+
+type Files = Array<[string, string | Uint8Array<ArrayBuffer>]>;
+
+/* a file as the page is told it: text as text, the rest as bytes of its own */
+function filesOf(store: MemoryAssetStore, paths: Iterable<string>): Files {
+    const files: Files = [];
+    for (const path of paths) {
+        const bytes = store.entries().get(path);
+        if (bytes === undefined) continue;
+        files.push([
+            path,
+            TEXT.test(path) ? new TextDecoder().decode(bytes) : new Uint8Array(bytes),
+        ]);
+    }
+    return files;
 }
 
 /**
@@ -26,7 +44,7 @@ export interface JobDeps {
 export async function runJob(
     raw: unknown,
     deps: JobDeps,
-): Promise<Exclude<MapJobReply, { type: 'progress' }>> {
+): Promise<Exclude<MapJobReply, { type: 'progress' | 'part' }>> {
     try {
         const job = MapJobRequestSchema.parse(raw);
         const store = new MemoryAssetStore();
@@ -42,17 +60,12 @@ export async function runJob(
             store,
             encoders: { png: encodePngStored, webp: null },
             onProgress: deps.onProgress,
+            firstLocation: job.firstLocation,
+            onStored: deps.onPart && (paths => deps.onPart?.(filesOf(store, paths))),
         });
-        const files: Array<[string, string | Uint8Array<ArrayBuffer>]> = [];
-        for (const [path, bytes] of store.entries()) {
-            files.push([
-                path,
-                TEXT.test(path) ? new TextDecoder().decode(bytes) : new Uint8Array(bytes),
-            ]);
-        }
         return {
             type: 'done',
-            files,
+            files: filesOf(store, store.entries().keys()),
             built: result.built,
             failed: result.failed,
             notes: result.notes,

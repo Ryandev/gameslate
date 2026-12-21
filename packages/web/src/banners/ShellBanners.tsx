@@ -1,4 +1,5 @@
 import type { AppModel } from '../hooks/useAppModel.js';
+import { MapsBuildToastSlot } from './MapsBuildToast.js';
 import { NoGameBanner, type StreamStatus } from './NoGameBanner.js';
 import { PackProblemBanner } from './PackProblemBanner.js';
 import { PairingRefusedBanner } from './PairingRefusedBanner.js';
@@ -36,6 +37,8 @@ export function ShellBanners({
             {stream === 'streaming' && (
                 <PackProblemBanner load={m.packLoad} assetProblems={m.assetProblems} />
             )}
+            {/* the PC's map build, in the notification area on every page (MAP-53) */}
+            {stream === 'streaming' && <MapsBuildToastSlot m={m} />}
         </>
     );
 }
