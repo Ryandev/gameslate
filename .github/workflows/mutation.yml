@@ -1,0 +1,93 @@
+name: Mutation testing
+
+# Nightly mutation testing with Stryker (docs/specs/mutation.md, #178). A surviving mutant is a
+# test that can't fail. It runs here and not on a dev machine (11 GB; the 2026-12-06 local run
+# ended in a runaway watchdog, unattended-work.md). A score below its floor in
+# mutation-score-floor.json fails this run; nothing else waits on it, and no pull request does.
+# Scheduled runs are the default branch's; a manual run (Actions -> Mutation testing -> Run
+# workflow) measures one scope or all, for the first real floor.
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: 'Which package to mutate'
+        type: choice
+        options: [all, sdk, daemon, web]
+        default: all
+
+permissions:
+  contents: read
+
+# one run per branch at a time; a manual run never cancels the night's, nor the reverse
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  mutate:
+    # a scope is skipped when a manual run names another one
+    if: ${{ inputs.scope == '' || inputs.scope == 'all' || inputs.scope == matrix.scope }}
+    runs-on: ubuntu-latest
+    # a hung run ends here: Actions bills every minute of it
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        scope: [sdk, daemon, web]
+    env:
+      GAMESLATE_MUTATION_SCOPE: ${{ matrix.scope }}
+    steps:
+      - name: Checkout gameslate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js 24 & Corepack (Yarn 4)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Enable Corepack & install dependencies
+        run: |
+          corepack enable
+          yarn install --immutable
+
+      # as CI builds before its tests: the dry run needs the suite green
+      - name: Build
+        run: yarn build
+
+      # the last run's verdicts: Stryker re-runs only the mutants whose code or tests changed
+      - name: Restore the last run's incremental file
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: reports/mutation/${{ matrix.scope }}/incremental.json
+          key: mutation-${{ matrix.scope }}-${{ github.run_id }}
+          restore-keys: mutation-${{ matrix.scope }}-
+
+      # exits 0 whatever the score: the floor below judges it
+      - name: Run Stryker
+        run: yarn stryker run
+
+      - name: Keep the incremental file for the next run
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: reports/mutation/${{ matrix.scope }}/incremental.json
+          key: mutation-${{ matrix.scope }}-${{ github.run_id }}
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mutation-report-${{ matrix.scope }}
+          path: |
+            reports/mutation/${{ matrix.scope }}/mutation.html
+            reports/mutation/${{ matrix.scope }}/mutation.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      # fails below the floor; the surviving mutants go to the job summary
+      - name: Score against the floor
+        run: node tools/mutation-floor.mjs ${{ matrix.scope }}
