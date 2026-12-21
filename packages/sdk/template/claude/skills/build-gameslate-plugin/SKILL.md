@@ -1222,6 +1222,25 @@ In the sandbox:
     to the prop alone: frame those whole, by name, pinned in a test (`TWW_FIGURINES_FRAMED_WHOLE`).
     Trimming the bounds by drawn area didn't help: a staff's head and a puppet's strings cover
     real area. Leave out by name what reads neither way (a puppet under its strings).
+  - A Ref entry for a person (a manual's Characters) takes the same renderer through `icon`, one
+    asset per person, offered only where the archive has the person's object (as a map only where
+    it has the scene). Take the object from the decomp's actor for that person, then draw every
+    candidate and look: the first guesses go wrong. An object can list another model's skeleton
+    first (2 Ship's `object_osn` draws the Deku Mask before the Happy Mask Salesman), name no
+    texture "Eye" (Gorman's eyes took the first texture), or put the head's shading in segment 9,
+    which a renderer drawing it as a mouth paints black (Ingo); name the skeleton, animation and
+    segment textures from the actor's `Draw` (`gSPSegment(0x08, …)`), and let a named file the
+    archive lacks fail the asset. Pick the form the text allows: Pamela's father as a Gibdo would
+    tell what his entry keeps back. Leave out lights with no model (Navi, Tatl), people drawn as
+    part of a scene, and an object with no animation (a bind pose reads as garbled). Test who has
+    no picture by hand-written ids, so an emptied table fails, and build every portrait from the
+    real archives through the extractor in a gated test. Keep a pictured row's summary to one
+    short line (80 characters): the picture is centred on its row, and a three-line summary
+    leaves the title above it; and test that no summary repeats three words of its title in a
+    row ("Ganondorf, the Gerudo king" over "The Gerudo king, a man …"). Run
+    `plugin/live.test.ts` before committing a new asset kind: it builds every listed asset from
+    the fixture archive in the sandbox, which a portrait that threw on a missing object failed
+    (gameslate-shipofharkinian 0.8.11, OOT-23, MM-21).
   - A creature whose own model the code doesn't name (an unmatched actor file) or doesn't read
     alone may have a whole, posed model elsewhere in the game: The Wind Waker's Nintendo Gallery
     figurines are one file each. Draw its token from that, framed as the figurine's own picture,

@@ -39,6 +39,18 @@ export async function checkRefIcons(page, { game, expect, withoutItem }) {
     await openPanel(page, 'Ref');
     await page.waitForTimeout(250);
     await openAllSections(page);
+    /* The pictures load lazily (GuideBits' IconImg): one far below the fold isn't fetched until
+     * the page nears it, so "didn't draw" would only say where the page stood. Bring each into
+     * view and let it decode first; one that can't decode still fails below. Why: on 2026-12-21
+     * Ocarina of Time's Characters (rows 26 and on, 3,700 px down at phone width) failed so in the
+     * full demo, depending on run, and passed alone. */
+    await page.$$eval(`img[src*="/icons/${CHECK_ICON}.webp"]`, async imgs => {
+        for (const i of imgs) {
+            i.scrollIntoView({ block: 'center' });
+            await i.decode().catch(() => undefined /* judged as "didn't draw" below */);
+        }
+    });
+    await page.evaluate(() => window.scrollTo(0, 0));
     const shown = await page.$$eval(`img[src*="/icons/${CHECK_ICON}.webp"]`, imgs =>
         imgs
             .filter(i => i.getClientRects().length > 0)
