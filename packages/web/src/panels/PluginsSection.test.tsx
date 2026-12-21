@@ -1293,15 +1293,18 @@ describe('what GameSlate reads (#25)', () => {
         }
     });
 
-    it('SETTINGS-106: Never read sits on a dark plate, never straight on the gold page', () => {
+    it('SETTINGS-106: Never read sits in a plugin card (dark plate), never bare on the gold page', () => {
+        const s = render(<PluginsSection mayChange api={api()} />);
+        const list = s.container.querySelector('.never-read');
+        expect(list?.textContent).toContain('Never read');
+        expect(list?.classList.contains('plugin-block')).toBe(true);
         const css = fs
             .readFileSync(path.resolve(__dirname, '../styles.css'), 'utf8')
             .replace(/\/\*[\s\S]*?\*\//g, '');
-        const rule = [...css.matchAll(/([^{}]*)\{([^}]*)\}/g)].find(
-            ([, sel]) => /\.never-read/.test(sel ?? '') && /\.settings-page/.test(sel ?? ''),
+        const card = [...css.matchAll(/([^{}]*)\{([^}]*)\}/g)].find(
+            ([, sel]) => sel?.trim() === '.settings-page .plugin-block',
         );
-        expect(rule?.[2]).toMatch(/background:\s*var\(--surface\)/);
-        expect(rule?.[2]).toMatch(/border:\s*1px solid var\(--border-strong\)/);
+        expect(card?.[2]).toMatch(/background:\s*var\(--surface\)/);
     });
 
     it('SETTINGS-106: it has no control, and holds no plugin or process text', () => {
