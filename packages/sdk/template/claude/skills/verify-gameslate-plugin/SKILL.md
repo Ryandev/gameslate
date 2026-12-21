@@ -502,8 +502,18 @@ Script the route per game as inputs plus checks, such as "Start until game state
   still reached a node of that vtable in a second session by day. Writing the position moved the
   character on screen, and the game kept it. Record the runs, not the positions they read
   (`data-licensing.md`): the README says "the stage's start", never its numbers.
-- **A stick that does nothing headless may want a long hold.** Xenia's World Map globe (Sonic
-  Unleashed) ignored short stick pushes in six runs; held 4 s it turned to the next country.
+- **A stick that does nothing headless may be snapping back: map the picker before you aim.**
+  Sonic Unleashed's World Map globe ignored short pushes (the pick snaps back to its country)
+  and spun past every country on a 4 s hold, so for a day only two countries were reached. One
+  run of 1 s holds, a shot after each, showed a hold steps to the neighbour that way when one is
+  near; another, that two short holds sent back to back (Left 0.5 s, Down 0.5 s, no wait) steer
+  a diagonal before the snap. Three runs mapped it, and three countries were entered the same
+  hour. Try the shoulder buttons too, and read each screenshot's offset to the target in pixels
+  to size the next hold (gameslate-xbox360 runs su7-globe*, 2026-12-21).
+- **A place can keep its own time.** The same globe's countries were day or night each (a badge
+  beside the flag), so a run that expected day in one country met the night town; read the
+  badge in the last run's shots, and turn that one country (Pass Time on its panel) before
+  entering, when the record under test belongs to the other form.
 - **A count no word holds may be a sum of bits spread over records.** Sonic Unleashed's World
   Map medal counts matched no u32, u16 or u8 in four save files, and a search for a run of bits
   missed them: they are the bits set in two words of each of 512 stage records (0x40 bytes, one
@@ -518,6 +528,9 @@ Script the route per game as inputs plus checks, such as "Start until game state
   untested in play. What counts: write the player's position onto a medal the save's record
   lacks (the stage, not the record), and the game's own pickup moved the HUD's count and the
   record's bit within a second (gameslate-xbox360 runs su5-visit and su5-medal, 2026-12-21).
+  Pick the save and the form by the records first: a town whose record is full in every save
+  (every medal there collected) can't show a change, so check the bits before planning its run
+  (three of eight towns, 2026-12-21).
 - **No decomp? Read the game's own code for signedness and names.** Dump the executable's image
   from the emulator's memory (scratchpad only, never committed), find the accessors that load the
   field, and disassemble one word at a time (`llvm-mc --disassemble`, which skips words it can't
