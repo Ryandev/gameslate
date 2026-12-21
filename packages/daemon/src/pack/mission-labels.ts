@@ -5,6 +5,7 @@ import {
     guard,
     type Catalogue,
     type MissionLabels,
+    ambiguousMissionLabels,
     unknownMissionLabels,
 } from '@gameslate/sdk';
 
@@ -132,16 +133,27 @@ export function missionLabelsFor(
         return { labels: {}, problem: `${e instanceof Error ? e.message : String(e)}. ${REBUILD}` };
     }
     const unknown = unknownMissionLabels(catalogue, extracted.labels);
-    if (unknown.length === 0) return { labels: extracted.labels, problem: null };
+    if (unknown.length > 0)
+        return {
+            labels: {},
+            problem: `Labels built for another version of this pack: ${filesOf(extracted, unknown)}. ${REBUILD}`,
+        };
+    const ambiguous = ambiguousMissionLabels(catalogue, extracted.labels);
+    if (ambiguous.length > 0)
+        return {
+            labels: {},
+            problem: `Labels that name more than one thing in this pack: ${filesOf(extracted, ambiguous)}. ${REBUILD}`,
+        };
+    return { labels: extracted.labels, problem: null };
+}
+
+/* "<file> labels a, b; <file> labels c": which file each of the ids came from */
+function filesOf(extracted: ExtractedLabels, ids: string[]): string {
     const byFile = new Map<string, string[]>();
-    for (const id of unknown) {
+    for (const id of ids) {
         const file = extracted.fileOf.get(id);
         guard(file !== undefined, `label ${id} has no file`);
         byFile.set(file, [...(byFile.get(file) ?? []), id]);
     }
-    const files = [...byFile].map(([file, ids]) => `${file} labels ${ids.join(', ')}`);
-    return {
-        labels: {},
-        problem: `Labels built for another version of this pack: ${files.join('; ')}. ${REBUILD}`,
-    };
+    return [...byFile].map(([file, found]) => `${file} labels ${found.join(', ')}`).join('; ');
 }
