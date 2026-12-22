@@ -11,9 +11,9 @@
     {
       "id": "gamecube",
       "repo": "Ryandev/gameslate-gamecube",
-      "version": "0.8.24",
-      "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.24/gamecube-0.8.24.zip",
-      "sha256": "6a946d663caa12f5f8dd4e67ec8814991d52bc1a2a65bd0814b9b24258e4e0dd"
+      "version": "0.8.25",
+      "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.25/gamecube-0.8.25.zip",
+      "sha256": "6bc56bad57f3a1083e3d741e838eefc521f91a2ec786ead41786ebd92d5a6630"
     },
     {
       "id": "idtech1",
@@ -46,9 +46,9 @@
     {
       "id": "ps3",
       "repo": "Ryandev/gameslate-ps3",
-      "version": "0.2.6",
-      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.6/ps3-0.2.6.zip",
-      "sha256": "e66a74cc2f6ce868898de23e330b2c97ce19881618c37479130c62afe707a205"
+      "version": "0.2.7",
+      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.7/ps3-0.2.7.zip",
+      "sha256": "e0ffd4241dc992059ed90c85f61832500095af87a5be9bde35469cd0ceedab58"
     },
     {
       "id": "shipofharkinian",
@@ -67,9 +67,9 @@
     {
       "id": "xbox360",
       "repo": "Ryandev/gameslate-xbox360",
-      "version": "0.2.15",
-      "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.15/xbox360-0.2.15.zip",
-      "sha256": "d0a7b8eda385807bc9241be9679fc1a05f3b1b059e65d745e7cee4f8d217f0f2"
+      "version": "0.2.16",
+      "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.16/xbox360-0.2.16.zip",
+      "sha256": "751e367e50908b6c581ed0bc9cad521f275b5540924ef5fb86ac8ab8a940e496"
     }
   ]
 }

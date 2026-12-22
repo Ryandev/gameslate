@@ -88,13 +88,13 @@
         {
             "id": "gamecube",
             "repo": "Ryandev/gameslate-gamecube",
-            "version": "0.8.24",
-            "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.24/gamecube-0.8.24.zip",
-            "sha256": "6a946d663caa12f5f8dd4e67ec8814991d52bc1a2a65bd0814b9b24258e4e0dd",
+            "version": "0.8.25",
+            "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.25/gamecube-0.8.25.zip",
+            "sha256": "6bc56bad57f3a1083e3d741e838eefc521f91a2ec786ead41786ebd92d5a6630",
             "manifest": {
                 "id": "gamecube",
                 "name": "GameCube",
-                "version": "0.8.24",
+                "version": "0.8.25",
                 "sdkApi": 5,
                 "credits": [
                     {
@@ -157,7 +157,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "6612ae889341259f97b104321e11ca1764890d92f826876a23a9eecf43097c4a"
+                    "sha256": "fd6bd31e3ca2fc58b7e7d7eec3acef03d21c03956688d90460501b14daed9844"
                 },
                 "assets": {
                     "file": "assets.js",
@@ -1639,13 +1639,13 @@
         {
             "id": "ps3",
             "repo": "Ryandev/gameslate-ps3",
-            "version": "0.2.6",
-            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.6/ps3-0.2.6.zip",
-            "sha256": "e66a74cc2f6ce868898de23e330b2c97ce19881618c37479130c62afe707a205",
+            "version": "0.2.7",
+            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.7/ps3-0.2.7.zip",
+            "sha256": "e0ffd4241dc992059ed90c85f61832500095af87a5be9bde35469cd0ceedab58",
             "manifest": {
                 "id": "ps3",
                 "name": "PlayStation 3",
-                "version": "0.2.6",
+                "version": "0.2.7",
                 "sdkApi": 5,
                 "credits": [
                     {
@@ -1696,7 +1696,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "e5c136978be28534be97b1b2b35e1a17584a47eac3ebf602bb60adf88017bd3e"
+                    "sha256": "71b25100166f9064ddf233258f2fd05210e07be79ef88f069e1f01506cc1fc03"
                 },
                 "assets": {
                     "file": "assets.js",
@@ -1978,13 +1978,13 @@
         {
             "id": "xbox360",
             "repo": "Ryandev/gameslate-xbox360",
-            "version": "0.2.15",
-            "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.15/xbox360-0.2.15.zip",
-            "sha256": "d0a7b8eda385807bc9241be9679fc1a05f3b1b059e65d745e7cee4f8d217f0f2",
+            "version": "0.2.16",
+            "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.16/xbox360-0.2.16.zip",
+            "sha256": "751e367e50908b6c581ed0bc9cad521f275b5540924ef5fb86ac8ab8a940e496",
             "manifest": {
                 "id": "xbox360",
                 "name": "Xbox 360",
-                "version": "0.2.15",
+                "version": "0.2.16",
                 "sdkApi": 5,
                 "credits": [
                     {
@@ -2036,7 +2036,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "81856dcb2a2e193f9e3d9eee6330794c185617d0f4ae6e83b68ac91a752c8235"
+                    "sha256": "7db9ba5c0a2192481330b967508649cd6ac28658a1c731c6f9348aaa562d4d08"
                 },
                 "assets": {
                     "file": "assets.js",
