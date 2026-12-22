@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ConsentState } from '../session/consent-messages.js';
 import { WORDS } from '../session/consent-words.js';
-import { TOAST_MS } from '../hooks/useToast.js';
 
 /*
  * The pause as every screen shows it (docs/specs/settings.md): a toast when a pause begins
@@ -26,11 +25,15 @@ function SettingsLink({
     );
 }
 
-/** Whether a banner here is about this game, and so stands where "Launch it through GameSlate"
- * would (SETTINGS-115). */
-export const consentSpeaksOf = (consent: ConsentState | null, gameId: string | null): boolean =>
+/** Whether a banner here is about the game a "Launch it through GameSlate" notice names, and so
+ * stands in its place (SETTINGS-115). The notice carries no game id, only the game's title; a
+ * paused game sends no state, so the page's own game says nothing about it. */
+export const consentSpeaksOf = (consent: ConsentState | null, notice: string | null): boolean =>
     consent !== null &&
-    [...consent.paused, ...consent.blockedAllowed].some(p => p.game.id === gameId);
+    notice !== null &&
+    [...consent.paused, ...consent.blockedAllowed, ...consent.prompts].some(
+        p => p.game.name !== '' && notice.includes(p.game.name),
+    );
 
 /** SETTINGS-115, 117: one permanent line a paused game and one a blocked-but-allowed game; no
  * close button. `skipGameId` is a game whose own "Launch it through GameSlate" line it replaces. */
@@ -42,7 +45,13 @@ export function ConsentBanners({
     onOpenPlugin: (pluginId: string) => void;
 }) {
     if (!consent) return null;
+    const asking = consent.prompts.filter(q => q.kind === 'first');
     const lines = [
+        ...asking.map(q => ({
+            key: `ask:${q.promptId}`,
+            entry: q,
+            text: WORDS.bannerAsk(q.game.name, q.plugin.name),
+        })),
         ...consent.paused.map(p => ({
             key: `paused:${p.plugin.id}:${p.game.id}`,
             entry: p,
@@ -68,18 +77,22 @@ export function ConsentBanners({
 const without = (set: ReadonlySet<string>, ids: readonly string[]) =>
     new Set([...set].filter(id => !ids.includes(id)));
 
+/** How long a pause's toast stays: long enough to tap its link. */
+export const CONSENT_TOAST_MS = 6000;
+
 /** SETTINGS-114: the toast of each pause, once on this screen, gone by itself after the toast's
  * usual time (or when the pause is answered). */
 export function ConsentToast({
     paused,
     onOpenPlugin,
-    ms = TOAST_MS,
+    ms = CONSENT_TOAST_MS,
 }: {
     paused: ConsentState['paused'];
     onOpenPlugin: (pluginId: string) => void;
     ms?: number;
 }) {
     const seen = useRef(new Set<string>());
+    const timers = useRef<number[]>([]);
     const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
     useEffect(() => {
         const fresh = paused.filter(p => !seen.current.has(p.pauseId));
@@ -87,10 +100,19 @@ export function ConsentToast({
         for (const p of fresh) seen.current.add(p.pauseId);
         setShown(prev => new Set([...prev, ...fresh.map(p => p.pauseId)]));
         const ids = fresh.map(p => p.pauseId);
-        /* not cleared when the next snapshot arrives: that would keep this toast up for good (a
-         * timer firing after the screen is gone sets nothing anyone sees) */
-        window.setTimeout(() => setShown(prev => without(prev, ids)), ms);
+        /* not cleared when the next snapshot arrives: that would keep this toast up for good */
+        timers.current.push(window.setTimeout(() => setShown(prev => without(prev, ids)), ms));
     }, [paused, ms]);
+    /* the screen going away (or a dev double-run) drops the timers, and forgets what was seen so
+     * the run that follows shows its toasts again */
+    useEffect(
+        () => () => {
+            for (const t of timers.current) window.clearTimeout(t);
+            timers.current = [];
+            seen.current.clear();
+        },
+        [],
+    );
     const now = paused.filter(p => shown.has(p.pauseId));
     if (now.length === 0) return null;
     return (

@@ -59,6 +59,8 @@ export const WORDS = {
     toast: (plugin: string, game: string) =>
         `Reading paused: ${plugin} wants to read more of ${game}.`,
     settingsLink: (plugin: string) => `Settings → ${plugin}`,
+    bannerAsk: (game: string, plugin: string) =>
+        `Not read: ${game} waits for your answer on what ${plugin} may read.`,
     bannerPaused: (game: string, plugin: string) =>
         `Not read: ${game} is paused until you decide what ${plugin} may read.`,
     bannerBlocked: (game: string, plugin: string) =>

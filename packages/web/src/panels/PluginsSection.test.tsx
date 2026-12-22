@@ -1462,23 +1462,33 @@ describe('what GameSlate reads (#25)', () => {
         expect(answer).toHaveBeenCalledWith('p1', 'allow');
     });
 
-    it("SETTINGS-115: a pause's link opens that plugin's card, again on a second tap", () => {
-        const two = api({
+    it("SETTINGS-115: a pause's link opens that plugin's card, over the playing one, even when the list loads after, and again on a second tap", () => {
+        const loaded = api({
             data: {
                 ...(api().data as PluginsResponse),
-                plugins: [plugin, { ...plugin, id: 'b', name: 'B' }],
+                plugins: [plugin, { ...plugin, id: 'b', name: 'B', games: [] }],
             },
         });
+        const waiting = api({ data: null });
         const open = (r: ReturnType<typeof render>) =>
             [...r.container.querySelectorAll('details.plugin-block')].map(d =>
                 d.hasAttribute('open'),
             );
-        const at = (seq: number, id: string | null) => (
-            <PluginsSection mayChange api={two} gameId="x" focusPluginId={id} focusSeq={seq} />
+        const at = (a: PluginsApi, seq: number) => (
+            <PluginsSection mayChange api={a} gameId="doom" focusPluginId="b" focusSeq={seq} />
         );
-        const r = render(at(0, null));
+        const r = render(at(waiting, 1));
+        r.rerender(at(loaded, 1));
+        /* the plugin that plays doom is listed first, and the link's card is open instead of it */
+        expect(open(r)).toEqual([false, true]);
+        /* the player closes it; the next tap opens it again */
+        const card = r.container.querySelectorAll('details.plugin-block')[1];
+        act(() => {
+            card?.removeAttribute('open');
+            card?.dispatchEvent(new Event('toggle'));
+        });
         expect(open(r)).toEqual([false, false]);
-        r.rerender(at(1, 'b'));
+        r.rerender(at(loaded, 2));
         expect(open(r)).toEqual([false, true]);
     });
 });

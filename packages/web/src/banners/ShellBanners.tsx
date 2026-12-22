@@ -21,7 +21,7 @@ export function ShellBanners({
     stream: StreamStatus;
     lastPlayed: string | null;
 }) {
-    const pausedHere = consentSpeaksOf(m.live.consent, m.live.gameId);
+    const pausedHere = consentSpeaksOf(m.live.consent, m.live.unsupportedGame);
     return (
         <>
             <ConsentToast

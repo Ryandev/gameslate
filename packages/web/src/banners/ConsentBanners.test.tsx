@@ -30,6 +30,24 @@ describe('the pause in the notification area and under the bar', () => {
         expect(t.text()).toContain('Reading paused');
     });
 
+    it('SETTINGS-114: the toast stays about 6 s, and its timer is dropped with the screen', () => {
+        vi.useFakeTimers();
+        const clear = vi.spyOn(window, 'clearTimeout');
+        const t = render(<ConsentToast paused={[pausedEntry()]} onOpenPlugin={vi.fn()} />);
+        act(() => {
+            vi.advanceTimersByTime(5900);
+        });
+        expect(t.text()).toContain('Reading paused');
+        act(() => {
+            vi.advanceTimersByTime(200);
+        });
+        expect(t.text()).toBe('');
+        t.rerender(<ConsentToast paused={[pausedEntry('u3')]} onOpenPlugin={vi.fn()} />);
+        clear.mockClear();
+        t.unmount();
+        expect(clear).toHaveBeenCalled();
+    });
+
     it('SETTINGS-114: a screen connecting later, with the pause already on, gets its toast', () => {
         const t = render(<ConsentToast paused={[pausedEntry('u7')]} onOpenPlugin={vi.fn()} />);
         expect(t.text()).toContain('Reading paused: Ship of Harkinian');
@@ -75,8 +93,9 @@ describe('the pause in the notification area and under the bar', () => {
 
     it('SETTINGS-115: the banner takes the place of the game\'s own "Launch it through GameSlate" line, not another game\'s', () => {
         const state = consentState({ paused: [pausedEntry()] });
-        expect(consentSpeaksOf(state, 'mm')).toBe(true);
-        expect(consentSpeaksOf(state, 'other')).toBe(false);
-        expect(consentSpeaksOf(null, 'mm')).toBe(false);
+        expect(consentSpeaksOf(state, "Launch Majora's Mask through GameSlate")).toBe(true);
+        expect(consentSpeaksOf(state, 'Launch Doom through GameSlate')).toBe(false);
+        expect(consentSpeaksOf(null, "Majora's Mask")).toBe(false);
+        expect(consentSpeaksOf(state, null)).toBe(false);
     });
 });

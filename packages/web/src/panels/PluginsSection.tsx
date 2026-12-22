@@ -318,7 +318,7 @@ function useOpenPlugin(
     /* SETTINGS-115: a pause's link opens that plugin's card, each tap */
     useEffect(() => {
         if (focus.pluginId !== null) setOpenId(focus.pluginId);
-    }, [focus.pluginId, focus.seq]);
+    }, [focus.pluginId, focus.seq, playingId, runningId]);
     return { openId, setOpenId };
 }
 
