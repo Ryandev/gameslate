@@ -25,7 +25,7 @@ describe('spendPairingCode', () => {
         vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { status })));
 
     it('PAIRING-12: sends the code in the body of a POST to its own origin, never in the URL', async () => {
-        const send = answer(200, { asker: 'paired', name: 'iPad · Safari' });
+        const send = answer(200, { asker: 'paired', name: 'iPad · Safari', hasMain: true });
         expect(await spendPairingCode('AAAA', send)).toEqual({
             kind: 'paired',
             name: 'iPad · Safari',

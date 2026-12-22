@@ -87,10 +87,11 @@ certificate the PC's own certificate authority signs, installed from the http la
 (`docs/specs/pairing.md`). Any device on the LAN or Wi-Fi can see the live game state, the
 player's pins and notes, the hostname and the plugin list, and change pins and what other screens
 show. Only the PC itself (a loopback page) and a device it **paired** may change what the PC runs
-or reads: plugins, map builds and updates (PAIRING-16). The PC's own page pairs a device with a
+or reads: plugins, map builds and updates (PAIRING-16). The primary, the first device to load
+GameSlate (PAIRING-59), or the PC's own page pairs a device with a
 one-time code in an https link's fragment; the device gets a `__Host-` cookie, and the PC keeps
-only its hash (`packages/daemon/src/pairing*.ts`). No device on the network manages devices
-(PAIRING-27). Settings says what this protects under the link and the QR code (PAIRING-21), and
+only its hash (`packages/daemon/src/pairing*.ts`). No other device manages devices
+(PAIRING-27, 60), and the primary gains none of what only the PC may do (PAIRING-63). Settings says what this protects under the link and the QR code (PAIRING-21), and
 so do the daemon's start-up lines and `gameslate status`. The browser side still matters:
 
 - **The `Origin` check** keeps a website open in the player's own browser from posting to the PC

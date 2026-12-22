@@ -58,11 +58,18 @@ const ON: NetworkAccessResponse = {
     here: true,
     problem: null,
 };
-const device = (id: string) => ({ id, name: 'iPad · Safari', lastSeen: 0, connected: false });
+const device = (id: string, main = false) => ({
+    id,
+    name: 'iPad · Safari',
+    lastSeen: 0,
+    connected: false,
+    main,
+});
 const PC: PairingView = {
     asker: 'pc',
     devices: [device('a'), device('b')],
     pending: [{ id: 'c', expiresInS: 120 }],
+    main: 'pc',
 };
 
 describe('the lines printed by status and at start', () => {
@@ -80,20 +87,39 @@ describe('the lines printed by status and at start', () => {
             "  If that doesn't open: http://192.168.1.250:4310/",
             '  The secure app: https://chimeraos.local:4310/',
             `  GameSlate's certificate: SHA-256 ${FINGERPRINT}, valid until 2046-12-13`,
-            "  This PC's own browser manages devices: 2 paired, 1 pairing code waiting.",
+            "  Main device: this PC's own browser",
         ]);
+        expect(statusLines(ON, PC, 4310)[5]).toBe('  2 paired, 1 pairing code waiting.');
         const none = statusLines({ ...ON, addressLink: null }, { ...PC, pending: [] }, 4310);
         expect(none.join('\n')).not.toContain("If that doesn't open");
-        expect(none).toContain(
-            "  This PC's own browser manages devices: 2 paired, 0 pairing codes waiting.",
-        );
+        expect(none).toContain('  2 paired, 0 pairing codes waiting.');
+    });
+
+    it('PAIRING-64: names the main device: none yet and how one becomes it, the PC, or a device by its core-made name', () => {
+        const none: PairingView = { ...PC, main: 'none' };
+        const word =
+            'No main device yet: the first device to open GameSlate becomes it. Open http://localhost:4310/.';
+        /* in both cases: with other devices let in, and without */
+        expect(statusLines(ON, none, 4310)).toContain(`  ${word}`);
+        expect(statusLines(OFF, none, 4310)).toContain(`  ${word}`);
+        expect(statusLines(ON, PC, 4310)).toContain("  Main device: this PC's own browser");
+        expect(statusLines(OFF, PC, 4310)).toContain("  Main device: this PC's own browser");
+        const phone: PairingView = {
+            ...PC,
+            main: 'device',
+            devices: [device('a'), device('b', true)],
+        };
+        expect(statusLines(ON, phone, 4310)).toContain('  Main device: iPad · Safari');
+        const lines = statusLines(ON, phone, 4310).join('\n');
+        expect(lines).not.toContain('manages devices');
+        expect(lines).not.toContain('No main device');
     });
 
     it('PAIRING-20: refuses an answer meant for another device, which carries no fingerprint', () => {
         expect(() => statusLines({ ...ON, authority: null }, PC, 4310)).toThrow(
             'GameSlate didn’t take this as the PC itself.',
         );
-        expect(() => statusLines(ON, { asker: 'unpaired' }, 4310)).toThrow(
+        expect(() => statusLines(ON, { asker: 'unpaired', hasMain: true }, 4310)).toThrow(
             'GameSlate didn’t take this as the PC itself.',
         );
     });

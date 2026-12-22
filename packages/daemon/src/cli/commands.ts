@@ -63,27 +63,47 @@ export function statusLines(
     pairing: PairingView,
     port: number,
 ): string[] {
+    guard(pairing.asker === 'pc', NOT_THE_PC);
+    const main = mainDeviceLine(pairing, port);
     if (!network.lan)
         return [
             `  Open on this computer: ${localPage(port)}`,
             "  Other devices on the network can't connect: to let them, open Settings → Share with another device on this computer.",
+            `  ${main}`,
         ];
-    guard(network.authority !== null && pairing.asker === 'pc', NOT_THE_PC);
+    guard(network.authority !== null, NOT_THE_PC);
     return [
         `  Set up a phone or tablet: ${network.link}`,
         ...(network.addressLink === null ? [] : [`  If that doesn't open: ${network.addressLink}`]),
         `  The secure app: ${network.secureLink}`,
         `  ${authorityText(network.authority)}`,
         ...(network.authority.endsEarly ? [`  ${authorityEndingText(network.authority)}`] : []),
+        `  ${main}`,
         `  ${devicesLine(pairing)}`,
         ...(network.checkProblem === null ? [] : [`  ${network.checkProblem}`]),
         `  ${SECURITY_NOTICE}`,
     ];
 }
 
+/** Who the main device is, or that there is none and how one becomes it (PAIRING-64). The
+ * name is the core's own words from the device's browser, never what the device sent. */
+function mainDeviceLine(pairing: PcPairing, port: number): string {
+    switch (pairing.main) {
+        case 'none':
+            return `No main device yet: the first device to open GameSlate becomes it. Open ${localPage(port)}.`;
+        case 'pc':
+            return "Main device: this PC's own browser";
+        case 'device': {
+            const main = pairing.devices.find(d => d.main);
+            guard(main !== undefined, 'GameSlate has a main device its list does not show.');
+            return `Main device: ${main.name}`;
+        }
+    }
+}
+
 function devicesLine(pairing: PcPairing): string {
     const codes = pairing.pending.length;
-    return `This PC's own browser manages devices: ${pairing.devices.length} paired, ${codes} pairing ${codes === 1 ? 'code' : 'codes'} waiting.`;
+    return `${pairing.devices.length} paired, ${codes} pairing ${codes === 1 ? 'code' : 'codes'} waiting.`;
 }
 
 /** GameSlate's page on this computer, which answers whether or not other devices may connect. */

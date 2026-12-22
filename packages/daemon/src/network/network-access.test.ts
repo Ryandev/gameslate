@@ -881,7 +881,7 @@ describe('where it stands (PAIRING-20, 39)', () => {
                 },
                 checkProblem: null,
             });
-            expect(pairing).toEqual({ asker: 'pc', devices: [], pending: [] });
+            expect(pairing).toEqual({ asker: 'pc', devices: [], pending: [], main: 'none' });
             /* a phone's answer, over TLS, holds none */
             const seen = JSON.parse(
                 (await request(LAN, port, { path: '/api/network', secure: true })).body,
