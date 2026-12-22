@@ -25,16 +25,16 @@
     {
       "id": "n64",
       "repo": "Ryandev/gameslate-n64",
-      "version": "0.159.13",
-      "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.13/n64-0.159.13.zip",
-      "sha256": "fb28cd5551d250496c2f2a78e7759c1fe4225c4f25c2966bf3a142dfbb4b3db5"
+      "version": "0.159.14",
+      "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.14/n64-0.159.14.zip",
+      "sha256": "b873c09e67a9e4ca72aadadde672f654a6dd829d8a71c3eda791d45c18cec456"
     },
     {
       "id": "perfect-dark",
       "repo": "Ryandev/gameslate-perfectdark",
-      "version": "0.5.5",
-      "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.5/perfect-dark-0.5.5.zip",
-      "sha256": "7ca969a14c5287a635c29dfa5c760bc31b1bc3e6bdb933bbd11a5bd219bcf11f"
+      "version": "0.5.6",
+      "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.6/perfect-dark-0.5.6.zip",
+      "sha256": "dc01f685a137e9db3a173f4c485b283ab5c3078e6d13421a55ac29e6e198c7c3"
     },
     {
       "id": "ps1",
