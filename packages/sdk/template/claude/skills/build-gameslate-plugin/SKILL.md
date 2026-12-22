@@ -4014,6 +4014,22 @@ the plugin repos) in the same change as the fix. The next game should not have t
 - **Make up test values from scratch, never from a dump you just read.** A value typed in right
   after reading a disc dump tends to be the dump's, which commits game data in a test: a review
   found a start position copied this way (gameslate-xbox360 0.2.17, 2026-12-22).
+- **Each playable form can have its own start tag: read the stage file before calling a start
+  absent.** Sonic Unleashed's night acts have no `<Sonic>` start, so a survey reading that tag
+  reported "no start" and a brief relayed it; each night stage file starts the Werehog under
+  `<Evil>`. Open one file of each kind of stage and list its top-level tags before writing a
+  reader for it (gameslate-xbox360 0.2.19, 2026-12-22).
+- **A game's own number may not be a plain number: never parse it loosely, and never quote it.**
+  Two of Sonic Unleashed's night stage files write a start coordinate with an `f` after it, or
+  with two points, which the game reads its own way. `parseFloat` would guess; the reader reports
+  the start unreadable and the map pins the route's own first point (the guide path, which begins
+  by the start in every act whose start reads), saying so in the README. Describe such a value's
+  shape in a comment, never the value: a review caught a disc's coordinate quoted in a doc
+  comment as the example (gameslate-xbox360 0.2.19, 2026-12-22).
+- **Read a list of objects by type pattern one element at a time.** Matching `<(\w+)>…</\1>`
+  over the list's body takes each object whole, so a field inside an object that shares a type's
+  name (`<Ring>0</Ring>` in a spawner) is never read as a second object; a test holds that case
+  (gameslate-xbox360 0.2.19, `readSetObjectsMatching`).
 - **In written Ref text, "Name: fact" notes break a reader's sentence chain.** A list of
   "<person>: <what they do>" lines reads as a table, not a story: write sentences that follow
   on from each other (gameslate-ps1 0.4.23, the Chrono Trigger rewrite, 2026-12-22).
