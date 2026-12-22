@@ -11,6 +11,16 @@ export const CHECKED_TREE_ENV: 'GAMESLATE_CHECKED_TREE';
 export const COMMIT_PATHS_ENV: 'GAMESLATE_COMMIT_PATHS';
 export const UNTOLD_CHANGE: string;
 export function parseArgs(argv: readonly string[]): { message: string; paths: string[] } | string;
+export function unknownPathProblem(
+    paths: readonly string[],
+    known: (path: string) => boolean,
+): string | undefined;
+export function ignoredPathProblem(
+    paths: readonly string[],
+    ignored: (path: string) => boolean,
+): string | undefined;
+export function isUntrackedIgnored(path: string, spawn: Spawn): boolean;
+export function gitKnowsPath(path: string, spawn: Spawn): boolean;
 export function checkAndCommit(
     commit: { message: string; paths: readonly string[] },
     run: Run,

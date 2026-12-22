@@ -16,6 +16,7 @@ import {
     readCommitTree,
     readHead,
     treeWasChecked,
+    unknownPathProblem,
 } from '../tools/check-and-commit.mjs';
 
 /*
@@ -576,6 +577,107 @@ describe('parseArgs', () => {
             fs.rmSync(dir, { recursive: true, force: true });
         }
     });
+});
+
+describe('unknownPathProblem', () => {
+    it('COMMIT-02: names the first path nothing knows', () => {
+        const known = (p: string) => p === 'a.ts';
+        const problem = unknownPathProblem(['a.ts', 'typo.ts', 'other.ts'], known);
+        expect(problem).toContain('"typo.ts"');
+        expect(problem).not.toContain('other.ts');
+    });
+
+    it('COMMIT-02: has no problem when every path is known', () => {
+        expect(unknownPathProblem(['a.ts', 'b.ts'], () => true)).toBeUndefined();
+    });
+});
+
+describe('a path that names no file', () => {
+    /* a repository with a.txt and b.txt committed; yarn is a stub that records it started and fails */
+    function setup() {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cac-pathspec-'));
+        const bin = path.join(dir, 'bin');
+        const repo = path.join(dir, 'repo');
+        fs.mkdirSync(bin);
+        fs.mkdirSync(repo);
+        const marker = path.join(dir, 'yarn-ran');
+        fs.writeFileSync(path.join(bin, 'yarn'), `#!/bin/sh\ntouch '${marker}'\nexit 1\n`, {
+            mode: 0o755,
+        });
+        const env: Record<string, string | undefined> = {
+            ...process.env,
+            PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+        };
+        for (const name of Object.keys(env)) if (name.startsWith('GIT_')) delete env[name];
+        const git = (...args: string[]) =>
+            spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
+                cwd: repo,
+                encoding: 'utf8',
+                env,
+            });
+        git('init', '-q');
+        fs.writeFileSync(path.join(repo, 'a.txt'), 'a');
+        fs.writeFileSync(path.join(repo, 'b.txt'), 'b');
+        git('add', 'a.txt', 'b.txt');
+        git('commit', '-q', '-m', 'init');
+        const tool = fileURLToPath(new URL('../tools/check-and-commit.mjs', import.meta.url));
+        const tryCommit = (...paths: string[]) =>
+            spawnSync(process.execPath, [tool, '-m', 'msg', ...paths], {
+                cwd: repo,
+                encoding: 'utf8',
+                env,
+            });
+        return { dir, repo, marker, git, tryCommit };
+    }
+
+    it('COMMIT-02: is refused by name before the check starts, and nothing is committed', () => {
+        const { dir, marker, git, tryCommit } = setup();
+        try {
+            const head = git('rev-parse', 'HEAD').stdout;
+            const run = tryCommit('a.txt', 'typo.txt');
+            expect(run.status).not.toBe(0);
+            expect(run.stderr).toContain('typo.txt');
+            expect(fs.existsSync(marker)).toBe(false);
+            expect(git('rev-parse', 'HEAD').stdout).toBe(head);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    }, 20_000);
+
+    it('COMMIT-02: a file deleted and staged, or deleted and still in the index, is not refused', () => {
+        const { dir, repo, marker, git, tryCommit } = setup();
+        try {
+            git('rm', '-q', 'a.txt');
+            fs.rmSync(path.join(repo, 'b.txt'));
+            const run = tryCommit('a.txt', 'b.txt');
+            /* it got as far as the check, which the stub fails */
+            expect(fs.existsSync(marker)).toBe(true);
+            expect(run.stderr).toContain('yarn run check exited 1');
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    }, 20_000);
+
+    it('COMMIT-02: an ignored file on disk is refused by name, unless it is tracked', () => {
+        const { dir, repo, marker, git, tryCommit } = setup();
+        try {
+            fs.writeFileSync(path.join(repo, '.gitignore'), '*.log\n');
+            fs.writeFileSync(path.join(repo, 'x.log'), 'x');
+            fs.writeFileSync(path.join(repo, 't.log'), 't');
+            git('add', '-f', 't.log');
+            const run = tryCommit('x.log');
+            expect(run.status).not.toBe(0);
+            expect(run.stderr).toContain('x.log');
+            expect(run.stderr).toContain('ignored');
+            expect(fs.existsSync(marker)).toBe(false);
+            /* tracked though ignored: not refused, reaches the check */
+            const tracked = tryCommit('t.log');
+            expect(fs.existsSync(marker)).toBe(true);
+            expect(tracked.stderr).toContain('yarn run check exited 1');
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    }, 20_000);
 });
 
 describe('exitStatus', () => {
