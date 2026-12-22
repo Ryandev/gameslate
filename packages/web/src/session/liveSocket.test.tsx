@@ -33,7 +33,10 @@ const { timestamp: _omitted, ...patchWithoutTimestamp } = validPatch;
 
 const disposers: Array<() => void> = [];
 
-function open(log: (...args: unknown[]) => void = vi.fn(), onConsent?: LiveSocketOptions['onConsent']) {
+function open(
+    log: (...args: unknown[]) => void = vi.fn(),
+    onConsent?: LiveSocketOptions['onConsent'],
+) {
     const sink = {
         setConnStatus: vi.fn(),
         bumpRegistrySync: vi.fn(),
@@ -92,7 +95,13 @@ describe('openLiveSocket rejected messages', () => {
     it("SETTINGS-107: the daemon's first-time prompt state is handed on, and is never counted as a message this page can't take", () => {
         const onConsent = vi.fn();
         const { onIncompatible } = open(vi.fn(), onConsent);
-        const state = { type: 'consent:state', problem: null, prompts: [], paused: [], blockedAllowed: [] };
+        const state = {
+            type: 'consent:state',
+            problem: null,
+            prompts: [],
+            paused: [],
+            blockedAllowed: [],
+        };
         for (let i = 0; i < 5; i++) FakeSocket.last.receive(state);
         expect(onConsent).toHaveBeenCalledTimes(5);
         expect(onConsent).toHaveBeenCalledWith(state);

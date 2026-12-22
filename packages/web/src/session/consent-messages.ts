@@ -30,7 +30,9 @@ const PromptSchema = z.object({
     program: z.object({ name: z.string().nullable(), pid: z.number().int().nullable() }),
     /** the path as `~/…`: only for a screen that may change settings */
     file: z.string().nullable(),
-    build: Named.extend({ matchedBy: z.enum(['build-id', 'image', 'header']).nullable() }).nullable(),
+    build: Named.extend({
+        matchedBy: z.enum(['build-id', 'image', 'header']).nullable(),
+    }).nullable(),
     started: z.enum(['through-gameslate', 'found-running']),
     warnings: z.array(WarningSchema),
     /** for `update`: everything the plugin lists for the game, the new ones marked */

@@ -91,7 +91,11 @@ function parseMessage(data: unknown): Parsed {
     if (typeOf(raw) === CONSENT_MESSAGE_TYPE) {
         const consent = ConsentStateSchema.safeParse(raw);
         if (consent.success) return { ok: 'consent', state: consent.data };
-        return { ok: false, type: CONSENT_MESSAGE_TYPE, path: consent.error.issues[0]?.path.join('.') || '(root)' };
+        return {
+            ok: false,
+            type: CONSENT_MESSAGE_TYPE,
+            path: consent.error.issues[0]?.path.join('.') || '(root)',
+        };
     }
     const parsed = ServerWsMessageSchema.safeParse(raw);
     if (parsed.success) return { ok: true, message: parsed.data };

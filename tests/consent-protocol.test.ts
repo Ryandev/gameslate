@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { ConsentAnswerSchema as DaemonAnswer, ConsentStateSchema as DaemonState } from '../packages/daemon/src/attach/consent-messages.js';
-import { ConsentAnswerSchema as WebAnswer, ConsentStateSchema as WebState } from '../packages/web/src/session/consent-messages.js';
+import {
+    ConsentAnswerSchema as DaemonAnswer,
+    ConsentStateSchema as DaemonState,
+} from '../packages/daemon/src/attach/consent-messages.js';
+import {
+    ConsentAnswerSchema as WebAnswer,
+    ConsentStateSchema as WebState,
+} from '../packages/web/src/session/consent-messages.js';
 
 /* The web keeps a copy of the daemon's prompt messages (the sdk, published to npm, carries
  * neither): the same sample must read the same in both, and a field one lacks fails here. */
@@ -28,7 +34,14 @@ const sample = {
             canAnswer: true,
         },
     ],
-    paused: [{ pauseId: 'u1', notNow: false, game: { id: 'g', name: 'Game' }, plugin: { id: 'a', name: 'Plugin' } }],
+    paused: [
+        {
+            pauseId: 'u1',
+            notNow: false,
+            game: { id: 'g', name: 'Game' },
+            plugin: { id: 'a', name: 'Plugin' },
+        },
+    ],
     blockedAllowed: [{ game: { id: 'g', name: 'Game' }, plugin: { id: 'a', name: 'Plugin' } }],
 };
 
