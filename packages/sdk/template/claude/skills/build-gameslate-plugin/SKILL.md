@@ -673,7 +673,10 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     `overlap` at 0 runs with both, and the data-licensing lens caught them. Brief the writer to
     tell what happens and why (who, what changes), read each part against its own mission's
     briefing and the plot summary, and rewrite before the commit (gameslate-perfectdark,
-    2026-12-22).
+    2026-12-22). To find such lines in a long text, pair each with the source sentence that
+    shares the most of its content words, and read the closest pairs side by side: in Chrono
+    Cross's manual, 19 lines kept the shape of a Wikipedia, booklet or guide sentence, among them
+    character blurbs that followed the booklet's own order (gameslate-ps1 CC-01).
   - **Sweep the manual over every order the worlds open in.** One playthrough order passed a
     later world's demon named in an earlier world's text (Freke's note naming Flamelurker, met
     later by a player who takes Latria first). Where worlds open in any order, run the
@@ -697,6 +700,23 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     story on its chapter byte, the wiring's first comments named the disc's chapter titles; number
     them ("chapter 23") instead, and with the disc's env var set, test that no manual title equals
     one of the titles the extractor reads (gameslate-ps1 CT-01).
+  - **A New Game+ save starts its chapter over.** Where the story value resets on New Game+
+    (Chrono Cross's SCENARIO), gate each part, person and boss on `any` of its chapter and the
+    New Game+ flag, or a second playthrough hides what the first one told. A part the sources
+    place in different chapters (the tower's top, the last fight) opens on New Game+ alone: a
+    gate placed too late only waits, one too early tells. A turn only two sources tell is told
+    nowhere: an official guide that keeps the story back leaves every late twist at two
+    (gameslate-ps1 CC-02).
+  - **Sweep names across sections, not only the cast's own.** A person's or boss's note that
+    names someone else (a father, a fiancé, a ship) can open before any part tells of them, and
+    a boss gated a chapter before the part that tells its fight names its own allies early. List
+    the side cast the sources name, and at every step of the playthrough check that a shown
+    person or boss names one only once a shown part of the story has (gameslate-ps1 CC-03).
+  - **A gated title can hide inside a word the pack draws open, and a chapter title survives one
+    word changed.** `spoilerProblems` found a boss titled "FATE" inside How to Play's "Record of
+    Fate", so title it by what it is and name it in the summary. A part titled "Inside the …" was
+    the disc's "To the …" with one word swapped: the disc-gated test compares runs of three
+    words, not whole titles (gameslate-ps1 CC-01, CC-05).
   - **Read a scanned manual's button signs from the page image.** archive.org serves a page at
     `https://<server>/BookReader/BookReaderImages.php?zip=/<dir>/<id>_jp2.zip&file=<id>_jp2/<id>_<NNNN>.jp2&id=<id>&scale=1`
     (`server` and `dir` from `/metadata/<id>`; the page's index is its `<OBJECT>` order in
