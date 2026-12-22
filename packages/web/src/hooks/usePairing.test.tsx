@@ -15,17 +15,25 @@ const pcWith = (pending: string[]): PairingView => ({
     asker: 'pc',
     devices: [],
     pending: pending.map(id => ({ id, expiresInS: 120 })),
+    main: 'pc',
 });
 
-/** A PC that answers GET /api/pairing with `view()` and each POST as `posts` says. */
-function stubPc(view: () => unknown, posts: Record<string, () => unknown> = {}) {
+/** A PC that answers GET /api/pairing with `view()` and each POST as `posts` says, with `status`
+ * when it names one. */
+function stubPc(
+    view: () => unknown,
+    posts: Record<string, () => unknown> = {},
+    status: Record<string, number> = {},
+) {
     const calls: string[] = [];
     vi.stubGlobal(
         'fetch',
         vi.fn((url: string, init?: RequestInit) => {
             calls.push(`${init?.method ?? 'GET'} ${url}`);
             const body = init?.method === 'POST' ? posts[url]?.() : view();
-            return Promise.resolve(new Response(JSON.stringify(body ?? null), { status: 200 }));
+            return Promise.resolve(
+                new Response(JSON.stringify(body ?? null), { status: status[url] ?? 200 }),
+            );
         }),
     );
     return calls;
@@ -49,7 +57,7 @@ describe('usePairing', () => {
         });
         expect(pc.filter(c => c === 'GET /api/pairing').length).toBeGreaterThanOrEqual(3);
         onPc.unmount();
-        const device = stubPc(() => ({ asker: 'unpaired' }));
+        const device = stubPc(() => ({ asker: 'unpaired', hasMain: true }));
         const other = renderHook(() => usePairing('live', 0));
         await settle();
         await act(async () => {
@@ -104,7 +112,9 @@ describe('usePairing', () => {
     it('PAIRING-40: a device removed while Settings is open asks again when its connection comes back, and may change nothing', async () => {
         let paired = true;
         const calls = stubPc(() =>
-            paired ? { asker: 'paired', name: 'iPad · Safari' } : { asker: 'unpaired' },
+            paired
+                ? { asker: 'paired', name: 'iPad · Safari', hasMain: true }
+                : { asker: 'unpaired', hasMain: true },
         );
         let conn: ConnStatus = 'live';
         const h = renderHook(() => usePairing(conn, 0));
@@ -123,18 +133,18 @@ describe('usePairing', () => {
         h.rerender();
         await settle();
         expect(calls).toEqual(['GET /api/pairing', 'GET /api/pairing']);
-        expect(h.result.current.view).toEqual({ asker: 'unpaired' });
+        expect(h.result.current.view).toEqual({ asker: 'unpaired', hasMain: true });
         expect(mayChangeOf(h.result.current.view)).toBe(false);
         h.unmount();
     });
 
     it('PAIRING-40: asks on opening even before the connection is live, and not again until it comes back', async () => {
-        const calls = stubPc(() => ({ asker: 'unpaired' }));
+        const calls = stubPc(() => ({ asker: 'unpaired', hasMain: true }));
         let conn: ConnStatus = 'connecting';
         const h = renderHook(() => usePairing(conn, 0));
         await settle();
         expect(calls).toEqual(['GET /api/pairing']);
-        expect(h.result.current.view).toEqual({ asker: 'unpaired' });
+        expect(h.result.current.view).toEqual({ asker: 'unpaired', hasMain: true });
         conn = 'live';
         h.rerender();
         await settle();
@@ -145,7 +155,9 @@ describe('usePairing', () => {
     it('PAIRING-40: asks again when a link pairs this page, with the connection untouched', async () => {
         let isPaired = false;
         const calls = stubPc(() =>
-            isPaired ? { asker: 'paired', name: 'iPad · Safari' } : { asker: 'unpaired' },
+            isPaired
+                ? { asker: 'paired', name: 'iPad · Safari', hasMain: true }
+                : { asker: 'unpaired', hasMain: true },
         );
         let paired = 0;
         const h = renderHook(() => usePairing('live', paired));
@@ -168,9 +180,16 @@ describe('usePairing', () => {
                 down
                     ? Promise.reject(new TypeError('Failed to fetch'))
                     : Promise.resolve(
-                          new Response(JSON.stringify({ asker: 'paired', name: 'iPad · Safari' }), {
-                              status: 200,
-                          }),
+                          new Response(
+                              JSON.stringify({
+                                  asker: 'paired',
+                                  name: 'iPad · Safari',
+                                  hasMain: true,
+                              }),
+                              {
+                                  status: 200,
+                              },
+                          ),
                       ),
             ),
         );
@@ -195,6 +214,97 @@ describe('usePairing', () => {
         await settle();
         expect(h.result.current.view).toBeUndefined();
         expect(h.result.current.error).not.toBeNull();
+        h.unmount();
+    });
+});
+
+/* PAIRING-59: the page's opening is the first load, and it claims when GameSlate has no main
+ * device */
+describe('the first load claims (PAIRING-59)', () => {
+    const UNCLAIMED: PairingView = { asker: 'unpaired', hasMain: false };
+    const CLAIMED: PairingView = {
+        asker: 'primary',
+        name: 'iPhone · Safari',
+        devices: [],
+        pending: [],
+    };
+
+    it('PAIRING-59: a device that finds no main device posts the claim once, and shows what it became', async () => {
+        let view: PairingView = UNCLAIMED;
+        const calls = stubPc(() => view, {
+            '/api/pairing/claim': () => {
+                view = CLAIMED;
+                return CLAIMED;
+            },
+        });
+        const h = renderHook(() => usePairing('live', 0));
+        await settle();
+        expect(calls).toEqual(['GET /api/pairing', 'POST /api/pairing/claim']);
+        expect(h.result.current.view).toEqual(CLAIMED);
+        h.unmount();
+    });
+
+    it("PAIRING-59: the PC's own page claims too, and only while no main device is named", async () => {
+        const pc = (main: 'none' | 'pc' | 'device'): PairingView => ({
+            asker: 'pc',
+            devices: [],
+            pending: [],
+            main,
+        });
+        const free = stubPc(() => pc('none'), { '/api/pairing/claim': () => pc('pc') });
+        renderHook(() => usePairing('live', 0)).unmount();
+        await settle();
+        expect(free).toContain('POST /api/pairing/claim');
+        for (const taken of ['pc', 'device'] as const) {
+            const calls = stubPc(() => pc(taken));
+            renderHook(() => usePairing('live', 0)).unmount();
+            await settle();
+            expect(calls).toEqual(['GET /api/pairing']);
+        }
+    });
+
+    it.each<[string, PairingView]>([
+        ['an unpaired device', { asker: 'unpaired', hasMain: true }],
+        ['a paired device', { asker: 'paired', name: 'x', hasMain: true }],
+        ['the main device', CLAIMED],
+    ])('PAIRING-59: %s that finds a main device claims nothing', async (_who, view) => {
+        const calls = stubPc(() => view);
+        const h = renderHook(() => usePairing('live', 0));
+        await settle();
+        expect(calls).toEqual(['GET /api/pairing']);
+        h.unmount();
+    });
+
+    it('PAIRING-59: a claim is asked once per opening, though the page reads again', async () => {
+        const calls = stubPc(() => UNCLAIMED, { '/api/pairing/claim': () => UNCLAIMED });
+        let conn: ConnStatus = 'live';
+        const h = renderHook(() => usePairing(conn, 0));
+        await settle();
+        conn = 'offline';
+        h.rerender();
+        conn = 'live';
+        h.rerender();
+        await settle();
+        expect(calls.filter(c => c === 'POST /api/pairing/claim')).toHaveLength(1);
+        h.unmount();
+    });
+
+    it("PAIRING-59: a device that lost is told so in the PC's words, and reads that GameSlate has a main device", async () => {
+        let view: PairingView = UNCLAIMED;
+        stubPc(
+            () => view,
+            {
+                '/api/pairing/claim': () => {
+                    view = { asker: 'unpaired', hasMain: true };
+                    return { error: 'GameSlate already has a main device.' };
+                },
+            },
+            { '/api/pairing/claim': 409 },
+        );
+        const h = renderHook(() => usePairing('live', 0));
+        await settle();
+        expect(h.result.current.error).toBe('GameSlate already has a main device.');
+        expect(h.result.current.view).toEqual({ asker: 'unpaired', hasMain: true });
         h.unmount();
     });
 });

@@ -18,7 +18,9 @@ function stubPc(good: readonly string[]) {
             spent.push(code);
             return Promise.resolve(
                 good.includes(code)
-                    ? new Response(JSON.stringify({ asker: 'paired', name: NAME }), { status: 200 })
+                    ? new Response(JSON.stringify({ asker: 'paired', name: NAME, hasMain: true }), {
+                          status: 200,
+                      })
                     : new Response(JSON.stringify({ error: REFUSED }), { status: 403 }),
             );
         }),
@@ -143,7 +145,9 @@ describe('usePairingLink', () => {
                 if (body.includes('slow6'))
                     return new Promise<Response>(resolve => (answerOld = resolve));
                 return Promise.resolve(
-                    new Response(JSON.stringify({ asker: 'paired', name: NAME }), { status: 200 }),
+                    new Response(JSON.stringify({ asker: 'paired', name: NAME, hasMain: true }), {
+                        status: 200,
+                    }),
                 );
             }),
         );
@@ -180,7 +184,9 @@ describe('usePairingLink', () => {
                 sent.push(typeof init?.body === 'string' ? init.body : '');
                 if (!up) return Promise.reject(new TypeError('Failed to fetch'));
                 return Promise.resolve(
-                    new Response(JSON.stringify({ asker: 'paired', name: NAME }), { status: 200 }),
+                    new Response(JSON.stringify({ asker: 'paired', name: NAME, hasMain: true }), {
+                        status: 200,
+                    }),
                 );
             }),
         );

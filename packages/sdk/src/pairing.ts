@@ -1,8 +1,9 @@
 import { z } from 'zod';
 
 /*
- * Pairing (docs/specs/pairing.md): which devices may change what the PC runs or reads. The PC's
- * own page is the primary; it adds devices with a one-time code, lists them, removes them.
+ * Pairing (docs/specs/pairing.md): which devices may change what the PC runs or reads. The
+ * primary (the first device to load GameSlate, PAIRING-59, or the PC's own page) adds devices
+ * with a one-time code, lists them, removes them.
  */
 
 const PairedDeviceSchema = z
@@ -14,24 +15,41 @@ const PairedDeviceSchema = z
         lastSeen: z.number(),
         /** whether it has a connection open now */
         connected: z.boolean(),
+        /** whether it is the main device, the primary (PAIRING-59, 64) */
+        main: z.boolean(),
     })
     .strict();
 export type PairedDeviceView = z.infer<typeof PairedDeviceSchema>;
 
 const PendingCodeSchema = z.object({ id: z.string(), expiresInS: z.number() }).strict();
 
-/** GET /api/pairing: who is asking, and on the PC's own page, its devices and pending codes
- * (never the codes). */
+/** Whether GameSlate has a main device, as the PC says it to the one that manages devices:
+ * none yet, the PC's own page, or a device (PAIRING-59, 64). */
+export const MainDeviceSchema = z.enum(['none', 'pc', 'device']);
+export type MainDevice = z.infer<typeof MainDeviceSchema>;
+
+/** GET /api/pairing: who is asking, and, for the PC's own page and the main device, its devices
+ * and pending codes (never the codes). The others learn only whether GameSlate has a main
+ * device: a page that finds it has none claims it (PAIRING-59). */
 export const PairingViewSchema = z.discriminatedUnion('asker', [
     z
         .object({
             asker: z.literal('pc'),
             devices: z.array(PairedDeviceSchema),
             pending: z.array(PendingCodeSchema),
+            main: MainDeviceSchema,
         })
         .strict(),
-    z.object({ asker: z.literal('paired'), name: z.string() }).strict(),
-    z.object({ asker: z.literal('unpaired') }).strict(),
+    z
+        .object({
+            asker: z.literal('primary'),
+            name: z.string(),
+            devices: z.array(PairedDeviceSchema),
+            pending: z.array(PendingCodeSchema),
+        })
+        .strict(),
+    z.object({ asker: z.literal('paired'), name: z.string(), hasMain: z.boolean() }).strict(),
+    z.object({ asker: z.literal('unpaired'), hasMain: z.boolean() }).strict(),
 ]);
 export type PairingView = z.infer<typeof PairingViewSchema>;
 

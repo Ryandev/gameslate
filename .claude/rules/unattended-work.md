@@ -31,6 +31,15 @@ until they're back, or until every backlog item has a written reason it's blocke
 Why: on 2026-12-01 "stepping out for 1hr, carry on" got 7 minutes of work (07:24-07:31), then a
 summary, then nothing until 08:30, the same day the overnight loop idled.
 
+## A usage limit is a pause, not a stop
+
+When an agent, or the lead, hits a usage limit, carry on: retry the agent (or start the next
+item) every so often, and do the lead's own work in the meantime. Several accounts take turns,
+so a limit usually lifts within minutes. **Decided (the maintainer, 2026-12-22):** "yes, try
+and carry on, there are multiple accounts, that cycle through". Why: earlier on 2026-12-22 the
+agents hit a limit and the lead stopped until the maintainer came back and asked "why did you
+stop?".
+
 ## A free agent slot takes the next backlog item, the maintainer here or not
 
 When an agent hands back and a slot is free (`Sharing the tree with agents` below), start the
