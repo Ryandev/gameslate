@@ -2234,6 +2234,18 @@ the plugin repos) in the same change as the fix. The next game should not have t
   stage's while the disc loads. Read play only once the player actor's own room equals the
   stage's, and name a loading sea by the sea alone: run ww12's load read Outset (the title's
   room) for a moment before Windfall (2026-12-14). Look for the same order in any decomp.
+- **A game's own scripts can name its flags.** Some discs ship their event scripts as plain text
+  (Demon's Souls: `PS3_GAME/USRDIR/script/*.lua`). A boss's clear handler sets its flag
+  (`SetEventFlag(<n>, true)`), and a shared function may count those flags (`GetBossFlagCount`):
+  that's the game's own code naming each flag, the "code that sets it" of the ship-untested rule.
+  Read them on the PC and commit the numbers only, never the script text, with a test gated on the
+  script folder that checks the committed numbers against it (`data-licensing.md`: a table of what
+  a flag means is checked against the player's files; gameslate-ps3's `scripts.test.ts`, 2026-12-22). Search the disc's files for script folders before hunting flags by save diffs.
+- **An edited flag may not move the screen you picked.** Setting a boss's flag in a save didn't add
+  a place to Demon's Souls' archstone list: that list waits on more than the flag. But the game
+  reacted by itself on loading it, raising its own count of bosses beaten and setting the next
+  flag. Read the whole flag block before and after an edit and look for the game's own changes;
+  they're evidence even when the screen you planned to read stays the same (2026-12-22, run ccds3).
 - **Read the shared saves before running them, as the card holds them.** A `.gci` is the game's
   save struct as it writes it to the card, often a packed copy (`dSv_player_c_PACKED` in Wind
   Waker: everything after a padding gap sits 2 bytes earlier than in memory), so decode it
