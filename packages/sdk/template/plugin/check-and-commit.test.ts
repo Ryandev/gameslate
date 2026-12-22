@@ -542,6 +542,40 @@ describe('parseArgs', () => {
     ])('%j', (argv, expected) => {
         expect(parseArgs(argv)).toEqual(expected);
     });
+
+    it.each([['a\nb'], ['a.ts\r\nb.ts'], ['\na.ts']])(
+        'COMMIT-01: refuses the path %j, which holds a newline, and says to use xargs -a',
+        bad => {
+            const problem = parseArgs(['-m', 'msg', 'ok.ts', bad]);
+            expect(typeof problem).toBe('string');
+            expect(problem).toContain('newline');
+            expect(problem).toContain('xargs -a <file>');
+        },
+    );
+
+    it('COMMIT-01: exits non-zero without starting the check for a path with a newline', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cac-newline-'));
+        try {
+            const marker = path.join(dir, 'yarn-ran');
+            const bin = path.join(dir, 'bin');
+            fs.mkdirSync(bin);
+            /* a yarn that records it was started */
+            fs.writeFileSync(path.join(bin, 'yarn'), `#!/bin/sh\ntouch '${marker}'\n`, {
+                mode: 0o755,
+            });
+            const tool = fileURLToPath(new URL('../tools/check-and-commit.mjs', import.meta.url));
+            const run = spawnSync(process.execPath, [tool, '-m', 'msg', 'a.ts\nb.ts'], {
+                cwd: dir,
+                encoding: 'utf8',
+                env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+            });
+            expect(run.status).not.toBe(0);
+            expect(run.stderr).toContain('newline');
+            expect(fs.existsSync(marker)).toBe(false);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
 });
 
 describe('exitStatus', () => {
