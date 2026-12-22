@@ -244,14 +244,14 @@
         {
             "id": "n64",
             "repo": "Ryandev/gameslate-n64",
-            "version": "0.159.15",
-            "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.15/n64-0.159.15.zip",
-            "sha256": "c989b2095c3b3bffd4e9f377b5875f061872156cce281f6895584fba61e35405",
+            "version": "0.159.16",
+            "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.16/n64-0.159.16.zip",
+            "sha256": "e944f58e5b1ba987793d758d4fecc7c9f2f2a6154b7a14dd9dae73754f9b3e4e",
             "manifest": {
                 "id": "n64",
                 "name": "Nintendo 64",
                 "author": "Ryandev",
-                "version": "0.159.15",
+                "version": "0.159.16",
                 "sdkApi": 5,
                 "games": [
                     {
@@ -1215,11 +1215,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "93de412d3b69e51360c55f8443a24f20ddf34806ee87862762f5df73b7a61d2d"
+                    "sha256": "5b6b4c7f07818642a4dacff3b61db3cfee6ef8e48fd521838bfe4c60aaa95942"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "abb283a21e595d14deb4f73903388d54d536ef7ecd99688a33092d9b237eac5e"
+                    "sha256": "b12bdd594075ec3be6347351969e446ccc36d4cb9a926e1dce30f33ca003253e"
                 }
             }
         },
