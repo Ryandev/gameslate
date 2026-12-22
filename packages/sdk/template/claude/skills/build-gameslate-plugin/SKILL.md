@@ -619,6 +619,32 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     Wikipedia's other languages are other writers but one site to `gameslate-plugin overlap`;
     the Japanese article often has the most story, with the Japanese names (Larc's master), so
     write around a name the English sources don't share.
+    Wikidot wikis answer a script with plain pages too (Demon's Souls' PS3-era
+    `demonssouls.wikidot.com`, over https), and archive.org's magazine scans carry controls lists:
+    with no booklet found, a 2010 Italian magazine guide's button list was the third source for
+    Demon's Souls' How to Play (gameslate-ps3 DES-13).
+  - **A pack that reads no progress at all still gates its story on the flag a read would set.**
+    Demon's Souls reads the place but no demon beaten, and no lead names an address for one: its
+    later parts, people and demons wait on `beaten-<demon>` flags nothing sets, so each is a "?"
+    with a Reveal until a run proves the read. Name the flag in one place (`beatenFlag`), test
+    that the source never emits it with every evidence group on, list it in the README's
+    Untracked as "(no read)" and in Caveats, and don't gate on the live place (`at`) instead: a
+    part that opens while the player stands in a world closes again when they leave, and a name
+    shown at one step must stay shown at every later one (gameslate-ps3 DES-11, DES-12).
+  - **A person titled by their role is named by the bare name too.** A gated "Sage Freke" was
+    named as "like Freke" in an earlier person's entry, and both the playthrough test by title and
+    `spoilerProblems` passed it. Test each gated person's bare name as well ("Freke", "Urbain",
+    "Ed"), from a literal map with a test that it lists every gated person (gameslate-ps3 DES-12).
+  - **A wiki's lore is often the game's own text.** Demon's Souls' wiki carries each world's
+    archstone descriptions and the Monumental's spoken history; the first manual's world parts
+    and Backstory retold them beat for beat with words swapped, and `overlap` saw nothing. Before
+    briefing a writer, mark which saved passages are game text (archstone, loading-screen and item
+    descriptions, an NPC's spoken story) and give the writer facts, not those passages; the
+    data-licensing lens reads the text against them (gameslate-ps3, 2026-12-22).
+  - **Sweep the manual over every order the worlds open in.** One playthrough order passed a
+    later world's demon named in an earlier world's text (Freke's note naming Flamelurker, met
+    later by a player who takes Latria first). Where worlds open in any order, run the
+    playthrough once per world played first (gameslate-ps3 DES-12).
   - **Write the pack's skeleton first, then brief the writer.** Lay out the chapters and steps
     with every `done`, `needs`, `pinId`, `locationId` and `revealWhen` wired and `'TODO'` text,
     plus a guide test that fails while any `TODO` is left; the writer fills only text, so the
