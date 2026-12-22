@@ -656,6 +656,16 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     inside a playable stage (the Institute hub, `menutick.c`) with the save still the defaults,
     so "in a stage" read "nothing done" there until the correctness lens caught it; leave the
     save out in that stage too, not "none done".
+    Where the only progress read is an unproven save's completion bits, gate each part on the
+    whole chain the game's own unlock rule asks for (every earlier mission completed, on the
+    difficulty the decomp's unlock function names), not on the last mission alone: a misread
+    byte can then only hold a part back, never open one early (gameslate-n64 GE-02, GoldenEye
+    007's `fileIsStageUnlockedAtDifficulty`).
+  - **A booklet's cast blurb can tell a mid-game turn.** A film tie-in's booklet follows the
+    film's order: GoldenEye 007's called Natalya Severnaya's survivor, an event of the game's
+    ninth mission, in a Characters line shown from the start. Give each turn its own `TURNS`
+    row tied to the names it concerns (a bare "survived" in another turn's pattern caught it
+    under the wrong name), and read each always-shown line against the turn list.
   - **A person titled by their role is named by the bare name too.** A gated "Sage Freke" was
     named as "like Freke" in an earlier person's entry, and both the playthrough test by title and
     `spoilerProblems` passed it. Test each gated person's bare name as well ("Freke", "Urbain",
