@@ -1226,14 +1226,14 @@
         {
             "id": "perfect-dark",
             "repo": "Ryandev/gameslate-perfectdark",
-            "version": "0.5.4",
-            "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.4/perfect-dark-0.5.4.zip",
-            "sha256": "a077a905451952b0a05ebc40894a90c3250aecf26a35c16422b3d61cc316864d",
+            "version": "0.5.5",
+            "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.5/perfect-dark-0.5.5.zip",
+            "sha256": "7ca969a14c5287a635c29dfa5c760bc31b1bc3e6bdb933bbd11a5bd219bcf11f",
             "manifest": {
                 "id": "perfect-dark",
                 "name": "Perfect Dark",
                 "author": "Ryandev",
-                "version": "0.5.4",
+                "version": "0.5.5",
                 "sdkApi": 5,
                 "games": [
                     {
@@ -1298,7 +1298,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "20a771143273fedb9794cf7f09f276cbf817276a266951c7f87975b06d06ccd5"
+                    "sha256": "192005fbe8c2067943c82471d1e463315775797e15b05b5ecd739d0699bef796"
                 },
                 "assets": {
                     "file": "assets.js",
