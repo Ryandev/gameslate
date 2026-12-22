@@ -53,6 +53,14 @@ type Read =
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
+/* The parser's words for the log, never the file's contents (SETTINGS-118): Node's own message
+ * quotes the text around the fault, so only the error's name and its position are kept. */
+export function parserWords(e: unknown): string {
+    const name = e instanceof Error ? e.name : 'Error';
+    const at = e instanceof Error ? /position (\d+)/.exec(e.message)?.[1] : undefined;
+    return at === undefined ? name : `${name} at position ${at}`;
+}
+
 function load(file: string): Read {
     let text: string;
     try {
@@ -67,10 +75,12 @@ function load(file: string): Read {
     try {
         const parsed = ConsentsSchema.safeParse(JSON.parse(text));
         if (parsed.success) return { kind: 'ok', entries: parsed.data.entries };
-        detail = parsed.error.issues[0]?.message ?? 'invalid';
+        /* the schema's own words can quote what it was given: its code and where, only */
+        const issue = parsed.error.issues[0];
+        detail = issue ? `${issue.code} at ${issue.path.join('.') || 'the top'}` : 'invalid';
     } catch (e) {
         /* Reported: the file is damaged, which allows nothing and says why */
-        detail = errorText(e);
+        detail = parserWords(e);
     }
     return { kind: 'problem', reason: CONSENTS_DAMAGED, detail };
 }
