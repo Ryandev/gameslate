@@ -211,6 +211,17 @@ the app would otherwise draw.
   always-drawn text that names the heading, or a quest of the section with no reveal of its own. _(the maintainer,
   2026-12-17, "1, hide both until the pearls": Wind Waker's "Tower of the Gods" heading and its
   "call it up" chip wait for the three pearls; until sdk 0.7.6 a heading was always drawn)_
+- **SPOILERS-31** A Ref section whose entries are all left out at the level (SPOILERS-11) draws
+  nothing: no heading, intro or count (a slot grid keeps its slots, QUEST-06). A section's count
+  follows the level: the done count is over the entries drawn at level 1 and the whole set at
+  levels 2 and 3, and the "revealed of all" count, which gives the total away, is drawn at level 3
+  only. _(#208, 2026-12-22: Symphony of the Night's Ref drew "After the throne room" and "Endings
+  0/5" at level 1.)_ A pack gating a section on its own condition (`revealWhen` on a Ref section,
+  as SPOILERS-29 for Missions) and `spoilerProblems` reading a section's intro and badge need the
+  sdk: not done here. Held by the unit tests in `ReferenceSections.test.tsx`; no offline UI check
+  holds it, because no demo game draws an all-withheld Ref section. A future check needs a demo
+  game with such a section and a way to tell the revealed-of-all badge from a done count (both
+  read "0/N").
 
 ## Security design (`.claude/rules/security-design.md`)
 

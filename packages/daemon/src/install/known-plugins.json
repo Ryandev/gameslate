@@ -1309,14 +1309,14 @@
         {
             "id": "ps1",
             "repo": "Ryandev/gameslate-ps1",
-            "version": "0.4.22",
-            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.22/ps1-0.4.22.zip",
-            "sha256": "87afc1406f4d7d7261fe8fb534c1c6d0df943e787497094fd31babf69b3a43ee",
+            "version": "0.4.23",
+            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.23/ps1-0.4.23.zip",
+            "sha256": "7410553d7c3e354d2a6932bca549b57974dbd57421e3ff9c3a6dff9f97ccedd2",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.4.22",
+                "version": "0.4.23",
                 "sdkApi": 5,
                 "games": [
                     {
@@ -1628,7 +1628,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "dc9a23ac856eff4be2451d4c2984fbfb12e97f47a0e95f32d6e4a5fdfeccb97c"
+                    "sha256": "ab40f1b4e649e7af46846de233ec18e83c5690a649a254af6911d6b6f5d33fe4"
                 },
                 "assets": {
                     "file": "assets.js",
