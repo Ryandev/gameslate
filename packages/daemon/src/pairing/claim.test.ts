@@ -3,6 +3,7 @@ import http from 'node:http';
 import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
+import WebSocket from 'ws';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { wallClockMs } from '@gameslate/sources';
 import { GameSlateDaemon } from '../server.js';
@@ -364,7 +365,8 @@ describe('the main device, as a phone (PAIRING-59, 60, 63, 64)', () => {
         'PAIRING-27, 60: $path is taken from the main device and from the PC',
         async ask => {
             expect((await s.fromDevice(ask, cookie)).status).toBe(200);
-            expect((await s.fromPc(ask)).status).toBe(200);
+            /* the PC's own reset takes the main device too: its own test says so */
+            if (ask.path !== '/api/pairing/reset') expect((await s.fromPc(ask)).status).toBe(200);
         },
     );
 
@@ -559,6 +561,10 @@ describe('a claim only a load makes (PAIRING-59, 61)', () => {
         vi.restoreAllMocks();
     });
 
+    /* Held here: the daemon's start and restart, `gameslate status` and `gameslate pairing`. The
+     * install's opening of the page (PR #221), an update, the tray's Open and
+     * `gameslate open` have no code that claims: they open a page or touch nothing of pairing,
+     * so there is nothing for a test to run until the page loads. */
     it('PAIRING-61: a start, a restart and the commands the player runs leave GameSlate with no main device', async () => {
         expect(s.daemon.pairing.viewFor({ kind: 'pc' })).toMatchObject({
             asker: 'pc',
@@ -639,6 +645,7 @@ describe('the start of a GameSlate paired before the main device (PAIRING-66)', 
             });
             expect(JSON.parse(fs.readFileSync(path.join(dir, 'pairing.json'), 'utf8'))).toEqual({
                 devices: [],
+                migrated: true,
             });
             expect(said()).toHaveLength(1);
             expect(said().join()).not.toContain('iPad');
@@ -684,5 +691,135 @@ describe('the start of a GameSlate paired before the main device (PAIRING-66)', 
             JSON.parse(fs.readFileSync(path.join(dir, 'pairing.json'), 'utf8')).devices,
         ).toHaveLength(1);
         fs.rmSync(dir, { recursive: true, force: true });
+    });
+});
+
+describe('a reset by who asks it (PAIRING-18, 62)', () => {
+    let s: Running;
+    beforeAll(async () => {
+        quiet();
+        s = await startDaemon();
+    }, START_TIMEOUT_MS);
+    afterAll(async () => {
+        await s.stop();
+        vi.restoreAllMocks();
+    });
+
+    const claimAsPhone = async () => {
+        const res = await s.fromDevice(CLAIM);
+        expect(res.status).toBe(200);
+        return cookieOf(res);
+    };
+    const NONE = { asker: 'unpaired', hasMain: false };
+
+    /* the stopgap before the factory reset: what the PC asks takes the main device too */
+    it.each<[string, () => Promise<unknown>]>([
+        [
+            "the PC page's route (the Steam shortcut's page posts it)",
+            () => s.fromPc({ path: '/api/pairing/reset', body: {} }),
+        ],
+        [
+            '`gameslate pairing reset`',
+            () =>
+                runPairing(['reset', '--yes'], s.port, {
+                    fetch,
+                    ask: () => Promise.resolve('y'),
+                    say: () => undefined,
+                }),
+        ],
+        ["the tray's reset", () => Promise.resolve(s.daemon.pairing.reset())],
+    ])(
+        'PAIRING-18, 62: a reset from %s removes the main device too, and the next device claims',
+        async (_way, reset) => {
+            const cookie = await claimAsPhone();
+            await reset();
+            expect(await mainSeenByPc(s)).toBe('none');
+            expect(json(await s.fromDevice({ path: '/api/pairing' }, cookie))).toEqual(NONE);
+            expect(JSON.parse(fs.readFileSync(s.file(), 'utf8'))).toEqual({
+                devices: [],
+                migrated: true,
+            });
+            expect((await s.fromDevice(CLAIM, undefined, ANDROID)).status).toBe(200);
+            await s.fromPc({ path: '/api/pairing/reset', body: {} });
+        },
+    );
+
+    it("PAIRING-18, 60: a reset from the main device's own page keeps it, until the factory reset is built", async () => {
+        const cookie = await claimAsPhone();
+        const res = await s.fromDevice({ path: '/api/pairing/reset', body: {} }, cookie);
+        expect(res.status).toBe(200);
+        expect(json(res)).toMatchObject({ asker: 'primary' });
+        expect(await mainSeenByPc(s)).toBe('device');
+    });
+});
+
+describe('a device that claims or pairs reconnects at its new level (PAIRING-59)', () => {
+    let s: Running;
+    beforeAll(async () => {
+        quiet();
+        s = await startDaemon();
+    }, START_TIMEOUT_MS);
+    afterAll(async () => {
+        await s.stop();
+        vi.restoreAllMocks();
+    });
+
+    const openLive = async (cookie?: string, agent = IPAD) => {
+        const options: object = {
+            ca: fs.readFileSync(path.join(s.dir, 'tls', 'authority.pem'), 'utf8'),
+            servername: HTTPS_NAME,
+            headers: {
+                host: `${HTTPS_NAME}:${s.port}`,
+                'user-agent': agent,
+                ...(cookie === undefined ? {} : { cookie }),
+            },
+        };
+        const ws = new WebSocket(`wss://${LAN}:${s.port}/ws`, options);
+        await new Promise<void>((resolve, reject) => {
+            ws.once('open', () => resolve());
+            ws.once('error', reject);
+        });
+        return ws;
+    };
+
+    it('PAIRING-59: a phone that claims after its socket opened has that socket closed, and its next socket is the main device', async () => {
+        const asked: string[] = [];
+        const real = s.daemon.pairing.askerOf.bind(s.daemon.pairing);
+        vi.spyOn(s.daemon.pairing, 'askerOf').mockImplementation(req => {
+            const asker = real(req);
+            if (req.headers.upgrade === 'websocket')
+                asked.push(asker.kind === 'paired' && asker.device.main ? 'primary' : asker.kind);
+            return asker;
+        });
+        const other = await openLive(undefined, ANDROID);
+        const before = await openLive();
+        expect(asked).toEqual(['unpaired', 'unpaired']);
+        const closed = new Promise<void>(resolve => before.once('close', () => resolve()));
+        const claimed = await s.fromDevice(CLAIM);
+        expect(claimed.status).toBe(200);
+        await closed;
+        /* another browser's socket is left alone */
+        expect(other.readyState).toBe(WebSocket.OPEN);
+        const next = await openLive(cookieOf(claimed));
+        expect(asked.at(-1)).toBe('primary');
+        next.close();
+        other.close();
+    });
+
+    it('PAIRING-59: a device that pairs with a code has its unpaired socket closed too', async () => {
+        const made = await s.fromDevice({ path: '/api/pairing/add', body: {} }, undefined, ANDROID);
+        expect(made.status).toBe(403);
+        const code = (
+            json(await s.fromPc({ path: '/api/pairing/add', body: {} })) as { link: string }
+        ).link.split('#pair=')[1];
+        const before = await openLive(undefined, ANDROID);
+        const closed = new Promise<void>(resolve => before.once('close', () => resolve()));
+        const paired = await s.fromDevice(
+            { path: '/api/pairing/pair', body: { code } },
+            undefined,
+            ANDROID,
+        );
+        expect(paired.status).toBe(200);
+        await closed;
     });
 });

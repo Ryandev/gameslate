@@ -6,6 +6,7 @@ import { render } from '../testing/render.js';
 import {
     MAIN_NOTE,
     NOT_MAIN_NOTE,
+    NO_MAIN_NOTE,
     PAIRED_NOTE,
     PairingSection,
     UNPAIRED_NOTE,
@@ -143,6 +144,41 @@ describe('the main device (PAIRING-60, 64)', () => {
             />,
         );
         expect(none.text()).not.toContain('The main device');
+    });
+
+    it('PAIRING-64: the PC’s own page names a device that is the main device', () => {
+        const r = render(
+            <PairingSection
+                api={pairingApi({
+                    view: {
+                        asker: 'pc',
+                        devices: [
+                            {
+                                id: 'd1',
+                                name: 'iPhone · Safari',
+                                lastSeen: 0,
+                                connected: true,
+                                main: true,
+                            },
+                        ],
+                        pending: [],
+                        main: 'device',
+                    },
+                })}
+            />,
+        );
+        expect(r.text()).toContain('The main device is iPhone · Safari.');
+    });
+
+    it('PAIRING-64: a device says there is no main device when there is none, not that it is not it', () => {
+        for (const asker of [
+            { asker: 'unpaired', hasMain: false },
+            { asker: 'paired', name: 'x', hasMain: false },
+        ] as const) {
+            const r = render(<PairingSection api={pairingApi({ view: asker })} />);
+            expect(r.text()).toContain(NO_MAIN_NOTE);
+            expect(r.text()).not.toContain(NOT_MAIN_NOTE);
+        }
     });
 
     it('PAIRING-64: another device says it is not the main one', () => {

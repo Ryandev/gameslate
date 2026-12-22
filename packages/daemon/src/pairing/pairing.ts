@@ -11,7 +11,13 @@ import { ZodError } from 'zod';
 import { abortedBody, readRequestBody } from '../config/boundaries.js';
 import { monotonicMs, wallClockMs } from '@gameslate/sources';
 import { landingLink, secureLink, type NetworkAccess } from '../network/network-access.js';
-import { DEVICE_COOKIE, DEVICE_LIFETIME_MS, PairingStore, type PairedDevice } from './store.js';
+import {
+    DEVICE_COOKIE,
+    DEVICE_LIFETIME_MS,
+    PairingStore,
+    type PairedDevice,
+    type ResetScope,
+} from './store.js';
 import type { Route, Who } from '../http/routes.js';
 import { wayOf } from '../tls/landing-routes.js';
 import { RESET_PAGE_PATH, serveResetPage } from './reset-page.js';
@@ -124,6 +130,9 @@ export function daemonPairing(
 export class Pairing {
     /* each paired device's open connections, closed when it's removed (PAIRING-14) */
     private readonly sockets = new Map<string, Set<Duplex>>();
+    /* the live connections of devices not paired yet, found again by address and browser when one
+     * of them claims or pairs, so its connection reopens at its new level (PAIRING-59) */
+    private readonly unpaired = new Set<{ socket: Duplex; address?: string; agent?: string }>();
 
     constructor(private readonly opts: PairingOptions) {}
 
@@ -137,7 +146,10 @@ export class Pairing {
         if (wayOf(req) !== 'tls') return { kind: 'unpaired' };
         const secret = deviceCookieOf(req.headers.cookie);
         const device = this.opts.store.deviceFor(secret);
-        if (device === null || secret === undefined) return { kind: 'unpaired' };
+        if (device === null || secret === undefined) {
+            this.keepUnpairedSocket(req);
+            return { kind: 'unpaired' };
+        }
         this.keepSocket(device.id, req.socket);
         return { kind: 'paired', device, secret };
     }
@@ -145,11 +157,13 @@ export class Pairing {
     /** Reset pairing (PAIRING-18): every device and pending code goes, and the devices'
      * connections close. Asked first by its caller: the PC's page, the command, the tray. A
      * store that can't be written throws before anything changes, connections included. */
-    reset(): void {
-        this.opts.store.reset();
-        /* the main device stays until the factory reset is built (PAIRING-62) */
+    reset(scope: ResetScope = 'all'): void {
+        const main = this.opts.store.main();
+        this.opts.store.reset(scope);
+        /* the main device's own page keeps the main device until the factory reset is built
+         * (PAIRING-62): the PC's reset (the tray, the command, the Steam page) takes it too */
         for (const id of [...this.sockets.keys()])
-            if (!this.opts.store.isMain(id)) this.closeSockets(id);
+            if (scope === 'all' || main.kind !== 'device' || main.id !== id) this.closeSockets(id);
     }
 
     /** PAIRING-66: at start, before anything listens. Whether it removed the devices. */
@@ -180,7 +194,7 @@ export class Pairing {
                 reply(res, 200, this.viewFor(asker));
             },
             '/api/pairing/reset': (_body, res, asker) => {
-                this.reset();
+                this.reset(asker.kind === 'pc' ? 'all' : 'keepMain');
                 reply(res, 200, this.viewFor(asker));
             },
         };
@@ -320,7 +334,7 @@ export class Pairing {
                   );
         if (outcome.kind === 'taken') return reply(res, 409, { error: ALREADY_CLAIMED });
         if (outcome.device === null) return reply(res, 200, this.viewFor(asker));
-        this.keepSocket(outcome.device.id, req.socket);
+        this.reconnect(req, outcome.device.id);
         reply(
             res,
             200,
@@ -357,7 +371,7 @@ export class Pairing {
                 error: `Too many wrong pairing codes from this device: try again in ${Math.ceil(outcome.retryInMs / 60_000)} minutes.`,
             });
         if (outcome.kind === 'refused') return reply(res, 403, { error: CODE_REFUSED });
-        this.keepSocket(outcome.device.id, req.socket);
+        this.reconnect(req, outcome.device.id);
         reply(res, 200, this.viewOfPaired(outcome.device), {
             'Set-Cookie': deviceCookie(outcome.secret),
         });
@@ -410,6 +424,33 @@ export class Pairing {
             if (open.size === 0 && this.sockets.get(deviceId) === open)
                 this.sockets.delete(deviceId);
         });
+    }
+
+    private keepUnpairedSocket(req: Pick<http.IncomingMessage, 'headers' | 'socket'>): void {
+        if (req.headers.upgrade?.toLowerCase() !== 'websocket') return;
+        const entry = {
+            socket: req.socket,
+            address: req.socket.remoteAddress,
+            agent: req.headers['user-agent'],
+        };
+        this.unpaired.add(entry);
+        req.socket.once('close', () => this.unpaired.delete(entry));
+    }
+
+    /* A WebSocket's level is fixed when it opens, so a device that claims or pairs closes its own
+     * live connections (the ones of its address and browser that had no key, and its own) and the
+     * page opens them again at its new level. The connection the answer rides on stays. */
+    private reconnect(req: http.IncomingMessage, deviceId: string): void {
+        for (const entry of this.unpaired) {
+            if (
+                entry.address === req.socket.remoteAddress &&
+                entry.agent === req.headers['user-agent']
+            )
+                entry.socket.destroy();
+        }
+        for (const socket of this.sockets.get(deviceId) ?? [])
+            if (socket !== req.socket) socket.destroy();
+        this.keepSocket(deviceId, req.socket);
     }
 
     private closeSockets(deviceId: string): void {

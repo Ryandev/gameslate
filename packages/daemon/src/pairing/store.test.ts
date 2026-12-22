@@ -153,7 +153,7 @@ describe('Remove and Reset', () => {
         const s = storeIn();
         const a = pairOne(s);
         const { code } = s.store.addCode();
-        s.store.reset();
+        s.store.reset('all');
         expect(s.store.devices()).toEqual([]);
         expect(s.store.deviceFor(a.secret)).toBeNull();
         expect(s.store.spendCode(code, PHONE, IPAD)).toEqual({ kind: 'refused' });
@@ -165,7 +165,7 @@ describe('Remove and Reset', () => {
         const { code } = s.store.addCode();
         fs.chmodSync(s.configDir, 0o500);
         try {
-            expect(() => s.store.reset()).toThrow();
+            expect(() => s.store.reset('all')).toThrow();
         } finally {
             fs.chmodSync(s.configDir, 0o700);
         }
@@ -181,7 +181,7 @@ describe('Remove and Reset', () => {
         fs.rmSync(file);
         /* a folder in its place: the new file is written, and no rename replaces a folder */
         fs.mkdirSync(path.join(file, 'held'), { recursive: true });
-        expect(() => s.store.reset()).toThrow();
+        expect(() => s.store.reset('all')).toThrow();
         expect(fs.readdirSync(s.configDir)).toEqual(['pairing.json']);
         expect(s.store.devices()).toHaveLength(1);
     });
@@ -303,27 +303,59 @@ describe('the first device to load claims GameSlate (PAIRING-59, 60)', () => {
         expect(s.store.main()).toEqual({ kind: 'device', id: mainId });
     });
 
-    it('PAIRING-18, 60: reset removes the other devices and keeps the main one, until the factory reset is built', () => {
+    it('PAIRING-18, 62: a reset of everything, as the PC asks it, takes the main device too', () => {
+        for (const claim of ['pc', 'device'] as const) {
+            const s = storeIn();
+            pairOne(s);
+            if (claim === 'pc') s.store.claimForPc();
+            else s.store.claimForDevice(IPAD, null);
+            s.store.reset('all');
+            expect(s.store.devices()).toEqual([]);
+            expect(s.store.main()).toEqual({ kind: 'none' });
+            const again = storeIn(s.configDir);
+            expect(again.store.main()).toEqual({ kind: 'none' });
+            expect(again.store.claimForPc().kind).toBe('claimed');
+        }
+    });
+
+    it("PAIRING-18, 60: the main device's own page keeps the main device, until the factory reset is built", () => {
         const s = storeIn();
         pairOne(s);
         const claim = s.store.claimForDevice(IPAD, null);
         if (claim.kind !== 'claimed' || claim.device === null) throw new Error('not claimed');
-        s.store.reset();
+        s.store.reset('keepMain');
         expect(s.store.devices().map(d => d.id)).toEqual([claim.device.id]);
         expect(s.store.main()).toEqual({ kind: 'device', id: claim.device.id });
         const pc = storeIn();
         pc.store.claimForPc();
-        pc.store.reset();
+        pc.store.reset('keepMain');
         expect(pc.store.main()).toEqual({ kind: 'pc' });
     });
 
-    it('PAIRING-15: a main device unseen for 400 days is dropped, and GameSlate has no main device again', () => {
+    it('PAIRING-59: the main device never ages out, whatever the clock does, and GameSlate never reopens its claim', () => {
         const s = storeIn();
-        s.store.claimForDevice(IPAD, null);
+        const claim = s.store.claimForDevice(IPAD, null);
+        if (claim.kind !== 'claimed' || claim.device === null || claim.secret === null)
+            throw new Error('not claimed');
+        const other = pairOne(s);
         s.clock.wall += DEVICE_LIFETIME_MS + 1;
-        expect(s.store.devices()).toEqual([]);
-        expect(s.store.main()).toEqual({ kind: 'none' });
-        expect(JSON.parse(fileOf(s))).not.toHaveProperty('primary');
+        /* the others age out; the main device stays, listed, known by its key and claimed */
+        expect(s.store.devices().map(d => d.id)).toEqual([claim.device.id]);
+        expect(s.store.deviceFor(other.secret)).toBeNull();
+        expect(s.store.deviceFor(claim.secret)?.main).toBe(true);
+        expect(s.store.main()).toEqual({ kind: 'device', id: claim.device.id });
+        /* a clock that jumps years ahead at start changes nothing either */
+        s.clock.wall += 5 * DEVICE_LIFETIME_MS;
+        const restarted = storeIn(s.configDir);
+        restarted.clock.wall = s.clock.wall;
+        const later = new PairingStore({
+            configDir: s.configDir,
+            now: () => restarted.clock.wall,
+            monotonic: () => 0,
+        });
+        expect(later.main()).toEqual({ kind: 'device', id: claim.device.id });
+        expect(later.devices().map(d => d.id)).toEqual([claim.device.id]);
+        expect(later.claimForPc()).toEqual({ kind: 'taken' });
     });
 
     it('fails loud on a main device the file does not list, never taking it as none', () => {
@@ -340,20 +372,27 @@ describe('the first device to load claims GameSlate (PAIRING-59, 60)', () => {
 });
 
 describe('a GameSlate paired before the main device existed (PAIRING-66)', () => {
+    /* what a build from before the mark left: the same file without it, read again */
+    function asBuiltBefore(s: ReturnType<typeof storeIn>) {
+        const file = path.join(s.configDir, 'pairing.json');
+        const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
+        delete stored.migrated;
+        fs.writeFileSync(file, JSON.stringify(stored));
+        return storeIn(s.configDir);
+    }
+
     it('PAIRING-66: devices and no main device are removed once, with their pending codes, and no main device results', () => {
         const s = storeIn();
         pairOne(s);
         pairOne(s);
-        s.store.addCode();
-        expect(s.store.migrateToFirstDevice()).toBe(true);
-        expect(s.store.devices()).toEqual([]);
-        expect(s.store.pendingCodes()).toEqual([]);
-        expect(s.store.main()).toEqual({ kind: 'none' });
-        expect(JSON.parse(fs.readFileSync(path.join(s.configDir, 'pairing.json'), 'utf8'))).toEqual(
-            {
-                devices: [],
-            },
-        );
+        const old = asBuiltBefore(s);
+        old.store.addCode();
+        expect(old.store.migrateToFirstDevice()).toBe(true);
+        expect(old.store.devices()).toEqual([]);
+        expect(old.store.pendingCodes()).toEqual([]);
+        expect(old.store.main()).toEqual({ kind: 'none' });
+        const file = path.join(s.configDir, 'pairing.json');
+        expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual({ devices: [], migrated: true });
         /* the next start finds none left */
         expect(storeIn(s.configDir).store.migrateToFirstDevice()).toBe(false);
     });
@@ -377,16 +416,55 @@ describe('a GameSlate paired before the main device existed (PAIRING-66)', () =>
         }
     });
 
+    it('PAIRING-66: the mark is in every file written, so devices paired from the PC before any claim survive a restart', () => {
+        const s = storeIn();
+        pairOne(s);
+        expect(
+            JSON.parse(fs.readFileSync(path.join(s.configDir, 'pairing.json'), 'utf8')),
+        ).toMatchObject({
+            migrated: true,
+        });
+        const again = storeIn(s.configDir);
+        expect(again.store.migrateToFirstDevice()).toBe(false);
+        expect(again.store.devices()).toHaveLength(1);
+    });
+
+    it('PAIRING-66: devices left with no main device by anything else are kept: the file says it is done', () => {
+        const s = storeIn();
+        pairOne(s);
+        s.store.claimForPc();
+        /* the main device gone, others remain: as a file edited by hand or an older build leaves it */
+        const file = path.join(s.configDir, 'pairing.json');
+        const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
+        delete stored.primary;
+        fs.writeFileSync(file, JSON.stringify(stored));
+        const again = storeIn(s.configDir);
+        expect(again.store.migrateToFirstDevice()).toBe(false);
+        expect(again.store.devices()).toHaveLength(1);
+    });
+
+    it('PAIRING-66: an old file with no devices is marked done once, so a device added after it survives', () => {
+        const s = storeIn();
+        fs.writeFileSync(path.join(s.configDir, 'pairing.json'), JSON.stringify({ devices: [] }));
+        const old = storeIn(s.configDir);
+        expect(old.store.migrateToFirstDevice()).toBe(false);
+        pairOne(old);
+        const again = storeIn(s.configDir);
+        expect(again.store.migrateToFirstDevice()).toBe(false);
+        expect(again.store.devices()).toHaveLength(1);
+    });
+
     it("PAIRING-66: a file that can't be written throws and removes nothing", () => {
         const s = storeIn();
         const a = pairOne(s);
+        const old = asBuiltBefore(s);
         fs.chmodSync(s.configDir, 0o500);
         try {
-            expect(() => s.store.migrateToFirstDevice()).toThrow();
+            expect(() => old.store.migrateToFirstDevice()).toThrow();
         } finally {
             fs.chmodSync(s.configDir, 0o700);
         }
-        expect(s.store.deviceFor(a.secret)).not.toBeNull();
+        expect(old.store.deviceFor(a.secret)).not.toBeNull();
         expect(storeIn(s.configDir).store.devices()).toHaveLength(1);
     });
 });

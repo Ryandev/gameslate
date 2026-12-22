@@ -14,6 +14,8 @@ export const PAIRED_NOTE = 'This device is paired: it can install plugins and bu
 export const MAIN_NOTE =
     'This is the main device: it can add and remove devices, and install plugins and build maps.';
 export const NOT_MAIN_NOTE = "This isn't the main device.";
+export const NO_MAIN_NOTE =
+    'GameSlate has no main device yet: the first device to open it becomes the main device.';
 
 const lastSeen = (d: PairedDeviceView) =>
     d.connected
@@ -78,7 +80,9 @@ function ResetPairing(props: { onReset: () => void }) {
 /** Who the main device is, when the PC's own page says (PAIRING-64). */
 function mainLine(view: Extract<PairingView, { asker: 'pc' | 'primary' }>): string | null {
     if (view.asker === 'primary') return MAIN_NOTE;
-    return view.main === 'pc' ? "The main device is this PC's own browser." : null;
+    if (view.main === 'pc') return "The main device is this PC's own browser.";
+    const main = view.devices.find(d => d.main);
+    return main === undefined ? null : `The main device is ${main.name}.`;
 }
 
 /** The page that manages devices: Add a device, then the devices and pending codes, then
@@ -155,7 +159,7 @@ export function PairingSection(props: { api: PairingApi }) {
             {view?.asker === 'paired' && <p className="qr-help">{PAIRED_NOTE}</p>}
             {view?.asker === 'unpaired' && <p className="qr-help">{UNPAIRED_NOTE}</p>}
             {(view?.asker === 'paired' || view?.asker === 'unpaired') && (
-                <p className="qr-help">{NOT_MAIN_NOTE}</p>
+                <p className="qr-help">{view.hasMain ? NOT_MAIN_NOTE : NO_MAIN_NOTE}</p>
             )}
             {error !== null && (
                 <p className="plugin-job-note is-error" role="alert">

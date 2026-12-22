@@ -942,11 +942,23 @@ PAIRING-21):
   probe above claim nothing; a failed write claims nothing; a foreign Origin, a foreign Host and
   a proxy header claim nothing; a primary survives a restart; the same rows hold for a claim
   from loopback and one over TLS.
+
+  The main device is never dropped by age: not after 400 days unseen,
+  and not when the PC's clock jumps ahead at a start, since dropping it would reopen the claim to
+  the next POST from anyone. Only a reset of everything takes it (PAIRING-18). A test sets the
+  clock past 400 days and past a jump at start, and finds the main device, its key and the claim
+  kept while the other devices are dropped. A device that claims or pairs closes its own live
+  WebSocket connections (those of its address and browser that had no key, and its own), so its
+  page opens them again at its new level; a test has a phone claim after its socket opened, and
+  its next socket is the main device's.
 - **PAIRING-60** The primary does everything a paired
   device does and manages devices from its own page: Add a device, the Devices list (marking the
   main device), Remove, Cancel and Factory reset (PAIRING-62), wherever this spec says the PC's
   own page has them (PAIRING-11, 13; until PAIRING-62 is built the page's button is still "Reset pairing…", which
-  keeps the primary). The daemon's level for these is **primary**: the primary
+  keeps the primary: a reset asked by the main device's own page, the only reset it can ask,
+  keeps the main device until PAIRING-62; a reset asked by the PC itself, the tray, `gameslate
+  pairing reset` and the Steam shortcut's page, already removes it, as a step on the way to
+  PAIRING-62). The daemon's level for these is **primary**: the primary
   device, or the PC itself (PAIRING-10, so the tray, `gameslate pairing`, `gameslate status` and
   the Steam shortcut's page keep working with no primary's page). The primary's key is checked as
   a device's is (PAIRING-26) and is never taken from a cookie the browser merely sent on http. A
@@ -1042,7 +1054,8 @@ PAIRING-21):
   opening, each time its live connection comes back, and when a link pairs it (PAIRING-40). That
   answer (`GET /api/pairing`) is never cached, and it is the only one that renews the cookie: no
   other answer carries it, a file cached for a year least of all. One that hasn't connected in
-  400 days, a browser limit, is unpaired, and the Devices list drops it. (Changed 2026-12-19,
+  400 days, a browser limit, is unpaired, and the Devices list drops it, except the main device,
+  which never ages out (PAIRING-59). (Changed 2026-12-19,
   from the security audit's Low 2: every answer renewed it, `public, immutable` assets
   included, so a cache that keeps headers would keep the secret beside a public file.)
 
@@ -1308,16 +1321,21 @@ make, is not protected any more, by decision (the security consequence is under 
   has no main device and the next device to load it claims (PAIRING-59), with no restriction. It
   prints one plain line, with no device name, to the console and the journal: "GameSlate has a
   main device now, so every device paired before was removed once: the first device to open
-  GameSlate becomes the main device." It never runs on a fresh install (no devices), never when a
-  main device exists, and not a second time (no devices are left). A file that can't be written
+  GameSlate becomes the main device." It runs once: `pairing.json` carries a `migrated` mark, written with the reset and in
+  every file written since, and the reset runs only when a file with devices and no main device
+  lacks it. So it never runs on a fresh install, never when a main device exists, and not again
+  when devices are added with no main device yet (from the PC) or are left without one. A file that can't be written
   stops the start: nothing is served half-migrated. Tests: an old file with devices comes out
   empty with no main device and says the line once; a fresh folder and one with a main device are
-  untouched and silent; a second start does nothing more; a failed write aborts the start.
+  untouched and silent; a second start does nothing more; devices paired from the PC before any claim, and devices left with no main device in a file marked done, survive a restart; a failed write aborts the start.
 - **PAIRING-61** Nothing but a device's own load makes the primary: not the
   install, the daemon's start, an update, the tray's Open, `gameslate open`, `gameslate pairing`
   or `gameslate status`. A PC with no primary is "fresh", the same state as after a Factory
   reset (PAIRING-62), and stays so, however long, until a device's page loads and claims
-  (PAIRING-59). A test starts a daemon, runs each command above and finds no primary.
+  (PAIRING-59). A test starts a daemon, restarts it, and runs `gameslate status` and `gameslate
+  pairing`, and finds no primary. The install, an update, the tray's Open and `gameslate open` have
+  no code that claims (the install's opening of the page is #194's later slice), so no test runs
+  them: when one is built, its test is added here.
 
 **What stops a claim before the first load: nothing, by decision.** Under the 2026-12-21 design
 the token proved that the page that loaded came from the address the install opened. The
