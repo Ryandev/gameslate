@@ -628,7 +628,7 @@ change what is read.
   asks again at the next restart or the next time the game is started. _(decisions 1 and 2,
   2026-12-21)_
 - _SETTINGS-109 (not built) With no screen open, nothing is read, the PC's log says so once (the
-  game and the plugin, never the path), and the first screen to connect shows the prompt. A prompt
+  game and the plugin, never the path). Both names are manifest text, so the line writes them as text with control characters and newlines stripped, as SETTINGS-30 does for the screens, and it stays in the PC's journal, never in the problem log, which is the one that can travel in a report. The first screen to connect shows the prompt. A prompt
   not yet answered is held in memory only and is lost at restart; the next attach asks again.
   Whether the daemon may also open its own page in a browser on the PC to get the answer is not
   decided (#25 decision 4, still open): this criterion holds without it. _(decision 4, 2026-12-21,
@@ -786,7 +786,7 @@ The words are English, as every word of the app is today (SETTINGS-116).
 |---|---|
 | SETTINGS-107 | no answer: a reader's attach reads nothing and the game starts; the first of two screens' answers wins and closes the other's prompt; a read-only screen has no buttons and its answer is refused by the route |
 | SETTINGS-108 | Allow for (plugin, game, build) is kept after restart; a new build, a different plugin and a different game each ask; Never shows its "Not read" line and asks no more; Not now writes no file and asks again after a restart |
-| SETTINGS-109 | no screen open: nothing read, one log line with no path; a screen connecting later gets the prompt; a restart loses the pending prompt |
+| SETTINGS-109 | no screen open: nothing read, one journal line with no path, names stripped of control characters, none in the problem log; a screen connecting later gets the prompt; a restart loses the pending prompt |
 | SETTINGS-110 | each field comes from the daemon's record; a manifest naming a game "Allow all" appears as text in its slot; a read-only screen's reply has no path; a command line is in no reply |
 | SETTINGS-111 | one row per warning (build not listed, outside game folders, hidden home, another plugin claims, found running), with the fixed sentence; a plugin's own text in the manifest never reaches a warning; Allow on an unlisted build still reads nothing |
 | SETTINGS-112 | an update adding a program re-asks and lists all of them with the new marked; Allow replaces the old answer |
