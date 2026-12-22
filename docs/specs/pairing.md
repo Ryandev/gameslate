@@ -176,11 +176,32 @@ What bounds it, and what doesn't:
   so a claimed primary can't uninstall GameSlate or open the PC to the network.
 - *Detection and recovery:* the Devices list marks the main device, `gameslate status` and the
   start-up lines say whether there is one (PAIRING-64), and the tray's and CLI's Factory reset
-  removes a wrong primary at once (decision 4), after which the window is open again.
-- *Not covered:* a stranger who claims first can't be told from the player; the only remedy is
-  Factory reset and a faster load after it. Narrowing it (a time limit, the first load having to
-  come from the PC's loopback, a code on the PC's screen) is not in what the maintainer decided:
-  decision 3 chose no time limit and decisions 1 and 2 no token.
+  removes a wrong primary at once (decision 4), after which the window is open again, to the
+  stranger too (see "Not covered").
+- *Not covered:* a stranger who claims first can't be told from the player, and **Factory reset
+  does not stop a device scripted to claim**, on any network that can reach the PC. Such a device
+  reconnects when the reset closes its connection, POSTs `/api/pairing/claim` the moment the PC
+  has no primary, and wins that race after every reset: the player can't load faster than a loop.
+  The gaming PC keeps the network switch on always (NETWORK-01), so this is its case, not a rare
+  one. Only turning the network switch off (PC only, NETWORK-03) closes it, where it can be
+  turned off. A time limit, a code on the PC's screen or the first load having to come from
+  loopback are not in what the maintainer decided (decision 3 chose no time limit, decisions 1
+  and 2 no token).
+
+  **Open question for the maintainer (not decided here).** Should a Factory reset started *from
+  the PC* (the tray, `gameslate pairing reset`, the Steam shortcut) leave the PC's own page as the
+  primary, instead of leaving GameSlate with none? Decisions 1 to 3 would stand: a first-ever
+  install, with no primary yet, still has the first-device-wins rule.
+  - *If yes:* after a reset from the PC the next claim from the network is refused until the
+    player passes the primary on, so a scripted claimer can't win after a reset. It changes
+    PAIRING-62 (a reset from the PC removes every device and pending code but the primary record
+    becomes "the PC's own page", as before 2026-12-22; only the primary page's own button, or a
+    reset with no primary, leaves none) and TRAY-13's message box words ("the next device to
+    open GameSlate becomes the main device" would no longer be true, and the maintainer's
+    suggested text would change), and PAIRING-64's "No main device yet" no longer follows a
+    reset from the PC. It also needs a way to pass the primary on that isn't a reset.
+  - *If no:* decision 4 stands as written: every reset leaves GameSlate fresh and the stranger
+    may claim again, with the consequence above.
 
 ## Decided here (2026-12-18, for review)
 
@@ -640,7 +661,8 @@ PAIRING-21):
   that can connect can become the primary, with nothing to stop or tell it from the player; the
   plain statement is under "Decided (the maintainer, 2026-12-22, #194)". A primary can add and
   remove devices, Factory reset, and, as a paired device, install plugins and updates (PAIRING-16).
-  The remedy is Factory reset from the PC, after which the window is open again.
+  Factory reset from the PC removes a wrong primary but reopens the window, and does not stop a
+  device scripted to claim (see "Not covered" and its open question).
 - **Wrong codes from IPv6 privacy addresses. Accepted (2026-12-18, the pairing review).** The
   slowing of wrong codes counts by address (PAIRING-26), and a device on IPv6 can take a new
   privacy address whenever it likes, so it can step past the count. It doesn't matter: a code
@@ -1272,8 +1294,9 @@ that means is under "Decided, 2026-12-22" above: who can reach the page (only a 
 connect: the network switch, NETWORK-01), how long the window is (until the first load, with no
 limit), who sees the printed link (anyone who can read the terminal or logs it went to, and the
 link holds no secret), what the primary can do (the table in PAIRING-16, PAIRING-60's powers), and
-what it can't (PAIRING-63). The remedy for a wrong primary is Factory reset from the PC
-(PAIRING-62).
+what it can't (PAIRING-63). Factory reset from the PC removes a wrong primary
+(PAIRING-62) but reopens the window, and does not stop a scripted claimer (the open question
+under "Not covered").
 
 ## Not in this slice
 
