@@ -72,6 +72,25 @@ export function unknownPathProblem(paths, known) {
 }
 
 /**
+ * The message for the first of `paths` that `ignored` says git would refuse to add, else
+ * undefined: such a file passes the working-tree check, then fails late at `git add` (#207).
+ */
+export function ignoredPathProblem(paths, ignored) {
+    const found = paths.find(ignored);
+    if (found === undefined) return undefined;
+    return `${JSON.stringify(found)} is ignored by git and not tracked, so git would not add it: nothing checked, nothing committed`;
+}
+
+/**
+ * Whether `path` is git-ignored and in neither the index nor HEAD (a tracked file that is also
+ * ignored still commits).
+ */
+export function isUntrackedIgnored(path, spawn) {
+    if (gitKnowsPath(path, spawn)) return false;
+    return exitStatus(spawn('git', ['check-ignore', '-q', '--', path], { stdio: 'ignore' })) === 0;
+}
+
+/**
  * Whether git knows `path` (relative to the current folder): in the index, or in HEAD, which a
  * file deleted and staged is still in. The caller tries the working tree first.
  */
@@ -236,6 +255,11 @@ function main(argv) {
     );
     if (unknown !== undefined) {
         console.error(unknown);
+        process.exit(2);
+    }
+    const ignored = ignoredPathProblem(parsed.paths, path => isUntrackedIgnored(path, spawnSync));
+    if (ignored !== undefined) {
+        console.error(ignored);
         process.exit(2);
     }
     const readTree = (paths, base) => readCommitTree(paths, spawnSync, base);

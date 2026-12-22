@@ -15,6 +15,11 @@ export function unknownPathProblem(
     paths: readonly string[],
     known: (path: string) => boolean,
 ): string | undefined;
+export function ignoredPathProblem(
+    paths: readonly string[],
+    ignored: (path: string) => boolean,
+): string | undefined;
+export function isUntrackedIgnored(path: string, spawn: Spawn): boolean;
 export function gitKnowsPath(path: string, spawn: Spawn): boolean;
 export function checkAndCommit(
     commit: { message: string; paths: readonly string[] },

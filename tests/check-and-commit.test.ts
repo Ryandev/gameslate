@@ -657,6 +657,27 @@ describe('a path that names no file', () => {
             fs.rmSync(dir, { recursive: true, force: true });
         }
     }, 20_000);
+
+    it('COMMIT-02: an ignored file on disk is refused by name, unless it is tracked', () => {
+        const { dir, repo, marker, git, tryCommit } = setup();
+        try {
+            fs.writeFileSync(path.join(repo, '.gitignore'), '*.log\n');
+            fs.writeFileSync(path.join(repo, 'x.log'), 'x');
+            fs.writeFileSync(path.join(repo, 't.log'), 't');
+            git('add', '-f', 't.log');
+            const run = tryCommit('x.log');
+            expect(run.status).not.toBe(0);
+            expect(run.stderr).toContain('x.log');
+            expect(run.stderr).toContain('ignored');
+            expect(fs.existsSync(marker)).toBe(false);
+            /* tracked though ignored: not refused, reaches the check */
+            const tracked = tryCommit('t.log');
+            expect(fs.existsSync(marker)).toBe(true);
+            expect(tracked.stderr).toContain('yarn run check exited 1');
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    }, 20_000);
 });
 
 describe('exitStatus', () => {

@@ -10,4 +10,7 @@ template's copy) runs the whole check, then commits only the named paths.
 - **COMMIT-02** A path argument that names no file in the working tree, the index or HEAD is
   refused before the check starts, with a message naming the path, and nothing is committed. A
   file deleted and staged, or deleted on disk but still in the index, is not refused: committing
-  a removal is legitimate. Why: the same #207 failure, from a mistyped path.
+  a removal is legitimate. A file on disk that git ignores and that is in neither the index nor
+  HEAD is refused the same way, naming it as ignored, since `git add` would refuse it; an
+  ignored file already in the index is not refused. Why: the same #207 failure, from a mistyped
+  path.
