@@ -658,6 +658,32 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     later world's demon named in an earlier world's text (Freke's note naming Flamelurker, met
     later by a player who takes Latria first). Where worlds open in any order, run the
     playthrough once per world played first (gameslate-ps3 DES-12).
+  - **The rest of the pack can already tell what the manual holds back.** Chrono Trigger's older
+    text told Crono's fate in an always-drawn walkthrough step ("…to Revive Crono"), a side
+    quest's title, a hero's Where line, the Clone's summary and an era's note, and Magus's
+    summary told who he was. Before gating a twist in the manual, grep the whole catalogue for
+    it, and keep it out with a test over every string the pack draws outside the manual (its conditions
+    and ids skipped) against the twist list, which also proves it reads the section headings and
+    side quests (gameslate-ps1 CT-05).
+    The other direction too: a gated part's title can't be words the pack already draws open ("The
+    floating kingdom" was in an act's note and an era's summary), or `spoilerProblems` fails the
+    live test; title it by what only that part tells.
+  - **A companion who leaves and comes back is gated on the return.** Frog fights in Chrono
+    Trigger's cathedral and leaves; gated on joining, his entry would close again if his recruit
+    bit went with him. Gate him on the return for good, then on the chapter alone, and test over
+    the playthrough, with the bit cleared while he's away, that an entry once shown stays shown
+    (gameslate-ps1 CT-03).
+  - **A save screen's chapter titles are game text, in comments too.** Gating Chrono Trigger's
+    story on its chapter byte, the wiring's first comments named the disc's chapter titles; number
+    them ("chapter 23") instead, and with the disc's env var set, test that no manual title equals
+    one of the titles the extractor reads (gameslate-ps1 CT-01).
+  - **Read a scanned manual's button signs from the page image.** archive.org serves a page at
+    `https://<server>/BookReader/BookReaderImages.php?zip=/<dir>/<id>_jp2.zip&file=<id>_jp2/<id>_<NNNN>.jp2&id=<id>&scale=1`
+    (`server` and `dir` from `/metadata/<id>`; the page's index is its `<OBJECT>` order in
+    `<id>_djvu.xml`); crop it with `ffmpeg -vf crop=…` and read the signs by eye where the OCR
+    made them all one. A manual's code-entry chart (SNES letters to PlayStation buttons) is not
+    the button layout: Chrono Trigger's US PlayStation manual maps the SNES A to Circle there, and
+    confirms with Cross on its controls page (gameslate-ps1 CT-04).
   - **Write the pack's skeleton first, then brief the writer.** Lay out the chapters and steps
     with every `done`, `needs`, `pinId`, `locationId` and `revealWhen` wired and `'TODO'` text,
     plus a guide test that fails while any `TODO` is left; the writer fills only text, so the
