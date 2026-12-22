@@ -765,7 +765,17 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   - **A save screen's chapter titles are game text, in comments too.** Gating Chrono Trigger's
     story on its chapter byte, the wiring's first comments named the disc's chapter titles; number
     them ("chapter 23") instead, and with the disc's env var set, test that no manual title equals
-    one of the titles the extractor reads (gameslate-ps1 CT-01).
+    one of the titles the extractor reads (gameslate-ps1 CT-01). Test the prose as well as the
+    titles: a disc title of three words or more can sit inside a plain sentence. Xenogears' first
+    draft wrote "Billy, a young priest of the Ethos", and "A Young Priest" is the disc's chapter 33
+    (gameslate-ps1 XG-01: no title of three or more words appears in the manual's text).
+    A plugin repo pinned to an older sdk may lack `overlap --paraphrase` (it fails "Unknown
+    option"): run the core's own `node <core>/packages/sdk/bin/gameslate-plugin.mjs overlap …
+    --paraphrase` rather than skipping the read. `overlap` also misses a run the OCR splits
+    across a line (Brady's "con¬ / trols of Seibzehn" passed it at 0): rejoin `¬` and
+    end-of-line hyphens in the saved text before trusting a 0. The pack's own older strings
+    count too: Xenogears' Gear summaries ("with System Id") told Disc 2's twist on the always-shown
+    Ref, so grep the whole pack against the held-back list, not only the manual.
   - **A New Game+ save starts its chapter over.** Where the story value resets on New Game+
     (Chrono Cross's SCENARIO), gate each part, person and boss on `any` of its chapter and the
     New Game+ flag, or a second playthrough hides what the first one told. A part the sources
