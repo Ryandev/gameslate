@@ -203,28 +203,6 @@ async function checkFirstOpen(browsers, opts) {
         await checkFirstOpenOn(browsers[screen.engine], opts, screen);
 }
 
-/* SPOILERS-31: Ref below level 3 draws no section with nothing in it and no "0/N" count */
-async function checkRefSections(page, game, expect, level) {
-    if (level === 'all') return;
-    await openPanel(page, 'Ref');
-    await page.waitForTimeout(300);
-    const closed = page.locator('.ref-acc-head[aria-expanded="false"]:visible');
-    for (let guard = 0; guard < 60 && (await closed.count()) > 0; guard++)
-        await closed.first().click();
-    const bad = await page.$$eval('main .ref-acc, .fm-main .ref-acc', secs =>
-        secs.flatMap(sec => {
-            const title = sec.querySelector('.ref-acc-title')?.textContent ?? '';
-            const badge = sec.querySelector('.ref-acc-badge')?.textContent ?? '';
-            const body = sec.querySelector('.ref-acc-body');
-            const empty =
-                body && !body.querySelector('.guide-entry, .mm-song-card, [data-unseen], button');
-            return /^0\/\d+$/.test(badge) || empty ? [`${title} ${badge}`.trim()] : [];
-        }),
-    );
-    expect(game, bad.length === 0, `SPOILERS-31: level ${level} draws ${bad.join(', ')} in Ref`);
-    await openPanel(page, 'Inventory');
-}
-
 /* SPOILERS-08: what Items draws at one level */
 async function checkLevel(browser, opts, level) {
     const { game, expect, outDir } = opts;
@@ -247,7 +225,6 @@ async function checkLevel(browser, opts, level) {
             expect(game, n.unseen + n.more === 0, 'SPOILERS-08: level 3 draws a "?"');
         }
         await checkFog(page, game, expect, level);
-        await checkRefSections(page, game, expect, level);
         return n;
     } finally {
         await ctx.close();

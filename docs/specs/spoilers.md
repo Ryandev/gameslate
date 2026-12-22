@@ -218,7 +218,10 @@ the app would otherwise draw.
   only. _(#208, 2026-12-22: Symphony of the Night's Ref drew "After the throne room" and "Endings
   0/5" at level 1.)_ A pack gating a section on its own condition (`revealWhen` on a Ref section,
   as SPOILERS-29 for Missions) and `spoilerProblems` reading a section's intro and badge need the
-  sdk: not done here.
+  sdk: not done here. Held by the unit tests in `ReferenceSections.test.tsx`; no offline UI check
+  holds it, because no demo game draws an all-withheld Ref section. A future check needs a demo
+  game with such a section and a way to tell the revealed-of-all badge from a done count (both
+  read "0/N").
 
 ## Security design (`.claude/rules/security-design.md`)
 
