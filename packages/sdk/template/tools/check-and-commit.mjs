@@ -48,6 +48,16 @@ export function parseArgs(argv) {
     }
     if (!message) return 'a commit message is required: -m "<message>"';
     if (!paths.length) return 'name the paths to commit: never the whole tree in a shared repo';
+    /*
+     * zsh passes an unquoted `$var` holding two paths on two lines as one word; the check would
+     * run in full and `git commit` then fail on the pathspec (2026-12-22, six plugin repos, #207)
+     */
+    const split = paths.find(path => /[\r\n]/.test(path));
+    if (split !== undefined)
+        return (
+            `a path argument holds a newline (${JSON.stringify(split)}): the shell passed several ` +
+            'paths as one word. Pass them literally, or through `xargs -a <file>`'
+        );
     return { message, paths };
 }
 

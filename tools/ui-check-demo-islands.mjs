@@ -226,7 +226,15 @@ export async function checkIslands(page, expect) {
     const cdp = await page.context().newCDPSession(page);
     await cdp.send('Network.enable');
     await throttle(cdp, true);
-    await page.reload();
+    /* Not until `load`: on the slowed network the page's own files are what is being watched, and
+     * `load` waits for every one of them, so on a loaded runner it came after Playwright's 30 s
+     * (#212). The page's navigation having begun is the signal; sampleLoad then waits for what
+     * the page itself shows (its list gone, its build count ended), within BUILD_MS. */
+    await page.reload({ waitUntil: 'commit' }).catch(e => {
+        throw new Error(
+            `islands check: reloading the demo page on the slowed network: ${e.message}`,
+        );
+    });
     const { seen, inventory } = await sampleLoad(page);
     await throttle(cdp, false);
     expectBytesRising(seen, expect);
