@@ -338,3 +338,55 @@ describe('the first device to load claims GameSlate (PAIRING-59, 60)', () => {
         expect(() => storeIn(s.configDir)).toThrow(/main device that isn't listed/);
     });
 });
+
+describe('a GameSlate paired before the main device existed (PAIRING-66)', () => {
+    it('PAIRING-66: devices and no main device are removed once, with their pending codes, and no main device results', () => {
+        const s = storeIn();
+        pairOne(s);
+        pairOne(s);
+        s.store.addCode();
+        expect(s.store.migrateToFirstDevice()).toBe(true);
+        expect(s.store.devices()).toEqual([]);
+        expect(s.store.pendingCodes()).toEqual([]);
+        expect(s.store.main()).toEqual({ kind: 'none' });
+        expect(JSON.parse(fs.readFileSync(path.join(s.configDir, 'pairing.json'), 'utf8'))).toEqual(
+            {
+                devices: [],
+            },
+        );
+        /* the next start finds none left */
+        expect(storeIn(s.configDir).store.migrateToFirstDevice()).toBe(false);
+    });
+
+    it('PAIRING-66: a fresh folder is untouched, with no file written', () => {
+        const s = storeIn();
+        expect(s.store.migrateToFirstDevice()).toBe(false);
+        expect(fs.existsSync(path.join(s.configDir, 'pairing.json'))).toBe(false);
+    });
+
+    it('PAIRING-66: a GameSlate with a main device keeps every device', () => {
+        for (const claim of ['pc', 'device'] as const) {
+            const s = storeIn();
+            pairOne(s);
+            if (claim === 'pc') s.store.claimForPc();
+            else s.store.claimForDevice(IPAD, null);
+            const before = s.store.devices().length;
+            expect(s.store.migrateToFirstDevice()).toBe(false);
+            expect(s.store.devices()).toHaveLength(before);
+            expect(s.store.main().kind).toBe(claim);
+        }
+    });
+
+    it("PAIRING-66: a file that can't be written throws and removes nothing", () => {
+        const s = storeIn();
+        const a = pairOne(s);
+        fs.chmodSync(s.configDir, 0o500);
+        try {
+            expect(() => s.store.migrateToFirstDevice()).toThrow();
+        } finally {
+            fs.chmodSync(s.configDir, 0o700);
+        }
+        expect(s.store.deviceFor(a.secret)).not.toBeNull();
+        expect(storeIn(s.configDir).store.devices()).toHaveLength(1);
+    });
+});

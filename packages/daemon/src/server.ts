@@ -19,7 +19,7 @@ import { LaunchWrapperIpc, type WrapperMessage } from './ipc-server.js';
 import type { KnownWrapper } from './attach/launch-descent.js';
 import { clearOnEntry, locationIn, newLiveSession, stopLiveGame } from './live-session.js';
 import { daemonNetwork, type NetworkAccess } from './network/network-access.js';
-import { daemonPairing, type Pairing } from './pairing/pairing.js';
+import { daemonPairing, MIGRATED_NOTICE, type Pairing } from './pairing/pairing.js';
 import type { PcNames } from './tls/https-service.js';
 import { NO_MISSION_LABELS } from './pack/mission-labels.js';
 import { PackCatalog } from './pack/pack-views.js';
@@ -264,6 +264,9 @@ export class GameSlateDaemon {
     }
 
     async start(): Promise<void> {
+        /* before anything listens, and a file that can't be written stops the start (PAIRING-66) */
+        if (this.pairing.migrateToFirstDevice()) console.warn(MIGRATED_NOTICE);
+
         /* the fixed port (:4310), never another on EADDRINUSE (C2); the addresses by the
          * network switch, and mDNS only while it's on */
         await this.network.start();

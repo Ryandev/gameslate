@@ -304,6 +304,18 @@ export class PairingStore {
         }
     }
 
+    /**
+     * The one-time factory reset of a GameSlate paired before the main device existed
+     * (PAIRING-66): devices and no main device. Nothing else is touched: a fresh folder, one with
+     * a main device, and one already migrated (no devices left) change nothing. A file that can't
+     * be written throws and changes nothing. Whether it ran.
+     */
+    migrateToFirstDevice(): boolean {
+        if (this.primary !== null || this.devicesById.size === 0) return false;
+        this.reset();
+        return true;
+    }
+
     /* a device goes, and with it the main device's claim when it was the one: a primary unseen
      * for 400 days is gone, and GameSlate is fresh again */
     private drop(id: string): boolean {

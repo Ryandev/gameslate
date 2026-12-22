@@ -20,7 +20,7 @@ by the app's who-am-I (PAIRING-15), plugins' files sandboxed (PAIRING-44), and a
 used yet (PAIRING-45), and the landing page checking the device before it shows the steps, in
 the app's colours (PAIRING-46), and the gaming PC's "Reset GameSlate pairing" Steam shortcut
 (PAIRING-19), and the first device to load GameSlate claiming the primary, what the primary may
-and may not do, and where it stands (PAIRING-59..61, 63, 64; #194, slice A). Every other criterion
+and may not do, and where it stands (PAIRING-59..61, 63, 64, 66; #194, slice A). Every other criterion
 is in italics until it is built with its test (`README.md`).
 
 ## Decided (the maintainer, 2026-12-12, #17)
@@ -1301,6 +1301,18 @@ make, is not protected any more, by decision (the security consequence is under 
   run as root and the page's load would land on the wrong account), it opens nothing, claims
   nothing and prints PAIRING-52's lines. A test has uid 0 and an owner mismatch, each opening
   nothing._
+- **PAIRING-66** A GameSlate paired before the main device existed is factory-reset once (the
+  maintainer, 2026-12-22, #194: "I dont care we are the only users. I'm happy you force a
+  factory-reset"). On a daemon start that finds paired devices and no main device, before anything
+  listens, every device and pending code is removed and `pairing.json` is written; GameSlate then
+  has no main device and the next device to load it claims (PAIRING-59), with no restriction. It
+  prints one plain line, with no device name, to the console and the journal: "GameSlate has a
+  main device now, so every device paired before was removed once: the first device to open
+  GameSlate becomes the main device." It never runs on a fresh install (no devices), never when a
+  main device exists, and not a second time (no devices are left). A file that can't be written
+  stops the start: nothing is served half-migrated. Tests: an old file with devices comes out
+  empty with no main device and says the line once; a fresh folder and one with a main device are
+  untouched and silent; a second start does nothing more; a failed write aborts the start.
 - **PAIRING-61** Nothing but a device's own load makes the primary: not the
   install, the daemon's start, an update, the tray's Open, `gameslate open`, `gameslate pairing`
   or `gameslate status`. A PC with no primary is "fresh", the same state as after a Factory

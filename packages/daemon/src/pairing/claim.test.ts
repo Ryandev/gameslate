@@ -4,6 +4,7 @@ import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { wallClockMs } from '@gameslate/sources';
 import { GameSlateDaemon } from '../server.js';
 import { runPairing } from './cli.js';
 import { runStatus } from '../cli/status.js';
@@ -589,5 +590,99 @@ describe('a claim only a load makes (PAIRING-59, 61)', () => {
             await again.stop();
         }
         /* the first stop is the afterAll's: the daemon it stops again is a no-op */
+    });
+});
+
+describe('the start of a GameSlate paired before the main device (PAIRING-66)', () => {
+    const OLD_DEVICE = {
+        id: '0123456789abcdef',
+        secretHash: 'a'.repeat(64),
+        name: 'iPad · Safari',
+        pairedAt: wallClockMs(),
+        lastSeen: wallClockMs(),
+    };
+    const newDaemon = (dir: string) =>
+        new GameSlateDaemon({
+            port: 0,
+            webDistDir: dir,
+            configDir: dir,
+            ipcSocketPath: null,
+            network: { saved: false, fixed: false },
+            startMdns: () => () => undefined,
+        });
+    const folder = (devices: object[], extra: object = {}) => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-migrate-'));
+        fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html>');
+        fs.writeFileSync(path.join(dir, 'pairing.json'), JSON.stringify({ devices, ...extra }));
+        return dir;
+    };
+    const lines: string[] = [];
+    beforeAll(() => {
+        vi.spyOn(console, 'warn').mockImplementation(
+            (...a: unknown[]) => void lines.push(a.join(' ')),
+        );
+    });
+    afterAll(() => vi.restoreAllMocks());
+
+    const said = () =>
+        lines.filter(l => l.includes('was removed once') || l.includes('removed once'));
+
+    it('PAIRING-66: the first start empties the old file, says one line with no device name, and the next start does nothing', async () => {
+        const dir = folder([OLD_DEVICE]);
+        lines.length = 0;
+        const first = newDaemon(dir);
+        await first.start();
+        try {
+            expect(first.pairing.viewFor({ kind: 'pc' })).toMatchObject({
+                devices: [],
+                main: 'none',
+            });
+            expect(JSON.parse(fs.readFileSync(path.join(dir, 'pairing.json'), 'utf8'))).toEqual({
+                devices: [],
+            });
+            expect(said()).toHaveLength(1);
+            expect(said().join()).not.toContain('iPad');
+        } finally {
+            await first.stop();
+        }
+        lines.length = 0;
+        const second = newDaemon(dir);
+        await second.start();
+        await second.stop();
+        expect(said()).toEqual([]);
+        fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    it('PAIRING-66: a fresh install and an install with a main device are untouched and silent', async () => {
+        const fresh = folder([]);
+        fs.rmSync(path.join(fresh, 'pairing.json'));
+        const withMain = folder([OLD_DEVICE], { primary: { kind: 'pc', claimedAt: 1 } });
+        for (const dir of [fresh, withMain]) {
+            lines.length = 0;
+            const d = newDaemon(dir);
+            await d.start();
+            await d.stop();
+            expect(said()).toEqual([]);
+        }
+        expect(fs.existsSync(path.join(fresh, 'pairing.json'))).toBe(false);
+        expect(
+            JSON.parse(fs.readFileSync(path.join(withMain, 'pairing.json'), 'utf8')).devices,
+        ).toHaveLength(1);
+        for (const dir of [fresh, withMain]) fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    it("PAIRING-66: a file that can't be written aborts the start, serving nothing", async () => {
+        const dir = folder([OLD_DEVICE]);
+        const d = newDaemon(dir);
+        fs.chmodSync(dir, 0o500);
+        try {
+            await expect(d.start()).rejects.toThrow();
+        } finally {
+            fs.chmodSync(dir, 0o700);
+        }
+        expect(
+            JSON.parse(fs.readFileSync(path.join(dir, 'pairing.json'), 'utf8')).devices,
+        ).toHaveLength(1);
+        fs.rmSync(dir, { recursive: true, force: true });
     });
 });

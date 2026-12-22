@@ -46,6 +46,10 @@ export const ONLY_PAIRED = 'Only a paired device can do this';
 /** The refusal for managing devices to any but the main device and the PC (PAIRING-27, 60). */
 export const ONLY_PRIMARY =
     'Only the main device, or GameSlate on the PC itself, can do this: open it there.';
+/** The one line the start prints when it removes the devices paired before the main device
+ * existed (PAIRING-66). */
+export const MIGRATED_NOTICE =
+    'GameSlate has a main device now, so every device paired before was removed once: the first device to open GameSlate becomes the main device.';
 /** A claim after GameSlate has a main device (PAIRING-59). */
 export const ALREADY_CLAIMED = 'GameSlate already has a main device.';
 /** The refusal for what only the PC may do: uninstalling, the certificate, the PC's page. */
@@ -146,6 +150,11 @@ export class Pairing {
         /* the main device stays until the factory reset is built (PAIRING-62) */
         for (const id of [...this.sockets.keys()])
             if (!this.opts.store.isMain(id)) this.closeSockets(id);
+    }
+
+    /** PAIRING-66: at start, before anything listens. Whether it removed the devices. */
+    migrateToFirstDevice(): boolean {
+        return this.opts.store.migrateToFirstDevice();
     }
 
     routes(): Route[] {
