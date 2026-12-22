@@ -3972,3 +3972,19 @@ the plugin repos) in the same change as the fix. The next game should not have t
   pairs layers by id across every asset's places, so the test failed for no real fault in the
   maps. Find the partner where the core finds it (by layer id, in whichever asset builds it),
   not by a naming habit (gameslate-gamecube `9ed7514`, 2026-12-16).
+- **Strip XML comments before reading a game's XML with patterns.** Games keep old values
+  inside comments: Sonic Unleashed's Dragon Road keeps a mission's old start commented out
+  inside `<Position>`, and a regex read it as the start (gameslate-xbox360 `2ea54c0`,
+  2026-12-22).
+- **A floorplan path takes only M, L, H, V and Z.** Flatten curves (Béziers, splines) into
+  straight steps yourself, and draw a straight run as one step, not many (gameslate-xbox360
+  `2ea54c0`, 2026-12-22).
+- **A place with no position read picks its map by location id alone.** Two places that need
+  different maps (an act by day and by night) need different location ids, or both show the
+  first one's map (gameslate-xbox360 0.2.17, `rooftop-run-night`, 2026-12-22).
+- **Make up test values from scratch, never from a dump you just read.** A value typed in right
+  after reading a disc dump tends to be the dump's, which commits game data in a test: a review
+  found a start position copied this way (gameslate-xbox360 0.2.17, 2026-12-22).
+- **In written Ref text, "Name: fact" notes break a reader's sentence chain.** A list of
+  "<person>: <what they do>" lines reads as a table, not a story: write sentences that follow
+  on from each other (gameslate-ps1 0.4.23, the Chrono Trigger rewrite, 2026-12-22).
