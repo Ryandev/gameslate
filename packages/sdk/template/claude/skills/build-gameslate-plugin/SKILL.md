@@ -544,6 +544,32 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     secret: title the entry "Big Boo, the ghost of the house" (or "Boos", "Whomps"). The
     reveal-word test that skips names drawn anyway pins the skipped list as a literal, so a new
     label can't quietly drop a gated name from the check (gameslate-n64 SM64REF-05).
+  - **Test the manual over a playthrough, not one list.** Build the saves a step at a time
+    (each the last plus one item, pearl or boss bit, decoded from fake memory as the live pack
+    reads it), pin which part each step opens and the step each person is first named at, then
+    assert at every step that no entry shown names a person, enemy or twist whose own gate isn't
+    met there (gameslate-gamecube `guide/manual.test.ts`, TWW-54). It catches a boss tip naming
+    an ally met later (Gohma's fight and Valoo), which an always-shown twist list never reads. A
+    How to Play entry for an item takes the item (`item: id`, found once held) and no
+    `revealWhen`: a gated title becomes an unseen name, and `spoilerProblems` then flags every
+    walkthrough step that names the item ("Buy a sail"). Where an older test holds the pack's
+    Ref to a stricter always-shown rule (The Wind Waker's TWW-48: no twist even at Everything),
+    append the manual beside the sections it reads and say in its comment which test covers the
+    manual. Give each gate its own step: a dungeon's item and its boss's beaten bit in one step
+    can't tell which one a boss is gated on (Jalhalla and the Mirror Shield). Run the sweep again
+    on the shipped evidence groups and pin, as literals, where a part reads unknown there.
+    Assert a name stays named at every later step. A person whose name already has a pack-wide
+    gate (STORY_NAMES) takes no "met in" field of its own: the field is never read, so it drifts.
+    Number the criteria with the game's own spec prefix (TWW-51), written in its spec: a prefix
+    no spec defines (TWWREF) is traced by nothing (the test-quality lens, 2026-12-21).
+  - **Read a booklet's prose against your text by hand, a sentence at a time.** `overlap` counts
+    shared runs of six words; a retelling that keeps the booklet's order, images and one fact per
+    sentence passes it with none and is still the booklet's text. Write a Backstory from the
+    facts alone, with the booklet shut: a new order, your own pictures, none of its turns of
+    phrase ("the dark one", "golden power"). The same goes for a control hint cut from the
+    booklet's page ("sail with the wind behind you"). Why: The Wind Waker's first Backstory
+    passed `overlap` at 0 runs and the data-licensing lens still found it the booklet's prologue
+    sentence by sentence (gameslate-gamecube, 2026-12-21).
   - **Sources that serve plain pages, besides Wikipedia:** archive.org's scanned manuals (the
     item's `_djvu.txt` is the OCR) and Miraheze wikis (`/w/index.php?title=<page>&action=raw`).
     Wikipedia's other languages are other writers but one site to `gameslate-plugin overlap`;
