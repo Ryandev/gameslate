@@ -3440,7 +3440,14 @@ the plugin repos) in the same change as the fix. The next game should not have t
   pattern). Read every character's file, merge a spot several place into one pin, and give it
   `hiddenWhen: { not: { any: [{ variant }...] } }` for the characters whose file places it (none
   when all do). An object the game shows to one character only (an upgrade) narrows that list,
-  and a pin no character sees is dropped: never write an empty `any` (the schema needs one). Know
+  and a pin no character sees is dropped: never write an empty `any` (the schema needs one).
+  A mode can pick the file over the character: the last story reads `…L.BIN` whatever the
+  character, Sonic's where the act has none. Read it as one more reader of the act, gated on a
+  `{ flag }` the decoder sends in `state.flags`, only in acts with a file of their own (elsewhere
+  the fallback is the character's file already), its new pins numbered after the characters' so
+  their ids stay. Gate on the variable the loader tests, not a save flag of the same name:
+  `FLAG_LAST_STORY` stays set after the story (a 100% save's menus hold it set while
+  `last_story` reads 0), so a dump where the two disagree tells them apart (2026-12-22). Know
   each entry's kind by its step function's address in the decomp's symbols, through the act's
   object list, never by its index. A flag array the game tests `!= 0` is pinned
   `{ not: { byte: { set, index, eq: 0 } } }`, not `mask: 1`. A save struct's offsets with no
