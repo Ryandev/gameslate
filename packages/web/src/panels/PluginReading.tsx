@@ -150,7 +150,8 @@ export function BlocksNotOffered({
  * plugin text, nothing of this PC, and it can't be changed from here. */
 export function NeverRead() {
     return (
-        <div className="plugin-reading never-read">
+        /* a card, as Reading now is: bare on the page, its text sat on the themes' gold pages */
+        <div className="plugin-block never-read">
             <div className="sec-kicker">
                 <span>Never read</span>
             </div>
