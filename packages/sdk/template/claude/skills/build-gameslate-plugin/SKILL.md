@@ -1006,6 +1006,10 @@ first). Commit the spec and the generated table; the decomp and ROM stay local.
 4. If a global pointer outlives its object (a pointer that isn't cleared when the scene unloads),
    trust it only with a check from the same build, such as "this state's update function is the
    one the map says".
+   Check each pointer in a chain against the bytes you read through it, not only against "is it a
+   heap address": `0xFFFFFFFF` passes a "below 4 GiB" check, and the field read past it then runs
+   off the end of memory and loses the whole sample. Sonic Unleashed's night acts hold it during
+   a load (2026-12-22, gameslate-xbox360 0.2.20).
 
 5. **The decomp builds another revision** (Star Fox 64's builds US 1.1, the player has 1.0):
    global addresses often differ by a constant per segment. Check every verified lead against
