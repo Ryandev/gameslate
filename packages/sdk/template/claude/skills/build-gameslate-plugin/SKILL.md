@@ -820,6 +820,25 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     end-of-line hyphens in the saved text before trusting a 0. The pack's own older strings
     count too: Xenogears' Gear summaries ("with System Id") told Disc 2's twist on the always-shown
     Ref, so grep the whole pack against the held-back list, not only the manual.
+  - **A game whose chapter titles the pack can't read from the disc tests them from a git-ignored
+    list.** Final Fantasy Tactics' four titles aren't in a format the pack decodes, so the guides'
+    printings go in `private/<game>/chapter-titles.json` and the manual's title test reads it,
+    skipped where it's absent (as a disc test is without its env var); no hash list instead: a
+    title's words hash back from a dictionary. Check each title's own word too ("valiant"), not
+    only runs of three (gameslate-ps1 FFT-01).
+  - **Labels and item lines can name the twist a story keeps back.** Final Fantasy Tactics' stones
+    were labelled with their demons ("Scorpio (Queklain)"), and summaries named whose body each
+    stone takes, all drawn from the start. Sweep every string outside the manual against a turn
+    list (deaths as a name near a death verb, sides switched, a princess "not the real" one), and
+    keep place names out of the playthrough's twist list: the pack's gazetteer draws every place
+    from the start, so a twist is a turn of words, not "Riovanes" (gameslate-ps1 FFT-05).
+  - **A fact list laid out in one source's order carries that order into the prose.** The first
+    Backstory was written from a facts file whose setting section followed the Japanese
+    Wikipedia's paragraphs, and came out as a reordered translation of them, `overlap` at 0.
+    Group the facts by what the player meets first (the opening battle, the cadets' class), and
+    give the Backstory only what the US manual's own introduction tells, as the player's
+    situation, not an encyclopedia's setting; drop what the manual doesn't name (FFT's church
+    and the Zodiac Braves) rather than retell it (gameslate-ps1 FFT-01).
   - **A New Game+ save starts its chapter over.** Where the story value resets on New Game+
     (Chrono Cross's SCENARIO), gate each part, person and boss on `any` of its chapter and the
     New Game+ flag, or a second playthrough hides what the first one told. A part the sources
