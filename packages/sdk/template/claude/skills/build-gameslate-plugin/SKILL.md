@@ -714,6 +714,26 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     chapter's own gate even though its chain includes it; and the playthrough sweep runs over
     every Ref section, not only the manual's: Conker's older Chapters notes named the last boss
     (an ending twist) and a character first met two chapters later.
+  - **A manual shown whole from the start is tested by stems and by the game's own roster.**
+    Where the brief says to leave the story out (TimeSplitters 2 reads only the mission being
+    played, no save), Backstory, Characters and How to Play show from the start, and the test of
+    always-shown text is the only gate. Its turn list first held the plot article's own words
+    ("killed", "destroy the station") and passed a paraphrased ending ("Hart is shot", "sets the
+    station to blow", "returns to Earth with every crystal"): write each turn as stems
+    (`kill|die|shot|surviv|fate…`, `destr|explo|blow…`, `break|storm|attack|overr…`) and prove it
+    on a sentence in other words. Take the names to keep out from the pack's own character table
+    (the dots' labels, `TS2_CHAR_NAMES`), split into words, less a pinned list the manual may say:
+    a typed list of one name each passed "Gregor and Sosa" and missed the villains. A "nothing
+    else names X" criterion sweeps the pins' labels too, and says where the game's own roster
+    names X anyway (a live dot in the level). The data-licensing lens still found a recap of the
+    opening following the plot's sentences under synonyms twice; two short entries in a new
+    order, the time-travel sentence dropped, passed on the third. Name no source in a tracked
+    README, spec or comment: data-licensing.md puts them in the commit message only (gameslate-timesplitters2
+    `manual.test.ts`, MANUAL-02, MANUAL-05). `overlap --paraphrase` is only in a newer sdk's
+    `gameslate-plugin`: from a repo on an older one, run the core's
+    `packages/sdk/bin/gameslate-plugin.mjs`. `yarn release-plugins` takes the lock's plugin id
+    (`timesplitters-2`), not the repo's name, and reads it only after its wait for a quiet
+    machine: an id typed from the repo name waited 45 minutes to be refused (core #241).
   - **A booklet's cast blurb can tell a mid-game turn.** A film tie-in's booklet follows the
     film's order: GoldenEye 007's called Natalya Severnaya's survivor, an event of the game's
     ninth mission, in a Characters line shown from the start. Give each turn its own `TURNS`
