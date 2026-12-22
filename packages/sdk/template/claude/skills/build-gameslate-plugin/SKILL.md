@@ -658,6 +658,29 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     no ending when the last boss's flag sets at his first form. Test each gate with the boss
     alone, every boss before it but not it, and a sweep of the route a boss at a time
     (gameslate-ps1 `vagrant-story/manual.ts`, VS-02, VS-03).
+  - **A racer's adventure gates its story on the boss races, a world at a time.** Diddy Kong
+    Racing's pack reads no "entered a world" bit, only each track's win and silver coins, each
+    boss's two beaten bits, the amulet count and the trophies: each world's part opens on its boss
+    beaten with the four wins before it, its second on the rematch with the silver coins, and the
+    worlds open in any order, so each world's parts stand alone and the sweep runs all 24 orders
+    (gameslate-n64 `diddy-kong-racing/manual.ts`, DKRREF-02, DKRREF-05). Knock out every link of
+    each chain in its own test row (each of the four wins and coins by index, every world's links
+    under the later parts): a knock that cleared only race 0 passed a gate on one win. Read the
+    decomp for what a part's text promises, not only for its gate: "the spell on Drumstick can be
+    broken" opened on Wizpig beaten, but the frog appears only with gold in every trophy race
+    (`object_functions.c`), so the line went. A defeat pattern over always-drawn text catches
+    goals too: mission titles ("Beat Wizpig") are goals, so sweep them for twists only, and write a
+    backstory's goal as "take him on", not "outrun him". A row test by keyword ("missile") passes
+    a row whose prefix is swapped: assert each row's word appears in its own row only.
+    The data-licensing lens found the writer's character lines (Taj's lamp, Krunch's "lend a
+    hand", T.T.'s sealed courses, Wizpig's planet to planet) following the booklet's blurbs, the
+    balloon rows in Nintendo Power's page order with its lead sentence, and a frog line a word
+    off Wikipedia's, all at 0 `overlap` runs, from a fact list the writer had and the sources it
+    never opened: a fact list that keeps a source's pairings ("cut off from his lamp") carries its
+    phrasing through. Write the fact list as bare attributes, not clauses. A game rule restated
+    in the booklet's clause shape stays its sentence ("still hold some bananas when the other
+    three have none"): point at a rule already told ("the pyramid's battle again") or state it
+    from the other side.
   - **A pack that reads no progress at all still gates its story on the flag a read would set.**
     Demon's Souls reads the place but no demon beaten, and no lead names an address for one: its
     later parts, people and demons wait on `beaten-<demon>` flags nothing sets, so each is a "?"
