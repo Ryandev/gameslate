@@ -26,7 +26,7 @@ export const WarningSchema = z.discriminatedUnion('kind', [
 ]);
 
 const PromptSchema = z.object({
-    /** answered through POST /api/plugins/consent */
+    /** the id an answer names */
     promptId: z.string(),
     /** `first`: a program read for the first time; `update`: an update added programs */
     kind: z.enum(['first', 'update']),
