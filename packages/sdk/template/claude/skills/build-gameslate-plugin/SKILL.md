@@ -466,7 +466,9 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     until his claws stop moving", from "Wait until Nipper's claws stop moving") passes it, and an
     OCR'd guide's misread letters hide a match too. Reword a tip until its sentence is your own,
     not until the check goes quiet (Banjo-Kazooie's data-licensing review found six such lines,
-    2026-12-21).
+    2026-12-21). A booklet's short captions (a character's line beside their picture) are where
+    the OCR misreads most ("fo" for "to"), so a copied run there passes `overlap`: read them
+    against your text by eye (Paper Mario's Twink line, 2026-12-21).
   - **Read which release a guide walks before counting it.** A guide site files a guide under
     every platform the game came out on, so its page title doesn't say which release it covers;
     the guide's own notes do. Sonic Unleashed's three GameFAQs walkthroughs, filed under
@@ -517,6 +519,14 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     test always-shown text by each gated entry's own name (the title before the comma), less the
     names the pack draws at every level anyway (item labels, counters, mission titles): a test
     by full title passed "Mumbo's spells" and a bare "Snacker" (BKREF-05, the test-quality lens).
+  - **A game with one story-progress value gates on its named values.** Where the decomp keeps
+    the story as one counter (Paper Mario's `StoryProgress` byte), each part opens at its
+    chapter's first value, a partner at the value named for their joining (taken with their
+    party slot, unproven), a boss at its `DEFEATED_` value and a freed helper at the chapter's
+    rescue value: add the names to the addresses spec's `constants` and regenerate, never type
+    the numbers, and write them out as literals in the test (gameslate-n64 `paper-mario-64/manual.ts`,
+    PMREF-02, PMREF-03). Title a chapter's part apart from its mission ("Chapter 1 begins"): the
+    mission title is drawn before the part opens, so `spoilerProblems` reads it as naming the part.
   - **With no proven flag, a part waits for the Reveal.** A part whose flag no run has proved
     (an evidence group still off) is gated on that flag anyway: left out of the state, it reads
     unknown, so the part stays a "?" until the player reveals it, and opens by itself once a run
@@ -591,6 +601,11 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     goes in the part gated on the fight's own record.
   - **Sources that serve plain pages, besides Wikipedia:** archive.org's scanned manuals (the
     item's `_djvu.txt` is the OCR) and Miraheze wikis (`/w/index.php?title=<page>&action=raw`).
+    For a Mario game, the Super Mario Wiki serves `index.php?title=<page>&action=raw`, and The
+    Mushroom Kingdom's Mariopedia (`themushroomkingdom.net/mariopedia/game/<code>/full`) lists
+    every enemy and boss with a line each: a third source where Wikipedia names only the bosses
+    its plot needs (Paper Mario, 2026-12-21). An archive.org guide may be lending-only (its
+    `_djvu.txt` answers 401): search the title again for an uploaded copy (`…_201805`).
     Wikipedia's other languages are other writers but one site to `gameslate-plugin overlap`;
     the Japanese article often has the most story, with the Japanese names (Larc's master), so
     write around a name the English sources don't share.
