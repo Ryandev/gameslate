@@ -1639,13 +1639,13 @@
         {
             "id": "ps3",
             "repo": "Ryandev/gameslate-ps3",
-            "version": "0.2.5",
-            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.5/ps3-0.2.5.zip",
-            "sha256": "64e2caf995a89cbdf726b138e94a59cfcdc72decc2abbf5a19ee3baf12d24f0a",
+            "version": "0.2.6",
+            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.6/ps3-0.2.6.zip",
+            "sha256": "e66a74cc2f6ce868898de23e330b2c97ce19881618c37479130c62afe707a205",
             "manifest": {
                 "id": "ps3",
                 "name": "PlayStation 3",
-                "version": "0.2.5",
+                "version": "0.2.6",
                 "sdkApi": 5,
                 "credits": [
                     {
@@ -1696,7 +1696,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "372f4fb8d025bb07ba4b710b476c362570fa16dc65094fceb6d0d59fc8ad92b3"
+                    "sha256": "e5c136978be28534be97b1b2b35e1a17584a47eac3ebf602bb60adf88017bd3e"
                 },
                 "assets": {
                     "file": "assets.js",
