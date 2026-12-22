@@ -537,6 +537,19 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     the numbers, and write them out as literals in the test (gameslate-n64 `paper-mario-64/manual.ts`,
     PMREF-02, PMREF-03). Title a chapter's part apart from its mission ("Chapter 1 begins"): the
     mission title is drawn before the part opens, so `spoilerProblems` reads it as naming the part.
+  - **A pack that already holds its levels back opens the manual's parts by the same reveal.**
+    Where a level's mission, layout and Ref entry already share one reveal (Donkey Kong 64: a
+    golden banana found there), export that function and gate the level's part, boss and enemies
+    on it, so `spoilerProblems` reads the part and the level's title as one gate. A person caged
+    in a level opens on their freed flag `all` with that level's reveal: the entry names the
+    level. A purchase the pack doesn't read (Cranky's potions) is told with the one who uses it,
+    once freed, and the gap goes in the README's Limitations; don't add a memory read for the
+    manual alone. In the playthrough sweep, count the gated missions' titles (the level names)
+    among the names held back, not only the manual's people, and check the ending's words in
+    gated text too: the last part opens before the fight (gameslate-n64
+    `donkey-kong-64/manual.ts`, DK64-02, DK64-05). A booklet's level pages are prose like its
+    Story: parts written from them kept their order and adjectives ("grimy", "rusty", "edge
+    round") at 0 `overlap` runs, so give the writer facts per level, not the page.
   - **With no proven flag, a part waits for the Reveal.** A part whose flag no run has proved
     (an evidence group still off) is gated on that flag anyway: left out of the state, it reads
     unknown, so the part stays a "?" until the player reveals it, and opens by itself once a run
