@@ -1,0 +1,199 @@
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { deadlineIn } from '@gameslate/sources';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import WebSocket from 'ws';
+import type { GameState } from '@gameslate/sdk';
+import { ConsentStateSchema, type ConsentState } from './attach/consent-messages.js';
+import { GameSlateDaemon } from './server.js';
+import { BUILD_ID, pluginListing } from './testing/consent.js';
+import { emptyPluginControl } from './testing/plugin-control.js';
+
+/* The daemon as a launch wrapper and a screen meet it: the first-time prompt end to end. */
+
+let tmp = '';
+let daemon: GameSlateDaemon;
+let wrapper: net.Socket;
+beforeEach(async () => {
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-consent-d-'));
+    daemon = new GameSlateDaemon({
+        port: 0,
+        webDistDir: tmp,
+        configDir: tmp,
+        localAssetsDir: tmp,
+        ipcSocketPath: path.join(tmp, 's.sock'),
+        network: { saved: false, fixed: false },
+    });
+    const control = emptyPluginControl(tmp, undefined, daemon.consent);
+    control.setLoaded(pluginListing('g', [{ id: BUILD_ID, name: 'Build' }]));
+    daemon.setPluginControl(control);
+    await daemon.start();
+    wrapper = net.createConnection(path.join(tmp, 's.sock'));
+    await new Promise(r => wrapper.once('connect', r));
+});
+afterEach(async () => {
+    wrapper.destroy();
+    await daemon.stop();
+    fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+const state: GameState = {
+    phase: 'in_stage',
+    provenance: { source: 'ram', asOf: 0 },
+    locationId: 'field',
+    position: null,
+    inventory: [],
+    objectives: {},
+    flags: {},
+    counters: { hearts: 3 },
+};
+const send = (msg: object) => wrapper.write(`${JSON.stringify(msg)}\n`);
+const reading = {
+    type: 'bridge:reading',
+    gameId: 'g',
+    program: 'g.elf',
+    pid: 4123,
+    buildId: BUILD_ID,
+};
+const stream = () => send({ type: 'bridge:state', gameId: 'g', state });
+
+async function until(done: () => boolean): Promise<void> {
+    const passed = deadlineIn(10_000);
+    while (!done()) {
+        if (passed()) throw new Error('condition never held');
+        await new Promise(r => setTimeout(r, 5));
+    }
+}
+
+async function screen(): Promise<{ got: ConsentState[]; hello: unknown[]; close: () => void }> {
+    const got: ConsentState[] = [];
+    const hello: unknown[] = [];
+    const ws = new WebSocket(`ws://127.0.0.1:${daemon.port}/ws`);
+    ws.on('message', (d: Buffer) => {
+        const json: unknown = JSON.parse(d.toString('utf8'));
+        const parsed = ConsentStateSchema.safeParse(json);
+        if (parsed.success) got.push(parsed.data);
+        else if (
+            typeof json === 'object' &&
+            json !== null &&
+            'type' in json &&
+            json.type === 'hello'
+        )
+            hello.push(json);
+    });
+    await new Promise(r => ws.once('open', r));
+    return { got, hello, close: () => ws.close() };
+}
+
+const answer = (promptId: string, choice: string) =>
+    fetch(`http://127.0.0.1:${daemon.port}/api/plugins/consent`, {
+        method: 'POST',
+        body: JSON.stringify({ promptId, answer: choice }),
+    });
+
+describe('the first-time read prompt, end to end (SETTINGS-107, 108)', () => {
+    it('SETTINGS-107: the game starts and a wrapper streams, but nothing is read until Allow is answered on any screen', async () => {
+        const first = await screen();
+        const second = await screen();
+        send(reading);
+        stream();
+        await until(() => first.got.some(s => s.prompts.length === 1));
+        /* the daemon takes none of it: no game is active, no reading record */
+        expect(daemon.activeGame()).toBeNull();
+        expect(daemon.readingNow.list()).toEqual([]);
+        const id = first.got.at(-1)?.prompts[0]?.promptId ?? '';
+        expect((await answer(id, 'allow')).status).toBe(200);
+        /* the first answer wins: the same question answered again is refused */
+        expect((await answer(id, 'never')).status).toBe(409);
+        await until(() => second.got.at(-1)?.prompts.length === 0);
+        stream();
+        await until(() => daemon.activeGame() === 'g');
+        expect(daemon.readingNow.list()).toMatchObject([
+            { gameId: 'g', pid: 4123, buildId: BUILD_ID },
+        ]);
+        first.close();
+        second.close();
+    });
+
+    it('SETTINGS-108: the answer outlives the daemon: a new one reads at once', async () => {
+        send(reading);
+        await until(() => daemon.consent.stateFor({ canChange: true }).prompts.length === 1);
+        await answer(
+            daemon.consent.stateFor({ canChange: true }).prompts[0]?.promptId ?? '',
+            'allow',
+        );
+        const file = path.join(tmp, 'reading-consents.json');
+        expect(JSON.parse(fs.readFileSync(file, 'utf8')).entries).toHaveLength(1);
+        wrapper.destroy();
+        await daemon.stop();
+        daemon = new GameSlateDaemon({
+            port: 0,
+            webDistDir: tmp,
+            configDir: tmp,
+            ipcSocketPath: path.join(tmp, 's.sock'),
+            network: { saved: false, fixed: false },
+        });
+        const control = emptyPluginControl(tmp, undefined, daemon.consent);
+        control.setLoaded(pluginListing('g', [{ id: BUILD_ID, name: 'Build' }]));
+        daemon.setPluginControl(control);
+        await daemon.start();
+        wrapper = net.createConnection(path.join(tmp, 's.sock'));
+        await new Promise(r => wrapper.once('connect', r));
+        send(reading);
+        stream();
+        await until(() => daemon.activeGame() === 'g');
+    });
+
+    it('SETTINGS-108: Never shows the player why nothing is read', async () => {
+        send(reading);
+        await until(() => daemon.consent.stateFor({ canChange: true }).prompts.length === 1);
+        await answer(
+            daemon.consent.stateFor({ canChange: true }).prompts[0]?.promptId ?? '',
+            'never',
+        );
+        stream();
+        const live = await screen();
+        expect(live.got).toEqual([]);
+        await until(() => live.hello.length === 1);
+        expect(live.hello[0]).toMatchObject({
+            unsupportedBuild: 'Not read: you chose Never for Game with Demo plugin.',
+        });
+        expect(daemon.activeGame()).toBeNull();
+        live.close();
+    });
+
+    it('SETTINGS-113: while an update waits for its answer a map build for the game is refused, and starts again after Allow', async () => {
+        const entry = {
+            pluginId: 'demo',
+            gameId: 'g',
+            builds: [BUILD_ID],
+            listed: [BUILD_ID],
+            answer: 'allow',
+        };
+        fs.writeFileSync(
+            path.join(tmp, 'reading-consents.json'),
+            JSON.stringify({ entries: [entry] }),
+        );
+        const control = emptyPluginControl(tmp, undefined, daemon.consent);
+        daemon.setPluginControl(control);
+        control.setLoaded(pluginListing('g', [{ id: BUILD_ID, name: 'Build' }]));
+        expect(control.startJob('g', '~/Games/g')).not.toMatch(/paused/);
+        control.setLoaded(
+            pluginListing('g', [
+                { id: BUILD_ID, name: 'Build' },
+                { id: 'new', name: 'New' },
+            ]),
+        );
+        expect(control.startJob('g', '~/Games/g')).toMatch(/paused/);
+        const pause = daemon.consent.stateFor({ canChange: true }).paused[0];
+        expect((await answer(`update:${pause?.pauseId}`, 'allow')).status).toBe(200);
+        expect(control.startJob('g', '~/Games/g')).not.toMatch(/paused/);
+    });
+
+    it('SETTINGS-107: a body that is no answer is refused', async () => {
+        const r = await answer('', 'maybe');
+        expect(r.status).toBe(400);
+    });
+});

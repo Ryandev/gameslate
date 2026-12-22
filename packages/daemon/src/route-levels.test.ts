@@ -153,6 +153,8 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'POST /api/plugins/feature': 'paired',
             /* SETTINGS-77: only a paired screen or the PC blocks reading */
             'POST /api/plugins/block-game': 'paired',
+            /* SETTINGS-107: a read-only screen's answer to the first-time prompt is refused by the route */
+            'POST /api/plugins/consent': 'paired',
             'POST /api/plugins/block-folder': 'paired',
             'POST /api/jobs/start': 'paired',
             'POST /api/jobs/cancel': 'paired',

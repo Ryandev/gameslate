@@ -20,12 +20,13 @@ import type { KnownWrapper } from './attach/launch-descent.js';
 import { clearOnEntry, locationIn, newLiveSession, stopLiveGame } from './live-session.js';
 import { daemonNetwork, type NetworkAccess } from './network/network-access.js';
 import { daemonPairing, type Pairing } from './pairing/pairing.js';
-import type { PcNames } from './tls/https-service.js';
 import { NO_MISSION_LABELS } from './pack/mission-labels.js';
 import { PackCatalog } from './pack/pack-views.js';
 import type { PluginControl } from './plugins/control.js';
 import { ReadingNow } from './attach/reading-now.js';
 import { ReadingBlocks } from './attach/reading-blocks.js';
+import type { ConsentDesk } from './attach/consent-desk.js';
+import { daemonConsent } from './attach/consent-wiring.js';
 import { retiredLlmConfigNotice } from './config/retired-llm-config.js';
 import { PlayerStore, sessionReader, type KeptUnder } from './player/player-store.js';
 import { holdActorGap, type ActorField } from './pack/actor-gap.js';
@@ -41,33 +42,12 @@ import { wallClockMs } from '@gameslate/sources';
 import type { ProblemLog } from './problems/problem-log.js';
 import { ReadingStoppedState } from './reading-stopped.js';
 import { GuideRoutes } from './guides/guide-routes.js';
-import type { FetchFn } from './install/fetch-plugin.js';
+import type { DaemonOptions } from './daemon-options.js';
 import type { ProblemRoutes } from './problems/problem-routes.js';
 import { UpdateRoutes } from './updates/update-routes.js';
 import { daemonUninstall, type UninstallRoutes } from './cli/uninstall.js';
 
-export interface DaemonOptions {
-    port: number;
-    webDistDir: string;
-    localAssetsDir?: string;
-    installedRoot?: string;
-    configDir: string;
-    /* null: the OS has no endpoint (OSDIR-05) */
-    ipcSocketPath: string | null;
-    /** Host names to answer to besides this machine's own (`GAMESLATE_ALLOWED_HOSTS`). */
-    extraHosts?: readonly string[];
-    /** "Let other devices on this network connect": as saved (config.json), and whether the
-     * service keeps it on (`GAMESLATE_NETWORK_ACCESS`). Required: a start that forgot the
-     * service's setting would lock the gaming PC's phones out (NETWORK-08). */
-    network: { saved: boolean; fixed: boolean };
-    /** the mDNS responder (a test's stand-in records its starts and stops) */
-    startMdns?: (fqdn: string, getIp: () => string | null) => () => void;
-    /** the PC's https name and address (a test's stand-in for `daemonHttps`'s) */
-    pcNames?: () => Promise<PcNames>;
-    /** how the PC asks a guide's site whether it can be framed: the public-only fetch (a test's
-     * stand-in answers); absent, a saved guide's check is `unknown` */
-    guideFetch?: FetchFn;
-}
+export type { DaemonOptions } from './daemon-options.js';
 
 /*
  * The largest frame a screen may send. Frames are parsed before auth, from any device on the
@@ -166,6 +146,8 @@ export class GameSlateDaemon {
     /** what the player blocked: the daemon asks the file itself from its first state on, so no game
      * is read in the window before the plugin control is wired in (SETTINGS-74, 78) */
     private readonly blocks: Pick<ReadingBlocks, 'gameRefused'>;
+    /** the first-time read prompt: nothing a wrapper sends is taken until it says so (SETTINGS-107) */
+    readonly consent: ConsentDesk;
     private gameBlocked = (gameId: string) => this.blocks.gameRefused(gameId);
 
     setPluginControl(control: PluginControl): void {
@@ -218,6 +200,11 @@ export class GameSlateDaemon {
     constructor(opts: DaemonOptions) {
         this.opts = opts;
         this.blocks = new ReadingBlocks(opts.configDir, line => console.error(line));
+        this.consent = daemonConsent(opts.configDir, {
+            control: () => this.pluginControl,
+            say: notice => this.reportUnsupported(notice),
+            reading: this.readingNow,
+        });
         this.policy = accessPolicy(os.hostname(), opts.extraHosts, () => this.network.httpsName);
         this.store = new PlayerStore(opts.configDir);
         this.guides = new GuideRoutes(this.store, opts.guideFetch, undefined, () =>
@@ -235,6 +222,7 @@ export class GameSlateDaemon {
             store: this.store,
             packs: () => this.packs,
             broadcast: msg => this.broadcast(msg),
+            consent: this.consent,
         };
         this.viewsTarget = {
             packs: () => this.packs,
@@ -450,6 +438,7 @@ export class GameSlateDaemon {
         /* a game whose first reads failed stops without ever streaming */
         this.reading.clear(gameId);
         this.readingNow.end(gameId);
+        this.consent.gameStopped(gameId);
         const keep = (id: string, state: GameState) => this.takeSample(id, state, true);
         stopLiveGame(this.live, gameId, { keep, broadcast: m => this.broadcast(m) });
     }
@@ -462,8 +451,9 @@ export class GameSlateDaemon {
     }
 
     private ingestWrapperState(msg: Extract<WrapperMessage, { type: 'bridge:state' }>): void {
-        /* before anything of it is kept: a blocked game's state changes nothing (SETTINGS-74) */
-        if (this.gameBlocked(msg.gameId)) return;
+        /* before anything of it is kept: a blocked game's state, or one no answer lets a plugin
+         * read, changes nothing (SETTINGS-74, 107, 113) */
+        if (this.gameBlocked(msg.gameId) || !this.consent.mayRead(msg.gameId)) return;
         const state = this.bridgeStateEnricher?.(msg.gameId, msg.state) ?? msg.state;
         this.keptUnder = sessionReader(msg.gameId, msg.plugin ?? 'unknown', this.packs);
         this.ingestSample(
@@ -480,7 +470,7 @@ export class GameSlateDaemon {
         if (msg.type === 'bridge:state') {
             this.ingestWrapperState(msg);
         } else if (msg.type === 'bridge:reading') {
-            if (!this.gameBlocked(msg.gameId)) this.readingNow.fromWrapper(msg);
+            if (!this.gameBlocked(msg.gameId)) this.consent.fromWrapper(msg);
         } else if (msg.type === 'bridge:unsupported') {
             this.reportUnsupported(msg.detail);
         } else if (msg.type === 'bridge:problem') {

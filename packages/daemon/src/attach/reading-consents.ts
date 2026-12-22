@@ -1,0 +1,164 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { z } from 'zod';
+import { writePrivateFileOrThrow } from '../config/boundaries.js';
+
+/*
+ * What the player answered when a plugin first asked to read a program (docs/specs/settings.md,
+ * SETTINGS-108, 118): Allow or Never, for a plugin, a game and the builds the answer covered. Kept
+ * in `<configDir>/reading-consents.json`, beside `reading-blocks.json` and written only by the
+ * daemon; read at each use, so a fix by hand takes effect at once. An absent file is nothing
+ * answered (first run: ask about everything). One that can't be read or doesn't parse allows
+ * nothing: no earlier Allow is honoured, and an answer given meanwhile holds in memory for this
+ * session and never overwrites the damaged file. Never sent anywhere, and no name, path, process
+ * id or plugin text goes in: only ids.
+ */
+
+const FILE = 'reading-consents.json';
+
+/** The most entries it keeps (SETTINGS-118): far above any real list. */
+export const MAX_CONSENTS = 500;
+const MAX_ID = 200;
+/* a build id as a manifest may spell one (GameBuildSchema) */
+const BUILD_ID = /^[A-Za-z0-9._-]{1,128}$/;
+const MAX_BUILDS = 200;
+
+const EntrySchema = z
+    .object({
+        pluginId: z.string().min(1).max(MAX_ID),
+        gameId: z.string().min(1).max(MAX_ID),
+        /** the builds the answer covers: the one it was given for, or all the update dialog listed */
+        builds: z.array(z.string().regex(BUILD_ID)).max(MAX_BUILDS),
+        /** every build the plugin listed for the game when it was answered (SETTINGS-112) */
+        listed: z.array(z.string().regex(BUILD_ID)).max(MAX_BUILDS),
+        answer: z.enum(['allow', 'never']),
+    })
+    .strict();
+const ConsentsSchema = z.object({ entries: z.array(EntrySchema).max(MAX_CONSENTS) }).strict();
+
+export type ConsentEntry = z.infer<typeof EntrySchema>;
+export type ConsentAnswer = ConsentEntry['answer'];
+
+/** Why nothing is allowed while the file can't be used, in fixed words naming it: the path and the
+ * parser's text go to the log. */
+export const CONSENTS_UNREADABLE =
+    "Can't read what you allowed GameSlate to read: reading-consents.json can't be read";
+export const CONSENTS_DAMAGED =
+    "Can't read what you allowed GameSlate to read: reading-consents.json is damaged";
+export const CONSENTS_UNWRITABLE = "Can't save what you allowed GameSlate to read";
+export const CONSENTS_FULL = `at most ${MAX_CONSENTS} answers are kept: forget one in Settings first`;
+
+type Read =
+    { kind: 'ok'; entries: ConsentEntry[] } | { kind: 'problem'; reason: string; detail: string };
+
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+function load(file: string): Read {
+    let text: string;
+    try {
+        text = fs.readFileSync(file, 'utf8');
+    } catch (e) {
+        /* Recovered: no file is the first run, nothing answered */
+        if (e instanceof Error && 'code' in e && e.code === 'ENOENT')
+            return { kind: 'ok', entries: [] };
+        return { kind: 'problem', reason: CONSENTS_UNREADABLE, detail: errorText(e) };
+    }
+    let detail: string;
+    try {
+        const parsed = ConsentsSchema.safeParse(JSON.parse(text));
+        if (parsed.success) return { kind: 'ok', entries: parsed.data.entries };
+        detail = parsed.error.issues[0]?.message ?? 'invalid';
+    } catch (e) {
+        /* Reported: the file is damaged, which allows nothing and says why */
+        detail = errorText(e);
+    }
+    return { kind: 'problem', reason: CONSENTS_DAMAGED, detail };
+}
+
+/** The answers as read just now: the file's, or (while it can't be used) this session's own. */
+export type ConsentsNow =
+    | { kind: 'ok'; entries: readonly ConsentEntry[] }
+    | { kind: 'problem'; reason: string; entries: readonly ConsentEntry[] };
+
+const sameGame = (e: ConsentEntry, pluginId: string, gameId: string) =>
+    e.pluginId === pluginId && e.gameId === gameId;
+
+export class ReadingConsents {
+    private readonly file: string;
+    /* the last problem logged: it is read at every state, the log says it once */
+    private logged: string | null = null;
+    /* answers given while the file can't be used: this session only, never written */
+    private session: ConsentEntry[] = [];
+
+    constructor(
+        private readonly configDir: string,
+        private readonly log: (line: string) => void,
+    ) {
+        this.file = path.join(configDir, FILE);
+    }
+
+    /** One read of the file. */
+    now(): ConsentsNow {
+        const loaded = load(this.file);
+        if (loaded.kind === 'ok') {
+            this.logged = null;
+            this.session = [];
+            return { kind: 'ok', entries: loaded.entries };
+        }
+        const line = `${loaded.reason} (${this.file}: ${loaded.detail})`;
+        if (line !== this.logged) this.log(line);
+        this.logged = line;
+        return { kind: 'problem', reason: loaded.reason, entries: this.session };
+    }
+
+    /**
+     * Keeps `entry`, replacing what it overlaps: every answer of the plugin for the game when
+     * `replaceGame` (the update dialog's answer, SETTINGS-112), else the answers covering one of
+     * its builds. Returns the reason it wasn't kept, or null.
+     */
+    record(entry: ConsentEntry, replaceGame: boolean): string | null {
+        const checked = EntrySchema.safeParse(entry);
+        if (!checked.success) return 'that answer is not one GameSlate can keep';
+        const loaded = load(this.file);
+        const kept = (list: readonly ConsentEntry[]) =>
+            list.filter(e => {
+                if (!sameGame(e, entry.pluginId, entry.gameId)) return true;
+                return !replaceGame && !e.builds.some(b => entry.builds.includes(b));
+            });
+        if (loaded.kind === 'problem') {
+            this.now();
+            this.session = [...kept(this.session), entry];
+            return null;
+        }
+        const next = [...kept(loaded.entries), entry];
+        if (next.length > MAX_CONSENTS) return CONSENTS_FULL;
+        return this.write(next);
+    }
+
+    /** Forgets the plugin's answers for the game (always allowed, SETTINGS-118). */
+    forget(pluginId: string, gameId: string): string | null {
+        const loaded = load(this.file);
+        const without = (list: readonly ConsentEntry[]) =>
+            list.filter(e => !sameGame(e, pluginId, gameId));
+        if (loaded.kind === 'problem') {
+            this.session = without(this.session);
+            return null;
+        }
+        return this.write(without(loaded.entries));
+    }
+
+    private write(entries: readonly ConsentEntry[]): string | null {
+        try {
+            /* a file another reader sees whole or not changed: never a half-written one, which
+             * would read as damaged and allow nothing */
+            const text = `${JSON.stringify({ entries }, null, 2)}\n`;
+            writePrivateFileOrThrow(this.configDir, `${this.file}.tmp`, text);
+            fs.renameSync(`${this.file}.tmp`, this.file);
+        } catch (e) {
+            /* Reported: an answer that wasn't kept is said, never shown as kept */
+            this.log(`${CONSENTS_UNWRITABLE} (${this.file}: ${errorText(e)})`);
+            return CONSENTS_UNWRITABLE;
+        }
+        return null;
+    }
+}
