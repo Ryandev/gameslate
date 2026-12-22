@@ -25,8 +25,9 @@ function SettingsLink({
     );
 }
 
-/* the daemon's notice for a game it can't read starts with this (direct-attach.ts); it carries no
- * game id yet, so the whole title between these words is what is compared */
+/* A COPY of the opening of the daemon's `launchThroughGameSlate` (attach/direct-attach.ts), which
+ * has no game id yet: the whole title between these words is what is compared.
+ * tests/consent-launch-line.test.ts fails when either side's words change. */
 const launchLine = (title: string) => `Launch ${title} through GameSlate to read it`;
 
 /** Whether a banner here is about the game a "Launch it through GameSlate" notice names, and so
