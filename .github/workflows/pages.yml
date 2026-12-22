@@ -261,6 +261,8 @@ jobs:
           rm -rf "$site/shots"
           mkdir "$site/shots"
           count=0
+          # on purpose: the find below lists folders and links too (no -type f) and the -f test
+          # rejects them, so a folder inside demo-shots fails this step. Do not "fix" it.
           while IFS= read -r -d '' f; do
             name="${f#"$src"/}"
             [[ "$name" =~ ^[A-Za-z0-9._-]+\.png$ ]] || { echo "not a picture name: $name"; exit 1; }
