@@ -445,6 +445,16 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     become unseen names, so other text naming them hides too and `spoilerProblems` names any
     always-drawn text that gives them away: gate only a heading that is a specific name ("Tower
     of the Gods"), never a generic one ("Dungeons") that would hide every text holding the word.
+  - **A Ref section's heading is always-shown text, whatever its entries gate.** A Ref section
+    has no `revealWhen` of its own: the Ref page draws every section's heading, intro and count
+    at every level, its gated entries as "?" or left out. So a section held back whole is titled
+    to tell nothing ("Later on", "How it ends"), never by the twist it holds: Symphony of the
+    Night's "After the throne room" said the game goes on past that fight, and "Endings" that it
+    has more than one. The count counts too: a section whose rows have no `done` or `item` reads
+    "0/N" (N its rows) at every level, so "0/5" under the endings told how many; `badge: ''`
+    draws none. The pack's always-shown test reads every section's title, intro and badge, and
+    pins, for each section held back whole, its heading, intro and count as drawn, so a reworded
+    heading needs a reviewer (gameslate-ps1 SOTN-02, 2026-12-22).
 - **Reference and chips:** tables the game's code defines (cups, points, routes), in your own
   words; chips that ask about the current location.
 - **A guide (sdk >= 0.4.1):** a story game can carry a `walkthrough` (chapters of short steps,
