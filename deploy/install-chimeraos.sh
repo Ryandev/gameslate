@@ -128,5 +128,6 @@ rm -f /tmp/gameslate-status.$$
 # GameSlate's page is not opened from here: this runs over SSH, so it prints the link, and the
 # first device to open GameSlate becomes its main device (PAIRING-52; its decision is
 # `gameslate install-open`'s, which opens nothing in an SSH session)
-"$HOME/.local/bin/gameslate" install-open
+# a GameSlate that stopped answering after the status above doesn't fail the whole install
+"$HOME/.local/bin/gameslate" install-open || echo "GameSlate couldn't say whether to open its page: open http://localhost:4310/ on this PC, or the link above."
 REMOTE

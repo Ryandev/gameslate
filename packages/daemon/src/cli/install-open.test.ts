@@ -1,4 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { GameSlateDaemon } from '../server.js';
 import type { OsDesktop } from '@gameslate/sources';
 import { installOpening, runInstallOpen, type InstallFacts } from './install-open.js';
 
@@ -346,5 +350,53 @@ describe('runInstallOpen asks the running GameSlate and opens through the OS’s
         expect(await runInstallOpen(PORT, c.io)).toBe(1);
         expect(c.open).not.toHaveBeenCalled();
         expect(c.lines.join('\n')).toContain("isn't running");
+    });
+});
+
+describe('PAIRING-47: against a started daemon, with nothing stubbed', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-install-open-'));
+    const daemon = new GameSlateDaemon({
+        port: 0,
+        webDistDir: dir,
+        configDir: dir,
+        ipcSocketPath: null,
+        network: { saved: false, fixed: false },
+    });
+    beforeAll(() => daemon.start());
+    afterAll(async () => {
+        await daemon.stop();
+        fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    it('PAIRING-47: a fresh daemon says it has no main device, so the opener is handed its page', async () => {
+        const lines: string[] = [];
+        const open = vi.fn((_program: string, _url: string) => Promise.resolve(true));
+        const code = await runInstallOpen(daemon.port, {
+            fetch,
+            say: l => void lines.push(l),
+            open,
+            env: DESKTOP,
+            desktop: linuxDesktop,
+            uid: 1000,
+            settingsOwner: 1000,
+        });
+        expect(lines).toEqual(['Opening GameSlate in your browser to set up this PC.']);
+        expect(open).toHaveBeenCalledWith('xdg-open', `http://localhost:${daemon.port}/`);
+        expect(code).toBe(0);
+    });
+});
+
+describe('PAIRING-58: an OS that can’t say whether it is elevated', () => {
+    it('opens nothing and prints the lines, instead of throwing', () => {
+        const windowsWithoutSystemRoot: OsDesktop = {
+            ...linuxDesktop,
+            elevated: () => {
+                throw new Error('SystemRoot is not set, so fltmc.exe could not be found');
+            },
+        };
+        const text = printed(facts({ desktop: windowsWithoutSystemRoot }));
+        expect(text).toContain('nothing was opened');
+        expect(text).toContain(HERE);
+        expect(text).not.toContain('SystemRoot');
     });
 });

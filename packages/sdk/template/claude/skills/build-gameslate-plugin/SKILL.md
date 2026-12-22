@@ -656,6 +656,16 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     inside a playable stage (the Institute hub, `menutick.c`) with the save still the defaults,
     so "in a stage" read "nothing done" there until the correctness lens caught it; leave the
     save out in that stage too, not "none done".
+    Where the only progress read is an unproven save's completion bits, gate each part on the
+    whole chain the game's own unlock rule asks for (every earlier mission completed, on the
+    difficulty the decomp's unlock function names), not on the last mission alone: a misread
+    byte can then only hold a part back, never open one early (gameslate-n64 GE-02, GoldenEye
+    007's `fileIsStageUnlockedAtDifficulty`).
+  - **A booklet's cast blurb can tell a mid-game turn.** A film tie-in's booklet follows the
+    film's order: GoldenEye 007's called Natalya Severnaya's survivor, an event of the game's
+    ninth mission, in a Characters line shown from the start. Give each turn its own `TURNS`
+    row tied to the names it concerns (a bare "survived" in another turn's pattern caught it
+    under the wrong name), and read each always-shown line against the turn list.
   - **A person titled by their role is named by the bare name too.** A gated "Sage Freke" was
     named as "like Freke" in an earlier person's entry, and both the playthrough test by title and
     `spoilerProblems` passed it. Test each gated person's bare name as well ("Freke", "Urbain",
@@ -727,6 +737,23 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     made them all one. A manual's code-entry chart (SNES letters to PlayStation buttons) is not
     the button layout: Chrono Trigger's US PlayStation manual maps the SNES A to Circle there, and
     confirms with Cross on its controls page (gameslate-ps1 CT-04).
+  - **A game with no story still gets a manual, ungated.** Mario Kart 64's Ref became How to
+    Play, Drivers, Cups and courses, and Classes and modes (gameslate-n64 `mario-kart-64/manual.ts`,
+    MK64REF-01 to 05). A driver's entry takes `icon`, not `item`: the save holds only the driver
+    in use, so an `item` row would mark the other seven missing. A wiki's course page quotes the
+    booklet's or the game's own blurb (the Super Mario Wiki's infobox `Eng=` lines; a first
+    Luigi Raceway line followed one), so mark those as source text before writing. The
+    data-licensing lens found How to Play following the booklet's "Item Techniques" parts in
+    order, and the weights' notes its pros-then-cons bullets, at 0 `overlap` runs: group tips by
+    what the player wants (defend, attack, recover), write the weights as a comparison, and fold
+    button facts (aiming a throw, the pivot) into the controller's rows. A test that checks a
+    weight's notes against the constant the code copies them from can't fail (swapping light and
+    heavy passed all 23 tests): pin a plain fact per weight as a literal pattern. Where sources
+    split (which weight is slowest off the line: the booklet and ONM say heavy, Nintendo Power
+    and the wiki middle), say only what they share. A changed Ref section list changes the
+    plugin README's support table (`ref (N)`): `yarn build`, then `gameslate-plugin support
+    plugin --built dist/<id> --write`, or `yarn run check` fails; `support` reads the built pack,
+    so a stale `dist/` refuses the new list.
   - **Write the pack's skeleton first, then brief the writer.** Lay out the chapters and steps
     with every `done`, `needs`, `pinId`, `locationId` and `revealWhen` wired and `'TODO'` text,
     plus a guide test that fails while any `TODO` is left; the writer fills only text, so the
@@ -1511,6 +1538,20 @@ In the sandbox:
     `plugin/live.test.ts` before committing a new asset kind: it builds every listed asset from
     the fixture archive in the sandbox, which a portrait that threw on a missing object failed
     (gameslate-shipofharkinian 0.8.11, OOT-23, MM-21).
+  - A 2D game with talking scenes has a better source than any sprite: the dialogue box's own
+    portrait, one flat page per speaker. Find it from the scene code's portrait opcode (sotn-decomp's
+    `CSOP_LOAD_PORTRAIT`, which uploads a 48 x 72 8-bit page, and `CSOP_SET_PORTRAIT`, which names
+    the speaker's colour table from the stage's `cluts[]`); the decomp's asset config gives each
+    page's offset in its stage file (`config/assets.us.yaml`, `rawgfx gfx_portrait_*`). Take the
+    colours from the stage's own palette definition (the overlay header's `cluts`, a bulk copy
+    into `g_Clut`), not the asset config's preview palette, which some pages lack and others share
+    with a sprite (ST0's Richter page names the palette of Dracula's sprites). Fail on a colour
+    index the definition never writes, and on one past 128 in a table that starts half way along
+    a video-memory row: its upper half isn't the next run of `g_Clut`. Where the decomp names no
+    speaker's table, draw each page in both and look: the wrong one flecks the face with stray
+    colours; then pin a hash of each picture looked at in the disc test, so a later swap fails
+    (gameslate-ps1 SOTN-46, 2026-12-22). Name the icon on the person's Ref entry itself, so its
+    `revealWhen` keeps the face back with the name.
   - A creature whose own model the code doesn't name (an unmatched actor file) or doesn't read
     alone may have a whole, posed model elsewhere in the game: The Wind Waker's Nintendo Gallery
     figurines are one file each. Draw its token from that, framed as the figurine's own picture,
@@ -2193,6 +2234,18 @@ the plugin repos) in the same change as the fix. The next game should not have t
   stage's while the disc loads. Read play only once the player actor's own room equals the
   stage's, and name a loading sea by the sea alone: run ww12's load read Outset (the title's
   room) for a moment before Windfall (2026-12-14). Look for the same order in any decomp.
+- **A game's own scripts can name its flags.** Some discs ship their event scripts as plain text
+  (Demon's Souls: `PS3_GAME/USRDIR/script/*.lua`). A boss's clear handler sets its flag
+  (`SetEventFlag(<n>, true)`), and a shared function may count those flags (`GetBossFlagCount`):
+  that's the game's own code naming each flag, the "code that sets it" of the ship-untested rule.
+  Read them on the PC and commit the numbers only, never the script text, with a test gated on the
+  script folder that checks the committed numbers against it (`data-licensing.md`: a table of what
+  a flag means is checked against the player's files; gameslate-ps3's `scripts.test.ts`, 2026-12-22). Search the disc's files for script folders before hunting flags by save diffs.
+- **An edited flag may not move the screen you picked.** Setting a boss's flag in a save didn't add
+  a place to Demon's Souls' archstone list: that list waits on more than the flag. But the game
+  reacted by itself on loading it, raising its own count of bosses beaten and setting the next
+  flag. Read the whole flag block before and after an edit and look for the game's own changes;
+  they're evidence even when the screen you planned to read stays the same (2026-12-22, run ccds3).
 - **Read the shared saves before running them, as the card holds them.** A `.gci` is the game's
   save struct as it writes it to the card, often a packed copy (`dSv_player_c_PACKED` in Wind
   Waker: everything after a padding gap sits 2 bytes earlier than in memory), so decode it
@@ -3416,7 +3469,14 @@ the plugin repos) in the same change as the fix. The next game should not have t
   pattern). Read every character's file, merge a spot several place into one pin, and give it
   `hiddenWhen: { not: { any: [{ variant }...] } }` for the characters whose file places it (none
   when all do). An object the game shows to one character only (an upgrade) narrows that list,
-  and a pin no character sees is dropped: never write an empty `any` (the schema needs one). Know
+  and a pin no character sees is dropped: never write an empty `any` (the schema needs one).
+  A mode can pick the file over the character: the last story reads `…L.BIN` whatever the
+  character, Sonic's where the act has none. Read it as one more reader of the act, gated on a
+  `{ flag }` the decoder sends in `state.flags`, only in acts with a file of their own (elsewhere
+  the fallback is the character's file already), its new pins numbered after the characters' so
+  their ids stay. Gate on the variable the loader tests, not a save flag of the same name:
+  `FLAG_LAST_STORY` stays set after the story (a 100% save's menus hold it set while
+  `last_story` reads 0), so a dump where the two disagree tells them apart (2026-12-22). Know
   each entry's kind by its step function's address in the decomp's symbols, through the act's
   object list, never by its index. A flag array the game tests `!= 0` is pinned
   `{ not: { byte: { set, index, eq: 0 } } }`, not `mask: 1`. A save struct's offsets with no
@@ -3941,3 +4001,19 @@ the plugin repos) in the same change as the fix. The next game should not have t
   pairs layers by id across every asset's places, so the test failed for no real fault in the
   maps. Find the partner where the core finds it (by layer id, in whichever asset builds it),
   not by a naming habit (gameslate-gamecube `9ed7514`, 2026-12-16).
+- **Strip XML comments before reading a game's XML with patterns.** Games keep old values
+  inside comments: Sonic Unleashed's Dragon Road keeps a mission's old start commented out
+  inside `<Position>`, and a regex read it as the start (gameslate-xbox360 `2ea54c0`,
+  2026-12-22).
+- **A floorplan path takes only M, L, H, V and Z.** Flatten curves (Béziers, splines) into
+  straight steps yourself, and draw a straight run as one step, not many (gameslate-xbox360
+  `2ea54c0`, 2026-12-22).
+- **A place with no position read picks its map by location id alone.** Two places that need
+  different maps (an act by day and by night) need different location ids, or both show the
+  first one's map (gameslate-xbox360 0.2.17, `rooftop-run-night`, 2026-12-22).
+- **Make up test values from scratch, never from a dump you just read.** A value typed in right
+  after reading a disc dump tends to be the dump's, which commits game data in a test: a review
+  found a start position copied this way (gameslate-xbox360 0.2.17, 2026-12-22).
+- **In written Ref text, "Name: fact" notes break a reader's sentence chain.** A list of
+  "<person>: <what they do>" lines reads as a table, not a story: write sentences that follow
+  on from each other (gameslate-ps1 0.4.23, the Chrono Trigger rewrite, 2026-12-22).

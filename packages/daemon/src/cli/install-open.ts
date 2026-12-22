@@ -96,7 +96,13 @@ function elevatedOrOtherAccount(facts: InstallFacts): boolean {
     const { uid, settingsOwner } = facts;
     if (uid === 0) return true;
     if (uid !== undefined && settingsOwner !== undefined && settingsOwner !== uid) return true;
-    return facts.desktop.elevated(facts.env);
+    try {
+        return facts.desktop.elevated(facts.env);
+    } catch {
+        /* Recovered: an OS that can't say (Windows with no SystemRoot) is taken as elevated, so
+         * nothing is opened and the lines are printed (PAIRING-58) */
+        return true;
+    }
 }
 
 /* only the one field of each answer is read: a GameSlate of another version, or another

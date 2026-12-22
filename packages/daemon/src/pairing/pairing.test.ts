@@ -9,7 +9,7 @@ import WebSocket from 'ws';
 import { GameSlateDaemon } from '../server.js';
 import net from 'node:net';
 import tls from 'node:tls';
-import { CODE_REFUSED, ONLY_PAIRED, ONLY_PC, Pairing } from './pairing.js';
+import { CODE_REFUSED, ONLY_PAIRED, ONLY_PC, ONLY_PRIMARY, Pairing } from './pairing.js';
 import { DEVICE_COOKIE, PairingStore } from './store.js';
 import { RESET_PAGE_CSP, RESET_PAGE_PATH } from './reset-page.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
@@ -252,7 +252,7 @@ describe('Add a device', () => {
         expect(json(made)).toMatchObject({ asker: 'pc' });
         const first = await fromDevice({ path: '/api/pairing/pair', body: { code } });
         expect(first.status).toBe(200);
-        expect(json(first)).toEqual({ asker: 'paired', name: 'iPad · Safari' });
+        expect(json(first)).toEqual({ asker: 'paired', name: 'iPad · Safari', hasMain: false });
         const again = await fromDevice({ path: '/api/pairing/pair', body: { code } });
         expect(again.status).toBe(403);
         expect(json(again)).toEqual({ error: CODE_REFUSED });
@@ -319,7 +319,7 @@ describe('who manages devices (PAIRING-27)', () => {
         for (const device of [undefined, cookie]) {
             const res = await fromDevice(ask, device);
             expect(res.status).toBe(403);
-            expect(json(res)).toEqual({ error: ONLY_PC });
+            expect(json(res)).toEqual({ error: ONLY_PRIMARY });
         }
         expect(await devicesOnPc()).toHaveLength(before);
     });
@@ -329,8 +329,12 @@ describe('who manages devices (PAIRING-27)', () => {
         expect(json(await fromDevice({ path: '/api/pairing' }, cookie))).toEqual({
             asker: 'paired',
             name: 'iPad · Safari',
+            hasMain: false,
         });
-        expect(json(await fromDevice({ path: '/api/pairing' }))).toEqual({ asker: 'unpaired' });
+        expect(json(await fromDevice({ path: '/api/pairing' }))).toEqual({
+            asker: 'unpaired',
+            hasMain: false,
+        });
         expect(json(await fromPc({ path: '/api/pairing' }))).toMatchObject({ asker: 'pc' });
     });
 });
@@ -344,13 +348,13 @@ describe('the PC is a loopback socket, a loopback Host and no proxy header (PAIR
             'a loopback socket with a proxy header',
             { 'x-forwarded-for': '192.168.1.40' },
             null,
-            ONLY_PC,
+            ONLY_PRIMARY,
         ],
         [
             'a loopback socket with a Tailscale header',
             { 'tailscale-user-login': 'x' },
             null,
-            ONLY_PC,
+            ONLY_PRIMARY,
         ],
         ['a loopback socket with a foreign Origin', { origin: 'https://evil.example' }, null, null],
         ['a loopback socket with a foreign Host', {}, `evil.example:${port}`, null],
@@ -372,7 +376,7 @@ describe('the PC is a loopback socket, a loopback Host and no proxy header (PAIR
             headers: { host: `localhost:${port}` },
         });
         expect(res.status).toBe(403);
-        expect(json(res)).toEqual({ error: ONLY_PC });
+        expect(json(res)).toEqual({ error: ONLY_PRIMARY });
     });
 });
 
@@ -441,6 +445,7 @@ describe('Remove and Reset', () => {
         expect(json(after)).toEqual({ error: ONLY_PAIRED });
         expect(json(await fromDevice({ path: '/api/pairing' }, cookie))).toEqual({
             asker: 'unpaired',
+            hasMain: false,
         });
     });
 
@@ -470,6 +475,7 @@ describe('Remove and Reset', () => {
             for (const { cookie } of [a, b])
                 expect(json(await fromDevice({ path: '/api/pairing' }, cookie))).toEqual({
                     asker: 'unpaired',
+                    hasMain: false,
                 });
             const late = await fromDevice({ path: '/api/pairing/pair', body: { code } });
             expect(late.status).toBe(403);

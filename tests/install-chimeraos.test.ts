@@ -90,6 +90,9 @@ describe("the ChimeraOS installer's last step", () => {
         const after = lines
             .slice(status + 1)
             .filter(l => l.trim() !== '' && l.trim() !== 'REMOTE' && !l.startsWith('#'));
-        expect(after).toEqual(['"$HOME/.local/bin/gameslate" install-open']);
+        /* a daemon that stops answering after the status loop must not fail the whole install */
+        expect(after).toEqual([
+            '"$HOME/.local/bin/gameslate" install-open || echo "GameSlate couldn\'t say whether to open its page: open http://localhost:4310/ on this PC, or the link above."',
+        ]);
     });
 });

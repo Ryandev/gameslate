@@ -172,11 +172,14 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'POST /api/network': 'anyone',
             'POST /api/certificate/reset': 'pc',
             'GET /api/pairing': 'anyone',
-            'POST /api/pairing/add': 'pc',
-            'POST /api/pairing/cancel': 'pc',
-            'POST /api/pairing/remove': 'pc',
-            'POST /api/pairing/reset': 'pc',
+            /* PAIRING-60: the main device or the PC */
+            'POST /api/pairing/add': 'primary',
+            'POST /api/pairing/cancel': 'primary',
+            'POST /api/pairing/remove': 'primary',
+            'POST /api/pairing/reset': 'primary',
             'POST /api/pairing/pair': 'anyone',
+            /* PAIRING-59: the first load's claim */
+            'POST /api/pairing/claim': 'anyone',
             /* PAIRING-19: the Steam shortcut's Reset page */
             'GET /reset-pairing': 'pc',
             'OPTIONS /api/ping': 'anyone',
