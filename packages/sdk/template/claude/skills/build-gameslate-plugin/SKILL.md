@@ -605,7 +605,16 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     phrase ("the dark one", "golden power"). The same goes for a control hint cut from the
     booklet's page ("sail with the wind behind you"). Why: The Wind Waker's first Backstory
     passed `overlap` at 0 runs and the data-licensing lens still found it the booklet's prologue
-    sentence by sentence (gameslate-gamecube, 2026-12-21). Characters written from a booklet's
+    sentence by sentence (gameslate-gamecube, 2026-12-21). A translation passes both checks at
+    0 too, as they compare words in one language: Vagrant Story's first story parts were the
+    Japanese Wikipedia's plot rendered into English clause by clause, in its order and with its
+    images, and only the data-licensing lens caught them (gameslate-ps1, 2026-12-22). Take
+    only facts from a source in another language, and write each part as a recap of where
+    things stand, not as the article's run of events. Synonyms hide an English source's frame
+    the same way: the rewrite still followed the English article's sentences ("escapes with his
+    accomplice Hardin … leaving" became "slipped out with his lieutenant Hardin … leaving") and a
+    guide's bios, field by field. After `overlap`, read each story sentence beside the article's
+    plot and the guide's bios, and recast any that keep their who-with-whom order. Characters written from a booklet's
     blurbs go the same way ("not a Belmont by blood"): give the writer a list of facts per
     person (gameslate-ps1 SOTN-44).
   - **Where guides print the face buttons differently, the decomp's button settings decide.**
@@ -633,12 +642,22 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     its plot needs (Paper Mario, 2026-12-21). An archive.org guide may be lending-only (its
     `_djvu.txt` answers 401): search the title again for an uploaded copy (`…_201805`).
     Wikipedia's other languages are other writers but one site to `gameslate-plugin overlap`;
-    the Japanese article often has the most story, with the Japanese names (Larc's master), so
+    the Japanese article often has the most story (facts only: a translation is still its text), with the Japanese names (Larc's master), so
     write around a name the English sources don't share.
     Wikidot wikis answer a script with plain pages too (Demon's Souls' PS3-era
     `demonssouls.wikidot.com`, over https), and archive.org's magazine scans carry controls lists:
     with no booklet found, a 2010 Italian magazine guide's button list was the third source for
     Demon's Souls' How to Play (gameslate-ps3 DES-13).
+  - **A story with no chapter gates on the bosses' beaten bits, in the order a run sets them.**
+    Vagrant Story keeps no chapter, but its pack reads each boss's kill bits; each part opens on
+    the first boss after everything it tells. Take the order from a run, not from the pack's
+    mission list: decode every snapshot of the replay and note the first frame each flag sets
+    (the mission list placed the Ogre Lord in the Undercity; the replay first set his bits in the
+    Limestone Quarry, where BradyGames' walkthrough fights him, so the mission moved too), then
+    check it against a walkthrough's order of events. Gate nothing on a boss no run set (the Iron Golem), and tell
+    no ending when the last boss's flag sets at his first form. Test each gate with the boss
+    alone, every boss before it but not it, and a sweep of the route a boss at a time
+    (gameslate-ps1 `vagrant-story/manual.ts`, VS-02, VS-03).
   - **A pack that reads no progress at all still gates its story on the flag a read would set.**
     Demon's Souls reads the place but no demon beaten, and no lead names an address for one: its
     later parts, people and demons wait on `beaten-<demon>` flags nothing sets, so each is a "?"
