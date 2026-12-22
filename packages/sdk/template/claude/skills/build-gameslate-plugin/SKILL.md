@@ -569,7 +569,26 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     phrase ("the dark one", "golden power"). The same goes for a control hint cut from the
     booklet's page ("sail with the wind behind you"). Why: The Wind Waker's first Backstory
     passed `overlap` at 0 runs and the data-licensing lens still found it the booklet's prologue
-    sentence by sentence (gameslate-gamecube, 2026-12-21).
+    sentence by sentence (gameslate-gamecube, 2026-12-21). Characters written from a booklet's
+    blurbs go the same way ("not a Belmont by blood"): give the writer a list of facts per
+    person (gameslate-ps1 SOTN-44).
+  - **Where guides print the face buttons differently, the decomp's button settings decide.**
+    Symphony of the Night's 1997 official guide and Prima's give the hands the other way round
+    from the manual's legible scan; the game's own Button settings strings (`config_us.h`'s
+    `g_MenuStr` "Right hand", "Left hand", "Jump" .. "Bat") in the order `g_ButtonMask` lists
+    Square, Circle, Cross, Triangle, R2, L1, R1 settled it, as a third source beside the manual
+    and a guide (gameslate-ps1 SOTN-45, 2026-12-21).
+  - **Title a How to Play entry gated on its relic by the act, not the form or the relic.**
+    "Bat form" and "With the Soul of Bat" both failed `spoilerProblems`: the pack's ungated spell
+    and gate text says "Bat form", and the relic's walkthrough step is gated on its zone, which
+    `has(relic)` doesn't imply. "Flying as a bat" names neither (gameslate-ps1 SOTN-45); or,
+    where the entry can show before the item is held, take the item-only rule above.
+  - **A guide-writer's "couldn't confirm" list is the lead's to cut.** It counts the brief's own
+    facts as a source; a fact it lists there (Maria's distrust, Shaft's plan, the forms' MP
+    drain) is checked against the saved sources or left out before the commit (SOTN-43).
+  - **A part that opens before its fight tells no outcome.** A part gated on the door to a boss
+    (Symphony of the Night's floor to Shaft) told the fight's end and the next boss rising; the end
+    goes in the part gated on the fight's own record.
   - **Sources that serve plain pages, besides Wikipedia:** archive.org's scanned manuals (the
     item's `_djvu.txt` is the OCR) and Miraheze wikis (`/w/index.php?title=<page>&action=raw`).
     Wikipedia's other languages are other writers but one site to `gameslate-plugin overlap`;
