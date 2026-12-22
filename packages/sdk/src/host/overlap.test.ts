@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+    findParaphrases,
+    formatParaphrase,
     findSharedRuns,
     isCodeFile,
     MIN_SOURCE_SITES,
@@ -96,5 +98,74 @@ describe('sourceSites', () => {
         ).toEqual(['fandom', 'ign', 'strategywiki']);
         expect(sourceSites(['fandom-a.txt', 'fandom-b.txt'])).toHaveLength(1);
         expect(MIN_SOURCE_SITES).toBe(3);
+    });
+});
+
+describe('findParaphrases', () => {
+    const booklet = new Map([
+        [
+            'booklet.txt',
+            'Long ago, a dark wizard stole the golden relic from the sleeping kingdom. The hero sailed across the stormy ocean.',
+        ],
+    ]);
+
+    it('OVERLAP-01: lists a sentence that follows a source sentence with its words swapped', () => {
+        const found = findParaphrases(
+            "A wizard of darkness stole the sleeping kingdom's golden relic, long ago.\nThe stormy ocean was sailed by the hero.",
+            booklet,
+        );
+        expect(found.map(c => [c.line, c.source, c.sourceSentence.slice(0, 8)])).toEqual([
+            [1, 'booklet.txt', 'Long ago'],
+            [2, 'booklet.txt', 'The hero'],
+        ]);
+        expect(found[0]?.shared).toEqual([
+            'ago',
+            'golden',
+            'kingdom',
+            'long',
+            'relic',
+            'sleep',
+            'stole',
+            'wizard',
+        ]);
+        expect(found[0]?.share).toBeGreaterThanOrEqual(0.6);
+        /* no 6-word run: the 6-word check sees nothing */
+        expect(
+            findSharedRuns(
+                "A wizard of darkness stole the sleeping kingdom's golden relic, long ago.",
+                booklet,
+            ),
+        ).toEqual([]);
+    });
+
+    it("OVERLAP-01: reads a code file's strings, each its own, with the line they start on", () => {
+        const code = "const a = 1;\nconst b = 'The hero sailed over the stormy ocean.';";
+        expect(findParaphrases(code, booklet, true).map(c => c.line)).toEqual([2]);
+    });
+
+    it('OVERLAP-02: passes an unrelated sentence on the same topic', () => {
+        expect(
+            findParaphrases(
+                'Reaching the island needs the wind song, so learn it from the sage first. A relic hides there.',
+                booklet,
+            ),
+        ).toEqual([]);
+    });
+
+    it('OVERLAP-02: passes a sentence sharing under 4 content words, however short', () => {
+        expect(findParaphrases('The hero sailed.', booklet)).toEqual([]);
+    });
+
+    it('OVERLAP-03: prints the file and line, the source sentence and the shared words', () => {
+        const lines = findParaphrases('The hero sailed over the stormy ocean.', booklet).map(c =>
+            formatParaphrase('master.md', c).split('\n'),
+        );
+        expect(lines).toEqual([
+            [
+                'master.md:1: "The hero sailed over the stormy ocean."',
+                '    follows booklet.txt: "The hero sailed across the stormy ocean."',
+                '    shared 4 (100%): hero ocean sail stormy',
+            ],
+        ]);
     });
 });
