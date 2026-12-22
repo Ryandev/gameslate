@@ -4,9 +4,9 @@
     {
       "id": "dreamcast",
       "repo": "Ryandev/gameslate-dreamcast",
-      "version": "0.2.14",
-      "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.2.14/dreamcast-0.2.14.zip",
-      "sha256": "9546b96a606a02a013ad78747195279edd6f4378c814aa28a33b1f0f225a8248"
+      "version": "0.2.16",
+      "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.2.16/dreamcast-0.2.16.zip",
+      "sha256": "9a636d6c280673cfe9df37ea91cb0c72484d4042150d021321357f7a683376a0"
     },
     {
       "id": "gamecube",
@@ -25,9 +25,9 @@
     {
       "id": "n64",
       "repo": "Ryandev/gameslate-n64",
-      "version": "0.159.15",
-      "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.15/n64-0.159.15.zip",
-      "sha256": "c989b2095c3b3bffd4e9f377b5875f061872156cce281f6895584fba61e35405"
+      "version": "0.159.17",
+      "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.17/n64-0.159.17.zip",
+      "sha256": "8ca7e9d5de133ecf663aa8194a4d977f94fc9574c5f36ed6d8c0852000dd0120"
     },
     {
       "id": "perfect-dark",
@@ -39,16 +39,16 @@
     {
       "id": "ps1",
       "repo": "Ryandev/gameslate-ps1",
-      "version": "0.4.23",
-      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.23/ps1-0.4.23.zip",
-      "sha256": "7410553d7c3e354d2a6932bca549b57974dbd57421e3ff9c3a6dff9f97ccedd2"
+      "version": "0.4.24",
+      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.24/ps1-0.4.24.zip",
+      "sha256": "fbf388d0f1c191911deaf978464f4ad348d4d6d0676ad657dfa63d0a59deaa1d"
     },
     {
       "id": "ps3",
       "repo": "Ryandev/gameslate-ps3",
-      "version": "0.2.7",
-      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.7/ps3-0.2.7.zip",
-      "sha256": "e0ffd4241dc992059ed90c85f61832500095af87a5be9bde35469cd0ceedab58"
+      "version": "0.2.8",
+      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.8/ps3-0.2.8.zip",
+      "sha256": "f833e0f52f2a23d8f0ec28b623f92e73e98be077c4b7ae4c6652b5ecf414f9d0"
     },
     {
       "id": "shipofharkinian",
@@ -67,9 +67,9 @@
     {
       "id": "xbox360",
       "repo": "Ryandev/gameslate-xbox360",
-      "version": "0.2.17",
-      "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.17/xbox360-0.2.17.zip",
-      "sha256": "6ee85f4044414ee55bd7674359f4362b2685770ad2d7a90d1e186db084d7d050"
+      "version": "0.2.18",
+      "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.18/xbox360-0.2.18.zip",
+      "sha256": "a8641562b4cd8f292a401f7d8c9743c7244de5999284ced0ee7556c585c633f1"
     }
   ]
 }
