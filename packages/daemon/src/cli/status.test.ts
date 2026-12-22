@@ -18,7 +18,7 @@ const ON: NetworkAccessResponse = {
     here: true,
     problem: null,
 };
-const PC: PairingView = { asker: 'pc', devices: [], pending: [] };
+const PC: PairingView = { asker: 'pc', devices: [], pending: [], main: 'none' };
 
 function io(answers: Record<string, { status: number; body: unknown }>) {
     const lines: string[] = [];
@@ -55,8 +55,10 @@ describe('gameslate status', () => {
         expect(t.lines).toContain(
             `  GameSlate's certificate: SHA-256 ${FINGERPRINT}, valid until 2046-12-13`,
         );
+        expect(t.lines).toContain('  0 paired, 0 pairing codes waiting.');
+        /* PAIRING-64 */
         expect(t.lines).toContain(
-            "  This PC's own browser manages devices: 0 paired, 0 pairing codes waiting.",
+            '  No main device yet: the first device to open GameSlate becomes it. Open http://localhost:4310/.',
         );
     });
 
@@ -104,7 +106,7 @@ describe('gameslate status', () => {
     it('PAIRING-20: an answer the PC gave as to another device prints no links', async () => {
         const t = io({
             '/api/network': { status: 200, body: { ...ON, here: false, authority: null } },
-            '/api/pairing': { status: 200, body: { asker: 'unpaired' } },
+            '/api/pairing': { status: 200, body: { asker: 'unpaired', hasMain: true } },
         });
         expect(await runStatus(4310, t.deps)).toBe(1);
         expect(t.lines).toEqual(['GameSlate didn’t take this as the PC itself.']);

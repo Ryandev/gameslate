@@ -11,7 +11,13 @@ import { ZodError } from 'zod';
 import { abortedBody, readRequestBody } from '../config/boundaries.js';
 import { monotonicMs, wallClockMs } from '@gameslate/sources';
 import { landingLink, secureLink, type NetworkAccess } from '../network/network-access.js';
-import { DEVICE_COOKIE, DEVICE_LIFETIME_MS, PairingStore, type PairedDevice } from './store.js';
+import {
+    DEVICE_COOKIE,
+    DEVICE_LIFETIME_MS,
+    PairingStore,
+    type PairedDevice,
+    type ResetScope,
+} from './store.js';
 import type { Route, Who } from '../http/routes.js';
 import { wayOf } from '../tls/landing-routes.js';
 import { RESET_PAGE_PATH, serveResetPage } from './reset-page.js';
@@ -20,16 +26,18 @@ import { RESET_PAGE_PATH, serveResetPage } from './reset-page.js';
  * Pairing (docs/specs/pairing.md): who may change what the PC runs or reads.
  *
  *   GET  /api/pairing          who is asking; on the PC's own page, the devices and pending codes
- *   POST /api/pairing/add      {}       Add a device: a one-time code         the PC only
- *   POST /api/pairing/cancel   { id }   cancel a pending code                 the PC only
- *   POST /api/pairing/remove   { id }   remove a device, closing its sockets  the PC only
- *   POST /api/pairing/reset    {}       every device and code goes            the PC only
+ *   POST /api/pairing/add      {}       Add a device: a one-time code         primary, the PC
+ *   POST /api/pairing/cancel   { id }   cancel a pending code                 primary, the PC
+ *   POST /api/pairing/remove   { id }   remove a device, closing its sockets  primary, the PC
+ *   POST /api/pairing/reset    {}       every device and code goes            primary, the PC
  *   POST /api/pairing/pair     { code } spend a code: sets the device cookie  over TLS only
+ *   POST /api/pairing/claim    {}       the first load makes the primary      once (PAIRING-59)
  *   GET  /reset-pairing        the Steam shortcut's Reset page (PAIRING-19)  the PC only
  *
- * The PC is its own primary (the maintainer, 2026-12-18): no device on the network manages
- * devices (PAIRING-27): those routes are `who: 'pc'`, refused to the rest by `handleHttp`. Every
- * route is taken only from GameSlate's own page (`fromOwnPage`).
+ * The primary is the first device to load GameSlate (the maintainer, 2026-12-22, #194): the PC's
+ * own page, or a device over TLS with its own key. Only it and the PC manage devices
+ * (PAIRING-27, 60): those routes are `who: 'primary'`, refused to the rest by `handleHttp`.
+ * Every route is taken only from GameSlate's own page (`fromOwnPage`).
  */
 
 /** Who a request comes from (PAIRING-10, 16): the PC itself, a paired device over TLS, or any
@@ -41,7 +49,16 @@ export type Asker =
 
 /** The refusal for a change only a paired device or the PC may make (PAIRING-16). */
 export const ONLY_PAIRED = 'Only a paired device can do this';
-/** The refusal for what only the PC may do: managing devices (PAIRING-27), uninstalling. */
+/** The refusal for managing devices to any but the main device and the PC (PAIRING-27, 60). */
+export const ONLY_PRIMARY =
+    'Only the main device, or GameSlate on the PC itself, can do this: open it there.';
+/** The one line the start prints when it removes the devices paired before the main device
+ * existed (PAIRING-66). */
+export const MIGRATED_NOTICE =
+    'GameSlate has a main device now, so every device paired before was removed once: the first device to open GameSlate becomes the main device.';
+/** A claim after GameSlate has a main device (PAIRING-59). */
+export const ALREADY_CLAIMED = 'GameSlate already has a main device.';
+/** The refusal for what only the PC may do: uninstalling, the certificate, the PC's page. */
 export const ONLY_PC = 'Only GameSlate on the PC itself can do this: open it in the PC’s browser.';
 /** A spent, cancelled, expired or wrong code (PAIRING-11). */
 export const CODE_REFUSED =
@@ -52,13 +69,17 @@ const COOKIE_MAX_AGE_S = DEVICE_LIFETIME_MS / 1000;
 const MAX_BODY_CHARS = 200;
 
 /** Why `asker` may not use a route or send a message marked `who`, or null when it may
- * (PAIRING-16, 27). */
+ * (PAIRING-16, 27, 60). */
 export function refusalFor(who: Who, asker: Asker): string | null {
     switch (who) {
         case 'anyone':
             return null;
         case 'paired':
             return asker.kind === 'unpaired' ? ONLY_PAIRED : null;
+        case 'primary':
+            return asker.kind === 'pc' || (asker.kind === 'paired' && asker.device.main)
+                ? null
+                : ONLY_PRIMARY;
         case 'pc':
             return asker.kind === 'pc' ? null : ONLY_PC;
     }
@@ -109,6 +130,9 @@ export function daemonPairing(
 export class Pairing {
     /* each paired device's open connections, closed when it's removed (PAIRING-14) */
     private readonly sockets = new Map<string, Set<Duplex>>();
+    /* the live connections of devices not paired yet, found again by address and browser when one
+     * of them claims or pairs, so its connection reopens at its new level (PAIRING-59) */
+    private readonly unpaired = new Set<{ socket: Duplex; address?: string; agent?: string }>();
 
     constructor(private readonly opts: PairingOptions) {}
 
@@ -122,7 +146,10 @@ export class Pairing {
         if (wayOf(req) !== 'tls') return { kind: 'unpaired' };
         const secret = deviceCookieOf(req.headers.cookie);
         const device = this.opts.store.deviceFor(secret);
-        if (device === null || secret === undefined) return { kind: 'unpaired' };
+        if (device === null || secret === undefined) {
+            this.keepUnpairedSocket(req);
+            return { kind: 'unpaired' };
+        }
         this.keepSocket(device.id, req.socket);
         return { kind: 'paired', device, secret };
     }
@@ -130,28 +157,45 @@ export class Pairing {
     /** Reset pairing (PAIRING-18): every device and pending code goes, and the devices'
      * connections close. Asked first by its caller: the PC's page, the command, the tray. A
      * store that can't be written throws before anything changes, connections included. */
-    reset(): void {
-        this.opts.store.reset();
-        for (const id of [...this.sockets.keys()]) this.closeSockets(id);
+    reset(scope: ResetScope = 'all'): void {
+        const main = this.opts.store.main();
+        this.opts.store.reset(scope);
+        /* the main device's own page keeps the main device until the factory reset is built
+         * (PAIRING-62): the PC's reset (the tray, the command, the Steam page) takes it too */
+        for (const id of [...this.sockets.keys()])
+            if (scope === 'all' || main.kind !== 'device' || main.id !== id) this.closeSockets(id);
+    }
+
+    /** PAIRING-66: at start, before anything listens. Whether it removed the devices. */
+    migrateToFirstDevice(): boolean {
+        return this.opts.store.migrateToFirstDevice();
     }
 
     routes(): Route[] {
-        const pcOnly: Record<string, (body: unknown, res: http.ServerResponse) => void> = {
+        const managing: Record<
+            string,
+            (body: unknown, res: http.ServerResponse, asker: Asker) => void
+        > = {
             '/api/pairing/add': (_body, res) => this.add(res),
-            '/api/pairing/cancel': (body, res) => {
+            '/api/pairing/cancel': (body, res, asker) => {
                 const { id } = PairingIdBodySchema.parse(body);
                 this.opts.store.cancelCode(id);
-                reply(res, 200, this.pcView());
+                reply(res, 200, this.viewFor(asker));
             },
-            '/api/pairing/remove': (body, res) => {
+            '/api/pairing/remove': (body, res, asker) => {
                 const { id } = PairingIdBodySchema.parse(body);
+                /* a stray tap can't lock the main device out: Factory reset is its way out */
+                if (this.opts.store.isMain(id))
+                    return reply(res, 409, {
+                        error: "The main device can't be removed. Factory reset removes every device.",
+                    });
                 this.opts.store.remove(id);
                 this.closeSockets(id);
-                reply(res, 200, this.pcView());
+                reply(res, 200, this.viewFor(asker));
             },
-            '/api/pairing/reset': (_body, res) => {
-                this.reset();
-                reply(res, 200, this.pcView());
+            '/api/pairing/reset': (_body, res, asker) => {
+                this.reset(asker.kind === 'pc' ? 'all' : 'keepMain');
+                reply(res, 200, this.viewFor(asker));
             },
         };
         return [
@@ -165,16 +209,18 @@ export class Pairing {
                     this.answerView(req, res);
                 },
             },
-            ...Object.entries(pcOnly).map(([path, run]): Route => ({
+            ...Object.entries(managing).map(([path, run]): Route => ({
                 method: 'POST',
                 path,
-                who: 'pc',
+                who: 'primary',
                 handle: (req, res) => {
                     if (!fromOwnPage(req)) return reply(res, 403, { error: CROSS_ORIGIN });
                     /* `who` refused it already in the daemon; kept so a server that skips the
                      * gate (a test's) still can't manage devices */
-                    if (!isThisComputer(req)) return reply(res, 403, { error: ONLY_PC });
-                    void this.withBody(req, res, body => run(body, res));
+                    const asker = this.askerOf(req);
+                    const refusal = refusalFor('primary', asker);
+                    if (refusal !== null) return reply(res, 403, { error: refusal });
+                    void this.withBody(req, res, body => run(body, res, asker));
                 },
             })),
             {
@@ -206,28 +252,59 @@ export class Pairing {
                     void this.withBody(req, res, body => this.spend(req, res, body));
                 },
             },
+            this.claimRoute(),
         ];
+    }
+
+    /* the first load's claim: the daemon takes one and refuses the rest (PAIRING-59) */
+    private claimRoute(): Route {
+        return {
+            method: 'POST',
+            path: '/api/pairing/claim',
+            who: 'anyone',
+            handle: (req, res) => {
+                if (!fromOwnPage(req)) return reply(res, 403, { error: CROSS_ORIGIN });
+                void this.withBody(req, res, () => this.claim(req, res));
+            },
+        };
     }
 
     private answerView(req: http.IncomingMessage, res: http.ServerResponse): void {
         const asker = this.askerOf(req);
-        if (asker.kind === 'pc') return reply(res, 200, this.pcView());
-        if (asker.kind === 'unpaired') return reply(res, 200, { asker: 'unpaired' });
+        if (asker.kind !== 'paired') return reply(res, 200, this.viewFor(asker));
         /* the one answer that renews the cookie: never cached, and asked by the app on opening
          * and on each reconnect (PAIRING-15, 40), so a device in use outlives the browser's
          * 400-day cap */
-        reply(
-            res,
-            200,
-            { asker: 'paired', name: asker.device.name },
-            { 'Set-Cookie': deviceCookie(asker.secret) },
-        );
+        reply(res, 200, this.viewFor(asker), { 'Set-Cookie': deviceCookie(asker.secret) });
     }
 
-    /** The devices and pending codes, as the PC's own page sees them. */
-    pcView(): PairingView {
+    /** What `asker` is shown of pairing: the PC's page and the main device see the devices and
+     * pending codes; any other device only whether GameSlate has a main device, which tells a
+     * page that it may claim (PAIRING-59, 64). */
+    viewFor(asker: Asker): PairingView {
+        const main = this.opts.store.main();
+        switch (asker.kind) {
+            case 'pc':
+                return { asker: 'pc', ...this.managed(), main: main.kind };
+            case 'paired':
+                return this.viewOfPaired(asker.device);
+            case 'unpaired':
+                return { asker: 'unpaired', hasMain: main.kind !== 'none' };
+        }
+    }
+
+    private viewOfPaired(device: PairedDevice): PairingView {
+        return device.main
+            ? { asker: 'primary', name: device.name, ...this.managed() }
+            : {
+                  asker: 'paired',
+                  name: device.name,
+                  hasMain: this.opts.store.main().kind !== 'none',
+              };
+    }
+
+    private managed() {
         return {
-            asker: 'pc',
             devices: this.opts.store.devices().map(d => ({
                 ...d,
                 connected: (this.sockets.get(d.id)?.size ?? 0) > 0,
@@ -237,6 +314,33 @@ export class Pairing {
                 expiresInS: Math.ceil(p.expiresInMs / 1000),
             })),
         };
+    }
+
+    /* The first load makes the primary (PAIRING-59). The PC's own page claims with no key; a
+     * device claims over TLS only, where its cookie can be set, with a key as a pairing's. The
+     * claim is in pairing.json before the answer; a failed write claims nothing. */
+    private claim(req: http.IncomingMessage, res: http.ServerResponse): void {
+        const asker = this.askerOf(req);
+        if (asker.kind !== 'pc' && wayOf(req) !== 'tls')
+            return reply(res, 403, {
+                error: 'GameSlate is claimed only over the secure address.',
+            });
+        const outcome =
+            asker.kind === 'pc'
+                ? this.opts.store.claimForPc()
+                : this.opts.store.claimForDevice(
+                      req.headers['user-agent'],
+                      asker.kind === 'paired' ? asker.device : null,
+                  );
+        if (outcome.kind === 'taken') return reply(res, 409, { error: ALREADY_CLAIMED });
+        if (outcome.device === null) return reply(res, 200, this.viewFor(asker));
+        this.reconnect(req, outcome.device.id);
+        reply(
+            res,
+            200,
+            this.viewOfPaired(outcome.device),
+            outcome.secret === null ? {} : { 'Set-Cookie': deviceCookie(outcome.secret) },
+        );
     }
 
     private add(res: http.ServerResponse): void {
@@ -267,9 +371,10 @@ export class Pairing {
                 error: `Too many wrong pairing codes from this device: try again in ${Math.ceil(outcome.retryInMs / 60_000)} minutes.`,
             });
         if (outcome.kind === 'refused') return reply(res, 403, { error: CODE_REFUSED });
-        this.keepSocket(outcome.device.id, req.socket);
-        const view: PairingView = { asker: 'paired', name: outcome.device.name };
-        reply(res, 200, view, { 'Set-Cookie': deviceCookie(outcome.secret) });
+        this.reconnect(req, outcome.device.id);
+        reply(res, 200, this.viewOfPaired(outcome.device), {
+            'Set-Cookie': deviceCookie(outcome.secret),
+        });
     }
 
     /* a body that isn't JSON, or isn't the route's shape, is the client's: 400, never a throw */
@@ -319,6 +424,33 @@ export class Pairing {
             if (open.size === 0 && this.sockets.get(deviceId) === open)
                 this.sockets.delete(deviceId);
         });
+    }
+
+    private keepUnpairedSocket(req: Pick<http.IncomingMessage, 'headers' | 'socket'>): void {
+        if (req.headers.upgrade?.toLowerCase() !== 'websocket') return;
+        const entry = {
+            socket: req.socket,
+            address: req.socket.remoteAddress,
+            agent: req.headers['user-agent'],
+        };
+        this.unpaired.add(entry);
+        req.socket.once('close', () => this.unpaired.delete(entry));
+    }
+
+    /* A WebSocket's level is fixed when it opens, so a device that claims or pairs closes its own
+     * live connections (the ones of its address and browser that had no key, and its own) and the
+     * page opens them again at its new level. The connection the answer rides on stays. */
+    private reconnect(req: http.IncomingMessage, deviceId: string): void {
+        for (const entry of this.unpaired) {
+            if (
+                entry.address === req.socket.remoteAddress &&
+                entry.agent === req.headers['user-agent']
+            )
+                entry.socket.destroy();
+        }
+        for (const socket of this.sockets.get(deviceId) ?? [])
+            if (socket !== req.socket) socket.destroy();
+        this.keepSocket(deviceId, req.socket);
     }
 
     private closeSockets(deviceId: string): void {

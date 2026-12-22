@@ -5,7 +5,7 @@ import type { PairingApi } from '../hooks/usePairing.js';
 /** Pairing as Settings sees it, seen as `view` (the PC's own page with nothing paired unless
  * told), with every action a spy. */
 export function pairingApi(over: Partial<PairingApi> = {}): PairingApi {
-    const view: PairingView = { asker: 'pc', devices: [], pending: [] };
+    const view: PairingView = { asker: 'pc', devices: [], pending: [], main: 'pc' };
     return {
         view,
         error: null,

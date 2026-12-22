@@ -62,6 +62,47 @@ export function parseArgs(argv) {
 }
 
 /**
+ * The message for the first of `paths` that `known` doesn't know, else undefined. A path no
+ * file answers to would run the whole check and then fail `git commit` on its pathspec (#207).
+ */
+export function unknownPathProblem(paths, known) {
+    const missing = paths.find(path => !known(path));
+    if (missing === undefined) return undefined;
+    return `${JSON.stringify(missing)} names no file in the working tree, the index or HEAD: nothing checked, nothing committed`;
+}
+
+/**
+ * The message for the first of `paths` that `ignored` says git would refuse to add, else
+ * undefined: such a file passes the working-tree check, then fails late at `git add` (#207).
+ */
+export function ignoredPathProblem(paths, ignored) {
+    const found = paths.find(ignored);
+    if (found === undefined) return undefined;
+    return `${JSON.stringify(found)} is ignored by git and not tracked, so git would not add it: nothing checked, nothing committed`;
+}
+
+/**
+ * Whether `path` is git-ignored and in neither the index nor HEAD (a tracked file that is also
+ * ignored still commits).
+ */
+export function isUntrackedIgnored(path, spawn) {
+    if (gitKnowsPath(path, spawn)) return false;
+    return exitStatus(spawn('git', ['check-ignore', '-q', '--', path], { stdio: 'ignore' })) === 0;
+}
+
+/**
+ * Whether git knows `path` (relative to the current folder): in the index, or in HEAD, which a
+ * file deleted and staged is still in. The caller tries the working tree first.
+ */
+export function gitKnowsPath(path, spawn) {
+    const git = args => exitStatus(spawn('git', args, { stdio: 'ignore' })) === 0;
+    return (
+        git(['ls-files', '--error-unmatch', '--', path]) ||
+        git(['cat-file', '-e', `HEAD:./${path}`])
+    );
+}
+
+/**
  * Runs the check, then commits `paths`; `run` returns a command's exit status, `git.readTree` the
  * tree the commit will have on `base` (a commit; HEAD as it is now when omitted), undefined when
  * it can't tell: then the hook runs in full. `git.readHead` is HEAD's commit (undefined before
@@ -206,6 +247,19 @@ function main(argv) {
     const parsed = parseArgs(argv);
     if (typeof parsed === 'string') {
         console.error(parsed);
+        process.exit(2);
+    }
+    const unknown = unknownPathProblem(
+        parsed.paths,
+        path => existsSync(path) || gitKnowsPath(path, spawnSync),
+    );
+    if (unknown !== undefined) {
+        console.error(unknown);
+        process.exit(2);
+    }
+    const ignored = ignoredPathProblem(parsed.paths, path => isUntrackedIgnored(path, spawnSync));
+    if (ignored !== undefined) {
+        console.error(ignored);
         process.exit(2);
     }
     const readTree = (paths, base) => readCommitTree(paths, spawnSync, base);

@@ -6,9 +6,7 @@ signs; each device installs and trusts GameSlate's certificate from the http lan
 iPhone or iPad must; elsewhere it's offered). Any device may view. Only a **paired** device may
 change what the PC runs or reads: installing, updating or removing plugins, building maps, and
 updates. The **primary** is the first device to load GameSlate, from anywhere on the network
-(decided 2026-12-22, #194; not built, PAIRING-59): it pairs the others, and always may. Until
-it is built, the primary is the PC's own browser (a loopback page), and no device on the network
-manages devices. Issue #17.
+(decided 2026-12-22, #194, PAIRING-59): it pairs the others, and always may. Issue #17.
 
 Built: the certificate maker (PAIRING-28, 29), https on GameSlate's port and the landing page
 (PAIRING-01..05, 30, 32..34), the address fallback (PAIRING-36), the Origin rule on TLS
@@ -21,8 +19,9 @@ for: who may use each route and message, written on each (PAIRING-43), the cooki
 by the app's who-am-I (PAIRING-15), plugins' files sandboxed (PAIRING-44), and a settings carry taken only by an address not
 used yet (PAIRING-45), and the landing page checking the device before it shows the steps, in
 the app's colours (PAIRING-46), and the gaming PC's "Reset GameSlate pairing" Steam shortcut
-(PAIRING-19). Every other criterion is in italics until it is
-built with its test (`README.md`).
+(PAIRING-19), and the first device to load GameSlate claiming the primary, what the primary may
+and may not do, and where it stands (PAIRING-59..61, 63, 64, 66; #194, slice A). Every other criterion
+is in italics until it is built with its test (`README.md`).
 
 ## Decided (the maintainer, 2026-12-12, #17)
 
@@ -903,7 +902,7 @@ PAIRING-21):
   primary is now the first device to load GameSlate, from anywhere (PAIRING-59); the PC itself
   stays what these three checks say it is, and keeps its powers because the tray, `gameslate
   pairing`, the Steam shortcut's page and the PC-only routes need them with no primary's page
-  (decision 4). The test rows are unchanged._
+  (decision 4). The test rows are unchanged, and the code now says so._
 - **PAIRING-25** Over TLS, a change (a POST) or a `wss` upgrade is taken only with
   no Origin, or an Origin exactly `https://<host>[:port]`, scheme included. An Origin of
   `http://<same host>:<port>`, as the http landing page sends, is refused, cookie or not.
@@ -920,10 +919,9 @@ PAIRING-21):
   for an unpaired device, a paired device, and the PC, against each route.
 
   _Changed 2026-12-22, the maintainer, #194: "unless the request comes from the PC's own page or
-  the primary device (PAIRING-60); no other device manages devices, paired or not". Until
-  PAIRING-59 and 60 are built the code still refuses the primary; the test gains rows for the
-  primary and for a paired device that isn't it._
-- _**PAIRING-59** (not built: #194, decided 2026-12-22) GameSlate has no primary until a device
+  the primary device (PAIRING-60); no other device manages devices, paired or not". The code and
+  the test now take the primary, with rows for it and for a paired device that isn't it._
+- **PAIRING-59** GameSlate has no primary until a device
   loads it; the first device to load it becomes the primary. The device may be anywhere that can
   connect (the PC's own browser on loopback, or a phone or computer on the network over https),
   and nothing about the load needs to come from loopback. There is no key, token, code or time
@@ -943,33 +941,46 @@ PAIRING-21):
   first of two claims wins and the second is refused; a GET, the landing page's check and each
   probe above claim nothing; a failed write claims nothing; a foreign Origin, a foreign Host and
   a proxy header claim nothing; a primary survives a restart; the same rows hold for a claim
-  from loopback and one over TLS._
-- _**PAIRING-60** (not built: #194, decided 2026-12-22) The primary does everything a paired
+  from loopback and one over TLS.
+
+  The main device is never dropped by age: not after 400 days unseen,
+  and not when the PC's clock jumps ahead at a start, since dropping it would reopen the claim to
+  the next POST from anyone. Only a reset of everything takes it (PAIRING-18). A test sets the
+  clock past 400 days and past a jump at start, and finds the main device, its key and the claim
+  kept while the other devices are dropped. A device that claims or pairs closes its own live
+  WebSocket connections (those of its address and browser that had no key, and its own), so its
+  page opens them again at its new level; a test has a phone claim after its socket opened, and
+  its next socket is the main device's.
+- **PAIRING-60** The primary does everything a paired
   device does and manages devices from its own page: Add a device, the Devices list (marking the
   main device), Remove, Cancel and Factory reset (PAIRING-62), wherever this spec says the PC's
-  own page has them (PAIRING-11, 13). The daemon's level for these is **primary**: the primary
+  own page has them (PAIRING-11, 13; until PAIRING-62 is built the page's button is still "Reset pairing…", which
+  keeps the primary: a reset asked by the main device's own page, the only reset it can ask,
+  keeps the main device until PAIRING-62; a reset asked by the PC itself, the tray, `gameslate
+  pairing reset` and the Steam shortcut's page, already removes it, as a step on the way to
+  PAIRING-62). The daemon's level for these is **primary**: the primary
   device, or the PC itself (PAIRING-10, so the tray, `gameslate pairing`, `gameslate status` and
   the Steam shortcut's page keep working with no primary's page). The primary's key is checked as
   a device's is (PAIRING-26) and is never taken from a cookie the browser merely sent on http. A
   removed primary can't happen (Remove of the primary is refused: it is Factory reset's job), so
   the player can't lock the primary out by one stray tap. `tests/route-levels.test.ts` has the
   level and its rows: an unpaired device, a paired device that isn't the primary, the primary,
-  and the PC, against each route._
-- _**PAIRING-63** (not built: #194, decided 2026-12-22) What a primary does **not** gain, so a
+  and the PC, against each route.
+- **PAIRING-63** What a primary does **not** gain, so a
   claimed primary reaches no further than a paired device and the PC's devices: the routes with
   level PC in PAIRING-16 other than the four above stay the PC's alone: `POST /api/uninstall`,
   `POST /api/certificate/reset`, `POST /api/network` with `{ lan: true }` (NETWORK-03),
   `GET /api/problems/messages` and the fingerprint in `GET /api/network`'s answer. `GET
   /reset-pairing` stays the PC's (PAIRING-19). The test table of PAIRING-43 has each. Whether the
-  primary should gain any of these is left to the maintainer (it is not decided here)._
-- _**PAIRING-64** (not built: #194, decided 2026-12-22) Where it stands names the main device.
+  primary should gain any of these is left to the maintainer (it is not decided here).
+- **PAIRING-64** Where it stands names the main device.
   `gameslate status` and the start-up lines say "No main device yet: the first device to open
   GameSlate becomes it. Open `<link>`." (the link PAIRING-52 prints) or "Main device: `<name>`"
   (a device's name as PAIRING-13, or "this PC's own browser"); the Devices list marks the main
   device "Main device" (PAIRING-13), and every other device's Settings says whether this device
   is the main one. After a factory reset it says "No main device yet" until a device loads
   GameSlate (PAIRING-62, 65). PAIRING-20's line "This PC's own browser manages devices" becomes
-  that line._
+  that line.
 - _**PAIRING-65** (not built: #194, decided 2026-12-22, decision 7) A factory reset started on
   the PC opens the PC's browser again, as install's open does (PAIRING-47..49, 53), so the player
   is normally the one who claims (PAIRING-59). The entry points that open it: the tray's
@@ -1043,7 +1054,8 @@ PAIRING-21):
   opening, each time its live connection comes back, and when a link pairs it (PAIRING-40). That
   answer (`GET /api/pairing`) is never cached, and it is the only one that renews the cookie: no
   other answer carries it, a file cached for a year least of all. One that hasn't connected in
-  400 days, a browser limit, is unpaired, and the Devices list drops it. (Changed 2026-12-19,
+  400 days, a browser limit, is unpaired, and the Devices list drops it, except the main device,
+  which never ages out (PAIRING-59). (Changed 2026-12-19,
   from the security audit's Low 2: every answer renewed it, `public, immutable` assets
   included, so a cache that keeps headers would keep the secret beside a public file.)
 
@@ -1062,7 +1074,7 @@ PAIRING-21):
   Who may use each, as the daemon marks it (PAIRING-43): **anyone** is any device that can
   connect, **paired** a paired device or the PC, **PC** the PC itself (PAIRING-10). _From
   2026-12-22 (#194): a fourth level, **primary**, is the primary device or the PC itself
-  (PAIRING-60, not built); the rows marked "primary (PAIRING-60)" below are PC until it is._
+  (PAIRING-60); the rows marked "primary (PAIRING-60)" below are that level._
 
   | Route or message | Who |
   |---|---|
@@ -1080,7 +1092,7 @@ PAIRING-21):
   | `POST /api/uninstall` (UNINSTALL-) | PC |
   | `GET /api/problems/messages` (a plugin's own words, REPORTS-26) | PC |
 - **PAIRING-43** Every route and every WebSocket message says who may use it (anyone, paired,
-  or the PC), and the daemon refuses the rest on the route it matched, before the route runs: a
+  primary, or the PC), and the daemon refuses the rest on the route it matched, before the route runs: a
   route a later change adds isn't open because its path is new. A message refused is dropped.
   The level is checked before the route's own Origin check, so a refused device gets the
   level's refusal, and a path no route takes goes to the web app's 404.
@@ -1302,11 +1314,28 @@ make, is not protected any more, by decision (the security consequence is under 
   run as root and the page's load would land on the wrong account), it opens nothing, claims
   nothing and prints PAIRING-52's lines. A test has uid 0 and an owner mismatch, each opening
   nothing._
-- _**PAIRING-61** (not built: #194) Nothing but a device's own load makes the primary: not the
+- **PAIRING-66** A GameSlate paired before the main device existed is factory-reset once (the
+  maintainer, 2026-12-22, #194: "I dont care we are the only users. I'm happy you force a
+  factory-reset"). On a daemon start that finds paired devices and no main device, before anything
+  listens, every device and pending code is removed and `pairing.json` is written; GameSlate then
+  has no main device and the next device to load it claims (PAIRING-59), with no restriction. It
+  prints one plain line, with no device name, to the console and the journal: "GameSlate has a
+  main device now, so every device paired before was removed once: the first device to open
+  GameSlate becomes the main device." It runs once: `pairing.json` carries a `migrated` mark, written with the reset and in
+  every file written since, and the reset runs only when a file with devices and no main device
+  lacks it. So it never runs on a fresh install, never when a main device exists, and not again
+  when devices are added with no main device yet (from the PC) or are left without one. A file that can't be written
+  stops the start: nothing is served half-migrated. Tests: an old file with devices comes out
+  empty with no main device and says the line once; a fresh folder and one with a main device are
+  untouched and silent; a second start does nothing more; devices paired from the PC before any claim, and devices left with no main device in a file marked done, survive a restart; a failed write aborts the start.
+- **PAIRING-61** Nothing but a device's own load makes the primary: not the
   install, the daemon's start, an update, the tray's Open, `gameslate open`, `gameslate pairing`
   or `gameslate status`. A PC with no primary is "fresh", the same state as after a Factory
   reset (PAIRING-62), and stays so, however long, until a device's page loads and claims
-  (PAIRING-59). A test starts a daemon, runs each command above and finds no primary._
+  (PAIRING-59). A test starts a daemon, restarts it, and runs `gameslate status` and `gameslate
+  pairing`, and finds no primary. The install, an update, the tray's Open and `gameslate open` have
+  no code that claims (the install's opening of the page is #194's later slice), so no test runs
+  them: when one is built, its test is added here.
 
 **What stops a claim before the first load: nothing, by decision.** Under the 2026-12-21 design
 the token proved that the page that loaded came from the address the install opened. The

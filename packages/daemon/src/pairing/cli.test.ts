@@ -9,7 +9,7 @@ const CODE = {
     landingLink: 'http://chimeraos.local:4310/',
     expiresInS: 300,
 };
-const RESET = { asker: 'pc', devices: [], pending: [] };
+const RESET = { asker: 'pc', devices: [], pending: [], main: 'none' };
 
 function io(answers: Record<string, { status: number; body: unknown }>, typed = '') {
     const lines: string[] = [];

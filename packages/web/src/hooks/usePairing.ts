@@ -11,7 +11,8 @@ import { usePlugins, type PluginsApi } from './usePlugins.js';
 
 /*
  * Pairing as Settings sees it (docs/specs/pairing.md): who this page is to the PC, and on the
- * PC's own page its devices, pending codes and the code just made.
+ * PC's own page, or the main device's, its devices, pending codes and the code just made. The page
+ * that finds GameSlate has no main device claims it, once, when it opens (PAIRING-59).
  */
 
 /* the PC's own page asks again this often while Settings is open: a device that pairs or a code
@@ -31,6 +32,25 @@ export interface PairingApi {
     remove: (id: string) => void;
     reset: () => void;
 }
+
+/** Whether this page manages devices (PAIRING-60): the PC's own page or the main device. */
+export const managesDevices = (
+    view: PairingView | undefined,
+): view is Extract<PairingView, { asker: 'pc' | 'primary' }> =>
+    view?.asker === 'pc' || view?.asker === 'primary';
+
+/* GameSlate has no main device, so this page's opening claims it (PAIRING-59) */
+const mayClaim = (view: PairingView): boolean => {
+    switch (view.asker) {
+        case 'pc':
+            return view.main === 'none';
+        case 'primary':
+            return false;
+        case 'paired':
+        case 'unpaired':
+            return !view.hasMain;
+    }
+};
 
 /** Whether this page may change what the PC runs or reads (PAIRING-16): the PC itself or a
  * paired device. Undefined while unknown: never shown as "not paired". */
@@ -77,21 +97,42 @@ export function usePairing(connStatus: ConnStatus, paired: number): PairingApi {
         setView(next);
         setError(null);
         /* the code on screen goes once it's spent, cancelled or expired (it leaves `pending`) */
-        if (next.asker === 'pc')
+        if (next.asker === 'pc' || next.asker === 'primary')
             setCode(c => (c !== null && next.pending.some(p => p.id === c.id) ? c : null));
+        return next;
     }, []);
+    /* once per opening, so a claim that loses is not asked again; the loser reads who the main
+     * device is and says so in the PC's words */
+    const claimed = useRef(false);
+    const claim = useCallback(
+        () =>
+            ask('/api/pairing/claim', {})
+                .then(show)
+                .catch((e: unknown) =>
+                    ask('/api/pairing')
+                        .then(show)
+                        .then(() => fail(e))
+                        .catch(fail),
+                ),
+        [show, fail],
+    );
     /* a read that fails leaves who this page is unknown: no change is offered on an old answer */
     const read = useCallback(
         () =>
             ask('/api/pairing')
                 .then(show)
+                .then(next => {
+                    if (claimed.current || !mayClaim(next)) return undefined;
+                    claimed.current = true;
+                    return claim();
+                })
                 .catch((e: unknown) => {
                     setView(undefined);
                     fail(e);
                 }),
-        [show, fail],
+        [show, fail, claim],
     );
-    const onPc = view?.asker === 'pc';
+    const onPc = managesDevices(view);
     const live = connStatus === 'live';
     const wasLive = useRef<boolean | null>(null);
     useEffect(() => {
