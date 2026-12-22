@@ -127,7 +127,7 @@ describe('the device cookie', () => {
         s.store.deviceFor(secret);
         const again = storeIn(s.configDir);
         expect(again.store.devices()).toEqual([
-            { id: device.id, name: 'iPad · Safari', lastSeen: s.clock.wall },
+            { id: device.id, name: 'iPad · Safari', main: false, lastSeen: s.clock.wall },
         ]);
     });
 
@@ -190,5 +190,151 @@ describe('Remove and Reset', () => {
         const s = storeIn();
         fs.writeFileSync(path.join(s.configDir, 'pairing.json'), '{"devices": [{"id": 1}]}');
         expect(() => storeIn(s.configDir)).toThrow(/can't be read. Remove the file/);
+    });
+});
+
+describe('the first device to load claims GameSlate (PAIRING-59, 60)', () => {
+    const fileOf = (s: ReturnType<typeof storeIn>) =>
+        fs.readFileSync(path.join(s.configDir, 'pairing.json'), 'utf8');
+
+    it('PAIRING-59: GameSlate has no main device until one claims, and a fresh folder is fresh', () => {
+        const s = storeIn();
+        expect(s.store.main()).toEqual({ kind: 'none' });
+        expect(fs.existsSync(path.join(s.configDir, 'pairing.json'))).toBe(false);
+    });
+
+    it("PAIRING-59: the PC's own page claims with no key, and the claim is in the file when it returns", () => {
+        const s = storeIn();
+        expect(s.store.claimForPc()).toEqual({ kind: 'claimed', device: null, secret: null });
+        expect(JSON.parse(fileOf(s))).toMatchObject({ primary: { kind: 'pc' }, devices: [] });
+        expect(s.store.main()).toEqual({ kind: 'pc' });
+        /* a restart keeps it */
+        expect(storeIn(s.configDir).store.main()).toEqual({ kind: 'pc' });
+    });
+
+    it('PAIRING-59: a device claims with a key of its own, marked in its record, and only the hash is kept', () => {
+        const s = storeIn();
+        const claim = s.store.claimForDevice(IPAD, null);
+        if (claim.kind !== 'claimed' || claim.device === null || claim.secret === null)
+            throw new Error(`not claimed with a key: ${JSON.stringify(claim)}`);
+        expect(claim.device).toMatchObject({ name: 'iPad · Safari', main: true });
+        expect(Buffer.from(claim.secret, 'base64url')).toHaveLength(32);
+        expect(s.store.main()).toEqual({ kind: 'device', id: claim.device.id });
+        expect(s.store.deviceFor(claim.secret)).toMatchObject({ id: claim.device.id, main: true });
+        expect(fileOf(s)).not.toContain(claim.secret);
+        expect(JSON.parse(fileOf(s))).toMatchObject({
+            primary: { kind: 'device', id: claim.device.id },
+        });
+        const again = storeIn(s.configDir);
+        expect(again.store.main()).toEqual({ kind: 'device', id: claim.device.id });
+        expect(again.store.deviceFor(claim.secret)?.main).toBe(true);
+    });
+
+    it('PAIRING-59: the first claim wins; a second, from the PC or a device, is taken and changes nothing', () => {
+        const s = storeIn();
+        const first = s.store.claimForDevice(IPAD, null);
+        const before = fileOf(s);
+        expect(
+            s.store.claimForDevice('Mozilla/5.0 (Linux; Android 14) Chrome/120.0', null),
+        ).toEqual({
+            kind: 'taken',
+        });
+        expect(s.store.claimForPc()).toEqual({ kind: 'taken' });
+        expect(fileOf(s)).toBe(before);
+        expect(s.store.devices()).toHaveLength(1);
+        const pc = storeIn();
+        pc.store.claimForPc();
+        expect(pc.store.claimForDevice(IPAD, null)).toEqual({ kind: 'taken' });
+        expect(pc.store.devices()).toEqual([]);
+        expect(first.kind).toBe('claimed');
+    });
+
+    it("PAIRING-59: a claim whose file can't be written claims nothing, and the next claim may win", () => {
+        const s = storeIn();
+        fs.chmodSync(s.configDir, 0o500);
+        try {
+            expect(() => s.store.claimForDevice(IPAD, null)).toThrow();
+            expect(() => s.store.claimForPc()).toThrow();
+        } finally {
+            fs.chmodSync(s.configDir, 0o700);
+        }
+        expect(s.store.main()).toEqual({ kind: 'none' });
+        expect(s.store.devices()).toEqual([]);
+        expect(s.store.claimForPc().kind).toBe('claimed');
+    });
+
+    it('PAIRING-59: a hostile User-Agent names the main device only by the core’s own words', () => {
+        const s = storeIn();
+        const hostile = `<img src=x onerror=alert(1)> ${'A'.repeat(50_000)}`;
+        const claim = s.store.claimForDevice(hostile, null);
+        expect(claim).toMatchObject({ kind: 'claimed', device: { name: 'Device' } });
+        expect(fileOf(s)).not.toContain('onerror');
+        expect(fileOf(s).length).toBeLessThan(2_000);
+    });
+
+    it('PAIRING-59: a device that is already paired claims as itself, with the key it has', () => {
+        const s = storeIn();
+        const paired = pairOne(s);
+        const claim = s.store.claimForDevice(IPAD, paired.device);
+        expect(claim).toMatchObject({
+            kind: 'claimed',
+            secret: null,
+            device: { id: paired.device.id },
+        });
+        expect(s.store.devices()).toHaveLength(1);
+        expect(s.store.deviceFor(paired.secret)?.main).toBe(true);
+    });
+
+    it('PAIRING-60: the main device is marked in the list, and Remove refuses it', () => {
+        const s = storeIn();
+        const other = pairOne(s);
+        const claim = s.store.claimForDevice(IPAD, null);
+        if (claim.kind !== 'claimed' || claim.device === null) throw new Error('not claimed');
+        expect(s.store.devices().map(d => [d.id, d.main])).toEqual(
+            expect.arrayContaining([
+                [claim.device.id, true],
+                [other.device.id, false],
+            ]),
+        );
+        const mainId = claim.device.id;
+        expect(s.store.isMain(mainId)).toBe(true);
+        expect(() => s.store.remove(mainId)).toThrow(/factory reset/);
+        expect(s.store.remove(other.device.id)).toBe(true);
+        expect(s.store.main()).toEqual({ kind: 'device', id: mainId });
+    });
+
+    it('PAIRING-18, 60: reset removes the other devices and keeps the main one, until the factory reset is built', () => {
+        const s = storeIn();
+        pairOne(s);
+        const claim = s.store.claimForDevice(IPAD, null);
+        if (claim.kind !== 'claimed' || claim.device === null) throw new Error('not claimed');
+        s.store.reset();
+        expect(s.store.devices().map(d => d.id)).toEqual([claim.device.id]);
+        expect(s.store.main()).toEqual({ kind: 'device', id: claim.device.id });
+        const pc = storeIn();
+        pc.store.claimForPc();
+        pc.store.reset();
+        expect(pc.store.main()).toEqual({ kind: 'pc' });
+    });
+
+    it('PAIRING-15: a main device unseen for 400 days is dropped, and GameSlate has no main device again', () => {
+        const s = storeIn();
+        s.store.claimForDevice(IPAD, null);
+        s.clock.wall += DEVICE_LIFETIME_MS + 1;
+        expect(s.store.devices()).toEqual([]);
+        expect(s.store.main()).toEqual({ kind: 'none' });
+        expect(JSON.parse(fileOf(s))).not.toHaveProperty('primary');
+    });
+
+    it('fails loud on a main device the file does not list, never taking it as none', () => {
+        const s = storeIn();
+        fs.writeFileSync(
+            path.join(s.configDir, 'pairing.json'),
+            JSON.stringify({
+                devices: [],
+                primary: { kind: 'device', id: 'a'.repeat(16), claimedAt: 0 },
+            }),
+        );
+        expect(() => storeIn(s.configDir)).toThrow(/main device that isn't listed/);
     });
 });

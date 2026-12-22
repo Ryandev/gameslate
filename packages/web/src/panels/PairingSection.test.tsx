@@ -3,7 +3,13 @@ import type { PairingView } from '@gameslate/sdk';
 import { mayChangeOf } from '../hooks/usePairing.js';
 import { pairingApi } from '../testing/pairing.js';
 import { render } from '../testing/render.js';
-import { PAIRED_NOTE, PairingSection, UNPAIRED_NOTE } from './PairingSection.js';
+import {
+    MAIN_NOTE,
+    NOT_MAIN_NOTE,
+    PAIRED_NOTE,
+    PairingSection,
+    UNPAIRED_NOTE,
+} from './PairingSection.js';
 
 const CODE = {
     id: 'c1',
@@ -14,10 +20,23 @@ const CODE = {
 const ON_PC: PairingView = {
     asker: 'pc',
     devices: [
-        { id: 'd1', name: 'iPad · Safari', lastSeen: Date.UTC(2026, 11, 18, 9), connected: false },
-        { id: 'd2', name: 'Android · Chrome', lastSeen: Date.UTC(2026, 11, 18), connected: true },
+        {
+            id: 'd1',
+            name: 'iPad · Safari',
+            lastSeen: Date.UTC(2026, 11, 18, 9),
+            connected: false,
+            main: false,
+        },
+        {
+            id: 'd2',
+            name: 'Android · Chrome',
+            lastSeen: Date.UTC(2026, 11, 18),
+            connected: true,
+            main: false,
+        },
     ],
     pending: [{ id: 'c9', expiresInS: 130 }],
+    main: 'pc',
 };
 
 const flat = (t: string | null | undefined) => (t ?? '').replace(/\s+/g, ' ');
@@ -84,20 +103,78 @@ describe('PairingSection on the PC', () => {
     });
 });
 
+describe('the main device (PAIRING-60, 64)', () => {
+    const MAIN_PHONE: PairingView = {
+        asker: 'primary',
+        name: 'iPhone · Safari',
+        devices: [
+            { id: 'd1', name: 'iPhone · Safari', lastSeen: 0, connected: true, main: true },
+            { id: 'd2', name: 'Android · Chrome', lastSeen: 0, connected: false, main: false },
+        ],
+        pending: [],
+    };
+
+    it('PAIRING-60: the main device is offered Add a device and the Devices list, and says it is the main one', () => {
+        const api = pairingApi({ view: MAIN_PHONE });
+        const r = render(<PairingSection api={api} />);
+        expect(r.text()).toContain(MAIN_NOTE);
+        r.click(r.button('Add a device'));
+        expect(api.add).toHaveBeenCalled();
+        const rows = [...r.container.querySelectorAll('[aria-label="Devices"] li')];
+        expect(rows).toHaveLength(2);
+    });
+
+    it('PAIRING-64: the Devices list marks the main device, which has no Remove: another device has one', () => {
+        const api = pairingApi({ view: MAIN_PHONE });
+        const r = render(<PairingSection api={api} />);
+        const [main, other] = [...r.container.querySelectorAll('[aria-label="Devices"] li')];
+        expect(main?.textContent).toContain('Main device');
+        expect(main?.querySelector('button')).toBeNull();
+        expect(other?.textContent).not.toContain('Main device');
+        expect(other?.querySelector('button')?.textContent).toBe('Remove');
+    });
+
+    it("PAIRING-64: the PC's own page says when it is the main device", () => {
+        const r = render(<PairingSection api={pairingApi()} />);
+        expect(r.text()).toContain("The main device is this PC's own browser.");
+        const none = render(
+            <PairingSection
+                api={pairingApi({ view: { asker: 'pc', devices: [], pending: [], main: 'none' } })}
+            />,
+        );
+        expect(none.text()).not.toContain('The main device');
+    });
+
+    it('PAIRING-64: another device says it is not the main one', () => {
+        const paired = render(
+            <PairingSection
+                api={pairingApi({ view: { asker: 'paired', name: 'x', hasMain: true } })}
+            />,
+        );
+        expect(paired.text()).toContain(NOT_MAIN_NOTE);
+        const main = render(<PairingSection api={pairingApi({ view: MAIN_PHONE })} />);
+        expect(main.text()).not.toContain(NOT_MAIN_NOTE);
+    });
+});
+
 describe('PairingSection on another device', () => {
     it('PAIRING-17: an unpaired device is told where to add it, and offered nothing to manage', () => {
-        const r = render(<PairingSection api={pairingApi({ view: { asker: 'unpaired' } })} />);
-        expect(r.text()).toBe(UNPAIRED_NOTE);
+        const r = render(
+            <PairingSection api={pairingApi({ view: { asker: 'unpaired', hasMain: true } })} />,
+        );
+        expect(r.text()).toBe(`${UNPAIRED_NOTE}${NOT_MAIN_NOTE}`);
         expect(r.container.querySelector('button')).toBeNull();
     });
 
     it('PAIRING-27: a paired device is told it is paired, and offered nothing to manage', () => {
         const r = render(
             <PairingSection
-                api={pairingApi({ view: { asker: 'paired', name: 'iPad · Safari' } })}
+                api={pairingApi({
+                    view: { asker: 'paired', name: 'iPad · Safari', hasMain: true },
+                })}
             />,
         );
-        expect(r.text()).toBe(PAIRED_NOTE);
+        expect(r.text()).toBe(`${PAIRED_NOTE}${NOT_MAIN_NOTE}`);
         expect(r.container.querySelector('button')).toBeNull();
     });
 
@@ -113,9 +190,10 @@ describe('PairingSection on another device', () => {
 describe('mayChangeOf', () => {
     const rows: [PairingView | undefined, boolean | undefined][] = [
         [undefined, undefined],
-        [{ asker: 'unpaired' }, false],
-        [{ asker: 'paired', name: 'x' }, true],
-        [{ asker: 'pc', devices: [], pending: [] }, true],
+        [{ asker: 'unpaired', hasMain: true }, false],
+        [{ asker: 'paired', name: 'x', hasMain: true }, true],
+        [{ asker: 'primary', name: 'x', devices: [], pending: [] }, true],
+        [{ asker: 'pc', devices: [], pending: [], main: 'pc' }, true],
     ];
     it.each(rows)('PAIRING-16: %j may change: %s', (view, may) => {
         expect(mayChangeOf(view)).toBe(may);

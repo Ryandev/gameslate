@@ -9,7 +9,8 @@ import { guard } from '@gameslate/sdk';
  * The devices the PC has paired (docs/specs/pairing.md, PAIRING-11..15, 18, 26). The PC's own
  * page adds them with a one-time code; each gets its own secret in the `__Host-gameslate-device`
  * cookie, of which the PC keeps only the hash. Pending codes live in memory only: a restart
- * cancels them.
+ * cancels them. The primary (PAIRING-59) is the first device to load GameSlate: a device's record
+ * marked in the same file, or the PC's own page, which has no key.
  */
 
 /** The device cookie's name: browsers take a `__Host-` cookie only over https, with `Secure`,
@@ -51,7 +52,28 @@ const DeviceRecordSchema = z
     .strict();
 type DeviceRecord = z.infer<typeof DeviceRecordSchema>;
 
-const PairingFileSchema = z.object({ devices: z.array(DeviceRecordSchema) }).strict();
+const PrimarySchema = z.discriminatedUnion('kind', [
+    z.object({ kind: z.literal('pc'), claimedAt: z.number() }).strict(),
+    z
+        .object({
+            kind: z.literal('device'),
+            id: z.string().regex(/^[0-9a-f]{16}$/),
+            claimedAt: z.number(),
+        })
+        .strict(),
+]);
+type PrimaryRecord = z.infer<typeof PrimarySchema>;
+
+const PairingFileSchema = z
+    .object({ devices: z.array(DeviceRecordSchema), primary: PrimarySchema.optional() })
+    .strict();
+
+/** Who the main device is (PAIRING-59, 64): none yet, the PC's own page, or a paired device. */
+export type Main = { kind: 'none' } | { kind: 'pc' } | { kind: 'device'; id: string };
+
+/** What a claim came to: the first one wins, the rest are told it's taken (PAIRING-59). */
+export type ClaimOutcome =
+    { kind: 'claimed'; device: PairedDevice | null; secret: string | null } | { kind: 'taken' };
 
 /** A paired device as the PC's own page lists it: never its secret or hash. */
 export interface PairedDevice {
@@ -59,6 +81,8 @@ export interface PairedDevice {
     name: string;
     /** wall-clock ms */
     lastSeen: number;
+    /** whether it is the main device (PAIRING-59) */
+    main: boolean;
 }
 
 /** A pending code as the PC's own page lists it: never the code. */
@@ -96,6 +120,7 @@ interface Throttle {
 export class PairingStore {
     private devicesById = new Map<string, DeviceRecord & { hash: Buffer; written: number }>();
     private pending: Pending[] = [];
+    private primary: PrimaryRecord | null = null;
     private throttles = new Map<string, Throttle>();
     private readonly file: string;
     private readonly random: (size: number) => Buffer;
@@ -103,8 +128,71 @@ export class PairingStore {
     constructor(private readonly opts: PairingStoreOptions) {
         this.file = path.join(opts.configDir, 'pairing.json');
         this.random = opts.random ?? randomBytes;
-        for (const d of readPairingFile(this.file)) this.keep(d);
+        const stored = readPairingFile(this.file);
+        for (const d of stored.devices) this.keep(d);
+        this.primary = stored.primary ?? null;
         this.dropUnseen();
+    }
+
+    /** Who the main device is (PAIRING-59). */
+    main(): Main {
+        const primary = this.primary;
+        if (primary === null) return { kind: 'none' };
+        return primary.kind === 'pc' ? { kind: 'pc' } : { kind: 'device', id: primary.id };
+    }
+
+    /**
+     * The PC's own page claims GameSlate (PAIRING-59): it needs no key. The first claim wins and
+     * is written before it returns; a write that fails claims nothing and throws.
+     */
+    claimForPc(): ClaimOutcome {
+        if (this.primary !== null) return { kind: 'taken' };
+        this.commitClaim(null, { kind: 'pc', claimedAt: this.opts.now() });
+        return { kind: 'claimed', device: null, secret: null };
+    }
+
+    /** A device on the network claims GameSlate (PAIRING-59): it gets a key as a pairing's, and
+     * its record is the primary. A device already paired keeps its own key. */
+    claimForDevice(userAgent: string | undefined, already: PairedDevice | null): ClaimOutcome {
+        if (this.primary !== null) return { kind: 'taken' };
+        const at = this.opts.now();
+        if (already !== null) {
+            this.commitClaim(null, { kind: 'device', id: already.id, claimedAt: at });
+            return { kind: 'claimed', device: { ...already, main: true }, secret: null };
+        }
+        const secret = base64url(this.random(SECRET_BYTES));
+        const record: DeviceRecord = {
+            id: this.random(8).toString('hex'),
+            secretHash: hashOf(secret).toString('hex'),
+            name: deviceName(userAgent),
+            pairedAt: at,
+            lastSeen: at,
+        };
+        this.commitClaim(record, { kind: 'device', id: record.id, claimedAt: at });
+        return { kind: 'claimed', device: this.listedNow(record), secret };
+    }
+
+    /** Whether `id` is the main device, which Remove refuses (PAIRING-60). */
+    isMain(id: string): boolean {
+        return this.primary?.kind === 'device' && this.primary.id === id;
+    }
+
+    /* the claim is in the file before anyone is told: a failed write puts everything back */
+    private commitClaim(record: DeviceRecord | null, primary: PrimaryRecord): void {
+        const before = this.primary;
+        this.primary = primary;
+        if (record !== null) this.keep(record);
+        try {
+            this.save();
+        } catch (e) {
+            this.primary = before;
+            if (record !== null) this.devicesById.delete(record.id);
+            throw e;
+        }
+    }
+
+    private listedNow(record: DeviceRecord): PairedDevice {
+        return listed(record, this.isMain(record.id));
     }
 
     /** Add a device: a new one-time code, valid CODE_LIFETIME_MS (PAIRING-11). */
@@ -161,7 +249,7 @@ export class PairingStore {
         };
         this.keep(record);
         this.save();
-        return { kind: 'paired', secret, device: listed(record) };
+        return { kind: 'paired', secret, device: this.listedNow(record) };
     }
 
     /** The paired device a cookie's secret belongs to, or null; seeing it renews "Last seen"
@@ -175,34 +263,37 @@ export class PairingStore {
         if (found === undefined) return null;
         const at = this.opts.now();
         if (at - found.lastSeen > DEVICE_LIFETIME_MS) {
-            this.remove(found.id);
+            this.drop(found.id);
             return null;
         }
         found.lastSeen = at;
         if (at - found.written >= LAST_SEEN_WRITE_EVERY_MS) this.save();
-        return listed(found);
+        return this.listedNow(found);
     }
 
     /** Every paired device, most recently seen first (PAIRING-13). */
     devices(): PairedDevice[] {
         this.dropUnseen();
-        return [...this.devicesById.values()].map(listed).sort((a, b) => b.lastSeen - a.lastSeen);
+        return [...this.devicesById.values()]
+            .map(d => this.listedNow(d))
+            .sort((a, b) => b.lastSeen - a.lastSeen);
     }
 
-    /** Remove: the device's secret is forgotten at once (PAIRING-14). Whether there was one. */
+    /** Remove: the device's secret is forgotten at once (PAIRING-14). Whether there was one. The
+     * main device isn't removed here: callers check `isMain` first (PAIRING-60). */
     remove(id: string): boolean {
-        if (!this.devicesById.delete(id)) return false;
-        this.save();
-        return true;
+        guard(!this.isMain(id), 'the main device is removed by a factory reset, not by Remove');
+        return this.drop(id);
     }
 
-    /** Reset pairing: every device and pending code goes (PAIRING-18). A file that can't be
-     * written throws and changes nothing: cleared only in memory, the devices would be refused
-     * now and paired again at the next start. */
+    /** Reset pairing: every device and pending code goes (PAIRING-18), the main device kept
+     * until the factory reset is built (PAIRING-62). A file that can't be written throws and
+     * changes nothing: cleared only in memory, the devices would be refused now and paired again
+     * at the next start. */
     reset(): void {
         const devices = [...this.devicesById];
         const pending = this.pending;
-        this.devicesById.clear();
+        for (const [id] of devices) if (!this.isMain(id)) this.devicesById.delete(id);
         this.pending = [];
         try {
             this.save();
@@ -211,6 +302,15 @@ export class PairingStore {
             this.pending = pending;
             throw e;
         }
+    }
+
+    /* a device goes, and with it the main device's claim when it was the one: a primary unseen
+     * for 400 days is gone, and GameSlate is fresh again */
+    private drop(id: string): boolean {
+        if (!this.devicesById.delete(id)) return false;
+        if (this.isMain(id)) this.primary = null;
+        this.save();
+        return true;
     }
 
     private keep(record: DeviceRecord): void {
@@ -237,7 +337,10 @@ export class PairingStore {
         const at = this.opts.now();
         let dropped = false;
         for (const d of this.devicesById.values()) {
-            if (at - d.lastSeen > DEVICE_LIFETIME_MS) dropped = this.devicesById.delete(d.id);
+            if (at - d.lastSeen > DEVICE_LIFETIME_MS) {
+                dropped = this.devicesById.delete(d.id);
+                if (this.isMain(d.id)) this.primary = null;
+            }
         }
         if (dropped) this.save();
     }
@@ -282,7 +385,8 @@ export class PairingStore {
         }
         fs.mkdirSync(this.opts.configDir, { recursive: true });
         const fresh = `${this.file}.${process.pid}.new`;
-        fs.writeFileSync(fresh, JSON.stringify({ devices }, null, 2), { mode: 0o600 });
+        const file = { devices, ...(this.primary === null ? {} : { primary: this.primary }) };
+        fs.writeFileSync(fresh, JSON.stringify(file, null, 2), { mode: 0o600 });
         try {
             fs.renameSync(fresh, this.file);
         } catch (e) {
@@ -293,20 +397,21 @@ export class PairingStore {
     }
 }
 
-const listed = (d: DeviceRecord): PairedDevice => ({
+const listed = (d: DeviceRecord, main: boolean): PairedDevice => ({
     id: d.id,
     name: d.name,
     lastSeen: d.lastSeen,
+    main,
 });
 
 /* No file is no device paired yet. One that can't be read is never taken as none: that would
  * unpair every device silently, so it stops the start and says what to do. */
-function readPairingFile(file: string): DeviceRecord[] {
+function readPairingFile(file: string): { devices: DeviceRecord[]; primary?: PrimaryRecord } {
     let text: string;
     try {
         text = fs.readFileSync(file, 'utf8');
     } catch (e) {
-        if (e instanceof Error && 'code' in e && e.code === 'ENOENT') return [];
+        if (e instanceof Error && 'code' in e && e.code === 'ENOENT') return { devices: [] };
         throw e;
     }
     let json: unknown;
@@ -322,5 +427,12 @@ function readPairingFile(file: string): DeviceRecord[] {
         parsed.success,
         `GameSlate's paired devices (${file}) can't be read. Remove the file to unpair every device, then pair them again.`,
     );
-    return parsed.data.devices;
+    const { primary, devices } = parsed.data;
+    /* a main device with no record is a file edited by hand: never taken as "none", which would
+     * hand GameSlate to the next device that loads it */
+    guard(
+        primary?.kind !== 'device' || devices.some(d => d.id === primary.id),
+        `GameSlate's paired devices (${file}) name a main device that isn't listed. Remove the file to start fresh, then pair them again.`,
+    );
+    return parsed.data;
 }

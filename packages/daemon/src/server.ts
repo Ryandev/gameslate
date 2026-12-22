@@ -260,7 +260,7 @@ export class GameSlateDaemon {
 
     /** Where it stands, as the PC's own page sees it: the start-up lines' (PAIRING-20). */
     standing(): { network: NetworkAccessResponse; pairing: PairingView } {
-        return { network: this.network.viewForPc(), pairing: this.pairing.pcView() };
+        return { network: this.network.viewForPc(), pairing: this.pairing.viewFor({ kind: 'pc' }) };
     }
 
     async start(): Promise<void> {

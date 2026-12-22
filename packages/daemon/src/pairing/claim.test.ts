@@ -1,0 +1,593 @@
+import fs from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { GameSlateDaemon } from '../server.js';
+import { runPairing } from './cli.js';
+import { runStatus } from '../cli/status.js';
+import { CROSS_ORIGIN } from '../network/access.js';
+import { ALREADY_CLAIMED, ONLY_PAIRED, ONLY_PRIMARY } from './pairing.js';
+import { RESET_PAGE_PATH } from './reset-page.js';
+
+/*
+ * The first device to load GameSlate claims the primary (PAIRING-59..61, 63, 64), against a
+ * running daemon with other devices let in. A connection to this machine's own network address
+ * comes from that address, not loopback: the test's stand-in for a phone. A claim can't be
+ * undone before the factory reset (the factory reset), so each describe has a daemon of its own and its
+ * tests run in order: those that claim nothing come first.
+ */
+
+/* Not a budget: two RSA 2048 keys are made at the start, which takes seconds on a loaded
+ * machine. */
+const START_TIMEOUT_MS = 60_000;
+
+function networkAddress(): string {
+    for (const addrs of Object.values(os.networkInterfaces())) {
+        for (const a of addrs ?? []) if (a.family === 'IPv4' && !a.internal) return a.address;
+    }
+    throw new Error('these tests need a network address on this machine (none is up)');
+}
+const LAN = networkAddress();
+const HTTPS_NAME = 'gamingpc.local';
+const IPAD =
+    'Mozilla/5.0 (iPad; CPU OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1';
+const ANDROID =
+    'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36';
+
+type Answer = { status: number; headers: http.IncomingHttpHeaders; body: string };
+interface Ask {
+    path: string;
+    method?: string;
+    headers?: Record<string, string>;
+    body?: object;
+}
+
+const json = (a: Answer): unknown => JSON.parse(a.body);
+
+function collect(resolve: (a: Answer) => void) {
+    return (res: http.IncomingMessage) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (c: Buffer) => chunks.push(c));
+        res.on('end', () =>
+            resolve({
+                status: res.statusCode ?? 0,
+                headers: res.headers,
+                body: Buffer.concat(chunks).toString(),
+            }),
+        );
+    };
+}
+
+/** A daemon with other devices let in, and the ways to reach it as the PC and as a device. */
+async function startDaemon() {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-claim-'));
+    fs.writeFileSync(path.join(dir, 'index.html'), '<!doctype html><p>the app</p>');
+    const daemon = new GameSlateDaemon({
+        port: 0,
+        webDistDir: dir,
+        configDir: dir,
+        ipcSocketPath: null,
+        network: { saved: true, fixed: false },
+        startMdns: () => () => undefined,
+        pcNames: () => Promise.resolve({ httpsName: HTTPS_NAME, ip: LAN }),
+    });
+    await daemon.start();
+    const port = daemon.port;
+    const authorityPem = fs.readFileSync(path.join(dir, 'tls', 'authority.pem'), 'utf8');
+    const methodOf = (ask: Ask) => ask.method ?? (ask.body === undefined ? 'GET' : 'POST');
+    const bodyOf = (ask: Ask) => (ask.body === undefined ? undefined : JSON.stringify(ask.body));
+    return {
+        dir,
+        daemon,
+        port,
+        file: () => path.join(dir, 'pairing.json'),
+        /** the PC's own page: plain http on loopback, with a loopback Host */
+        fromPc: (ask: Ask, host = `localhost:${port}`) =>
+            new Promise<Answer>((resolve, reject) => {
+                http.request(
+                    {
+                        host: '127.0.0.1',
+                        port,
+                        method: methodOf(ask),
+                        path: ask.path,
+                        agent: false,
+                        headers: { host, 'content-type': 'application/json', ...ask.headers },
+                    },
+                    collect(resolve),
+                )
+                    .on('error', reject)
+                    .end(bodyOf(ask));
+            }),
+        /** a device on the network over https by the one name */
+        fromDevice: (ask: Ask, cookie?: string, userAgent = IPAD) =>
+            new Promise<Answer>((resolve, reject) => {
+                https
+                    .request(
+                        {
+                            host: LAN,
+                            servername: HTTPS_NAME,
+                            port,
+                            ca: authorityPem,
+                            method: methodOf(ask),
+                            path: ask.path,
+                            agent: false,
+                            headers: {
+                                host: `${HTTPS_NAME}:${port}`,
+                                'content-type': 'application/json',
+                                'user-agent': userAgent,
+                                ...(cookie === undefined ? {} : { cookie }),
+                                ...ask.headers,
+                            },
+                        },
+                        collect(resolve),
+                    )
+                    .on('error', reject)
+                    .end(bodyOf(ask));
+            }),
+        /** a device on the network over plain http */
+        overHttp: (ask: Ask) =>
+            new Promise<Answer>((resolve, reject) => {
+                http.request(
+                    {
+                        host: LAN,
+                        port,
+                        method: methodOf(ask),
+                        path: ask.path,
+                        agent: false,
+                        headers: {
+                            host: `${HTTPS_NAME}:${port}`,
+                            'content-type': 'application/json',
+                        },
+                    },
+                    collect(resolve),
+                )
+                    .on('error', reject)
+                    .end(bodyOf(ask));
+            }),
+        stop: async () => {
+            await daemon.stop();
+            fs.rmSync(dir, { recursive: true, force: true });
+        },
+    };
+}
+type Running = Awaited<ReturnType<typeof startDaemon>>;
+
+const CLAIM: Ask = { path: '/api/pairing/claim', body: {} };
+const cookieOf = (a: Answer) => a.headers['set-cookie']?.[0]?.split(';')[0] ?? '';
+
+/** What the PC's own page reads of who the main device is. */
+const mainSeenByPc = async (s: Running) =>
+    (json(await s.fromPc({ path: '/api/pairing' })) as { main: string }).main;
+
+/* the daemon and the command-line tools say things to the console */
+const quiet = () => {
+    for (const level of ['log', 'warn', 'error', 'info', 'debug'] as const)
+        vi.spyOn(console, level).mockImplementation(() => undefined);
+};
+
+describe('a device claims, over https (PAIRING-59)', () => {
+    let s: Running;
+    beforeAll(async () => {
+        quiet();
+        s = await startDaemon();
+    }, START_TIMEOUT_MS);
+    afterAll(async () => {
+        await s.stop();
+        vi.restoreAllMocks();
+    });
+
+    it('PAIRING-59, 61: a fresh GameSlate has no main device, and the PC and a device are both told so', async () => {
+        expect(await mainSeenByPc(s)).toBe('none');
+        expect(json(await s.fromDevice({ path: '/api/pairing' }))).toEqual({
+            asker: 'unpaired',
+            hasMain: false,
+        });
+        expect(fs.existsSync(s.file())).toBe(false);
+    });
+
+    /* what a prefetch, a probe or the landing page does: never a claim */
+    it.each([
+        ['a GET of the claim route', () => s.fromDevice({ path: '/api/pairing/claim' })],
+        [
+            'the landing page’s check of the https address',
+            () => s.fromDevice({ path: '/tls-probe.png' }),
+        ],
+        ['the certificate’s download over https', () => s.fromDevice({ path: '/gameslate.crt' })],
+        ['the certificate’s download over http', () => s.overHttp({ path: '/gameslate.crt' })],
+        ['the landing page over http', () => s.overHttp({ path: '/' })],
+        ['/healthz', () => s.fromDevice({ path: '/healthz' })],
+        ['the port probe: a HEAD of the app', () => s.fromDevice({ path: '/', method: 'HEAD' })],
+        [
+            'gameslate status',
+            async () => {
+                const lines: string[] = [];
+                await runStatus(s.port, { fetch, say: l => void lines.push(l) });
+                return { status: 200, headers: {}, body: lines.join('\n') };
+            },
+        ],
+        [
+            'gameslate pairing (Add a device)',
+            async () => {
+                const lines: string[] = [];
+                await runPairing([], s.port, {
+                    fetch,
+                    ask: () => Promise.resolve('n'),
+                    say: l => void lines.push(l),
+                });
+                return { status: 200, headers: {}, body: lines.join('\n') };
+            },
+        ],
+        ['a plugin’s asset', () => s.fromDevice({ path: '/local-assets/some/asset.png' })],
+    ])('PAIRING-59, 61: %s claims nothing', async (_what, ask) => {
+        await ask();
+        expect(await mainSeenByPc(s)).toBe('none');
+        const stored = fs.existsSync(s.file()) ? fs.readFileSync(s.file(), 'utf8') : '{}';
+        expect(stored).not.toContain('primary');
+    });
+
+    it.each([
+        ['a foreign Origin', { origin: 'https://evil.example' }, CROSS_ORIGIN],
+        ['the http landing page’s own Origin', { origin: `http://${HTTPS_NAME}:0` }, CROSS_ORIGIN],
+    ])('PAIRING-59, 25: %s claims nothing', async (_what, headers, error) => {
+        const origin = headers.origin.replace(':0', `:${s.port}`);
+        const res = await s.fromDevice({ ...CLAIM, headers: { origin } });
+        expect(res.status).toBe(403);
+        expect(json(res)).toEqual({ error });
+        expect(await mainSeenByPc(s)).toBe('none');
+    });
+
+    it('PAIRING-59: a foreign Host claims nothing', async () => {
+        const res = await s.fromDevice({ ...CLAIM, headers: { host: `evil.example:${s.port}` } });
+        expect(res.status).toBe(403);
+        expect(await mainSeenByPc(s)).toBe('none');
+    });
+
+    it('PAIRING-59: over plain http from the network, a claim reaches nothing but the landing page', async () => {
+        const res = await s.overHttp(CLAIM);
+        expect(res.status).not.toBe(200);
+        expect(res.headers['set-cookie']).toBeUndefined();
+        expect(await mainSeenByPc(s)).toBe('none');
+    });
+
+    it.each([
+        ['a proxy header', { 'x-forwarded-for': '192.168.1.40' }, `localhost:${0}`],
+        ['a Tailscale header', { 'tailscale-user-login': 'x' }, `localhost:${0}`],
+        ['a .local name', {}, `${HTTPS_NAME}:${0}`],
+    ])(
+        'PAIRING-59, 10: a loopback socket with %s is not the PC, and over plain http claims nothing',
+        async (_what, headers, host) => {
+            const res = await s.fromPc({ ...CLAIM, headers }, host.replace(':0', `:${s.port}`));
+            /* a .local Host on loopback is refused by the Host allowlist's own rules or by being
+             * neither the PC nor TLS; either way nothing is claimed */
+            expect(res.status).toBe(403);
+            expect(await mainSeenByPc(s)).toBe('none');
+        },
+    );
+
+    it("PAIRING-59: a claim whose file can't be written claims nothing, and says so", async () => {
+        fs.chmodSync(s.dir, 0o500);
+        try {
+            const res = await s.fromDevice(CLAIM);
+            expect(res.status).toBe(500);
+            expect(json(res)).toEqual({ error: "GameSlate couldn't save its paired devices." });
+            expect(res.headers['set-cookie']).toBeUndefined();
+        } finally {
+            fs.chmodSync(s.dir, 0o700);
+        }
+        expect(await mainSeenByPc(s)).toBe('none');
+        expect(json(await s.fromDevice({ path: '/api/pairing' }))).toEqual({
+            asker: 'unpaired',
+            hasMain: false,
+        });
+    });
+
+    it('PAIRING-59: of two claims at once the first one handled wins and the other is told so', async () => {
+        const [a, b] = await Promise.all([
+            s.fromDevice(CLAIM, undefined, IPAD),
+            s.fromDevice(CLAIM, undefined, ANDROID),
+        ]);
+        const won = [a, b].filter(r => r.status === 200);
+        const lost = [a, b].filter(r => r.status === 409);
+        expect(won).toHaveLength(1);
+        expect(lost).toHaveLength(1);
+        expect(json(lost[0] ?? a)).toEqual({ error: ALREADY_CLAIMED });
+        expect(lost[0]?.headers['set-cookie']).toBeUndefined();
+        expect(await mainSeenByPc(s)).toBe('device');
+        expect(
+            (json(await s.fromPc({ path: '/api/pairing' })) as { devices: unknown[] }).devices,
+        ).toHaveLength(1);
+    });
+});
+
+describe('the main device, as a phone (PAIRING-59, 60, 63, 64)', () => {
+    let s: Running;
+    let cookie = '';
+    beforeAll(async () => {
+        quiet();
+        s = await startDaemon();
+        const claimed = await s.fromDevice(CLAIM);
+        cookie = cookieOf(claimed);
+        expect(claimed.status).toBe(200);
+    }, START_TIMEOUT_MS);
+    afterAll(async () => {
+        await s.stop();
+        vi.restoreAllMocks();
+    });
+
+    it('PAIRING-59: the claim sets the device cookie as a pairing does, and the answer is the main device’s view', async () => {
+        const again = await s.fromDevice({ path: '/api/pairing' }, cookie);
+        expect(again.headers['set-cookie']?.[0]).toMatch(
+            /^__Host-gameslate-device=[A-Za-z0-9_-]{43}; Secure; HttpOnly; SameSite=Strict; Path=\/; Max-Age=34560000$/,
+        );
+        expect(json(again)).toMatchObject({
+            asker: 'primary',
+            name: 'iPad · Safari',
+            devices: [{ name: 'iPad · Safari', main: true }],
+            pending: [],
+        });
+    });
+
+    it('PAIRING-59: the claim is in pairing.json, as a key’s hash, and the secret is not', () => {
+        const stored = fs.readFileSync(s.file(), 'utf8');
+        expect(JSON.parse(stored)).toMatchObject({ primary: { kind: 'device' } });
+        expect(stored).not.toContain(cookie.split('=')[1] ?? 'missing');
+        expect(fs.statSync(s.file()).mode & 0o777).toBe(0o600);
+    });
+
+    it('PAIRING-59: every later claim is refused: from another device, from the same one, and from the PC', async () => {
+        const other = await s.fromDevice(CLAIM, undefined, ANDROID);
+        expect(other.status).toBe(409);
+        expect(json(other)).toEqual({ error: 'GameSlate already has a main device.' });
+        expect((await s.fromDevice(CLAIM, cookie)).status).toBe(409);
+        expect((await s.fromPc(CLAIM)).status).toBe(409);
+        expect(await mainSeenByPc(s)).toBe('device');
+    });
+
+    it('PAIRING-59, 64: a device that did not claim is told GameSlate has a main device', async () => {
+        expect(json(await s.fromDevice({ path: '/api/pairing' }, undefined, ANDROID))).toEqual({
+            asker: 'unpaired',
+            hasMain: true,
+        });
+    });
+
+    const managing: readonly Ask[] = [
+        { path: '/api/pairing/add', body: {} },
+        { path: '/api/pairing/cancel', body: { id: '0000000000000000' } },
+        { path: '/api/pairing/remove', body: { id: '0000000000000000' } },
+        { path: '/api/pairing/reset', body: {} },
+    ];
+
+    it.each(managing)(
+        'PAIRING-27, 60: $path is taken from the main device and from the PC',
+        async ask => {
+            expect((await s.fromDevice(ask, cookie)).status).toBe(200);
+            expect((await s.fromPc(ask)).status).toBe(200);
+        },
+    );
+
+    it.each(managing)(
+        'PAIRING-27, 60: $path is refused to an unpaired device and to a paired one that is not the main device',
+        async ask => {
+            const code = (
+                json(await s.fromPc({ path: '/api/pairing/add', body: {} })) as { link: string }
+            ).link.split('#pair=')[1];
+            const paired = await s.fromDevice(
+                { path: '/api/pairing/pair', body: { code } },
+                undefined,
+                ANDROID,
+            );
+            expect(paired.status).toBe(200);
+            expect(json(paired)).toEqual({
+                asker: 'paired',
+                name: 'Android · Chrome',
+                hasMain: true,
+            });
+            for (const device of [undefined, cookieOf(paired)]) {
+                const res = await s.fromDevice(ask, device, ANDROID);
+                expect(res.status).toBe(403);
+                expect(json(res)).toEqual({ error: ONLY_PRIMARY });
+            }
+        },
+    );
+
+    it('PAIRING-60: the main device adds a device, lists it, and removes it', async () => {
+        const made = await s.fromDevice({ path: '/api/pairing/add', body: {} }, cookie);
+        expect(made.status).toBe(200);
+        const code = (json(made) as { link: string }).link.split('#pair=')[1];
+        const paired = await s.fromDevice(
+            { path: '/api/pairing/pair', body: { code } },
+            undefined,
+            ANDROID,
+        );
+        expect(paired.status).toBe(200);
+        const view = json(await s.fromDevice({ path: '/api/pairing' }, cookie)) as {
+            devices: { id: string; name: string; main: boolean }[];
+        };
+        const android = view.devices.find(d => d.name === 'Android · Chrome');
+        expect(android).toMatchObject({ main: false });
+        const removed = await s.fromDevice(
+            { path: '/api/pairing/remove', body: { id: android?.id } },
+            cookie,
+        );
+        expect(removed.status).toBe(200);
+        const left = (json(removed) as { devices: { id: string }[] }).devices.map(d => d.id);
+        expect(left).not.toContain(android?.id);
+        expect(left).toContain(view.devices.find(d => d.main)?.id);
+    });
+
+    it('PAIRING-60: Remove of the main device is refused, so one tap cannot lock it out', async () => {
+        const view = json(await s.fromDevice({ path: '/api/pairing' }, cookie)) as {
+            devices: { id: string; main: boolean }[];
+        };
+        const main = view.devices.find(d => d.main);
+        for (const asker of [cookie, undefined]) {
+            const res = await (asker === undefined
+                ? s.fromPc({ path: '/api/pairing/remove', body: { id: main?.id } })
+                : s.fromDevice({ path: '/api/pairing/remove', body: { id: main?.id } }, asker));
+            expect(res.status).toBe(409);
+        }
+        expect(await mainSeenByPc(s)).toBe('device');
+        expect(json(await s.fromDevice({ path: '/api/pairing' }, cookie))).toMatchObject({
+            asker: 'primary',
+        });
+    });
+
+    it('PAIRING-60: the main device does what a paired device does', async () => {
+        const res = await s.fromDevice({ path: '/api/jobs/cancel', body: {} }, cookie);
+        /* what it asked for may not exist in this daemon, but its level is not the refusal */
+        expect(res.body).not.toContain(ONLY_PAIRED);
+    });
+
+    it('PAIRING-60: its key is taken only over TLS: the cookie over plain http counts for nothing', async () => {
+        const res = await new Promise<Answer>((resolve, reject) => {
+            http.request(
+                {
+                    host: LAN,
+                    port: s.port,
+                    method: 'POST',
+                    path: '/api/pairing/add',
+                    agent: false,
+                    headers: { host: `${HTTPS_NAME}:${s.port}`, cookie },
+                },
+                collect(resolve),
+            )
+                .on('error', reject)
+                .end('{}');
+        });
+        expect(res.body).not.toContain('"link"');
+        expect(res.status).not.toBe(200);
+    });
+
+    /* PAIRING-63: nothing of what only the PC may do is gained by being the main device */
+    it.each<[string, Ask]>([
+        ['uninstalling', { path: '/api/uninstall', body: {} }],
+        ['remaking the certificate', { path: '/api/certificate/reset', body: {} }],
+        ['turning the network switch on', { path: '/api/network', body: { lan: true } }],
+        ["the Steam shortcut's Reset page", { path: RESET_PAGE_PATH }],
+    ])('PAIRING-63: the main device cannot do what only the PC can: %s', async (_what, ask) => {
+        const res = await s.fromDevice(ask, cookie);
+        expect(res.status).toBe(403);
+        expect(res.body).not.toContain('"link"');
+    });
+
+    it('PAIRING-63: the main device is told it is not the PC: no fingerprint, and uninstalling is for the PC', async () => {
+        const network = json(await s.fromDevice({ path: '/api/network' }, cookie)) as {
+            here: boolean;
+            authority: unknown;
+        };
+        expect(network).toMatchObject({ here: false, authority: null });
+        expect(json(await s.fromDevice({ path: '/api/uninstall' }, cookie))).toMatchObject({
+            here: false,
+        });
+        /* and the PC's own answers carry them */
+        expect(json(await s.fromPc({ path: '/api/network' }))).toMatchObject({ here: true });
+    });
+
+    it('PAIRING-64: the PC’s own view names the main device, and `gameslate status` prints it', async () => {
+        expect(await mainSeenByPc(s)).toBe('device');
+        const lines: string[] = [];
+        expect(await runStatus(s.port, { fetch, say: l => void lines.push(l) })).toBe(0);
+        expect(lines).toContain('  Main device: iPad · Safari');
+        expect(lines.join('\n')).not.toContain('No main device yet');
+    });
+
+    it('PAIRING-64: the start-up lines say the same, from the daemon’s own standing', () => {
+        expect(s.daemon.pairing.viewFor({ kind: 'pc' })).toMatchObject({
+            asker: 'pc',
+            main: 'device',
+        });
+    });
+});
+
+describe('the main device, as the PC’s own page (PAIRING-59, 60, 64)', () => {
+    let s: Running;
+    beforeAll(async () => {
+        quiet();
+        s = await startDaemon();
+    }, START_TIMEOUT_MS);
+    afterAll(async () => {
+        await s.stop();
+        vi.restoreAllMocks();
+    });
+
+    it("PAIRING-59: the PC's own page claims with no key, and gets no cookie", async () => {
+        const res = await s.fromPc(CLAIM);
+        expect(res.status).toBe(200);
+        expect(res.headers['set-cookie']).toBeUndefined();
+        expect(json(res)).toMatchObject({ asker: 'pc', main: 'pc' });
+        expect(JSON.parse(fs.readFileSync(s.file(), 'utf8'))).toMatchObject({
+            primary: { kind: 'pc' },
+            devices: [],
+        });
+    });
+
+    it('PAIRING-59: a device that loads after it is an ordinary unpaired device, told so', async () => {
+        const res = await s.fromDevice(CLAIM);
+        expect(res.status).toBe(409);
+        expect(json(res)).toEqual({ error: ALREADY_CLAIMED });
+        expect(json(await s.fromDevice({ path: '/api/pairing' }))).toEqual({
+            asker: 'unpaired',
+            hasMain: true,
+        });
+        expect((await s.fromPc(CLAIM)).status).toBe(409);
+    });
+
+    it("PAIRING-64: the PC's own page is the main device in `gameslate status`", async () => {
+        const lines: string[] = [];
+        expect(await runStatus(s.port, { fetch, say: l => void lines.push(l) })).toBe(0);
+        expect(lines).toContain("  Main device: this PC's own browser");
+    });
+
+    it('PAIRING-60: an unpaired device cannot manage devices, though the PC is the main device', async () => {
+        const res = await s.fromDevice({ path: '/api/pairing/add', body: {} });
+        expect(res.status).toBe(403);
+        expect(json(res)).toEqual({ error: ONLY_PRIMARY });
+    });
+});
+
+describe('a claim only a load makes (PAIRING-59, 61)', () => {
+    let s: Running;
+    beforeAll(async () => {
+        quiet();
+        s = await startDaemon();
+    }, START_TIMEOUT_MS);
+    afterAll(async () => {
+        await s.stop();
+        vi.restoreAllMocks();
+    });
+
+    it('PAIRING-61: a start, a restart and the commands the player runs leave GameSlate with no main device', async () => {
+        expect(s.daemon.pairing.viewFor({ kind: 'pc' })).toMatchObject({
+            asker: 'pc',
+            main: 'none',
+        });
+        const said: string[] = [];
+        await runStatus(s.port, { fetch, say: l => void said.push(l) });
+        await runPairing([], s.port, {
+            fetch,
+            ask: () => Promise.resolve('n'),
+            say: l => void said.push(l),
+        });
+        expect(said.join('\n')).toContain('No main device yet');
+        /* a restart over the same folder: the daemon starts again, still with none */
+        await s.daemon.stop();
+        const again = new GameSlateDaemon({
+            port: 0,
+            webDistDir: s.dir,
+            configDir: s.dir,
+            ipcSocketPath: null,
+            network: { saved: true, fixed: false },
+            startMdns: () => () => undefined,
+            pcNames: () => Promise.resolve({ httpsName: HTTPS_NAME, ip: LAN }),
+        });
+        await again.start();
+        try {
+            expect(again.pairing.viewFor({ kind: 'pc' })).toMatchObject({ main: 'none' });
+        } finally {
+            await again.stop();
+        }
+        /* the first stop is the afterAll's: the daemon it stops again is a no-op */
+    });
+});
