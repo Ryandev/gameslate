@@ -1511,6 +1511,20 @@ In the sandbox:
     `plugin/live.test.ts` before committing a new asset kind: it builds every listed asset from
     the fixture archive in the sandbox, which a portrait that threw on a missing object failed
     (gameslate-shipofharkinian 0.8.11, OOT-23, MM-21).
+  - A 2D game with talking scenes has a better source than any sprite: the dialogue box's own
+    portrait, one flat page per speaker. Find it from the scene code's portrait opcode (sotn-decomp's
+    `CSOP_LOAD_PORTRAIT`, which uploads a 48 x 72 8-bit page, and `CSOP_SET_PORTRAIT`, which names
+    the speaker's colour table from the stage's `cluts[]`); the decomp's asset config gives each
+    page's offset in its stage file (`config/assets.us.yaml`, `rawgfx gfx_portrait_*`). Take the
+    colours from the stage's own palette definition (the overlay header's `cluts`, a bulk copy
+    into `g_Clut`), not the asset config's preview palette, which some pages lack and others share
+    with a sprite (ST0's Richter page names the palette of Dracula's sprites). Fail on a colour
+    index the definition never writes, and on one past 128 in a table that starts half way along
+    a video-memory row: its upper half isn't the next run of `g_Clut`. Where the decomp names no
+    speaker's table, draw each page in both and look: the wrong one flecks the face with stray
+    colours; then pin a hash of each picture looked at in the disc test, so a later swap fails
+    (gameslate-ps1 SOTN-46, 2026-12-22). Name the icon on the person's Ref entry itself, so its
+    `revealWhen` keeps the face back with the name.
   - A creature whose own model the code doesn't name (an unmatched actor file) or doesn't read
     alone may have a whole, posed model elsewhere in the game: The Wind Waker's Nintendo Gallery
     figurines are one file each. Draw its token from that, framed as the figurine's own picture,
