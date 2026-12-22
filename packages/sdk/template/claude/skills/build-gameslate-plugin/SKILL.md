@@ -661,6 +661,17 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     difficulty the decomp's unlock function names), not on the last mission alone: a misread
     byte can then only hold a part back, never open one early (gameslate-n64 GE-02, GoldenEye
     007's `fileIsStageUnlockedAtDifficulty`).
+    The chain walks the order the story is played in, which a pack's own list may not keep: Conker's
+    Bad Fur Day's chapters are in the ROM menu's category order, the river and the tower before the
+    barn, while both guides play the barn first. Write the play order out (`PLAY_ORDER`), from two
+    guides that agree, and pin it in the test; a chain over the menu's order would hold the barn's
+    part back until the river is reached (gameslate-n64 CBFD-02).
+    Give the chapter's mission, its existing Ref entry, its story part and the people met in it the
+    one chain gate (`chapterOpen`). `spoilerProblems` compares gates by identity, not implication,
+    so a later part whose summary names an earlier chapter's title ("the war") fails against that
+    chapter's own gate even though its chain includes it; and the playthrough sweep runs over
+    every Ref section, not only the manual's: Conker's older Chapters notes named the last boss
+    (an ending twist) and a character first met two chapters later.
   - **A booklet's cast blurb can tell a mid-game turn.** A film tie-in's booklet follows the
     film's order: GoldenEye 007's called Natalya Severnaya's survivor, an event of the game's
     ninth mission, in a Characters line shown from the start. Give each turn its own `TURNS`
