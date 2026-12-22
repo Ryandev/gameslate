@@ -529,6 +529,7 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
   started through GameSlate) sit under the program line; the file path joins the reading record.
   Until it is built, Block is the only guard beyond the manifest's listed builds. Its never-readable
   programs are split out as SETTINGS-104 to 106, the first slice.
+  The prompt, the warnings, the pause banner and where answers live are SETTINGS-107 to 120.
   (the maintainer, 2026-12-12, #25 comments)_
 - **SETTINGS-104** A program on the core's
   never-readable list is read by no plugin, whatever build id a manifest pins and whichever
@@ -574,6 +575,239 @@ plugin: a plugin installed later that serves a blocked game finds it blocked.
   plugin may read and what none ever can. It is the same on every device that may read the plugin
   list, holds only the core's own fixed text (no process, no plugin text, nothing of this PC), and
   is never sent anywhere. (#25: "the list in this ticket", security lens)
+
+### The first-time read prompt, its warnings, the pause banner and where answers live (#25, decisions 1 to 12)
+
+Not built. Everything here is the maintainer's recorded decisions (#25: 1 to 6 relayed on
+2026-12-21, 7 to 12 on 2026-12-22), written as criteria. SETTINGS-85 above is the umbrella these
+split out of; the built never-readable refusal (SETTINGS-104 to 106) is unchanged.
+
+#### Security design (`.claude/rules/security-design.md`)
+
+**Fields that go out: none.** The prompt, the answers, the warnings, the toast and the banner stay
+on the PC and the devices paired to it. No request, report, link, log line or AI prompt carries
+an answer, a path or a warning, and `reading-consents.json` is never sent anywhere. What changes
+is a trust decision, so each field and consent is listed.
+
+| Field or consent | Who controls it | Who receives it, and how |
+|---|---|---|
+| The prompt's words (title, buttons, warning sentences, the toast, the banner) | the core: fixed text, the same for every plugin | every screen showing the prompt or the banner, over the daemon's own socket; nothing else |
+| Program name, process id | the daemon makes the record; the name is **the game's own** process name (hostile text: cleaned, cut at 64 characters, shown as text in its own slot, SETTINGS-84) | screens that may read the plugin list |
+| The program's file path (as `~/…`, SETTINGS-43; last part only outside home) | the game's process, read by the daemon; never the command line, never an argument | **only screens that may change settings** (a paired screen, or the PC's own page); other screens get the program's name and process id, as today |
+| Build id and name, game name, plugin name and version | the plugin's manifest (hostile text, shown as text in its own slot after the core's label, SETTINGS-30); the build the program matched is the daemon's finding | screens that may read the plugin list |
+| How it started ("through GameSlate", "found running") | the daemon, from which reader attached | the same screens |
+| Each warning line | the daemon, written from facts it observed (where the executable is, who else claims the program, how it started); **never plugin text, never game text** | the same screens as the prompt |
+| The answer (Allow, Never) and the plugin, game and build ids it is for | the player, from a screen that may change settings; a plugin never answers, asks, or sees the answer | the daemon only, in `reading-consents.json`; never sent anywhere |
+| "Not now" | the player | the daemon's memory only, lost at restart, never written |
+
+Assumptions applied. A plugin is hostile: it can name any program in its manifest, but it can't
+word the prompt, add or remove a warning, answer for the player, or see what was answered, so it
+gains nothing by wording its manifest to look innocent; the never-readable list refuses before any
+prompt (SETTINGS-104). The game is hostile too: its process name and its path are its own, so they
+are cleaned, cut and shown as text, and the path is never shown to a screen that can't change
+settings. The receiver of nothing is nobody, so there is no author to leak to; the one new
+exposure is the path on screens that may change settings, which is already the audience that may
+change what is read.
+
+#### Criteria
+
+- _SETTINGS-107 (not built: the prompt is not written) The first time a plugin would read a
+  program for a game and build, nothing is read until the player answers. A prompt appears on
+  every open screen, with three answers: **Allow**, **Not now** and **Never**. The first answer
+  from any screen wins and the prompt closes on the others. Only a screen that may change settings
+  (the level of Block, SETTINGS-77) has the buttons; a read-only screen sees the same prompt with
+  no buttons and the line "Answer on the PC or a paired screen." The game itself never waits on
+  the prompt: it starts as usual and reading begins once Allow is answered. _(the maintainer,
+  2026-12-12, "ask the first time, remember the answer"; decision 3, 2026-12-21)_
+- _SETTINGS-108 (not built) **Allow** is remembered for the plugin, the game and the build
+  together (plugin id, game id, build id). A new build, a different plugin asking for the same
+  program, or a different game asks again. **Never** is remembered the same way, shows the player
+  "Not read: you chose Never for <game> with <plugin>." where the app shows why a running game
+  isn't read (SETTINGS-75, 105), and asks nothing again until the player forgets it in Settings
+  (SETTINGS-119). **Not now** reads nothing until the daemon restarts, writes nothing to disk, and
+  asks again at the next restart or the next time the game is started. _(decisions 1 and 2,
+  2026-12-21)_
+- _SETTINGS-109 (not built) With no screen open, nothing is read, the PC's log says so once (the
+  game and the plugin, never the path). Both names are manifest text, so the line writes them as text with control characters and newlines stripped, as SETTINGS-30 does for the screens, and it stays in the PC's journal, never in the problem log, which is the one that can travel in a report. The first screen to connect shows the prompt. A prompt
+  not yet answered is held in memory only and is lost at restart; the next attach asks again.
+  Whether the daemon may also open its own page in a browser on the PC to get the answer is not
+  decided (#25 decision 4, still open): this criterion holds without it. _(decision 4, 2026-12-21,
+  part open)_
+- _SETTINGS-110 (not built) The prompt's words, program, path, build and how the program started
+  are written by the daemon, never by the plugin. It shows: the title "Read <game>?" and a fixed
+  sentence naming the plugin and its version ("<plugin> (<version>) wants to read this program's
+  memory. It reads only this program, and doesn't change it."); **Program:** the process name and
+  id; **File:** the path as `~/…` (SETTINGS-43; last part only outside home), shown only on a
+  screen that may change settings, never the command line; **Build:** the build and how it matched
+  ("matched by its build id"); **Started:** "through GameSlate" or "found running". The game,
+  plugin and build names are the manifest's text, shown as text in their own slots (SETTINGS-30,
+  84). The same program line, with the path under the same rule, joins "Reading now" (SETTINGS-71),
+  which replaces "the record has no path" in this slice's table for those screens only.
+  _(decision 7, 2026-12-22; the ticket's second comment, 2026-12-12)_
+- _SETTINGS-111 (not built) Warnings sit directly under the program line they are about, in the
+  attention colour, as short plain sentences the daemon writes from what it observed. Exactly
+  these four, and never a sentence from a plugin or a game:
+  "This build isn't one <plugin> lists for <game>." (the matched build or program name is not in
+  the plugin's listed builds, SETTINGS-47);
+  "This file is outside your game folders." or "This file is in a hidden folder in your home
+  folder." (SETTINGS-40, 41; the executable's real path, judged as SETTINGS-42 judges a folder);
+  "<other plugin> also wants to read this program." (another loaded plugin lists the same
+  program, by name as the manifest gives it, as text);
+  "This program was already running; GameSlate didn't start it." (found running).
+  More than one can show. A warning never blocks the prompt and never answers it; a program on the
+  never-readable list gets no prompt and no warning, only the refusal (SETTINGS-104, 105). An
+  Allow never widens what the plugin may read: a build the manifest doesn't list stays unread
+  (SETTINGS-47). _(decision 8, 2026-12-22)_
+- _SETTINGS-112 (not built) When a plugin update adds a program, the dialog is shown again for
+  the game and lists **everything** the plugin wants to read for it, with what is new in
+  **bold**: each program and build, as in "May read" (SETTINGS-72), not only the new one. The
+  answer replaces the earlier one for that plugin and game, and the earlier Allow covers nothing
+  new until then (SETTINGS-113). _(decision 9,
+  2026-12-22)_
+- _SETTINGS-113 (not built) Until that dialog is answered the plugin reads nothing for the game:
+  no reader attaches, no state is taken from a program already attached (a launch wrapper stops
+  sending, as SETTINGS-74 does for a block), and no map build for the game starts. Answering
+  Allow resumes at once; Not now keeps it paused until the daemon restarts; Never ends it
+  (SETTINGS-108). The plugin's other games, whose answers stand, are unaffected. _(decision 9b,
+  2026-12-22)_
+- _SETTINGS-114 (not built) When a pause begins (SETTINGS-113), every open screen shows a toast
+  in the notification area (as the map build's toast, MAP-53): "Reading paused: <plugin> wants
+  to read more of <game>." with a link "Settings → <plugin>". It shows once per pause, on each
+  screen open at that moment and on one connecting later, and goes by itself after the toast's
+  usual time. _(decision 9b, 2026-12-22)_
+- _SETTINGS-115 (not built) While a game is paused, in every page and on every screen, a
+  permanent banner (no close button, until the dialog is answered) says: "Not read: <game> is
+  paused until you decide what <plugin> may read." with a link "Settings → <plugin>" that opens
+  Settings with that plugin's card in view and the dialog in it. It sits where the "Not read"
+  notice sits (SETTINGS-75, the banner under the bar) and replaces "Launch <game> through
+  GameSlate" there. On a read-only screen the link goes to the same card, which shows the
+  question without buttons (SETTINGS-107). _(decision 9b, 2026-12-22)_
+- _SETTINGS-116 (not built) Every word of SETTINGS-107 to 115 comes from the core's own fixed
+  text, with the plugin's, game's and program's names in their own slots as text. **What the app
+  does today:** the web app has no translation system and no UI language setting: every word of
+  the interface is English, written in the code, with no catalogue, locale or library, so there is
+  no "set language" to follow. This criterion does not invent one. It holds that each of these
+  sentences lives in one place in the web package, in full with its slots, not built from pieces
+  in the daemon, so a translation system, when the maintainer decides to build one, translates
+  them as it does the rest; and that the daemon sends the facts (which warning, which plugin,
+  which game), not the sentence. Whether to build a translation system is the maintainer's call,
+  not decided here. _(decision 9b, 2026-12-22: "in whatever UI language is set")_
+- _SETTINGS-117 (not built) Block always wins. A blocked game gets no prompt and no reading,
+  whatever the plugin's answer is; both are kept: the remembered Allow stays in
+  `reading-consents.json` and the block stays in `reading-blocks.json`. Unblocking returns to the
+  remembered answer (reading resumes if Allow is remembered, or the prompt shows if none is).
+  While a game is blocked and the plugin's Allow is remembered, the banner (SETTINGS-115)
+  says "Not read: <game> is blocked, although <plugin> is allowed to read it." with the link
+  "Settings → <plugin>", where the game's row says both and offers Allow reading (SETTINGS-73).
+  A game blocked with no answer remembered keeps SETTINGS-75's line. _(decision 10, 2026-12-22,
+  decision 1, 2026-12-21)_
+- _SETTINGS-118 (not built) Answers live in `reading-consents.json` in the config folder, beside
+  `reading-blocks.json`, a separate file, written only by the daemon, with at most 500 entries
+  (a new one past the limit is refused with the reason and nothing is read for it; forgetting any
+  is always allowed). An entry holds the plugin id, the game id, the build id (or the set of
+  programs it covered, SETTINGS-112) and the answer: no name, path, process id or plugin text.
+  Absent means nothing has been answered: ask about everything (first run). One that can't be
+  read, is empty or truncated, or doesn't parse is fail-closed: it asks about everything and
+  allows nothing, no earlier Allow is honoured, the error line names the file and the log carries
+  the parser's words, never its contents. While it is damaged an answer given in a prompt holds
+  for this session only, in memory, and never overwrites the damaged file. It is never sent
+  anywhere. _(decision 11, 2026-12-22; the fail-closed rule of SETTINGS-78)_
+- _SETTINGS-119 (not built) Settings → Plugins, in each plugin's card, shows each game's
+  answer ("Allowed", "Never", "Asks", or "Paused: waiting for your answer") with Forget answer,
+  the way Never is undone ("shown and undone in Settings"). Forgetting asks again at the next
+  attach. Only a screen that may change settings can forget one; a request from a plugin never
+  can. Answers for a plugin that is removed stay in the file and count toward the 500, and show
+  under "Answers, not offered now" with Forget, as SETTINGS-79 does for blocks. _(the ticket's first comment; design call 3)_
+- _SETTINGS-120 (not built: lands after the first slice for the launch wrapper) The Windows
+  emulator reader and RetroArch's network commands ask the same question the same way: the prompt
+  names the emulator as the program ("**Program:** `retroarch`, process 5120") and the game inside
+  it ("**Running:** Banjo-Kazooie (NBKE, rev 0)"), the answer is kept by the same key (the
+  game's image is the build, SETTINGS-48), and until it is answered neither reader reads. Until
+  they prompt they refuse the game silently as SETTINGS-75 says. _(decision 12, 2026-12-22)_
+
+#### What the prompt and banner look like (words only)
+
+The prompt, on the PC's own page or a paired screen:
+
+> **Read Majora's Mask?**
+> Ship of Harkinian (0.7.0) wants to read this program's memory. It reads only this program, and
+> doesn't change it.
+>
+> **Program:** `2s2h.elf` · process 4123
+> **File:** `~/Games/2ship/2s2h.elf`
+> **Build:** 1.1.2 (matched by its build id)
+> **Started:** through GameSlate
+>
+> [Allow] [Not now] [Never]
+
+With a warning, directly under the line it is about:
+
+> **File:** `~/.cache/x/2s2h.elf`
+> This file is in a hidden folder in your home folder.
+> **Started:** found running
+> This program was already running; GameSlate didn't start it.
+
+On a read-only screen the buttons are replaced by "Answer on the PC or a paired
+screen", and the File line is left out (the program's name and process id stay).
+
+An emulator:
+
+> **Read Banjo-Kazooie?**
+> N64 Banjo plugin (1.2.0) wants to read this program's memory. It reads only this program, and
+> doesn't change it.
+> **Program:** `retroarch` · process 5120
+> **Running:** Banjo-Kazooie (NBKE, rev 0)
+
+After an update adds a program, the same dialog with everything listed, the new in bold:
+
+> **Read Majora's Mask again?**
+> Ship of Harkinian (0.8.0) now wants to read:
+> 2s2h.elf, build 1.1.2
+> **2s2h-debug.elf, build 1.1.2**
+> [Allow] [Not now] [Never]
+
+The toast, when reading pauses:
+
+> Reading paused: Ship of Harkinian wants to read more of Majora's Mask. **Settings → Ship of Harkinian**
+
+The permanent banner, under the bar on every page until answered:
+
+> Not read: Majora's Mask is paused until you decide what Ship of Harkinian may read. **Settings → Ship of Harkinian**
+
+The banner when the game is blocked and the plugin is allowed:
+
+> Not read: Majora's Mask is blocked, although Ship of Harkinian is allowed to read it. **Settings → Ship of Harkinian**
+
+The words are English, as every word of the app is today (SETTINGS-116).
+
+#### Tests each criterion implies
+
+| Criterion | Test row |
+|---|---|
+| SETTINGS-107 | no answer: a reader's attach reads nothing and the game starts; the first of two screens' answers wins and closes the other's prompt; a read-only screen has no buttons and its answer is refused by the route |
+| SETTINGS-108 | Allow for (plugin, game, build) is kept after restart; a new build, a different plugin and a different game each ask; Never shows its "Not read" line and asks no more; Not now writes no file and asks again after a restart |
+| SETTINGS-109 | no screen open: nothing read, one journal line with no path, names stripped of control characters, none in the problem log; a screen connecting later gets the prompt; a restart loses the pending prompt |
+| SETTINGS-110 | each field comes from the daemon's record; a manifest naming a game "Allow all" appears as text in its slot; a read-only screen's reply has no path; a command line is in no reply |
+| SETTINGS-111 | one row per warning (build not listed, outside game folders, hidden home, another plugin claims, found running), with the fixed sentence; a plugin's own text in the manifest never reaches a warning; Allow on an unlisted build still reads nothing |
+| SETTINGS-112 | an update adding a program re-asks and lists all of them with the new marked; Allow replaces the old answer |
+| SETTINGS-113 | while unanswered a wrapper sends no state, a reader attaches nothing, a map build for the game is refused; another game of the plugin still reads; Allow resumes |
+| SETTINGS-114 | the toast text and link on a pause, once per pause, on a screen connecting later |
+| SETTINGS-115 | the banner shows on every page, has no close button, its link opens the plugin's card, and it goes when the dialog is answered |
+| SETTINGS-116 | each sentence is one string in the web package with slots for names; the daemon's payload holds ids and the warning's kind, no sentence |
+| SETTINGS-117 | a blocked game with Allow remembered reads nothing and is never prompted; both entries stay in their files; unblocking resumes; the banner says blocked although allowed |
+| SETTINGS-118 | absent file asks; damaged, empty and truncated files ask about everything and allow nothing; the 501st entry is refused; no name or path in an entry; the file is written only by the daemon |
+| SETTINGS-119 | Forget answer asks again at the next attach; a read-only screen can't forget; a removed plugin's answers are listed and can be forgotten |
+| SETTINGS-120 | the emulator reader and RetroArch's commands read nothing until the prompt, which names the emulator and the game inside it |
+
+#### Not decided (the maintainer's)
+
+- Decision 4's open part: whether the daemon opens its own page in a browser on the PC to get the
+  prompt answered (SETTINGS-109 holds without it).
+- Whether "paused" covers a game's map builds too, or only live reading (SETTINGS-113 says both).
+- Whether an answer given while `reading-consents.json` is damaged may last the session
+  (SETTINGS-118 says yes, in memory only) or nothing can be answered until the file is fixed, as
+  with blocks (SETTINGS-78).
+- Whether to build a translation system (SETTINGS-116).
 
 ### Design calls (the maintainer's to change: defaults picked from the ticket's own words)
 
