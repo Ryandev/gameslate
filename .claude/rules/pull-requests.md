@@ -1,5 +1,5 @@
 ---
-description: A PR merges only with a review of its current head that says ready, every finding answered, and CI green; the lead session merges it
+description: A PR merges only with a review of its current head that says ready, every finding answered, and CI green; the session that raised it merges it
 ---
 
 # Pull requests
@@ -17,14 +17,17 @@ The core's PRs (the MacBook session's, since 2026-12-20) merge only when all thr
 3. **CI green on the head**, and the blind pass's "not met" findings (`docs/mfic.md`) either
    fixed or accepted by the maintainer in a reply.
 
-**The lead session owns the PRs and merges them** once all three hold (the maintainer,
-2026-12-21: "I want you to merge, but once all the checks pass (you=PR owner)"). It merges with
-`gh pr merge <n> --merge` (a merge commit, as before), one PR at a time, re-reading the head and
-its checks just before, and after each merge reads `main`'s CI and Demo page runs. Two PRs that
-conflict merge in the order that keeps `main` green, the later one rebased by its author first.
-An sdk change merged means an sdk minor or patch published (CLAUDE.md), and a merge never
-deploys by itself. The `review-gate` status check (#182) holds (1) mechanically once it's
-required on `main`.
+**Decided (the maintainer, 2026-12-22): the PR's author merges it.** "If you raise a PR, you
+merge it, if the macbook raises a PR, let it merge it." The lead session reviews the MacBook's
+PRs and posts the literal first line below; the MacBook merges its own once all three hold, and
+the lead never merges them. A PR the lead raises, the lead merges. This replaces the 2026-12-21
+"you=PR owner" ruling, under which the lead merged every PR. The author merges with
+`gh pr merge <n> --merge` (a merge commit), one PR at a time, re-reading the head and its checks
+just before, and after each merge reads `main`'s CI and Demo page runs. Two PRs that conflict
+merge in the order that keeps `main` green, the later one rebased by its author first. An sdk
+change merged means an sdk minor or patch published (CLAUDE.md), and a merge never deploys by
+itself. The `review-gate` status check (#182) holds (1) mechanically once it's required on
+`main`.
 
 **The reviewer's first line is literal.** It is the gate's input:
 ```
