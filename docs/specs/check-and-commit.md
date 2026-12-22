@@ -7,3 +7,7 @@ template's copy) runs the whole check, then commits only the named paths.
   message that says to pass the paths through `xargs -a <file>`, and nothing is committed. Why:
   on 2026-12-22 zsh passed two paths on two lines as one word, six plugin repos each ran a full
   check, and each then failed at `git commit` with "pathspec did not match" (#207).
+- **COMMIT-02** A path argument that names no file in the working tree, the index or HEAD is
+  refused before the check starts, with a message naming the path, and nothing is committed. A
+  file deleted and staged, or deleted on disk but still in the index, is not refused: committing
+  a removal is legitimate. Why: the same #207 failure, from a mistyped path.
