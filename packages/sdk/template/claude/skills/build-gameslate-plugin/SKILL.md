@@ -737,6 +737,23 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     made them all one. A manual's code-entry chart (SNES letters to PlayStation buttons) is not
     the button layout: Chrono Trigger's US PlayStation manual maps the SNES A to Circle there, and
     confirms with Cross on its controls page (gameslate-ps1 CT-04).
+  - **A game with no story still gets a manual, ungated.** Mario Kart 64's Ref became How to
+    Play, Drivers, Cups and courses, and Classes and modes (gameslate-n64 `mario-kart-64/manual.ts`,
+    MK64REF-01 to 05). A driver's entry takes `icon`, not `item`: the save holds only the driver
+    in use, so an `item` row would mark the other seven missing. A wiki's course page quotes the
+    booklet's or the game's own blurb (the Super Mario Wiki's infobox `Eng=` lines; a first
+    Luigi Raceway line followed one), so mark those as source text before writing. The
+    data-licensing lens found How to Play following the booklet's "Item Techniques" parts in
+    order, and the weights' notes its pros-then-cons bullets, at 0 `overlap` runs: group tips by
+    what the player wants (defend, attack, recover), write the weights as a comparison, and fold
+    button facts (aiming a throw, the pivot) into the controller's rows. A test that checks a
+    weight's notes against the constant the code copies them from can't fail (swapping light and
+    heavy passed all 23 tests): pin a plain fact per weight as a literal pattern. Where sources
+    split (which weight is slowest off the line: the booklet and ONM say heavy, Nintendo Power
+    and the wiki middle), say only what they share. A changed Ref section list changes the
+    plugin README's support table (`ref (N)`): `yarn build`, then `gameslate-plugin support
+    plugin --built dist/<id> --write`, or `yarn run check` fails; `support` reads the built pack,
+    so a stale `dist/` refuses the new list.
   - **Write the pack's skeleton first, then brief the writer.** Lay out the chapters and steps
     with every `done`, `needs`, `pinId`, `locationId` and `revealWhen` wired and `'TODO'` text,
     plus a guide test that fails while any `TODO` is left; the writer fills only text, so the
