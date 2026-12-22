@@ -656,7 +656,7 @@ PAIRING-21):
   plain statement is under "Decided (the maintainer, 2026-12-22, #194)". A primary can add and
   remove devices, Factory reset, and, as a paired device, install plugins and updates (PAIRING-16).
   Factory reset from the PC removes a wrong primary but reopens the window, and does not stop a
-  device scripted to claim (see "Not covered" and its open question).
+  device scripted to claim (see "Not covered").
 - **Wrong codes from IPv6 privacy addresses. Accepted (2026-12-18, the pairing review).** The
   slowing of wrong codes counts by address (PAIRING-26), and a device on IPv6 can take a new
   privacy address whenever it likes, so it can step past the count. It doesn't matter: a code
@@ -1316,8 +1316,9 @@ connect: the network switch, NETWORK-01), how long the window is (until the firs
 limit), who sees the printed link (anyone who can read the terminal or logs it went to, and the
 link holds no secret), what the primary can do (the table in PAIRING-16, PAIRING-60's powers), and
 what it can't (PAIRING-63). Factory reset from the PC removes a wrong primary
-(PAIRING-62) but reopens the window, and does not stop a scripted claimer (the open question
-under "Not covered").
+(PAIRING-62) but reopens the window, and does not stop a scripted claimer ("Not covered"
+under the decisions above); the PC's browser opens at once so the player is the likely first
+claimer (PAIRING-65).
 
 ## Not in this slice
 
