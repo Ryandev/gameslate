@@ -5,8 +5,10 @@ PC makes its own certificate authority, GameSlate's certificate, and a server ce
 signs; each device installs and trusts GameSlate's certificate from the http landing page (an
 iPhone or iPad must; elsewhere it's offered). Any device may view. Only a **paired** device may
 change what the PC runs or reads: installing, updating or removing plugins, building maps, and
-updates. The **primary** is the PC's own browser (a loopback page): it pairs the others, and
-always may. No device on the network manages devices. Issue #17.
+updates. The **primary** is the first device to load GameSlate, from anywhere on the network
+(decided 2026-12-22, #194; not built, PAIRING-59): it pairs the others, and always may. Until
+it is built, the primary is the PC's own browser (a loopback page), and no device on the network
+manages devices. Issue #17.
 
 Built: the certificate maker (PAIRING-28, 29), https on GameSlate's port and the landing page
 (PAIRING-01..05, 30, 32..34), the address fallback (PAIRING-36), the Origin rule on TLS
@@ -72,7 +74,9 @@ built with its test (`README.md`).
   loopback (PAIRING-10). There is no network claim: no claim window, no "Claim this PC", and no
   device on the network adds, removes or resets devices (PAIRING-27). This replaces the
   2026-12-12 "the first device claims the PC" and settles the "tap or first open" question this
-  spec asked. On the gaming PC (ChimeraOS), adding a phone means opening GameSlate in the PC's
+  spec asked. _Revised on 2026-12-22 (below): the primary is the first device to load GameSlate,
+  from anywhere on the network (PAIRING-59); the PC itself keeps the powers only it has
+  (PAIRING-10)._ On the gaming PC (ChimeraOS), adding a phone means opening GameSlate in the PC's
   browser on the TV (its default is GNOME Web, which runs under gamescope and is taken as the PC:
   open question 4, checked headless on 2026-12-21), or `gameslate pairing` over SSH as the
   fallback (#17, 2026-12-18).
@@ -88,9 +92,11 @@ built with its test (`README.md`).
   remove the GameSlate profile: Settings → General → VPN & Device Management → GameSlate →
   Remove." Specified in `uninstall.md` (UNINSTALL-, INSTALLER-13). This closes the open question
   on uninstalling.
-- **The tray gets "Reset pairing…"** (TRAY-13, `windows-tray.md`).
+- **The tray gets "Reset pairing…"** (TRAY-13, `windows-tray.md`). _Renamed "Factory reset" on
+  2026-12-22 (below, PAIRING-18)._
 - **On Windows the first run opens the laptop's own browser**, and under pairing that browser
-  is the primary (`windows-tray.md`).
+  is the primary (`windows-tray.md`). _Since 2026-12-22 it is the primary only because it is
+  normally the first device to load GameSlate (PAIRING-59)._
 - **The landing page is the steps to install GameSlate's certificate.** The maintainer asked:
   "Can the http link read like instructions prompting the user to install and trust the
   certificate before clicking the redirect link?" So the http landing page gives, for the device
@@ -111,6 +117,71 @@ built with its test (`README.md`).
   `gameslate status` and the log), to compare with the certificate's details on the device. The
   landing page's steps don't ask for it.
 
+## Decided (the maintainer, 2026-12-22, #194)
+
+The six decisions, in the maintainer's order. They revise 2026-12-18's "the primary is the PC's
+own browser" (above) and replace the 2026-12-21 "install opens the page, paired" design's token.
+
+1. **The first device to load GameSlate becomes the primary.** From anywhere on the network, not
+   only the PC's loopback page, and with no key or token to earn it. (An earlier answer of the
+   same day kept the PC's page as the primary with a set-up record; the maintainer revised it.)
+   PAIRING-10 no longer says the primary is the PC's page (PAIRING-59, 60).
+2. **No token.** Install opens the PC's browser, so the PC is normally that first device, but
+   nothing about the load must come from loopback. PAIRING-50, 51, 56 and 57 (the token, its
+   presenting, the port-squatting nonce and the token's path) are withdrawn.
+3. **When install can't open a browser** (an SSH deploy, a game running, no display), it prints
+   the link, and the first device to load it becomes the primary, however long that takes: no
+   time limit (PAIRING-52, 54, 61).
+4. **Reset is a factory reset that lives with the PC**: the tray, the daemon's commands and the
+   gaming PC's shortcut, for when the player has no access to the primary. It removes every
+   device, the primary included; GameSlate is then fresh, and the next device to load it becomes
+   the primary. It must not need the primary's page (PAIRING-18, 62).
+5. **It is called "Factory reset"**, in the tray and on the page, not "Reset pairing". The tray's
+   message box says every device is removed, the main one too, and that the next device to open
+   GameSlate becomes the main device; the page's button also asks for confirmation on a tap
+   (PAIRING-18, 62; TRAY-03, 13).
+6. **Windows' Finish page and first run just open the PC's browser** (TRAY-07, INSTALLER-04, 05);
+   a silent install opens nothing, so the first device to load the page becomes the primary
+   (decision 3).
+
+**The security consequence, plainly (for the review).** Until someone loads GameSlate for the
+first time, **any device that can connect to the PC can take the primary**: there is no token,
+key or code to stop it, and a network device that loads first wins over the PC's own browser.
+What bounds it, and what doesn't:
+
+- *The window* opens when GameSlate is first installed (or after a Factory reset) and closes at
+  the first load. It has no time limit (decision 3), so a PC nobody opens stays claimable
+  indefinitely. On Windows the install normally closes it within seconds, by opening the PC's own
+  browser; a silent install, an SSH deploy and an install while a game runs open nothing, and
+  leave it open.
+- *Who can reach it:* only a device that can connect. With the network switch off (the default,
+  NETWORK-01) that is the PC itself (and any account on it), so the window is open to the network
+  only once the player turns the switch on (PC only, NETWORK-03), or on the gaming PC, which keeps
+  it on always. A device on the same Wi-Fi, a guest on it and anything that can route to the port
+  can load the page; GameSlate can't tell a person's browser from a script.
+- *Who sees the link:* the printed link is in the terminal that ran the install, and in whatever
+  keeps it (the SSH client's scrollback, CI or deploy logs, the daemon's journal and
+  `GameSlate.log`, `gameslate status`). It carries no secret, so seeing it is not what lets a
+  device claim: knowing the PC's name and port is enough.
+- *What a primary can do* (the part most needing review; the table in PAIRING-16): add a device
+  (a pairing code the primary's page shows to whoever it pleases), see and remove every device,
+  and Factory reset; and, as a paired device, install, update, roll back and remove plugins
+  (a plugin's code runs in the PC's GameSlate, as the player, and reads game memory), start map
+  builds, change the update channel and install an update. Plugin installation is the reach into
+  the PC's account: a stranger who becomes the primary can run their own plugin there. Nothing here is new for a paired
+  device (PAIRING-16); what is new is that the one who wins the race holds them and the
+  management of the others, with nothing proving they are the player.
+- *What stays the PC's alone* (PAIRING-27, 63): uninstalling, remaking the certificate, turning
+  the network switch on and reading a plugin's own error messages. The primary doesn't gain them,
+  so a claimed primary can't uninstall GameSlate or open the PC to the network.
+- *Detection and recovery:* the Devices list marks the main device, `gameslate status` and the
+  start-up lines say whether there is one (PAIRING-64), and the tray's and CLI's Factory reset
+  removes a wrong primary at once (decision 4), after which the window is open again.
+- *Not covered:* a stranger who claims first can't be told from the player; the only remedy is
+  Factory reset and a faster load after it. Narrowing it (a time limit, the first load having to
+  come from the PC's loopback, a code on the PC's screen) is not in what the maintainer decided:
+  decision 3 chose no time limit and decisions 1 and 2 no token.
+
 ## Decided here (2026-12-18, for review)
 
 - **The network switch stays the outer gate.** These rules are agents' choices in
@@ -122,7 +193,9 @@ built with its test (`README.md`).
 - **How the gaming PC approves a device.** That comment left this "to settle when #17 is
   designed". Settled by the maintainer on 2026-12-18 (above): the PC's own browser is the
   primary; on the gaming PC that is its browser on the TV, or `gameslate pairing` over SSH.
-- **A loopback page is the PC, and the PC is the primary.** It adds and removes devices,
+- **A loopback page is the PC, and the PC is the primary.** _(Revised 2026-12-22: the PC is no
+  longer the primary by being the PC, PAIRING-59; it keeps these powers as the PC, PAIRING-10.)_
+  It adds and removes devices,
   resets, and installs and builds, with no key. It stays on plain http: loopback never
   crosses the network, and browsers already count it as a secure context. This is how the
   Windows laptop's browser is the primary (2026-12-18), and it gives the gaming PC's "approve on
@@ -499,7 +572,7 @@ past its warning, and nothing in this design serves one.
 | GameSlate's certificate's fingerprint and end date | the core | the PC's own page (`GET /api/network`'s answer to the PC only), `gameslate status` (loopback), the start-up lines, `GameSlate.log` |
 | That the minute check failed (PAIRING-39), with the https link in use | the core's own words; the reason (avahi's output, a file error) stays in the PC's log | every device that opens Share, in `GET /api/network`'s answer |
 | Settings carried from the landing page's http address to the https app (the URL fragment, as `hostSwitch.ts` does between names) | the player; the http page carrying them can be rewritten by anyone in the middle | the https app on the same device; of the AI settings only the type, the model and whether there was a key travel (PAIRING-06): never the key, the address or the limits, and the https app starts a self-hosted address from its default (SETTINGS-27), so a rewritten carry can't choose where the key goes. Once carried, the http address's AI settings are deleted (PAIRING-24) |
-| The install's one-time token, in the address the installer opens (PAIRING-47..55): the page's address `http://localhost:<port>/#install=<token>`, its fragment | the core (random, 128 bits at least, made by the install) | the PC's own browser, through the OS's opener (a command line the PC's other accounts can list while it runs); the browser's history, which keeps the full address, fragment included, and syncs it to the player's browser account if they sync (`replaceState` doesn't remove the stored visit); then the PC over loopback, by POST body (PAIRING-51). That is why the token is single use and lives 10 minutes: a copy in a command line or a synced history is spent by then. Never the network (the sync is the player's own browser's, not GameSlate's), a plugin or a report |
+| The first load's claim, and who is the primary (PAIRING-59, 60): a POST from the app's page, and the record in `pairing.json` (the device's key, its core-made name, the time, "primary") | the core; the name is made from the device's own `User-Agent`, which that device controls | the PC over TLS or loopback; the record is on the PC, and the Devices list and `gameslate status` show the name. Nothing is sent anywhere else |
 | An error's text | the core's own words | the device that asked |
 
 **Anything a plugin controls is hostile.** No field above holds plugin text. Plugins never see a
@@ -563,6 +636,11 @@ PAIRING-21):
   notes and the spotlight (PAIRING-16).
 - **Other accounts on the PC.** Anyone signed in to the PC reaches loopback, and loopback is the
   PC (PAIRING-10).
+- **The first load wins (decided 2026-12-22, #194).** Until a device loads GameSlate, any device
+  that can connect can become the primary, with nothing to stop or tell it from the player; the
+  plain statement is under "Decided (the maintainer, 2026-12-22, #194)". A primary can add and
+  remove devices, Factory reset, and, as a paired device, install plugins and updates (PAIRING-16).
+  The remedy is Factory reset from the PC, after which the window is open again.
 - **Wrong codes from IPv6 privacy addresses. Accepted (2026-12-18, the pairing review).** The
   slowing of wrong codes counts by address (PAIRING-26), and a device on IPv6 can take a new
   privacy address whenever it likes, so it can step past the count. It doesn't matter: a code
@@ -781,7 +859,7 @@ PAIRING-21):
   the browser's warning. A test seeds the http address with AI settings and a key, runs the
   carry, and finds them gone there and the rest arrived on https.
 
-### The PC is the primary (`packages/daemon/src/pairing*.ts`)
+### The primary, and the PC (`packages/daemon/src/pairing*.ts`)
 
 - _PAIRING-07, PAIRING-08 and PAIRING-09 (claiming the PC from the network, its 10-minute
   window, and the PCs that never claim) are withdrawn and their ids stay unused: the PC's own
@@ -789,8 +867,9 @@ PAIRING-21):
 - **PAIRING-10** A page whose connection is the PC itself can do all of the
   following, with no key:
   - everything a paired device can;
-  - everything the primary can, which only the PC can: Add a device, the Devices list, Remove,
-    Cancel, Reset pairing.
+  - everything only the PC or the primary can (PAIRING-60): Add a device, the Devices list,
+    Remove, Cancel, Factory reset;
+  - everything only the PC can (PAIRING-16's PC rows).
 
   "The PC" means all three:
   - the connection's socket is loopback;
@@ -803,6 +882,12 @@ PAIRING-21):
   Test rows: a network socket with a Host of `localhost`; a loopback socket with a `.local`
   Host; a loopback socket carrying each proxy header; a loopback socket with a foreign Host; and
   a loopback socket with a foreign Origin. Each is refused what only the PC may do.
+
+  _Changed 2026-12-22, the maintainer, #194: this said "the primary is the PC's own page". The
+  primary is now the first device to load GameSlate, from anywhere (PAIRING-59); the PC itself
+  stays what these three checks say it is, and keeps its powers because the tray, `gameslate
+  pairing`, the Steam shortcut's page and the PC-only routes need them with no primary's page
+  (decision 4). The test rows are unchanged._
 - **PAIRING-25** Over TLS, a change (a POST) or a `wss` upgrade is taken only with
   no Origin, or an Origin exactly `https://<host>[:port]`, scheme included. An Origin of
   `http://<same host>:<port>`, as the http landing page sends, is refused, cookie or not.
@@ -817,6 +902,56 @@ PAIRING-21):
   refused unless the request comes from the PC's own page (PAIRING-10): no device on the
   network manages devices, paired or not (the maintainer, 2026-12-18). A test has one row each
   for an unpaired device, a paired device, and the PC, against each route.
+
+  _Changed 2026-12-22, the maintainer, #194: "unless the request comes from the PC's own page or
+  the primary device (PAIRING-60); no other device manages devices, paired or not". Until
+  PAIRING-59 and 60 are built the code still refuses the primary; the test gains rows for the
+  primary and for a paired device that isn't it._
+- _**PAIRING-59** (not built: #194, decided 2026-12-22) GameSlate has no primary until a device
+  loads it; the first device to load it becomes the primary. The device may be anywhere that can
+  connect (the PC's own browser on loopback, or a phone or computer on the network over https),
+  and nothing about the load needs to come from loopback. There is no key, token, code or time
+  limit to earn it, however long the first load takes. What counts as a load is the app's own
+  opening, which asks the PC to make it the primary (a POST to `/api/pairing/claim`, level
+  anyone, PAIRING-43) when the PC says it has none; never a GET, the landing page's check of the
+  https address (PAIRING-33), the certificate's download, `/healthz`, the port probe, `gameslate
+  status` or a plugin's asset, so a prefetch, a probe or the landing page can't take it. Over
+  TLS the claim obeys PAIRING-25's Origin rule and, as the app's own page, passes the Host
+  allowlist; on loopback, PAIRING-10's checks. The PC takes one claim and refuses the rest, even
+  two at once (the first one the daemon handles wins, the others are ordinary unpaired devices
+  and are told "GameSlate already has a main device."). The claim is written to `pairing.json`
+  in the settings folder (where the devices already are, the player's own, PAIRING-22) before the
+  claimant is answered: a write that fails claims nothing and the answer says so. A claim from
+  the network is a device key as a pairing's (PAIRING-26) marked primary; one from the PC's
+  loopback page needs no key (PAIRING-10 knows it) and records "the PC's own page". Tests: the
+  first of two claims wins and the second is refused; a GET, the landing page's check and each
+  probe above claim nothing; a failed write claims nothing; a foreign Origin, a foreign Host and
+  a proxy header claim nothing; a primary survives a restart; the same rows hold for a claim
+  from loopback and one over TLS._
+- _**PAIRING-60** (not built: #194, decided 2026-12-22) The primary does everything a paired
+  device does and manages devices from its own page: Add a device, the Devices list (marking the
+  main device), Remove, Cancel and Factory reset (PAIRING-62), wherever this spec says the PC's
+  own page has them (PAIRING-11, 13). The daemon's level for these is **primary**: the primary
+  device, or the PC itself (PAIRING-10, so the tray, `gameslate pairing`, `gameslate status` and
+  the Steam shortcut's page keep working with no primary's page). The primary's key is checked as
+  a device's is (PAIRING-26) and is never taken from a cookie the browser merely sent on http. A
+  removed primary can't happen (Remove of the primary is refused: it is Factory reset's job), so
+  the player can't lock the primary out by one stray tap. `tests/route-levels.test.ts` has the
+  level and its rows: an unpaired device, a paired device that isn't the primary, the primary,
+  and the PC, against each route._
+- _**PAIRING-63** (not built: #194, decided 2026-12-22) What a primary does **not** gain, so a
+  claimed primary reaches no further than a paired device and the PC's devices: the routes with
+  level PC in PAIRING-16 other than the four above stay the PC's alone: `POST /api/uninstall`,
+  `POST /api/certificate/reset`, `POST /api/network` with `{ lan: true }` (NETWORK-03),
+  `GET /api/problems/messages` and the fingerprint in `GET /api/network`'s answer. `GET
+  /reset-pairing` stays the PC's (PAIRING-19). The test table of PAIRING-43 has each. Whether the
+  primary should gain any of these is left to the maintainer (it is not decided here)._
+- _**PAIRING-64** (not built: #194, decided 2026-12-22) Where it stands names the main device.
+  `gameslate status` and the start-up lines say "No main device yet: the first device to open
+  GameSlate becomes it. Open `<link>`." (the link PAIRING-52 prints) or "Main device: `<name>`"
+  (a device's name as PAIRING-13, or "this PC's own browser"); the Devices list marks the main
+  device "Main device" (PAIRING-13), and every other device's Settings says whether this device
+  is the main one. PAIRING-20's line "This PC's own browser manages devices" becomes that line._
 
 ### Adding and removing devices
 
@@ -884,7 +1019,9 @@ PAIRING-21):
   - the pairing routes except spending a code (the rest only the PC may use: PAIRING-27).
 
   Who may use each, as the daemon marks it (PAIRING-43): **anyone** is any device that can
-  connect, **paired** a paired device or the PC, **PC** the PC itself (PAIRING-10).
+  connect, **paired** a paired device or the PC, **PC** the PC itself (PAIRING-10). _From
+  2026-12-22 (#194): a fourth level, **primary**, is the primary device or the PC itself
+  (PAIRING-60, not built); the rows marked "primary (PAIRING-60)" below are PC until it is._
 
   | Route or message | Who |
   |---|---|
@@ -896,7 +1033,9 @@ PAIRING-21):
   | `POST /api/guides`, `POST /api/guides/remove` (a guide saved makes the PC ask its site and changes the page's frame policy, GUIDES-10) | paired |
   | Every POST under `/api/plugins/` (preview, install, update, rollback, remove, auto-update, hide, check, feature, files), `/api/jobs/start`, `/api/jobs/cancel` | paired |
   | Every POST under `/api/updates/` (switch, check, install, accept) | paired |
-  | `POST /api/pairing/add`, `/cancel`, `/remove`, `/reset`; `GET /reset-pairing` (PAIRING-19) | PC |
+  | `POST /api/pairing/add`, `/cancel`, `/remove`, `/reset` | PC; primary (PAIRING-60) |
+  | `POST /api/pairing/claim` (PAIRING-59) | anyone, once: refused when GameSlate has a primary |
+  | `GET /reset-pairing` (PAIRING-19) | PC |
   | `POST /api/uninstall` (UNINSTALL-) | PC |
   | `GET /api/problems/messages` (a plugin's own words, REPORTS-26) | PC |
 - **PAIRING-43** Every route and every WebSocket message says who may use it (anyone, paired,
@@ -921,13 +1060,38 @@ PAIRING-21):
 
 ### Reset
 
-- **PAIRING-18** "Reset pairing…" on the PC's own page, in the tray (TRAY-13) and
-  as `gameslate pairing reset` (on the PC, through loopback) asks first. Then it removes every
-  paired device and pending code and closes their connections. The PC's own browser stays the
-  primary. The tray's item asks in a Windows message box. The command asks "y/N" unless given
-  `--yes`.
+- **PAIRING-18** "Factory reset…" in the tray (TRAY-13), on the PC's own page and as `gameslate
+  pairing reset` (on the PC, through loopback) asks first. Then it removes every paired device
+  and pending code and closes their connections. The tray's item asks in a Windows message box. The
+  command asks "y/N" unless given `--yes`.
+
+  _Changed 2026-12-22, the maintainer, #194 (decisions 4 and 5): this was "Reset pairing…", which
+  kept the PC's own browser the primary. It is a **factory reset**: it also removes the primary,
+  and GameSlate is then fresh, with no main device, so the next device to load it becomes the
+  primary (PAIRING-59). It is named "Factory reset" everywhere (the tray, the page's button, the
+  command's words, the Steam page) and is not "Reset pairing". The code still says "Reset
+  pairing" and keeps the primary until PAIRING-62 is built._
+- _**PAIRING-62** (not built: #194, decided 2026-12-22) The factory reset lives with the PC and
+  never needs the primary's page. Its ways in: the tray's **Factory reset…** (TRAY-13),
+  `gameslate pairing reset`, and the gaming PC's Steam shortcut (PAIRING-19), each through
+  loopback as the PC (PAIRING-10); and the **Factory reset** button on the primary's page
+  (PAIRING-60). It removes every device, the primary included, every pending code, and the
+  primary record itself, and closes every connection (the primary's too). The write is one: if
+  it fails nothing changes, every device and the primary stay, and the player is told. After it
+  `gameslate status` says "No main device yet" (PAIRING-64) and the next device to load GameSlate
+  becomes the primary (PAIRING-59): a device that was removed finds itself unpaired, viewing
+  only, and may claim like any other. The tray's message box and the page's confirmation say the
+  same words, in the app's voice: "Factory reset GameSlate? Every device is removed, including
+  the main one. The next device to open GameSlate becomes the main device." (the maintainer's
+  suggested text, 2026-12-22), with Yes and No, No the default. The page's button asks that in a
+  confirmation dialog on tap, and a tap that is dismissed or not confirmed changes nothing. Tests:
+  each of the four ways removes the primary and a paired device and leaves `pairing.json` fresh;
+  a reset with no primary page open works; the dialog's No resets nothing; a failed write resets
+  nothing; and after a reset the first of two claims wins._
 - **PAIRING-19** A Steam shortcut "Reset GameSlate pairing" on the gaming PC opens the PC's own
-  Reset page in GNOME Web on the TV, which asks and resets as PAIRING-18 does, answered with
+  Reset page in GNOME Web on the TV, which asks and resets as PAIRING-18 does (renamed "Factory
+  reset GameSlate", with its page's words, by the maintainer on 2026-12-22, #194; the shortcut
+  and `gs-reset-pairing` keep the old name until PAIRING-62 is built), answered with
   only the keys Steam's desktop configuration gives a controller (open question 4):
   - `install-chimeraos.sh` and the deploy install `gs-reset-pairing` and write ChimeraOS's
     shortcut file for it (`chimera.gameslate.yaml`), which ChimeraOS adds to Steam at Steam's
@@ -970,7 +1134,8 @@ PAIRING-21):
   - GameSlate's certificate's fingerprint, as SHA-256 in groups of four, and the date it
     ends: "GameSlate's certificate: SHA-256 `<fingerprint>`, valid until `<YYYY-MM-DD>`";
   - "This PC's own browser manages devices: `<n>` paired, `<n>` pairing codes waiting." (one
-    device, one code: "1 paired", "1 pairing code waiting");
+    device, one code: "1 paired", "1 pairing code waiting"); _from 2026-12-22 this line is
+    PAIRING-64's, which names the main device (#194)_;
   - the notice (PAIRING-21).
 
   While they can't, the lines are NETWORK-12's. When nothing answers on this computer's port,
@@ -1023,146 +1188,92 @@ PAIRING-21):
   refuses for a server of the player's own, and nothing relays (the maintainer, 2026-12-18: "I
   don't run any self-hosted AI server, I wouldn't put that as a requirement (not yet anyway)").
 
-### Install opens the PC's own page, paired (#194; not built)
+### Install opens the PC's own page; the first load makes the primary (#194; not built)
 
 The maintainer, 2026-12-21, on #194: "we force pairing at install time, they open the browser & on
 page load its paired. issue solved, they can then add more devices from there if they wish."
-
-**Premise to read first.** Since 2026-12-18 the PC's own page is the primary with no key
-(PAIRING-10): nothing is claimed, so "paired at install" can't be a claim that someone wins or
-loses. What install can do is put the PC's page in front of the player at the moment it
-matters, show that the PC is set up, and put Add a device within reach. The criteria below
-keep PAIRING-10 as it stands and add a **set-up record** (the PC's page has been opened by its
-install) and a **token** that earns it. Whether the primary should instead become a real
-credential is the first open decision (commit message, #194), and these criteria change if it
-is.
+Settled 2026-12-22 (above): the install opens the PC's browser, and **the first device to load
+GameSlate becomes the primary** (PAIRING-59), whichever device that is. There is no token, no
+set-up record the install writes, and no nonce: the install only opens a page, and the page's
+load is what claims. What the earlier design's token, hash file, fragment, POST presentation and
+port-squatting proof (PAIRING-50, 51, 56, 57) protected, a claim only the install's page could
+make, is not protected any more, by decision (the security consequence is under "Decided,
+2026-12-22" above).
 
 - _**PAIRING-47** (not built: #194) The install opens GameSlate's own page, `http://localhost:<port>/`,
   in the PC's browser once, as its last step, and says so on its last screen or line: "Opening
   GameSlate in your browser to set up this PC." The Windows installer's "Run GameSlate now"
-  (INSTALLER-05, which runs `GameSlate.cmd --open --setup`) is that step, and a silent
-  install (INSTALLER-05: it runs nothing) is not: it opens nothing and mints nothing, and the
-  player sets up from the PC's page as after PAIRING-54; on Linux the install's own command is,
-  when it runs in the PC's own desktop session as the player (PAIRING-52, PAIRING-58). Nothing else opens it
-  with the token: not a daemon start, an update, a restart, the tray's Open, a Start menu icon
-  or the desktop icon (`GameSlate.cmd --open`, INSTALLER-04, never `--setup`), or the install's own reruns that found a set-up record (PAIRING-49)._
-- _**PAIRING-48** (not built: #194) The opened address is the loopback page only: `localhost`
-  and GameSlate's port, never a `.local` name, the PC's IP, or an https address; the address
-  has no path but `/`. A browser that can't take it is told nothing further and the page's
-  address is printed as PAIRING-52 does._
-- _**PAIRING-49** (not built: #194) The install opens the page, and mints a token, only when
-  this PC has no set-up record yet: a first install, or a reinstall after the settings were
-  removed or the record was cleared by Reset (PAIRING-18, which keeps the PC the primary but
-  clears the record, so the next install may set it up again). An install over a PC that has
-  the record opens nothing new, mints no token, and changes nothing about who is paired; it
-  says "This PC is already set up." and prints the page's address._
-- _**PAIRING-50** (not built: #194) The token is made by the install's own process (the
-  `--setup` run, PAIRING-57), at least 128 bits from `crypto.randomBytes`, carried only in the
-  opened address's fragment (so it never reaches a request line, the daemon's log, `Referer` or
-  the journal) and in the opener's argument, and the daemon keeps only its hash. It is valid for 10 minutes and works once: the first time the page presents it over
-  loopback it is spent, whoever presents it, and a second presenting is refused with PAIRING-42's
-  "expired or was used" words. It is checked in constant time. Wrong tries are slowed as PAIRING-26 slows
-  codes, but the slowing only delays the answer to a wrong token and never refuses a correct one:
-  every loopback presenter shares one address, so a stray or hostile local page's wrong tries
-  must not lock the install's own page out. It is never in `gameslate status`, the start-up lines, `GameSlate.log`
-  or a report (PAIRING-22)._
-- _**PAIRING-51** (not built: #194) On load, the opened page presents the token to the PC
-  by POST body, to one route that is PC-only (PAIRING-43), never in a query string, a path or a
-  header the daemon logs, over loopback and through the page's own origin only (PAIRING-10's
-  checks, PAIRING-25's Origin rule). `tests/route-levels.test.ts` has the route's row (the PC),
-  and a test presents a token and a wrong one and reads the route's log lines and the
-  daemon's log for any trace of either: a valid token writes the set-up record, the page takes the token out of the
-  address bar (PAIRING-12's way) and says "This PC is set up. Add a phone or tablet from
-  Settings → Share with another device → Add a device, whenever you like." A network device,
-  a request with a proxy header, a foreign Host or Origin, or a page of another site cannot
-  present it: the PC-only level (PAIRING-43) is on the route, and a test has the same rows as
-  PAIRING-10 plus a spent token, an expired token and a wrong token. An opened page with a bad
-  token still loads GameSlate, as the PC, and says "This PC wasn't set up by its install. Open
-  Settings → Share with another device." Nothing is lost: the PC's page can do all it did._
-- _**PAIRING-52** (not built: #194) With no display to open a page on, the install doesn't try
-  to open one and doesn't mint a token. "No display" is: an install over SSH (the gaming PC's
-  `install-chimeraos.sh` and deploy, which run from another machine; `SSH_CONNECTION` or
-  `SSH_TTY` set means no display, whatever `DISPLAY` says: under `ssh -X` an opener would show
-  the token's page on the SSH client's screen, where `localhost` is another machine), a session with no
-  `DISPLAY` and no `WAYLAND_DISPLAY`, a machine whose only session is gaming mode, or an Os
-  that has no opener. It prints, and says that it didn't open anything: "No screen to open
-  GameSlate on from here, so nothing was opened. On this PC, open http://localhost:<port>/ in
-  its browser. To pair a phone or tablet, use Settings → Share with another device → Add a
-  device, or run `gameslate pairing` over SSH." On the gaming PC the Steam shortcut
-  (PAIRING-19's) is the way to the page on the TV. The install exits 0: no display is not a
-  failure._
+  (INSTALLER-05, which runs `GameSlate.cmd --open`) is that step, and a silent install
+  (INSTALLER-05: it runs nothing) is not: it opens nothing, and the first device to load the page
+  becomes the primary (PAIRING-52); on Linux the install's own command is, when it runs in the PC's own
+  desktop session as the player (PAIRING-52, PAIRING-58). It opens no other page and carries
+  nothing in the address: a daemon start, an update, a restart, the tray's Open, a Start menu icon
+  and the desktop icon open the page as they do now (INSTALLER-04)._
+- _**PAIRING-48** (not built: #194) The opened address is `localhost` and GameSlate's port, never
+  a `.local` name, the PC's IP or an https address; the address has no path but `/` and no
+  fragment. A browser that can't take it is told nothing further and the page's address is
+  printed as PAIRING-52 does._
+- _**PAIRING-49** (not built: #194) The install opens the page only when GameSlate has no
+  primary yet (PAIRING-59): a first install, or one after a Factory reset (PAIRING-62). An install
+  over a PC that has one opens nothing new and changes nothing about who is paired; it says "This
+  PC is already set up." and prints the page's address._
+- _PAIRING-50, 51, 56 and 57 are withdrawn and their ids stay unused (the maintainer,
+  2026-12-22, #194, decisions 1 and 2): the one-time token and the way it was made, presented and
+  stored; the page presenting it by POST; the nonce proving the port's listener; and the token
+  file's path._
+- _**PAIRING-52** (not built: #194) When the install can't open a page, it opens none and prints
+  the link, and the first device to load it becomes the primary, however long that takes: no time
+  limit (the maintainer, 2026-12-22, decision 3). The cases are: an install over SSH (the
+  gaming PC's `install-chimeraos.sh` and deploy, which run from another machine;
+  `SSH_CONNECTION` or `SSH_TTY` set means no display, whatever `DISPLAY` says: under `ssh -X` an
+  opener would show the page on the SSH client's screen, where `localhost` is another machine), a
+  session with no `DISPLAY` and no `WAYLAND_DISPLAY`, a machine whose only session is gaming
+  mode, an Os that has no opener, a game running (PAIRING-54), and a silent install. It prints, and
+  says that it didn't open anything: "No screen to open GameSlate on from here, so nothing was
+  opened. The first device to open GameSlate becomes its main device. On this PC, open
+  http://localhost:<port>/ in its browser; on another device, open <the link Share gives,
+  PAIRING-05>." The second link is printed only while other devices may connect (NETWORK-12's
+  lines say otherwise); on the gaming PC the Steam shortcut (PAIRING-19's) is the way to the
+  page on the TV. The install exits 0: nothing opened is not a failure. The printed link has no
+  secret in it (PAIRING-59's window is the consequence, under "Decided, 2026-12-22")._
 - _**PAIRING-53** (not built: #194) The opener is the Os interface's, one per supported OS
   and called by the install (OSDESK-01: `explorer.exe` on Windows, `xdg-open` on Linux; the
   install names neither); macOS stays unsupported and prints PAIRING-52's lines. An opener
   that fails or isn't there is not an install failure: the install prints PAIRING-52's lines,
-  naming what failed in its own words (never the opener's output), and revokes the token it
-  minted at once (PAIRING-57), so no token outlives an open that failed._
+  naming what failed in its own words (never the opener's output)._
 - _**PAIRING-54** (not built: #194) The install never opens a page while a game runs (the
-  PC's own scan says one does: OSPROC-), and the daemon never starts the opener with a token:
-  it runs only from the install's own process (the daemon's own first-start open, INSTALLER-04,
-  carries none). Before it mints anything the install checks for a game, a display (PAIRING-52)
-  and an opener (PAIRING-53); if any is missing it mints no token, since nothing would present
-  it. It prints PAIRING-52's lines instead; the address it prints holds no token, so a later
-  open is the "wasn't set up by its install" page of PAIRING-51, and the player can set up
-  from there._
+  PC's own scan says one does: OSPROC-), since a browser over a game is what a player doesn't
+  want; it prints PAIRING-52's lines instead, and the first device to load the link becomes the
+  primary, however long that takes. Nothing the install opens is claimed by the install: a page
+  load claims, as PAIRING-59 says._
 - _**PAIRING-55** (not built: #194) Nothing leaves GameSlate's own hands onto the network: the
-  opened address, the token, the set-up record and the install's printed lines are the PC's
-  own, sent only to the PC's own browser and the daemon on loopback. The PC's browser keeps the
-  opened address, token included, in its history, and syncs it if the player syncs: GameSlate
-  can't remove that (`replaceState` doesn't remove the stored visit), so it keeps the token
-  short-lived, single use and revoked when unused (PAIRING-50, PAIRING-57), and a token found
-  in history is dead. No network request of GameSlate's, report, plugin or log carries the
-  token (PAIRING-22 holds it). `gameslate status` says "This PC was set up by its install" or
-  "This PC hasn't been set up yet", and no more (PAIRING-20)._
-- _**PAIRING-56** (not built: #194) Before the install opens the page it proves, over
-  loopback, that the listener on the port is its own daemon: the daemon answers a PC-only
-  request (PAIRING-43) with the nonce the install wrote (PAIRING-57), and the install compares
-  it in constant time. A listener that doesn't answer it (another account's process, another
-  program, an old GameSlate that knows no nonce) is a foreign listener: the install opens
-  nothing, mints and keeps no token, and prints PAIRING-52's lines with "something else is
-  using port <port>" in its own words. This holds for INSTALLER-04's "opens that one's page"
-  too, whenever the open carries a token; and a test has a foreign listener on the port, a
-  daemon that answers wrongly, and the daemon that answers rightly._
-- _**PAIRING-57** (not built: #194) The token's path, by name. The one process that mints it
-  is the install's own `GameSlate.cmd --open --setup` run (Windows: Finish, INSTALLER-05; Linux:
-  the install command), a short-lived process of the player's. It makes the token and a
-  nonce, writes only their hashes and the nonce, with the token's end time, to a file in the
-  player's settings folder (OSDIR-02) made 0600 (on Windows, readable by the player alone),
-  tells the daemon to read it, and opens the page. The daemon is started by that run when none
-  runs; one that runs already (a Linux `gameslate.service` too) is told over its IPC endpoint
-  (OSDIR-05, the player's own), which carries no token, only "read the set-up file". The
-  daemon reads the file and deletes it at once, keeping the hash in memory. A file that is not
-  0600 or not the player's own is not read, and is deleted. The token itself is never on a
-  command line of GameSlate's own processes (the `--setup` run and the daemon take none; the
-  one place a command line holds it is the opener's argument, the address, which the notes'
-  receivers row names), never in the file, the IPC message, the environment or a log. If the open fails or
-  is refused, the run tells the daemon to forget the token (and deletes the file if unread),
-  so a token nothing will present is not left live._
+  opened address and the install's printed lines hold no secret and go only to the PC's own browser
+  and terminal. What is recorded, and where: the primary (PAIRING-59), in `pairing.json` in the
+  player's settings folder (OSDIR-02), the player's own, with the devices; the install writes
+  nothing of it. `gameslate status` says whether there is a main device (PAIRING-64) and no more
+  (PAIRING-20). No network request of GameSlate's, report, plugin or log carries more than the
+  device's own name and the link (PAIRING-22 holds the keys)._
 - _**PAIRING-58** (not built: #194) The install never opens a page elevated. Run as root
   (uid 0), under `sudo` or `pkexec`, or as a Windows administrator elevated over the player,
-  or with the settings folder owned by a different account than the session's (the record would
-  land on the wrong account, and the opener would run as root), it prints PAIRING-52's lines and
-  mints nothing. A test has uid 0 and an owner mismatch, each opening nothing and writing no
-  token file._
+  or with the settings folder owned by a different account than the session's (the opener would
+  run as root and the page's load would land on the wrong account), it opens nothing, claims
+  nothing and prints PAIRING-52's lines. A test has uid 0 and an owner mismatch, each opening
+  nothing._
+- _**PAIRING-61** (not built: #194) Nothing but a device's own load makes the primary: not the
+  install, the daemon's start, an update, the tray's Open, `gameslate open`, `gameslate pairing`
+  or `gameslate status`. A PC with no primary is "fresh", the same state as after a Factory
+  reset (PAIRING-62), and stays so, however long, until a device's page loads and claims
+  (PAIRING-59). A test starts a daemon, runs each command above and finds no primary._
 
-**What stops another account or a web page claiming first (the design, for the maintainer's
-choice).** Under PAIRING-10 there is nothing to claim, so what is protected is the set-up record
-and a clean first screen, not the PC's powers. The threat, by the notes above:
-another account on the PC reaches loopback and is the PC already ("Other accounts on the PC"
-below; accepted), so it could already open the page and add a device; and a web page in the
-player's browser can't pass PAIRING-10's Host and Origin checks. What the token proves is narrower: a page that **loads with the token** came
-from the address the install opened, so it tells that page from a web page or a stray load,
-which don't have it. It does not tell it from another account on the PC: the opener's argument
-shows in `/proc/<pid>/cmdline` on Linux while it runs, and a non-browser client sets any
-Origin, and that account is the PC already (above). Recommended: a one-time token in the fragment, as above, single use, 10 minutes,
-loopback only. Alternatives: (1) no token, the record is written on the first loopback load
-after install: simpler, but another account's browser opening the page first writes it; (2)
-the token in the query string: simpler for an opener, but it reaches the daemon's request log
-and `Referer`; (3) a code printed in the terminal for the player to type: stronger for a
-shared PC, but it fails the "they open the browser and it's paired" the maintainer asked for;
-(4) a real primary credential (a cookie as `__Host-gameslate-device`, on loopback http it
-can't be `__Host-` and `Secure`): this reverses the 2026-12-18 "PC's own browser is the primary,
-no key" decision and needs the claim story this spec withdrew (PAIRING-07..09).
+**What stops a claim before the first load: nothing, by decision.** Under the 2026-12-21 design
+the token proved that the page that loaded came from the address the install opened. The
+maintainer chose, on 2026-12-22, to drop it: the first device to load wins, whoever it is. What
+that means is under "Decided, 2026-12-22" above: who can reach the page (only a device that can
+connect: the network switch, NETWORK-01), how long the window is (until the first load, with no
+limit), who sees the printed link (anyone who can read the terminal or logs it went to, and the
+link holds no secret), what the primary can do (the table in PAIRING-16, PAIRING-60's powers), and
+what it can't (PAIRING-63). The remedy for a wrong primary is Factory reset from the PC
+(PAIRING-62).
 
 ## Not in this slice
 

@@ -74,15 +74,18 @@ used the zip to run the undo there before deleting the zip.
 - **INSTALLER-03** Advanced install shows the install location, then a "Create a desktop icon"
   tickbox that starts unticked, then installs.
 - **INSTALLER-04** The Start menu entry and the desktop icon run `GameSlate.cmd --open`, which
-  never mints or carries a set-up token (PAIRING-47): with no
+  carries nothing in the address, no token (PAIRING-47, 48; decided 2026-12-22, #194): with no
   GameSlate on its port it starts GameSlate (to the tray) and the launcher, not the daemon, opens
   its page in the browser once it listens, that start only (a Restart from the tray opens nothing, TRAY-07); with one there,
-  it opens that one's page and starts nothing (TRAY-14), but only after the port answers as
-  GameSlate's own daemon (PAIRING-56 holds that for a token's open). Plain `GameSlate.cmd` still opens the
+  it opens that one's page and starts nothing (TRAY-14), as now (the check that the port
+  answers as GameSlate's own daemon, PAIRING-56, went with the token: 2026-12-22, #194). Plain `GameSlate.cmd` still opens the
   page on the first start only.
 - **INSTALLER-05** The last page has "Run GameSlate now", ticked; Finish with it ticked runs
-  `GameSlate.cmd --open --setup`, as the player (Inno's `runasoriginaluser`): the one run that
-  mints the set-up token (PAIRING-57). A silent install (`/VERYSILENT`) runs nothing. Setup.exe is 32-bit, so this runs in the 32-bit `cmd.exe`, where
+  `GameSlate.cmd --open`, as the player (Inno's `runasoriginaluser`): it opens the PC's browser and
+  nothing more (decided 2026-12-22, #194: no token, no `--setup`; PAIRING-47). Whichever device
+  loads GameSlate first becomes its primary (PAIRING-59), normally that browser. A silent install
+  (`/VERYSILENT`) runs nothing and opens nothing: the first device to load GameSlate becomes the
+  primary, however long that takes (PAIRING-52). Setup.exe is 32-bit, so this runs in the 32-bit `cmd.exe`, where
   `System32` is `SysWOW64` and has no `conhost.exe`: the launcher starts the real one
   (`Sysnative`) there. Why: on the laptop on 2026-12-18 Finish showed "Windows cannot find
   'C:\WINDOWS\System32\conhost.exe'" and started nothing.
