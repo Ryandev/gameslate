@@ -3,6 +3,7 @@ import type {
     GameState,
     ReferenceEntry,
     ReferenceSection,
+    SpoilerLevel,
 } from '@gameslate/sdk';
 import {
     evaluate,
@@ -122,8 +123,33 @@ function entryView(
     );
 }
 
+interface EntryView {
+    entry: ReferenceEntry;
+    locked: boolean;
+    view: SpoilerView;
+}
+
+function sectionViews(
+    scope: SpoilerScope,
+    section: ReferenceSection,
+    state: GameState | null,
+    ctx: EvaluationContext,
+): EntryView[] {
+    return section.entries.map(e => ({
+        entry: e,
+        /* at level 3, an entry still locked is drawn greyed, "Not yet" */
+        locked: state !== null && getReferenceVisibility(e, state, ctx) === 'hidden',
+        view: entryView(scope, section, e, { state, ctx }),
+    }));
+}
+
+/* a slot grid keeps every slot in its place, one left out blank (QUEST-06) */
+const listedViews = (section: ReferenceSection, views: EntryView[]) =>
+    section.slots ? views : views.filter(v => v.view !== 'withheld');
+
 function SectionBody({
     section,
+    views,
     state,
     ctx,
     guide,
@@ -131,21 +157,14 @@ function SectionBody({
     onSelect,
 }: {
     section: ReferenceSection;
+    views: EntryView[];
     state: GameState | null;
     ctx: EvaluationContext;
     guide: GuideContext;
     selected: string | null;
     onSelect: (entryId: string | null) => void;
 }) {
-    const { scope } = useSpoilers();
-    const views = section.entries.map(e => ({
-        entry: e,
-        /* at level 3, an entry still locked is drawn greyed, "Not yet" */
-        locked: state !== null && getReferenceVisibility(e, state, ctx) === 'hidden',
-        view: entryView(scope, section, e, { state, ctx }),
-    }));
-    /* a slot grid keeps every slot in its place, one left out blank (QUEST-06) */
-    const listed = section.slots ? views : views.filter(v => v.view !== 'withheld');
+    const listed = listedViews(section, views);
     return (
         <div className="ref-acc-body">
             {/* with no state read, nothing is known to be locked: say nothing (fail-loud) */}
@@ -201,11 +220,17 @@ export function ReferenceSections({
 }: ReferenceSectionsProps) {
     /* one picked slot on the page: a tap in one section's grid moves the cursor from another */
     const [selected, setSelected] = useState<string | null>(null);
+    const { scope } = useSpoilers();
     return (
         <>
             {sections.map(sec => {
+                const views = sectionViews(scope, sec, state, ctx);
+                /* SPOILERS-31: a section whose entries are all left out draws nothing, so its
+                 * heading, intro and count hint at nothing */
+                if (sec.entries.length > 0 && listedViews(sec, views).length === 0) return null;
                 const open = isOpen(sec);
-                const badge = sec.badge ?? countBadge(sec, state, ctx);
+                const badge =
+                    sec.badge ?? countBadge(sec, views, { state, ctx, level: scope.level });
                 return (
                     <section key={sec.id} className={`ref-acc ${open ? 'is-open' : ''}`}>
                         <button
@@ -223,6 +248,7 @@ export function ReferenceSections({
                             <div id={`ref-acc-${sec.id}`}>
                                 <SectionBody
                                     section={sec}
+                                    views={views}
                                     state={state}
                                     ctx={ctx}
                                     guide={guide}
@@ -238,21 +264,26 @@ export function ReferenceSections({
     );
 }
 
+/* SPOILERS-31: the count follows the level. A "done" count is over the entries drawn at level 1
+ * (the whole set at 2 and 3, where the "?" rows are in their places); the "revealed of all" count
+ * gives the total away, so only level 3 draws it. */
 function countBadge(
     sec: ReferenceSection,
-    state: GameState | null,
-    ctx: EvaluationContext,
+    views: EntryView[],
+    { state, ctx, level }: { state: GameState | null; ctx: EvaluationContext; level: SpoilerLevel },
 ): string | null {
     if (!state) return null;
     /* rows the save ticks off count what's done; else rows a condition reveals count what's open */
-    const tracked = sec.entries.filter(e => e.item ?? e.done);
+    const tracked = (
+        level === 'found' ? listedViews(sec, views).map(v => v.entry) : sec.entries
+    ).filter(e => e.item ?? e.done);
     if (tracked.length > 0) {
         const status = tracked.map(e => getReferenceEntryStatus(e, state, ctx));
         /* nothing read (a title screen, a file select): no count, rather than a false 0 */
         if (status.every(s => s === 'untracked')) return null;
         return `${status.filter(s => s === 'done').length}/${tracked.length}`;
     }
-    if (!sec.entries.some(e => e.revealWhen)) return null;
+    if (level !== 'all' || !sec.entries.some(e => e.revealWhen)) return null;
     const revealed = sec.entries.filter(
         e => getReferenceVisibility(e, state, ctx) === 'revealed',
     ).length;
