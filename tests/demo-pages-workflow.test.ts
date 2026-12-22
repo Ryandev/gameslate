@@ -61,12 +61,33 @@ function problems(source: string): string[] {
         found.push('default permissions are not contents: read');
     }
     const jobs = wf.jobs ?? {};
-    if (JSON.stringify(Object.keys(jobs)) !== '["engine","plugin","build","deploy"]') {
+    if (JSON.stringify(Object.keys(jobs)) !== '["engine","plugin","build","check","deploy"]') {
         found.push(`jobs are ${Object.keys(jobs).join(', ')}`);
     }
     for (const [name, job] of Object.entries(jobs)) found.push(...jobProblems(name, job));
     if (/\bsecrets\b/.test(source)) found.push('names a secret');
     if (/pull_request/.test(source)) found.push('names pull_request');
+    return found;
+}
+
+/** DEMO-48: where the browser is installed, no Pages artifact is made and no write is held. */
+function browserJobProblems(source: string): string[] {
+    const found: string[] = [];
+    const jobs = (parse(source) as Workflow).jobs ?? {};
+    const installing = Object.entries(jobs).filter(([, job]) =>
+        (job.steps ?? []).some(step => /playwright\s+install/.test(step.run ?? '')),
+    );
+    if (installing.map(([name]) => name).join() !== 'check') {
+        found.push(`the browser is installed in ${installing.map(([n]) => n).join() || 'no job'}`);
+    }
+    for (const [name, job] of installing) {
+        if (job.permissions !== undefined) found.push(`${name} sets permissions`);
+        for (const step of job.steps ?? []) {
+            if (/upload-pages-artifact|deploy-pages|configure-pages/.test(step.uses ?? '')) {
+                found.push(`${name} uses ${step.uses}`);
+            }
+        }
+    }
     return found;
 }
 
@@ -132,9 +153,9 @@ describe('the demo page workflow', () => {
 
     it('DEMO-11: a failed page check keeps what the page showed: the upload, after the check, takes the folder the check writes to', () => {
         const wf = parse(text) as Workflow;
-        const steps = wf.jobs?.build?.steps ?? [];
+        const steps = wf.jobs?.check?.steps ?? [];
         const check = steps.findIndex(step => step.run?.includes('ui-check-demo-page'));
-        const keep = steps.findIndex(step => step.uses?.includes('upload-artifact'));
+        const keep = steps.findIndex(step => step.if === 'failure()');
         expect(check).toBeGreaterThanOrEqual(0);
         expect(keep).toBeGreaterThan(check);
         const out = steps[check]?.env?.GAMESLATE_CHECK_OUT;
@@ -164,8 +185,9 @@ describe('the demo page workflow', () => {
         expect(names('build').join('\n')).not.toContain('tools/demo-plugin/build.sh');
         expect(names('build').join('\n')).toContain('tools/demo-plugin/verify-plugin.sh');
         expect(wf.jobs?.build).toMatchObject({ needs: ['engine', 'plugin'] });
-        expect(text.indexOf('tools/demo-plugin/verify-plugin.sh')).toBeLessThan(
-            text.indexOf('yarn build:demo'),
+        const build = names('build').join('\n');
+        expect(build.indexOf('tools/demo-plugin/verify-plugin.sh')).toBeLessThan(
+            build.indexOf('yarn build:demo'),
         );
         expect(text).toMatch(/GAMESLATE_DEMO_PLUGIN_DIR/);
     });
@@ -182,6 +204,59 @@ describe('the demo page workflow', () => {
             step.uses?.includes('upload-artifact'),
         );
         expect(upload).toBeGreaterThan(check);
+    });
+
+    it('DEMO-48: the job that installs the browser has a read-only token and uploads no Pages artifact, and the deploy job takes only PNGs from it', () => {
+        expect(browserJobProblems(text)).toEqual([]);
+        const wf = parse(text) as Workflow;
+        expect(wf.jobs?.check).toMatchObject({ needs: 'build' });
+        expect(wf.jobs?.deploy).toMatchObject({ needs: ['build', 'check'] });
+        const deploy = (wf.jobs?.deploy?.steps ?? []).map(step => step.run ?? '').join('\n');
+        expect(deploy).toContain('89504e470d0a1a0a');
+        expect(deploy).toMatch(/\.png\$/);
+        const shots = (wf.jobs?.check?.steps ?? []).filter(
+            step => step.with?.name === 'demo-shots',
+        );
+        expect(shots.map(step => step.with?.path)).toEqual(['packages/web/dist-demo/shots/*.png']);
+    });
+
+    it.each([
+        [
+            'the browser installed in the build job',
+            (t: string) =>
+                t.replace(
+                    '      - name: Hand the built page on',
+                    '      - run: yarn playwright install chromium\n      - name: Hand the built page on',
+                ),
+        ],
+        [
+            'the Pages artifact uploaded by the check job',
+            (t: string) =>
+                t.replace(
+                    '      - name: Hand the pictures on',
+                    '      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf\n        with:\n          path: packages/web/dist-demo\n      - name: Hand the pictures on',
+                ),
+        ],
+        [
+            'a write permission on the check job',
+            (t: string) =>
+                t.replace(
+                    '  check:\n    needs: build\n',
+                    '  check:\n    needs: build\n    permissions:\n      pages: write\n',
+                ),
+        ],
+        [
+            'the browser installed in the deploy job',
+            (t: string) =>
+                t.replace(
+                    '      - name: Set up Pages',
+                    '      - run: yarn playwright install chromium\n      - name: Set up Pages',
+                ),
+        ],
+    ])('DEMO-48: %s is found', (_name, mutate) => {
+        const mutated = mutate(text);
+        expect(mutated).not.toBe(text);
+        expect(browserJobProblems(mutated).length).toBeGreaterThan(0);
     });
 
     it('DEMO-23: pull-request CI builds no engine, which the spec says (the page check of the live line is held in pages.yml only)', () => {
