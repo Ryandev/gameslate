@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { PluginManifestSchema, type PluginManifest } from '@gameslate/sdk';
-import type { GameSlateDaemon } from '../server.js';
+import { GameSlateDaemon } from '../server.js';
 import type { LoadedPlugins } from '../plugins/loader.js';
 import { emptyPluginControl, loaded } from './plugin-control.js';
 
@@ -70,4 +70,30 @@ export function manifestOf(spec: {
             },
         ],
     });
+}
+
+/** What the player answered about game `g` before a direct reader (the emulator's, RetroArch's)
+ * streams it. */
+export type Answered = 'none' | 'allow' | 'never' | 'not-now';
+
+/** A real daemon (not started) holding the answer, for tests of what a reader's states reach. */
+export function readerDaemon(dir: string, answered: Answered): GameSlateDaemon {
+    const daemon = new GameSlateDaemon({
+        port: 0,
+        webDistDir: dir,
+        configDir: dir,
+        localAssetsDir: dir,
+        ipcSocketPath: path.join(dir, 's.sock'),
+        network: { saved: false, fixed: false },
+    });
+    const control = emptyPluginControl(dir, undefined, daemon.consent);
+    control.setLoaded(pluginListing('g', [{ id: BUILD_ID, name: 'Build' }]));
+    daemon.setPluginControl(control);
+    if (answered === 'allow') writeAllow(dir, 'g', [BUILD_ID]);
+    if (answered === 'never' || answered === 'not-now') {
+        daemon.consent.fromWrapper({ gameId: 'g', program: 'g.elf', pid: 4123, buildId: BUILD_ID });
+        const id = daemon.consent.stateFor({ canChange: true }).prompts[0]?.promptId ?? '';
+        daemon.consent.answer(id, answered);
+    }
+    return daemon;
 }

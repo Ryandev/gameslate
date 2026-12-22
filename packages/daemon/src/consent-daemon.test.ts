@@ -6,9 +6,10 @@ import { deadlineIn } from '@gameslate/sources';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import type { GameState } from '@gameslate/sdk';
+import { ReadingAnnouncer } from './attach/launch-wrapper.js';
 import { ConsentStateSchema, type ConsentState } from './attach/consent-messages.js';
 import { GameSlateDaemon } from './server.js';
-import { BUILD_ID, pluginListing } from './testing/consent.js';
+import { BUILD_ID, pluginListing, writeAllow } from './testing/consent.js';
 import { emptyPluginControl } from './testing/plugin-control.js';
 
 /* The daemon as a launch wrapper and a screen meet it: the first-time prompt end to end. */
@@ -144,6 +145,38 @@ describe('the first-time read prompt, end to end (SETTINGS-107, 108)', () => {
         send(reading);
         stream();
         await until(() => daemon.activeGame() === 'g');
+    });
+
+    it('SETTINGS-108: a daemon that restarts mid-game is told again what the wrapper opened, and an Allowed build keeps streaming', async () => {
+        writeAllow(tmp, 'g', [BUILD_ID]);
+        const link = { send: (msg: object) => (send(msg), true) };
+        const announcer = new ReadingAnnouncer(link);
+        announcer.announce({ ...reading, type: 'bridge:reading' } as never);
+        stream();
+        await until(() => daemon.activeGame() === 'g');
+        wrapper.destroy();
+        await daemon.stop();
+        daemon = new GameSlateDaemon({
+            port: 0,
+            webDistDir: tmp,
+            configDir: tmp,
+            ipcSocketPath: path.join(tmp, 's.sock'),
+            network: { saved: false, fixed: false },
+        });
+        const control = emptyPluginControl(tmp, undefined, daemon.consent);
+        control.setLoaded(pluginListing('g', [{ id: BUILD_ID, name: 'Build' }]));
+        daemon.setPluginControl(control);
+        await daemon.start();
+        wrapper = net.createConnection(path.join(tmp, 's.sock'));
+        await new Promise(r => wrapper.once('connect', r));
+        /* the wrapper's link connected again: it says what it opened, then streams as before */
+        announcer.resend();
+        stream();
+        await until(() => daemon.activeGame() === 'g');
+        expect(daemon.readingNow.list()).toMatchObject([
+            { gameId: 'g', pid: 4123, buildId: BUILD_ID },
+        ]);
+        expect(daemon.consent.stateFor({ canChange: true }).prompts).toEqual([]);
     });
 
     it('SETTINGS-108: Never shows the player why nothing is read', async () => {

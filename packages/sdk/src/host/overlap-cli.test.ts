@@ -1,0 +1,60 @@
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import { createRequire } from 'node:module';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+/* The bin imports the built lib/ (git-ignored, made by the sdk's prepack): build it as prepack does. */
+const sdkDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const bin = path.join(sdkDir, 'bin', 'gameslate-plugin.mjs');
+const tsc = createRequire(import.meta.url).resolve('typescript/bin/tsc');
+
+let tmp = '';
+
+beforeAll(() => {
+    const built = spawnSync(process.execPath, [tsc, '-p', 'tsconfig.publish.json'], {
+        cwd: sdkDir,
+        encoding: 'utf8',
+    });
+    expect(built.stdout + built.stderr).toBe('');
+    expect(built.status).toBe(0);
+    tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-overlap-'));
+    fs.mkdirSync(path.join(tmp, 'sources'));
+    fs.writeFileSync(
+        path.join(tmp, 'sources', 'wiki-a.txt'),
+        'Long ago, a dark wizard stole the golden relic from the sleeping kingdom.',
+    );
+    fs.writeFileSync(
+        path.join(tmp, 'guide.md'),
+        "Intro line.\nA wizard of darkness stole the sleeping kingdom's golden relic, long ago.\n",
+    );
+}, 120_000);
+
+afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+describe('gameslate-plugin overlap --paraphrase', () => {
+    const run = (...args: string[]) =>
+        spawnSync(process.execPath, [bin, 'overlap', ...args], { encoding: 'utf8' });
+
+    it('OVERLAP-03: prints the sentence, its source sentence, the shared words and the count, and exits 0', () => {
+        const guide = path.join(tmp, 'guide.md');
+        const r = run(path.join(tmp, 'sources'), guide, '--paraphrase');
+        expect(r.stderr).toBe('');
+        expect(r.stdout.split('\n')).toEqual([
+            `${guide}:2: "A wizard of darkness stole the sleeping kingdom's golden relic, long ago."`,
+            '    follows wiki-a.txt: "Long ago, a dark wizard stole the golden relic from the sleeping kingdom."',
+            '    shared 8 (89%): ago golden kingdom long relic sleep stole wizard',
+            '1 sentence(s) to read against 1 source file(s)',
+            '',
+        ]);
+        expect(r.status).toBe(0);
+    });
+
+    it('OVERLAP-03: the default mode still fails on a shared run, so only --paraphrase is no gate', () => {
+        const same = path.join(tmp, 'same.md');
+        fs.writeFileSync(same, 'a dark wizard stole the golden relic');
+        expect(run(path.join(tmp, 'sources'), same).status).toBe(1);
+    });
+});

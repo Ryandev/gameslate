@@ -27,6 +27,9 @@ import { initPlugin } from '../build/init-plugin.mjs';
  * gameslate-plugin overlap <sourcesDir> <file> … [--words 6]
  *     Our guide text against the walkthroughs it was checked with (private/, never committed):
  *     lists every run of 6+ shared words to reword, and exits 1 while any is left.
+ * gameslate-plugin overlap <sourcesDir> <file> … --paraphrase
+ *     Instead: each sentence that follows a source sentence with its words swapped (0.6+ of its
+ *     content words, 4+, in one source sentence), for a person to read. Noisy; never fails.
  */
 const { values, positionals } = parseArgs({
     options: {
@@ -40,6 +43,7 @@ const { values, positionals } = parseArgs({
         built: { type: 'string' },
         write: { type: 'boolean' },
         words: { type: 'string' },
+        paraphrase: { type: 'boolean' },
     },
     allowPositionals: true,
 });
@@ -53,11 +57,19 @@ const USAGE = [
     '       gameslate-plugin support <gamesDir> [--readme README.md] [--built <builtDir>] [--write]',
     '       gameslate-plugin names <map or symbol file> …   does the decomp name the game? (triage)',
     '       gameslate-plugin overlap <sourcesDir> <file> … [--words 6]   shared runs to reword (sources from 3+ sites)',
+    '       gameslate-plugin overlap <sourcesDir> <file> … --paraphrase   sentences that follow a source sentence, to read',
 ].join('\n');
 
 if (command === 'overlap' && dir && positionals.length > 2) {
-    const { findSharedRuns, OVERLAP_MIN_WORDS, MIN_SOURCE_SITES, sourceSites, isCodeFile } =
-        await import('../lib/host/index.js');
+    const {
+        findSharedRuns,
+        findParaphrases,
+        formatParaphrase,
+        OVERLAP_MIN_WORDS,
+        MIN_SOURCE_SITES,
+        sourceSites,
+        isCodeFile,
+    } = await import('../lib/host/index.js');
     const minWords = values.words ? Number(values.words) : OVERLAP_MIN_WORDS;
     if (!Number.isInteger(minWords) || minWords < 2)
         throw new Error(`--words ${values.words}: a whole number, 2 or more`);
@@ -69,6 +81,20 @@ if (command === 'overlap' && dir && positionals.length > 2) {
     }
     if (sources.size === 0) throw new Error(`${dir}: no source files to check against`);
     let total = 0;
+    if (values.paraphrase) {
+        for (const file of positionals.slice(2)) {
+            for (const c of findParaphrases(
+                fs.readFileSync(file, 'utf8'),
+                sources,
+                isCodeFile(file),
+            )) {
+                total++;
+                console.log(formatParaphrase(file, c));
+            }
+        }
+        console.log(`${total} sentence(s) to read against ${sources.size} source file(s)`);
+        process.exit(0);
+    }
     for (const file of positionals.slice(2)) {
         for (const run of findSharedRuns(
             fs.readFileSync(file, 'utf8'),

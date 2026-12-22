@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { PluginManifest } from '@gameslate/sdk';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { posixHost } from '../game-folders/folder-host.js';
 import type { PcGameFolders } from '../game-folders/game-folders.js';
 import { manifestOf } from '../testing/consent.js';
@@ -35,6 +35,8 @@ const two = { id: 'b2', name: 'Two' };
 
 interface Rig {
     desk: ConsentDesk;
+    consents: ReadingConsents;
+    blocks: ReadingBlocks;
     plugins: { manifest: PluginManifest }[];
     journal: string[];
     notices: string[];
@@ -44,6 +46,8 @@ interface Rig {
 function rig(manifests: PluginManifest[], exe: string | null = `${home}/Games/game/g.elf`): Rig {
     const r: Rig = {
         desk: null as never,
+        consents: new ReadingConsents(dir, () => {}),
+        blocks: new ReadingBlocks(dir, () => {}),
         plugins: manifests.map(manifest => ({ manifest })),
         journal: [],
         notices: [],
@@ -52,8 +56,8 @@ function rig(manifests: PluginManifest[], exe: string | null = `${home}/Games/ga
     };
     const make = () =>
         new ConsentDesk({
-            consents: new ReadingConsents(dir, () => {}),
-            blocks: new ReadingBlocks(dir, () => {}),
+            consents: r.consents,
+            blocks: r.blocks,
             plugins: () => r.plugins,
             pc,
             exePathOf: () => exe,
@@ -343,6 +347,17 @@ describe('an update that adds a program (SETTINGS-112, 113)', () => {
         r.desk.refresh();
     };
 
+    it('SETTINGS-113: after Not now the update question is not pushed again, and the pause stays for the banner', () => {
+        const r = allowedOnce();
+        updated(r);
+        const id = r.desk.stateFor({ canChange: true }).paused[0]?.pauseId;
+        expect(r.desk.stateFor({ canChange: true }).prompts).toHaveLength(1);
+        r.desk.answer(`update:${id}`, 'not-now');
+        const after = r.desk.stateFor({ canChange: true });
+        expect(after.prompts).toEqual([]);
+        expect(after.paused).toMatchObject([{ pauseId: id, notNow: true }]);
+    });
+
     it('SETTINGS-112: it asks again, listing everything with the new marked; Allow replaces the old answer', () => {
         const r = allowedOnce();
         const s = screen(true);
@@ -467,5 +482,76 @@ describe('block always wins (SETTINGS-117)', () => {
         r.desk.answer(idOf(r), 'allow');
         new ReadingBlocks(dir, () => {}).setGame('g', true, true);
         expect(r.desk.mayRead('g')).toBe(false);
+    });
+});
+
+describe('review fixes to the first-time prompt (SETTINGS-107, 108, 111, 113)', () => {
+    it('SETTINGS-107: one frame reads each file once, however many games the plugins list', () => {
+        const manifests = ['g', 'h', 'i', 'j'].map(gameId =>
+            manifestOf({ id: `p-${gameId}`, gameId, builds: [one] }),
+        );
+        const r = rig(manifests);
+        const consents = vi.spyOn(r.consents, 'now');
+        const blocks = vi.spyOn(r.blocks, 'now');
+        r.desk.attached(attach());
+        consents.mockClear();
+        blocks.mockClear();
+        r.desk.mayRead('g');
+        expect(consents).toHaveBeenCalledTimes(1);
+        expect(blocks).toHaveBeenCalledTimes(1);
+        consents.mockClear();
+        r.desk.stateFor({ canChange: true });
+        expect(consents).toHaveBeenCalledTimes(1);
+    });
+
+    it('SETTINGS-108: a hand edit of the answers file applies at the next frame', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        expect(r.desk.mayRead('g')).toBe(false);
+        fs.writeFileSync(
+            path.join(dir, 'reading-consents.json'),
+            JSON.stringify({
+                entries: [
+                    { pluginId: 'a', gameId: 'g', builds: ['b1'], listed: ['b1'], answer: 'allow' },
+                ],
+            }),
+        );
+        expect(r.desk.mayRead('g')).toBe(true);
+    });
+
+    it('SETTINGS-108: the same program announced again keeps its question, its Not now and its reading', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        const id = idOf(r);
+        r.desk.attached(attach());
+        expect(idOf(r)).toBe(id);
+        r.desk.answer(id, 'not-now');
+        expect(r.desk.attached(attach())).toEqual({ kind: 'refused', reason: 'not-now' });
+        const allowed = rig([A()]);
+        allowed.desk.attached(attach());
+        allowed.desk.answer(idOf(allowed), 'allow');
+        allowed.desk.attached(attach());
+        expect(allowed.read).toEqual(['g']);
+        expect(allowed.stopped).toEqual([]);
+    });
+
+    it('SETTINGS-108: another program under the same game is a new question, and the old one is no longer read', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        r.desk.answer(idOf(r), 'allow');
+        expect(r.read).toEqual(['g']);
+        r.desk.attached(attach({ pid: 9000 }));
+        expect(r.stopped).toEqual(['g']);
+    });
+
+    it('SETTINGS-111: plugins that load after the attach give the prompt its facts', () => {
+        const r = rig([A()]);
+        r.plugins.length = 0;
+        r.desk.attached(attach());
+        r.plugins.push({ manifest: A() });
+        r.desk.refresh();
+        const [prompt] = r.desk.stateFor({ canChange: true }).prompts;
+        expect(prompt?.file).not.toBeNull();
+        expect(prompt?.warnings.map(w => w.kind)).not.toContain('build-not-listed');
     });
 });

@@ -81,6 +81,22 @@ describe('ReadingConsents', () => {
         expect(lines[0]).not.toContain('Zelda');
     });
 
+    it.each([
+        ['text that is not JSON', 'SECRET-TOKEN {nope'],
+        ['JSON cut off in the middle of a value', '{"entries":[{"pluginId":"SECRET-TOKEN'],
+        ['a value of the wrong kind', '{"entries":[{"pluginId":"SECRET-TOKEN","gameId":5}]}'],
+        ['a key it does not know', '{"entries":[],"SECRET-TOKEN":1}'],
+    ])(
+        "SETTINGS-118: the log carries the parser's name and position for %s, never the file's contents",
+        (_n, text) => {
+            fs.writeFileSync(file(), text);
+            consents().now();
+            expect(lines).toHaveLength(1);
+            expect(lines[0]).toContain(file());
+            expect(lines[0]).not.toContain('SECRET');
+        },
+    );
+
     it('SETTINGS-118: an Allow in a file that later turns damaged is not honoured', () => {
         consents().record(allow(), false);
         fs.writeFileSync(file(), '{');

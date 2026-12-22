@@ -4,8 +4,13 @@ import { CONSENT_MESSAGE_TYPE, type ConsentPrompt, type ConsentState } from './c
 import { decide, addedPrograms, type Decision } from './consent-decision.js';
 import { factsOf, shownText, type Facts } from './consent-facts.js';
 import { firstPrompt, slotsOf, updatePrompt, type Attach } from './consent-view.js';
-import type { ConsentAnswer, ConsentEntry, ReadingConsents } from './reading-consents.js';
-import type { ReadingBlocks } from './reading-blocks.js';
+import type {
+    ConsentAnswer,
+    ConsentEntry,
+    ConsentsNow,
+    ReadingConsents,
+} from './reading-consents.js';
+import type { BlocksNow, ReadingBlocks } from './reading-blocks.js';
 
 /*
  * The first-time read prompt, as the daemon holds it (docs/specs/settings.md, SETTINGS-107..113,
@@ -69,6 +74,9 @@ export class ConsentDesk {
      * is sent nothing, so an app that doesn't know these messages is never sent one */
     private readonly screens = new Map<ConsentScreen, boolean>();
     private nextId = 1;
+    /* the files as read for the frame being decided: one read of each, however many games ask (a
+     * hand edit still applies at the next frame, since each entry point starts a new one) */
+    private frame: { consents: ConsentsNow; blocks: BlocksNow } | null = null;
 
     constructor(private readonly deps: ConsentDeskDeps) {}
 
@@ -76,34 +84,42 @@ export class ConsentDesk {
 
     /** A reader matched a program for a game: nothing is read until the decision says so. */
     attached(attach: Attach): Decision {
-        const found = this.find(attach.gameId);
+        this.frame = null;
+        const old = this.sessions.get(attach.gameId);
+        /* the same program said again (a wrapper reconnecting) keeps its question and its Not now */
+        if (old && old.attach.pid === attach.pid && old.attach.buildId === attach.buildId) {
+            old.attach = attach;
+            return this.settle(old);
+        }
         const session: Session = {
             attach,
-            facts: null,
+            facts: this.factsOf(attach),
             promptId: null,
             notNowFirst: false,
             answeredNoBuild: false,
             journaled: false,
             last: null,
         };
-        if (found) {
-            const pc = this.deps.pc();
-            const exe = attach.pid === null ? null : this.deps.exePathOf(attach.pid);
-            const others = (this.deps.plugins() ?? []).map(p => p.manifest);
-            session.facts = pc
-                ? factsOf({
-                      owner: found.owner,
-                      game: found.game,
-                      buildId: attach.buildId,
-                      exePath: exe,
-                      started: attach.started,
-                      others,
-                      pc,
-                  })
-                : null;
-        }
         this.sessions.set(attach.gameId, session);
+        /* another program under the same game: what was read of the old one is no longer */
+        if (old?.last === 'read') this.deps.unreadable(attach.gameId);
         return this.settle(session);
+    }
+
+    /* what the daemon saw of the program: taken again when the plugins load after it (SETTINGS-111) */
+    private factsOf(attach: Attach): Facts | null {
+        const found = this.find(attach.gameId);
+        const pc = this.deps.pc();
+        if (!found || !pc) return null;
+        return factsOf({
+            owner: found.owner,
+            game: found.game,
+            buildId: attach.buildId,
+            exePath: attach.pid === null ? null : this.deps.exePathOf(attach.pid),
+            started: attach.started,
+            others: (this.deps.plugins() ?? []).map(p => p.manifest),
+            pc,
+        });
     }
 
     /** A launch wrapper opened a game (`bridge:reading`): the program is asked about. */
@@ -114,6 +130,7 @@ export class ConsentDesk {
     /** Whether the game's state may be taken now (SETTINGS-107, 113, 117). A state with no attach
      * before it is asked about as a program no one named. */
     mayRead(gameId: string): boolean {
+        this.frame = null;
         let session = this.sessions.get(gameId);
         if (!session) {
             this.attached({
@@ -130,6 +147,7 @@ export class ConsentDesk {
 
     /** Whether a map build for the game may start (SETTINGS-113). */
     mapBuildPaused(gameId: string): boolean {
+        this.frame = null;
         if (!PAUSE_SCOPE.mapBuilds) return false;
         const found = this.find(gameId);
         if (!found) return false;
@@ -138,18 +156,24 @@ export class ConsentDesk {
 
     /** The game stopped: what it was asked is forgotten, and "Not now" with it (SETTINGS-108). */
     gameStopped(gameId: string): void {
+        this.frame = null;
         if (this.sessions.delete(gameId)) this.broadcast();
     }
 
     /** Plugins, blocks or answers changed: asks again what every program may do. */
     refresh(): void {
-        for (const session of this.sessions.values()) this.settle(session);
+        this.frame = null;
+        for (const session of this.sessions.values()) {
+            session.facts = this.factsOf(session.attach);
+            this.settle(session);
+        }
         this.broadcast();
     }
 
     /* ---- screens ---- */
 
     open(screen: ConsentScreen): void {
+        this.frame = null;
         this.screens.set(screen, false);
         this.tell(screen);
     }
@@ -164,6 +188,7 @@ export class ConsentDesk {
 
     /** The first answer wins: a prompt already answered (or gone) is refused with the reason. */
     answer(promptId: string, answer: PromptAnswer): string | null {
+        this.frame = null;
         const update = [...this.paused()].find(p => `update:${p.pauseId}` === promptId);
         if (update) return this.answerUpdate(update, answer);
         const session = [...this.sessions.values()].find(s => s.promptId === promptId);
@@ -181,17 +206,22 @@ export class ConsentDesk {
         return owner && game ? { owner, game } : null;
     }
 
+    private files() {
+        this.frame ??= { consents: this.deps.consents.now(), blocks: this.deps.blocks.now() };
+        return this.frame;
+    }
+
     private entriesFor(owner: PluginManifest, gameId: string): readonly ConsentEntry[] {
-        return this.deps.consents
-            .now()
-            .entries.filter(e => e.pluginId === owner.id && e.gameId === gameId);
+        return this.files().consents.entries.filter(
+            e => e.pluginId === owner.id && e.gameId === gameId,
+        );
     }
 
     private decisionOf(session: Session): Decision {
         const { gameId, buildId } = session.attach;
         const found = this.find(gameId);
         if (!found) return { kind: 'refused', reason: 'no-plugin' };
-        const blocks = this.deps.blocks.now();
+        const blocks = this.files().blocks;
         const pause = this.pauses.get(this.key(found.owner.id, gameId));
         return decide({
             blocked: blocks.kind === 'problem' || blocks.games.has(gameId),
@@ -322,7 +352,6 @@ export class ConsentDesk {
             );
             if (problem) return problem;
         }
-        this.settle(session);
         this.afterAnswer();
         return null;
     }
@@ -361,6 +390,7 @@ export class ConsentDesk {
     }
 
     private afterAnswer(): void {
+        this.frame = null;
         for (const session of this.sessions.values()) this.settle(session);
         this.broadcast();
     }
@@ -372,7 +402,7 @@ export class ConsentDesk {
     }
 
     private tell(screen: ConsentScreen): void {
-        const state = this.stateFor(screen);
+        const state = this.stateOf(screen);
         const says =
             state.problem !== null ||
             state.prompts.length + state.paused.length + state.blockedAllowed.length > 0;
@@ -381,8 +411,14 @@ export class ConsentDesk {
         screen.send(JSON.stringify(state));
     }
 
+    /** What `screen` is shown now, from the files as they are now. */
     stateFor(screen: Pick<ConsentScreen, 'canChange'>): ConsentState {
-        const consents = this.deps.consents.now();
+        this.frame = null;
+        return this.stateOf(screen);
+    }
+
+    private stateOf(screen: Pick<ConsentScreen, 'canChange'>): ConsentState {
+        const consents = this.files().consents;
         const prompts: ConsentPrompt[] = [];
         const blockedAllowed: ConsentState['blockedAllowed'] = [];
         for (const session of this.sessions.values()) {
@@ -413,7 +449,8 @@ export class ConsentDesk {
                 game: slots.game,
                 plugin: { id: slots.plugin.id, name: slots.plugin.name },
             });
-            prompts.push(updatePrompt(found, p, screen));
+            /* after Not now the question waits in Settings; the banner still says it is paused */
+            if (!notNow) prompts.push(updatePrompt(found, p, screen));
         }
         return {
             type: CONSENT_MESSAGE_TYPE,

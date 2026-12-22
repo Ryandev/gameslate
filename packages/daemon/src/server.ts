@@ -296,6 +296,12 @@ export class GameSlateDaemon {
         };
     }
 
+    /** Whether the Windows emulator reader or RetroArch's may read a game: never, whatever was
+     * answered, until they ask the first-time question too (SETTINGS-120). */
+    readerMayRead(_gameId: string): boolean {
+        return false;
+    }
+
     /** Ingests a state sample read with the daemon's own loaded plugins. */
     ingestGameState(
         gameId: string,
