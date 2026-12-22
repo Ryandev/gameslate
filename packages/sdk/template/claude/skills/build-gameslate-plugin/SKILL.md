@@ -644,6 +644,15 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     Untracked as "(no read)" and in Caveats, and don't gate on the live place (`at`) instead: a
     part that opens while the player stands in a world closes again when they leave, and a name
     shown at one step must stay shown at every later one (gameslate-ps3 DES-11, DES-12).
+    Before settling for that, look for the save in the decomp: a native port or a decomp that
+    names the loaded save file's struct (Perfect Dark's `g_GameFile`, a best time per mission and
+    difficulty and a co-op bit per mission) gives every part a sticky gate. Probe the struct with
+    `offsetof`, read it only where the file is surely loaded, abort the sample on a failed read,
+    and ship it "(untested)" in Caveats until a screen shows it (gameslate-perfectdark PDREF-02).
+    Find where the file select runs in the decomp before trusting a phase: Perfect Dark's opens
+    inside a playable stage (the Institute hub, `menutick.c`) with the save still the defaults,
+    so "in a stage" read "nothing done" there until the correctness lens caught it; leave the
+    save out in that stage too, not "none done".
   - **A person titled by their role is named by the bare name too.** A gated "Sage Freke" was
     named as "like Freke" in an earlier person's entry, and both the playthrough test by title and
     `spoilerProblems` passed it. Test each gated person's bare name as well ("Freke", "Urbain",
@@ -654,6 +663,17 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     briefing a writer, mark which saved passages are game text (archstone, loading-screen and item
     descriptions, an NPC's spoken story) and give the writer facts, not those passages; the
     data-licensing lens reads the text against them (gameslate-ps3, 2026-12-22).
+    A strategy guide carries game text too: Nintendo Power's Perfect Dark guide prints the game's
+    own Information Center profiles as its character blurbs (a Let's Play quotes Joanna's word for
+    word as "her bio"), and its per-mission boxes retell the briefings; the Let's Play Archive
+    transcribes every briefing. Mark those as well, and count a profile's facts, never its
+    sentences. A story part that lists its mission's objectives re-verbed, in the briefing's
+    order, is the objective labels again (game text the pack only numbers), and one that follows
+    Wikipedia's plot clause by clause is CC BY-SA text: Perfect Dark's first draft passed
+    `overlap` at 0 runs with both, and the data-licensing lens caught them. Brief the writer to
+    tell what happens and why (who, what changes), read each part against its own mission's
+    briefing and the plot summary, and rewrite before the commit (gameslate-perfectdark,
+    2026-12-22).
   - **Sweep the manual over every order the worlds open in.** One playthrough order passed a
     later world's demon named in an earlier world's text (Freke's note naming Flamelurker, met
     later by a player who takes Latria first). Where worlds open in any order, run the
