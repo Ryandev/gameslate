@@ -93,9 +93,22 @@ describe('the pause in the notification area and under the bar', () => {
 
     it('SETTINGS-115: the banner takes the place of the game\'s own "Launch it through GameSlate" line, not another game\'s', () => {
         const state = consentState({ paused: [pausedEntry()] });
-        expect(consentSpeaksOf(state, "Launch Majora's Mask through GameSlate")).toBe(true);
-        expect(consentSpeaksOf(state, 'Launch Doom through GameSlate')).toBe(false);
+        expect(consentSpeaksOf(state, "Launch Majora's Mask through GameSlate to read it")).toBe(
+            true,
+        );
+        expect(consentSpeaksOf(state, 'Launch Doom through GameSlate to read it')).toBe(false);
         expect(consentSpeaksOf(null, "Majora's Mask")).toBe(false);
         expect(consentSpeaksOf(state, null)).toBe(false);
+        /* the whole title, not a piece of a longer one, and a one-letter title silences nothing */
+        const to = (t: string) =>
+            `Launch ${t} through GameSlate to read it: in Steam, set its launch options`;
+        const doom = consentState({
+            paused: [{ ...pausedEntry(), game: { id: 'd', name: 'Doom' } }],
+        });
+        expect(consentSpeaksOf(doom, to('Doom'))).toBe(true);
+        expect(consentSpeaksOf(doom, to('Doom 64'))).toBe(false);
+        const a = consentState({ paused: [{ ...pausedEntry(), game: { id: 'a', name: 'a' } }] });
+        expect(consentSpeaksOf(a, to('Banana'))).toBe(false);
+        expect(consentSpeaksOf(a, to('a'))).toBe(true);
     });
 });

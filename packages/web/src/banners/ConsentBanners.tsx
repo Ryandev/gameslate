@@ -25,14 +25,18 @@ function SettingsLink({
     );
 }
 
+/* the daemon's notice for a game it can't read starts with this (direct-attach.ts); it carries no
+ * game id yet, so the whole title between these words is what is compared */
+const launchLine = (title: string) => `Launch ${title} through GameSlate to read it`;
+
 /** Whether a banner here is about the game a "Launch it through GameSlate" notice names, and so
  * stands in its place (SETTINGS-115). The notice carries no game id, only the game's title; a
  * paused game sends no state, so the page's own game says nothing about it. */
 export const consentSpeaksOf = (consent: ConsentState | null, notice: string | null): boolean =>
     consent !== null &&
     notice !== null &&
-    [...consent.paused, ...consent.blockedAllowed, ...consent.prompts].some(
-        p => p.game.name !== '' && notice.includes(p.game.name),
+    [...consent.paused, ...consent.blockedAllowed, ...consent.prompts].some(p =>
+        notice.startsWith(launchLine(p.game.name)),
     );
 
 /** SETTINGS-115, 117: one permanent line a paused game and one a blocked-but-allowed game; no
