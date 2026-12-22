@@ -1,0 +1,9 @@
+# check-and-commit
+
+`yarn check-and-commit -m "<message>" <path>...` (`tools/check-and-commit.mjs`, and the plugin
+template's copy) runs the whole check, then commits only the named paths.
+
+- **COMMIT-01** A path argument holding a newline is refused before the check starts, with a
+  message that says to pass the paths through `xargs -a <file>`, and nothing is committed. Why:
+  on 2026-12-22 zsh passed two paths on two lines as one word, six plugin repos each ran a full
+  check, and each then failed at `git commit` with "pathspec did not match" (#207).
