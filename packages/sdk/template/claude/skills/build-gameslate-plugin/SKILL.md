@@ -596,7 +596,10 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     Number the criteria with the game's own spec prefix (TWW-51), written in its spec: a prefix
     no spec defines (TWWREF) is traced by nothing (the test-quality lens, 2026-12-21).
   - **Read a booklet's prose against your text by hand, a sentence at a time.** `overlap` counts
-    shared runs of six words; a retelling that keeps the booklet's order, images and one fact per
+    shared runs of six words; run `gameslate-plugin overlap <sourcesDir> <files> --paraphrase`
+    too: it lists each sentence of ours with 0.6+ of its content words (4+) in one source
+    sentence, beside that sentence, for you to read. It is noisy and never fails, so it points
+    at what to read and clears nothing. A retelling that keeps the booklet's order, images and one fact per
     sentence passes it with none and is still the booklet's text. Write a Backstory from the
     facts alone, with the booklet shut: a new order, your own pictures, none of its turns of
     phrase ("the dark one", "golden power"). The same goes for a control hint cut from the
@@ -3393,7 +3396,8 @@ the plugin repos) in the same change as the fix. The next game should not have t
   difficulty a fact holds for, or leave the number out. Drop `obj_N` ids from hint text: the
   player never sees them. Then compare the hints with the walkthrough texts and reword any run
   of six or more words they share: `gameslate-plugin overlap private/<game>/sources <files>`
-  lists each run with its line and source, and exits 1 while any is left. Keep the texts in the
+  lists each run with its line and source, and exits 1 while any is left; with `--paraphrase`
+  it lists the sentences that follow a source sentence with words swapped, to read (#209). Keep the texts in the
   repo's git-ignored `private/` (or a scratch folder), never anywhere else in the repo or a
   worktree (TS2, 2026-12-05; `private/` decided 2026-12-08): name the sources in the commit
   message only.

@@ -212,7 +212,7 @@ describe('SPOILERS-11: a Ref list at each level', () => {
         );
         expect(none.text()).not.toContain('Bolero');
         expect(none.text()).not.toContain('Nothing unlocked yet');
-        /* with the state read and nothing unlocked, it says so */
+        /* with the state read and nothing unlocked, the section is left out (SPOILERS-31) */
         const locked = state({ flags: { lullaby: false, bolero: false } });
         const read = render(
             underSpoilers(
@@ -227,7 +227,7 @@ describe('SPOILERS-11: a Ref list at each level', () => {
                 scopeAt('found', { state: locked }),
             ),
         );
-        expect(read.text()).toContain('Nothing unlocked yet');
+        expect(read.text()).toBe('');
     });
 
     it('level 1 lists only the unlocked', () => {
@@ -249,5 +249,58 @@ describe('SPOILERS-11: a Ref list at each level', () => {
         const r = at('all');
         expect(r.text()).toContain('Bolero of Fire');
         expect(r.text()).toContain('Not yet');
+    });
+});
+
+describe('SPOILERS-31: a Ref section left out whole, and a count that follows the level', () => {
+    const endings: ReferenceSection = {
+        id: 'endings',
+        title: 'Endings',
+        intro: 'After the throne room.',
+        entries: [
+            { id: 'a', title: 'Ending A', revealWhen: { flag: 'a' } },
+            { id: 'b', title: 'Ending B', revealWhen: { flag: 'b' } },
+        ],
+    };
+    const tracked: ReferenceSection = {
+        id: 'secrets',
+        title: 'Secrets',
+        entries: [
+            { id: 'x', title: 'X', done: { flag: 'x' }, revealWhen: { flag: 'x' } },
+            { id: 'y', title: 'Y', done: { flag: 'y' }, revealWhen: { flag: 'y' } },
+        ],
+    };
+    const s = state({ flags: { a: false, b: false, x: true, y: false } });
+    const at = (level: SpoilerLevel, sections: ReferenceSection[]) =>
+        render(
+            underSpoilers(
+                <ReferenceSections
+                    sections={sections}
+                    state={s}
+                    ctx={{}}
+                    isOpen={() => true}
+                    onToggle={() => undefined}
+                    guide={guide}
+                />,
+                scopeAt(level, { state: s }),
+            ),
+        );
+
+    it('level 1 draws no heading, intro or count for a section with nothing drawn', () => {
+        const r = at('found', [endings]);
+        expect(r.text()).toBe('');
+    });
+
+    it('level 2 draws the "?" rows but no 0/N; level 3 draws the count', () => {
+        const left = at('left', [endings]);
+        expect(left.text()).toContain('Endings');
+        expect(left.text()).not.toMatch(/\d\/\d/);
+        expect(at('all', [endings]).text()).toContain('0/2');
+    });
+
+    it('level 1 counts only the entries drawn; levels 2 and 3 the whole set', () => {
+        expect(at('found', [tracked]).text()).toContain('1/1');
+        expect(at('left', [tracked]).text()).toContain('1/2');
+        expect(at('all', [tracked]).text()).toContain('1/2');
     });
 });

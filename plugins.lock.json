@@ -11,9 +11,9 @@
     {
       "id": "gamecube",
       "repo": "Ryandev/gameslate-gamecube",
-      "version": "0.8.24",
-      "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.24/gamecube-0.8.24.zip",
-      "sha256": "6a946d663caa12f5f8dd4e67ec8814991d52bc1a2a65bd0814b9b24258e4e0dd"
+      "version": "0.8.25",
+      "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.25/gamecube-0.8.25.zip",
+      "sha256": "6bc56bad57f3a1083e3d741e838eefc521f91a2ec786ead41786ebd92d5a6630"
     },
     {
       "id": "idtech1",
@@ -39,16 +39,16 @@
     {
       "id": "ps1",
       "repo": "Ryandev/gameslate-ps1",
-      "version": "0.4.22",
-      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.22/ps1-0.4.22.zip",
-      "sha256": "87afc1406f4d7d7261fe8fb534c1c6d0df943e787497094fd31babf69b3a43ee"
+      "version": "0.4.23",
+      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.23/ps1-0.4.23.zip",
+      "sha256": "7410553d7c3e354d2a6932bca549b57974dbd57421e3ff9c3a6dff9f97ccedd2"
     },
     {
       "id": "ps3",
       "repo": "Ryandev/gameslate-ps3",
-      "version": "0.2.6",
-      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.6/ps3-0.2.6.zip",
-      "sha256": "e66a74cc2f6ce868898de23e330b2c97ce19881618c37479130c62afe707a205"
+      "version": "0.2.7",
+      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.7/ps3-0.2.7.zip",
+      "sha256": "e0ffd4241dc992059ed90c85f61832500095af87a5be9bde35469cd0ceedab58"
     },
     {
       "id": "shipofharkinian",
@@ -67,9 +67,9 @@
     {
       "id": "xbox360",
       "repo": "Ryandev/gameslate-xbox360",
-      "version": "0.2.15",
-      "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.15/xbox360-0.2.15.zip",
-      "sha256": "d0a7b8eda385807bc9241be9679fc1a05f3b1b059e65d745e7cee4f8d217f0f2"
+      "version": "0.2.17",
+      "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.17/xbox360-0.2.17.zip",
+      "sha256": "6ee85f4044414ee55bd7674359f4362b2685770ad2d7a90d1e186db084d7d050"
     }
   ]
 }
