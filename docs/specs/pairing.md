@@ -177,7 +177,8 @@ What bounds it, and what doesn't:
 - *Detection and recovery:* the Devices list marks the main device, `gameslate status` and the
   start-up lines say whether there is one (PAIRING-64), and the tray's and CLI's Factory reset
   removes a wrong primary at once (decision 4), after which the window is open again, to the
-  stranger too (see "Not covered").
+  stranger too, though the PC's browser opens at once so the player is the likely first claimer
+  (decision 7, PAIRING-65; see "Not covered").
 - *Not covered:* a stranger who claims first can't be told from the player, and **Factory reset
   does not stop a device scripted to claim**, on any network that can reach the PC. Such a device
   reconnects when the reset closes its connection, POSTs `/api/pairing/claim` the moment the PC
@@ -188,20 +189,13 @@ What bounds it, and what doesn't:
   loopback are not in what the maintainer decided (decision 3 chose no time limit, decisions 1
   and 2 no token).
 
-  **Open question for the maintainer (not decided here).** Should a Factory reset started *from
-  the PC* (the tray, `gameslate pairing reset`, the Steam shortcut) leave the PC's own page as the
-  primary, instead of leaving GameSlate with none? Decisions 1 to 3 would stand: a first-ever
-  install, with no primary yet, still has the first-device-wins rule.
-  - *If yes:* after a reset from the PC the next claim from the network is refused until the
-    player passes the primary on, so a scripted claimer can't win after a reset. It changes
-    PAIRING-62 (a reset from the PC removes every device and pending code but the primary record
-    becomes "the PC's own page", as before 2026-12-22; only the primary page's own button, or a
-    reset with no primary, leaves none) and TRAY-13's message box words ("the next device to
-    open GameSlate becomes the main device" would no longer be true, and the maintainer's
-    suggested text would change), and PAIRING-64's "No main device yet" no longer follows a
-    reset from the PC. It also needs a way to pass the primary on that isn't a reset.
-  - *If no:* decision 4 stands as written: every reset leaves GameSlate fresh and the stranger
-    may claim again, with the consequence above.
+  **Decision 7 (the maintainer, 2026-12-22, #194): no narrowing.** A factory reset is a factory
+  reset: from every entry point (the tray, `gameslate pairing reset`, the Steam shortcut, the
+  primary's page) it removes every device, the primary included, and the next device to load
+  GameSlate becomes the primary. A reset started on the PC opens the PC's browser again with a
+  first-boot message (PAIRING-65), so the player is normally the one who claims. That makes the
+  player the **likely** first claimer; it does **not** stop a scripted claimer that reconnects
+  faster, which the paragraph above still holds.
 
 ## Decided here (2026-12-18, for review)
 
@@ -973,7 +967,32 @@ PAIRING-21):
   GameSlate becomes it. Open `<link>`." (the link PAIRING-52 prints) or "Main device: `<name>`"
   (a device's name as PAIRING-13, or "this PC's own browser"); the Devices list marks the main
   device "Main device" (PAIRING-13), and every other device's Settings says whether this device
-  is the main one. PAIRING-20's line "This PC's own browser manages devices" becomes that line._
+  is the main one. After a factory reset it says "No main device yet" until a device loads
+  GameSlate (PAIRING-62, 65). PAIRING-20's line "This PC's own browser manages devices" becomes
+  that line._
+- _**PAIRING-65** (not built: #194, decided 2026-12-22, decision 7) A factory reset started on
+  the PC opens the PC's browser again, as install's open does (PAIRING-47..49, 53), so the player
+  is normally the one who claims (PAIRING-59). The entry points that open it: the tray's
+  **Factory reset…** (TRAY-13), `gameslate pairing reset` and the gaming PC's Steam shortcut
+  (PAIRING-19), once the player has said Yes and the reset has been written. It opens
+  `http://localhost:<port>/` (PAIRING-48) once, by the Os interface's opener (PAIRING-53). It
+  follows install's rules: with no display (SSH, no `DISPLAY`, gaming mode, no opener), over SSH
+  or while a game runs (PAIRING-52, 54) it opens nothing and prints the link as PAIRING-52 does
+  (the CLI on its terminal, the tray's log line; the Steam shortcut's own page is already on the
+  TV, so it says the same words in its page), and elevated it opens nothing (PAIRING-58). A
+  reset that failed opens nothing. The page that loads is the app's first-boot screen: until it
+  has claimed, it shows a notice under the bar, in these words (a draft for the maintainer to
+  approve): "GameSlate was reset. This device is now the main device." once it has claimed, or,
+  when another device claimed first, "GameSlate was reset. Another device is now the main
+  device." A reset started from the primary's page cannot open the PC's browser; that page shows,
+  once the PC has answered, "GameSlate was reset. Every device is removed, including this one.
+  The next device to open GameSlate becomes the main device." with the link (the one Share gave),
+  and it doesn't claim again by itself on that load, so a reset from a phone doesn't make the same
+  phone the primary at once: it claims when reopened, like any device. Tests: each PC entry
+  point opens the page once after a successful reset and none after a refused or failed one;
+  no display, SSH, a game running and elevation open nothing and print the link; the first-boot
+  words show for the claimer and for the one that lost; the primary's page's reset opens
+  nothing and shows its words._
 
 ### Adding and removing devices
 
@@ -1109,7 +1128,9 @@ PAIRING-21):
   confirmation dialog on tap, and a tap that is dismissed or not confirmed changes nothing. Tests:
   each of the four ways removes the primary and a paired device and leaves `pairing.json` fresh;
   a reset with no primary page open works; the dialog's No resets nothing; a failed write resets
-  nothing; and after a reset the first of two claims wins._
+  nothing; and after a reset the first of two claims wins. Every entry point does the same
+  (decision 7, 2026-12-22: no narrowing); a reset started on the PC then opens the PC's browser
+  (PAIRING-65)._
 - **PAIRING-19** A Steam shortcut "Reset GameSlate pairing" on the gaming PC opens the PC's own
   Reset page in GNOME Web on the TV, which asks and resets as PAIRING-18 does (renamed "Factory
   reset GameSlate", with its page's words, by the maintainer on 2026-12-22, #194; the shortcut
