@@ -13,6 +13,12 @@ Look for:
 - Registry changes that go beyond simplified derivative data.
 - Tools that write local-tier output into the repo or registry instead of `local-assets`.
 - Missing attribution where openly licensed data (Freedoom, BSD) is used in tests.
+- Prose written from sources (a Ref manual, a guide, a bio): read each line beside the source
+  passage it tells. A line that keeps the passage's points in its order, its frame ("first
+  objective … final objective … up to you") or its verbs with synonyms swapped is the source's
+  text, and so is a translation of a non-English source, though `overlap` reads 0 for all of
+  them (Star Fox 64's first manual: the booklet's prologue and the Japanese Wikipedia's planet
+  entries, 2026-12-22).
 - Code ported from a decomp or port: open the source's LICENSE. GPL or unlicensed code ported
   into this MIT code is high severity (only facts such as addresses and layouts may be taken). For
   MIT/BSD/CC0 code, check for the `THIRD_PARTY_NOTICES.md` entry and a `/*! */` header on each

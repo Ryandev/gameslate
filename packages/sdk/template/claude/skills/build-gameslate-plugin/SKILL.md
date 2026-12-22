@@ -681,6 +681,30 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     in the booklet's clause shape stays its sentence ("still hold some bananas when the other
     three have none"): point at a rule already told ("the pyramid's battle again") or state it
     from the other side.
+  - **A branching game's save is every run's clears at once: gate a part on a chain along the
+    map.** Star Fox 64's save keeps a clear bit per planet (Normal or Expert, set apart), across
+    every run, and the routes branch, so "this planet cleared" alone opens a part for a world
+    whose way in the save never shows. Gate each planet's part on its clear `all` with `any` of
+    its predecessors' gates on the game's own path table (`sPaths`, warps included), down to the
+    first world, one memoised object per planet so every entry on it shares the gate
+    (`spoilerProblems` compares gates as written), and open nothing on the last world's clear,
+    which is the ending (gameslate-n64 `star-fox-64/manual.ts`, SF64REF-02). Sweep every route
+    the path table draws (25, Nintendo Power's own count) and every ordered pair of routes, the
+    save keeping both runs' clears, and knock out each link of each route's chain by index, on
+    both difficulty bits. Title each part apart from the planet's always-drawn mission title
+    ("The siege of Katina"), and key the sweep's shown set by section and entry id: the Medals
+    and Routes sections both hold a `corneria` entry, and a set keyed by entry id alone counted 65
+    of 75. Knock out the links of every gate that rides a chain, not only the parts': the people
+    met on a planet and the part that opens past the last planets ("Venom ahead") passed a gate
+    on their own planets' clears alone until the test-quality lens knocked them out. Pin the
+    always-shown text (the start part, the Backstory) by its line counts, and test the story parts
+    against an outcome pattern ("blows it apart", "rescued"), not only the ending's words. The
+    first Backstory kept the booklet's prologue order and swapped its words ("planet by planet",
+    "turned them over" as "handed the others over"), the start part kept the booklet's "first
+    objective, final objective, up to you" frame, and the story parts and bios followed the
+    Japanese Wikipedia's entries point by point, all at 0 `overlap` runs: fold a prologue into a
+    line told from the hero's side ("Fox lost his father to Andross"), lead each part with what
+    the hero meets there, never the planet's description, and drop a detail only one source has.
   - **A pack that reads no progress at all still gates its story on the flag a read would set.**
     Demon's Souls reads the place but no demon beaten, and no lead names an address for one: its
     later parts, people and demons wait on `beaten-<demon>` flags nothing sets, so each is a "?"
