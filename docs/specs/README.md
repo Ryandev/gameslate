@@ -61,3 +61,4 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [demo-page.md](demo-page.md) | `DEMO-`: the live demo page on GitHub Pages (#24; seam, static build and page shell built; engine not) |
 | [reports.md](reports.md) | `REPORTS-`: the problems the PC records, and the report the tester sends |
 | [mutation.md](mutation.md) | `MUTATION-`: the nightly mutation run and its score floor (#178) |
+| [check-and-commit.md](check-and-commit.md) | `COMMIT-`: what `yarn check-and-commit` refuses before it runs the check (#207) |
