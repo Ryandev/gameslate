@@ -1,7 +1,7 @@
 {
     "id": "xbox360",
     "name": "Xbox 360",
-    "version": "0.2.15",
+    "version": "0.2.16",
     "sdkApi": 5,
     "credits": [
         {
@@ -53,7 +53,7 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "81856dcb2a2e193f9e3d9eee6330794c185617d0f4ae6e83b68ac91a752c8235"
+        "sha256": "7db9ba5c0a2192481330b967508649cd6ac28658a1c731c6f9348aaa562d4d08"
     },
     "assets": {
         "file": "assets.js",
