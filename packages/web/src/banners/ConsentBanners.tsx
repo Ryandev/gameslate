@@ -1,0 +1,108 @@
+import { useEffect, useRef, useState } from 'react';
+import type { ConsentState } from '../session/consent-messages.js';
+import { WORDS } from '../session/consent-words.js';
+import { TOAST_MS } from '../hooks/useToast.js';
+
+/*
+ * The pause as every screen shows it (docs/specs/settings.md): a toast when a pause begins
+ * (SETTINGS-114) and a permanent banner under the bar until the dialog is answered (SETTINGS-115),
+ * which says so when the game is blocked though the plugin's Allow is remembered (SETTINGS-117).
+ * The words are the core's (consent-words.ts, SETTINGS-116); the names are text in their slots.
+ */
+
+type Entry = { game: { id: string; name: string }; plugin: { id: string; name: string } };
+
+function SettingsLink({
+    plugin,
+    onOpen,
+}: {
+    plugin: Entry['plugin'];
+    onOpen: (id: string) => void;
+}) {
+    return (
+        <button type="button" className="text-link-btn" onClick={() => onOpen(plugin.id)}>
+            {WORDS.settingsLink(plugin.name)}
+        </button>
+    );
+}
+
+/** Whether a banner here is about this game, and so stands where "Launch it through GameSlate"
+ * would (SETTINGS-115). */
+export const consentSpeaksOf = (consent: ConsentState | null, gameId: string | null): boolean =>
+    consent !== null &&
+    [...consent.paused, ...consent.blockedAllowed].some(p => p.game.id === gameId);
+
+/** SETTINGS-115, 117: one permanent line a paused game and one a blocked-but-allowed game; no
+ * close button. `skipGameId` is a game whose own "Launch it through GameSlate" line it replaces. */
+export function ConsentBanners({
+    consent,
+    onOpenPlugin,
+}: {
+    consent: ConsentState | null;
+    onOpenPlugin: (pluginId: string) => void;
+}) {
+    if (!consent) return null;
+    const lines = [
+        ...consent.paused.map(p => ({
+            key: `paused:${p.plugin.id}:${p.game.id}`,
+            entry: p,
+            text: WORDS.bannerPaused(p.game.name, p.plugin.name),
+        })),
+        ...consent.blockedAllowed.map(p => ({
+            key: `blocked:${p.plugin.id}:${p.game.id}`,
+            entry: p,
+            text: WORDS.bannerBlocked(p.game.name, p.plugin.name),
+        })),
+    ];
+    return (
+        <>
+            {lines.map(l => (
+                <div key={l.key} className="unsupported-game consent-banner" role="status">
+                    {l.text} <SettingsLink plugin={l.entry.plugin} onOpen={onOpenPlugin} />
+                </div>
+            ))}
+        </>
+    );
+}
+
+const without = (set: ReadonlySet<string>, ids: readonly string[]) =>
+    new Set([...set].filter(id => !ids.includes(id)));
+
+/** SETTINGS-114: the toast of each pause, once on this screen, gone by itself after the toast's
+ * usual time (or when the pause is answered). */
+export function ConsentToast({
+    paused,
+    onOpenPlugin,
+    ms = TOAST_MS,
+}: {
+    paused: ConsentState['paused'];
+    onOpenPlugin: (pluginId: string) => void;
+    ms?: number;
+}) {
+    const seen = useRef(new Set<string>());
+    const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
+    useEffect(() => {
+        const fresh = paused.filter(p => !seen.current.has(p.pauseId));
+        if (fresh.length === 0) return;
+        for (const p of fresh) seen.current.add(p.pauseId);
+        setShown(prev => new Set([...prev, ...fresh.map(p => p.pauseId)]));
+        const ids = fresh.map(p => p.pauseId);
+        /* not cleared when the next snapshot arrives: that would keep this toast up for good (a
+         * timer firing after the screen is gone sets nothing anyone sees) */
+        window.setTimeout(() => setShown(prev => without(prev, ids)), ms);
+    }, [paused, ms]);
+    const now = paused.filter(p => shown.has(p.pauseId));
+    if (now.length === 0) return null;
+    return (
+        <>
+            {now.map(p => (
+                <div key={p.pauseId} className="maps-build-toast consent-toast" role="status">
+                    <p>
+                        {WORDS.toast(p.plugin.name, p.game.name)}{' '}
+                        <SettingsLink plugin={p.plugin} onOpen={onOpenPlugin} />
+                    </p>
+                </div>
+            ))}
+        </>
+    );
+}

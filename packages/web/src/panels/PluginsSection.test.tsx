@@ -12,6 +12,8 @@ import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { render } from '../testing/render.js';
+import { prompt } from '../testing/consent.js';
+import { consentState } from '../testing/consent.js';
 import { jobSummary, mapsStatus, PluginsSection } from './PluginsSection.js';
 import { UNPAIRED_NOTE } from './PairingSection.js';
 
@@ -1434,5 +1436,49 @@ describe('what GameSlate reads (#25)', () => {
         folder?.click();
         expect(a.blockGame).toHaveBeenCalledWith('gone', false);
         expect(a.blockFolder).toHaveBeenCalledWith('~/Games/gone', false);
+    });
+
+    it("SETTINGS-107: the question is in its plugin's card, answered from there; another plugin's isn't", () => {
+        const answer = vi.fn(async () => {});
+        const mine = prompt({
+            plugin: { id: 'idtech1', name: 'idTech 1', version: '0.1.0' },
+            game: { id: 'doom', name: 'Doom' },
+        });
+        const other = prompt({
+            promptId: 'p2',
+            plugin: { id: 'nope', name: 'Nope', version: '1' },
+        });
+        const r = render(
+            <PluginsSection
+                mayChange
+                api={api()}
+                consent={consentState({ prompts: [mine, other] })}
+                onAnswerConsent={answer}
+            />,
+        );
+        const dialogs = r.container.querySelectorAll('.plugin-block .plugin-body .consent-dialog');
+        expect(dialogs).toHaveLength(1);
+        r.click(r.button('Allow'));
+        expect(answer).toHaveBeenCalledWith('p1', 'allow');
+    });
+
+    it("SETTINGS-115: a pause's link opens that plugin's card, again on a second tap", () => {
+        const two = api({
+            data: {
+                ...(api().data as PluginsResponse),
+                plugins: [plugin, { ...plugin, id: 'b', name: 'B' }],
+            },
+        });
+        const open = (r: ReturnType<typeof render>) =>
+            [...r.container.querySelectorAll('details.plugin-block')].map(d =>
+                d.hasAttribute('open'),
+            );
+        const at = (seq: number, id: string | null) => (
+            <PluginsSection mayChange api={two} gameId="x" focusPluginId={id} focusSeq={seq} />
+        );
+        const r = render(at(0, null));
+        expect(open(r)).toEqual([false, false]);
+        r.rerender(at(1, 'b'));
+        expect(open(r)).toEqual([false, true]);
     });
 });

@@ -5,6 +5,9 @@ import type { ProblemFocus } from '../problem-focus.js';
 /** MAP-30: the cells a list's tap opened the map on, at the place it was tapped in. */
 export type PlacedCellFocus = CellFocus & { locationId: string };
 
+/** A plugin's card to open in Settings; `seq` makes each tap new. */
+export type PluginFocus = { pluginId: string; seq: number };
+
 /** Screen-level UI state: modals, sheets and choices that survive switching panels. */
 export function useShellState() {
     const [showGlobalSettings, setShowGlobalSettings] = useState(false);
@@ -16,6 +19,15 @@ export function useShellState() {
     /* the focus was for that visit: Settings opened later from the cog opens as it was left */
     useEffect(() => {
         if (!showGlobalSettings) setProblemFocus(null);
+    }, [showGlobalSettings]);
+    /* the plugin whose card Settings opens in view, from a pause's toast or banner (SETTINGS-114, 115) */
+    const [pluginFocus, setPluginFocus] = useState<PluginFocus | null>(null);
+    const openPlugin = useCallback((pluginId: string) => {
+        setPluginFocus(prev => ({ pluginId, seq: (prev?.seq ?? 0) + 1 }));
+        setShowGlobalSettings(true);
+    }, []);
+    useEffect(() => {
+        if (!showGlobalSettings) setPluginFocus(null);
     }, [showGlobalSettings]);
     const [collectSheet, setCollectSheet] = useState<string | null>(null);
     const [missionsSubTab, setMissionsSubTab] = useState<'main' | 'side'>('main');
@@ -53,6 +65,8 @@ export function useShellState() {
         setShowGlobalSettings,
         problemFocus,
         openProblem,
+        pluginFocus,
+        openPlugin,
         collectSheet,
         setCollectSheet,
         missionsSubTab,

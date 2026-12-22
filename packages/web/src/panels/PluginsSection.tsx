@@ -10,6 +10,8 @@ import { AssetsSwitch, HiddenRow, MayChange } from './PluginFiles.js';
 import { UNPAIRED_NOTE } from './PairingSection.js';
 import { KnownPlugins } from './KnownPlugins.js';
 import { AddPlugin, InstalledControls } from './PluginInstall.js';
+import { ConsentDialog } from './ConsentDialog.js';
+import type { ConsentAnswer, ConsentState } from '../session/consent-messages.js';
 import { BlocksNotOffered, GameReading, MayRead, NeverRead, ReadingNow } from './PluginReading.js';
 
 /*
@@ -205,6 +207,9 @@ function PluginBlock(props: {
     playing: boolean;
     open: boolean;
     onOpen: (open: boolean) => void;
+    /** this plugin's first-time read questions (SETTINGS-107) and how they're answered */
+    prompts: ConsentState['prompts'];
+    onAnswerConsent?: (promptId: string, answer: ConsentAnswer) => Promise<void>;
 }) {
     const { plugin, job, api, installError } = props;
     const mayChange = useContext(MayChange);
@@ -222,6 +227,7 @@ function PluginBlock(props: {
         >
             <PluginSummary plugin={plugin} playing={props.playing} />
             <div className="plugin-body">
+                <ConsentDialogs prompts={props.prompts} onAnswer={props.onAnswerConsent} />
                 {plugin.updateNotices.map(w => (
                     <p key={w} className="plugin-job-note is-error">
                         {w}
@@ -271,6 +277,18 @@ function PluginBlock(props: {
     );
 }
 
+/* a screen with no way to answer has no buttons either (the daemon sends canAnswer false) */
+const NO_ANSWER = () => Promise.reject(new Error('this screen cannot answer'));
+
+function ConsentDialogs(props: {
+    prompts: ConsentState['prompts'];
+    onAnswer?: (promptId: string, answer: ConsentAnswer) => Promise<void>;
+}) {
+    return props.prompts.map(p => (
+        <ConsentDialog key={p.promptId} prompt={p} onAnswer={props.onAnswer ?? NO_ANSWER} />
+    ));
+}
+
 const plays = (p: PluginView, gameId: string | null | undefined) =>
     gameId != null && p.games.some(g => g.id === gameId);
 
@@ -279,7 +297,11 @@ const playingFirst = (plugins: readonly PluginView[], gameId: string | null | un
     [...plugins].sort((a, b) => Number(plays(b, gameId)) - Number(plays(a, gameId)));
 
 /* one plugin open at a time: the one for the game being played, then whichever starts a job */
-function useOpenPlugin(data: PluginsApi['data'], gameId: string | null | undefined) {
+function useOpenPlugin(
+    data: PluginsApi['data'],
+    gameId: string | null | undefined,
+    focus: { pluginId: string | null; seq: number | undefined },
+) {
     const [openId, setOpenId] = useState<string | null>(null);
     const playingId = data?.plugins.find(p => plays(p, gameId))?.id ?? null;
     useEffect(() => {
@@ -293,6 +315,10 @@ function useOpenPlugin(data: PluginsApi['data'], gameId: string | null | undefin
     useEffect(() => {
         if (runningId) setOpenId(runningId);
     }, [runningId]);
+    /* SETTINGS-115: a pause's link opens that plugin's card, each tap */
+    useEffect(() => {
+        if (focus.pluginId !== null) setOpenId(focus.pluginId);
+    }, [focus.pluginId, focus.seq]);
     return { openId, setOpenId };
 }
 
@@ -314,10 +340,18 @@ export function PluginsSection(props: {
     gameId?: string | null;
     /** the PC or a paired device (PAIRING-16); undefined while the PC hasn't said */
     mayChange: boolean | undefined;
+    consent?: ConsentState | null;
+    onAnswerConsent?: (promptId: string, answer: ConsentAnswer) => Promise<void>;
+    /** the plugin a pause's link opened Settings at, and the tap's number */
+    focusPluginId?: string | null;
+    focusSeq?: number;
 }) {
     const { data, error } = props.api;
     const builds = useBuildStarts(props.api);
-    const { openId, setOpenId } = useOpenPlugin(data, props.gameId);
+    const { openId, setOpenId } = useOpenPlugin(data, props.gameId, {
+        pluginId: props.focusPluginId ?? null,
+        seq: props.focusSeq,
+    });
     const plugins = playingFirst(data?.plugins ?? [], props.gameId);
     const mayChange = props.mayChange === true;
     return (
@@ -337,6 +371,8 @@ export function PluginsSection(props: {
                         api={props.api}
                         installError={data?.installError ?? null}
                         builds={builds}
+                        prompts={props.consent?.prompts.filter(q => q.plugin.id === p.id) ?? []}
+                        onAnswerConsent={props.onAnswerConsent}
                     />
                 ))}
                 {data && <BlocksNotOffered blocks={data.blocks} api={props.api} />}
