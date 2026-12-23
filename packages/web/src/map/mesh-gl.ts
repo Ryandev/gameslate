@@ -1,9 +1,9 @@
-import { GS3D_VERTEX_BYTES, parseMesh } from '@gameslate/sdk';
+import { GS3D_VERTEX_BYTES, parseMesh, type CellView } from '@gameslate/sdk';
 
 /*
  * Locally extracted 3D floor meshes (GS3D .bin + texture atlas .webp, never committed): loading with
  * a small memory cache, and the WebGL program that draws them with map-projection.ts's maths.
- * The GS3D layout (versions 1 and 2) is the sdk's gs3d.ts.
+ * The GS3D layout (versions 1 to 3) is the sdk's gs3d.ts.
  */
 
 export interface ParsedMeshData {
@@ -16,11 +16,13 @@ export interface ParsedMeshData {
     rawBuffer: ArrayBuffer;
     /** version 2's indices (opaque, then translucent) into those vertices; null in version 1 */
     indices: Uint16Array | Uint32Array | null;
+    /** version 3's cell of each triangle (opaque first); null when the mesh names no cells */
+    triangleCells: (string | undefined)[] | null;
     atlasBitmap: HTMLImageElement;
 }
 
 /**
- * The buffers of a GS3D mesh, version 1 or 2, checked: throws why the bytes aren't one (the
+ * The buffers of a GS3D mesh, version 1, 2 or 3, checked: throws why the bytes aren't one (the
  * sdk's `meshProblem`), so a damaged file says so instead of drawing nothing.
  */
 export function meshBuffers(bytes: Uint8Array): Omit<ParsedMeshData, 'atlasBitmap'> {
@@ -31,7 +33,41 @@ export function meshBuffers(bytes: Uint8Array): Omit<ParsedMeshData, 'atlasBitma
         centerY: mesh.centerY,
         rawBuffer: mesh.vertices.slice().buffer,
         indices: mesh.indices,
+        triangleCells: mesh.triangleCells,
     };
+}
+
+/** Whether a triangle of the mesh is drawn: it names no cell, or its cell is one the view draws. */
+const cellDrawn = (view: CellView, cell: string | undefined) => view(cell) === 'shown';
+
+/**
+ * What the spoiler level lets the 3D map draw of a version 3 mesh (MAP-96): only the triangles
+ * whose cell the view draws, each pass keeping its order. A mesh that names no cells comes back as
+ * it is. The cells a view doesn't know (not named, not read) are drawn, as MAP-19's are.
+ */
+export function meshDrawn(data: ParsedMeshData, view: CellView): ParsedMeshData {
+    const { indices, triangleCells } = data;
+    if (!indices || !triangleCells) return data;
+    const kept: number[] = [];
+    let opaqueKept = 0;
+    triangleCells.forEach((cell, t) => {
+        if (!cellDrawn(view, cell)) return;
+        kept.push(t);
+        if (t * 3 < data.opaqueVerts) opaqueKept++;
+    });
+    const out = new (indices instanceof Uint32Array ? Uint32Array : Uint16Array)(kept.length * 3);
+    kept.forEach((t, n) => out.set(indices.subarray(t * 3, t * 3 + 3), n * 3));
+    return {
+        ...data,
+        indices: out,
+        opaqueVerts: opaqueKept * 3,
+        xluVerts: (kept.length - opaqueKept) * 3,
+    };
+}
+
+/** Which triangles `meshDrawn` keeps, as a string: equal while the same ones are drawn. */
+export function meshDrawnKey(data: ParsedMeshData, view: CellView): string {
+    return (data.triangleCells ?? []).map(cell => (cellDrawn(view, cell) ? '1' : '0')).join('');
 }
 
 /** A version 2 mesh's vertices written out per index, for a GL that can't take its 32-bit indices. */
