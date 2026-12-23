@@ -2,7 +2,7 @@ name: Demo page
 
 # The site on GitHub Pages: the front page (docs/specs/site.md) and the live demo in demo/
 # (docs/specs/demo-page.md). Deployed from main only; a manual run from any branch, and a pull
-# request that touches what the page is made of, builds and checks the page without deploying (the
+# request (any: the page depends on most of the repo), builds and checks the page without deploying (the
 # deploy job is main only, and the github-pages environment, set in Settings, allows only main:
 # that is the real guard). DEMO-49: the plain pull request trigger only (the one that gives a PR's
 # code a read-only token and nothing else to read).
@@ -12,15 +12,6 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
-    paths:
-      - 'tools/ui-check-*'
-      - 'tools/demo-*/**'
-      - 'tools/demo-*'
-      - 'tools/build-demo*'
-      - 'tools/site-shots.mjs'
-      - 'packages/web/**'
-      - 'plugins.lock.json'
-      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 # nothing is writable by default; the deploy job adds only what Pages needs

@@ -71,10 +71,8 @@ function problems(source: string): string[] {
     for (const [name, job] of Object.entries(jobs)) found.push(...jobProblems(name, job));
     if (/\bsecrets\b/.test(source)) found.push('names a secret');
     if (/pull_request_target/.test(source)) found.push('names pull_request_target');
-    if (
-        JSON.stringify(on?.pull_request && Object.keys(on.pull_request)) !== '["branches","paths"]'
-    ) {
-        found.push('pull_request is not main only with a paths filter');
+    if (JSON.stringify(on?.pull_request && Object.keys(on.pull_request)) !== '["branches"]') {
+        found.push('pull_request is not main only with no paths filter');
     }
     return found;
 }
@@ -273,14 +271,8 @@ describe('the demo page workflow', () => {
         const wf = parse(text) as Workflow;
         const on = wf.on as Record<string, { branches?: string[]; paths?: string[] }>;
         expect(on.pull_request?.branches).toEqual(['main']);
-        expect(on.pull_request?.paths).toEqual(
-            expect.arrayContaining([
-                'tools/ui-check-*',
-                'packages/web/**',
-                'plugins.lock.json',
-                '.github/workflows/pages.yml',
-            ]),
-        );
+        /* no paths filter: every pull request runs it, as what the page depends on is most of the repo */
+        expect(on.pull_request?.paths).toBeUndefined();
         expect(text).not.toMatch(/pull_request_target|workflow_run/);
         for (const name of ['engine', 'plugin', 'build', 'check']) {
             expect(wf.jobs?.[name]?.if).toContain("github.event_name == 'pull_request'");
