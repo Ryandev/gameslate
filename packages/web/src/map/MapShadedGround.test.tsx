@@ -24,7 +24,7 @@ const heights = decodeHeights(
     }),
 );
 
-const base = (you: number | null) => (
+const base = (you: number | null, ground = heights) => (
     <BaseMap
         kind="vector"
         view={{
@@ -41,7 +41,7 @@ const base = (you: number | null) => (
         rawSvgUrl="maps/act1.svg"
         plan={plan}
         cellView={() => 'shown'}
-        shading={you === null ? null : groundShading(plan, heights, you)}
+        shading={you === null ? null : groundShading(plan, ground, you)}
         onCenterYLoaded={() => {}}
     />
 );
@@ -52,7 +52,33 @@ const GROUND = 'M10 10L30 10L30 20Z';
 const WALL = 'M10 10L30 10';
 const EDGE = 'M50 50L60 60';
 
-afterEach(() => vi.restoreAllMocks());
+/* the frames asked for, run by hand: the map's own loop draws at most once in each */
+let asked: Map<number, () => void>;
+let nextFrame = 0;
+const frame = (n = 1) =>
+    act(() => {
+        for (let i = 0; i < n; i++) {
+            const now = [...asked.values()];
+            asked.clear();
+            now.forEach(cb => cb());
+        }
+    });
+beforeEach(() => {
+    asked = new Map();
+    vi.stubGlobal('requestAnimationFrame', (cb: () => void) => {
+        asked.set(++nextFrame, cb);
+        return nextFrame;
+    });
+    vi.stubGlobal('cancelAnimationFrame', (id: number) => asked.delete(id));
+});
+afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+});
+/* enough frames for the shading to come to rest */
+const RESTED = 60;
+const heightsSent = (f: ReturnType<typeof fakeGl>) =>
+    f.calls.filter(c => c[0] === 'uniform1f' && c[1] === 'u_you').map(c => Number(c[2]));
 
 describe('the ground shaded by height (#291)', () => {
     it('MAP-71: replaces only the ground and walls layers: what is listed before them stays under, the rest over', () => {
@@ -85,18 +111,36 @@ describe('the ground shaded by height (#291)', () => {
         const sent = f.named('bufferData').length;
         expect(sent).toBe(2);
         const draws = f.named('drawArrays').length;
-        r.rerender(base(50));
-        r.rerender(base(300));
+        for (const you of [50, 300]) {
+            r.rerender(base(you));
+            frame(RESTED);
+            expect(heightsSent(f).at(-1)).toBe(you);
+        }
+        expect(heightsSent(f)[0]).toBe(0);
         expect(f.named('bufferData')).toHaveLength(sent);
         expect(f.named('drawArrays').length).toBeGreaterThan(draws);
-        const heightsSent = f.calls
-            .filter(c => c[0] === 'uniform1f' && c[1] === 'u_you')
-            .map(c => c[2]);
-        expect(heightsSent).toContain(0);
-        expect(heightsSent).toContain(50);
-        expect(heightsSent.at(-1)).toBe(300);
+        /* at rest, a frame draws nothing */
+        const rested = f.named('drawArrays').length;
+        frame(5);
+        expect(f.named('drawArrays')).toHaveLength(rested);
         /* the map itself is the same element, not rebuilt */
         expect(r.container.querySelectorAll('canvas')).toHaveLength(1);
+    });
+
+    it('MAP-90: a new height is glided to over frames, not jumped to; another drawing starts at it', () => {
+        const f = fakeGl();
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(f.gl as never);
+        const r = render(base(0));
+        r.rerender(base(300));
+        frame(RESTED);
+        const way = [...new Set(heightsSent(f))];
+        expect(way.length).toBeGreaterThan(8);
+        expect(way).toEqual([...way].sort((a, b) => a - b));
+        const other = { ...heights, triangles: heights.triangles.slice() };
+        r.rerender(base(-500, other));
+        frame();
+        expect(heightsSent(f).slice(-2)).toEqual([-500, -500]);
+        expect(f.named('bufferData')).toHaveLength(4);
     });
 
     it('MAP-72: with no WebGL2, draws the SVG whole, ground and walls too', () => {
@@ -125,44 +169,70 @@ describe('the ground shaded by height (#291)', () => {
         expect(drawn(container)).toEqual([WATER, GROUND, WALL, EDGE]);
     });
 
-    describe('when the map is resized (zoom)', () => {
-        let resized: () => void = () => {};
-        let frames: Array<() => void> = [];
-        let watched: Element[] = [];
-        beforeEach(() => {
-            class Watcher {
-                constructor(cb: () => void) {
-                    resized = cb;
-                }
-                observe(el: Element) {
-                    watched.push(el);
-                }
-                disconnect() {}
-            }
-            vi.stubGlobal('ResizeObserver', Watcher);
-            vi.stubGlobal('requestAnimationFrame', (cb: () => void) => frames.push(cb));
-            vi.stubGlobal('cancelAnimationFrame', () => {});
-            frames = [];
-            watched = [];
-        });
-        afterEach(() => vi.unstubAllGlobals());
+    it('MAP-92: on a device that takes too long to draw, goes back to the whole SVG', () => {
+        const f = fakeGl();
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(f.gl as never);
+        /* a draw takes 100 ms: the clock is read before and after it */
+        let now = 0;
+        vi.spyOn(performance, 'now').mockImplementation(() => (now += 100));
+        const r = render(base(0));
+        expect(r.container.querySelector('canvas')).not.toBeNull();
+        r.rerender(base(300));
+        frame(RESTED);
+        expect(f.named('drawArrays')).toHaveLength(12);
+        expect(r.container.querySelector('canvas')).toBeNull();
+        expect(drawn(r.container)).toEqual([WATER, GROUND, WALL, EDGE]);
+    });
 
-        it('MAP-67: redraws, at most once a frame, sending no geometry', () => {
+    describe('seen through the stage', () => {
+        /* the map's box and the stage's, as laid out */
+        let map = new DOMRect(0, 0, 0, 0);
+        beforeEach(() => {
+            vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (
+                this: Element,
+            ) {
+                return this.className === 'map-stage' ? new DOMRect(0, 0, 100, 100) : map;
+            });
+        });
+        const start = () => {
             const f = fakeGl();
             vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(f.gl as never);
-            const { container } = render(base(12));
-            expect(watched).toEqual([container.querySelector('canvas')]);
+            /* the viewport is the canvas's parent */
+            const r = render(
+                <div className="map-stage">
+                    <div>{base(12)}</div>
+                </div>,
+            );
+            return { f, r, canvas: r.container.querySelector('canvas') };
+        };
+
+        it('MAP-91, MAP-67: a zoom redraws the part shown, once a frame, sending no geometry', () => {
+            map = new DOMRect(0, 0, 100, 100);
+            const { f, canvas } = start();
+            expect([canvas?.width, canvas?.height]).toEqual([100, 100]);
             const draws = f.named('drawArrays').length;
             const sent = f.named('bufferData').length;
-            act(() => {
-                resized();
-                resized();
-                resized();
-            });
-            expect(frames).toHaveLength(1);
-            act(() => frames.forEach(cb => cb()));
-            expect(f.named('drawArrays').length).toBe(draws + 2);
+            map = new DOMRect(-100, -200, 400, 400);
+            frame();
+            expect(f.named('drawArrays')).toHaveLength(draws + 1);
             expect(f.named('bufferData')).toHaveLength(sent);
+            /* a quarter of the map and a quarter of the stage round it, where it belongs on it */
+            expect([canvas?.width, canvas?.height]).toEqual([150, 150]);
+            expect(canvas?.style.left).toBe('18.75%');
+            expect(canvas?.style.top).toBe('43.75%');
+            expect(canvas?.style.width).toBe('37.5%');
+        });
+
+        it('MAP-91: a pan within the room round it draws nothing', () => {
+            map = new DOMRect(-100, -200, 400, 400);
+            const { f } = start();
+            const draws = f.named('drawArrays').length;
+            map = new DOMRect(-110, -190, 400, 400);
+            frame(3);
+            expect(f.named('drawArrays')).toHaveLength(draws);
+            map = new DOMRect(-140, -190, 400, 400);
+            frame(3);
+            expect(f.named('drawArrays')).toHaveLength(draws + 1);
         });
     });
 });

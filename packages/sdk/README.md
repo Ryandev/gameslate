@@ -104,7 +104,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `known` (the plugins the core can install itself), `InstalledInfo` requires `index` (its pin, when
   newer) and `PluginPreview` requires `knownAs`. No plugin reads these: only a daemon and a web
   page built together do, so the two must ship together (as they do in the core's release).
-- **0.27.0** (unreleased; MAP-65 to MAP-77, #291): a map can be shaded by height relative to the
+- **Unreleased, for 0.28.0** (MAP-65 to MAP-77, #291): a map can be shaded by height relative to the
   player. A floorplan output's `drawing` may carry `heights: { data, reach }`: `data` is a heights
   file (a `Uint8Array` in plugin code, little-endian: magic `GSHT`, version 1, a triangle count and
   a wall count as `u32`; then each triangle as 3 corners of x, y, height in `float32` (36 bytes),
@@ -119,6 +119,8 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `encodeHeights({ triangles, walls })` (9 and 6 numbers each), `decodeHeights`, and the limits.
   **An older core drops the unknown field and draws the SVG as before** (no `minSdk` needed), as
   does a newer one with no WebGL2. The core writes `maps/<id>.heights.bin` beside the SVG.
+  `FloorplanDrawingOutput` is the type of a drawing a plugin returns, its heights as bytes
+  (`FloorplanDrawing` is what crosses the sandbox).
 - **0.26.0** (OVERLAP-01 to 03, #209): `gameslate-plugin overlap <sourcesDir> <file>... --paraphrase`
   lists each sentence with 0.6+ of its stemmed content words (4+) in one source sentence, beside
   that sentence, for a person to read (`findParaphrases`, `formatParaphrase`). It never fails.

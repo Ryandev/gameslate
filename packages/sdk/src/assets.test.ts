@@ -1,10 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
     AssetOutputSchema,
     FloorplanDrawingSchema,
     floorplanToSvg,
     isValidAssetOutput,
     NOTES_MAX_CHARS,
+    type AssetOutput,
+    type FloorplanDrawing,
+    type FloorplanDrawingOutput,
 } from './assets.js';
 import { encodeHeights } from './heights.js';
 import { MISSION_LABEL_MAX_CHARS, MISSION_LABELS_MAX } from './mission-labels.js';
@@ -285,5 +288,22 @@ describe('a drawing with heights (#291)', () => {
                 drawing: { ...base, layers: [ground], heights: { data: good, reach: 0 } },
             }),
         ).toBe(false);
+    });
+});
+
+describe("MAP-75: the type of a plugin's drawing", () => {
+    it('has its heights as bytes, and is what a floorplan output takes', () => {
+        const drawing: FloorplanDrawingOutput = {
+            width: 10,
+            height: 10,
+            layers: [],
+            heights: { data: encodeHeights({ triangles: [], walls: [] }), reach: 900 },
+        };
+        const output: AssetOutput = { kind: 'floorplan', id: 'act1', drawing };
+        expect(output.drawing.heights?.data).toBeInstanceOf(Uint8Array);
+        /* what crosses the sandbox stays a reference */
+        type Data<T extends { heights?: unknown }> = NonNullable<T['heights']>;
+        expectTypeOf<Data<FloorplanDrawingOutput>['data']>().toEqualTypeOf<Uint8Array>();
+        expectTypeOf<Data<FloorplanDrawing>>().toHaveProperty('data').toEqualTypeOf<number>();
     });
 });

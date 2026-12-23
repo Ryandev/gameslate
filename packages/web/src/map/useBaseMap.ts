@@ -8,7 +8,7 @@ import type { MapPartProps } from './MapPanelParts.js';
 
 /**
  * Which base map draws, which of its cells the spoiler level lets it draw (MAP-19), and how its
- * ground is shaded: by the player's height on their floor, by the middle of the floor picked
+ * ground is shaded: by the player's height on their floor, by the ground of the floor picked
  * otherwise, or not at all when the SVG is drawn as it is (MAP-65, MAP-70, MAP-72).
  */
 export function useBaseMap(
