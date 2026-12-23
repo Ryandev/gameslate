@@ -1,6 +1,6 @@
 import type { MapLayer } from '@gameslate/sdk';
 import type { Camera3DAngles } from './map-projection.js';
-import { compileProgram, type ParsedMeshData } from './mesh-gl.js';
+import { compileProgram, withoutIndices, type ParsedMeshData } from './mesh-gl.js';
 
 /*
  * Drawing a local-assets room mesh with WebGL: the GL objects for one canvas, uploading a layer's
@@ -11,8 +11,13 @@ export interface MeshGl {
     gl: WebGLRenderingContext;
     prog: WebGLProgram;
     vbo: WebGLBuffer;
+    /** the index buffer of a GS3D version 2 mesh */
+    ibo: WebGLBuffer;
+    /** how the loaded mesh is indexed: not at all (version 1), or 16 or 32 bits an index */
+    indexType: 'UNSIGNED_SHORT' | 'UNSIGNED_INT' | null;
     tex: WebGLTexture;
     loadedKey: string;
+    /* what each pass draws: vertices, or indices when indexType is set */
     opaqueVerts: number;
     xluVerts: number;
     atlasW: number;
@@ -54,12 +59,15 @@ export function createMeshGl(canvas: HTMLCanvasElement): MeshGl | null {
     if (!gl) return null;
     const prog = compileProgram(gl);
     const vbo = gl.createBuffer();
+    const ibo = gl.createBuffer();
     const tex = gl.createTexture();
-    if (!prog || !vbo || !tex) return null;
+    if (!prog || !vbo || !ibo || !tex) return null;
     return {
         gl,
         prog,
         vbo,
+        ibo,
+        indexType: null,
         tex,
         loadedKey: '',
         opaqueVerts: 0,
@@ -71,14 +79,31 @@ export function createMeshGl(canvas: HTMLCanvasElement): MeshGl | null {
 
 export function deleteMeshGl(st: MeshGl): void {
     st.gl.deleteBuffer(st.vbo);
+    st.gl.deleteBuffer(st.ibo);
     st.gl.deleteTexture(st.tex);
     st.gl.deleteProgram(st.prog);
 }
 
-export function uploadMesh(st: MeshGl, data: ParsedMeshData, key: string): void {
+/* 32-bit indices are core in WebGL 2 and an extension in WebGL 1 */
+function takes32BitIndices(gl: WebGLRenderingContext): boolean {
+    const gl2 =
+        typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext;
+    return gl2 || gl.getExtension('OES_element_index_uint') !== null;
+}
+
+export function uploadMesh(st: MeshGl, mesh: ParsedMeshData, key: string): void {
     const { gl } = st;
+    /* a GL that can't take 32-bit indices gets the vertices written out per index instead */
+    const data =
+        mesh.indices instanceof Uint32Array && !takes32BitIndices(gl) ? withoutIndices(mesh) : mesh;
     gl.bindBuffer(gl.ARRAY_BUFFER, st.vbo);
     gl.bufferData(gl.ARRAY_BUFFER, data.rawBuffer, gl.STATIC_DRAW);
+    st.indexType = null;
+    if (data.indices) {
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, st.ibo);
+        gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, data.indices, gl.STATIC_DRAW);
+        st.indexType = data.indices instanceof Uint32Array ? 'UNSIGNED_INT' : 'UNSIGNED_SHORT';
+    }
     gl.bindTexture(gl.TEXTURE_2D, st.tex);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, data.atlasBitmap);
@@ -116,6 +141,7 @@ function fitCanvas(canvas: HTMLCanvasElement): void {
 function bindVertexAttribs(st: MeshGl): void {
     const { gl, prog } = st;
     gl.bindBuffer(gl.ARRAY_BUFFER, st.vbo);
+    if (st.indexType) gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, st.ibo);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, st.tex);
     for (const a of VERTEX_ATTRIBS) {
@@ -161,6 +187,17 @@ function setViewUniforms(st: MeshGl, view: MeshView): void {
     gl.uniform2f(u('u_atlas_size'), st.atlasW, st.atlasH);
 }
 
+/* One pass: `count` vertices from `first`, or `count` indices from the `first`th (a version 2 mesh). */
+function drawPass(st: MeshGl, first: number, count: number): void {
+    const { gl } = st;
+    if (!st.indexType) {
+        gl.drawArrays(gl.TRIANGLES, first, count);
+        return;
+    }
+    const width = st.indexType === 'UNSIGNED_INT' ? 4 : 2;
+    gl.drawElements(gl.TRIANGLES, count, gl[st.indexType], first * width);
+}
+
 /* Opaque triangles with depth writes, then translucent ones blended over them without. */
 function drawPasses(st: MeshGl): void {
     const { gl } = st;
@@ -168,12 +205,12 @@ function drawPasses(st: MeshGl): void {
     gl.depthFunc(gl.LEQUAL);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
-    if (st.opaqueVerts > 0) gl.drawArrays(gl.TRIANGLES, 0, st.opaqueVerts);
+    if (st.opaqueVerts > 0) drawPass(st, 0, st.opaqueVerts);
     if (st.xluVerts > 0) {
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
         gl.depthMask(false);
-        gl.drawArrays(gl.TRIANGLES, st.opaqueVerts, st.xluVerts);
+        drawPass(st, st.opaqueVerts, st.xluVerts);
         gl.depthMask(true);
         gl.disable(gl.BLEND);
     }

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { StringDecoder } from 'node:string_decoder';
 import createDebug from 'debug';
 import type { CustomMapPin, GameState } from '@gameslate/sdk';
 import {
@@ -207,15 +208,21 @@ export function abortedBody(res: ServerResponse): (e: unknown) => void {
 export function readRequestBody(req: IncomingMessage, maxChars: number): Promise<RequestBody> {
     return new Promise((resolve, reject) => {
         let body = '';
+        /* a character's bytes may be split across two chunks: the decoder holds the part until the rest comes */
+        const decoder = new StringDecoder('utf8');
         const onData = (chunk: Buffer): void => {
-            body += chunk.toString('utf8');
+            body += decoder.write(chunk);
             if (body.length <= maxChars) return;
             req.off('data', onData);
             req.pause();
             resolve({ kind: 'too-large' });
         };
         req.on('data', onData);
-        req.on('end', () => resolve({ kind: 'text', text: body }));
+        req.on('end', () => {
+            body += decoder.end();
+            if (body.length > maxChars) resolve({ kind: 'too-large' });
+            else resolve({ kind: 'text', text: body });
+        });
         req.on('error', reject);
     });
 }

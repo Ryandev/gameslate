@@ -69,8 +69,22 @@ export function parseArgs(argv) {
     }
     if (!releases.length) throw new Error(`name at least one plugin. ${USAGE}`);
     if (!summary) throw new Error(`--summary is required (the pin commit's note). ${USAGE}`);
+    if (/^(pin |chore\()/i.test(summary.trim()))
+        throw new Error(
+            `--summary "${summary}" repeats the pin commit's subject. The subject is made here ` +
+                '("chore(plugins): pin <id> <version> (<summary>)"); the summary is only the note ' +
+                `in the brackets, what the pins bring. ${USAGE}`,
+        );
     return { releases, summary, trailers, remote };
 }
+
+/** Throws unless every release's id is in the lock (the lock's id, not the repo's name). */
+export function checkReleaseIds({ releases }, lock) {
+    for (const { id } of releases) lockEntry(lock, id);
+}
+
+/** Set on the re-run under wait-for-quiet, so arguments are checked once, before the wait. */
+export const VALIDATED_ENV = 'GAMESLATE_RELEASE_ARGS_CHECKED';
 
 /** The next patch version: 0.8.18 → 0.8.19. */
 export function nextPatch(version) {
@@ -294,9 +308,24 @@ export function mainCheckout(dir, env = process.env) {
     return path.dirname(common.stdout.trim());
 }
 
+/*
+ * Arguments are checked here, before the wait: this tool re-runs itself under wait-for-quiet,
+ * so a bad id or summary fails at once and not after a queue behind other agents' checks (#241).
+ * `--no-wait` is passed on to wait-for-quiet.
+ */
 async function main(argv) {
-    const args = parseArgs(argv);
     const lock = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins.lock.json'), 'utf8'));
+    const args = parseArgs(argv.filter(a => a !== '--no-wait'));
+    checkReleaseIds(args, lock);
+    if (!process.env[VALIDATED_ENV]) {
+        const self = fileURLToPath(import.meta.url);
+        const waiting = spawnSync(
+            process.execPath,
+            [path.join(ROOT, 'tools/wait-for-quiet.mjs'), '--', process.execPath, self, ...argv],
+            { stdio: 'inherit', env: { ...process.env, [VALIDATED_ENV]: '1' } },
+        );
+        process.exit(waiting.status ?? 1);
+    }
     await releasePlugins(args, {
         /* no stdin: a background shell's SIGHUP reaches a check through it (check-and-commit.mjs) */
         run: (cmd, cmdArgs, { cwd }) =>
