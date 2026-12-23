@@ -734,14 +734,21 @@ describe("the first-boot answer for the PC's page (PAIRING-65)", () => {
     const FIRST_BOOT = '/api/first-boot';
     /* earlier tests reset on this daemon: start each from a PC page that has read it */
     beforeEach(async () => {
-        await fromPc({ path: FIRST_BOOT });
+        await fromPc({ path: FIRST_BOOT, body: {} });
     });
     const resetOnPc = async () =>
         expect((await fromPc({ path: '/api/pairing/reset', body: {} })).status).toBe(200);
 
-    it('PAIRING-65: before any reset the PC is told nothing was reset, and a GET changes nothing', async () => {
-        expect(json(await fromPc({ path: FIRST_BOOT }))).toEqual({ reset: false });
-        expect(json(await fromPc({ path: FIRST_BOOT }))).toEqual({ reset: false });
+    it('PAIRING-65: a GET with no Origin (an <img> on any page) neither answers nor clears it', async () => {
+        await resetOnPc();
+        const img = await fromPc({ path: FIRST_BOOT, method: 'GET' });
+        expect(img.body).not.toContain('"reset"');
+        expect(json(await fromPc({ path: FIRST_BOOT, body: {} }))).toEqual({ reset: true });
+    });
+
+    it('PAIRING-65: before any reset the PC is told nothing was reset, and asking twice changes nothing', async () => {
+        expect(json(await fromPc({ path: FIRST_BOOT, body: {} }))).toEqual({ reset: false });
+        expect(json(await fromPc({ path: FIRST_BOOT, body: {} }))).toEqual({ reset: false });
     });
 
     it.each([
@@ -751,8 +758,8 @@ describe("the first-boot answer for the PC's page (PAIRING-65)", () => {
         'PAIRING-65: a reset started on the PC by %s is told once, then cleared',
         async (_way, reset) => {
             await reset();
-            expect(json(await fromPc({ path: FIRST_BOOT }))).toEqual({ reset: true });
-            expect(json(await fromPc({ path: FIRST_BOOT }))).toEqual({ reset: false });
+            expect(json(await fromPc({ path: FIRST_BOOT, body: {} }))).toEqual({ reset: true });
+            expect(json(await fromPc({ path: FIRST_BOOT, body: {} }))).toEqual({ reset: false });
         },
     );
 
@@ -760,35 +767,36 @@ describe("the first-boot answer for the PC's page (PAIRING-65)", () => {
         await resetOnPc();
         const { cookie } = await pairDevice();
         for (const asked of [
-            await fromDevice({ path: FIRST_BOOT }),
-            await fromDevice({ path: FIRST_BOOT }, cookie),
+            await fromDevice({ path: FIRST_BOOT, body: {} }),
+            await fromDevice({ path: FIRST_BOOT, body: {} }, cookie),
         ]) {
             expect(asked.status).toBe(403);
             expect(json(asked)).toEqual({ error: ONLY_PC });
         }
-        expect(json(await fromPc({ path: FIRST_BOOT }))).toEqual({ reset: true });
+        expect(json(await fromPc({ path: FIRST_BOOT, body: {} }))).toEqual({ reset: true });
     });
 
     it('PAIRING-65: another site cannot ask the PC for it (the PC page’s own Origin only)', async () => {
         await resetOnPc();
         const foreign = await fromPc({
             path: FIRST_BOOT,
+            body: {},
             headers: { origin: 'https://evil.example' },
         });
         expect(foreign.status).toBe(403);
-        expect(json(await fromPc({ path: FIRST_BOOT }))).toEqual({ reset: true });
-        await fromPc({ path: FIRST_BOOT });
+        expect(json(await fromPc({ path: FIRST_BOOT, body: {} }))).toEqual({ reset: true });
+        await fromPc({ path: FIRST_BOOT, body: {} });
     });
 
     it("PAIRING-65: a reset from the main device's own page cannot open the PC's browser, so it tells the PC's page nothing", async () => {
         await resetOnPc();
-        await fromPc({ path: FIRST_BOOT });
+        await fromPc({ path: FIRST_BOOT, body: {} });
         const claimed = await fromDevice({ path: '/api/pairing/claim', body: {} });
         expect(claimed.status).toBe(200);
         const cookie = claimed.headers['set-cookie']?.[0]?.split(';')[0] ?? '';
         const reset = await fromDevice({ path: '/api/pairing/reset', body: {} }, cookie);
         expect(reset.status).toBe(200);
-        expect(json(await fromPc({ path: FIRST_BOOT }))).toEqual({ reset: false });
+        expect(json(await fromPc({ path: FIRST_BOOT, body: {} }))).toEqual({ reset: false });
         await resetOnPc();
     });
 

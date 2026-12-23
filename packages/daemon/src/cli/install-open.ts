@@ -129,9 +129,17 @@ export interface InstallOpenIo {
     settingsOwner: number | null | undefined;
 }
 
-async function askFacts(port: number, io: InstallOpenIo): Promise<InstallFacts> {
+async function askFacts(
+    port: number,
+    io: InstallOpenIo,
+    justReset: boolean,
+): Promise<InstallFacts> {
     const ask = (route: string) => askRunningCopy(port, route, io.fetch);
-    const main = MainSchema.safeParse(await ask('/api/pairing'));
+    /* a reset just written left no main device, as the tray's facts say: a device that claimed
+     * in the meantime is told by the page that opens (PAIRING-65), never "already set up" */
+    const main = justReset
+        ? ({ success: true, data: { main: 'none' } } as const)
+        : MainSchema.safeParse(await ask('/api/pairing'));
     const health = HealthSchema.safeParse(await ask('/healthz'));
     const network = NetworkAccessResponseSchema.safeParse(await ask('/api/network'));
     const readable = main.success && health.success;
@@ -164,10 +172,14 @@ async function started(
 
 /** `gameslate install-open`: asks the running GameSlate, then opens its page or prints the link.
  * 0 whatever it did (nothing opened is not a failure, PAIRING-52); 1 when no GameSlate answers. */
-export async function runInstallOpen(port: number, io: InstallOpenIo): Promise<number> {
+export async function runInstallOpen(
+    port: number,
+    io: InstallOpenIo,
+    after: { justReset: boolean } = { justReset: false },
+): Promise<number> {
     let facts: InstallFacts;
     try {
-        facts = await askFacts(port, io);
+        facts = await askFacts(port, io, after.justReset);
     } catch (e) {
         /* Recovered: nothing answering is said as 'not running', any other failure is shown, and
          * the command exits non-zero */

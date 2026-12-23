@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { OsDesktop } from '@gameslate/sources';
 import { GameSlateDaemon } from './server.js';
 import { runLoopbackCommand, type Host } from './loopback-commands.js';
@@ -63,15 +63,20 @@ describe('gameslate pairing reset opens the PC’s page (PAIRING-65)', () => {
      * test says the network is off, and everything else is the daemon's own */
     beforeAll(() => {
         const real = globalThis.fetch;
-        vi.stubGlobal('fetch', (url: URL | string, init?: RequestInit) =>
-            new URL(url).pathname === '/api/network'
-                ? Promise.resolve(Response.json({ lan: false }))
-                : real(url, init),
-        );
+        vi.stubGlobal('fetch', (url: URL | string, init?: RequestInit) => {
+            const route = new URL(url).pathname;
+            if (route === '/api/network') return Promise.resolve(Response.json({ lan: false }));
+            const said = answers.get(route);
+            return said === undefined ? real(url, init) : Promise.resolve(Response.json(said));
+        });
     });
     afterAll(() => {
         vi.unstubAllGlobals();
     });
+    /* what a test makes the daemon answer after the reset: a claim or a game that came in
+     * between */
+    const answers = new Map<string, unknown>();
+    afterEach(() => answers.clear());
 
     function reset(env: NodeJS.ProcessEnv, elevated = false) {
         const lines: string[] = [];
@@ -120,5 +125,24 @@ describe('gameslate pairing reset opens the PC’s page (PAIRING-65)', () => {
         expect(await c.run()).toBe(0);
         expect(c.open).not.toHaveBeenCalled();
         expect(c.lines[1]).toContain('nothing was opened');
+    });
+
+    it('PAIRING-65, 54: a game running opens nothing and prints the link', async () => {
+        answers.set('/healthz', { ok: true, activeGameId: 'oot', seq: 1 });
+        const c = reset({ DISPLAY: ':0' });
+        expect(await c.run()).toBe(0);
+        expect(c.open).not.toHaveBeenCalled();
+        expect(c.lines[1]).toContain('A game is running, so nothing was opened.');
+    });
+
+    it('PAIRING-65: a device that claimed right after the reset is not told "already set up": the page opens and says who won', async () => {
+        answers.set('/api/pairing', { asker: 'pc', devices: [], pending: [], main: 'device' });
+        const c = reset({ DISPLAY: ':0' });
+        expect(await c.run()).toBe(0);
+        expect(c.lines.join('\n')).not.toContain('already set up');
+        expect(c.open).toHaveBeenCalledExactlyOnceWith(
+            'xdg-open',
+            `http://localhost:${daemon.port}/`,
+        );
     });
 });

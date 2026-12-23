@@ -37,7 +37,7 @@ export const FIRST_BOOT_PATH = '/api/first-boot';
  *   POST /api/pairing/reset    {}       every device and code goes            primary, the PC
  *   POST /api/pairing/pair     { code } spend a code: sets the device cookie  over TLS only
  *   POST /api/pairing/claim    {}       the first load makes the primary      once (PAIRING-59)
- *   GET  /api/first-boot       whether a reset started on the PC awaits its page (PAIRING-65)  the PC only
+ *   POST /api/first-boot       whether a reset started on the PC awaits its page (PAIRING-65)  the PC only
  *   GET  /reset-pairing        the Steam shortcut's Reset page (PAIRING-19)  the PC only
  *
  * The primary is the first device to load GameSlate (the maintainer, 2026-12-22, #194): the PC's
@@ -139,10 +139,10 @@ export function daemonPairing(
 export class Pairing {
     /* each paired device's open connections, closed when it's removed (PAIRING-14) */
     private readonly sockets = new Map<string, Set<Duplex>>();
-    /* the live connections of devices not paired yet, found again by address and browser when one
-     * of them claims or pairs, so its connection reopens at its new level (PAIRING-59) */
     /** whether a reset started on the PC has not yet been told to the PC's page (PAIRING-65) */
     readonly firstBoot = new FirstBoot();
+    /* the live connections of devices not paired yet, found again by address and browser when one
+     * of them claims or pairs, so its connection reopens at its new level (PAIRING-59) */
     private readonly unpaired = new Set<{ socket: Duplex; address?: string; agent?: string }>();
 
     constructor(private readonly opts: PairingOptions) {}
@@ -292,13 +292,17 @@ export class Pairing {
     /* the PC's own page asks once on opening whether GameSlate was just reset (PAIRING-65) */
     private firstBootRoute(): Route {
         return {
-            method: 'GET',
+            /* a POST, because answering clears the flag: a GET that carries no Origin (an <img> on
+             * any page in the PC's browser) would clear it for the page that should read it */
+            method: 'POST',
             path: FIRST_BOOT_PATH,
             who: 'pc',
             handle: (req, res) => {
                 if (!fromOwnPage(req)) return reply(res, 403, { error: CROSS_ORIGIN });
                 if (!isThisComputer(req)) return reply(res, 403, { error: ONLY_PC });
-                reply(res, 200, { reset: this.firstBoot.take() });
+                void this.withBody(req, res, () =>
+                    reply(res, 200, { reset: this.firstBoot.take() }),
+                );
             },
         };
     }

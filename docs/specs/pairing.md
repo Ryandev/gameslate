@@ -1007,13 +1007,16 @@ PAIRING-21):
   Built 2026-12-23 for the PC's own page (#194, slice B2): the daemon keeps one in-memory flag,
   set by a reset started on the PC (the loopback route the command and the Steam page post, and
   the tray's own call) and never by the main device's page; the PC's page asks for it once, on
-  opening, on a route only the PC may use (`GET /api/first-boot`, `{ reset }`), and asking
+  opening, on a route only the PC may use (`POST /api/first-boot`, `{ reset }`: a POST, because answering clears it), and asking
   clears it, so a restart forgets it and no device is told it. It is on no pairing view. The
   page then says who became the main device, as above, once the PC's own view says so. The CLI
   and the tray reuse the install's opener and its facts (`hasScreen`, `elevated`, the Os's page
   opener), the tray's from its own process; a failed opener is said in GameSlate's words
   (PAIRING-53). The Steam shortcut's page, already on the TV, says PAIRING-52's words under its
-  own, with the PC's link and Share's. _Not built yet: the main device's own page's words and
+  own, with the PC's link and Share's, and after a few seconds loads GameSlate's own page (a link
+  to it too), so the PC's page claims at once. The command takes the facts as the tray does (no
+  main device), so a device that claimed in the meantime is told by the page, never "This PC is
+  already set up." _Not built yet: the main device's own page's words and
   its not claiming again by itself on that load._
 
 ### Adding and removing devices

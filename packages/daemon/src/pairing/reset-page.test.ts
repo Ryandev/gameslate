@@ -2,7 +2,7 @@
 import { createHash } from 'node:crypto';
 import vm from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RESET_PAGE_CSP, RESET_WORDS, SETTLE_MS, resetPage } from './reset-page.js';
+import { HOME_MS, RESET_PAGE_CSP, RESET_WORDS, SETTLE_MS, resetPage } from './reset-page.js';
 
 /*
  * The Steam shortcut's Reset page as GNOME Web runs it on the TV (PAIRING-19): the served HTML is
@@ -135,6 +135,25 @@ describe('the Reset page (PAIRING-19)', () => {
         expect(opened()?.textContent).toBe(PRINTED);
     });
 
+    it("PAIRING-65: after the reset the page loads GameSlate's own page, so the PC's page claims at once (a link until then)", async () => {
+        open({ devices: 1, pending: 0 });
+        /* a click on the link is the page going there (jsdom can't navigate, so the click is read) */
+        const clicks: boolean[] = [];
+        document.querySelector('#home a')?.addEventListener('click', e => {
+            e.preventDefault();
+            clicks.push(true);
+        });
+        settle();
+        button('remove').click();
+        await vi.waitFor(() => expect(said()).toContain(RESET_WORDS.removed));
+        const link = document.querySelector<HTMLAnchorElement>('#home a');
+        expect(link?.getAttribute('href')).toBe('/');
+        expect(document.getElementById('home')?.hidden).toBe(false);
+        expect(clicks).toEqual([]);
+        vi.advanceTimersByTime(HOME_MS);
+        expect(clicks).toEqual([true]);
+    });
+
     it.each([
         ['refused', () => Promise.resolve(new Response('{}', { status: 403 }))],
         ['unanswered', () => Promise.reject(new TypeError('network'))],
@@ -144,6 +163,8 @@ describe('the Reset page (PAIRING-19)', () => {
         button('remove').click();
         await vi.waitFor(() => expect(said()).not.toBe(''));
         expect(opened()?.hidden).toBe(true);
+        expect(document.getElementById('home')?.hidden).toBe(true);
+        vi.advanceTimersByTime(HOME_MS);
     });
 
     it('PAIRING-65: keeping them says no first-boot words', () => {

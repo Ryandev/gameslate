@@ -121,14 +121,16 @@ describe('trayCommands', () => {
     }
     const settled = () => new Promise(resolve => setImmediate(resolve));
 
-    it("TRAY-13: Reset pairing resets the daemon's own pairing, and nothing else", () => {
+    it("TRAY-13: Reset pairing resets the daemon's own pairing, and nothing else", async () => {
         const w = wired();
         expect(w.commands.run('reset-pairing')).toBe('done');
         expect(w.reset).toHaveBeenCalledOnce();
         expect(w.shutdown).not.toHaveBeenCalled();
-        expect(w.lines).toContain(
+        await settled();
+        expect(w.lines).toEqual([
             '[tray] Reset pairing: every paired device and pending code is removed',
-        );
+            '[tray] Opening GameSlate in your browser to set up this PC.',
+        ]);
     });
 
     it('TRAY-13, PAIRING-65: after a reset that worked, with a screen and no game, it opens localhost once', async () => {
@@ -186,6 +188,7 @@ describe('trayCommands', () => {
             throw new Error('EPERM: rename pairing.json');
         });
         expect(w.commands.run('reset-pairing')).toBe('reset-failed');
+        expect(w.shutdown).not.toHaveBeenCalled();
         await settled();
         expect(w.open).not.toHaveBeenCalled();
         expect(w.lines).toEqual(['[tray] Reset pairing failed: EPERM: rename pairing.json']);

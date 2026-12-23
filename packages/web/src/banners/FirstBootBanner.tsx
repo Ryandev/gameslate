@@ -14,8 +14,12 @@ const MainSchema = z.object({ main: z.enum(['none', 'pc', 'device']) });
 /* until the page has claimed (PAIRING-59) it asks who the main device is this often */
 const CLAIM_POLL_MS = 2000;
 
-async function read<T>(url: string, schema: z.ZodType<T>): Promise<T | null> {
-    const res = await fetch(url, { cache: 'no-store' });
+async function read<T>(
+    url: string,
+    schema: z.ZodType<T>,
+    init: RequestInit = {},
+): Promise<T | null> {
+    const res = await fetch(url, { cache: 'no-store', ...init });
     return res.ok ? schema.parse(await res.json()) : null;
 }
 
@@ -39,7 +43,12 @@ export function useFirstBoot(): string | null {
         /* Recovered: a notice is a courtesy and the PC's own answer is the truth; a failed read
          * (the PC away, an answer this page doesn't read) shows none and changes nothing */
         const noNotice = () => undefined;
-        void read('/api/first-boot', FirstBootSchema)
+        void read('/api/first-boot', FirstBootSchema, {
+            /* a POST: answering clears the flag, which no stray GET may do */
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}',
+        })
             .then(answer => (answer?.reset === true ? whoIsMain() : undefined))
             .catch(noNotice);
         return () => {

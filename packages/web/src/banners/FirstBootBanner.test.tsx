@@ -12,11 +12,13 @@ const pc = (main: 'none' | 'pc' | 'device') => ({ asker: 'pc', devices: [], pend
  * whatever `mains` says, one answer per read, the last one repeating. */
 function stubPc(first: { reset: boolean } | null, mains: ('none' | 'pc' | 'device')[]) {
     const calls: string[] = [];
+    const posts: string[] = [];
     let read = 0;
     vi.stubGlobal(
         'fetch',
-        vi.fn((url: string) => {
+        vi.fn((url: string, init?: RequestInit) => {
             calls.push(url);
+            if (url === '/api/first-boot') posts.push(init?.method ?? 'GET');
             if (url === '/api/first-boot')
                 return Promise.resolve(
                     first === null
@@ -30,7 +32,7 @@ function stubPc(first: { reset: boolean } | null, mains: ('none' | 'pc' | 'devic
             return Promise.resolve(Response.json(pc(main)));
         }),
     );
-    return calls;
+    return Object.assign(calls, { posts });
 }
 
 const settle = () => act(async () => {});
@@ -51,6 +53,7 @@ describe('FirstBootBanner', () => {
         );
         expect(FIRST_BOOT_CLAIMED).toBe('GameSlate was reset. This device is now the main device.');
         expect(calls[0]).toBe('/api/first-boot');
+        expect(calls.posts).toEqual(['POST']);
     });
 
     it('PAIRING-65: a PC page that lost the claim to another device says so', async () => {
@@ -82,7 +85,7 @@ describe('FirstBootBanner', () => {
         const r = render(<FirstBootBanner />);
         await settle();
         expect(notice(r)).toBeNull();
-        expect(calls).toEqual(['/api/first-boot']);
+        expect([...calls]).toEqual(['/api/first-boot']);
     });
 
     it('PAIRING-65: a page that is not the PC’s (the answer is refused) shows nothing', async () => {
@@ -90,7 +93,7 @@ describe('FirstBootBanner', () => {
         const r = render(<FirstBootBanner />);
         await settle();
         expect(notice(r)).toBeNull();
-        expect(calls).toEqual(['/api/first-boot']);
+        expect([...calls]).toEqual(['/api/first-boot']);
     });
 
     it('PAIRING-65: it asks once, on opening: a re-render does not ask again', async () => {

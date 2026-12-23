@@ -76,7 +76,8 @@ export async function runLoopbackCommand(
                 ask,
                 say,
                 /* a Factory reset started here opens the PC's page as the install does (PAIRING-65) */
-                afterReset: async () => void (await runInstallOpen(port, opening())),
+                afterReset: async () =>
+                    void (await runInstallOpen(port, opening(), { justReset: true })),
             });
         case 'certificate':
             return runCertificate(rest, port, { fetch, ask, say });
