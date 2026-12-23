@@ -183,9 +183,11 @@
   link is the support page's address alone, with no query, no build id, no game or player data,
   opened in a new tab without the page as referrer. _(#317; `security-design.md`: the receiver may be the
   plugin's author)_
-- **SHELL-39** A plugin's runtime words never reach the screen: the sentence, the versions and the
+- **SHELL-39** A plugin's runtime words never reach this screen: the sentence, the versions and the
   link come from the core's own pinned listing, and the build id is shown only as the plain token
-  the core read from the program (anything else is dropped). _(#317; `security-design.md`)_
+  the core read from the program (anything else is dropped). The developer's line, shown in the old
+  banner where this screen isn't, is unchanged and may still carry a plugin's own `reason`.
+  _(#317; `security-design.md`)_
 - _SHELL-40 (not built: nothing reads a running game's version yet) The version found is named
   ("We found <game> 9.3.3") only when the PC could read it from the game, never guessed from its
   build id._
