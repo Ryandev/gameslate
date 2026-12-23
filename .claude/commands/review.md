@@ -18,6 +18,9 @@ last reviewed sha and the files changed since. Give each lens **only those files
 findings**, and skip a lens none of whose files changed. No files: no review. Round 2 is the last:
 what isn't high goes into a follow-up ticket and the PR is `ready`.
 
+A PR reviewed by its own session (`pull-requests.md`, "Who reviews"): check there first that it
+isn't the lead session's to review. Then run only the lenses that section names, not all six.
+
 For code:
 
 1. Run `git diff --stat <range>` and decide which lenses apply. All six apply to most code

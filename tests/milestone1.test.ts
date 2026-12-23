@@ -142,7 +142,8 @@ const TEST_PACK: GamePack = {
 };
 const testPacks = () =>
     new PackCatalog(
-        [TEST_PACK],
+        /* pins may name only a game a pack provides (NETWORK-24): the two the test marks pins in */
+        [TEST_PACK, { ...TEST_PACK, id: OTHER }, { ...TEST_PACK, id: THIRD }],
         [],
         NO_MISSION_LABELS,
         new Map([[GAME, { id: 'test-plugin', version: '1.0.0' }]]),
@@ -181,6 +182,7 @@ describe('Daemon Integration: CSP, Sequenced Patches & Event Debounce (C4, H4, H
             new Map([[GAME, writeTestRegistry(tmpDir)]]),
             new Map([[GAME, TEST_MANIFEST]]),
         );
+        daemon.setPacks(testPacks());
 
         await daemon.start();
         const port = daemon.port;

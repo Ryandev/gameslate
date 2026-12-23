@@ -107,6 +107,12 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 - **0.26.0** (OVERLAP-01 to 03, #209): `gameslate-plugin overlap <sourcesDir> <file>... --paraphrase`
   lists each sentence with 0.6+ of its stemmed content words (4+) in one source sentence, beside
   that sentence, for a person to read (`findParaphrases`, `formatParaphrase`). It never fails.
+- **Unreleased** (MAP-56 to 61, #273): GS3D version 2, a mesh with an index block (each distinct
+  vertex once, 16-bit indices, 32-bit from 65,536 vertices), and `indexMesh(vertexList)`, which
+  makes one from a version 1 vertex list (and returns the list when version 2 would not be smaller),
+  with `parseMesh` and `meshVertexList`; `meshProblem` reads both versions. **A plugin whose mesh
+  uses `indexMesh` needs a core on the sdk that ships it, so it sets `minSdk` to that version**: an
+  older core refuses version 2 and the player gets no 3D map. Version 1 meshes still read.
 - **0.25.0** (SETTINGS-104 to 106, #25, #199): `NEVER_READ`, the core's fixed list of programs no
   plugin may read (browsers, password managers and keyrings, chat apps, mail, Steam's client and
   GameSlate itself), with `isNeverRead` and `neverReadName` to match a program's name (case and

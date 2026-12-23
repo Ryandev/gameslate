@@ -3,13 +3,15 @@ import { FileGrants } from './plugins/file-grants.js';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { CROSS_ORIGIN } from './network/access.js';
 import { PluginControl } from './plugins/control.js';
 import { PluginSettings } from './plugins/settings.js';
 import { ReadingBlocks } from './attach/reading-blocks.js';
-import { GameSlateDaemon, MAX_CLIENT_FRAME_BYTES } from './server.js';
+import { GameSlateDaemon } from './server.js';
+import { PackCatalog } from './pack/pack-views.js';
+import { MAX_CLIENT_FRAME_BYTES } from './http/ws-limits.js';
 import { posixHost } from './game-folders/folder-host.js';
 
 /* Who may do what (docs/architecture.md, "Honest Trust Model"): a page from another site may
@@ -118,6 +120,8 @@ function sendChange(
 }
 
 function startDaemon() {
+    /* pins may name only a game a pack provides (NETWORK-24): these tests mark pins in 'g' */
+    vi.spyOn(PackCatalog.prototype, 'provides').mockImplementation(id => id === 'g');
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-access-'));
     const daemon = new GameSlateDaemon({
         port: 0,
@@ -284,11 +288,11 @@ describe('the largest frame a screen may send', () => {
     beforeAll(() => d.start());
     afterAll(() => d.stop());
 
-    it('closes a screen that sends more, as too big (1009)', async () => {
+    it('NETWORK-19: closes a screen that sends more, as too big (1009)', async () => {
         expect(await sendFrame(d.port, MAX_CLIENT_FRAME_BYTES + 1)).toBe(1009);
     });
 
-    it('takes a frame at the limit', async () => {
+    it('NETWORK-19: takes a frame at the limit', async () => {
         expect(await sendFrame(d.port, MAX_CLIENT_FRAME_BYTES)).toBe('open');
     });
 });
