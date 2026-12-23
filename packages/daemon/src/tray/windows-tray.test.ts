@@ -150,7 +150,7 @@ describe('trayCommands', () => {
         [
             'an elevated session',
             { elevated: true },
-            "This install runs with administrator rights, or isn't the account GameSlate's settings belong to,",
+            "This reset runs with administrator rights, or isn't the account GameSlate's settings belong to,",
         ],
     ])(
         'TRAY-13, PAIRING-65, 52, 54, 58: with %s it opens nothing and logs the link',

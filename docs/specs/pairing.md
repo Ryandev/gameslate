@@ -1002,15 +1002,11 @@ PAIRING-21):
   has claimed, it shows a notice under the bar, in these words (a draft for the maintainer to
   approve): "GameSlate was reset. This device is now the main device." once it has claimed, or,
   when another device claimed first, "GameSlate was reset. Another device is now the main
-  device." A reset started from the primary's page cannot open the PC's browser; that page shows,
-  once the PC has answered, "GameSlate was reset. Every device is removed, including this one.
-  The next device to open GameSlate becomes the main device." with the link (the one Share gave),
-  and it doesn't claim again by itself on that load, so a reset from a phone doesn't make the same
-  phone the primary at once: it claims when reopened, like any device. Tests: each PC entry
+  device." Tests: each PC entry
   point opens the page once after a successful reset and none after a refused or failed one;
   no display, SSH, a game running and elevation open nothing and print the link; the first-boot
-  words show for the claimer and for the one that lost; the primary's page's reset opens
-  nothing and shows its words.
+  words show for the claimer and for the one that lost. A reset started from the main device's
+  own page is PAIRING-67.
   Built 2026-12-23 for the PC's own page (#194, slice B2): the daemon keeps one in-memory flag,
   set by a reset started on the PC (the loopback route the command and the Steam page post, and
   the tray's own call) and never by the main device's page; the PC's page asks for it once, on
@@ -1023,8 +1019,17 @@ PAIRING-21):
   own, with the PC's link and Share's, and after a few seconds loads GameSlate's own page (a link
   to it too), so the PC's page claims at once. The command takes the facts as the tray does (no
   main device), so a device that claimed in the meantime is told by the page, never "This PC is
-  already set up." _Not built yet: the main device's own page's words and
-  its not claiming again by itself on that load._
+  already set up." Elevated, the opening says "This reset runs with administrator rights, or
+  isn't the account GameSlate's settings belong to, so nothing was opened." and then PAIRING-52's
+  words (PAIRING-58's lines, said of the reset, not "This install").
+- _PAIRING-67 (not built: #251, the factory reset, builds it with PAIRING-62; split out of
+  PAIRING-65 so that criterion claims only what is built) The main device's own page's
+  Factory reset: A reset started from the primary's page cannot open the PC's browser; that page shows,
+  once the PC has answered, "GameSlate was reset. Every device is removed, including this one.
+  The next device to open GameSlate becomes the main device." with the link (the one Share gave),
+  and it doesn't claim again by itself on that load, so a reset from a phone doesn't make the same
+  phone the primary at once: it claims when reopened, like any device. Tests: a reset from the main device's page opens nothing,
+  shows its words with the link, and that page doesn't claim again by itself on that load._
 
 ### Adding and removing devices
 

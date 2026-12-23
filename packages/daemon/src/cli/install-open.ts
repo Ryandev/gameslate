@@ -31,6 +31,8 @@ export interface InstallFacts {
     gameRunning: boolean;
     /** Share's link, while other devices may connect (NETWORK-12), else null */
     shareLink: string | null;
+    /** the opening follows a Factory reset, not the install: what it says of itself changes */
+    afterReset?: boolean;
 }
 
 export type InstallOpening =
@@ -82,7 +84,7 @@ export function installOpening(facts: InstallFacts): InstallOpening {
         return printing("GameSlate's answers weren't ones this version reads,", facts);
     if (elevatedOrOtherAccount(facts))
         return printing(
-            "This install runs with administrator rights, or isn't the account GameSlate's settings belong to,",
+            `This ${facts.afterReset === true ? 'reset' : 'install'} runs with administrator rights, or isn't the account GameSlate's settings belong to,`,
             facts,
         );
     if (!desktop.hasScreen(env))
@@ -152,6 +154,7 @@ async function askFacts(
         main: readable ? main.data.main : 'unknown',
         gameRunning: health.success && health.data.activeGameId !== null,
         shareLink: network.success && network.data.lan ? network.data.link : null,
+        afterReset: justReset,
     };
 }
 

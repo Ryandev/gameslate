@@ -65,6 +65,7 @@ async function openAfterReset(port: number, hooks: TrayHooks): Promise<void> {
             main: 'none',
             gameRunning: daemon.activeGame() !== null,
             shareLink: daemon.pairing.shareLink(),
+            afterReset: true,
         },
         { open: opening.open, say: line => log(`[tray] ${line}`) },
     );

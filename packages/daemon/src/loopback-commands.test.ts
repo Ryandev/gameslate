@@ -124,7 +124,9 @@ describe('gameslate pairing reset opens the PC’s page (PAIRING-65)', () => {
         const c = reset({ DISPLAY: ':0' }, true);
         expect(await c.run()).toBe(0);
         expect(c.open).not.toHaveBeenCalled();
-        expect(c.lines[1]).toContain('nothing was opened');
+        expect(c.lines[1]).toContain(
+            "This reset runs with administrator rights, or isn't the account GameSlate's settings belong to, so nothing was opened.",
+        );
     });
 
     it('PAIRING-65, 54: a game running opens nothing and prints the link', async () => {
