@@ -1,5 +1,5 @@
 import type fc from 'fast-check';
-import { guard } from './guard.js';
+import { guard } from '../guard.js';
 
 /*
  * Settings every `*.fuzz.test.ts` shares. The default seed is fixed so the normal check is

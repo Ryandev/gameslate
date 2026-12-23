@@ -1,14 +1,14 @@
 import { inflateSync } from 'node:zlib';
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { fuzzParameters } from './fuzz-settings.js';
+import { fuzzParameters } from './testing/fuzz-settings.js';
 import { encodePng } from './png.js';
 
 /*
  * Property tests of the PNG encoder. The sources hold no PNG decoder (the daemon's icon reader
  * is its own), so the property is on what the encoder is given: the images a plugin returns, whose
  * width, height and pixels it does not control. For any input it returns a PNG that holds
- * together (signature, chunks with valid CRCs, pixels that round-trip) or throws an Error, and
+ * together (signature, chunks with valid CRCs, pixels that round-trip, read back from a view at an offset too) or throws an Error, and
  * it allocates nothing from a width or height the pixels don't back. Run counts and the seed come
  * from the environment (the daemon's `testing/fuzz.ts`).
  */
@@ -44,16 +44,37 @@ function chunksOf(png: Buffer): { type: string; data: Buffer }[] {
 
 const dimension = fc.oneof(
     fc.nat({ max: 24 }),
-    fc.constantFrom(-1, 0.5, NaN, Infinity, 0x7fffffff, 0x80000000, 0xffffffff, 0x100000000),
+    fc.constantFrom(-1, 0.5, 1.5, NaN, Infinity, 0x7fffffff, 0x80000000, 0xffffffff, 0x100000000),
 );
 const pixels = fc.uint8Array({ maxLength: 24 * 24 * 4 + 8 });
+/* the pixels for a size: free, or exactly that many bytes, so a whole size that its pixels back
+ * and a fractional one that they seem to back (2 x 1.5) are both tried */
+const pixelsFor = (width: number, height: number): fc.Arbitrary<Uint8Array> => {
+    const n = width * height * 4;
+    return Number.isSafeInteger(n) && n >= 0 && n <= 24 * 24 * 4
+        ? fc.oneof(pixels, fc.uint8Array({ minLength: n, maxLength: n }))
+        : pixels;
+};
+const sizedInput = fc
+    .tuple(dimension, dimension)
+    .chain(([width, height]) =>
+        pixelsFor(width, height).map(px => ({ width, height, pixels: px })),
+    );
 
+/* the pixels are a view into a larger buffer, at an offset, as a plugin's may be */
 const backedImage = fc
     .record({ width: fc.integer({ min: 1, max: 24 }), height: fc.integer({ min: 1, max: 24 }) })
     .chain(({ width, height }) =>
         fc
-            .uint8Array({ minLength: width * height * 4, maxLength: width * height * 4 })
-            .map(px => ({ width, height, pixels: px })),
+            .tuple(
+                fc.nat({ max: 8 }),
+                fc.uint8Array({ minLength: width * height * 4, maxLength: width * height * 4 }),
+            )
+            .map(([offset, px]) => {
+                const big = new Uint8Array(offset + px.length + 3);
+                big.set(px, offset);
+                return { width, height, pixels: big.subarray(offset, offset + px.length) };
+            }),
     );
 
 describe('encodePng properties', () => {
@@ -73,6 +94,14 @@ describe('encodePng properties', () => {
                     const raw = inflateSync(data?.data ?? Buffer.alloc(0));
                     expect(raw.length).toBe((img.width * 4 + 1) * img.height);
                     expect(png.length).toBeLessThan(raw.length + 1024);
+                    const stride = img.width * 4;
+                    for (let y = 0; y < img.height; y++) {
+                        const row = raw.subarray(y * (stride + 1), (y + 1) * (stride + 1));
+                        expect(row[0]).toBe(0);
+                        expect([...row.subarray(1)]).toEqual([
+                            ...img.pixels.subarray(y * stride, (y + 1) * stride),
+                        ]);
+                    }
                 }),
                 PARAMS,
             );
@@ -84,9 +113,15 @@ describe('encodePng properties', () => {
         'throws an Error for any size its pixels do not back',
         () => {
             fc.assert(
-                fc.property(dimension, dimension, pixels, (width, height, px) => {
-                    fc.pre(px.length !== width * height * 4 || !(width >= 1 && height >= 1));
-                    expect(() => encodePng({ width, height, pixels: px })).toThrow(Error);
+                fc.property(sizedInput, img => {
+                    const whole =
+                        Number.isSafeInteger(img.width) && Number.isSafeInteger(img.height);
+                    fc.pre(
+                        !whole ||
+                            img.pixels.length !== img.width * img.height * 4 ||
+                            !(img.width >= 1 && img.height >= 1),
+                    );
+                    expect(() => encodePng(img)).toThrow(Error);
                 }),
                 PARAMS,
             );

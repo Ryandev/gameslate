@@ -36,7 +36,9 @@ function chunk(type: string, data: Uint8Array): Buffer {
 }
 
 export function encodePng(img: Rgba): Buffer {
-    /* the size comes from a plugin: checked against the pixels before anything is allocated from it */
+    /* the size comes from a plugin: checked against the pixels before anything is allocated from it. A
+     * plugin can't send these sizes today (the asset writer and the wire schema refuse them first):
+     * this is a second line of defence. */
     guard(
         Number.isSafeInteger(img.width) && Number.isSafeInteger(img.height),
         () => `PNG size ${img.width}x${img.height} is not whole numbers`,

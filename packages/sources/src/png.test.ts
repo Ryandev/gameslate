@@ -17,13 +17,46 @@ describe('encodePng', () => {
         expect([...raw]).toEqual([0, 1, 2, 3, 255, 4, 5, 6, 128]);
     });
 
-    /* found by png.fuzz.test.ts (#232): the size was used before the pixels were checked */
+    /* found by png.fuzz.test.ts (#232): the size was used before the pixels were checked. A plugin
+     * can't reach these sizes (the asset writer and the wire schema refuse them first): the guard
+     * is a second line of defence. */
     it.each([
-        ['a fractional height', 0, 0.5, 0],
-        ['a size no pixels back', 1000, 1000, 0],
-        ['a zero width with a huge height (2 GB and 2^31 rows)', 0, 0x7fffffff, 0],
-        ['a size past a u32', 0x100000000, 1, 0],
-    ])('refuses %s', (_name, width, height, length) => {
-        expect(() => encodePng({ width, height, pixels: new Uint8Array(length) })).toThrow(Error);
+        {
+            name: 'a fractional height',
+            width: 0,
+            height: 0.5,
+            length: 0,
+            message: /not whole numbers/,
+        },
+        {
+            name: 'a fractional height whose pixels match (2 x 1.5 = 12 bytes)',
+            width: 2,
+            height: 1.5,
+            length: 12,
+            message: /not whole numbers/,
+        },
+        {
+            name: 'a size no pixels back',
+            width: 1000,
+            height: 1000,
+            length: 0,
+            message: /needs 4000000 bytes of pixels, got 0/,
+        },
+        {
+            name: 'a zero width with a huge height (2 GB and 2^31 rows)',
+            width: 0,
+            height: 0x7fffffff,
+            length: 0,
+            message: /out of range/,
+        },
+        {
+            name: 'a size past a u32',
+            width: 0x100000000,
+            height: 1,
+            length: 0,
+            message: /out of range/,
+        },
+    ])('refuses $name', ({ width, height, length, message }) => {
+        expect(() => encodePng({ width, height, pixels: new Uint8Array(length) })).toThrow(message);
     });
 });

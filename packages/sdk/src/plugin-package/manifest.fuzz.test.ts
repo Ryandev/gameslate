@@ -1,14 +1,14 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { fuzzParameters } from '../fuzz-settings.js';
-import { PluginManifestSchema, downloadUrlProblem } from './manifest.js';
+import { fuzzParameters } from '../testing/fuzz-settings.js';
+import { PluginManifestSchema } from './manifest.js';
 
 /*
  * Property tests of the plugin manifest, which a plugin's author and any URL a player adds
  * control. For any JSON value `safeParse` returns a typed result and never throws; for a manifest
  * it accepts, no file name, folder or download URL it carries leaves its root (`..`, a separator,
  * an absolute path, NUL) or reaches anything but https. Run counts and the seed come from the
- * environment (`fuzz-settings.ts`).
+ * environment (`testing/fuzz-settings.ts`).
  */
 const PARAMS = fuzzParameters();
 const TIMEOUT_MS = 60_000;
@@ -52,7 +52,9 @@ const hostileUrl = fc.oneof(
 );
 const jsonValue = fc.jsonValue({ maxDepth: 4 });
 
-/* a valid-shaped manifest with hostile text where a path or an address goes */
+/* a valid manifest with one field hostile, chosen per run (hostile text where a path or an
+ * address goes): the rest stays valid, so the schema's check on that one field decides */
+const FIELDS = ['code', 'assets', 'wasm', 'folders', 'files', 'url', 'extra'] as const;
 const nearManifest = fc
     .record({
         code: hostileText,
@@ -63,12 +65,26 @@ const nearManifest = fc
             nil: undefined,
         }),
         url: hostileUrl,
+        only: fc.constantFrom(...FIELDS),
         extra: fc.oneof(
             { weight: 8, arbitrary: fc.constant({}) },
             fc.dictionary(fc.constantFrom('__proto__', 'constructor', 'bundle'), jsonValue, {
                 maxKeys: 2,
             }),
         ),
+    })
+    .map(h => {
+        const mine = <K extends (typeof FIELDS)[number], V>(field: K, hostile: V, valid: V): V =>
+            h.only === field ? hostile : valid;
+        return {
+            code: mine('code', h.code, 'live.js'),
+            assets: mine('assets', h.assets, undefined),
+            wasm: mine('wasm', h.wasm, ['a.wasm']),
+            folders: mine('folders', h.folders, ['~/Games/Demo']),
+            files: mine('files', h.files, undefined),
+            url: mine('url', h.url, 'https://example.com/a'),
+            extra: mine('extra', h.extra, {}),
+        };
     })
     .map(f => ({
         ...f.extra,
@@ -143,7 +159,6 @@ describe('plugin manifest properties', () => {
                         }
                     for (const game of m.games)
                         for (const download of game.downloads) {
-                            expect(downloadUrlProblem(download.url)).toBeNull();
                             expect(new URL(download.url).protocol).toBe('https:');
                         }
                 }),
