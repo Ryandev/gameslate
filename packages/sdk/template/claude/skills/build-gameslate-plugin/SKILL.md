@@ -2478,6 +2478,24 @@ looks like it is trying loses players' trust for every plugin, so:
 game could repeat, add it here (in `@gameslate/sdk`'s `template/claude/skills`, then copy it into
 the plugin repos) in the same change as the fix. The next game should not have to find it again.
 
+- **Read the game's own display code before showing a save field as a record.** A record field
+  can hold markers as well as values: GoldenEye 007's best-time field uses 0x3FF for "completed,
+  no time kept" (written to an easier difficulty when a harder one is finished, by the
+  all-missions cheat, and as the clamp for 1023 s or more), and the debrief hides it. Reading
+  only the getter would have shown a 17'03" best time on every mission finished only on a
+  harder difficulty. And seed a list's test records so that the order asked for and the other
+  obvious order (by difficulty, not by mission) give different lists, or the order test passes
+  on the wrong layout (gameslate-n64#3, 2026-12-23).
+- **A checklist row with no `revealWhen` is a "?" until it's found.** At the default spoiler
+  level (`left`) a row the game says isn't collected, with no reveal, is masked, so a set with
+  nothing to keep back (Mario Kart 64's cups, Star Fox 64's planets, which Missions already names)
+  opens as a page of "?"s on a new save. Don't paper over it with a reveal that always holds
+  (`{ counter, gte: 0 }`): `spoilerProblems` then reads every mission title naming a row as a
+  gated name given away, and the pack test refuses it. Say so in Limitations until the core lets
+  a set call its names safe (GameSlate #256). And give every row a `locationName` (or
+  `locationId`): the sheet groups rows by place and falls back to the row's own name, so seven
+  place-less rows drew as seven headings over themselves (Paper Mario's Star Spirits). Found by
+  the correctness lens and the pack tests, gameslate-n64#3 (2026-12-23).
 - **List things in the order the game's own screen does.** A save's numbering (emblem bits, flag
   order) and the stage ids are rarely the order a menu shows: Sonic Adventure's Emblem Results
   page lists a character's stages in its story's order (Casinopolis third, Ice Cap fourth), not
