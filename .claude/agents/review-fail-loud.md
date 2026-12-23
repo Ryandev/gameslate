@@ -11,6 +11,8 @@ Look for:
 - **Unknown shown as false**: data not streamed or not tracked being rendered as "missing",
   "not collected" or 0 instead of "not tracked" / unknown.
 - `catch` blocks that log and continue with fabricated state.
+- **Expected failure vs bug** (`code-quality.md`): a broken invariant returned as a `Failure`, or an
+  actionable failure (no save, game not running) thrown, or turned into `null`/a default.
 - Memory reads against an unpinned or unknown build id, or offsets with no `offsetof` source.
 - A script that something with no terminal runs (a Steam shortcut, a systemd unit, the tray)
   and refuses only on stderr: nobody sees it, and the shortcut just closes. It says why where the

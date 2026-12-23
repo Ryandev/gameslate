@@ -39,6 +39,13 @@ how to tell when it can be removed.
   check-notes JSON, IPC) with zod. After that, trust the types.
 - Don't guard what the type already guarantees.
 - Unexpected conditions fail loud (`fail-loud.md`).
+- **Expected failures are returned; bugs throw** (`Success`/`Failure`, `guardSuccess` in
+  `@gameslate/sdk`). A failure a caller can sensibly act on (no save, game not running, file
+  missing) is returned as `Failure<'kind'>` beside `Success<'kind', Value>`, each function naming
+  its own kinds in plain words. A broken invariant still throws, through `guard()` or
+  `guardSuccess`. The test: would a caller ever `catch` it on purpose? A plugin's `cause` is logged
+  on the PC only (`security-design.md`). No sweeping rewrite: a throw becomes a `Failure` when the
+  code is touched.
 - **A guard reads as a guard.** Write `guard(cond, msg)` or `guardNotNull(value, msg)` from
   `@gameslate/sdk` at the top of the function, never `if (!x) throw new Error(msg)`. Both narrow
   the type, so `guardNotNull(row.id, 'row has no id')` leaves `row.id` non-null below. `guardNotNull`
