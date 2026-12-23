@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import reactHooks from 'eslint-plugin-react-hooks';
+import vitest from '@vitest/eslint-plugin';
 import gameslate from './tools/eslint-plugin-gameslate.mjs';
 
 /* Game ids belong in the plugin repos (and tests): the core must stay game-agnostic. */
@@ -582,6 +583,17 @@ export default tseslint.config(
             '@typescript-eslint/no-unsafe-assignment': 'off',
             '@typescript-eslint/no-unsafe-member-access': 'off',
         },
+    },
+    {
+        /* @vitest/eslint-plugin's recommended rules (#227), every one as `warn` and capped in
+         * lint-caps.json like any new rule: they catch focused or skipped tests and a test with
+         * no assertion (testing.md: never skip a test). A rule is promoted to `error` once its
+         * count is zero everywhere. */
+        files: ['**/*.test.ts', '**/*.test.tsx'],
+        plugins: { vitest },
+        rules: Object.fromEntries(
+            Object.keys(vitest.configs.recommended.rules).map(name => [name, 'warn']),
+        ),
     },
     {
         /* Repo CLIs report on stdout, and the UI checks pass browser callbacks to page.evaluate. */
