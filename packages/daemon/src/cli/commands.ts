@@ -15,6 +15,7 @@ const COMMANDS = [
     'daemon',
     'status',
     'open',
+    'install-open',
     'pairing',
     'certificate',
     'run',
@@ -27,6 +28,7 @@ export const USAGE = `Usage: gameslate [command]
   daemon            serve the web app and stream game state (the default)
   status            where GameSlate stands: its links, certificate and paired devices
   open              open the GameSlate running on this computer in the browser
+  install-open      what an install ends with: open GameSlate's page for setting up this PC, or print its link
   pairing [reset]   add a device that may install plugins and build maps, or remove them all
   certificate reset make a new GameSlate's certificate: every device then installs it again
   run -- <game>     run a game under the launch wrapper

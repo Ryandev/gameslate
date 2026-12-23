@@ -1,4 +1,5 @@
 import { ServerWsMessageSchema, type ServerWsMessage } from '@gameslate/sdk';
+import { CONSENT_MESSAGE_TYPE, ConsentStateSchema, type ConsentState } from './consent-messages.js';
 import type { ConnCursor, LiveSink } from './liveMessages.js';
 import { handleServerMessage, INITIAL_BACKOFF_MS } from './liveMessages.js';
 import { createRejectTracker, typeOf } from './liveRejects.js';
@@ -42,6 +43,8 @@ export interface LiveSocketOptions {
     onDisconnected: () => void;
     /** The daemon sent messages this page can't take: it's older than the PC's GameSlate. */
     onIncompatible: () => void;
+    /** The daemon's first-time read prompt, as it stands now (SETTINGS-107). */
+    onConsent?: (state: ConsentState) => void;
     /** Where a rejected message is logged (default: `debug('gameslate:live')`). */
     log?: (...args: unknown[]) => void;
 }
@@ -71,7 +74,9 @@ export function webSocketTransport(url: string = socketUrl()): LiveTransport {
 }
 
 type Parsed =
-    { ok: true; message: ServerWsMessage } | { ok: false; type: string | null; path: string };
+    | { ok: true; message: ServerWsMessage }
+    | { ok: 'consent'; state: ConsentState }
+    | { ok: false; type: string | null; path: string };
 
 function parseMessage(data: unknown): Parsed {
     let raw: unknown;
@@ -80,6 +85,17 @@ function parseMessage(data: unknown): Parsed {
     } catch {
         /* Recovered: text that isn't JSON is reported as a bad message with its path, and the socket carries on. */
         return { ok: false, type: null, path: 'not JSON' };
+    }
+    /* the first-time prompt's own protocol: not the sdk's, so it is read apart and never counted as
+     * a message this page can't take */
+    if (typeOf(raw) === CONSENT_MESSAGE_TYPE) {
+        const consent = ConsentStateSchema.safeParse(raw);
+        if (consent.success) return { ok: 'consent', state: consent.data };
+        return {
+            ok: false,
+            type: CONSENT_MESSAGE_TYPE,
+            path: consent.error.issues[0]?.path.join('.') || '(root)',
+        };
     }
     const parsed = ServerWsMessageSchema.safeParse(raw);
     if (parsed.success) return { ok: true, message: parsed.data };
@@ -132,7 +148,8 @@ export function openLiveSocket(opts: LiveSocketOptions): () => void {
         socket.onmessage = ev => {
             lastMessageAt = Date.now();
             const parsed = parseMessage(ev.data);
-            if (parsed.ok) handleServerMessage(parsed.message, cursor, sink);
+            if (parsed.ok === true) handleServerMessage(parsed.message, cursor, sink);
+            else if (parsed.ok === 'consent') opts.onConsent?.(parsed.state);
             else rejects.reject(parsed.type, parsed.path);
         };
         socket.onclose = () => closed(socket);

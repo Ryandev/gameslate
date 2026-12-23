@@ -75,9 +75,8 @@ describe("a new plugin's own check", () => {
         const s = scripts(scaffold());
         /* `run`: under Yarn 1, in a CI without the packageManager pin, it still runs the script */
         expect(s.check).toBe('node tools/wait-for-quiet.mjs -- yarn run check:run');
-        expect(s['check-and-commit']).toBe(
-            'node tools/wait-for-quiet.mjs -- node tools/check-and-commit.mjs',
-        );
+        /* not wrapped: its `yarn run check` waits here, and `--remote` must not wait here at all */
+        expect(s['check-and-commit']).toBe('node tools/check-and-commit.mjs');
     });
 
     it('runs support in its check, and support is in the release too', () => {
@@ -222,6 +221,18 @@ describe("a new plugin's machine settings", () => {
         expect(fs.readFileSync(path.join(scaffold(), file), 'utf8')).toBe(
             fs.readFileSync(path.join(ROOT, core), 'utf8'),
         );
+    });
+
+    it('TEMPLATE-01: its README has CI and Release badges under the title, for its own repo', () => {
+        const lines = fs
+            .readFileSync(path.join(scaffold('badge'), 'README.md'), 'utf8')
+            .split('\n');
+        const repo = 'https://github.com/Ryandev/gameslate-badge/actions/workflows';
+        expect(lines[0]).toBe('# gameslate-badge');
+        const row = lines.slice(1, 4).find(l => l.includes('badge.svg')) ?? '';
+        expect(row).toContain(`[![CI](${repo}/ci.yml/badge.svg?branch=main)](${repo}/ci.yml`);
+        expect(row).toContain(`[![Release](${repo}/release.yml/badge.svg)](${repo}/release.yml)`);
+        expect(row).not.toContain('{{');
     });
 
     /* the same test: its self-exclusion is any folder's machine-paths.test.ts */

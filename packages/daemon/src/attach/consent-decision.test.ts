@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import { addedPrograms, decide, type DecisionInput } from './consent-decision.js';
+import type { ConsentEntry } from './reading-consents.js';
+
+const entry = (over: Partial<ConsentEntry> = {}): ConsentEntry => ({
+    pluginId: 'p',
+    gameId: 'g',
+    builds: ['b1'],
+    listed: ['b1', 'b2'],
+    answer: 'allow',
+    ...over,
+});
+const input = (over: Partial<DecisionInput> = {}): DecisionInput => ({
+    blocked: false,
+    buildId: 'b1',
+    listed: ['b1', 'b2'],
+    entries: [],
+    answeredNoBuild: false,
+    notNowFirst: false,
+    notNowUpdate: false,
+    ...over,
+});
+
+describe('decide', () => {
+    it('SETTINGS-107: with no answer remembered it asks, and reads nothing', () => {
+        expect(decide(input())).toEqual({ kind: 'ask' });
+    });
+
+    it('SETTINGS-108: Allow reads the build it covers; another build asks again', () => {
+        const entries = [entry()];
+        expect(decide(input({ entries }))).toEqual({ kind: 'read' });
+        expect(decide(input({ entries, buildId: 'b2' }))).toEqual({ kind: 'ask' });
+    });
+
+    it('SETTINGS-108: Never is remembered for its build and refuses without asking', () => {
+        const entries = [entry({ answer: 'never' })];
+        expect(decide(input({ entries }))).toEqual({ kind: 'refused', reason: 'never' });
+        expect(decide(input({ entries, buildId: 'b2' }))).toEqual({ kind: 'ask' });
+    });
+
+    it('SETTINGS-108: Not now reads nothing and asks nothing more this session', () => {
+        expect(decide(input({ notNowFirst: true }))).toEqual({
+            kind: 'refused',
+            reason: 'not-now',
+        });
+    });
+
+    it('SETTINGS-111: an Allow never widens the manifest: an unlisted build reads nothing', () => {
+        const entries = [entry({ builds: ['zz'], listed: ['b1'] })];
+        expect(decide(input({ entries, buildId: 'zz', listed: ['b1'] }))).toEqual({
+            kind: 'refused',
+            reason: 'not-listed',
+        });
+        expect(decide(input({ buildId: null, answeredNoBuild: true }))).toEqual({
+            kind: 'refused',
+            reason: 'not-listed',
+        });
+    });
+
+    it('SETTINGS-112, 113: a program the Allow never saw pauses the game, whichever build runs', () => {
+        const entries = [entry({ listed: ['b1'] })];
+        for (const buildId of ['b1', 'b2']) {
+            expect(decide(input({ entries, buildId }))).toEqual({
+                kind: 'paused',
+                added: ['b2'],
+                notNow: false,
+            });
+        }
+        expect(decide(input({ entries, notNowUpdate: true }))).toMatchObject({ notNow: true });
+        expect(addedPrograms(entries, ['b1', 'b2'])).toEqual(['b2']);
+    });
+
+    it('SETTINGS-113: Never ends a pause: it adds nothing to ask about', () => {
+        expect(addedPrograms([entry({ answer: 'never', listed: ['b1'] })], ['b1', 'b2'])).toEqual(
+            [],
+        );
+    });
+
+    it('SETTINGS-117: block wins over every answer, and says which', () => {
+        expect(decide(input({ blocked: true }))).toEqual({ kind: 'refused', reason: 'blocked' });
+        expect(decide(input({ blocked: true, entries: [entry()] }))).toEqual({
+            kind: 'refused',
+            reason: 'blocked-though-allowed',
+        });
+        /* never a prompt, and never a pause, for a blocked game */
+        expect(decide(input({ blocked: true, entries: [entry({ listed: ['b1'] })] }))).toEqual({
+            kind: 'refused',
+            reason: 'blocked-though-allowed',
+        });
+    });
+});

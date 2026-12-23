@@ -1,0 +1,42 @@
+import { currentOs, processesOf } from '@gameslate/sources';
+import type { PluginControl } from '../plugins/control.js';
+import { ConsentDesk } from './consent-desk.js';
+import type { ReadingNow } from './reading-now.js';
+import { ReadingBlocks } from './reading-blocks.js';
+import { ReadingConsents } from './reading-consents.js';
+
+/* the program's real path, read by the daemon itself; null when the process is gone */
+function exePathOrNull(pid: number): string | null {
+    try {
+        return processesOf(currentOs()).exePath(pid);
+    } catch (e) {
+        /* Recovered: the process exited before its path was read, so the prompt names no file */
+        void e;
+        return null;
+    }
+}
+
+/** The daemon's first-time prompt: its files in `configDir`, its journal on stderr, the OS's own
+ * look at each program; a program it lets be read is recorded in `reading`. */
+export function daemonConsent(
+    configDir: string,
+    hooks: {
+        control: () => PluginControl | null;
+        say: (notice: string) => void;
+        reading: ReadingNow;
+    },
+): ConsentDesk {
+    const { control, say, reading } = hooks;
+    return new ConsentDesk({
+        consents: new ReadingConsents(configDir, line => console.error(line)),
+        blocks: new ReadingBlocks(configDir, line => console.error(line)),
+        plugins: () => control()?.manifests() ?? null,
+        pc: () => control()?.pcFolders() ?? null,
+        exePathOf: exePathOrNull,
+        log: line => console.error(line),
+        say,
+        readable: ({ gameId, program, pid, buildId }) =>
+            reading.begin(gameId, { program, pid, buildId, how: 'launch wrapper' }),
+        unreadable: gameId => reading.end(gameId),
+    });
+}

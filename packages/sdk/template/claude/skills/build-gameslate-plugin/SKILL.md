@@ -1833,7 +1833,9 @@ In the sandbox:
     segment textures from the actor's `Draw` (`gSPSegment(0x08, …)`), and let a named file the
     archive lacks fail the asset. Pick the form the text allows: Pamela's father as a Gibdo would
     tell what his entry keeps back. Leave out lights with no model (Navi, Tatl), people drawn as
-    part of a scene, and an object with no animation (a bind pose reads as garbled). Test who has
+    part of a scene, and anyone whose only model tells a twist (Kafei as the child his curse made
+    him). An object with no animation of its own is posed by another object's (next bullet), as
+    its bind pose reads as garbled. Test who has
     no picture by hand-written ids, so an emptied table fails, and build every portrait from the
     real archives through the extractor in a gated test. Keep a pictured row's summary to one
     short line (80 characters): the picture is centred on its row, and a three-line summary
@@ -1842,6 +1844,32 @@ In the sandbox:
     `plugin/live.test.ts` before committing a new asset kind: it builds every listed asset from
     the fixture archive in the sandbox, which a portrait that threw on a missing object failed
     (gameslate-shipofharkinian 0.8.11, OOT-23, MM-21).
+  - The same goes for every map token, not only the pictured people: an actor table ported from
+    a guess ("object_gm" for Gorman) points at an object that holds no model, or at one shared
+    with a prop or another actor whose skeleton is listed first (2 Ship's Deku Mask, the Goron
+    Elder's drum, the monkey's rope, Odolwa's moths, the Gibdo before the ReDead), or at a
+    neighbour's object (the Deku Princess's for a sleeping scrub). Take each actor's object from
+    its overlay's ActorProfile and its skeleton and animation from its `SkelAnime_Init`, name the
+    skeleton wherever the object holds several, draw a pictured person's token from the
+    picture's own entry (one source), and look at a contact sheet of every token. Hold it with
+    gated tests that every token draws pixels, that no object with several skeletons goes
+    unnamed, and that a person's token draws the picture's pixels; the last two fail on a table
+    that guesses (gameslate-shipofharkinian#2, 2026-12-23).
+    Four more ways a token goes wrong, which that sweep's skeleton test couldn't see (#3, #4):
+    - *The animation lives in another object*, so the model stands in a folded bind pose: the
+      Kokiri's and the Cucco Lady's are in `object_os_anime`, Medigoron's in `object_gm`, and
+      actors built on Link's code (Dark Link, Kafei, Kamaro) use Link's, a second format (one
+      row of root position and limb rotations a frame, in a file the animation names). Test that
+      no skeleton is posed by nothing.
+    - *An object with no skeleton draws every display list in it at once*: broken states, wing
+      frames, a neighbour's landmine. Name the lists the actor's `Draw` calls, and test that an
+      object holding several names them.
+    - *The token is filed under a name no pin asks for*, so it is built and never shown (the
+      Gerudo Thief's, after its label was corrected). Test that every token's file name is some
+      label's `actorLabelToSlug`.
+    - *The eyes are guessed by name order*, so "EyeClosed" comes before "EyeOpen", and an object
+      two actors share gives both the first one's (the White Wolfos had the grey one's). Name the
+      texture the actor's `Draw` puts in segment 8.
   - A 2D game with talking scenes has a better source than any sprite: the dialogue box's own
     portrait, one flat page per speaker. Find it from the scene code's portrait opcode (sotn-decomp's
     `CSOP_LOAD_PORTRAIT`, which uploads a 48 x 72 8-bit page, and `CSOP_SET_PORTRAIT`, which names
