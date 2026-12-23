@@ -5,6 +5,7 @@ import type { MapLayer } from '@gameslate/sdk';
 import { decodeHeights, encodeHeights } from '@gameslate/sdk';
 import { parseVectorFloorplan } from './floorplan.js';
 import { groundShading } from './height-shade.js';
+import { device } from './heights-speed.js';
 import { BaseMap } from './MapLayers.js';
 import { fakeGl } from '../testing/fakeGl.js';
 import { render } from '../testing/render.js';
@@ -72,6 +73,7 @@ beforeEach(() => {
     vi.stubGlobal('cancelAnimationFrame', (id: number) => asked.delete(id));
 });
 afterEach(() => {
+    device.tooSlow = false;
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
 });
@@ -182,6 +184,9 @@ describe('the ground shaded by height (#291)', () => {
         expect(f.named('drawArrays')).toHaveLength(12);
         expect(r.container.querySelector('canvas')).toBeNull();
         expect(drawn(r.container)).toEqual([WATER, GROUND, WALL, EDGE]);
+        /* and the next floor's map doesn't try again */
+        expect(render(base(0)).container.querySelector('canvas')).toBeNull();
+        expect(f.named('drawArrays')).toHaveLength(12);
     });
 
     describe('seen through the stage', () => {

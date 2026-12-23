@@ -12,6 +12,10 @@ const SLOW_DRAWS = 12;
 /** A canvas this much bigger than the one cleared (a zoom) is timed again. */
 const BIGGER = 1.25;
 
+/** The verdict on this device, kept while the page is open: each floor is a new drawing, and would
+ * stutter through its slow draws again. */
+export const device = { tooSlow: false };
+
 export interface DrawSpeed {
     /** the biggest canvas a fast draw has cleared, in device pixels */
     cleared: number;

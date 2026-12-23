@@ -3,7 +3,7 @@ import type { HeightsData } from '@gameslate/sdk';
 import { useLatest } from '../hooks/useLatest.js';
 import { easedHeight, type GroundShading } from './height-shade.js';
 import { canvasSizeFor, partToDraw, type PartDrawn } from './heights-part.js';
-import { isTimed, isTooSlow, newDrawSpeed, type DrawSpeed } from './heights-speed.js';
+import { device, isTimed, isTooSlow, newDrawSpeed, type DrawSpeed } from './heights-speed.js';
 import {
     createHeightsGl,
     deleteHeightsGl,
@@ -59,6 +59,7 @@ export function HeightShadedGround({
         let frame = 0;
         const tick = () => {
             if (drawFrame(st, canvas, drawn, latest.current) === 'too-slow') {
+                device.tooSlow = true;
                 latest.current.onUnavailable();
                 return;
             }
@@ -150,7 +151,7 @@ export function useShadedGround(
     view: { vbW: number; vbH: number },
     rotate: string | undefined,
 ): ReactNode {
-    const [cannot, setCannot] = useState(false);
+    const [cannot, setCannot] = useState(device.tooSlow);
     if (shading === null || cannot) return null;
     return (
         <HeightShadedGround

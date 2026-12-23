@@ -20,6 +20,9 @@ const ROOM = 0.25;
 const MAX_DPR = 2;
 /** A canvas's longer side at most, in device pixels: a tablet's stage and its room fit. */
 const MAX_CANVAS_PX = 4096;
+/** Its device pixels in all, at most: a big tablet's would need hundreds of megabytes, sampled four
+ * times and with its depth. */
+const MAX_CANVAS_AREA = 6_000_000;
 /** Zoomed by less than this share, the canvas is stretched rather than drawn again. */
 const SAME_SCALE = 0.001;
 
@@ -74,14 +77,19 @@ export function partToDraw(o: {
     return { part: part.w > 0 && part.h > 0 ? part : whole, scale };
 }
 
-/** The canvas for a part, in device pixels: the screen's own, up to MAX_DPR and MAX_CANVAS_PX. */
+/** The canvas for a part, in device pixels: the screen's own, up to MAX_DPR and the two limits. */
 export function canvasSizeFor(
     part: MapPart,
     scale: number,
     dpr: number,
 ): { pxW: number; pxH: number; pxPerCss: number } {
     const css = { w: part.w * scale, h: part.h * scale };
-    const pxPerCss = Math.min(MAX_DPR, dpr, MAX_CANVAS_PX / Math.max(css.w, css.h, 1));
+    const pxPerCss = Math.min(
+        MAX_DPR,
+        dpr,
+        MAX_CANVAS_PX / Math.max(css.w, css.h, 1),
+        Math.sqrt(MAX_CANVAS_AREA / Math.max(css.w * css.h, 1)),
+    );
     return {
         pxW: Math.max(1, Math.round(css.w * pxPerCss)),
         pxH: Math.max(1, Math.round(css.h * pxPerCss)),

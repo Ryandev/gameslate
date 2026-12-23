@@ -59,9 +59,18 @@ describe('MAP-91: the canvas for a part', () => {
         expect(canvasSizeFor(part, 10, 3)).toEqual({ pxW: 1200, pxH: 1000, pxPerCss: 2 });
     });
 
+    it('is never over six million pixels: a big tablet, zoomed in', () => {
+        const { pxW, pxH, pxPerCss } = canvasSizeFor({ x: 0, y: 0, w: 2048, h: 1706 }, 1, 2);
+        expect(pxW * pxH).toBeLessThan(6_010_000);
+        expect(pxW * pxH).toBeGreaterThan(5_900_000);
+        expect(pxW / pxH).toBeCloseTo(2048 / 1706, 2);
+        /* still sharper than one to a CSS pixel */
+        expect(pxPerCss).toBeGreaterThan(1.25);
+    });
+
     it('is never longer than 4096 pixels, nor empty', () => {
-        const long = canvasSizeFor({ x: 0, y: 0, w: 1000, h: 500 }, 10, 2);
-        expect([long.pxW, long.pxH]).toEqual([4096, 2048]);
+        const long = canvasSizeFor({ x: 0, y: 0, w: 1000, h: 250 }, 10, 2);
+        expect([long.pxW, long.pxH]).toEqual([4096, 1024]);
         expect(canvasSizeFor({ x: 0, y: 0, w: 1000, h: 500 }, 0, 2)).toMatchObject({
             pxW: 1,
             pxH: 1,

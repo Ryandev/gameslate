@@ -364,8 +364,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   included: its edge is at least 3 to 1 against each, and brighter than the wall lines. _(looked
   at on Sonic Adventure's maps on a real graphics card, 2026-12-23)_
 - **MAP-92** A device whose WebGL2 is too slow to follow the player (no graphics card: the
-  processor draws) goes back to the plan's own SVG after 12 draws over 50 ms with none faster. One
-  fast draw clears it for that size, since a good card is slow too while a page starts.
+  processor draws) goes back to the plan's own SVG after 12 draws over 50 ms with none faster. It
+  stays so while the page is open, floor after floor. One fast draw clears it for that size, since a good card is slow too while a page starts.
   _(#291, 2026-12-23: about 6 frames a second,
   measured in Chromium's software drawing)_
 - **MAP-56** A 3D map mesh may be stored as GS3D version 2: each distinct vertex once and its
