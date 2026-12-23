@@ -1,23 +1,23 @@
 {
   "packages/sdk": {
     "errors": 0,
-    "warnings": 22
+    "warnings": 10
   },
   "packages/sources": {
     "errors": 0,
-    "warnings": 37
+    "warnings": 7
   },
   "packages/drive": {
     "errors": 0,
-    "warnings": 156
+    "warnings": 29
   },
   "packages/daemon": {
     "errors": 0,
-    "warnings": 275
+    "warnings": 54
   },
   "packages/web": {
     "errors": 0,
-    "warnings": 32
+    "warnings": 38
   },
   "tools": {
     "errors": 0,
