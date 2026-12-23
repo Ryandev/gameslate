@@ -13,7 +13,7 @@ import { CHECKED_TREE_ENV, readCommitTree } from '../tools/check-and-commit.mjs'
  */
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
-const TOOLS = ['check-and-commit.mjs', 'remote-check.mjs', 'local-env.mjs'];
+const TOOLS = ['check-and-commit.mjs', 'identity-check.mjs', 'remote-check.mjs', 'local-env.mjs'];
 const outsideGit = Object.fromEntries(
     Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_') && k !== CHECKED_TREE_ENV),
 );

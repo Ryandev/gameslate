@@ -198,7 +198,7 @@ assert on the wall clock, and a budget the test isn't about can't be tight.
   (`inspectPlugin`, `AssetSandbox`) passes it a clock that doesn't move (`now: () => 0`), every
   such call in the file. Why: on 2026-12-18, with the template's live test moved to one, its
   asset test still failed 1 run in 4 at a 50x slowed guest clock ("loading: interrupted").
-- vitest's timeout (30 s in the core, `testTimeout` in `vitest.config.ts`; 5 s in a plugin repo
+- vitest's timeout (30 s in the core, `testTimeout` and `hookTimeout` in `vitest.config.ts`; 5 s in a plugin repo
   that sets none; or what the test names) holds a synchronous test too: one that finishes late
   fails. Why 30 s: on 2026-12-23 six ordinary tests that spawn a tool or walk the disk hit the
   5 s default in three loaded full checks, a different one or three each time, and stopped two

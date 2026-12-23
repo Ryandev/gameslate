@@ -3,6 +3,7 @@
  * a user would. Each check was seen failing against a deliberately broken handler.
  */
 
+import { checkVectorFloorplanDrawn } from './ui-check-csp.mjs';
 import {
     checkDoubleClick,
     findEmptySpot,
@@ -377,6 +378,7 @@ export async function checkMapGestures(page, game, expect) {
         .then(() => true)
         .catch(() => false);
     report(drawn, 'no base map drawn in the viewport');
+    await checkVectorFloorplanDrawn(page, report);
     await checkZoomAndPan(page, centre, report);
     await checkPinch(page, centre, report);
     await checkNoteGestures(page, report);
