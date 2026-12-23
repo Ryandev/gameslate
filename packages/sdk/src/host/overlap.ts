@@ -21,14 +21,25 @@ interface Token {
     line: number;
 }
 
+/* OCR splits a word at a line end with a not-sign or a hyphen ("con¬⏎trols"). A hyphen counts
+ * only before a lowercase letter, so a list dash or a capital stays apart. The tail of the word
+ * moves up and the newline follows it, so the line count and the later words' lines stay. */
+function rejoinSplitWords(text: string): string {
+    return text
+        .replace(/([A-Za-z])¬[ \t]*\r?\n[ \t]*([A-Za-z]+)/g, '$1$2\n')
+        .replace(/([A-Za-z])-[ \t]*\r?\n[ \t]*([a-z]+)/g, '$1$2\n');
+}
+
 /* words only: case, punctuation and markup (wiki, HTML, code quotes) don't make text original */
 function tokenize(text: string): Token[] {
     const tokens: Token[] = [];
-    text.split('\n').forEach((lineText, i) => {
-        for (const m of lineText.toLowerCase().matchAll(/[a-z0-9]+(?:'[a-z]+)?/g)) {
-            tokens.push({ word: m[0], line: i + 1 });
-        }
-    });
+    rejoinSplitWords(text)
+        .split('\n')
+        .forEach((lineText, i) => {
+            for (const m of lineText.toLowerCase().matchAll(/[a-z0-9]+(?:'[a-z]+)?/g)) {
+                tokens.push({ word: m[0], line: i + 1 });
+            }
+        });
     return tokens;
 }
 
@@ -186,7 +197,8 @@ interface Sentence {
 }
 
 /* Sentences end at . ! ? or a blank line, and wrapped lines join; a line is where one starts. */
-function splitSentences(text: string, firstLine = 1): Sentence[] {
+function splitSentences(raw: string, firstLine = 1): Sentence[] {
+    const text = rejoinSplitWords(raw);
     const out: Sentence[] = [];
     for (const m of text.matchAll(/[^.!?]+(?:[.!?]+|$)/g)) {
         for (const part of m[0].split(/\n\s*\n/)) {
