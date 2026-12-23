@@ -49,13 +49,27 @@ Differences from a local check, on purpose:
   (`describe.runIf(process.env.DEMO_ROM)`, `GAMESLATE_NETCMD_LIVE`) is skipped on the PC as it is
   in any shell without the variable. A change to what such a test covers is checked locally,
   with the files set (`testing.md`).
-- The check runs in a bubblewrap sandbox (`tools/remote-check-sandbox.mjs`, REMOTE-06): /home is
-  empty but for the run's folder, home and temp folder and yarn's cache (read-write) and Node,
-  yarn, the runner's git identity and the repo's mirror (read-only); /tmp and /run/user are empty;
-  it has a pid namespace of its own. So no test and no dependency's install script can read the
-  player's GameSlate settings, paired devices, Steam login or `~/.ssh`, reach their desktop
-  session, or signal their games. What it keeps: the network (yarn fetches packages), so loopback
-  reaches the PC's own services, which check their callers themselves.
+- The check runs in a bubblewrap sandbox (`tools/remote-check-sandbox.mjs`, REMOTE-06) that
+  starts from nothing: the system's /usr and /etc read-only, an empty /tmp, Node, yarn, the
+  runner's git identity, yarn's cache and the repo's mirror read-only, and the run's folder, home
+  and temp folder read-write. Nothing else of the host's root: ChimeraOS mounts the btrfs top
+  level, every home in it, at /frzr_root. It has namespaces of its own for processes, IPC and the
+  network. So no test and no dependency's install script can read the player's GameSlate
+  settings, paired devices, Steam login or `~/.ssh`, signal their games, read their shared memory,
+  or reach the PC's loopback services (the GameSlate daemon treats a loopback caller as the player).
+  Offline it has its own loopback and one made-up address, 192.0.2.1 (a documentation range),
+  for the tests that need an address on the network; it reaches nothing. To make that address
+  the outer sandbox is root of a user namespace of its own (which owns nothing of the host's);
+  the check runs in an inner one as the player's uid with no capabilities. `gs-check ping`, which
+  `yarn runner:setup` ends with, runs a probe in it and fails unless all of that holds.
+- Only yarn's fetch (`yarn install --immutable --mode=skip-build`, which runs no package's
+  scripts) has the network and may write yarn's cache. The install that runs the scripts, and the
+  check, run offline with the cache read-only, so no package's code can poison the cache (yarn
+  skips the checksum of an optional package it finds there) or send anything anywhere. What yarn
+  itself runs from the tree (a `.yarnrc.yml`'s `yarnPath` or plugins) is the repo's own code,
+  trusted as on the laptop.
+- A check that failed after a pause runs again only once its files are put back to the commit
+  sent (what it wrote, gone; the install kept).
 
 Timings (2026-12-23): TIMINGS
 

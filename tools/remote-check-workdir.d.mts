@@ -16,7 +16,17 @@ export function prepareWorkdir(
     io: {
         env: NodeJS.ProcessEnv;
         say(line: string): void;
-        step(command: readonly string[]): Promise<{ status: number }>;
+        step(
+            command: readonly string[],
+            options: { network: boolean },
+        ): Promise<{ status: number }>;
     },
 ): Promise<{ kind: 'ready'; tree: string } | { kind: 'failed'; why: string }>;
+export const FETCH_COMMAND: readonly string[];
+export const INSTALL_COMMAND: readonly string[];
+export function resetWorkdir(
+    layout: RunnerLayout,
+    args: RunArgs,
+    env: NodeJS.ProcessEnv,
+): string | undefined;
 export function removeWorkdir(layout: RunnerLayout, args: RunArgs, env?: NodeJS.ProcessEnv): void;
