@@ -5,6 +5,7 @@ import type { Condition, ConditionResult, EvaluationContext } from './condition.
 import { evaluate } from './condition.js';
 import type { ReferenceEntry, Walkthrough } from './guide.js';
 import { findNextStep, getReferenceEntryStatus, getStepStatus } from './guide.js';
+import type { MapLayer } from './registry.js';
 import { getMissionReach } from './status.js';
 import type { GameState } from './types.js';
 
@@ -199,6 +200,20 @@ export function isChipWithheld(
     return evaluate(chip.revealWhen, state, ctx) !== 'met';
 }
 
+/**
+ * Whether a level leaves a map floor out of the Map's floor list (SPOILERS-36): below level 3 a
+ * floor with a `revealWhen` waits for it to hold. Unknown is not "holds": it stays out.
+ */
+export function isFloorWithheld(
+    level: SpoilerLevel,
+    floor: Pick<MapLayer, 'revealWhen'>,
+    state: GameState,
+    ctx: EvaluationContext = {},
+): boolean {
+    if (level === 'all' || floor.revealWhen === undefined) return false;
+    return evaluate(floor.revealWhen, state, ctx) !== 'met';
+}
+
 export interface UnseenInput {
     catalogue: Catalogue;
     state: GameState;
@@ -351,11 +366,16 @@ function drawnTexts(cat: Catalogue): Drawn[] {
                 gates: sectionGates(section),
             })),
         ),
-        ...cat.missions.map(m => ({
-            key: `mission ${m.id}`,
-            text: m.title,
-            gates: [...sectionGates(m.section), ...gate(m.revealWhen)],
-        })),
+        /* SPOILERS-38: a quest's title and its lines (detail, where, needs) share its reveals */
+        ...cat.missions.flatMap(m =>
+            [m.title, ...[m.detail, m.where, m.location, m.needsText].flatMap(t => t ?? [])].map(
+                text => ({
+                    key: `mission ${m.id}`,
+                    text,
+                    gates: [...sectionGates(m.section), ...gate(m.revealWhen)],
+                }),
+            ),
+        ),
         ...chapters.flatMap(c => [
             { key: `chapter ${c.id}`, text: c.title, gates: gate(c.revealWhen) },
             ...c.steps.map(s => ({
@@ -365,7 +385,11 @@ function drawnTexts(cat: Catalogue): Drawn[] {
             })),
         ]),
         ...cat.reference.flatMap(sec => [
-            { key: `reference section ${sec.id}`, text: sec.title, gates: [] },
+            ...[sec.title, ...(sec.intro ? [sec.intro] : [])].map(text => ({
+                key: `reference section ${sec.id}`,
+                text,
+                gates: [],
+            })),
             ...sec.entries.flatMap(e =>
                 [e.title, ...(e.summary ? [e.summary] : [])].map(text => ({
                     key: `reference ${e.id}`,
@@ -386,6 +410,13 @@ function drawnTexts(cat: Catalogue): Drawn[] {
             key: `collectibles ${s.id}`,
             text: s.title,
             gates: gate(s.revealWhen),
+        })),
+        /* SPOILERS-38: a counter's card is drawn under its own reveal */
+        ...cat.counters.map(c => ({
+            key: `counter ${c.id}`,
+            text: c.label,
+            /* a set's card is the counter that totals it: the set's reveal holds it too */
+            gates: gate(c.revealWhen ?? cat.collectibles.find(s => s.counter === c.id)?.revealWhen),
         })),
         ...cat.inventoryLayouts.map(l => ({
             key: `layout ${l.id}`,

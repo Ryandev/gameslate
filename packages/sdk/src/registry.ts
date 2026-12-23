@@ -125,6 +125,10 @@ export const MapLayerSchema = z.object({
     /** where the floor is, broadest first, its own level last ("Lea Monde", "Wine Cellar",
      * "Gallows"); the floor's button shows the last and the caption the one above (MAP-37) */
     levels: LevelsSchema.optional(),
+    /** below spoiler level 3 the floor is left out of the Map's floor list until this holds, so a
+     * floor's name gives nothing away early (SPOILERS-36, sdk 0.27.0); the floor shown is always
+     * listed */
+    revealWhen: ConditionSchema.optional(),
 });
 export type MapLayer = z.infer<typeof MapLayerSchema>;
 

@@ -1,6 +1,7 @@
 import { EVERYTHING_SCOPE } from '../spoilers/spoiler-scope.js';
 import {
     packToData,
+    spoilerKey,
     packViewsFor,
     type GameManifest,
     type GamePack,
@@ -10,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { buildSpoilerSafeSystemPrompt } from './system-prompt.js';
 import { oneLayerMap, packData, pin } from '../testing/fixtures.js';
 import { section } from '../testing/promptState.js';
+import { scopeAt } from '../testing/spoilers.js';
 import { categoryShownForCase, PIN_CATEGORY_CASES } from '../testing/pinCategoryCases.js';
 
 /* The AI prompt over a made-up pack and its registry data, shaped as the daemon serves them. */
@@ -360,5 +362,60 @@ describe('system prompt pins carry the kind the map draws them as', () => {
         }>;
         expect(pins.find(p => p.id === 'bell')?.kind).toBe('objective');
         expect(pins.find(p => p.id === 'gate')?.kind).toBe('entry');
+    });
+});
+
+/* SPOILERS-37: the chat is given a counter only as Items would draw it. */
+describe('SPOILERS-37: the prompt names no counter its reveal keeps back', () => {
+    const secretPack = packData({
+        counters: [
+            { id: 'rupees', label: 'Rupees' },
+            { id: 'wins', label: 'Zorblax wins', revealWhen: { flag: 'zorblax_unlocked' } },
+        ],
+    });
+    const countersAt = (
+        level: 'found' | 'left' | 'all',
+        over: Partial<GameState>,
+        reveals: string[] = [],
+    ) => {
+        const s: GameState = { ...state, counters: { rupees: 95, wins: 0 }, ...over };
+        const prompt = buildSpoilerSafeSystemPrompt({
+            manifest,
+            hintGraph: null,
+            state: s,
+            recentEvents: [],
+            maxTier: 2,
+            categoryShown: () => true,
+            spoilers: scopeAt(level, { state: s, catalogue: secretPack.catalogue, reveals }),
+            pack: secretPack,
+        });
+        return { counters: liveState(prompt).counters, prompt };
+    };
+
+    it.each<['found' | 'left']>([['found'], ['left']])(
+        'at level %s leaves out a counter whose reveal does not hold, at nought',
+        level => {
+            const { counters, prompt } = countersAt(level, {});
+            expect(counters).toEqual({ Rupees: '95' });
+            expect(prompt).not.toContain('Zorblax');
+        },
+    );
+
+    it('gives it once its reveal holds, its value is above nought, or it was revealed', () => {
+        expect(countersAt('left', { flags: { zorblax_unlocked: true } }).counters).toHaveProperty(
+            ['Zorblax wins'],
+            '0',
+        );
+        expect(countersAt('left', { counters: { rupees: 95, wins: 2 } }).counters).toHaveProperty(
+            ['Zorblax wins'],
+            '2',
+        );
+        expect(countersAt('left', {}, [spoilerKey.counter('wins')]).counters).toHaveProperty([
+            'Zorblax wins',
+        ]);
+    });
+
+    it('gives every counter at level 3', () => {
+        expect(countersAt('all', {}).counters).toHaveProperty(['Zorblax wins'], '0');
     });
 });

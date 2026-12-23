@@ -223,6 +223,24 @@ the app would otherwise draw.
   game with such a section and a way to tell the revealed-of-all badge from a done count (both
   read "0/N").
 
+## Gaps found by the Smash Bros. pack's boundary review (#244, sdk 0.27.0)
+
+- **SPOILERS-36** A map floor can carry a `revealWhen` (`MapLayer.revealWhen`). At levels 1 and 2,
+  while it doesn't hold (unmet or not read), the Map's floor buttons and dropdown leave the floor
+  out, so nothing hints at it; level 3 draws every floor. The route's floor tags and the wayfinding
+  readout still name a floor by its own name (not done: #244). The floor shown is listed whatever
+  its reveal says: the player has seen it. `isFloorWithheld` in `@gameslate/sdk` is the rule, for a
+  plugin's test. _(#244, 2026-12-23: Super Smash Bros.' bonus stages listed a secret fighter's stage before
+  the fighter was unlocked)_
+- **SPOILERS-37** The chat's prompt gives the model a counter (`counters` in LIVE_STATE) only as
+  Items draws it (SPOILERS-18): a counter whose `revealWhen` (or its set's) doesn't hold, at nought,
+  is left out at levels 1 and 2, as a "?" card is not named; a counter drawn by name is given as
+  before. _(#244, 2026-12-23: the model was given the secret fighters' record counters)_
+- **SPOILERS-38** `spoilerProblems` also reads the text a pack draws that it didn't: a mission's
+  `detail`, `where` and `needsText` (under the quest's and its section's reveals), a counter's label
+  (under the counter's own reveal) and a Ref section's `intro` (always drawn), so a plugin's pack
+  test catches a gated name there. _(#244, 2026-12-23: the pack swept them with its own test)_
+
 ## Security design (`.claude/rules/security-design.md`)
 
 The chat sends the prompt to the player's AI provider. This change only removes fields from it
