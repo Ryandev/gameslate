@@ -46,16 +46,16 @@
     {
       "id": "ps3",
       "repo": "Ryandev/gameslate-ps3",
-      "version": "0.2.10",
-      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.10/ps3-0.2.10.zip",
-      "sha256": "7fd9eb936497138e6d25abbf47a2a70bc4759fa295d7ee235b326d182ab56ea1"
+      "version": "0.2.13",
+      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.13/ps3-0.2.13.zip",
+      "sha256": "c404fd8563b81a62f460255ba66364d36356155c1b8e8c379d74c231549b2043"
     },
     {
       "id": "shipofharkinian",
       "repo": "Ryandev/gameslate-shipofharkinian",
-      "version": "0.8.18",
-      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.18/shipofharkinian-0.8.18.zip",
-      "sha256": "bb3c3c428e08b4e57321b7bf291e28ff36561f6d1b4c16c7e36e53889a8b1c9a"
+      "version": "0.8.19",
+      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.19/shipofharkinian-0.8.19.zip",
+      "sha256": "3f02d607bb652974e3f0dd3eec6e114ab89c318a34e1c13696fcfff13c83549c"
     },
     {
       "id": "timesplitters-2",
@@ -67,9 +67,9 @@
     {
       "id": "xbox360",
       "repo": "Ryandev/gameslate-xbox360",
-      "version": "0.2.23",
-      "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.23/xbox360-0.2.23.zip",
-      "sha256": "31f5a0b618f65f5eb49b6c2c638c5136724cc9817f34316a0603ece3c8494649"
+      "version": "0.2.24",
+      "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.24/xbox360-0.2.24.zip",
+      "sha256": "f1d71c7af469a71324c721705dd4067801f7ea303ccf5c440c7c1e81f5c56f6a"
     }
   ]
 }
