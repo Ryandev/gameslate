@@ -251,7 +251,6 @@ describe('the plugin template', { timeout: 30_000 }, () => {
         ['tools/identity-check.mjs', 'tools/identity-check.mjs'],
         ['tools/identity-check.d.mts', 'tools/identity-check.d.mts'],
         ['plugin/identity-check.test.ts', 'tests/identity-check.test.ts'],
-        ['.mailmap', '.mailmap'],
         /* actions pinned to commits, read-only tokens, Dependabot (security audit 2026-12-12, L8) */
         ['plugin/workflow-pins.test.ts', 'tests/workflow-pins.test.ts'],
         ['.github/dependabot.yml', '.github/dependabot.yml'],

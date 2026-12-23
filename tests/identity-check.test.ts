@@ -10,6 +10,7 @@ import {
     checkPendingIdentity,
     checkRange,
     commitProblems,
+    DEPENDABOT_AUTHOR,
     describeProblem,
     parseMailmap,
     readDeclared,
@@ -161,6 +162,52 @@ describe('the identity check', () => {
         expect(asAuthor.problems.map(p => p.role)).toEqual(['author']);
     });
 
+    it('IDENT-11: a merge commit GitHub makes, with the declared noreply author, passes', () => {
+        const { dir, git, commit } = scratchRepo();
+        const github = { name: 'GitHub', email: 'noreply@github.com' };
+        commit(PAT);
+        git(['checkout', '-q', '-b', 'feature']);
+        commit(PAT, PAT, 'on the branch');
+        git(['checkout', '-q', 'main']);
+        commit(PAT, PAT, 'on main');
+        /* what GitHub's merge button records: the account's author, GitHub as committer */
+        git(['merge', '--no-ff', '-q', '-m', 'Merge pull request #1 from x/feature', 'feature'], {
+            GIT_AUTHOR_NAME: PAT.name,
+            GIT_AUTHOR_EMAIL: PAT.email,
+            GIT_COMMITTER_NAME: github.name,
+            GIT_COMMITTER_EMAIL: github.email,
+        });
+        expect(git(['log', '-1', '--merges', '--format=%p']).split(' ')).toHaveLength(2);
+        expect(check(dir, 'HEAD')).toEqual({ kind: 'checked', problems: [] });
+    });
+
+    it('IDENT-12: Dependabot is an author with GitHub as committer, and only that', () => {
+        const { dir, commit } = scratchRepo();
+        const github = { name: 'GitHub', email: 'noreply@github.com' };
+        const bot = DEPENDABOT_AUTHOR;
+        commit(bot, github);
+        expect(check(dir, 'HEAD')).toEqual({ kind: 'checked', problems: [] });
+        const refused = (author: Who, committer: Who) => {
+            commit(author, committer);
+            const result = check(dir, 'HEAD~1..HEAD');
+            if (result.kind !== 'checked') throw new Error('expected a checked result');
+            return result.problems.map(p => [p.role, p.parts]);
+        };
+        /* the bot as committer, or beside a person */
+        expect(refused(bot, bot)).toEqual([
+            ['author', ['email', 'name']],
+            ['committer', ['email', 'name']],
+        ]);
+        expect(refused(bot, PAT)).toEqual([['author', ['email', 'name']]]);
+        /* the name at another address, and another name at the bot's address */
+        expect(refused({ ...bot, email: 'bot@example.com' }, github)).toEqual([
+            ['author', ['email', 'name']],
+        ]);
+        expect(refused({ name: 'Mallory', email: bot.email }, github)).toEqual([
+            ['author', ['email', 'name']],
+        ]);
+    });
+
     it('IDENT-05: checks Co-Authored-By trailers like an author', () => {
         const { dir, commit } = scratchRepo();
         commit(PAT, PAT, 'ok\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>');
@@ -176,6 +223,14 @@ describe('the identity check', () => {
             'Co-Authored-By trailer',
             'Co-Authored-By trailer',
         ]);
+    });
+
+    it('IDENT-05: a trailer with a space before its colon is still read as one', () => {
+        const { dir, commit } = scratchRepo();
+        commit(PAT, PAT, 'bad\n\nCo-Authored-By : Bob <bob@example.com>');
+        const result = check(dir, 'HEAD');
+        if (result.kind !== 'checked') throw new Error('expected a checked result');
+        expect(result.problems.map(p => p.role)).toEqual(['Co-Authored-By trailer']);
     });
 
     it('IDENT-06: refuses the identity about to commit when it is undeclared', () => {
@@ -315,6 +370,31 @@ describe('the identity check', () => {
         expect(result.problems).toHaveLength(2);
     });
 
+    it('IDENT-08: a branch cut before the tool’s commit is checked in full, its own commits included', () => {
+        const { dir, git, commit } = scratchRepo();
+        commit({ name: 'Old Timer', email: 'old@example.com' }, PAT, 'before the tool');
+        git(['checkout', '-q', '-b', 'open-branch']);
+        commit({ name: 'Old Timer', email: 'old@example.com' }, PAT, 'made on the open branch');
+        git(['checkout', '-q', 'main']);
+        fs.mkdirSync(path.join(dir, 'tools'));
+        fs.copyFileSync(TOOL, path.join(dir, 'tools/identity-check.mjs'));
+        git(['add', 'tools/identity-check.mjs']);
+        git(['commit', '-q', '-m', 'add the tool'], {
+            GIT_AUTHOR_NAME: PAT.name,
+            GIT_AUTHOR_EMAIL: PAT.email,
+            GIT_COMMITTER_NAME: PAT.name,
+            GIT_COMMITTER_EMAIL: PAT.email,
+        });
+        /* the commit before the tool is skipped, as an ancestor of the tool's commit; the open
+         * branch's commit is not an ancestor of it, so it fails once the branch is checked */
+        const result = check(dir, 'main..open-branch');
+        if (result.kind !== 'checked') throw new Error('expected a checked result');
+        expect(result.problems.map(p => [p.role, p.parts])).toEqual([
+            ['author', ['email', 'name']],
+        ]);
+        expect(check(dir, 'main')).toEqual({ kind: 'checked', problems: [] });
+    });
+
     it('IDENT-09: a missing or malformed .mailmap is exit 2, not a pass', () => {
         const { dir } = scratchRepo();
         fs.rmSync(path.join(dir, '.mailmap'));
@@ -328,6 +408,43 @@ describe('the identity check', () => {
         fs.writeFileSync(path.join(dir, '.mailmap'), '<only@example.com>\n');
         expect(run().status).toBe(2);
         expect(() => parseMailmap('<only@example.com>')).toThrow(/line 1/);
+    });
+
+    it('IDENT-09: a line that does not parse whole is refused, not read by its head', () => {
+        for (const line of [
+            'Ann Dev <ann@example.com> <broken',
+            'Ann Dev <ann@example.com> trailing words',
+            'Ann Dev <ann@example.com> <old@example.com> <third@example.com>',
+        ])
+            expect(() => parseMailmap(`${line}\n`)).toThrow(/line 1/);
+        /* git's own forms still read: a mapped-from address, with or without its name */
+        expect(
+            parseMailmap(
+                [
+                    'Ann Dev <ann@example.com> <old@example.com>',
+                    'Ann Dev <ann@example.com> Old Name <old@example.com>',
+                    'Bo Dev <bo@example.com>',
+                ].join('\n'),
+            ).map(d => d.name),
+        ).toEqual(['Ann Dev', 'Ann Dev', 'Bo Dev']);
+    });
+
+    it('IDENT-09: a .mailmap that declares nobody is exit 2, on any range', () => {
+        const { dir, commit } = scratchRepo();
+        commit(PAT);
+        const run = (range: string) =>
+            spawnSync('node', [TOOL, 'range', range], {
+                cwd: dir,
+                encoding: 'utf8',
+                env: outsideGit,
+            });
+        for (const text of ['', '# only a comment\n\n']) {
+            fs.writeFileSync(path.join(dir, '.mailmap'), text);
+            expect(run('HEAD').status).toBe(2);
+            /* an empty range is no way round it */
+            expect(run('HEAD..HEAD').status).toBe(2);
+        }
+        expect(() => parseMailmap('# nobody\n')).toThrow(/declares no one/);
     });
 
     it('IDENT-09: a range git can’t read is exit 2', () => {

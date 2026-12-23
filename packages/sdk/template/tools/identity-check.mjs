@@ -28,24 +28,43 @@ export const CLAUDE_NAME_PATTERN = /^Claude(?: (?:Opus|Sonnet|Haiku|Fable) \d+(?
 /**
  * The committer GitHub stamps on the merge commits it makes (a PR merge, "Update branch"). Allowed
  * as a committer only, and only on a commit whose author is declared: GitHub puts the account's
- * primary email on the author, which stays refused until the maintainer's GitHub email setting
- * keeps it private (#224 item 3; their call, not made here).
+ * primary email on the author; the maintainer's "Keep my email addresses private" setting makes it
+ * the declared noreply address (IDENT-11), and without that setting it is refused.
  */
 export const GITHUB_MADE_COMMIT_COMMITTER = { name: 'GitHub', email: 'noreply@github.com' };
+/**
+ * The author Dependabot's commits carry (its public noreply address, the one `dependabot[bot]`
+ * has on GitHub). Allowed as an author only, and only with GitHub as committer, the shape
+ * Dependabot's pull requests have (IDENT-12); as a committer, or beside any other committer, it is
+ * refused like any undeclared identity.
+ */
+export const DEPENDABOT_AUTHOR = {
+    name: 'dependabot[bot]',
+    email: '49699333+dependabot[bot]@users.noreply.github.com',
+};
 
 const sameEmail = (a, b) => a.toLowerCase() === b.toLowerCase();
 
-/** The identities `.mailmap` declares: `[{ name, email }]`, from the head of each line. */
+/**
+ * The identities `.mailmap` declares: `[{ name, email }]`, from the head of each line. A line must
+ * parse whole (`Name <email>`, then optionally the address it maps from, with or without that
+ * address's name), and a file that declares no one is refused: nothing could be checked.
+ */
 export function parseMailmap(text) {
     const declared = [];
     text.split('\n').forEach((raw, index) => {
         const line = raw.trim();
         if (line === '' || line.startsWith('#')) return;
-        const head = /^([^<]*?)\s*<([^<>\s]+)>/.exec(line);
+        const head = /^([^<]*?)\s*<([^<>\s]+)>(.*)$/.exec(line);
         if (!head || head[1] === '')
             throw new Error(`${MAILMAP_FILE} line ${index + 1}: expected "Name <email>" first`);
+        if (!/^(?:\s+[^<>]*?\s*<[^<>\s]+>)?\s*$/.test(head[3]))
+            throw new Error(
+                `${MAILMAP_FILE} line ${index + 1}: expected nothing, or the address it maps from, after "Name <email>"`,
+            );
         declared.push({ name: head[1], email: head[2] });
     });
+    if (declared.length === 0) throw new Error(`${MAILMAP_FILE} declares no one`);
     return declared;
 }
 
@@ -82,6 +101,9 @@ const isGitHubCommitter = identity =>
     identity.name === GITHUB_MADE_COMMIT_COMMITTER.name &&
     sameEmail(identity.email, GITHUB_MADE_COMMIT_COMMITTER.email);
 
+const isDependabot = identity =>
+    identity.name === DEPENDABOT_AUTHOR.name && sameEmail(identity.email, DEPENDABOT_AUTHOR.email);
+
 /**
  * The problems of one commit: `[{ role, parts }]`. `commit` is
  * `{ author, committer, trailers }`, each identity `{ name, email }`.
@@ -92,7 +114,8 @@ export function commitProblems(commit, declared) {
         const parts = undeclaredParts(identity, declared);
         if (parts.length) problems.push({ role, parts });
     };
-    note('author', commit.author);
+    if (!(isDependabot(commit.author) && isGitHubCommitter(commit.committer)))
+        note('author', commit.author);
     if (!isGitHubCommitter(commit.committer)) note('committer', commit.committer);
     for (const trailer of commit.trailers) note('Co-Authored-By trailer', trailer);
     return problems;
@@ -105,7 +128,7 @@ export function commitProblems(commit, declared) {
 export function parseTrailers(message) {
     const found = [];
     for (const line of message.split('\n')) {
-        const match = /^co-authored-by:\s*(.*)$/i.exec(line.trim());
+        const match = /^co-authored-by\s*:\s*(.*)$/i.exec(line.trim());
         if (!match) continue;
         found.push(parseIdentity(match[1]) ?? { name: match[1], email: '' });
     }

@@ -21,6 +21,7 @@ export const TOOL_FILE: 'tools/identity-check.mjs';
 export const CLAUDE_EMAIL: 'noreply@anthropic.com';
 export const CLAUDE_NAME_PATTERN: RegExp;
 export const GITHUB_MADE_COMMIT_COMMITTER: Identity;
+export const DEPENDABOT_AUTHOR: Identity;
 export function parseMailmap(text: string): Identity[];
 export function parseIdentity(text: string): Identity | undefined;
 export function isDeclared(identity: Identity, declared: readonly Identity[]): boolean;
