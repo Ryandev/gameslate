@@ -41,4 +41,15 @@ describe('setUnsupported with a version notice', () => {
         expect(live.unsupportedBuild).toBe('second');
         expect(live.unsupportedVersion).toBeNull();
     });
+
+    it('SHELL-33: the same line gains the plain words when an emulator starts, and loses them when it quits, each said once', () => {
+        const live = newLiveSession();
+        expect(setUnsupported(live, 'line')).toBe(true);
+        expect(live.unsupportedVersion).toBeNull();
+        expect(setUnsupported(live, 'line', undefined, found)).toBe(true);
+        expect(live.unsupportedVersion).not.toBeNull();
+        expect(setUnsupported(live, 'line', undefined, found)).toBe(false);
+        expect(setUnsupported(live, 'line')).toBe(true);
+        expect(live.unsupportedVersion).toBeNull();
+    });
 });

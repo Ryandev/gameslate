@@ -101,6 +101,7 @@ export class ProcessAttach {
     private readonly opened = new Map<number, OpenEmulator>();
     private lookedAt = -Infinity;
     private notice: string | null = null;
+    private noticeFound = false;
     private lastLogged: string | null = null;
 
     constructor(
@@ -178,12 +179,7 @@ export class ProcessAttach {
             this.recordUnread(match);
             return this.sayUnmatched(match);
         }
-        /* never read (SETTINGS-104): not opened, not recorded; the rest are looked in */
-        const running = this.host.emulators.list().filter(entry => {
-            if (!isNeverRead(entry.exeName)) return true;
-            logRefused(entry.exeName);
-            return false;
-        });
+        const running = this.runningEmulators();
         this.closeOpened(new Set(running.map(e => e.pid)));
         let detail: string | null = null;
         for (const entry of running) {
@@ -192,6 +188,15 @@ export class ProcessAttach {
             if (found) detail ??= found.notice;
         }
         this.say(detail);
+    }
+
+    /* never read (SETTINGS-104): not opened, not recorded; the rest are looked in */
+    private runningEmulators(): ProcessEntry[] {
+        return this.host.emulators.list().filter(entry => {
+            if (!isNeverRead(entry.exeName)) return true;
+            logRefused(entry.exeName);
+            return false;
+        });
     }
 
     /* Looks for the game in one emulator: streaming once found, else what the player is told
@@ -325,13 +330,20 @@ export class ProcessAttach {
 
     /* what the match says of a game it didn't read: the line, and the game and build id (SHELL-37) */
     private sayUnmatched(match: PluginMatch | null): void {
-        this.say(match?.unsupportedDetail ?? null, match?.unsupportedVersion);
+        /* "We found <game>" only while an emulator runs: the named disc alone finds nothing, and at
+         * start-up or after quitting it would fill the page with a game that isn't running (SHELL-33) */
+        const found =
+            match?.unsupportedVersion && this.runningEmulators().length > 0
+                ? match.unsupportedVersion
+                : undefined;
+        this.say(match?.unsupportedDetail ?? null, found);
     }
 
     /* Its own notice only: clearing never takes down another reader's. */
     private say(detail: string | null, found?: FoundVersion): void {
-        if (detail === this.notice) return;
+        if (detail === this.notice && (found !== undefined) === this.noticeFound) return;
         this.notice = detail;
+        this.noticeFound = found !== undefined;
         if (found) this.daemon.reportUnsupported(detail, undefined, found);
         else this.daemon.reportUnsupported(detail);
     }

@@ -93,6 +93,7 @@ export class NetcmdAttach {
     private streaming: Streaming | null = null;
     private lookedAt = -Infinity;
     private notice: string | null = null;
+    private noticeFound = false;
     private lastLogged: string | null = null;
     private readonly open: OpenTry;
 
@@ -157,7 +158,7 @@ export class NetcmdAttach {
         const image = match?.console;
         if (!match?.plugin || !image) {
             this.recordUnread(match);
-            return this.sayUnmatched(match);
+            return this.sayUnmatched(match, await this.retroArchAnswers(match));
         }
         if (!image.attachOverNetcmd) {
             this.record('not-over-netcmd', image.platform.id);
@@ -281,14 +282,40 @@ export class NetcmdAttach {
     }
 
     /* what the match says of a game it didn't read: the line, and the game and build id (SHELL-37) */
-    private sayUnmatched(match: PluginMatch | null): void {
-        this.say(match?.unsupportedDetail ?? null, match?.unsupportedVersion);
+    private sayUnmatched(match: PluginMatch | null, running: boolean): void {
+        /* "We found <game>" only while RetroArch answers: the named disc alone finds nothing, and
+         * at start-up or after quitting it would fill the page with a game that isn't running
+         * (SHELL-33) */
+        this.say(
+            match?.unsupportedDetail ?? null,
+            running ? match?.unsupportedVersion : undefined,
+        );
+    }
+
+    /* Whether RetroArch answers its one VERSION command (NETCMD-01), asked only of a game that
+     * would be said in plain words */
+    private async retroArchAnswers(match: PluginMatch | null): Promise<boolean> {
+        if (!match?.unsupportedVersion) return false;
+        let link: Awaited<ReturnType<OpenTry>>;
+        try {
+            link = await this.open();
+        } catch (e) {
+            /* Recovered: RetroArch isn't there to ask: nothing is said of a game found */
+            this.logOnce(`Couldn't ask RetroArch's command port: ${messageOf(e)}`);
+            return false;
+        }
+        try {
+            return (await link.version()) !== null;
+        } finally {
+            link.close();
+        }
     }
 
     /* Its own notice only: clearing never takes down another reader's. */
     private say(detail: string | null, found?: FoundVersion): void {
-        if (detail === this.notice) return;
+        if (detail === this.notice && (found !== undefined) === this.noticeFound) return;
         this.notice = detail;
+        this.noticeFound = found !== undefined;
         if (found) this.daemon.reportUnsupported(detail, undefined, found);
         else this.daemon.reportUnsupported(detail);
     }

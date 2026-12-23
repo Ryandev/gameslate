@@ -13,9 +13,13 @@ export function setUnsupported(
     found?: FoundVersion,
 ): boolean {
     const shown = live.unsupportedBuild;
-    if (detail === shown || (onlyIf ?? shown) !== shown) return false;
+    if ((onlyIf ?? shown) !== shown) return false;
+    const notice = detail !== null && found ? unsupportedVersionNotice(found) : null;
+    /* the same line may gain or lose its plain words (an emulator started, or quit) */
+    if (detail === shown && JSON.stringify(notice) === JSON.stringify(live.unsupportedVersion))
+        return false;
     live.unsupportedBuild = detail;
-    live.unsupportedVersion = detail !== null && found ? unsupportedVersionNotice(found) : null;
+    live.unsupportedVersion = notice;
     return true;
 }
 
