@@ -71,7 +71,11 @@ Differences from a local check, on purpose:
 - A check that failed after a pause runs again only once its files are put back to the commit
   sent (what it wrote, gone; the install kept).
 
-Timings (2026-12-23): TIMINGS
+Timings (2026-12-23, the core): a remote `check-and-commit` took about 2 minutes end to end
+(the check on the PC about 115 s with `node_modules` from the cache, a minute more without),
+using about 2 s of the laptop's CPU. A local `yarn check` of the same tree took 14 min 47 s,
+about 8 of them queued behind two other agents' checks, and 775 s of CPU. A plugin repo's check
+takes 11-35 s on the PC. The PC runs three at once.
 
 ## Games come first
 

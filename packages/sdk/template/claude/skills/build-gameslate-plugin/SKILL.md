@@ -1842,6 +1842,17 @@ In the sandbox:
     `plugin/live.test.ts` before committing a new asset kind: it builds every listed asset from
     the fixture archive in the sandbox, which a portrait that threw on a missing object failed
     (gameslate-shipofharkinian 0.8.11, OOT-23, MM-21).
+  - The same goes for every map token, not only the pictured people: an actor table ported from
+    a guess ("object_gm" for Gorman) points at an object that holds no model, or at one shared
+    with a prop or another actor whose skeleton is listed first (2 Ship's Deku Mask, the Goron
+    Elder's drum, the monkey's rope, Odolwa's moths, the Gibdo before the ReDead), or at a
+    neighbour's object (the Deku Princess's for a sleeping scrub). Take each actor's object from
+    its overlay's ActorProfile and its skeleton and animation from its `SkelAnime_Init`, name the
+    skeleton wherever the object holds several, draw a pictured person's token from the
+    picture's own entry (one source), and look at a contact sheet of every token. Hold it with
+    gated tests that every token draws pixels, that no object with several skeletons goes
+    unnamed, and that a person's token draws the picture's pixels; the last two fail on a table
+    that guesses (gameslate-shipofharkinian#2, 2026-12-23).
   - A 2D game with talking scenes has a better source than any sprite: the dialogue box's own
     portrait, one flat page per speaker. Find it from the scene code's portrait opcode (sotn-decomp's
     `CSOP_LOAD_PORTRAIT`, which uploads a 48 x 72 8-bit page, and `CSOP_SET_PORTRAIT`, which names
