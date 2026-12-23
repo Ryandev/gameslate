@@ -171,9 +171,11 @@
   pinned list of plugins; a plugin the core doesn't list has no link. _(#317)_
 - **SHELL-36** The build id is not in the sentence: it sits under "For a problem report", as
   selectable text, so it can be pasted into one. _(#317)_
-- **SHELL-37** Every way a game is read gives the same screen: a native program, a Windows game
-  under Proton, and a game inside an emulator (a disc or a ROM), and a game started through a
-  launch wrapper. _(#317)_
+- **SHELL-37** Every way a game is read gives the same screen, once the game's header is one the
+  core's pinned plugin lists in another revision: a native program, a Windows game under Proton, a
+  game on a disc in an emulator, and a game started through a launch wrapper. Left out, and still
+  said only in the developer's line: an N64 ROM (the platform names no other revision of a game),
+  and an image whose header a plugin lists but whose sha1 isn't the pinned one. _(#317)_
 - **SHELL-38** Nothing leaves the PC because of it: showing the screen sends nothing, and its one
   link is the support page's address alone, with no query, no build id, no game or player data,
   opened in a new tab without the page as referrer. _(#317; `security-design.md`: the receiver may be the
