@@ -86,7 +86,7 @@ export class MonoReader {
     private readonly images = new Map<string, number>();
     private readonly indexes = new Map<number, ClassIndex>();
     private readonly finished = new Map<number, FinishedClass>();
-    /* by the type they are of: read once a field, however many calls a big query takes */
+    /* by the type they are of: on a slow PC one call hasn't the time for a big class's */
     private readonly attributes = new Map<number, number>();
     /* a query's classes already answered in full, by what was asked of each */
     private readonly found = new Map<string, FoundClass>();
@@ -403,12 +403,10 @@ class Lookup {
 
     private attributesOf(field: Field): number {
         const { attributes } = this.reader.kept;
-        const known = attributes.get(field.type);
-        if (known !== undefined) return known;
         const at = field.type + this.layout.typeAttributes;
-        const read = this.memory.read(at, 2).getUint16(0, true);
-        attributes.set(field.type, read);
-        return read;
+        const kind = attributes.get(field.type) ?? this.memory.read(at, 2).getUint16(0, true);
+        attributes.set(field.type, kind);
+        return kind;
     }
 
     private instanceField(cls: FinishedClass, className: string, name: string): number {
@@ -419,7 +417,8 @@ class Lookup {
                 throw new Refused(`${className}'s ${name} is a static`);
             /* before an object's own fields there is only its header */
             if (field.offset < this.layout.objectHeader) {
-                /* misread: nothing of the class or its parents is kept */
+                /* misread: neither the field's kind nor the class and its parents are kept */
+                this.reader.kept.attributes.delete(field.type);
                 for (let p: FinishedClass | null = cls; p !== null; p = p.parent)
                     this.reader.kept.finished.delete(p.at);
                 throw new NotYet(`${className} to be finished`);

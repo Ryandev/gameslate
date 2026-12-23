@@ -619,32 +619,40 @@ describe('MONO-12: what is misread once is not kept', () => {
     });
 });
 
-it('MONO-11: the biggest query there may be is answered, over several calls', () => {
-    const mono = new FakeMono(old);
-    const image = mono.assembly('Game', 31);
-    const many = (prefix: string) =>
-        Array.from({ length: MONO_LIMITS.fields }, (_, i) => `${prefix}${i}`);
-    const query = Object.fromEntries(
-        Array.from({ length: MONO_LIMITS.classes }, (_, i) => {
-            const name = `Class${i}`;
-            mono.cls(image, {
-                name,
-                fields: [
-                    ...many('f').map((field, n) => ({ name: field, offset: 16 + n * 8 })),
-                    ...many('s').map((field, n) => ({ name: field, offset: n, static: true })),
-                ],
-            });
-            return [name, { assembly: 'Game', name, fields: many('f'), statics: many('s') }];
-        }),
-    );
-    const reader = readerOf(mono);
-    const answers = Array.from({ length: 20 }, () => reader.find(query));
-    expect(answers[0]?.kind).toBe('waiting');
-    const last = answers.at(-1);
-    guard(last?.kind === 'found', 'the search ended');
-    expect(Object.keys(last.classes)).toHaveLength(MONO_LIMITS.classes);
-    expect(last.classes.Class31?.fields.f63).toBe(16 + 63 * 8);
-});
+it.each([
+    ['at once', 0, 20],
+    /* a call has the time for fewer reads than one of its classes has fields */
+    ['slowly, on a PC where a read takes half a millisecond', 0.5, 400],
+])(
+    'MONO-11: the biggest query there may be is answered, over several calls, %s',
+    (_, msARead, calls) => {
+        const mono = new FakeMono(old);
+        const image = mono.assembly('Game', 31);
+        const many = (prefix: string) =>
+            Array.from({ length: MONO_LIMITS.fields }, (_, i) => `${prefix}${i}`);
+        const query = Object.fromEntries(
+            Array.from({ length: MONO_LIMITS.classes }, (_, i) => {
+                const name = `Class${i}`;
+                mono.cls(image, {
+                    name,
+                    fields: [
+                        ...many('f').map((field, n) => ({ name: field, offset: 16 + n * 8 })),
+                        ...many('s').map((field, n) => ({ name: field, offset: n, static: true })),
+                    ],
+                });
+                return [name, { assembly: 'Game', name, fields: many('f'), statics: many('s') }];
+            }),
+        );
+        let ms = 0;
+        const reader = new MonoReader(mono, { layouts: [old], now: () => (ms += msARead) });
+        const answers = Array.from({ length: calls }, () => reader.find(query));
+        expect(answers[0]?.kind).toBe('waiting');
+        const last = answers.at(-1);
+        guard(last?.kind === 'found', 'the search ended');
+        expect(Object.keys(last.classes)).toHaveLength(MONO_LIMITS.classes);
+        expect(last.classes.Class31?.fields.f63).toBe(16 + 63 * 8);
+    },
+);
 
 it('MONO-05: a Windows game under Proton is refused, not waited for', () => {
     const mono = new FakeMono(old);

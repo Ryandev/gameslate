@@ -145,15 +145,17 @@ describe.each([
         },
     );
 
-    it.each<[GameCode['kind'], GameCode]>([
-        ['sha1', { kind: 'sha1', sha1: OURS }],
-        ['checking', { kind: 'checking' }],
-        ['unreadable', { kind: 'unreadable', reason: 'the store is damaged' }],
-    ])('MONO-02: is refused to a build that pins no code (%s)', (_kind, code) => {
+    const UNPINNED = "doesn't say which Unity game";
+    it.each<[GameCode['kind'], GameCode, string]>([
+        ['sha1', { kind: 'sha1', sha1: OURS }, UNPINNED],
+        ['checking', { kind: 'checking' }, UNPINNED],
+        /* what went wrong, not a fault of the plugin's */
+        ['unreadable', { kind: 'unreadable', reason: 'the store is damaged' }, 'store is damaged'],
+    ])('MONO-02: is refused to a build that pins no code (%s)', (_kind, code, said) => {
         for (const pin of [{ kind: 'program' }, { kind: 'unsaid' }] as const) {
             const found = match([plugin('any', pin)], code);
             expect(found?.plugin).toBeUndefined();
-            expect(found?.unsupportedDetail).toContain("doesn't say which Unity game");
+            expect(found?.unsupportedDetail).toContain(said);
         }
     });
 

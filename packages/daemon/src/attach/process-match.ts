@@ -257,6 +257,10 @@ function codeMatch(
         unsupportedDetail: `${plugin.gameId}: ${why}`,
         unsupportedReason: 'image-refused',
     });
+    if (gameCode.kind === 'unreadable')
+        return refused(
+            `which Unity game this is can't be told (${gameCode.reason}), so it isn't read`,
+        );
     if (pinned === undefined)
         return gameCode.kind === 'none'
             ? { plugin, buildId }
@@ -271,10 +275,6 @@ function codeMatch(
             };
         case 'none':
             return refused("there is no Unity game's code beside it, so it isn't read");
-        case 'unreadable':
-            return refused(
-                `which Unity game this is can't be told (${gameCode.reason}), so it isn't read`,
-            );
         case 'sha1':
             return pinned.includes(gameCode.sha1)
                 ? { plugin, buildId }
