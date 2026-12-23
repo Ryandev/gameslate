@@ -363,6 +363,14 @@ export const PluginManifestSchema = z
                 path: ['games'],
             });
         const usesFiles = m.games.some(g => g.inputs.some(i => i.files !== undefined));
+        /* an older core's strict build schema refuses the key, and the author is never told why */
+        const labelsBuilds = m.games.some(g => (g.builds ?? []).some(b => b.version !== undefined));
+        if (labelsBuilds && !atLeast(m.minSdk, BUILD_VERSION_SDK))
+            ctx.addIssue({
+                code: 'custom',
+                message: `a build's version needs minSdk ${BUILD_VERSION_SDK} or later`,
+                path: ['minSdk'],
+            });
         if (usesFiles && !atLeast(m.minSdk, FILES_SDK))
             ctx.addIssue({
                 code: 'custom',
@@ -373,6 +381,10 @@ export const PluginManifestSchema = z
 
 /** The sdk whose core first reads a location's `files` (FILES-12). */
 export const FILES_SDK = '0.15.0';
+
+/** The sdk whose core first reads a build's `version`, the label shown as a version that works
+ * (SHELL-34): a core without it refuses the whole manifest. */
+export const BUILD_VERSION_SDK = '0.28.0';
 
 export type PluginManifest = z.infer<typeof PluginManifestSchema>;
 

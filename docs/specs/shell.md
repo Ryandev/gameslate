@@ -163,7 +163,9 @@
   game streams or stops. _(#317)_
 - **SHELL-34** Under the sentence: "Works with: <versions>", the version labels the pinned
   plugin's listing gives its builds, each a short plain token (the listing is refused otherwise),
-  and no line at all when the listing gives none; the core never fills one in. _(#317)_
+  and no line at all when the listing gives none; the core never fills one in. A plugin that labels
+  a build declares `minSdk` 0.28.0 or later, the sdk that first reads the label: a core without it
+  refuses the whole manifest. _(#317)_
 - **SHELL-35** What to do next: "Check Settings → Plugins for a newer plugin, or see the support
   page." The support page is a link to the issues of the plugin's own repository, from the core's
   pinned list of plugins; a plugin the core doesn't list has no link. _(#317)_
