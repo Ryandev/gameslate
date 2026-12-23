@@ -5,7 +5,7 @@ import { compareVersions } from './permissions.js';
  * The version of this sdk, which a core built from it speaks: what a plugin's `minSdk` is checked
  * against (SETTINGS-68). `min-sdk.test.ts` fails when it drifts from package.json.
  */
-export const SDK_VERSION = '0.27.0';
+export const SDK_VERSION = '0.28.0';
 
 /**
  * Why a core with sdk `coreSdk` can't take `manifest`, or null: it needs a newer sdk than the core

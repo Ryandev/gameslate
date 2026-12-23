@@ -95,7 +95,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x` to `0.27.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.28.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
 - **0.27.0** (#198): `PIN_DONE_WORDS` gains `Found`, for a place the player finds (a Doom
   secret sector reads "Secret (Found)", not "(Opened)"). A plugin that sets it requires the sdk
@@ -104,7 +104,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `known` (the plugins the core can install itself), `InstalledInfo` requires `index` (its pin, when
   newer) and `PluginPreview` requires `knownAs`. No plugin reads these: only a daemon and a web
   page built together do, so the two must ship together (as they do in the core's release).
-- **Unreleased, for 0.28.0** (MAP-65 to MAP-77, #291): a map can be shaded by height relative to the
+- **0.28.0** (MAP-65 to MAP-77, #291): a map can be shaded by height relative to the
   player. A floorplan output's `drawing` may carry `heights: { data, reach }`: `data` is a heights
   file (a `Uint8Array` in plugin code, little-endian: magic `GSHT`, version 1, a triangle count and
   a wall count as `u32`; then each triangle as 3 corners of x, y, height in `float32` (36 bytes),
@@ -124,7 +124,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 - **0.26.0** (OVERLAP-01 to 03, #209): `gameslate-plugin overlap <sourcesDir> <file>... --paraphrase`
   lists each sentence with 0.6+ of its stemmed content words (4+) in one source sentence, beside
   that sentence, for a person to read (`findParaphrases`, `formatParaphrase`). It never fails.
-- **Unreleased** (MAP-56 to 61, #273): GS3D version 2, a mesh with an index block (each distinct
+- **0.28.0** (MAP-56 to 61, #273): GS3D version 2, a mesh with an index block (each distinct
   vertex once, 16-bit indices, 32-bit from 65,536 vertices), and `indexMesh(vertexList)`, which
   makes one from a version 1 vertex list (and returns the list when version 2 would not be smaller),
   with `parseMesh` and `meshVertexList`; `meshProblem` reads both versions. **A plugin whose mesh
