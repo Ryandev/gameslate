@@ -73,6 +73,13 @@
   frame; one known not met is dimmed as well, as an item not held is (design rule 2). The card a
   row opens draws its picture in the same state as the row's, so opening a row never looks like
   marking it met; a pin's card, which has no row, is in colour. _(#143 points 2 and 3)_
+- **QUEST-18** A Ref entry's picture (QUEST-08) draws as an enemy's does (QUEST-11): the small
+  icon in its row as before, and, once a row with a summary is opened, the large framed picture
+  (up to 224 by 160 px, pixelated) at the top of what opens. Both lists draw it with one
+  component and one class, so they can't drift, and an opened Ref row takes the whole row of the
+  list, so the picture is as wide as an Enemies one at the phone's width and at iPad landscape
+  (`ui:demo` opens one of each and compares). A row drawn as "?" (SPOILERS-13) draws no
+  picture, large or small. _(#236)_
 - **QUEST-17** Opening an actor in Ref's list brings it into view and closes the one open before:
   one is open at a time. _(#143 point 5; design rule 11 of the UI checklist)_
 - **QUEST-19** A Ref section that isn't a slot grid draws its entries one per row at full width,

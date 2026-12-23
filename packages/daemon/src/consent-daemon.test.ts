@@ -7,7 +7,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
 import type { GameState } from '@gameslate/sdk';
 import { ReadingAnnouncer } from './attach/launch-wrapper.js';
-import { ConsentStateSchema, type ConsentState } from './attach/consent-messages.js';
+import {
+    ConsentAnswersSchema,
+    ConsentStateSchema,
+    type ConsentState,
+} from './attach/consent-messages.js';
 import { GameSlateDaemon } from './server.js';
 import { BUILD_ID, pluginListing, writeAllow } from './testing/consent.js';
 import { emptyPluginControl } from './testing/plugin-control.js';
@@ -50,6 +54,13 @@ const state: GameState = {
     flags: {},
     counters: { hearts: 3 },
 };
+it("SETTINGS-107: a daemon refuses plugin routes that can't answer its prompts", () => {
+    /* on 2026-12-23 the shipped daemon was wired this way: it asked, and the answer got a 404 */
+    expect(() => daemon.setPluginControl(emptyPluginControl(tmp))).toThrow(
+        "can't answer this daemon's first-time prompts",
+    );
+});
+
 const send = (msg: object) => wrapper.write(`${JSON.stringify(msg)}\n`);
 const reading = {
     type: 'bridge:reading',
@@ -228,5 +239,37 @@ describe('the first-time read prompt, end to end (SETTINGS-107, 108)', () => {
     it('SETTINGS-107: a body that is no answer is refused', async () => {
         const r = await answer('', 'maybe');
         expect(r.status).toBe(400);
+    });
+});
+
+const forgetBody = (body: string) =>
+    fetch(`http://127.0.0.1:${daemon.port}/api/plugins/consent-forget`, { method: 'POST', body });
+const forget = (pluginId: string, gameId: string) =>
+    forgetBody(JSON.stringify({ pluginId, gameId }));
+
+const answersNow = async () =>
+    ConsentAnswersSchema.parse(
+        await (await fetch(`http://127.0.0.1:${daemon.port}/api/plugins/answers`)).json(),
+    ).answers;
+
+describe('forgetting an answer, end to end (SETTINGS-119)', () => {
+    it('SETTINGS-119: the answers are listed, the route forgets one and the screen is asked again; a body that names nothing is refused', async () => {
+        writeAllow(tmp, 'g', [BUILD_ID]);
+        expect(await answersNow()).toMatchObject([{ answer: 'allow', game: { id: 'g' } }]);
+        const s = await screen();
+        send(reading);
+        stream();
+        await until(() => daemon.activeGame() === 'g');
+        expect((await forget('demo', 'nothing')).status).toBe(409);
+        expect((await forget('demo', 'g')).status).toBe(200);
+        expect(await answersNow()).toEqual([]);
+        await until(() => s.got.at(-1)?.prompts.length === 1);
+        expect(
+            JSON.parse(fs.readFileSync(path.join(tmp, 'reading-consents.json'), 'utf8')),
+        ).toEqual({
+            entries: [],
+        });
+        expect((await forgetBody('{}')).status).toBe(400);
+        s.close();
     });
 });

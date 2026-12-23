@@ -28,11 +28,18 @@ import {
     waitForNoGame,
     watchForAbandon,
 } from '../tools/remote-check-runner.mjs';
-import { checkEnv, sandboxed } from '../tools/remote-check-sandbox.mjs';
+import {
+    checkEnv,
+    probeSandbox,
+    probeVerdict,
+    sandboxed,
+    type SystemEntry,
+} from '../tools/remote-check-sandbox.mjs';
 import { claimSlot } from '../tools/remote-check-slots.mjs';
 import {
     LAST_BASE_REF,
     installedPaths,
+    resetWorkdir,
     prepareWorkdir,
     removeWorkdir,
     restoreCache,
@@ -271,17 +278,40 @@ describe('before and after the check', () => {
     ])('REMOTE-05: a check that %s runs %i time(s)', async (_, results, runs, status) => {
         const queue = [...results];
         const commands: string[] = [];
+        let resets = 0;
         const attempts = await checkOnceMoreAfterPause(
-            command => {
+            (command: readonly string[]) => {
                 commands.push(command.join(' '));
                 const next = queue.shift() ?? { status: 9, wasPaused: false };
                 return Promise.resolve({ ...next, signal: null, ended: undefined, pausedMs: 0 });
             },
-            { say: () => {}, abandoned: () => false },
+            { say: () => {}, abandoned: () => false, reset: () => (resets++, undefined) },
         );
+        expect(resets).toBe(runs - 1);
         expect(commands).toEqual(Array(runs).fill(CHECK_COMMAND.join(' ')));
         expect(attempts).toHaveLength(runs);
         expect(attempts[attempts.length - 1]?.status).toBe(status);
+    });
+
+    it("REMOTE-05: runs no second check on files it couldn't put back", async () => {
+        let ran = 0;
+        const said: string[] = [];
+        const attempts = await checkOnceMoreAfterPause(
+            () => {
+                ran++;
+                return Promise.resolve({
+                    status: 1,
+                    wasPaused: true,
+                    signal: null,
+                    ended: undefined,
+                    pausedMs: 9,
+                });
+            },
+            { say: l => void said.push(l), abandoned: () => false, reset: () => 'it differs' },
+        );
+        expect(ran).toBe(1);
+        expect(attempts).toHaveLength(1);
+        expect(said.join('\n')).toContain("can't run again: it differs");
     });
 
     it('REMOTE-05: runs no second check once the laptop has gone', async () => {
@@ -297,7 +327,7 @@ describe('before and after the check', () => {
                     pausedMs: 9,
                 });
             },
-            { say: () => {}, abandoned: () => true },
+            { say: () => {}, abandoned: () => true, reset: () => undefined },
         );
         expect(ran).toBe(1);
         expect(attempts[0]?.status).toBe(1);
@@ -534,44 +564,106 @@ describe('checkEnv', () => {
 describe('the sandbox', () => {
     const layout = runnerLayout('/home/user/gameslate-runner');
     const run = { repo: 'x', runId: '0123456789abcdef' };
-    const args = sandboxed(layout, run, ['yarn', 'run', 'check']);
-    /* each [flag, from, to] in order, as bwrap reads them */
-    const binds = (flag: string) =>
-        args.flatMap((a, i) => (a === flag ? [args[i + 1]] : [])).filter(Boolean);
+    const ids = { uid: 1000, gid: 1000, entry: (): SystemEntry => ({ kind: 'none' }) };
+    const args = sandboxed(layout, run, ['yarn', 'run', 'check'], ids);
+    const outer = args.slice(0, args.indexOf('--'));
+    const values = (list: readonly string[], flag: string) =>
+        list.flatMap((a, i) => (a === flag ? [list[i + 1]] : []));
+    const script = args[args.indexOf('-c') + 1] ?? '';
 
-    it("REMOTE-06: hides every home, /tmp and the session's runtime folders, then shows the run its own", () => {
-        expect(args.slice(0, 7)).toEqual([
-            'bwrap',
-            '--ro-bind',
-            '/',
-            '/',
-            '--dev',
-            '/dev',
-            '--proc',
-        ]);
-        expect(binds('--tmpfs')).toEqual(['/home', '/tmp', '/run/user']);
-        /* binds come after the tmpfs that hides /home, or they'd be hidden too */
-        expect(args.indexOf('--bind')).toBeGreaterThan(args.lastIndexOf('--tmpfs'));
-        expect(binds('--bind')).toEqual([
-            layout.yarnGlobal,
-            layout.run(run.runId),
-            layout.home(run.runId),
-            layout.tmp(run.runId),
-        ]);
-        expect(binds('--ro-bind').slice(1)).toEqual([
+    it('REMOTE-06: starts from nothing: the system read-only, then the run its own folders', () => {
+        /* nothing else of the host's root, which holds every home by another mount */
+        expect(values(outer, '--ro-bind')).toEqual([
+            '/usr',
+            '/etc',
             path.dirname(layout.node),
             layout.shims,
             layout.corepack,
             layout.gitconfig,
             layout.mirror('x'),
+            layout.yarnGlobal,
         ]);
-        expect(args).toContain('--unshare-pid');
-        expect(args.slice(args.indexOf('--') + 1)).toEqual(['yarn', 'run', 'check']);
+        expect(outer).not.toContain('/');
+        expect(values(outer, '--tmpfs')).toEqual(['/tmp']);
+        expect(values(outer, '--bind')).toEqual([
+            layout.run(run.runId),
+            layout.home(run.runId),
+            layout.tmp(run.runId),
+        ]);
+        for (const flag of ['--unshare-pid', '--unshare-ipc', '--unshare-net'])
+            expect(outer).toContain(flag);
     });
 
-    const hasBwrap = spawnSync('bwrap', ['--ro-bind', '/', '/', 'true']).status === 0;
-    it.runIf(hasBwrap)(
-        "REMOTE-06: in a real sandbox, sees the run's folders and not the rest of /home",
+    it("REMOTE-06: offline, makes its made-up address as root of its own namespace, then runs the check as the player's uid", () => {
+        expect(values(outer, '--uid')).toEqual(['0']);
+        expect(outer).toContain('--unshare-user');
+        expect(script).toMatch(
+            /^ip link add gs0 type dummy && ip addr add 192\.0\.2\.1\/24 dev gs0 && ip link set gs0 up && exec 'bwrap' /,
+        );
+        expect(script).toContain("'--unshare-user' '--uid' '1000' '--gid' '1000'");
+        expect(script).toContain("'--dev' '/dev'");
+        expect(script).not.toContain('--cap-add');
+        expect(script.endsWith('"$@"')).toBe(true);
+        expect(args.slice(args.indexOf('-c') + 2)).toEqual(['sh', 'yarn', 'run', 'check']);
+    });
+
+    it("REMOTE-06: gives the network, and yarn's cache to write, only to the fetch, which runs as itself", () => {
+        const fetch = sandboxed(layout, run, ['yarn', 'install'], { ...ids, network: true });
+        expect(fetch).not.toContain('--unshare-net');
+        expect(fetch).not.toContain('--cap-add');
+        expect(values(fetch, '--bind')).toContain(layout.yarnGlobal);
+        expect(values(outer, '--bind')).not.toContain(layout.yarnGlobal);
+        expect(fetch.slice(fetch.indexOf('--') + 1)).toEqual(['yarn', 'install']);
+    });
+
+    it("REMOTE-06: keeps the system's top-level links as the host has them", () => {
+        const entries = new Map<string, SystemEntry>([
+            ['/bin', { kind: 'link', target: 'usr/bin' }],
+            ['/lib', { kind: 'dir' }],
+        ]);
+        const made = sandboxed(layout, run, ['true'], {
+            ...ids,
+            entry: dir => entries.get(dir) ?? { kind: 'none' },
+        });
+        const at = made.indexOf('--symlink');
+        expect(made.slice(at, at + 3)).toEqual(['--symlink', 'usr/bin', '/bin']);
+        expect(made.join(' ')).toContain('--ro-bind /lib /lib');
+        expect(made).not.toContain('/sbin');
+    });
+
+    const facts = (
+        over: Partial<Record<'id' | 'caps' | 'lan' | 'root' | 'usr' | 'devNull', string>> = {},
+    ) =>
+        [
+            over.id ?? '1000',
+            over.caps ?? 'CapEff:0000000000000000',
+            over.lan ?? '1',
+            over.root ?? 'bin dev etc home lib lib64 proc sbin tmp usr ',
+            over.usr ?? 'usr-read-only',
+            over.devNull ?? 'dev-null-ok',
+        ].join('\n');
+    it.each([
+        ['root', { id: '0' }, 'uid 0'],
+        ['capabilities', { caps: 'CapEff:000001ffffffffff' }, 'capabilities'],
+        ['no address', { lan: '0' }, 'no 192.0.2.1'],
+        ['the host root', { root: 'bin etc frzr_root home usr ' }, '/frzr_root'],
+        ['a writable /usr', { usr: 'usr-writable' }, 'write /usr'],
+        ['a /dev/null it cannot open', { devNull: 'dev-null-denied' }, '/dev/null'],
+    ])('REMOTE-06: its probe fails the setup on %s', (_, over, why) => {
+        expect(probeVerdict(facts(), 1000, layout)).toBeUndefined();
+        expect(probeVerdict(facts(over), 1000, layout)).toContain(why);
+    });
+
+    /* the gate tries what the sandbox needs, a dummy interface included: GitHub's runners have
+     * bwrap but can't make one (CI failed on f959c505), and the PC's setup probes it anyway */
+    const canSandbox =
+        spawnSync('bwrap', [
+            ...['--ro-bind', '/', '/', '--dev', '/dev', '--unshare-net', '--unshare-user'],
+            ...['--uid', '0', '--gid', '0', '--cap-add', 'ALL', '--'],
+            ...['sh', '-c', 'ip link add gs0 type dummy'],
+        ]).status === 0;
+    it.runIf(canSandbox)(
+        'REMOTE-06: in a real sandbox, is as its probe says, and sees nothing beside its folders',
         () => {
             const root = tmp('sandbox-root');
             const real = runnerLayout(root);
@@ -588,16 +680,60 @@ describe('the sandbox', () => {
             ])
                 fs.mkdirSync(dir, { recursive: true });
             fs.writeFileSync(real.gitconfig, '');
+            expect(probeSandbox(real)).toBeUndefined();
             fs.writeFileSync(path.join(real.run(r.runId), 'mine'), '');
             /* beside the runner's folder, as the player's files are: not bound, so not seen */
             const secret = path.join(tmp('outside'), 'secret');
             fs.writeFileSync(secret, '');
-            const looks = `ls ${real.run(r.runId)}; [ -e ${secret} ] && echo SEEN; touch ${real.node}/x 2>/dev/null && echo WROTE; true`;
+            const looks = [
+                `ls ${real.run(r.runId)}`,
+                `[ -e ${secret} ] && echo SEEN`,
+                `ls -A ${path.dirname(root)}`,
+                'true',
+            ].join('; ');
             const [cmd = '', ...rest] = sandboxed(real, r, ['sh', '-c', looks]);
             const out = spawnSync(cmd, rest, { encoding: 'utf8' });
-            expect(out.stdout).toContain('mine');
-            expect(out.stdout).not.toContain('SEEN');
-            expect(out.stdout).not.toContain('WROTE');
+            expect(out.stdout.split('\n').filter(Boolean)).toEqual(['mine', path.basename(root)]);
+        },
+        30_000,
+    );
+
+    it.runIf(canSandbox)(
+        "REMOTE-06: in a real sandbox, a postinstall may set the run's own git config (git config core.hooksPath)",
+        () => {
+            const real = runnerLayout(tmp('sandbox-git'));
+            const r = { repo: 'x', runId: 'fedcba9876543210' };
+            for (const dir of [
+                real.node,
+                real.shims,
+                real.corepack,
+                real.yarnGlobal,
+                real.mirror('x'),
+                real.home(r.runId),
+                real.tmp(r.runId),
+            ])
+                fs.mkdirSync(dir, { recursive: true });
+            fs.writeFileSync(real.gitconfig, '');
+            const run = real.run(r.runId);
+            fs.mkdirSync(run, { recursive: true });
+            /* no GIT_* of the outer repo: a pre-commit hook sets them */
+            const env = Object.fromEntries(
+                Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+            );
+            expect(spawnSync('git', ['init', '-q', run], { env }).status).toBe(0);
+            /* what idtech1's, gamecube's and the sdk template's postinstall run, with no `|| true` */
+            const [cmd = '', ...rest] = sandboxed(real, r, [
+                'git',
+                'config',
+                'core.hooksPath',
+                '.githooks',
+            ]);
+            const out = spawnSync(cmd, rest, { encoding: 'utf8', cwd: run, env });
+            expect(out.stderr).toBe('');
+            expect(out.status).toBe(0);
+            expect(fs.readFileSync(path.join(run, '.git/config'), 'utf8')).toContain(
+                'hooksPath = .githooks',
+            );
         },
         30_000,
     );
@@ -606,11 +742,12 @@ describe('the sandbox', () => {
 describe('old runs', () => {
     const layout = () => {
         const l = runnerLayout(tmp('pc'));
-        for (const dir of [l.runs, l.homes, l.tmps]) fs.mkdirSync(dir, { recursive: true });
+        for (const dir of [l.runs, l.homes, l.tmps, l.runsPresets])
+            fs.mkdirSync(dir, { recursive: true });
         return l;
     };
     const make = (l: ReturnType<typeof runnerLayout>, runId: string, ageMs: number) => {
-        for (const dir of [l.run(runId), l.home(runId), l.tmp(runId)]) {
+        for (const dir of [l.run(runId), l.home(runId), l.tmp(runId), l.runPresets(runId)]) {
             fs.mkdirSync(dir);
             const at = new Date(Date.now() - ageMs);
             fs.utimesSync(dir, at, at);
@@ -623,7 +760,7 @@ describe('old runs', () => {
         make(l, 'bbbbbbbbbbbbbbbb', 2 * ORPHAN_AGE_MS);
         make(l, 'cccccccccccccccc', 0);
         removeOrphans(l, id => id === 'bbbbbbbbbbbbbbbb', Date.now());
-        for (const parent of [l.runs, l.homes, l.tmps])
+        for (const parent of [l.runs, l.homes, l.tmps, l.runsPresets])
             expect(fs.readdirSync(parent).sort()).toEqual(['bbbbbbbbbbbbbbbb', 'cccccccccccccccc']);
     });
 
@@ -779,6 +916,7 @@ describe('the run folder', () => {
             commit,
             tree,
             commitPaths: 'a.txt\nb.txt',
+            job: 'check' as const,
         };
         return { layout, args };
     }
@@ -789,8 +927,8 @@ describe('the run folder', () => {
         const prepared = await prepareWorkdir(layout, args, {
             env,
             say: () => {},
-            step: command => {
-                steps.push(command.join(' '));
+            step: (command, { network }) => {
+                steps.push(`${command.join(' ')}${network ? ' (network)' : ''}`);
                 fs.mkdirSync(path.join(layout.run(args.runId), 'node_modules', 'dep'), {
                     recursive: true,
                 });
@@ -802,7 +940,11 @@ describe('the run folder', () => {
         expect(git(run, ['rev-parse', 'HEAD'])).toBe(args.base);
         expect(git(run, ['write-tree'])).toBe(args.tree);
         expect(fs.readFileSync(path.join(run, 'a.txt'), 'utf8')).toBe('changed\n');
-        expect(steps).toEqual(['yarn install --immutable']);
+        /* only yarn's fetch, which runs no package's scripts, has the network */
+        expect(steps).toEqual([
+            'yarn install --immutable --mode=skip-build (network)',
+            'yarn install --immutable',
+        ]);
         removeWorkdir(layout, args, env);
         expect(fs.existsSync(run)).toBe(false);
         expect(git(layout.mirror('x'), ['for-each-ref', 'refs/gameslate-runs'])).toBe('');
@@ -851,6 +993,27 @@ describe('the run folder', () => {
         );
         expect(prepared.kind).toBe('failed');
         expect(steps).toEqual([]);
+    });
+
+    it('REMOTE-05: puts back what a check wrote before it runs again, keeping the install', async () => {
+        const { layout, args } = pushed();
+        const io = { env, say: () => {}, step: () => Promise.resolve({ status: 0 }) };
+        expect((await prepareWorkdir(layout, args, io)).kind).toBe('ready');
+        const run = layout.run(args.runId);
+        fs.mkdirSync(path.join(run, 'node_modules', 'dep'), { recursive: true });
+        fs.writeFileSync(path.join(run, 'node_modules', 'dep', 'x.js'), 'kept');
+        /* a formatter's rewrite, a new snapshot, an ignored build output */
+        fs.writeFileSync(path.join(run, 'a.txt'), 'rewritten by the check\n');
+        fs.writeFileSync(path.join(run, 'new.snap'), 'made by the check');
+        fs.mkdirSync(path.join(run, 'dist'));
+        fs.writeFileSync(path.join(run, 'dist', 'out.js'), 'built');
+        expect(resetWorkdir(layout, args, env)).toBeUndefined();
+        expect(fs.readFileSync(path.join(run, 'a.txt'), 'utf8')).toBe('changed\n');
+        expect(fs.existsSync(path.join(run, 'new.snap'))).toBe(false);
+        expect(fs.existsSync(path.join(run, 'dist'))).toBe(false);
+        expect(fs.readFileSync(path.join(run, 'node_modules', 'dep', 'x.js'), 'utf8')).toBe('kept');
+        expect(git(run, ['rev-parse', 'HEAD'])).toBe(args.base);
+        expect(resetWorkdir(layout, { ...args, tree: 'f'.repeat(40) }, env)).toContain('not the');
     });
 
     it("saves and restores every node_modules, and a check's writes never reach the cache", () => {

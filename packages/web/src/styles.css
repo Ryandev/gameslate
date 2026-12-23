@@ -5760,3 +5760,23 @@ select {
 .plugin-add .plugin-job-line .fm-input {
     min-width: 0;
 }
+
+/* SETTINGS-114: the pause's toast sits above the map build's, which it may share the screen with */
+.maps-build-toast.consent-toast {
+    bottom: calc(max(20px, env(safe-area-inset-bottom, 20px)) + 96px);
+}
+/* SETTINGS-107, 110, 111: the first-time read prompt in the plugin's card */
+.consent-dialog .consent-line {
+    margin: 2px 0;
+    overflow-wrap: anywhere;
+}
+.consent-dialog .consent-builds {
+    margin: 4px 0;
+    padding-left: 18px;
+}
+.consent-dialog .consent-buttons {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 8px 0 0;
+}

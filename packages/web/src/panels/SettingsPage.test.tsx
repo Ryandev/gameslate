@@ -331,6 +331,22 @@ describe('SettingsPage', () => {
         expect(about(r)).toEqual(['About', 'true']);
     });
 
+    it("SETTINGS-115: a pause's link opens Plugins, each tap, and isn't kept as the player's choice", () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response('{}', { status: 404 }))),
+        );
+        const plugs = (r: ReturnType<typeof settings>) => heads(r)[1];
+        expect(plugs(settings())).toEqual(['Plugins', 'false']);
+        const r = settings({ pluginFocus: { pluginId: 'soh', seq: 1 } });
+        expect(plugs(r)).toEqual(['Plugins', 'true']);
+        expect(localStorage.getItem(STORAGE_KEYS.settingsOpen)).toBeNull();
+        r.click(r.button(/^Plugins/));
+        expect(plugs(r)).toEqual(['Plugins', 'false']);
+        r.rerender(<SettingsPage {...props()} pluginFocus={{ pluginId: 'soh', seq: 2 }} />);
+        expect(plugs(r)).toEqual(['Plugins', 'true']);
+    });
+
     it('SETTINGS-03: opens Connection by itself while no game runs', () => {
         expect(heads(settings({ isGameRunning: false }))[0]).toEqual(['Connection', 'true']);
     });
@@ -450,6 +466,44 @@ describe('SettingsPage', () => {
             const urls = fetched.mock.calls.map(c => c[0]);
             expect(urls).toContain('/api/problems');
             expect(urls.includes('/api/problems/messages')).toBe(asks);
+        },
+    );
+
+    it.each([
+        ['the PC itself', pairingApi(), true],
+        [
+            'a paired device',
+            pairingApi({ view: { asker: 'paired', name: 'iPad · Safari', hasMain: true } }),
+            true,
+        ],
+        ['an unpaired device', pairingApi({ view: { asker: 'unpaired', hasMain: true } }), false],
+    ])(
+        'SETTINGS-119: Plugins lists what was answered, with Forget, on %s: %s',
+        async (_who, asker, lists) => {
+            const fetched = vi.fn((_url: string) =>
+                Promise.resolve(
+                    new Response(
+                        JSON.stringify({
+                            problem: null,
+                            answers: [
+                                {
+                                    plugin: { id: 'a', name: 'Plugin A' },
+                                    game: { id: 'g', name: 'Majora' },
+                                    answer: 'allow',
+                                    offered: true,
+                                },
+                            ],
+                        }),
+                    ),
+                ),
+            );
+            vi.stubGlobal('fetch', fetched);
+            localStorage.setItem(STORAGE_KEYS.settingsOpen, JSON.stringify(['plugins']));
+            const r = settings({ pairing: asker });
+            await act(async () => {});
+            expect(r.text().includes('Majora with Plugin A: Allowed to read')).toBe(lists);
+            expect(r.text().includes('Forget answer')).toBe(lists);
+            expect(fetched.mock.calls.some(c => c[0] === '/api/plugins/answers')).toBe(lists);
         },
     );
 });

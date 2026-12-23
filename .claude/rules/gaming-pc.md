@@ -25,9 +25,20 @@ description: Working with the gaming PC — access, deploy, verification, and wh
 `yarn check-and-commit --remote …` sends the tree being committed to the PC, checks it there and
 commits on the laptop on its pass; up to three run at once, and none runs while a game does
 (`docs/remote-check.md`, `docs/specs/remote-check.md`). Set up or update it with
-`yarn runner:setup`. Everything it adds is inside `~/gameslate-runner`: a tool a check needs that
+`yarn runner:setup`, from landed code only: every agent's checks share the PC's runner, so the
+setup refuses runner files that differ from `origin/main` (on 2026-12-23 an unlanded runner
+failed six repos' installs). Everything it adds is inside `~/gameslate-runner`: a tool a check needs that
 the PC lacks goes there as a shim (`deploy/gs-runner-shasum`), never into the system. A check
-there runs in a home of its own, never the player's.
+there runs in a sandbox that sees none of the player's files and, but for yarn's fetch, no network
+(`docs/remote-check.md`). The PC's address comes from `GAMESLATE_PC` (the environment, the
+checkout's `.env.local`, or its main checkout's); a plugin repo has none, so export it from the
+core's first: `export GAMESLATE_PC="$(sed -n 's/^GAMESLATE_PC=//p' <core>/.env.local)"`.
+A check that won't pass there but passes here is a runner bug: say so, never commit past it.
+The demo goes there too: `yarn ui:demo --remote` (and `yarn verify --remote`,
+`yarn release-plugins --remote …`) builds and runs it on the PC, with Chromium there and this
+laptop's WebKit driven through a socket ssh forwards for the run (the PC's WebKit won't start: no
+EGL driver for its software rendering). It writes the demo stamp here only for a full pass on the
+tree's pins, and brings the screenshots back into `.harness/`.
 
 ## Launching games to test
 

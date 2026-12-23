@@ -4,7 +4,7 @@
  * check on a tree the laptop pushed, so agents' checks stop queueing on the laptop. Installed in
  * `~/gameslate-runner/lib/` by `yarn runner:setup`, and run there through `bin/gs-check`:
  *
- *   gs-check ping                                            the runner starts: "ready"
+ *   gs-check ping                       the runner starts and its sandbox holds (a probe): "ready"
  *   gs-check prepare <repo>                                  the repo's mirror exists: "ready"
  *   gs-check run <repo> <run> <base> <commit> <tree> <paths> check <commit>'s tree on <base>
  *   gs-check result <run>                                    the run's result, as JSON
@@ -23,9 +23,16 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { findGame, findHeadlessGame, gameWatch, listProcesses } from './remote-check-games.mjs';
 import { GAME_POLL_MS, runGroup } from './remote-check-group.mjs';
-import { checkEnv, sandboxed } from './remote-check-sandbox.mjs';
+import { checkEnv, demoEnv, probeSandbox, sandboxed } from './remote-check-sandbox.mjs';
 import { claimSlot, liveSlots } from './remote-check-slots.mjs';
-import { mtimeOf, prepareWorkdir, removeWorkdir } from './remote-check-workdir.mjs';
+import { firstLine, guardForwarded, runDemo, sendShots } from './remote-check-demo.mjs';
+import {
+    mtimeOf,
+    prepareWorkdir,
+    pruneRunRefs,
+    removeWorkdir,
+    resetWorkdir,
+} from './remote-check-workdir.mjs';
 import { ensureMarkerDir, fileMarkers, markerIsLive, procStartOf } from './wait-for-quiet.mjs';
 
 /* running time, pauses left out: a core check took about 2 min on the PC (2026-12-23) */
@@ -43,8 +50,10 @@ const OBJECT_ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
 const RUN_ID = /^[0-9a-f]{16}$/;
 const REPO = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const BASE64 = /^[A-Za-z0-9+/]*={0,2}$/;
+/* the path the laptop's WebKit server answers on, its token */
+const WS_PATH = /^\/[0-9a-f]{32}$/;
 const USAGE =
-    'usage: gs-check ping | prepare <repo> | run <repo> <run> <base> <commit> <tree> <paths> | result <run>';
+    'usage: gs-check ping | prepare <repo> | run <repo> <run> <base> <commit> <tree> <paths> [demo] | result <run> | shots <run> | socket <run>';
 
 /** The command, its arguments checked; the problem as a string. */
 export function parseRunnerArgs(argv) {
@@ -53,13 +62,13 @@ export function parseRunnerArgs(argv) {
     if (kind === 'ping' && rest.length === 0) return { kind };
     if (kind === 'prepare' && rest.length === 1)
         return REPO.test(rest[0]) ? { kind, repo: rest[0] } : bad('repo', rest[0]);
-    if (kind === 'result' && rest.length === 1)
+    if ((kind === 'result' || kind === 'shots' || kind === 'socket') && rest.length === 1)
         return RUN_ID.test(rest[0]) ? { kind, runId: rest[0] } : bad('run', rest[0]);
-    if (kind !== 'run' || rest.length !== 6) return USAGE;
+    if (kind !== 'run' || (rest.length !== 6 && rest.length !== 7)) return USAGE;
     return parseRun(rest, bad);
 }
 
-function parseRun([repo, runId, base, commit, tree, paths], bad) {
+function parseRun([repo, runId, base, commit, tree, paths, job], bad) {
     if (!REPO.test(repo)) return bad('repo', repo);
     if (!RUN_ID.test(runId)) return bad('run', runId);
     for (const [what, id] of [
@@ -70,7 +79,20 @@ function parseRun([repo, runId, base, commit, tree, paths], bad) {
         if (!OBJECT_ID.test(id)) return bad(what, id);
     if (!BASE64.test(paths)) return bad('paths', paths);
     const commitPaths = Buffer.from(paths, 'base64').toString('utf8');
-    return { kind: 'run', repo, runId, base, commit, tree, commitPaths };
+    const run = { kind: 'run', repo, runId, base, commit, tree, commitPaths, job: 'check' };
+    if (job === undefined) return run;
+    return job === 'demo' ? { ...run, job } : bad('job', job);
+}
+
+/**
+ * The laptop's WebKit endpoint path, the demo job's first line on stdin (not an argument: those
+ * show in the PC's process list); the problem as a string.
+ */
+export function parseWsPath(line) {
+    const wsPath = line.trim();
+    return WS_PATH.test(wsPath)
+        ? { wsPath }
+        : `the WebKit endpoint ${JSON.stringify(wsPath)} is malformed`;
 }
 
 /** Where everything lives under the runner's folder (`~/gameslate-runner`). */
@@ -102,6 +124,16 @@ export function runnerLayout(root) {
         results: at('results'),
         log: runId => at('logs', `${runId}.log`),
         logs: at('logs'),
+        /* the demo's: Chromium (yarn runner:setup), the laptop's WebKit socket, the plugin
+         * releases fetched for builds, and the screenshots kept for the laptop */
+        browsers: at('browsers'),
+        sockets: at('sockets'),
+        socket: runId => at('sockets', `${runId}.sock`),
+        presets: at('presets'),
+        /* a demo's releases, named as the build looks for them; read-only to its sandbox */
+        runsPresets: at('run-presets'),
+        runPresets: runId => at('run-presets', runId),
+        shots: runId => at('results', `${runId}-shots`),
     };
 }
 
@@ -145,7 +177,7 @@ export function pruneOld(dirs, wallNow) {
  * run (`isLive(runId)`, asked again for each) and older than ORPHAN_AGE_MS.
  */
 export function removeOrphans(layout, isLive, wallNow) {
-    for (const parent of [layout.runs, layout.homes, layout.tmps])
+    for (const parent of [layout.runs, layout.homes, layout.tmps, layout.runsPresets])
         for (const name of fs.readdirSync(parent)) {
             const at = mtimeOf(path.join(parent, name));
             if (at === undefined || wallNow - at <= ORPHAN_AGE_MS || isLive(name)) continue;
@@ -184,15 +216,25 @@ export async function waitForNoGame({ gameNow, sleep, say, abandoned }) {
 const SAY_EVERY_POLLS = 60_000 / GAME_POLL_MS;
 
 /**
- * The repo's check through `step`; one that failed after a pause for a game runs once more.
- * Resolves to every attempt, the last one deciding.
+ * The repo's check through `step`; one that failed after a pause for a game runs once more, on
+ * the files of the commit sent again (`reset` puts them back, or says why it can't). Resolves to
+ * every attempt, the last one deciding.
  */
-export async function checkOnceMoreAfterPause(step, { say, abandoned }) {
-    const first = await step(CHECK_COMMAND);
+export async function checkOnceMoreAfterPause(
+    step,
+    { say, abandoned, reset },
+    command = CHECK_COMMAND,
+) {
+    const first = await step(command);
     /* a pause can run a test past its timeout, so the failure may be the pause's */
     if (first.status === 0 || !first.wasPaused || abandoned()) return [first];
+    const notReset = reset();
+    if (notReset !== undefined) {
+        say(`remote check: it failed after a pause, and can't run again: ${notReset}`);
+        return [first];
+    }
     say('remote check: it failed after a pause for a game, which can time tests out: once more');
-    return [first, await step(CHECK_COMMAND)];
+    return [first, await step(command)];
 }
 
 /** Waits for no game and a free slot, then for no game again; false when the laptop went away. */
@@ -214,10 +256,23 @@ function cleanUp(layout, args, env, say) {
         removeWorkdir(layout, args, env);
         fs.rmSync(layout.home(args.runId), { recursive: true, force: true });
         fs.rmSync(layout.tmp(args.runId), { recursive: true, force: true });
+        fs.rmSync(layout.socket(args.runId), { force: true });
+        fs.rmSync(layout.runPresets(args.runId), { recursive: true, force: true });
     } catch (e) {
         /* Reported: said in the run's log; the run's result stands */
         say(`remote check: cleaning up failed (${e.message}); the next run removes what is left`);
     }
+}
+
+/**
+ * A demo runs once, paused or not: the laptop's WebKit takes one connection, which the first
+ * attempt used, so a rerun could never reach it. A paused demo that failed says to run it again.
+ */
+export async function demoOnce(step, io, command) {
+    const only = await step(command);
+    if (only.wasPaused && only.status !== 0)
+        io.say('remote demo: failed after a pause for a game; run yarn ui:demo --remote again');
+    return [only];
 }
 
 /** The whole run: its turn, its folder, the check (twice after a pause); `{ status, tree, attempts }`. */
@@ -241,20 +296,66 @@ async function runCheck(layout, args, io) {
         abandoned: io.abandoned,
         budgetMs: CHECK_BUDGET_MS,
     };
-    const step = command => runGroup(sandboxed(layout, args, command), opts);
+    const step = (command, { network = false } = {}) =>
+        runGroup(sandboxed(layout, args, command, { network }), opts);
+    /* the demo's own step: the socket, browsers and releases bound in, the token in its env */
+    const demoStep = command =>
+        runGroup(sandboxed(layout, args, command, { demo: true }), {
+            ...opts,
+            env: { ...env, ...demoEnv(layout, args) },
+        });
     try {
         makeHome(env);
+        /* said before the install, rather than found missing after it */
+        if (args.job === 'demo') guardForwarded(layout, args.runId);
         const prepared = await prepareWorkdir(layout, args, { env, say: io.say, step });
         if (prepared.kind !== 'ready') {
             io.say(`remote check: ${prepared.why}`);
             return { status: 1, attempts: [] };
         }
-        const attempts = await checkOnceMoreAfterPause(step, io);
+        const reset = () => resetWorkdir(layout, args, env);
+        if (args.job === 'demo') {
+            try {
+                const ran = await runDemo(layout, args, {
+                    ...io,
+                    step: demoStep,
+                    reset,
+                    again: demoOnce,
+                });
+                return { ...ran, tree: prepared.tree };
+            } catch (e) {
+                /* Reported: said in the run's log, and the run's record says it failed */
+                io.say(`remote demo: ${e.message ?? e}`);
+                return { status: 1, tree: prepared.tree, attempts: [] };
+            }
+        }
+        const attempts = await checkOnceMoreAfterPause(step, { ...io, reset });
         const last = attempts[attempts.length - 1];
         return { status: last.status, tree: prepared.tree, attempts };
     } finally {
         cleanUp(layout, args, env, io.say);
     }
+}
+
+/**
+ * What `result <run>` answers: the run, its job, the tree it checked, how it ended, and for a demo
+ * the lock its stamp holds and the screenshots kept. The laptop stamps only a demo of its tree.
+ */
+export function resultRecord(args, { status, tree, attempts, demo, shots }) {
+    return JSON.stringify({
+        run: args.runId,
+        job: args.job,
+        tree,
+        status,
+        attempts: attempts.map(({ status, signal, ended, pausedMs }) => ({
+            status,
+            signal,
+            ended,
+            pausedMs,
+        })),
+        demo,
+        shots,
+    });
 }
 
 /**
@@ -276,19 +377,22 @@ export function watchForAbandon(proc, stdout, log) {
 /** The runner's exit status for a check's: ssh's own 255 means a lost connection, so never 255. */
 export const exitStatusFor = status => (status === LOST_CONNECTION_STATUS ? 254 : status);
 
-async function main(argv) {
-    const args = parseRunnerArgs(argv);
-    if (typeof args === 'string') {
-        console.error(args);
-        process.exit(2);
-    }
-    const layout = runnerLayout(path.dirname(path.dirname(fileURLToPath(import.meta.url))));
+/** The commands that only answer (all but `run`), each printing its answer. */
+function answer(layout, args) {
     if (args.kind === 'ping') {
+        const wrong = probeSandbox(layout);
+        if (wrong !== undefined) {
+            console.error(`gs-check: the sandbox isn't as it should be: ${wrong}`);
+            process.exit(1);
+        }
         console.log('ready');
         return;
     }
     if (args.kind === 'prepare') {
         prepareMirror(layout, args.repo);
+        fs.mkdirSync(layout.sockets, { recursive: true, mode: 0o700 });
+        /* the refs of runs whose laptop died between its push and its run */
+        pruneRunRefs(layout.mirror(args.repo), Date.now());
         console.log('ready');
         return;
     }
@@ -301,9 +405,37 @@ async function main(argv) {
         process.stdout.write(result);
         return;
     }
-    for (const dir of [layout.results, layout.logs, layout.runs, layout.homes, layout.tmps])
+    if (args.kind === 'socket') {
+        console.log(layout.socket(args.runId));
+        return;
+    }
+    if (args.kind === 'shots') {
+        sendShots(layout, args.runId);
+        return;
+    }
+    throw new Error(`no answer for ${args.kind}`);
+}
+
+async function main(argv) {
+    const args = parseRunnerArgs(argv);
+    if (typeof args === 'string') {
+        console.error(args);
+        process.exit(2);
+    }
+    const layout = runnerLayout(path.dirname(path.dirname(fileURLToPath(import.meta.url))));
+    if (args.kind !== 'run') return answer(layout, args);
+    for (const dir of [
+        layout.results,
+        layout.logs,
+        layout.runs,
+        layout.homes,
+        layout.tmps,
+        layout.sockets,
+        layout.runsPresets,
+    ])
         fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    pruneOld([layout.results, layout.logs], Date.now());
+    /* sockets too: one whose runner exited before its cleanup (a bad token, a crash) */
+    pruneOld([layout.results, layout.logs, layout.sockets], Date.now());
     const log = fs.openSync(layout.log(args.runId), 'a', 0o600);
     const abandoned = watchForAbandon(process, process.stdout, line => fs.writeSync(log, line));
     const out = chunk => {
@@ -311,19 +443,18 @@ async function main(argv) {
         if (!abandoned()) process.stdout.write(chunk);
     };
     const io = { out, say: line => out(`${line}\n`), abandoned };
+    if (args.job === 'demo') {
+        const read = parseWsPath(await firstLine(process.stdin));
+        if (typeof read === 'string') {
+            io.say(`remote demo: ${read}`);
+            process.exit(1);
+        }
+        args.wsPath = read.wsPath;
+    }
     const started = performance.now();
-    const { status, tree, attempts } = await runCheck(layout, args, io);
-    const record = attempts.map(({ status, signal, ended, pausedMs }) => ({
-        status,
-        signal,
-        ended,
-        pausedMs,
-    }));
-    fs.writeFileSync(
-        layout.result(args.runId),
-        JSON.stringify({ run: args.runId, tree, status, attempts: record }),
-        { mode: 0o600 },
-    );
+    const result = await runCheck(layout, args, io);
+    const { status } = result;
+    fs.writeFileSync(layout.result(args.runId), resultRecord(args, result), { mode: 0o600 });
     io.say(
         `remote check: exited ${status} after ${Math.round((performance.now() - started) / 1000)} s`,
     );

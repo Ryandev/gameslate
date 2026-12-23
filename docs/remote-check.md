@@ -2,7 +2,8 @@
 
 Agents' full checks can run on the gaming PC (16 cores, 30 GB) instead of queueing for the
 laptop's one slot: `yarn check-and-commit --remote -m "<message>" <path>...`, in the core or any
-plugin repo. The criteria are `docs/specs/remote-check.md` (REMOTE-01 to 07). Decided by the
+plugin repo, and the core's demo too (`yarn ui:demo --remote`, below). The criteria are
+`docs/specs/remote-check.md` (REMOTE-01 to 13). Decided by the
 maintainer, 2026-12-23: "yes", to the runner in `~/gameslate-runner` on the PC, with Node there,
 and checks pausing whenever a game runs.
 
@@ -49,15 +50,33 @@ Differences from a local check, on purpose:
   (`describe.runIf(process.env.DEMO_ROM)`, `GAMESLATE_NETCMD_LIVE`) is skipped on the PC as it is
   in any shell without the variable. A change to what such a test covers is checked locally,
   with the files set (`testing.md`).
-- The check runs in a bubblewrap sandbox (`tools/remote-check-sandbox.mjs`, REMOTE-06): /home is
-  empty but for the run's folder, home and temp folder and yarn's cache (read-write) and Node,
-  yarn, the runner's git identity and the repo's mirror (read-only); /tmp and /run/user are empty;
-  it has a pid namespace of its own. So no test and no dependency's install script can read the
-  player's GameSlate settings, paired devices, Steam login or `~/.ssh`, reach their desktop
-  session, or signal their games. What it keeps: the network (yarn fetches packages), so loopback
-  reaches the PC's own services, which check their callers themselves.
+- The check runs in a bubblewrap sandbox (`tools/remote-check-sandbox.mjs`, REMOTE-06) that
+  starts from nothing: the system's /usr and /etc read-only, an empty /tmp, Node, yarn, the
+  runner's git identity, yarn's cache and the repo's mirror read-only, and the run's folder, home
+  and temp folder read-write. Nothing else of the host's root: ChimeraOS mounts the btrfs top
+  level, every home in it, at /frzr_root. It has namespaces of its own for processes, IPC and the
+  network. So no test and no dependency's install script can read the player's GameSlate
+  settings, paired devices, Steam login or `~/.ssh`, signal their games, read their shared memory,
+  or reach the PC's loopback services (the GameSlate daemon treats a loopback caller as the player).
+  Offline it has its own loopback and one made-up address, 192.0.2.1 (a documentation range),
+  for the tests that need an address on the network; it reaches nothing. To make that address
+  the outer sandbox is root of a user namespace of its own (which owns nothing of the host's);
+  the check runs in an inner one as the player's uid with no capabilities. `gs-check ping`, which
+  `yarn runner:setup` ends with, runs a probe in it and fails unless all of that holds.
+- Only yarn's fetch (`yarn install --immutable --mode=skip-build`, which runs no package's
+  scripts) has the network and may write yarn's cache. The install that runs the scripts, and the
+  check, run offline with the cache read-only, so no package's code can poison the cache (yarn
+  skips the checksum of an optional package it finds there) or send anything anywhere. What yarn
+  itself runs from the tree (a `.yarnrc.yml`'s `yarnPath` or plugins) is the repo's own code,
+  trusted as on the laptop.
+- A check that failed after a pause runs again only once its files are put back to the commit
+  sent (what it wrote, gone; the install kept).
 
-Timings (2026-12-23): TIMINGS
+Timings (2026-12-23, the core): a remote `check-and-commit` took about 2 minutes end to end
+(the check on the PC about 115 s with `node_modules` from the cache, a minute more without),
+using about 2 s of the laptop's CPU. A local `yarn check` of the same tree took 14 min 47 s,
+about 8 of them queued behind two other agents' checks, and 775 s of CPU. A plugin repo's check
+takes 11-35 s on the PC. The PC runs three at once.
 
 ## Games come first
 
@@ -69,6 +88,66 @@ a running check is stopped with SIGSTOP to its own process group, then continued
 the game ends. The game is never signalled. A paused check still holds its memory (about 5 GB at a
 core check's peak); a check that failed after a pause runs once more, because the pause can run a
 test past its timeout. The budget of two hours counts only running time.
+
+## The demo on the PC
+
+```sh
+yarn ui:demo --remote            # the full offline demo, built and run on the PC
+yarn verify --remote             # verify's demo step on the PC; check, audit and build stay here
+yarn release-plugins --remote …  # the demo on the pins and the pin commit's check on the PC
+```
+
+`GAMESLATE_CHECK_REMOTE=1` does the same for `yarn ui:demo`. A demo over some games
+(`GAMESLATE_DEMO_GAMES`), over local plugin builds (`GAMESLATE_LOCAL_PLUGINS`) or approving
+screenshots (`GAMESLATE_APPROVE_BASELINES`) runs here, and says so; so does one whose PC can't be
+reached.
+
+1. The laptop sends the tree the demo here would build from: HEAD's files with every tracked
+   change and new file git doesn't ignore (as the policy scans see the tree), scanned for
+   secrets, pushed like a check's. The checkout's own index isn't touched.
+2. It starts its own WebKit server (`playwright run-server`, behind `tools/webkit-server.mjs`) in
+   namespaces of its own (`unshare`: no network, a private `/home`, `/tmp` and `/mnt`, only Node,
+   the checkout's `node_modules`, `tools/` and the browsers bound back read-only), listening on a
+   unix socket, behind a random path, for one client; and ssh forwards a socket under the
+   runner's `sockets/` on the PC to it (`-R <PC socket>:<laptop socket>`, the one forward this ssh
+   asks for; still no agent or X11; refused if the ssh config would add its own). The gate in
+   front lets one connection through, and only Playwright's WebKit connect that exposes no
+   network but the browser's loopback, with no launch options of its own. The path goes to the
+   runner on stdin. WebKit runs here because the PC's won't start: its
+   software rendering finds no EGL driver on ChimeraOS's Mesa (2026-12-23). Chromium runs there.
+3. On the PC, as for a check: games first, a slot, the run's folder at that tree, the install.
+   Then the runner checks the browsers it installed are the tree's Playwright's, and fetches the
+   plugin releases the tree's `plugins.lock.json` pins (read from the mirror; only GitHub release
+   URLs, each kept only on the lock's sha256, cached in `presets/`), into a folder of its own
+   (`run-presets/<run>`) that the sandbox sees read-only and the build reads through
+   `GAMESLATE_PRESETS_DIR`. Then, in the offline sandbox, `yarn run build` and
+   `node tools/ui-check-demo.mjs` (once: the laptop's WebKit takes one connection, so a demo that failed after a pause for a game says to run it again). Only that step is told
+   the socket and the path; the install before it never is. The demo reaches the laptop's WebKit through the socket (`tools/demo-webkit.mjs`),
+   which loads the demo's pages from the sandbox's loopback through that connection.
+4. The run's screenshots (plain PNGs at the top of its `.harness/`, read without following a
+   link) come back into this checkout's `.harness/`, passed or failed.
+5. The demo stamp (what the hook reads before a pin commit) is written here only when the PC's
+   record says the demo passed on the tree sent and the demo there stamped that tree's lock.
+
+The approved screenshots (`tests/ui-baselines/`, Chromium) match on the PC as here: the web app
+carries its own fonts. Never approve new baselines from a PC run to get round a difference; say so
+and look at the fonts.
+
+What the tree's demo can reach here: one WebKit, in namespaces that hold none of this user's
+files (empty folders over `/home`, `/tmp`, `/mnt`, `/var/tmp`, `/dev/shm`, `/run`, `/opt`, `/srv`,
+`/media` and `/snap`) and no network, with every capability dropped (`setpriv`) so nothing in it
+can undo those mounts; it drives it as the demo here would. On the PC, the socket is a file under
+the runner's `sockets/` (mode 0700), and the path is in the demo step's environment: any process
+of the PC's user could read it and connect first while the build runs. The gate takes one
+client, only as a WebSocket upgrade with nothing sent behind it, and passes nothing more until
+run-server has switched to WebSocket; whoever wins gets that WebKit, which sees nothing of the
+laptop's, and the demo then fails.
+
+Everything the runner itself does to the run's folder, outside the sandbox, only reads it and
+never through a link (screenshots, the stamp). The run's `.git` stays writable to its steps: a
+repo's postinstall sets its own git config there (`git config core.hooksPath .githooks`, with no
+`|| true` in six repos), and a read-only `.git` failed those installs (2026-12-23). What the
+runner's own git reads from it after a step, in the reset before a check's rerun, is #285.
 
 ## Setting it up
 
@@ -84,7 +163,12 @@ there, which ends by asking the runner itself (`gs-check ping`) and fails unless
 - writes a git identity for the checks' own test commits into `~/gameslate-runner/gitconfig`
   (the player's `~/.gitconfig` is never read by a check);
 - puts a `shasum` shim on the checks' PATH (ChimeraOS has no perl `shasum`; the demo engine's
-  scripts call it).
+  scripts call it), and a `busctl` that answers as a system bus with no avahi (the sandbox has no
+  system bus; the daemon asks avahi for the PC's name before it lets the network in);
+- installs the demo's Chromium into `~/gameslate-runner/browsers` with the laptop's own Playwright
+  (`node_modules/playwright-core`, copied across to `~/gameslate-runner/playwright-core`). Run the
+  setup again after a Playwright upgrade: a demo on a newer Playwright fails naming the browser
+  it lacks.
 
 Run it again after changing any runner file. No sudo, nothing outside `~/gameslate-runner`:
 deleting that folder undoes it all.
@@ -100,10 +184,16 @@ deleting that folder undoes it all.
 | `cache/<repo>/<lockfile>-<package.json>` | `node_modules` saved after a fresh install, the newest three per repo |
 | `slots/` | a marker per running check (at most three), like `wait-for-quiet`'s |
 | `results/<run>.json`, `logs/<run>.log` | each run's record and full log, kept a week |
+| `results/<run>-shots/` | a demo's screenshots, for the laptop to fetch, kept a week |
+| `browsers/`, `playwright-core/` | the demo's Chromium (read-only to a run), and the Playwright that installed it |
+| `presets/<sha256>.zip` | plugin releases fetched for demos' builds, by sha256 |
+| `run-presets/<run>/` | a demo's releases as the build looks for them, read-only to its sandbox; removed with the run |
+| `browsers/.playwright-version` | the Playwright that installed the browsers; a demo of another fails, naming `yarn runner:setup` |
+| `sockets/<run>.sock` | a demo's forwarded socket to the laptop's WebKit, while it runs |
 
 A runner killed outright leaves its run folders behind; the next run removes any no live slot
-holds once they're ten minutes old. The folder is the player's alone (0700). A push whose `run` never started leaves a ref under `refs/gameslate-runs/` in the mirror,
-which costs only its objects.
+holds once they're ten minutes old. The folder is the player's alone (0700). A push whose `run` never started leaves a ref under `refs/gameslate-runs/` in the mirror;
+the next `prepare` removes those a week old.
 
 ## When something goes wrong
 

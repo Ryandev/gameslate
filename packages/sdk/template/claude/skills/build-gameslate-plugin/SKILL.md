@@ -259,6 +259,30 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   `validate`, and the pack test asserts none. A list of hundreds (a castle's rooms) sets
   `rows: 'left'` (only what's left is listed, and below level 3 what's kept back is one count);
   a row that joins the list later (a second castle's rooms) takes `when` (ITEMS-41 to ITEMS-44).
+  **Building the list checks the maximum.** Take the whole from the code that computes the
+  game's own percentage, or fills its menu, never from a table's length: Vagrant Story's 409
+  rooms were 361 (its completion mask) and its 80 spells 50 (the menus' four class lists), and
+  Final Fantasy Tactics' 20 jobs 19 for Ramza (men can't be Dancers), so three lists could never
+  have been finished (gameslate-ps1, 2026-12-23). A count of who is with you now (guests in a
+  roster slot) is an `amount`, not progress: the save doesn't say who has ever joined. Where the
+  game hands a thing out at random, no row can name its source: say what gives one at random, and
+  check a hint that does name one against the reward code (two Sound Novels named bar jobs that
+  don't give them).
+  **A scan made once per level is marked done only after every read succeeded**, and the last
+  level's data is cleared first; test it with one failed read of each table. Send no flag or list
+  read from a level's tables while its clock is 0: they may still be empty (on Doom's engine for
+  about 0.2 s, 2026-12-23), and a test on a real engine waits for the clock too. Before inferring
+  a state from something absent, look for the engine's own copy of the original value: a Doom
+  line's side keeps the texture it loaded with, so a switch pressed before GameSlate attached
+  still reads as used (gameslate-idtech1 0.10.14).
+  **A gated test asked for by name fails when its file is missing.** `VAR=$(fetch) vitest …`
+  drops the fetch's exit code, so every test skips and the command passes: fetch in a script that
+  stops, then run. A pre-push hook tests the files on disk, so it refuses a pushed commit that
+  isn't HEAD, and uncommitted changes to files the test reads (`yarn golden`, 2026-12-23).
+  **Test a list's bits where a short read would lose them**: the last id as well as the first, a
+  count past 255, every state the source returns (a battle, the world map), and another unit's
+  record beside the one read, with different values. With low ids in one state, cut-off
+  and misdirected readers passed every test (found by the same work's test review).
   A list whose rows are places on the map (rooms, map squares) gives each entry its `mapCell`,
   the cell id its drawings tag (sdk 0.10.0): the row then opens the map on it, and Map Options'
   "<title> left" veils the cells left (MAP-29, MAP-30). Tag the cell on every layer that shows
@@ -1225,6 +1249,14 @@ set (`CLANG_INCLUDE` is `$(clang-18 -print-resource-dir)/include`). Some decomps
 only in the linker script, which the `.map` reader skips (F-Zero X's `gRacers`): find it in the
 splat `symbol_addrs*.txt`, and confirm its size against the struct times the count.
 
+**Adding one field to a table already committed needs no decomp build.** Check out the commit the
+table's header names (`git fetch --depth 1 origin <full sha>`), add the names to the spec, run it
+into a scratch file and diff that against the committed table: only your new lines may differ.
+Where the spec reads a built `.map`, a scratch copy of the spec can name a `symbolFiles` text
+file of the symbols already verified (`name = 0x…;`) for that run. That proves the offsets and
+constants only: a new global's address still needs the real map or the ROM. Never commit the
+scratch spec, and keep the committed header (gameslate-n64#3, 2026-12-23).
+
 A decomp that generates headers at build time (Paper Mario's `item_enum.h`) needn't be built:
 list them in `"stubHeaders"` and the probe gets empty ones (a layout that really needs one still
 fails to compile). Constants come back signed.
@@ -1270,6 +1302,14 @@ first). Commit the spec and the generated table; the decomp and ROM stay local.
    `osMemSize`.
 1. Build the decomp and check the output's **md5 equals the player's ROM**. Mind the region: some
    Makefiles default to another region and still print "OK" against their own checksum.
+   A decomp that says it builds in Docker or Nix often doesn't need it, nor the whole disc: read
+   its Dockerfile for the pinned compilers and unpack them in the scratchpad (32-bit ones run
+   under `qemu-user`), extract only the program files the pack reads, and build those modules.
+   gameslate-ps1 built `fft_decomp`'s five program files byte for byte that way (2026-12-23), so
+   symbols it had shipped untracked as leads became sources. Record the **commit** built and
+   probed: rood-reverse later dropped a symbol file its address test reads, so the test fails at
+   HEAD and passes at `f26b5573`. Read the decomp's README first: one whose authors ask LLMs not to use it is left
+   alone.
 2. Probe the struct offsets by compiling the decomp's headers for the console's ABI. For N64 that's
    MIPS o32: `clang --target=mips-unknown-linux-gnu -mabi=32 -S`, then read the constants back.
 3. Take global addresses from the build's symbol map.
@@ -1833,7 +1873,9 @@ In the sandbox:
     segment textures from the actor's `Draw` (`gSPSegment(0x08, …)`), and let a named file the
     archive lacks fail the asset. Pick the form the text allows: Pamela's father as a Gibdo would
     tell what his entry keeps back. Leave out lights with no model (Navi, Tatl), people drawn as
-    part of a scene, and an object with no animation (a bind pose reads as garbled). Test who has
+    part of a scene, and anyone whose only model tells a twist (Kafei as the child his curse made
+    him). An object with no animation of its own is posed by another object's (next bullet), as
+    its bind pose reads as garbled. Test who has
     no picture by hand-written ids, so an emptied table fails, and build every portrait from the
     real archives through the extractor in a gated test. Keep a pictured row's summary to one
     short line (80 characters): the picture is centred on its row, and a three-line summary
@@ -1842,6 +1884,32 @@ In the sandbox:
     `plugin/live.test.ts` before committing a new asset kind: it builds every listed asset from
     the fixture archive in the sandbox, which a portrait that threw on a missing object failed
     (gameslate-shipofharkinian 0.8.11, OOT-23, MM-21).
+  - The same goes for every map token, not only the pictured people: an actor table ported from
+    a guess ("object_gm" for Gorman) points at an object that holds no model, or at one shared
+    with a prop or another actor whose skeleton is listed first (2 Ship's Deku Mask, the Goron
+    Elder's drum, the monkey's rope, Odolwa's moths, the Gibdo before the ReDead), or at a
+    neighbour's object (the Deku Princess's for a sleeping scrub). Take each actor's object from
+    its overlay's ActorProfile and its skeleton and animation from its `SkelAnime_Init`, name the
+    skeleton wherever the object holds several, draw a pictured person's token from the
+    picture's own entry (one source), and look at a contact sheet of every token. Hold it with
+    gated tests that every token draws pixels, that no object with several skeletons goes
+    unnamed, and that a person's token draws the picture's pixels; the last two fail on a table
+    that guesses (gameslate-shipofharkinian#2, 2026-12-23).
+    Four more ways a token goes wrong, which that sweep's skeleton test couldn't see (#3, #4):
+    - *The animation lives in another object*, so the model stands in a folded bind pose: the
+      Kokiri's and the Cucco Lady's are in `object_os_anime`, Medigoron's in `object_gm`, and
+      actors built on Link's code (Dark Link, Kafei, Kamaro) use Link's, a second format (one
+      row of root position and limb rotations a frame, in a file the animation names). Test that
+      no skeleton is posed by nothing.
+    - *An object with no skeleton draws every display list in it at once*: broken states, wing
+      frames, a neighbour's landmine. Name the lists the actor's `Draw` calls, and test that an
+      object holding several names them.
+    - *The token is filed under a name no pin asks for*, so it is built and never shown (the
+      Gerudo Thief's, after its label was corrected). Test that every token's file name is some
+      label's `actorLabelToSlug`.
+    - *The eyes are guessed by name order*, so "EyeClosed" comes before "EyeOpen", and an object
+      two actors share gives both the first one's (the White Wolfos had the grey one's). Name the
+      texture the actor's `Draw` puts in segment 8.
   - A 2D game with talking scenes has a better source than any sprite: the dialogue box's own
     portrait, one flat page per speaker. Find it from the scene code's portrait opcode (sotn-decomp's
     `CSOP_LOAD_PORTRAIT`, which uploads a 48 x 72 8-bit page, and `CSOP_SET_PORTRAIT`, which names
@@ -2450,6 +2518,43 @@ looks like it is trying loses players' trust for every plugin, so:
 game could repeat, add it here (in `@gameslate/sdk`'s `template/claude/skills`, then copy it into
 the plugin repos) in the same change as the fix. The next game should not have to find it again.
 
+- **Read the game's own display code before showing a save field as a record.** A record field
+  can hold markers as well as values: GoldenEye 007's best-time field uses 0x3FF for "completed,
+  no time kept" (written to an easier difficulty when a harder one is finished, by the
+  all-missions cheat, and as the clamp for 1023 s or more), and the debrief hides it. Reading
+  only the getter would have shown a 17'03" best time on every mission finished only on a
+  harder difficulty. And seed a list's test records so that the order asked for and the other
+  obvious order (by difficulty, not by mission) give different lists, or the order test passes
+  on the wrong layout (gameslate-n64#3, 2026-12-23).
+- **A checklist row with no `revealWhen` is a "?" until it's found.** At the default spoiler
+  level (`left`) a row the game says isn't collected, with no reveal, is masked, so a set with
+  nothing to keep back (Mario Kart 64's cups, Star Fox 64's planets, which Missions already names)
+  opens as a page of "?"s on a new save. Don't paper over it with a reveal that always holds
+  (`{ counter, gte: 0 }`): `spoilerProblems` then reads every mission title naming a row as a
+  gated name given away, and the pack test refuses it. Say so in Limitations until the core lets
+  a set call its names safe (GameSlate #256). And give every row a `locationName` (or
+  `locationId`): the sheet groups rows by place and falls back to the row's own name, so seven
+  place-less rows drew as seven headings over themselves (Paper Mario's Star Spirits). Found by
+  the correctness lens and the pack tests, gameslate-n64#3 (2026-12-23).
+- **A checklist's row ids that a decomp doesn't list come from the ROM, held by a gated test.**
+  Which map holds which balloon, token or shard is level data. Commit the ids and the place's
+  name, no coordinates, and have a test gated on the ROM read the placements again and compare,
+  both ways: a row nothing places can never tick (Banjo-Kazooie's flag table has a Mumbo token no
+  map holds), and a placed one with no row is a count that never fills. CI has no ROM, so also hold
+  what committed data can: each row's level against the level its save bit belongs to, and the
+  count a kong or a world. And a row that says "the Map pins it" names the category to turn on
+  when that category is off by default (gameslate-n64#3, 2026-12-23).
+- **An address tested only against its own constant is not tested.** A fake memory written at
+  `A.bossesBeaten` and read at `A.bossesBeaten` passes with any number there: Kirby 64's boss
+  byte moved by one and every test stayed green. Where the decomp has only asm for the function
+  that reads it, read the function's instructions from the ROM in a gated test, or write the
+  fake at the literal address or at a base plus an offset from another source. And a mutant that
+  dies on an import or type error proved nothing: read which assertion failed
+  (gameslate-n64#3, 2026-12-23).
+- **Two things the plugin's full check refuses late.** A new file with a `/*! Derived from` header
+  must be named in `THIRD_PARTY_NOTICES.md`, and a README's Limitations run in the order Not
+  tracked, Not shown, Can be wrong, Not supported. Run `yarn support` and the notices test before
+  the full check (gameslate-n64#3, 2026-12-23).
 - **List things in the order the game's own screen does.** A save's numbering (emblem bits, flag
   order) and the stage ids are rarely the order a menu shows: Sonic Adventure's Emblem Results
   page lists a character's stages in its story's order (Casinopolis third, Ice Cap fourth), not
@@ -2550,6 +2655,27 @@ the plugin repos) in the same change as the fix. The next game should not have t
   reacted by itself on loading it, raising its own count of bosses beaten and setting the next
   flag. Read the whole flag block before and after an edit and look for the game's own changes;
   they're evidence even when the screen you planned to read stays the same (2026-12-22, run ccds3).
+- **An unmatched decomp function isn't a dead end while the disc ships its module.** The decomp
+  had only stubs for the givers of five of Wind Waker's Pieces of Heart and for the Great Fairies.
+  Their `.rel` modules on the disc load the event's number just before the call to the game's own
+  flag setter, whose address `symbols.txt` gives: resolve each call through the module's
+  relocations and read the constant. A `switch` is a jump table in the module's data, so follow
+  its relocations for which case is which, never the order of the code. Commit only the ids, with
+  a disc-gated test that repeats the lookup (gameslate-gamecube, 2026-12-23).
+- **Before calling a checklist row untrackable, look for a total that would prove it.** Ten of
+  Wind Waker's 44 Pieces of Heart ticked for weeks and 34 were listed as unknowable. The save's
+  heart containers say how many pieces were taken, so 18 shared quest logs, decoded offline,
+  proved every row's bit at once: rows ticked equal pieces held in all of them.
+- **A size or a count isn't proof of who gave it.** A pair of Great Fairies raises the same wallet,
+  so the size read "one of the two" for both. The giver's own event names her.
+- **Read the slot's byte in the save before calling a menu item unseen.** An item missing from the
+  runs' screens may sit in a saved file already, and an edited slot byte in a copy of a shared
+  save shows the rest: two copies drew every bottle content and arrow. Move a menu's cursor with
+  the stick: the D-pad did nothing there.
+- **Run the disc-gated tests whenever pins or labels change.** Three had failed unrun since the
+  release that changed the labels they read (0.8.20 to 0.8.25).
+- **A test that takes what it expects from the table it checks holds only the mapping.** Swapping
+  two rows' events passed every ungated test. Keep a second literal copy of a hand-made table.
 - **Read the shared saves before running them, as the card holds them.** A `.gci` is the game's
   save struct as it writes it to the card, often a packed copy (`dSv_player_c_PACKED` in Wind
   Waker: everything after a padding gap sits 2 bytes earlier than in memory), so decode it
@@ -2812,6 +2938,26 @@ the plugin repos) in the same change as the fix. The next game should not have t
   disassembling the inventory menu's draw (`names[gInventory[i]]`, a pointer table in a
   decompressed data blob) gave the id → name map and the empty value from the init loop. Pin the
   names with a ROM-gated test that decodes the table, so a wrong index fails.
+- **What the player carries now is counter cards, not item slots.** A game that keeps only counts
+  (Symphony of the Night's Equip lists: no record of having had a Potion) can't use `slotGrid`
+  slots of `{ id, when: { has: id } }`: a slot not held reads as not found, so every such name
+  becomes an unseen name the core holds back on pins, enemy drops and the chat; the heading reads
+  "n/n" as if complete; Hide items found empties the grid; and with no inventory read (a menu, a
+  cutscene) every slot draws, name and all. Write one counter per piece (`amount: true`, its
+  picture as the counter's `icon`), in `counters` layouts with `hideMissing: true`, and put a
+  piece's count in state only while one is owned. Declare those counters last: the AI's share of
+  the state fills counters in catalogue order. (SotN SOTN-47, 2026-12-23, the pack-boundary lens.)
+- **A piece in both hands may be one piece.** Count an equipped piece once per hand or slot that
+  holds it (two of one sword, two of one ring), except where the game writes one item into both
+  hands: SotN's two-handed weapons (`ITEM_TWOHAND`, `menu.c`'s equip code) fill the other hand with
+  the same id. Pin which ones from the disc's own category byte.
+- **A person's map token is a square of their portrait, matched by their pin's name.** The map
+  draws a pin's token round (28 px, `object-fit: contain`), so a tall dialogue portrait shrinks
+  to a sliver: cut a square at the face, look at it in a circle before pinning its hash, and give
+  it its own icon id beside the portrait. A pin rule matches on `kind` and `label`, so every pin
+  with that label gets the face: test that all of one person's pins agree, or one with a
+  different picture or none hides behind the rule. An unseen pin draws no token, so the face
+  spoils nothing before the name. (SotN SOTN-48, 2026-12-23.)
 - **A table the decomp hasn't split is still in the ROM.** Quest 64's `gBossData` (8 bosses,
   0x18 bytes each) lives in an unsplit data blob. Scanning the ROM for the struct's shape found
   it at 0xD873A0: plausible map ids, zero padding, RAM pointers, and a `bossNumber` that is a
@@ -3085,7 +3231,7 @@ the plugin repos) in the same change as the fix. The next game should not have t
   fact behind one is missing: a Doom secret with no pin to place it by dropped its "where"
   sentence, so a two-sentence card showed how it opens. A sentence ends at `.`, `?` or `!`
   before a space.
-  A category's `doneWord` (`Opened` by default, else `Collected`, `Activated` or `Unlocked`) is what
+  A category's `doneWord` (`Opened` by default, else `Collected`, `Activated`, `Unlocked` or `Found`, the last for a place the player finds) is what
   its pins are called once the game ticks them (`collectedBy` only says the game tracks a pin, so
   the pack names the word: an emblem is "Collected", a statue "Activated"; sdk 0.23.0, #144, so
   `minSdk` 0.23.0). Set it on every category whose pins carry `collectedBy`, with a test that
@@ -3709,7 +3855,21 @@ the plugin repos) in the same change as the fix. The next game should not have t
   "nothing found" note and the README say where they come from (2026-12-05).
 - **Objective text may live in the executable, not the level files.** TS2's Story paks hold no
   strings; the labels are in `TimeSplitters2.exe`'s `.data` string table. Search the exe too
-  before reporting the text missing (2026-12-05).
+  before reporting the text missing (2026-12-05). To map the text to objective ids, find one
+  label's bytes, then the pointer to them: its slot minus `id * 8` is the table, and the
+  disassembly's most-loaded address near it (`objdump -d -M intel`, grep `# 0x…`) is the
+  per-language table array the code indexes. Each objective record's text id then names its
+  label; check every level's count against the registry, and an objective whose role you
+  already know (TS2's crystal one) against its label. When the level files can't be had (they
+  ship encrypted), the exe alone still gives every mission its labels: offer them as locations
+  with no map rather than nothing (TS2 0.4.7, 2026-12-23).
+- **Pickups from a setup's spawn list: copy every skip the spawn loop makes.** Pin only what the
+  loop would spawn: walk the loop's disassembly and list each branch that skips an entry (the
+  placement flags, a pad of -1, an index past the loadout, and also a loadout slot of 0, a mode
+  flag), then either apply it or name it as unchecked in the reader's comment. Refuse a kind the
+  build's setups don't use rather than dropping it, and in the gated test check that every entry
+  the reader returns lands on a drawn floor. TS2's first cut pinned an empty slot as "Unarmed"
+  and dropped unknown kinds silently; the lenses caught both (0.4.8, 2026-12-23).
 - **Expected pixels in tests follow the port's rounding.** A Python-faithful port rounds half to
   even (401.25 → 401.2): write the expected numbers out rather than computing them with
   `Math.round` (2026-12-05).
@@ -4344,3 +4504,24 @@ the plugin repos) in the same change as the fix. The next game should not have t
   from asset-build labels as well. A changed Ref section list also changes the README's
   `panels.reference` line and the support table: run `yarn build && yarn validate && yarn support`
   before the full check (2026-12-23).
+- **A `collectedBy` says "finished with", so give it only to what is.** A ticked pin has no "Mark
+  route", leaves the AI's list of pins and goes with "Hide completed markers", and until it ticks
+  it is a find, not drawn at "Only what I've found". A switch that works once fits; a door that is
+  gone through again doesn't, though the game says it has been opened (gameslate-idtech1 DOOM-25,
+  Ryandev/gameslate#271, 2026-12-23).
+- **Prefer a state the game's memory holds now to one remembered between polls.** Doom clears a
+  one-time switch's line type as it is used, so the line answers after a restart or a loaded save.
+  A first version that remembered what had changed since the level began kept stale ticks when a
+  save from later in the same level was loaded (gameslate-idtech1 `switches-live.ts`, 2026-12-23).
+- **An open-source engine can prove its offsets here, headless.** Start the pinned build on free
+  data with its own demos and read `/proc/<pid>/mem` in a gated test: Freedoom's demos showed the
+  switches the engine follows are exactly the ones the Map pins. Wait for the new program to be
+  mapped before opening its memory, run two engines at most, and stop them by PID
+  (gameslate-idtech1 `src/engine.test.ts`, 2026-12-23).
+- **Look for names and records the player's own files or engine already keep** before writing a
+  list: Doom's level names are in the re-release's menu script, and dsda-doom keeps the player's
+  best on every level (gameslate-idtech1 DOOM-22, DOOM-24, 2026-12-23).
+- **A gated test the full check skips still has to run before a release.** An extractor golden
+  that needs a downloaded file is skipped by `yarn run check` and `--remote`, so a stale one was
+  first seen by the tag's release run. Run it from a `.githooks/pre-push`, as gameslate-idtech1
+  does (2026-12-23).

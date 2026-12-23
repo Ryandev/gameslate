@@ -4,7 +4,12 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GameSlateDaemon } from '../server.js';
 import type { OsDesktop } from '@gameslate/sources';
-import { installOpening, runInstallOpen, type InstallFacts } from './install-open.js';
+import {
+    installOpening,
+    noScreenSentence,
+    runInstallOpen,
+    type InstallFacts,
+} from './install-open.js';
 
 /* What the install does about opening GameSlate's page (PAIRING-47..49, 52..55, 58). */
 
@@ -198,6 +203,17 @@ describe('PAIRING-58: never elevated', () => {
 
     it('a settings folder whose owner can’t be read opens nothing (no owner to match)', () => {
         expect(installOpening(facts({ settingsOwner: null })).kind).toBe('print');
+    });
+});
+
+describe("the Steam shortcut's page says PAIRING-52's words (PAIRING-65)", () => {
+    it('PAIRING-65, 52: with the Share link, or without it, it is the sentence the install prints with no screen', () => {
+        for (const shareLink of [null, LINK]) {
+            expect(noScreenSentence(PORT, shareLink)).toBe(printed(facts({ env: {}, shareLink })));
+        }
+        expect(noScreenSentence(PORT, LINK)).toBe(
+            `No screen to open GameSlate on from here, so nothing was opened. The first device to open GameSlate becomes its main device. On this PC, open ${HERE} in its browser; on another device, open ${LINK}.`,
+        );
     });
 });
 

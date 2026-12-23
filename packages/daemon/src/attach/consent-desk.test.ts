@@ -42,6 +42,7 @@ interface Rig {
     notices: string[];
     read: string[];
     stopped: string[];
+    cleared: string[];
 }
 function rig(manifests: PluginManifest[], exe: string | null = `${home}/Games/game/g.elf`): Rig {
     const r: Rig = {
@@ -53,6 +54,7 @@ function rig(manifests: PluginManifest[], exe: string | null = `${home}/Games/ga
         notices: [],
         read: [],
         stopped: [],
+        cleared: [],
     };
     const make = () =>
         new ConsentDesk({
@@ -62,7 +64,7 @@ function rig(manifests: PluginManifest[], exe: string | null = `${home}/Games/ga
             pc,
             exePathOf: () => exe,
             log: line => r.journal.push(line),
-            say: n => r.notices.push(n),
+            say: (n, only) => (n === null ? r.cleared.push(only ?? '') : r.notices.push(n)),
             readable: a => r.read.push(a.gameId),
             unreadable: g => r.stopped.push(g),
         });
@@ -553,5 +555,137 @@ describe('review fixes to the first-time prompt (SETTINGS-107, 108, 111, 113)', 
         const [prompt] = r.desk.stateFor({ canChange: true }).prompts;
         expect(prompt?.file).not.toBeNull();
         expect(prompt?.warnings.map(w => w.kind)).not.toContain('build-not-listed');
+    });
+});
+
+describe('the answers in Settings, and forgetting one (SETTINGS-119)', () => {
+    const answered = (answer: 'allow' | 'never' = 'allow') => {
+        const r = rig([manifestOf({ id: 'a', name: 'Plugin A', title: 'Majora', builds: [one] })]);
+        r.desk.attached(attach());
+        r.desk.answer(idOf(r), answer);
+        return r;
+    };
+
+    it('SETTINGS-119: each answer is listed with the plugin, the game and the answer', () => {
+        const r = answered('never');
+        expect(r.desk.answers()).toEqual({
+            problem: null,
+            answers: [
+                {
+                    plugin: { id: 'a', name: 'Plugin A' },
+                    game: { id: 'g', name: 'Majora' },
+                    answer: 'never',
+                    offered: true,
+                },
+            ],
+        });
+    });
+
+    it('SETTINGS-119: forgetting an answer asks again at the next attach, and every screen is told', () => {
+        const r = answered();
+        const s = screen(true);
+        r.desk.open(s);
+        expect(r.desk.mayRead('g')).toBe(true);
+        expect(r.desk.forget('a', 'g')).toBeNull();
+        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.answers()).toEqual({ problem: null, answers: [] });
+        expect(s.got.at(-1)?.prompts).toHaveLength(1);
+        r.desk.gameStopped('g');
+        expect(r.desk.attached(attach())).toEqual({ kind: 'ask' });
+        expect(fs.readFileSync(path.join(dir, 'reading-consents.json'), 'utf8')).toMatch(
+            /"entries": \[\]/,
+        );
+    });
+
+    it('SETTINGS-119: forgetting Never asks again where it was refused', () => {
+        const r = answered('never');
+        expect(r.desk.forget('a', 'g')).toBeNull();
+        r.desk.gameStopped('g');
+        expect(r.desk.attached(attach())).toEqual({ kind: 'ask' });
+    });
+
+    it("SETTINGS-119: another game's or plugin's answer stays; one that is not there is refused with the reason", () => {
+        const r = answered();
+        expect(r.desk.forget('a', 'h')).toBe('that answer is not kept');
+        expect(r.desk.forget('other', 'g')).toBe('that answer is not kept');
+        expect(r.desk.answers().answers).toHaveLength(1);
+    });
+
+    it("SETTINGS-119: a removed plugin's answers are still listed, as not offered now, and can be forgotten", () => {
+        const r = answered();
+        r.plugins.length = 0;
+        r.desk.refresh();
+        expect(r.desk.answers()).toEqual({
+            problem: null,
+            answers: [
+                {
+                    plugin: { id: 'a', name: 'a' },
+                    game: { id: 'g', name: 'g' },
+                    answer: 'allow',
+                    offered: false,
+                },
+            ],
+        });
+        expect(r.desk.forget('a', 'g')).toBeNull();
+        expect(r.desk.answers()).toEqual({ problem: null, answers: [] });
+    });
+
+    it('SETTINGS-119: Allow for one build and Never for another is listed as both, never as Never alone', () => {
+        const r = rig([
+            manifestOf({ id: 'a', name: 'Plugin A', title: 'Majora', builds: [one, two] }),
+        ]);
+        const entry = (build: string, answer: string) => ({
+            pluginId: 'a',
+            gameId: 'g',
+            builds: [build],
+            listed: ['b1', 'b2'],
+            answer,
+        });
+        fs.writeFileSync(
+            path.join(dir, 'reading-consents.json'),
+            JSON.stringify({ entries: [entry('b1', 'allow'), entry('b2', 'never')] }),
+        );
+        expect(r.desk.attached(attach())).toEqual({ kind: 'read' });
+        expect(r.desk.answers().answers).toMatchObject([{ answer: 'some' }]);
+        expect(r.desk.answers().answers).toHaveLength(1);
+        expect(r.desk.forget('a', 'g')).toBeNull();
+        expect(r.desk.answers().answers).toEqual([]);
+    });
+
+    it('SETTINGS-119: names are cleaned as text (runs of spaces made one), and a plugin that no longer lists the game is not offered for it', () => {
+        const r = rig([
+            manifestOf({ id: 'a', name: 'Plugin   A', title: 'Maj  ora', builds: [one] }),
+        ]);
+        r.desk.attached(attach());
+        r.desk.answer(idOf(r), 'allow');
+        const [row] = r.desk.answers().answers;
+        expect(row?.plugin.name).toBe('Plugin A');
+        expect(row?.game.name).toBe('Maj ora');
+        r.plugins.splice(0, 1, { manifest: manifestOf({ id: 'a', gameId: 'h', builds: [one] }) });
+        expect(r.desk.answers().answers).toMatchObject([{ offered: false, game: { name: 'g' } }]);
+    });
+
+    it('SETTINGS-119: a forget that cannot be saved says why, keeps the answer listed and keeps reading', () => {
+        const r = answered();
+        fs.mkdirSync(path.join(dir, 'reading-consents.json.tmp'));
+        expect(r.desk.forget('a', 'g')).toMatch(/Can't save/);
+        expect(r.desk.answers().answers).toHaveLength(1);
+        expect(r.desk.mayRead('g')).toBe(true);
+    });
+
+    it('SETTINGS-119: forgetting a Never takes its "Not read" line off the screens, and an Allow leaves lines alone', () => {
+        const r = answered('never');
+        expect(r.notices).toHaveLength(1);
+        expect(r.desk.forget('a', 'g')).toBeNull();
+        expect(r.cleared).toEqual(r.notices);
+        const allowed = answered();
+        allowed.desk.forget('a', 'g');
+        expect(allowed.cleared).toEqual([]);
+    });
+
+    it('SETTINGS-119: a damaged answers file is said with the list, which then lists nothing', () => {
+        const r = answered();
+        fs.writeFileSync(path.join(dir, 'reading-consents.json'), '{');
+        expect(r.desk.answers().problem).toMatch(/reading-consents\.json is damaged/);
     });
 });
