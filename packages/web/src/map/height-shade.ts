@@ -2,7 +2,7 @@ import { guard, type HeightsData } from '@gameslate/sdk';
 import type { ParsedVectorFloorplan } from './floorplan.js';
 
 /*
- * Maps shaded by height relative to the player (MAP-62 to MAP-67, #291). The maths is here, pure
+ * Maps shaded by height relative to the player (MAP-65 to MAP-70, #291). The maths is here, pure
  * and table-tested; heights-gl.ts runs the same maths on the graphics card, built from these
  * constants so the two can't drift (the shader source is tested for them).
  */
@@ -74,18 +74,56 @@ export function isWallNear(bottom: number, top: number, you: number, band: numbe
     return Math.max(bottom - you, you - top, 0) <= band;
 }
 
-/** What the shading is relative to: the player's height on their floor, the shown floor's middle
- * height when another is picked; null (draw the SVG) when there's none to go by. */
+/** What the shading is relative to: the player's height on their floor, the shown floor's own
+ * ground height (`medianHeightWithin`) when another is picked; null (draw the SVG) when there's
+ * none to go by. */
 export function shadingReference(o: {
     playerY: number | undefined;
     onPlayerFloor: boolean;
-    layer: { yRange?: readonly [number, number] };
+    floorHeight: number | null;
 }): number | null {
-    if (o.onPlayerFloor)
-        return o.playerY !== undefined && Number.isFinite(o.playerY) ? o.playerY : null;
-    const range = o.layer.yRange;
-    if (!range || !Number.isFinite(range[0]) || !Number.isFinite(range[1])) return null;
-    return (range[0] + range[1]) / 2;
+    if (!o.onPlayerFloor) return o.floorHeight;
+    return o.playerY !== undefined && Number.isFinite(o.playerY) ? o.playerY : null;
+}
+
+/**
+ * The median height of the ground (a triangle by its mean height) inside a floor's `yRange`, or
+ * null: the middle of the range is no height when an end is open (a top floor to +100000), so a
+ * picked floor is shaded around where its own ground is (MAP-70).
+ */
+export function medianHeightWithin(
+    heights: HeightsData,
+    yRange: readonly [number, number] | undefined,
+): number | null {
+    if (!yRange || !Number.isFinite(yRange[0]) || !Number.isFinite(yRange[1])) return null;
+    const inside: number[] = [];
+    const t = heights.triangles;
+    for (let i = 0; i + 8 < t.length; i += 9) {
+        const mean = ((t[i + 2] ?? 0) + (t[i + 5] ?? 0) + (t[i + 8] ?? 0)) / 3;
+        if (mean >= yRange[0] && mean <= yRange[1]) inside.push(mean);
+    }
+    if (inside.length === 0) return null;
+    inside.sort((a, b) => a - b);
+    const mid = inside.length >> 1;
+    return inside.length % 2
+        ? (inside[mid] ?? null)
+        : ((inside[mid - 1] ?? 0) + (inside[mid] ?? 0)) / 2;
+}
+
+/**
+ * A plan's shapes cut at its first ground or walls shape (MAP-71): `layers` run bottom to top, so
+ * what came before the ground (water under it) is drawn under the shaded ground and what came
+ * after (edges, cells) over it. The ground and walls shapes themselves are in neither.
+ */
+export function splitAtGround<T extends { role?: 'ground' | 'walls' | undefined }>(
+    shapes: readonly T[],
+): { under: T[]; over: T[] } {
+    const first = shapes.findIndex(s => s.role !== undefined);
+    if (first < 0) return { under: [...shapes], over: [] };
+    return {
+        under: shapes.slice(0, first),
+        over: shapes.slice(first).filter(s => s.role === undefined),
+    };
 }
 
 /** The heights file beside a drawing's SVG URL (its revision query kept), or null. */
@@ -102,7 +140,7 @@ export interface GroundShading {
 }
 
 /**
- * Whether the ground is drawn shaded, and by what (MAP-67, MAP-69): the plan says it has heights,
+ * Whether the ground is drawn shaded, and by what (MAP-70, MAP-72): the plan says it has heights,
  * they loaded and passed the app's check, there is a height to be relative to, and no ground or
  * walls shape of the plan is tagged with a cell, which the shaded drawing couldn't hide or fog
  * (MAP-19). Null: the SVG is drawn as it is.

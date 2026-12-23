@@ -6,7 +6,7 @@ import { MapPanel } from './MapPanel.js';
 import { mapPanelProps as props } from '../testing/mapPanelProps.js';
 import { fakeGl } from '../testing/fakeGl.js';
 import { render } from '../testing/render.js';
-import { pos, state } from '../testing/fixtures.js';
+import { oneLayerMap, pos, state } from '../testing/fixtures.js';
 
 /* The map panel with a plan that has heights: the wiring from the player's height to the ground. */
 
@@ -38,7 +38,7 @@ const settle = () => act(() => new Promise<void>(done => setTimeout(done, 20)));
 const drawn = (c: HTMLElement) =>
     [...c.querySelectorAll('svg.map-vector-svg [d]')].map(e => e.getAttribute('d'));
 
-describe('MAP-62, MAP-67: the map’s ground is relative to the player', () => {
+describe('MAP-65, MAP-70: the map’s ground is relative to the player', () => {
     it('shades the ground by the player’s height, and moving up redraws without the heights again', async () => {
         const f = fakeGl();
         vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(f.gl as never);
@@ -80,5 +80,50 @@ describe('MAP-62, MAP-67: the map’s ground is relative to the player', () => {
         );
         await settle();
         expect(r.container.querySelector('canvas.map-heights-canvas')).toBeNull();
+    });
+
+    it('MAP-70: with another floor picked, it is relative to that floor’s own ground, not its range’s middle', async () => {
+        const f = fakeGl();
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(f.gl as never);
+        const one = oneLayerMap([]);
+        const [layer] = one.layers;
+        if (!layer) throw new Error('no layer');
+        /* the top floor's range is open to +100000, as a game's top floor is */
+        const mapConfig = {
+            ...one,
+            layers: [
+                { ...layer, id: 'f1', name: 'f1', yRange: [0, 100] as [number, number] },
+                { ...layer, id: 'f2', name: 'f2', yRange: [200, 100000] as [number, number] },
+            ],
+        };
+        const withTwo = encodeHeights({
+            triangles: [
+                [10, 10, 5, 30, 10, 5, 30, 20, 5],
+                [10, 10, 300, 30, 10, 300, 30, 20, 300],
+            ],
+            walls: [],
+        });
+        vi.stubGlobal(
+            'fetch',
+            vi.fn((url: string) =>
+                Promise.resolve(
+                    url.includes('.heights.bin')
+                        ? new Response(withTwo.slice().buffer)
+                        : new Response(SVG),
+                ),
+            ),
+        );
+        const r = render(
+            <MapPanel
+                {...props({ mapConfig, gameState: state({ position: pos(20, 5, 15) }), yCoord: 5 })}
+            />,
+        );
+        await settle();
+        const youSent = () =>
+            f.calls.filter(c => c[0] === 'uniform1f' && c[1] === 'u_you').map(c => c[2]);
+        expect(youSent().at(-1)).toBe(5);
+        r.click(r.button('f2'));
+        await settle();
+        expect(youSent().at(-1)).toBe(300);
     });
 });

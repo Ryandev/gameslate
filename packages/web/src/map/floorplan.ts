@@ -2,7 +2,13 @@
  * Registry floorplans: the C1-safe SVG-to-vector-shapes parser the map draws with, re-inked for
  * the printed field manual look, and the room polygons a tap or a nudge highlight is matched to.
  */
-import { CELL_AREAS_ATTR, GROUND_ATTR, HEIGHTS_REACH_ATTR, WALLS_ATTR } from '@gameslate/sdk';
+import {
+    CELL_AREAS_ATTR,
+    GROUND_ATTR,
+    HEIGHTS_MAX_ABS,
+    HEIGHTS_REACH_ATTR,
+    WALLS_ATTR,
+} from '@gameslate/sdk';
 import { parseSvgDocument, UNSAFE_SVG } from './svg-document.js';
 
 /* The registry floorplans' inks, as the map's own CSS variables (styles.css, --plan-*), so the
@@ -207,7 +213,7 @@ function walkShapes(
 function reachOf(svgRoot: Element): number | undefined {
     const raw = svgRoot.getAttribute(HEIGHTS_REACH_ATTR);
     const n = raw === null || raw.trim() === '' ? NaN : Number(raw);
-    return Number.isFinite(n) && n > 0 ? n : undefined;
+    return n > 0 && n <= HEIGHTS_MAX_ABS ? n : undefined;
 }
 
 /**

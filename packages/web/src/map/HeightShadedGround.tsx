@@ -10,10 +10,10 @@ import {
 } from './heights-gl.js';
 
 /*
- * The ground of a plan with heights, drawn by height relative to the player (MAP-62 to MAP-66),
+ * The ground of a plan with heights, drawn by height relative to the player (MAP-65 to MAP-69),
  * under the plan's other shapes. Geometry goes to the card once per drawing; a new height only
- * redraws (MAP-64). A device with no WebGL2 says so (`onUnavailable`) and the plan draws its own
- * ground and walls from the SVG (MAP-69).
+ * redraws (MAP-67). A device with no WebGL2 says so (`onUnavailable`) and the plan draws its own
+ * ground and walls from the SVG (MAP-72).
  */
 export function HeightShadedGround({
     shading,
@@ -46,11 +46,33 @@ export function HeightShadedGround({
             return;
         }
         glRef.current = st;
+        /* a lost context leaves no ground: the SVG draws it again (MAP-72) */
+        const lost = (event: Event) => {
+            event.preventDefault();
+            latest.current.onUnavailable();
+        };
+        canvas?.addEventListener('webglcontextlost', lost);
+        /* a resize (zoom) is a redraw at the new size, at most once a frame (MAP-67) */
+        let frame: number | null = null;
+        const resized =
+            typeof ResizeObserver === 'undefined'
+                ? null
+                : new ResizeObserver(() => {
+                      if (frame !== null) return;
+                      frame = requestAnimationFrame(() => {
+                          frame = null;
+                          draw.current();
+                      });
+                  });
+        if (canvas) resized?.observe(canvas);
         return () => {
+            resized?.disconnect();
+            if (frame !== null) cancelAnimationFrame(frame);
+            canvas?.removeEventListener('webglcontextlost', lost);
             deleteHeightsGl(st);
             glRef.current = null;
         };
-    }, [latest]);
+    }, [latest, draw]);
 
     /* the geometry, once per drawing's heights */
     const { heights } = shading;
@@ -77,8 +99,8 @@ export function HeightShadedGround({
 
 /**
  * The canvas that draws the shaded ground, or null when the plan is drawn from its SVG alone: no
- * shading, or a device that can't (MAP-69). While it is drawn, the SVG leaves out the ground and
- * walls (MAP-68) and is positioned over it.
+ * shading, or a device that can't (MAP-72). While it is drawn, the SVG leaves out the ground and
+ * walls (MAP-71) and is positioned over it.
  */
 export function useShadedGround(
     shading: GroundShading | null,

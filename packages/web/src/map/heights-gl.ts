@@ -10,9 +10,9 @@ import {
 } from './height-shade.js';
 
 /*
- * The ground shaded by height relative to the player, and the near walls, in WebGL2 (MAP-62 to
- * MAP-66). The geometry goes to the card once (`uploadHeights`); a new player height is one
- * uniform and a redraw (`drawHeights`), which is why a climb never rebuilds the map (MAP-64).
+ * The ground shaded by height relative to the player, and the near walls, in WebGL2 (MAP-65 to
+ * MAP-69). The geometry goes to the card once (`uploadHeights`); a new player height is one
+ * uniform and a redraw (`drawHeights`), which is why a climb never rebuilds the map (MAP-67).
  * The shader runs height-shade.ts's maths, written from its constants.
  */
 
@@ -91,7 +91,7 @@ export interface HeightsGl {
 }
 
 export interface HeightsView {
-    /** the height everything is relative to (MAP-67) */
+    /** the height everything is relative to (MAP-70) */
     you: number;
     reach: number;
     vbW: number;
@@ -126,7 +126,7 @@ function program(
     return null;
 }
 
-/** GL objects for the canvas, or null on a device with no WebGL2 (MAP-69: the SVG is drawn). */
+/** GL objects for the canvas, or null on a device with no WebGL2 (MAP-72: the SVG is drawn). */
 export function createHeightsGl(canvas: HTMLCanvasElement): HeightsGl | null {
     const gl = canvas.getContext('webgl2', { alpha: true, antialias: true, depth: true });
     if (!gl) return null;
@@ -212,7 +212,8 @@ export function drawHeights(st: HeightsGl, canvas: HTMLCanvasElement, view: Heig
     gl.clearDepth(1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
-    gl.depthFunc(gl.LESS);
+    /* LEQUAL, not LESS: ground so far off that its depth rounds to 1 is still drawn */
+    gl.depthFunc(gl.LEQUAL);
     gl.useProgram(st.ground);
     setUniforms(st, st.ground, view);
     bindAttribute(st, st.ground, st.groundBuffer, 3);

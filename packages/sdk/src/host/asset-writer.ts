@@ -372,8 +372,8 @@ export class AssetWriter {
         return data;
     }
 
-    /* a floorplan's SVG and, when it has heights, their file beside it (MAP-73); the plugin's
-     * bytes are refused with the reason, nothing of this asset written (MAP-70) */
+    /* a floorplan's SVG and, when it has heights, their file beside it (MAP-76); the plugin's
+     * bytes are refused with the reason, nothing of this asset written (MAP-73) */
     private floorplanWrite(
         o: Extract<AssetOutputWire, { kind: 'floorplan' }>,
         binaries: readonly Uint8Array[],

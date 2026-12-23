@@ -23,7 +23,7 @@ const grid = decodeHeights(
 );
 const view = (you: number) => ({ you, reach: 900, vbW: 10, vbH: 10 });
 
-describe('MAP-64: climbing sends the card nothing but the height', () => {
+describe('MAP-67: climbing sends the card nothing but the height', () => {
     it('uploads the geometry once and each new height is a uniform and a redraw', () => {
         const f = fakeGl();
         const st = createHeightsGl(f.canvas);
@@ -53,7 +53,7 @@ describe('MAP-64: climbing sends the card nothing but the height', () => {
     });
 });
 
-describe('MAP-65: the nearest floor wins', () => {
+describe('MAP-68: the nearest floor wins', () => {
     it('tests depth with the nearer drawn over, before the ground is drawn', () => {
         const f = fakeGl();
         const st = createHeightsGl(f.canvas);
@@ -63,7 +63,8 @@ describe('MAP-65: the nearest floor wins', () => {
         const order = f.calls.map(c => c[0]);
         const enable = order.indexOf('enable');
         expect(f.calls[enable]?.[1]).toBe('DEPTH_TEST');
-        expect(f.named('depthFunc')[0]?.[1]).toBe('LESS');
+        /* LEQUAL: ground so far away its depth rounds to 1 is still drawn */
+        expect(f.named('depthFunc')[0]?.[1]).toBe('LEQUAL');
         expect(enable).toBeLessThan(order.indexOf('drawArrays'));
         expect(f.named('clear')).toHaveLength(1);
     });
@@ -73,7 +74,7 @@ describe('MAP-65: the nearest floor wins', () => {
     });
 });
 
-describe('MAP-62: the shader shades as height-shade.ts does', () => {
+describe('MAP-65: the shader shades as height-shade.ts does', () => {
     it.each([HEIGHT_MID, HEIGHT_LIGHT, HEIGHT_DARK])('holds the grey %s', hex => {
         const [r, g, b] = rgbOf(hex);
         expect(GROUND_FRAGMENT).toContain(`vec3(${r / 255}, ${g / 255}, ${b / 255})`);
@@ -86,7 +87,7 @@ describe('MAP-62: the shader shades as height-shade.ts does', () => {
     });
 });
 
-describe('MAP-66: the walls', () => {
+describe('MAP-69: the walls', () => {
     it('are dropped by the shader past a fifteenth of the reach from the player', () => {
         expect(WALL_FRAGMENT).toContain('float band = u_reach / 15.0;');
         expect(WALL_FRAGMENT).toContain('max(max(v_span.x - u_you, u_you - v_span.y), 0.0) > band');
@@ -106,7 +107,7 @@ describe('MAP-66: the walls', () => {
     });
 });
 
-describe('MAP-69: a device that cannot draw it', () => {
+describe('MAP-72: a device that cannot draw it', () => {
     it('has no WebGL2', () => {
         const canvas = Object.assign(document.createElement('canvas'), { getContext: () => null });
         expect(createHeightsGl(canvas)).toBeNull();

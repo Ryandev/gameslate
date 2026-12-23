@@ -1,5 +1,5 @@
 import { MapRouteLine } from './MapRouteLine.js';
-import { useId, type RefObject } from 'react';
+import { useId, type CSSProperties, type RefObject } from 'react';
 import type { CellView, MapLandmark, MapTrail } from '@gameslate/sdk';
 import {
     findContainingOrNearestPolygon,
@@ -10,7 +10,7 @@ import {
 import { Map3DCanvas } from './Map3DCanvas.js';
 import { UnexploredFog, VectorShapeEl } from './MapVectorShapes.js';
 import { useShadedGround } from './HeightShadedGround.js';
-import type { GroundShading } from './height-shade.js';
+import { splitAtGround, type GroundShading } from './height-shade.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 
 /*
@@ -113,34 +113,62 @@ function VectorFloorplan({
     shading: GroundShading | null;
 }) {
     const ground = useShadedGround(shading, view, rotate);
-    const shaded = ground !== null;
+    const { under, over } = ground ? splitAtGround(plan.shapes) : { under: plan.shapes, over: [] };
+    const fog = plan.shapes.filter(s => cellView(s.cell) === 'masked' && !(ground && s.role));
+    const turned = rotate ? { transform: rotate } : {};
     return (
         <>
+            <PlanSvg
+                shapes={under}
+                fog={ground ? [] : fog}
+                view={view}
+                cellView={cellView}
+                style={turned}
+            />
             {ground}
-            <svg
-                className="map-vector-svg"
-                viewBox={`0 0 ${view.vbW} ${view.vbH}`}
-                preserveAspectRatio="none"
-                shape-rendering="geometricPrecision"
-                style={{
-                    ...(rotate ? { transform: rotate } : {}),
-                    ...(shaded ? { position: 'relative' } : {}),
-                }}
-            >
-                {/* the ground and walls a shaded drawing draws itself are left out (MAP-68) */}
-                {plan.shapes.map((s, idx) =>
-                    cellView(s.cell) === 'shown' && !(shaded && s.role) ? (
-                        <VectorShapeEl key={idx} shape={s} unexplored={false} />
-                    ) : null,
-                )}
-                {/* last, as one: a backdrop drawn after it would cover it */}
-                <UnexploredFog
-                    shapes={plan.shapes.filter(
-                        s => cellView(s.cell) === 'masked' && !(shaded && s.role),
-                    )}
+            {/* the shapes listed after the ground, over it: positioned, so painted over the canvas */}
+            {ground ? (
+                <PlanSvg
+                    shapes={over}
+                    fog={fog}
+                    view={view}
+                    cellView={cellView}
+                    style={{ ...turned, position: 'absolute', inset: 0 }}
                 />
-            </svg>
+            ) : null}
         </>
+    );
+}
+
+function PlanSvg({
+    shapes,
+    fog,
+    view,
+    cellView,
+    style,
+}: {
+    shapes: readonly VectorShape[];
+    fog: readonly VectorShape[];
+    view: MapView3D;
+    cellView: CellView;
+    style: CSSProperties;
+}) {
+    return (
+        <svg
+            className="map-vector-svg"
+            viewBox={`0 0 ${view.vbW} ${view.vbH}`}
+            preserveAspectRatio="none"
+            shape-rendering="geometricPrecision"
+            style={Object.keys(style).length ? style : undefined}
+        >
+            {shapes.map((s, idx) =>
+                cellView(s.cell) === 'shown' ? (
+                    <VectorShapeEl key={idx} shape={s} unexplored={false} />
+                ) : null,
+            )}
+            {/* last, as one: a backdrop drawn after it would cover it */}
+            <UnexploredFog shapes={fog} />
+        </svg>
     );
 }
 
@@ -228,7 +256,7 @@ export function BaseMap(props: {
     plan: ParsedVectorFloorplan | null;
     /** what the spoiler level draws of each cell (MAP-19) */
     cellView: CellView;
-    /** the ground drawn by height relative to the player, when the plan has heights (MAP-62) */
+    /** the ground drawn by height relative to the player, when the plan has heights (MAP-65) */
     shading?: GroundShading | null;
     onCenterYLoaded: (y: number) => void;
 }) {

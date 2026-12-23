@@ -298,47 +298,54 @@ the same mid grey, higher ground is lighter, lower ground darker, and the whole 
 climb or drop"). A drawing's optional `heights` (sdk 0.x, `docs/plugin-architecture.md`) carries
 the ground's triangles and the walls; the plugin's half (which game draws it) is its own repo's.
 
-- **MAP-62** Ground at the player's own height is always the same mid grey (`#5a6175`); higher
+- **MAP-65** Ground at the player's own height is always the same mid grey (`#5a6175`); higher
   ground is lighter (towards `#8a91a3`) and lower ground darker (towards `#1d212d`), by
   `log(1 + |d| / (reach / 30)) / log(31)` of the way, which grows without a step with the height
   difference `d` and stops at the drawing's `reach`.
-- **MAP-63** Ground more than `reach` above or below the player stays drawn, at the lightest or
+- **MAP-66** Ground more than `reach` above or below the player stays drawn, at the lightest or
   darkest grey; it never goes missing or wraps.
-- **MAP-64** Climbing or dropping changes the ground's shading without rebuilding the map or moving
+- **MAP-67** Climbing or dropping changes the ground's shading without rebuilding the map or moving
   the view: the ground's geometry is sent to the graphics card once per drawing, and a new height
-  sends nothing but the height.
-- **MAP-65** Where floors overlap (a tunnel under a bridge), the ground nearest the player's height
+  or a new size of the map (a zoom, redrawn at most once a frame) sends nothing but a redraw.
+- **MAP-68** Where floors overlap (a tunnel under a bridge), the ground nearest the player's height
   is the one drawn: its depth is `|ground height − the player's height|`.
-- **MAP-66** A wall whose span of heights is within the near distance (`reach / 15`) of the
+- **MAP-69** A wall whose span of heights is within the near distance (`reach / 15`) of the
   player's height is drawn as a white line; one further above or below is not drawn.
-- **MAP-67** With another floor picked, the shading is relative to that floor's own middle height
-  (`yRange`); with the player's height unknown (no position, or a height that isn't a number,
-  MAP-11) and no floor picked, the map is the SVG as it is drawn today.
-- **MAP-68** Only the layers a drawing marks `ground` or `walls` are replaced by the shaded
-  drawing; every other layer (water, edges, cells) is drawn as before, over it.
-- **MAP-69** A plan without heights, a device without WebGL2, a heights file that doesn't load
+- **MAP-70** What the shading is relative to: the player's height on their floor; with another
+  floor picked, that floor's own ground (the median height of its ground inside its `yRange`,
+  never the middle of the range, which is no height when an end is open); with the player's
+  height unknown (no position, or a height that isn't a number, MAP-11), or a picked floor with
+  no ground in its range, the map is the SVG as it is drawn today.
+- **MAP-71** Only the layers a drawing marks `ground` or `walls` are replaced by the shaded
+  drawing; every other layer (water, edges, cells) is drawn as before: what the drawing lists
+  before its first ground or walls layer stays under the ground (water under land), what it lists
+  after is over it.
+- **MAP-72** A plan without heights, a device without WebGL2, a heights file that doesn't load
   or doesn't pass the app's own check, and a plan whose ground or walls shapes are tagged with
   map cells (which the shaded drawing could not hide or fog, MAP-19), draw the SVG as today,
-  including its `ground` and `walls` layers.
-- **MAP-70** A heights file that is damaged is refused when the map is built, with the reason, and
+  including its `ground` and `walls` layers. So does a plan whose graphics context is lost
+  while it is open.
+- **MAP-73** A heights file that is damaged is refused when the map is built, with the reason, and
   none of that asset's files are written: a wrong magic or version, a count over 100,000 triangles
   or 100,000 walls, bytes that don't match the counts (truncated or long), a number that isn't
   finite or is over 1e9 in size, a wall whose bottom is above its top. A `reach` that isn't a
-  positive finite number is refused with the drawing.
-- **MAP-71** A layer marked `ground` or `walls` needs the drawing's `heights` (and is not both,
+  positive number up to 1e9 is refused with the drawing.
+- **MAP-74** A layer marked `ground` or `walls` needs the drawing's `heights` (and is not both,
   and not a cell-areas layer): a mark with nothing to shade by is refused at build, not drawn
   as plain ground.
-- **MAP-72** A plugin's heights bytes cross the sandbox as binary data (`emitBinary`), like a
+- **MAP-75** A plugin's heights bytes cross the sandbox as binary data (`emitBinary`), like a
   mesh's, and count against the asset's output quota; `isValidAssetOutput` holds the same check as
   the writer.
-- **MAP-73** The writer stores the heights beside the plan (`maps/<id>.heights.bin`) and the SVG
+- **MAP-76** The writer stores the heights beside the plan (`maps/<id>.heights.bin`) and the SVG
   says what the app needs (`data-heights-reach` on the drawing, `data-ground` or `data-walls` on
   the layers' groups), so an app that doesn't know them draws the SVG as it always did.
-- **MAP-74** The app checks a heights file again before it draws it, since the file is the plugin's:
+- **MAP-77** The app checks a heights file again before it draws it, since the file is the plugin's:
   its magic, version, counts against the limits, exact length, and every number finite; a file
-  that fails is not drawn (MAP-69).
-- _MAP-75 (not built: the maintainer's answer to a question in #291's PR on what marks a floor as
+  that fails is not drawn (MAP-72). A file longer than the largest a heights file can be
+  (6,000,016 bytes) is not read, by its announced length or by what arrives; and the heights of a
+  drawing stay while its next revision loads, so a rebuild doesn't flip the map to the SVG.
+- _MAP-78 (not built: the maintainer's answer to a question in #291's PR on what marks a floor as
   indoors) Indoors, where the floor buttons stay as now, a floor above the player is drawn only as a
   thin outline, so it never hides the player._
-- _MAP-76 (not built: needs a look on the Linux `ui:demo`, which can't run on the MacBook) The
+- _MAP-79 (not built: needs a look on the Linux `ui:demo`, which can't run on the MacBook) The
   player's marker reads against every grey of the shaded ground, the mid grey included._

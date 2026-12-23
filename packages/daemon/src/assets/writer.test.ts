@@ -215,7 +215,7 @@ describe('AssetWriter', () => {
             },
         });
 
-        it('MAP-73: writes the heights beside the SVG, and the SVG says the reach and the mark', () => {
+        it('MAP-76: writes the heights beside the SVG, and the SVG says the reach and the mark', () => {
             const dir = tmp();
             const written = new AssetWriter(dir, 'game').write([withHeights(0)], [good]);
             expect([...written.files].sort()).toEqual([
@@ -229,7 +229,7 @@ describe('AssetWriter', () => {
             expect(read(dir, 'maps', 'c.map01.svg')).toContain('<g data-ground="">');
         });
 
-        it('MAP-73: a drawing with none writes no heights file', () => {
+        it('MAP-76: a drawing with none writes no heights file', () => {
             const dir = tmp();
             new AssetWriter(dir, 'game').write([floorplan], []);
             expect(fs.existsSync(path.join(dir, 'maps', 'c.map01.heights.bin'))).toBe(false);
@@ -250,7 +250,7 @@ describe('AssetWriter', () => {
             ],
         ];
         it.each(damaged)(
-            'MAP-70: refuses heights that are %s, writing nothing',
+            'MAP-73: refuses heights that are %s, writing nothing',
             (_w, bytes, error) => {
                 const dir = tmp();
                 expect(() => new AssetWriter(dir, 'game').write([withHeights(0)], [bytes])).toThrow(
@@ -261,7 +261,7 @@ describe('AssetWriter', () => {
             },
         );
 
-        it('MAP-70: refuses heights naming data that was never handed over', () => {
+        it('MAP-73: refuses heights naming data that was never handed over', () => {
             const dir = tmp();
             expect(() => new AssetWriter(dir, 'game').write([withHeights(4)], [good])).toThrow(
                 /missing data/,

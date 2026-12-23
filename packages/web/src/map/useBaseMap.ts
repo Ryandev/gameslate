@@ -1,14 +1,15 @@
+import { useMemo } from 'react';
 import { cellViewFor, layerHidesCells, type MapLayer } from '@gameslate/sdk';
 import { useHeights } from '../hooks/useHeights.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 import { baseMapKind } from './MapLayers.js';
-import { groundShading, shadingReference } from './height-shade.js';
+import { groundShading, medianHeightWithin, shadingReference } from './height-shade.js';
 import type { MapPartProps } from './MapPanelParts.js';
 
 /**
  * Which base map draws, which of its cells the spoiler level lets it draw (MAP-19), and how its
  * ground is shaded: by the player's height on their floor, by the middle of the floor picked
- * otherwise, or not at all when the SVG is drawn as it is (MAP-62, MAP-67, MAP-69).
+ * otherwise, or not at all when the SVG is drawn as it is (MAP-65, MAP-70, MAP-72).
  */
 export function useBaseMap(
     p: MapPartProps['p'],
@@ -27,11 +28,14 @@ export function useBaseMap(
         hidesCells: layerHidesCells(activeLayer, scope.level),
     });
     const heights = useHeights(v.base.rawSvgUrl, v.vectorFloorplan?.heightsReach);
-    const reference = shadingReference({
-        playerY: p.yCoord,
-        onPlayerFloor: activeLayer.id === playerLayer.id,
-        layer: activeLayer,
-    });
+    const onPlayerFloor = activeLayer.id === playerLayer.id;
+    const { yRange } = activeLayer;
+    /* a picked floor is shaded around its own ground, found once per file and floor */
+    const floorHeight = useMemo(
+        () => (onPlayerFloor || !heights ? null : medianHeightWithin(heights, yRange)),
+        [onPlayerFloor, heights, yRange],
+    );
+    const reference = shadingReference({ playerY: p.yCoord, onPlayerFloor, floorHeight });
     return {
         kind,
         cellView: cellViewFor(activeLayer, p.gameState, scope.level),

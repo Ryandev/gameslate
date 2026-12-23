@@ -6,10 +6,12 @@ import {
     groundDepth,
     heightsUrlOf,
     isWallNear,
+    medianHeightWithin,
     shadeAmount,
     shadeFor,
     shadeHex,
     shadingReference,
+    splitAtGround,
     groundShading,
     wallNearBand,
 } from './height-shade.js';
@@ -18,7 +20,7 @@ import type { HeightsData } from '@gameslate/sdk';
 
 const REACH = 900;
 
-describe('MAP-62: shading by height relative to the player', () => {
+describe('MAP-65: shading by height relative to the player', () => {
     it('is the same mid grey at the player’s own height, whatever the reach', () => {
         for (const reach of [1, 50, 900, 40000]) {
             expect(shadeHex(0, reach)).toBe(HEIGHT_MID);
@@ -29,9 +31,9 @@ describe('MAP-62: shading by height relative to the player', () => {
     it.each<[string, number, string]>([
         ['at the reach above', REACH, HEIGHT_LIGHT],
         ['at the reach below', -REACH, HEIGHT_DARK],
-        ['far above the reach (MAP-63)', 50 * REACH, HEIGHT_LIGHT],
-        ['far below the reach (MAP-63)', -50 * REACH, HEIGHT_DARK],
-        ['a million times the reach above (MAP-63)', 1e6 * REACH, HEIGHT_LIGHT],
+        ['far above the reach (MAP-66)', 50 * REACH, HEIGHT_LIGHT],
+        ['far below the reach (MAP-66)', -50 * REACH, HEIGHT_DARK],
+        ['a million times the reach above (MAP-66)', 1e6 * REACH, HEIGHT_LIGHT],
     ])('draws ground %s at the lightest or darkest grey', (_w, diff, hex) => {
         expect(shadeHex(diff, REACH)).toBe(hex);
     });
@@ -75,7 +77,7 @@ describe('MAP-62: shading by height relative to the player', () => {
     });
 });
 
-describe('MAP-65: where floors overlap, the nearest to the player wins', () => {
+describe('MAP-68: where floors overlap, the nearest to the player wins', () => {
     it('gives a smaller depth to the ground nearer the player’s height, on both sides', () => {
         const you = 100;
         const depth = (ground: number) => groundDepth(ground - you, REACH);
@@ -87,13 +89,17 @@ describe('MAP-65: where floors overlap, the nearest to the player wins', () => {
         expect(depth(105)).toBeLessThan(depth(70));
     });
 
+    it('rounds to 1 in the depth buffer for extreme ground, which is why the test is LEQUAL', () => {
+        expect(Math.fround(groundDepth(1e8, 1))).toBe(1);
+    });
+
     it('still tells far floors apart, so beyond the reach the nearer one wins', () => {
         expect(groundDepth(2 * REACH, REACH)).toBeLessThan(groundDepth(5 * REACH, REACH));
         expect(groundDepth(1e9, REACH)).toBeLessThan(1);
     });
 });
 
-describe('MAP-66: walls near the player’s height are lines, others are not drawn', () => {
+describe('MAP-69: walls near the player’s height are lines, others are not drawn', () => {
     it('takes the near distance as a fifteenth of the reach', () => {
         expect(wallNearBand(900)).toBe(60);
     });
@@ -114,28 +120,105 @@ describe('MAP-66: walls near the player’s height are lines, others are not dra
     });
 });
 
-describe('MAP-67: what the shading is relative to', () => {
-    const floor = { yRange: [0, 200] as [number, number] };
+describe('MAP-70: what the shading is relative to', () => {
     it('is the player’s height on the player’s floor', () => {
-        expect(shadingReference({ playerY: 77, onPlayerFloor: true, layer: floor })).toBe(77);
+        expect(shadingReference({ playerY: 77, onPlayerFloor: true, floorHeight: 100 })).toBe(77);
     });
 
-    it('is the picked floor’s middle height when another floor is shown', () => {
-        expect(shadingReference({ playerY: 77, onPlayerFloor: false, layer: floor })).toBe(100);
+    it('is the picked floor’s own ground height when another floor is shown', () => {
+        expect(shadingReference({ playerY: 77, onPlayerFloor: false, floorHeight: 100 })).toBe(100);
     });
 
-    it('is nothing, so the SVG draws, with no player height or a picked floor with no range', () => {
+    it('is nothing, so the SVG draws, with no player height or a picked floor with no ground', () => {
+        const none = (playerY: number | undefined, onPlayerFloor: boolean) =>
+            shadingReference({ playerY, onPlayerFloor, floorHeight: null });
         expect(
-            shadingReference({ playerY: undefined, onPlayerFloor: true, layer: floor }),
+            shadingReference({ playerY: undefined, onPlayerFloor: true, floorHeight: 1 }),
         ).toBeNull();
-        expect(shadingReference({ playerY: NaN, onPlayerFloor: true, layer: floor })).toBeNull();
-        expect(shadingReference({ playerY: Infinity, onPlayerFloor: true, layer: {} })).toBeNull();
-        expect(shadingReference({ playerY: 5, onPlayerFloor: false, layer: {} })).toBeNull();
-        expect(
-            shadingReference({ playerY: 5, onPlayerFloor: false, layer: { yRange: [NaN, 3] } }),
-        ).toBeNull();
-        /* the player's height wins on their own floor even when the floor has no range */
-        expect(shadingReference({ playerY: 5, onPlayerFloor: true, layer: {} })).toBe(5);
+        expect(none(NaN, true)).toBeNull();
+        expect(none(Infinity, true)).toBeNull();
+        expect(none(5, false)).toBeNull();
+        /* the player's height wins on their own floor even when the floor has no ground */
+        expect(none(5, true)).toBe(5);
+    });
+});
+
+describe('MAP-70: the height of a picked floor is its ground’s median, not the middle of its range', () => {
+    /* one triangle flat at height h */
+    const flat = (h: number) => [0, 0, h, 1, 0, h, 0, 1, h];
+    const grid = (...heights: number[]): HeightsData => ({
+        triangles: Float32Array.from(heights.flatMap(flat)),
+        walls: new Float32Array(0),
+    });
+
+    it('takes the median of the ground inside the floor’s range', () => {
+        expect(medianHeightWithin(grid(10, 30, 20), [0, 100])).toBe(20);
+        expect(medianHeightWithin(grid(10, 20), [0, 100])).toBe(15);
+    });
+
+    it('is not the middle of an open-ended range (a top floor ending at +100000)', () => {
+        expect(medianHeightWithin(grid(400, 410, 420), [300, 100000])).toBe(410);
+        expect(medianHeightWithin(grid(-3, 0, 5), [-1e6, 1e6])).toBe(0);
+    });
+
+    it('leaves out ground of the floors above and below', () => {
+        expect(medianHeightWithin(grid(-500, 10, 20, 900), [0, 100])).toBe(15);
+    });
+
+    it('is nothing with no ground in range, or a range that is not numbers', () => {
+        expect(medianHeightWithin(grid(500), [0, 100])).toBeNull();
+        expect(medianHeightWithin(grid(5), undefined)).toBeNull();
+        expect(medianHeightWithin(grid(5), [NaN, 10])).toBeNull();
+        expect(medianHeightWithin(grid(), [0, 10])).toBeNull();
+    });
+
+    it('takes a triangle by its mean height', () => {
+        const slope: HeightsData = {
+            triangles: Float32Array.from([0, 0, 0, 1, 0, 30, 0, 1, 60]),
+            walls: new Float32Array(0),
+        };
+        expect(medianHeightWithin(slope, [0, 100])).toBe(30);
+        expect(medianHeightWithin(slope, [31, 100])).toBeNull();
+    });
+});
+
+describe('MAP-71: layers under the ground stay under it', () => {
+    const item = (name: string, role?: 'ground' | 'walls') => ({ name, ...(role ? { role } : {}) });
+    const names = (xs: readonly { name: string }[]) => xs.map(x => x.name);
+
+    it('splits at the first ground or walls shape, which are left out', () => {
+        const parts = splitAtGround([
+            item('water'),
+            item('ground', 'ground'),
+            item('walls', 'walls'),
+            item('edge'),
+        ]);
+        expect(names(parts.under)).toEqual(['water']);
+        expect(names(parts.over)).toEqual(['edge']);
+    });
+
+    it('keeps shapes after the first ground over it even when more ground follows', () => {
+        const parts = splitAtGround([
+            item('a'),
+            item('g1', 'ground'),
+            item('b'),
+            item('g2', 'ground'),
+            item('c'),
+        ]);
+        expect(names(parts.under)).toEqual(['a']);
+        expect(names(parts.over)).toEqual(['b', 'c']);
+    });
+
+    it('has everything under when the plan has no ground or walls shape', () => {
+        const parts = splitAtGround([item('a'), item('b')]);
+        expect(names(parts.under)).toEqual(['a', 'b']);
+        expect(parts.over).toEqual([]);
+    });
+
+    it('has everything over when the ground comes first', () => {
+        const parts = splitAtGround([item('g', 'ground'), item('a')]);
+        expect(parts.under).toEqual([]);
+        expect(names(parts.over)).toEqual(['a']);
     });
 });
 
@@ -151,7 +234,7 @@ describe('heightsUrlOf', () => {
     });
 });
 
-describe('MAP-67, MAP-69: when the ground is shaded', () => {
+describe('MAP-70, MAP-72: when the ground is shaded', () => {
     const heights: HeightsData = { triangles: new Float32Array(9), walls: new Float32Array(0) };
     const shape = (role?: 'ground' | 'walls', cell?: string) => ({
         kind: 'path' as const,

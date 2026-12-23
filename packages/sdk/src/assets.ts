@@ -3,7 +3,7 @@ import { NavGraphSchema } from './navigation.js';
 import { MissionLabelsSchema } from './mission-labels.js';
 import { LocationMetaSchema, MapCellIdSchema } from './registry.js';
 import { guard } from './guard.js';
-import { heightsProblem } from './heights.js';
+import { HEIGHTS_MAX_ABS, heightsProblem } from './heights.js';
 
 /*
  * Asset extraction (docs/plugin-architecture.md § Asset extraction). A plugin lists what it can
@@ -59,8 +59,8 @@ export const FloorplanLayerSchema = z
          * cells (MAP-29, sdk 0.10.0). Needs `cells`; its paint is ignored */
         cellAreas: z.literal(true).optional(),
         /** this layer is the ground, or the walls, of the drawing's `heights`: an app that draws
-         * them replaces it with its own shading (MAP-68); one that doesn't draws it as it is.
-         * Needs the drawing's `heights` (MAP-71) */
+         * them replaces it with its own shading (MAP-71); one that doesn't draws it as it is.
+         * Needs the drawing's `heights` (MAP-74) */
         ground: z.literal(true).optional(),
         walls: z.literal(true).optional(),
     })
@@ -80,13 +80,13 @@ export type FloorplanLayer = z.infer<typeof FloorplanLayerSchema>;
  * into the chunks the guest handed the core during that call. */
 const BinaryRef = z.number().int().nonnegative();
 
-/** The ground's triangles and the walls, to shade by height relative to the player (MAP-62 to
- * MAP-74): the bytes are checked by `heightsProblem`, by the writer. */
+/** The ground's triangles and the walls, to shade by height relative to the player (MAP-65 to
+ * MAP-77): the bytes are checked by `heightsProblem`, by the writer. */
 export const FloorplanHeightsSchema = z.object({
     /** the heights file (heights.ts) */
     data: BinaryRef,
     /** the height difference at which the shading stops changing, in the game's units */
-    reach: z.number().positive().finite(),
+    reach: z.number().positive().max(HEIGHTS_MAX_ABS),
 });
 
 export const FloorplanDrawingSchema = z
@@ -124,7 +124,7 @@ function strokeRuns(layer: FloorplanLayer): Array<{ cell: string | undefined; d:
 /* the web's map reads this group's shapes as cell areas and never draws them (MAP-29) */
 export const CELL_AREAS_ATTR = 'data-cell-areas';
 
-/* the attributes the web's map reads a heights drawing by (MAP-73) */
+/* the attributes the web's map reads a heights drawing by (MAP-76) */
 export const GROUND_ATTR = 'data-ground';
 export const WALLS_ATTR = 'data-walls';
 export const HEIGHTS_REACH_ATTR = 'data-heights-reach';

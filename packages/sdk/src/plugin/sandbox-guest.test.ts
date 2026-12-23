@@ -267,7 +267,7 @@ describe('exposeAssetsToHost', () => {
         expect(otherName?.name).toBe('other.z64');
     });
 
-    it('MAP-72: sends a drawing’s heights across as binary data, with the rest of the drawing', () => {
+    it('MAP-75: sends a drawing’s heights across as binary data, with the rest of the drawing', () => {
         const heights = new Uint8Array([1, 2, 3, 4]);
         const extractor: AssetExtractor = {
             listAssets: () => ({ assets: [], notes: [] }),

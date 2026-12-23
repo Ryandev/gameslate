@@ -104,6 +104,21 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `known` (the plugins the core can install itself), `InstalledInfo` requires `index` (its pin, when
   newer) and `PluginPreview` requires `knownAs`. No plugin reads these: only a daemon and a web
   page built together do, so the two must ship together (as they do in the core's release).
+- **0.27.0** (unreleased; MAP-65 to MAP-77, #291): a map can be shaded by height relative to the
+  player. A floorplan output's `drawing` may carry `heights: { data, reach }`: `data` is a heights
+  file (a `Uint8Array` in plugin code, little-endian: magic `GSHT`, version 1, a triangle count and
+  a wall count as `u32`; then each triangle as 3 corners of x, y, height in `float32` (36 bytes),
+  then each wall as x1, y1, x2, y2, bottom, top in `float32` (24 bytes); x and y in drawing units,
+  heights in the game's units, as in `yRange` and the player's position), and `reach` is the height
+  difference where the grey stops changing (positive, up to 1e9; Sonic Adventure uses 900). Limits:
+  100,000 triangles and 100,000 walls (`HEIGHTS_MAX_BYTES`, about 6 MB), exact length, every number
+  finite and within 1e9 in size, bottom <= top. A layer may say `ground: true` or `walls: true`
+  (needs `heights`; not both; not a cell-areas layer): a core that knows heights draws those by
+  height relative to the player in place of the layers, and every other layer as before. Exports:
+  `heightsProblem(bytes)` (the reason, or null: the core's writer and `isValidAssetOutput` run it),
+  `encodeHeights({ triangles, walls })` (9 and 6 numbers each), `decodeHeights`, and the limits.
+  **An older core drops the unknown field and draws the SVG as before** (no `minSdk` needed), as
+  does a newer one with no WebGL2. The core writes `maps/<id>.heights.bin` beside the SVG.
 - **0.26.0** (OVERLAP-01 to 03, #209): `gameslate-plugin overlap <sourcesDir> <file>... --paraphrase`
   lists each sentence with 0.6+ of its stemmed content words (4+) in one source sentence, beside
   that sentence, for a person to read (`findParaphrases`, `formatParaphrase`). It never fails.

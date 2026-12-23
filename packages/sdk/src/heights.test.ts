@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     HEIGHTS_MAX_ABS,
+    HEIGHTS_MAX_BYTES,
     HEIGHTS_MAX_TRIANGLES,
     HEIGHTS_MAX_WALLS,
     decodeHeights,
@@ -34,7 +35,7 @@ const withFloat = (bytes: Uint8Array, offset: number, value: number): Uint8Array
 const firstTriangle = 16;
 const firstWall = 16 + 2 * 36;
 
-describe('MAP-70, MAP-74: heightsProblem refuses a damaged heights file, with the reason', () => {
+describe('MAP-73, MAP-77: heightsProblem refuses a damaged heights file, with the reason', () => {
     it('takes a hand-made grid', () => {
         expect(heightsProblem(good())).toBeNull();
         expect(heightsProblem(encodeHeights({ triangles: [], walls: [] }))).toBeNull();
@@ -106,11 +107,13 @@ describe('MAP-70, MAP-74: heightsProblem refuses a damaged heights file, with th
     it('takes the largest plan the limits allow', () => {
         const triangles = Array.from({ length: HEIGHTS_MAX_TRIANGLES }, () => square[0] ?? []);
         const walls = Array.from({ length: HEIGHTS_MAX_WALLS }, () => wall[0] ?? []);
-        expect(heightsProblem(encodeHeights({ triangles, walls }))).toBeNull();
+        const largest = encodeHeights({ triangles, walls });
+        expect(heightsProblem(largest)).toBeNull();
+        expect(largest.length).toBe(HEIGHTS_MAX_BYTES);
     });
 });
 
-describe('MAP-74: decodeHeights reads what heightsProblem passed, and nothing else', () => {
+describe('MAP-77: decodeHeights reads what heightsProblem passed, and nothing else', () => {
     it('reads each triangle and wall back, whatever the bytes sit at in their buffer', () => {
         const odd = new Uint8Array(good().length + 3);
         odd.set(good(), 3);

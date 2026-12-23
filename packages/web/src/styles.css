@@ -960,7 +960,7 @@ select {
     user-select: none;
 }
 
-/* the height-shaded ground (MAP-62): under the plan's SVG, which is positioned above it */
+/* the height-shaded ground (MAP-65): under the plan's SVG, which is positioned above it */
 .map-heights-canvas {
     position: absolute;
     inset: 0;

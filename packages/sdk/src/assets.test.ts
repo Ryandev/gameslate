@@ -200,12 +200,12 @@ describe('a drawing with heights (#291)', () => {
     const heights = (reach: unknown) => ({ data: 0, reach });
     const parse = (drawing: unknown) => FloorplanDrawingSchema.safeParse(drawing);
 
-    it('MAP-71: takes ground and walls layers beside layers with no mark, with heights', () => {
+    it('MAP-74: takes ground and walls layers beside layers with no mark, with heights', () => {
         const drawing = { ...base, layers: [water, ground, walls], heights: heights(900) };
         expect(parse(drawing).success).toBe(true);
     });
 
-    it('MAP-69: takes a drawing with no heights as it always was', () => {
+    it('MAP-72: takes a drawing with no heights as it always was', () => {
         expect(parse({ ...base, layers: [water] }).success).toBe(true);
     });
 
@@ -225,7 +225,7 @@ describe('a drawing with heights (#291)', () => {
             },
         ],
         ['a ground mark that is false', { ...base, layers: [{ ...ground, ground: false }] }],
-    ])('MAP-71: refuses %s', (_what, drawing) => {
+    ])('MAP-74: refuses %s', (_what, drawing) => {
         expect(parse(drawing).success).toBe(false);
     });
 
@@ -234,20 +234,21 @@ describe('a drawing with heights (#291)', () => {
         ['negative', -5],
         ['NaN', NaN],
         ['infinite', Infinity],
+        ['over the bound a height may have', 1e9 + 1],
         ['text', '900'],
         ['missing', undefined],
-    ])('MAP-70: refuses a reach that is %s', (_what, reach) => {
+    ])('MAP-73: refuses a reach that is %s', (_what, reach) => {
         expect(parse({ ...base, layers: [], heights: heights(reach) }).success).toBe(false);
     });
 
-    it('MAP-70: refuses heights whose data is not a binary reference', () => {
+    it('MAP-73: refuses heights whose data is not a binary reference', () => {
         expect(parse({ ...base, layers: [], heights: { data: -1, reach: 9 } }).success).toBe(false);
         expect(parse({ ...base, layers: [], heights: { data: 'x', reach: 9 } }).success).toBe(
             false,
         );
     });
 
-    it('MAP-73: says the reach on the drawing and the mark on each marked layer, as groups', () => {
+    it('MAP-76: says the reach on the drawing and the mark on each marked layer, as groups', () => {
         const svg = floorplanToSvg(
             FloorplanDrawingSchema.parse({
                 ...base,
@@ -263,12 +264,12 @@ describe('a drawing with heights (#291)', () => {
         expect(svg.split('data-ground').length).toBe(2);
     });
 
-    it('MAP-73, MAP-69: a drawing with no heights is written with none of it', () => {
+    it('MAP-76, MAP-72: a drawing with no heights is written with none of it', () => {
         const svg = floorplanToSvg(FloorplanDrawingSchema.parse({ ...base, layers: [water] }));
         expect(svg).not.toMatch(/data-heights|data-ground|data-walls/);
     });
 
-    it('MAP-72: isValidAssetOutput holds the heights bytes to the writer’s rule', () => {
+    it('MAP-75: isValidAssetOutput holds the heights bytes to the writer’s rule', () => {
         const floorplan = (data: Uint8Array) => ({
             kind: 'floorplan' as const,
             id: 'act1',

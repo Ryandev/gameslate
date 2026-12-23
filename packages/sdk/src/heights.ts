@@ -1,7 +1,7 @@
 import { guard } from './guard.js';
 
 /*
- * A map's heights (MAP-62 to MAP-74, #291): the ground's triangles and the walls of a drawing, in
+ * A map's heights (MAP-65 to MAP-77, #291): the ground's triangles and the walls of a drawing, in
  * the drawing's units, so the app can shade the ground by its height relative to the player. A
  * plugin's bytes, so hostile: `heightsProblem` is the one check, run by the asset writer, by
  * `isValidAssetOutput` and again by the app before it draws.
@@ -21,6 +21,12 @@ export const HEIGHTS_MAX_TRIANGLES = 100_000;
 export const HEIGHTS_MAX_WALLS = 100_000;
 /** the largest size of any number: keeps a difference of two heights finite in float32 */
 export const HEIGHTS_MAX_ABS = 1e9;
+
+/** the largest heights file: the header and the most triangles and walls */
+export const HEIGHTS_MAX_BYTES =
+    HEIGHTS_HEADER_BYTES +
+    (HEIGHTS_MAX_TRIANGLES * HEIGHTS_TRIANGLE_FLOATS + HEIGHTS_MAX_WALLS * HEIGHTS_WALL_FLOATS) *
+        FLOAT_BYTES;
 
 /** The file a drawing's heights are written to, beside its SVG. */
 export const heightsFile = (id: string): string => `maps/${id}.heights.bin`;
