@@ -133,7 +133,8 @@ describe('the install age gate', () => {
                     path.join(dir, version),
                     'package',
                 ]);
-                expect(made.status).toBe(0);
+                if (made.status !== 0)
+                    throw new Error(`tar failed for ${version}: ${made.stderr.toString()}`);
                 tarballs.set(version, fs.readFileSync(tgz));
             }
             server = http.createServer((req, res) => {
@@ -246,6 +247,10 @@ describe('the install age gate', () => {
                 expect(locked(dir)).toBe('1.0.0');
             },
         );
+
+        it('the registry of our own holds a month-old and an hour-old version', () => {
+            expect([...tarballs.keys()]).toEqual(['1.0.0', '1.1.0']);
+        });
 
         it('FRESH-17: the gate acts when a version is chosen: a lockfile holding a young one installs', async () => {
             const { dir, run } = project(withEntries('["fresh-pkg@1.1.0"]'));
