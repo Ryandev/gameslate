@@ -19,7 +19,7 @@ import {
 import { ChatPanel } from './panels/ChatPanel.js';
 import { CollectiblesSheet } from './panels/CollectiblesSheet.js';
 import { usePairedPlugins } from './hooks/usePairing.js';
-import { SettingsPage } from './panels/SettingsPage.js';
+import { SettingsPage, shellSettingsProps } from './panels/SettingsPage.js';
 import { InventoryPanel } from './panels/InventoryPanel.js';
 import { MissionsPanel } from './panels/MissionsPanel.js';
 import { PAGES_WITH_OPTIONS, PageTitleStrip, type PanelChromeProps } from './panels/PanelChrome.js';
@@ -62,7 +62,7 @@ function SettingsSlot({ m, titleStrip }: { m: AppModel; titleStrip: ReactNode })
             chatOptions={prefs.chatOptions}
             onChangeChatOptions={prefs.setChatOptions}
             spoilers={spoilerSettingsOf(m)}
-            problemFocus={m.shell.problemFocus}
+            {...shellSettingsProps(m)}
         />
     );
 }
