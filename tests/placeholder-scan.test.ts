@@ -53,7 +53,7 @@ const REAL_WORDS: Record<string, { words: string[]; why: string }> = {
         words: ['TODO'],
         why: 'quotes the old rule that took a `// TODO` as a catch comment',
     },
-    'packages/sdk/template/claude/skills/build-gameslate-plugin/SKILL.md': {
+    'packages/sdk/template/claude/skills/build-gameslate-plugin/ref-manuals.md': {
         words: ['TODO'],
         why: "describes the guide scaffold's `'TODO'` text and the test that fails while one is left",
     },
