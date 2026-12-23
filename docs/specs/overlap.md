@@ -21,6 +21,8 @@ words; `--paraphrase` lists sentences that follow a source sentence (#209).
   Xenogears manual copied "at the controls of …" from a guide whose text split "controls" over
   two lines, and `overlap` reported 0 runs (#240).
 - **OVERLAP-05** A hyphen in the middle of a line is left alone, and so is one at a line end
-  when the next line starts with a capital or a digit (a list dash stays a dash). Decided: a
-  hyphen then a lowercase letter is the OCR case, so a real compound that wraps ("well-\nknown")
-  is read as one word; the text's line numbers don't move.
+  when the next line starts with a capital or a digit (a list dash stays a dash). A hyphen at a
+  line end before a lowercase letter could be an OCR split ("con-\ntrols") or a compound that
+  wraps ("well-\nknown"), so it is read both ways, joined and kept, in a source and in the
+  checked text, and a run that either reading finds is reported. A not-sign (¬) always joins.
+  A word split over three or more lines rejoins whole. The text's line numbers don't move.
