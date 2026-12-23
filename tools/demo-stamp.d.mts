@@ -19,5 +19,6 @@ export function endDemo(o: {
     onlyGames: string | undefined;
 }): void;
 export function writeDemoStamp(repoRoot: string): string | null;
+export function writeRemoteDemoStamp(repoRoot: string, lockHash: string): void;
 export function undemoedReason(repoRoot: string, lockText: string): string | null;
 export function checkStaged(repoRoot: string, env?: NodeJS.ProcessEnv): string | null;

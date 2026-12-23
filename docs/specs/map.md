@@ -266,7 +266,8 @@
   or the line its kind gets), the goal's line first, never the goal in place of the pin's text.
   A pin already collected or marked done keeps the collected line alone. _(#99 item 5)_
 - **MAP-48** What a pin is called once the game itself marks it done comes from its pack, not the
-  core: the pin's category may set `doneWord` (`Opened`, `Collected`, `Activated` or `Unlocked`),
+  core: the pin's category may set `doneWord` (`Opened`, `Collected`, `Activated`, `Unlocked` or `Found`, the last for a place the
+  player finds, as a Doom secret sector),
   and the marker's tooltip ("<label> (Collected)"), the card's status pill and the fallback card
   line ("Mark as done once collected") use it; absent, `Opened`, as before. `collectedBy` only says
   the game tracks a pin (a chest, a statue, an emblem), so it changes no word, and "Mark as done"

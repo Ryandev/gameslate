@@ -18,16 +18,16 @@
     {
       "id": "idtech1",
       "repo": "Ryandev/gameslate-idtech1",
-      "version": "0.10.13",
-      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.10.13/idtech1-0.10.13.zip",
-      "sha256": "76c23e9f59072c3f1dcde63cb2ac1c5e9d2b95c875c4d403c61251e720237edb"
+      "version": "0.10.14",
+      "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.10.14/idtech1-0.10.14.zip",
+      "sha256": "ca3258a7fa9e5e4e37bf3bb518df3323d36205d05efdf4b4eba6dc74939d291c"
     },
     {
       "id": "n64",
       "repo": "Ryandev/gameslate-n64",
-      "version": "0.159.28",
-      "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.28/n64-0.159.28.zip",
-      "sha256": "ce5d421aa4c02cea169ab292886be71a142d21e78dd1945d17915dbb322b104f"
+      "version": "0.159.29",
+      "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.29/n64-0.159.29.zip",
+      "sha256": "72cf03a13df073d817aa77149fe965cc0c22081e77f99bc383f1138641a75752"
     },
     {
       "id": "perfect-dark",
@@ -39,9 +39,9 @@
     {
       "id": "ps1",
       "repo": "Ryandev/gameslate-ps1",
-      "version": "0.4.28",
-      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.28/ps1-0.4.28.zip",
-      "sha256": "5980758091d0b97a7efa2fd533a0c7bf254f3f6d3507be88735de64f0fb7b077"
+      "version": "0.4.29",
+      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.29/ps1-0.4.29.zip",
+      "sha256": "78d00d01a080133a7355172dba2a242eee12908a02172f2c6cf7cfda8e332f51"
     },
     {
       "id": "ps3",
@@ -60,9 +60,9 @@
     {
       "id": "timesplitters-2",
       "repo": "Ryandev/gameslate-timesplitters2",
-      "version": "0.4.6",
-      "url": "https://github.com/Ryandev/gameslate-timesplitters2/releases/download/v0.4.6/timesplitters-2-0.4.6.zip",
-      "sha256": "ceeb5c0e6cd58843695fb6888bc3eb88a3d52caf05996216ad683fe8d99632d3"
+      "version": "0.4.8",
+      "url": "https://github.com/Ryandev/gameslate-timesplitters2/releases/download/v0.4.8/timesplitters-2-0.4.8.zip",
+      "sha256": "b468f4f4555e78b1049fc322e433a24550aa34061077a22429d127d1cfedda48"
     },
     {
       "id": "xbox360",

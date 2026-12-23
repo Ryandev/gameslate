@@ -37,3 +37,10 @@ export function remoteCheckFromEnv(
     fallback: Check,
     options?: { spawn?: Spawn; envFile?: string },
 ): Check;
+export function localGit(
+    spawn?: Spawn,
+): (args: readonly string[], env?: Record<string, string>) => Ran;
+export function findPcAndRepo(
+    git: (args: readonly string[], env?: Record<string, string>) => Ran,
+    envFile?: string,
+): { pc: string; repo: string };
