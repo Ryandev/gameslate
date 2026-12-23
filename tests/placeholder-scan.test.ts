@@ -21,8 +21,13 @@ const SCANNED = [
     /^CLAUDE\.md$/,
     /^packages\/sdk\/template\/claude\/skills\//,
 ];
-const PLACEHOLDER_WORD = /\b(?:TIMINGS|TBD|TODO|FIXME|XXX)\b/;
-const ALONE_ON_LINE = /^\s*(?:[-*]\s+)?[A-Z][A-Z0-9_]{2,}\s*$/;
+/* a whole word, bare or wrapped in Markdown's `_..._` (an underscore inside `TBD_ONE` is part of a name) */
+const PLACEHOLDER_WORD =
+    /(?<![A-Za-z0-9_])(TIMINGS|TBD|TODO|FIXME|XXX)(?![A-Za-z0-9_])|(?<![A-Za-z0-9])_+(TIMINGS|TBD|TODO|FIXME|XXX)_+(?![A-Za-z0-9])/g;
+/* an all-caps word that is the whole line, bare or as a list item (`-`, `*`, `1.`, `- [ ]`) or in
+ * emphasis (`**W**`, `_W_`); one in a code span (`W`) is a mention and isn't looked for */
+const ALONE_ON_LINE =
+    /^\s*(?:(?:[-*+]|\d+[.)])\s+)?(?:\[[ xX]\]\s+)?[*_]*([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*)[*_]*\s*$/;
 const IN_ANGLE_BRACKETS = /<([A-Z][A-Z0-9_-]*)>/g;
 
 /* `<WORD>` the docs use on purpose, as a slot the reader fills: the disc's serial, a button, a
@@ -78,9 +83,10 @@ function placeholdersIn(root: string, env: NodeJS.ProcessEnv = process.env): str
         const allowed = REAL_WORDS[file]?.words ?? [];
         const lines = fs.readFileSync(path.join(root, file), 'utf8').split('\n');
         lines.forEach((line, i) => {
+            const alone = ALONE_ON_LINE.exec(line)?.[1];
             const words = [
-                line.match(PLACEHOLDER_WORD)?.[0],
-                ALONE_ON_LINE.test(line) ? line.replace(/^\s*(?:[-*]\s+)?/, '').trim() : undefined,
+                ...[...line.matchAll(PLACEHOLDER_WORD)].map(m => m[1] ?? m[2]),
+                ...(alone !== undefined && alone.length >= 3 ? [alone] : []),
                 ...[...line.matchAll(IN_ANGLE_BRACKETS)]
                     .map(m => m[1])
                     .filter(w => w !== undefined && !USAGE_PLACEHOLDERS.has(w)),
@@ -125,6 +131,36 @@ describe('placeholders in docs', () => {
             fs.rmSync(dir, { recursive: true, force: true });
         }
     });
+    it('PLACEHOLDER-01: finds a word in underscores or emphasis, and a lone word as a bold, numbered or checkbox item', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-placeholder-'));
+        try {
+            execFileSync('git', ['init', '-q'], { cwd: dir, env: outsideGit });
+            fs.mkdirSync(path.join(dir, 'docs'));
+            const lines = [
+                'took _TBD_ seconds',
+                'took *TODO* seconds',
+                '**PENDING**',
+                '_PENDING_',
+                '1. PENDING',
+                '- [ ] PENDING',
+                '- [x] **PENDING**',
+                'plain TBD_ONE and a TBDS word',
+                'GET_ALL in a sentence',
+            ];
+            fs.writeFileSync(path.join(dir, 'docs/shapes.md'), `${lines.join('\n')}\n`);
+            expect(placeholdersIn(dir, outsideGit).map(l => l.split(':')[1])).toEqual([
+                '1',
+                '2',
+                '3',
+                '4',
+                '5',
+                '6',
+                '7',
+            ]);
+        } finally {
+            fs.rmSync(dir, { recursive: true, force: true });
+        }
+    });
     it('PLACEHOLDER-02: spares the usage placeholders, lower case and the words a file allows for a reason', () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-placeholder-'));
         try {
@@ -140,6 +176,14 @@ describe('placeholders in docs', () => {
             expect(placeholdersIn(dir, outsideGit)).toEqual([]);
             fs.writeFileSync(path.join(dir, 'docs/emulator-driving.md'), 'LIST\nTODO\n');
             expect(placeholdersIn(dir, outsideGit)).toEqual(['docs/emulator-driving.md:2: TODO']);
+            /* every match on a line counts: an allowed word doesn't hide a forbidden one */
+            fs.writeFileSync(path.join(dir, 'docs/emulator-driving.md'), 'LIST LIST\n');
+            fs.writeFileSync(path.join(dir, '.claude/rules/fail-loud.md'), 'TODO and TODO\n');
+            expect(placeholdersIn(dir, outsideGit)).toEqual([]);
+            fs.writeFileSync(path.join(dir, '.claude/rules/fail-loud.md'), 'TODO then TBD\n');
+            expect(placeholdersIn(dir, outsideGit)).toEqual([
+                '.claude/rules/fail-loud.md:1: TODO then TBD',
+            ]);
         } finally {
             fs.rmSync(dir, { recursive: true, force: true });
         }

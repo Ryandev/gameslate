@@ -10,8 +10,11 @@ It reads `docs/`, `.claude/rules/`, `CLAUDE.md` and the plugin skills
 
 - **PLACEHOLDER-01** A line fails the check when it holds `TIMINGS`, `TBD`, `TODO`, `FIXME` or
   `XXX`, is an all-caps word on its own (`TIMINGS`, `- FIXME`), or holds an all-caps word in
-  angle brackets (`<TBD>`), in a file the commit adds as well as one it changes. Lower case
-  (`todo`, `<id>`, `<sha7>`) is a word, not a placeholder.
+  angle brackets (`<TBD>`), in a file the commit adds as well as one it changes. Every match on
+  a line counts. A word in Markdown emphasis (`_TBD_`, `*TODO*`) counts; `TBD_ONE` is a name and
+  doesn't. A lone word counts bare, in bold or italics (`**PENDING**`), as a numbered item
+  (`1. PENDING`) and as a checkbox (`- [ ] PENDING`). A lone word inside a code span is a mention
+  and is not looked for. Lower case (`todo`, `<id>`, `<sha7>`) is a word, not a placeholder.
 - **PLACEHOLDER-02** The usage placeholders the docs use on purpose (`<SERIAL>`, `<GAME>`,
   `<NNN>` and their kind, listed in the test) pass, and so does a placeholder word a named file
   allows for a reason written beside it (the rule that quotes `// TODO`, the skill that
