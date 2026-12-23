@@ -288,6 +288,13 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   leaves both games' slots drawn as not tracked), a thing named apart gets its own item or counter
   id with one slot per game gated `when: { variant }`, a counters layout with both games' ammo
   takes `hideMissing`, and every condition on an item (a door's key, a chip) accepts either id.
+  The skill level is one of those things: the core labels a difficulty by its id alone (the
+  registry manifest's `difficulties`), so a renamed skill is its own difficulty id per game
+  (`freedoom_hmp`) at the same rank, and every pin or row gated on a skill accepts either id. Sweep
+  every table a renamed game touches, the difficulties too: DOOM-18 renamed the items and left
+  Freedoom's skills labelled with Doom's names (gameslate-idtech1#17). A changed id reaches the
+  core's copies too: the demo's frame (`tools/demo-frame-*.mjs`) and a committed fixture built by
+  the pack (`tools/fixtures/doom-freedoom`, which DEMO-07 compares) change in the pin's commit.
   The free game's test strips its own names before looking for the other's, in any case
   ("Pump-action Shotgun" holds "Shotgun"), and skips ids (`shotgun_zombie`) (gameslate-idtech1
   `names.ts`, DOOM-18).
