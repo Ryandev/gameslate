@@ -153,14 +153,15 @@ describe('MAP-61: the 3D map draws GS3D version 2', () => {
         expect(calls.some(c => c.includes('ELEMENT_ARRAY_BUFFER'))).toBe(false);
     });
 
-    /* MAP-58: a mesh past 65,536 vertices takes 32-bit indices, 4 bytes each in the offset */
+    /* MAP-58: a mesh from 65,536 vertices takes 32-bit indices, 4 bytes each in the offset */
     const wideMesh = () => {
-        const list = new Uint8Array(32 + 65_538 * 36);
+        /* 75,000 listed vertices, 65,536 distinct, so version 2 is the smaller */
+        const list = new Uint8Array(32 + 75_000 * 36);
         list.set(handMesh().subarray(0, 32));
         const view = new DataView(list.buffer);
-        view.setUint32(8, 65_532, true);
+        view.setUint32(8, 74_994, true);
         view.setUint32(12, 6, true);
-        for (let i = 0; i < 65_538; i++) view.setUint32(32 + i * 36, i, true);
+        for (let i = 0; i < 75_000; i++) view.setUint32(32 + i * 36, i % 65_536, true);
         return meshBuffers(indexMesh(list));
     };
 
@@ -170,8 +171,8 @@ describe('MAP-61: the 3D map draws GS3D version 2', () => {
         uploadMesh(st, { ...wideMesh(), atlasBitmap: atlas }, 'g:a');
         drawMesh(st, canvas, view);
         expect(calls.filter(c => /^draw/.test(c))).toEqual([
-            'drawElements(TRIANGLES,65532,UNSIGNED_INT,0)',
-            'drawElements(TRIANGLES,6,UNSIGNED_INT,262128)',
+            'drawElements(TRIANGLES,74994,UNSIGNED_INT,0)',
+            'drawElements(TRIANGLES,6,UNSIGNED_INT,299976)',
         ]);
     });
 
@@ -181,8 +182,8 @@ describe('MAP-61: the 3D map draws GS3D version 2', () => {
         uploadMesh(st, { ...wideMesh(), atlasBitmap: atlas }, 'g:a');
         drawMesh(st, canvas, view);
         expect(calls.filter(c => /^draw/.test(c))).toEqual([
-            'drawArrays(TRIANGLES,0,65532)',
-            'drawArrays(TRIANGLES,65532,6)',
+            'drawArrays(TRIANGLES,0,74994)',
+            'drawArrays(TRIANGLES,74994,6)',
         ]);
     });
 

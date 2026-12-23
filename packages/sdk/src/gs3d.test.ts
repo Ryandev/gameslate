@@ -106,31 +106,52 @@ describe('GS3D version 2', () => {
         expect(meshProblem(v1.subarray(0, v1.length - 1))).toMatch(/vertices/);
     });
 
-    it('MAP-58: indices take 16 bits up to 65,536 vertices and 32 bits past it', () => {
-        /* a list of 65,538 vertices (21,846 triangles): the boundary is how many are distinct */
+    it('MAP-58: indices take 16 bits up to 65,535 vertices and 32 bits from 65,536', () => {
+        /* 75,000 listed vertices (25,000 triangles); the boundary is how many are distinct.
+         * Index 65,535 is WebGL 2's primitive restart, so a 16-bit mesh never holds it. */
         const list = (distinct: number) =>
             v1Mesh(
-                Array.from({ length: 65_538 }, (_, i) => Math.min(i, distinct - 1)),
+                Array.from({ length: 75_000 }, (_, i) => (i < distinct ? i : i - distinct)),
                 [],
             );
-        const small = parseMesh(indexMesh(list(65_536)));
+        const small = parseMesh(indexMesh(list(65_535)));
         expect(small.indices).toBeInstanceOf(Uint16Array);
-        expect(small.vertices.length / 36).toBe(65_536);
-        expect(small.indices?.[65_535]).toBe(65_535);
-        const big = indexMesh(list(65_537));
+        expect(small.vertices.length / 36).toBe(65_535);
+        expect(small.indices?.[65_534]).toBe(65_534);
+        const big = indexMesh(list(65_536));
         const wide = parseMesh(big);
         expect(wide.indices).toBeInstanceOf(Uint32Array);
-        expect(wide.vertices.length / 36).toBe(65_537);
-        expect(wide.indices?.[65_536]).toBe(65_536);
-        expect(big.length).toBe(32 + 65_537 * 36 + 65_538 * 4);
+        expect(wide.vertices.length / 36).toBe(65_536);
+        expect(wide.indices?.[65_535]).toBe(65_535);
+        expect(big.length).toBe(32 + 65_536 * 36 + 75_000 * 4);
         /* both read back to the list they came from */
-        expect(meshVertexList(big)).toEqual(list(65_537));
+        expect(meshVertexList(big)).toEqual(list(65_536));
+        expect(meshVertexList(indexMesh(list(65_535)))).toEqual(list(65_535));
     });
 
     it('MAP-58: a hand-made 32-bit mesh reads', () => {
         const mesh = parseMesh(v2Mesh([0, 1, 2], [0, 1, 2], [], 4));
         expect(mesh.indices).toBeInstanceOf(Uint32Array);
         expect(Array.from(mesh.indices ?? [])).toEqual([0, 1, 2]);
+    });
+
+    it('MAP-56: with too few shared vertices the version 1 bytes come back, as they are smaller', () => {
+        /* 3,000 listed, 2,900 distinct: version 2 would be 110,432 bytes against 108,032 */
+        const list = (distinct: number) =>
+            v1Mesh(
+                Array.from({ length: 3_000 }, (_, i) => (i < distinct ? i : i - distinct)),
+                [],
+            );
+        expect(indexMesh(list(2_900))).toEqual(list(2_900));
+        expect(parseMesh(indexMesh(list(2_900))).version).toBe(1);
+        /* and where version 2 is smaller, it is version 2 */
+        expect(parseMesh(indexMesh(list(1_000))).version).toBe(2);
+    });
+
+    it('MAP-60: indexMesh refuses lists that are not whole triangles, which the core would refuse', () => {
+        expect(() => indexMesh(v1Mesh([0, 1, 2, 3], []))).toThrow(/whole triangles/);
+        expect(() => indexMesh(v1Mesh([0, 1, 2], [0, 1]))).toThrow(/whole triangles/);
+        expect(() => indexMesh(v1Mesh([0, 1, 2, 3, 4, 5], [0, 1, 2]))).not.toThrow();
     });
 
     it('MAP-60: indexMesh takes version 1 only and throws on bytes that are no mesh', () => {
@@ -183,7 +204,7 @@ describe('a malformed GS3D version 2 is refused', () => {
         ['vertex count too big for the length', () => patch(16, 5), /length/],
         ['vertex count huge', () => patch(16, 0xffff_ffff), /length|32-bit/],
         ['an index count huge', () => patch(8, 0xffff_fffc), /length/],
-        ['16-bit index with more vertices than it reaches', () => patch(16, 65_537), /32-bit/],
+        ['16-bit index with more vertices than it reaches', () => patch(16, 65_536), /32-bit/],
     ])('MAP-59: %s', (_name, make, why) => {
         expect(meshProblem(make())).toMatch(why);
     });

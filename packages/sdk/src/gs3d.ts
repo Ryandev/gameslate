@@ -13,15 +13,16 @@ import { guard } from './guard.js';
  *
  * Version 2 (#273): the counts are indices, three to a triangle, the opaque triangles first.
  * u32 at 16 is the number of distinct vertices, u32 at 24 the bytes an index takes (2, or 4 once
- * the mesh has more than 65,536 vertices), u32 at 28 is 0 (reserved). The body is the vertices,
+ * the mesh has 65,536 vertices or more), u32 at 28 is 0 (reserved). The body is the vertices,
  * then the indices (opaque, then translucent), each an unsigned integer into the vertices.
  */
 
 export const GS3D_VERTEX_BYTES = 36;
 const GS3D_MAGIC = 'GS3D';
 const GS3D_HEADER_BYTES = 32;
-/** The most vertices a 16-bit index reaches (indices 0 to 65535). */
-export const GS3D_MAX_VERTICES_16_BIT = 65_536;
+/** The most vertices a 16-bit mesh holds: indices 0 to 65534, because 65535 is WebGL 2's primitive
+ * restart index, which ends a triangle early and draws nothing for it. */
+export const GS3D_MAX_VERTICES_16_BIT = 65_535;
 
 export interface Gs3dMesh {
     version: 1 | 2;
@@ -148,12 +149,19 @@ function vertexKey(vertices: Uint8Array, at: number): string {
 
 /**
  * A version 1 mesh as version 2: each distinct vertex (byte for byte) stored once, the triangles as
- * indices (16-bit, 32-bit past 65,536 vertices). A plugin adopts it by returning
- * `indexMesh(vertexList)` for its mesh's `data`. Throws if `v1` isn't a version 1 mesh.
+ * indices (16-bit, 32-bit from 65,536 vertices). A plugin adopts it by returning
+ * `indexMesh(vertexList)` for its mesh's `data`. Where version 2 would not be smaller (few vertices
+ * are shared), `v1` comes back as it is: a bigger file gains nothing, and a core or page from before
+ * version 2 still reads it. Throws if `v1` isn't a version 1 mesh, or its lists aren't whole
+ * triangles (the core refuses a version 2 mesh whose are not).
  */
 export function indexMesh(v1: Uint8Array): Uint8Array {
     const mesh = parseMesh(v1);
     guard(mesh.version === 1, 'indexMesh takes a version 1 mesh');
+    guard(
+        mesh.opaqueCount % 3 === 0 && mesh.xluCount % 3 === 0,
+        () => `${mesh.opaqueCount} + ${mesh.xluCount} vertices aren't whole triangles`,
+    );
     const total = mesh.opaqueCount + mesh.xluCount;
     const slots = new Map<string, number>();
     const firstAt: number[] = [];
@@ -170,6 +178,7 @@ export function indexMesh(v1: Uint8Array): Uint8Array {
     }
     const width = firstAt.length > GS3D_MAX_VERTICES_16_BIT ? 4 : 2;
     const vertexBytes = firstAt.length * GS3D_VERTEX_BYTES;
+    if (GS3D_HEADER_BYTES + vertexBytes + total * width >= v1.length) return v1;
     const out = new Uint8Array(GS3D_HEADER_BYTES + vertexBytes + total * width);
     out.set(
         writeHeader(2, [mesh.opaqueCount, mesh.xluCount, firstAt.length, 0, width], mesh.centerY),
