@@ -3,7 +3,7 @@ import type { Decision } from './audit-deps.mjs';
 export const TITLE_PREFIX: string;
 export const COULDNT_RUN_TITLE: string;
 export const MAX_ACTIONS: number;
-export function isBotLogin(login: unknown): boolean;
+export function isBot(author: unknown): boolean;
 
 export type AuditReport = Decision & { severity: string; devSeverity: string };
 export type AuditRun =
@@ -13,7 +13,7 @@ export interface OpenIssue {
     number: number;
     title: string;
     body: string;
-    author?: { login?: string };
+    author?: { login?: string; is_bot?: boolean };
 }
 export type AuditAction =
     | { kind: 'open'; title: string; body: string }

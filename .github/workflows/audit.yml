@@ -5,7 +5,7 @@ name: Audit
 # night, opens an issue for each failing advisory or licence (and for an expired allowlist entry),
 # and closes it when a later night no longer reports it. Exit 2, the audit couldn't tell, opens
 # one "couldn't run" issue and shows the run red: an outage is never a pass. The issue logic is
-# tools/audit-issues.mjs (pure, tested). Two jobs, because a job that may write issues must not
+# tools/audit-issues.mjs (pure, tested). Three jobs, because a job that may write issues must not
 # check out or run the repo's code (tests/workflow-pins.test.ts): "audit" has a read-only token,
 # runs the audit and writes the plan as files; "issues" has the write token, runs nothing of the
 # repo's, and applies those files with gh; "verdict" makes the run red. Scheduled runs are the
@@ -110,7 +110,7 @@ jobs:
             exit 1
           fi
           [ "$count" -gt 0 ] || { echo "nothing to do"; exit 0; }
-          own="$(gh issue list --state open --limit 500 --json title,author --jq 'if length >= 500 then error("500 open issues: the list may be cut") else .[] | select(.author.login | test("^(app/)?github-actions(\\[bot\\])?$")) | .title end')" || { echo "::error::could not list the open issues" >&2; exit 1; }
+          own="$(gh issue list --state open --limit 500 --json title,author --jq 'if length >= 500 then error("500 open issues: the list may be cut") else .[] | select(.author | .login == "app/github-actions" or (.is_bot == true and (.login | test("^github-actions(\\[bot\\])?$")))) | .title end')" || { echo "::error::could not list the open issues" >&2; exit 1; }
           apply() {
             dir="$1"
             kind="$(cat "$dir/kind")" || return 1
@@ -127,12 +127,13 @@ jobs:
               update | close)
                 number="$(cat "$dir/number")" || return 1
                 case "$number" in '' | *[!0-9]*) echo "bad issue number in $dir" >&2; return 1 ;; esac
-                seen="$(gh issue view "$number" --json author,state,title --jq '.author.login, .state, .title')" || return 1
+                seen="$(gh issue view "$number" --json author,state,title --jq '.author.login, .author.is_bot, .state, .title')" || return 1
                 login="$(printf '%s\n' "$seen" | sed -n 1p)"
-                state="$(printf '%s\n' "$seen" | sed -n 2p)"
-                now="$(printf '%s\n' "$seen" | sed -n 3p)"
-                case "$login" in
-                  github-actions | app/github-actions | 'github-actions[bot]') ;;
+                is_bot="$(printf '%s\n' "$seen" | sed -n 2p)"
+                state="$(printf '%s\n' "$seen" | sed -n 3p)"
+                now="$(printf '%s\n' "$seen" | sed -n 4p)"
+                case "$login/$is_bot" in
+                  app/github-actions/* | github-actions/true | 'github-actions[bot]/true') ;;
                   *) echo "issue $number is not the bot's: left alone" >&2; return 1 ;;
                 esac
                 [ "$now" = "$title" ] || { echo "issue $number is no longer titled as planned: left alone" >&2; return 1; }

@@ -74,8 +74,14 @@ function report(
     return parsed;
 }
 const failed = (r: AuditReport): AuditRun => ({ exit: 1, report: r });
-const BOT = { login: 'github-actions' };
-const open = (number: number, title: string, body: string, author = BOT): OpenIssue => ({
+/* the Actions bot as `gh` prints an issue's author */
+const BOT = { login: 'app/github-actions', is_bot: true };
+const open = (
+    number: number,
+    title: string,
+    body: string,
+    author: OpenIssue['author'] = BOT,
+): OpenIssue => ({
     number,
     title,
     body,
@@ -322,7 +328,7 @@ describe('planActions', () => {
     });
 
     it('AUDIT-03: an issue the Actions bot did not open is never the tracker’s', () => {
-        const stranger = { login: 'someone' };
+        const stranger = { login: 'someone', is_bot: false };
         const mine = planActions({ run: failed(report()), openIssues: [] });
         const body = mine[0].kind === 'open' ? mine[0].body : '';
         /* the stranger got there first with the same title: ours is still opened, theirs is untouched */
@@ -338,13 +344,28 @@ describe('planActions', () => {
             'open',
         );
         /* the bot's login in the forms gh prints it */
-        for (const login of ['github-actions', 'app/github-actions', 'github-actions[bot]'])
+        for (const author of [
+            { login: 'app/github-actions', is_bot: true },
+            { login: 'github-actions', is_bot: true },
+        ])
             expect(
                 planActions({
                     run: { exit: 0, report: clean },
-                    openIssues: [open(1, 'audit: zod 11', 'x', { login })],
+                    openIssues: [open(1, 'audit: zod 11', 'x', author)],
                 }),
             ).toHaveLength(1);
+        /* a bare login with no bot flag is a person's account, whatever it is called */
+        for (const author of [
+            { login: 'github-actions' },
+            { login: 'github-actions', is_bot: false },
+            { login: 'github-actions[bot]' },
+        ])
+            expect(
+                planActions({
+                    run: { exit: 0, report: clean },
+                    openIssues: [open(1, 'audit: zod 11', 'x', author)],
+                }),
+            ).toEqual([]);
     });
 
     it('AUDIT-05: one package at two versions with one bad licence is one issue', () => {
@@ -381,6 +402,47 @@ describe('planActions', () => {
         expect(a.title.length).toBeLessThan(200);
     });
 
+    it('AUDIT-05: a licence title never ends in a space, and a blank licence is "none"', () => {
+        const pkg = (v: string, licence: unknown) =>
+            JSON.stringify({
+                value: `thing@npm:${v}`,
+                children: { Version: v, Manifest: { License: licence } },
+            });
+        const titleOf = (licence: unknown) => {
+            const r = report({ production: '', all: '', packages: pkg('1.0.0', licence) });
+            return planActions({ run: failed(r), openIssues: [] }).map(a => a.title);
+        };
+        /* cut at 80 characters, the cut falls on a space */
+        const cut = `${'A'.repeat(79)} B`;
+        const [t] = titleOf(cut);
+        expect(t).toBe(t.trim());
+        expect(t).toBe(`audit: licence thing ${'A'.repeat(79)}`);
+        expect(titleOf('   ')).toEqual(['audit: licence thing none']);
+        expect(titleOf('')).toEqual(['audit: licence thing none']);
+    });
+
+    it('AUDIT-05: licences sharing their first 80 characters are one issue, one title', () => {
+        const base = 'L'.repeat(80);
+        const rows = [
+            ['1.0.0', `${base} one`],
+            ['2.0.0', `${base} two`],
+        ]
+            .map(([v, licence]) =>
+                JSON.stringify({
+                    value: `thing@npm:${v}`,
+                    children: { Version: v, Manifest: { License: licence } },
+                }),
+            )
+            .join('\n');
+        const r = report({ production: '', all: '', packages: rows });
+        const actions = planActions({ run: failed(r), openIssues: [] });
+        expect(actions).toHaveLength(1);
+        const body = actions[0].kind === 'open' ? actions[0].body : '';
+        expect(body).toContain('1.0.0, 2.0.0');
+        expect(body).toContain(`${base} one`);
+        expect(body).toContain(`${base} two`);
+    });
+
     it('AUDIT-04: a renewed allowlist entry closes its expired issue, saying it was renewed', () => {
         const allowlist: Allowlist = {
             advisories: [
@@ -407,9 +469,7 @@ describe('planActions', () => {
             run: { exit: 0, report: report({ production: '', all: '' }) },
             openIssues: [open(7, 'audit: allowlist entry expired: zod 11', 'old')],
         });
-        expect(gone[0].kind === 'close' ? gone[0].comment : '').toContain(
-            'no longer in audit-allowlist.json',
-        );
+        expect(gone[0].kind === 'close' ? gone[0].comment : '').toContain('no longer expired');
     });
 
     it('AUDIT-09: more actions in a night than the limit stops the plan', () => {
@@ -621,6 +681,15 @@ describe('audit-sync.mjs, run as the workflow runs it', () => {
     };
     const json = (r: AuditReport) => JSON.stringify(r);
 
+    it('AUDIT-03: reads only the open issues', () => {
+        const { log } = run('0', { out: json(report({ production: '', all: '' })), err: '' });
+        const list = ghCalls(log).find(c => c.args[1] === 'list')?.args ?? [];
+        expect(list.slice(list.indexOf('--state'), list.indexOf('--state') + 2)).toEqual([
+            '--state',
+            'open',
+        ]);
+    });
+
     it('AUDIT-09: a night with nothing to change ends well, with the exit code written', () => {
         const { r, planned, read } = run('0', {
             out: json(report({ production: '', all: '' })),
@@ -742,10 +811,10 @@ describe('the "Apply the plan" script, taken out of the workflow and run', () =>
         .parse(wf.jobs.issues.steps);
     const script = steps.find(s => s.name.startsWith('Apply the plan'))?.run ?? '';
     guard(script !== '', 'the workflow has no Apply the plan step');
-    const BOT_LIST = (titles: string[], login = 'github-actions') =>
-        JSON.stringify(titles.map(title => ({ title, author: { login } })));
-    const view = (login: string, state: string, title: string) =>
-        `{"author":{"login":${JSON.stringify(login)}},"state":"${state}","title":${JSON.stringify(title)}}`;
+    const BOT_LIST = (titles: string[], author: { login: string; is_bot?: boolean } = BOT) =>
+        JSON.stringify(titles.map(title => ({ title, author })));
+    const view = (author: { login: string; is_bot?: boolean }, state: string, title: string) =>
+        JSON.stringify({ author, state, title });
 
     const apply = (actions: Parameters<typeof writePlan>[0], fake: Fake = {}) => {
         const dir = fresh('apply');
@@ -758,7 +827,7 @@ describe('the "Apply the plan" script, taken out of the workflow and run', () =>
             },
         });
         const log = path.join(dir, 'gh.log');
-        const r = spawnSync('bash', ['-c', script], {
+        const r = spawnSync('bash', ['-e', '-c', script], {
             encoding: 'utf8',
             cwd: dir,
             env: {
@@ -799,8 +868,8 @@ describe('the "Apply the plan" script, taken out of the workflow and run', () =>
             {
                 out: {
                     'issue list': BOT_LIST([]),
-                    'issue view 4': view('github-actions', 'OPEN', 'audit: b 1'),
-                    'issue view 5': view('github-actions', 'OPEN', 'audit: c 1'),
+                    'issue view 4': view(BOT, 'OPEN', 'audit: b 1'),
+                    'issue view 5': view(BOT, 'OPEN', 'audit: c 1'),
                 },
             },
         );
@@ -823,7 +892,7 @@ describe('the "Apply the plan" script, taken out of the workflow and run', () =>
         expect(calls.some(c => c[1] === 'create')).toBe(false);
         /* a stranger's issue with that title does not count */
         const other = apply([{ kind: 'open', title: 'audit: a 1', body: 'new' }], {
-            out: { 'issue list': BOT_LIST(['audit: a 1'], 'someone') },
+            out: { 'issue list': BOT_LIST(['audit: a 1'], { login: 'someone', is_bot: false }) },
         });
         expect(other.calls.some(c => c[1] === 'create')).toBe(true);
     });
@@ -833,19 +902,47 @@ describe('the "Apply the plan" script, taken out of the workflow and run', () =>
             { kind: 'update' as const, number: 4, title: 'audit: b 1', body: 'again' },
             { kind: 'close' as const, number: 5, title: 'audit: c 1', comment: 'gone' },
         ];
-        for (const [login, title] of [
-            ['someone', 'audit: b 1'],
-            ['github-actions', 'something else'],
-        ]) {
+        for (const [author, title] of [
+            [{ login: 'someone', is_bot: false }, 'audit: b 1'],
+            [{ login: 'github-actions', is_bot: false }, 'audit: b 1'],
+            [BOT, 'something else'],
+        ] as const) {
             const { r, calls } = apply(actions, {
                 out: {
                     'issue list': BOT_LIST([]),
-                    'issue view': view(login, 'OPEN', title),
+                    'issue view': view(author, 'OPEN', title),
                 },
             });
             expect(r.status).not.toBe(0);
             expect(calls.filter(c => ['edit', 'comment', 'close'].includes(c[1]))).toEqual([]);
         }
+    });
+
+    it('AUDIT-02: an issue that is no longer open is neither edited nor closed, and that is not a failure', () => {
+        const { r, calls } = apply(
+            [
+                { kind: 'update', number: 4, title: 'audit: b 1', body: 'again' },
+                { kind: 'close', number: 5, title: 'audit: c 1', comment: 'gone' },
+            ],
+            {
+                out: {
+                    'issue list': BOT_LIST([]),
+                    'issue view 4': view(BOT, 'CLOSED', 'audit: b 1'),
+                    'issue view 5': view(BOT, 'CLOSED', 'audit: c 1'),
+                },
+            },
+        );
+        expect(r.status).toBe(0);
+        expect(calls.filter(c => ['edit', 'comment', 'close'].includes(c[1]))).toEqual([]);
+    });
+
+    it('AUDIT-04: the apply script lists only open issues, and the planner reads only open ones', () => {
+        const { calls } = apply([{ kind: 'open', title: 'audit: a 1', body: 'x' }]);
+        const list = calls.find(c => c[1] === 'list');
+        expect(list?.slice(list.indexOf('--state'), list.indexOf('--state') + 2)).toEqual([
+            '--state',
+            'open',
+        ]);
     });
 
     it('AUDIT-09: one failing gh call does not stop the rest, and the job still ends red', () => {
@@ -881,5 +978,62 @@ describe('the "Apply the plan" script, taken out of the workflow and run', () =>
         });
         expect(r.status).not.toBe(0);
         expect(calls.some(c => c[1] === 'create')).toBe(false);
+    });
+});
+
+describe('audit-deps.mjs, run as a process (a fake yarn)', () => {
+    const script = path.join(ROOT, 'tools/audit-deps.mjs');
+    const FAKE_YARN = `#!/usr/bin/env node
+const args = process.argv.slice(2);
+if (process.env.FAKE_YARN_FAIL) { process.stderr.write('ENOTFOUND registry'); process.exit(1); }
+if (args[1] === 'audit') {
+    const rows = process.env.FAKE_YARN_AUDIT || '';
+    process.stdout.write(rows);
+    process.exit(rows ? 1 : 0);
+}
+`;
+    const bin = fresh('yarn-bin');
+    fs.writeFileSync(path.join(bin, 'yarn'), FAKE_YARN, { mode: 0o755 });
+    const cwd = fresh('audit-deps');
+    fs.writeFileSync(
+        path.join(cwd, 'allowlist.json'),
+        JSON.stringify({ advisories: [], licences: [] }),
+    );
+    const go = (args: string[], env: Record<string, string>) =>
+        spawnSync(process.execPath, [script, '--allowlist', 'allowlist.json', ...args], {
+            encoding: 'utf8',
+            cwd,
+            env: {
+                ...process.env,
+                ...env,
+                PATH: `${bin}${path.delimiter}${process.env.PATH ?? ''}`,
+            },
+        });
+
+    it('AUDIT-01: --json prints the decision as JSON, and the exit codes are the text form’s', () => {
+        const findings = { FAKE_YARN_AUDIT: `${ZOD}\n` };
+        const text = go([], findings);
+        expect(text.status).toBe(1);
+        expect(text.stdout).toMatch(/FAILED/);
+        expect(text.stdout.trimStart().startsWith('{')).toBe(false);
+        const asJson = go(['--json'], findings);
+        expect(asJson.status).toBe(1);
+        const parsed = z
+            .object({ failing: z.array(z.object({ id: z.string() })) })
+            .passthrough()
+            .parse(JSON.parse(asJson.stdout));
+        expect(parsed.failing.map(a => a.id)).toEqual(['11']);
+        expect(parsed).toMatchObject({ ok: false, severity: 'high', devSeverity: 'critical' });
+        const clean = go(['--json'], {});
+        expect(clean.status).toBe(0);
+        expect(JSON.parse(clean.stdout)).toMatchObject({ ok: true, failing: [] });
+        expect(go([], {}).stdout).not.toMatch(/^\{/);
+    });
+
+    it('AUDIT-01: when yarn fails the audit exits 2 and prints nothing to stdout', () => {
+        const r = go(['--json'], { FAKE_YARN_FAIL: '1' });
+        expect(r.status).toBe(2);
+        expect(r.stdout).toBe('');
+        expect(r.stderr).toContain("couldn't audit");
     });
 });

@@ -14,14 +14,17 @@ const SKILL = '.claude/skills/audit-deps/SKILL.md';
 const MAX_ERROR_CHARS = 2000;
 const MAX_FIELD_CHARS = 2000;
 const MAX_TITLE_PART = 80;
-/* The login GitHub gives an issue the Actions token opened, in the forms `gh` has printed it. */
-const BOT_LOGIN = /^(app\/)?github-actions(\[bot\])?$/;
+/* How `gh` prints the Actions bot as an issue's author: `app/github-actions`, or its bare login
+   with the bot flag set. A bare `github-actions` without the flag is a person's account. */
+const BOT_LOGIN = 'app/github-actions';
+const BOT_BARE = /^github-actions(\[bot\])?$/;
 /* npm's name pattern (validate-npm-package-name, old uppercase names included) and a limit. */
 const NPM_NAME = /^(?:@[A-Za-z0-9~-][A-Za-z0-9._~-]*\/)?[A-Za-z0-9~-][A-Za-z0-9._~-]*$/;
 const ADVISORY_ID = /^[A-Za-z0-9._:-]{1,64}$/;
 
-/** Whether `gh`'s `author.login` is the Actions bot: the only author whose issues are ours. */
-export const isBotLogin = login => BOT_LOGIN.test(String(login ?? ''));
+/** Whether `gh`'s `author` for an issue is the Actions bot: the only author whose issues are ours. */
+export const isBot = author =>
+    author?.login === BOT_LOGIN || (author?.is_bot === true && BOT_BARE.test(author.login ?? ''));
 
 /* One line of text: control characters and runs of space made into one space. */
 const oneLine = value =>
@@ -50,7 +53,8 @@ function advisoryId(value) {
     return id;
 }
 /* A licence or entry id in a title: one line, capped (GitHub refuses a very long title). */
-const titlePart = value => oneLine(value).slice(0, MAX_TITLE_PART);
+/* trimmed after the cut: GitHub trims a title, so one ending in a space would never match */
+const titlePart = value => oneLine(value).slice(0, MAX_TITLE_PART).trim();
 
 /*
  * Registry text goes into a body inside a fenced block, never as markdown: a mention, a link, a
@@ -89,19 +93,18 @@ function advisoryIssue(a) {
     };
 }
 
-/* One issue per package and licence, the versions in its body (two versions, one title). */
+/* One issue per package and final title, the versions and licences in its body. */
 function licenceIssue(group) {
     const name = packageName(group.name);
-    const licence = group.licence ?? 'none';
     return {
-        key: `licence ${name} ${licence}`,
-        title: `${TITLE_PREFIX}licence ${name} ${titlePart(licence)}`,
+        key: `licence ${name} ${group.licenceTitle}`,
+        title: `${TITLE_PREFIX}licence ${name} ${group.licenceTitle}`,
         body: [
             'A package whose licence is not permissive. What the lockfile and registry said, as plain text:',
             fenced([
                 `Package: ${name}`,
                 `Versions in the tree: ${group.versions.join(', ')}`,
-                `Licence: ${group.licence === undefined ? 'no SPDX licence string in its package.json' : group.licence}`,
+                `Licence: ${group.licences.length ? group.licences.join(' | ') : 'no SPDX licence string in its package.json'}`,
             ]),
             triage,
         ].join('\n'),
@@ -141,12 +144,16 @@ function couldntRunIssue(error) {
     };
 }
 
-/* The licence rows, one group per package and licence with its versions. */
+/* The licence rows, one group per package and final title (a blank licence is none), with the
+   versions and the licences it stands for. */
 function licenceGroups(rows) {
     const groups = new Map();
     for (const p of rows) {
-        const k = `${p.name}\u0000${p.licence ?? ''}`;
-        const g = groups.get(k) ?? { name: p.name, licence: p.licence, versions: [] };
+        const licence = String(p.licence ?? '').trim();
+        const licenceTitle = licence === '' ? 'none' : titlePart(licence);
+        const k = `${p.name}\u0000${licenceTitle}`;
+        const g = groups.get(k) ?? { name: p.name, licenceTitle, licences: [], versions: [] };
+        if (licence !== '' && !g.licences.includes(licence)) g.licences.push(licence);
         if (!g.versions.includes(p.version)) g.versions.push(p.version);
         groups.set(k, g);
     }
@@ -183,7 +190,7 @@ function whyClosed(title, report) {
     if (named(report.listed))
         return `now below the threshold (production ${report.severity}, development ${report.devSeverity}).`;
     if (title.startsWith(`${TITLE_PREFIX}allowlist entry expired: `))
-        return 'the entry is no longer in audit-allowlist.json (removed, or its package is gone from the lockfile).';
+        return 'the entry is no longer expired: it was renewed or removed in audit-allowlist.json, or its advisory is gone.';
     return 'no longer reported by the audit: fixed (or the package is gone from the lockfile).';
 }
 
@@ -205,9 +212,7 @@ function capped(actions) {
  * couldn't tell.
  */
 export function planActions({ run, openIssues }) {
-    const ours = openIssues.filter(
-        i => i.title.startsWith(TITLE_PREFIX) && isBotLogin(i.author?.login),
-    );
+    const ours = openIssues.filter(i => i.title.startsWith(TITLE_PREFIX) && isBot(i.author));
     const byTitle = new Map(ours.map(i => [i.title, i]));
     const actions = [];
     const settle = issue => {
