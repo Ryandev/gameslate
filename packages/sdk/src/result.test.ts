@@ -69,10 +69,19 @@ describe('guardSuccess', () => {
     it('RESULT-05: Success and Failure fields are readonly', () => {
         const ok: Success<'loaded', Save> = { success: true, kind: 'loaded', value: { slot: 1 } };
         const bad: Failure<'no-save'> = { success: false, kind: 'no-save' };
-        // @ts-expect-error readonly
-        ok.kind = 'x';
-        // @ts-expect-error readonly
-        bad.success = true;
-        expectTypeOf(bad.cause).toEqualTypeOf<Error | undefined>();
+        // Each assignment has the field's own type, so only `readonly` can refuse it.
+        // @ts-expect-error readonly success (Success)
+        ok.success = true;
+        // @ts-expect-error readonly kind (Success)
+        ok.kind = 'loaded';
+        // @ts-expect-error readonly value
+        ok.value = { slot: 1 };
+        // @ts-expect-error readonly success (Failure)
+        bad.success = false;
+        // @ts-expect-error readonly kind (Failure)
+        bad.kind = 'no-save';
+        // @ts-expect-error readonly cause
+        bad.cause = new Error('why');
+        expectTypeOf<Failure<'no-save'>['cause']>().toEqualTypeOf<Error | undefined>();
     });
 });
