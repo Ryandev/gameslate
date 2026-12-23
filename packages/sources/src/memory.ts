@@ -1,6 +1,6 @@
 import { Bytes, SignatureSchema } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin, PluginSession } from '@gameslate/sdk/plugin';
-import type { ElfSymbol } from './elf.js';
+import type { ElfSymbol, LoadedBuild } from './elf.js';
 import { currentOs } from './os/current.js';
 import { processesOf, type Os } from './os/os.js';
 import type {
@@ -9,6 +9,7 @@ import type {
     SharedMapping,
 } from './platforms/common/console-memory.js';
 import type { ConsoleImage } from './platforms/platform.js';
+import { MonoReader } from './mono/mono-reader.js';
 import { scanImage } from './signature-scan.js';
 
 export interface MemoryMapping {
@@ -17,6 +18,13 @@ export interface MemoryMapping {
     readable: boolean;
     pathname: string;
     shared?: SharedMapping;
+}
+
+/** A library the process has loaded. */
+export interface LoadedModule {
+    readonly base: bigint;
+    /** read from the library as it is loaded */
+    readonly build: LoadedBuild;
 }
 
 export interface MemoryReader {
@@ -32,6 +40,8 @@ export interface MemoryReader {
     read(address: bigint, byteLength: number): Buffer | null;
     /** the executable's own mapped regions (what a signature scan searches) */
     imageRegions(): Array<{ start: bigint; end: bigint }>;
+    /** the library of this file name, or null when the process hasn't loaded it */
+    findModule(name: string): LoadedModule | null;
     /** every readable region (what the search for an emulated console's RAM covers) */
     readableRegions(): Array<{ start: bigint; end: bigint }>;
     /** as `readableRegions`, with each `rw-s` region's backing file and offset */
@@ -47,6 +57,7 @@ export function gameMemoryOf(
     commandLine: readonly string[] = [],
 ): GameMemory {
     const scans = new Map<string, bigint | null>();
+    const mono = new MonoReader(reader);
     return {
         buildId: reader.buildId,
         commandLine,
@@ -71,6 +82,7 @@ export function gameMemoryOf(
             scans.set(key, found);
             return found;
         },
+        mono: { find: query => mono.find(query) },
     };
 }
 

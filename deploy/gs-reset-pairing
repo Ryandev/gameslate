@@ -37,7 +37,7 @@ refuse() {
   local text="$1"
   text=${text//&/&amp;}
   text=${text//</&lt;}
-  printf '<!doctype html><meta charset="utf-8"><title>Reset GameSlate pairing</title><body style="background:#121311;color:#ecebe4;font:1.6rem system-ui,sans-serif;padding:3rem 2rem"><h1>Reset GameSlate pairing</h1><p>%s</p><p>To close this, press the Steam button and choose Exit Game.</p>\n' "$text" > "$CONFIG/refused.html"
+  printf '<!doctype html><meta charset="utf-8"><title>Factory reset GameSlate</title><body style="background:#121311;color:#ecebe4;font:1.6rem system-ui,sans-serif;padding:3rem 2rem"><h1>Factory reset GameSlate</h1><p>%s</p><p>To close this, press the Steam button and choose Exit Game.</p>\n' "$text" > "$CONFIG/refused.html"
   browse "file://$CONFIG/refused.html"
 }
 

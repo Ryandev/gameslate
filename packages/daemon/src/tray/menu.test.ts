@@ -35,7 +35,7 @@ describe('the status line', () => {
 });
 
 describe('the menu', () => {
-    it('TRAY-03, TRAY-13: the status line (not clickable), then Open, Restart, Reset pairing… and Quit, in that order, with no Start with Windows', () => {
+    it('TRAY-03, TRAY-13: the status line (not clickable), then Open, Restart, Factory reset… and Quit, in that order, with no Start with Windows', () => {
         expect(trayMenu('Waiting for a game')).toEqual([
             { kind: 'status', label: 'Waiting for a game' },
             { kind: 'separator' },
@@ -43,8 +43,8 @@ describe('the menu', () => {
             { kind: 'command', command: 'restart', label: 'Restart GameSlate', isDefault: false },
             {
                 kind: 'command',
-                command: 'reset-pairing',
-                label: 'Reset pairing…',
+                command: 'factory-reset',
+                label: 'Factory reset…',
                 isDefault: false,
             },
             { kind: 'command', command: 'quit', label: 'Quit GameSlate', isDefault: false },
@@ -62,13 +62,13 @@ describe('the menu', () => {
 });
 
 describe('TrayCommands', () => {
-    function commandsWith(resetPairing: () => void = () => {}) {
+    function commandsWith(factoryReset: () => void = () => {}) {
         const did: string[] = [];
         const commands = new TrayCommands({
             openPage: () => did.push('open'),
-            resetPairing: () => {
-                resetPairing();
-                did.push('reset-pairing');
+            factoryReset: () => {
+                factoryReset();
+                did.push('factory-reset');
             },
             restart: () => did.push('restart'),
             quit: () => did.push('quit'),
@@ -100,31 +100,31 @@ describe('TrayCommands', () => {
         expect(did.at(-1)).toBe('[tray] open: GameSlate is already stopping');
     });
 
-    it('TRAY-13: Reset pairing resets and says so in the log, and GameSlate runs on', () => {
+    it('TRAY-13: Factory reset resets and says so in the log, and GameSlate runs on', () => {
         const { commands, did } = commandsWith();
-        expect(commands.run('reset-pairing')).toBe('done');
+        expect(commands.run('factory-reset')).toBe('done');
         commands.run('open');
         expect(did).toEqual([
-            'reset-pairing',
-            '[tray] Reset pairing: every paired device and pending code is removed',
+            'factory-reset',
+            '[tray] Factory reset: every device, the main one too, and every pending code is removed',
             'open',
         ]);
     });
 
-    it("TRAY-13: a Reset pairing that fails is said in the log, never as done, comes back as failed for the tray to say, and doesn't stop GameSlate", () => {
+    it("TRAY-13: a Factory reset that fails is said in the log, never as done, comes back as failed for the tray to say, and doesn't stop GameSlate", () => {
         const { commands, did } = commandsWith(() => {
             throw new Error('EACCES: pairing.json');
         });
-        expect(commands.run('reset-pairing')).toBe('reset-failed');
+        expect(commands.run('factory-reset')).toBe('reset-failed');
         commands.run('open');
-        expect(did).toEqual(['[tray] Reset pairing failed: EACCES: pairing.json', 'open']);
+        expect(did).toEqual(['[tray] Factory reset failed: EACCES: pairing.json', 'open']);
     });
 
-    it('TRAY-13: once stopping, Reset pairing does nothing', () => {
+    it('TRAY-13: once stopping, Factory reset does nothing', () => {
         const { commands, did } = commandsWith();
         commands.run('quit');
-        expect(commands.run('reset-pairing')).toBe('stopping');
-        expect(did).not.toContain('reset-pairing');
-        expect(did.at(-1)).toBe('[tray] reset-pairing: GameSlate is already stopping');
+        expect(commands.run('factory-reset')).toBe('stopping');
+        expect(did).not.toContain('factory-reset');
+        expect(did.at(-1)).toBe('[tray] factory-reset: GameSlate is already stopping');
     });
 });

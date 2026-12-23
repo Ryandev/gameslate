@@ -2,7 +2,7 @@
     "id": "perfect-dark",
     "name": "Perfect Dark",
     "author": "Ryandev",
-    "version": "0.5.8",
+    "version": "0.5.10",
     "sdkApi": 5,
     "games": [
         {
@@ -10,7 +10,7 @@
             "title": "Perfect Dark",
             "inputs": [
                 {
-                    "label": "Perfect Dark (US 1.1) ROM: .z64, .v64 or .n64",
+                    "label": "Perfect Dark (US 1.1 or European) ROM: .z64, .v64 or .n64",
                     "folders": [
                         "~/Games/PerfectDark/data",
                         "~/ROMs/n64",
@@ -67,10 +67,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "b80cdaa7d62dad974b35d47d67eb95eae240b48e3d3e632effc88a83596c3c1a"
+        "sha256": "53e854c8749c7691a13e29c8f02731fb7a3dcf25216270a6718d94e69b5b5277"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "c03c173ca2285201091caff22978aa0a7a66499d0e4268fe200dabd3e4e7ae7f"
+        "sha256": "0344538758794f44f9959a137be6fc0bccdff8ad066e4025d408f49070c7c15e"
     }
 }

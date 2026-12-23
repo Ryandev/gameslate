@@ -2,7 +2,7 @@
     "id": "shipofharkinian",
     "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
     "author": "Ryandev",
-    "version": "0.8.17",
+    "version": "0.8.20",
     "sdkApi": 5,
     "games": [
         {
@@ -53,6 +53,11 @@
             "builds": [
                 {
                     "id": "0cd3fd52dd8834afa2fee593e555cb3ea893fab2",
+                    "name": "soh.elf",
+                    "kind": "program"
+                },
+                {
+                    "id": "1bef0c52c153f99b32de4776051d3c9a59beb19b",
                     "name": "soh.elf",
                     "kind": "program"
                 },
@@ -185,10 +190,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "34a587f1ea46ef698f90539257410522e2a01014db079ace91ba732468fc075d"
+        "sha256": "8f8177e307d5796db3da44e10be741b5479a5788014cdc4e99545878fafd89c0"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "7457df3da1e8288bf715fbfba09187293f486538d7c60bc10e3cb788e9acc90d"
+        "sha256": "45b205bcf5639c28a73b1fceb348bd2ab0508aa301561391a1c1c7a82388d058"
     }
 }

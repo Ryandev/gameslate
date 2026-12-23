@@ -1,14 +1,52 @@
+import { GS3D_VERTEX_BYTES, parseMesh } from '@gameslate/sdk';
+
 /*
  * Locally extracted 3D floor meshes (GS3D .bin + texture atlas .webp, never committed): loading with
  * a small memory cache, and the WebGL program that draws them with map-projection.ts's maths.
+ * The GS3D layout (versions 1 and 2) is the sdk's gs3d.ts.
  */
 
 export interface ParsedMeshData {
+    /** what the opaque triangles draw: vertices (GS3D version 1) or indices (version 2) */
     opaqueVerts: number;
+    /** the same for the translucent triangles, drawn after them */
     xluVerts: number;
     centerY: number;
+    /** the vertices, 36 bytes each */
     rawBuffer: ArrayBuffer;
+    /** version 2's indices (opaque, then translucent) into those vertices; null in version 1 */
+    indices: Uint16Array | Uint32Array | null;
     atlasBitmap: HTMLImageElement;
+}
+
+/**
+ * The buffers of a GS3D mesh, version 1 or 2, checked: throws why the bytes aren't one (the
+ * sdk's `meshProblem`), so a damaged file says so instead of drawing nothing.
+ */
+export function meshBuffers(bytes: Uint8Array): Omit<ParsedMeshData, 'atlasBitmap'> {
+    const mesh = parseMesh(bytes);
+    return {
+        opaqueVerts: mesh.opaqueCount,
+        xluVerts: mesh.xluCount,
+        centerY: mesh.centerY,
+        rawBuffer: mesh.vertices.slice().buffer,
+        indices: mesh.indices,
+    };
+}
+
+/** A version 2 mesh's vertices written out per index, for a GL that can't take its 32-bit indices. */
+export function withoutIndices(data: ParsedMeshData): ParsedMeshData {
+    const { indices } = data;
+    if (!indices) return data;
+    const from = new Uint8Array(data.rawBuffer);
+    const out = new Uint8Array(indices.length * GS3D_VERTEX_BYTES);
+    indices.forEach((at, i) =>
+        out.set(
+            from.subarray(at * GS3D_VERTEX_BYTES, (at + 1) * GS3D_VERTEX_BYTES),
+            i * GS3D_VERTEX_BYTES,
+        ),
+    );
+    return { ...data, rawBuffer: out.buffer, indices: null };
 }
 
 const meshMemCache = new Map<string, ParsedMeshData>();
@@ -36,25 +74,8 @@ export async function loadMeshAndAtlas(
         }),
     ]);
     if (!binResp.ok || !img) return null;
-    const buf = await binResp.arrayBuffer();
-    if (buf.byteLength < 32) return null;
-    const dv = new DataView(buf);
-    const magic =
-        String.fromCharCode(dv.getUint8(0)) +
-        String.fromCharCode(dv.getUint8(1)) +
-        String.fromCharCode(dv.getUint8(2)) +
-        String.fromCharCode(dv.getUint8(3));
-    if (magic !== 'GS3D') return null;
-    const opaqueVerts = dv.getUint32(8, true);
-    const xluVerts = dv.getUint32(12, true);
-    const centerY = dv.getFloat32(20, true);
-    if (32 + (opaqueVerts + xluVerts) * 36 > buf.byteLength) return null;
-
     const entry: ParsedMeshData = {
-        opaqueVerts,
-        xluVerts,
-        centerY,
-        rawBuffer: buf.slice(32),
+        ...meshBuffers(new Uint8Array(await binResp.arrayBuffer())),
         atlasBitmap: img,
     };
     if (meshMemCache.size > 12) {

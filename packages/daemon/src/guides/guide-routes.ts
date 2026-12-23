@@ -25,14 +25,14 @@ import { addGuide, guideFrameOrigins, removeGuide, type Guides } from './guide-s
 
 const MAX_BODY_CHARS = GUIDE_URL_MAX_CHARS + 600;
 
-const AddBodySchema = z
+export const AddBodySchema = z
     .object({
         gameId: z.string().min(1).max(80),
         url: z.string().max(GUIDE_URL_MAX_CHARS + 200),
         name: z.string().max(200).optional(),
     })
     .strict();
-const RemoveBodySchema = z
+export const RemoveBodySchema = z
     .object({ gameId: z.string().min(1).max(80), id: z.string().min(1).max(80) })
     .strict();
 

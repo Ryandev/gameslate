@@ -299,9 +299,9 @@ describe('problem records from the live sandbox', () => {
     it('REPORTS-07: every hook the live sandbox installs is one a record can name', () => {
         const names = run(
             guest(
-                `return JSON.stringify({ ...${JSON.stringify(state)}, locationId: [...Object.keys(__gsHost).map(k => '__gsHost.' + k), ...Object.keys(__gsWasm).map(k => '__gsWasm.' + k)].join(',') });`,
+                `return JSON.stringify({ ...${JSON.stringify(state)}, inventory: [...Object.keys(__gsHost).map(k => '__gsHost.' + k), ...Object.keys(__gsWasm).map(k => '__gsWasm.' + k)] });`,
             ),
-        ).states[0]?.locationId.split(',');
+        ).states[0]?.inventory;
         expect(names?.sort()).toEqual([...HOST_HOOKS].sort());
     });
 

@@ -57,8 +57,8 @@ The daemon serves the pack's data and runs its code (`describeState`, `ui.status
 `ui.timelines`) in the sandbox over the live state; the web app never imports plugin code. The
 status strip's `detail` is spelled out; an optional `detailShort` is its shorthand, shown where
 the strip is under 440 px wide (sdk 0.3.38; refused without `detail`). The
-build skill (`packages/sdk/template/claude/skills/build-gameslate-plugin/SKILL.md`) is the full
-how-to.
+build skill (`packages/sdk/template/claude/skills/build-gameslate-plugin/`: `SKILL.md` and the
+files it lists) is the full how-to.
 
 ## Adding a game
 
@@ -94,7 +94,8 @@ type existed only in the plugin repos, out of reach of agents started from the c
 
 Adding or fixing a game updates the plugin skills (`packages/sdk/template/claude/skills`, copied
 into each plugin repo's `.claude/skills`) in the same change: a review finding, a route trick or
-a decomp quirk a later game could hit goes into the build skill's "Pitfalls" list, and a driving
+a decomp quirk a later game could hit goes into the build skill's side file it belongs to
+(`SKILL.md` lists them; itself only when every plugin needs it), and a driving
 or verifying trick into the verify skill. Why: on 2026-12-01 three games' worth of lessons (a
 linker-script-only symbol, post-finish race states, ghosts flagged as players, a CI that ran no
 tests, driving RetroArch without focus) sat in agent reports and a scratch folder while the skills

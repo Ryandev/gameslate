@@ -203,8 +203,15 @@ export const GameBuildSchema = z
         kind: z.enum(['program', 'image']).optional(),
         /** an image's sha1 (contract 5); a program has none */
         sha1: Sha1Schema.optional(),
+        /** a Unity program's: the sha1 of each `<program>_Data/Managed/Assembly-CSharp.dll` it was
+         * checked on, since the program itself can be the same in many games (MONO-01) */
+        gameCodeSha1: z.array(Sha1Schema).min(1).max(20).optional(),
     })
     .strict()
+    .refine(b => b.gameCodeSha1 === undefined || b.kind === 'program', {
+        message: 'only a program build has game code beside it',
+        path: ['gameCodeSha1'],
+    })
     .refine(b => b.sha1 === undefined || b.kind === 'image', {
         message: 'only an image build has a sha1',
         path: ['sha1'],
@@ -365,7 +372,17 @@ export const PluginManifestSchema = z
                 message: `a location listing its files needs minSdk ${FILES_SDK} or later`,
                 path: ['minSdk'],
             });
+        const pinsGameCode = m.games.some(g => g.builds?.some(b => b.gameCodeSha1 !== undefined));
+        if (pinsGameCode && !atLeast(m.minSdk, GAME_CODE_SDK))
+            ctx.addIssue({
+                code: 'custom',
+                message: `a build with gameCodeSha1 needs minSdk ${GAME_CODE_SDK} or later`,
+                path: ['minSdk'],
+            });
     });
+
+/** The sdk whose core first checks a build's `gameCodeSha1` (MONO-01). */
+export const GAME_CODE_SDK = '0.29.0';
 
 /** The sdk whose core first reads a location's `files` (FILES-12). */
 export const FILES_SDK = '0.15.0';
@@ -393,12 +410,18 @@ function buildKindProblem(
 
 /** How the core matches a build (SETTINGS-48, 48): a program by its build id; an image by its
  * header id and sha1; a contract-4 build, whose kind isn't said, by its id alone, as before. */
-export type BuildPin = { kind: 'program' } | { kind: 'image'; sha1: string } | { kind: 'unsaid' };
+export type BuildPin =
+    | { kind: 'program'; gameCodeSha1?: readonly string[] }
+    | { kind: 'image'; sha1: string }
+    | { kind: 'unsaid' };
 
 export function buildPin(build: GameBuild): BuildPin {
     switch (build.kind) {
         case 'program':
-            return { kind: 'program' };
+            return {
+                kind: 'program',
+                ...(build.gameCodeSha1 ? { gameCodeSha1: build.gameCodeSha1 } : {}),
+            };
         case 'image':
             /* GameBuildSchema refuses an image build without one */
             guard(build.sha1 !== undefined, `image build ${build.id} has no sha1`);

@@ -28,7 +28,7 @@ describe("koffi's integers", () => {
     });
 });
 
-describe("Reset pairing's message boxes", () => {
+describe("Factory reset's message boxes", () => {
     /* MB_ICONWARNING 0x30, MB_SETFOREGROUND 0x10000, MB_TOPMOST 0x40000: a tray program isn't
      * the foreground one, so without the last two a box could open behind the player's windows */
     it('TRAY-13: the failure is OK with a warning, on top; the question adds Yes/No, No the default', () => {
