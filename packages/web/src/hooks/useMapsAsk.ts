@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import type { FileGrant, FileLine, JobStatus, PluginsResponse } from '@gameslate/sdk';
 import { usePlugins, type PluginsApi } from './usePlugins.js';
 import { mapsJobOf } from './useMapsJob.js';
@@ -16,7 +17,12 @@ export interface MapsAsk {
 }
 
 /* the ask for a game whose plugin builds maps but isn't allowed its files, or null */
-function askFor(data: PluginsResponse, gameId: string, api: PluginsApi): MapsAsk | null {
+function askFor(
+    data: PluginsResponse,
+    gameId: string,
+    api: PluginsApi,
+    onRefused: (reason: string | null) => void,
+): MapsAsk | null {
     if (data.job?.state === 'running') return null;
     const plugin = data.plugins.find(p => p.games.some(g => g.id === gameId));
     const game = plugin?.games.find(g => g.id === gameId);
@@ -30,18 +36,35 @@ function askFor(data: PluginsResponse, gameId: string, api: PluginsApi): MapsAsk
         grants,
         problem,
         allow: async shown => {
+            onRefused(null);
             await api.acceptFiles(plugin.id, shown);
-            await api.startJob(gameId, folder);
+            /* the ask is gone once the files are accepted: the reason is held for the Map (MAP-89) */
+            await api.startJob(gameId, folder).catch((e: unknown) => {
+                onRefused(e instanceof Error ? e.message : String(e));
+            });
         },
     };
 }
 
+/** how long the Map looks every second after it opens, for a build the PC started at once (MAP-90) */
+const EARLY_LOOK_MS = 10_000;
+
+/** `mayChange`: this page may change plugins (PAIRING-16, 17); one that may not is offered no ask. */
 export function useMapsBuild(
     gameId: string | null,
     wanted: boolean,
-): { job: JobStatus | null; ask: MapsAsk | null } {
-    const api = usePlugins(wanted, false);
+    mayChange: boolean,
+): { job: JobStatus | null; ask: MapsAsk | null; refused: string | null } {
+    const [early, setEarly] = useState(true);
+    const [refused, setRefused] = useState<string | null>(null);
+    useEffect(() => {
+        setEarly(true);
+        const timer = window.setTimeout(() => setEarly(false), EARLY_LOOK_MS);
+        return () => window.clearTimeout(timer);
+    }, [gameId]);
+    const api = usePlugins(wanted, false, early ? 1000 : undefined);
     const data = wanted ? api.data : null;
     const job = mapsJobOf(data?.job ?? null, gameId, wanted);
-    return { job, ask: data && gameId !== null ? askFor(data, gameId, api) : null };
+    const ask = data && gameId !== null && mayChange ? askFor(data, gameId, api, setRefused) : null;
+    return { job, ask, refused: job === null && mayChange ? refused : null };
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import type { Place } from '../app-props.js';
 import { REGISTRY_URL } from '../settings/appConfig.js';
 import type { AppModel } from '../hooks/useAppModel.js';
@@ -6,7 +6,7 @@ import { useMapCellMarks } from '../hooks/useMapCellMarks.js';
 import { useMapsBuild } from '../hooks/useMapsAsk.js';
 import { MapPanel } from './MapPanel.js';
 import { MapPlaceholder, mapBuildFor } from '../panels/ShellChrome.js';
-import { FilesAsk } from '../panels/PluginFiles.js';
+import { FilesAsk, MayChange } from '../panels/PluginFiles.js';
 
 function localAssetProps(a: AppModel['localAssets']) {
     return {
@@ -103,7 +103,12 @@ export function NoMap({
 }) {
     const { gameState, pack, localAssets, loc, nudge } = m;
     /* a game whose maps the PC builds: its build's progress stands where the map will be */
-    const { job: mapsJob, ask } = useMapsBuild(m.gameId, pack?.buildsAssets === true);
+    const mayChange = useContext(MayChange);
+    const {
+        job: mapsJob,
+        ask,
+        refused,
+    } = useMapsBuild(m.gameId, pack?.buildsAssets === true, mayChange);
     const [declined, setDeclined] = useState(false);
     return (
         <>
@@ -118,6 +123,12 @@ export function NoMap({
                 nudgeCard={nudge.nudgeCard}
                 onNudge={tier => void nudge.runMapNudge(tier)}
             />
+            {/* MAP-89: the PC refused the build after "Allow and build": the ask is gone, the reason stays */}
+            {refused && !ask && (
+                <p className="plugin-job-note is-error" role="alert">
+                    {refused}
+                </p>
+            )}
             {/* MAP-82: the player hasn't agreed to the files yet, so the PC builds nothing: ask here */}
             {ask && !declined && (
                 <div className="empty-panels-card">
