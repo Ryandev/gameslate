@@ -1,0 +1,107 @@
+name: Dependency freshness
+
+# Nightly: which direct dependencies have a newer version out for over 7 days (docs/specs/freshness.md,
+# #226). The first job reads the repository and the registry and decides what to do to the issues;
+# the second holds the only write permission, checks out nothing and runs nothing of the
+# repository's: it carries out the plan, taking each issue's text from a file (FRESH-08).
+on:
+  schedule:
+    - cron: '41 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: freshness
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      # exit 3 means the registry couldn't answer: the result file says so, and the plan below
+      # turns it into the "couldn't run" issue, so this step must not stop the job
+      - name: Check the dependencies
+        continue-on-error: true
+        run: node tools/dependency-freshness.mjs check --out "$RUNNER_TEMP/result.json"
+
+      # `state` is "open" because only open issues are listed (gh prints it in capitals)
+      - name: List the open issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue list --state open --limit 200 --json number,title \
+            --jq '[.[] | {number, title, state: "open"}]' > "$RUNNER_TEMP/existing.json"
+
+      - name: Plan the issue changes
+        run: |
+          node tools/dependency-freshness.mjs plan \
+            --result "$RUNNER_TEMP/result.json" \
+            --existing "$RUNNER_TEMP/existing.json" \
+            --out "$RUNNER_TEMP/plan"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: freshness-plan
+          path: ${{ runner.temp }}/plan
+          if-no-files-found: error
+          retention-days: 7
+
+  issues:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: freshness-plan
+          path: plan
+
+      - name: Carry out the plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          count=$(jq '.actions | length' plan/plan.json)
+          i=0
+          while [ "$i" -lt "$count" ]; do
+            op=$(jq -r ".actions[$i].op" plan/plan.json)
+            number=$(jq -r ".actions[$i].number // empty" plan/plan.json)
+            title=$(jq -r ".actions[$i].title" plan/plan.json)
+            body="plan/body-$i.md"
+            case "$op" in
+              create)
+                gh issue create --title "$title" --body-file "$body"
+                ;;
+              edit)
+                gh issue edit "$number" --body-file "$body"
+                ;;
+              close)
+                gh issue comment "$number" --body-file "$body"
+                gh issue close "$number"
+                ;;
+              *)
+                echo "unknown action: $op" >&2
+                exit 1
+                ;;
+            esac
+            i=$((i + 1))
+          done

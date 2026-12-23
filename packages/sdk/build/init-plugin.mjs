@@ -20,6 +20,8 @@ const OUT_NAMES = new Map([
     ['CLAUDE.plugin.md', 'CLAUDE.md'],
     ['GEMINI.plugin.md', 'GEMINI.md'],
     ['gitignore', '.gitignore'],
+    /* the install age gate (FRESH-02) */
+    ['yarnrc.yml', '.yarnrc.yml'],
     /* the machine settings the repo's tools and tests read, with made-up values */
     ['env.local.example', '.env.local.example'],
     ['github', '.github'],
