@@ -7,7 +7,11 @@ import { runLoopbackCommand } from './loopback-commands.js';
 describe('the commands that ask the running GameSlate', () => {
     it('PAIRING-35: `gameslate certificate …` is one: it never starts a second GameSlate', async () => {
         const lines: string[] = [];
-        const terminal = { appDir: undefined, say: (line: string) => lines.push(line) };
+        const terminal = {
+            appDir: undefined,
+            configDir: '/nowhere',
+            say: (line: string) => lines.push(line),
+        };
         expect(await runLoopbackCommand('certificate', ['bogus'], 4310, terminal)).toBe(2);
         expect(lines[0]).toMatch(/^Usage: gameslate certificate reset \[--yes\]/);
     });
@@ -15,7 +19,7 @@ describe('the commands that ask the running GameSlate', () => {
     it.each([['daemon'], ['run'], ['extract-assets'], ['drive']] as const)(
         '%s is not: it runs here',
         async sub => {
-            const terminal = { appDir: undefined, say: () => undefined };
+            const terminal = { appDir: undefined, configDir: '/nowhere', say: () => undefined };
             expect(await runLoopbackCommand(sub, [], 4310, terminal)).toBeNull();
         },
     );

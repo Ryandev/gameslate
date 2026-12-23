@@ -1,5 +1,6 @@
 # gameslate-{{id}}
 
+[![CI](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/ci.yml?query=branch%3Amain) [![Release](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/release.yml/badge.svg)](https://github.com/Ryandev/gameslate-{{id}}/actions/workflows/release.yml)
 A [GameSlate](https://www.npmjs.com/package/@gameslate/sdk) plugin for {{name}}.
 
 ```bash

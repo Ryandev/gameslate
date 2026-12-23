@@ -19,7 +19,7 @@ for: who may use each route and message, written on each (PAIRING-43), the cooki
 by the app's who-am-I (PAIRING-15), plugins' files sandboxed (PAIRING-44), and a settings carry taken only by an address not
 used yet (PAIRING-45), and the landing page checking the device before it shows the steps, in
 the app's colours (PAIRING-46), and the gaming PC's "Reset GameSlate pairing" Steam shortcut
-(PAIRING-19), and the first device to load GameSlate claiming the primary, what the primary may
+(PAIRING-19), the install opening the PC's page, or printing its link (PAIRING-47..49, 52..55, 58), and the first device to load GameSlate claiming the primary, what the primary may
 and may not do, and where it stands (PAIRING-59..61, 63, 64, 66; #194, slice A). Every other criterion
 is in italics until it is built with its test (`README.md`).
 
@@ -1243,7 +1243,7 @@ PAIRING-21):
   refuses for a server of the player's own, and nothing relays (the maintainer, 2026-12-18: "I
   don't run any self-hosted AI server, I wouldn't put that as a requirement (not yet anyway)").
 
-### Install opens the PC's own page; the first load makes the primary (#194; not built)
+### Install opens the PC's own page; the first load makes the primary (#194; the opening built, the claim not)
 
 The maintainer, 2026-12-21, on #194: "we force pairing at install time, they open the browser & on
 page load its paired. issue solved, they can then add more devices from there if they wish."
@@ -1255,7 +1255,7 @@ port-squatting proof (PAIRING-50, 51, 56, 57) protected, a claim only the instal
 make, is not protected any more, by decision (the security consequence is under "Decided,
 2026-12-22" above).
 
-- _**PAIRING-47** (not built: #194) The install opens GameSlate's own page, `http://localhost:<port>/`,
+- **PAIRING-47** The install opens GameSlate's own page, `http://localhost:<port>/`,
   in the PC's browser once, as its last step, and says so on its last screen or line: "Opening
   GameSlate in your browser to set up this PC." The Windows installer's "Run GameSlate now"
   (INSTALLER-05, which runs `GameSlate.cmd --open`) is that step, and a silent install
@@ -1263,20 +1263,25 @@ make, is not protected any more, by decision (the security consequence is under 
   becomes the primary (PAIRING-52); on Linux the install's own command is, when it runs in the PC's own
   desktop session as the player (PAIRING-52, PAIRING-58). It opens no other page and carries
   nothing in the address: a daemon start, an update, a restart, the tray's Open, a Start menu icon
-  and the desktop icon open the page as they do now (INSTALLER-04)._
-- _**PAIRING-48** (not built: #194) The opened address is `localhost` and GameSlate's port, never
+  and the desktop icon open the page as they do now (INSTALLER-04).
+  _Built for the install's own command, `gameslate install-open`, which `install-chimeraos.sh`
+  ends with (over SSH, so it prints). Windows' "Run GameSlate now" still opens the page through the
+  launcher's start (`GameSlate.cmd --open`, WINDOWS-13), which doesn't yet ask PAIRING-49, 54 or 58:
+  not built, because it shares that flag with the Start menu icon (INSTALLER-04) and can't be run
+  here._
+- **PAIRING-48** The opened address is `localhost` and GameSlate's port, never
   a `.local` name, the PC's IP or an https address; the address has no path but `/` and no
   fragment. A browser that can't take it is told nothing further and the page's address is
-  printed as PAIRING-52 does._
-- _**PAIRING-49** (not built: #194) The install opens the page only when GameSlate has no
+  printed as PAIRING-52 does.
+- **PAIRING-49** The install opens the page only when GameSlate has no
   primary yet (PAIRING-59): a first install, or one after a Factory reset (PAIRING-62). An install
   over a PC that has one opens nothing new and changes nothing about who is paired; it says "This
-  PC is already set up." and prints the page's address._
+  PC is already set up." and prints the page's address.
 - _PAIRING-50, 51, 56 and 57 are withdrawn and their ids stay unused (the maintainer,
   2026-12-22, #194, decisions 1 and 2): the one-time token and the way it was made, presented and
   stored; the page presenting it by POST; the nonce proving the port's listener; and the token
   file's path._
-- _**PAIRING-52** (not built: #194) When the install can't open a page, it opens none and prints
+- **PAIRING-52** When the install can't open a page, it opens none and prints
   the link, and the first device to load it becomes the primary, however long that takes: no time
   limit (the maintainer, 2026-12-22, decision 3). The cases are: an install over SSH (the
   gaming PC's `install-chimeraos.sh` and deploy, which run from another machine;
@@ -1290,30 +1295,30 @@ make, is not protected any more, by decision (the security consequence is under 
   PAIRING-05>." The second link is printed only while other devices may connect (NETWORK-12's
   lines say otherwise); on the gaming PC the Steam shortcut (PAIRING-19's) is the way to the
   page on the TV. The install exits 0: nothing opened is not a failure. The printed link has no
-  secret in it (PAIRING-59's window is the consequence, under "Decided, 2026-12-22")._
-- _**PAIRING-53** (not built: #194) The opener is the Os interface's, one per supported OS
+  secret in it (PAIRING-59's window is the consequence, under "Decided, 2026-12-22").
+- **PAIRING-53** The opener is the Os interface's, one per supported OS
   and called by the install (OSDESK-01: `explorer.exe` on Windows, `xdg-open` on Linux; the
   install names neither); macOS stays unsupported and prints PAIRING-52's lines. An opener
   that fails or isn't there is not an install failure: the install prints PAIRING-52's lines,
-  naming what failed in its own words (never the opener's output)._
-- _**PAIRING-54** (not built: #194) The install never opens a page while a game runs (the
+  naming what failed in its own words (never the opener's output).
+- **PAIRING-54** The install never opens a page while a game runs (the
   PC's own scan says one does: OSPROC-), since a browser over a game is what a player doesn't
   want; it prints PAIRING-52's lines instead, and the first device to load the link becomes the
   primary, however long that takes. Nothing the install opens is claimed by the install: a page
-  load claims, as PAIRING-59 says._
-- _**PAIRING-55** (not built: #194) Nothing leaves GameSlate's own hands onto the network: the
+  load claims, as PAIRING-59 says.
+- **PAIRING-55** Nothing leaves GameSlate's own hands onto the network: the
   opened address and the install's printed lines hold no secret and go only to the PC's own browser
   and terminal. What is recorded, and where: the primary (PAIRING-59), in `pairing.json` in the
   player's settings folder (OSDIR-02), the player's own, with the devices; the install writes
   nothing of it. `gameslate status` says whether there is a main device (PAIRING-64) and no more
   (PAIRING-20). No network request of GameSlate's, report, plugin or log carries more than the
-  device's own name and the link (PAIRING-22 holds the keys)._
-- _**PAIRING-58** (not built: #194) The install never opens a page elevated. Run as root
+  device's own name and the link (PAIRING-22 holds the keys).
+- **PAIRING-58** The install never opens a page elevated. Run as root
   (uid 0), under `sudo` or `pkexec`, or as a Windows administrator elevated over the player,
   or with the settings folder owned by a different account than the session's (the opener would
   run as root and the page's load would land on the wrong account), it opens nothing, claims
   nothing and prints PAIRING-52's lines. A test has uid 0 and an owner mismatch, each opening
-  nothing._
+  nothing.
 - **PAIRING-66** A GameSlate paired before the main device existed is factory-reset once (the
   maintainer, 2026-12-22, #194: "I dont care we are the only users. I'm happy you force a
   factory-reset"). On a daemon start that finds paired devices and no main device, before anything

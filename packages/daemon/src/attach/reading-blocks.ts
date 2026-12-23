@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { parserWords } from './reading-consents.js';
 import path from 'node:path';
 import { z } from 'zod';
 import { writePrivateFileOrThrow } from '../config/boundaries.js';
@@ -75,10 +76,11 @@ function load(file: string): Read {
     try {
         const parsed = BlocksSchema.safeParse(JSON.parse(text));
         if (parsed.success) return { kind: 'ok', blocks: parsed.data };
-        detail = parsed.error.issues[0]?.message ?? 'invalid';
+        const issue = parsed.error.issues[0];
+        detail = issue ? `${issue.code} at ${issue.path.join('.') || 'the top'}` : 'invalid';
     } catch (e) {
         /* Reported: the file is damaged, which blocks everything and says why */
-        detail = errorText(e);
+        detail = parserWords(e);
     }
     return { kind: 'problem', reason: BLOCKS_DAMAGED, detail };
 }

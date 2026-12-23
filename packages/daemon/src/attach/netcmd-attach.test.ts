@@ -7,7 +7,12 @@ import {
     osFor,
     type Platform,
 } from '@gameslate/sources';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import type { GameSlateDaemon } from '../server.js';
+import { readerDaemon } from '../testing/consent.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import { directAttachOn } from '../cli/commands.js';
 import { ImageHashes } from '../pack/image-hashes.js';
@@ -85,6 +90,7 @@ function fakeDaemon() {
         hasUnintroducedWrapper: vi.fn(() => false),
         reportUnsupported: vi.fn(),
         ingestGameState: vi.fn(),
+        readerMayRead: () => true,
         ingestGameStopped: vi.fn(),
         readingNow: { begin: vi.fn(), end: vi.fn() },
     };
@@ -95,9 +101,11 @@ function attachWith(
     opts: {
         exposure?: 'network' | 'loopback' | 'unbound';
         clock?: 'default';
+        real?: GameSlateDaemon;
     } = {},
 ) {
-    const daemon = fakeDaemon();
+    const fake = fakeDaemon();
+    const daemon = opts.real ?? fake;
     let clock = 0;
     const log = vi.fn();
     const attach = new NetcmdAttach(daemon, [plugin], {
@@ -113,7 +121,7 @@ function attachWith(
         clock += 2000;
         await attach.tick();
     };
-    return { daemon, attach, tick, log };
+    return { daemon: fake, attach, tick, log };
 }
 
 describe('settings', () => {
@@ -337,3 +345,29 @@ describe('the attach loop', () => {
         expect(quiet.log.mock.calls.flat().join('\n')).not.toContain('[WARN]');
     });
 });
+
+describe.each(['none', 'never', 'not-now', 'allow'] as const)(
+    'the RetroArch reader, with %s answered',
+    answered => {
+        it('SETTINGS-107: its states reach no screen: the RetroArch reader refuses every game until it asks too', async () => {
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-reader-'));
+            try {
+                const daemon = readerDaemon(dir, answered);
+                const memory = memoryGiving([state('a'), state('b')]);
+                const { tick } = attachWith(
+                    platformFor(() => Promise.resolve(memory)),
+                    {
+                        real: daemon,
+                    },
+                );
+                await tick();
+                await tick();
+                await tick();
+                expect(daemon.activeGame()).toBeNull();
+                expect(daemon.readingNow.list()).toEqual([]);
+            } finally {
+                fs.rmSync(dir, { recursive: true, force: true });
+            }
+        });
+    },
+);

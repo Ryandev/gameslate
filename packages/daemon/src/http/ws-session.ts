@@ -22,6 +22,7 @@ import { usableLastSession, type PlayerStore } from '../player/player-store.js';
 import { refusalFor, type Asker } from '../pairing/pairing.js';
 import type { Who } from './routes.js';
 import { wallClockMs } from '@gameslate/sources';
+import type { ConsentDesk, ConsentScreen } from '../attach/consent-desk.js';
 
 const debug = createDebug('gameslate:ws');
 
@@ -53,6 +54,8 @@ export interface WsHost {
     /** Read at use, since the plugins' packs are swapped in while the daemon runs. */
     packs(): PackCatalog;
     broadcast(msg: ServerWsMessage): void;
+    /** the first-time read prompt, shown to each screen as its level allows (SETTINGS-107) */
+    consent?: ConsentDesk;
     /** who may send each message: the daemon's is `WS_MESSAGE_WHO`, a test's its own */
     messageWho?: Readonly<Record<ScreenMessage['type'], Who>>;
 }
@@ -249,6 +252,14 @@ export function handleWsConnection(host: WsHost, ws: WebSocket, asker: Asker): v
     const { clients } = host;
     clients.add(ws);
     sendWelcomeToClient(host, ws);
+    /* what a screen may do is fixed for its socket's life: a paired device or the PC may answer */
+    const screen: ConsentScreen = {
+        canChange: asker.kind !== 'unpaired',
+        send: text => {
+            if (ws.readyState === WebSocket.OPEN) ws.send(text);
+        },
+    };
+    host.consent?.open(screen);
 
     ws.on('message', raw => {
         try {
@@ -275,6 +286,7 @@ export function handleWsConnection(host: WsHost, ws: WebSocket, asker: Asker): v
 
     ws.on('close', () => {
         clients.delete(ws);
+        host.consent?.close(screen);
         if (clients.size > 0) {
             host.broadcast(heartbeat(host.live, countOpenClients(clients)));
         }

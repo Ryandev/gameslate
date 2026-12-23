@@ -49,7 +49,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [os-network.md](os-network.md) | `OSNET-`: the OS layer's network view: adapters, what the PC is, the port probe (#28) |
 | [os-desktop.md](os-desktop.md) | `OSDESK-`: the OS layer's desktop view: opening a page, direct attach, the tray, the uninstaller (#28) |
 | [network-access.md](network-access.md) | `NETWORK-`: who can connect, this computer or the network too (Settings' switch) |
-| [pairing.md](pairing.md) | `PAIRING-`: https on the network, the landing page, paired devices, the first device to load GameSlate as the primary, and Factory reset (#17, #194; https, the landing page, pairing from the PC's page and the first-device claim built; Factory reset, install's opening of the page and the first-boot notice not) |
+| [pairing.md](pairing.md) | `PAIRING-`: https on the network, the landing page, paired devices, the first device to load GameSlate as the primary, and Factory reset (#17, #194; https, the landing page, pairing from the PC's page and the first-device claim built; the install opening the PC's page for the install's own command built; Factory reset and the first-boot notice not) |
 | [windows.md](windows.md) | `WINDOWS-`: game folders on Windows, and the tester's zip |
 | [plugin-files.md](plugin-files.md) | `FILES-`: the files a plugin's asset code reads, declared and shown to the player; Windows' moved folders and Steam anywhere (#38; not built) |
 | [windows-tray.md](windows-tray.md) | `TRAY-`: GameSlate in the Windows tray, with no window |
@@ -62,4 +62,5 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [reports.md](reports.md) | `REPORTS-`: the problems the PC records, and the report the tester sends |
 | [mutation.md](mutation.md) | `MUTATION-`: the nightly mutation run and its score floor (#178) |
 | [check-and-commit.md](check-and-commit.md) | `COMMIT-`: what `yarn check-and-commit` refuses before it runs the check (#207) |
+| [plugin-template.md](plugin-template.md) | `TEMPLATE-`: what a new plugin repo starts with (#179) |
 | [overlap.md](overlap.md) | `OVERLAP-`: `gameslate-plugin overlap`, the check of guide text against its sources (#209) |

@@ -224,6 +224,18 @@ describe("a new plugin's machine settings", () => {
         );
     });
 
+    it('TEMPLATE-01: its README has CI and Release badges under the title, for its own repo', () => {
+        const lines = fs
+            .readFileSync(path.join(scaffold('badge'), 'README.md'), 'utf8')
+            .split('\n');
+        const repo = 'https://github.com/Ryandev/gameslate-badge/actions/workflows';
+        expect(lines[0]).toBe('# gameslate-badge');
+        const row = lines.slice(1, 4).find(l => l.includes('badge.svg')) ?? '';
+        expect(row).toContain(`[![CI](${repo}/ci.yml/badge.svg?branch=main)](${repo}/ci.yml`);
+        expect(row).toContain(`[![Release](${repo}/release.yml/badge.svg)](${repo}/release.yml)`);
+        expect(row).not.toContain('{{');
+    });
+
     /* the same test: its self-exclusion is any folder's machine-paths.test.ts */
     it("carries the core's machine-paths test", () => {
         expect(fs.readFileSync(path.join(scaffold(), 'plugin/machine-paths.test.ts'), 'utf8')).toBe(

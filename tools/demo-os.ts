@@ -57,6 +57,9 @@ const demoDesktop: OsDesktop = {
     installFolderOf: () => refuse('find an installer'),
     findInstall: () => ({ install: { kind: 'unsupported' }, uninstaller: null }),
     pathSeparator: '/',
+    /* the demo opens no page (pageOpener refuses) */
+    hasScreen: () => false,
+    elevated: () => false,
 };
 
 /* the folders under the home folder, as both real OSes keep them (OSDIR-02); the demo's socket
