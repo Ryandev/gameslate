@@ -973,6 +973,24 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     plugin README's support table (`ref (N)`): `yarn build`, then `gameslate-plugin support
     plugin --built dist/<id> --write`, or `yarn run check` fails; `support` reads the built pack,
     so a stale `dist/` refuses the new list.
+  - **A life sim's story so far is the player's own life, gated on the bits its missions read.**
+    Harvest Moon 64 has no plot past the opening, but its pack reads the life event bits behind
+    "Get married" and "Have a baby", set once and cleared only by a new game: each part opens on
+    its milestone's own flag (read in the game only, so unknown at the title and its demos), and
+    names no wife while the pack doesn't read whom the player married (gameslate-n64
+    `harvest-moon-64/manual.ts`, HM64REF-02). Give every cast member one row in the facts list's
+    People table (role, what they do for you, place, family) before writing: the first People,
+    written with no such table, came out as the Japanese Wikipedia's character entries translated
+    point by point, adjectives and all ("gruff, few words", "away travelling in winter"), at 0
+    `overlap` runs; one shape for everyone, no traits, grouped by where they live, passed. The
+    map's NPC dot labels are drawn text too: the decomp's names included "Ann Cliff Baby", a
+    rival couple's child, so sweep the labels and pin the few exempt ones as a literal. Write the
+    outcome list as whole words in any case, not stems with a trailing space ("won " passed
+    "Gray won."), and check the list against the manual's own text (it caught "Unpicked crops are
+    lost"). Check a premise's numbers in the decomp: the brief's "two and a half years" was in no
+    source; the decomp gives the start (Spring 3, year 1) and the father's visit (Summer 1, year
+    3), so the Backstory gives the dates. And an uncited Wikipedia rule ("every shop is closed"
+    on festivals) can be wrong: the decomp shuts the shops on the daytime festivals only.
   - **A fighting game's secret is who joins: gate each secret fighter on their own unlock bit,
     and sweep the rest of the pack for their names.** Super Smash Bros.'s Fighters open the four
     secret fighters on the save's `unlock_mask` bits the pack already read (gameslate-n64
