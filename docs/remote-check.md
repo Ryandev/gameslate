@@ -37,7 +37,9 @@ What happens, in order:
    `yarn install --immutable` and `yarn run check --no-wait` in the sandbox (below).
 5. `gs-check result <run>`: only a record naming the same tree with status 0 passes. Then the
    commit is made on the laptop, with the usual refusals (the named files or HEAD moved during
-   the check).
+   the check). The core's pre-commit hook then runs its token and pin checks but not its lint
+   caps, which the check already ran on that tree (it skips them only for the tree
+   `check-and-commit` hands it in `GAMESLATE_CHECKED_TREE`).
 
 Differences from a local check, on purpose:
 
