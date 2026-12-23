@@ -1,0 +1,80 @@
+import { useConsentAnswers, type ConsentAnswersApi } from '../hooks/useConsentAnswers.js';
+import type { ConsentAnswers } from '../session/consent-messages.js';
+
+/*
+ * What the player told GameSlate to read, in Settings → Plugins (docs/specs/settings.md,
+ * SETTINGS-119): each plugin and game with its answer, and a button that forgets it so GameSlate
+ * asks again. Plugin and game names are the plugins' own words, shown as text; the rest is the
+ * core's. Answers of a plugin that is no longer installed are listed apart, as blocks are.
+ */
+
+const WORDS: Record<ConsentAnswers['answers'][number]['answer'], string> = {
+    allow: 'Allowed to read',
+    never: 'Never read',
+};
+
+function Rows({
+    rows,
+    forget,
+}: {
+    rows: ConsentAnswers['answers'];
+    forget: ConsentAnswersApi['forget'];
+}) {
+    return rows.map(r => (
+        <p key={`${r.plugin.id}\u0000${r.game.id}`} className="plugin-job-note">
+            <strong>{r.game.name}</strong>
+            {' with '}
+            {r.plugin.name}
+            {': '}
+            {WORDS[r.answer]}{' '}
+            <button
+                type="button"
+                className="text-link-btn"
+                aria-label={`Forget answer for ${r.game.name} with ${r.plugin.name}`}
+                onClick={() => void forget(r.plugin.id, r.game.id)}
+            >
+                Forget answer
+            </button>
+        </p>
+    ));
+}
+
+export function ConsentAnswersList({ api }: { api: ConsentAnswersApi }) {
+    const { answers, error, forget } = api;
+    const offered = answers?.filter(a => a.offered) ?? [];
+    const gone = answers?.filter(a => !a.offered) ?? [];
+    return (
+        <>
+            {error !== null && (
+                <p className="plugin-job-note is-error" role="alert">
+                    {error}
+                </p>
+            )}
+            {offered.length > 0 && (
+                <div className="plugin-reading">
+                    <div className="sec-kicker">
+                        <span>What you told GameSlate to read</span>
+                    </div>
+                    <Rows rows={offered} forget={forget} />
+                    <p className="plugin-job-note">
+                        Forget an answer and GameSlate asks you again the next time that game is
+                        read.
+                    </p>
+                </div>
+            )}
+            {gone.length > 0 && (
+                <div className="plugin-reading">
+                    <div className="sec-kicker">
+                        <span>Answers, not offered now</span>
+                    </div>
+                    <Rows rows={gone} forget={forget} />
+                </div>
+            )}
+        </>
+    );
+}
+
+/** The list for this screen, read from the PC: only a screen that may change settings draws it. */
+export function ConsentAnswers() {
+    return <ConsentAnswersList api={useConsentAnswers(true)} />;
+}

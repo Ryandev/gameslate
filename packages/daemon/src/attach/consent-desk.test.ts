@@ -555,3 +555,74 @@ describe('review fixes to the first-time prompt (SETTINGS-107, 108, 111, 113)', 
         expect(prompt?.warnings.map(w => w.kind)).not.toContain('build-not-listed');
     });
 });
+
+describe('the answers in Settings, and forgetting one (SETTINGS-119)', () => {
+    const answered = (answer: 'allow' | 'never' = 'allow') => {
+        const r = rig([manifestOf({ id: 'a', name: 'Plugin A', title: 'Majora', builds: [one] })]);
+        r.desk.attached(attach());
+        r.desk.answer(idOf(r), answer);
+        return r;
+    };
+
+    it('SETTINGS-119: each answer is listed with the plugin, the game and the answer', () => {
+        const r = answered('never');
+        expect(r.desk.answers()).toEqual({
+            answers: [
+                {
+                    plugin: { id: 'a', name: 'Plugin A' },
+                    game: { id: 'g', name: 'Majora' },
+                    answer: 'never',
+                    offered: true,
+                },
+            ],
+        });
+    });
+
+    it('SETTINGS-119: forgetting an answer asks again at the next attach, and every screen is told', () => {
+        const r = answered();
+        const s = screen(true);
+        r.desk.open(s);
+        expect(r.desk.mayRead('g')).toBe(true);
+        expect(r.desk.forget('a', 'g')).toBeNull();
+        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.answers()).toEqual({ answers: [] });
+        expect(s.got.at(-1)?.prompts).toHaveLength(1);
+        r.desk.gameStopped('g');
+        expect(r.desk.attached(attach())).toEqual({ kind: 'ask' });
+        expect(fs.readFileSync(path.join(dir, 'reading-consents.json'), 'utf8')).toMatch(
+            /"entries": \[\]/,
+        );
+    });
+
+    it('SETTINGS-119: forgetting Never asks again where it was refused', () => {
+        const r = answered('never');
+        expect(r.desk.forget('a', 'g')).toBeNull();
+        r.desk.gameStopped('g');
+        expect(r.desk.attached(attach())).toEqual({ kind: 'ask' });
+    });
+
+    it("SETTINGS-119: another game's or plugin's answer stays; one that is not there is refused with the reason", () => {
+        const r = answered();
+        expect(r.desk.forget('a', 'h')).toBe('that answer is not kept');
+        expect(r.desk.forget('other', 'g')).toBe('that answer is not kept');
+        expect(r.desk.answers().answers).toHaveLength(1);
+    });
+
+    it("SETTINGS-119: a removed plugin's answers are still listed, as not offered now, and can be forgotten", () => {
+        const r = answered();
+        r.plugins.length = 0;
+        r.desk.refresh();
+        expect(r.desk.answers()).toEqual({
+            answers: [
+                {
+                    plugin: { id: 'a', name: 'a' },
+                    game: { id: 'g', name: 'g' },
+                    answer: 'allow',
+                    offered: false,
+                },
+            ],
+        });
+        expect(r.desk.forget('a', 'g')).toBeNull();
+        expect(r.desk.answers()).toEqual({ answers: [] });
+    });
+});

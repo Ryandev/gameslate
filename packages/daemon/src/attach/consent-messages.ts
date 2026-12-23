@@ -66,3 +66,18 @@ export const ConsentAnswerSchema = z
         answer: z.enum(['allow', 'not-now', 'never']),
     })
     .strict();
+
+/** What the player answered, as Settings lists it (SETTINGS-119): `GET /api/plugins/answers`, for a
+ * screen that may change settings. `offered` is false when no loaded plugin lists the game now,
+ * and then the names are the ids. */
+export const ConsentAnswersSchema = z.object({
+    answers: z.array(
+        GamePluginSchema.extend({ answer: z.enum(['allow', 'never']), offered: z.boolean() }),
+    ),
+});
+export type ConsentAnswers = z.infer<typeof ConsentAnswersSchema>;
+
+/** Forget what was answered for a plugin and a game (SETTINGS-119). */
+export const ConsentForgetSchema = z
+    .object({ pluginId: z.string().min(1).max(200), gameId: z.string().min(1).max(200) })
+    .strict();

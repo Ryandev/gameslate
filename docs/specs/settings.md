@@ -724,12 +724,17 @@ change what is read.
   the parser's words, never its contents. While it is damaged an answer given in a prompt holds
   for this session only, in memory, and never overwrites the damaged file. It is never sent
   anywhere. _(decision 11, 2026-12-22; the fail-closed rule of SETTINGS-78)_
-- _SETTINGS-119 (not built) Settings → Plugins, in each plugin's card, shows each game's
+- **SETTINGS-119** Settings → Plugins, in each plugin's card, shows each game's
   answer ("Allowed", "Never", "Asks", or "Paused: waiting for your answer") with Forget answer,
   the way Never is undone ("shown and undone in Settings"). Forgetting asks again at the next
   attach. Only a screen that may change settings can forget one; a request from a plugin never
   can. Answers for a plugin that is removed stay in the file and count toward the 500, and show
   under "Answers, not offered now" with Forget, as SETTINGS-79 does for blocks. _(the ticket's first comment; design call 3)_
+  Built so far: a list under the plugins (not yet inside each card) of each plugin and game with
+  "Allowed to read" or "Never read" and Forget answer, and "Answers, not offered now" for a plugin
+  that is gone; the daemon tells it only to a screen that may change settings
+  (`GET /api/plugins/answers`) and forgets through `POST /api/plugins/consent-forget`. Not built:
+  the "Asks" and "Paused" words, and the place inside each card.
 - _SETTINGS-120 (not built: lands after the first slice for the launch wrapper) The Windows
   emulator reader and RetroArch's network commands ask the same question the same way: the prompt
   names the emulator as the program ("**Program:** `retroarch`, process 5120") and the game inside

@@ -35,7 +35,7 @@ import { blocksSummary, readingEntries, type ReadingSource } from '../attach/rea
 import type { Route } from '../http/routes.js';
 import { sendNotices } from './notices.js';
 import type { ConsentDesk } from '../attach/consent-desk.js';
-import { consentPosts, pausedProblem } from '../attach/consent-posts.js';
+import { consentPosts, consentRoutes, pausedProblem } from '../attach/consent-posts.js';
 
 /*
  * The cog's Plugins section, served by the daemon: what's installed, each plugin's feature switches
@@ -370,6 +370,7 @@ export class PluginControl {
                 who: 'anyone',
                 handle: (_req, res) => replyNoStore(res, 200, this.listing()),
             },
+            ...consentRoutes(this.opts.consent),
             {
                 /* a game's maps and its plugin, for the Map (MAP-17) */
                 method: 'GET',

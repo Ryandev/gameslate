@@ -1,6 +1,12 @@
 import type { PluginManifest } from '@gameslate/sdk';
 import type { PcGameFolders } from '../game-folders/game-folders.js';
-import { CONSENT_MESSAGE_TYPE, type ConsentPrompt, type ConsentState } from './consent-messages.js';
+import { answerRows } from './consent-answers.js';
+import {
+    CONSENT_MESSAGE_TYPE,
+    type ConsentAnswers,
+    type ConsentPrompt,
+    type ConsentState,
+} from './consent-messages.js';
 import { decide, addedPrograms, type Decision } from './consent-decision.js';
 import { factsOf, shownText, type Facts } from './consent-facts.js';
 import { firstPrompt, slotsOf, updatePrompt, type Attach } from './consent-view.js';
@@ -158,6 +164,19 @@ export class ConsentDesk {
     gameStopped(gameId: string): void {
         this.frame = null;
         if (this.sessions.delete(gameId)) this.broadcast();
+    }
+
+    /** The player forgets what they answered for a plugin and a game (SETTINGS-119): it asks again
+     * at the next attach, and a game being read stops until then. Returns why not, or null. */
+    forget(pluginId: string, gameId: string): string | null {
+        this.frame = null;
+        if (
+            !this.files().consents.entries.some(e => e.pluginId === pluginId && e.gameId === gameId)
+        )
+            return 'that answer is not kept';
+        const why = this.deps.consents.forget(pluginId, gameId);
+        this.refresh();
+        return why;
     }
 
     /** Plugins, blocks or answers changed: asks again what every program may do. */
@@ -415,6 +434,16 @@ export class ConsentDesk {
     stateFor(screen: Pick<ConsentScreen, 'canChange'>): ConsentState {
         this.frame = null;
         return this.stateOf(screen);
+    }
+
+    /** The answers kept, for Settings (SETTINGS-119). Who may ask is the route's
+     * (route-levels.test.ts): a screen that may change settings. */
+    answers(): ConsentAnswers {
+        this.frame = null;
+        return answerRows(
+            this.files().consents.entries,
+            (this.deps.plugins() ?? []).map(p => p.manifest),
+        );
     }
 
     private stateOf(screen: Pick<ConsentScreen, 'canChange'>): ConsentState {

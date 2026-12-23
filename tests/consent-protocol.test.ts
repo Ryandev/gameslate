@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+    ConsentAnswersSchema as DaemonAnswers,
+    ConsentForgetSchema as DaemonForget,
     ConsentAnswerSchema as DaemonAnswer,
     ConsentStateSchema as DaemonState,
 } from '../packages/daemon/src/attach/consent-messages.js';
 import {
+    ConsentAnswersSchema as WebAnswers,
+    ConsentForgetSchema as WebForget,
     ConsentAnswerSchema as WebAnswer,
     ConsentStateSchema as WebState,
 } from '../packages/web/src/session/consent-messages.js';
@@ -55,5 +59,24 @@ describe('the first-time prompt protocol, daemon and web', () => {
             DaemonAnswer.parse({ promptId: 'p1', answer: 'not-now' }),
         );
         expect(() => WebAnswer.parse({ promptId: 'p1', answer: 'maybe' })).toThrow();
+    });
+
+    it('SETTINGS-119: the list of answers and the forget request read the same in both', () => {
+        const list = {
+            answers: [
+                {
+                    game: { id: 'g', name: 'Game' },
+                    plugin: { id: 'a', name: 'Plugin' },
+                    answer: 'never',
+                    offered: false,
+                },
+            ],
+        };
+        expect(WebAnswers.parse(DaemonAnswers.parse(list))).toEqual(list);
+        expect(Object.keys(WebAnswers.shape)).toEqual(Object.keys(DaemonAnswers.shape));
+        expect(WebForget.parse({ pluginId: 'a', gameId: 'g' })).toEqual(
+            DaemonForget.parse({ pluginId: 'a', gameId: 'g' }),
+        );
+        expect(() => WebForget.parse({ pluginId: 'a' })).toThrow();
     });
 });
