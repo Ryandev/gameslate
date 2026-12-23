@@ -46,12 +46,16 @@ jobs:
       - name: Check the dependencies
         id: check
         continue-on-error: true
+        timeout-minutes: 15
         run: node tools/dependency-freshness.mjs check --out "$RUNNER_TEMP/result.json"
 
       # `state` is "open" because only open issues are listed (gh prints it in capitals); the
       # plan keeps only the Actions bot's issues and refuses a list that reached the limit. The
-      # limit is LIST_LIMIT in tools/freshness-issues.mjs; no body is listed
+      # limit is LIST_LIMIT in tools/freshness-issues.mjs; no body is listed. It runs after a failed
+      # setup too, so the plan can open the "couldn't run" issue; a failing list leaves no file the plan
+      # can read, and the run is red without one (FRESH-12)
       - name: List the open issues
+        if: always()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

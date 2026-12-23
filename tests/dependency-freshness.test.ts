@@ -28,6 +28,16 @@ import {
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DAY_MS = 86_400_000;
+/* every temp folder a test makes, removed when the file is done */
+const made: string[] = [];
+const tmp = (prefix: string) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+    made.push(dir);
+    return dir;
+};
+afterAll(() => {
+    for (const dir of made) fs.rmSync(dir, { recursive: true, force: true });
+});
 const NOW = Date.parse('2026-12-23T00:00:00Z');
 const daysAgo = (n: number) => new Date(NOW - n * DAY_MS).toISOString();
 
@@ -107,7 +117,7 @@ describe('the install age gate', () => {
         const tarballs = new Map<string, Buffer>();
 
         beforeAll(async () => {
-            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fresh-registry-'));
+            const dir = tmp('fresh-registry-');
             const ages = { '1.0.0': 30 * DAY_MS, '1.1.0': 3_600_000 };
             for (const version of Object.keys(ages)) {
                 fs.mkdirSync(path.join(dir, version, 'package'), { recursive: true });
@@ -173,7 +183,7 @@ describe('the install age gate', () => {
 
         /* a project holding the given yarnrc text (the registry added), and a way to run yarn in it */
         const project = (yarnrc: string) => {
-            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fresh-gate-'));
+            const dir = tmp('fresh-gate-');
             const manifest = z
                 .object({ packageManager: z.string() })
                 .passthrough()
@@ -307,7 +317,7 @@ describe('the nightly workflow', () => {
         issues?: { number: number; title: string; state: string; login: string }[];
         failOn?: string;
     }) => {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fresh-apply-'));
+        const dir = tmp('fresh-apply-');
         fs.mkdirSync(path.join(dir, 'plan'));
         fs.mkdirSync(path.join(dir, 'bin'));
         fs.writeFileSync(
@@ -528,6 +538,13 @@ describe('the nightly workflow', () => {
 
     it('FRESH-15: setup and the check cannot stop the plan from running', () => {
         const read = jobs.get('check') ?? '';
+        /* a failed setup-node skips later steps unless they say otherwise: the list still runs, so
+           the plan can open the "couldn't run" issue */
+        expect(read).toMatch(/name: List the open issues\n\s+if: always\(\)/);
+        /* the check step is cut off before the job is, so the plan step still gets its turn */
+        const limit = (chunk: string) => Number(/timeout-minutes: (\d+)/.exec(chunk)?.[1]);
+        const [head, checkStep] = read.split(/^ {6}- name: Check the dependencies$/m);
+        expect(limit(checkStep?.split(/^ {6}- /m)[0] ?? '')).toBeLessThan(limit(head ?? ''));
         expect(read).toMatch(/name: Enable Corepack\n\s+continue-on-error: true/);
         expect(read).toMatch(/name: Plan the issue changes\n\s+if: always\(\)/);
     });
@@ -555,7 +572,7 @@ describe('the nightly workflow', () => {
 
     it('FRESH-08: the check also runs when the registry could not answer', () => {
         expect(jobs.get('check')).toMatch(
-            /continue-on-error: true\n\s+run: node tools\/dependency-freshness\.mjs check/,
+            /continue-on-error: true\n(\s+timeout-minutes: \d+\n)?\s+run: node tools\/dependency-freshness\.mjs check/,
         );
     });
 });
@@ -872,7 +889,7 @@ describe('planIssues', () => {
 
 describe('the plan command', () => {
     const run = (result: string | undefined, existing: unknown) => {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fresh-plan-'));
+        const dir = tmp('fresh-plan-');
         const resultPath = path.join(dir, 'result.json');
         if (result !== undefined) fs.writeFileSync(resultPath, result);
         fs.writeFileSync(path.join(dir, 'existing.json'), JSON.stringify(existing));
@@ -944,7 +961,7 @@ if (bad === 'fail') {
     }));
 }
 `;
-    const fresh = (prefix: string) => fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+    const fresh = tmp;
     const bin = fresh('fresh-yarn-bin-');
     fs.writeFileSync(path.join(bin, 'yarn'), FAKE_YARN, {
         mode: 0o755,

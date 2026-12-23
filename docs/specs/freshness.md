@@ -44,7 +44,9 @@ wait from turning into never updating.
   a separate issue, "The dependency freshness check couldn't run", is opened or updated and the
   rolling issue is left as it was; a night the check runs again closes it. That run is red, as
   the audit workflow's is (a third job reads the check step's outcome): an outage is never a
-  green run.
+  green run. The listing of open issues and the plan run after a failed setup or check, so the issue is still
+  opened; when the listing itself fails there is nothing for the plan to read and the run is red
+  with no issue. The check step is cut off after 15 minutes, before its job's 20.
 - **FRESH-13** Only issues written by the Actions bot count as the workflow's own, and the bot
   is the author `app/github-actions` as `gh` prints it: the bare login `github-actions` is a
   person's account. A stranger's issue with the same title is never edited or closed, and the
