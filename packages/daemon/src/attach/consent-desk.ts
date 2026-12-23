@@ -1,6 +1,12 @@
 import type { PluginManifest } from '@gameslate/sdk';
 import type { PcGameFolders } from '../game-folders/game-folders.js';
-import { CONSENT_MESSAGE_TYPE, type ConsentPrompt, type ConsentState } from './consent-messages.js';
+import { answerRows, answersFor } from './consent-answers.js';
+import {
+    CONSENT_MESSAGE_TYPE,
+    type ConsentAnswers,
+    type ConsentPrompt,
+    type ConsentState,
+} from './consent-messages.js';
 import { decide, addedPrograms, type Decision } from './consent-decision.js';
 import { factsOf, shownText, type Facts } from './consent-facts.js';
 import { firstPrompt, slotsOf, updatePrompt, type Attach } from './consent-view.js';
@@ -43,7 +49,8 @@ export interface ConsentDeskDeps {
     /** the PC's journal: never the problem log */
     log: (line: string) => void;
     /** says why a running game isn't read, where the screens show that (SETTINGS-75) */
-    say: (notice: string) => void;
+    say: (notice: string | null, onlyIf?: string) => void;
+    /* `say(null, notice)` takes `notice` back while it is still the one shown (SETTINGS-119) */
     /** a program is read from now on / no longer */
     readable: (attach: Attach) => void;
     unreadable: (gameId: string) => void;
@@ -158,6 +165,19 @@ export class ConsentDesk {
     gameStopped(gameId: string): void {
         this.frame = null;
         if (this.sessions.delete(gameId)) this.broadcast();
+    }
+
+    /** The player forgets what they answered for a plugin and a game (SETTINGS-119): it asks again
+     * at the next attach, and a game being read stops until then. Returns why not, or null. */
+    forget(pluginId: string, gameId: string): string | null {
+        this.frame = null;
+        const had = answersFor(this.files().consents, pluginId, gameId);
+        if (had.length === 0) return 'that answer is not kept';
+        const notice = this.neverNotice(gameId);
+        const why = this.deps.consents.forget(pluginId, gameId);
+        if (why === null && had.some(e => e.answer === 'never')) this.deps.say(null, notice);
+        this.refresh();
+        return why;
     }
 
     /** Plugins, blocks or answers changed: asks again what every program may do. */
@@ -415,6 +435,16 @@ export class ConsentDesk {
     stateFor(screen: Pick<ConsentScreen, 'canChange'>): ConsentState {
         this.frame = null;
         return this.stateOf(screen);
+    }
+
+    /** The answers kept, for Settings (SETTINGS-119). Who may ask is the route's
+     * (route-levels.test.ts): a screen that may change settings. */
+    answers(): ConsentAnswers {
+        this.frame = null;
+        return answerRows(
+            this.files().consents,
+            (this.deps.plugins() ?? []).map(p => p.manifest),
+        );
     }
 
     private stateOf(screen: Pick<ConsentScreen, 'canChange'>): ConsentState {

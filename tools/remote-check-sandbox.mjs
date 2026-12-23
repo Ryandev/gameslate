@@ -16,6 +16,24 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export const COMMIT_PATHS_ENV = 'GAMESLATE_COMMIT_PATHS';
+/* a demo job's: the socket the laptop's WebKit answers on, and its endpoint's token path
+ * (demo-webkit.mjs reads them; not imported, as the runner's files are copied alone) */
+export const WEBKIT_SOCKET_ENV = 'GAMESLATE_DEMO_WEBKIT_SOCKET';
+export const WEBKIT_PATH_ENV = 'GAMESLATE_DEMO_WEBKIT_PATH';
+
+/**
+ * What a demo job's demo step adds to checkEnv, and that step alone (not the install before it,
+ * whose packages' scripts never learn the token): the browsers, the laptop's WebKit socket and
+ * its token, and the releases the runner fetched (PRESETS_DIR_ENV, scripts/fetch-presets.mjs).
+ */
+export function demoEnv(layout, { runId, wsPath }) {
+    return {
+        PLAYWRIGHT_BROWSERS_PATH: layout.browsers,
+        [WEBKIT_SOCKET_ENV]: layout.socket(runId),
+        [WEBKIT_PATH_ENV]: wsPath,
+        GAMESLATE_PRESETS_DIR: layout.runPresets(runId),
+    };
+}
 
 /**
  * The environment a check runs in: nothing from the ssh session but what's named here. Its own
@@ -88,6 +106,7 @@ const MAKE_LAN = [
 export function sandboxed(layout, { repo, runId }, command, options = {}) {
     const {
         network = false,
+        demo = false,
         entry = readEntry,
         uid = process.getuid(),
         gid = process.getgid(),
@@ -108,9 +127,15 @@ export function sandboxed(layout, { repo, runId }, command, options = {}) {
         layout.gitconfig,
         layout.mirror(repo),
         ...(network ? [] : [layout.yarnGlobal]),
+        /* the setup installed Chromium (runner-setup.mjs) and the runner the releases: no
+         * tree's code writes there */
+        ...(demo ? [layout.browsers, layout.runPresets(runId)] : []),
     ];
+    /* a demo's offline steps reach the laptop's WebKit only through the run's socket, which the
+     * laptop's ssh forwards for this run alone */
     const readWrite = [
         ...(network ? [layout.yarnGlobal] : []),
+        ...(demo && !network ? [layout.socket(runId)] : []),
         layout.run(runId),
         layout.home(runId),
         layout.tmp(runId),

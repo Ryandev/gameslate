@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useState, type ReactNode } from 'react';
 import type { JobStatus, MapsBuilder, MapsBuilt, PluginView } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
@@ -345,6 +345,8 @@ export function PluginsSection(props: {
     /** the plugin a pause's link opened Settings at, and the tap's number */
     focusPluginId?: string | null;
     focusSeq?: number;
+    /** what the player answered, with Forget (SETTINGS-119): drawn only for a screen that may change settings */
+    answers?: ReactNode;
 }) {
     const { data, error } = props.api;
     const builds = useBuildStarts(props.api);
@@ -376,6 +378,7 @@ export function PluginsSection(props: {
                     />
                 ))}
                 {data && <BlocksNotOffered blocks={data.blocks} api={props.api} />}
+                {mayChange && props.answers}
                 <NeverRead />
                 {data?.hidden.map(h => (
                     <HiddenRow key={h.id} hidden={h} api={props.api} />

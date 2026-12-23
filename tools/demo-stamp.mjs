@@ -73,6 +73,20 @@ export function writeDemoStamp(repoRoot) {
 }
 
 /**
+ * After a remote demo that passed (remote-demo.mjs): records the lock the PC's demo stamped, the
+ * lock of the tree sent, whose text hashes to `lockHash`. The PC wrote its stamp only with every
+ * pin built from its release, as writeDemoStamp does here.
+ */
+export function writeRemoteDemoStamp(repoRoot, lockHash) {
+    const file = path.join(repoRoot, STAMP);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(
+        file,
+        `${JSON.stringify({ lock: lockHash, at: new Date().toISOString(), on: 'gaming PC' })}\n`,
+    );
+}
+
+/**
  * How `yarn ui:demo` ends: its failures and exit 1, or a pass that records the pins it ran on,
  * or says why not (a run over `onlyGames`, some of the demo's games, says nothing of the others).
  */
