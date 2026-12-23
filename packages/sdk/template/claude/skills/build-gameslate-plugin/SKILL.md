@@ -3823,7 +3823,14 @@ the plugin repos) in the same change as the fix. The next game should not have t
   "nothing found" note and the README say where they come from (2026-12-05).
 - **Objective text may live in the executable, not the level files.** TS2's Story paks hold no
   strings; the labels are in `TimeSplitters2.exe`'s `.data` string table. Search the exe too
-  before reporting the text missing (2026-12-05).
+  before reporting the text missing (2026-12-05). To map the text to objective ids, find one
+  label's bytes, then the pointer to them: its slot minus `id * 8` is the table, and the
+  disassembly's most-loaded address near it (`objdump -d -M intel`, grep `# 0x…`) is the
+  per-language table array the code indexes. Each objective record's text id then names its
+  label; check every level's count against the registry, and an objective whose role you
+  already know (TS2's crystal one) against its label. When the level files can't be had (they
+  ship encrypted), the exe alone still gives every mission its labels: offer them as locations
+  with no map rather than nothing (TS2 0.4.7, 2026-12-23).
 - **Expected pixels in tests follow the port's rounding.** A Python-faithful port rounds half to
   even (401.25 → 401.2): write the expected numbers out rather than computing them with
   `Math.round` (2026-12-05).
