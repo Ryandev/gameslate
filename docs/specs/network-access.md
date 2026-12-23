@@ -167,14 +167,22 @@ address.
 - **NETWORK-23** A page that wakes (`visibilitychange` and `online` together) while its socket is
   still connecting opens no second one. _(#233.)_
 - **NETWORK-24** A screen whose socket has more than 4 MiB the daemon sent and it hasn't read is
-  cut off (it reconnects to a fresh state), and a trail from a screen has at most 200 waypoints and
-  labels and ids within the state's limits, so the budget of messages also bounds what the daemon
-  queues. A screen over that line is cut only when it is still over it 5 s later (a welcome is over it as it
-  is sent, and drains), and a `resync` is not answered while its queue is over it. The pins every
-  welcome carries are bounded in all: at most 100 games, 1,500 custom notes and 8,000 done marks
-  (on write and when read from the file), and a spotlight's ids and label are bounded as a state's
-  are. The bound is per screen: the daemon's most is that times the sockets it allows.
-  _(#233; the trail's bounds predate this PR.)_
+  cut off, but only when it is still over that line 5 s after it was first seen over (a welcome
+  is over it as it is sent, and drains); until then it is sent nothing, and once it is back under
+  the line it is welcomed again, so it isn't left out of date. A `resync` is not answered while its
+  queue is over the line. A trail from a screen has at most 200 waypoints, and the trail's and the
+  spotlight's labels and ids are bounded as a state's are, so the budget of messages also bounds
+  what the daemon queues. The bound is per screen: the daemon's most is that times the sockets it
+  allows.
+- **NETWORK-25** Every welcome carries the pins, so they are bounded in all, on write and when
+  read from the file: at most 100 games, 1,500 custom notes and 8,000 done marks, and no more than
+  1.5 MiB (notes) and 1.25 MiB (marks) of JSON, which a count can't bound (a control character is
+  six characters in JSON). A pin may name only a game a loaded pack provides, or one that already
+  holds pins. Unpaired devices may fill 60% of that, so the PC's and the paired devices' notes
+  always have room; a pin that isn't kept is answered to its screen with the pins that are. A file
+  over the bounds is cut to its newest games and entries, and the file as it was is kept beside it
+  (`.over-cap`) and said in the log. A game no pack provides is not dropped first: the packs aren't
+  loaded when the file is read, and a plugin missing today keeps its notes. _(#233.)_
 
 **Decided (the maintainer, #233, closed here):** the ticket's "pairing codes" bullet is already
 decided: PAIRING-26 gives a code 128 bits and slows wrong tries per address, so the ticket's

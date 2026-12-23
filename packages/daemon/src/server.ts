@@ -39,7 +39,7 @@ import {
     type ViewsSchedule,
     type ViewsTarget,
 } from './pack/views.js';
-import { broadcastTo, closeAllClients, startHeartbeat, type WsHost } from './http/ws-session.js';
+import { closeAllClients, sendToAll, startHeartbeat, type WsHost } from './http/ws-session.js';
 import { wallClockMs } from '@gameslate/sources';
 import type { ProblemLog } from './problems/problem-log.js';
 import { ReadingStoppedState } from './reading-stopped.js';
@@ -485,6 +485,6 @@ export class GameSlateDaemon {
     }
 
     private broadcast(msg: ServerWsMessage, droppablePositionFrame = false): void {
-        broadcastTo(this.clients, msg, droppablePositionFrame);
+        sendToAll(this.wsHost, msg, droppablePositionFrame);
     }
 }

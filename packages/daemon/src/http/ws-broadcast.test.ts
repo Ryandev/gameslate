@@ -8,7 +8,7 @@ import { newLiveSession } from '../live-session.js';
 import { NO_MISSION_LABELS } from '../pack/mission-labels.js';
 import { PackCatalog } from '../pack/pack-views.js';
 import { PlayerStore } from '../player/player-store.js';
-import { broadcastTo, handleWsConnection, type WsHost } from './ws-session.js';
+import { broadcastTo, handleWsConnection, sendWelcome, type WsHost } from './ws-session.js';
 import { MAX_BUFFERED_BYTES, OVER_THE_LINE_GRACE_MS, SocketCounts } from './ws-limits.js';
 
 /* the parts of a screen's socket that broadcastTo reads */
@@ -29,14 +29,14 @@ describe('broadcastTo', () => {
         const slow = screen(MAX_BUFFERED_BYTES + 1);
         const fine = screen(1000);
         const clients = new Set([slow.socket, fine.socket]);
-        broadcastTo(clients, MSG, false, () => nowMs);
+        broadcastTo(clients, MSG, false, { now: () => nowMs });
         expect(slow.ws.terminate).not.toHaveBeenCalled();
         expect(slow.ws.send).not.toHaveBeenCalled();
         nowMs += OVER_THE_LINE_GRACE_MS - 1;
-        broadcastTo(clients, MSG, false, () => nowMs);
+        broadcastTo(clients, MSG, false, { now: () => nowMs });
         expect(slow.ws.terminate).not.toHaveBeenCalled();
         nowMs += 1;
-        broadcastTo(clients, MSG, false, () => nowMs);
+        broadcastTo(clients, MSG, false, { now: () => nowMs });
         expect(slow.ws.terminate).toHaveBeenCalledOnce();
         expect(slow.ws.send).not.toHaveBeenCalled();
         expect(fine.ws.send).toHaveBeenCalledTimes(3);
@@ -47,16 +47,34 @@ describe('broadcastTo', () => {
         let nowMs = 1_000;
         const reading = screen(MAX_BUFFERED_BYTES * 2);
         const clients = new Set([reading.socket]);
-        broadcastTo(clients, MSG, false, () => nowMs);
+        broadcastTo(clients, MSG, false, { now: () => nowMs });
         reading.ws.bufferedAmount = 10;
         nowMs += 2_000;
-        broadcastTo(clients, MSG, false, () => nowMs);
+        broadcastTo(clients, MSG, false, { now: () => nowMs });
         expect(reading.ws.send).toHaveBeenCalledOnce();
         /* over again later starts a new grace: it is not cut by the first one */
         reading.ws.bufferedAmount = MAX_BUFFERED_BYTES + 1;
         nowMs += OVER_THE_LINE_GRACE_MS;
-        broadcastTo(clients, MSG, false, () => nowMs);
+        broadcastTo(clients, MSG, false, { now: () => nowMs });
         expect(reading.ws.terminate).not.toHaveBeenCalled();
+    });
+
+    it('NETWORK-24: a screen that was skipped while over the line is caught up when it is back under it, not left out of date', () => {
+        let nowMs = 1_000;
+        const lagging = screen(MAX_BUFFERED_BYTES + 1);
+        const clients = new Set([lagging.socket]);
+        const catchUp = vi.fn();
+        broadcastTo(clients, MSG, false, { now: () => nowMs, catchUp });
+        expect(catchUp).not.toHaveBeenCalled();
+        lagging.ws.bufferedAmount = 5;
+        nowMs += 2_000;
+        broadcastTo(clients, MSG, false, { now: () => nowMs, catchUp });
+        expect(catchUp).toHaveBeenCalledExactlyOnceWith(lagging.socket);
+        /* the catch-up is newer than the message: it isn't sent after it, and it isn't asked twice */
+        expect(lagging.ws.send).not.toHaveBeenCalled();
+        broadcastTo(clients, MSG, false, { now: () => nowMs, catchUp });
+        expect(catchUp).toHaveBeenCalledOnce();
+        expect(lagging.ws.send).toHaveBeenCalledOnce();
     });
 
     it('NETWORK-24: a screen exactly at the line is still sent to', () => {
@@ -88,7 +106,8 @@ describe('real sockets', () => {
             policy: { hostname: 'testhost', mdnsFqdn: 'gameslate-testhost.local', extraHosts: [] },
             store: new PlayerStore(tmp),
             packs: () => new PackCatalog([], [], NO_MISSION_LABELS, new Map()),
-            broadcast: msg => broadcastTo(host.clients, msg, false),
+            broadcast: msg =>
+                broadcastTo(host.clients, msg, false, { catchUp: ws => sendWelcome(host, ws) }),
             sockets: new SocketCounts(),
             /* a clock that never moves: the budget never refills, whatever the load */
             now: () => 0,
@@ -146,6 +165,15 @@ describe('real sockets', () => {
              * its welcome), and the second reads its whole welcome */
             await vi.waitFor(() => expect(types).toContain('hello'), { timeout: 20_000 });
             expect(closed).toBe(false);
+            /* it missed the heartbeat sent while its welcome was queued: the next message finds it
+             * back under the line, and it is welcomed again rather than left out of date */
+            await vi.waitFor(
+                () => {
+                    s.host.broadcast({ type: 'guides:changed' });
+                    expect(types.filter(t => t === 'hello').length).toBeGreaterThan(1);
+                },
+                { timeout: 20_000 },
+            );
             expect(second.readyState).toBe(WebSocket.OPEN);
         } finally {
             for (const c of clients) c.terminate();
@@ -164,7 +192,7 @@ describe('real sockets', () => {
                 position: null,
                 objectives: {},
                 flags: Object.fromEntries(
-                    Array.from({ length: 4000 }, (_, i) => [`${'f'.repeat(90)}${i}`, true]),
+                    Array.from({ length: 12_000 }, (_, i) => [`${'f'.repeat(90)}${i}`, true]),
                 ),
             };
         });
@@ -176,19 +204,21 @@ describe('real sockets', () => {
             raw.pause();
             await vi.waitFor(() => expect(s.host.clients.size).toBe(1));
             const [server] = [...s.host.clients];
+            if (server === undefined) throw new Error('no server-side socket');
+            /* the most the daemon's queue for this screen held, seen as it grows */
+            let peak = 0;
+            const watch = setInterval(() => (peak = Math.max(peak, server.bufferedAmount)), 2);
+            let handled = 0;
+            server.on('message', () => (handled += 1));
             const ask = JSON.stringify({ type: 'resync' });
             for (let i = 0; i < 45; i++) client.send(ask);
-            let peak = 0;
-            await vi.waitFor(
-                () => {
-                    peak = Math.max(peak, server?.bufferedAmount ?? 0);
-                    /* all 45 handled: 45 full states were asked for */
-                    expect(server?.bufferedAmount ?? 0).toBeGreaterThan(MAX_BUFFERED_BYTES);
-                },
-                { timeout: 20_000 },
-            );
-            await new Promise(r => setTimeout(r, 500));
-            expect(server?.bufferedAmount ?? 0).toBeLessThan(MAX_BUFFERED_BYTES * 1.5);
+            await vi.waitFor(() => expect(handled).toBe(45), { timeout: 20_000 });
+            clearInterval(watch);
+            peak = Math.max(peak, server.bufferedAmount);
+            /* the queue got over the line (the test saw what it is about), and no further than one
+             * more state: without the check it holds all 45 */
+            expect(peak).toBeGreaterThan(MAX_BUFFERED_BYTES);
+            expect(peak).toBeLessThan(MAX_BUFFERED_BYTES * 1.5);
         } finally {
             client.terminate();
             s.close();

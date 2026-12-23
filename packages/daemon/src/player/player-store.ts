@@ -92,11 +92,17 @@ export class PlayerStore {
             readPersistedJson(this.files.session, PersistedLastSessionSchema) ?? null,
             this.files.session,
         );
-        this.completedPins = boundCompletedPins(
-            readPersistedJson(this.files.completed, CompletedPinsFileSchema) ?? {},
+        this.completedPins = this.readBounded(
+            this.files.completed,
+            CompletedPinsFileSchema,
+            boundCompletedPins,
+            {},
         );
-        this.customPins = boundCustomPins(
-            readPersistedJson(this.files.custom, CustomPinsFileSchema) ?? {},
+        this.customPins = this.readBounded(
+            this.files.custom,
+            CustomPinsFileSchema,
+            boundCustomPins,
+            {},
         );
         this.guides = this.readGuides();
     }
@@ -155,6 +161,36 @@ export class PlayerStore {
         this.keepUnreadable(file);
         for (const why of read?.dropped ?? []) console.warn(`[gameslate] Dropped a guide: ${why}`);
         return read?.guides ?? {};
+    }
+
+    /**
+     * Pins as saved, cut to the bounds of a write (pin-store.ts) when the file holds more: the
+     * oldest go. The file as it was is kept beside it first (`.over-cap`, never written over), so
+     * the next save of the cut records loses nothing for good. A game no pack provides is not
+     * dropped first: the packs aren't loaded yet, and a game whose plugin is only missing today
+     * keeps its notes.
+     */
+    private readBounded<T extends Record<string, unknown[]>>(
+        file: string,
+        schema: Parameters<typeof readPersistedJson<T>>[1],
+        bound: (records: T) => T,
+        none: T,
+    ): T {
+        const read = readPersistedJson(file, schema) ?? none;
+        const bounded = bound(read);
+        if (JSON.stringify(bounded) === JSON.stringify(read)) return read;
+        const kept = `${file}.over-cap`;
+        try {
+            fs.copyFileSync(file, kept, fs.constants.COPYFILE_EXCL);
+        } catch (e) {
+            if (!(e instanceof Error && 'code' in e && e.code === 'EEXIST')) throw e;
+            /* Recovered: an earlier cut already kept its original; the first copy is the one that
+             * holds the most, so it is not written over */
+        }
+        console.warn(
+            `[gameslate] ${file} held more than GameSlate keeps: the oldest were cut, and the file as it was is kept as ${kept}`,
+        );
+        return bounded;
     }
 
     private keepUnreadable(file: string): void {

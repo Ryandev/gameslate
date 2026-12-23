@@ -3,13 +3,14 @@ import { FileGrants } from './plugins/file-grants.js';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { CROSS_ORIGIN } from './network/access.js';
 import { PluginControl } from './plugins/control.js';
 import { PluginSettings } from './plugins/settings.js';
 import { ReadingBlocks } from './attach/reading-blocks.js';
 import { GameSlateDaemon } from './server.js';
+import { PackCatalog } from './pack/pack-views.js';
 import { MAX_CLIENT_FRAME_BYTES } from './http/ws-limits.js';
 import { posixHost } from './game-folders/folder-host.js';
 
@@ -119,6 +120,8 @@ function sendChange(
 }
 
 function startDaemon() {
+    /* pins may name only a game a pack provides (NETWORK-24): these tests mark pins in 'g' */
+    vi.spyOn(PackCatalog.prototype, 'provides').mockImplementation(id => id === 'g');
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-access-'));
     const daemon = new GameSlateDaemon({
         port: 0,
