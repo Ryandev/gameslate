@@ -4,6 +4,7 @@ import createDebug from 'debug';
 import type { AuthorityCheck } from '@gameslate/sdk';
 import type { CertificateStore, ServerCredentials, ServerIdentity } from './certificate-store.js';
 import type { CertificateReset } from './certificate-reset.js';
+import { HTTP_SERVER_LIMITS } from '../network/request-limits.js';
 import { serverIdentity } from './https-name.js';
 import type { HttpsFacts } from './landing-routes.js';
 
@@ -191,7 +192,7 @@ export class HttpsService {
 }
 
 function makeServer(credentials: ServerCredentials): https.Server {
-    const server = https.createServer({ ...TLS_SETTINGS, ...credentials });
+    const server = https.createServer({ ...TLS_SETTINGS, ...credentials, ...HTTP_SERVER_LIMITS });
     /* never listens itself (the listeners hand it connections), so it is told: that starts its
      * checks of slow requests and idle sockets, as listening would */
     server.emit('listening');

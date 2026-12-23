@@ -138,6 +138,13 @@ address.
   Android's resolver asks this way and listens only on its own port, so without it no Android
   phone opened `gameslate-<pc>.local`. _(Found 2026-12-21, #17: a Pixel 7a on Android 17 asked
   from its own port and got no answer.)_
+- **NETWORK-17** No route reads a request's body except through `readRequestBody`, which stops at
+  a size the route names: a body over it is refused, and nothing in the daemon's sources reads
+  `req` another way (its `data` or `readable` events, `for await`, `pipe`, `read`,
+  `stream/consumers`). _(The maintainer approved #233, 2026-12-22.)_
+- **NETWORK-18** A device that opens a connection and sends its request headers too slowly, or
+  never, is cut off after 15 s, and one that sends a request's body too slowly after 60 s; the
+  http and the https server both, so idle sockets can't hold the daemon open. _(#233.)_
 
 ## Proof on the laptop (Windows 11, 2026-12-18)
 

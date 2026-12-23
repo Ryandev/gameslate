@@ -1,6 +1,7 @@
 import http from 'node:http';
 import net from 'node:net';
 import { guard } from '@gameslate/sdk';
+import { HTTP_SERVER_LIMITS } from './request-limits.js';
 
 /*
  * The addresses GameSlate listens on (docs/specs/network-access.md). Off, only the loopback
@@ -145,7 +146,7 @@ export class Listeners {
     }
 
     private async open(address: string): Promise<void> {
-        const plain = http.createServer();
+        const plain = http.createServer(HTTP_SERVER_LIMITS);
         this.setup(plain);
         const server = net.createServer(socket => {
             this.sockets.add(socket);
