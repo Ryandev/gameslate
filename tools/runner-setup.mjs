@@ -16,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireLocalEnv } from './local-env.mjs';
+import { RUNNER_DIR_ENV, SHARED_RUNNER_DIR, runnerDir } from './remote-check.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 /* the runner, the modules it imports, and its wrapper */
@@ -68,16 +69,29 @@ export function unlandedRunnerFiles(git) {
     return list.length === 0 ? { kind: 'landed' } : { kind: 'unlanded', files: [...new Set(list)] };
 }
 
+/* what a developer's own runner must still take from main: the sandbox that keeps a checked tree
+ * out of the player's files (REMOTE-06) is never tried unreviewed (the security review of #290) */
+export const ALWAYS_LANDED = ['tools/remote-check-sandbox.mjs'];
+
+/** What the setup into `dir` may send: everything landed for the shared runner, the sandbox for a developer's. */
+export function landedFor(dir, unlanded) {
+    if (dir === SHARED_RUNNER_DIR || unlanded.kind !== 'unlanded') return unlanded;
+    const files = unlanded.files.filter(f => ALWAYS_LANDED.includes(f));
+    return files.length === 0 ? { kind: 'landed' } : { kind: 'unlanded', files };
+}
+
 function main() {
+    const dir = runnerDir(process.env);
+    /* a developer's own runner folder may hold what isn't landed; the shared one only what is */
     const unlanded = unlandedRunnerFiles(args =>
         spawnSync('git', ['-C', ROOT, ...args], { encoding: 'utf8' }),
     );
-    switch (unlanded.kind) {
+    switch (landedFor(dir, unlanded).kind) {
         case 'landed':
             break;
         case 'unlanded':
             console.error(
-                `runner-setup: these differ from origin/main, and every agent's checks use the PC's runner: ${unlanded.files.join(', ')}. Land them first (git fetch, if they have).`,
+                `runner-setup: these differ from origin/main, and every agent's checks use the PC's runner: ${unlanded.files.join(', ')}. Land them first (git fetch, if they have), or try them in a runner of your own: ${RUNNER_DIR_ENV}=gameslate-runner-<name>.`,
             );
             process.exit(1);
             break;
@@ -89,12 +103,12 @@ function main() {
             throw new Error(`unknown kind ${JSON.stringify(unlanded)}`);
     }
     const pc = requireLocalEnv('GAMESLATE_PC', 'the gaming PC, as an ssh target');
-    run('ssh', [...SSH_OPTS, pc, 'mkdir -p gameslate-runner/incoming']);
+    run('ssh', [...SSH_OPTS, pc, `mkdir -p ${dir}/incoming`]);
     run('scp', [
         '-q',
         ...SSH_OPTS,
         ...RUNNER_FILES.map(f => path.join(ROOT, f)),
-        `${pc}:gameslate-runner/incoming/`,
+        `${pc}:${dir}/incoming/`,
     ]);
     const playwright = spawnSync(
         'tar',
@@ -110,9 +124,9 @@ function main() {
         );
         process.exit(1);
     }
-    run('ssh', [...SSH_OPTS, pc, 'tar -xf - -C gameslate-runner/incoming'], playwright.stdout);
+    run('ssh', [...SSH_OPTS, pc, `tar -xf - -C ${dir}/incoming`], playwright.stdout);
     const install = fs.readFileSync(path.join(ROOT, 'deploy', 'gs-runner-install.sh'));
-    run('ssh', [...SSH_OPTS, pc, 'bash -s'], install);
+    run('ssh', [...SSH_OPTS, pc, `${RUNNER_DIR_ENV}=${dir} bash -s`], install);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main();

@@ -14,8 +14,16 @@ words; `--paraphrase` lists sentences that follow a source sentence (#209).
 - **OVERLAP-03** Each listed sentence prints with its file and line, the source sentence it follows,
   and the shared words with their share. `--paraphrase` is a list to read, not a gate: it exits 0
   whatever it lists.
-- **OVERLAP-04** `overlap`, with or without `--paraphrase`, rejoins a word that a source (or the
-  checked text) splits across a line end with `¬`, a soft hyphen or a hyphen, before comparing, so
-  a run copied from OCR'd text is still found. A plain hyphen may be a compound's own, so `overlap`
-  reads it both ways and keeps the longer run (`well-` / `known`); `¬` and a soft hyphen only join. Why: on 2026-12-22 a run copied from a guide's
-  archive.org text (`con¬` / `trols`) was reported as 0 shared runs (#240).
+- **OVERLAP-04** Before comparing, a word an OCR source splits at a line end is rejoined: a letter,
+  then a not-sign (¬), a soft hyphen or a hyphen, then the newline, then a lowercase letter ("con¬\ntrols",
+  "con-\ntrols" read as "controls"), in a source and in the checked text, for both the run check
+  and `--paraphrase`. A run shared through such a split is reported. Why: on 2026-12-22 the
+  Xenogears manual copied "at the controls of …" from a guide whose text split "controls" over
+  two lines, and `overlap` reported 0 runs (#240).
+- **OVERLAP-05** A hyphen in the middle of a line is left alone, and so is one at a line end
+  when the next line starts with a capital or a digit (a list dash stays a dash). A hyphen at a
+  line end before a lowercase letter could be an OCR split ("con-\ntrols") or a compound that
+  wraps ("well-\nknown"), so it is read both ways, joined and kept, in a source and in the
+  checked text, and a run that either reading finds is reported. A not-sign (¬) and a soft hyphen always join. A run that a longer reported run already
+  holds is not listed again.
+  A word split over three or more lines rejoins whole. The text's line numbers don't move.

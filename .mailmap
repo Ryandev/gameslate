@@ -1,0 +1,6 @@
+# The identities a commit may be made under (tools/identity-check.mjs).
+# Only the name and address at the head of a line are declared; an address a line maps from isn't.
+# Claude's co-author line carries the model's name, so the check takes any "Claude <model>" at this
+# address (tools/identity-check.mjs, CLAUDE_NAME_PATTERN).
+Ryan Powell <923567+Ryandev@users.noreply.github.com>
+Claude <noreply@anthropic.com>

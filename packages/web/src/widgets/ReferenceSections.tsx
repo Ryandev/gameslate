@@ -188,7 +188,7 @@ function SectionBody({
                     guide={guide}
                 />
             ) : (
-                <div className="mm-song-list">
+                <div className="mm-song-list ref-rows">
                     {listed.map(v =>
                         v.view === 'masked' ? (
                             <UnseenRow
