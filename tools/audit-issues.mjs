@@ -2,46 +2,107 @@
  * The nightly audit's issue sync (docs/specs/audit.md): from what `yarn audit:deps --json` said
  * and the audit issues that are open, the list of things to do to the issues. Pure: no gh, no
  * clock, no files; `tools/audit-sync.mjs` writes them as files. Everything the registry or yarn
- * printed is written into a body as plain text (no mentions, no markup).
+ * printed is written into a body inside a fenced block (no mention, link or markup survives as
+ * markup), and a package name is checked against npm's pattern, never cleaned.
  */
 
 export const TITLE_PREFIX = 'audit: ';
 export const COULDNT_RUN_TITLE = `${TITLE_PREFIX}the audit couldn't run`;
+/* The most actions one night plans or applies: more means something is wrong, so it is loud. */
+export const MAX_ACTIONS = 100;
 const SKILL = '.claude/skills/audit-deps/SKILL.md';
 const MAX_ERROR_CHARS = 2000;
+const MAX_FIELD_CHARS = 2000;
+const MAX_TITLE_PART = 80;
+/* The login GitHub gives an issue the Actions token opened, in the forms `gh` has printed it. */
+const BOT_LOGIN = /^(app\/)?github-actions(\[bot\])?$/;
+/* npm's name pattern (validate-npm-package-name, old uppercase names included) and a limit. */
+const NPM_NAME = /^(?:@[A-Za-z0-9~-][A-Za-z0-9._~-]*\/)?[A-Za-z0-9~-][A-Za-z0-9._~-]*$/;
+const ADVISORY_ID = /^[A-Za-z0-9._:-]{1,64}$/;
 
-/* One line of plain text: markup and mention characters out, so a body can't ping or format. */
-const plain = value =>
+/** Whether `gh`'s `author.login` is the Actions bot: the only author whose issues are ours. */
+export const isBotLogin = login => BOT_LOGIN.test(String(login ?? ''));
+
+/* One line of text: control characters and runs of space made into one space. */
+const oneLine = value =>
     String(value ?? '')
-        .replace(/[\r\n\t]+/g, ' ')
-        .replace(/[`@<>[\]*_#|]/g, '')
+        // eslint-disable-next-line no-control-regex
+        .replace(/[\u0000-\u001f\u007f\u2028\u2029]+/g, ' ')
+        .replace(/ {2,}/g, ' ')
         .trim();
+
+/* A name that is only ever put in a title or a key: checked, never cleaned (a cleaned name could
+   name another package). A name npm would refuse stops the run, loudly. */
+function packageName(value) {
+    const name = String(value ?? '');
+    if (name.length > 214 || !NPM_NAME.test(name))
+        throw new Error(
+            `the audit named a package that npm's name pattern refuses: ${oneLine(name).slice(0, 80)}`,
+        );
+    return name;
+}
+function advisoryId(value) {
+    const id = String(value ?? '');
+    if (!ADVISORY_ID.test(id))
+        throw new Error(
+            `the audit gave an advisory id of an unexpected shape: ${oneLine(id).slice(0, 80)}`,
+        );
+    return id;
+}
+/* A licence or entry id in a title: one line, capped (GitHub refuses a very long title). */
+const titlePart = value => oneLine(value).slice(0, MAX_TITLE_PART);
+
+/*
+ * Registry text goes into a body inside a fenced block, never as markdown: a mention, a link, a
+ * `~~` or `$..$` is then just characters. The fence is longer than any run of backticks in the
+ * text, so the text can't close it.
+ */
+function fenced(lines) {
+    const text = lines.map(l => oneLine(l).slice(0, MAX_FIELD_CHARS)).join('\n');
+    const longest = Math.max(0, ...[...text.matchAll(/`+/g)].map(m => m[0].length));
+    const fence = '`'.repeat(Math.max(3, longest + 1));
+    return `${fence}text\n${text}\n${fence}`;
+}
 
 const triage = `How to triage it: the audit-deps skill (${SKILL}): reachable? who could trigger it? fixable inside the range? Then fix it, or accept it in audit-allowlist.json with a reason and an expiry.`;
 
 function advisoryIssue(a) {
+    const pkg = packageName(a.package);
+    const id = advisoryId(a.id);
     return {
-        key: `advisory ${a.package} ${a.id}`,
-        title: `${TITLE_PREFIX}${plain(a.package)} ${plain(a.id)}`,
+        key: `advisory ${pkg} ${id}`,
+        title: `${TITLE_PREFIX}${pkg} ${id}`,
         body: [
-            `Advisory ${plain(a.id)} in ${plain(a.package)}: ${plain(a.title)}`,
-            `Severity: ${plain(a.severity)}`,
-            `Used by: ${a.scope === 'production' ? 'production (ships to the player)' : 'development only'}`,
-            `Versions in the tree: ${a.versions.map(plain).join(', ')}`,
-            `Dependency chain: ${a.dependents.map(plain).join(', ')}`,
-            `Advisory: ${plain(a.url)}`,
+            'An advisory the dependency audit fails on. What the registry said, as plain text:',
+            fenced([
+                `Advisory: ${id}`,
+                `Package: ${pkg}`,
+                `Title: ${a.title}`,
+                `Severity: ${a.severity}`,
+                `Used by: ${a.scope === 'production' ? 'production (ships to the player)' : 'development only'}`,
+                `Versions in the tree: ${a.versions.join(', ')}`,
+                `Dependency chain: ${a.dependents.join(', ')}`,
+                `Advisory: ${a.url}`,
+            ]),
             triage,
         ].join('\n'),
     };
 }
 
-function licenceIssue(p) {
-    const licence = p.licence ?? 'none';
+/* One issue per package and licence, the versions in its body (two versions, one title). */
+function licenceIssue(group) {
+    const name = packageName(group.name);
+    const licence = group.licence ?? 'none';
     return {
-        key: `licence ${p.name} ${licence}`,
-        title: `${TITLE_PREFIX}licence ${plain(p.name)} ${plain(licence)}`,
+        key: `licence ${name} ${licence}`,
+        title: `${TITLE_PREFIX}licence ${name} ${titlePart(licence)}`,
         body: [
-            `Licence of ${plain(p.name)}@${plain(p.version)} is not permissive: ${p.licence === undefined ? 'no SPDX licence string in its package.json' : plain(p.licence)}`,
+            'A package whose licence is not permissive. What the lockfile and registry said, as plain text:',
+            fenced([
+                `Package: ${name}`,
+                `Versions in the tree: ${group.versions.join(', ')}`,
+                `Licence: ${group.licence === undefined ? 'no SPDX licence string in its package.json' : group.licence}`,
+            ]),
             triage,
         ].join('\n'),
     };
@@ -51,10 +112,15 @@ function expiredIssue(e) {
     const what = e.id ?? e.licence;
     return {
         key: `expired ${e.package} ${what}`,
-        title: `${TITLE_PREFIX}allowlist entry expired: ${plain(e.package)} ${plain(what)}`,
+        title: `${TITLE_PREFIX}allowlist entry expired: ${packageName(e.package)} ${titlePart(what)}`,
         body: [
-            `The audit-allowlist.json entry for ${plain(e.package)} ${plain(what)} expired on ${plain(e.expires)}.`,
-            `It was accepted because: ${plain(e.reason)}`,
+            'An audit-allowlist.json entry has expired. What it says, as plain text:',
+            fenced([
+                `Package: ${e.package}`,
+                `Entry: ${what}`,
+                `Expired on: ${e.expires}`,
+                `Accepted because: ${e.reason}`,
+            ]),
             `Triage it again, then renew the entry (a new expiry, a reason that still holds) or remove it and fix the advisory.`,
             triage,
         ].join('\n'),
@@ -62,23 +128,36 @@ function expiredIssue(e) {
 }
 
 function couldntRunIssue(error) {
-    const detail = plain(error).slice(0, MAX_ERROR_CHARS) || 'it printed nothing';
+    const detail = String(error ?? '').slice(0, MAX_ERROR_CHARS);
     return {
         key: 'couldnt-run',
         title: COULDNT_RUN_TITLE,
         body: [
-            'The nightly dependency audit could not tell: the registry unreachable, yarn failing, output it could not read, or a malformed audit-allowlist.json. An outage is not a pass: no advisory is closed while this is open.',
-            `What it said: ${detail}`,
+            'The nightly dependency audit could not tell: the install or the registry failing, yarn failing, output it could not read, or a malformed audit-allowlist.json. An outage is not a pass: no advisory is closed while this is open.',
+            'What it said, as plain text:',
+            fenced([oneLine(detail) || 'it printed nothing']),
             'This issue closes itself on the next night the audit runs.',
         ].join('\n'),
     };
+}
+
+/* The licence rows, one group per package and licence with its versions. */
+function licenceGroups(rows) {
+    const groups = new Map();
+    for (const p of rows) {
+        const k = `${p.name}\u0000${p.licence ?? ''}`;
+        const g = groups.get(k) ?? { name: p.name, licence: p.licence, versions: [] };
+        if (!g.versions.includes(p.version)) g.versions.push(p.version);
+        groups.set(k, g);
+    }
+    return [...groups.values()];
 }
 
 /** The issues that should be open for one run's JSON report. */
 function wanted(report) {
     return [
         ...report.failing.map(advisoryIssue),
-        ...report.licences.map(licenceIssue),
+        ...licenceGroups(report.licences).map(licenceIssue),
         ...report.expired.map(expiredIssue),
     ];
 }
@@ -88,26 +167,47 @@ function whyClosed(title, report) {
     const named = rows => rows.some(r => title === advisoryIssue(r).title);
     const accepted = report.accepted.find(
         r =>
-            title === (r.id !== undefined ? advisoryIssue(r) : licenceIssue(r)).title &&
-            r.entry !== undefined,
+            title ===
+                (r.id !== undefined ? advisoryIssue(r) : licenceIssue(licenceGroups([r])[0]))
+                    .title && r.entry !== undefined,
     );
     if (accepted)
-        return `accepted in audit-allowlist.json until ${plain(accepted.entry.expires)}: ${plain(accepted.entry.reason)}`;
+        return `accepted in audit-allowlist.json until ${accepted.entry.expires}: ${accepted.entry.reason}`;
+    const renewed = report.accepted.find(
+        r =>
+            r.entry !== undefined &&
+            title === expiredIssue({ ...r.entry, expires: r.entry.expires }).title,
+    );
+    if (renewed)
+        return `the allowlist entry was renewed, until ${renewed.entry.expires}: ${renewed.entry.reason}`;
     if (named(report.listed))
-        return `now below the threshold (production ${plain(report.severity)}, development ${plain(report.devSeverity)}).`;
+        return `now below the threshold (production ${report.severity}, development ${report.devSeverity}).`;
+    if (title.startsWith(`${TITLE_PREFIX}allowlist entry expired: `))
+        return 'the entry is no longer in audit-allowlist.json (removed, or its package is gone from the lockfile).';
     return 'no longer reported by the audit: fixed (or the package is gone from the lockfile).';
+}
+
+function capped(actions) {
+    if (actions.length > MAX_ACTIONS)
+        throw new Error(
+            `${actions.length} issue actions in one night (the limit is ${MAX_ACTIONS})`,
+        );
+    return actions;
 }
 
 /**
  * The actions for one run. `run` is `{ exit, report?, error? }`: the audit's exit code, its parsed
  * `--json` output (exit 0 or 1) and what it printed to stderr (exit 2). `openIssues` is every
- * open issue with `{ number, title, body }`; only those titled `audit: ` are ours. Returns
+ * open issue with `{ number, title, body, author }`; only those the Actions bot opened, titled
+ * `audit: `, are ours (a stranger's `audit: ...` issue is never edited or closed). Returns
  * `{ kind: 'open', title, body }`, `{ kind: 'update', number, title, body }` or
  * `{ kind: 'close', number, title, comment }`. Exit 2 never closes an advisory's issue: it
  * couldn't tell.
  */
 export function planActions({ run, openIssues }) {
-    const ours = openIssues.filter(i => i.title.startsWith(TITLE_PREFIX));
+    const ours = openIssues.filter(
+        i => i.title.startsWith(TITLE_PREFIX) && isBotLogin(i.author?.login),
+    );
     const byTitle = new Map(ours.map(i => [i.title, i]));
     const actions = [];
     const settle = issue => {
@@ -123,7 +223,7 @@ export function planActions({ run, openIssues }) {
     };
     if (run.exit === 2) {
         settle(couldntRunIssue(run.error));
-        return actions;
+        return capped(actions);
     }
     if (run.exit !== 0 && run.exit !== 1)
         throw new Error(`the audit exited ${run.exit}, which it never does`);
@@ -136,27 +236,10 @@ export function planActions({ run, openIssues }) {
         const comment =
             open.title === COULDNT_RUN_TITLE
                 ? 'The audit ran tonight and could tell, so this is closed.'
-                : `Closed by the nightly audit: ${whyClosed(open.title, run.report)}`;
+                : `Closed by the nightly audit, which says why, as plain text:\n${fenced([whyClosed(open.title, run.report)])}`;
         actions.push({ kind: 'close', number: open.number, title: open.title, comment });
     }
-    return actions;
-}
-
-/**
- * Runs the actions with `gh(args)`, which takes an argument list (never a shell line). Text goes
- * in by file (`bodyFile(text)` writes one and returns its path), never into an argument.
- */
-export function executeActions(actions, { gh, bodyFile }) {
-    for (const a of actions) {
-        if (a.kind === 'open')
-            gh(['issue', 'create', '--title', a.title, '--body-file', bodyFile(a.body)]);
-        else if (a.kind === 'update')
-            gh(['issue', 'edit', String(a.number), '--body-file', bodyFile(a.body)]);
-        else if (a.kind === 'close') {
-            gh(['issue', 'comment', String(a.number), '--body-file', bodyFile(a.comment)]);
-            gh(['issue', 'close', String(a.number)]);
-        } else throw new Error(`unknown audit action ${a.kind}`);
-    }
+    return capped(actions);
 }
 
 /**

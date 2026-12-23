@@ -1,7 +1,11 @@
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { z } from 'zod';
+import { guard } from '@gameslate/sdk';
 import {
     type Allowlist,
     decide,
@@ -16,7 +20,7 @@ import {
     type AuditReport,
     type AuditRun,
     type OpenIssue,
-    executeActions,
+    MAX_ACTIONS,
     planActions,
     writePlan,
 } from '../tools/audit-issues.mjs';
@@ -70,7 +74,13 @@ function report(
     return parsed;
 }
 const failed = (r: AuditReport): AuditRun => ({ exit: 1, report: r });
-const open = (number: number, title: string, body: string): OpenIssue => ({ number, title, body });
+const BOT = { login: 'github-actions' };
+const open = (number: number, title: string, body: string, author = BOT): OpenIssue => ({
+    number,
+    title,
+    body,
+    author,
+});
 
 describe('the audit as JSON', () => {
     it('AUDIT-01: --json is a flag of its own, and the default is still the text', () => {
@@ -112,7 +122,7 @@ describe('planActions', () => {
         const body = zod.kind === 'open' ? zod.body : '';
         expect(body).toContain('Severity: high');
         expect(body).toContain('production');
-        expect(body).toContain('Dependency chain: gameslate/daemon');
+        expect(body).toContain('Dependency chain: @gameslate/daemon');
         expect(body).toContain('https://github.com/advisories/GHSA-11');
         expect(body).toContain('.claude/skills/audit-deps/SKILL.md');
         const tar = actions[1];
@@ -226,7 +236,7 @@ describe('planActions', () => {
         expect(titles).toContain('audit: allowlist entry expired: zod 11');
         const expired = actions.find(a => a.title.includes('expired'));
         const body = expired?.kind === 'open' ? expired.body : '';
-        expect(body).toContain('expired on 2026-12-01');
+        expect(body).toContain('Expired on: 2026-12-01');
         expect(body).toContain('bounded frames');
     });
 
@@ -275,44 +285,141 @@ describe('planActions', () => {
         ).toThrow(/no report/);
     });
 
-    it('AUDIT-08: registry text reaches the issue as plain text', () => {
+    it('AUDIT-08: registry text reaches the issue inside a fenced block, mentions and all', () => {
         const evil = row('zod', 11, 'high', {
             dependents: ['@evil/pkg@npm:1.0.0'],
-            title: 'x\n@maintainer `rm -rf` <b>hi</b> [a](u)',
+            title: 'x\n@maintainer &commat;maintainer `rm -rf` ```` <b>hi</b> [a](u) ~~s~~ $x$ http://e.co',
         });
         const r = report({ production: evil, all: evil });
         const [a] = planActions({ run: failed(r), openIssues: [] });
         const body = a.kind === 'open' ? a.body : '';
-        expect(body).not.toMatch(/[@`<>[\]]/);
-        expect(body).toContain('maintainer');
-        expect(body.split('\n').filter(l => l.startsWith('Advisory 11'))).toHaveLength(1);
+        const lines = body.split('\n');
+        const fence = lines.find(l => /^`{3,}text$/.test(l));
+        expect(fence).toBe('`````text');
+        const from = lines.indexOf(fence ?? '');
+        const to = lines.indexOf('`````', from);
+        const inside = lines.slice(from + 1, to);
+        const outside = [...lines.slice(0, from), ...lines.slice(to + 1)].join('\n');
+        /* all of the registry's words are in the block, none outside it, so none is markup */
+        expect(inside.join('\n')).toContain('@maintainer &commat;maintainer');
+        expect(inside.join('\n')).toContain('[a](u) ~~s~~ $x$ http://e.co');
+        expect(outside).not.toMatch(/maintainer|http|~~|\$x/);
+        expect(inside.filter(l => l.startsWith('Title:'))).toHaveLength(1);
+        expect(a.title).toBe('audit: zod 11');
     });
 
-    it('AUDIT-08: executeActions hands text to gh by file, never in an argument', () => {
-        const calls: string[][] = [];
-        const files: string[] = [];
-        executeActions(
-            [
-                { kind: 'open', title: 'audit: zod 11', body: '$(touch pwned); `id`' },
-                { kind: 'update', number: 4, title: 't', body: 'new' },
-                { kind: 'close', number: 5, title: 't', comment: 'gone' },
-            ],
-            {
-                gh: args => calls.push(args),
-                bodyFile: text => {
-                    files.push(text);
-                    return `/tmp/f${files.length}`;
-                },
-            },
+    it('AUDIT-08: a package name npm would refuse stops the plan; one it allows is kept whole', () => {
+        const odd = row('string_decoder', 11, 'high', { dependents: ['a@npm:1.0.0'] });
+        const [ok] = planActions({
+            run: failed(report({ production: odd, all: odd })),
+            openIssues: [],
+        });
+        expect(ok.title).toBe('audit: string_decoder 11');
+        const bad = row('zod @maintainer', 11, 'high', { dependents: ['a@npm:1.0.0'] });
+        expect(() =>
+            planActions({ run: failed(report({ production: bad, all: bad })), openIssues: [] }),
+        ).toThrow(/npm's name pattern/);
+    });
+
+    it('AUDIT-03: an issue the Actions bot did not open is never the tracker’s', () => {
+        const stranger = { login: 'someone' };
+        const mine = planActions({ run: failed(report()), openIssues: [] });
+        const body = mine[0].kind === 'open' ? mine[0].body : '';
+        /* the stranger got there first with the same title: ours is still opened, theirs is untouched */
+        const fake = [
+            open(9, 'audit: zod 11', body, stranger),
+            open(10, 'audit: old 1', 'x', stranger),
+        ];
+        const actions = planActions({ run: failed(report()), openIssues: fake });
+        expect(actions.map(a => a.kind)).toEqual(['open', 'open']);
+        const clean = report({ production: '', all: '' });
+        expect(planActions({ run: { exit: 0, report: clean }, openIssues: fake })).toEqual([]);
+        expect(planActions({ run: { exit: 2, error: 'x' }, openIssues: fake })[0].kind).toBe(
+            'open',
         );
-        expect(calls).toEqual([
-            ['issue', 'create', '--title', 'audit: zod 11', '--body-file', '/tmp/f1'],
-            ['issue', 'edit', '4', '--body-file', '/tmp/f2'],
-            ['issue', 'comment', '5', '--body-file', '/tmp/f3'],
-            ['issue', 'close', '5'],
-        ]);
-        expect(files).toEqual(['$(touch pwned); `id`', 'new', 'gone']);
-        expect(calls.flat().join(' ')).not.toContain('touch');
+        /* the bot's login in the forms gh prints it */
+        for (const login of ['github-actions', 'app/github-actions', 'github-actions[bot]'])
+            expect(
+                planActions({
+                    run: { exit: 0, report: clean },
+                    openIssues: [open(1, 'audit: zod 11', 'x', { login })],
+                }),
+            ).toHaveLength(1);
+    });
+
+    it('AUDIT-05: one package at two versions with one bad licence is one issue', () => {
+        const rows = ['1.0.0', '2.0.0']
+            .map(v =>
+                JSON.stringify({
+                    value: `gpl-thing@npm:${v}`,
+                    children: { Version: v, Manifest: { License: 'GPL-3.0-only' } },
+                }),
+            )
+            .join('\n');
+        const r = report({ production: '', all: '', packages: rows });
+        const actions = planActions({ run: failed(r), openIssues: [] });
+        expect(actions).toHaveLength(1);
+        const body = actions[0].kind === 'open' ? actions[0].body : '';
+        expect(body).toContain('Versions in the tree: 1.0.0, 2.0.0');
+        /* the next night leaves it alone: one title, one body */
+        expect(
+            planActions({
+                run: failed(r),
+                openIssues: [open(4, actions[0].title, body)],
+            }),
+        ).toEqual([]);
+    });
+
+    it('AUDIT-05: a licence long enough to be refused as a title is cut', () => {
+        const long = `GPL-3.0-only ${'OR LGPL-2.1-only '.repeat(40)}`;
+        const packages = JSON.stringify({
+            value: 'gpl-thing@npm:2.0.0',
+            children: { Version: '2.0.0', Manifest: { License: long } },
+        });
+        const r = report({ production: '', all: '', packages });
+        const [a] = planActions({ run: failed(r), openIssues: [] });
+        expect(a.title.length).toBeLessThan(200);
+    });
+
+    it('AUDIT-04: a renewed allowlist entry closes its expired issue, saying it was renewed', () => {
+        const allowlist: Allowlist = {
+            advisories: [
+                {
+                    id: '11',
+                    package: 'zod',
+                    reason: 'still bounded',
+                    by: 'the maintainer',
+                    added: '2026-12-23',
+                    expires: '2027-02-01',
+                },
+            ],
+            licences: [],
+        };
+        const actions = planActions({
+            run: { exit: 0, report: report({ allowlist, all: ZOD }) },
+            openIssues: [open(7, 'audit: allowlist entry expired: zod 11', 'old')],
+        });
+        const comment = actions[0].kind === 'close' ? actions[0].comment : '';
+        expect(comment).toContain('renewed, until 2027-02-01');
+        expect(comment).not.toMatch(/fixed/);
+        /* removed, with the advisory fixed: said so, not "fixed" */
+        const gone = planActions({
+            run: { exit: 0, report: report({ production: '', all: '' }) },
+            openIssues: [open(7, 'audit: allowlist entry expired: zod 11', 'old')],
+        });
+        expect(gone[0].kind === 'close' ? gone[0].comment : '').toContain(
+            'no longer in audit-allowlist.json',
+        );
+    });
+
+    it('AUDIT-09: more actions in a night than the limit stops the plan', () => {
+        const many = Array.from({ length: MAX_ACTIONS + 1 }, (_, i) =>
+            open(i + 1, `audit: p${i} 1`, 'x'),
+        );
+        const clean = report({ production: '', all: '' });
+        expect(() => planActions({ run: { exit: 0, report: clean }, openIssues: many })).toThrow(
+            /issue actions in one night/,
+        );
     });
 });
 
@@ -355,6 +462,8 @@ describe('the workflow', () => {
         expect(wf.jobs.audit.permissions).toEqual({ contents: 'read', issues: 'read' });
         expect(wf.jobs.issues.permissions).toEqual({ issues: 'write' });
         expect(wf.jobs.issues.needs).toBe('audit');
+        expect(wf.jobs.verdict.permissions).toEqual({ contents: 'read' });
+        expect(wf.jobs.verdict.needs).toEqual(['audit', 'issues']);
         expect(text).not.toMatch(/secrets\./);
     });
 
@@ -381,23 +490,28 @@ describe('the workflow', () => {
         }
     });
 
-    it('AUDIT-09: keeps the audit’s exit code, plans, applies, then fails on it', () => {
+    it('AUDIT-09: keeps the audit’s exit code, plans, applies, then fails on it in a job of its own', () => {
         type Step = { name: string; run?: string; env?: Record<string, string> };
         const steps: Step[] = wf.jobs.audit.steps;
         const at = (name: string) => steps.findIndex(s => s.name.startsWith(name));
-        const audit = steps[at('Dependency audit')];
+        const audit = steps[at('Install and run')];
+        expect(audit.run).toContain('yarn install --immutable');
         expect(audit.run).toContain('yarn audit:deps --json');
         expect(audit.run).toMatch(/set \+e/);
+        /* an install that fails is exit 2, and the step still ends well */
+        expect(audit.run).toMatch(/echo 2 > "\$audit\.exit"/);
+        expect(audit.run?.trimEnd().split('\n').at(-1)?.trim()).toBe('exit 0');
         const plan = steps[at('Plan')];
         expect(plan.run).toContain('node tools/audit-sync.mjs');
-        expect(at('Dependency audit')).toBeLessThan(at('Plan'));
+        expect(at('Install and run')).toBeLessThan(at('Plan'));
         expect(at('Plan')).toBeLessThan(at('Upload'));
         const applySteps: Step[] = wf.jobs.issues.steps;
-        const apply = applySteps.findIndex(s => s.name.startsWith('Apply'));
-        const fail = applySteps.findIndex(s => s.name.startsWith('Fail the run'));
-        expect(applySteps[apply].env?.GH_TOKEN).toBe('${{ github.token }}');
-        expect(applySteps[fail].run).toMatch(/^exit "\$\(cat /);
-        expect(apply).toBeLessThan(fail);
+        expect(applySteps.map(s => s.name)).toEqual(['Download the plan', 'Apply the plan']);
+        expect(applySteps[1].env?.GH_TOKEN).toBe('${{ github.token }}');
+        /* the exit is in a job a re-run of the failed jobs can repeat without writing issues */
+        const verdict: Step[] = wf.jobs.verdict.steps;
+        expect(verdict.at(-1)?.run).toMatch(/^exit "\$\(cat /);
+        expect(JSON.stringify(wf.jobs.issues)).not.toMatch(/exit "\$\(cat/);
         /* nothing the registry said is written into a shell line */
         expect(text).not.toMatch(/\$\{\{ *(github\.event|steps)\./);
     });
@@ -412,5 +526,360 @@ describe('the workflow', () => {
             '(https://github.com/Ryandev/gameslate/actions/workflows/audit.yml?query=branch%3Amain)',
         );
         for (const name of ['CI', 'Demo page', 'Release']) expect(line).toContain(`[![${name}]`);
+    });
+});
+
+/*
+ * What runs on the runner, run here: audit-sync.mjs as a process and the "Apply the plan" script
+ * taken out of the workflow, both against a fake `gh` that logs its arguments and the body files
+ * it was given. Nothing reaches GitHub.
+ */
+const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'audit-issues-'));
+afterAll(() => fs.rmSync(scratch, { recursive: true, force: true }));
+let counter = 0;
+const fresh = (name: string) => {
+    const dir = path.join(scratch, `${name}-${(counter += 1)}`);
+    fs.mkdirSync(dir, { recursive: true });
+    return dir;
+};
+
+const FAKE_GH = `#!/usr/bin/env node
+const fs = require('node:fs');
+const { spawnSync } = require('node:child_process');
+const args = process.argv.slice(2);
+const entry = { args };
+const at = args.indexOf('--body-file');
+if (at >= 0) entry.body = fs.readFileSync(args[at + 1], 'utf8');
+fs.appendFileSync(process.env.FAKE_GH_LOG, JSON.stringify(entry) + '\\n');
+const line = args.join(' ');
+if (JSON.parse(process.env.FAKE_GH_FAIL || '[]').some(f => line.includes(f))) process.exit(1);
+const out = JSON.parse(fs.readFileSync(process.env.FAKE_GH_OUT_FILE, 'utf8'));
+const key = Object.keys(out).find(k => line.startsWith(k));
+const text = key === undefined ? '' : out[key];
+const jq = args.indexOf('--jq');
+if (jq >= 0) {
+    const r = spawnSync('jq', ['-r', args[jq + 1]], { input: text, encoding: 'utf8' });
+    process.stdout.write(r.stdout);
+    process.stderr.write(r.stderr);
+    process.exit(r.status);
+}
+process.stdout.write(text);
+`;
+const fakeBin = fresh('bin');
+fs.writeFileSync(path.join(fakeBin, 'gh'), FAKE_GH, { mode: 0o755 });
+
+interface Fake {
+    out?: Record<string, string>;
+    fail?: string[];
+}
+const fakeEnv = (log: string, fake: Fake = {}) => {
+    /* a file, not an environment variable: a long issue list would not fit in one */
+    fs.writeFileSync(`${log}.out`, JSON.stringify(fake.out ?? {}));
+    return {
+        ...process.env,
+        FAKE_GH_OUT_FILE: `${log}.out`,
+        PATH: `${fakeBin}${path.delimiter}${path.dirname(process.execPath)}${path.delimiter}${process.env.PATH ?? ''}`,
+        FAKE_GH_LOG: log,
+        FAKE_GH_FAIL: JSON.stringify(fake.fail ?? []),
+    };
+};
+const GhCalls = z.array(z.object({ args: z.array(z.string()), body: z.string().optional() }));
+const ghCalls = (log: string) =>
+    fs.existsSync(log)
+        ? GhCalls.parse(
+              fs
+                  .readFileSync(log, 'utf8')
+                  .split('\n')
+                  .filter(Boolean)
+                  .map((l): unknown => JSON.parse(l)),
+          )
+        : [];
+
+describe('audit-sync.mjs, run as the workflow runs it', () => {
+    const sync = path.join(ROOT, 'tools/audit-sync.mjs');
+    const run = (
+        exit: string,
+        files: { out?: string; err?: string },
+        fake: Fake = { out: { 'issue list': '[]' } },
+    ) => {
+        const dir = fresh('sync');
+        const out = path.join(dir, 'audit.json');
+        const err = path.join(dir, 'audit.err');
+        if (files.out !== undefined) fs.writeFileSync(out, files.out);
+        if (files.err !== undefined) fs.writeFileSync(err, files.err);
+        const plan = path.join(dir, 'audit-plan');
+        const log = path.join(dir, 'gh.log');
+        const r = spawnSync(process.execPath, [sync, exit, out, err, plan], {
+            encoding: 'utf8',
+            env: fakeEnv(log, fake),
+        });
+        const planned = fs.existsSync(path.join(plan, 'plan'))
+            ? fs.readdirSync(path.join(plan, 'plan')).sort()
+            : [];
+        const read = (...p: string[]) => fs.readFileSync(path.join(plan, ...p), 'utf8');
+        return { r, plan, planned, read, log };
+    };
+    const json = (r: AuditReport) => JSON.stringify(r);
+
+    it('AUDIT-09: a night with nothing to change ends well, with the exit code written', () => {
+        const { r, planned, read } = run('0', {
+            out: json(report({ production: '', all: '' })),
+            err: '',
+        });
+        expect(r.status).toBe(0);
+        expect(planned).toEqual([]);
+        expect(read('exit')).toBe('0');
+        expect(r.stdout).toContain('0 action(s)');
+    });
+
+    it('AUDIT-02: findings (exit 1) are planned as one folder each, the exit code kept', () => {
+        const { r, planned, read } = run('1', { out: json(report()), err: '' });
+        expect(r.status).toBe(0);
+        expect(planned).toEqual(['001', '002']);
+        expect(read('plan', '001', 'title')).toBe('audit: zod 11');
+        expect(read('exit')).toBe('1');
+    });
+
+    it('AUDIT-07: exit 2 plans the "couldn’t run" issue with what stderr said', () => {
+        const { r, planned, read } = run('2', { out: '', err: 'ENOTFOUND registry.yarnpkg.com' });
+        expect(r.status).toBe(0);
+        expect(planned).toEqual(['001']);
+        expect(read('plan', '001', 'title')).toBe(COULDNT_RUN_TITLE);
+        expect(read('plan', '001', 'body')).toContain('ENOTFOUND registry.yarnpkg.com');
+        expect(read('exit')).toBe('2');
+    });
+
+    it.each([
+        [
+            'an install that failed (no audit files at all)',
+            '2',
+            undefined,
+            'yarn install failed: 503',
+        ],
+        ['exit 1 with empty output', '1', '', ''],
+        ['exit 0 with output that is not JSON', '0', '<html>', ''],
+        ['exit 1 with JSON that is not the report', '1', '{"failing":1}', ''],
+        ['an exit it never gives', '137', '{}', 'killed'],
+        ['no exit code at all', '', '{}', ''],
+    ])('AUDIT-07: %s is exit 2, a "couldn’t run" issue and a red run', (_name, exit, out, err) => {
+        const { r, planned, read } = run(exit, { out, err });
+        expect(r.status).toBe(0);
+        expect(planned).toEqual(['001']);
+        expect(read('plan', '001', 'title')).toBe(COULDNT_RUN_TITLE);
+        expect(read('exit')).toBe('2');
+        if (err) expect(read('plan', '001', 'body')).toContain(err);
+    });
+
+    it('AUDIT-03: a stranger’s issue with the audit’s title is not the tracker, and is not printed', () => {
+        const list = JSON.stringify([
+            { number: 9, title: 'audit: zod 11', body: 'x', author: { login: 'someone' } },
+            { number: 8, title: 'audit: zod 11 STRANGER', body: 'x', author: { login: 'someone' } },
+        ]);
+        const { r, planned, read } = run(
+            '1',
+            { out: json(report()), err: '' },
+            { out: { 'issue list': list } },
+        );
+        expect(r.status).toBe(0);
+        expect(planned).toEqual(['001', '002']);
+        expect(read('plan', '001', 'kind')).toBe('open');
+        expect(r.stdout).not.toContain('STRANGER');
+    });
+
+    it('AUDIT-09: a long list of long issue bodies is read whole', () => {
+        const body = 'b'.repeat(20_000);
+        const list = JSON.stringify(
+            Array.from({ length: 200 }, (_, i) => ({
+                number: i + 1,
+                title: `bug p${i} 1`,
+                body,
+                author: BOT,
+            })),
+        );
+        expect(list.length).toBeGreaterThan(3 * 1024 * 1024);
+        const { r } = run(
+            '0',
+            { out: json(report({ production: '', all: '' })), err: '' },
+            { out: { 'issue list': list } },
+        );
+        expect(r.stderr).not.toMatch(/ENOBUFS/);
+        expect(r.status).toBe(0);
+    });
+
+    it('AUDIT-09: a list as long as gh’s limit stops the run rather than miss an issue', () => {
+        const list = JSON.stringify(
+            Array.from({ length: 500 }, (_, i) => ({
+                number: i + 1,
+                title: `x${i}`,
+                body: '',
+                author: BOT,
+            })),
+        );
+        const { r, planned } = run(
+            '0',
+            { out: json(report({ production: '', all: '' })), err: '' },
+            { out: { 'issue list': list } },
+        );
+        expect(r.status).not.toBe(0);
+        expect(r.stderr).toMatch(/may be cut/);
+        expect(planned).toEqual([]);
+    });
+
+    it('AUDIT-09: a gh that fails fails the step', () => {
+        const { r } = run(
+            '0',
+            { out: json(report({ production: '', all: '' })), err: '' },
+            { fail: ['issue list'] },
+        );
+        expect(r.status).not.toBe(0);
+    });
+});
+
+describe('the "Apply the plan" script, taken out of the workflow and run', () => {
+    const wf = parse(fs.readFileSync(path.join(ROOT, '.github/workflows/audit.yml'), 'utf8'));
+    const steps = z
+        .array(z.object({ name: z.string(), run: z.string().optional() }))
+        .parse(wf.jobs.issues.steps);
+    const script = steps.find(s => s.name.startsWith('Apply the plan'))?.run ?? '';
+    guard(script !== '', 'the workflow has no Apply the plan step');
+    const BOT_LIST = (titles: string[], login = 'github-actions') =>
+        JSON.stringify(titles.map(title => ({ title, author: { login } })));
+    const view = (login: string, state: string, title: string) =>
+        `{"author":{"login":${JSON.stringify(login)}},"state":"${state}","title":${JSON.stringify(title)}}`;
+
+    const apply = (actions: Parameters<typeof writePlan>[0], fake: Fake = {}) => {
+        const dir = fresh('apply');
+        const plan = path.join(dir, 'audit-plan');
+        writePlan(actions, {
+            dir: plan,
+            write: (file, text) => {
+                fs.mkdirSync(path.dirname(file), { recursive: true });
+                fs.writeFileSync(file, text);
+            },
+        });
+        const log = path.join(dir, 'gh.log');
+        const r = spawnSync('bash', ['-c', script], {
+            encoding: 'utf8',
+            cwd: dir,
+            env: {
+                ...fakeEnv(log, { out: { 'issue list': '[]' }, ...fake }),
+                PLAN: plan,
+                GH_TOKEN: 'x',
+                GH_REPO: 'o/r',
+            },
+        });
+        return { r, calls: ghCalls(log).map(c => c.args), bodies: ghCalls(log), dir };
+    };
+
+    it('AUDIT-09: nothing planned runs no gh and ends well', () => {
+        const { r, calls } = apply([]);
+        expect(r.status).toBe(0);
+        expect(calls).toEqual([]);
+    });
+
+    it('AUDIT-08: text reaches gh as one argument or a file, and runs nothing', () => {
+        const { r, calls, bodies, dir } = apply([
+            { kind: 'open', title: 'audit: $(touch pwned) `id`', body: '$(touch pwned); `id`' },
+        ]);
+        expect(r.status).toBe(0);
+        const create = calls.find(c => c[1] === 'create');
+        expect(create?.slice(0, 3)).toEqual(['issue', 'create', '--title']);
+        expect(create?.[3]).toBe('audit: $(touch pwned) `id`');
+        expect(bodies.find(b => b.args[1] === 'create')?.body).toBe('$(touch pwned); `id`');
+        expect(fs.existsSync(path.join(dir, 'pwned'))).toBe(false);
+    });
+
+    it('AUDIT-02: opens, updates and closes through gh, a close with its comment first', () => {
+        const { r, calls } = apply(
+            [
+                { kind: 'open', title: 'audit: a 1', body: 'new' },
+                { kind: 'update', number: 4, title: 'audit: b 1', body: 'again' },
+                { kind: 'close', number: 5, title: 'audit: c 1', comment: 'gone' },
+            ],
+            {
+                out: {
+                    'issue list': BOT_LIST([]),
+                    'issue view 4': view('github-actions', 'OPEN', 'audit: b 1'),
+                    'issue view 5': view('github-actions', 'OPEN', 'audit: c 1'),
+                },
+            },
+        );
+        expect(r.status).toBe(0);
+        expect(
+            calls.filter(c => c[1] !== 'view' && c[1] !== 'list').map(c => c.slice(0, 3)),
+        ).toEqual([
+            ['issue', 'create', '--title'],
+            ['issue', 'edit', '4'],
+            ['issue', 'comment', '5'],
+            ['issue', 'close', '5'],
+        ]);
+    });
+
+    it('AUDIT-04: "Re-run failed jobs" does not open an issue the bot already has open', () => {
+        const { r, calls } = apply([{ kind: 'open', title: 'audit: a 1', body: 'new' }], {
+            out: { 'issue list': BOT_LIST(['audit: a 1']) },
+        });
+        expect(r.status).toBe(0);
+        expect(calls.some(c => c[1] === 'create')).toBe(false);
+        /* a stranger's issue with that title does not count */
+        const other = apply([{ kind: 'open', title: 'audit: a 1', body: 'new' }], {
+            out: { 'issue list': BOT_LIST(['audit: a 1'], 'someone') },
+        });
+        expect(other.calls.some(c => c[1] === 'create')).toBe(true);
+    });
+
+    it('AUDIT-02: never edits or closes an issue that is not the bot’s, or has been retitled', () => {
+        const actions = [
+            { kind: 'update' as const, number: 4, title: 'audit: b 1', body: 'again' },
+            { kind: 'close' as const, number: 5, title: 'audit: c 1', comment: 'gone' },
+        ];
+        for (const [login, title] of [
+            ['someone', 'audit: b 1'],
+            ['github-actions', 'something else'],
+        ]) {
+            const { r, calls } = apply(actions, {
+                out: {
+                    'issue list': BOT_LIST([]),
+                    'issue view': view(login, 'OPEN', title),
+                },
+            });
+            expect(r.status).not.toBe(0);
+            expect(calls.filter(c => ['edit', 'comment', 'close'].includes(c[1]))).toEqual([]);
+        }
+    });
+
+    it('AUDIT-09: one failing gh call does not stop the rest, and the job still ends red', () => {
+        const { r, calls } = apply(
+            [
+                { kind: 'open', title: 'audit: first 1', body: 'a' },
+                { kind: 'open', title: 'audit: second 1', body: 'b' },
+            ],
+            { fail: ['audit: first 1'] },
+        );
+        expect(r.status).not.toBe(0);
+        expect(calls.filter(c => c[1] === 'create').map(c => c[3])).toEqual([
+            'audit: first 1',
+            'audit: second 1',
+        ]);
+    });
+
+    it('AUDIT-09: more actions than the limit are refused before any gh call', () => {
+        const actions = Array.from({ length: MAX_ACTIONS + 1 }, (_, i) => ({
+            kind: 'open' as const,
+            title: `audit: p${i} 1`,
+            body: 'x',
+        }));
+        const { r, calls } = apply(actions);
+        expect(r.status).not.toBe(0);
+        expect(calls).toEqual([]);
+    });
+
+    it('AUDIT-09: a list of open issues cut at the limit stops the job before it creates', () => {
+        const list = BOT_LIST(Array.from({ length: 500 }, (_, i) => `x${i}`));
+        const { r, calls } = apply([{ kind: 'open', title: 'audit: a 1', body: 'x' }], {
+            out: { 'issue list': list },
+        });
+        expect(r.status).not.toBe(0);
+        expect(calls.some(c => c[1] === 'create')).toBe(false);
     });
 });

@@ -2,6 +2,8 @@ import type { Decision } from './audit-deps.mjs';
 
 export const TITLE_PREFIX: string;
 export const COULDNT_RUN_TITLE: string;
+export const MAX_ACTIONS: number;
+export function isBotLogin(login: unknown): boolean;
 
 export type AuditReport = Decision & { severity: string; devSeverity: string };
 export type AuditRun =
@@ -11,6 +13,7 @@ export interface OpenIssue {
     number: number;
     title: string;
     body: string;
+    author?: { login?: string };
 }
 export type AuditAction =
     | { kind: 'open'; title: string; body: string }
@@ -24,8 +27,4 @@ export function planActions(input: {
 export function writePlan(
     actions: readonly AuditAction[],
     io: { dir: string; write: (file: string, text: string) => void },
-): void;
-export function executeActions(
-    actions: readonly AuditAction[],
-    io: { gh: (args: string[]) => void; bodyFile: (text: string) => string },
 ): void;
