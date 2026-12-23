@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { remoteCheck } from '../tools/remote-check.mjs';
 import { checkHead } from '../tools/check-remote.mjs';
 
 function run(answers: Record<string, string>, failing?: string) {
@@ -19,8 +20,37 @@ describe('the check of HEAD on the gaming PC', () => {
     it("REMOTE-15: sends HEAD's own tree when nothing here differs from it", () => {
         const { result, remote, local } = run(HEAD);
         expect(result.passed).toBe(true);
-        expect(remote).toHaveBeenCalledWith({ paths: [], head: 'c0ffee', tree: '7ree' });
+        expect(remote).toHaveBeenCalledWith(
+            expect.objectContaining({ head: 'c0ffee', tree: '7ree' }),
+        );
         expect(local).not.toHaveBeenCalled();
+    });
+
+    /* the runner refuses an empty argument: the first real run sent it no path (2026-12-23) */
+    it("REMOTE-15: what it sends, check-and-commit's remote check takes as far as the PC", () => {
+        const ssh = vi.fn(() => ({ status: 1, stdout: '', why: 'exit 1' }));
+        const unused = () => ({ status: 0, stdout: '', why: '' });
+        const result = checkHead({
+            git: args => ({
+                status: 0,
+                stdout: args[0] === 'status' ? '' : 'c0ffee',
+                why: 'exit 0',
+            }),
+            remote: remoteCheck({
+                ssh,
+                git: unused,
+                secretScan: unused,
+                pushUrl: 'pc:x.git',
+                repo: 'gameslate',
+                runId: '0123456789abcdef',
+                log: () => {},
+                fallback: () => ({ passed: false, reason: 'here' }),
+            }),
+            local: () => ({ passed: false, reason: 'here' }),
+            log: () => {},
+        });
+        expect(result.reason).toContain("didn't answer");
+        expect(ssh).toHaveBeenCalled();
     });
 
     it.each([' M tools/verify.mjs', '?? new-file.ts'])(

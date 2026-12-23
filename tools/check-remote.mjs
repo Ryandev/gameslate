@@ -9,6 +9,10 @@ import { localGit, remoteCheckFromEnv } from './remote-check.mjs';
  * file is checked here instead: the PC would pass a tree that isn't the one on disk.
  */
 
+/* the runner takes the paths a commit names and refuses none at all: one already in HEAD's tree
+ * adds nothing to what the check covers */
+const NOTHING_NEW = ['package.json'];
+
 /** Passes when `remote` (check-and-commit's remote check) or, for an unclean tree, `local` does. */
 export function checkHead({ git, remote, local, log }) {
     const status = git(['status', '--porcelain']);
@@ -20,7 +24,7 @@ export function checkHead({ git, remote, local, log }) {
         log('check-remote: files here differ from HEAD, so the check runs here');
         return local({ paths: [] });
     }
-    return remote({ paths: [], head: head.stdout.trim(), tree: tree.stdout.trim() });
+    return remote({ paths: NOTHING_NEW, head: head.stdout.trim(), tree: tree.stdout.trim() });
 }
 
 function main() {
