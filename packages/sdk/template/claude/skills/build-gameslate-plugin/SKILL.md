@@ -2518,6 +2518,34 @@ looks like it is trying loses players' trust for every plugin, so:
 game could repeat, add it here (in `@gameslate/sdk`'s `template/claude/skills`, then copy it into
 the plugin repos) in the same change as the fix. The next game should not have to find it again.
 
+- **A placed item's pin needs the stage's scripts, not only its placement list.** Scripts move,
+  hide, shuffle or hand over objects, and show some that start hidden or can't be picked up yet:
+  read them, then pin. When the map comes from one region's ROM and the player runs another's
+  build, compare the two setup lists before naming a pin by its index. Count the placements in the
+  ROM before trusting a README's number (gameslate-perfectdark 0.5.8, gameslate-n64 0.159.30,
+  2026-12-23).
+- **The end of a stage frees every object, so every pickup looks taken.** Tell it by all of the
+  stage's fixtures being gone, never by one: Perfect Dark's Skedar Ruins frees its entrance door
+  when it is blown open, and every tick would have gone with it. And read many records as one
+  block: one read per record let the frame change under about 4% of the samples
+  (gameslate-perfectdark 0.5.8, 2026-12-23).
+- **"None yet" needs its own evidence.** A counter the save doesn't hold reads "unknown", so show
+  a zero only on a flag that says the save has loaded. A counter whose label names an item the
+  player doesn't hold is masked at the lower spoiler levels: name the ammo, not the gun. Before
+  gating a row, check whether Missions or Ref already names it (`spoilerProblems` refuses the
+  pack). A row that reuses its pin's `collectedBy` gets its Wayfind for nothing, and a row headed
+  by its chapter leaves out `locationId` (gameslate-n64 0.159.30, gameslate-perfectdark 0.5.7).
+- **A collision triangle's winding tells a floor from a ceiling, with exceptions.** Strips
+  alternate, one can start reversed, and a material can be two-sided: check the floors against
+  where the items lie. Without it, indoor maps drew the roof (Sonic Adventure's Egg Carrier and
+  Casinopolis). A gap in a level's ground may be ground its objects add: find the call that adds
+  to the collision world, then those kinds in the placement files. Take the addresses from the
+  symbols of the build you read (gameslate-dreamcast 0.2.18, 2026-12-23).
+- **A token's face comes from the actor's own Draw, not from texture names.** Segment 9 is often
+  the second eye, and a face left to a default has its eyes shut. Read Draw, OverrideLimbDraw and
+  PostLimbDraw to the end: they hide limbs, swap them and add pieces, and a hidden limb still takes
+  its place in the flex skeleton's matrix list. Have the archive test list every segment left
+  unnamed and pin every face you guessed (gameslate-shipofharkinian 0.8.15, 2026-12-23).
 - **Read the game's own display code before showing a save field as a record.** A record field
   can hold markers as well as values: GoldenEye 007's best-time field uses 0x3FF for "completed,
   no time kept" (written to an easier difficulty when a harder one is finished, by the

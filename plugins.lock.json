@@ -4,9 +4,9 @@
     {
       "id": "dreamcast",
       "repo": "Ryandev/gameslate-dreamcast",
-      "version": "0.2.17",
-      "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.2.17/dreamcast-0.2.17.zip",
-      "sha256": "e63d1eb40a815601ace5d489dc0667dc1ab16d338bddb8ccb3d5286cc636a4db"
+      "version": "0.2.19",
+      "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.2.19/dreamcast-0.2.19.zip",
+      "sha256": "163a471256aeff2c2cdc0604f6d9fd724818d907c42ae57f5f26194fb17fd58a"
     },
     {
       "id": "gamecube",
@@ -25,16 +25,16 @@
     {
       "id": "n64",
       "repo": "Ryandev/gameslate-n64",
-      "version": "0.159.29",
-      "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.29/n64-0.159.29.zip",
-      "sha256": "72cf03a13df073d817aa77149fe965cc0c22081e77f99bc383f1138641a75752"
+      "version": "0.159.30",
+      "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.30/n64-0.159.30.zip",
+      "sha256": "5d973034f0de7faa829ae37fa8ba0e6f6117bee76f388000e09cb97a2eaafd6c"
     },
     {
       "id": "perfect-dark",
       "repo": "Ryandev/gameslate-perfectdark",
-      "version": "0.5.6",
-      "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.6/perfect-dark-0.5.6.zip",
-      "sha256": "dc01f685a137e9db3a173f4c485b283ab5c3078e6d13421a55ac29e6e198c7c3"
+      "version": "0.5.8",
+      "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.8/perfect-dark-0.5.8.zip",
+      "sha256": "af08f19b2c71609c23877c046f1870f81944be71ff61adf0eaf854f21e54bb9f"
     },
     {
       "id": "ps1",
@@ -46,16 +46,16 @@
     {
       "id": "ps3",
       "repo": "Ryandev/gameslate-ps3",
-      "version": "0.2.8",
-      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.8/ps3-0.2.8.zip",
-      "sha256": "f833e0f52f2a23d8f0ec28b623f92e73e98be077c4b7ae4c6652b5ecf414f9d0"
+      "version": "0.2.9",
+      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.9/ps3-0.2.9.zip",
+      "sha256": "1e39604931a63b0dbe788607e9fde6d0c341f66a3986695ab5500c2d22f0cd30"
     },
     {
       "id": "shipofharkinian",
       "repo": "Ryandev/gameslate-shipofharkinian",
-      "version": "0.8.14",
-      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.14/shipofharkinian-0.8.14.zip",
-      "sha256": "04a3393aa5519fc46d5e50ebf766704f400e4f3a207c74b1e328da8e748135b7"
+      "version": "0.8.16",
+      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.16/shipofharkinian-0.8.16.zip",
+      "sha256": "6afc7bd6f078a0292d68367431184550baa585b9178b8a9d3e5fea4db80df9e4"
     },
     {
       "id": "timesplitters-2",

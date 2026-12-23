@@ -95,7 +95,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x` to `0.26.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.27.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
 - **Unreleased** (MAP-62 to MAP-64, SPOILERS-39, #271): a pin category may set `stillAPlace: true`,
   for pins the game marks done that are still a place to go (an opened door, a lift, a shortcut).
@@ -108,7 +108,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   that ships it: a pin category's schema isn't strict, so an older core drops the field without a
   word and treats the opened door as done (no route, off the AI's list, a find); the sdk version
   is bumped and published after merge.
-- **Unreleased** (#198): `PIN_DONE_WORDS` gains `Found`, for a place the player finds (a Doom
+- **0.27.0** (#198): `PIN_DONE_WORDS` gains `Found`, for a place the player finds (a Doom
   secret sector reads "Secret (Found)", not "(Opened)"). A plugin that sets it requires the sdk
   that ships it: an older core's catalogue schema refuses it.
 - **Unreleased, no bump**: the core's `/api/plugins` answer (`PluginsResponseSchema`) now requires
@@ -132,7 +132,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   core refuses the whole labels file as built for another version of the pack. A collectible's
   Where line is not labellable yet (its ids are per set; a separate ticket).
 - **0.23.0** (#144): a pin category may set `doneWord`
-  (`PIN_DONE_WORDS`: `Opened`, `Collected`, `Activated`, `Unlocked`; `Found` from the next release), what its pins are called when
+  (`PIN_DONE_WORDS`: `Opened`, `Collected`, `Activated`, `Unlocked`; `Found` from 0.27.0), what its pins are called when
   the game itself marks them done (the map's tooltip and the spot card's pill, and the fallback
   line's "Mark as done once ..."). Absent: `Opened`. `collectedBy` says only that the game tracks
   a pin, so each pack names the true word (an emblem is `Collected`, an owl statue `Activated`).
