@@ -15,6 +15,11 @@ export interface FoundVersion {
 }
 
 const BUILD_ID = /^[A-Za-z0-9._-]{1,128}$/;
+
+/** The build id as a plain token the screen may show, or null for one that isn't (too long, or
+ * with other characters): it is then left out, never cut or cleaned into another id. */
+export const plainBuildId = (buildId: string | null): string | null =>
+    buildId !== null && BUILD_ID.test(buildId) ? buildId : null;
 const REPO = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/;
 
 /** The notice for `found`, from `index` (the core's pinned plugins). A game the index doesn't
@@ -23,7 +28,7 @@ export function unsupportedVersionNotice(
     found: FoundVersion,
     index: readonly KnownEntry[] = KNOWN_PLUGINS,
 ): UnsupportedVersion {
-    const buildId = found.buildId !== null && BUILD_ID.test(found.buildId) ? found.buildId : null;
+    const buildId = plainBuildId(found.buildId);
     for (const entry of index) {
         const game = entry.manifest.games.find(
             g => g.id === found.gameId || (g.aliases ?? []).includes(found.gameId),

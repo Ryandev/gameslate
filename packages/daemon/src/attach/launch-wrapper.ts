@@ -17,7 +17,7 @@ import type { PackProvider } from '../pack/pack-views.js';
 import { buildIdOf, matchPluginForPid } from './process-match.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
-import type { FoundVersion } from '../unsupported-version.js';
+import { plainBuildId, type FoundVersion } from '../unsupported-version.js';
 import { logRefused, neverReadNotice } from './never-read.js';
 import { notReadNotice } from './reading-blocks.js';
 import { UnclaimedConsoles } from './unclaimed-console.js';
@@ -98,7 +98,9 @@ export const problemMessage = (problem: WrapperProblem): IpcMessage => ({
 export const unsupportedMessage = (detail: string, version?: FoundVersion): IpcMessage => ({
     type: 'bridge:unsupported',
     detail,
-    ...(version ? { version } : {}),
+    /* a build id that isn't a plain token is sent as none: one over the message's size would fail
+     * its schema and lose the line too */
+    ...(version ? { version: { ...version, buildId: plainBuildId(version.buildId) } } : {}),
 });
 
 /* distinct problems a wrapper sends in its life: a plugin failing every tick is one */

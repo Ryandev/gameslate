@@ -160,6 +160,17 @@ describe('unsupportedMessage', () => {
         });
     });
 
+    it('SHELL-39: a build id that is no plain token is sent as none, so the message stays one the daemon accepts', () => {
+        for (const buildId of ['a'.repeat(300), 'a'.repeat(129), 'has space', '<b>x</b>']) {
+            const msg = unsupportedMessage('line', { gameId: 'g', buildId });
+            expect(IpcMessageSchema.parse(msg)).toEqual({
+                type: 'bridge:unsupported',
+                detail: 'line',
+                version: { gameId: 'g', buildId: null },
+            });
+        }
+    });
+
     it('SHELL-37: a game with no version to say sends the line alone, as before', () => {
         expect(unsupportedMessage('x')).toEqual({ type: 'bridge:unsupported', detail: 'x' });
     });
