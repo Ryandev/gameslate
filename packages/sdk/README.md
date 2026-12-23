@@ -101,7 +101,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   spoiler level 3 the Map's floor list leaves it out until it holds (`isFloorWithheld(level, floor,
   state)` says so, for a plugin's test); the chat's prompt names a counter only as Items draws it;
   and `spoilerProblems` also reads a mission's `detail`, `where`, `location` and `needsText`, a
-  counter's label and a Ref section's `intro`. Needs a minor bump (0.27.0); a pack that used to pass
+  counter's label and a Ref section's `intro`. Needs a minor bump (0.28.0); a pack that used to pass
   `spoilerProblems` may now list text in those fields.
 - **Unreleased, no bump**: the core's `/api/plugins` answer (`PluginsResponseSchema`) now requires
   `known` (the plugins the core can install itself), `InstalledInfo` requires `index` (its pin, when

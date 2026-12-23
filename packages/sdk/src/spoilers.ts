@@ -411,13 +411,19 @@ function drawnTexts(cat: Catalogue): Drawn[] {
             text: s.title,
             gates: gate(s.revealWhen),
         })),
-        /* SPOILERS-38: a counter's card is drawn under its own reveal */
-        ...cat.counters.map(c => ({
-            key: `counter ${c.id}`,
-            text: c.label,
-            /* a set's card is the counter that totals it: the set's reveal holds it too */
-            gates: gate(c.revealWhen ?? cat.collectibles.find(s => s.counter === c.id)?.revealWhen),
-        })),
+        /* SPOILERS-38: a counter's card is drawn under its own reveal, its set's, or its rows': a
+         * counter that none of them gates, or no row lists, is flagged (the prompt names it) */
+        ...cat.counters.map(c => {
+            const own = c.revealWhen ?? cat.collectibles.find(s => s.counter === c.id)?.revealWhen;
+            const rows = cat.inventoryLayouts.filter(
+                l => l.kind === 'counters' && l.counters.includes(c.id),
+            );
+            const viaRows =
+                rows.length > 0 && rows.every(l => l.revealWhen)
+                    ? rows.flatMap(l => gate(l.revealWhen))
+                    : [];
+            return { key: `counter ${c.id}`, text: c.label, gates: own ? [own] : viaRows };
+        }),
         ...cat.inventoryLayouts.map(l => ({
             key: `layout ${l.id}`,
             text: l.title,

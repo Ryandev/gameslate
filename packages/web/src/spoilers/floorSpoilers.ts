@@ -2,20 +2,25 @@ import { isFloorWithheld, type GameState, type MapLayer, type SpoilerLevel } fro
 
 /*
  * The floors the Map's floor list draws at a spoiler level (SPOILERS-36): one whose `revealWhen`
- * doesn't hold is left out below level 3, so no button or option names it. The floor shown stays
- * listed, since the player has seen it. With no state read, no reveal holds.
+ * doesn't hold is left out below level 3, so no button or option names it. With no state read, no
+ * reveal holds.
  */
+export function floorWithheld(
+    floor: Pick<MapLayer, 'revealWhen'>,
+    level: SpoilerLevel,
+    state: GameState | null,
+): boolean {
+    if (floor.revealWhen === undefined || level === 'all') return false;
+    return state === null || isFloorWithheld(level, floor, state);
+}
+
+/** The floors listed: those not withheld, and the `keepIds` floors, which the player has seen (the
+ * one shown, and the one they stand on). */
 export function floorsDrawn<T extends Pick<MapLayer, 'id' | 'revealWhen'>>(
     floors: readonly T[],
-    shownId: string,
+    keepIds: readonly string[],
     level: SpoilerLevel,
     state: GameState | null,
 ): T[] {
-    return floors.filter(
-        f =>
-            f.id === shownId ||
-            f.revealWhen === undefined ||
-            level === 'all' ||
-            (state !== null && !isFloorWithheld(level, f, state)),
-    );
+    return floors.filter(f => keepIds.includes(f.id) || !floorWithheld(f, level, state));
 }

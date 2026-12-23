@@ -419,3 +419,110 @@ describe('SPOILERS-37: the prompt names no counter its reveal keeps back', () =>
         expect(countersAt('all', {}).counters).toHaveProperty(['Zorblax wins'], '0');
     });
 });
+
+/* SPOILERS-36: the chat is never told a floor the Map leaves out. */
+describe('SPOILERS-36: the prompt names no floor its reveal keeps back', () => {
+    const secret = 'Secret stage';
+    const floorMap = () => {
+        const [main] = oneLayerMap([pin('mainpin', { spoilerFree: true })]).layers;
+        const [bonus] = oneLayerMap([pin('bonuspin', { spoilerFree: true })], 'bonus').layers;
+        if (!main || !bonus) throw new Error('no layer');
+        return {
+            ...oneLayerMap([]),
+            layers: [
+                { ...main, id: 'main', name: 'Main stage', priority: 1 },
+                { ...bonus, name: secret, priority: 0, revealWhen: { flag: 'unlocked' } as const },
+            ],
+        };
+    };
+    const promptAt = (level: 'found' | 'left' | 'all', flags: Record<string, boolean>) => {
+        const s: GameState = {
+            ...state,
+            flags,
+            npcs: [{ id: 'guard', label: 'Guard', x: 0, y: 0, z: 0 }],
+        };
+        return buildSpoilerSafeSystemPrompt({
+            manifest: { ...manifest, locations: { town: { name: 'Town', map: floorMap() } } },
+            hintGraph: null,
+            state: s,
+            recentEvents: [],
+            maxTier: 2,
+            categoryShown: () => true,
+            spoilers: scopeAt(level, { state: s }),
+            customPinsForGame: [
+                {
+                    id: 'mine',
+                    label: 'My note',
+                    locationId: 'town',
+                    layerId: 'bonus',
+                    world: [0, 0, 0],
+                    u: 0,
+                    v: 0,
+                    createdAt: 0,
+                },
+            ],
+        });
+    };
+    const landmarks = (prompt: string) =>
+        JSON.parse(section(prompt, 'MAP_LANDMARKS')) as Array<{ id: string; floor: string }>;
+
+    it.each<['found' | 'left']>([['found'], ['left']])(
+        'at level %s leaves a withheld floor out of pins, NPCs and notes',
+        level => {
+            const prompt = promptAt(level, {});
+            expect(prompt).not.toContain(secret);
+            const pins = landmarks(prompt);
+            expect(pins.map(p => p.id)).not.toContain('bonuspin');
+            expect(pins.find(p => p.id === 'mainpin')?.floor).toBe('Main stage');
+            expect(pins.find(p => p.id === 'mine')?.floor).toBe('');
+            expect(pins.find(p => p.id === 'guard')?.floor).toBe('');
+        },
+    );
+
+    it('names the floor once its reveal holds, and at level 3', () => {
+        expect(landmarks(promptAt('left', { unlocked: true })).map(p => p.floor)).toContain(secret);
+        expect(landmarks(promptAt('all', {})).map(p => p.floor)).toContain(secret);
+    });
+});
+
+/* SPOILERS-37: a counter in a row Items masks or leaves out isn't named either. */
+describe('SPOILERS-37: the prompt names no counter whose only row is kept back', () => {
+    const rowPack = (rowReveal: boolean) =>
+        packData({
+            counters: [{ id: 'wins', label: 'Zorblax wins', revealWhen: { flag: 'seen' } }],
+            inventoryLayouts: [
+                {
+                    kind: 'counters',
+                    id: 'secrets',
+                    title: 'Secrets',
+                    counters: ['wins'],
+                    ...(rowReveal ? { revealWhen: { flag: 'unlocked' } } : {}),
+                },
+            ],
+        });
+    const prompt = (pack: ReturnType<typeof rowPack>, flags: Record<string, boolean>) => {
+        const s: GameState = { ...state, flags: { seen: true, ...flags }, counters: { wins: 0 } };
+        return buildSpoilerSafeSystemPrompt({
+            manifest,
+            hintGraph: null,
+            state: s,
+            recentEvents: [],
+            maxTier: 2,
+            categoryShown: () => true,
+            spoilers: scopeAt('left', { state: s, catalogue: pack.catalogue }),
+            pack,
+        });
+    };
+
+    it('leaves the counter out while its row is gated, though its own reveal holds', () => {
+        expect(liveState(prompt(rowPack(true), {})).counters).toEqual({});
+        expect(prompt(rowPack(true), {})).not.toContain('Zorblax');
+    });
+
+    it('gives it once the row is drawn, or where no row gates it', () => {
+        expect(liveState(prompt(rowPack(true), { unlocked: true })).counters).toEqual({
+            'Zorblax wins': '0',
+        });
+        expect(liveState(prompt(rowPack(false), {})).counters).toEqual({ 'Zorblax wins': '0' });
+    });
+});

@@ -883,6 +883,26 @@ describe('SPOILERS-38: spoilerProblems reads mission details, counter labels and
         );
     });
 
+    it('passes a counter its counters rows gate, and names one a row leaves ungated', () => {
+        const counter = { id: 'wins', label: 'Zorblax wins' };
+        const row = (id: string, revealWhen?: Condition) => ({
+            kind: 'counters' as const,
+            id,
+            title: id,
+            counters: ['wins'],
+            revealWhen,
+        });
+        const gated = problemsOf({ counters: [counter], inventoryLayouts: [row('a', UNMET)] });
+        expect(gated).toEqual([]);
+        const both = [row('a', UNMET), row('b', UNMET)];
+        expect(problemsOf({ counters: [counter], inventoryLayouts: both })).toEqual([]);
+        const oneOpen = [row('a', UNMET), row('b')];
+        expect(problemsOf({ counters: [counter], inventoryLayouts: oneOpen }).join('\n')).toContain(
+            'counter wins: "Zorblax wins" names item zorblax',
+        );
+        expect(problemsOf({ counters: [counter] }).join('\n')).toContain('counter wins');
+    });
+
     it("names a Ref section's intro that gives a gated name away", () => {
         const section = (intro: string) => ({
             id: 'fighters',

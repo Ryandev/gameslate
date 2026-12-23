@@ -19,7 +19,7 @@ import { promptJson } from './prompt-data.js';
 import { omittedLine, type Counts } from './prompt-omissions.js';
 import { promptFactsFor } from './prompt-spoilers.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
-import { counterSpoilerView } from '../widgets/inventory-spoilers.js';
+import { counterNamedByItems } from '../widgets/inventory-spoilers.js';
 
 /*
  * The LIVE_STATE block of the AI prompt (CHAT-08, security audit M4). Every chat request sends it
@@ -152,8 +152,7 @@ function readableCounters(
 ): Array<[string, string]> {
     return (pack?.catalogue.counters ?? []).flatMap((counter): Array<[string, string]> => {
         /* SPOILERS-37: a counter Items draws as a "?" or leaves out isn't named to the model */
-        if (pack && counterSpoilerView(spoilers, pack.catalogue, state, counter.id) !== 'shown')
-            return [];
+        if (pack && !counterNamedByItems(spoilers, pack.catalogue, state, counter.id)) return [];
         const view = getCounterView(counter, state);
         return view ? [[counter.label, view.text]] : [];
     });

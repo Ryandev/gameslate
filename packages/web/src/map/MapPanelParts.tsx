@@ -29,7 +29,6 @@ import type { MapPanelProps } from './map-types.js';
 import { NoteEditor } from '../notes/NoteEditor.js';
 import { NudgeCard } from '../chat/NudgeCard.js';
 import { routeAllFor } from '../nav/routeAll.js';
-import { floorsDrawn } from '../spoilers/floorSpoilers.js';
 import { pinsToRoute } from '../spoilers/pinSpoilers.js';
 import { SpotPopover } from './SpotPopover.js';
 import { openPins, type MapPopovers } from '../hooks/useMapPopovers.js';
@@ -74,21 +73,23 @@ export interface MapPartProps {
 export function MapChromeLayer({
     p,
     activeLayer,
+    floors,
     pop,
     pins,
     manualLayerId,
     setManualLayerId,
 }: Pick<MapPartProps, 'p' | 'activeLayer' | 'pop' | 'pins'> & {
+    /** the floors the list draws (SPOILERS-36) */
+    floors: readonly MapLayer[];
     manualLayerId: string | null;
     setManualLayerId: (id: string | null) => void;
 }) {
     const { mapOptions, gameId } = p;
-    const { scope } = useSpoilers();
     const namesDrawn = usePlaceNamesDrawn(activeLayer).length > 0;
     return (
         <>
             <MapTopBar
-                floors={floorsDrawn(p.mapConfig.layers, activeLayer.id, scope.level, p.gameState)}
+                floors={floors}
                 activeFloorId={activeLayer.id}
                 onSelectFloor={id => setManualLayerId(manualLayerId === id ? null : id)}
                 noteActive={Boolean(pop.noteDraft)}
