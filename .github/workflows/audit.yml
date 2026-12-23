@@ -1,0 +1,178 @@
+name: Audit
+
+# The nightly dependency audit (docs/specs/audit.md, #225). `yarn audit:deps` runs in CI on a push,
+# so an advisory published on a quiet week would wait for the next commit; this run asks every
+# night, opens an issue for each failing advisory or licence (and for an expired allowlist entry),
+# and closes it when a later night no longer reports it. Exit 2, the audit couldn't tell, opens
+# one "couldn't run" issue and shows the run red: an outage is never a pass. The issue logic is
+# tools/audit-issues.mjs (pure, tested). Three jobs, because a job that may write issues must not
+# check out or run the repo's code (tests/workflow-pins.test.ts): "audit" has a read-only token,
+# runs the audit and writes the plan as files; "issues" has the write token, runs nothing of the
+# repo's, and applies those files with gh; "verdict" makes the run red. Scheduled runs are the
+# default branch's.
+on:
+  schedule:
+    - cron: '41 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# one run at a time: two syncs would open the same issue twice
+concurrency:
+  group: audit
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - name: Checkout gameslate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # the job's token stays out of .git/config, where any install script could read it
+          persist-credentials: false
+
+      - name: Setup Node.js 24 & Corepack (Yarn 4)
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      # the install needs the same registry as the audit, so a failure of it is the audit not being
+      # able to tell (exit 2: a "couldn't run" issue), not a dead job; the audit's own exit code is
+      # kept (0 passed, 1 findings, 2 couldn't tell) with its two outputs, for the plan below. The
+      # step never fails on any of it.
+      - name: Install and run the dependency audit
+        run: |
+          set +e
+          audit="$RUNNER_TEMP/audit"
+          if corepack enable > "$RUNNER_TEMP/install.log" 2>&1 && yarn install --immutable >> "$RUNNER_TEMP/install.log" 2>&1; then
+            yarn audit:deps --json > "$audit.json" 2> "$audit.err"
+            echo "$?" > "$audit.exit"
+          else
+            { echo "yarn install failed:"; tail -c 2000 "$RUNNER_TEMP/install.log"; } > "$audit.err"
+            echo 2 > "$audit.exit"
+          fi
+          exit 0
+
+      # registry text reaches the next job only as files (tools/audit-issues.mjs), never a shell line
+      - name: Plan the audit's issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: node tools/audit-sync.mjs "$(cat "$RUNNER_TEMP/audit.exit")" "$RUNNER_TEMP/audit.json" "$RUNNER_TEMP/audit.err" "$RUNNER_TEMP/audit-plan"
+
+      - name: Upload the plan
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: audit-plan
+          path: ${{ runner.temp }}/audit-plan
+          if-no-files-found: error
+
+  issues:
+    needs: audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+    steps:
+      - name: Download the plan
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: audit-plan
+          path: ${{ runner.temp }}/audit-plan
+
+      # one folder per action (kind, title, body, number): text goes to gh through files and
+      # quoted arguments, never into a shell line. Only the bot's own issues are touched: an
+      # edit or close first reads the issue's author and title; a create first looks for an open
+      # bot issue with that title (a re-run of this job after a failure must not open it twice).
+      # One action failing does not stop the rest; the job ends red.
+      - name: Apply the plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PLAN: ${{ runner.temp }}/audit-plan
+        run: |
+          set -u
+          failed=0
+          fail() { echo "::error::$1" >&2; failed=1; }
+          bot_title() { case "$1" in 'audit: '*) return 0 ;; *) return 1 ;; esac; }
+          count=0
+          for dir in "$PLAN"/plan/*/; do
+            [ -d "$dir" ] && count=$((count + 1))
+          done
+          if [ "$count" -gt 100 ]; then
+            echo "::error::$count actions in the plan; the limit is 100" >&2
+            exit 1
+          fi
+          [ "$count" -gt 0 ] || { echo "nothing to do"; exit 0; }
+          own="$(gh issue list --state open --limit 500 --json title,author --jq 'if length >= 500 then error("500 open issues: the list may be cut") else .[] | select(.author | .login == "app/github-actions" or (.is_bot == true and (.login | test("^github-actions(\\[bot\\])?$")))) | .title end')" || { echo "::error::could not list the open issues" >&2; exit 1; }
+          apply() {
+            dir="$1"
+            kind="$(cat "$dir/kind")" || return 1
+            title="$(cat "$dir/title")" || return 1
+            bot_title "$title" || { echo "not an audit title: $dir" >&2; return 1; }
+            case "$kind" in
+              open)
+                if printf '%s\n' "$own" | grep -Fxq -- "$title"; then
+                  echo "already open: $title"
+                  return 0
+                fi
+                gh issue create --title "$title" --body-file "$dir/body" || return 1
+                ;;
+              update | close)
+                number="$(cat "$dir/number")" || return 1
+                case "$number" in '' | *[!0-9]*) echo "bad issue number in $dir" >&2; return 1 ;; esac
+                seen="$(gh issue view "$number" --json author,state,title --jq '.author.login, .author.is_bot, .state, .title')" || return 1
+                login="$(printf '%s\n' "$seen" | sed -n 1p)"
+                is_bot="$(printf '%s\n' "$seen" | sed -n 2p)"
+                state="$(printf '%s\n' "$seen" | sed -n 3p)"
+                now="$(printf '%s\n' "$seen" | sed -n 4p)"
+                case "$login/$is_bot" in
+                  app/github-actions/* | github-actions/true | 'github-actions[bot]/true') ;;
+                  *) echo "issue $number is not the bot's: left alone" >&2; return 1 ;;
+                esac
+                [ "$now" = "$title" ] || { echo "issue $number is no longer titled as planned: left alone" >&2; return 1; }
+                [ "$state" = OPEN ] || { echo "issue $number is not open: nothing to do"; return 0; }
+                if [ "$kind" = update ]; then
+                  gh issue edit "$number" --body-file "$dir/body" || return 1
+                else
+                  gh issue comment "$number" --body-file "$dir/body" || return 1
+                  gh issue close "$number" || return 1
+                fi
+                ;;
+              *)
+                echo "unknown audit action in $dir" >&2
+                return 1
+                ;;
+            esac
+          }
+          for dir in "$PLAN"/plan/*/; do
+            [ -d "$dir" ] || continue
+            apply "$dir" || fail "audit action $dir failed"
+          done
+          exit "$failed"
+
+  # the run is red while the audit fails or can't tell, as CI's audit step is; a job of its own so
+  # a re-run of the failed jobs repeats only this, never the issue writes above
+  verdict:
+    needs: [audit, issues]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Download the plan
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: audit-plan
+          path: ${{ runner.temp }}/audit-plan
+
+      - name: Fail the run when the audit did
+        env:
+          PLAN: ${{ runner.temp }}/audit-plan
+        run: exit "$(cat "$PLAN/exit")"
