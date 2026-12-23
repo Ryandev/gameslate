@@ -17,6 +17,8 @@ import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { UnseenRow, useSpoilers } from './Spoilers.js';
 import { useState } from 'react';
 import type { GuideContext } from '../prompt/guide-context.js';
+import { entryIconSrc } from '../prompt/guide-context.js';
+import { ActorPicture } from './ActorFactsCard.js';
 import { EntryDetails, Sequence } from './EntryDetails.js';
 import { AskAction, EntryIcon, PinAction, StatusMark } from './GuideBits.js';
 import { ReferenceSlotGrid } from './ReferenceSlots.js';
@@ -44,6 +46,7 @@ function GuideEntryCard({ entry, hidden, state, ctx, guide }: EntryProps) {
     const [open, setOpen] = useState(false);
     const status = state ? getReferenceEntryStatus(entry, state, ctx) : 'untracked';
     const tracked = Boolean(entry.item ?? entry.done);
+    const picture = entryIconSrc(guide, entry);
     return (
         <div className={`guide-entry ${hidden ? 'is-unlearned' : ''} is-${status}`}>
             <button
@@ -61,6 +64,7 @@ function GuideEntryCard({ entry, hidden, state, ctx, guide }: EntryProps) {
             </button>
             {open && (
                 <div className="guide-entry-body">
+                    {picture && <ActorPicture src={picture} />}
                     <EntryDetails entry={entry} state={state} ctx={ctx} guide={guide} />
                     <div className="guide-acts">
                         <PinAction
