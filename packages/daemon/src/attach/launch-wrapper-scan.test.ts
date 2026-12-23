@@ -46,9 +46,9 @@ const FOUND = { gameId: 'g', buildId: 'abc' };
 const PLUGIN = { gameId: 'g' } as PinnedSource;
 const UNSUPPORTED: PluginMatch = { unsupportedDetail: LINE, unsupportedVersion: FOUND };
 
-function wrapped() {
+function wrapped(daemonAway: () => boolean = () => false) {
     const sent: IpcMessage[] = [];
-    const link = { send: (m: IpcMessage) => (sent.push(m), true) };
+    const link = { send: (m: IpcMessage) => !daemonAway() && (sent.push(m), true) };
     const game = new WrappedGame(
         {
             plugins: [],
@@ -109,5 +109,18 @@ describe('WrappedGame.scan', () => {
             'bridge:reading',
             'bridge:unsupported-gone',
         ]);
+    });
+
+    it('SHELL-33: a notice taken back while the daemon is away is taken back again once it is there', () => {
+        let away = false;
+        table.matches.set(11, UNSUPPORTED);
+        const { game, types } = wrapped(() => away);
+        game.tick(1);
+        table.matches.delete(11);
+        away = true;
+        game.tick(1);
+        away = false;
+        game.tick(1);
+        expect(types()).toEqual(['bridge:unsupported', 'bridge:unsupported-gone']);
     });
 });

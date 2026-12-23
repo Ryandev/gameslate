@@ -359,13 +359,13 @@ export class WrappedGame {
             found.message = unsupportedMessage(detail, version);
         });
         if (opened || found.detail === undefined || found.message === undefined) {
-            if (this.unsupportedSaid !== null)
-                this.link.send({ type: 'bridge:unsupported-gone', detail: this.unsupportedSaid });
-            this.unsupportedSaid = null;
+            /* not taken back until the daemon took the word: it is asked again next tick */
+            const said = this.unsupportedSaid;
+            if (said !== null && this.link.send({ type: 'bridge:unsupported-gone', detail: said }))
+                this.unsupportedSaid = null;
             return;
         }
-        this.unsupportedSaid = found.detail;
-        this.link.send(found.message);
+        if (this.link.send(found.message)) this.unsupportedSaid = found.detail;
     }
 
     /* The walk itself: true once a game is opened; a game found but not read goes to `unsupported` */
