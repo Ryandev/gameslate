@@ -10,7 +10,10 @@ type Spawn = (
 export const CHECKED_TREE_ENV: 'GAMESLATE_CHECKED_TREE';
 export const COMMIT_PATHS_ENV: 'GAMESLATE_COMMIT_PATHS';
 export const UNTOLD_CHANGE: string;
-export function parseArgs(argv: readonly string[]): { message: string; paths: string[] } | string;
+export const REMOTE_FLAG: '--remote';
+export function parseArgs(
+    argv: readonly string[],
+): { message: string; paths: string[]; remote: boolean } | string;
 export function unknownPathProblem(
     paths: readonly string[],
     known: (path: string) => boolean,
@@ -21,8 +24,16 @@ export function ignoredPathProblem(
 ): string | undefined;
 export function isUntrackedIgnored(path: string, spawn: Spawn): boolean;
 export function gitKnowsPath(path: string, spawn: Spawn): boolean;
+export type Verdict = { passed: true } | { passed: false; reason: string };
+/** A check: `tree` is what will be committed, on `head`, both as read before the check. */
+export type Check = (target: {
+    paths: readonly string[];
+    tree: string | undefined;
+    head: string | undefined;
+}) => Verdict;
+export function localCheck(run: Run): Check;
 export function checkAndCommit(
-    commit: { message: string; paths: readonly string[] },
+    commit: { message: string; paths: readonly string[]; check?: Check },
     run: Run,
     git: {
         readTree: (paths: readonly string[], base?: string) => string | undefined;

@@ -75,9 +75,8 @@ describe("a new plugin's own check", () => {
         const s = scripts(scaffold());
         /* `run`: under Yarn 1, in a CI without the packageManager pin, it still runs the script */
         expect(s.check).toBe('node tools/wait-for-quiet.mjs -- yarn run check:run');
-        expect(s['check-and-commit']).toBe(
-            'node tools/wait-for-quiet.mjs -- node tools/check-and-commit.mjs',
-        );
+        /* not wrapped: its `yarn run check` waits here, and `--remote` must not wait here at all */
+        expect(s['check-and-commit']).toBe('node tools/check-and-commit.mjs');
     });
 
     it('runs support in its check, and support is in the release too', () => {
