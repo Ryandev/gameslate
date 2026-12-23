@@ -5,8 +5,10 @@ name: Audit
 # night, opens an issue for each failing advisory or licence (and for an expired allowlist entry),
 # and closes it when a later night no longer reports it. Exit 2, the audit couldn't tell, opens
 # one "couldn't run" issue and shows the run red: an outage is never a pass. The issue logic is
-# tools/audit-issues.mjs (pure, tested); this file only runs it. Scheduled runs are the default
-# branch's.
+# tools/audit-issues.mjs (pure, tested). Two jobs, because a job that may write issues must not
+# check out or run the repo's code (tests/workflow-pins.test.ts): "audit" has a read-only token,
+# runs the audit and writes the plan as files; "issues" has the write token, runs nothing of the
+# repo's, and applies those files with gh. Scheduled runs are the default branch's.
 on:
   schedule:
     - cron: '41 3 * * *'
@@ -14,7 +16,6 @@ on:
 
 permissions:
   contents: read
-  issues: write
 
 # one run at a time: two syncs would open the same issue twice
 concurrency:
@@ -25,6 +26,9 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: read
     steps:
       - name: Checkout gameslate
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,20 +47,75 @@ jobs:
           yarn install --immutable
 
       # the audit's own exit code is kept (0 passed, 1 findings, 2 couldn't tell), with its two
-      # outputs, for the sync below; the step itself never fails on it
+      # outputs, for the plan below; the step itself never fails on it
       - name: Dependency audit
         run: |
           set +e
           yarn audit:deps --json > "$RUNNER_TEMP/audit.json" 2> "$RUNNER_TEMP/audit.err"
           echo "$?" > "$RUNNER_TEMP/audit.exit"
 
-      # registry text reaches gh only through files (tools/audit-issues.mjs), never a shell line
-      - name: Sync the audit's issues
+      # registry text reaches the next job only as files (tools/audit-issues.mjs), never a shell line
+      - name: Plan the audit's issues
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-        run: node tools/audit-sync.mjs "$(cat "$RUNNER_TEMP/audit.exit")" "$RUNNER_TEMP/audit.json" "$RUNNER_TEMP/audit.err"
+        run: node tools/audit-sync.mjs "$(cat "$RUNNER_TEMP/audit.exit")" "$RUNNER_TEMP/audit.json" "$RUNNER_TEMP/audit.err" "$RUNNER_TEMP/audit-plan"
+
+      - name: Upload the plan
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: audit-plan
+          path: ${{ runner.temp }}/audit-plan
+          if-no-files-found: error
+
+  issues:
+    needs: audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+    steps:
+      - name: Download the plan
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: audit-plan
+          path: ${{ runner.temp }}/audit-plan
+
+      # one folder per action (kind, title, body, number): text goes to gh through files and
+      # quoted arguments, never into a shell line
+      - name: Apply the plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PLAN: ${{ runner.temp }}/audit-plan
+        run: |
+          set -eu
+          for dir in "$PLAN"/plan/*/; do
+            [ -d "$dir" ] || continue
+            kind="$(cat "$dir/kind")"
+            case "$kind" in
+              open)
+                gh issue create --title "$(cat "$dir/title")" --body-file "$dir/body"
+                ;;
+              update | close)
+                number="$(cat "$dir/number")"
+                case "$number" in '' | *[!0-9]*) echo "bad issue number in $dir" >&2; exit 1 ;; esac
+                if [ "$kind" = update ]; then
+                  gh issue edit "$number" --body-file "$dir/body"
+                else
+                  gh issue comment "$number" --body-file "$dir/body"
+                  gh issue close "$number"
+                fi
+                ;;
+              *)
+                echo "unknown audit action in $dir" >&2
+                exit 1
+                ;;
+            esac
+          done
 
       # the run is red while the audit fails or can't tell, as CI's audit step is
       - name: Fail the run when the audit did
-        run: exit "$(cat "$RUNNER_TEMP/audit.exit")"
+        env:
+          PLAN: ${{ runner.temp }}/audit-plan
+        run: exit "$(cat "$PLAN/exit")"

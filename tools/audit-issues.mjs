@@ -1,7 +1,7 @@
 /*
  * The nightly audit's issue sync (docs/specs/audit.md): from what `yarn audit:deps --json` said
  * and the audit issues that are open, the list of things to do to the issues. Pure: no gh, no
- * clock, no files; `tools/audit-sync.mjs` runs the actions. Everything the registry or yarn
+ * clock, no files; `tools/audit-sync.mjs` writes them as files. Everything the registry or yarn
  * printed is written into a body as plain text (no mentions, no markup).
  */
 
@@ -157,4 +157,19 @@ export function executeActions(actions, { gh, bodyFile }) {
             gh(['issue', 'close', String(a.number)]);
         } else throw new Error(`unknown audit action ${a.kind}`);
     }
+}
+
+/**
+ * Writes the actions as files under `dir/plan/<nnn>/`: `kind`, `title`, and `body` (the issue's
+ * text, or a close's comment), plus `number` for an update or close. A later job with write
+ * access applies them with gh and never runs the repo's code (the workflow's second job).
+ */
+export function writePlan(actions, { dir, write }) {
+    actions.forEach((a, i) => {
+        const at = `${dir}/plan/${String(i + 1).padStart(3, '0')}`;
+        write(`${at}/kind`, a.kind);
+        write(`${at}/title`, a.title);
+        write(`${at}/body`, a.kind === 'close' ? a.comment : a.body);
+        if (a.kind !== 'open') write(`${at}/number`, String(a.number));
+    });
 }

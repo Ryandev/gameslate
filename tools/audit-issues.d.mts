@@ -21,6 +21,10 @@ export function planActions(input: {
     run: AuditRun;
     openIssues: readonly OpenIssue[];
 }): AuditAction[];
+export function writePlan(
+    actions: readonly AuditAction[],
+    io: { dir: string; write: (file: string, text: string) => void },
+): void;
 export function executeActions(
     actions: readonly AuditAction[],
     io: { gh: (args: string[]) => void; bodyFile: (text: string) => string },

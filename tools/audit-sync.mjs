@@ -1,17 +1,18 @@
 #!/usr/bin/env node
 /*
- * The nightly audit's last step (.github/workflows/audit.yml): reads what `yarn audit:deps --json`
- * left in files, asks gh for the open issues, and runs `planActions`' answer with the workflow's
- * token. Text goes to gh through files, never a shell line.
+ * The nightly audit's planning step (.github/workflows/audit.yml, job "audit", a read-only
+ * token): reads what `yarn audit:deps --json` left in files, asks gh for the open issues, and
+ * writes `planActions`' answer as files under <out dir>/plan, with the audit's exit code in
+ * <out dir>/exit. The workflow's second job applies those files with gh; it checks out and runs
+ * nothing of the repo's. Text goes to files, never a shell line.
  *
- *   node tools/audit-sync.mjs <exit code> <stdout file> <stderr file>
+ *   node tools/audit-sync.mjs <exit code> <stdout file> <stderr file> <out dir>
  */
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { executeActions, planActions } from './audit-issues.mjs';
+import { planActions, writePlan } from './audit-issues.mjs';
 
 const gh = args => {
     const r = spawnSync('gh', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
@@ -21,10 +22,10 @@ const gh = args => {
 };
 
 function main() {
-    const [exitText, outFile, errFile] = process.argv.slice(2);
+    const [exitText, outFile, errFile, dir] = process.argv.slice(2);
     const exit = Number(exitText);
-    if (!Number.isInteger(exit) || !outFile || !errFile)
-        throw new Error('usage: audit-sync <exit code> <stdout file> <stderr file>');
+    if (!Number.isInteger(exit) || !outFile || !errFile || !dir)
+        throw new Error('usage: audit-sync <exit code> <stdout file> <stderr file> <out dir>');
     const run =
         exit === 2
             ? { exit, error: readFileSync(errFile, 'utf8') }
@@ -33,18 +34,15 @@ function main() {
         gh(['issue', 'list', '--state', 'open', '--limit', '500', '--json', 'number,title,body']),
     );
     const actions = planActions({ run, openIssues });
-    const dir = mkdtempSync(path.join(tmpdir(), 'audit-sync-'));
-    let n = 0;
-    executeActions(actions, {
-        gh,
-        bodyFile: text => {
-            n += 1;
-            const file = path.join(dir, `text-${n}.txt`);
+    writePlan(actions, {
+        dir,
+        write: (file, text) => {
+            mkdirSync(path.dirname(file), { recursive: true });
             writeFileSync(file, text);
-            return file;
         },
     });
-    console.log(`audit-sync: ${actions.length} action(s)`);
+    writeFileSync(path.join(dir, 'exit'), String(exit));
+    console.log(`audit-sync: ${actions.length} action(s) planned`);
     for (const a of actions) console.log(`  ${a.kind} ${a.title}`);
 }
 

@@ -18,6 +18,7 @@ import {
     type OpenIssue,
     executeActions,
     planActions,
+    writePlan,
 } from '../tools/audit-issues.mjs';
 
 /*
@@ -315,6 +316,33 @@ describe('planActions', () => {
     });
 });
 
+describe('writePlan', () => {
+    it('AUDIT-08: puts each action’s text in files, one folder per action', () => {
+        const files = new Map<string, string>();
+        writePlan(
+            [
+                { kind: 'open', title: 'audit: a', body: '$(touch pwned)' },
+                { kind: 'update', number: 4, title: 'audit: b', body: 'new' },
+                { kind: 'close', number: 5, title: 'audit: c', comment: 'gone' },
+            ],
+            { dir: '/p', write: (file, text) => files.set(file, text) },
+        );
+        expect(Object.fromEntries(files)).toEqual({
+            '/p/plan/001/kind': 'open',
+            '/p/plan/001/title': 'audit: a',
+            '/p/plan/001/body': '$(touch pwned)',
+            '/p/plan/002/kind': 'update',
+            '/p/plan/002/title': 'audit: b',
+            '/p/plan/002/body': 'new',
+            '/p/plan/002/number': '4',
+            '/p/plan/003/kind': 'close',
+            '/p/plan/003/title': 'audit: c',
+            '/p/plan/003/body': 'gone',
+            '/p/plan/003/number': '5',
+        });
+    });
+});
+
 describe('the workflow', () => {
     const text = fs.readFileSync(path.join(ROOT, '.github/workflows/audit.yml'), 'utf8');
     const wf = parse(text);
@@ -323,12 +351,28 @@ describe('the workflow', () => {
         expect(wf.on.schedule).toHaveLength(1);
         expect(wf.on).toHaveProperty('workflow_dispatch');
         expect(wf.on).not.toHaveProperty('pull_request');
-        expect(wf.permissions).toEqual({ contents: 'read', issues: 'write' });
+        expect(wf.permissions).toEqual({ contents: 'read' });
+        expect(wf.jobs.audit.permissions).toEqual({ contents: 'read', issues: 'read' });
+        expect(wf.jobs.issues.permissions).toEqual({ issues: 'write' });
+        expect(wf.jobs.issues.needs).toBe('audit');
         expect(text).not.toMatch(/secrets\./);
     });
 
-    it('AUDIT-09: pins every action to a commit, the same ones ci.yml pins', () => {
-        const ci = fs.readFileSync(path.join(ROOT, '.github/workflows/ci.yml'), 'utf8');
+    it('AUDIT-09: the job that writes issues checks out and runs nothing of the repo’s', () => {
+        const steps: { uses?: string; run?: string }[] = wf.jobs.issues.steps;
+        for (const s of steps) {
+            expect(s.uses ?? '').not.toMatch(/checkout|setup-node/);
+            expect(s.run ?? '').not.toMatch(/\b(yarn|npm|npx|corepack|node)\b|tools\//);
+        }
+    });
+
+    it('AUDIT-09: pins every action to a commit, the same ones the other workflows pin', () => {
+        const dir = path.join(ROOT, '.github/workflows');
+        const ci = fs
+            .readdirSync(dir)
+            .filter(name => name.endsWith('.yml') && name !== 'audit.yml')
+            .map(name => fs.readFileSync(path.join(dir, name), 'utf8'))
+            .join('\n');
         const uses = [...text.matchAll(/uses: (\S+)/g)].map(m => m[1]);
         expect(uses.length).toBeGreaterThan(0);
         for (const u of uses) {
@@ -337,20 +381,23 @@ describe('the workflow', () => {
         }
     });
 
-    it('AUDIT-09: keeps the audit’s exit code, syncs, then fails on it', () => {
-        const steps: { name: string; run?: string; env?: Record<string, string> }[] =
-            wf.jobs.audit.steps;
+    it('AUDIT-09: keeps the audit’s exit code, plans, applies, then fails on it', () => {
+        type Step = { name: string; run?: string; env?: Record<string, string> };
+        const steps: Step[] = wf.jobs.audit.steps;
         const at = (name: string) => steps.findIndex(s => s.name.startsWith(name));
         const audit = steps[at('Dependency audit')];
         expect(audit.run).toContain('yarn audit:deps --json');
         expect(audit.run).toMatch(/set \+e/);
-        const sync = steps[at('Sync')];
-        expect(sync.run).toContain('node tools/audit-sync.mjs');
-        expect(sync.env?.GH_TOKEN).toBe('${{ github.token }}');
-        const last = steps[at('Fail the run')];
-        expect(last.run).toMatch(/^exit "\$\(cat /);
-        expect(at('Dependency audit')).toBeLessThan(at('Sync'));
-        expect(at('Sync')).toBeLessThan(at('Fail the run'));
+        const plan = steps[at('Plan')];
+        expect(plan.run).toContain('node tools/audit-sync.mjs');
+        expect(at('Dependency audit')).toBeLessThan(at('Plan'));
+        expect(at('Plan')).toBeLessThan(at('Upload'));
+        const applySteps: Step[] = wf.jobs.issues.steps;
+        const apply = applySteps.findIndex(s => s.name.startsWith('Apply'));
+        const fail = applySteps.findIndex(s => s.name.startsWith('Fail the run'));
+        expect(applySteps[apply].env?.GH_TOKEN).toBe('${{ github.token }}');
+        expect(applySteps[fail].run).toMatch(/^exit "\$\(cat /);
+        expect(apply).toBeLessThan(fail);
         /* nothing the registry said is written into a shell line */
         expect(text).not.toMatch(/\$\{\{ *(github\.event|steps)\./);
     });
