@@ -945,6 +945,31 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     plugin README's support table (`ref (N)`): `yarn build`, then `gameslate-plugin support
     plugin --built dist/<id> --write`, or `yarn run check` fails; `support` reads the built pack,
     so a stale `dist/` refuses the new list.
+  - **A fighting game's secret is who joins: gate each secret fighter on their own unlock bit,
+    and sweep the rest of the pack for their names.** Super Smash Bros.'s Fighters open the four
+    secret fighters on the save's `unlock_mask` bits the pack already read (gameslate-n64
+    `smash-bros-64/manual.ts`, SSBREF-02), but the older pack named them at every level in four
+    other places: unlock missions titled by the fighter ("Luigi", "then defeat Luigi"), the
+    per-fighter 1P-record missions and counter labels, and the 1P Game's polygon team, which
+    fights a polygon of all twelve fighters, unlocked or not (`sc1pgame.c`), labelled "Polygon
+    Ness". Title an unlock mission by what to do ("A secret fighter: the 1P Game cleared"), give
+    the fighter's records and counters the same `revealWhen`, and name a locked fighter's
+    polygon plainly. `spoilerProblems` reads none of a mission's `detail`, a counter's label or
+    its `display` names, so test with a sweep of every catalogue and registry string outside a
+    `revealWhen` subtree (ids and conditions skipped) against the secret names, every word of
+    them, their series and their moves, and prove the sweep reaches a detail, a counter label
+    and a chip (SSBREF-04). Take the moves to sweep from the secret fighters' own Ref rows, less
+    those a starter shares (a typed list missed all three of Jigglypuff's), and test unread saves
+    with signatures above the loaded value too (667, 0xFFFF), not only below. A map's floor names
+    take no reveal, and the chat prompt reads no counter's `revealWhen`: say so in Limitations.
+    Rows don't escape a source's frame by themselves: rows that kept a guide paragraph's order
+    (shield, shrinks, breaks, roll) and special moves written as a wiki move table's lead
+    clauses cut down ("inhale a foe, then copy or spit") both read as copying. Put each move as
+    its name and one role the player uses it for ("Super Jump Punch: recovery, straight up"),
+    and each rule table as button → result in an order of your own. Read the unlock checks in
+    the decomp per region: the guides gave Captain Falcon's time as 15 or 20 minutes, and the US
+    build's `sc1PManagerTrySetChallengers` checks 12 minutes of battle time under `REGION_US`,
+    with no continue rule; and one of the four (Luigi) comes from Bonus Practice, not the 1P Game.
   - **Write the pack's skeleton first, then brief the writer.** Lay out the chapters and steps
     with every `done`, `needs`, `pinId`, `locationId` and `revealWhen` wired and `'TODO'` text,
     plus a guide test that fails while any `TODO` is left; the writer fills only text, so the
