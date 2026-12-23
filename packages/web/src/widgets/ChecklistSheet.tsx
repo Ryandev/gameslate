@@ -111,7 +111,7 @@ function ChecklistRowBody({
                         locationId={entry.locationId}
                     />
                 )}
-                {wayfind && (
+                {wayfind && !pin && (
                     <button type="button" className="tool-btn" onClick={wayfind}>
                         <IconRoute size={13} />
                         <span>Wayfind</span>

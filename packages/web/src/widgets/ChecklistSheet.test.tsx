@@ -954,6 +954,7 @@ describe('ITEMS-48 to ITEMS-51: a row opens its pin on the map', () => {
         routed?: string[];
         closed?: string[];
         guide?: GuideContext;
+        wayfind?: () => void;
     }
     function open(o: Opts) {
         const guide =
@@ -977,7 +978,7 @@ describe('ITEMS-48 to ITEMS-51: a row opens its pin on the map', () => {
                     state={state({ locationId: o.here ?? 'here', flags: o.flags ?? {} })}
                     locationName={e => e.locationName ?? e.name}
                     currentLocationName={undefined}
-                    findWayfind={() => null}
+                    findWayfind={() => o.wayfind ?? null}
                     {...NO_EXTRAS}
                     guide={guide}
                     hideFound={false}
@@ -1029,6 +1030,28 @@ describe('ITEMS-48 to ITEMS-51: a row opens its pin on the map', () => {
         r.click(r.button(/Show on map/));
         expect(routed).toEqual(['on_f1']);
         expect(closed).toEqual(['closed']);
+    });
+
+    it('ITEMS-48: a row with a pin on the map has one way to it: "Show on map", no "Wayfind" beside it', () => {
+        const r = open({
+            entries: [{ ...pinned, where: 'Behind the waterfall' }],
+            map: twoFloors,
+            wayfind: () => undefined,
+        });
+        r.click(head(r, 'Star One'));
+        expect(r.button(/Show on map/)).toBeDefined();
+        expect(r.button('Wayfind')).toBeUndefined();
+    });
+
+    it('ITEMS-48: a row whose pin is found another way keeps "Wayfind"', () => {
+        const r = open({
+            entries: [{ id: 'x', name: 'Odd', collectedBy: { flag: 'x' } }],
+            map: twoFloors,
+            wayfind: () => undefined,
+        });
+        r.click(head(r, 'Odd'));
+        expect(r.button('Wayfind')).toBeDefined();
+        expect(r.button(/Show on map/)).toBeUndefined();
     });
 
     it('ITEMS-48: a row with no pin stays a plain row', () => {
