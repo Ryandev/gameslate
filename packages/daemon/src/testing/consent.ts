@@ -39,7 +39,7 @@ export function writeAllow(dir: string, gameId: string, builds: string[], listed
 
 export function wireAllowed(daemon: GameSlateDaemon, dir: string, gameId = 'g'): void {
     writeAllow(dir, gameId, [BUILD_ID]);
-    const control = emptyPluginControl(dir);
+    const control = emptyPluginControl(dir, undefined, daemon.consent);
     control.setLoaded(pluginListing(gameId, [{ id: BUILD_ID, name: 'Build' }]));
     daemon.setPluginControl(control);
 }

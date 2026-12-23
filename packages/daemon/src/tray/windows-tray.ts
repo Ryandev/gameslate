@@ -9,6 +9,8 @@ import { bindPostMessage } from './user32.js';
 import { RESTART_TO_UPDATE } from '../updates/tester-updater.js';
 import type { GameSlateDaemon } from '../server.js';
 import type { Pairing } from '../pairing/pairing.js';
+import { carryOut } from '../cli/install-open.js';
+import { thisComputer, type Host } from '../loopback-commands.js';
 
 /*
  * The daemon's wiring of the Windows tray (docs/specs/windows-tray.md): which files it reads, what
@@ -34,7 +36,12 @@ export function openPage(
 export interface TrayHooks {
     /** the game GameSlate reads, by id; and its pairing, which Reset pairing resets once the
      * player said Yes in the tray's message box (PAIRING-18, TRAY-13) */
-    daemon: Pick<GameSlateDaemon, 'activeGame'> & { pairing: Pick<Pairing, 'reset'> };
+    daemon: Pick<GameSlateDaemon, 'activeGame'> & {
+        pairing: Pick<Pairing, 'resetByPc' | 'shareLink'>;
+    };
+    /** this computer's screen, elevation and opener, which a Factory reset's opening of the
+     * page reads (PAIRING-65): the tray runs inside GameSlate, so its facts are its own */
+    opening: Host;
     /** the game's display name */
     titleOf: (gameId: string) => string;
     /** the daemon's own shutdown, with the exit code GameSlate.cmd reads */
@@ -42,11 +49,37 @@ export interface TrayHooks {
     log: (line: string) => void;
 }
 
+/** After a reset that worked, the PC's browser opens GameSlate's page once, or the link goes to
+ * the log (TRAY-13, PAIRING-65): install's rules, on the facts this process knows itself. */
+async function openAfterReset(port: number, hooks: TrayHooks): Promise<void> {
+    const { opening, daemon, log } = hooks;
+    await carryOut(
+        {
+            port,
+            env: opening.env,
+            desktop: opening.desktop,
+            uid: opening.uid,
+            /* Windows has no owners of the settings folder (PAIRING-58): elevation is the check */
+            settingsOwner: undefined,
+            /* the reset has just removed every device */
+            main: 'none',
+            gameRunning: daemon.activeGame() !== null,
+            shareLink: daemon.pairing.shareLink(),
+            afterReset: true,
+        },
+        { open: opening.open, say: line => log(`[tray] ${line}`) },
+    );
+}
+
 /** What the tray's commands do in the daemon: Reset pairing is the daemon's own (TRAY-13). */
 export function trayCommands(port: number, hooks: TrayHooks): TrayCommands {
     return new TrayCommands({
         openPage: () => openPage(pageFor(port, currentOs().desktop, process.env), hooks.log),
-        resetPairing: () => hooks.daemon.pairing.reset(),
+        resetPairing: () => {
+            hooks.daemon.pairing.resetByPc();
+            /* written: from here the reset stands, whatever the opening does */
+            void openAfterReset(port, hooks);
+        },
         restart: () => void hooks.shutdown(RESTART_TO_UPDATE),
         quit: () => void hooks.shutdown(0),
         log: hooks.log,
@@ -58,7 +91,8 @@ export function trayCommands(port: number, hooks: TrayHooks): TrayCommands {
 export function startWindowsTray(
     appDir: string | undefined,
     port: number,
-    hooks: TrayHooks,
+    hooks: Omit<TrayHooks, 'opening'>,
+    opening: Host = thisComputer(),
 ): Tray | null {
     if (!currentOs().desktop.tray || appDir === undefined) return null;
     const { log } = hooks;
@@ -73,7 +107,7 @@ export function startWindowsTray(
             const gameId = hooks.daemon.activeGame();
             return statusLine(gameId === null ? null : hooks.titleOf(gameId));
         },
-        commands: trayCommands(port, hooks),
+        commands: trayCommands(port, { ...hooks, opening }),
         postMessage: () =>
             (post ??= bindPostMessage(
                 loadKoffi(besideBundle('koffi.node'), 'shows its tray icon'),
