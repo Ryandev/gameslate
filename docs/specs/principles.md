@@ -12,7 +12,11 @@ reviewed by the maintainer).
   that breaks a principle is refused and raised with the maintainer, never worked around, and that
   writing to a game's memory, files or saves, or sending it input, is out of the question in
   anything a player runs. The plugin template carries the same rule.
-- **PRINCIPLES-03** No source file in the repository, tracked or new, can write to another
-  process's memory: the scan names the Windows and Linux ways and fails on any, outside the
-  developer tool `packages/drive`, which the test names with its reason.
+- **PRINCIPLES-03** No source file the scan reads, tracked or new, names a way to write to another
+  process's memory on one line: the scan lists the Windows and Linux ways and fails on any, outside
+  the developer tool `packages/drive`, which the test names with its reason. It is a net, not a
+  proof. It reads `.ts .tsx .mts .cts .mjs .cjs .js .py .sh .ps1 .service .c .h` files and the
+  extensionless scripts directly under `deploy/`; it does not read tests, and it misses a call
+  split over lines or built from pieces, a native add-on, numeric open flags and macOS calls. The
+  wrapper scripts are scanned for the names only; what they do is held by review.
 - **PRINCIPLES-04** `review-security` and `review-ui` check a change against `PRINCIPLES.md`.

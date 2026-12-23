@@ -12,19 +12,28 @@ GameSlate looks at your game's memory and never changes it. It does not write to
 or saves: a plugin can't write files at all, and what a map build makes GameSlate writes into its
 own folder. On Windows it asks Windows for read-only access, and only to emulators it knows.
 
-- Held by: [the asset writer](packages/daemon/src/assets/writer.ts) (builds write only under names
-  GameSlate picks, in its own folder), [WINMEM-01](docs/specs/windows-memory.md) and [OSPROC-04](docs/specs/os-processes.md)
+- Held by: the asset store's `at()` ([store.ts](packages/daemon/src/assets/store.ts)) and the sdk's
+  [assets-core](packages/sdk/src/host/assets-core.ts) (a build writes only under names GameSlate
+  picks, as a plain relative path inside its own folder; `at()` refusing `..` and absolute paths is
+  tested in [store.test.ts](packages/daemon/src/assets/store.test.ts), and no test holds the rest),
+  [WINMEM-01](docs/specs/windows-memory.md) and [OSPROC-04](docs/specs/os-processes.md)
   (Windows asks for read access only), and
-  [a test that fails if the app gains a way to write to another program's memory](tests/no-memory-writes.test.ts).
-- What the test can't see: it reads the code's text, so a call built from pieces or hidden in a
-  native add-on would get past it. Reviewers check for that too.
+  [a test that fails if a source file it reads names a way to write to another program's memory on
+  one line](tests/no-memory-writes.test.ts).
+- What the test can't see: it is a net, not a proof. It reads the code's text line by line, so a
+  call split over lines or built from pieces, a native add-on, numeric open flags, macOS calls
+  (`vm_write`, `task_for_pid`) and anything under a `tests/` folder get past it. It reads
+  `.ts .tsx .mts .cts .mjs .cjs .js .py .sh .ps1 .service .c .h` files and the extensionless
+  scripts in `deploy/`. Reviewers check for the rest.
 - One exception, for developers: `gameslate drive` is a testing tool that comes in the same
-  command. It can press keys into a window, send RetroArch any command it takes, stop and restart a
-  program, and change memory in an emulator it starts itself, to test a plugin. It does not run
-  unless you type it. We want it out of player builds ([#334](https://github.com/Ryandev/gameslate/issues/337)).
+  command. It can press keys into a window, send RetroArch any command it takes, pause and resume a
+  program (`freeze` and `thaw`), change memory in an emulator it starts itself, and put a save
+  into an emulator's own profile (`headless save-import`, and `attract --save`), to test a plugin. It does not run
+  unless you type it. We want it out of player builds ([#337](https://github.com/Ryandev/gameslate/issues/337)).
   Its code is [named in the test](tests/no-memory-writes.test.ts) as the one place allowed to.
 - On Linux, GameSlate starts your game itself, through a small wrapper, so it is allowed to read it.
-  The wrapper starts the game; it does not write to it.
+  The wrapper starts the game; it does not write to it. Review holds that: the scan reads the
+  wrapper scripts in `deploy/` for the same names, but no test checks what they do.
 
 ### 2. We ask first
 
@@ -51,14 +60,16 @@ plugin code sees it.
   shows you, and those reach your screens (and Chat, if you use it). We treat everything a plugin
   says as untrusted ([the rule we work to](.claude/rules/security-design.md)).
 - GameSlate itself is fenced in less on Windows than on Linux. On Linux the program runs under a
-  [locked-down service](deploy/gameslate.service) (no debugging calls, no home folders it doesn't
-  need). On Windows it runs with your own rights. [#230](https://github.com/Ryandev/gameslate/issues/230)
+  [locked-down service](deploy/gameslate.service) (no debugging calls; it cannot write to your home folder and cannot see the folders that
+  hold keys, browsers and Steam logins, but most of the rest of home is readable). On Windows it runs with your own rights. [#230](https://github.com/Ryandev/gameslate/issues/230)
   is the plan to close that gap.
 
 ### 4. It stays at home
 
 No account: GameSlate has no sign-in. It sends no usage reports; the list below is every request
-it makes to the internet. Chat is the
+it makes to the internet, apart from `gameslate drive` ([#337](https://github.com/Ryandev/gameslate/issues/337)),
+the developer tool in the same command, which downloads BizHawk from GitHub when you ask it to run
+one. Chat is the
 one way what you are doing in a game can leave your PC, and only when you set up an AI yourself:
 your device talks to the AI you chose, and the PC relays nothing.
 
@@ -98,8 +109,9 @@ We don't ship or store any. Maps and pictures are made on your PC from your own 
 
 - Held by: [the rule we work to](.claude/rules/data-licensing.md), and
   [a check that fails if a walkthrough or other document is committed](tests/tracked-documents.test.ts).
-- What we checked, 2026-12-23: a sweep of every repository, its history and its releases found no
-  game artwork, audio, models, ROMs or discs. It did not compare our written text with the games' or
+- What we checked, 2026-12-23: a sweep of 12 repositories, the plugin release zips, the v2.4.2
+  Windows zip and the latest npm sdk found no game artwork, audio, models, ROMs or discs. It did
+  not open the `GameSlate-2.4.2-Setup.exe` installer or older npm versions, and did not compare our written text with the games' or
   with guides, and it only sampled the numbers
   ([#306](https://github.com/Ryandev/gameslate/issues/306) tracks the rest, and the first full run
   of the [copyright audit](.claude/skills/audit-copyright/SKILL.md)).
@@ -117,7 +129,7 @@ We look for ways data could leave your PC, and fix what we find. Here is what ac
   Nothing forces it.
 - A [full security audit](.claude/skills/security-audit/SKILL.md) is run by hand. We have not
   set how often, and don't keep a list of when each was done
-  ([#335](https://github.com/Ryandev/gameslate/issues/338)).
+  ([#338](https://github.com/Ryandev/gameslate/issues/338)).
 
 ## Good to use
 
@@ -130,8 +142,8 @@ Harkinian. It is a goal, not a measured fact: we have not yet timed new players
 ### 9. The game comes first
 
 GameSlate should stay light. We have one measurement so far: idle, 2026-12-23, about 1.4% of one
-core and 0.3 GB of memory. We haven't measured it while you play or while it builds a map, and no
-limit is set or checked ([#336](https://github.com/Ryandev/gameslate/issues/339)).
+core and 0.3 GB of memory; how it was taken was not recorded, so treat it as a rough guess. We haven't measured it while you play or while it builds a map, and no
+limit is set or checked ([#339](https://github.com/Ryandev/gameslate/issues/339)).
 
 ### 10. Your game, unspoiled
 

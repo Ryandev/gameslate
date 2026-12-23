@@ -14,8 +14,10 @@ import { describe, expect, it } from 'vitest';
  *     VirtualProtectEx;
  *   - Linux: process_vm_writev, ptrace itself (any call), PTRACE_POKE*, PTRACE_SET*REGS*, and a
  *     process's /proc/<pid>/mem (or a variable named for a memory file) opened for writing.
- * It reads text, so it is a net, not a proof: a call whose name is built from pieces, or a native
- * add-on, gets past it. Reviewing for those is review-security's job (.claude/agents).
+ * Files read: .ts .tsx .mts .cts .mjs .cjs .js .py .sh .ps1 .service .c .h, and the extensionless
+ * launch wrappers directly under deploy/. It reads text one line at a time, so it is a net, not a
+ * proof: a call whose name is built from pieces or split over lines, a native add-on, numeric open
+ * flags, macOS calls (vm_write, task_for_pid) and anything under tests/ get past it. Reviewing for those is review-security's job (.claude/agents).
  *
  * Not scanned: tests, which quote the names; Markdown; and the allowlist below.
  */
@@ -27,13 +29,13 @@ export const ALLOWED: Readonly<Record<string, string>> = {
         "the developer tool behind `gameslate drive`: it starts its own BizHawk or RetroArch and writes RAM through that emulator's own scripting (`--poke`), to test a plugin's reads. It is not part of what a player runs, but it ships in the same command today (#337 tracks that)",
 };
 
-const SOURCE_FILE = /\.(?:ts|tsx|mjs|cjs|js|py|sh|ps1|service)$/;
+const SOURCE_FILE = /\.(?:ts|tsx|mts|cts|mjs|cjs|js|py|sh|ps1|service|c|h)$|^deploy\/[^/.]+$/;
 const TEST_FILE = /(?:^|\/)(?:tests\/|[^/]+\.test\.tsx?$)/;
 
 const WRITE_API = [
     /\b(?:Nt|Zw)?WriteProcessMemory\b/,
     /\b(?:Nt|Zw)WriteVirtualMemory\b/,
-    /\bprocess_vm_writev\b/,
+    /process_vm_writev/,
     /\bPROCESS_VM_WRITE\b/,
     /\bPROCESS_ALL_ACCESS\b/,
     /\bCreateRemoteThread(?:Ex)?\b/,
@@ -123,6 +125,11 @@ describe('no way to write to another process', () => {
                 'packages/daemon/src/d.ts',
                 'const fd = fs.openSync(memPath, fs.constants.O_RDWR);\n',
             );
+            put('packages/sources/src/h.mts', 'k32.WriteProcessMemory(h, a, b, n, w);\n');
+            put('native/i.c', 'WriteProcessMemory(h, a, b, n, w);\n');
+            put('native/j.h', 'long r = syscall(SYS_process_vm_writev, pid);\n');
+            put('deploy/gs-wrapper', 'gdb -batch -ex "call ptrace(5, $pid, 0, 0)"\n');
+            put('deploy/clean-wrapper', 'exec "$@"\n');
             put('tools/e.py', "open('/proc/%d/mem' % pid, 'w+b')\n");
             put('packages/sources/src/f.ts', 'const PTRACE_POKEDATA = 5;\n');
             put(
@@ -130,12 +137,16 @@ describe('no way to write to another process', () => {
                 'const open = OpenProcess(PROCESS_VM_WRITE, 0, pid);\n',
             );
             expect(memoryWritesIn(dir, outsideGit).sort()).toEqual([
+                'deploy/gs-wrapper:1',
+                'native/i.c:1',
+                'native/j.h:1',
                 'packages/daemon/src/a.ts:1',
                 'packages/daemon/src/b.ts:1',
                 'packages/daemon/src/c.ts:1',
                 'packages/daemon/src/d.ts:1',
                 'packages/sources/src/f.ts:1',
                 'packages/sources/src/g.ts:1',
+                'packages/sources/src/h.mts:1',
                 'tools/e.py:1',
             ]);
         } finally {
