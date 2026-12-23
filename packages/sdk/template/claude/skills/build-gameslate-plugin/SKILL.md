@@ -1225,6 +1225,14 @@ set (`CLANG_INCLUDE` is `$(clang-18 -print-resource-dir)/include`). Some decomps
 only in the linker script, which the `.map` reader skips (F-Zero X's `gRacers`): find it in the
 splat `symbol_addrs*.txt`, and confirm its size against the struct times the count.
 
+**Adding one field to a table already committed needs no decomp build.** Check out the commit the
+table's header names (`git fetch --depth 1 origin <full sha>`), add the names to the spec, run it
+into a scratch file and diff that against the committed table: only your new lines may differ.
+Where the spec reads a built `.map`, a scratch copy of the spec can name a `symbolFiles` text
+file of the symbols already verified (`name = 0x…;`) for that run. That proves the offsets and
+constants only: a new global's address still needs the real map or the ROM. Never commit the
+scratch spec, and keep the committed header (gameslate-n64#3, 2026-12-23).
+
 A decomp that generates headers at build time (Paper Mario's `item_enum.h`) needn't be built:
 list them in `"stubHeaders"` and the probe gets empty ones (a layout that really needs one still
 fails to compile). Constants come back signed.
@@ -2496,6 +2504,25 @@ the plugin repos) in the same change as the fix. The next game should not have t
   `locationId`): the sheet groups rows by place and falls back to the row's own name, so seven
   place-less rows drew as seven headings over themselves (Paper Mario's Star Spirits). Found by
   the correctness lens and the pack tests, gameslate-n64#3 (2026-12-23).
+- **A checklist's row ids that a decomp doesn't list come from the ROM, held by a gated test.**
+  Which map holds which balloon, token or shard is level data. Commit the ids and the place's
+  name, no coordinates, and have a test gated on the ROM read the placements again and compare,
+  both ways: a row nothing places can never tick (Banjo-Kazooie's flag table has a Mumbo token no
+  map holds), and a placed one with no row is a count that never fills. CI has no ROM, so also hold
+  what committed data can: each row's level against the level its save bit belongs to, and the
+  count a kong or a world. And a row that says "the Map pins it" names the category to turn on
+  when that category is off by default (gameslate-n64#3, 2026-12-23).
+- **An address tested only against its own constant is not tested.** A fake memory written at
+  `A.bossesBeaten` and read at `A.bossesBeaten` passes with any number there: Kirby 64's boss
+  byte moved by one and every test stayed green. Where the decomp has only asm for the function
+  that reads it, read the function's instructions from the ROM in a gated test, or write the
+  fake at the literal address or at a base plus an offset from another source. And a mutant that
+  dies on an import or type error proved nothing: read which assertion failed
+  (gameslate-n64#3, 2026-12-23).
+- **Two things the plugin's full check refuses late.** A new file with a `/*! Derived from` header
+  must be named in `THIRD_PARTY_NOTICES.md`, and a README's Limitations run in the order Not
+  tracked, Not shown, Can be wrong, Not supported. Run `yarn support` and the notices test before
+  the full check (gameslate-n64#3, 2026-12-23).
 - **List things in the order the game's own screen does.** A save's numbering (emblem bits, flag
   order) and the stage ids are rarely the order a menu shows: Sonic Adventure's Emblem Results
   page lists a character's stages in its story's order (Casinopolis third, Ice Cap fourth), not
