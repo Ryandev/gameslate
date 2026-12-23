@@ -10,12 +10,33 @@ The core's PRs (the MacBook session's, since 2026-12-20) merge only when all thr
    `Review (lead session) of <head sha7>: ready`, or `Re-review (lead session) of <sha7>: ready`.
    The head may differ from that sha only by plain merges of `main`. A commit after the review
    that changes anything else needs a re-review.
-2. **Every finding answered.** A review numbers its findings. The author replies once, per
-   number: `1: fixed in <sha7>` or `1: declined: <why>`. The reviewer reads the replies, and says
-   `ready` only when each is fixed or its reason accepted. A nit may be declined without a fix,
-   but it's still answered.
-3. **CI green on the head**, and the blind pass's "not met" findings (`docs/mfic.md`) either
-   fixed or accepted by the maintainer in a reply.
+2. **Every finding that holds the merge answered.** A review numbers its findings. The author
+   replies once, per number: `1: fixed in <sha7>` or `1: declined: <why>`. What holds a merge
+   depends on the round (below).
+3. **CI green on the head.**
+
+## Two rounds, and only what changed
+
+**Decided (the maintainer, 2026-12-23):** "we need a cap on review rounds", and "only review
+changed files since the last pr review itself".
+
+- **Round 1 reads the whole PR, once.** The lenses and, for new spec criteria, the blind pass run
+  together and go out as **one** comment, so the author fixes everything in one go. High and
+  medium findings, and a criterion not met, hold the merge. Low findings and nits don't: with
+  nothing else, the review says `ready` and lists them.
+- **Round 2 is the last.** It reads only the files changed since the sha of the last review
+  (`node tools/pr-review-scope.mjs <pr>` lists them; merges of `main` don't count) and asks two
+  things: is each held finding fixed, and did the fix break something? A file that hasn't changed
+  isn't read again and gets no new findings. No lens runs whose files didn't change, and the blind
+  pass repeats only the criteria that weren't met.
+- **After round 2 the PR is `ready`**, and what's left goes into a follow-up ticket the review
+  links, an unmet criterion included. The one exception is a **high** finding: data can leave
+  the PC, a player loses data, or something breaks in normal use. That one alone still holds, and
+  the next look is at its fix alone.
+- **A head that only merged `main` needs no review**, and gets no comment.
+
+Why: on 2026-12-23, 23 PRs were open; #268 was on its fifth review and #258, #265 and #269 on
+their fourth, with new findings each time in code already read.
 
 **Decided (the maintainer, 2026-12-22): the PR's author merges it.** "If you raise a PR, you
 merge it, if the macbook raises a PR, let it merge it." The lead session reviews the MacBook's
