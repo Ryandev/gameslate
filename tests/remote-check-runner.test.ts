@@ -654,8 +654,15 @@ describe('the sandbox', () => {
         expect(probeVerdict(facts(over), 1000, layout)).toContain(why);
     });
 
-    const hasBwrap = spawnSync('bwrap', ['--ro-bind', '/', '/', 'true']).status === 0;
-    it.runIf(hasBwrap)(
+    /* the gate tries what the sandbox needs, a dummy interface included: GitHub's runners have
+     * bwrap but can't make one (CI failed on f959c505), and the PC's setup probes it anyway */
+    const canSandbox =
+        spawnSync('bwrap', [
+            ...['--ro-bind', '/', '/', '--dev', '/dev', '--unshare-net', '--unshare-user'],
+            ...['--uid', '0', '--gid', '0', '--cap-add', 'ALL', '--'],
+            ...['sh', '-c', 'ip link add gs0 type dummy'],
+        ]).status === 0;
+    it.runIf(canSandbox)(
         'REMOTE-06: in a real sandbox, is as its probe says, and sees nothing beside its folders',
         () => {
             const root = tmp('sandbox-root');
