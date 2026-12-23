@@ -791,6 +791,11 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     them. The first rewrite into attribute rows still kept each pair of facts in the manual's
     order; the data-licensing lens's second pass cleared it once each pair was swapped
     (gameslate-idtech1 `manual.test.ts`, DOOMREF-02, DOOMREF-04, DOOMREF-05).
+    Keep each `summary` to one short line and put the rest in `notes` or `rows`: the Ref head
+    centres the entry's picture on its title and summary, so a summary of three or more lines at
+    phone width wraps under the picture, and the core's `ui:demo` (QUEST-08, which gives every
+    entry a picture) failed `release-plugins` on 0.10.9's three long ones. The manual test caps a
+    summary's length (DOOMREF-01).
   - **A booklet's cast blurb can tell a mid-game turn.** A film tie-in's booklet follows the
     film's order: GoldenEye 007's called Natalya Severnaya's survivor, an event of the game's
     ninth mission, in a Characters line shown from the start. Give each turn its own `TURNS`
