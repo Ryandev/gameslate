@@ -46,14 +46,12 @@ export const TAG_COPIES = {
     'print-address.mjs': 'print-address.mjs',
     'gameslate.service': 'gameslate.service',
     'bin/gameslate': 'gameslate',
+    LICENSE: 'LICENSE',
+    'THIRD_PARTY_NOTICES.md': 'THIRD_PARTY_NOTICES.md',
 };
-/** Files the installer never reads or runs: the other console wrappers and the licences. */
-const INERT = [
-    /^LICENSE$/,
-    /^THIRD_PARTY_NOTICES\.md$/,
-    /^README\.md$/,
-    /^bin\/[a-z0-9]+-gameslate$/,
-];
+/** Files the installer never reads or runs: the other console wrappers and the README. (The two
+ * licence files are copied, so they are tag copies.) */
+const INERT = [/^README\.md$/, /^bin\/[a-z0-9]+-gameslate$/];
 
 const sha256 = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
 const refuse = message => {
@@ -121,8 +119,29 @@ function readSigned({ kind, name, releaseDir, key, who }) {
     return bytes;
 }
 
+/* The tag's own release-key.json (the trust anchor, as root.json is) is the floor: a statement
+ * with a lower serial is an old one, and one with the same serial must be the same bytes. A higher
+ * serial is allowed: a new statement is put on the latest release before the next tag. */
+function checkAgainstTag(statement, bytes, rawDir) {
+    let held;
+    let heldSerial;
+    try {
+        held = readCapped(path.join(rawDir, 'release-key.json'), MAX_SMALL_BYTES);
+        heldSerial = JSON.parse(held.toString('utf8')).serial;
+        if (!Number.isSafeInteger(heldSerial) || heldSerial < 1) throw new Error('no serial');
+    } catch (e) {
+        refuse(`the tag's release-key.json can't be read (${e.message})`);
+    }
+    if (statement.serial < heldSerial)
+        refuse(
+            `the release's key statement (serial ${statement.serial}) is older than the tag's serial ${heldSerial}: its release key was replaced`,
+        );
+    if (statement.serial === heldSerial && !held.equals(bytes))
+        refuse("the release's key statement has the same serial as the tag's, with other content");
+}
+
 /* the release key the root-signed statement names, while the statement holds */
-function releaseKeyOf(rootText, releaseDir, nowMs) {
+function releaseKeyOf(rootText, releaseDir, rawDir, nowMs) {
     const bytes = readSigned({
         kind: 'statement',
         name: 'release-key.json',
@@ -137,14 +156,18 @@ function releaseKeyOf(rootText, releaseDir, nowMs) {
     publicKeyFrom(statement.releaseKey);
     if (typeof statement.notAfter !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(statement.notAfter))
         refuse('release-key.json has no end date');
-    if (nowMs > Date.parse(`${statement.notAfter}${DAY_END}`))
-        refuse(`the release key's statement ended on ${statement.notAfter}`);
+    const endMs = Date.parse(`${statement.notAfter}${DAY_END}`);
+    /* a date no calendar has (2020-13-45) parses to NaN, which no time is ever past */
+    if (Number.isNaN(endMs) || !new Date(endMs).toISOString().startsWith(statement.notAfter))
+        refuse('release-key.json has no end date');
+    checkAgainstTag(statement, bytes, rawDir);
+    if (nowMs > endMs) refuse(`the release key's statement ended on ${statement.notAfter}`);
     return statement.releaseKey;
 }
 
 /** Throws unless the statement and the manifest verify. Returns the manifest, parsed. */
-export function checkSignatures({ rootText, releaseDir, version, nowMs }) {
-    const releaseKey = releaseKeyOf(rootText, releaseDir, nowMs);
+export function checkSignatures({ rootText, releaseDir, rawDir, version, nowMs }) {
+    const releaseKey = releaseKeyOf(rootText, releaseDir, rawDir, nowMs);
     const bytes = readSigned({
         kind: 'manifest',
         name: 'update-manifest.json',
@@ -220,7 +243,7 @@ export function checkTree({ tree, manifest, rawDir }) {
 export function verifyRelease({ rootText, releaseDir, stage, rawDir, tag, nowMs }) {
     const version = tag.replace(/^v/, '');
     if (!/^v\d+\.\d+\.\d+$/.test(tag)) refuse(`${tag} isn't a release tag`);
-    const manifest = checkSignatures({ rootText, releaseDir, version, nowMs });
+    const manifest = checkSignatures({ rootText, releaseDir, rawDir, version, nowMs });
     const folder = `gameslate-${version}`;
     const entries = fs.readdirSync(stage);
     if (entries.length !== 1 || entries[0] !== folder)

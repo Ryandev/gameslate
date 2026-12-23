@@ -22,12 +22,14 @@ The README's line names a release **tag**, never `main`: a tag can't move (the t
 `deploy/linux/install.sh` (the **stub**, POSIX `sh`) is the only thing the pipe runs. It fetches,
 checks and hands over; it holds no logic that matters after the checks.
 
-1. **This computer.** Linux, x86_64, a home folder, and `curl`, `tar`, `systemctl`, `mktemp` and a
-   sha256 tool. Anything else stops it before a download.
+1. **This computer.** Linux, x86_64, not root, a home folder, a systemd user manager that
+   answers, and `curl`, `tar`, `gzip`, `systemctl`, `mktemp`, `find`, `sort` and a sha256 tool
+   (GNU `tar` runs `gzip` itself). Anything else stops it before a download.
 2. **The tag's files** (the trust anchor): `verify-release.mjs`, `install-release.sh`,
-   `print-address.mjs`, `node-pin`, `root.json`, `gameslate.service` and `gameslate`, each
-   fetched from `raw.githubusercontent.com/Ryandev/gameslate/<tag>/…` for the release being
-   installed (not necessarily the tag the README's line names).
+   `print-address.mjs`, `node-pin`, `root.json`, `release-key.json`, `gameslate.service`,
+   `gameslate`, `LICENSE` and `THIRD_PARTY_NOTICES.md`, each fetched from
+   `raw.githubusercontent.com/Ryandev/gameslate/refs/tags/<tag>/…` (`refs/tags/`, so a branch
+   named like the tag can't stand in) for the release being installed (not necessarily the tag the README's line names).
 3. **Node,** at the version and sha256 `node-pin` names (the Linux build of the pin in
    `deploy/windows/node.json`), from nodejs.org. Its sha256 is checked before it is unpacked or run.
 4. **The release's files** from its GitHub release: `gameslate-X.Y.Z.tar.gz` and its `.sha256`,
@@ -82,31 +84,40 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   leading `v` allowed) installs that one. Anything that isn't three numbers is refused.
 - **LINUXINSTALL-02** It refuses, with a plain message and before downloading anything, on a system
   that isn't Linux (naming Windows' Setup.exe and that macOS isn't supported), on one that isn't
-  x86_64, when `HOME` isn't a folder (a bare root shell, `sudo sh`), and when `curl`, `tar`,
-  `systemctl`, `mktemp` or a sha256 tool is missing, naming every missing one. Every refusal ends
+  x86_64, when `HOME` isn't a folder, when it runs as root (`sudo sh`, a root shell: GameSlate
+  installs for the user who plays), when the systemd user manager doesn't answer
+  (`systemctl --user show-environment`), and when `curl`, `tar`, `gzip`, `systemctl`, `mktemp`,
+  `find`, `sort` or a sha256 tool is missing, naming every missing one. Every refusal ends
   "Nothing was installed.".
 - **LINUXINSTALL-03** Node is downloaded at the version the tag's `node-pin` names and used
   only if its sha256 is that pin's. A different file stops the install before anything is unpacked.
+  A Node that can't be run where it was unpacked (a temporary folder mounted `noexec`) is said so,
+  naming `TMPDIR`, not as a wrong version.
 - **LINUXINSTALL-04** The tarball's sha256 is checked against its `.sha256` before the tarball is
   opened: a mismatch stops the install, and nothing is unpacked or written under the home folder.
 - **LINUXINSTALL-05** A tarball holding a link, a device, an absolute name or a `..` name is refused
-  before it is unpacked.
+  before it is unpacked. (The test writes those archives byte by byte: GNU and BSD `tar` don't
+  share the flags that would make them.)
 - **LINUXINSTALL-06** The signature chain is checked as the updater does (`updates.md`,
   UPDATES-11): the statement against the root key in the tag's `root.json`, the manifest against the
-  release key the statement names; a statement that ended, a revoked release key, a root key of
-  `null`, a signature by another key or over other bytes, and a manifest for another version than
-  the tag's are each refused, and nothing is written under the home folder.
+  release key the statement names; a statement that ended or whose end date is no date
+  (`2020-13-45`), a revoked release key, a root key of `null`, a signature by another key or over
+  other bytes, and a manifest for another version than the tag's are each refused, and nothing is
+  written under the home folder.
 - **LINUXINSTALL-07** Every file of the unpacked tarball is checked: those the manifest vouches for
   (the daemon bundle, its WebAssembly, `web/`, `plugins/`) match its sizes and sha256s and none is
-  missing; the installer, the QR printer, the command and the unit equal the tag's copies; any other
-  file the installer never reads is one of a short list; any other is refused.
+  missing; the installer, the QR printer, the command, the unit, `LICENSE` and
+  `THIRD_PARTY_NOTICES.md` (all of which are installed or run) equal the tag's copies; any other
+  file the installer never reads is one of a short list (`README.md`, the other consoles'
+  wrappers); any other is refused.
 - **LINUXINSTALL-08** Only when every check has passed does the installer inside the tarball run,
   with the checked Node folder; its exit code is the install's.
 - **LINUXINSTALL-09** The installer needs no administrator rights and writes only under the home
   folder: the app in `~/.local/share/gameslate`, the command in `~/.local/bin`, the unit in
   `~/.config/systemd/user`. It makes the three folders the unit's sandbox needs (`installed`,
   `local-assets`, `downloads`), replaces the app as a whole, and never touches those three, so
-  an update keeps the player's plugins and built maps.
+  an update keeps the player's plugins and built maps. The command and the unit are written beside
+  their place and renamed over it, so a link there is replaced, never written through.
 - **LINUXINSTALL-10** GameSlate's own Node sits at `~/.local/share/gameslate/node`, the one the
   checks ran under, beside a record of its sha256; it is replaced only when the pin's sha256
   differs.
@@ -120,7 +131,8 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   bundled into `deploy/linux/print-address.mjs`), so no dependency is added, drawn in black and white
   colours so it scans on any terminal. With no home-network address it says so and draws none.
 - **LINUXINSTALL-13** Running it again changes nothing: each step says "already as it should be",
-  the service isn't restarted, and the summary says nothing needed changing. After a changed
+  the service isn't restarted, and the summary says nothing needed changing. (What "as it should
+  be" means is LINUXINSTALL-28's.) After a changed
   release, it says what it replaced.
 - **LINUXINSTALL-14** When `kernel.yama.ptrace_scope` is 1 or more (Debian and Ubuntu), it says
   that GameSlate then reads only games it started itself, through `gameslate run -- <game>`, and
@@ -140,6 +152,43 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   manifest signed by the release tools verify, and a signature of the other kind doesn't (UPDATES-02).
 - **LINUXINSTALL-25** The stub is one function called on its last line, so a download cut short
   (`curl | sh` runs what has arrived) runs nothing: no request, no file.
+- **LINUXINSTALL-26** The install doesn't open the network to other devices. The release's
+  `gameslate.service` keeps the gaming PC's `GAMESLATE_NETWORK_ACCESS=always` (NETWORK-08,
+  `network-access.md`) between `# gaming-pc-only: begin` and `end` lines; the unit a desktop gets
+  is that file without them, so the switch is off by default, the player turns it on in Settings
+  and can turn it off again (PAIRING-59's accepted risk rests on that, and on the PC's own page
+  normally being the first to load: PAIRING-47). The installer refuses a unit that still sets the
+  switch or lost its `ExecStart` outside the markers. Its last step is `gameslate install-open`
+  (the Chimera install's, PAIRING-52): it opens the PC's page or prints its link, and a failure of
+  it doesn't fail the install. With the switch off `status` has no address, and the QR printer says
+  where the switch is ("Let other devices on this network connect") instead of drawing a code.
+- **LINUXINSTALL-27** An update that fails leaves a working install. Every new file (the app, the
+  folders, a new Node) is copied beside the old, in `~/.local/share/gameslate/.new-<pid>`, with
+  its modes made writable by the player (a tarball folder at `0555` can't stop the next update);
+  only then is the service stopped, the old of each item moved to `.old-<pid>`, the new moved in,
+  and `.gameslate-version` removed first and written last. A failure in the copy changes nothing
+  (the service isn't stopped); a failure in the swap puts the old install back and starts it
+  again. The stub's temporary folder is removed even when the tarball's folders were read-only.
+- **LINUXINSTALL-28** Running the line again says what is true. Before touching a file it checks
+  that the user manager answers. It compares every file of the app (and `web/`, `plugins/` as
+  trees, so a missing, changed or extra file counts) and Node's record and program with the
+  checked release, and a file that differs is put right, said in its line. A change to any of
+  them or to the unit leaves `.restart-needed` until a restart works, so a failed `daemon-reload`
+  or restart is redone by the next run, even when every file then matches; "Nothing to change"
+  is said only without one. (Node's own files beyond its program aren't compared: hashing a
+  whole Node costs more than it's worth; its sha256 record and `bin/node` are.)
+- **LINUXINSTALL-29** A release older than the installed one is refused ("2.0.0 is installed, and
+  this release, 1.0.0, is older"), compared as numbers, unless `GAMESLATE_VERSION` names it; then
+  it says "Going back from GameSlate 2.0.0 to 1.0.0, as you asked.". It changes nothing when it
+  refuses. (The updater refuses a downgrade too: UPDATES-12.)
+- **LINUXINSTALL-30** The release key can't be rolled back: the tag's own `release-key.json` is
+  fetched, and a release whose statement has a lower serial, or the same serial with other bytes,
+  is refused ("its release key was replaced"). A higher serial is fine: a new statement may be put
+  on the latest release before the next tag (`docs/signing.md`).
+- **LINUXINSTALL-31** A download over its size cap is refused after it too, because curl before
+  8.4 doesn't enforce `--max-filesize` on an answer with no length.
+- **LINUXINSTALL-32** Every file of the tag is fetched from `refs/tags/<tag>/…`, never from a bare
+  `<tag>/…`, which a branch of the same name could answer.
 - _LINUXINSTALL-20 (not built: the release workflow and the signed manifest must change; written out
   in #23's PR) The signature covers the tarball: a signed entry naming `gameslate-X.Y.Z.tar.gz`
   with its size and sha256, so the installer, the unit and the command are vouched for by the key and

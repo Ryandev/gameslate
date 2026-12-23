@@ -278,9 +278,9 @@ function encodeQrMatrix(text) {
 // deploy/linux/print-address.src.mjs
 var QUIET_MODULES = 4;
 var ESC = String.fromCharCode(27);
-function addressIn(statusText) {
+function addressIn(statusText2) {
   const found = /If that doesn't open: (http:\/\/\d{1,3}(?:\.\d{1,3}){3}:\d{1,5}\/)/.exec(
-    statusText
+    statusText2
   );
   return found?.[1] ?? null;
 }
@@ -304,10 +304,12 @@ async function readStdin() {
 }
 var say = (line) => process.stdout.write(`${line}
 `);
-var address = addressIn(await readStdin());
+var statusText = await readStdin();
+var address = addressIn(statusText);
 if (address === null) {
+  const off = /Other devices on the network can't connect/.test(statusText);
   say(
-    "GameSlate found no home-network address for this PC, so there is no QR code. Run `gameslate status` once you're on your home network."
+    off ? 'Other devices can\'t connect to GameSlate yet, so there is no QR code. To let your phone in, open Settings \u2192 Share with another device on this PC and turn on "Let other devices on this network connect", then run `gameslate status`.' : "GameSlate found no home-network address for this PC, so there is no QR code. Run `gameslate status` once you're on your home network."
   );
 } else {
   say("Scan this with your phone, or type the address in its browser:");

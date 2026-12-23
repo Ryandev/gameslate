@@ -5,6 +5,7 @@ import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import jsQR from 'jsqr';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -55,7 +56,11 @@ let tmp = '';
 beforeEach(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-linux-install-'));
 });
-afterEach(() => fs.rmSync(tmp, { recursive: true, force: true }));
+afterEach(() => {
+    /* a test may leave read-only folders (a tarball's web/ at 0555): make them removable */
+    execFileSync('chmod', ['-R', 'u+rwX', tmp]);
+    fs.rmSync(tmp, { recursive: true, force: true });
+});
 
 /* ---- a fake release ---------------------------------------------------------------------- */
 
@@ -71,6 +76,13 @@ interface Tamper {
     manifestVersion?: string;
     tarballSha?: string;
     nodePinSha?: string;
+    /** the statement's own text, when it must not come from the release tools (a bad date) */
+    statementText?: string;
+    statementSerial?: number;
+    /** the tag's release-key.json, when it isn't the release's own statement */
+    tagStatement?: string;
+    /** a Node tarball of other bytes than the one every release in this test pins */
+    newNode?: boolean;
 }
 
 interface Built {
@@ -91,11 +103,12 @@ beforeEach(() => {
     nodeTarball = undefined;
 });
 
-function fakeNodeTarball(base: string): Buffer {
+function fakeNodeTarball(base: string, other = ''): Buffer {
     const nodeDir = path.join(base, `node-${NODE_VERSION}-linux-x64`);
+    /* a /tmp mounted noexec: the program can't be run at all */
     write(
         path.join(nodeDir, 'bin/node'),
-        `#!/bin/sh\nif [ "$1" = --version ]; then echo ${NODE_VERSION}; exit 0; fi\nexec "${process.execPath}" "$@"\n`,
+        `#!/bin/sh\n# ${other}\nif [ -f "$FAKE_STATE/noexec" ]; then echo "Permission denied" >&2; exit 126; fi\nif [ "$1" = --version ]; then echo ${NODE_VERSION}; exit 0; fi\nexec "${process.execPath}" "$@"\n`,
         0o755,
     );
     execFileSync('tar', ['-czf', path.join(base, NODE_FILE), '-C', base, path.basename(nodeDir)], {
@@ -125,8 +138,9 @@ function build(version: string, changes: Tamper = {}): Built {
     write(path.join(folder, 'web/index.html'), `<html>${version}</html>`);
     write(path.join(folder, 'web/assets/app.js'), 'app');
     write(path.join(folder, 'plugins/n64/manifest.json'), '{"id":"n64"}');
-    for (const name of ['LICENSE', 'THIRD_PARTY_NOTICES.md', 'README.md'])
-        write(path.join(folder, name), name);
+    write(path.join(folder, 'README.md'), 'README.md');
+    for (const name of ['LICENSE', 'THIRD_PARTY_NOTICES.md'])
+        fs.cpSync(path.join(REPO, name), path.join(folder, name));
     write(path.join(folder, 'bin/n64-gameslate'), '#!/bin/sh\n');
     fs.cpSync(path.join(REPO, 'deploy/gameslate'), path.join(folder, 'bin/gameslate'));
     fs.cpSync(path.join(REPO, 'deploy/gameslate.service'), path.join(folder, 'gameslate.service'));
@@ -158,7 +172,10 @@ function build(version: string, changes: Tamper = {}): Built {
     );
     const releaseKeyText =
         tamper.releaseKeyInStatement === null ? null : publicKeyText(tamper.releaseKeyInStatement!);
-    const statement = Buffer.from(statementText(1, releaseKeyText, tamper.notAfter!));
+    const statementString =
+        tamper.statementText ??
+        statementText(tamper.statementSerial ?? 1, releaseKeyText, tamper.notAfter!);
+    const statement = Buffer.from(statementString);
     tamper.tree?.(folder);
 
     const tarball = path.join(base, `gameslate-${version}.tar.gz`);
@@ -188,7 +205,8 @@ function build(version: string, changes: Tamper = {}): Built {
 
     /* Node: a script that says its version and runs this test's own Node. One tarball per test, so
      * every release built in it pins the same bytes (the fake nodejs.org serves one file). */
-    nodeTarball ??= fakeNodeTarball(base);
+    if (tamper.newNode === true) nodeTarball = fakeNodeTarball(base, version);
+    else nodeTarball ??= fakeNodeTarball(base);
     const rootText = `${JSON.stringify({ publicKey: publicKeyText(rootKey) })}\n`;
     const rawDir = path.join(base, 'raw');
     const tagFiles = new Map<string, Buffer>([
@@ -204,6 +222,12 @@ function build(version: string, changes: Tamper = {}): Built {
         ['deploy/update-keys/root.json', Buffer.from(rootText)],
         ['deploy/gameslate.service', read(REPO, 'deploy/gameslate.service')],
         ['deploy/gameslate', read(REPO, 'deploy/gameslate')],
+        [
+            'deploy/update-keys/release-key.json',
+            Buffer.from(tamper.tagStatement ?? statementString),
+        ],
+        ['LICENSE', read(REPO, 'LICENSE')],
+        ['THIRD_PARTY_NOTICES.md', read(REPO, 'THIRD_PARTY_NOTICES.md')],
     ]);
     for (const [repoPath, bytes] of tagFiles)
         write(path.join(rawDir, path.basename(repoPath)), bytes);
@@ -229,6 +253,7 @@ const daemonScript = (version: string): string =>
         '  console.log("  Set up a phone or tablet: http://pc.local:4310/");',
         `  console.log("  If that doesn't open: ${ADDRESS}");`,
         '}',
+        'if (process.argv[2] === "install-open") console.log("FAKE install-open ran");',
         '',
     ].join('\n');
 
@@ -238,11 +263,14 @@ interface Server {
     base: string;
     requests: string[];
     publish: (built: Built, latest?: boolean) => void;
+    /** serves `body` at `url` with no Content-Length (so a size cap can't see it coming) */
+    stream: (url: string, body: Buffer) => void;
     close: () => Promise<void>;
 }
 
 async function serve(): Promise<Server> {
     const routes = new Map<string, Buffer>();
+    const streamed = new Set<string>();
     const requests: string[] = [];
     let latest = '';
     const server = http.createServer((req, res) => {
@@ -255,6 +283,7 @@ async function serve(): Promise<Server> {
         } else {
             const body = routes.get(url);
             if (body === undefined) res.writeHead(404).end();
+            else if (streamed.has(url)) res.writeHead(200).end(body);
             else res.writeHead(200, { 'Content-Length': body.length }).end(body);
         }
     });
@@ -263,11 +292,15 @@ async function serve(): Promise<Server> {
     return {
         base: `http://127.0.0.1:${port}`,
         requests,
+        stream(url, body) {
+            routes.set(url, body);
+            streamed.add(url);
+        },
         publish(built, isLatest = true) {
             for (const [name, bytes] of built.downloads)
                 routes.set(`/gh/releases/download/v${built.version}/${name}`, bytes);
             for (const [repoPath, bytes] of built.tagFiles)
-                routes.set(`/raw/v${built.version}/${repoPath}`, bytes);
+                routes.set(`/raw/refs/tags/v${built.version}/${repoPath}`, bytes);
             routes.set(`/node/${NODE_VERSION}/${NODE_FILE}`, built.nodeTarball);
             if (isLatest) latest = built.version;
         },
@@ -302,22 +335,36 @@ const REAL_TOOLS = [
     'chmod',
     'basename',
     'dirname',
+    'gzip',
+    'find',
+    'sort',
 ];
 
 function pcTools(without: string[]): string {
     const bin = path.join(tmp, 'pc-bin');
     fs.mkdirSync(bin, { recursive: true });
+    const fake = (name: string, body: string) =>
+        write(path.join(bin, name), `#!/bin/sh\n${body}\n`, 0o755);
     for (const tool of REAL_TOOLS) {
         if (without.includes(tool)) continue;
         const found = (process.env.PATH ?? '')
             .split(path.delimiter)
             .map(dir => path.join(dir, tool))
             .find(file => fs.existsSync(file));
-        if (found !== undefined && !fs.existsSync(path.join(bin, tool)))
-            fs.symlinkSync(found, path.join(bin, tool));
+        if (found === undefined || fs.existsSync(path.join(bin, tool))) continue;
+        if (tool === 'cp' || tool === 'mv')
+            /* the real tool, which fails on the arguments FAKE_FAIL_CP / FAKE_FAIL_MV match (a full disk) */
+            fake(
+                tool,
+                `pat="\${FAKE_FAIL_${tool.toUpperCase()}:-}"\n[ -z "$pat" ] || case "$*" in *$pat*) echo "${tool}: no space left on device" >&2; exit 1;; esac\nexec "${found}" "$@"`,
+            );
+        else if (tool === 'id')
+            fake(
+                tool,
+                `if [ "$1" = -u ] && [ -n "\${FAKE_UID:-}" ]; then echo "$FAKE_UID"; exit 0; fi\nexec "${found}" "$@"`,
+            );
+        else fs.symlinkSync(found, path.join(bin, tool));
     }
-    const fake = (name: string, body: string) =>
-        write(path.join(bin, name), `#!/bin/sh\n${body}\n`, 0o755);
     if (!without.includes('uname'))
         fake(
             'uname',
@@ -329,8 +376,10 @@ function pcTools(without: string[]): string {
             [
                 'echo "$*" >> "$FAKE_STATE/calls"',
                 'case "$*" in',
+                '  *show-environment*) [ ! -f "$FAKE_STATE/manager-down" ]; exit $? ;;',
+                '  *daemon-reload*) [ ! -f "$FAKE_STATE/reload-fails" ]; exit $? ;;',
                 '  *is-active*) [ -f "$FAKE_STATE/active" ]; exit $? ;;',
-                '  *restart*|*start*) touch "$FAKE_STATE/active" ;;',
+                '  *restart*|*start*) [ ! -f "$FAKE_STATE/restart-fails" ] || exit 1; touch "$FAKE_STATE/active" ;;',
                 '  *stop*) rm -f "$FAKE_STATE/active" ;;',
                 'esac',
             ].join('\n'),
@@ -417,6 +466,51 @@ function listing(dir: string): string[] {
     return found.sort();
 }
 
+/* the gaming PC's unit with its own lines left out, as the Linux installer writes a desktop's */
+function desktopUnit(unit: string): string {
+    const kept: string[] = [];
+    let skipping = false;
+    for (const line of unit.split('\n')) {
+        if (line.startsWith('# gaming-pc-only: begin')) skipping = true;
+        else if (line.startsWith('# gaming-pc-only: end')) skipping = false;
+        else if (!skipping) kept.push(line);
+    }
+    return kept.join('\n');
+}
+
+/* a tar archive written byte by byte, so the hostile ones don't depend on which tar this is
+ * (GNU and BSD tar don't share flags) */
+type TarKind = 'file' | 'dir' | 'hardlink' | 'symlink' | 'chardev';
+const TAR_TYPEFLAG: Record<TarKind, string> = {
+    file: '0',
+    hardlink: '1',
+    symlink: '2',
+    chardev: '3',
+    dir: '5',
+};
+function tarEntry(name: string, kind: TarKind, body = '', linkname = ''): Buffer {
+    const content = kind === 'file' ? Buffer.from(body) : Buffer.alloc(0);
+    const header = Buffer.alloc(512);
+    const octal = (value: number, width: number) => `${value.toString(8).padStart(width, '0')}\0`;
+    header.write(name, 0, 100);
+    header.write(octal(kind === 'dir' ? 0o755 : 0o644, 7), 100);
+    header.write(octal(0, 7), 108);
+    header.write(octal(0, 7), 116);
+    header.write(octal(content.length, 11), 124);
+    header.write(octal(1_700_000_000, 11), 136);
+    header.write('        ', 148);
+    header.write(TAR_TYPEFLAG[kind], 156);
+    header.write(linkname, 157, 100);
+    header.write('ustar\0', 257);
+    header.write('00', 263);
+    const sum = header.reduce((total, byte) => total + byte, 0);
+    header.write(`${sum.toString(8).padStart(6, '0')}\0 `, 148);
+    const padding = Buffer.alloc((512 - (content.length % 512)) % 512);
+    return Buffer.concat([header, content, padding]);
+}
+const tarGz = (entries: Buffer[]): Buffer =>
+    zlib.gzipSync(Buffer.concat([...entries, Buffer.alloc(1024)]));
+
 /* the QR printed on `out`, decoded by the same library the phone-side reader uses */
 function decodeQr(out: string): string | null {
     const cell = new RegExp(`${ESC}\\[(30|37);(40|47)m\u2580`, 'g');
@@ -453,7 +547,7 @@ afterEach(async () => {
 });
 
 describe('the stub and the installer, end to end', () => {
-    it('LINUXINSTALL-01, 08, 09, 10, 11, 12: installs the latest release under the home folder and shows the address and QR', async () => {
+    it('LINUXINSTALL-01, 08, 09, 10, 11, 12, 32: installs the latest release under the home folder and shows the address and QR', async () => {
         server.publish(build('1.2.2', {}), false);
         const latest = build(VERSION);
         server.publish(latest);
@@ -475,11 +569,10 @@ describe('the stub and the installer, end to end', () => {
             latest.nodeSha,
         );
         expect(fs.statSync(path.join(pc.home, '.local/bin/gameslate')).mode & 0o111).not.toBe(0);
-        expect(
-            read(pc.home, '.config/systemd/user/gameslate.service').equals(
-                read(REPO, 'deploy/gameslate.service'),
-            ),
-        ).toBe(true);
+        /* LINUXINSTALL-26: the desktop's unit, the release's own without the gaming PC's lines */
+        expect(read(pc.home, '.config/systemd/user/gameslate.service').toString()).toBe(
+            desktopUnit(read(REPO, 'deploy/gameslate.service').toString()),
+        );
         /* the unit is enabled and started, as the player, with systemctl --user only */
         const calls = pc.calls();
         expect(calls).toContain('--user daemon-reload');
@@ -495,6 +588,13 @@ describe('the stub and the installer, end to end', () => {
         expect(run.out).toContain("If that doesn't open: " + ADDRESS);
         expect(decodeQr(run.out)).toBe(ADDRESS);
         expect(run.out).toContain(`GameSlate ${VERSION} is installed and running.`);
+        /* LINUXINSTALL-26: install-open is the last thing it says */
+        expect(run.out.trimEnd().endsWith('FAKE install-open ran')).toBe(true);
+        /* LINUXINSTALL-32: every file of the tag is asked for by refs/tags/, never by a bare name
+         * that a branch could share */
+        const raw = server.requests.filter(r => r.startsWith('GET /raw/'));
+        expect(raw.length).toBeGreaterThan(8);
+        expect(raw.every(r => r.startsWith(`GET /raw/refs/tags/v${VERSION}/`))).toBe(true);
     });
 
     it('LINUXINSTALL-01: GAMESLATE_VERSION installs that release, with or without the v', async () => {
@@ -638,7 +738,7 @@ describe('what the stub refuses', () => {
         expect(server.requests).toEqual([]);
     });
 
-    it.each(['curl', 'tar', 'systemctl', 'mktemp'])(
+    it.each(['curl', 'tar', 'systemctl', 'mktemp', 'gzip', 'find', 'sort'])(
         'LINUXINSTALL-02: %s missing is named, before any download',
         async tool => {
             server.publish(build(VERSION));
@@ -687,29 +787,22 @@ describe('what the stub refuses', () => {
         expect(fs.readdirSync(pc.tmpdir)).toEqual([]);
     });
 
-    it('LINUXINSTALL-05: a tarball holding a link or an escaping name is refused before it is unpacked', async () => {
-        for (const kind of ['symlink', 'dotdot']) {
+    it('LINUXINSTALL-05: a tarball holding a link, a device, an absolute name or a .. name is refused before it is unpacked', async () => {
+        const top = `gameslate-${VERSION}`;
+        const kinds: Record<string, Buffer[]> = {
+            symlink: [tarEntry(`${top}/`, 'dir'), tarEntry(`${top}/web`, 'symlink', '', '/etc')],
+            hardlink: [
+                tarEntry(`${top}/`, 'dir'),
+                tarEntry(`${top}/web`, 'hardlink', '', '/etc/passwd'),
+            ],
+            device: [tarEntry(`${top}/`, 'dir'), tarEntry(`${top}/null`, 'chardev')],
+            dotdot: [tarEntry(`${top}/`, 'dir'), tarEntry('../gameslate.mjs', 'file', 'x')],
+            dotdotInside: [tarEntry(`${top}/../../x`, 'file', 'x')],
+            absolute: [tarEntry('/tmp/gameslate-linux-test-evil', 'file', 'x')],
+        };
+        for (const [kind, entries] of Object.entries(kinds)) {
             const built = build(VERSION);
-            const base = path.join(tmp, `evil-${kind}`);
-            fs.mkdirSync(path.join(base, `gameslate-${VERSION}`), { recursive: true });
-            write(path.join(base, `gameslate-${VERSION}/gameslate.mjs`), 'x');
-            if (kind === 'symlink')
-                fs.symlinkSync('/etc', path.join(base, `gameslate-${VERSION}/web`));
-            const archive = path.join(base, 'evil.tar.gz');
-            const args =
-                kind === 'symlink'
-                    ? ['-czf', archive, '-C', base, `gameslate-${VERSION}`]
-                    : [
-                          '-czf',
-                          archive,
-                          '-C',
-                          path.join(base, `gameslate-${VERSION}`),
-                          '-s',
-                          ',^,../,',
-                          'gameslate.mjs',
-                      ];
-            execFileSync('tar', args, { env: { ...process.env, COPYFILE_DISABLE: '1' } });
-            const bytes = read(archive);
+            const bytes = tarGz(entries);
             built.downloads.set(`gameslate-${VERSION}.tar.gz`, bytes);
             built.downloads.set(
                 `gameslate-${VERSION}.tar.gz.sha256`,
@@ -721,6 +814,8 @@ describe('what the stub refuses', () => {
             expect(run.code, kind).toBe(1);
             expect(run.err, kind).toMatch(/holds a link|leaves its folder/);
             expect(fs.readdirSync(pc.home), kind).toEqual([]);
+            expect(fs.readdirSync(pc.tmpdir), kind).toEqual([]);
+            expect(fs.existsSync('/tmp/gameslate-linux-test-evil'), kind).toBe(false);
             fs.rmSync(pc.home, { recursive: true, force: true });
         }
     });
@@ -733,7 +828,8 @@ describe('what the stub refuses', () => {
         expect(run.err).toContain("update-manifest.json isn't signed by the release key");
         expect(run.err).toContain('Nothing was installed.');
         expect(fs.readdirSync(pc.home)).toEqual([]);
-        expect(pc.calls()).toEqual([]);
+        /* only the question whether the user manager answers */
+        expect(pc.calls()).toEqual(['--user show-environment']);
         expect(fs.readdirSync(pc.tmpdir)).toEqual([]);
     });
 
@@ -748,6 +844,56 @@ describe('what the stub refuses', () => {
         expect(run.code).toBe(1);
         expect(run.err).toContain("web/index.html isn't what the signed manifest says");
         expect(fs.readdirSync(pc.home)).toEqual([]);
+    });
+
+    it('LINUXINSTALL-02: running as root (sudo sh, a root shell) is refused, not noted', async () => {
+        server.publish(build(VERSION));
+        const pc = newPc(server);
+        const run = await pc.run({ FAKE_UID: '0' });
+        expect(run.code).toBe(1);
+        expect(run.err).toMatch(/not as root|without sudo/);
+        expect(run.err).toContain('Nothing was installed.');
+        expect(server.requests).toEqual([]);
+        expect(fs.readdirSync(pc.home)).toEqual([]);
+    });
+
+    it('LINUXINSTALL-02: a systemd user manager that does not answer is refused before any download', async () => {
+        server.publish(build(VERSION));
+        const pc = newPc(server);
+        write(path.join(pc.state, 'manager-down'), '');
+        const run = await pc.run();
+        expect(run.code).toBe(1);
+        expect(run.err).toContain("systemd's user manager didn't answer");
+        expect(run.err).toContain('Nothing was installed.');
+        expect(server.requests).toEqual([]);
+        expect(fs.readdirSync(pc.home)).toEqual([]);
+    });
+
+    it('LINUXINSTALL-03: a temporary folder that cannot run programs (noexec) is named as the problem', async () => {
+        server.publish(build(VERSION));
+        const pc = newPc(server);
+        write(path.join(pc.state, 'noexec'), '');
+        const run = await pc.run();
+        expect(run.code).toBe(1);
+        expect(run.err).toContain('noexec');
+        expect(run.err).toContain('TMPDIR');
+        expect(run.err).not.toContain("Node unpacked isn't");
+        expect(fs.readdirSync(pc.home)).toEqual([]);
+        expect(fs.readdirSync(pc.tmpdir)).toEqual([]);
+    });
+
+    it('LINUXINSTALL-31: a download bigger than its cap is refused even when curl was told no length', async () => {
+        server.publish(build(VERSION));
+        server.stream(
+            `/raw/refs/tags/v${VERSION}/deploy/linux/node-pin`,
+            Buffer.alloc(5_000_001, 97),
+        );
+        const pc = newPc(server);
+        const run = await pc.run();
+        expect(run.code).toBe(1);
+        expect(run.err).toContain("couldn't download");
+        expect(fs.readdirSync(pc.home)).toEqual([]);
+        expect(fs.readdirSync(pc.tmpdir)).toEqual([]);
     });
 
     it('LINUXINSTALL-25: a stub cut short in the download runs nothing', async () => {
@@ -782,7 +928,307 @@ describe('what the stub refuses', () => {
     });
 });
 
+describe('updates, reruns and what they leave behind', () => {
+    const dataOf = (pc: Pc): string => path.join(pc.home, '.local/share/gameslate');
+    const installed = (pc: Pc): string =>
+        fs.readFileSync(path.join(dataOf(pc), '.gameslate-version'), 'utf8').trim();
+    const leftovers = (pc: Pc): string[] =>
+        fs.readdirSync(dataOf(pc)).filter(n => n.startsWith('.new-') || n.startsWith('.old-'));
+    const active = (pc: Pc): boolean => fs.existsSync(path.join(pc.state, 'active'));
+    const readOnlyFolders = (folder: string): void => {
+        for (const rel of ['web/assets', 'web', 'plugins/n64', 'plugins'])
+            fs.chmodSync(path.join(folder, rel), 0o555);
+    };
+
+    it('LINUXINSTALL-27: a tarball whose folders are read-only (mode 0555) installs and updates, and leaves no temporary folder', async () => {
+        const pc = newPc(server);
+        for (const version of ['1.2.3', '1.3.0', '1.4.0']) {
+            server.publish(build(version, { tree: readOnlyFolders }));
+            const run = await pc.run();
+            expect(run.code, `${version}: ${run.err}`).toBe(0);
+            expect(installed(pc)).toBe(version);
+            expect(read(dataOf(pc), 'web/index.html').toString()).toContain(version);
+            expect(fs.readdirSync(pc.tmpdir), version).toEqual([]);
+            expect(leftovers(pc)).toEqual([]);
+            /* the copy is the player's: writable by them, so a later update can replace it */
+            expect(fs.statSync(path.join(dataOf(pc), 'web')).mode & 0o200).not.toBe(0);
+        }
+    });
+
+    it('LINUXINSTALL-27: a copy that fails while a new Node is copied leaves the old install running and untouched', async () => {
+        server.publish(build('1.2.3'));
+        const pc = newPc(server);
+        expect((await pc.run()).code).toBe(0);
+        const nodeBefore = read(dataOf(pc), 'node/.gameslate-node-sha256').toString();
+        const callsBefore = pc.calls().length;
+        server.publish(build('1.3.0', { newNode: true }));
+        const run = await pc.run({ FAKE_FAIL_CP: '/node' });
+        expect(run.code).toBe(1);
+        expect(run.err).toContain('no space left on device');
+        expect(installed(pc)).toBe('1.2.3');
+        expect(read(dataOf(pc), 'gameslate.mjs').toString()).toContain('fake daemon 1.2.3');
+        expect(read(dataOf(pc), 'web/index.html').toString()).toContain('1.2.3');
+        expect(read(dataOf(pc), 'node/.gameslate-node-sha256').toString()).toBe(nodeBefore);
+        expect(leftovers(pc)).toEqual([]);
+        /* it was never stopped: the new files weren't in place */
+        expect(active(pc)).toBe(true);
+        expect(
+            pc
+                .calls()
+                .slice(callsBefore)
+                .some(c => /stop|restart/.test(c)),
+        ).toBe(false);
+        expect(fs.readdirSync(pc.tmpdir)).toEqual([]);
+    });
+
+    it('LINUXINSTALL-27: a move that fails half way puts the old install back, and starts it again', async () => {
+        server.publish(build('1.2.3'));
+        const pc = newPc(server);
+        expect((await pc.run()).code).toBe(0);
+        server.publish(build('1.3.0'));
+        const run = await pc.run({ FAKE_FAIL_MV: '.new-*web' });
+        expect(run.code).toBe(1);
+        expect(run.err).toContain('put back');
+        expect(installed(pc)).toBe('1.2.3');
+        expect(read(dataOf(pc), 'gameslate.mjs').toString()).toContain('fake daemon 1.2.3');
+        expect(read(dataOf(pc), 'web/index.html').toString()).toContain('1.2.3');
+        expect(fs.existsSync(path.join(dataOf(pc), 'plugins/n64/manifest.json'))).toBe(true);
+        expect(leftovers(pc)).toEqual([]);
+        expect(active(pc)).toBe(true);
+        /* and what it left is a real 1.2.3: running the line again for 1.2.3 changes nothing */
+        server.publish(build('1.2.3'));
+        const again = await pc.run({ GAMESLATE_VERSION: '1.2.3' });
+        expect(again.code, again.err).toBe(0);
+        expect(again.out).toContain('already as it should be');
+    });
+
+    it('LINUXINSTALL-28: with the user manager not answering, the installer itself changes nothing', async () => {
+        const built = build(VERSION);
+        const pc = newPc(server);
+        write(path.join(pc.state, 'manager-down'), '');
+        const node = path.join(tmp, 'handnode');
+        write(path.join(node, 'bin/node'), '#!/bin/sh\necho v24.24.0\n', 0o755);
+        const installer = path.join(built.dirs.stage, `gameslate-${VERSION}/install-release.sh`);
+        const run = await pc.run(
+            {},
+            [],
+            `sh "${installer}" --node "${node}" --node-sha256 ${sha256('x')} < /dev/null\n`,
+        );
+        expect(run.code).toBe(1);
+        expect(run.err).toContain("systemd's user manager didn't answer");
+        expect(fs.readdirSync(pc.home)).toEqual([]);
+    });
+
+    it('LINUXINSTALL-28: after a failed daemon-reload, running the line again restarts GameSlate and says what it did', async () => {
+        server.publish(build(VERSION));
+        const pc = newPc(server);
+        write(path.join(pc.state, 'reload-fails'), '');
+        const first = await pc.run();
+        expect(first.code).toBe(1);
+        expect(first.err).toContain('daemon-reload');
+        fs.rmSync(path.join(pc.state, 'reload-fails'));
+        const before = pc.calls().length;
+        const again = await pc.run();
+        expect(again.code, again.err).toBe(0);
+        expect(pc.calls().slice(before)).toContain('--user restart gameslate.service');
+        expect(again.out).not.toContain('Nothing to change');
+        expect(again.out).toContain('started GameSlate');
+        /* and now that it worked, the mark is gone: a third run changes nothing */
+        const third = await pc.run();
+        expect(third.out).toContain('Nothing to change');
+    });
+
+    it('LINUXINSTALL-28: a changed unit whose daemon-reload failed, with the service still running, is restarted by the next run', async () => {
+        server.publish(build(VERSION));
+        const pc = newPc(server);
+        expect((await pc.run()).code).toBe(0);
+        const unit = path.join(pc.home, '.config/systemd/user/gameslate.service');
+        fs.appendFileSync(unit, '# an edit\n');
+        write(path.join(pc.state, 'reload-fails'), '');
+        expect((await pc.run()).code).toBe(1);
+        /* the old GameSlate is still the one running: only a restart makes it the new one */
+        expect(fs.existsSync(path.join(pc.state, 'active'))).toBe(true);
+        fs.rmSync(path.join(pc.state, 'reload-fails'));
+        const before = pc.calls().length;
+        const again = await pc.run();
+        expect(again.code, again.err).toBe(0);
+        expect(pc.calls().slice(before)).toContain('--user restart gameslate.service');
+        expect(again.out).not.toContain('Nothing to change');
+    });
+
+    it('LINUXINSTALL-28: a restart that failed is tried again by the next run, though every file matches', async () => {
+        server.publish(build(VERSION));
+        const pc = newPc(server);
+        write(path.join(pc.state, 'restart-fails'), '');
+        const first = await pc.run();
+        expect(first.code).toBe(1);
+        expect(first.err).toContain("couldn't start GameSlate");
+        fs.rmSync(path.join(pc.state, 'restart-fails'));
+        const before = pc.calls().length;
+        const again = await pc.run();
+        expect(again.code, again.err).toBe(0);
+        expect(pc.calls().slice(before)).toContain('--user restart gameslate.service');
+        expect(again.out).not.toContain('Nothing to change');
+    });
+
+    it.each([
+        ['web/ deleted', (data: string) => fs.rmSync(path.join(data, 'web'), { recursive: true })],
+        [
+            'one file of web/ deleted',
+            (data: string) => fs.rmSync(path.join(data, 'web/assets/app.js')),
+        ],
+        ['a file of web/ changed', (data: string) => write(path.join(data, 'web/index.html'), 'x')],
+        [
+            'an extra file in plugins/',
+            (data: string) => write(path.join(data, 'plugins/n64/x'), 'x'),
+        ],
+        ['the daemon deleted', (data: string) => fs.rmSync(path.join(data, 'gameslate.mjs'))],
+        ['Node deleted', (data: string) => fs.rmSync(path.join(data, 'node/bin/node'))],
+        [
+            'Node replaced',
+            (data: string) => write(path.join(data, 'node/bin/node'), '#!/bin/sh\n', 0o755),
+        ],
+        [
+            'the version record deleted',
+            (data: string) => fs.rmSync(path.join(data, '.gameslate-version')),
+        ],
+    ])(
+        'LINUXINSTALL-28: with %s, the next run puts it right and says so',
+        async (_name, damage) => {
+            server.publish(build(VERSION));
+            const pc = newPc(server);
+            expect((await pc.run()).code).toBe(0);
+            damage(dataOf(pc));
+            const before = pc.calls().length;
+            const again = await pc.run();
+            expect(again.code, again.err).toBe(0);
+            expect(again.out).not.toContain('Nothing to change');
+            expect(again.out).toMatch(/installed (GameSlate|Node)/);
+            expect(read(dataOf(pc), 'web/index.html').toString()).toContain(VERSION);
+            expect(read(dataOf(pc), 'web/assets/app.js').toString()).toBe('app');
+            expect(read(dataOf(pc), 'plugins/n64/manifest.json').toString()).toBe('{"id":"n64"}');
+            expect(fs.existsSync(path.join(dataOf(pc), 'plugins/n64/x'))).toBe(false);
+            expect(read(dataOf(pc), 'gameslate.mjs').toString()).toContain(
+                `fake daemon ${VERSION}`,
+            );
+            expect(read(dataOf(pc), 'node/bin/node').toString()).toContain(NODE_VERSION);
+            expect(installed(pc)).toBe(VERSION);
+            expect(pc.calls().slice(before)).toContain('--user restart gameslate.service');
+        },
+    );
+
+    it('LINUXINSTALL-29: refuses to go back to an older release unless GAMESLATE_VERSION names it', async () => {
+        server.publish(build('2.0.0'));
+        const pc = newPc(server);
+        expect((await pc.run()).code).toBe(0);
+        const before = listing(pc.home);
+        const callsBefore = pc.calls().length;
+        /* "latest" now points at 1.0.0 */
+        server.publish(build('1.0.0'));
+        const run = await pc.run();
+        expect(run.code).toBe(1);
+        expect(run.err).toContain('2.0.0 is installed');
+        expect(run.err).toContain('older');
+        expect(run.err).toContain('GAMESLATE_VERSION=1.0.0');
+        expect(installed(pc)).toBe('2.0.0');
+        expect(listing(pc.home)).toEqual(before);
+        expect(
+            pc
+                .calls()
+                .slice(callsBefore)
+                .some(c => /stop|restart/.test(c)),
+        ).toBe(false);
+
+        const asked = await pc.run({ GAMESLATE_VERSION: '1.0.0' });
+        expect(asked.code, asked.err).toBe(0);
+        expect(asked.out).toContain('Going back from GameSlate 2.0.0 to 1.0.0');
+        expect(installed(pc)).toBe('1.0.0');
+    });
+
+    it('LINUXINSTALL-29: compares release numbers as numbers (1.10.0 is newer than 1.9.0), and installs a newer one', async () => {
+        server.publish(build('1.10.0'));
+        const pc = newPc(server);
+        expect((await pc.run()).code).toBe(0);
+        server.publish(build('1.9.0'));
+        const older = await pc.run();
+        expect(older.code).toBe(1);
+        expect(installed(pc)).toBe('1.10.0');
+        server.publish(build('1.11.0'));
+        expect((await pc.run()).code).toBe(0);
+        expect(installed(pc)).toBe('1.11.0');
+    });
+
+    it('LINUXINSTALL-30: an old statement with a manifest of the old key does not install when the tag holds a newer one', async () => {
+        const newer = statementText(2, publicKeyText(releaseKey), '2027-06-01');
+        server.publish(build(VERSION, { tagStatement: newer }));
+        const pc = newPc(server);
+        const run = await pc.run();
+        expect(run.code).toBe(1);
+        expect(run.err).toContain("older than the tag's serial 2");
+        expect(run.err).toContain('Nothing was installed.');
+        expect(fs.readdirSync(pc.home)).toEqual([]);
+        expect(pc.calls()).toEqual(['--user show-environment']);
+    });
+
+    it('LINUXINSTALL-09: a link at the command or the unit is replaced, never written through', async () => {
+        server.publish(build(VERSION));
+        const pc = newPc(server);
+        const victims = [path.join(tmp, 'victim-command'), path.join(tmp, 'victim-unit')];
+        for (const victim of victims) write(victim, 'keep me');
+        fs.mkdirSync(path.join(pc.home, '.local/bin'), { recursive: true });
+        fs.mkdirSync(path.join(pc.home, '.config/systemd/user'), { recursive: true });
+        fs.symlinkSync(victims[0], path.join(pc.home, '.local/bin/gameslate'));
+        fs.symlinkSync(victims[1], path.join(pc.home, '.config/systemd/user/gameslate.service'));
+        const run = await pc.run();
+        expect(run.code, run.err).toBe(0);
+        for (const victim of victims) expect(read(victim).toString()).toBe('keep me');
+        for (const mine of ['.local/bin/gameslate', '.config/systemd/user/gameslate.service'])
+            expect(fs.lstatSync(path.join(pc.home, mine)).isFile()).toBe(true);
+        expect(fs.statSync(path.join(pc.home, '.local/bin/gameslate')).mode & 0o111).not.toBe(0);
+    });
+});
+
+describe('the network switch', () => {
+    it("LINUXINSTALL-26: the gaming PC's unit keeps its setting between markers, and the desktop's unit has no setting", async () => {
+        const gaming = read(REPO, 'deploy/gameslate.service').toString();
+        expect(gaming).toContain('Environment=GAMESLATE_NETWORK_ACCESS=always');
+        expect(desktopUnit(gaming)).not.toContain('GAMESLATE_NETWORK_ACCESS');
+        expect(desktopUnit(gaming)).not.toContain('gaming-pc-only');
+        expect(desktopUnit(gaming)).toContain('Environment=GAMESLATE_PORT=4310');
+        server.publish(build(VERSION));
+        const pc = newPc(server);
+        expect((await pc.run()).code).toBe(0);
+        const unit = read(pc.home, '.config/systemd/user/gameslate.service').toString();
+        expect(unit).not.toContain('GAMESLATE_NETWORK_ACCESS');
+        expect(unit).not.toContain('always');
+    });
+
+    it('LINUXINSTALL-26: with the switch off, the end of the install names it where the QR would be', async () => {
+        server.publish(
+            build(VERSION, {
+                daemon: [
+                    'if (process.argv[2] === "status") {',
+                    '  console.log("  Open on this computer: http://localhost:4310/");',
+                    '  console.log("  Other devices on the network can\'t connect: to let them, open Settings → Share with another device on this computer.");',
+                    '}',
+                    'if (process.argv[2] === "install-open") console.log("FAKE install-open ran");',
+                ].join('\n'),
+            }),
+        );
+        const pc = newPc(server);
+        const run = await pc.run();
+        expect(run.code, run.err).toBe(0);
+        expect(run.out).toContain('Let other devices on this network connect');
+        expect(run.out).toContain('Settings');
+        expect(run.out).not.toContain('\u2580');
+        expect(run.out.trimEnd().endsWith('FAKE install-open ran')).toBe(true);
+    });
+});
+
 /* ---- the verifier, on its own ------------------------------------------------------------------ */
+
+const oldStatement = (notAfter: string): string =>
+    JSON.stringify({ format: 1, serial: 1, releaseKey: publicKeyText(releaseKey), notAfter });
 
 describe('verify-release.mjs', () => {
     const tag = `v${VERSION}`;
@@ -811,6 +1257,16 @@ describe('verify-release.mjs', () => {
             "isn't signed by the release key",
         ],
         ['a revoked release key', () => ({ releaseKeyInStatement: null }), 'was revoked'],
+        [
+            'an end date that is not a date',
+            () => ({ statementText: oldStatement('2020-13-45') }),
+            'has no end date',
+        ],
+        [
+            'an end date no calendar has',
+            () => ({ statementText: oldStatement('2027-02-31') }),
+            'has no end date',
+        ],
         ['a statement that ended', () => ({ notAfter: '2026-12-22' }), 'ended on 2026-12-22'],
         [
             'a manifest for another version',
@@ -883,6 +1339,21 @@ describe('verify-release.mjs', () => {
             "gameslate.service isn't the copy",
         ],
         [
+            'the licence changed',
+            (f: string) => write(path.join(f, 'LICENSE'), 'another licence'),
+            "LICENSE isn't the copy in the release's tag",
+        ],
+        [
+            'the third-party notices changed',
+            (f: string) => write(path.join(f, 'THIRD_PARTY_NOTICES.md'), 'nothing here'),
+            "THIRD_PARTY_NOTICES.md isn't the copy in the release's tag",
+        ],
+        [
+            'the licence removed',
+            (f: string) => fs.rmSync(path.join(f, 'LICENSE')),
+            'is missing LICENSE',
+        ],
+        [
             'the command changed',
             (f: string) => write(path.join(f, 'bin/gameslate'), '#!/bin/sh\nevil'),
             "bin/gameslate isn't the copy",
@@ -913,6 +1384,45 @@ describe('verify-release.mjs', () => {
             expect(() => check(build(VERSION, { tree: change }))).toThrow(message);
         },
     );
+
+    describe('LINUXINSTALL-30: the release key the tag holds', () => {
+        const key = (): string => publicKeyText(releaseKey);
+        const tagHolds = (serial: number, notAfter = '2027-06-01', who = key()) =>
+            statementText(serial, who, notAfter);
+
+        it('refuses a statement with a lower serial than the tag holds (a replaced key)', () => {
+            const built = build(VERSION, { tagStatement: tagHolds(2) });
+            expect(() => check(built)).toThrow(/serial 1\) is older than the tag's serial 2/);
+        });
+
+        it('refuses the same serial with other content, and accepts the same bytes', () => {
+            expect(() =>
+                check(
+                    build(VERSION, {
+                        tagStatement: tagHolds(1, '2027-06-01', publicKeyText(otherKey)),
+                    }),
+                ),
+            ).toThrow(/same serial as the tag's, with other content/);
+            expect(() =>
+                check(build(VERSION, { tagStatement: tagHolds(1, '2027-07-01') })),
+            ).toThrow(/same serial as the tag's, with other content/);
+            expect(() => check(build(VERSION))).not.toThrow();
+        });
+
+        it('accepts a higher serial: a statement put on the latest release before the next tag', () => {
+            expect(() =>
+                check(build(VERSION, { statementSerial: 3, tagStatement: tagHolds(2) })),
+            ).not.toThrow();
+        });
+
+        it("refuses a tag copy that is missing or unreadable, so the check can't be skipped", () => {
+            const missing = build(VERSION);
+            fs.rmSync(path.join(missing.dirs.rawDir, 'release-key.json'));
+            expect(() => check(missing)).toThrow("the tag's release-key.json");
+            const garbled = build(VERSION, { tagStatement: 'not json' });
+            expect(() => check(garbled)).toThrow("the tag's release-key.json");
+        });
+    });
 
     it('LINUXINSTALL-07: refuses a tarball with a folder of another name or more than one', () => {
         const built = build(VERSION);

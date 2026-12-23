@@ -13,7 +13,8 @@
 #   6. only then the installer inside the tarball does the work
 # The shell does no cryptography beyond a sha256 comparison: signatures are Node's.
 #
-# GAMESLATE_VERSION=X.Y.Z installs that release rather than the latest.
+# GAMESLATE_VERSION=X.Y.Z installs that release rather than the latest (and may go back to an
+# older one than is installed: without it, an older release is refused).
 set -eu
 
 GITHUB="${GAMESLATE_GITHUB_BASE:-https://github.com/Ryandev/gameslate}"
@@ -40,9 +41,19 @@ sha256_of() {
 }
 
 # fetch <url> <file> [max bytes]: https only, a size cap, nothing kept on failure
+# curl before 8.4 doesn't enforce --max-filesize on an answer with no length: the size is checked after too
 fetch() {
-  curl -fsSL --proto "$PROTO" --connect-timeout 20 --retry 2 --max-filesize "${3:-5000000}" -o "$2" "$1" ||
+  fetch_max="${3:-5000000}"
+  curl -fsSL --proto "$PROTO" --connect-timeout 20 --retry 2 --max-filesize "$fetch_max" -o "$2" "$1" ||
     { rm -f "$2"; die "couldn't download $1"; }
+  fetch_size="$(wc -c < "$2" | tr -d ' ')"
+  [ "$fetch_size" -le "$fetch_max" ] || { rm -f "$2"; die "couldn't download $1: it is larger than $fetch_max bytes."; }
+}
+
+# the temporary folder goes even when the tarball's own folders were read-only
+cleanup() {
+  chmod -R u+rwX "$WORK" 2> /dev/null || true
+  rm -rf "$WORK"
 }
 
 # The whole install is one function, called on the last line: a download cut short
@@ -59,18 +70,23 @@ main() {
     /?*) [ -d "$HOME" ] || die "your home folder, $HOME, doesn't exist." ;;
     *) die "HOME isn't set to a folder. Run this as your own user, from a normal login (not 'sudo sh' or a bare root shell): GameSlate installs into your home folder." ;;
   esac
-  [ "$(id -u)" != 0 ] || echo "note: running as root installs GameSlate for root, in $HOME. Run it as the user who plays, unless that is what you want." >&2
+  [ "$(id -u)" != 0 ] ||
+    die "this is running as root ('sudo sh', or a root shell). GameSlate installs for one user, in their own home folder: run it as the user who plays, not as root and without sudo."
 
   missing=''
-  for tool in curl tar systemctl mktemp; do
+  for tool in curl tar gzip systemctl mktemp find sort; do
     command -v "$tool" > /dev/null 2>&1 || missing="$missing $tool"
   done
   command -v sha256sum > /dev/null 2>&1 || command -v shasum > /dev/null 2>&1 || missing="$missing sha256sum"
-  [ -z "$missing" ] || die "these programs are missing:$missing. Install them with your distribution's package manager (on Debian or Ubuntu: sudo apt install curl tar systemd coreutils), then run this again."
+  [ -z "$missing" ] || die "these programs are missing:$missing. Install them with your distribution's package manager (on Debian or Ubuntu: sudo apt install curl tar gzip systemd coreutils findutils), then run this again."
+
+  # the user manager must answer before anything is downloaded or written
+  systemctl --user show-environment > /dev/null 2>&1 ||
+    die "systemd's user manager didn't answer. Run this from a login at the computer (a desktop session, or a console login), or after 'loginctl enable-linger $(id -un)' as an administrator."
 
   umask 077
   WORK="$(mktemp -d "${TMPDIR:-/tmp}/gameslate-install.XXXXXX")" || die "couldn't make a temporary folder."
-  trap 'rm -rf "$WORK"' EXIT
+  trap cleanup EXIT
   trap 'exit 1' INT TERM HUP
   mkdir "$WORK/raw" "$WORK/dl" "$WORK/stage" "$WORK/node"
 
@@ -92,8 +108,10 @@ main() {
   say "Installing GameSlate $VERSION"
 
   for path in deploy/linux/verify-release.mjs deploy/linux/install-release.sh deploy/linux/print-address.mjs \
-    deploy/linux/node-pin deploy/update-keys/root.json deploy/gameslate.service deploy/gameslate; do
-    fetch "$RAW/$TAG/$path" "$WORK/raw/${path##*/}"
+    deploy/linux/node-pin deploy/update-keys/root.json deploy/update-keys/release-key.json \
+    deploy/gameslate.service deploy/gameslate LICENSE THIRD_PARTY_NOTICES.md; do
+    # refs/tags/: a branch that shares the tag's name can't stand in for it
+    fetch "$RAW/refs/tags/$TAG/$path" "$WORK/raw/${path##*/}"
   done
 
   # --- 3. Node, to run the check ---------------------------------------------------------------------
@@ -116,7 +134,9 @@ main() {
   [ "$(sha256_of "$WORK/$NODE_FILE")" = "$NODE_SHA" ] || die "$NODE_FILE doesn't match the sha256 the release pins."
   tar -xzf "$WORK/$NODE_FILE" --strip-components=1 -C "$WORK/node" || die "couldn't unpack Node."
   rm -f "$WORK/$NODE_FILE"
-  [ "$("$WORK/node/bin/node" --version)" = "$NODE_VERSION" ] || die "the Node unpacked isn't $NODE_VERSION."
+  node_said="$("$WORK/node/bin/node" --version 2> /dev/null)" ||
+    die "couldn't run the Node it unpacked in $WORK. If ${TMPDIR:-/tmp} is mounted 'noexec', run this again with TMPDIR set to a folder that isn't (mkdir -p \"\$HOME/tmp\", then TMPDIR=\"\$HOME/tmp\" in front of 'sh')."
+  [ "$node_said" = "$NODE_VERSION" ] || die "the Node unpacked isn't $NODE_VERSION."
 
   # --- 4. the release's files ------------------------------------------------------------------------
   say "Downloading GameSlate $VERSION"
@@ -150,7 +170,9 @@ main() {
   # --- 6. the installer inside the tarball -----------------------------------------------------------
   say "The release checked out. Installing"
   set +e
-  sh "$WORK/stage/gameslate-$VERSION/install-release.sh" --node "$WORK/node" --node-sha256 "$NODE_SHA" < /dev/null
+  # a version the player named may be older than the installed one; the latest may not
+  sh "$WORK/stage/gameslate-$VERSION/install-release.sh" --node "$WORK/node" --node-sha256 "$NODE_SHA" \
+    ${GAMESLATE_VERSION:+--allow-downgrade} < /dev/null
   status=$?
   set -e
   exit "$status"
