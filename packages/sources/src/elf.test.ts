@@ -3,6 +3,7 @@ import { withBinaryFile, type BinaryReader } from './binary-file.js';
 import {
     buildIdFromNotes,
     elfBuildId,
+    mappedElfBuildId,
     parseElfFile,
     readElfBuildId,
     symbolsFromTable,
@@ -30,6 +31,61 @@ describe('buildIdFromNotes', () => {
     it('ignores other owners and truncated notes', () => {
         expect(buildIdFromNotes(note('Go', 3, [1, 2]))).toBeNull();
         expect(buildIdFromNotes(note('GNU', 3, [1, 2, 3, 4]).subarray(0, 18))).toBeNull();
+    });
+});
+
+/* a loaded library's first page: its header, `headers` program headers, then its notes */
+function loaded(headers: Array<{ type: number; at: number; bytes: number }>, notes: Buffer) {
+    const image = Buffer.alloc(0x1000);
+    image.set([0x7f, 0x45, 0x4c, 0x46, 2, 1]);
+    image.writeBigUInt64LE(64n, 32);
+    image.writeUInt16LE(56, 54);
+    image.writeUInt16LE(headers.length, 56);
+    headers.forEach((h, i) => {
+        image.writeUInt32LE(h.type, 64 + i * 56);
+        image.writeBigUInt64LE(BigInt(h.at), 64 + i * 56 + 16);
+        image.writeBigUInt64LE(BigInt(h.bytes), 64 + i * 56 + 40);
+    });
+    image.set(notes, 0x400);
+    return image;
+}
+
+describe('MONO-04: mappedElfBuildId', () => {
+    const notes = note('GNU', 3, [0xde, 0xad, 0xbe, 0xef]);
+    const [LOAD, NOTE] = [1, 4];
+    const from = (image: Buffer) => (at: number, n: number) =>
+        at + n <= image.length ? image.subarray(at, at + n) : null;
+    const good = { type: NOTE, at: 0x400, bytes: notes.length };
+    const headers = [
+        { type: LOAD, at: 0, bytes: 0x1000 },
+        { type: NOTE, at: 0x800, bytes: 0x20 },
+        good,
+    ];
+
+    it('finds the note among the program headers', () => {
+        expect(mappedElfBuildId(from(loaded(headers, notes)))).toBe('deadbeef');
+    });
+
+    it.each<[string, (at: number, n: number) => Buffer | null]>([
+        ['what is not an ELF', from(Buffer.alloc(0x1000))],
+        ['a library without a build id', from(loaded(headers.slice(0, 2), notes))],
+        ['a library that cannot be read', () => null],
+        [
+            'headers that cannot be read',
+            (at, n) => (at === 0 ? from(loaded(headers, notes))(at, n) : null),
+        ],
+        ['notes past any size', from(loaded([{ type: NOTE, at: 0x400, bytes: 1 << 20 }], notes))],
+        [
+            'more headers than a library has',
+            from(
+                loaded(
+                    Array.from({ length: 65 }, () => good),
+                    notes,
+                ),
+            ),
+        ],
+    ])('is null for %s', (_, read) => {
+        expect(mappedElfBuildId(read)).toBeNull();
     });
 });
 

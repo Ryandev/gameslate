@@ -17,6 +17,7 @@ describe('GameMemory.scan', () => {
             refreshMappings: () => undefined,
             isValidRange: () => true,
             resolveSymbol: () => null,
+            findModule: () => null,
             imageRegions: () => [{ start: 0x400000n, end: 0x400040n }],
             readableRegions: () => [],
             sharedReadableRegions: () => [],

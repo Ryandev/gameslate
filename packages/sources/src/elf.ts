@@ -58,6 +58,34 @@ export function buildIdFromNotes(notes: Buffer): string | null {
     return null;
 }
 
+const PT_NOTE = 4;
+const PROGRAM_HEADER_BYTES = 56;
+const MOST_PROGRAM_HEADERS = 64;
+const MOST_NOTE_BYTES = 4096;
+
+/** The build id of a library as it is loaded, read through `read` (offsets from its base): from its
+ * program headers, since its section table isn't loaded. Null when it has none, or can't be read. */
+export function mappedElfBuildId(
+    read: (at: number, byteLength: number) => Buffer | null,
+): string | null {
+    const h = read(0, ELF_HEADER_BYTES);
+    if (!h || !isElf64Le(h)) return null;
+    const count = h.readUInt16LE(56);
+    if (h.readUInt16LE(54) !== PROGRAM_HEADER_BYTES || count === 0 || count > MOST_PROGRAM_HEADERS)
+        return null;
+    const headers = read(Number(h.readBigUInt64LE(32)), count * PROGRAM_HEADER_BYTES);
+    if (!headers) return null;
+    for (let from = 0; from < headers.length; from += PROGRAM_HEADER_BYTES) {
+        if (headers.readUInt32LE(from) !== PT_NOTE) continue;
+        const bytes = Number(headers.readBigUInt64LE(from + 40));
+        if (bytes === 0 || bytes > MOST_NOTE_BYTES) continue;
+        const notes = read(Number(headers.readBigUInt64LE(from + 16)), bytes);
+        const id = notes && buildIdFromNotes(notes);
+        if (id) return id;
+    }
+    return null;
+}
+
 /** Named, non-zero symbols from a .symtab/.dynsym section and its string table. */
 export function symbolsFromTable(
     table: Buffer,
