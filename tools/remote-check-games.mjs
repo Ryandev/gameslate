@@ -8,6 +8,12 @@
  * knows them) or by Steam's launcher (`reaper SteamLaunch AppId=<id>`, which every Steam game and
  * every non-Steam shortcut runs under). Processes under a runner (its checks, and their tests'
  * fakes) are not games.
+ *
+ * Whose game: the maintainer's rule is that his play comes first, so a game pauses everything
+ * unless it is proved to be an agent's own `gs-game headless` run (decided by the lead,
+ * 2026-12-23, #290): it runs under the gamescope gs-game recorded, and that record names a live
+ * gamescope with the start time gs-game wrote beside it. A name, arguments or environment prove
+ * nothing; an unproved record (no start time, another one: a reused pid) is the player's.
  */
 import fs from 'node:fs';
 
@@ -39,22 +45,56 @@ export function gameOf({ exe, argv }) {
     return undefined;
 }
 
-/**
- * The first running game among `processes` ({ pid, ppid, exe, argv }), as "<what> (pid n)",
- * leaving out every process descended from one of `ours` (the runners' pids).
+const GAMESCOPES = new Set(['gamescope', 'gamescope-wl']);
+
+/*
+ * The record's gamescope as gs-game starts one: the start time it wrote, its own session (setsid),
+ * and the headless backend. The player's session gamescope fails the last two, so a record
+ * forged with its pid and start time proves nothing (the security review, 2026-12-23).
  */
-export function findGame(processes, ours) {
-    const parent = new Map(processes.map(p => [p.pid, p.ppid]));
-    const underOurs = pid => {
-        for (let p = pid, hops = 0; p > 1 && hops < 1000; p = parent.get(p) ?? 0, hops++)
-            if (ours.has(p)) return true;
+const isHeadlessScope = (scope, record) =>
+    record.start !== undefined &&
+    scope.start === record.start &&
+    scope.sid === scope.pid &&
+    scope.argv.some((a, i) => a === '--backend' && scope.argv[i + 1] === 'headless');
+
+/**
+ * The games running, by whose they are: `player`, the first game not proved an agent's headless
+ * run, and `headless`, the first that is (each "<what> (pid n)", or undefined). `processes` are
+ * { pid, ppid, comm, sid, start, exe, argv }; every one descended from `ours` (the runners' pids) is
+ * left out; `records` are gs-game's { pid, start } (readHeadlessRecords).
+ */
+export function classifyGames(processes, ours, records) {
+    const byPid = new Map(processes.map(p => [p.pid, p]));
+    const under = (pid, set) => {
+        for (let p = pid, hops = 0; p > 1 && hops < 1000; p = byPid.get(p)?.ppid ?? 0, hops++)
+            if (set.has(p)) return true;
         return false;
     };
+    const proven = new Set();
+    let player;
+    for (const r of records) {
+        const scope = byPid.get(r.pid);
+        /* an ended one, or its pid reused by something that isn't gamescope: no game there */
+        if (scope === undefined || !GAMESCOPES.has(scope.comm)) continue;
+        if (isHeadlessScope(scope, r)) proven.add(r.pid);
+        else player ??= `a headless game whose record proves nothing (pid ${r.pid})`;
+    }
+    let headless = proven.size > 0 ? `an agent's headless game (pid ${[...proven][0]})` : undefined;
     for (const p of processes) {
         const game = gameOf(p);
-        if (game !== undefined && !underOurs(p.pid)) return `${game} (pid ${p.pid})`;
+        if (game === undefined || under(p.pid, ours)) continue;
+        /* under the gamescope, or in its session: a process can't join another's session */
+        if (under(p.pid, proven) || proven.has(p.sid))
+            headless ??= `${game} (pid ${p.pid}), an agent's headless run`;
+        else player ??= `${game} (pid ${p.pid})`;
     }
-    return undefined;
+    return { player, headless };
+}
+
+/** The first game among `processes` that isn't a runner's (classifyGames, with no records). */
+export function findGame(processes, ours) {
+    return classifyGames(processes, ours, []).player;
 }
 
 /*
@@ -79,7 +119,16 @@ function readProcess(pid) {
          * still tell */
         if (!['ENOENT', 'ESRCH', 'EACCES', 'EPERM'].includes(e?.code)) throw e;
     }
-    return { pid, ppid: ppidOf(stat), exe, argv: cmdline.split('\0').filter(Boolean) };
+    const { comm, sid, start } = statFields(stat);
+    return {
+        pid,
+        ppid: ppidOf(stat),
+        comm,
+        sid,
+        start,
+        exe,
+        argv: cmdline.split('\0').filter(Boolean),
+    };
 }
 
 /** The parent pid in a /proc/<pid>/stat line. */
@@ -90,40 +139,80 @@ export function ppidOf(stat) {
     return ppid;
 }
 
-/*
- * A game `gs-game headless` started (it records its gamescope's pid in `dir`, the player's
- * ~/.cache/gameslate/headless), as "a headless game (pid n)", else undefined: a native port
- * the executable list doesn't know still runs under one (the fail-loud review, 2026-12-23).
- * `commOf(pid)` is the process's name, undefined once it has ended.
+/**
+ * A /proc/<pid>/stat line's name (field 2, which may hold spaces and brackets) and start time
+ * (field 22, clock ticks since boot, as a string: what gs-game records beside a gamescope's pid).
  */
-export function findHeadlessGame(dir, commOf = readComm) {
-    if (!fs.existsSync(dir)) return undefined;
-    for (const name of fs.readdirSync(dir)) {
-        if (!name.endsWith('.pid')) continue;
-        let text;
-        try {
-            text = fs.readFileSync(`${dir}/${name}`, 'utf8');
-        } catch (e) {
-            /* Recovered: gs-game stopped that game and removed its file after the listing */
-            if (e?.code === 'ENOENT') continue;
-            throw e;
-        }
-        const pid = Number(text.trim());
-        /* a reused pid isn't gamescope; a running gamescope renames itself gamescope-wl */
-        const comm = Number.isInteger(pid) && pid > 0 ? commOf(pid) : undefined;
-        if (comm === 'gamescope' || comm === 'gamescope-wl') return `a headless game (pid ${pid})`;
-    }
-    return undefined;
+export function statFields(stat) {
+    const close = stat.lastIndexOf(')');
+    const after = stat.slice(close + 2).split(' ');
+    /* field 6, the session: a gs-game gamescope leads its own (setsid), so what it started and
+     * left behind (a launcher that forked and exited) is still in it */
+    const sid = Number(after[3]);
+    const start = after[19];
+    if (close < 0 || start === undefined || !/^\d+$/.test(start) || !Number.isInteger(sid))
+        throw new Error(`a /proc stat line with no session or start time: ${stat}`);
+    return { comm: stat.slice(stat.indexOf('(') + 1, close), sid, start };
 }
 
-function readComm(pid) {
+/**
+ * gs-game's records of its headless gamescopes in `dir` (the player's ~/.cache/gameslate/headless):
+ * `<appid>.pid` and the start time beside it in `<appid>.start` (undefined when that's missing or
+ * malformed, which proves nothing).
+ */
+export function readHeadlessRecords(dir) {
+    if (!fs.existsSync(dir)) return [];
+    const records = [];
+    for (const name of fs.readdirSync(dir)) {
+        if (!name.endsWith('.pid')) continue;
+        const pid = Number(readIfThere(`${dir}/${name}`)?.trim());
+        if (!Number.isInteger(pid) || pid <= 1) continue;
+        const start = readIfThere(`${dir}/${name.replace(/\.pid$/, '.start')}`)?.trim();
+        records.push({
+            pid,
+            start: start !== undefined && /^\d+$/.test(start) ? start : undefined,
+        });
+    }
+    return records;
+}
+
+/* a record's text, or undefined when it's gone or isn't a small plain file: a link or a FIFO
+ * there would otherwise be followed, or block the runner and its pauses */
+function readIfThere(file) {
+    let fd;
     try {
-        return fs.readFileSync(`/proc/${pid}/comm`, 'utf8').trim();
+        fd = fs.openSync(
+            file,
+            fs.constants.O_RDONLY | fs.constants.O_NOFOLLOW | fs.constants.O_NONBLOCK,
+        );
     } catch (e) {
-        /* Recovered: the process has ended, so it's no game */
-        if (e?.code === 'ENOENT' || e?.code === 'ESRCH') return undefined;
+        /* Recovered: gs-game stopped that game and removed its files after the listing; a link
+         * (ELOOP) is no record */
+        if (e?.code === 'ENOENT' || e?.code === 'ELOOP') return undefined;
         throw e;
     }
+    try {
+        const stat = fs.fstatSync(fd);
+        return stat.isFile() && stat.size <= 64 ? fs.readFileSync(fd, 'utf8') : undefined;
+    } finally {
+        fs.closeSync(fd);
+    }
+}
+
+/**
+ * The pids of every check runner on the PC, the shared one's and a developer's own
+ * (`<home>/gameslate-runner*`): what runs under any of them is a check, never a game.
+ */
+export function runnerPids(processes, home) {
+    const prefix = `${home}/gameslate-runner`;
+    const suffix = '/lib/remote-check-runner.mjs';
+    return processes
+        .filter(p => {
+            const script = p.argv[1] ?? '';
+            if (!script.startsWith(prefix) || !script.endsWith(suffix)) return false;
+            return /^(-[a-z0-9]+)?$/.test(script.slice(prefix.length, -suffix.length));
+        })
+        .map(p => p.pid);
 }
 
 /** Every process on the machine, from /proc. */

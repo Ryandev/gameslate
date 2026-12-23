@@ -2362,6 +2362,12 @@ select {
     gap: 7px;
 }
 
+/* QUEST-19: a Ref section's entries are one per row at full width, as Enemies draws; the shared
+ * grid above stays for the cards that are not Ref's */
+.mm-song-list.ref-rows {
+    grid-template-columns: minmax(0, 1fr);
+}
+
 .mm-song-card {
     background: var(--surface);
     border: 1px solid var(--border);

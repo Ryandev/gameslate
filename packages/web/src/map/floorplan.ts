@@ -3,6 +3,7 @@
  * the printed field manual look, and the room polygons a tap or a nudge highlight is matched to.
  */
 import { CELL_AREAS_ATTR, GROUND_ATTR, HEIGHTS_REACH_ATTR, WALLS_ATTR } from '@gameslate/sdk';
+import { parseSvgDocument, UNSAFE_SVG } from './svg-document.js';
 
 /* The registry floorplans' inks, as the map's own CSS variables (styles.css, --plan-*), so the
  * app's palette and a game's theme recolour a floorplan without touching its shapes. */
@@ -33,12 +34,12 @@ export interface VectorShape {
     /** the map cell it draws (`data-cell`, on it or a group round it), for MAP-19 */
     cell?: string;
     /** the layer this is of the drawing's heights (`data-ground`, `data-walls`): the app that
-     * shades by height draws it itself (MAP-68) */
+     * shades by height draws it itself (MAP-71) */
     role?: 'ground' | 'walls';
 }
 
 export interface ParsedVectorFloorplan {
-    /** the reach of the drawing's heights file, when it has one (MAP-73) */
+    /** the reach of the drawing's heights file, when it has one (MAP-76) */
     heightsReach?: number;
     shapes: VectorShape[];
     /** shapes never drawn: each its cell's area, for marking cells (MAP-29, the sdk's
@@ -216,14 +217,14 @@ function reachOf(svgRoot: Element): number | undefined {
  * zooming up to 6× stays 100% razor-sharp on Retina screens!
  */
 export function parseVectorFloorplan(rawSvg: string): ParsedVectorFloorplan | null {
-    if (/<script|<foreignObject|on[a-z]+\s*=|javascript:/i.test(rawSvg)) {
+    if (UNSAFE_SVG.test(rawSvg)) {
         return null;
     }
     const activePolys = parseActivePolygons(rawSvg);
     if (typeof DOMParser === 'undefined') {
         return { shapes: [], cellAreas: [], activePolys };
     }
-    const doc = new DOMParser().parseFromString(rawSvg, 'image/svg+xml');
+    const doc = parseSvgDocument(rawSvg);
     const svgRoot = doc.querySelector('svg');
     if (!svgRoot || doc.querySelector('parsererror')) {
         return null;
