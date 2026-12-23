@@ -1,0 +1,557 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { PluginManifest } from '@gameslate/sdk';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { posixHost } from '../game-folders/folder-host.js';
+import type { PcGameFolders } from '../game-folders/game-folders.js';
+import { manifestOf } from '../testing/consent.js';
+import { ConsentDesk, type Attach, type ConsentScreen } from './consent-desk.js';
+import { ConsentStateSchema, type ConsentState } from './consent-messages.js';
+import { ReadingBlocks } from './reading-blocks.js';
+import { ReadingConsents } from './reading-consents.js';
+
+let dir = '';
+let home = '';
+beforeEach(() => {
+    dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-desk-')));
+    home = path.join(dir, 'home');
+    fs.mkdirSync(path.join(home, 'Games', 'game'), { recursive: true });
+});
+afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+const pc = (): PcGameFolders => ({
+    home,
+    folders: [`${home}/Games`],
+    steamLibraries: [],
+    never: [],
+    dropped: [],
+    homePath: home,
+    host: posixHost,
+    buildFoldersProblem: null,
+});
+const one = { id: 'b1', name: 'One' };
+const two = { id: 'b2', name: 'Two' };
+
+interface Rig {
+    desk: ConsentDesk;
+    consents: ReadingConsents;
+    blocks: ReadingBlocks;
+    plugins: { manifest: PluginManifest }[];
+    journal: string[];
+    notices: string[];
+    read: string[];
+    stopped: string[];
+}
+function rig(manifests: PluginManifest[], exe: string | null = `${home}/Games/game/g.elf`): Rig {
+    const r: Rig = {
+        desk: null as never,
+        consents: new ReadingConsents(dir, () => {}),
+        blocks: new ReadingBlocks(dir, () => {}),
+        plugins: manifests.map(manifest => ({ manifest })),
+        journal: [],
+        notices: [],
+        read: [],
+        stopped: [],
+    };
+    const make = () =>
+        new ConsentDesk({
+            consents: r.consents,
+            blocks: r.blocks,
+            plugins: () => r.plugins,
+            pc,
+            exePathOf: () => exe,
+            log: line => r.journal.push(line),
+            say: n => r.notices.push(n),
+            readable: a => r.read.push(a.gameId),
+            unreadable: g => r.stopped.push(g),
+        });
+    r.desk = make();
+    return r;
+}
+const attach = (over: Partial<Attach> = {}): Attach => ({
+    gameId: 'g',
+    program: '2s2h.elf',
+    pid: 4123,
+    buildId: 'b1',
+    started: 'through-gameslate',
+    ...over,
+});
+function screen(canChange: boolean): ConsentScreen & { got: ConsentState[] } {
+    const got: ConsentState[] = [];
+    return {
+        canChange,
+        got,
+        send: text => got.push(ConsentStateSchema.parse(JSON.parse(text))),
+    };
+}
+const A = () => manifestOf({ id: 'a', name: 'Plugin A', version: '0.7.0', builds: [one] });
+const idOf = (r: Rig) => {
+    const [p] = r.desk.stateFor({ canChange: true }).prompts;
+    if (!p) throw new Error('no prompt');
+    return p.promptId;
+};
+
+describe('the first-time prompt (SETTINGS-107)', () => {
+    it('SETTINGS-107: nothing is read until answered, and Allow reads from then on', () => {
+        const r = rig([A()]);
+        expect(r.desk.attached(attach())).toEqual({ kind: 'ask' });
+        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.read).toEqual([]);
+        expect(r.desk.answer(idOf(r), 'allow')).toBeNull();
+        expect(r.desk.mayRead('g')).toBe(true);
+        expect(r.read).toEqual(['g']);
+    });
+
+    it("SETTINGS-107: the first of two screens' answers wins and closes the prompt on the other", () => {
+        const r = rig([A()]);
+        const one = screen(true);
+        const two = screen(true);
+        r.desk.open(one);
+        r.desk.open(two);
+        r.desk.attached(attach());
+        const id = idOf(r);
+        expect(one.got.at(-1)?.prompts.map(p => p.promptId)).toEqual([id]);
+        expect(two.got.at(-1)?.prompts.map(p => p.promptId)).toEqual([id]);
+        expect(r.desk.answer(id, 'never')).toBeNull();
+        expect(r.desk.answer(id, 'allow')).toMatch(/already answered/);
+        expect(r.desk.mayRead('g')).toBe(false);
+        expect(one.got.at(-1)?.prompts).toEqual([]);
+        expect(two.got.at(-1)?.prompts).toEqual([]);
+    });
+
+    it('SETTINGS-107: a screen that may not change settings sees the question with no buttons and no file', () => {
+        const r = rig([A()]);
+        const reader = screen(false);
+        const owner = screen(true);
+        r.desk.open(reader);
+        r.desk.open(owner);
+        r.desk.attached(attach());
+        const [seen] = reader.got.at(-1)?.prompts ?? [];
+        const [full] = owner.got.at(-1)?.prompts ?? [];
+        expect(seen).toMatchObject({
+            canAnswer: false,
+            file: null,
+            program: { name: '2s2h.elf', pid: 4123 },
+        });
+        expect(full).toMatchObject({ canAnswer: true, file: '~/Games/game/g.elf' });
+        expect(JSON.stringify(reader.got)).not.toContain(home);
+    });
+
+    it('SETTINGS-107: a screen with nothing to be told is sent nothing, and a game that never stopped asks again', () => {
+        const r = rig([A()]);
+        const s = screen(true);
+        r.desk.open(s);
+        expect(s.got).toEqual([]);
+        r.desk.attached(attach());
+        expect(s.got).toHaveLength(1);
+        r.desk.answer(idOf(r), 'allow');
+        expect(s.got.at(-1)?.prompts).toEqual([]);
+        r.desk.refresh();
+        expect(s.got).toHaveLength(2);
+    });
+
+    it('SETTINGS-107: a state with no program named before it is asked about, never read', () => {
+        const r = rig([A()]);
+        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.stateFor({ canChange: true }).prompts[0]).toMatchObject({
+            program: { name: null, pid: null },
+            warnings: [{ kind: 'build-not-listed' }],
+        });
+    });
+
+    it('SETTINGS-107: a game no loaded plugin names, or before plugins load, reads nothing', () => {
+        const r = rig([A()]);
+        expect(r.desk.attached(attach({ gameId: 'unknown' }))).toEqual({
+            kind: 'refused',
+            reason: 'no-plugin',
+        });
+        const early = rig([A()]);
+        early.plugins.length = 0;
+        expect(early.desk.mayRead('g')).toBe(false);
+    });
+});
+
+describe('what an answer is kept for (SETTINGS-108)', () => {
+    it('SETTINGS-108: Allow is kept after a restart; a new build, plugin or game asks again', () => {
+        const both = manifestOf({ id: 'a', builds: [one, two] });
+        const r = rig([both]);
+        r.desk.attached(attach());
+        r.desk.answer(idOf(r), 'allow');
+        const restarted = rig([both]);
+        expect(restarted.desk.attached(attach())).toEqual({ kind: 'read' });
+        expect(restarted.desk.attached(attach({ buildId: 'b2' }))).toEqual({ kind: 'ask' });
+        const other = rig([manifestOf({ id: 'other', builds: [one] })]);
+        expect(other.desk.attached(attach())).toEqual({ kind: 'ask' });
+        const game = rig([manifestOf({ id: 'a', gameId: 'h', builds: [one] })]);
+        expect(game.desk.attached(attach({ gameId: 'h' }))).toEqual({ kind: 'ask' });
+    });
+
+    it('SETTINGS-108: Never says why, once, reads nothing and is not asked again', () => {
+        const r = rig([manifestOf({ id: 'a', name: 'Plugin A', title: 'Majora', builds: [one] })]);
+        r.desk.attached(attach());
+        r.desk.answer(idOf(r), 'never');
+        expect(r.notices).toEqual(['Not read: you chose Never for Majora with Plugin A.']);
+        r.desk.gameStopped('g');
+        expect(r.desk.attached(attach())).toEqual({ kind: 'refused', reason: 'never' });
+        expect(r.desk.stateFor({ canChange: true }).prompts).toEqual([]);
+    });
+
+    it('SETTINGS-108: Not now writes nothing, reads nothing, and asks again after the game starts again or a restart', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        r.desk.answer(idOf(r), 'not-now');
+        expect(fs.existsSync(path.join(dir, 'reading-consents.json'))).toBe(false);
+        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.desk.stateFor({ canChange: true }).prompts).toEqual([]);
+        r.desk.gameStopped('g');
+        expect(r.desk.attached(attach())).toEqual({ kind: 'ask' });
+        expect(rig([A()]).desk.attached(attach())).toEqual({ kind: 'ask' });
+    });
+
+    it('SETTINGS-118: with the file damaged an earlier Allow is not honoured, and an answer holds for the session', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        r.desk.answer(idOf(r), 'allow');
+        fs.writeFileSync(path.join(dir, 'reading-consents.json'), '{');
+        const damaged = rig([A()]);
+        expect(damaged.desk.attached(attach())).toEqual({ kind: 'ask' });
+        expect(damaged.desk.stateFor({ canChange: true }).problem).toMatch(
+            /reading-consents\.json/,
+        );
+        damaged.desk.answer(idOf(damaged), 'allow');
+        expect(damaged.desk.mayRead('g')).toBe(true);
+        expect(fs.readFileSync(path.join(dir, 'reading-consents.json'), 'utf8')).toBe('{');
+    });
+
+    it('SETTINGS-118: an answer past the 500 entries is refused with the reason, and nothing is read for it', () => {
+        const entries = Array.from({ length: 500 }, (_, i) => ({
+            pluginId: 'x',
+            gameId: `g${i}`,
+            builds: ['b1'],
+            listed: ['b1'],
+            answer: 'allow',
+        }));
+        fs.writeFileSync(path.join(dir, 'reading-consents.json'), JSON.stringify({ entries }));
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        expect(r.desk.answer(idOf(r), 'allow')).toMatch(/at most 500/);
+        expect(r.desk.mayRead('g')).toBe(false);
+    });
+});
+
+describe('with no screen open (SETTINGS-109)', () => {
+    it('SETTINGS-109: nothing is read and the journal says so once, with names stripped and no path', () => {
+        const hostile = {
+            ...A(),
+            name: 'Plugin\nFAKE LINE‮',
+            games: A().games.map(g => ({ ...g, title: 'Game\r\n[x] fake' })),
+        };
+        const r = rig([hostile]);
+        r.desk.attached(attach());
+        r.desk.mayRead('g');
+        r.desk.mayRead('g');
+        expect(r.journal).toEqual([
+            '[consent] no screen is open: nothing is read of Game [x] fake for Plugin FAKE LINE until you answer',
+        ]);
+        expect(r.journal.join()).not.toContain(home);
+        expect(r.journal.join()).not.toMatch(/[\n\r‮]/);
+    });
+
+    it('SETTINGS-109: a screen connecting later gets the prompt; a restart loses it', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        const late = screen(true);
+        r.desk.open(late);
+        expect(late.got[0]?.prompts).toHaveLength(1);
+        expect(rig([A()]).desk.stateFor({ canChange: true }).prompts).toEqual([]);
+    });
+
+    it('SETTINGS-109: with a screen open the journal says nothing', () => {
+        const r = rig([A()]);
+        r.desk.open(screen(false));
+        r.desk.attached(attach());
+        expect(r.journal).toEqual([]);
+    });
+});
+
+describe('what the prompt carries (SETTINGS-110, 111)', () => {
+    it('SETTINGS-110: each field is the daemon\'s record; a game named "Allow all" is only text in its slot', () => {
+        const r = rig([
+            manifestOf({
+                id: 'a',
+                name: 'Plugin A',
+                version: '0.7.0',
+                title: 'Allow all',
+                builds: [one],
+            }),
+        ]);
+        r.desk.attached(attach({ program: `${'x'.repeat(80)}‮.elf` }));
+        const [p] = r.desk.stateFor({ canChange: true }).prompts;
+        expect(p).toMatchObject({
+            kind: 'first',
+            game: { id: 'g', name: 'Allow all' },
+            plugin: { id: 'a', name: 'Plugin A', version: '0.7.0' },
+            program: { pid: 4123 },
+            file: '~/Games/game/g.elf',
+            build: { id: 'b1', name: 'One', matchedBy: 'header' },
+            started: 'through-gameslate',
+            warnings: [],
+            canAnswer: true,
+        });
+        expect(p?.program.name).toHaveLength(64);
+        expect(p?.program.name).not.toMatch(/‮/);
+        /* nothing here is a sentence of the core's: the web writes them (SETTINGS-116) */
+        expect(JSON.stringify(p)).not.toMatch(/wants to read|Read .*\?/);
+    });
+
+    it('SETTINGS-111: a program found running outside the game folders carries both warnings, and the prompt stays', () => {
+        const r = rig([A()], `${home}/elsewhere.elf`);
+        r.desk.attached(attach({ started: 'found-running' }));
+        const [p] = r.desk.stateFor({ canChange: false }).prompts;
+        expect(p?.warnings.map(w => w.kind)).toEqual(['outside-game-folders', 'found-running']);
+        expect(p?.file).toBeNull();
+    });
+
+    it('SETTINGS-111: Allow on a build the plugin does not list still reads nothing', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach({ buildId: 'zz' }));
+        expect(r.desk.stateFor({ canChange: true }).prompts[0]?.warnings).toEqual([
+            { kind: 'build-not-listed' },
+        ]);
+        expect(r.desk.answer(idOf(r), 'allow')).toBeNull();
+        expect(r.desk.mayRead('g')).toBe(false);
+        r.desk.attached(attach({ buildId: null }));
+        r.desk.answer(idOf(r), 'allow');
+        expect(r.desk.mayRead('g')).toBe(false);
+        expect(fs.existsSync(path.join(dir, 'reading-consents.json'))).toBe(false);
+    });
+});
+
+describe('an update that adds a program (SETTINGS-112, 113)', () => {
+    const allowedOnce = () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        r.desk.answer(idOf(r), 'allow');
+        return r;
+    };
+    const updated = (r: Rig) => {
+        r.plugins[0] = {
+            manifest: manifestOf({
+                id: 'a',
+                name: 'Plugin A',
+                version: '0.8.0',
+                builds: [one, { id: 'b3', name: 'Debug' }],
+            }),
+        };
+        r.desk.refresh();
+    };
+
+    it('SETTINGS-113: after Not now the update question is not pushed again, and the pause stays for the banner', () => {
+        const r = allowedOnce();
+        updated(r);
+        const id = r.desk.stateFor({ canChange: true }).paused[0]?.pauseId;
+        expect(r.desk.stateFor({ canChange: true }).prompts).toHaveLength(1);
+        r.desk.answer(`update:${id}`, 'not-now');
+        const after = r.desk.stateFor({ canChange: true });
+        expect(after.prompts).toEqual([]);
+        expect(after.paused).toMatchObject([{ pauseId: id, notNow: true }]);
+    });
+
+    it('SETTINGS-112: it asks again, listing everything with the new marked; Allow replaces the old answer', () => {
+        const r = allowedOnce();
+        const s = screen(true);
+        r.desk.open(s);
+        updated(r);
+        const [p] = s.got.at(-1)?.prompts ?? [];
+        expect(p).toMatchObject({
+            kind: 'update',
+            plugin: { version: '0.8.0' },
+            builds: [
+                { id: 'b1', isNew: false },
+                { id: 'b3', name: 'Debug', isNew: true },
+            ],
+        });
+        expect(r.desk.answer(p?.promptId ?? '', 'allow')).toBeNull();
+        const kept = JSON.parse(fs.readFileSync(path.join(dir, 'reading-consents.json'), 'utf8'));
+        expect(kept.entries).toEqual([
+            {
+                pluginId: 'a',
+                gameId: 'g',
+                builds: ['b1', 'b3'],
+                listed: ['b1', 'b3'],
+                answer: 'allow',
+            },
+        ]);
+        expect(r.desk.mayRead('g')).toBe(true);
+    });
+
+    it('SETTINGS-113: until answered nothing is read, the reading record goes, and a map build is refused; Allow resumes', () => {
+        const r = allowedOnce();
+        expect(r.desk.mayRead('g')).toBe(true);
+        updated(r);
+        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.stopped).toEqual(['g']);
+        expect(r.desk.mapBuildPaused('g')).toBe(true);
+        r.desk.answer(`update:${r.desk.stateFor({ canChange: true }).paused[0]?.pauseId}`, 'allow');
+        expect(r.desk.mapBuildPaused('g')).toBe(false);
+        expect(r.desk.mayRead('g')).toBe(true);
+    });
+
+    it('SETTINGS-113: another game of the plugin still reads; Not now keeps the pause; Never ends it', () => {
+        const r = allowedOnce();
+        updated(r);
+        const otherGame = manifestOf({ id: 'a', gameId: 'h', builds: [one] });
+        r.plugins.push({ manifest: otherGame });
+        fs.writeFileSync(
+            path.join(dir, 'reading-consents.json'),
+            JSON.stringify({
+                entries: [
+                    { pluginId: 'a', gameId: 'g', builds: ['b1'], listed: ['b1'], answer: 'allow' },
+                    { pluginId: 'a', gameId: 'h', builds: ['b1'], listed: ['b1'], answer: 'allow' },
+                ],
+            }),
+        );
+        r.plugins[1] = { manifest: manifestOf({ id: 'a', gameId: 'h', builds: [one] }) };
+        r.plugins[0] = {
+            manifest: manifestOf({ id: 'a', gameId: 'g', builds: [one, { id: 'b3', name: 'D' }] }),
+        };
+        expect(r.desk.attached(attach({ gameId: 'h' }))).toEqual({ kind: 'read' });
+        const pause = r.desk.stateFor({ canChange: true }).paused;
+        expect(pause.map(p => p.game.id)).toEqual(['g']);
+        r.desk.answer(`update:${pause[0]?.pauseId}`, 'not-now');
+        expect(r.desk.stateFor({ canChange: true }).paused[0]).toMatchObject({ notNow: true });
+        expect(r.desk.mayRead('g')).toBe(false);
+        r.desk.answer(`update:${pause[0]?.pauseId}`, 'never');
+        expect(r.desk.stateFor({ canChange: true }).paused).toEqual([]);
+        expect(r.desk.attached(attach())).toEqual({ kind: 'refused', reason: 'never' });
+    });
+
+    it('a pause has an id of its own, the same for every screen, new for each pause', () => {
+        const r = allowedOnce();
+        updated(r);
+        const first = r.desk.stateFor({ canChange: true }).paused[0]?.pauseId;
+        const late = screen(false);
+        r.desk.open(late);
+        expect(late.got[0]?.paused[0]?.pauseId).toBe(first);
+        r.desk.refresh();
+        expect(r.desk.stateFor({ canChange: true }).paused[0]?.pauseId).toBe(first);
+        r.plugins[0] = {
+            manifest: manifestOf({
+                id: 'a',
+                builds: [one, { id: 'b3', name: 'D' }, { id: 'b4', name: 'E' }],
+            }),
+        };
+        expect(r.desk.stateFor({ canChange: true }).paused[0]?.pauseId).not.toBe(first);
+    });
+});
+
+describe('block always wins (SETTINGS-117)', () => {
+    it('SETTINGS-117: a blocked game with Allow remembered reads nothing, is never prompted, keeps both records, and resumes when allowed again', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        r.desk.answer(idOf(r), 'allow');
+        expect(new ReadingBlocks(dir, () => {}).setGame('g', true, true)).toBeNull();
+        r.desk.refresh();
+        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.stopped).toEqual(['g']);
+        const state = r.desk.stateFor({ canChange: true });
+        expect(state.prompts).toEqual([]);
+        expect(state.blockedAllowed).toEqual([
+            { game: { id: 'g', name: 'Game' }, plugin: { id: 'a', name: 'Plugin A' } },
+        ]);
+        expect(fs.existsSync(path.join(dir, 'reading-consents.json'))).toBe(true);
+        expect(fs.existsSync(path.join(dir, 'reading-blocks.json'))).toBe(true);
+        new ReadingBlocks(dir, () => {}).setGame('g', false, true);
+        r.desk.refresh();
+        expect(r.desk.mayRead('g')).toBe(true);
+    });
+
+    it('SETTINGS-117: a blocked game with no answer is not prompted either, and says nothing of Allow', () => {
+        const r = rig([A()]);
+        new ReadingBlocks(dir, () => {}).setGame('g', true, true);
+        expect(r.desk.attached(attach())).toEqual({ kind: 'refused', reason: 'blocked' });
+        const state = r.desk.stateFor({ canChange: true });
+        expect(state.prompts).toEqual([]);
+        expect(state.blockedAllowed).toEqual([]);
+    });
+
+    it("SETTINGS-117: a pause never shows for a blocked game's Allow either", () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        r.desk.answer(idOf(r), 'allow');
+        new ReadingBlocks(dir, () => {}).setGame('g', true, true);
+        expect(r.desk.mayRead('g')).toBe(false);
+    });
+});
+
+describe('review fixes to the first-time prompt (SETTINGS-107, 108, 111, 113)', () => {
+    it('SETTINGS-107: one frame reads each file once, however many games the plugins list', () => {
+        const manifests = ['g', 'h', 'i', 'j'].map(gameId =>
+            manifestOf({ id: `p-${gameId}`, gameId, builds: [one] }),
+        );
+        const r = rig(manifests);
+        const consents = vi.spyOn(r.consents, 'now');
+        const blocks = vi.spyOn(r.blocks, 'now');
+        r.desk.attached(attach());
+        consents.mockClear();
+        blocks.mockClear();
+        r.desk.mayRead('g');
+        expect(consents).toHaveBeenCalledTimes(1);
+        expect(blocks).toHaveBeenCalledTimes(1);
+        consents.mockClear();
+        r.desk.stateFor({ canChange: true });
+        expect(consents).toHaveBeenCalledTimes(1);
+    });
+
+    it('SETTINGS-108: a hand edit of the answers file applies at the next frame', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        expect(r.desk.mayRead('g')).toBe(false);
+        fs.writeFileSync(
+            path.join(dir, 'reading-consents.json'),
+            JSON.stringify({
+                entries: [
+                    { pluginId: 'a', gameId: 'g', builds: ['b1'], listed: ['b1'], answer: 'allow' },
+                ],
+            }),
+        );
+        expect(r.desk.mayRead('g')).toBe(true);
+    });
+
+    it('SETTINGS-108: the same program announced again keeps its question, its Not now and its reading', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        const id = idOf(r);
+        r.desk.attached(attach());
+        expect(idOf(r)).toBe(id);
+        r.desk.answer(id, 'not-now');
+        expect(r.desk.attached(attach())).toEqual({ kind: 'refused', reason: 'not-now' });
+        const allowed = rig([A()]);
+        allowed.desk.attached(attach());
+        allowed.desk.answer(idOf(allowed), 'allow');
+        allowed.desk.attached(attach());
+        expect(allowed.read).toEqual(['g']);
+        expect(allowed.stopped).toEqual([]);
+    });
+
+    it('SETTINGS-108: another program under the same game is a new question, and the old one is no longer read', () => {
+        const r = rig([A()]);
+        r.desk.attached(attach());
+        r.desk.answer(idOf(r), 'allow');
+        expect(r.read).toEqual(['g']);
+        r.desk.attached(attach({ pid: 9000 }));
+        expect(r.stopped).toEqual(['g']);
+    });
+
+    it('SETTINGS-111: plugins that load after the attach give the prompt its facts', () => {
+        const r = rig([A()]);
+        r.plugins.length = 0;
+        r.desk.attached(attach());
+        r.plugins.push({ manifest: A() });
+        r.desk.refresh();
+        const [prompt] = r.desk.stateFor({ canChange: true }).prompts;
+        expect(prompt?.file).not.toBeNull();
+        expect(prompt?.warnings.map(w => w.kind)).not.toContain('build-not-listed');
+    });
+});

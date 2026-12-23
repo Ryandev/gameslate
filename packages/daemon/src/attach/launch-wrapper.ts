@@ -217,6 +217,31 @@ class DaemonLink {
     }
 }
 
+/**
+ * What the wrapper last told the daemon it opened (`bridge:reading`). A daemon that restarted
+ * mid-game has no record of it, and asks about a program no one named: so it is said again on every
+ * connection, until the game stops (SETTINGS-108).
+ */
+export class ReadingAnnouncer {
+    private last: IpcMessage | null = null;
+
+    constructor(private readonly link: { send(message: IpcMessage): boolean }) {}
+
+    announce(message: IpcMessage): void {
+        this.last = message;
+        this.link.send(message);
+    }
+
+    clear(): void {
+        this.last = null;
+    }
+
+    /** A connection to the daemon was made. */
+    resend(): void {
+        if (this.last) this.link.send(this.last);
+    }
+}
+
 /** What a wrapper reads its game with, and where the plugins' failures go. */
 export interface WrapperReading {
     plugins: readonly PinnedSource[];
@@ -239,10 +264,19 @@ export class WrappedGame {
     private readonly refusedNotices = new Set<string>();
     private lastBlockedNotice: string | null = null;
 
+    private readonly announcer: ReadingAnnouncer;
+
     constructor(
         private readonly reading: WrapperReading,
         private readonly link: DaemonLink,
-    ) {}
+    ) {
+        this.announcer = new ReadingAnnouncer(link);
+    }
+
+    /** The daemon connected (again): it is told what is being read. */
+    reannounce(): void {
+        this.announcer.resend();
+    }
 
     private get gate() {
         return this.reading.gate;
@@ -257,6 +291,7 @@ export class WrappedGame {
         this.reading.problems.tellAgain();
         this.session?.close();
         this.session = null;
+        this.announcer.clear();
         if (this.plugin) this.link.send({ type: 'bridge:stopped', gameId: this.plugin.gameId });
         this.pid = null;
         this.plugin = null;
@@ -342,7 +377,7 @@ export class WrappedGame {
             this.pid = pid;
             this.plugin = plugin;
             this.session = created;
-            this.link.send({
+            this.announcer.announce({
                 type: 'bridge:reading',
                 gameId: plugin.gameId,
                 program: path.basename(peExePath ?? processesOf(currentOs()).exePath(pid)),
@@ -390,9 +425,13 @@ export async function runLaunchWrapper(
     process.on('SIGTERM', () => forwardSig('SIGTERM'));
     process.on('SIGINT', () => forwardSig('SIGINT'));
 
-    const link = new DaemonLink(socketPath, () => problems.relinked());
+    let game: WrappedGame | null = null;
+    const link = new DaemonLink(socketPath, () => {
+        problems.relinked();
+        game?.reannounce();
+    });
     problems.attach(message => link.send(message));
-    const game = new WrappedGame(reading, link);
+    game = new WrappedGame(reading, link);
     const timer = setInterval(() => {
         link.keepConnected();
         if (child.pid) game.tick(child.pid);

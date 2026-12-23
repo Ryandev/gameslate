@@ -67,6 +67,33 @@ fs.writeFileSync(
     JSON.stringify({ [DEMO_GUIDE_GAME]: [DEMO_FRAMED_GUIDE, DEMO_REFUSED_GUIDE] }),
 );
 
+/* The demo PC's player has already allowed every installed plugin to read its games (SETTINGS-107,
+ * 108): the recorded frames stream through a wrapper, which the daemon takes nothing from until
+ * an Allow is remembered. `readingOf` is the build the wrapper says it matched, per game. */
+const readingOf = new Map();
+{
+    const entries = [];
+    const pluginsDir = path.join(ROOT, 'dist/plugins');
+    for (const id of fs.existsSync(pluginsDir) ? fs.readdirSync(pluginsDir) : []) {
+        const file = path.join(pluginsDir, id, 'manifest.json');
+        if (!fs.existsSync(file)) continue;
+        const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+        for (const game of manifest.games ?? []) {
+            const builds = (game.builds ?? []).map(b => b.id);
+            if (builds.length === 0) continue;
+            entries.push({
+                pluginId: manifest.id,
+                gameId: game.id,
+                builds,
+                listed: builds,
+                answer: 'allow',
+            });
+            if (!readingOf.has(game.id)) readingOf.set(game.id, builds[0]);
+        }
+    }
+    fs.writeFileSync(path.join(configDir, 'reading-consents.json'), JSON.stringify({ entries }));
+}
+
 const daemon = spawn(process.execPath, [path.join(ROOT, 'dist/gameslate-demo.mjs'), 'daemon'], {
     env: {
         ...process.env,
@@ -391,11 +418,25 @@ function frameFor(t) {
 }
 
 let quit = false;
+/* a wrapper says what it opened before it streams, again each time the game starts */
+let announced = false;
 const emitFrame = () => {
     if (quit) return;
     const t = held ? HOLD_T : tick * 0.12;
     if (!held) tick++;
-    ipc.write(JSON.stringify(frameFor(t)) + '\n');
+    const frame = frameFor(t);
+    if (!announced) {
+        announced = true;
+        const reading = {
+            type: 'bridge:reading',
+            gameId: frame.gameId,
+            program: 'demo-game',
+            pid: process.pid,
+            buildId: readingOf.get(frame.gameId) ?? null,
+        };
+        ipc.write(JSON.stringify(reading) + '\n');
+    }
+    ipc.write(JSON.stringify(frame) + '\n');
 };
 
 emitFrame();
@@ -409,6 +450,8 @@ if (onceCheck) {
 setInterval(emitFrame, 200);
 /* `ui:demo` checks the game quitting and starting again (SHELL-27): SIGUSR1 toggles it */
 process.on('SIGUSR1', () => {
-    if ((quit = !quit))
+    if ((quit = !quit)) {
+        announced = false;
         ipc.write(JSON.stringify({ type: 'bridge:stopped', gameId: frameFor(0).gameId }) + '\n');
+    }
 });
