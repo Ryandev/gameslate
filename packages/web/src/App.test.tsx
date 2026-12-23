@@ -333,7 +333,10 @@ describe('the first load claims from any page (PAIRING-59)', () => {
         model.current = modelFor(link);
         const r = render(<App />);
         await act(async () => {});
-        if (testId) expect(r.container.querySelector(`[data-testid="${testId}"]`)).not.toBeNull();
+        /* the page is there when the row names one, and a row naming none shows none */
+        const page =
+            testId === null ? null : r.container.querySelector(`[data-testid="${testId}"]`);
+        expect(page !== null).toBe(testId !== null);
         expect(calls.filter(c => c === 'POST /api/pairing/claim')).toHaveLength(1);
         /* a page change is not a new load: no second claim */
         model.current = modelFor({ ...link, settingsOpen: !link.settingsOpen });
