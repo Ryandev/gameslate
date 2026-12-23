@@ -2,16 +2,24 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PluginManifestSchema } from '@gameslate/sdk';
+import { guardNotNull, PluginManifestSchema, type PluginManifest } from '@gameslate/sdk';
 import { PluginControl } from '../plugins/control.js';
 import { FileGrants } from '../plugins/file-grants.js';
 import { PluginSettings } from '../plugins/settings.js';
+import { ConsentDesk } from '../attach/consent-desk.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
-import { foundFolderPosts, seenProgram } from '../plugins/found-folders.js';
+import { ReadingConsents } from '../attach/reading-consents.js';
+import { foundFolderPosts, programGone, seenProgram } from '../plugins/found-folders.js';
 import { loaded } from '../testing/plugin-control.js';
 import { posixPlaceProblem } from './folder-host.js';
-import { gameFolderRoots } from './game-folders.js';
-import { gameFolderChoices, foundFolder, readableInputs } from './input-folders.js';
+import { gameFolderRoots, type PcGameFolders } from './game-folders.js';
+import {
+    agreedLines,
+    askableFolder,
+    gameFolderChoices as choicesFor,
+    jobInputsFor,
+} from './agreed-folders.js';
+import { readableInputs } from './input-folders.js';
 import { candidateFolders, judgeRunningFolder, type ProgramView } from './running-folder.js';
 import {
     FOLDERS_DAMAGED,
@@ -22,6 +30,11 @@ import {
 } from './running-folders.js';
 import { windowsPlaceProblem } from './windows-rule.js';
 
+const owner = { pluginId: 'demo', paired: true };
+const gameFolderChoices = (game: Game, pc: PcGameFolders) => choicesFor(game, pc, owner);
+const foundFolder = (game: Game, pc: PcGameFolders) => gameFolderChoices(game, pc).found;
+
+type Game = PluginManifest['games'][number];
 let home = '';
 let configDir = '';
 beforeEach(() => {
@@ -119,6 +132,53 @@ describe('where a candidate comes from (GAMEDIR-01, 02)', () => {
     });
 });
 
+describe('what the review of #335 found, in the candidates (GAMEDIR-01, 14)', () => {
+    it('GAMEDIR-01: an empty or root APPDIR holds no program, so the program is its own candidate', () => {
+        for (const appDir of ['', '/', 'relative']) {
+            const environment = env(`APPDIR=${appDir}`, 'APPIMAGE=/home/u/Apps/soh/soh.AppImage');
+            expect(
+                folders(
+                    candidateFolders(view('/home/u/Games/other/other', environment), undefined),
+                ),
+            ).toEqual(['program:/home/u/Games/other']);
+        }
+    });
+
+    it.each(['HOME', 'XDG_DATA_HOME', 'PATH', 'TMPDIR', 'API_TOKEN', 'APPDIR'])(
+        'GAMEDIR-14: the PC never looks up %s, whatever a manifest declares',
+        name => {
+            const got = candidateFolders(view('/a/b/c', `${name}=/home/u/data`), name);
+            expect(folders(got)).toEqual(['program:/a/b']);
+        },
+    );
+
+    it('GAMEDIR-12: the log line for what the system will not say is the one the spec quotes', () => {
+        const r = rig();
+        const throwing: ProgramView = {
+            exePath: () => {
+                throw new Error('windows refuses');
+            },
+            environment: () => '',
+        };
+        const logged: string[] = [];
+        new RunningFolders(
+            configDir,
+            l => logged.push(l),
+            () => throwing,
+        ).seen(r.game, 1);
+        expect(logged).toEqual([
+            "[folders] g: can't tell where the program's file is: windows refuses",
+        ]);
+        const spec = fs.readFileSync(
+            path.join(import.meta.dirname, '../../../../docs/specs/game-folder.md'),
+            'utf8',
+        );
+        expect(spec.replace(/\s+/g, ' ')).toContain(
+            "[folders] <game id>: can't tell where the program's file is: <the OS's own reason>",
+        );
+    });
+});
+
 describe('what may be proposed (GAMEDIR-04, 05)', () => {
     it.each([
         ['/home/u', '/home/u/Games/soh', null],
@@ -146,6 +206,14 @@ describe('what may be proposed (GAMEDIR-04, 05)', () => {
         ['/home/u', '/media/other/SD/games', /another account/],
         ['/home/u', '/run/media/u/SD', /whole disk/],
         ['/home/u', '/run/media/u/SD/Emulation/soh', null],
+        ['/home/u', '/mnt/disk/bin/soh', /copy of a home or system/],
+        ['/home/u', '/mnt/disk/sbin', /copy of a home or system/],
+        ['/home/u', '/mnt/disk/lib/x', /copy of a home or system/],
+        ['/home/u', '/mnt/disk/lib64', /copy of a home or system/],
+        ['/home/u', '/mnt/disk/boot/x', /copy of a home or system/],
+        ['/home/u', '/mnt/disk/Program Files/Soh', /copy of a home or system/],
+        ['/home/u', '/mnt/disk/ProgramData/x', /copy of a home or system/],
+        ['/home/u', '/media/u/SD/proc', /copy of a home or system/],
     ])('GAMEDIR-05: on Linux %s: %s', (homeFolder, folder, problem) => {
         expect(posixPlaceProblem(folder, homeFolder) ?? '').toMatch(problem ?? /^$/);
     });
@@ -161,6 +229,33 @@ describe('what may be proposed (GAMEDIR-04, 05)', () => {
         expect(posixPlaceProblem(`${home}/Games/soh`, home)).toBeNull();
     });
 
+    it('GAMEDIR-04: user-dirs.dirs may name a nested folder or an absolute one', () => {
+        fs.mkdirSync(path.join(home, '.config'));
+        fs.writeFileSync(
+            path.join(home, '.config', 'user-dirs.dirs'),
+            [
+                'XDG_VIDEOS_DIR="$HOME/Media/Filme"',
+                'XDG_MUSIC_DIR="${HOME}/Media/Musik/"',
+                'XDG_PICTURES_DIR="/mnt/disk/Bilder"',
+                'XDG_DESKTOP_DIR="$HOME/"',
+                '',
+            ].join('\n'),
+        );
+        expect(posixPlaceProblem(`${home}/Media/Filme/soh`, home)).toMatch(/Filme/);
+        expect(posixPlaceProblem(`${home}/media/musik`, home)).toMatch(/musik/i);
+        expect(posixPlaceProblem('/mnt/disk/Bilder/soh', home)).toMatch(/Bilder/);
+        /* the folder holding them is no personal folder, and a line set to $HOME turns one off */
+        expect(posixPlaceProblem(`${home}/Media/Spiele`, home)).toBeNull();
+        expect(posixPlaceProblem(`${home}/Games/soh`, home)).toBeNull();
+    });
+
+    it('GAMEDIR-04: a personal folder that is itself a link is refused where it leads', () => {
+        fs.mkdirSync(path.join(home, 'Media', 'v'), { recursive: true });
+        fs.symlinkSync(path.join(home, 'Media', 'v'), path.join(home, 'Videos'));
+        expect(posixPlaceProblem(`${home}/Media/v/soh`, home)).toMatch(/Videos/);
+        expect(posixPlaceProblem(`${home}/Media/other`, home)).toBeNull();
+    });
+
     it.each([
         ['c:\\Program Files', /every program/],
         ['C:\\Program Files (x86)', /every program/],
@@ -169,6 +264,9 @@ describe('what may be proposed (GAMEDIR-04, 05)', () => {
         ['D:\\Games\\Soh', null],
         ['C:\\Users\\other\\soh', /another account/],
         ['C:\\Users\\me\\soh', null],
+        ['C:\\Users\\me\\.config\\soh', /hidden/],
+        ['C:\\Users\\me\\Games\\.cache', /hidden/],
+        ['C:\\Users\\other\\.config', /another account/],
     ])('GAMEDIR-05: on Windows %s', (folder, problem) => {
         const rule = `/${folder.replace(/\\/g, '/').toLowerCase()}`;
         expect(windowsPlaceProblem(rule, '/c:/users/me', {}) ?? '').toMatch(problem ?? /^$/);
@@ -221,6 +319,15 @@ function rig(files = ['oot.o2r'], extra: Record<string, unknown> = {}) {
         running,
         pc,
         log,
+        answer: (reply: { id: string; use: boolean }) => {
+            const folders = pc();
+            return running.answer(
+                { pluginId: 'demo', game },
+                reply,
+                folders,
+                askableFolder(game, folders),
+            );
+        },
         run: (exe: string, environment = '') => {
             processes = view(exe, environment);
             running.seen(game, 4242);
@@ -309,7 +416,7 @@ describe('shown, agreed, remembered (GAMEDIR-06..11)', () => {
         touch(path.join(home, game, 'oot.o2r'), path.join(home, game, 'soh.cfg'));
         r.run(exe());
         const id = foundFolder(r.game, r.pc())!.id;
-        expect(r.running.answer(r.game, { id, use: true }, r.pc(), () => true)).toBeNull();
+        expect(r.answer({ id, use: true })).toBeNull();
         const [source] = gameFolderChoices(r.game, r.pc()).sources;
         expect(source).toMatchObject({ label: 'The game', shown: '~/Apps/soh' });
         expect(source?.folder).toMatch(/^@[0-9a-f]{16}$/);
@@ -327,12 +434,8 @@ describe('shown, agreed, remembered (GAMEDIR-06..11)', () => {
         const r = rig();
         touch(path.join(home, game, 'oot.o2r'));
         r.run(exe());
-        expect(r.running.answer(r.game, { id: 'not-the-id', use: true }, r.pc(), () => true)).toBe(
-            NOT_THE_OFFER,
-        );
-        expect(r.running.answer(r.game, { id: '/etc', use: true }, r.pc(), () => true)).toBe(
-            NOT_THE_OFFER,
-        );
+        expect(r.answer({ id: 'not-the-id', use: true })).toBe(NOT_THE_OFFER);
+        expect(r.answer({ id: '/etc', use: true })).toBe(NOT_THE_OFFER);
         expect(fs.existsSync(path.join(configDir, 'game-folders.json'))).toBe(false);
         /* a path in a request is not a name for a folder either */
         const choices = gameFolderChoices(r.game, r.pc());
@@ -351,7 +454,7 @@ describe('shown, agreed, remembered (GAMEDIR-06..11)', () => {
         touch(path.join(home, '.ssh', 'oot.o2r'));
         fs.rmSync(path.join(home, game), { recursive: true });
         fs.symlinkSync(path.join(home, '.ssh'), path.join(home, game));
-        expect(r.running.answer(r.game, { id, use: true }, r.pc(), () => true)).toBe(NOT_THE_OFFER);
+        expect(r.answer({ id, use: true })).toBe(NOT_THE_OFFER);
     });
 
     it('GAMEDIR-08: "Not this one" is remembered, so it is not asked again', () => {
@@ -359,7 +462,7 @@ describe('shown, agreed, remembered (GAMEDIR-06..11)', () => {
         touch(path.join(home, game, 'oot.o2r'));
         r.run(exe());
         const id = foundFolder(r.game, r.pc())!.id;
-        expect(r.running.answer(r.game, { id, use: false }, r.pc(), () => true)).toBeNull();
+        expect(r.answer({ id, use: false })).toBeNull();
         r.run(exe());
         expect(foundFolder(r.game, r.pc())).toBeNull();
         expect(gameFolderChoices(r.game, r.pc()).sources).toEqual([]);
@@ -369,12 +472,7 @@ describe('shown, agreed, remembered (GAMEDIR-06..11)', () => {
         const r = rig();
         touch(path.join(home, game, 'oot.o2r'));
         r.run(exe());
-        r.running.answer(
-            r.game,
-            { id: foundFolder(r.game, r.pc())!.id, use: true },
-            r.pc(),
-            () => true,
-        );
+        r.answer({ id: foundFolder(r.game, r.pc())!.id, use: true });
         expect(gameFolderChoices(r.game, r.pc()).sources).toHaveLength(1);
         /* emptied */
         fs.rmSync(path.join(home, game, 'oot.o2r'));
@@ -392,17 +490,26 @@ describe('shown, agreed, remembered (GAMEDIR-06..11)', () => {
         expect(linked.unoffered[0]?.reason).toMatch(/SSH keys/);
     });
 
-    it('GAMEDIR-06: a named subfolder that leads out of the folder keeps it from being offered', () => {
+    it('GAMEDIR-06, 09: a named subfolder that leads out of the folder keeps it from being offered, before and after a yes', () => {
         const r = rig(['oot.o2r', 'mods/*.o2r']);
         touch(path.join(home, game, 'oot.o2r'), path.join(home, 'elsewhere', 'a.o2r'));
         fs.symlinkSync(path.join(home, 'elsewhere'), path.join(home, game, 'mods'));
         r.run(exe());
-        expect(foundFolder(r.game, r.pc())).toMatchObject({ folder: '~/Apps/soh' });
-        const id = foundFolder(r.game, r.pc())!.id;
-        r.running.answer(r.game, { id, use: true }, r.pc(), () => true);
-        const choices = gameFolderChoices(r.game, r.pc());
-        expect(choices.sources).toEqual([]);
-        expect(choices.unoffered[0]?.reason).toMatch(/mods leads outside/);
+        /* the folder is not asked about, and nothing in `mods` is listed to find that out */
+        const before = gameFolderChoices(r.game, r.pc());
+        expect(before.found).toBeNull();
+        expect(before.unoffered[0]?.reason).toMatch(/mods leads outside/);
+        /* an agreed folder whose subfolder turns into a link since is said not offered */
+        fs.unlinkSync(path.join(home, game, 'mods'));
+        fs.mkdirSync(path.join(home, game, 'mods'));
+        r.run(exe());
+        expect(r.answer({ id: foundFolder(r.game, r.pc())!.id, use: true })).toBeNull();
+        expect(gameFolderChoices(r.game, r.pc()).sources).toHaveLength(1);
+        fs.rmSync(path.join(home, game, 'mods'), { recursive: true });
+        fs.symlinkSync(path.join(home, 'elsewhere'), path.join(home, game, 'mods'));
+        const after = gameFolderChoices(r.game, r.pc());
+        expect(after.sources).toEqual([]);
+        expect(after.unoffered[0]?.reason).toMatch(/mods leads outside/);
     });
 
     it('GAMEDIR-10: a folder holding the files comes ahead of a manifest folder holding none', () => {
@@ -411,12 +518,7 @@ describe('shown, agreed, remembered (GAMEDIR-06..11)', () => {
         touch(path.join(home, game, 'oot.o2r'));
         expect(gameFolderChoices(r.game, r.pc()).sources.map(s => s.folder)).toEqual(['~/Games/g']);
         r.run(exe());
-        r.running.answer(
-            r.game,
-            { id: foundFolder(r.game, r.pc())!.id, use: true },
-            r.pc(),
-            () => true,
-        );
+        r.answer({ id: foundFolder(r.game, r.pc())!.id, use: true });
         const sources = gameFolderChoices(r.game, r.pc()).sources;
         expect(sources.map(s => s.shown ?? s.folder)).toEqual(['~/Apps/soh']);
         /* with files in both, the manifest's comes first */
@@ -435,14 +537,9 @@ describe('shown, agreed, remembered (GAMEDIR-06..11)', () => {
         for (const d of dirs) {
             touch(path.join(d, 'oot.o2r'));
             r.run(path.join(d, 'soh'));
-            r.running.answer(
-                r.game,
-                { id: foundFolder(r.game, r.pc())!.id, use: true },
-                r.pc(),
-                () => true,
-            );
+            r.answer({ id: foundFolder(r.game, r.pc())!.id, use: true });
         }
-        expect(r.running.agreed('g')).toEqual(dirs.slice(1));
+        expect(r.running.agreed('demo', 'g')).toEqual(dirs.slice(1));
     });
 
     it("GAMEDIR-04: GameSlate's own folder, wherever it is kept, is never proposed", () => {
@@ -461,9 +558,7 @@ describe('shown, agreed, remembered (GAMEDIR-06..11)', () => {
         expect(r.running.problem()).toBe(FOLDERS_DAMAGED);
         expect(foundFolder(r.game, r.pc())).toBeNull();
         expect(gameFolderChoices(r.game, r.pc()).sources).toEqual([]);
-        expect(r.running.answer(r.game, { id: 'x', use: true }, r.pc(), () => true)).toBe(
-            NOT_THE_OFFER,
-        );
+        expect(r.answer({ id: 'x', use: true })).toBe(NOT_THE_OFFER);
         expect(fs.readFileSync(path.join(configDir, 'game-folders.json'), 'utf8')).toBe(
             '{not json',
         );
@@ -476,10 +571,217 @@ describe('shown, agreed, remembered (GAMEDIR-06..11)', () => {
         fs.mkdirSync(path.join(configDir, 'game-folders.json.tmp'), { recursive: true });
         r.run(exe());
         const id = foundFolder(r.game, r.pc())!.id;
-        expect(r.running.answer(r.game, { id, use: true }, r.pc(), () => true)).toBe(
-            FOLDERS_UNWRITABLE,
+        expect(r.answer({ id, use: true })).toBe(FOLDERS_UNWRITABLE);
+        expect(r.running.agreed('demo', 'g')).toEqual([]);
+    });
+});
+
+describe('what the review of #335 found, shown and agreed (GAMEDIR-01..10, 15, 18)', () => {
+    const rel = path.join('Apps', 'soh');
+    const dir = () => path.join(home, rel);
+    const exe = () => path.join(dir(), 'soh');
+    const offeredId = (r: ReturnType<typeof rig>) => foundFolder(r.game, r.pc())!.id;
+
+    it('GAMEDIR-01: every candidate is kept and the first that passes is offered: a program in /usr/bin with its data named by the variable', () => {
+        const r = rig();
+        const data = path.join(home, 'Apps', 'data');
+        touch(path.join(data, 'oot.o2r'));
+        r.run('/usr/bin/soh', env(`SHIP_HOME=${data}`));
+        expect(foundFolder(r.game, r.pc())).toMatchObject({ folder: '~/Apps/data' });
+        expect(r.answer({ id: offeredId(r), use: true })).toBeNull();
+        expect(r.running.agreed('demo', 'g')).toEqual([data]);
+    });
+
+    it('GAMEDIR-01: the next candidate is offered when the first holds no declared file', () => {
+        const r = rig();
+        touch(path.join(dir(), 'readme.txt'), path.join(home, 'Apps', 'data', 'oot.o2r'));
+        r.run(exe(), env(`SHIP_HOME=${path.join(home, 'Apps', 'data')}`));
+        expect(foundFolder(r.game, r.pc())).toMatchObject({ folder: '~/Apps/data' });
+    });
+
+    it('GAMEDIR-06: Steam/ssfn*1 never reaches a Steam login file: a Steam install beside the game is refused as it is on its own', () => {
+        const r = rig(['oot.o2r', 'Steam/ssfn*1']);
+        touch(path.join(dir(), 'oot.o2r'));
+        r.run(exe());
+        expect(r.answer({ id: offeredId(r), use: true })).toBeNull();
+        /* a Steam install appears beside the game after the yes */
+        touch(
+            path.join(dir(), 'Steam', 'config', 'loginusers.vdf'),
+            path.join(dir(), 'Steam', 'ssfn123451'),
         );
-        expect(r.running.agreed('g')).toEqual([]);
+        const listed = gameFolderChoices(r.game, r.pc());
+        expect(listed.sources).toEqual([]);
+        expect(listed.unoffered[0]?.reason).toMatch(/Steam/);
+        /* and the folder is not asked about in the first place */
+        const fresh = rig(['oot.o2r', 'Steam/ssfn*1']);
+        fresh.run(exe());
+        expect(foundFolder(fresh.game, fresh.pc())).toBeNull();
+        expect(gameFolderChoices(fresh.game, fresh.pc()).unoffered[0]?.reason).toMatch(/Steam/);
+    });
+
+    it('GAMEDIR-06: a `*` folder holding a Steam install is left out of a build, the others are read', () => {
+        const r = rig(['oot.o2r', '*/ssfn*1']);
+        touch(path.join(dir(), 'oot.o2r'));
+        r.run(exe());
+        expect(r.answer({ id: offeredId(r), use: true })).toBeNull();
+        touch(
+            path.join(dir(), 'Steam', 'config', 'loginusers.vdf'),
+            path.join(dir(), 'Steam', 'ssfn123451'),
+            path.join(dir(), 'Other', 'ssfnabc1'),
+        );
+        const [source] = gameFolderChoices(r.game, r.pc()).sources;
+        const read = readableInputs(source.folder, r.game.inputs[0], r.pc());
+        expect(typeof read).not.toBe('string');
+        expect(typeof read !== 'string' && read.inputs.map(f => path.relative(dir(), f))).toEqual([
+            path.join('Other', 'ssfnabc1'),
+            'oot.o2r',
+        ]);
+    });
+
+    it("GAMEDIR-15: an agreement is a plugin's: another plugin claiming the game is given nothing", () => {
+        const r = rig();
+        touch(path.join(dir(), 'oot.o2r'));
+        r.run(exe());
+        expect(r.answer({ id: offeredId(r), use: true })).toBeNull();
+        const other = { pluginId: 'other', paired: true };
+        expect(r.running.agreed('other', 'g')).toEqual([]);
+        const theirs = choicesFor(r.game, r.pc(), other);
+        expect(theirs.sources).toEqual([]);
+        /* a build through the other plugin is not offered the folder either */
+        const alias = gameFolderChoices(r.game, r.pc()).sources[0].folder;
+        expect(jobInputsFor(r.game, alias, r.pc(), 'other')).toMatch(/not offered/);
+        expect(typeof jobInputsFor(r.game, alias, r.pc(), 'demo')).not.toBe('string');
+    });
+
+    it("GAMEDIR-15: forgetting a plugin forgets what was agreed to and declined for it, no other plugin's", () => {
+        const r = rig();
+        touch(path.join(dir(), 'oot.o2r'), path.join(home, 'Apps', 'two', 'oot.o2r'));
+        r.run(exe());
+        expect(r.answer({ id: offeredId(r), use: true })).toBeNull();
+        r.run(path.join(home, 'Apps', 'two', 'soh'));
+        const folders2 = r.pc();
+        expect(
+            r.running.answer(
+                { pluginId: 'other', game: r.game },
+                { id: foundFolder(r.game, folders2)!.id, use: true },
+                folders2,
+                askableFolder(r.game, folders2),
+            ),
+        ).toBeNull();
+        r.running.forgetPlugin('demo');
+        expect(r.running.agreed('demo', 'g')).toEqual([]);
+        expect(r.running.agreed('other', 'g')).toEqual([path.join(home, 'Apps', 'two')]);
+        /* a damaged record changes nothing and says so, like the grants' */
+        fs.writeFileSync(path.join(configDir, 'game-folders.json'), '{not json');
+        expect(() => r.running.forgetPlugin('other')).toThrow(FOLDERS_DAMAGED);
+    });
+
+    it('GAMEDIR-15: the file grants forget the folders with them, and the file review names the agreed folders', () => {
+        const r = rig();
+        touch(path.join(dir(), 'oot.o2r'));
+        r.run(exe());
+        expect(r.answer({ id: offeredId(r), use: true })).toBeNull();
+        const grants = new FileGrants(
+            path.join(home, 'grants'),
+            () => {},
+            id => r.running.forgetPlugin(id),
+        );
+        grants.acceptAll(r.manifest);
+        const lines = (paired: boolean) =>
+            agreedLines(grants.view(r.manifest), r.manifest, r.pc(), paired).lines;
+        expect(lines(true)).toContainEqual({ folder: '~/Apps/soh', files: 'oot.o2r' });
+        expect(JSON.stringify(lines(false))).not.toContain('Apps');
+        expect(lines(false)).toContainEqual({ folder: 'soh', files: 'oot.o2r' });
+        grants.forget('demo');
+        expect(r.running.agreed('demo', 'g')).toEqual([]);
+        expect(lines(true).map(l => l.folder)).not.toContain('~/Apps/soh');
+    });
+
+    it('GAMEDIR-08: a yes to a link that has been moved since it was shown records nothing', () => {
+        const r = rig();
+        touch(path.join(home, 'a', 'oot.o2r'), path.join(home, 'b', 'oot.o2r'));
+        const link = path.join(home, 'link');
+        fs.symlinkSync(path.join(home, 'a'), link);
+        r.run(path.join(link, 'soh'));
+        const shownFirst = foundFolder(r.game, r.pc())!;
+        expect(shownFirst.folder).toBe('~/a');
+        fs.unlinkSync(link);
+        fs.symlinkSync(path.join(home, 'b'), link);
+        expect(r.answer({ id: shownFirst.id, use: true })).toBe(NOT_THE_OFFER);
+        expect(fs.existsSync(path.join(configDir, 'game-folders.json'))).toBe(false);
+        const now = foundFolder(r.game, r.pc())!;
+        expect(now.folder).toBe('~/b');
+        expect(now.id).not.toBe(shownFirst.id);
+        expect(r.answer({ id: now.id, use: true })).toBeNull();
+        expect(r.running.agreed('demo', 'g')).toEqual([path.join(home, 'b')]);
+    });
+
+    it("GAMEDIR-04: GameSlate's own folder is judged with every other, so an agreed one is refused too", () => {
+        const r = rig();
+        const own = judgeRunningFolder(path.join(configDir, 'x'), r.pc());
+        expect(own.kind === 'refused' && own.reason).toMatch(/GameSlate/);
+        expect(judgeRunningFolder(path.dirname(configDir), r.pc()).kind).toBe('refused');
+        touch(path.join(configDir, 'sub', 'oot.o2r'));
+        fs.writeFileSync(
+            path.join(configDir, 'game-folders.json'),
+            JSON.stringify({ agreed: { 'demo/g': [path.join(configDir, 'sub')] }, declined: {} }),
+        );
+        const listed = gameFolderChoices(r.game, r.pc());
+        expect(listed.sources).toEqual([]);
+        expect(listed.unoffered[0]?.reason).toMatch(/GameSlate/);
+    });
+
+    it('GAMEDIR-18: a found folder is forgotten when the game stops, and when a new run finds nothing', () => {
+        const r = rig();
+        touch(path.join(dir(), 'oot.o2r'));
+        r.run(exe());
+        expect(foundFolder(r.game, r.pc())).not.toBeNull();
+        r.running.gone('g');
+        expect(foundFolder(r.game, r.pc())).toBeNull();
+        r.run(exe());
+        expect(foundFolder(r.game, r.pc())).not.toBeNull();
+        /* a run whose program the system won't tell */
+        r.run('/proc/gone (deleted)');
+        expect(foundFolder(r.game, r.pc())).toBeNull();
+    });
+
+    it('GAMEDIR-09, 11: a record that cannot be read is said in the cog, not only in the log', () => {
+        const r = rig();
+        touch(path.join(dir(), 'oot.o2r'));
+        fs.mkdirSync(configDir, { recursive: true });
+        fs.writeFileSync(path.join(configDir, 'game-folders.json'), '{not json');
+        const listed = gameFolderChoices(r.game, r.pc());
+        expect(listed.unoffered.map(u => u.reason)).toContain(FOLDERS_DAMAGED);
+        expect(JSON.stringify(listed)).not.toContain(configDir);
+    });
+
+    it('GAMEDIR-09: a found folder the rule refuses is logged in full and said in the cog with why', () => {
+        const r = rig();
+        r.run('/usr/bin/soh');
+        const listed = gameFolderChoices(r.game, r.pc());
+        expect(listed.found).toBeNull();
+        expect(listed.unoffered).toContainEqual({
+            folder: '…/bin',
+            reason: expect.stringMatching(/not a place/),
+        });
+        gameFolderChoices(r.game, r.pc());
+        const lines = r.log.filter(l => l.includes('/usr/bin'));
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toMatch(/\[folders\] g: not offered \/usr\/bin: .*not a place/);
+    });
+
+    it('GAMEDIR-10: a folder the manifest already offers is not asked about, and an agreed one is listed once', () => {
+        const r = rig();
+        touch(path.join(home, 'Games', 'g', 'oot.o2r'));
+        r.run(path.join(home, 'Games', 'g', 'soh'));
+        expect(foundFolder(r.game, r.pc())).toBeNull();
+        /* agreed earlier (a record from before the manifest named it), it is listed once */
+        fs.mkdirSync(configDir, { recursive: true });
+        fs.writeFileSync(
+            path.join(configDir, 'game-folders.json'),
+            JSON.stringify({ agreed: { 'demo/g': [path.join(home, 'Games', 'g')] }, declined: {} }),
+        );
+        expect(gameFolderChoices(r.game, r.pc()).sources.map(s => s.folder)).toEqual(['~/Games/g']);
     });
 });
 
@@ -494,7 +796,7 @@ describe('the plugin control (GAMEDIR-07, 08, 10)', () => {
         expect(src).not.toMatch(/process\.platform|'win32'|\/proc\//);
     });
 
-    function controlWith(r: ReturnType<typeof rig>) {
+    function controlWith(r: ReturnType<typeof rig>, consent?: ConsentDesk) {
         const l = loaded();
         l.plugins = [{ manifest: r.manifest, dir: '/nowhere' }];
         const grants = new FileGrants(path.join(home, 'grants'), () => {});
@@ -528,6 +830,7 @@ describe('the plugin control (GAMEDIR-07, 08, 10)', () => {
             log: () => {},
             gameFolders: r.pc,
             refreshFolders: () => Promise.resolve(),
+            ...(consent ? { consent } : {}),
         });
         return { c, started };
     }
@@ -539,17 +842,17 @@ describe('the plugin control (GAMEDIR-07, 08, 10)', () => {
         const { c, started } = controlWith(r);
         c.setFeature('demo', 'assets', true);
         seenProgram(c, { gameId: 'g', pid: 1 }, () => {});
-        expect(c.listing().plugins[0]?.games[0]?.found).toBeNull();
+        expect(c.listing(true).plugins[0]?.games[0]?.found).toBeNull();
         r.run(path.join(dir, 'soh'));
         seenProgram(c, { gameId: 'g', pid: 1 }, () => {});
-        const found = c.listing().plugins[0]?.games[0]?.found;
+        const found = c.listing(true).plugins[0]?.games[0]?.found;
         expect(found?.folder).toBe('~/Apps/soh');
-        expect(JSON.stringify(c.listing())).not.toContain(home);
+        expect(JSON.stringify(c.listing(true))).not.toContain(home);
         expect(answer(c, 'g', 'wrong', true)).toBe(NOT_THE_OFFER);
         expect(answer(c, 'g', found!.id, true)).toBeNull();
-        const [source] = c.listing().plugins[0]?.games[0]?.sources ?? [];
+        const [source] = c.listing(true).plugins[0]?.games[0]?.sources ?? [];
         expect(source?.shown).toBe('~/Apps/soh');
-        expect(JSON.stringify(c.listing())).not.toContain(home);
+        expect(JSON.stringify(c.listing(true))).not.toContain(home);
         expect(c.startJob('g', source.folder)).toBeNull();
         await new Promise(resolve => setTimeout(resolve, 0));
         expect(started).toEqual([{ inputs: [path.join(dir, 'oot.o2r')] }]);
@@ -562,5 +865,84 @@ describe('the plugin control (GAMEDIR-07, 08, 10)', () => {
         const r = rig();
         const { c } = controlWith(r);
         expect(answer(c, 'nothing', 'x', true)).toMatch(/nothing offers/);
+    });
+
+    const fetchListing = (c: PluginControl, paired: boolean) => {
+        const route = c
+            .routes(() => paired)
+            .find(r => r.method === 'GET' && r.path === '/api/plugins');
+        let body = '';
+        route?.handle(
+            {} as never,
+            { writeHead: () => {}, end: (b: string) => (body = b) } as never,
+            '',
+        );
+        return JSON.parse(body) as ReturnType<PluginControl['listing']>;
+    };
+
+    it('GAMEDIR-16: GET /api/plugins leaves the found folder out for a device that is not paired, and names agreed ones by their last part', () => {
+        const r = rig();
+        const dir = path.join(home, 'Apps', 'soh');
+        touch(path.join(dir, 'oot.o2r'), path.join(home, 'Apps', 'two', 'oot.o2r'));
+        const { c } = controlWith(r);
+        c.setFeature('demo', 'assets', true);
+        r.run(path.join(dir, 'soh'));
+        const [theGame] = fetchListing(c, true).plugins[0].games;
+        expect(theGame?.found?.folder).toBe('~/Apps/soh');
+        expect(answer(c, 'g', theGame.found!.id, true)).toBeNull();
+        r.run(path.join(home, 'Apps', 'two', 'soh'));
+        const paired = fetchListing(c, true);
+        expect(paired.plugins[0]?.games[0]?.found?.folder).toBe('~/Apps/two');
+        expect(paired.plugins[0]?.games[0]?.sources.map(s => s.shown)).toContain('~/Apps/soh');
+        const stranger = fetchListing(c, false);
+        const strangerGame = stranger.plugins[0]?.games[0];
+        expect(strangerGame?.found ?? null).toBeNull();
+        expect(strangerGame?.sources.map(s => s.shown)).toContain('soh');
+        expect(JSON.stringify(stranger)).not.toContain('Apps');
+        expect(JSON.stringify(stranger)).not.toContain(home);
+        /* a listing asked for with no word on who asks is the stranger's */
+        expect(c.listing().plugins[0]?.games[0]?.found ?? null).toBeNull();
+    });
+
+    it("GAMEDIR-17, 18: a plugin loaded or installed while the game runs is asked about its program at the desk's refresh, and the game stopping forgets it", () => {
+        const r = rig();
+        const dir = path.join(home, 'Apps', 'soh');
+        touch(path.join(dir, 'oot.o2r'));
+        const held: { control?: PluginControl } = {};
+        const mine = () => {
+            guardNotNull(held.control, 'the control is made first');
+            return held.control;
+        };
+        const desk = new ConsentDesk({
+            consents: new ReadingConsents(path.join(home, 'consents'), () => {}),
+            blocks: new ReadingBlocks(path.join(home, 'consents'), () => {}),
+            plugins: () => mine().manifests(),
+            pc: () => mine().pcFolders(),
+            exePathOf: () => null,
+            log: () => {},
+            say: () => {},
+            readable: () => {},
+            unreadable: () => {},
+            programSeen: (gameId, pid) => seenProgram(mine(), { gameId, pid }, () => {}),
+            programGone: gameId => programGone(mine(), gameId),
+        });
+        const { c } = controlWith(r, desk);
+        held.control = c;
+        c.setFeature('demo', 'assets', true);
+        const withPlugin = c.loadedPlugins();
+        c.setLoaded({ ...withPlugin, plugins: [], assets: new Map() });
+        r.run(path.join(dir, 'soh'));
+        /* the wrapper attached while no plugin of the game was loaded */
+        desk.attached({
+            gameId: 'g',
+            program: 'soh',
+            pid: 7,
+            buildId: null,
+            started: 'through-gameslate',
+        });
+        c.setLoaded(withPlugin);
+        expect(c.list(c.pcFolders(), true)[0]?.games[0]?.found?.folder).toBe('~/Apps/soh');
+        desk.gameStopped('g');
+        expect(c.list(c.pcFolders(), true)[0]?.games[0]?.found).toBeNull();
     });
 });

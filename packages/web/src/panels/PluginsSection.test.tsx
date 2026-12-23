@@ -1050,6 +1050,44 @@ describe('PluginsSection: plugins added by URL', () => {
             expect(a.answerFolder).toHaveBeenLastCalledWith('doom', 'offer-1', false);
         });
 
+        it('GAMEDIR-07: "No game files found" is not said above the offer, only without one', () => {
+            const none = { sources: [], unoffered: [] };
+            const offered = render(
+                <PluginsSection
+                    mayChange
+                    api={api({ data: data([{ ...plugin, games: withFound(none) }]) })}
+                />,
+            );
+            expect(offered.text()).toContain('Use this folder');
+            expect(offered.text()).not.toContain('No game files found');
+            const without = render(
+                <PluginsSection
+                    mayChange
+                    api={api({
+                        data: data([
+                            {
+                                ...plugin,
+                                games: withFound({
+                                    ...none,
+                                    found: null,
+                                    maps: { state: 'unknown', reason: 'EACCES', code: null },
+                                }),
+                            },
+                        ]),
+                    })}
+                />,
+            );
+            expect(without.text()).toContain('No game files found');
+            /* a viewer is shown no offer, so it is still told how to build */
+            const viewer = render(
+                <PluginsSection
+                    mayChange={false}
+                    api={api({ data: data([{ ...plugin, games: withFound(none) }]) })}
+                />,
+            );
+            expect(viewer.text()).toContain('No game files found');
+        });
+
         it("GAMEDIR-08: the daemon's refusal is said, and a device that may not change anything isn't asked", async () => {
             const a = api({
                 data: data([{ ...plugin, games: withFound() }]),

@@ -135,7 +135,7 @@ const VOLUMES: ReadonlyArray<{ parent: string; levels: number; user: boolean }> 
     { parent: '/run/media', levels: 2, user: true },
 ];
 
-/* a copy of a home or system folder on a disk: its names say so */
+/* a copy of a home or system folder on a disk: its names say so (GAMEDIR-05) */
 const COPIES = [
     'home',
     'users',
@@ -143,25 +143,64 @@ const COPIES = [
     'etc',
     'usr',
     'var',
+    'bin',
+    'sbin',
+    'lib',
+    'lib32',
+    'lib64',
+    'libx32',
+    'boot',
+    'proc',
+    'sys',
+    'dev',
+    'program files',
+    'program files (x86)',
+    'programdata',
+    '$recycle.bin',
     /* eslint-disable-next-line no-restricted-syntax -- a folder's name on a mounted disk, not the system GameSlate runs on */
     'windows',
     'system volume information',
 ];
 
-/* the player's own folders as `user-dirs.dirs` names them (`Téléchargements`, `Dokumente`),
- * beside the English ones; no file, or one that can't be read, adds none */
-function userDirNames(home: string): string[] {
-    let text: string;
+/* the player's own folders as `user-dirs.dirs` names them: `$HOME/Media/Filme` (any depth) or an
+ * absolute path anywhere, beside the English ones; no file, or one that can't be read, adds none.
+ * A line set to the home folder itself turns that folder off, so it names none. */
+function userFolders(home: string): string[] {
+    let text = '';
     try {
         text = fs.readFileSync(path.posix.join(home, '.config', 'user-dirs.dirs'), 'utf8');
     } catch (e) {
         /* Recovered: no such file means the usual names only; the English list still refuses */
         void e;
-        return [];
     }
-    return [...text.matchAll(/^XDG_\w+_DIR="\$HOME\/([^"/]+)"/gm)].flatMap(m =>
-        m[1] ? [m[1]] : [],
-    );
+    const named = [...text.matchAll(/^XDG_\w+_DIR="([^"\n]+)"/gm)].flatMap(m => {
+        const value = (m[1] ?? '').replace(/^\$\{?HOME\}?(?=\/|$)/, home);
+        return path.posix.isAbsolute(value) ? [path.posix.normalize(value).replace(/\/$/, '')] : [];
+    });
+    const english = USER_FOLDERS.map(n => path.posix.join(home, n));
+    return [...english, ...named].filter(d => d !== '' && !isWithin(home, d));
+}
+
+/* whether `rule` is inside one of the player's own folders, as written or where a link of
+ * theirs leads (`~/Videos` pointing at a disk), compared in any letter case */
+function userFolderProblem(rule: string, home: string): string | null {
+    const lower = rule.toLowerCase();
+    for (const dir of userFolders(home)) {
+        const asWritten = rule.split('/').slice(0, dir.split('/').length).pop() ?? '';
+        let real: string;
+        try {
+            real = realFolder(dir);
+        } catch (e) {
+            /* Recovered: a personal folder that can't be followed can't be told apart from its
+             * target, so the rule refuses */
+            void e;
+            return `in your ${path.posix.basename(dir)} folder (it can't be checked)`;
+        }
+        if (isWithin(lower, dir.toLowerCase())) return `in your ${asWritten} folder`;
+        if (isWithin(lower, real.toLowerCase()))
+            return `in your ${path.posix.basename(dir)} folder`;
+    }
+    return null;
 }
 
 /* a place inside the player's own home folder */
@@ -174,11 +213,9 @@ function homePlaceProblem(rule: string, home: string): string | null {
     );
     const before = parts.slice(0, games < 0 ? parts.length : games).join('/');
     const inSteam = games >= 0 && STEAM_INSTALLS_IN_HOME.some(s => s === before);
-    if (!inSteam && parts.some(p => p.startsWith('.')))
-        return 'in a hidden folder of your home folder';
-    const [first = ''] = parts;
-    const own = [...USER_FOLDERS, ...userDirNames(home)].map(n => n.toLowerCase());
-    return own.includes(first.toLowerCase()) ? `in your ${first} folder` : null;
+    return !inSteam && parts.some(p => p.startsWith('.'))
+        ? 'in a hidden folder of your home folder'
+        : null;
 }
 
 /* a place below a mounted volume's top, or `/opt` */
@@ -197,6 +234,8 @@ function volumePlaceProblem(rule: string, home: string, volume: (typeof VOLUMES)
 /** Linux's place rule (GAMEDIR-05): inside the home folder (not hidden, not the player's own
  * folders), under `/opt`, or below a mounted volume's top, the player's own volume there. */
 export function posixPlaceProblem(rule: string, home: string): string | null {
+    const own = userFolderProblem(rule, home);
+    if (own) return own;
     if (isWithin(rule, home)) return homePlaceProblem(rule, home);
     const volume = VOLUMES.find(v => rule.startsWith(`${v.parent}/`));
     return volume ? volumePlaceProblem(rule, home, volume) : 'not a place games are kept';

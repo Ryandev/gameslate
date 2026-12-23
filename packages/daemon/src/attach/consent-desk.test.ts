@@ -115,6 +115,37 @@ describe("the program's folder (GAMEDIR-01, 02)", () => {
         desk.attached(attach({ pid: null }));
         expect(seen).toEqual([['g', 4123]]);
     });
+
+    it('GAMEDIR-17: a refresh (plugins loaded or installed mid-game) asks about the running program again', () => {
+        const seen: Array<[string, number]> = [];
+        const gone: string[] = [];
+        const desk = new ConsentDesk({
+            consents: new ReadingConsents(dir, () => {}),
+            blocks: new ReadingBlocks(dir, () => {}),
+            plugins: () => [],
+            pc,
+            exePathOf: () => null,
+            log: () => {},
+            say: () => {},
+            readable: () => {},
+            unreadable: () => {},
+            programSeen: (gameId, pid) => seen.push([gameId, pid]),
+            programGone: gameId => gone.push(gameId),
+        });
+        desk.attached(attach());
+        expect(seen).toEqual([['g', 4123]]);
+        desk.refresh();
+        expect(seen).toEqual([
+            ['g', 4123],
+            ['g', 4123],
+        ]);
+        desk.attached(attach({ gameId: 'h', pid: null }));
+        desk.refresh();
+        expect(seen).toHaveLength(3);
+        /* GAMEDIR-18: the game stopping is said, so what its run found is dropped */
+        desk.gameStopped('g');
+        expect(gone).toEqual(['g']);
+    });
 });
 
 describe('the first-time prompt (SETTINGS-107)', () => {

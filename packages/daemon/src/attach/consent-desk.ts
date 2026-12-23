@@ -9,7 +9,14 @@ import {
 } from './consent-messages.js';
 import { decide, addedPrograms, type Decision } from './consent-decision.js';
 import { factsOf, shownText, type Facts } from './consent-facts.js';
-import { firstPrompt, slotsOf, updatePrompt, type Attach } from './consent-view.js';
+import {
+    firstPrompt,
+    slotsOf,
+    updatePrompt,
+    type Attach,
+    type Pause,
+    type Session,
+} from './consent-view.js';
 import type {
     ConsentAnswer,
     ConsentEntry,
@@ -56,22 +63,8 @@ export interface ConsentDeskDeps {
     unreadable: (gameId: string) => void;
     /** a program was matched to a game: its folder may be offered for map builds (GAMEDIR-01) */
     programSeen?: (gameId: string, pid: number) => void;
-}
-
-interface Session {
-    attach: Attach;
-    facts: Facts | null;
-    promptId: string | null;
-    notNowFirst: boolean;
-    answeredNoBuild: boolean;
-    journaled: boolean;
-    last: Decision['kind'] | null;
-}
-
-interface Pause {
-    pauseId: string;
-    added: string;
-    notNow: boolean;
+    /** a game stopped: the folder its run found is no longer offered (GAMEDIR-02) */
+    programGone?: (gameId: string) => void;
 }
 
 const BUILD_ID = /^[A-Za-z0-9._-]{1,128}$/;
@@ -110,7 +103,6 @@ export class ConsentDesk {
             last: null,
         };
         this.sessions.set(attach.gameId, session);
-        if (attach.pid !== null) this.deps.programSeen?.(attach.gameId, attach.pid);
         /* another program under the same game: what was read of the old one is no longer */
         if (old?.last === 'read') this.deps.unreadable(attach.gameId);
         return this.settle(session);
@@ -118,6 +110,8 @@ export class ConsentDesk {
 
     /* what the daemon saw of the program: taken again when the plugins load after it (SETTINGS-111) */
     private factsOf(attach: Attach): Facts | null {
+        /* asked at each attach and at each refresh, so a plugin loaded mid-game is asked too (GAMEDIR-17) */
+        if (attach.pid !== null) this.deps.programSeen?.(attach.gameId, attach.pid);
         const found = this.find(attach.gameId);
         const pc = this.deps.pc();
         if (!found || !pc) return null;
@@ -165,6 +159,7 @@ export class ConsentDesk {
     /** The game stopped: what it was asked is forgotten, and "Not now" with it (SETTINGS-108). */
     gameStopped(gameId: string): void {
         this.frame = null;
+        this.deps.programGone?.(gameId);
         if (this.sessions.delete(gameId)) this.broadcast();
     }
 

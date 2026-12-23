@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { filePatternProblem, MAX_FILE_PATTERN_NAME, MAX_FOLDER_CHARS } from './files.js';
 import {
     buildPin,
+    dataFolderEnvProblem,
     downloadInputName,
     downloadUrlProblem,
     isCoreInput,
@@ -119,6 +120,40 @@ describe('the manifest', () => {
     ])('GAMEDIR-01: a game names its data folder by a variable name only: %s', (name, ok) => {
         expect(issues(manifest({}, { dataFolderEnv: name })).length === 0).toBe(ok);
     });
+
+    it.each([
+        'HOME',
+        'USER',
+        'PATH',
+        'PWD',
+        'XDG_DATA_HOME',
+        'XDG_CONFIG_DIRS',
+        'TMPDIR',
+        'TMP',
+        'TEMP',
+        'LD_LIBRARY_PATH',
+        'APPDIR',
+        'USERPROFILE',
+        'API_TOKEN',
+        'STEAM_KEY',
+        'SSH_AUTH_SOCK',
+        'MY_SECRET_DIR',
+        'DB_PASSWORD',
+        'GAME_PASSWD',
+        'SESSION_DIR',
+    ])('GAMEDIR-14: a game may not name %s for its data folder', name => {
+        expect(issues(manifest({}, { dataFolderEnv: name }))).toEqual([
+            expect.stringMatching(/own places|secret/),
+        ]);
+        expect(dataFolderEnvProblem(name)).not.toBeNull();
+    });
+
+    it.each(['SHIP_HOME', 'SOH_DATA_DIR', 'GAME_ROOT', 'HOMEBREW_DIR'])(
+        'GAMEDIR-14: %s is a name a game may use',
+        name => {
+            expect(dataFolderEnvProblem(name)).toBeNull();
+        },
+    );
 
     it('refuses an input key it does not know, so a partial source is never read as complete', () => {
         const rom = { label: 'ROM', folders: ['~/roms'] };

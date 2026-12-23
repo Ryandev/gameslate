@@ -155,7 +155,7 @@ function GameMaps(props: {
                 </p>
             ))}
             {/* while no folder is offered to any game (FILES-19) the section says why, once */}
-            {game.sources.length === 0 && !api.data?.foldersError && (
+            {game.sources.length === 0 && !api.data?.foldersError && !(mayChange && game.found) && (
                 <p className="plugin-job-note">
                     {/* a command, in the body font (THEME-06: monospace is for versions and paths), unquoted so it copies whole */}
                     No game files found in the usual places. Build them on the PC with: gameslate

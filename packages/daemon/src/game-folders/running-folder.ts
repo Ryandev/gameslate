@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { forbiddenFolderProblem, isWithin } from '@gameslate/sdk';
+import { dataFolderEnvProblem, forbiddenFolderProblem, isWithin } from '@gameslate/sdk';
 import { codeOf, UnreadablePath } from './folder-host.js';
 import { shown, unreadableText, type PcGameFolders } from './game-folders.js';
 import { steamInstallProblem } from './steam-installs.js';
@@ -75,6 +75,35 @@ function programFile(
     return null;
 }
 
+/* The program's own folder, or an AppImage's. APPIMAGE is inherited by whatever a launcher
+ * starts: it counts only for a program whose own file is inside the AppDir that AppImage mounted,
+ * and an empty or root AppDir holds every program, so it holds none (GAMEDIR-01). */
+function programCandidate(
+    exe: string | null,
+    environment: string | null,
+    notes: string[],
+): Candidate | null {
+    if (exe === null) return null;
+    const appDirValue = environment === null ? null : envValue(environment, 'APPDIR');
+    const appDir = appDirValue === null ? null : plainPath(appDirValue);
+    const appImage = environment === null ? null : envValue(environment, 'APPIMAGE');
+    if (appDir === null || appDir === '/' || appImage === null || !isWithin(exe, appDir))
+        return { source: 'program', folder: dirOf(exe) };
+    const file = plainPath(appImage);
+    if (file === null) notes.push('APPIMAGE is not a plain absolute path');
+    return file === null ? null : { source: 'appimage', folder: dirOf(file) };
+}
+
+/* the folder the declared variable holds, when its name is one a plugin may declare and its value
+ * is a plain absolute path (GAMEDIR-01, 14) */
+function dataCandidate(environment: string | null, name: string | undefined): Candidate | null {
+    if (name === undefined || environment === null) return null;
+    if (!ENV_NAME.test(name) || dataFolderEnvProblem(name) !== null) return null;
+    const value = envValue(environment, name);
+    const folder = value === null ? null : plainPath(value);
+    return folder === null ? null : { source: 'data-env', folder };
+}
+
 /** The folders a running program may be built from (GAMEDIR-01): its own, or an AppImage's, and
  * the one the plugin's declared variable names. Reads nothing else about the process. */
 export function candidateFolders(view: ProgramView, dataFolderEnv: string | undefined): Candidates {
@@ -92,23 +121,10 @@ export function candidateFolders(view: ProgramView, dataFolderEnv: string | unde
         tell("the program's environment", e);
     }
     const exe = programFile(view, notes, tell);
-    /* APPIMAGE is inherited by whatever a launcher starts: it counts only for a program whose own
-     * file is inside the AppDir that AppImage mounted (GAMEDIR-01) */
-    const appDir = environment === null ? null : envValue(environment, 'APPDIR');
-    const appImage = environment === null ? null : envValue(environment, 'APPIMAGE');
-    const mounted = exe !== null && appDir !== null && isWithin(exe, appDir);
-    if (mounted && appImage !== null) {
-        const file = plainPath(appImage);
-        if (file === null) notes.push('APPIMAGE is not a plain absolute path');
-        else candidates.push({ source: 'appimage', folder: dirOf(file) });
-    } else if (exe !== null) {
-        candidates.push({ source: 'program', folder: dirOf(exe) });
-    }
-    if (dataFolderEnv !== undefined && environment !== null && ENV_NAME.test(dataFolderEnv)) {
-        const value = envValue(environment, dataFolderEnv);
-        const folder = value === null ? null : plainPath(value);
-        if (folder !== null) candidates.push({ source: 'data-env', folder });
-    }
+    const program = programCandidate(exe, environment, notes);
+    if (program !== null) candidates.push(program);
+    const data = dataCandidate(environment, dataFolderEnv);
+    if (data !== null) candidates.push(data);
     return { candidates, notes };
 }
 
@@ -123,6 +139,22 @@ function problemOf(rule: string, pc: PcGameFolders): string | null {
     const { host } = pc;
     const forbidden = forbiddenFolderProblem(rule, { home: pc.home, never: pc.never });
     return forbidden ?? host.namedProblem(rule) ?? host.placeProblem(rule, pc.home) ?? null;
+}
+
+/* why `real` is GameSlate's own folder or holds it, wherever the config folder was put
+ * (GAMEDIR-04), or null; a config folder that can't be resolved can't be judged: refused */
+function ownFolderProblem(real: string, pc: PcGameFolders): string | null {
+    const own = pc.running?.ownFolder;
+    if (own === undefined) return null;
+    try {
+        const mine = pc.host.ruleForm(pc.host.realFolder(own));
+        const there = pc.host.ruleForm(real);
+        return isWithin(there, mine) || isWithin(mine, there) ? "GameSlate's own settings" : null;
+    } catch (e) {
+        /* Recovered: refused, since GameSlate's own folder can't be told apart from this one */
+        void e;
+        return "GameSlate's own folder can't be checked";
+    }
 }
 
 /** Judges a folder as GAMEDIR-03..05 say: resolved first, then as written and where it leads,
@@ -140,6 +172,8 @@ export function judgeRunningFolder(folder: string, pc: PcGameFolders): RunningVe
     }
     const why = [folder, real].map(p => problemOf(host.ruleForm(p), pc)).find(p => p !== null);
     if (why) return refused(`${shown(real, homePath)}: ${why}`);
+    const mine = ownFolderProblem(real, pc);
+    if (mine) return refused(`${shown(real, homePath)}: ${mine}`);
     try {
         if (!fs.statSync(real).isDirectory())
             return refused(`${shown(real, homePath)} is no folder`);
@@ -153,15 +187,28 @@ export function judgeRunningFolder(folder: string, pc: PcGameFolders): RunningVe
     return { kind: 'ok', dir: real };
 }
 
-/** Whether `child` (a folder a named subfolder or `*` leads to) is the real place inside `dir`:
- * a link leading out of the folder isn't the game's (GAMEDIR-06). */
-export function staysInside(child: string, dir: string, pc: PcGameFolders): boolean {
+/** Why a subfolder of `dir` a pattern names or a `*` reaches (`child`, `label` as the plugin
+ * writes it) may not be read with it, or null: it must be the real place inside `dir` (a link
+ * leading out isn't the game's) and be judged exactly as the folder itself is, so a Steam
+ * install, a Wine prefix's users or a never-read place inside the folder is refused as it would
+ * be on its own (GAMEDIR-06). A subfolder not there, or no folder, holds nothing to judge. */
+export function subfolderProblem(
+    child: string,
+    dir: string,
+    label: string,
+    pc: PcGameFolders,
+): string | null {
+    const named = `${label} in ${shown(dir, pc.homePath)}`;
     try {
         const real = pc.host.realFolder(child);
-        return real === child && isWithin(pc.host.ruleForm(real), pc.host.ruleForm(dir));
+        if (real !== child || !isWithin(pc.host.ruleForm(real), pc.host.ruleForm(dir)))
+            return `${shown(dir, pc.homePath)}: ${label} leads outside it`;
+        if (!fs.statSync(child, { throwIfNoEntry: false })?.isDirectory()) return null;
     } catch (e) {
-        /* Recovered: a subfolder that can't be resolved stays out */
-        void e;
-        return false;
+        /* Recovered: a subfolder that can't be followed or looked at is refused, with why */
+        const detail = e instanceof UnreadablePath ? unreadableText(e, pc.homePath) : codeOf(e);
+        return `${named} can't be checked (${detail})`;
     }
+    const judged = judgeRunningFolder(child, pc);
+    return judged.kind === 'refused' ? `${named}: ${judged.reason}` : null;
 }

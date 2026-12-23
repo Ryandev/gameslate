@@ -14,6 +14,7 @@ import {
     type PluginManifest,
 } from '@gameslate/sdk';
 import { codeOf, posixHost, UnreadablePath, type FolderHost } from './folder-host.js';
+import type { Check, Offer, Scope } from './running-folders.js';
 import { steamInstallProblem } from './steam-installs.js';
 import { isWindowsPath, windowsHost, windowsShown } from './windows-rule.js';
 import { thisPcKnownFolders } from './windows-known-folders.js';
@@ -49,8 +50,12 @@ export interface PcGameFolders extends GameFolderRoots {
 
 /** What the folder rule asks of the record of agreed folders (running-folders.ts). */
 export interface RunningFolderSource {
-    /** the real folders agreed for a game; none while the record can't be read */
-    agreed(gameId: string): string[];
+    /** GameSlate's own config folder, which nothing offered may be or hold (GAMEDIR-04) */
+    readonly ownFolder: string;
+    /** the real folders agreed for a plugin's game; none while the record can't be read */
+    agreed(pluginId: string, gameId: string): string[];
+    /** the real folders agreed for any game of a plugin (the file review names them, GAMEDIR-15) */
+    agreedBy(pluginId: string): string[];
     /** the name the page and the blocks know a folder by: it carries no path (GAMEDIR-07) */
     aliasOf(dir: string): string;
     /** the real folder an alias names, from any game's agreements, or null */
@@ -59,18 +64,20 @@ export interface RunningFolderSource {
     problem(): string | null;
     /** a game's process was matched: looks where it runs from (GAMEDIR-01, 02) */
     seen(game: PluginManifest['games'][number], pid: number): void;
-    /** the folder the PC found a game running from, if it is still one to offer (GAMEDIR-07) */
-    offer(
-        game: PluginManifest['games'][number],
-        pc: PcGameFolders,
-        holds: (dir: string) => boolean,
-    ): { found: { id: string; folder: string }; dir: string } | null;
+    /** forgets what was agreed for a plugin, with its file grants (GAMEDIR-15); throws while the
+     * record can't be read or written */
+    forgetPlugin(pluginId: string): void;
+    /** the game stopped: its folder is no longer offered (GAMEDIR-02) */
+    gone(gameId: string): void;
+    /** the first folder the PC found a game running from that is still one to offer, or the
+     * candidates the rule refused, with why (GAMEDIR-07) */
+    offer(scope: Scope, pc: PcGameFolders, check: (dir: string) => Check): Offer;
     /** the player's answer to an offer (GAMEDIR-08): a reason when it isn't recorded */
     answer(
-        game: PluginManifest['games'][number],
+        scope: Scope,
         reply: { id: string; use: boolean },
         pc: PcGameFolders,
-        holds: (dir: string) => boolean,
+        check: (dir: string) => Check,
     ): string | null;
 }
 

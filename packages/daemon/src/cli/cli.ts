@@ -246,7 +246,9 @@ async function pluginInstaller(
         },
         /* the tester's build updates only through the core's signed channel (UPDATES-17) */
         selfUpdates: TESTER.appDir === undefined,
-        fileGrants: new FileGrants(paths.configDir, line => console.error(line)),
+        fileGrants: new FileGrants(paths.configDir, log, id =>
+            control().pcFolders().running?.forgetPlugin(id),
+        ),
         reload: async () => {
             const previous = control().loadedPlugins();
             const loaded = await loadPlugins(paths.pluginDirs, {

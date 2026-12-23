@@ -76,8 +76,6 @@ const switches = (post: (url: string, body: object) => Promise<void>) => ({
         post('/api/plugins/block-game', { gameId, blocked }),
     blockFolder: (folder: string, blocked: boolean) =>
         post('/api/plugins/block-folder', { folder, blocked }),
-    answerFolder: (gameId: string, id: string, use: boolean) =>
-        post('/api/plugins/game-folder', { gameId, id, use }),
 });
 
 /** The cog's plugins; `open` polls them, and `mayChange` (the PC or a paired device,
@@ -157,6 +155,7 @@ export function usePlugins(open: boolean, mayChange: boolean): PluginsApi {
         setFeature: (pluginId, feature, on) =>
             post('/api/plugins/feature', { pluginId, feature, on }),
         startJob: (gameId, folder) => send('/api/jobs/start', { gameId, folder }),
+        answerFolder: (gameId, id, use) => send('/api/plugins/game-folder', { gameId, id, use }),
         cancelJob: () => post('/api/jobs/cancel', {}),
         ...switches(post),
         preview: async url =>

@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import { isWithin, type PluginManifest } from '@gameslate/sdk';
+import { guard, type PluginManifest } from '@gameslate/sdk';
 import { candidateFolders, judgeRunningFolder, type ProgramView } from './running-folder.js';
 import type { PcGameFolders } from './game-folders.js';
 import { shown } from './game-folders.js';
@@ -20,9 +20,10 @@ export const MAX_AGREED_PER_GAME = 4;
 const MAX_GAMES = 200;
 
 const Paths = z.array(z.string().min(1).max(4096)).max(MAX_AGREED_PER_GAME);
+/* keyed by the plugin and the game, so an agreement is never another plugin's (GAMEDIR-15) */
 const RecordSchema = z.object({
-    agreed: z.record(z.string().max(100), Paths),
-    declined: z.record(z.string().max(100), z.array(z.string().max(4096)).max(50)),
+    agreed: z.record(z.string().max(201), Paths),
+    declined: z.record(z.string().max(201), z.array(z.string().max(4096)).max(50)),
 });
 type RecordFile = z.infer<typeof RecordSchema>;
 
@@ -62,26 +63,53 @@ function load(file: string): Read {
 export const folderAlias = (dir: string): string =>
     `@${crypto.createHash('sha256').update(dir).digest('hex').slice(0, 16)}`;
 
-const own = (record: Record<string, string[]>, id: string): string[] =>
-    Object.hasOwn(record, id) ? (record[id] ?? []) : [];
+const keyOf = (pluginId: string, gameId: string): string => `${pluginId}/${gameId}`;
+
+const own = (record: Record<string, string[]>, key: string): string[] =>
+    Object.hasOwn(record, key) ? (record[key] ?? []) : [];
 
 /** A folder the PC found a game running from, as GET /api/plugins shows it (GAMEDIR-07). */
 export interface FoundFolder {
-    /** what an answer names: changes whenever the folder found does */
+    /** what an answer names: bound to the real folder, so it changes with the folder found */
     id: string;
     /** how a screen names it: `~/…` inside the home folder, else its last part */
     folder: string;
 }
 
-interface Found {
-    id: string;
-    candidate: string;
+/** What a found folder is worth asking about, by what it holds: asked about, passed over (it holds
+ * none of the files, or the manifest offers it already), or refused with why (GAMEDIR-06). */
+export type Check = 'ask' | 'skip' | { refused: string };
+
+/** What the PC makes of the folders it found a game running from now (GAMEDIR-04..07). */
+export type Offer =
+    | { kind: 'offer'; found: FoundFolder; dir: string }
+    | { kind: 'none'; refused: Array<{ folder: string; reason: string }> };
+
+type Game = PluginManifest['games'][number];
+
+/** A plugin's game: what an agreement is for (GAMEDIR-15). */
+export interface Scope {
+    pluginId: string;
+    game: Game;
 }
+
+/* what the process held, in memory: every candidate in the order GAMEDIR-01 gives, and a seed
+ * the offer's id is made from, new for each run */
+interface Found {
+    seed: string;
+    candidates: string[];
+}
+
+const idOf = (seed: string, dir: string): string =>
+    crypto.createHash('sha256').update(`${seed}\0${dir}`).digest('hex').slice(0, 32);
 
 export class RunningFolders {
     private readonly file: string;
     private logged: string | null = null;
+    private readonly loggedRefusals = new Set<string>();
     private readonly found = new Map<string, Found>();
+    /* the notes last logged for each game: asked again at every refresh, said when they change */
+    private readonly noted = new Map<string, string>();
 
     constructor(
         private readonly configDir: string,
@@ -90,6 +118,11 @@ export class RunningFolders {
         private readonly view: (pid: number) => ProgramView,
     ) {
         this.file = path.join(configDir, FILE);
+    }
+
+    /** GameSlate's own config folder, which no folder offered may be or hold (GAMEDIR-04) */
+    get ownFolder(): string {
+        return this.configDir;
     }
 
     private read(): Read {
@@ -110,10 +143,11 @@ export class RunningFolders {
         return r.kind === 'problem' ? r.reason : null;
     }
 
-    /** The real folders the player agreed to for `gameId`; none while the record can't be read. */
-    agreed(gameId: string): string[] {
+    /** The real folders the player agreed to for a plugin's game; none while the record can't be
+     * read. */
+    agreed(pluginId: string, gameId: string): string[] {
         const r = this.read();
-        return r.kind === 'ok' ? own(r.file.agreed, gameId) : [];
+        return r.kind === 'ok' ? own(r.file.agreed, keyOf(pluginId, gameId)) : [];
     }
 
     aliasOf = folderAlias;
@@ -126,71 +160,120 @@ export class RunningFolders {
         return all.find(d => folderAlias(d) === alias) ?? null;
     }
 
-    /** A game's process was matched: looks where it runs from (GAMEDIR-01, 02) and keeps what it
-     * finds in memory. Nothing is listed or read here. */
-    seen(game: PluginManifest['games'][number], pid: number): void {
-        const { candidates, notes } = candidateFolders(this.view(pid), game.dataFolderEnv);
-        for (const note of notes) this.log(`[folders] ${game.id}: ${note}`);
-        const [first] = candidates;
-        if (!first) return;
-        const old = this.found.get(game.id);
-        if (old?.candidate === first.folder) return;
-        this.found.set(game.id, { id: crypto.randomUUID(), candidate: first.folder });
+    /** The real folders a plugin's games have been agreed to, for the file review (GAMEDIR-15). */
+    agreedBy(pluginId: string): string[] {
+        const r = this.read();
+        if (r.kind !== 'ok') return [];
+        return Object.entries(r.file.agreed).flatMap(([key, dirs]) =>
+            key.startsWith(`${pluginId}/`) ? dirs : [],
+        );
     }
 
-    /** The folder the PC found for the game, if it is still one to offer: judged again now, not
-     * already agreed or declined, holding a file the plugin declares (GAMEDIR-04..06). */
-    offer(
-        game: PluginManifest['games'][number],
-        pc: PcGameFolders,
-        holds: (dir: string) => boolean,
-    ): { found: FoundFolder; dir: string } | null {
+    /** Forgets every folder agreed or declined for a plugin: it is removed, or another is added
+     * under its id (GAMEDIR-15, with FILES-22). Throws while the record can't be read or
+     * written, so its caller changes nothing. */
+    forgetPlugin(pluginId: string): void {
+        const r = this.read();
+        /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
+        if (r.kind === 'problem') throw new Error(r.reason);
+        const mine = (key: string) => key.startsWith(`${pluginId}/`);
+        const without = (record: Record<string, string[]>) =>
+            Object.fromEntries(Object.entries(record).filter(([key]) => !mine(key)));
+        const had = [...Object.keys(r.file.agreed), ...Object.keys(r.file.declined)].some(mine);
+        if (!had) return;
+        const problem = this.save({
+            agreed: without(r.file.agreed),
+            declined: without(r.file.declined),
+        });
+        guard(!problem, () => `${problem}`);
+    }
+
+    /** A game's process was matched: looks where it runs from (GAMEDIR-01, 02) and keeps what it
+     * finds in memory, in place of what an earlier run found. Nothing is listed or read here. */
+    seen(game: Game, pid: number): void {
+        const { candidates, notes } = candidateFolders(this.view(pid), game.dataFolderEnv);
+        if (this.noted.get(game.id) !== notes.join('\n')) {
+            this.noted.set(game.id, notes.join('\n'));
+            for (const note of notes) this.log(`[folders] ${game.id}: ${note}`);
+        }
+        const folders = candidates.map(c => c.folder);
+        const old = this.found.get(game.id);
+        if (folders.length === 0) this.found.delete(game.id);
+        else if (old?.candidates.join('\0') !== folders.join('\0'))
+            this.found.set(game.id, { seed: crypto.randomUUID(), candidates: folders });
+    }
+
+    /** The game stopped: what its run found is no longer offered (GAMEDIR-02). */
+    gone(gameId: string): void {
+        this.found.delete(gameId);
+    }
+
+    /** The first folder the PC found for the game that is still one to offer: judged again now,
+     * not already agreed or declined, and one `check` asks about (GAMEDIR-04..06). The others are left; those the rule refused are returned with why. */
+    offer(scope: Scope, pc: PcGameFolders, check: (dir: string) => Check): Offer {
+        const { pluginId, game } = scope;
         const found = this.found.get(game.id);
         const r = this.read();
-        if (!found || r.kind !== 'ok') return null;
-        const judged = judgeRunningFolder(found.candidate, pc);
-        if (judged.kind !== 'ok') return null;
-        if (this.holdsOwnFolder(judged.dir, pc)) return null;
-        const known = [...own(r.file.agreed, game.id), ...own(r.file.declined, game.id)];
-        if (known.includes(judged.dir) || !holds(judged.dir)) return null;
-        return { found: { id: found.id, folder: shown(judged.dir, pc.homePath) }, dir: judged.dir };
-    }
-
-    /* GameSlate's own config folder, wherever it was put, or a folder holding it (GAMEDIR-04) */
-    private holdsOwnFolder(dir: string, pc: PcGameFolders): boolean {
-        try {
-            const mine = pc.host.ruleForm(pc.host.realFolder(this.configDir));
-            const there = pc.host.ruleForm(dir);
-            return isWithin(there, mine) || isWithin(mine, there);
-        } catch (e) {
-            /* Recovered: a config folder that can't be resolved can't be judged: refused */
-            void e;
-            return true;
+        const none: Offer = { kind: 'none', refused: [] };
+        if (!found || r.kind !== 'ok' || pc.buildFoldersProblem !== null) return none;
+        const key = keyOf(pluginId, game.id);
+        const known = [...own(r.file.agreed, key), ...own(r.file.declined, key)];
+        const refused: Array<{ folder: string; reason: string }> = [];
+        for (const candidate of found.candidates) {
+            const judged = judgeRunningFolder(candidate, pc);
+            if (judged.kind !== 'ok') {
+                refused.push({ folder: shown(candidate, pc.homePath), reason: judged.reason });
+                this.noteRefusal(game.id, candidate, judged.reason);
+                continue;
+            }
+            const worth = known.includes(judged.dir) ? 'skip' : check(judged.dir);
+            if (worth === 'ask') {
+                const id = idOf(found.seed, judged.dir);
+                return {
+                    kind: 'offer',
+                    found: { id, folder: shown(judged.dir, pc.homePath) },
+                    dir: judged.dir,
+                };
+            }
+            if (worth !== 'skip') {
+                refused.push({ folder: shown(judged.dir, pc.homePath), reason: worth.refused });
+                this.noteRefusal(game.id, candidate, worth.refused);
+            }
         }
+        return { kind: 'none', refused };
     }
 
-    /** The player's answer to the offer `id` (GAMEDIR-08): a reason when it isn't recorded. */
+    /* a refused candidate is said in the journal, in full, once for each reason */
+    private noteRefusal(gameId: string, candidate: string, reason: string): void {
+        const line = `[folders] ${gameId}: not offered ${candidate}: ${reason}`;
+        if (this.loggedRefusals.has(line)) return;
+        this.loggedRefusals.add(line);
+        this.log(line);
+    }
+
+    /** The player's answer to the offer `id` (GAMEDIR-08): a reason when it isn't recorded. The
+     * id names the real folder, so a link moved since it was shown no longer matches. */
     answer(
-        game: PluginManifest['games'][number],
+        scope: Scope,
         reply: { id: string; use: boolean },
         pc: PcGameFolders,
-        holds: (dir: string) => boolean,
+        check: (dir: string) => Check,
     ): string | null {
+        const { pluginId, game } = scope;
         const { id, use } = reply;
-        const offered = this.offer(game, pc, holds);
-        if (offered?.found.id !== id) return NOT_THE_OFFER;
+        const offered = this.offer(scope, pc, check);
+        if (offered.kind !== 'offer' || offered.found.id !== id) return NOT_THE_OFFER;
         const r = this.read();
         if (r.kind !== 'ok') return r.reason;
         const key = use ? 'agreed' : 'declined';
-        const had = own(r.file[key], game.id);
+        const at = keyOf(pluginId, game.id);
+        const had = own(r.file[key], at);
         const kept = [...had.filter(f => f !== offered.dir), offered.dir].slice(
             -(use ? MAX_AGREED_PER_GAME : 50),
         );
-        if (!Object.hasOwn(r.file[key], game.id) && Object.keys(r.file[key]).length >= MAX_GAMES)
+        if (!Object.hasOwn(r.file[key], at) && Object.keys(r.file[key]).length >= MAX_GAMES)
             return 'too many games have a remembered folder';
-        const problem = this.save({ ...r.file, [key]: { ...r.file[key], [game.id]: kept } });
-        if (problem === null) this.found.delete(game.id);
-        return problem;
+        return this.save({ ...r.file, [key]: { ...r.file[key], [at]: kept } });
     }
 
     private save(file: RecordFile): string | null {

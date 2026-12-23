@@ -9,7 +9,6 @@ import {
     patternsNameTheirFiles,
     patternSubfolders,
     type PluginManifest,
-    type PluginView,
 } from '@gameslate/sdk';
 import {
     expandHome,
@@ -21,7 +20,7 @@ import {
     unreadableText,
     type PcGameFolders,
 } from './game-folders.js';
-import { judgeRunningFolder, staysInside } from './running-folder.js';
+import { judgeRunningFolder, subfolderProblem } from './running-folder.js';
 
 const debug = createDebug('gameslate:folders');
 
@@ -180,11 +179,13 @@ function judgedFolders(location: InputLocation, pc: PcGameFolders) {
 /* the folder rule for the `*` folders a folder reaches: a manifest folder's by the game folders,
  * an agreed one's by staying inside it (GAMEDIR-06) */
 const keepIn = (dir: string, agreed: boolean, pc: PcGameFolders) => (subdir: string) =>
-    agreed ? staysInside(subdir, dir, pc) : subfolderIsGame(subdir, pc);
+    agreed
+        ? subfolderProblem(subdir, dir, path.basename(subdir), pc) === null
+        : subfolderIsGame(subdir, pc);
 
 /** Whether the real folder `dir` holds a file the location takes: any file, when it names no
  * extensions. */
-function holdsInputs(
+export function holdsInputs(
     location: InputLocation,
     dir: string,
     pc: PcGameFolders,
@@ -227,84 +228,10 @@ export function unofferedFolders(
     );
 }
 
-/* the folders the player agreed to for the game (GAMEDIR-08..10), each judged again now: offered
- * under the first location it holds files for, or not offered with why */
-function agreedChoices(game: PluginManifest['games'][number], pc: PcGameFolders) {
-    const sources: Array<{ label: string; folder: string; shown: string }> = [];
-    const unoffered: Array<{ folder: string; reason: string }> = [];
-    const { running } = pc;
-    const dirs = running?.agreed(game.id) ?? [];
-    for (const dir of dirs) {
-        const alias = running?.aliasOf(dir) ?? dir;
-        const name = shown(dir, pc.homePath);
-        let reason = `${name} holds none of the files ${game.title} is built from`;
-        const location = game.inputs.find(input => {
-            const judged = judgeOffered(alias, locationSubfolders(input), pc);
-            if (judged.verdict !== 'game' || judged.dir !== dir) {
-                reason = judged.verdict === 'game' ? `${name} now leads elsewhere` : judged.reason;
-                return false;
-            }
-            return holdsInputs(input, dir, pc, true);
-        });
-        if (location) sources.push({ label: location.label, folder: alias, shown: name });
-        else unoffered.push({ folder: name, reason });
-    }
-    return { sources, unoffered };
-}
-
-/** A game's folders for the cog: those offered, with their location's label, and those that
- * exist but aren't offered, with why. A folder can exist and hold none of the game's files
- * (EmuDeck's placeholder folders): it's offered only while no other folder holds any. A folder the
- * player agreed to for the running game (GAMEDIR-10) counts with the manifest's: those holding
- * files come first, and a manifest folder holding none is left out while any holds some. */
-export function gameFolderChoices(
-    game: PluginManifest['games'][number],
-    pc: PcGameFolders,
-): {
-    sources: Array<{ label: string; folder: string; shown?: string }>;
-    unoffered: PluginView['games'][number]['unoffered'];
-} {
-    const agreed = agreedChoices(game, pc);
-    const manifest = game.inputs.flatMap(input =>
-        offeredFolders(input, pc).map(folder => ({
-            label: input.label,
-            folder,
-            holds: agreed.sources.length === 0 || offeredHolds(input, folder, pc),
-        })),
-    );
-    const keep = agreed.sources.length === 0 ? manifest : manifest.filter(m => m.holds);
-    return {
-        sources: [...keep.map(({ label, folder }) => ({ label, folder })), ...agreed.sources],
-        unoffered: [
-            ...game.inputs.flatMap(input => unofferedFolders(input, pc)),
-            ...agreed.unoffered,
-        ],
-    };
-}
-
-/* whether an offered manifest folder holds a file the location takes (its verdict is known) */
-function offeredHolds(location: InputLocation, folder: string, pc: PcGameFolders): boolean {
-    const judged = judgeInputFolder(folder, locationSubfolders(location), pc);
-    return judged.verdict === 'game' && holdsInputs(location, judged.dir, pc);
-}
-
-/** The location a game's offered folder belongs to: the manifest's naming it, or the first an
- * agreed folder holds files for. */
-export function inputLocationFor(
-    game: PluginManifest['games'][number],
-    folder: string,
-    pc: PcGameFolders,
-): InputLocation | undefined {
-    if (!folder.startsWith('@')) return game.inputs.find(i => i.folders.includes(folder));
-    const dir = pc.running?.resolve(folder);
-    if (dir === null || dir === undefined) return undefined;
-    return game.inputs.find(i => holdsInputs(i, dir, pc, true));
-}
-
 /* the verdict on an offered folder of either kind: a manifest's `~/…` folder, or an agreed one by
  * its alias, which is judged as GAMEDIR-03..06 say. Anything else, a path a request carried
  * included, is never read (GAMEDIR-08). */
-function judgeOffered(
+export function judgeOffered(
     folder: string,
     subfolders: readonly string[],
     pc: PcGameFolders,
@@ -315,13 +242,13 @@ function judgeOffered(
         return { verdict: 'forbidden', reason: 'that folder is not offered' };
     const judged = judgeRunningFolder(dir, pc);
     if (judged.kind === 'refused') return { verdict: 'forbidden', reason: judged.reason };
-    const out = subfolders.find(sub => !staysInside(pc.host.join(judged.dir, sub), judged.dir, pc));
-    return out === undefined
+    const problems = subfolders.map(sub =>
+        subfolderProblem(pc.host.join(judged.dir, sub), judged.dir, sub, pc),
+    );
+    const reason = problems.find(p => p !== null);
+    return reason === undefined || reason === null
         ? { verdict: 'game', dir: judged.dir }
-        : {
-              verdict: 'forbidden',
-              reason: `${shown(judged.dir, pc.homePath)}: ${out} leads outside it`,
-          };
+        : { verdict: 'forbidden', reason };
 }
 
 /** What a job reads from an offered folder: its real path, its files, and where each folder
@@ -371,23 +298,6 @@ export function readableInputs(
     }
 }
 
-/** What a job reads from `folder`, which must be one the cog offers for the game (a manifest's, or
- * one the player agreed to), with the location it belongs to; or why it may not (SETTINGS-43). */
-export function jobInputsFor(
-    game: PluginManifest['games'][number],
-    folder: string,
-    pc: PcGameFolders,
-): (ReadableInputs & { location: InputLocation }) | string {
-    const location = inputLocationFor(game, folder, pc);
-    const choices = gameFolderChoices(game, pc);
-    const unoffered = choices.unoffered.find(u => u.folder === folder);
-    if (unoffered) return unoffered.reason;
-    if (!location || !choices.sources.some(s => s.folder === folder))
-        return 'that folder is not offered';
-    const readable = readableInputs(folder, location, pc);
-    return typeof readable === 'string' ? readable : { ...readable, location };
-}
-
 /** The first folder the plugin's manifest offers for a game here, with its files; why it may
  * not be read; or null when none is offered. */
 export function offeredInputs(
@@ -402,17 +312,3 @@ export function offeredInputs(
     }
     return null;
 }
-
-/** The folder the PC found a game running from, for the player to agree to or not (GAMEDIR-07). */
-export function foundFolder(
-    game: PluginManifest['games'][number],
-    pc: PcGameFolders,
-): { id: string; folder: string } | null {
-    return pc.running?.offer(game, pc, foundHolds(game, pc))?.found ?? null;
-}
-
-/** The files the offer must hold, as the running folder's check counts them. */
-export const foundHolds =
-    (game: PluginManifest['games'][number], pc: PcGameFolders) =>
-    (dir: string): boolean =>
-        game.inputs.some(i => holdsInputs(i, dir, pc, true));

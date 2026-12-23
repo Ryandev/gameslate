@@ -280,7 +280,7 @@ export function windowsNamedProblem(rule: string): string | null {
 /** Why a running game's folder (rule form) isn't a place games are kept on Windows, or null
  * (GAMEDIR-05): `Program Files`, `Program Files (x86)` and `ProgramData` themselves (Windows'
  * own folder, a drive's root and the player's own folders are never-readable already), and
- * another account's folder. */
+ * another account's folder, and a hidden folder of the home folder. */
 export function windowsPlaceProblem(rule: string, home: string, env: Env): string | null {
     const roots = [
         ...placesOf('C:\\Program Files (x86)', env['ProgramFiles(x86)']),
@@ -290,6 +290,9 @@ export function windowsPlaceProblem(rule: string, home: string, env: Env): strin
     if (roots.includes(rule)) return "a folder holding every program's files";
     const parts = rule.split('/').slice(1);
     if (parts[1] === 'users' && !isWithinRule(rule, home)) return "another account's folder";
+    /* a hidden folder of the home folder (`.config`, `AppData` is never-readable already) */
+    const below = isWithinRule(rule, home) ? rule.slice(home.length + 1).split('/') : [];
+    if (below.some(p => p.startsWith('.'))) return 'in a hidden folder of your home folder';
     return null;
 }
 
