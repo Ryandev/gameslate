@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# `shasum -a <256|1|512> [file...]` for the check runner (docs/remote-check.md): ChimeraOS has no
+# perl shasum, and the demo engine's and demo plugin's scripts call it (tools/demo-engine,
+# tools/demo-plugin). Installed as ~/gameslate-runner/shims/shasum, on the checks' PATH only.
+set -euo pipefail
+alg=1
+if [ "${1:-}" = "-a" ]; then alg="$2"; shift 2; fi
+case "$alg" in
+  1 | 224 | 256 | 384 | 512) exec "sha${alg}sum" "$@" ;;
+  *) echo "shasum: algorithm $alg isn't one this shim knows" >&2; exit 2 ;;
+esac

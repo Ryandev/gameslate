@@ -18,7 +18,11 @@
  * The same file is the core's `tools/check-and-commit.mjs` and the plugin template's; the
  * template test fails when they differ.
  *
- *   yarn check-and-commit -m "type(scope): description" <path>...
+ * With `--remote` (or GAMESLATE_CHECK_REMOTE=1) the check runs on the gaming PC instead
+ * (`remote-check.mjs`; `docs/specs/remote-check.md` (in the core repo)): the tree about to be committed is pushed
+ * there and checked, and the commit is made here as before, only on its exit 0.
+ *
+ *   yarn check-and-commit [--remote] -m "type(scope): description" <path>...
  *   node tools/check-and-commit.mjs --tree-checked   # in a pre-commit hook: exit 0 = skip
  */
 import { spawnSync } from 'node:child_process';
@@ -26,6 +30,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { REMOTE_ENV, remoteCheckFromEnv } from './remote-check.mjs';
 
 export const CHECKED_TREE_ENV = 'GAMESLATE_CHECKED_TREE';
 /*
@@ -35,13 +40,17 @@ export const CHECKED_TREE_ENV = 'GAMESLATE_CHECKED_TREE';
  */
 export const COMMIT_PATHS_ENV = 'GAMESLATE_COMMIT_PATHS';
 
-/** Parses `-m <message> <path>...`; the problem as a string. */
+export const REMOTE_FLAG = '--remote';
+
+/** Parses `[--remote] -m <message> <path>...`; the problem as a string. */
 export function parseArgs(argv) {
     const paths = [];
     let message;
+    let remote = false;
     for (let i = 0; i < argv.length; i++) {
         const arg = argv[i];
-        if (arg === '-m') {
+        if (arg === REMOTE_FLAG) remote = true;
+        else if (arg === '-m') {
             message = argv[++i];
             if (!message) return 'usage: check-and-commit -m "<message>" <path>...';
         } else paths.push(arg);
@@ -58,7 +67,7 @@ export function parseArgs(argv) {
             `a path argument holds a newline (${JSON.stringify(split)}): the shell passed several ` +
             'paths as one word. Pass them literally, or through `xargs -a <file>`'
         );
-    return { message, paths };
+    return { message, paths, remote };
 }
 
 /**
@@ -103,20 +112,35 @@ export function gitKnowsPath(path, spawn) {
 }
 
 /**
+ * The check in this folder: `yarn run check`, told the paths. A check is called with
+ * `{ paths, tree, head }` (the tree about to be committed, on HEAD as read before the check) and
+ * returns `{ passed: true }` or `{ passed: false, reason }`.
+ */
+export function localCheck(run) {
+    return ({ paths }) => {
+        const status = run('yarn', ['run', 'check'], { [COMMIT_PATHS_ENV]: paths.join('\n') });
+        if (status === 0) return { passed: true };
+        return { passed: false, reason: `yarn run check exited ${status}: nothing committed` };
+    };
+}
+
+/**
  * Runs the check, then commits `paths`; `run` returns a command's exit status, `git.readTree` the
  * tree the commit will have on `base` (a commit; HEAD as it is now when omitted), undefined when
  * it can't tell: then the hook runs in full. `git.readHead` is HEAD's commit (undefined before
- * the first), `onDisk` whether a path is in the working tree.
+ * the first), `onDisk` whether a path is in the working tree. `commit.check` is
+ * `localCheck(run)` unless given (`remoteCheck`, which checks the very tree read here, on the
+ * gaming PC).
  */
-export function checkAndCommit({ message, paths }, run, { readTree, readHead }, onDisk) {
+export function checkAndCommit({ message, paths, check }, run, git, onDisk) {
+    const { readTree, readHead } = git;
     const head = readHead();
     /* on the commit read, so a commit landing between the two reads can't skew the comparison */
     const tree = readTree(paths, head);
-    const check = run('yarn', ['run', 'check'], { [COMMIT_PATHS_ENV]: paths.join('\n') });
-    if (check !== 0)
-        return { committed: false, reason: `yarn run check exited ${check}: nothing committed` };
+    const verdict = (check ?? localCheck(run))({ paths, tree, head });
+    if (!verdict.passed) return { committed: false, reason: verdict.reason };
     if (tree !== undefined && readTree(paths) !== tree)
-        return { committed: false, reason: whatChanged(paths, tree, head, { readTree, readHead }) };
+        return { committed: false, reason: whatChanged(paths, tree, head, git) };
     /*
      * New files need adding; a deleted one can't be (git add fails on a removal already staged,
      * 2026-12-07), and `git commit -- <path>` records its removal from HEAD anyway
@@ -166,11 +190,17 @@ export function exitStatus({ status, error }) {
 /**
  * `run` over `spawn` (spawnSync's shape): no stdin, output inherited, `env` added. A checked tree
  * inherited from our own environment never reaches a child: only one this run read is passed on.
+ * Nor does GAMESLATE_CHECK_REMOTE.
  */
 export function inheritedRunner(spawn) {
     return (cmd, args, env = {}) => {
         const childEnv = { ...process.env };
         delete childEnv[CHECKED_TREE_ENV];
+        /*
+         * nor the switch to check remotely: the check's own tests start this tool in temporary
+         * repos, which would then push to the PC (the correctness review, 2026-12-23)
+         */
+        delete childEnv[REMOTE_ENV];
         return exitStatus(
             spawn(cmd, args, {
                 stdio: ['ignore', 'inherit', 'inherit'],
@@ -264,7 +294,10 @@ function main(argv) {
     }
     const readTree = (paths, base) => readCommitTree(paths, spawnSync, base);
     const git = { readTree, readHead: () => readHead(spawnSync) };
-    const result = checkAndCommit(parsed, inheritedRunner(spawnSync), git, existsSync);
+    const run = inheritedRunner(spawnSync);
+    const remote = parsed.remote || process.env[REMOTE_ENV] === '1';
+    const check = remote ? remoteCheckFromEnv(localCheck(run)) : localCheck(run);
+    const result = checkAndCommit({ ...parsed, check }, run, git, existsSync);
     if (!result.committed) {
         console.error(result.reason);
         process.exit(1);
