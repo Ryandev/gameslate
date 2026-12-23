@@ -41,6 +41,7 @@ export * from './trusted-types.js';
 export * from './asset-refs.js';
 export * from './plugin-package/plugins-api.js';
 export * from './signature.js';
+export * from './gs3d.js';
 export * from './n64-address.js';
 export * from './game-support/game-support.js';
 export * from './theme/colours.js';

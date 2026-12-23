@@ -296,3 +296,23 @@
   the word ("Treasure Chest Man", "Chest Shop Girl") is a person's or place's and keeps its own
   key (`actorLabelToSlug`). _(#279, found by gameslate-shipofharkinian's map-token sweep,
   2026-12-23: the Treasure Chest Man and the Chest Shop Girl were drawn as chests)_
+- **MAP-56** A 3D map mesh may be stored as GS3D version 2: each distinct vertex once and its
+  triangles as indices into them. Read back, it gives exactly the triangles, in the same order, of
+  the version 1 vertex list it was made from; the sdk's `indexMesh` makes one from the other, and
+  vertices that differ in one byte stay two. Where version 2 would not be smaller (few vertices are
+  shared), `indexMesh` returns the version 1 bytes. _(#273: Freedoom's 68 maps held 1,531,245 vertices,
+  854,985 of them distinct, 55.1 MB against 33.8 MB; 2026-12-23)_
+- **MAP-57** A GS3D version 1 mesh, one a map was already built with or one a plugin not yet
+  updated still makes, is still accepted by the core and drawn by the 3D map as before. _(#273)_
+- **MAP-58** A version 2 mesh's indices take 16 bits up to 65,535 distinct vertices and 32 bits
+  from 65,536 (index 65,535 is WebGL 2's primitive restart, which would end a triangle early); the 3D map draws both, writing the vertices out where a browser's WebGL can't take
+  32-bit indices. _(#273)_
+- **MAP-59** A version 2 mesh that is cut short, has a byte too many, counts that don't fit its
+  length, an index width other than 2 or 4, indices that aren't whole triangles, a 16-bit width
+  for more vertices than it reaches, or an index past its vertices is refused by the core when the
+  build writes it, and by the 3D map when it reads it, naming the fault; never drawn in part.
+  _(#273)_
+- **MAP-60** `indexMesh` takes a version 1 mesh only and throws on bytes that are no mesh, so a
+  plugin adopts the index with one call on its vertex list. _(#273)_
+- **MAP-61** The 3D map draws a version 2 mesh with indexed draws: the opaque triangles with depth
+  writes, then the translucent ones blended over them, from where the opaque indices end. _(#273)_
