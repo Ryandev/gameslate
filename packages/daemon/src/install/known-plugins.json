@@ -88,13 +88,13 @@
         {
             "id": "gamecube",
             "repo": "Ryandev/gameslate-gamecube",
-            "version": "0.8.25",
-            "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.25/gamecube-0.8.25.zip",
-            "sha256": "6bc56bad57f3a1083e3d741e838eefc521f91a2ec786ead41786ebd92d5a6630",
+            "version": "0.8.26",
+            "url": "https://github.com/Ryandev/gameslate-gamecube/releases/download/v0.8.26/gamecube-0.8.26.zip",
+            "sha256": "08e1edb06f75b249deb6aba0377c5297b4e9585083fe37e1e7b343caaa847169",
             "manifest": {
                 "id": "gamecube",
                 "name": "GameCube",
-                "version": "0.8.25",
+                "version": "0.8.26",
                 "sdkApi": 5,
                 "credits": [
                     {
@@ -157,11 +157,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "fd6bd31e3ca2fc58b7e7d7eec3acef03d21c03956688d90460501b14daed9844"
+                    "sha256": "231f3deab2be83d8c85553054264c884a3c05ce6444ed81afc4ca5692c92cc16"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "416ffbd7d2c2f76f97cf0f413794efaed3feb7918ad00957f64910dc4515151c"
+                    "sha256": "7a6b9a3624ed156e659bd3b4d21f860dd0541b37bcbad7a7dc1fb638e0604f4d"
                 }
             }
         },
