@@ -32,16 +32,23 @@ export const RESET_WORDS = {
 /** How long a press is ignored after the page loads, shows again or the window gains focus. */
 export const SETTLE_MS = 500;
 
+/** How long the page that has reset GameSlate stays readable before it loads GameSlate's own page
+ * (PAIRING-65): nothing on the gaming PC's TV would load it otherwise, so nothing would claim
+ * as the PC, and the first device on the network to load it would. */
+export const HOME_MS = 8000;
+
 /* "Keep them" has the focus from the start, so a stray press keeps them. Left and Up go to
  * Keep, Right and Down to Remove; Escape keeps. A press in the first half second after the page
  * loads, shows again (back/forward cache, a hidden tab) or the window gains focus is ignored, so a page that opened this one can't time a click
  * onto "Remove them all". Once answered, the buttons go and the page says what happened,
  * through textContent only. */
 const SCRIPT = `(() => {
-const W = ${JSON.stringify({ ...RESET_WORDS, settleMs: SETTLE_MS })};
+const W = ${JSON.stringify({ ...RESET_WORDS, settleMs: SETTLE_MS, homeMs: HOME_MS })};
 const keep = document.getElementById('keep');
 const remove = document.getElementById('remove');
 const said = document.getElementById('said');
+const opened = document.getElementById('opened');
+const home = document.getElementById('home');
 let answered = false;
 let readyAt = performance.now() + W.settleMs;
 const unsettle = () => { readyAt = performance.now() + W.settleMs; };
@@ -63,7 +70,14 @@ if (keep && remove) {
     keep.disabled = true;
     remove.disabled = true;
     fetch('/api/pairing/reset', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' })
-      .then(res => finish(res.ok ? W.removed : W.failed), () => finish(W.unanswered));
+      .then(res => {
+        finish(res.ok ? W.removed : W.failed);
+        if (res.ok) {
+          opened.hidden = false;
+          home.hidden = false;
+          setTimeout(() => home.querySelector('a').click(), W.homeMs);
+        }
+      }, () => finish(W.unanswered));
   });
   addEventListener('keydown', e => {
     if (answered || !settled()) return;
@@ -108,6 +122,9 @@ export const RESET_PAGE_CSP = [
     "frame-ancestors 'none'",
 ].join('; ');
 
+const escapeHtml = (text: string) =>
+    text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** What pairing holds, leaving out a part that is none. */
@@ -122,7 +139,7 @@ function heldSentence(devices: number, pending: number): string {
 }
 
 /** The page, for what pairing holds now: with nothing to reset it asks nothing. */
-export function resetPage(held: { devices: number; pending: number }): string {
+export function resetPage(held: { devices: number; pending: number }, printed: string): string {
     const { devices, pending } = held;
     const body =
         devices + pending === 0
@@ -136,7 +153,9 @@ export function resetPage(held: { devices: number; pending: number }): string {
 <button type="button" id="remove">${RESET_WORDS.remove}</button>
 </div>
 </div>
-<p id="said" role="status"></p>`;
+<p id="said" role="status"></p>
+<p id="opened" hidden>${escapeHtml(printed)}</p>
+<p id="home" hidden><a href="/">Open GameSlate here</a></p>`;
     return `<!doctype html>
 <html lang="en">
 <head>
@@ -160,6 +179,7 @@ ${body}
 export function serveResetPage(
     res: http.ServerResponse,
     held: { devices: number; pending: number },
+    printed: string,
 ): void {
     res.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
@@ -168,5 +188,5 @@ export function serveResetPage(
         /* a page that opened this one keeps no handle on it */
         'Cross-Origin-Opener-Policy': 'same-origin',
     });
-    res.end(resetPage(held));
+    res.end(resetPage(held, printed));
 }

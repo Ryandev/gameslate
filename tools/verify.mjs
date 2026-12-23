@@ -15,11 +15,19 @@ export const STEPS = ['check', 'audit:deps', 'build', 'ui:demo'];
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const key = () => treeKey(repoRoot);
 
-function main() {
+/** Each step's yarn arguments: with `--remote`, the demo runs on the gaming PC's runner
+ * (docs/remote-check.md); the rest stays here. */
+export function stepsFor(argv) {
+    const remote = argv.includes('--remote');
+    return STEPS.map(step => (step === 'ui:demo' && remote ? [step, '--remote'] : [step]));
+}
+
+function main(argv) {
     const before = key();
-    for (const step of STEPS) {
+    for (const args of stepsFor(argv)) {
+        const step = args.join(' ');
         console.log(`\n== yarn ${step}`);
-        const { status } = spawnSync('yarn', [step], { cwd: repoRoot, stdio: 'inherit' });
+        const { status } = spawnSync('yarn', args, { cwd: repoRoot, stdio: 'inherit' });
         if (status !== 0) {
             console.error(`\nverify FAILED at yarn ${step} (exit ${status})`);
             process.exit(1);
@@ -33,4 +41,4 @@ function main() {
     console.log('\nverify passed: this tree may be deployed');
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) main(process.argv.slice(2));

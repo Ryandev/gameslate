@@ -17,6 +17,7 @@
  * Screenshots land in `.harness/demo-*.png`.
  */
 
+import { launchWebkit } from './demo-webkit.mjs';
 import { checkMapTilt, unmeasured } from './ui-check-tilt.mjs';
 import { checkMapTools } from './ui-check-map-tools.mjs';
 import { checkPartners, partnersUnreached } from './ui-check-partners.mjs';
@@ -41,7 +42,7 @@ import { checkScreens } from './ui-check-screens.mjs';
 import { checkMapsBuild } from './ui-check-maps-build.mjs';
 import { checkSpecs } from './ui-check-specs.mjs';
 import { checkChecklistMarks } from './ui-check-marks.mjs';
-import { checkEntryFacts } from './ui-check-facts.mjs';
+import { checkEntryFacts, FACTS_REACHED } from './ui-check-facts.mjs';
 import { checkCredits } from './ui-check-credits.mjs';
 import { checkPluginFiles, pluginFilesUnreached } from './ui-check-plugin-files.mjs';
 import { checkAiUsageBars } from './ui-check-ai-usage.mjs';
@@ -63,7 +64,6 @@ const PORT = await demoPort();
 
 const failures = [];
 /* what ui-check-marks and ui-check-facts reached: the run fails on any no game offered */
-const FACTS_REACHED = ['itemFacts', 'refFacts', 'refIcons', 'missionFacts', 'timelineFacts'];
 const REACHED = ['checklists', 'rowFacts', 'blankSlots', ...FACTS_REACHED];
 const marksReached = Object.fromEntries(REACHED.map(what => [what, 0]));
 const expect = (game, cond, msg) => {
@@ -433,12 +433,12 @@ const games = (
     process.env.GAMESLATE_DEMO_GAMES ??
     '2ship2harkinian,ship-of-harkinian,doom,super-mario-64,wind-waker'
 ).split(',');
-const launch = async engine => showingEverything(await engine.launch(), games);
+/* Safari's engine through launchWebkit: here, or the laptop's from the gaming PC (#254); a missing
+ * install fails there, naming the fix, rather than skipping */
+const launch = async engine =>
+    showingEverything(await (engine === webkit ? launchWebkit(engine) : engine.launch()), games);
 const browser = await launch(chromium);
-/* Safari's engine: a missing install fails here, naming the fix, rather than skipping */
-const safari = await launch(webkit).catch(err => {
-    throw new Error(`WebKit won't start (run: yarn playwright install webkit): ${err.message}`);
-});
+const safari = await launch(webkit);
 try {
     for (const game of games) {
         /* a demo that won't start is this game's failure; the other games still run */

@@ -12,6 +12,9 @@ You check whether a change meets its acceptance criteria **without the writer's 
 Your prompt gives a PR number, the criterion ids it claims (e.g. `MAP-54`, `SHELL-31`), and a
 path to a checkout of the PR's head (a worktree), plus the base commit on `main`.
 
+A probe that needs a git repo of its own makes it with `mktemp -d` under `set -e` and names it in
+every git call (`git -C "$dir"`), never through `cd` (`.claude/rules/unattended-work.md`).
+
 ## What you may read
 
 - Each criterion's text from `docs/specs/` **at the base commit** (`git show <base>:docs/specs/<file>.md`).
