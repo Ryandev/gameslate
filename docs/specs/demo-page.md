@@ -305,6 +305,21 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   with the PNG signature as its first eight bytes, and only then uploads the Pages artifact and
   deploys. `tests/demo-pages-workflow.test.ts` fails when the job that installs the browser is not
   `check`, sets any permission, or uses the Pages upload, configure or deploy actions.
+- **DEMO-49** **A pull request that touches the page is checked as main is, and deploys nothing**
+  (#218, after #217 and #201: a change that turned the page's check red was found only by a hand run
+  after the merge). `pages.yml` also runs on `pull_request` to main, with no paths filter: every
+  pull request runs it, since the page depends on the daemon, the sdk, the fixtures and the
+  baselines as well as `packages/web` (a daemon-order change once broke DEMO-37 unseen, #163),
+  through the same `engine`,
+  `plugin`, `build` and `check` jobs (no second copy of them). The trigger is `pull_request`, never
+  `pull_request_target`, so a pull request from a fork has a read-only token and no secret; the
+  workflow's default permission stays `contents: read`, no job but `deploy` sets any, and `deploy`
+  runs on main's ref only, so a pull request deploys nothing and never enters main's `pages`
+  concurrency group. `tests/demo-pages-workflow.test.ts` fails on a trigger other than the three,
+  on `pull_request_target`, on a paths filter on the pull request trigger, on a permission on the four
+  jobs, or on a deploy that a pull request could reach. Not held by the test (only a run shows it):
+  that the jobs pass on a pull request's merge commit; making the check required to merge is a
+  Settings change, a required check now has no skipped runs to block on.
 - **DEMO-47** The engine frame's own timers (the tic count it reports each second, the check of
   the keyboard focus) stop when the frame's page is left, and run on in a page kept whole for the
   back button; a timer that outlived its page ran against a document that was gone and failed

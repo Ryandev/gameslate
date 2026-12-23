@@ -1,5 +1,7 @@
+import type { ConsentState } from '../session/consent-messages.js';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { FirstBootBanner } from './FirstBootBanner.js';
+import { ConsentBanners, ConsentToast, consentSpeaksOf } from './ConsentBanners.js';
 import { MapsBuildToastSlot } from './MapsBuildToast.js';
 import { NoGameBanner, type StreamStatus } from './NoGameBanner.js';
 import { PackProblemBanner } from './PackProblemBanner.js';
@@ -7,6 +9,8 @@ import { PairingRefusedBanner } from './PairingRefusedBanner.js';
 import { ReadingStoppedLine } from '../ReadingStoppedLine.js';
 import { StalePageBanner } from './StalePageBanner.js';
 import { UnreadGameBanner } from './UnreadGameBanner.js';
+
+const NONE: ConsentState['paused'] = [];
 
 /** The banners under the bar, on every page: what the page, the PC or the game needs said. */
 export function ShellBanners({
@@ -18,15 +22,25 @@ export function ShellBanners({
     stream: StreamStatus;
     lastPlayed: string | null;
 }) {
+    const pausedHere = consentSpeaksOf(m.live.consent, m.live.unsupportedGame);
     return (
         <>
+            <ConsentToast
+                paused={m.live.consent?.paused ?? NONE}
+                onOpenPlugin={m.shell.openPlugin}
+            />
             <StalePageBanner stale={m.live.pageIsStale} />
             <FirstBootBanner />
             <PairingRefusedBanner
                 reason={m.pairingLink.refused}
                 onDismiss={m.pairingLink.dismiss}
             />
-            <UnreadGameBanner detail={m.live.unsupportedGame} gameRunning={m.live.isGameRunning} />
+            {/* SETTINGS-115: where the "Not read" notice sits, and in place of its launch line for the game it is about */}
+            <ConsentBanners consent={m.live.consent} onOpenPlugin={m.shell.openPlugin} />
+            <UnreadGameBanner
+                detail={pausedHere ? null : m.live.unsupportedGame}
+                gameRunning={m.live.isGameRunning}
+            />
             <ReadingStoppedLine stopped={m.live.readingStopped} onDetails={m.shell.openProblem} />
             <NoGameBanner
                 stream={stream}

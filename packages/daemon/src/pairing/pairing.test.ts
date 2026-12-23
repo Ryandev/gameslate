@@ -93,7 +93,11 @@ beforeAll(async () => {
         fileGrants: new FileGrants(tmp, () => {}),
     });
     daemon.setPluginControl(
-        emptyPluginControl(tmp, { installer, routes: new InstallRoutes(installer, () => 0) }),
+        emptyPluginControl(
+            tmp,
+            { installer, routes: new InstallRoutes(installer, () => 0) },
+            daemon.consent,
+        ),
     );
     port = daemon.port;
     authorityPem = fs.readFileSync(path.join(tmp, 'tls', 'authority.pem'), 'utf8');
@@ -689,6 +693,7 @@ describe('work a removed device started (PAIRING-41)', () => {
             downloads: { fileFor: () => Promise.reject(new Error('no downloads here')) },
             gameFolders: () => gameFolderRoots(home, () => {}),
             refreshFolders: () => Promise.resolve(),
+            consent: daemon.consent,
             /* a build that runs until it's cancelled */
             startAssetJob: () => {
                 workerStarted();

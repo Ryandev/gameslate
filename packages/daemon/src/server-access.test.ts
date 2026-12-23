@@ -152,6 +152,7 @@ function startDaemon() {
                 sandboxes: new Map(),
             },
             settings: new PluginSettings(tmp),
+            consent: daemon.consent,
             blocks: new ReadingBlocks(tmp, () => {}),
             reading: () => ({ records: [], activeGame: null }),
             fileGrants: new FileGrants(tmp, () => {}),

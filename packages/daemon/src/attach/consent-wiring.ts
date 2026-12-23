@@ -1,3 +1,4 @@
+import { guard } from '@gameslate/sdk';
 import { currentOs, processesOf } from '@gameslate/sources';
 import type { PluginControl } from '../plugins/control.js';
 import { ConsentDesk } from './consent-desk.js';
@@ -14,6 +15,16 @@ function exePathOrNull(pid: number): string | null {
         void e;
         return null;
     }
+}
+
+/** `control`, once sure its routes answer the prompts `desk` asks (SETTINGS-107): wired without
+ * it, the daemon would wait for an answer nobody can give. */
+export function answeringAt(desk: ConsentDesk, control: PluginControl): PluginControl {
+    guard(
+        control.answersAt(desk),
+        "the plugin routes can't answer this daemon's first-time prompts",
+    );
+    return control;
 }
 
 /** The daemon's first-time prompt: its files in `configDir`, its journal on stderr, the OS's own

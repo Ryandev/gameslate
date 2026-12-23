@@ -28,13 +28,15 @@ Why: the laptop runs one full check at a time, which held the team to about four
   native port, known by its executable, or anything under Steam's launcher), stops (SIGSTOP of its
   own process group, never a signal to anything else) when one starts, and continues when it ends;
   the check's own processes are never taken for a game. A check that failed after a pause runs
-  once more, since the pause can time a test out.
-- **REMOTE-06** A check on the PC runs in a sandbox (bubblewrap) that shows it none of /home but
-  its own run's folders and the runner's tools (read-only), an empty /tmp and /run/user, and its
-  own processes only; with a home, temp and XDG folders of its own and none of the ssh session's
-  variables. So neither a test nor a dependency's install script can read or write the player's
-  GameSlate settings, saves, Steam login or desktop session, or signal their games. It keeps the
-  network (yarn fetches packages). Why: the security review of 2026-12-23.
+  once more, since the pause can time a test out, on the commit's files put back first (what the
+  first run wrote, gone); when they can't be, it doesn't run again.
+- **REMOTE-06** A check on the PC runs in a sandbox (bubblewrap) that starts from nothing: the
+  system's /usr and /etc and the runner's tools read-only, its own run's folders read-write, an
+  empty /tmp, and its own processes, IPC and network; with a home, temp and XDG folders of its own
+  and none of the ssh session's variables. Only yarn's fetch, which runs no package's scripts, has
+  the network and may write yarn's cache. So neither a test nor a dependency's install script can
+  read or write the player's files, signal their games, reach the PC's loopback services or
+  poison the cache for the next check. Why: the security reviews of 2026-12-23.
 - **REMOTE-07** At most three checks run on the PC at once; the others wait for a slot and say so.
 
 Not built: `ui:demo`, `verify` and `release-plugins` run on the laptop only (#254).

@@ -1833,7 +1833,9 @@ In the sandbox:
     segment textures from the actor's `Draw` (`gSPSegment(0x08, …)`), and let a named file the
     archive lacks fail the asset. Pick the form the text allows: Pamela's father as a Gibdo would
     tell what his entry keeps back. Leave out lights with no model (Navi, Tatl), people drawn as
-    part of a scene, and an object with no animation (a bind pose reads as garbled). Test who has
+    part of a scene, and anyone whose only model tells a twist (Kafei as the child his curse made
+    him). An object with no animation of its own is posed by another object's (next bullet), as
+    its bind pose reads as garbled. Test who has
     no picture by hand-written ids, so an emptied table fails, and build every portrait from the
     real archives through the extractor in a gated test. Keep a pictured row's summary to one
     short line (80 characters): the picture is centred on its row, and a three-line summary
@@ -1842,6 +1844,32 @@ In the sandbox:
     `plugin/live.test.ts` before committing a new asset kind: it builds every listed asset from
     the fixture archive in the sandbox, which a portrait that threw on a missing object failed
     (gameslate-shipofharkinian 0.8.11, OOT-23, MM-21).
+  - The same goes for every map token, not only the pictured people: an actor table ported from
+    a guess ("object_gm" for Gorman) points at an object that holds no model, or at one shared
+    with a prop or another actor whose skeleton is listed first (2 Ship's Deku Mask, the Goron
+    Elder's drum, the monkey's rope, Odolwa's moths, the Gibdo before the ReDead), or at a
+    neighbour's object (the Deku Princess's for a sleeping scrub). Take each actor's object from
+    its overlay's ActorProfile and its skeleton and animation from its `SkelAnime_Init`, name the
+    skeleton wherever the object holds several, draw a pictured person's token from the
+    picture's own entry (one source), and look at a contact sheet of every token. Hold it with
+    gated tests that every token draws pixels, that no object with several skeletons goes
+    unnamed, and that a person's token draws the picture's pixels; the last two fail on a table
+    that guesses (gameslate-shipofharkinian#2, 2026-12-23).
+    Four more ways a token goes wrong, which that sweep's skeleton test couldn't see (#3, #4):
+    - *The animation lives in another object*, so the model stands in a folded bind pose: the
+      Kokiri's and the Cucco Lady's are in `object_os_anime`, Medigoron's in `object_gm`, and
+      actors built on Link's code (Dark Link, Kafei, Kamaro) use Link's, a second format (one
+      row of root position and limb rotations a frame, in a file the animation names). Test that
+      no skeleton is posed by nothing.
+    - *An object with no skeleton draws every display list in it at once*: broken states, wing
+      frames, a neighbour's landmine. Name the lists the actor's `Draw` calls, and test that an
+      object holding several names them.
+    - *The token is filed under a name no pin asks for*, so it is built and never shown (the
+      Gerudo Thief's, after its label was corrected). Test that every token's file name is some
+      label's `actorLabelToSlug`.
+    - *The eyes are guessed by name order*, so "EyeClosed" comes before "EyeOpen", and an object
+      two actors share gives both the first one's (the White Wolfos had the grey one's). Name the
+      texture the actor's `Draw` puts in segment 8.
   - A 2D game with talking scenes has a better source than any sprite: the dialogue box's own
     portrait, one flat page per speaker. Find it from the scene code's portrait opcode (sotn-decomp's
     `CSOP_LOAD_PORTRAIT`, which uploads a 48 x 72 8-bit page, and `CSOP_SET_PORTRAIT`, which names
@@ -2812,6 +2840,26 @@ the plugin repos) in the same change as the fix. The next game should not have t
   disassembling the inventory menu's draw (`names[gInventory[i]]`, a pointer table in a
   decompressed data blob) gave the id → name map and the empty value from the init loop. Pin the
   names with a ROM-gated test that decodes the table, so a wrong index fails.
+- **What the player carries now is counter cards, not item slots.** A game that keeps only counts
+  (Symphony of the Night's Equip lists: no record of having had a Potion) can't use `slotGrid`
+  slots of `{ id, when: { has: id } }`: a slot not held reads as not found, so every such name
+  becomes an unseen name the core holds back on pins, enemy drops and the chat; the heading reads
+  "n/n" as if complete; Hide items found empties the grid; and with no inventory read (a menu, a
+  cutscene) every slot draws, name and all. Write one counter per piece (`amount: true`, its
+  picture as the counter's `icon`), in `counters` layouts with `hideMissing: true`, and put a
+  piece's count in state only while one is owned. Declare those counters last: the AI's share of
+  the state fills counters in catalogue order. (SotN SOTN-47, 2026-12-23, the pack-boundary lens.)
+- **A piece in both hands may be one piece.** Count an equipped piece once per hand or slot that
+  holds it (two of one sword, two of one ring), except where the game writes one item into both
+  hands: SotN's two-handed weapons (`ITEM_TWOHAND`, `menu.c`'s equip code) fill the other hand with
+  the same id. Pin which ones from the disc's own category byte.
+- **A person's map token is a square of their portrait, matched by their pin's name.** The map
+  draws a pin's token round (28 px, `object-fit: contain`), so a tall dialogue portrait shrinks
+  to a sliver: cut a square at the face, look at it in a circle before pinning its hash, and give
+  it its own icon id beside the portrait. A pin rule matches on `kind` and `label`, so every pin
+  with that label gets the face: test that all of one person's pins agree, or one with a
+  different picture or none hides behind the rule. An unseen pin draws no token, so the face
+  spoils nothing before the name. (SotN SOTN-48, 2026-12-23.)
 - **A table the decomp hasn't split is still in the ROM.** Quest 64's `gBossData` (8 bosses,
   0x18 bytes each) lives in an unsplit data blob. Scanning the ROM for the struct's shape found
   it at 0xD873A0: plausible map ids, zero padding, RAM pointers, and a `bossNumber` that is a
