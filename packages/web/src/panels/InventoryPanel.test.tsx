@@ -145,6 +145,20 @@ describe('InventoryPanel equipment list', () => {
         });
     });
 
+    /* Why: #328, a full inventory ended in "Gear: 0 items / No gear recorded yet." */
+    it('ITEMS-53: leaves an empty Gear list out when the pack draws its own inventory', () => {
+        expect(renderEquipment([], swordGrid)).toEqual({
+            count: undefined,
+            note: undefined,
+            items: [],
+        });
+        /* empty once the grid's own items are left out */
+        expect(renderEquipment(['sword'], swordGrid).count).toBeUndefined();
+        /* a pack with no inventory layouts, and an unread list, still say so */
+        expect(renderEquipment([], packData({})).note).toBe('No gear recorded yet.');
+        expect(renderEquipment(undefined, swordGrid).count).toBe('[Not tracked]');
+    });
+
     it("leaves out items a pack's slot grid shows, and stays Not tracked when unread", () => {
         expect(renderEquipment(['sword', 'bow'], swordGrid)).toMatchObject({
             count: '1 Items',
