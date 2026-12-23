@@ -3,6 +3,7 @@
  * catch blocks). Both start as capped warnings (`lint-caps.md`). Tested in
  * `tests/eslint-plugin-gameslate.test.ts`.
  */
+import ts from 'typescript';
 
 /**
  * `throw new Error(message)` with the message alone: `guard` can't carry a `{ cause }` (or any
@@ -93,7 +94,246 @@ const catchRecovers = {
     },
 };
 
+/**
+ * Calls whose return nobody needs, by method name and the receiver's type name (or the name of a
+ * type it extends): they mutate their receiver and return it, its size, the next offset or a
+ * removed element. A method of our own with the same name is not on the list. The list is short on
+ * purpose; each entry says what the call answers.
+ */
+const EMITTERS = ['EventEmitter'];
+const BUFFERS = ['Buffer', 'Uint8Array'];
+const WRITABLES = ['Writable', 'Duplex', 'OutgoingMessage', 'Http2ServerResponse'];
+const MUTATORS = [
+    [['set'], ['Map', 'WeakMap']],
+    [['add'], ['Set', 'WeakSet']],
+    [['delete'], ['Map', 'WeakMap', 'Set', 'WeakSet']],
+    [
+        ['push', 'unshift', 'splice', 'sort', 'reverse', 'fill', 'pop', 'shift', 'copyWithin'],
+        ['Array'],
+    ],
+    [['fill', 'copyWithin'], BUFFERS],
+    /* `copy` answers how many bytes it copied */
+    [['copy'], ['Buffer']],
+    /* `kill` answers whether the signal was sent; a process that is gone is not news here */
+    [['kill'], ['ChildProcess', 'Process']],
+    [['assign', 'defineProperty'], ['ObjectConstructor']],
+    [['set', 'defineProperty'], ['Reflect']],
+    [['store'], ['Atomics']],
+    /* a hash's `update` answers the hash, which the next call would use */
+    [['update'], ['Hash', 'Hmac']],
+    /* a DOM node's own children: the call answers the node just handed over */
+    [['appendChild', 'removeChild', 'insertBefore'], ['Node']],
+    [['removeProperty'], ['CSSStyleDeclaration']],
+    /* an emitter's listener methods answer the emitter itself */
+    [
+        [
+            'on',
+            'once',
+            'off',
+            'addListener',
+            'removeListener',
+            'removeAllListeners',
+            'setMaxListeners',
+            'prependListener',
+            'prependOnceListener',
+            /* `emit` answers whether anything listened */
+            'emit',
+        ],
+        EMITTERS,
+    ],
+    /* a stream's `write` answers whether to wait for drain; nothing here waits */
+    [['write'], ['WriteStream', 'Socket', ...WRITABLES]],
+    [['write'], ['Buffer']],
+    /* `end` answers the stream, `destroy` the stream (or nothing), `writeHead` and `setHeader` the response */
+    [['end'], WRITABLES],
+    [['destroy'], [...WRITABLES, 'Readable']],
+    [['writeHead'], ['ServerResponse', 'Http2ServerResponse']],
+    [['setHeader'], ['OutgoingMessage', 'Http2ServerResponse']],
+    /* a Buffer's `write*` answers the offset after what it wrote */
+    [/^write(U?[Ii]nt|BigU?[Ii]nt|Float|Double)/u, ['Buffer']],
+];
+
+/**
+ * Functions found by where they are declared, not by name on any receiver: `mkdir` answers the
+ * first folder it made and a timer function its id, which nobody needs, but only Node's and the
+ * platform's own. Our own `store.mkdir(): Result` is still reported.
+ */
+const PLATFORM_FUNCTIONS = [
+    'mkdir',
+    'mkdirSync',
+    'setTimeout',
+    'setImmediate',
+    'pipeline',
+    'execFile',
+];
+const PLATFORM_FILE = /[\\/](@types[\\/]node|typescript[\\/]lib)[\\/]/u;
+const isPlatformFile = file => PLATFORM_FILE.test(file.fileName);
+
+const NOTHING = ts => ts.TypeFlags.Void | ts.TypeFlags.Undefined | ts.TypeFlags.Never;
+
+/** `await f()` and `f()?.g()` are the call as far as a dropped result goes. */
+const unwrap = node => {
+    let current = node;
+    for (;;) {
+        if (current.type === 'ChainExpression') current = current.expression;
+        else if (current.type === 'AwaitExpression') current = current.argument;
+        else return current;
+    }
+};
+
+const typeNames = type =>
+    type.isIntersection()
+        ? type.types.flatMap(typeNames)
+        : [(type.getSymbol() ?? type.aliasSymbol)?.getName() ?? ''];
+
+/* only a type Node or the platform declares counts: our own class named Writable is not one */
+const isPlatformType = type =>
+    (type.getSymbol() ?? type.aliasSymbol)
+        ?.getDeclarations()
+        ?.some(d => isPlatformFile(d.getSourceFile())) ?? false;
+
+/** The type's own name and those of everything it extends (a Server is an EventEmitter). */
+const lineageOf = (checker, type, seen = new Set()) => {
+    const base = type.target ?? type;
+    if (seen.has(base)) return seen;
+    seen.add(base);
+    if (type.isIntersection()) for (const t of type.types) lineageOf(checker, t, seen);
+    else {
+        if (isPlatformType(type)) for (const name of typeNames(type)) seen.add(name);
+        if (base.isClassOrInterface())
+            for (const parent of checker.getBaseTypes(base)) lineageOf(checker, parent, seen);
+    }
+    return seen;
+};
+
+/** The name a call is made by: `f()` and `x.f()`, not `x[f]()`. */
+const calleeName = callee =>
+    callee.type === 'Identifier'
+        ? callee.name
+        : callee.type === 'MemberExpression' && !callee.computed
+          ? callee.property.name
+          : null;
+
+/** Whether a call's result is one of the kinds nobody needs (the lists above). */
+const makeIsMutatorCall = (ts, checker, services, typeOf) => call => {
+    const callee = call.callee;
+    const name = calleeName(callee);
+    if (name === null) return false;
+    const declaration = checker.getResolvedSignature(
+        services.esTreeNodeToTSNodeMap.get(call),
+    )?.declaration;
+    if (PLATFORM_FUNCTIONS.includes(name))
+        return declaration !== undefined && isPlatformFile(declaration.getSourceFile());
+    /* a method declared to return `this` hands back the receiver it was given */
+    if (declaration?.type?.kind === ts.SyntaxKind.ThisType) return true;
+    if (callee.type !== 'MemberExpression') return false;
+    const receiver = checker.getApparentType(checker.getNonNullableType(typeOf(callee.object)));
+    const names = lineageOf(checker, receiver);
+    return MUTATORS.some(
+        ([methods, receivers]) =>
+            (Array.isArray(methods) ? methods.includes(name) : methods.test(name)) &&
+            (receivers.some(r => names.has(r)) ||
+                (receivers[0] === 'Array' && checker.isArrayType(receiver))),
+    );
+};
+
+/**
+ * The reason for a `void` is a comment that starts its own line and ends on the line above it:
+ * a trailing comment belongs to the statement before, a blank line cuts it off.
+ */
+const hasReason = (sourceCode, node) => {
+    const comment = sourceCode
+        .getAllComments()
+        .find(c => c.loc.end.line === node.loc.start.line - 1 && c.range[1] <= node.range[0]);
+    if (!comment || comment.value.replace(/[\s*/]/gu, '') === '') return false;
+    const line = sourceCode.lines[comment.loc.start.line - 1];
+    return line.slice(0, comment.loc.start.column).trim() === '';
+};
+
+/** A `void` drops a call when it is of one, or of a choice between calls: `void (c ? f() : g())`. */
+const dropsCall = node => {
+    const inner = unwrap(node);
+    if (inner.type === 'ConditionalExpression')
+        return dropsCall(inner.consequent) || dropsCall(inner.alternate);
+    if (inner.type === 'LogicalExpression') return dropsCall(inner.left) || dropsCall(inner.right);
+    return inner.type === 'CallExpression';
+};
+
+const makeDropsNothing = (ts, checker) => {
+    const nothing = NOTHING(ts);
+    const dropsNothing = type =>
+        type.flags & ts.TypeFlags.Any ||
+        (type.isUnion() ? type.types : [type]).every(
+            t =>
+                t.flags & nothing ||
+                /* `await Promise.all(tasks)` of tasks that answer nothing: an array of nothing */
+                (checker.isArrayType(t) && checker.getTypeArguments(t).every(dropsNothing)) ||
+                (checker.isTupleType(t) && checker.getTypeArguments(t).every(dropsNothing)),
+        );
+    return dropsNothing;
+};
+
+const makeNoIgnoredResult = ts => ({
+    meta: {
+        type: 'suggestion',
+        schema: [],
+        messages: {
+            ignored:
+                'This call returns a value that is dropped: use it, check it (guardSuccess, `if (!r.success) return r`, a switch on kind), or drop it on purpose with `void` and a comment on the line above saying why the result is safe to ignore. A pure call (trim, filter, slice, safeParse) does nothing as a statement (.claude/rules/code-quality.md).',
+            voidBare:
+                'A `void` drop needs a comment on the line above saying why the result is safe to ignore, as a catch does (#235 part 6; .claude/rules/code-quality.md).',
+        },
+    },
+    create(context) {
+        const { sourceCode } = context;
+        const services = sourceCode.parserServices;
+        if (!services?.program || !services.esTreeNodeToTSNodeMap)
+            throw new Error(
+                'gameslate/no-ignored-result needs typed linting (parserOptions.projectService)',
+            );
+        const checker = services.program.getTypeChecker();
+        const typeOf = node => checker.getTypeAtLocation(services.esTreeNodeToTSNodeMap.get(node));
+        const isMutatorCall = makeIsMutatorCall(ts, checker, services, typeOf);
+        const dropsNothing = makeDropsNothing(ts, checker);
+        return {
+            /* wherever it stands: a statement, an arrow's body, after `&&` */
+            'UnaryExpression[operator="void"]'(node) {
+                if (dropsCall(node.argument) && !hasReason(sourceCode, node))
+                    context.report({ node, messageId: 'voidBare' });
+            },
+            ExpressionStatement(node) {
+                if (node.expression.type === 'UnaryExpression') return;
+                const expression = unwrap(node.expression);
+                if (expression.type !== 'CallExpression') return;
+                /* a promise left alone is no-floating-promises' to report; `await f()` is judged by what it yields */
+                const awaited =
+                    unwrap(node.expression) !== node.expression &&
+                    node.expression.type === 'AwaitExpression';
+                const type = awaited ? typeOf(node.expression) : typeOf(expression);
+                if (dropsNothing(type)) return;
+                /* nothing or a promise, however mixed (`void | Promise<void>`): no-floating-promises' */
+                if (
+                    !awaited &&
+                    (type.isUnion() ? type.types : [type]).every(
+                        t => t.flags & NOTHING(ts) || checker.getPropertyOfType(t, 'then'),
+                    ) &&
+                    (type.isUnion() ? type.types : [type]).some(t =>
+                        checker.getPropertyOfType(t, 'then'),
+                    )
+                )
+                    return;
+                if (isMutatorCall(expression)) return;
+                context.report({ node, messageId: 'ignored' });
+            },
+        };
+    },
+});
+
 export default {
     meta: { name: 'eslint-plugin-gameslate' },
-    rules: { 'no-manual-guard': noManualGuard, 'catch-recovers': catchRecovers },
+    rules: {
+        'no-manual-guard': noManualGuard,
+        'catch-recovers': catchRecovers,
+        'no-ignored-result': makeNoIgnoredResult(ts),
+    },
 };

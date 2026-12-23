@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 import type http from 'node:http';
 import { LANDING_COLOURS } from '../tls/landing-page.js';
+import { FACTORY_RESET_DONE, FACTORY_RESET_QUESTION } from './factory-reset-words.js';
 
 /*
- * The gaming PC's "Reset GameSlate pairing" page (docs/specs/pairing.md, PAIRING-19): the Steam
- * shortcut opens it in GNOME Web on the TV, where the controller sends only what Steam's desktop
+ * The gaming PC's Factory reset page (docs/specs/pairing.md, PAIRING-19, 62; the shortcut keeps
+ * its old name, "Reset GameSlate pairing", until it is renamed): the Steam shortcut opens it in GNOME Web on the TV, where the controller sends only what Steam's desktop
  * configuration maps (arrows, Enter, Escape). It asks, as PAIRING-18 does, and resets through the
  * PC's own route (`POST /api/pairing/reset`), so it can do nothing that route doesn't already let
  * the PC do. Everything is in this one answer, its style and script allowed by hash.
@@ -15,17 +16,17 @@ export const RESET_PAGE_PATH = '/reset-pairing';
 
 /** What the page says, so its test reads the same words. */
 export const RESET_WORDS = {
-    question: 'Remove every paired device and pending code?',
-    again: 'Each device would have to be added again from GameSlate on the PC.',
+    question: FACTORY_RESET_QUESTION,
     keep: 'Keep them',
     remove: 'Remove them all',
-    nothing: 'No device is paired and no pairing code is waiting: there is nothing to reset.',
+    nothing:
+        'No device is paired, there is no main device and no pairing code is waiting: there is nothing to reset.',
     kept: 'Nothing changed.',
-    removed: 'Every paired device and pending code is removed.',
-    failed: "GameSlate couldn't reset pairing. Nothing changed. Try again, or run `gameslate pairing reset` over SSH.",
+    removed: FACTORY_RESET_DONE,
+    failed: "GameSlate couldn't be reset. Nothing changed. Try again, or run `gameslate pairing reset` over SSH.",
     /* the request may have reached the PC before the connection dropped */
     unanswered:
-        "GameSlate didn't answer, so this page can't tell whether pairing was reset: open it again to see what pairing holds.",
+        "GameSlate didn't answer, so this page can't tell whether it was reset: open it again to see what GameSlate holds.",
     close: 'To close this, press the Steam button and choose Exit Game.',
 } as const;
 
@@ -127,9 +128,18 @@ const escapeHtml = (text: string) =>
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+/** What GameSlate holds: paired devices (the main one among them), codes waiting, and whether
+ * the PC's own browser is the main device (which no device's record shows). */
+export interface Held {
+    devices: number;
+    pending: number;
+    pcIsMain: boolean;
+}
+
 /** What pairing holds, leaving out a part that is none. */
-function heldSentence(devices: number, pending: number): string {
+function heldSentence(devices: number, pending: number, pcIsMain: boolean): string {
     const parts = [
+        ...(pcIsMain ? ["This PC's own browser is the main device"] : []),
         ...(devices > 0 ? [`${plural(devices, 'device is', 'devices are')} paired`] : []),
         ...(pending > 0
             ? [`${plural(pending, 'pairing code is', 'pairing codes are')} waiting`]
@@ -139,15 +149,14 @@ function heldSentence(devices: number, pending: number): string {
 }
 
 /** The page, for what pairing holds now: with nothing to reset it asks nothing. */
-export function resetPage(held: { devices: number; pending: number }, printed: string): string {
-    const { devices, pending } = held;
+export function resetPage(held: Held, printed: string): string {
+    const { devices, pending, pcIsMain } = held;
     const body =
-        devices + pending === 0
+        devices + pending === 0 && !pcIsMain
             ? `<p>${RESET_WORDS.nothing}</p>
 <p class="note">${RESET_WORDS.close}</p>`
             : `<div id="ask">
-<p>${RESET_WORDS.question} ${heldSentence(devices, pending)}</p>
-<p class="note">${RESET_WORDS.again}</p>
+<p>${RESET_WORDS.question} ${heldSentence(devices, pending, pcIsMain)}</p>
 <div class="row">
 <button type="button" id="keep" autofocus>${RESET_WORDS.keep}</button>
 <button type="button" id="remove">${RESET_WORDS.remove}</button>
@@ -161,12 +170,12 @@ export function resetPage(held: { devices: number; pending: number }, printed: s
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Reset GameSlate pairing</title>
+<title>Factory reset GameSlate</title>
 <style>${STYLE}</style>
 </head>
 <body>
 <main>
-<h1>Reset GameSlate pairing</h1>
+<h1>Factory reset GameSlate</h1>
 ${body}
 </main>
 <script>${SCRIPT}</script>
@@ -176,11 +185,7 @@ ${body}
 }
 
 /** Answers the page (the route's `who: 'pc'` has let only the PC this far). */
-export function serveResetPage(
-    res: http.ServerResponse,
-    held: { devices: number; pending: number },
-    printed: string,
-): void {
+export function serveResetPage(res: http.ServerResponse, held: Held, printed: string): void {
     res.writeHead(200, {
         'Content-Type': 'text/html; charset=utf-8',
         'Cache-Control': 'no-store',

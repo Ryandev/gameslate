@@ -56,6 +56,7 @@ export function useHeights(svgUrl: string, reach: number | undefined): HeightsDa
     useEffect(() => {
         if (url === null) return;
         let cancelled = false;
+        /* safe to drop: fetchHeights recovers from every failure itself, and `then` uses its result */
         void fetchHeights(url).then(data => {
             if (!cancelled) setLoaded({ url, data });
         });
