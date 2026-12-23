@@ -65,9 +65,27 @@ export function meshDrawn(data: ParsedMeshData, view: CellView): ParsedMeshData 
     };
 }
 
-/** Which triangles `meshDrawn` keeps, as a string: equal while the same ones are drawn. */
+const distinctCellsOf = new WeakMap<ParsedMeshData, (string | undefined)[]>();
+
+/** The distinct cells a mesh's triangles name (undefined for no cell), found once per mesh. */
+function distinctCells(data: ParsedMeshData): (string | undefined)[] {
+    let cells = distinctCellsOf.get(data);
+    if (!cells) {
+        cells = [...new Set(data.triangleCells ?? [])];
+        distinctCellsOf.set(data, cells);
+    }
+    return cells;
+}
+
+/**
+ * Which triangles `meshDrawn` keeps, as a string: equal while the same ones are drawn. It asks the
+ * view once per distinct cell, not once per triangle, since the effect that reads it runs on every
+ * render of the map.
+ */
 export function meshDrawnKey(data: ParsedMeshData, view: CellView): string {
-    return (data.triangleCells ?? []).map(cell => (cellDrawn(view, cell) ? '1' : '0')).join('');
+    return distinctCells(data)
+        .map(cell => (cellDrawn(view, cell) ? '1' : '0'))
+        .join('');
 }
 
 /** A version 2 mesh's vertices written out per index, for a GL that can't take its 32-bit indices. */

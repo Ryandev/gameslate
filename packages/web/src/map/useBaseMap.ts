@@ -61,10 +61,15 @@ export function useBaseMap(
         () => (onPlayerFloor || !heights ? null : medianHeightWithin(heights, yRange)),
         [onPlayerFloor, heights, yRange],
     );
+    /* one view while its inputs stand, so Map3DCanvas's effect on it doesn't run on every poll */
+    const cellView = useMemo(
+        () => cellViewFor(activeLayer, p.gameState, scope.level),
+        [activeLayer, p.gameState, scope.level],
+    );
     const reference = shadingReference({ playerY: p.yCoord, onPlayerFloor, floorHeight });
     return {
         kind,
-        cellView: cellViewFor(activeLayer, p.gameState, scope.level),
+        cellView,
         shading: groundShading(v.vectorFloorplan, heights, reference),
     };
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { cellViewFor, meshWithCells, type GameState } from '@gameslate/sdk';
 import { meshBuffers, meshDrawn, meshDrawnKey, type ParsedMeshData } from './mesh-gl.js';
 
@@ -83,6 +83,22 @@ describe('MAP-96: the 3D map draws the explored cells of a version 3 mesh', () =
         expect(meshDrawnKey(mesh, before)).not.toBe(meshDrawnKey(mesh, after));
         expect(drawn(meshDrawn(mesh, after))).toEqual(all);
         expect(meshDrawnKey(mesh, before)).toBe(meshDrawnKey(mesh, before));
+    });
+
+    it('the drawn key asks the view once per distinct cell, not once per triangle', () => {
+        const crowded = withCells(['hall', 'hall', 'tower', 'hall']);
+        const view = vi.fn(cellViewFor(layer, read, 'found'));
+        meshDrawnKey(crowded, view);
+        meshDrawnKey(crowded, view);
+        expect(view).toHaveBeenCalledTimes(4);
+        expect(view.mock.calls.map(([cell]) => cell)).toEqual(['hall', 'tower', 'hall', 'tower']);
+    });
+
+    it('a changed cell state still changes the key of a crowded mesh', () => {
+        const crowded = withCells(['hall', 'hall', 'tower', 'hall']);
+        const key = (s: GameState) => meshDrawnKey(crowded, cellViewFor(layer, s, 'found'));
+        expect(key(read)).not.toBe(key(state({ castleMap: [0b01, 0b01] })));
+        expect(key(read)).toBe(key(state({ castleMap: [0b01, 0] })));
     });
 
     it('a mesh that names no cells is drawn whole as it is', () => {
