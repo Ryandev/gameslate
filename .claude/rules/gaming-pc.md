@@ -41,7 +41,8 @@ A check that won't pass there but passes here is a runner bug: say so, never com
 The demo goes there too: `yarn ui:demo --remote` (and `yarn verify --remote`,
 `yarn release-plugins --remote …`) builds and runs it on the PC, with Chromium there and this
 laptop's WebKit driven through a socket ssh forwards for the run (the PC's WebKit won't start: no
-EGL driver for its software rendering). It writes the demo stamp here only for a full pass on the
+EGL driver for its software rendering). `yarn verify --remote` runs the check there as well, from
+a clean checkout, so a busy laptop doesn't stop a deploy (REMOTE-15). It writes the demo stamp here only for a full pass on the
 tree's pins, and brings the screenshots back into `.harness/`.
 
 ## Launching games to test
