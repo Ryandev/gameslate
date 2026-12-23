@@ -153,10 +153,7 @@ the browser page stays the only real UI. The tray is a way in, and a way to rest
   and every pending code and closes their connections, as the page's Factory reset does
   (PAIRING-62); GameSlate is then fresh, and the next device to load it becomes the primary
   (PAIRING-59): every entry point resets the same way, the main device too (the maintainer,
-  2026-12-22, decision 7). After a Yes that worked, the tray opens the PC's browser at
-  `http://localhost:<port>/` once, with the first-boot notice (PAIRING-65), unless there is no
-  display or a game runs, when it opens nothing and says the link in `GameSlate.log`
-  (PAIRING-52, 54). It needs no device's page: it is for a player who has no access to the primary.
+  2026-12-22, decision 7). It needs no device's page: it is for a player who has no access to the primary.
   No changes nothing, and so does GameSlate stopping while the box is open. A reset whose file can't be written
   changes nothing either: every device stays paired and connected. A second reset while the box is open asks
   nothing more. A box Windows won't show is said in `GameSlate.log` and resets nothing. A reset
@@ -171,6 +168,11 @@ the browser page stays the only real UI. The tray is a way in, and a way to rest
   GameSlate's log." Built 2026-12-23 with PAIRING-62.
   (The failure's box added 2026-12-18, a follow-up to the tray's reset: a player who pressed Yes
   saw nothing when the reset failed.)_
+
+- _**TRAY-15** (not built: PAIRING-65, after #221) After a Yes that worked, the tray opens the PC's
+  browser at `http://localhost:<port>/` once, with the first-boot notice (PAIRING-65), unless
+  there is no display or a game runs, when it opens nothing and says the link in `GameSlate.log`
+  (PAIRING-52, 54). Split from TRAY-13 on 2026-12-23: it needs the Os opener of #221._
 
 ## Security design (`.claude/rules/security-design.md`)
 
