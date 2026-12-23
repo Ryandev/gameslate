@@ -1,0 +1,198 @@
+import { describe, expect, it } from 'vitest';
+import { isValidAssetOutput } from './assets.js';
+import { GS3D_VERTEX_BYTES, indexMesh, meshProblem, meshVertexList, parseMesh } from './gs3d.js';
+
+/* Hand-made meshes: no game data. */
+
+/** A vertex whose 36 bytes all come from `seed`, so two seeds are two different vertices. */
+function vertex(seed: number): Uint8Array {
+    const bytes = new Uint8Array(GS3D_VERTEX_BYTES);
+    const view = new DataView(bytes.buffer);
+    for (let w = 0; w < GS3D_VERTEX_BYTES; w += 4) view.setUint32(w, seed * 9 + w + 1, true);
+    return bytes;
+}
+
+/** A version 1 mesh: the opaque triangles' vertex seeds, then the translucent ones'. */
+function v1Mesh(opaque: number[], xlu: number[], centerY = 12.5): Uint8Array {
+    const out = new Uint8Array(32 + (opaque.length + xlu.length) * GS3D_VERTEX_BYTES);
+    out.set([...'GS3D'].map(c => c.charCodeAt(0)));
+    const view = new DataView(out.buffer);
+    view.setUint32(4, 1, true);
+    view.setUint32(8, opaque.length, true);
+    view.setUint32(12, xlu.length, true);
+    view.setFloat32(20, centerY, true);
+    [...opaque, ...xlu].forEach((seed, i) => out.set(vertex(seed), 32 + i * GS3D_VERTEX_BYTES));
+    return out;
+}
+
+/* a quad (two triangles sharing an edge) and one translucent triangle sharing a corner with it */
+const QUAD = [0, 1, 2, 2, 1, 3];
+const WATER = [3, 4, 5];
+
+/** The triangles a mesh draws, each as the bytes of its three vertices, in a pass's order. */
+function triangles(data: Uint8Array): string[][] {
+    const list = meshVertexList(data);
+    const mesh = parseMesh(list);
+    const verts = Array.from({ length: mesh.opaqueCount + mesh.xluCount }, (_, i) =>
+        Array.from(mesh.vertices.subarray(i * 36, i * 36 + 36)).join('.'),
+    );
+    const out: string[][] = [];
+    for (let i = 0; i < verts.length; i += 3) out.push(verts.slice(i, i + 3));
+    return out;
+}
+
+/** A version 2 mesh written by hand: vertex seeds, then the indices of each pass. */
+function v2Mesh(seeds: number[], opaque: number[], xlu: number[], width: 2 | 4 = 2): Uint8Array {
+    const out = new Uint8Array(32 + seeds.length * 36 + (opaque.length + xlu.length) * width);
+    out.set([...'GS3D'].map(c => c.charCodeAt(0)));
+    const view = new DataView(out.buffer);
+    view.setUint32(4, 2, true);
+    view.setUint32(8, opaque.length, true);
+    view.setUint32(12, xlu.length, true);
+    view.setUint32(16, seeds.length, true);
+    view.setFloat32(20, 12.5, true);
+    view.setUint32(24, width, true);
+    seeds.forEach((seed, i) => out.set(vertex(seed), 32 + i * 36));
+    [...opaque, ...xlu].forEach((at, i) => {
+        const pos = 32 + seeds.length * 36 + i * width;
+        if (width === 2) view.setUint16(pos, at, true);
+        else view.setUint32(pos, at, true);
+    });
+    return out;
+}
+
+describe('GS3D version 2', () => {
+    it('MAP-56: indexing a version 1 mesh stores each distinct vertex once and draws the same triangles', () => {
+        const v1 = v1Mesh(QUAD, WATER);
+        const v2 = indexMesh(v1);
+        const mesh = parseMesh(v2);
+        expect(mesh.version).toBe(2);
+        expect(meshProblem(v2)).toBeNull();
+        /* 9 listed vertices, 6 distinct (seeds 0 to 5) */
+        expect(mesh.vertices.length / 36).toBe(6);
+        expect(mesh.opaqueCount).toBe(6);
+        expect(mesh.xluCount).toBe(3);
+        expect(mesh.centerY).toBe(12.5);
+        expect(v2.length).toBe(32 + 6 * 36 + 9 * 2);
+        expect(v2.length).toBeLessThan(v1.length);
+        /* the same triangles, in the same order, byte for byte (the v1 form is what comes back) */
+        expect(triangles(v2)).toEqual(triangles(v1));
+        expect(meshVertexList(v2)).toEqual(v1);
+        /* first seen, first stored: the quad's indices */
+        expect(Array.from(mesh.indices ?? [])).toEqual([0, 1, 2, 2, 1, 3, 3, 4, 5]);
+    });
+
+    it('MAP-56: vertices that differ in one byte stay two vertices', () => {
+        const v1 = v1Mesh([0, 1, 2, 0, 1, 2], []);
+        /* the second copy of the first vertex differs in its last padding byte */
+        v1[32 + 3 * 36 + 35] = 0x7f;
+        const mesh = parseMesh(indexMesh(v1));
+        expect(mesh.vertices.length / 36).toBe(4);
+        expect(Array.from(mesh.indices ?? [])).toEqual([0, 1, 2, 3, 1, 2]);
+    });
+
+    it('MAP-57: a version 1 mesh is still a mesh, read as its vertex list', () => {
+        const v1 = v1Mesh(QUAD, WATER);
+        expect(meshProblem(v1)).toBeNull();
+        expect(isValidAssetOutput({ kind: 'mesh', id: 'm', atlas: 'a', data: v1 })).toBe(true);
+        const mesh = parseMesh(v1);
+        expect([mesh.version, mesh.opaqueCount, mesh.xluCount, mesh.indices]).toEqual([
+            1,
+            6,
+            3,
+            null,
+        ]);
+        expect(mesh.vertices.length).toBe(9 * 36);
+        expect(meshProblem(v1.subarray(0, v1.length - 1))).toMatch(/vertices/);
+    });
+
+    it('MAP-58: indices take 16 bits up to 65,536 vertices and 32 bits past it', () => {
+        /* a list of 65,538 vertices (21,846 triangles): the boundary is how many are distinct */
+        const list = (distinct: number) =>
+            v1Mesh(
+                Array.from({ length: 65_538 }, (_, i) => Math.min(i, distinct - 1)),
+                [],
+            );
+        const small = parseMesh(indexMesh(list(65_536)));
+        expect(small.indices).toBeInstanceOf(Uint16Array);
+        expect(small.vertices.length / 36).toBe(65_536);
+        expect(small.indices?.[65_535]).toBe(65_535);
+        const big = indexMesh(list(65_537));
+        const wide = parseMesh(big);
+        expect(wide.indices).toBeInstanceOf(Uint32Array);
+        expect(wide.vertices.length / 36).toBe(65_537);
+        expect(wide.indices?.[65_536]).toBe(65_536);
+        expect(big.length).toBe(32 + 65_537 * 36 + 65_538 * 4);
+        /* both read back to the list they came from */
+        expect(meshVertexList(big)).toEqual(list(65_537));
+    });
+
+    it('MAP-58: a hand-made 32-bit mesh reads', () => {
+        const mesh = parseMesh(v2Mesh([0, 1, 2], [0, 1, 2], [], 4));
+        expect(mesh.indices).toBeInstanceOf(Uint32Array);
+        expect(Array.from(mesh.indices ?? [])).toEqual([0, 1, 2]);
+    });
+
+    it('MAP-60: indexMesh takes version 1 only and throws on bytes that are no mesh', () => {
+        expect(() => indexMesh(v2Mesh([0, 1, 2], [0, 1, 2], []))).toThrow(/version 1/);
+        expect(() => indexMesh(new Uint8Array(8))).toThrow(/GS3D header/);
+        expect(() => indexMesh(v1Mesh(QUAD, WATER).subarray(0, 60))).toThrow(/vertices/);
+        /* the helper's output is what the core's writer checks */
+        expect(
+            isValidAssetOutput({
+                kind: 'mesh',
+                id: 'm',
+                atlas: 'a',
+                data: indexMesh(v1Mesh(QUAD, WATER)),
+            }),
+        ).toBe(true);
+    });
+});
+
+describe('a malformed GS3D version 2 is refused', () => {
+    const good = () => v2Mesh([0, 1, 2, 3], [0, 1, 2, 2, 1, 3], [3, 2, 1]);
+    const patch = (offset: number, value: number) => {
+        const data = good();
+        new DataView(data.buffer).setUint32(offset, value, true);
+        return data;
+    };
+
+    it('MAP-59: the good one reads', () => {
+        expect(meshProblem(good())).toBeNull();
+    });
+
+    /* fuzz-style: every cut of the file, and a byte too many */
+    it('MAP-59: every truncation is refused, and so is a trailing byte', () => {
+        const data = good();
+        for (let cut = 0; cut < data.length; cut++) {
+            expect(meshProblem(data.subarray(0, cut)), `cut at ${cut}`).not.toBeNull();
+        }
+        const longer = new Uint8Array(data.length + 1);
+        longer.set(data);
+        expect(meshProblem(longer)).toMatch(/length/);
+    });
+
+    it.each([
+        ['bad magic', () => Object.assign(good(), { 0: 0x58 }), /not GS3D/],
+        ['version 3', () => patch(4, 3), /version 1 or 2/],
+        ['index width 3', () => patch(24, 3), /width 3/],
+        ['index width 0', () => patch(24, 0), /width 0/],
+        ['reserved bytes set', () => patch(28, 1), /reserved/],
+        ['opaque count not whole triangles', () => patch(8, 5), /whole triangles/],
+        ['translucent count not whole triangles', () => patch(12, 4), /whole triangles/],
+        ['vertex count too big for the length', () => patch(16, 5), /length/],
+        ['vertex count huge', () => patch(16, 0xffff_ffff), /length|32-bit/],
+        ['an index count huge', () => patch(8, 0xffff_fffc), /length/],
+        ['16-bit index with more vertices than it reaches', () => patch(16, 65_537), /32-bit/],
+    ])('MAP-59: %s', (_name, make, why) => {
+        expect(meshProblem(make())).toMatch(why);
+    });
+
+    it('MAP-59: an index past the vertices is refused, 16-bit and 32-bit', () => {
+        expect(meshProblem(v2Mesh([0, 1, 2], [0, 1, 3], []))).toMatch(/index 2 is 3, past 3/);
+        expect(meshProblem(v2Mesh([0, 1, 2], [0, 1, 2], [2, 2, 70_000], 4))).toMatch(
+            /index 5 is 70000/,
+        );
+        expect(() => parseMesh(v2Mesh([0, 1, 2], [0, 1, 3], []))).toThrow(/past 3 vertices/);
+    });
+});

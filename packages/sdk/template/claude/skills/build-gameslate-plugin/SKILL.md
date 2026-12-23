@@ -1578,7 +1578,8 @@ Anything with a place to move through, a track or a board still gets one.
   PC with "Common.kpf: not a WAD": a builder defaulted to "files picked one by one" and opened the
   KEX folder's every file as a WAD; the tests passed because they listed first in one instance.
 - `buildAsset(id, inputs)` returns outputs in the SDK's shapes: floorplan, location, nav, mesh
-  (GS3D), image, notes (the text of one JSON object, written as `notes/<id>.json` for a
+  (GS3D: return `indexMesh(vertexList)` for `data`, each distinct vertex stored once, about a third
+  smaller; a plain version 1 vertex list is still read), image, notes (the text of one JSON object, written as `notes/<id>.json` for a
   pack's `localSource`, e.g. `{ file: 'notes/check-notes.json', key: 'collectibleSets.gs' }`),
   and labels (below). A notes file the catalogue names as `pinNotes: { file }` is the map's pin
   notes: its `locations` give each location's notes by pin id, `{ <pinId>: { name, needs? } }`
