@@ -166,10 +166,10 @@ describe("a new plugin's hook", () => {
 
     it('refuses a staged .env file and a token, and lets the example through', () => {
         const dir = scaffold();
-        /* only the secret checks: stop the hook before it runs the plugin's check */
+        /* only the secret checks: stop the hook before the identity check and the plugin's check */
         const hook = fs
             .readFileSync(path.join(dir, '.githooks/pre-commit'), 'utf8')
-            .replace(/^node tools\/check-and-commit[\s\S]*$/m, 'exit 0\n');
+            .replace(/^node tools\/identity-check[\s\S]*$/m, 'exit 0\n');
         const hookFile = path.join(dir, 'secrets-hook.sh');
         fs.writeFileSync(hookFile, hook);
         const staged = (file: string, text: string) => {

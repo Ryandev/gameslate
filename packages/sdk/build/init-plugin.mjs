@@ -27,6 +27,8 @@ const OUT_NAMES = new Map([
     ['claude', '.claude'],
     /* the pre-commit hook, which postinstall points git at */
     ['githooks', '.githooks'],
+    /* the identities a commit may be made under (tools/identity-check.mjs) */
+    ['mailmap', '.mailmap'],
 ]);
 /* git runs a hook only when it is executable, and npm may not keep the bit: hooks are always 0755 */
 const EXECUTABLE_DIRS = new Set(['githooks']);
