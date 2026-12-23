@@ -266,7 +266,8 @@
   or the line its kind gets), the goal's line first, never the goal in place of the pin's text.
   A pin already collected or marked done keeps the collected line alone. _(#99 item 5)_
 - **MAP-48** What a pin is called once the game itself marks it done comes from its pack, not the
-  core: the pin's category may set `doneWord` (`Opened`, `Collected`, `Activated` or `Unlocked`),
+  core: the pin's category may set `doneWord` (`Opened`, `Collected`, `Activated`, `Unlocked` or `Found`, the last for a place the
+  player finds, as a Doom secret sector),
   and the marker's tooltip ("<label> (Collected)"), the card's status pill and the fallback card
   line ("Mark as done once collected") use it; absent, `Opened`, as before. `collectedBy` only says
   the game tracks a pin (a chest, a statue, an emblem), so it changes no word, and "Mark as done"
@@ -289,6 +290,12 @@
 - **MAP-50** "How to read GameSlate" says that on a map whose ground is shaded by height lighter
   ground is higher, beside a light and a dark swatch, and that it is not the pale veil of MAP-29.
   _(#138, 2026-12-20)_
+- **MAP-55** A label is filed under the chest's picture and facts (`chest`, or `boss_chest` for a
+  boss key chest) only when it names a chest: what is left of it, once a bracketed part and what
+  follows a colon are dropped ("Chest: Tonic"), ends in the word "chest". A name that merely holds
+  the word ("Treasure Chest Man", "Chest Shop Girl") is a person's or place's and keeps its own
+  key (`actorLabelToSlug`). _(#279, found by gameslate-shipofharkinian's map-token sweep,
+  2026-12-23: the Treasure Chest Man and the Chest Shop Girl were drawn as chests)_
 - **MAP-56** A 3D map mesh may be stored as GS3D version 2: each distinct vertex once and its
   triangles as indices into them. Read back, it gives exactly the triangles, in the same order, of
   the version 1 vertex list it was made from; the sdk's `indexMesh` makes one from the other, and

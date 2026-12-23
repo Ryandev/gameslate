@@ -259,6 +259,30 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   `validate`, and the pack test asserts none. A list of hundreds (a castle's rooms) sets
   `rows: 'left'` (only what's left is listed, and below level 3 what's kept back is one count);
   a row that joins the list later (a second castle's rooms) takes `when` (ITEMS-41 to ITEMS-44).
+  **Building the list checks the maximum.** Take the whole from the code that computes the
+  game's own percentage, or fills its menu, never from a table's length: Vagrant Story's 409
+  rooms were 361 (its completion mask) and its 80 spells 50 (the menus' four class lists), and
+  Final Fantasy Tactics' 20 jobs 19 for Ramza (men can't be Dancers), so three lists could never
+  have been finished (gameslate-ps1, 2026-12-23). A count of who is with you now (guests in a
+  roster slot) is an `amount`, not progress: the save doesn't say who has ever joined. Where the
+  game hands a thing out at random, no row can name its source: say what gives one at random, and
+  check a hint that does name one against the reward code (two Sound Novels named bar jobs that
+  don't give them).
+  **A scan made once per level is marked done only after every read succeeded**, and the last
+  level's data is cleared first; test it with one failed read of each table. Send no flag or list
+  read from a level's tables while its clock is 0: they may still be empty (on Doom's engine for
+  about 0.2 s, 2026-12-23), and a test on a real engine waits for the clock too. Before inferring
+  a state from something absent, look for the engine's own copy of the original value: a Doom
+  line's side keeps the texture it loaded with, so a switch pressed before GameSlate attached
+  still reads as used (gameslate-idtech1 0.10.14).
+  **A gated test asked for by name fails when its file is missing.** `VAR=$(fetch) vitest …`
+  drops the fetch's exit code, so every test skips and the command passes: fetch in a script that
+  stops, then run. A pre-push hook tests the files on disk, so it refuses a pushed commit that
+  isn't HEAD, and uncommitted changes to files the test reads (`yarn golden`, 2026-12-23).
+  **Test a list's bits where a short read would lose them**: the last id as well as the first, a
+  count past 255, every state the source returns (a battle, the world map), and another unit's
+  record beside the one read, with different values. With low ids in one state, cut-off
+  and misdirected readers passed every test (found by the same work's test review).
   A list whose rows are places on the map (rooms, map squares) gives each entry its `mapCell`,
   the cell id its drawings tag (sdk 0.10.0): the row then opens the map on it, and Map Options'
   "<title> left" veils the cells left (MAP-29, MAP-30). Tag the cell on every layer that shows
@@ -1278,6 +1302,14 @@ first). Commit the spec and the generated table; the decomp and ROM stay local.
    `osMemSize`.
 1. Build the decomp and check the output's **md5 equals the player's ROM**. Mind the region: some
    Makefiles default to another region and still print "OK" against their own checksum.
+   A decomp that says it builds in Docker or Nix often doesn't need it, nor the whole disc: read
+   its Dockerfile for the pinned compilers and unpack them in the scratchpad (32-bit ones run
+   under `qemu-user`), extract only the program files the pack reads, and build those modules.
+   gameslate-ps1 built `fft_decomp`'s five program files byte for byte that way (2026-12-23), so
+   symbols it had shipped untracked as leads became sources. Record the **commit** built and
+   probed: rood-reverse later dropped a symbol file its address test reads, so the test fails at
+   HEAD and passes at `f26b5573`. Read the decomp's README first: one whose authors ask LLMs not to use it is left
+   alone.
 2. Probe the struct offsets by compiling the decomp's headers for the console's ABI. For N64 that's
    MIPS o32: `clang --target=mips-unknown-linux-gnu -mabi=32 -S`, then read the constants back.
 3. Take global addresses from the build's symbol map.
@@ -2489,6 +2521,34 @@ looks like it is trying loses players' trust for every plugin, so:
 game could repeat, add it here (in `@gameslate/sdk`'s `template/claude/skills`, then copy it into
 the plugin repos) in the same change as the fix. The next game should not have to find it again.
 
+- **A placed item's pin needs the stage's scripts, not only its placement list.** Scripts move,
+  hide, shuffle or hand over objects, and show some that start hidden or can't be picked up yet:
+  read them, then pin. When the map comes from one region's ROM and the player runs another's
+  build, compare the two setup lists before naming a pin by its index. Count the placements in the
+  ROM before trusting a README's number (gameslate-perfectdark 0.5.8, gameslate-n64 0.159.30,
+  2026-12-23).
+- **The end of a stage frees every object, so every pickup looks taken.** Tell it by all of the
+  stage's fixtures being gone, never by one: Perfect Dark's Skedar Ruins frees its entrance door
+  when it is blown open, and every tick would have gone with it. And read many records as one
+  block: one read per record let the frame change under about 4% of the samples
+  (gameslate-perfectdark 0.5.8, 2026-12-23).
+- **"None yet" needs its own evidence.** A counter the save doesn't hold reads "unknown", so show
+  a zero only on a flag that says the save has loaded. A counter whose label names an item the
+  player doesn't hold is masked at the lower spoiler levels: name the ammo, not the gun. Before
+  gating a row, check whether Missions or Ref already names it (`spoilerProblems` refuses the
+  pack). A row that reuses its pin's `collectedBy` gets its Wayfind for nothing, and a row headed
+  by its chapter leaves out `locationId` (gameslate-n64 0.159.30, gameslate-perfectdark 0.5.7).
+- **A collision triangle's winding tells a floor from a ceiling, with exceptions.** Strips
+  alternate, one can start reversed, and a material can be two-sided: check the floors against
+  where the items lie. Without it, indoor maps drew the roof (Sonic Adventure's Egg Carrier and
+  Casinopolis). A gap in a level's ground may be ground its objects add: find the call that adds
+  to the collision world, then those kinds in the placement files. Take the addresses from the
+  symbols of the build you read (gameslate-dreamcast 0.2.18, 2026-12-23).
+- **A token's face comes from the actor's own Draw, not from texture names.** Segment 9 is often
+  the second eye, and a face left to a default has its eyes shut. Read Draw, OverrideLimbDraw and
+  PostLimbDraw to the end: they hide limbs, swap them and add pieces, and a hidden limb still takes
+  its place in the flex skeleton's matrix list. Have the archive test list every segment left
+  unnamed and pin every face you guessed (gameslate-shipofharkinian 0.8.15, 2026-12-23).
 - **Read the game's own display code before showing a save field as a record.** A record field
   can hold markers as well as values: GoldenEye 007's best-time field uses 0x3FF for "completed,
   no time kept" (written to an easier difficulty when a harder one is finished, by the
@@ -3202,7 +3262,7 @@ the plugin repos) in the same change as the fix. The next game should not have t
   fact behind one is missing: a Doom secret with no pin to place it by dropped its "where"
   sentence, so a two-sentence card showed how it opens. A sentence ends at `.`, `?` or `!`
   before a space.
-  A category's `doneWord` (`Opened` by default, else `Collected`, `Activated` or `Unlocked`) is what
+  A category's `doneWord` (`Opened` by default, else `Collected`, `Activated`, `Unlocked` or `Found`, the last for a place the player finds) is what
   its pins are called once the game ticks them (`collectedBy` only says the game tracks a pin, so
   the pack names the word: an emblem is "Collected", a statue "Activated"; sdk 0.23.0, #144, so
   `minSdk` 0.23.0). Set it on every category whose pins carry `collectedBy`, with a test that
@@ -3826,7 +3886,21 @@ the plugin repos) in the same change as the fix. The next game should not have t
   "nothing found" note and the README say where they come from (2026-12-05).
 - **Objective text may live in the executable, not the level files.** TS2's Story paks hold no
   strings; the labels are in `TimeSplitters2.exe`'s `.data` string table. Search the exe too
-  before reporting the text missing (2026-12-05).
+  before reporting the text missing (2026-12-05). To map the text to objective ids, find one
+  label's bytes, then the pointer to them: its slot minus `id * 8` is the table, and the
+  disassembly's most-loaded address near it (`objdump -d -M intel`, grep `# 0x…`) is the
+  per-language table array the code indexes. Each objective record's text id then names its
+  label; check every level's count against the registry, and an objective whose role you
+  already know (TS2's crystal one) against its label. When the level files can't be had (they
+  ship encrypted), the exe alone still gives every mission its labels: offer them as locations
+  with no map rather than nothing (TS2 0.4.7, 2026-12-23).
+- **Pickups from a setup's spawn list: copy every skip the spawn loop makes.** Pin only what the
+  loop would spawn: walk the loop's disassembly and list each branch that skips an entry (the
+  placement flags, a pad of -1, an index past the loadout, and also a loadout slot of 0, a mode
+  flag), then either apply it or name it as unchecked in the reader's comment. Refuse a kind the
+  build's setups don't use rather than dropping it, and in the gated test check that every entry
+  the reader returns lands on a drawn floor. TS2's first cut pinned an empty slot as "Unarmed"
+  and dropped unknown kinds silently; the lenses caught both (0.4.8, 2026-12-23).
 - **Expected pixels in tests follow the port's rounding.** A Python-faithful port rounds half to
   even (401.25 → 401.2): write the expected numbers out rather than computing them with
   `Math.round` (2026-12-05).

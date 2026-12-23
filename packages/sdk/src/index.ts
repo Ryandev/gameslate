@@ -37,6 +37,7 @@ export * from './plugin-package/files.js';
 export * from './plugin-package/file-grants.js';
 export * from './sandbox-protocol.js';
 export * from './assets.js';
+export * from './trusted-types.js';
 export * from './asset-refs.js';
 export * from './plugin-package/plugins-api.js';
 export * from './signature.js';
