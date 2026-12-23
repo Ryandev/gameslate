@@ -1,5 +1,14 @@
 # Plan: every game to 4/5
 
+**Decided (the maintainer, 2026-12-23): N64 stays parked**, "unless you are adding in features we
+had already agreed on & ensuring support across all". An N64 game gets fixes for what is wrong,
+features already agreed, and its share of something added to every game (such as height shading).
+New pins, memory
+reads or trackers for one N64 game go to the bottom of the backlog ("toward the bottom, we have
+much more interesting work"): only when nothing else is waiting. Why it is repeated here: the same day
+the lead briefed agents on new N64 pins and trackers, reading "bolster existing support" as
+reopening N64, without checking this file.
+
 **Decided (the maintainer, 2026-12-10): N64 is unparked for skins only.** The N64 games get
 themes (colours, frames, the one bar) and, where a decomp maps their art, icons and a logo built
 from the player's ROM; guide text where it fits. No new integrations: no new games, memory
