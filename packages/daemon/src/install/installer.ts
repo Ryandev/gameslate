@@ -1,7 +1,6 @@
 import path from 'node:path';
 import createDebug from 'debug';
 import {
-    FILE_GRANT_KEY_PREFIX,
     addedPermissions,
     compareVersions,
     fileGrantPermissions,
@@ -10,12 +9,12 @@ import {
     type InstalledInfo,
     type KnownPlugin,
     type PluginManifest,
-    type PluginPermission,
     type PluginPreview,
 } from '@gameslate/sdk';
 import { PERMISSION_CONTEXT } from '../config/build-pins.js';
 import type { FileGrants } from '../plugins/file-grants.js';
 import { claimProblem } from '../plugins/loader.js';
+import { requireShown, wantsNow } from './shown-lines.js';
 import {
     downloadBundle,
     downloadKnownZip,
@@ -145,7 +144,7 @@ export class PluginInstaller {
                 ? {
                       version: pending.manifest.version,
                       sha256: pending.bundle.sha256,
-                      wants: this.wantsNow(pending),
+                      wants: wantsNow(this.opts.fileGrants, pending),
                       automatic,
                       waitingForGame: automatic && this.opts.isRunning(this.gamesOf(id, entry)),
                   }
@@ -211,10 +210,13 @@ export class PluginInstaller {
     /** Installs a known plugin of the core's index, or its newer pin over an index install: the
      * zip at the index's URL and nothing else is fetched, and only when its sha256 is the one the
      * player was shown (SETTINGS-89 to 93, 95). */
-    installKnown(id: string, sha256: string): Promise<void> {
+    installKnown(id: string, sha256: string, shown: readonly string[]): Promise<void> {
         return this.serial(async () => {
             const held = this.find(id);
             const pin = known.knownToInstall(this.index, { id, sha256 }, held, this.opts.loaded());
+            /* a newer pin takes the file lines the record doesn't hold yet: only those shown
+             * (SETTINGS-122); a first install shows them all, from the index */
+            if (held) requireShown(this.opts.fileGrants, id, shown, pin.manifest);
             const zip = await downloadKnownZip(this.opts.fetch, pin);
             await this.activate(
                 zip,
@@ -227,13 +229,13 @@ export class PluginInstaller {
 
     /** Installs the pending update the player saw (its zip's sha256): refused if another
      * version has been found since, whose permissions they haven't seen. */
-    update(id: string, sha256: string): Promise<void> {
+    update(id: string, sha256: string, shown: readonly string[]): Promise<void> {
         return this.serial(async () => {
             guard(
                 this.entry(id).pending?.bundle.sha256 === sha256,
                 `${id}'s update changed since you looked at it: look again`,
             );
-            await this.applyPending(id, 'confirmed');
+            await this.applyPending(id, 'confirmed', shown);
         });
     }
 
@@ -323,26 +325,13 @@ export class PluginInstaller {
         }
     }
 
-    /* what a pending update asks for now: a file line the player has since allowed elsewhere
-     * (Review files, the map switch) no longer holds it; while the record can't be read, all
-     * it asked for when found */
-    private wantsNow(pending: NonNullable<InstalledPlugin['pending']>): PluginPermission[] {
-        const found = this.opts.fileGrants.findUnaccepted(pending.manifest);
-        if (found.kind === 'problem') return pending.wants;
-        const still = new Set(fileGrantPermissions(found.grants).map(w => w.key));
-
-        return pending.wants.filter(
-            w => !w.key.startsWith(FILE_GRANT_KEY_PREFIX) || still.has(w.key),
-        );
-    }
-
     private installsItself(entry: InstalledPlugin): boolean {
         const pending = entry.pending;
         return (
             this.opts.selfUpdates &&
             entry.autoUpdate &&
             pending !== null &&
-            this.wantsNow(pending).length === 0 &&
+            wantsNow(this.opts.fileGrants, pending).length === 0 &&
             pending.manifest.version !== entry.skipVersion &&
             pending.bundle.sha256 !== entry.failedSha256
         );
@@ -376,24 +365,30 @@ export class PluginInstaller {
         }
     }
 
-    private async applyPending(id: string, how: HowInstalled): Promise<void> {
+    private async applyPending(
+        id: string,
+        how: HowInstalled,
+        cardShowed: readonly string[] | null = null,
+    ): Promise<void> {
         const entry = this.entry(id);
         const pending = entry.pending;
         guard(pending, `${id} has no update waiting`);
         /* the yes covers only the file lines shown: a pending found before they were listed (an
          * older core's), or a record changed since, shows them again first (FILES-08, 13) */
-        const shown = new Set(pending.wants.map(w => w.key));
+        /* the lines the player's card showed (SETTINGS-122), else the ones found with the update */
+        const shown = new Set(cardShowed ?? pending.wants.map(w => w.key));
         /* one installing itself records nothing, so it needs no lines shown */
         const unshown =
             how === 'confirmed'
                 ? fileGrantPermissions(this.opts.fileGrants.getUnaccepted(pending.manifest))
                 : [];
         if (unshown.some(w => !shown.has(w.key))) {
+            const found = new Set(pending.wants.map(w => w.key));
             this.save(id, {
                 ...entry,
                 pending: {
                     ...pending,
-                    wants: [...pending.wants, ...unshown.filter(w => !shown.has(w.key))],
+                    wants: [...pending.wants, ...unshown.filter(w => !found.has(w.key))],
                 },
             });
             throw new Error(`${id}'s update changed since you looked at it: look again`);

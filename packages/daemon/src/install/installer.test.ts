@@ -105,6 +105,10 @@ function setup(
     };
 }
 
+/* the keys a card showed (SETTINGS-122) */
+const keysOf = (wants: ReadonlyArray<{ key: string }> | undefined): string[] =>
+    (wants ?? []).map(w => w.key);
+
 const versionIn = (dir: string) => {
     const read = readPluginManifest(dir);
     return 'manifest' in read ? read.manifest.version : null;
@@ -338,7 +342,7 @@ describe('PluginInstaller: updates', () => {
         expect(versionOn()).toBe('1.0.0');
         const update = installer.info('demo', path.join(root, 'plugins/demo'))?.update;
         expect(update).toMatchObject({ version: '1.1.0', automatic: false });
-        await installer.update('demo', update?.sha256 ?? '');
+        await installer.update('demo', update?.sha256 ?? '', keysOf(update?.wants));
         expect(versionOn()).toBe('1.1.0');
     });
 
@@ -392,7 +396,7 @@ describe('PluginInstaller: updates', () => {
         ]);
         expect(update?.waitingForGame).toBe(false);
         expect(update?.automatic).toBe(false);
-        await installer.update('demo', update?.sha256 ?? '');
+        await installer.update('demo', update?.sha256 ?? '', keysOf(update?.wants));
         expect(versionOn()).toBe('1.1.0');
     });
 
@@ -412,7 +416,7 @@ describe('PluginInstaller: updates', () => {
             'Read every file in ~/Games/More to build maps',
         ]);
         expect(update?.automatic).toBe(false);
-        await installer.update('demo', update?.sha256 ?? '');
+        await installer.update('demo', update?.sha256 ?? '', keysOf(update?.wants));
         expect(versionOn()).toBe('1.1.0');
         const updated = s.installed()[0]?.manifest;
         if (!updated) throw new Error('not installed');
@@ -429,9 +433,9 @@ describe('PluginInstaller: updates', () => {
         expect(seen?.wants).toEqual([]);
         /* the record lost (or never written by an older core) after the player looked */
         fs.rmSync(path.join(root, 'config', 'plugin-files.json'));
-        await expect(installer.update('demo', seen?.sha256 ?? '')).rejects.toThrow(
-            /changed since you looked/,
-        );
+        await expect(
+            installer.update('demo', seen?.sha256 ?? '', keysOf(seen?.wants)),
+        ).rejects.toThrow(/changed since you looked/);
         expect(versionOn()).toBe('1.0.0');
         expect(fs.existsSync(path.join(root, 'config', 'plugin-files.json'))).toBe(false);
         expect(
@@ -473,6 +477,37 @@ describe('PluginInstaller: updates', () => {
         });
         grants.acceptAll(pending.manifest);
         expect(info()?.wants).toEqual([]);
+    });
+
+    it('SETTINGS-122: an update takes no file line the card did not show, even one the record held when it was drawn', async () => {
+        const s = setup();
+        const installer = await installLatest(s, { folders: ['~/Games/Demo'] });
+        await installer.setAutoUpdate('demo', false);
+        s.latest({ version: '1.1.0', folders: ['~/Games/Demo', '~/Games/More'] });
+        await installer.checkForUpdates();
+        const info = () => installer.info('demo', path.join(root, 'plugins/demo'))?.update;
+        const grants = new FileGrants(path.join(root, 'config'), () => {});
+        const pending = makeRelease({
+            version: '1.1.0',
+            folders: ['~/Games/Demo', '~/Games/More'],
+        });
+        /* allowed elsewhere: the card drawn now shows no line ... */
+        grants.acceptAll(pending.manifest);
+        const drawn = info();
+        expect(drawn?.wants).toEqual([]);
+        /* ... then the record is forgotten before the tap, which brings the line back */
+        grants.forget('demo');
+        /* the folder it already read stays allowed: only the new one comes back */
+        grants.acceptAll(makeRelease({ folders: ['~/Games/Demo'] }).manifest);
+        await expect(
+            installer.update('demo', drawn?.sha256 ?? '', keysOf(drawn?.wants)),
+        ).rejects.toThrow(/changed since you looked/);
+        expect(versionOn()).toBe('1.0.0');
+        /* shown the line, the yes takes it */
+        const again = info();
+        expect(again?.wants).toHaveLength(1);
+        await installer.update('demo', again?.sha256 ?? '', keysOf(again?.wants));
+        expect(versionOn()).toBe('1.1.0');
     });
 
     it('FILES-07: a damaged record of allowed files fails the check and refuses an install before it changes anything', async () => {
@@ -665,7 +700,9 @@ describe('PluginInstaller: updates', () => {
         const seen = installer.info('demo', path.join(root, 'plugins/demo'))?.update?.sha256 ?? '';
         s.latest({ version: '1.2.0', folders: ['~/Games/Demo'] });
         await installer.checkForUpdates();
-        await expect(installer.update('demo', seen)).rejects.toThrow(/changed since you looked/);
+        await expect(installer.update('demo', seen, [])).rejects.toThrow(
+            /changed since you looked/,
+        );
         expect(versionOn()).toBe('1.0.0');
     });
 
@@ -914,9 +951,9 @@ describe('PluginInstaller: known plugins (#36)', () => {
         expect(installer.knownList().map(k => [k.id, k.version, k.sha256])).toEqual([
             ['demo', '1.0.0', entry.sha256],
         ]);
-        await installer.installKnown('demo', entry.sha256);
+        await installer.installKnown('demo', entry.sha256, []);
         expect(installer.knownList()).toEqual([]);
-        await expect(installer.installKnown('demo', entry.sha256)).rejects.toThrow(
+        await expect(installer.installKnown('demo', entry.sha256, [])).rejects.toThrow(
             /already installed/,
         );
     });
@@ -925,7 +962,7 @@ describe('PluginInstaller: known plugins (#36)', () => {
         const { entry, release } = pinOf();
         const s = setup({ known: [entry] });
         s.routes.set(entry.url, release.zip);
-        await s.make().installKnown('demo', entry.sha256);
+        await s.make().installKnown('demo', entry.sha256, []);
         /* the loader refused it (a newer sdk, say): the record and folder stay */
         const refused = setup({ known: [entry], refuse: '1.0.0' });
         expect(refused.make().knownList()).toEqual([]);
@@ -936,7 +973,7 @@ describe('PluginInstaller: known plugins (#36)', () => {
         const s = setup({ known: [entry] });
         s.routes.set(entry.url, release.zip);
         const installer = s.make();
-        await installer.installKnown('demo', entry.sha256);
+        await installer.installKnown('demo', entry.sha256, []);
         expect(s.net.requests).toEqual([entry.url]);
         expect(versionOn()).toBe('1.0.0');
         const saved = JSON.parse(fs.readFileSync(path.join(root, STATE_FILE), 'utf8'));
@@ -963,14 +1000,14 @@ describe('PluginInstaller: known plugins (#36)', () => {
         const ok = setup({ known: [entry] });
         ok.routes.set(entry.url, { location: cdn });
         ok.routes.set(cdn, release.zip);
-        await ok.make().installKnown('demo', entry.sha256);
+        await ok.make().installKnown('demo', entry.sha256, []);
         expect(versionOn()).toBe('1.0.0');
         fs.rmSync(path.join(root, 'plugins'), { recursive: true, force: true });
         fs.rmSync(path.join(root, STATE_FILE));
         const bad = setup({ known: [entry] });
         bad.routes.set(entry.url, { location: 'https://evil.example.com/demo.zip' });
         bad.routes.set('https://evil.example.com/demo.zip', release.zip);
-        await expect(bad.make().installKnown('demo', entry.sha256)).rejects.toThrow(/refused/);
+        await expect(bad.make().installKnown('demo', entry.sha256, [])).rejects.toThrow(/refused/);
         for (const other of [
             'https://raw.githubusercontent.com/o/r/demo.zip',
             'https://github.com:8443/o/r/demo.zip',
@@ -978,7 +1015,9 @@ describe('PluginInstaller: known plugins (#36)', () => {
             const w = setup({ known: [entry] });
             w.routes.set(entry.url, { location: other });
             w.routes.set(other, release.zip);
-            await expect(w.make().installKnown('demo', entry.sha256)).rejects.toThrow(/refused/);
+            await expect(w.make().installKnown('demo', entry.sha256, [])).rejects.toThrow(
+                /refused/,
+            );
         }
         expect(bad.net.requests).toEqual([entry.url]);
     });
@@ -988,7 +1027,7 @@ describe('PluginInstaller: known plugins (#36)', () => {
         const other = makeRelease({ id: 'demo', games: ['another'] });
         const wrongBytes = setup({ known: [entry] });
         wrongBytes.routes.set(entry.url, other.zip);
-        await expect(wrongBytes.make().installKnown('demo', entry.sha256)).rejects.toThrow(
+        await expect(wrongBytes.make().installKnown('demo', entry.sha256, [])).rejects.toThrow(
             /sha256/,
         );
         /* the right hash for a zip whose manifest asks for something else */
@@ -998,7 +1037,9 @@ describe('PluginInstaller: known plugins (#36)', () => {
         };
         const s = setup({ known: [lying] });
         s.routes.set(entry.url, other.zip);
-        await expect(s.make().installKnown('demo', lying.sha256)).rejects.toThrow(/differs|holds/);
+        await expect(s.make().installKnown('demo', lying.sha256, [])).rejects.toThrow(
+            /differs|holds/,
+        );
         for (const world of [wrongBytes, s]) {
             expect(world.installed()).toEqual([]);
         }
@@ -1009,7 +1050,7 @@ describe('PluginInstaller: known plugins (#36)', () => {
     it('SETTINGS-97: with no network it says why and leaves no folder and no record', async () => {
         const { entry } = pinOf();
         const s = setup({ known: [entry] });
-        await expect(s.make().installKnown('demo', entry.sha256)).rejects.toThrow(/HTTP 404/);
+        await expect(s.make().installKnown('demo', entry.sha256, [])).rejects.toThrow(/HTTP 404/);
         expect(fs.existsSync(path.join(root, 'plugins', 'demo'))).toBe(false);
         expect(fs.existsSync(path.join(root, STATE_FILE))).toBe(false);
     });
@@ -1018,8 +1059,8 @@ describe('PluginInstaller: known plugins (#36)', () => {
         const { entry } = pinOf();
         const s = setup({ known: [entry] });
         const installer = s.make();
-        await expect(installer.installKnown('demo', 'b'.repeat(64))).rejects.toThrow(/changed/);
-        await expect(installer.installKnown('nope', entry.sha256)).rejects.toThrow(/know/);
+        await expect(installer.installKnown('demo', 'b'.repeat(64), [])).rejects.toThrow(/changed/);
+        await expect(installer.installKnown('nope', entry.sha256, [])).rejects.toThrow(/know/);
         expect(s.net.requests).toEqual([]);
     });
 
@@ -1028,7 +1069,7 @@ describe('PluginInstaller: known plugins (#36)', () => {
         const s = setup({ known: [first.entry] });
         s.routes.set(first.entry.url, first.release.zip);
         const installer = s.make();
-        await installer.installKnown('demo', first.entry.sha256);
+        await installer.installKnown('demo', first.entry.sha256, []);
         const dir = path.join(root, 'plugins', 'demo');
         const newer = pinOf({ version: '1.1.0', games: ['demo-game', 'extra'] });
         const ahead = setup({ known: [newer.entry] });
@@ -1038,17 +1079,43 @@ describe('PluginInstaller: known plugins (#36)', () => {
         expect(offered).toMatchObject({ version: '1.1.0', sha256: newer.entry.sha256 });
         expect(offered?.wants.map(w => w.key)).toEqual([expect.stringMatching(/^memory:extra:/)]);
         expect(ahead.net.requests).toEqual([]);
-        await again.installKnown('demo', newer.entry.sha256);
+        await again.installKnown('demo', newer.entry.sha256, keysOf(offered?.wants));
         expect(versionOn()).toBe('1.1.0');
         expect(again.info('demo', dir)?.index).toBeNull();
         /* an older pin than the one held is neither offered nor installable */
         const older = setup({ known: [first.entry] });
         const back = older.make();
         expect(back.info('demo', dir)?.index).toBeNull();
-        await expect(back.installKnown('demo', first.entry.sha256)).rejects.toThrow(
+        await expect(back.installKnown('demo', first.entry.sha256, [])).rejects.toThrow(
             /already installed/,
         );
         expect(older.net.requests).toEqual([]);
+    });
+
+    it("SETTINGS-122: a newer pin takes no file line its card didn't show", async () => {
+        const first = pinOf();
+        const s = setup({ known: [first.entry] });
+        s.routes.set(first.entry.url, first.release.zip);
+        await s.make().installKnown('demo', first.entry.sha256, []);
+        const newer = pinOf({ version: '1.1.0', folders: ['~/Games/More'] });
+        const ahead = setup({ known: [newer.entry] });
+        ahead.routes.set(newer.entry.url, newer.release.zip);
+        const installer = ahead.make();
+        const dir = path.join(root, 'plugins', 'demo');
+        const grants = new FileGrants(path.join(root, 'config'), () => {});
+        /* the line was allowed elsewhere when the card was drawn, and forgotten before the tap */
+        grants.acceptAll(newer.release.manifest);
+        const drawn = installer.info('demo', dir)?.index;
+        expect(drawn?.wants).toEqual([]);
+        grants.forget('demo');
+        await expect(
+            installer.installKnown('demo', newer.entry.sha256, keysOf(drawn?.wants)),
+        ).rejects.toThrow(/changed since you looked/);
+        expect(versionOn()).toBe('1.0.0');
+        const again = installer.info('demo', dir)?.index;
+        expect(again?.wants).toHaveLength(1);
+        await installer.installKnown('demo', newer.entry.sha256, keysOf(again?.wants));
+        expect(versionOn()).toBe('1.1.0');
     });
 
     it('SETTINGS-96: removing it returns it to the known list', async () => {
@@ -1056,7 +1123,7 @@ describe('PluginInstaller: known plugins (#36)', () => {
         const s = setup({ known: [entry] });
         s.routes.set(entry.url, release.zip);
         const installer = s.make();
-        await installer.installKnown('demo', entry.sha256);
+        await installer.installKnown('demo', entry.sha256, []);
         await installer.remove('demo');
         expect(fs.existsSync(path.join(root, 'plugins', 'demo'))).toBe(false);
         expect(installer.knownList().map(k => k.id)).toEqual(['demo']);
@@ -1073,7 +1140,7 @@ describe('PluginInstaller: known plugins (#36)', () => {
         s.routes.set(entry.url, release.zip);
         const installer = s.make();
         expect(installer.knownList().map(k => k.id)).toEqual(['demo']);
-        await installer.installKnown('demo', entry.sha256);
+        await installer.installKnown('demo', entry.sha256, []);
         await expect(installer.setHidden('demo', false)).rejects.toThrow(
             'remove the installed copy of demo first',
         );
@@ -1086,12 +1153,12 @@ describe('PluginInstaller: known plugins (#36)', () => {
         const first = pinOf();
         const s = setup({ known: [first.entry] });
         s.routes.set(first.entry.url, first.release.zip);
-        await s.make().installKnown('demo', first.entry.sha256);
+        await s.make().installKnown('demo', first.entry.sha256, []);
         const before = fs.readFileSync(path.join(root, STATE_FILE), 'utf8');
         const newer = pinOf({ version: '1.1.0' });
         const ahead = setup({ known: [newer.entry] });
         ahead.routes.set(newer.entry.url, first.release.zip);
-        await expect(ahead.make().installKnown('demo', newer.entry.sha256)).rejects.toThrow(
+        await expect(ahead.make().installKnown('demo', newer.entry.sha256, [])).rejects.toThrow(
             /sha256/,
         );
         expect(versionOn()).toBe('1.0.0');
@@ -1102,7 +1169,9 @@ describe('PluginInstaller: known plugins (#36)', () => {
         const { entry, release } = pinOf();
         const s = setup({ known: [entry], refuse: '1.0.0' });
         s.routes.set(entry.url, release.zip);
-        await expect(s.make().installKnown('demo', entry.sha256)).rejects.toThrow(/didn't load/);
+        await expect(s.make().installKnown('demo', entry.sha256, [])).rejects.toThrow(
+            /didn't load/,
+        );
         expect(fs.existsSync(path.join(root, 'plugins', 'demo'))).toBe(false);
         expect(
             s
@@ -1119,7 +1188,7 @@ describe('PluginInstaller: known plugins (#36)', () => {
             ...s.options(),
             fetch: () => Promise.reject(new Error('getaddrinfo ENOTFOUND github.com')),
         });
-        await expect(down.installKnown('demo', entry.sha256)).rejects.toThrow(
+        await expect(down.installKnown('demo', entry.sha256, [])).rejects.toThrow(
             /couldn't fetch .*\(getaddrinfo ENOTFOUND github.com\)/,
         );
         expect(fs.existsSync(path.join(root, STATE_FILE))).toBe(false);
@@ -1130,7 +1199,7 @@ describe('PluginInstaller: known plugins (#36)', () => {
         const s = setup({ known: [entry] });
         s.routes.set(entry.url, release.zip);
         const installer = s.make();
-        await installer.installKnown('demo', entry.sha256);
+        await installer.installKnown('demo', entry.sha256, []);
         await expect(installer.setAutoUpdate('demo', true)).rejects.toThrow(/no update switch/);
     });
 
@@ -1146,7 +1215,7 @@ describe('PluginInstaller: known plugins (#36)', () => {
         const s = setup({ known: [entry] });
         s.routes.set(entry.url, release.zip);
         const installer = s.make();
-        await installer.installKnown('demo', entry.sha256);
+        await installer.installKnown('demo', entry.sha256, []);
         s.latest({ version: '2.0.0' });
         const preview = await installer.preview(LATEST);
         expect(preview.knownAs).toBe(entry.manifest.name);

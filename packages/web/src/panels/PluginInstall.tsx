@@ -202,7 +202,7 @@ export function AddPlugin(props: {
 function UpdateLine(props: {
     info: InstalledInfo;
     busy: boolean;
-    onUpdate: (sha256: string) => void;
+    onUpdate: (sha256: string, shown: readonly string[]) => void;
 }) {
     const update = props.info.update;
     if (!update) return null;
@@ -219,7 +219,12 @@ function UpdateLine(props: {
                         type="button"
                         className="spot-action-btn primary"
                         disabled={props.busy}
-                        onClick={() => props.onUpdate(update.sha256)}
+                        onClick={() =>
+                            props.onUpdate(
+                                update.sha256,
+                                update.wants.map(w => w.key),
+                            )
+                        }
                     >
                         {update.wants.length > 0 ? 'Allow and update' : 'Update'}
                     </button>
@@ -239,7 +244,7 @@ function PinLine(props: {
     info: InstalledInfo;
     busy: boolean;
     problem: string | null;
-    onInstall: (sha256: string) => void;
+    onInstall: (sha256: string, shown: readonly string[]) => void;
 }) {
     const pin = props.info.index;
     if (!pin) return null;
@@ -258,7 +263,12 @@ function PinLine(props: {
                         className="spot-action-btn primary"
                         disabled={props.busy}
                         aria-label={`${pin.wants.length > 0 ? 'Allow and update' : 'Update'} ${props.name}`}
-                        onClick={() => props.onInstall(pin.sha256)}
+                        onClick={() =>
+                            props.onInstall(
+                                pin.sha256,
+                                pin.wants.map(w => w.key),
+                            )
+                        }
                     >
                         {pin.wants.length > 0 ? 'Allow and update' : 'Update'}
                     </button>
@@ -286,16 +296,16 @@ export function InstalledControls(props: { id: string; info: InstalledInfo; api:
             <UpdateLine
                 info={info}
                 busy={busy}
-                onUpdate={sha256 => run(() => api.update(id, sha256))}
+                onUpdate={(sha256, shown) => run(() => api.update(id, sha256, shown))}
             />
             <PinLine
                 name={id}
                 info={info}
                 busy={busy}
                 problem={pinProblem}
-                onInstall={sha256 =>
+                onInstall={(sha256, shown) =>
                     run(() =>
-                        api.installKnown(id, sha256).then(
+                        api.installKnown(id, sha256, shown).then(
                             () => setPinProblem(null),
                             /* Recovered: the refusal is shown at the plugin (setPinProblem). */
                             (e: unknown) =>

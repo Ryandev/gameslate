@@ -10,6 +10,8 @@ import { fakeFetch, makeRelease, serve, type FakeRoute } from '../testing/plugin
 import { routeServer } from '../testing/route-server.js';
 import { CROSS_ORIGIN } from '../network/access.js';
 import { InstallRoutes } from './install-routes.js';
+import { InstallOffers } from './offers.js';
+import { knownView, type KnownEntry } from './known-plugins.js';
 import { PluginInstaller } from './installer.js';
 
 const BASE = 'https://example.com/releases/v1.0.0';
@@ -24,7 +26,7 @@ afterEach(() => {
     fs.rmSync(root, { recursive: true, force: true });
 });
 
-async function start(opts: { clock?: 'default' } = {}) {
+async function start(opts: { clock?: 'default'; offers?: InstallOffers } = {}) {
     const routes = new Map<string, FakeRoute>();
     serve(routes, BASE, makeRelease());
     const net = fakeFetch(routes);
@@ -52,7 +54,7 @@ async function start(opts: { clock?: 'default' } = {}) {
     const handler =
         opts.clock === 'default'
             ? new InstallRoutes(installer)
-            : new InstallRoutes(installer, () => clock.now);
+            : new InstallRoutes(installer, () => clock.now, opts.offers);
     /* the page a request comes from: GameSlate's own (no Origin, as a tool sends) or another site */
     const from = { origin: '' };
     server = routeServer(handler.routes());
@@ -68,7 +70,9 @@ async function start(opts: { clock?: 'default' } = {}) {
         return { status: resp.status, body: (await resp.json()) as Record<string, unknown> };
     };
     const get = async (p: string) => (await fetch(`http://127.0.0.1:${port}${p}`)).status;
-    return { post, get, from, net, clock };
+    const getJson = async (p: string) =>
+        (await (await fetch(`http://127.0.0.1:${port}${p}`)).json()) as { offer: unknown };
+    return { post, get, getJson, from, net, clock };
 }
 
 describe('InstallRoutes', () => {
@@ -182,5 +186,57 @@ describe('InstallRoutes', () => {
             steps.mockRestore();
         }
         expect(net.requests).toEqual([url]);
+    });
+});
+
+describe('InstallRoutes: the offer (SETTINGS-101, 122)', () => {
+    const release = makeRelease({ id: 'demo' });
+    const entry: KnownEntry = {
+        id: 'demo',
+        repo: 'o/gameslate-demo',
+        version: release.manifest.version,
+        url: `https://github.com/o/gameslate-demo/releases/download/v${release.manifest.version}/demo-${release.manifest.version}.zip`,
+        sha256: 'a'.repeat(64),
+        manifest: release.manifest,
+    };
+    const offers = () =>
+        new InstallOffers({
+            index: [entry],
+            uninstalled: () => [knownView(entry)],
+            runningBuildIds: () => new Set(release.manifest.games[0]?.builds?.map(b => b.id)),
+            now: () => 0,
+        });
+
+    it('SETTINGS-101: GET offers the plugin, Not now silences it, and the cog opening asks again', async () => {
+        const { post, getJson } = await start({ offers: offers() });
+        expect(await getJson('/api/plugins/offer')).toMatchObject({
+            offer: { plugin: { id: 'demo' }, game: { id: release.manifest.games[0]?.id } },
+        });
+        const gameId = release.manifest.games[0]?.id;
+        expect(
+            (await post('/api/plugins/offer/not-now', { pluginId: 'demo', gameId })).status,
+        ).toBe(200);
+        expect(await getJson('/api/plugins/offer')).toEqual({ offer: null });
+        await post('/api/plugins/check', {});
+        expect((await getJson('/api/plugins/offer')).offer).not.toBeNull();
+    });
+
+    it('SETTINGS-101: Not now names a plugin and a game, and takes nothing from another site', async () => {
+        const { post, from } = await start({ offers: offers() });
+        expect((await post('/api/plugins/offer/not-now', { pluginId: 'demo' })).status).toBe(400);
+        from.origin = 'http://evil.example';
+        expect(
+            (await post('/api/plugins/offer/not-now', { pluginId: 'demo', gameId: 'g' })).status,
+        ).toBe(403);
+    });
+
+    it('SETTINGS-122: an update and a known install must send the keys the card showed', async () => {
+        const { post } = await start();
+        const sha256 = '0'.repeat(64);
+        for (const route of ['update', 'install-known']) {
+            expect((await post(`/api/plugins/${route}`, { pluginId: 'demo', sha256 })).status).toBe(
+                400,
+            );
+        }
     });
 });

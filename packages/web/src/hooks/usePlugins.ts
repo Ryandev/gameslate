@@ -38,9 +38,11 @@ export interface PluginsApi {
     /** throws the daemon's reason */
     install: (url: string, sha256: string) => Promise<void>;
     /** installs a known plugin of the core's index, or its newer pin (its zip's sha256) */
-    installKnown: (pluginId: string, sha256: string) => Promise<void>;
-    /** installs the pending update the player saw (its zip's sha256) */
-    update: (pluginId: string, sha256: string) => Promise<void>;
+    installKnown: (pluginId: string, sha256: string, shown: readonly string[]) => Promise<void>;
+    /** installs the pending update the player saw (its zip's sha256), sending back the keys of the
+     * permissions and file lines the card showed: the daemon refuses one that takes more
+     * (SETTINGS-122) */
+    update: (pluginId: string, sha256: string, shown: readonly string[]) => Promise<void>;
     rollback: (pluginId: string) => Promise<void>;
     remove: (pluginId: string) => Promise<void>;
     setHidden: (pluginId: string, hidden: boolean) => Promise<void>;
@@ -157,9 +159,10 @@ export function usePlugins(open: boolean, mayChange: boolean): PluginsApi {
         preview: async url =>
             PreviewResponseSchema.parse(await request('/api/plugins/preview', { url })).preview,
         install: (url, sha256) => send('/api/plugins/install', { url, sha256 }),
-        installKnown: (pluginId, sha256) =>
-            send('/api/plugins/install-known', { pluginId, sha256 }),
-        update: (pluginId, sha256) => post('/api/plugins/update', { pluginId, sha256 }),
+        installKnown: (pluginId, sha256, wants) =>
+            send('/api/plugins/install-known', { pluginId, sha256, wants }),
+        update: (pluginId, sha256, wants) =>
+            post('/api/plugins/update', { pluginId, sha256, wants }),
         rollback: pluginId => post('/api/plugins/rollback', { pluginId }),
         remove: pluginId => post('/api/plugins/remove', { pluginId }),
         setHidden: (pluginId, hidden) => post('/api/plugins/hide', { pluginId, hidden }),

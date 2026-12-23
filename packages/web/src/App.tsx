@@ -17,7 +17,7 @@ import {
 } from './app-props.js';
 import { ChatPanel } from './panels/ChatPanel.js';
 import { CollectiblesSheet } from './panels/CollectiblesSheet.js';
-import { usePairing, type PairingApi } from './hooks/usePairing.js';
+import { mayChangeOf, usePairing, type PairingApi } from './hooks/usePairing.js';
 import { SettingsSlot } from './panels/SettingsSlot.js';
 import { InventoryPanel } from './panels/InventoryPanel.js';
 import { MissionsPanel } from './panels/MissionsPanel.js';
@@ -35,6 +35,7 @@ import { makeActorPictureSrc } from './notes/actorNotes.js';
 import { useApplyTheme, useBarColour } from './theme.js';
 import { HostSwitchToast } from './banners/HostSwitchToast.js';
 import { limitNeeded, settingsProblem } from './ai/ai-settings.js';
+import { InstallOfferSlot } from './banners/InstallOfferSlot.js';
 import { ShellBanners } from './banners/ShellBanners.js';
 // prettier-ignore
 import { SpoilerQuestionSlot, spoilerQuestionFor } from './spoilers/SpoilerSlots.js';
@@ -385,6 +386,7 @@ export function App() {
                 onDismiss={hostSwitch.dismiss}
             />
             <ShellBanners m={m} stream={stream} lastPlayed={lastPlayed} />
+            <InstallOfferSlot mayChange={mayChangeOf(pairing.view) === true} />
 
             <PageBody
                 m={m}

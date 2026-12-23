@@ -131,6 +131,19 @@ export const KnownPluginSchema = z.object({
 });
 export type KnownPlugin = z.infer<typeof KnownPluginSchema>;
 
+/** The offer to install a known plugin because a game it serves is running (SETTINGS-101): from
+ * the index alone. The permissions to confirm are the Known plugins list's own entry. */
+export const InstallOfferSchema = z.object({
+    plugin: KnownPluginSchema,
+    /** the running game the plugin serves, as the index's manifest names it (hostile text) */
+    game: z.object({ id: z.string(), title: z.string() }),
+});
+export type InstallOffer = z.infer<typeof InstallOfferSchema>;
+
+/** GET /api/plugins/offer: at most one offer, the first not silenced. */
+export const InstallOfferResponseSchema = z.object({ offer: InstallOfferSchema.nullable() });
+export type InstallOfferResponse = z.infer<typeof InstallOfferResponseSchema>;
+
 export const PluginViewSchema = z.object({
     id: z.string(),
     /* the manifest's rule: About shows it as a heading */

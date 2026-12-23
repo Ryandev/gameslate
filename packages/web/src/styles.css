@@ -5790,3 +5790,12 @@ select {
     flex-wrap: wrap;
     margin: 8px 0 0;
 }
+
+/* SETTINGS-101: the offer to install a known plugin, above the pause's toast */
+.maps-build-toast.install-offer {
+    bottom: calc(max(20px, env(safe-area-inset-bottom, 20px)) + 148px);
+    font-weight: 500;
+}
+.maps-build-toast.install-offer .is-error {
+    color: var(--danger-text);
+}

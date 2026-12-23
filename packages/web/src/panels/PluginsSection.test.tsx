@@ -359,12 +359,13 @@ describe('known plugins (#36)', () => {
         expect(r.text()).not.toContain("Read Mario Kart 64's memory");
     });
 
-    it('SETTINGS-90: confirming installs exactly the version shown, by its sha256', async () => {
+    it('SETTINGS-90, SETTINGS-122: confirming installs exactly the version shown, by its sha256', async () => {
         const a = withKnown();
         const r = render(<PluginsSection mayChange api={a} />);
         await clickAsync(r.button('Install'));
         await clickAsync(r.button('Install Nintendo 64'));
-        expect(a.installKnown).toHaveBeenCalledWith('n64', known.sha256);
+        /* the keys the card showed go back with it (SETTINGS-122) */
+        expect(a.installKnown).toHaveBeenCalledWith('n64', known.sha256, ['memory:mk64:a']);
     });
 
     it('SETTINGS-97: a refused install shows its reason at the plugin', async () => {
@@ -395,7 +396,7 @@ describe('known plugins (#36)', () => {
         );
     });
 
-    it('SETTINGS-95: an index install with a newer pin offers Update to it, asking for what it adds', async () => {
+    it('SETTINGS-95, SETTINGS-122: an index install with a newer pin offers Update to it, asking for what it adds', async () => {
         const a = api({
             data: data([
                 {
@@ -416,7 +417,7 @@ describe('known plugins (#36)', () => {
         expect(r.text()).toContain('Update to 0.159.0');
         expect(r.text()).toContain("Read X's memory while it runs");
         await clickAsync(r.button('Allow and update'));
-        expect(a.installKnown).toHaveBeenCalledWith(plugin.id, 'd'.repeat(64));
+        expect(a.installKnown).toHaveBeenCalledWith(plugin.id, 'd'.repeat(64), ['memory:x']);
     });
 
     it('SETTINGS-97: a refused update to the pin shows its reason at the plugin', async () => {
@@ -881,7 +882,7 @@ describe('PluginsSection: plugins added by URL', () => {
         expect(said).toEqual(line ? [line] : []);
     });
 
-    it('asks before an update that wants more, naming what it wants', () => {
+    it('SETTINGS-122: asks before an update that wants more, naming what it wants, and sends back what it showed', () => {
         const wants = [{ key: 'memory:b', label: "Read Game B's memory while it runs" }];
         const update = { version: '1.1.0', sha256: 'b'.repeat(64), wants, automatic: false };
         const info = installedInfo({ update: { ...update, waitingForGame: false } });
@@ -891,7 +892,7 @@ describe('PluginsSection: plugins added by URL', () => {
         expect(r.text()).toContain("Read Game B's memory while it runs");
         expect(r.text()).not.toContain('Installs itself');
         r.click(r.button('Allow and update'));
-        expect(a.update).toHaveBeenCalledWith('idtech1', 'b'.repeat(64));
+        expect(a.update).toHaveBeenCalledWith('idtech1', 'b'.repeat(64), ['memory:b']);
     });
 
     /* Review fix: after a rollback, the version left was shown as installing itself */
