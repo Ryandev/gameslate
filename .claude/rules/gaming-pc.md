@@ -18,6 +18,17 @@ description: Working with the gaming PC — access, deploy, verification, and wh
   builder threads). A first Zelda build takes minutes (about 11 for OoT with the HD pack on the
   dev machine); later runs rebuild only what changed. Safe to rerun.
 
+## The check runner
+
+**Decided (the maintainer, 2026-12-23): the PC runs agents' full checks** ("yes", to a runner in
+`~/gameslate-runner` with Node installed there, and checks pausing whenever a game runs).
+`yarn check-and-commit --remote …` sends the tree being committed to the PC, checks it there and
+commits on the laptop on its pass; up to three run at once, and none runs while a game does
+(`docs/remote-check.md`, `docs/specs/remote-check.md`). Set up or update it with
+`yarn runner:setup`. Everything it adds is inside `~/gameslate-runner`: a tool a check needs that
+the PC lacks goes there as a shim (`deploy/gs-runner-shasum`), never into the system. A check
+there runs in a home of its own, never the player's.
+
 ## Launching games to test
 
 The maintainer allowed it (2026-12-01): when testing needs a game running, start and stop it yourself with
