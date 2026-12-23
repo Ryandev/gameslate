@@ -16,5 +16,6 @@ words; `--paraphrase` lists sentences that follow a source sentence (#209).
   whatever it lists.
 - **OVERLAP-04** `overlap`, with or without `--paraphrase`, rejoins a word that a source (or the
   checked text) splits across a line end with `¬`, a soft hyphen or a hyphen, before comparing, so
-  a run copied from OCR'd text is still found. Why: on 2026-12-22 a run copied from a guide's
+  a run copied from OCR'd text is still found. A plain hyphen may be a compound's own, so `overlap`
+  reads it both ways and keeps the longer run (`well-` / `known`); `¬` and a soft hyphen only join. Why: on 2026-12-22 a run copied from a guide's
   archive.org text (`con¬` / `trols`) was reported as 0 shared runs (#240).

@@ -21,11 +21,16 @@ interface Token {
     line: number;
 }
 
+/* what a plain hyphen at a line end is: the middle of a split word, or a compound's own hyphen */
+type Hyphen = 'joins' | 'apart';
+
 /* words only: case, punctuation and markup (wiki, HTML, code quotes) don't make text original */
-function tokenize(text: string): Token[] {
+function tokenize(text: string, hyphen: Hyphen = 'joins'): Token[] {
     const tokens: Token[] = [];
     /* OCR'd text breaks a word at a line end with ¬, a soft hyphen or a hyphen after a letter: the
-     * next line's first word is its tail, so it joins the word it ends and counts on that line */
+     * next line's first word is its tail, so it joins the word it ends and counts on that line.
+     * A plain hyphen may be a compound's own (well-/known), so `apart` leaves it a break */
+    const splitAtEnd = hyphen === 'joins' ? /[a-z0-9][¬\u00AD-]\s*$/ : /[a-z0-9][¬\u00AD]\s*$/;
     const lines = text.split('\n').map(l => l.toLowerCase());
     let tail = '';
     lines.forEach((rawLine, i) => {
@@ -34,7 +39,7 @@ function tokenize(text: string): Token[] {
             lineText = lineText.replace(/^\s*[a-z0-9]+/, '');
             tail = '';
         }
-        const split = /[a-z0-9][¬­-]\s*$/.exec(lineText);
+        const split = splitAtEnd.exec(lineText);
         const next = /^\s*([a-z0-9]+)/.exec(lines[i + 1] ?? '');
         if (split !== null && next?.[1] !== undefined) {
             tail = next[1];
@@ -55,12 +60,13 @@ const STRING_LITERAL = /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*
 
 /* In code only the strings are prose, each its own: a run across two of them (a song's notes
  * array, an id beside its name) is structure no rewording can change (Wind Waker, 2026-12-15) */
-function tokenizeCode(text: string): Token[] {
+function tokenizeCode(text: string, hyphen: Hyphen): Token[] {
     const tokens: Token[] = [];
     for (const m of text.matchAll(STRING_LITERAL)) {
         const startLine = text.slice(0, m.index).split('\n').length;
         const body = m[0].slice(1, -1).replace(/\\(.)/g, '$1');
-        for (const t of tokenize(body)) tokens.push({ word: t.word, line: startLine + t.line - 1 });
+        for (const t of tokenize(body, hyphen))
+            tokens.push({ word: t.word, line: startLine + t.line - 1 });
         tokens.push({ word: BREAK, line: startLine });
     }
     return tokens;
@@ -88,14 +94,39 @@ export function findSharedRuns(
     minWords = OVERLAP_MIN_WORDS,
     code = false,
 ): SharedRun[] {
-    const tokens = code ? tokenizeCode(text) : tokenize(text);
+    /* a miss is the unsafe side of a licensing check: read a line-end hyphen both ways, keep the
+     * longer runs (#240) */
+    const both = (['joins', 'apart'] as const).flatMap(h =>
+        runsFor(text, sources, { minWords, code, hyphen: h }),
+    );
+    const padded = (r: SharedRun) => ` ${r.words} `;
+    return both
+        .filter(
+            (r, i) =>
+                !both.some(
+                    (o, j) =>
+                        j !== i &&
+                        r.line >= o.line &&
+                        padded(o).includes(padded(r)) &&
+                        (o.words.length > r.words.length || (o.words === r.words && j < i)),
+                ),
+        )
+        .sort((a, b) => a.line - b.line);
+}
+
+function runsFor(
+    text: string,
+    sources: ReadonlyMap<string, string>,
+    { minWords, code, hyphen }: { minWords: number; code: boolean; hyphen: Hyphen },
+): SharedRun[] {
+    const tokens = code ? tokenizeCode(text, hyphen) : tokenize(text, hyphen);
     const words = tokens.map(t => t.word);
     const sourceShingles = [...sources].map(
         ([name, body]) =>
             [
                 name,
                 shingles(
-                    tokenize(body).map(t => t.word),
+                    tokenize(body, hyphen).map(t => t.word),
                     minWords,
                 ),
             ] as const,

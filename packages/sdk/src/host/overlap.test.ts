@@ -181,10 +181,42 @@ describe('a word split across a line end', () => {
         ]);
     const copied = 'He stands at the controls of the airship you steer toward the island.';
 
-    it.each(['¬', '-', '­'])('OVERLAP-04: rejoins a word split by %j before comparing', join => {
-        const runs = findSharedRuns(copied, guide(join));
-        expect(runs.map(r => r.words)).toEqual([
-            'at the controls of the airship you steer toward the',
+    it.each(['¬', '-', '\u00AD'])(
+        'OVERLAP-04: rejoins a word split by %j before comparing',
+        join => {
+            const runs = findSharedRuns(copied, guide(join));
+            expect(runs.map(r => r.words)).toEqual([
+                'at the controls of the airship you steer toward the',
+            ]);
+        },
+    );
+
+    it('OVERLAP-04: a compound that breaks at its own hyphen is still found', () => {
+        /* a plain hyphen at a line end is a split word or a compound's own: compare both readings */
+        const source = new Map([
+            [
+                'guide.txt',
+                [
+                    'use the well-',
+                    'known path past the north-',
+                    'east tower to reach the old gate before nightfall',
+                ].join('\n'),
+            ],
+        ]);
+        const copy =
+            'use the well-known path past the north-east tower to reach the old gate before nightfall';
+        expect(findSharedRuns(copy, source).map(r => r.words)).toEqual([
+            'use the well known path past the north east tower to reach the old gate before nightfall',
+        ]);
+        /* ¬ and the soft hyphen are never part of a word, so they only join */
+        const joined = new Map([
+            [
+                'g',
+                'use the well\u00AD\nknown path past the north¬\neast tower to reach the old gate before nightfall',
+            ],
+        ]);
+        expect(findSharedRuns(copy, joined).map(r => r.words)).toEqual([
+            'tower to reach the old gate before nightfall',
         ]);
     });
 
