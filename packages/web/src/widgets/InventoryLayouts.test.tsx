@@ -298,20 +298,17 @@ describe('InventoryLayouts', () => {
     });
 
     describe('a slot grid', () => {
+        const swordItem = { id: 'sword', label: 'Sword' };
+        const pouchGrid = {
+            kind: 'slotGrid' as const,
+            id: 'pouch',
+            title: 'Pouch',
+            columns: 3,
+            slots: ['potion', 'sword'],
+        };
         const pouch = {
-            items: [
-                { id: 'potion', label: 'Potion' },
-                { id: 'sword', label: 'Sword' },
-            ],
-            inventoryLayouts: [
-                {
-                    kind: 'slotGrid' as const,
-                    id: 'pouch',
-                    title: 'Pouch',
-                    columns: 3,
-                    slots: ['potion', 'sword'],
-                },
-            ],
+            items: [{ id: 'potion', label: 'Potion' }, swordItem],
+            inventoryLayouts: [pouchGrid],
         };
         const slotClasses = (container: HTMLElement) =>
             [...container.querySelectorAll('.mm-mask-slot')].map(e =>
@@ -348,7 +345,7 @@ describe('InventoryLayouts', () => {
             ['without one', undefined, 'How do I obtain Potion from my current progress?'],
         ])("CHAT-10: a missing item's Ask Guide asks about that item, %s", (_n, source, asked) => {
             const onAsk = vi.fn();
-            const items = [{ id: 'potion', label: 'Potion', source }, pouch.items[1]];
+            const items = [{ id: 'potion', label: 'Potion', source }, swordItem];
             const r = renderLayouts({ ...pouch, items }, {}, ['sword'], { onAsk });
             r.click(r.container.querySelector<HTMLElement>('.mm-mask-slot') ?? undefined);
             r.click(r.button('Ask Guide'));
@@ -358,7 +355,7 @@ describe('InventoryLayouts', () => {
         it('ITEMS-19: a pick-one grid has no count, draws the others plain, and marks the one chosen', () => {
             const tee = {
                 ...pouch,
-                inventoryLayouts: [{ ...pouch.inventoryLayouts[0], pick: 'one' as const }],
+                inventoryLayouts: [{ ...pouchGrid, pick: 'one' as const }],
             };
             const r = renderLayouts(tee, {}, ['sword']);
             const slots = [...r.container.querySelectorAll('.mm-mask-slot')];
@@ -426,7 +423,7 @@ describe('InventoryLayouts', () => {
         it('SPOILERS-18: a grid whose pack reveal doesn\'t hold is one "?" row at level 2 and gone at level 1, until a slot is found', () => {
             const gated = (flags: Record<string, boolean>) => ({
                 ...pouch,
-                inventoryLayouts: [{ ...pouch.inventoryLayouts[0], revealWhen: { flag: 'seen' } }],
+                inventoryLayouts: [{ ...pouchGrid, revealWhen: { flag: 'seen' } }],
                 flags: Object.keys(flags).map(id => ({ id, label: id })),
             });
             const at = (level: SpoilerLevel, inventory: string[]) =>
@@ -466,7 +463,7 @@ describe('InventoryLayouts', () => {
         it('ITEMS-22: a pick-one grid is choices, not a collection: hiding items found keeps every slot', () => {
             const tee = {
                 ...pouch,
-                inventoryLayouts: [{ ...pouch.inventoryLayouts[0], pick: 'one' as const }],
+                inventoryLayouts: [{ ...pouchGrid, pick: 'one' as const }],
             };
             const r = renderLayouts(tee, {}, ['sword'], { hideFound: true });
             expect(r.container.querySelectorAll('.mm-mask-slot')).toHaveLength(2);

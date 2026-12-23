@@ -2,7 +2,7 @@
  * Registry floorplans: the C1-safe SVG-to-vector-shapes parser the map draws with, re-inked for
  * the printed field manual look, and the room polygons a tap or a nudge highlight is matched to.
  */
-import { CELL_AREAS_ATTR } from '@gameslate/sdk';
+import { CELL_AREAS_ATTR, guardNotNull } from '@gameslate/sdk';
 
 /* The registry floorplans' inks, as the map's own CSS variables (styles.css, --plan-*), so the
  * app's palette and a game's theme recolour a floorplan without touching its shapes. */
@@ -208,7 +208,9 @@ function parseActivePolygons(svgText: string): ParsedPolygon[] {
     const scope = activeGroupMatch ? activeGroupMatch[0] : svgText;
     const polyMatches = scope.matchAll(/<polygon\s+points="([^"]+)"/gi);
     for (const m of polyMatches) {
-        const attr = m[1].trim();
+        const captured = m[1];
+        guardNotNull(captured, 'a polygon match has no points group');
+        const attr = captured.trim();
         const pts: Array<[number, number]> = [];
         for (const pair of attr.split(/\s+/)) {
             const [xs, ys] = pair.split(',');
@@ -228,8 +230,12 @@ function parseActivePolygons(svgText: string): ParsedPolygon[] {
 export function pointInPolygon(u: number, v: number, pts: Array<[number, number]>): boolean {
     let inside = false;
     for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-        const [xi, yi] = pts[i];
-        const [xj, yj] = pts[j];
+        const pi = pts[i];
+        const pj = pts[j];
+        guardNotNull(pi, () => `no polygon point at ${i}`);
+        guardNotNull(pj, () => `no polygon point at ${j}`);
+        const [xi, yi] = pi;
+        const [xj, yj] = pj;
         const intersect = yi > v !== yj > v && u < ((xj - xi) * (v - yi)) / (yj - yi + 1e-9) + xi;
         if (intersect) inside = !inside;
     }

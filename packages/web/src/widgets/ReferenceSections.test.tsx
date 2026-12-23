@@ -21,12 +21,13 @@ const items: ReferenceSection = {
         { id: 'boomerang', title: 'Boomerang', item: 'boomerang', summary: 'Stuns and fetches.' },
     ],
 };
+const gossipStone = { id: 'stone', title: 'Gossip Stone', summary: 'Hit it.' };
 const secrets: ReferenceSection = {
     id: 'secrets',
     title: 'Secrets',
     entries: [
         { id: 'fairy', title: 'Great Fairy', summary: 'A fountain.', done: { flag: 'fairy' } },
-        { id: 'stone', title: 'Gossip Stone', summary: 'Hit it.' },
+        gossipStone,
     ],
 };
 const songs: ReferenceSection = {
@@ -115,7 +116,7 @@ describe('ReferenceSections: guide rows', () => {
     });
 
     it('gives a row nothing tracks no status at all', () => {
-        const r = renderSections([{ ...secrets, entries: [secrets.entries[1]] }], player);
+        const r = renderSections([{ ...secrets, entries: [gossipStone] }], player);
         expect(marks(r)).toEqual([]);
         expect(r.spoken()).not.toContain('Not tracked');
     });

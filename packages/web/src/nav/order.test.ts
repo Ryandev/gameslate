@@ -4,7 +4,7 @@ import { orderStops } from './order.js';
 type P = readonly [number, number];
 const euclid = (a: P, b: P) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const total = (start: P, order: readonly P[]) =>
-    order.reduce((sum, p, i) => sum + euclid(i === 0 ? start : order[i - 1], p), 0);
+    order.reduce((sum, p, i) => sum + euclid(order[i - 1] ?? start, p), 0);
 
 describe('orderStops', () => {
     it('visits stops along a line in order, whatever order they came in', () => {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+    guardNotNull,
     selectMapLayer,
     type LayerSelectionState,
     type LocationMapConfig,
@@ -35,8 +36,10 @@ export function useMapLayer(
     }, [mapConfig, roomId, yCoord, positionRef]);
 
     /* the floor the player is on, whichever one is shown */
+    const firstLayer = mapConfig.layers[0];
+    guardNotNull(firstLayer, 'the map has no floors');
     const playerLayer: MapLayer =
-        mapConfig.layers.find(l => l.id === selectionRef.current?.layerId) ?? mapConfig.layers[0];
+        mapConfig.layers.find(l => l.id === selectionRef.current?.layerId) ?? firstLayer;
     const activeLayer: MapLayer =
         (manualLayerId ? mapConfig.layers.find(l => l.id === manualLayerId) : undefined) ??
         playerLayer;

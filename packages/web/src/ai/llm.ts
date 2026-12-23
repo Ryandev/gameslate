@@ -131,7 +131,7 @@ export function sanitizeChatHistoryForLlm(history: ChatTurn[]): ChatTurn[] {
         content: t.role === 'user' ? userTurnText(t.content, t.asked ?? 'suggested') : t.content,
     }));
     const sliced = cleaned.slice(-8);
-    while (sliced.length > 0 && sliced[0].role !== 'user') {
+    while (sliced.length > 0 && sliced[0]?.role !== 'user') {
         sliced.shift();
     }
     return sliced;
