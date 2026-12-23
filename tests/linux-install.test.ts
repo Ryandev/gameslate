@@ -379,6 +379,7 @@ function pcTools(without: string[]): string {
                 '  *show-environment*) [ ! -f "$FAKE_STATE/manager-down" ]; exit $? ;;',
                 '  *daemon-reload*) [ ! -f "$FAKE_STATE/reload-fails" ]; exit $? ;;',
                 '  *is-active*) [ -f "$FAKE_STATE/active" ]; exit $? ;;',
+                '  *restart*) [ ! -f "$FAKE_STATE/restart-fails" ] || exit 1; if [ -f "$FAKE_STATE/restart-fails-once" ]; then rm -f "$FAKE_STATE/restart-fails-once"; exit 1; fi; touch "$FAKE_STATE/active" ;;',
                 '  *restart*|*start*) [ ! -f "$FAKE_STATE/restart-fails" ] || exit 1; touch "$FAKE_STATE/active" ;;',
                 '  *stop*) rm -f "$FAKE_STATE/active" ;;',
                 'esac',
@@ -1017,6 +1018,145 @@ describe('updates, reruns and what they leave behind', () => {
         expect(again.out).toContain('already as it should be');
     });
 
+    const strays = (pc: Pc): string[] =>
+        ['.local/bin', '.config/systemd/user']
+            .flatMap(rel => fs.readdirSync(path.join(pc.home, rel)))
+            .filter(n => n.startsWith('.gameslate'));
+    const stopped = (pc: Pc, before: number): boolean =>
+        pc
+            .calls()
+            .slice(before)
+            .some(c => /\bstop\b|restart/.test(c));
+    /* 1.2.3 installed, and its command and unit then edited by hand, so the next run must replace both */
+    const installedTwo = async (): Promise<Pc> => {
+        server.publish(build('1.2.3'));
+        const pc = newPc(server);
+        expect((await pc.run()).code).toBe(0);
+        for (const rel of ['.local/bin/gameslate', '.config/systemd/user/gameslate.service'])
+            fs.appendFileSync(path.join(pc.home, rel), '# an edit\n');
+        return pc;
+    };
+
+    it.each([
+        ['the unit folder is read-only', 'unit-folder'],
+        ['~/.local/bin/gameslate is a folder', 'command-folder'],
+        ['a full disk while the command is written', 'full-command'],
+    ])(
+        'LINUXINSTALL-33: with %s, nothing is stopped or changed, and no copy is left',
+        async (_name, how) => {
+            const pc = await installedTwo();
+            const before = pc.calls().length;
+            const command = path.join(pc.home, '.local/bin/gameslate');
+            const extra: Record<string, string> = {};
+            if (how === 'unit-folder')
+                fs.chmodSync(path.join(pc.home, '.config/systemd/user'), 0o555);
+            if (how === 'command-folder') {
+                fs.rmSync(command);
+                fs.mkdirSync(command);
+            }
+            if (how === 'full-command') extra.FAKE_FAIL_CP = 'bin/gameslate';
+            server.publish(build('1.3.0'));
+            const run = await pc.run(extra);
+            expect(run.code).toBe(1);
+            expect(run.err).toContain('Nothing was changed');
+            expect(installed(pc)).toBe('1.2.3');
+            expect(read(dataOf(pc), 'web/index.html').toString()).toContain('1.2.3');
+            expect(active(pc)).toBe(true);
+            expect(stopped(pc, before)).toBe(false);
+            expect(leftovers(pc)).toEqual([]);
+            expect(fs.readdirSync(dataOf(pc)).filter(n => n.startsWith('.new-'))).toEqual([]);
+            expect(strays(pc)).toEqual([]);
+        },
+    );
+
+    it('LINUXINSTALL-33: a move of the command that fails after the swap puts the old install back, the old command too, and starts it', async () => {
+        const pc = await installedTwo();
+        const command = path.join(pc.home, '.local/bin/gameslate');
+        const oldCommand = read(command);
+        server.publish(build('1.3.0'));
+        const run = await pc.run({ FAKE_FAIL_MV: '.gameslate.new-' });
+        expect(run.code).toBe(1);
+        expect(run.err).toContain('put back');
+        expect(run.err).toContain('running again');
+        expect(installed(pc)).toBe('1.2.3');
+        expect(read(dataOf(pc), 'web/index.html').toString()).toContain('1.2.3');
+        expect(read(command).equals(oldCommand)).toBe(true);
+        expect(active(pc)).toBe(true);
+        expect(leftovers(pc)).toEqual([]);
+        expect(strays(pc)).toEqual([]);
+    });
+
+    it('LINUXINSTALL-33: a restart that fails after the old was stopped puts the old install back and starts it, and says so', async () => {
+        const pc = await installedTwo();
+        server.publish(build('1.3.0'));
+        write(path.join(pc.state, 'restart-fails-once'), '');
+        const run = await pc.run();
+        expect(run.code).toBe(1);
+        expect(run.err).toContain("couldn't start GameSlate");
+        expect(run.err).toContain('GameSlate is running again');
+        expect(installed(pc)).toBe('1.2.3');
+        expect(read(dataOf(pc), 'gameslate.mjs').toString()).toContain('fake daemon 1.2.3');
+        expect(active(pc)).toBe(true);
+        expect(leftovers(pc)).toEqual([]);
+        /* the next run installs 1.3.0 for real */
+        const again = await pc.run();
+        expect(again.code, again.err).toBe(0);
+        expect(installed(pc)).toBe('1.3.0');
+    });
+
+    it('LINUXINSTALL-33: when the old one will not start either, it says GameSlate is stopped', async () => {
+        const pc = await installedTwo();
+        server.publish(build('1.3.0'));
+        write(path.join(pc.state, 'restart-fails'), '');
+        const run = await pc.run();
+        expect(run.code).toBe(1);
+        expect(run.err).toContain('GameSlate is STOPPED');
+        expect(installed(pc)).toBe('1.2.3');
+        expect(active(pc)).toBe(false);
+    });
+
+    it('LINUXINSTALL-34: no temporary copy of the unit is left, and what an interrupted run left is removed', async () => {
+        const pc = await installedTwo();
+        expect(strays(pc)).toEqual([]);
+        const data = dataOf(pc);
+        const dead = 2147480000;
+        write(path.join(data, `.new-${dead}/web/x`), 'x');
+        write(path.join(data, `.old-${dead}/node/x`), 'x');
+        fs.chmodSync(path.join(data, `.old-${dead}/node`), 0o555);
+        write(path.join(pc.home, `.local/bin/.gameslate.new-${dead}`), 'x');
+        write(path.join(pc.home, `.config/systemd/user/.gameslate.service.desktop-${dead}`), 'x');
+        server.publish(build('1.2.3'));
+        const run = await pc.run();
+        expect(run.code, run.err).toBe(0);
+        expect(leftovers(pc)).toEqual([]);
+        expect(strays(pc)).toEqual([]);
+        expect(run.out).toContain('left by an install that was interrupted');
+    });
+
+    it('LINUXINSTALL-35: when the old install cannot be put back, it says so and keeps what is left of it', async () => {
+        const pc = await installedTwo();
+        server.publish(build('1.3.0'));
+        /* the new web/ cannot go in, and the old web/ cannot come back */
+        const run = await pc.run({ FAKE_FAIL_MV: 'web /*gameslate/web' });
+        expect(run.code).toBe(1);
+        expect(run.err).toContain('could NOT be fully put back');
+        expect(run.err).not.toContain('The old install is put back');
+        expect(fs.readdirSync(dataOf(pc)).filter(n => n.startsWith('.old-'))).toHaveLength(1);
+    });
+
+    it('LINUXINSTALL-36: an install by hand, with no version record, is said to be unchecked for age', async () => {
+        const pc = await installedTwo();
+        fs.rmSync(path.join(dataOf(pc), '.gameslate-version'));
+        server.publish(build('1.2.3'));
+        const run = await pc.run();
+        expect(run.code, run.err).toBe(0);
+        expect(run.out).toContain('no version record');
+        expect(run.out).toContain("can't be told");
+        /* a normal install says nothing of it */
+        const third = await pc.run();
+        expect(third.out).not.toContain('no version record');
+    });
+
     it('LINUXINSTALL-28: with the user manager not answering, the installer itself changes nothing', async () => {
         const built = build(VERSION);
         const pc = newPc(server);
@@ -1216,6 +1356,16 @@ describe('the network switch', () => {
         const unit = read(pc.home, '.config/systemd/user/gameslate.service').toString();
         expect(unit).not.toContain('GAMESLATE_NETWORK_ACCESS');
         expect(unit).not.toContain('always');
+    });
+
+    it('LINUXINSTALL-37: the README never sends a desktop to the unit as it is, with the switch on', () => {
+        const readme = fs.readFileSync(path.join(REPO, 'README.md'), 'utf8');
+        const step = readme.slice(readme.indexOf('To start it at login'));
+        const copy = step.slice(0, step.indexOf('5. Launch games'));
+        expect(copy).toContain('# gaming-pc-only: begin');
+        expect(copy).toContain('# gaming-pc-only: end');
+        expect(copy).toContain('delete');
+        expect(readme).not.toMatch(/as the `gameslate.service` below does/);
     });
 
     it('LINUXINSTALL-26: with the switch off, the end of the install names it where the QR would be', async () => {

@@ -73,7 +73,8 @@ You need a Linux PC (x86-64), and the phone on the same network.
    `gameslate status` then prints the link to open on your phone (`http://<pc>.local:4310/`),
    GameSlate's certificate's fingerprint (to compare, if you like, with the one your phone
    installs) and the devices you've paired. The gaming PC (ChimeraOS), whose own browser is
-   on the TV, sets `GAMESLATE_NETWORK_ACCESS=always`, as the `gameslate.service` below does, so
+   on the TV, sets `GAMESLATE_NETWORK_ACCESS=always` (the lines of the release's
+   `gameslate.service` between `# gaming-pc-only: begin` and `# gaming-pc-only: end`), so
    phones can always connect. A phone opens the link once, installs GameSlate's certificate as
    the page says, and then uses GameSlate over https. Any device on your Wi-Fi can see what GameSlate shows and
    change pins and notes; only a device you add from GameSlate on this PC (Settings → Share with
@@ -81,8 +82,11 @@ You need a Linux PC (x86-64), and the phone on the same network.
    plugins or build maps. Your AI key stays in your phone's browser and is never
    sent to the PC. Pages from other websites can't change anything. The daemon answers only to the PC's own names (`<pc>`, `<pc>.local`) and
    addresses; list any other name you reach it by in `GAMESLATE_ALLOWED_HOSTS` (comma separated).
-   To start it at login, copy `gameslate.service` into `~/.config/systemd/user/` and run
-   `systemctl --user enable --now gameslate`.
+   To start it at login on a desktop, copy `gameslate.service` into `~/.config/systemd/user/`,
+   delete the lines between `# gaming-pc-only: begin` and `# gaming-pc-only: end` (they keep the
+   network switch on, which you turn on and off yourself in Settings), and run
+   `systemctl --user enable --now gameslate`. The one-step install
+   (`docs/specs/linux-install.md`) does all of this for you.
 5. Launch games through GameSlate: it reads the memory only of games started through its
    launch wrapper, and adding the wrapper to a game is your consent to read that game (a plugin
    can never reach another program, such as your browser). In Steam, set the game's launch

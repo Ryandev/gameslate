@@ -190,6 +190,25 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   cuts a bigger one off at the cap and exits 0 (seen on the gaming PC, 2026-12-23).
 - **LINUXINSTALL-32** Every file of the tag is fetched from `refs/tags/<tag>/…`, never from a bare
   `<tag>/…`, which a branch of the same name could answer.
+- **LINUXINSTALL-33** Nothing is stopped before the command and the unit are ready. The
+  `gameslate` command and the desktop's unit are copied beside their places (and the old ones
+  kept in `.old-<pid>`) in the same checked step as the app's files, so a full disk, a read-only
+  folder, or a folder where the command or unit should be fails with "Nothing was changed", the
+  service still running. The two are renamed into place with the swap, and the old install is
+  kept until `daemon-reload`, `enable` and the restart have worked: if one fails after the
+  service was stopped, the old app, Node, command and unit are put back, the service is started
+  again, and the message says whether it is running or stopped. (Completes LINUXINSTALL-27.)
+- **LINUXINSTALL-34** Nothing is left behind: no copy of the unit stays in
+  `~/.config/systemd/user`, and what a run that was killed left (`.new-<pid>`, `.old-<pid>`, the
+  command's and the unit's copies) is removed by the next run, once its process is gone.
+- **LINUXINSTALL-35** The last line of a failed update says what is true: "the old install is put
+  back" only when it was; when a move back failed it says the old install could NOT be fully put
+  back and where what is left of it is (`.old-<pid>`, which is then kept).
+- **LINUXINSTALL-36** An install with no `.gameslate-version` (put there by hand) can't be compared
+  for age, and the installer says so rather than staying silent. It checks nothing more or less
+  than before.
+- **LINUXINSTALL-37** The README's by-hand steps don't turn the network switch on for a desktop:
+  they name the `# gaming-pc-only` lines of `gameslate.service` to delete, and the one-step install.
 - _LINUXINSTALL-20 (not built: the release workflow and the signed manifest must change; written out
   in #23's PR) The signature covers the tarball: a signed entry naming `gameslate-X.Y.Z.tar.gz`
   with its size and sha256, so the installer, the unit and the command are vouched for by the key and
