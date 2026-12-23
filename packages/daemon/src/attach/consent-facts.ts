@@ -1,0 +1,110 @@
+import path from 'node:path';
+import { buildPin, isWithin, judgeFolder, plainPluginText } from '@gameslate/sdk';
+import type { PluginManifest } from '@gameslate/sdk';
+import { shown, type PcGameFolders } from '../game-folders/game-folders.js';
+import { shownProgramName } from './reading-now.js';
+
+/*
+ * What the daemon observed about a program a plugin asks to read (docs/specs/settings.md,
+ * SETTINGS-110, 111): facts only. The words are the web's (SETTINGS-116): a warning leaves here as
+ * its kind, and never carries a sentence of a plugin's or a game's.
+ */
+
+export type Warning =
+    | { kind: 'build-not-listed' }
+    | { kind: 'outside-game-folders' }
+    | { kind: 'hidden-in-home' }
+    | { kind: 'also-wanted'; pluginId: string; plugin: string }
+    | { kind: 'found-running' };
+
+export type Started = 'through-gameslate' | 'found-running';
+
+/** How a build was matched, by the kind its manifest gives it (SETTINGS-48). */
+export type MatchedBy = 'build-id' | 'image' | 'header';
+
+type Game = PluginManifest['games'][number];
+
+/** A manifest's words as a screen shows them: plain, one line, cut (SETTINGS-30). */
+export const shownText = (text: string): string => plainPluginText(text) ?? '';
+
+export function matchedBy(game: Game, buildId: string | null): MatchedBy | null {
+    const build = game.builds?.find(b => b.id === buildId);
+    if (!build) return null;
+    const kind = buildPin(build).kind;
+    return kind === 'program' ? 'build-id' : kind === 'image' ? 'image' : 'header';
+}
+
+/** The program's file as a screen names it: `~/…`, or only its last part outside home
+ * (SETTINGS-43). The command line is never read. */
+export function shownFile(exePath: string, pc: PcGameFolders): string {
+    return shown(exePath, pc.homePath);
+}
+
+/** Where the executable is, judged as a folder is (SETTINGS-40..42): null when it lies in a game
+ * folder, else the warning. A path that can't be resolved can't be shown to be in one. */
+function fileWarning(exePath: string, pc: PcGameFolders): Warning | null {
+    let dir: string;
+    try {
+        dir = pc.host.realFolder(path.dirname(exePath));
+    } catch (e) {
+        /* Recovered: a folder that can't be resolved can't be shown to be a game folder, so it is warned about */
+        void e;
+        return { kind: 'outside-game-folders' };
+    }
+    if (judgeFolder(pc.host.ruleForm(dir), pc).verdict === 'game') return null;
+    const home = pc.homePath;
+    const hidden =
+        isWithin(dir, home) &&
+        dir
+            .slice(home.length + 1)
+            .split(/[/\\]/)
+            .some(part => part.startsWith('.'));
+    return { kind: hidden ? 'hidden-in-home' : 'outside-game-folders' };
+}
+
+export interface FactsInput {
+    owner: PluginManifest;
+    game: Game;
+    buildId: string | null;
+    /** the executable's real path as the OS gave it, or null when it couldn't be read */
+    exePath: string | null;
+    started: Started;
+    others: readonly PluginManifest[];
+    pc: PcGameFolders;
+}
+
+export interface Facts {
+    /** the path as shown, or null; the caller sends it only to a screen that may change settings */
+    file: string | null;
+    matchedBy: MatchedBy | null;
+    warnings: Warning[];
+}
+
+/** The four warnings of SETTINGS-111, from what the daemon saw. */
+export function factsOf(input: FactsInput): Facts {
+    const { owner, game, buildId, exePath, started, others, pc } = input;
+    const warnings: Warning[] = [];
+    if (buildId === null || !(game.builds ?? []).some(b => b.id === buildId))
+        warnings.push({ kind: 'build-not-listed' });
+    const where = exePath === null ? null : fileWarning(exePath, pc);
+    if (where) warnings.push(where);
+    for (const other of others) {
+        if (other.id === owner.id) continue;
+        const listsIt =
+            buildId !== null && other.games.some(g => (g.builds ?? []).some(b => b.id === buildId));
+        if (listsIt)
+            warnings.push({
+                kind: 'also-wanted',
+                pluginId: other.id,
+                plugin: shownText(other.name),
+            });
+    }
+    if (started === 'found-running') warnings.push({ kind: 'found-running' });
+    return {
+        file: exePath === null ? null : shownFile(exePath, pc),
+        matchedBy: matchedBy(game, buildId),
+        warnings,
+    };
+}
+
+export { shownProgramName };

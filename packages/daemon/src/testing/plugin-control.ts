@@ -7,6 +7,8 @@ import { PluginControl } from '../plugins/control.js';
 import type { LoadedPlugins } from '../plugins/loader.js';
 import { PluginSettings } from '../plugins/settings.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
+import { ConsentDesk } from '../attach/consent-desk.js';
+import { ReadingConsents } from '../attach/reading-consents.js';
 
 /* A plugin with asset code, for tests of builds (plugin-control.test.ts, pairing.test.ts). */
 
@@ -90,6 +92,7 @@ export function grantsFor(configDir: string, l: LoadedPlugins): FileGrants {
 export function emptyPluginControl(
     dir: string,
     install?: ConstructorParameters<typeof PluginControl>[0]['install'],
+    consent?: ConsentDesk,
 ): PluginControl {
     return new PluginControl({
         install,
@@ -117,6 +120,19 @@ export function emptyPluginControl(
         },
         settings: new PluginSettings(dir),
         blocks: new ReadingBlocks(dir, () => {}),
+        consent:
+            consent ??
+            new ConsentDesk({
+                consents: new ReadingConsents(dir, () => {}),
+                blocks: new ReadingBlocks(dir, () => {}),
+                plugins: () => [],
+                pc: () => null,
+                exePathOf: () => null,
+                log: () => {},
+                say: () => {},
+                readable: () => {},
+                unreadable: () => {},
+            }),
         reading: () => ({ records: [], activeGame: null }),
         fileGrants: new FileGrants(dir, () => {}),
         coreVersion: '2.0.0',
