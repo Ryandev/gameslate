@@ -3085,7 +3085,7 @@ the plugin repos) in the same change as the fix. The next game should not have t
   fact behind one is missing: a Doom secret with no pin to place it by dropped its "where"
   sentence, so a two-sentence card showed how it opens. A sentence ends at `.`, `?` or `!`
   before a space.
-  A category's `doneWord` (`Opened` by default, else `Collected`, `Activated` or `Unlocked`) is what
+  A category's `doneWord` (`Opened` by default, else `Collected`, `Activated`, `Unlocked` or `Found`, the last for a place the player finds) is what
   its pins are called once the game ticks them (`collectedBy` only says the game tracks a pin, so
   the pack names the word: an emblem is "Collected", a statue "Activated"; sdk 0.23.0, #144, so
   `minSdk` 0.23.0). Set it on every category whose pins carry `collectedBy`, with a test that
