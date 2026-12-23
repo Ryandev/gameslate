@@ -41,13 +41,14 @@ sha256_of() {
 }
 
 # fetch <url> <file> [max bytes]: https only, a size cap, nothing kept on failure
-# curl before 8.4 doesn't enforce --max-filesize on an answer with no length: the size is checked after too
+# curl before 8.4 doesn't enforce --max-filesize on an answer with no length: the size is checked after too.
+# curl 8.14 with --retry cuts a bigger one off at the cap and exits 0: a file that reaches the cap is refused
 fetch() {
   fetch_max="${3:-5000000}"
   curl -fsSL --proto "$PROTO" --connect-timeout 20 --retry 2 --max-filesize "$fetch_max" -o "$2" "$1" ||
     { rm -f "$2"; die "couldn't download $1"; }
   fetch_size="$(wc -c < "$2" | tr -d ' ')"
-  [ "$fetch_size" -le "$fetch_max" ] || { rm -f "$2"; die "couldn't download $1: it is larger than $fetch_max bytes."; }
+  [ "$fetch_size" -lt "$fetch_max" ] || { rm -f "$2"; die "couldn't download $1: it is $fetch_max bytes or more."; }
 }
 
 # the temporary folder goes even when the tarball's own folders were read-only

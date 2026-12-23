@@ -896,6 +896,21 @@ describe('what the stub refuses', () => {
         expect(fs.readdirSync(pc.tmpdir)).toEqual([]);
     });
 
+    /* what curl 8.14 leaves of a bigger one, exiting 0, when --retry is on */
+    it('LINUXINSTALL-31: a download that reaches its cap is refused: it may be a bigger one cut off', async () => {
+        server.publish(build(VERSION));
+        server.stream(
+            `/raw/refs/tags/v${VERSION}/deploy/linux/node-pin`,
+            Buffer.alloc(5_000_000, 97),
+        );
+        const pc = newPc(server);
+        const run = await pc.run();
+        expect(run.code).toBe(1);
+        expect(run.err).toContain("couldn't download");
+        expect(fs.readdirSync(pc.home)).toEqual([]);
+        expect(fs.readdirSync(pc.tmpdir)).toEqual([]);
+    });
+
     it('LINUXINSTALL-25: a stub cut short in the download runs nothing', async () => {
         server.publish(build(VERSION));
         const pc = newPc(server);

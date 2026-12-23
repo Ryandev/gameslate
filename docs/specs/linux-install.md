@@ -185,8 +185,9 @@ installs (`updates.md`). The Node override variables below exist for the tests a
   fetched, and a release whose statement has a lower serial, or the same serial with other bytes,
   is refused ("its release key was replaced"). A higher serial is fine: a new statement may be put
   on the latest release before the next tag (`docs/signing.md`).
-- **LINUXINSTALL-31** A download over its size cap is refused after it too, because curl before
-  8.4 doesn't enforce `--max-filesize` on an answer with no length.
+- **LINUXINSTALL-31** A download that reaches its size cap is refused after it too: curl before
+  8.4 doesn't enforce `--max-filesize` on an answer with no length, and curl 8.14 with `--retry`
+  cuts a bigger one off at the cap and exits 0 (seen on the gaming PC, 2026-12-23).
 - **LINUXINSTALL-32** Every file of the tag is fetched from `refs/tags/<tag>/…`, never from a bare
   `<tag>/…`, which a branch of the same name could answer.
 - _LINUXINSTALL-20 (not built: the release workflow and the signed manifest must change; written out
