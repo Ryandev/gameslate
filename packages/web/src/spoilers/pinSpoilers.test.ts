@@ -142,9 +142,25 @@ describe('SPOILERS-39: a still-a-place category is not a find', () => {
     it.each<[string, MapLandmark, SpoilerLevel, string]>([
         ['a tracked door of the category, level 1', shutDoor, 'found', 'shown'],
         ['a tracked pin of no category, level 1', lockedChest, 'found', 'withheld'],
+        [
+            'a shut objective pin of the category is still a find, level 1',
+            pin('shut_goal', { category: 'doors', requiresObjective: 'o1' }),
+            'found',
+            'withheld',
+        ],
     ])('%s: %s', (_name, lm, level, expected) => {
         expect(view(lm, level)).toBe(expected);
     });
+
+    it.each<SpoilerLevel>(['found', 'left', 'all'])(
+        'an opened door leading to an area not visited reads as a plain done pin does, level %s',
+        level => {
+            const area = { area: 'cellar', collectedBy: { flag: 'opened' } };
+            const openedDoor = pin('d', { category: 'doors', ...area });
+            const plain = pin('d', { category: 'chests', ...area });
+            expect(view(openedDoor, level)).toBe(view(plain, level));
+        },
+    );
 });
 
 describe('SPOILERS-12: what other places may name of a pin', () => {

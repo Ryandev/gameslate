@@ -38,13 +38,15 @@ const resultOf = (c: Parameters<typeof evaluate>[0] | undefined, state: GameStat
 /** A pin that's done is found; one with a collected state (or an objective) is a thing to find;
  * the rest (a door, a person) nobody finds. */
 function pinFound(lm: MapLandmark, c: PinSpoilerContext) {
-    /* SPOILERS-39: the pack says it's a place (a door the game tracks), so nobody finds it */
-    if (isStillAPlace(c.pinCategories, lm)) return 'none';
     if (getLandmarkDoneState(lm, c.state, c.manualDoneForGame, c.pinRules).done) return 'met';
     const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
-    const findable =
-        lm.requiresObjective !== undefined ||
-        (c.state !== null && isPinFindable(ref, c.pinRules, c.state));
+    /* SPOILERS-39: the pack says its tracked pins are places (a door), so nobody finds them; one
+     * waiting on an objective still is a find */
+    const tracked =
+        !isStillAPlace(c.pinCategories, lm) &&
+        c.state !== null &&
+        isPinFindable(ref, c.pinRules, c.state);
+    const findable = lm.requiresObjective !== undefined || tracked;
     return findable ? 'unmet' : 'none';
 }
 

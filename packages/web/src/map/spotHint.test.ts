@@ -40,6 +40,25 @@ describe('buildSpotHint', () => {
         );
     });
 
+    it('MAP-62: an opened pin of a still-a-place category keeps its own text, not the collected line', () => {
+        const door = pin('door', {
+            category: 'doors',
+            collectedBy: { flag: 'opened' },
+            context: 'Needs the Blue Keycard.',
+        });
+        const doors = [{ id: 'doors', label: 'Doors', shownByDefault: true, stillAPlace: true }];
+        const opened = ctx({ gameState: state({ flags: { opened: true } }), pinCategories: doors });
+        expect(buildSpotHint(opened, door).tier1).toBe('Needs the Blue Keycard.');
+        const bare = buildSpotHint(opened, pin('door', { ...door, context: undefined }));
+        expect(bare.tier1).toBe(
+            'door is opened in your live game progress. Mark route to go back to it.',
+        );
+        /* a category that is no place keeps the collected line */
+        expect(buildSpotHint(ctx({ gameState: opened.gameState }), door).tier1).toBe(
+            'door is already collected in your live game progress.',
+        );
+    });
+
     it('says a collected or hand-marked pin is done before anything else', () => {
         const chest = pin('chest', { collectedBy: { has: 'bow' } });
         const got = buildSpotHint(ctx({ gameState: state({ inventory: ['bow'] }) }), chest);

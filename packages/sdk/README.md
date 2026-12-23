@@ -102,9 +102,12 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   Once the game ticks one, the map shows it done with the category's `doneWord` (in the quieter
   look), its card keeps "Mark route", it stays in the AI's list of the map's pins with its
   state said, "Hide completed markers" keeps drawing it, and it is not something to find for the
-  spoiler levels. A pin the player ticks by hand is "Done" and goes as any done pin does. A
-  plugin that sets it requires the sdk that ships it (the catalogue schema is strict, so an older
-  core refuses the pack); the sdk version is bumped and published after merge.
+  spoiler levels (a pin waiting on an objective is still a find; a shut door's `context` shows at
+  level 1, so a door whose context tells too much needs a `contextRevealWhen`). A pin the player
+  ticks by hand is "Done" and goes as any done pin does. A plugin that sets it requires the sdk
+  that ships it: a pin category's schema isn't strict, so an older core drops the field without a
+  word and treats the opened door as done (no route, off the AI's list, a find); the sdk version
+  is bumped and published after merge.
 - **Unreleased** (#198): `PIN_DONE_WORDS` gains `Found`, for a place the player finds (a Doom
   secret sector reads "Secret (Found)", not "(Opened)"). A plugin that sets it requires the sdk
   that ships it: an older core's catalogue schema refuses it.
@@ -133,7 +136,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   the game itself marks them done (the map's tooltip and the spot card's pill, and the fallback
   line's "Mark as done once ..."). Absent: `Opened`. `collectedBy` says only that the game tracks
   a pin, so each pack names the true word (an emblem is `Collected`, an owl statue `Activated`).
-  A plugin that sets it requires the sdk that ships it: an older core's catalogue schema refuses it.
+  A plugin that sets it requires the sdk that ships it: an older core drops the field without a word and says `Opened` (a category's schema isn't strict).
 - **0.23.0**: an asset the plugin lists may carry `locations` (the location ids its part builds the
   map of). The core builds the part of the place the player is in first and writes each place's
   map into the index as its part lands, so the Map draws that level while the rest of the game

@@ -4510,7 +4510,8 @@ the plugin repos) in the same change as the fix. The next game should not have t
   gone through again doesn't, though the game says it has been opened: put its pins in a pin
   category with `stillAPlace: true` (with `doneWord` "Opened"), and a ticked pin keeps "Mark
   route", stays in the AI's list with its state said, stays drawn under "Hide completed markers"
-  and is no find (sdk after 0.26.0, MAP-62; gameslate-idtech1 DOOM-25, Ryandev/gameslate#271,
+  and is no find; a shut door's `context` shows at level 1, so give it a `contextRevealWhen` when
+  it tells too much; an older core drops the field and treats the door as done (sdk after 0.26.0, MAP-62; gameslate-idtech1 DOOM-25, Ryandev/gameslate#271,
   2026-12-23).
 - **Prefer a state the game's memory holds now to one remembered between polls.** Doom clears a
   one-time switch's line type as it is used, so the line answers after a restart or a loaded save.

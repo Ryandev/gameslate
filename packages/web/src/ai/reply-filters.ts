@@ -5,6 +5,7 @@ import {
     type GameState,
     type MapLandmark,
 } from '@gameslate/sdk';
+import { getLandmarkDoneState, isDonePlace } from './llm.js';
 import { pinSpoilerView } from '../spoilers/pinSpoilers.js';
 import type { ReplyContext } from './reply-actions.js';
 
@@ -23,6 +24,16 @@ export function pinShownForReply(ctx: SpoilerContext, state: GameState) {
         pinCategories: ctx.pack?.catalogue.pinCategories,
     };
     return (lm: MapLandmark) => pinSpoilerView(lm, state.locationId, seen) === 'shown';
+}
+
+/** Whether a pin is done and no place to go back to (MAP-63): a reply names no button for it. */
+export function isSpent(ctx: SpoilerContext, state: GameState) {
+    const rules = ctx.pack?.catalogue.pinRules ?? [];
+    const categories = ctx.pack?.catalogue.pinCategories;
+    return (lm: MapLandmark) => {
+        const done = getLandmarkDoneState(lm, state, ctx.manualDoneForGame, rules);
+        return done.done && !isDonePlace(lm, done, categories);
+    };
 }
 
 /** Whether a follow-up's text names something unseen, or a pin this map keeps back. */
