@@ -5,6 +5,7 @@ import {
     LocalManifestSchema,
     encodeHeights,
     MissionLabelsFileSchema,
+    indexMesh,
     meshProblem,
     type AssetOutputWire,
     type ImagePurpose,
@@ -62,6 +63,15 @@ const location = (svg: string): AssetOutputWire => ({
 });
 
 describe('AssetWriter', () => {
+    it('MAP-56: writes a version 2 mesh as the plugin built it', () => {
+        const dir = tmp();
+        const w = new AssetWriter(dir, 'game');
+        w.write([{ kind: 'image', id: 'c', width: 1, height: 1, pixels: 0 }], [new Uint8Array(4)]);
+        const v2 = indexMesh(mesh(3));
+        w.write([{ kind: 'mesh', id: 'm', data: 0, atlas: 'c' }], [v2]);
+        expect(new Uint8Array(fs.readFileSync(path.join(dir, 'meshes', 'm.bin')))).toEqual(v2);
+    });
+
     it('writes SVG from the drawing, an image as PNG, a mesh beside its atlas, and the indexes', () => {
         const dir = tmp();
         const w = new AssetWriter(dir, 'game');
@@ -170,6 +180,12 @@ describe('AssetWriter', () => {
             [{ kind: 'mesh', id: 'm', data: 0, atlas: 'c' }],
             [mesh(1, 'EVIL')],
             /not GS3D/,
+        ],
+        [
+            'MAP-59: a version 2 mesh cut short',
+            [{ kind: 'mesh', id: 'm', data: 0, atlas: 'c' }],
+            [indexMesh(mesh(3)).subarray(0, 70)],
+            /length doesn't match/,
         ],
         [
             'a mesh whose atlas was never built',

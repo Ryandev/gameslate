@@ -206,7 +206,9 @@ interface AssetExtractor {
     `ground` or `walls`: an app that knows them shades the ground by its height relative to the
     player in place of those layers, one that doesn't draws them (MAP-65 to MAP-77, #291).
   - An image is raw RGBA pixels plus size, and the core encodes the WebP.
-  - A mesh is vertex and atlas data in the GS3D layout, checked by the core.
+  - A mesh is vertex and atlas data in the GS3D layout (version 1, a vertex list; version 2, each
+    distinct vertex once and an index block: `indexMesh` in the sdk makes one from the other),
+    checked by the core.
   - Notes are the text of one JSON object, written as `notes/<id>.json` for a pack's
     `localSource` to read (OoT's check notes). Text, not an object, so the order of number-like
     keys survives. A pack reads notes by name, so a complete run deletes the notes no current

@@ -4,6 +4,7 @@ import { MissionLabelsSchema } from './mission-labels.js';
 import { LocationMetaSchema, MapCellIdSchema } from './registry.js';
 import { guard } from './guard.js';
 import { HEIGHTS_MAX_ABS, heightsProblem } from './heights.js';
+import { meshProblem } from './gs3d.js';
 
 /*
  * Asset extraction (docs/plugin-architecture.md § Asset extraction). A plugin lists what it can
@@ -281,27 +282,6 @@ export interface InputFile {
     /** what the plugin's WebAssembly passes to `gameslate.input_read` to read this file straight
      * into its memory. Set by the core; a test's hand-made input has none. */
     readonly handle?: number;
-}
-
-const GS3D_MAGIC = 'GS3D';
-const GS3D_HEADER_BYTES = 32;
-const GS3D_VERTEX_BYTES = 36;
-
-/** Why bytes aren't a GS3D mesh (magic, version 1, length matching its opaque and translucent
- * vertex counts), or null. */
-export function meshProblem(data: Uint8Array): string | null {
-    if (data.length < GS3D_HEADER_BYTES) return 'shorter than a GS3D header';
-    /* by loop, not a spread: plugin code runs it in the sandbox, which bounds spread calls */
-    const magic = Array.from(data.subarray(0, 4), b => String.fromCharCode(b)).join('');
-    if (magic !== GS3D_MAGIC) return 'not GS3D';
-    const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-    if (view.getUint32(4, true) !== 1) return 'not GS3D version 1';
-    /* opaque vertices, then translucent ones (packages/web/src/map/mesh-gl.ts reads both) */
-    const vertices = view.getUint32(8, true) + view.getUint32(12, true);
-    if (data.length !== GS3D_HEADER_BYTES + vertices * GS3D_VERTEX_BYTES) {
-        return `length doesn't match its ${vertices} vertices`;
-    }
-    return null;
 }
 
 /* what stands where an output's bytes were once the sandbox has moved them out (the wire form) */
