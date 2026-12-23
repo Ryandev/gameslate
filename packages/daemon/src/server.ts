@@ -26,7 +26,7 @@ import type { PluginControl } from './plugins/control.js';
 import { ReadingNow } from './attach/reading-now.js';
 import { ReadingBlocks } from './attach/reading-blocks.js';
 import type { ConsentDesk } from './attach/consent-desk.js';
-import { daemonConsent } from './attach/consent-wiring.js';
+import { answeringAt, daemonConsent } from './attach/consent-wiring.js';
 import { retiredLlmConfigNotice } from './config/retired-llm-config.js';
 import { PlayerStore, sessionReader, type KeptUnder } from './player/player-store.js';
 import { holdActorGap, type ActorField } from './pack/actor-gap.js';
@@ -151,7 +151,7 @@ export class GameSlateDaemon {
     private gameBlocked = (gameId: string) => this.blocks.gameRefused(gameId);
 
     setPluginControl(control: PluginControl): void {
-        this.pluginControl = control;
+        this.pluginControl = answeringAt(this.consent, control);
     }
 
     /** Where /api/disc reads the game disc's status (DISC-02..05). */

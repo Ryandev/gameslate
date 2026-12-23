@@ -50,6 +50,13 @@ const state: GameState = {
     flags: {},
     counters: { hearts: 3 },
 };
+it("SETTINGS-107: a daemon refuses plugin routes that can't answer its prompts", () => {
+    /* on 2026-12-23 the shipped daemon was wired this way: it asked, and the answer got a 404 */
+    expect(() => daemon.setPluginControl(emptyPluginControl(tmp))).toThrow(
+        "can't answer this daemon's first-time prompts",
+    );
+});
+
 const send = (msg: object) => wrapper.write(`${JSON.stringify(msg)}\n`);
 const reading = {
     type: 'bridge:reading',
