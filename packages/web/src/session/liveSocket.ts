@@ -45,7 +45,7 @@ export interface LiveSocketOptions {
     onDisconnected: () => void;
     /** The daemon sent messages this page can't take: it's older than the PC's GameSlate. */
     onIncompatible: () => void;
-    /** The daemon's first-time read prompt, as it stands now (SETTINGS-107); nothing draws it yet. */
+    /** The daemon's first-time read prompt, as it stands now (SETTINGS-107). */
     onConsent?: (state: ConsentState) => void;
     /** Where a rejected message is logged (default: `debug('gameslate:live')`). */
     log?: (...args: unknown[]) => void;

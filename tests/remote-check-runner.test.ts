@@ -697,16 +697,57 @@ describe('the sandbox', () => {
         },
         30_000,
     );
+
+    it.runIf(canSandbox)(
+        "REMOTE-06: in a real sandbox, a postinstall may set the run's own git config (git config core.hooksPath)",
+        () => {
+            const real = runnerLayout(tmp('sandbox-git'));
+            const r = { repo: 'x', runId: 'fedcba9876543210' };
+            for (const dir of [
+                real.node,
+                real.shims,
+                real.corepack,
+                real.yarnGlobal,
+                real.mirror('x'),
+                real.home(r.runId),
+                real.tmp(r.runId),
+            ])
+                fs.mkdirSync(dir, { recursive: true });
+            fs.writeFileSync(real.gitconfig, '');
+            const run = real.run(r.runId);
+            fs.mkdirSync(run, { recursive: true });
+            /* no GIT_* of the outer repo: a pre-commit hook sets them */
+            const env = Object.fromEntries(
+                Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+            );
+            expect(spawnSync('git', ['init', '-q', run], { env }).status).toBe(0);
+            /* what idtech1's, gamecube's and the sdk template's postinstall run, with no `|| true` */
+            const [cmd = '', ...rest] = sandboxed(real, r, [
+                'git',
+                'config',
+                'core.hooksPath',
+                '.githooks',
+            ]);
+            const out = spawnSync(cmd, rest, { encoding: 'utf8', cwd: run, env });
+            expect(out.stderr).toBe('');
+            expect(out.status).toBe(0);
+            expect(fs.readFileSync(path.join(run, '.git/config'), 'utf8')).toContain(
+                'hooksPath = .githooks',
+            );
+        },
+        30_000,
+    );
 });
 
 describe('old runs', () => {
     const layout = () => {
         const l = runnerLayout(tmp('pc'));
-        for (const dir of [l.runs, l.homes, l.tmps]) fs.mkdirSync(dir, { recursive: true });
+        for (const dir of [l.runs, l.homes, l.tmps, l.runsPresets])
+            fs.mkdirSync(dir, { recursive: true });
         return l;
     };
     const make = (l: ReturnType<typeof runnerLayout>, runId: string, ageMs: number) => {
-        for (const dir of [l.run(runId), l.home(runId), l.tmp(runId)]) {
+        for (const dir of [l.run(runId), l.home(runId), l.tmp(runId), l.runPresets(runId)]) {
             fs.mkdirSync(dir);
             const at = new Date(Date.now() - ageMs);
             fs.utimesSync(dir, at, at);
@@ -719,7 +760,7 @@ describe('old runs', () => {
         make(l, 'bbbbbbbbbbbbbbbb', 2 * ORPHAN_AGE_MS);
         make(l, 'cccccccccccccccc', 0);
         removeOrphans(l, id => id === 'bbbbbbbbbbbbbbbb', Date.now());
-        for (const parent of [l.runs, l.homes, l.tmps])
+        for (const parent of [l.runs, l.homes, l.tmps, l.runsPresets])
             expect(fs.readdirSync(parent).sort()).toEqual(['bbbbbbbbbbbbbbbb', 'cccccccccccccccc']);
     });
 
@@ -875,6 +916,7 @@ describe('the run folder', () => {
             commit,
             tree,
             commitPaths: 'a.txt\nb.txt',
+            job: 'check' as const,
         };
         return { layout, args };
     }

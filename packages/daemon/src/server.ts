@@ -19,6 +19,7 @@ import { newScreenServer, SocketCounts } from './http/ws-limits.js';
 import { LaunchWrapperIpc, type WrapperMessage } from './ipc-server.js';
 import type { KnownWrapper } from './attach/launch-descent.js';
 import { clearOnEntry, locationIn, newLiveSession, stopLiveGame } from './live-session.js';
+import { setUnsupported } from './live-unsupported.js';
 import { daemonNetwork, type NetworkAccess } from './network/network-access.js';
 import { daemonPairing, MIGRATED_NOTICE, type Pairing } from './pairing/pairing.js';
 import { NO_MISSION_LABELS } from './pack/mission-labels.js';
@@ -27,7 +28,7 @@ import type { PluginControl } from './plugins/control.js';
 import { ReadingNow } from './attach/reading-now.js';
 import { ReadingBlocks } from './attach/reading-blocks.js';
 import type { ConsentDesk } from './attach/consent-desk.js';
-import { daemonConsent } from './attach/consent-wiring.js';
+import { answeringAt, daemonConsent } from './attach/consent-wiring.js';
 import { retiredLlmConfigNotice } from './config/retired-llm-config.js';
 import { PlayerStore, sessionReader, type KeptUnder } from './player/player-store.js';
 import { holdActorGap, type ActorField } from './pack/actor-gap.js';
@@ -108,10 +109,9 @@ export class GameSlateDaemon {
     private readonly viewsTarget: ViewsTarget;
 
     /** A running game that can't be read (or null when none): shown to the player, not hidden. */
-    reportUnsupported(detail: string | null): void {
-        if (detail === this.live.unsupportedBuild) return;
-        this.live.unsupportedBuild = detail;
-        this.broadcast({ type: 'game:unsupported', detail });
+    reportUnsupported(detail: string | null, onlyIf?: string): void {
+        if (setUnsupported(this.live, detail, onlyIf))
+            this.broadcast({ type: 'game:unsupported', detail });
     }
 
     /** The game streaming now, or null. */
@@ -142,7 +142,7 @@ export class GameSlateDaemon {
     private gameBlocked = (gameId: string) => this.blocks.gameRefused(gameId);
 
     setPluginControl(control: PluginControl): void {
-        this.pluginControl = control;
+        this.pluginControl = answeringAt(this.consent, control);
     }
 
     /** Where /api/disc reads the game disc's status (DISC-02..05). */
@@ -193,7 +193,7 @@ export class GameSlateDaemon {
         this.blocks = new ReadingBlocks(opts.configDir, line => console.error(line));
         this.consent = daemonConsent(opts.configDir, {
             control: () => this.pluginControl,
-            say: notice => this.reportUnsupported(notice),
+            say: (notice, onlyIf) => this.reportUnsupported(notice, onlyIf),
             reading: this.readingNow,
         });
         this.policy = accessPolicy(os.hostname(), opts.extraHosts, () => this.network.httpsName);

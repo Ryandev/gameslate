@@ -289,6 +289,40 @@ describe('the first load claims (PAIRING-59)', () => {
         h.unmount();
     });
 
+    it('PAIRING-59: a page opened while a main device exists never claims, though a reset and a reconnect later show none', async () => {
+        let view: PairingView = { asker: 'unpaired', hasMain: true };
+        const calls = stubPc(() => view, { '/api/pairing/claim': () => CLAIMED });
+        let conn: ConnStatus = 'live';
+        const h = renderHook(() => usePairing(conn, 0));
+        await settle();
+        view = UNCLAIMED;
+        conn = 'connecting';
+        h.rerender();
+        conn = 'live';
+        h.rerender();
+        await settle();
+        expect(calls.filter(c => c === 'GET /api/pairing')).toHaveLength(2);
+        expect(calls.filter(c => c === 'POST /api/pairing/claim')).toHaveLength(0);
+        h.unmount();
+    });
+
+    it("PAIRING-59: the PC's own page, opened while a main device exists, does not claim when its poll finds none", async () => {
+        vi.useFakeTimers();
+        let main: 'pc' | 'none' = 'pc';
+        const calls = stubPc(() => ({ asker: 'pc', devices: [], pending: [], main }), {
+            '/api/pairing/claim': () => CLAIMED,
+        });
+        const h = renderHook(() => usePairing('live', 0));
+        await settle();
+        main = 'none';
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(10_000);
+        });
+        expect(calls.filter(c => c === 'GET /api/pairing').length).toBeGreaterThanOrEqual(2);
+        expect(calls).not.toContain('POST /api/pairing/claim');
+        h.unmount();
+    });
+
     it("PAIRING-59: a device that lost is told so in the PC's words, and reads that GameSlate has a main device", async () => {
         let view: PairingView = UNCLAIMED;
         stubPc(
