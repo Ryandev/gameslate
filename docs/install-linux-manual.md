@@ -1,0 +1,48 @@
+# Installing GameSlate on Linux by hand
+
+These are the manual steps for a Linux PC (x86-64), moved here from the README when it was
+rewritten for players (#313). The one-step install (`docs/specs/linux-install.md`, #23) is not
+finished, so this is still how it is done. The phone must be on the same network.
+
+1. Download `gameslate-<version>.tar.gz` from the
+   [releases](https://github.com/Ryandev/gameslate/releases), check it against the `.sha256`
+   beside it, and unpack it into `~/.local/share/gameslate` (the archive holds a
+   `gameslate-<version>/` folder, which `--strip-components=1` drops):
+   `mkdir -p ~/.local/share/gameslate && tar xzf gameslate-<version>.tar.gz --strip-components=1 -C ~/.local/share/gameslate`.
+2. Unpack Node.js 22 or newer ([nodejs.org](https://nodejs.org/en/download), the Linux x64
+   binary) into `~/.local/share/gameslate/node`, so that `~/.local/share/gameslate/node/bin/node`
+   exists. GameSlate brings its own Node because gaming distributions often have none.
+3. Copy `bin/gameslate` and the console launch wrappers (`bin/n64-gameslate`, `bin/ps1-gameslate`,
+   `bin/ngc-gameslate`, `bin/dreamcast-gameslate`, `bin/ps3-gameslate`,
+   `bin/xbox360-gameslate`) into `~/.local/bin`.
+4. Start it: `~/.local/bin/gameslate daemon`. At first it answers only this PC
+   (`http://localhost:4310/`): to open it on your phone, turn on "Let other devices on this
+   network connect" in its Settings → Share with another device, in a browser on this PC.
+   `gameslate status` then prints the link to open on your phone (`http://<pc>.local:4310/`),
+   GameSlate's certificate's fingerprint (to compare, if you like, with the one your phone
+   installs) and the devices you've paired. The gaming PC (ChimeraOS), whose own browser is
+   on the TV, sets `GAMESLATE_NETWORK_ACCESS=always`, as the `gameslate.service` below does, so
+   phones can always connect. A phone opens the link once, installs GameSlate's certificate as
+   the page says, and then uses GameSlate over https. Any device on your Wi-Fi can see what GameSlate shows and
+   change pins and notes; only a device you add from GameSlate on this PC (Settings → Share with
+   another device → Add a device, or `gameslate pairing` in a terminal on the PC) can install
+   plugins or build maps. Your AI key stays in your phone's browser and is never
+   sent to the PC. Pages from other websites can't change anything. The daemon answers only to the PC's own names (`<pc>`, `<pc>.local`) and
+   addresses; list any other name you reach it by in `GAMESLATE_ALLOWED_HOSTS` (comma separated).
+   To start it at login, copy `gameslate.service` into `~/.config/systemd/user/` and run
+   `systemctl --user enable --now gameslate`.
+5. Launch games through GameSlate: it reads the memory only of games started through its
+   launch wrapper, and adding the wrapper to a game is your consent to read that game (a plugin
+   can never reach another program, such as your browser). In Steam, set the game's launch
+   options to `~/.local/bin/gameslate run -- %command%`. For console games on ChimeraOS,
+   `n64-gameslate`, `ps1-gameslate`, `ngc-gameslate` and `dreamcast-gameslate` do the same for
+   the system's N64, PS1, GameCube and Dreamcast launchers, and `ps3-gameslate <game folder>`
+   runs RPCS3's AppImage (`~/Applications/rpcs3.AppImage`) on a PS3 game, and
+   `xbox360-gameslate <disc image>` runs EmuDeck's Xenia (under Proton) on an Xbox 360 game. A game GameSlate knows
+   but you started another way isn't read: the app says "Launch <game> through GameSlate to read it",
+   with that launch option.
+6. The release has the plugins in the README's games table built in. To add another, open the settings (the
+   cog) on your phone, paste the plugin's manifest URL under "Add plugin" (for a GitHub release,
+   `https://github.com/<owner>/<repo>/releases/latest/download/manifest.json`), check the games and
+   permissions it shows, and confirm. Added plugins live in `~/.local/share/gameslate/installed/`.
+
