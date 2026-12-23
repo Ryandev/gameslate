@@ -4337,3 +4337,10 @@ the plugin repos) in the same change as the fix. The next game should not have t
 - **In written Ref text, "Name: fact" notes break a reader's sentence chain.** A list of
   "<person>: <what they do>" lines reads as a table, not a story: write sentences that follow
   on from each other (gameslate-ps1 0.4.23, the Chrono Trigger rewrite, 2026-12-22).
+- **A Ref manual's sweep covers the pack's own older sections too.** Doom 64's always-shown Levels
+  list named its four secret levels from a new game (gameslate-n64#2). With no lasting record of
+  levels reached, gate each secret level on `{ at: <its map> }`, in a section of its own: a gated
+  entry in a shared section gives its header a count at Everything ("1/5"). Hold the names back
+  from asset-build labels as well. A changed Ref section list also changes the README's
+  `panels.reference` line and the support table: run `yarn build && yarn validate && yarn support`
+  before the full check (2026-12-23).
