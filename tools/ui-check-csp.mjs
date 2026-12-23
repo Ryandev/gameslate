@@ -14,3 +14,24 @@ export async function collectPageErrors(page, errors) {
         });
     });
 }
+
+/*
+ * CSP-02, CSP-03: the demo game's map (open on the Map tab) drew its floor plan from the SVG as vector shapes. The map
+ * falls back to the plain image when the SVG can't be parsed, which hides a parser the page's
+ * Trusted Types policy refuses (Chromium: "This document requires 'TrustedHTML'"), so an image
+ * alone isn't a pass here.
+ */
+export async function checkVectorFloorplanDrawn(page, report) {
+    const shapes = await page
+        .waitForFunction(
+            () => {
+                const n = document.querySelectorAll('.map-viewport .map-vector-svg > *').length;
+                return n > 0 ? n : false;
+            },
+            null,
+            { timeout: 5000 },
+        )
+        .then(h => h.jsonValue())
+        .catch(() => 0);
+    report(shapes > 0, 'the map drew no vector floor plan from its SVG (parser refused?)');
+}

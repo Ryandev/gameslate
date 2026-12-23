@@ -1,5 +1,6 @@
 import type http from 'node:http';
 import path from 'node:path';
+import { SVG_TRUSTED_TYPES_POLICY } from '@gameslate/sdk';
 import type { Route } from './routes.js';
 import { isGuideOrigin } from '../guides/guide-url.js';
 import {
@@ -46,9 +47,10 @@ export function contentSecurityPolicy(frameOrigins: readonly string[] = []): str
         "object-src 'none'",
         "base-uri 'none'",
         "frame-ancestors 'none'",
-        /* CSP-01: no raw HTML or script address from code, and no `trusted-types` list, so the
-         * page can make no policy either (docs/specs/csp.md) */
+        /* CSP-01: no raw HTML or script address from code, and one named policy, the SVG parser's
+         * (docs/specs/csp.md). With no `trusted-types` list any script could make a policy. */
         "require-trusted-types-for 'script'",
+        `trusted-types ${SVG_TRUSTED_TYPES_POLICY}`,
         ...(frames.length > 0 ? [`frame-src 'self' ${frames.join(' ')}`] : []),
     ].join('; ');
 }
