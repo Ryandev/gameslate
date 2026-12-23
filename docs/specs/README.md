@@ -69,3 +69,4 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [remote-check.md](remote-check.md) | `REMOTE-`: `check-and-commit --remote`, the full check on the gaming PC |
 | [csp.md](csp.md) | `CSP-`: the page's Content-Security-Policy and Trusted Types (#231) |
 | [overlap.md](overlap.md) | `OVERLAP-`: `gameslate-plugin overlap`, the check of guide text against its sources (#209) |
+| [placeholders.md](placeholders.md) | `PLACEHOLDER-`: the check that fails on a placeholder left in docs, rules and skills (#270) |
