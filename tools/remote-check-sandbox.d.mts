@@ -1,16 +1,23 @@
 import type { RunArgs, RunnerLayout } from './remote-check-runner.mjs';
 
 export const COMMIT_PATHS_ENV: 'GAMESLATE_COMMIT_PATHS';
+export const WEBKIT_SOCKET_ENV: 'GAMESLATE_DEMO_WEBKIT_SOCKET';
+export const WEBKIT_PATH_ENV: 'GAMESLATE_DEMO_WEBKIT_PATH';
 export function checkEnv(
     layout: RunnerLayout,
     args: Pick<RunArgs, 'runId' | 'commitPaths'>,
 ): Record<string, string>;
+export function demoEnv(
+    layout: RunnerLayout,
+    args: Pick<RunArgs, 'runId' | 'wsPath'>,
+): Record<string, string | undefined>;
 export function sandboxed(
     layout: RunnerLayout,
     args: Pick<RunArgs, 'repo' | 'runId'>,
     command: readonly string[],
     options?: {
         network?: boolean;
+        demo?: boolean;
         entry?: (dir: string) => SystemEntry;
         uid?: number;
         gid?: number;

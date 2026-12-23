@@ -37,15 +37,21 @@ export const POLL_MS = 15 * 1000;
  */
 const PUSH_AUTH = ['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential'];
 const USAGE =
-    'usage: release-plugins --summary "<text>" [--trailer "<line>"]... <id>="<release note>"...';
+    'usage: release-plugins [--remote] --summary "<text>" [--trailer "<line>"]... <id>="<release note>"...';
 
 /** `{ releases: [{ id, note }], summary, trailers }` from the command line; throws on a bad one. */
 export function parseArgs(argv) {
     const releases = [];
     const trailers = [];
     let summary;
+    let remote = false;
     for (let i = 0; i < argv.length; i++) {
         const arg = argv[i];
+        /* the demo on the pins and the pin commit's check run on the gaming PC (docs/remote-check.md) */
+        if (arg === '--remote') {
+            remote = true;
+            continue;
+        }
         if (arg === '--summary' || arg === '--trailer') {
             const value = argv[++i];
             if (!value) throw new Error(`${arg} needs a value. ${USAGE}`);
@@ -63,7 +69,7 @@ export function parseArgs(argv) {
     }
     if (!releases.length) throw new Error(`name at least one plugin. ${USAGE}`);
     if (!summary) throw new Error(`--summary is required (the pin commit's note). ${USAGE}`);
-    return { releases, summary, trailers };
+    return { releases, summary, trailers, remote };
 }
 
 /** The next patch version: 0.8.18 → 0.8.19. */
@@ -127,7 +133,7 @@ const printable = text =>
  * Runs every step; `deps` gives `run(cmd, args, { cwd })` → `{ status, stdout, stderr }`,
  * `readFile`, `writeFile`, `sleep(ms)`, `now()`, `log(line)`, and `coreDir`, `reposDir` (the plugin repos' folder), `lock`.
  */
-export async function releasePlugins({ releases, summary, trailers }, deps) {
+export async function releasePlugins({ releases, summary, trailers, remote = false }, deps) {
     const { run, readFile, writeFile, sleep, now, log, coreDir, reposDir, lock } = deps;
     const must = (what, cmd, args, cwd) => {
         const result = run(cmd, args, { cwd });
@@ -176,10 +182,11 @@ export async function releasePlugins({ releases, summary, trailers }, deps) {
         ...released.map(p => `tests/fixtures/plugin-manifests/${p.id}.json`),
     ];
     const subject = `chore(plugins): pin ${released.map(p => `${p.id} ${p.version}`).join(', ')} (${summary})`;
-    const commit = ['check-and-commit', '-m', commitMessage(subject, trailers), ...paths];
+    const onPc = remote ? ['--remote'] : [];
+    const commit = ['check-and-commit', ...onPc, '-m', commitMessage(subject, trailers), ...paths];
     try {
         must('building the core on the pins', 'yarn', ['build'], coreDir);
-        must('yarn ui:demo on the pins', 'yarn', ['ui:demo'], coreDir);
+        must('yarn ui:demo on the pins', 'yarn', ['ui:demo', ...onPc], coreDir);
         /* a demo that passed on other builds (a local plugin) records nothing: say so now, not
          * after the check, when the hook would refuse the commit */
         must('the demo stamp of the pins', 'node', ['tools/demo-stamp.mjs', 'check-lock'], coreDir);
