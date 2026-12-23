@@ -1,0 +1,159 @@
+#!/bin/sh
+# GameSlate's one-step Linux install: the part `curl … | sh` runs (docs/specs/linux-install.md).
+#
+#   curl -fsSL https://raw.githubusercontent.com/Ryandev/gameslate/<release tag>/deploy/linux/install.sh | sh
+#
+# It stays small on purpose: it fetches, checks, and hands over. Nothing it downloads runs before
+# it has been checked, and it never needs root. Order (LINUXINSTALL-03..08):
+#   1. this PC is a 64-bit Linux with the tools it needs, and a home folder
+#   2. the files the checks stand on, from the release's tag on GitHub (the tag is the trust anchor)
+#   3. Node, at the version and sha256 the tag pins: used only to run the check below
+#   4. the release's tarball and signed files; the tarball's sha256 is checked before it is opened
+#   5. the signature chain and every file in the tarball, by deploy/linux/verify-release.mjs
+#   6. only then the installer inside the tarball does the work
+# The shell does no cryptography beyond a sha256 comparison: signatures are Node's.
+#
+# GAMESLATE_VERSION=X.Y.Z installs that release rather than the latest.
+set -eu
+
+GITHUB="${GAMESLATE_GITHUB_BASE:-https://github.com/Ryandev/gameslate}"
+RAW="${GAMESLATE_RAW_BASE:-https://raw.githubusercontent.com/Ryandev/gameslate}"
+NODE_DIST="${GAMESLATE_NODE_BASE:-https://nodejs.org/dist}"
+# the three bases above exist so the tests can serve a fake release; any one set is said aloud
+PROTO='=https'
+if [ -n "${GAMESLATE_GITHUB_BASE:-}${GAMESLATE_RAW_BASE:-}${GAMESLATE_NODE_BASE:-}" ]; then
+  PROTO='=http,https'
+  echo "note: GAMESLATE_GITHUB_BASE, GAMESLATE_RAW_BASE or GAMESLATE_NODE_BASE is set, so this is not talking to the real GitHub or nodejs.org (a test setup)" >&2
+fi
+
+die() {
+  echo "GameSlate install: $*" >&2
+  echo "Nothing was installed." >&2
+  exit 1
+}
+
+say() { echo "==> $*"; }
+
+sha256_of() {
+  if command -v sha256sum > /dev/null 2>&1; then sha256sum "$1" | cut -d ' ' -f 1
+  else shasum -a 256 "$1" | cut -d ' ' -f 1; fi
+}
+
+# fetch <url> <file> [max bytes]: https only, a size cap, nothing kept on failure
+fetch() {
+  curl -fsSL --proto "$PROTO" --connect-timeout 20 --retry 2 --max-filesize "${3:-5000000}" -o "$2" "$1" ||
+    { rm -f "$2"; die "couldn't download $1"; }
+}
+
+# The whole install is one function, called on the last line: a download cut short
+# (curl | sh runs what has arrived) defines nothing complete and runs nothing.
+main() {
+  # --- 1. this computer ---------------------------------------------------------------------------
+  [ "$(uname -s)" = "Linux" ] ||
+    die "this installer is for Linux. Windows has GameSlate's Setup.exe (see the GitHub release); macOS isn't supported."
+  case "$(uname -m)" in
+    x86_64 | amd64) ;;
+    *) die "this release is built for 64-bit Intel/AMD (x86_64) computers; this one is $(uname -m)." ;;
+  esac
+  case "${HOME:-}" in
+    /?*) [ -d "$HOME" ] || die "your home folder, $HOME, doesn't exist." ;;
+    *) die "HOME isn't set to a folder. Run this as your own user, from a normal login (not 'sudo sh' or a bare root shell): GameSlate installs into your home folder." ;;
+  esac
+  [ "$(id -u)" != 0 ] || echo "note: running as root installs GameSlate for root, in $HOME. Run it as the user who plays, unless that is what you want." >&2
+
+  missing=''
+  for tool in curl tar systemctl mktemp; do
+    command -v "$tool" > /dev/null 2>&1 || missing="$missing $tool"
+  done
+  command -v sha256sum > /dev/null 2>&1 || command -v shasum > /dev/null 2>&1 || missing="$missing sha256sum"
+  [ -z "$missing" ] || die "these programs are missing:$missing. Install them with your distribution's package manager (on Debian or Ubuntu: sudo apt install curl tar systemd coreutils), then run this again."
+
+  umask 077
+  WORK="$(mktemp -d "${TMPDIR:-/tmp}/gameslate-install.XXXXXX")" || die "couldn't make a temporary folder."
+  trap 'rm -rf "$WORK"' EXIT
+  trap 'exit 1' INT TERM HUP
+  mkdir "$WORK/raw" "$WORK/dl" "$WORK/stage" "$WORK/node"
+
+  # --- 2. the release, and the files the checks stand on ---------------------------------------------
+  if [ -n "${GAMESLATE_VERSION:-}" ]; then
+    VERSION="${GAMESLATE_VERSION#v}"
+  else
+    say "Finding the latest GameSlate release"
+    landed="$(curl -fsSIL --proto "$PROTO" --connect-timeout 20 -o /dev/null -w '%{url_effective}' "$GITHUB/releases/latest")" ||
+      die "couldn't ask GitHub for the latest release."
+    VERSION="${landed##*/v}"
+  fi
+  case "$VERSION" in
+    '' | *[!0-9.]* | .* | *. | *..*) die "'$VERSION' isn't a release number like 1.2.3." ;;
+  esac
+  [ "$(echo "$VERSION" | tr -cd . | wc -c | tr -d ' ')" = 2 ] || die "'$VERSION' isn't a release number like 1.2.3."
+  TAG="v$VERSION"
+  TARBALL="gameslate-$VERSION.tar.gz"
+  say "Installing GameSlate $VERSION"
+
+  for path in deploy/linux/verify-release.mjs deploy/linux/install-release.sh deploy/linux/print-address.mjs \
+    deploy/linux/node-pin deploy/update-keys/root.json deploy/gameslate.service deploy/gameslate; do
+    fetch "$RAW/$TAG/$path" "$WORK/raw/${path##*/}"
+  done
+
+  # --- 3. Node, to run the check ---------------------------------------------------------------------
+  # One line: <version> <file> <sha256>. The tag names it, and the sha256 is checked before it runs.
+  read -r NODE_VERSION NODE_FILE NODE_SHA < "$WORK/raw/node-pin" || die "the release's Node pin is unreadable."
+  case "$NODE_VERSION" in
+    v[0-9]*.[0-9]*.[0-9]* ) ;;
+    *) die "the release's Node pin has no version." ;;
+  esac
+  case "$NODE_VERSION" in
+    */* | *..*) die "the release's Node pin has no version." ;;
+  esac
+  [ "$NODE_FILE" = "node-$NODE_VERSION-linux-x64.tar.gz" ] || die "the release's Node pin names an unexpected file."
+  case "$NODE_SHA" in
+    *[!0-9a-f]*) die "the release's Node pin has no sha256." ;;
+  esac
+  [ "${#NODE_SHA}" = 64 ] || die "the release's Node pin has no sha256."
+  say "Downloading Node $NODE_VERSION, which GameSlate keeps for itself"
+  fetch "$NODE_DIST/$NODE_VERSION/$NODE_FILE" "$WORK/$NODE_FILE" 100000000
+  [ "$(sha256_of "$WORK/$NODE_FILE")" = "$NODE_SHA" ] || die "$NODE_FILE doesn't match the sha256 the release pins."
+  tar -xzf "$WORK/$NODE_FILE" --strip-components=1 -C "$WORK/node" || die "couldn't unpack Node."
+  rm -f "$WORK/$NODE_FILE"
+  [ "$("$WORK/node/bin/node" --version)" = "$NODE_VERSION" ] || die "the Node unpacked isn't $NODE_VERSION."
+
+  # --- 4. the release's files ------------------------------------------------------------------------
+  say "Downloading GameSlate $VERSION"
+  for file in update-manifest.json update-manifest.json.sig release-key.json release-key.json.sig "$TARBALL.sha256"; do
+    fetch "$GITHUB/releases/download/$TAG/$file" "$WORK/dl/$file"
+  done
+  fetch "$GITHUB/releases/download/$TAG/$TARBALL" "$WORK/dl/$TARBALL" 600000000
+
+  # the .sha256 comes from the same place as the tarball, so this catches a damaged download, not a
+  # swapped release: the signature in step 5 is what vouches for the contents
+  read -r WANT NAME < "$WORK/dl/$TARBALL.sha256" || die "$TARBALL.sha256 is unreadable."
+  [ "$NAME" = "$TARBALL" ] || die "$TARBALL.sha256 names another file ($NAME)."
+  [ "$(sha256_of "$WORK/dl/$TARBALL")" = "$WANT" ] || die "$TARBALL doesn't match its sha256."
+
+  # --- 5. open it somewhere private, and check all of it ---------------------------------------------
+  # Refuse before extracting what could write outside the folder: links, devices, absolute or ".." names.
+  tar -tvzf "$WORK/dl/$TARBALL" > "$WORK/listing" 2> /dev/null || die "$TARBALL isn't a readable archive."
+  cut -c1 "$WORK/listing" | grep -qv '^[-d]$' && die "$TARBALL holds a link or a special file."
+  tar -tzf "$WORK/dl/$TARBALL" | grep -Eq '(^/|(^|/)\.\.(/|$))' && die "$TARBALL holds a name that leaves its folder."
+  tar -xzf "$WORK/dl/$TARBALL" -C "$WORK/stage" || die "couldn't unpack $TARBALL."
+  say "Checking the release's signature and every file in it"
+  CHECKED="$("$WORK/node/bin/node" "$WORK/raw/verify-release.mjs" \
+    --root "$WORK/raw/root.json" --release "$WORK/dl" --stage "$WORK/stage" --raw "$WORK/raw" --tag "$TAG")" ||
+    die "the release failed its checks (above)."
+  # a check that printed nothing didn't run: only its own "checked" line lets the install go on
+  case "$CHECKED" in
+    *"checked for GameSlate $VERSION") ;;
+    *) die "the release's check didn't say it passed." ;;
+  esac
+
+  # --- 6. the installer inside the tarball -----------------------------------------------------------
+  say "The release checked out. Installing"
+  set +e
+  sh "$WORK/stage/gameslate-$VERSION/install-release.sh" --node "$WORK/node" --node-sha256 "$NODE_SHA" < /dev/null
+  status=$?
+  set -e
+  exit "$status"
+}
+
+main
