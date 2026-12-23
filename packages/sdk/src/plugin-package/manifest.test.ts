@@ -108,6 +108,18 @@ describe('the manifest', () => {
         ]);
     });
 
+    it.each([
+        ['SHIP_HOME', true],
+        ['A', true],
+        ['/home/user/x', false],
+        ['ship_home', false],
+        ['SHIP HOME', false],
+        ['1SHIP', false],
+        ['A'.repeat(65), false],
+    ])('GAMEDIR-01: a game names its data folder by a variable name only: %s', (name, ok) => {
+        expect(issues(manifest({}, { dataFolderEnv: name })).length === 0).toBe(ok);
+    });
+
     it('refuses an input key it does not know, so a partial source is never read as complete', () => {
         const rom = { label: 'ROM', folders: ['~/roms'] };
         expect(issues(manifest({}, { inputs: [{ ...rom, partial: true }] }))).toEqual([]);

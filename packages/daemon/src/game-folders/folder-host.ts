@@ -1,6 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { neverReadableIn, STEAM_INSTALLS_IN_HOME, type NeverReadable } from '@gameslate/sdk';
+import {
+    isWithin,
+    neverReadableIn,
+    STEAM_INSTALLS_IN_HOME,
+    type NeverReadable,
+} from '@gameslate/sdk';
 
 /*
  * What the folder rule needs from the system it runs on (SETTINGS-40..43, WINDOWS-01..10):
@@ -46,6 +51,10 @@ export interface FolderHost {
     /** Why no folder may be offered for map builds now, or null: on Windows, until Windows has
      * said where the player's own files are (FILES-19). */
     buildFoldersProblem(): string | null;
+    /** Why a running game's folder (rule form, resolved) isn't a place games are kept, or null:
+     * the system's own folders, a mounted disk as a whole, another account's folder
+     * (GAMEDIR-04, 05). `home` is the player's, in rule form. */
+    placeProblem(rule: string, home: string): string | null;
 }
 
 /* Linux follows at most 40 links in one path (ELOOP) */
@@ -103,6 +112,96 @@ export function realFolder(folder: string): string {
     return real;
 }
 
+/* the player's own folders by their usual names (xdg-user-dirs); a moved one isn't known
+ * (the residual in docs/specs/game-folder.md) */
+const USER_FOLDERS = [
+    'Documents',
+    'Downloads',
+    'Desktop',
+    'Pictures',
+    'Music',
+    'Videos',
+    'Public',
+    'Templates',
+];
+
+/* where a mounted disk's own top is: the folder is `<parent>/<levels of volume>` and a game
+ * folder lies below it. `/opt/<name>` is a game's own folder, nothing above it. `user` is the
+ * level that names an account, which must be the player's. */
+const VOLUMES: ReadonlyArray<{ parent: string; levels: number; user: boolean }> = [
+    { parent: '/opt', levels: 0, user: false },
+    { parent: '/mnt', levels: 1, user: false },
+    { parent: '/media', levels: 2, user: true },
+    { parent: '/run/media', levels: 2, user: true },
+];
+
+/* a copy of a home or system folder on a disk: its names say so */
+const COPIES = [
+    'home',
+    'users',
+    'root',
+    'etc',
+    'usr',
+    'var',
+    /* eslint-disable-next-line no-restricted-syntax -- a folder's name on a mounted disk, not the system GameSlate runs on */
+    'windows',
+    'system volume information',
+];
+
+/* the player's own folders as `user-dirs.dirs` names them (`Téléchargements`, `Dokumente`),
+ * beside the English ones; no file, or one that can't be read, adds none */
+function userDirNames(home: string): string[] {
+    let text: string;
+    try {
+        text = fs.readFileSync(path.posix.join(home, '.config', 'user-dirs.dirs'), 'utf8');
+    } catch (e) {
+        /* Recovered: no such file means the usual names only; the English list still refuses */
+        void e;
+        return [];
+    }
+    return [...text.matchAll(/^XDG_\w+_DIR="\$HOME\/([^"/]+)"/gm)].flatMap(m =>
+        m[1] ? [m[1]] : [],
+    );
+}
+
+/* a place inside the player's own home folder */
+function homePlaceProblem(rule: string, home: string): string | null {
+    const parts = rule.slice(home.length + 1).split('/');
+    /* a game in Steam's own install in a hidden folder (`~/.local/share/Steam`): the Steam
+     * check refuses all of the install but its games */
+    const games = parts.findIndex(
+        (p, i) => p === 'steamapps' && parts[i + 1] === 'common' && parts[i + 2] !== undefined,
+    );
+    const before = parts.slice(0, games < 0 ? parts.length : games).join('/');
+    const inSteam = games >= 0 && STEAM_INSTALLS_IN_HOME.some(s => s === before);
+    if (!inSteam && parts.some(p => p.startsWith('.')))
+        return 'in a hidden folder of your home folder';
+    const [first = ''] = parts;
+    const own = [...USER_FOLDERS, ...userDirNames(home)].map(n => n.toLowerCase());
+    return own.includes(first.toLowerCase()) ? `in your ${first} folder` : null;
+}
+
+/* a place below a mounted volume's top, or `/opt` */
+function volumePlaceProblem(rule: string, home: string, volume: (typeof VOLUMES)[number]) {
+    const { parent, levels, user } = volume;
+    const parts = rule.slice(parent.length + 1).split('/');
+    if (parts.length <= levels) return 'a whole disk, not a game folder';
+    if (user && parts[0] !== path.posix.basename(home)) return "another account's folder";
+    const below = parts.slice(levels);
+    if (below.some(p => p.startsWith('.'))) return 'in a hidden folder';
+    return COPIES.includes((below[0] ?? '').toLowerCase())
+        ? 'a copy of a home or system folder'
+        : null;
+}
+
+/** Linux's place rule (GAMEDIR-05): inside the home folder (not hidden, not the player's own
+ * folders), under `/opt`, or below a mounted volume's top, the player's own volume there. */
+export function posixPlaceProblem(rule: string, home: string): string | null {
+    if (isWithin(rule, home)) return homePlaceProblem(rule, home);
+    const volume = VOLUMES.find(v => rule.startsWith(`${v.parent}/`));
+    return volume ? volumePlaceProblem(rule, home, volume) : 'not a place games are kept';
+}
+
 /** Linux's (and any POSIX system's): the rule judges real paths as they are. */
 export const posixHost: FolderHost = {
     realFolder,
@@ -116,4 +215,5 @@ export const posixHost: FolderHost = {
     namedProblem: () => null,
     manifestProblem: () => null,
     buildFoldersProblem: () => null,
+    placeProblem: posixPlaceProblem,
 };

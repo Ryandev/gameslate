@@ -52,6 +52,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [pairing.md](pairing.md) | `PAIRING-`: https on the network, the landing page, paired devices, the first device to load GameSlate as the primary, and Factory reset (#17, #194; https, the landing page, pairing from the PC's page and the first-device claim built; the install opening the PC's page for the install's own command built; Factory reset and the first-boot notice not) |
 | [windows.md](windows.md) | `WINDOWS-`: game folders on Windows, and the tester's zip |
 | [plugin-files.md](plugin-files.md) | `FILES-`: the files a plugin's asset code reads, declared and shown to the player; Windows' moved folders and Steam anywhere (#38; not built) |
+| [game-folder.md](game-folder.md) | `GAMEDIR-`: the running game's own folder, offered for map building once the player agrees (#310) |
 | [windows-tray.md](windows-tray.md) | `TRAY-`: GameSlate in the Windows tray, with no window |
 | [windows-installer.md](windows-installer.md) | `INSTALLER-`, `DISC-`: the Windows installer, and the game disc found by itself |
 | [linux-install.md](linux-install.md) | `LINUXINSTALL-`: the one-step Linux install (#23; the stub, its checks and the installer in the tarball built; automatic updates, uninstall, the Steam wrappers and a signed tarball not) |

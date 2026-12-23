@@ -47,6 +47,9 @@ export interface PluginsApi {
     setAutoUpdate: (pluginId: string, on: boolean) => Promise<void>;
     /** the player's yes to the files shown (FILES-08); throws the daemon's reason */
     acceptFiles: (pluginId: string, grants: readonly FileGrant[]) => Promise<void>;
+    /** the player's yes or no to the folder the PC found a game running from (GAMEDIR-08);
+     * throws the daemon's reason */
+    answerFolder: (gameId: string, id: string, use: boolean) => Promise<void>;
 }
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -73,6 +76,8 @@ const switches = (post: (url: string, body: object) => Promise<void>) => ({
         post('/api/plugins/block-game', { gameId, blocked }),
     blockFolder: (folder: string, blocked: boolean) =>
         post('/api/plugins/block-folder', { folder, blocked }),
+    answerFolder: (gameId: string, id: string, use: boolean) =>
+        post('/api/plugins/game-folder', { gameId, id, use }),
 });
 
 /** The cog's plugins; `open` polls them, and `mayChange` (the PC or a paired device,

@@ -19,6 +19,7 @@ import { ImageHashes } from '../pack/image-hashes.js';
 import { localMissionLabels } from '../pack/mission-labels.js';
 import { PackCatalog } from '../pack/pack-views.js';
 import { gameFolderRoots, refreshKnownFolders } from '../game-folders/game-folders.js';
+import { RunningFolders } from '../game-folders/running-folders.js';
 import { assetJobFor, PluginControl } from '../plugins/control.js';
 import { coalescedAssetsUpdated } from '../plugins/assets-announcer.js';
 import { FileGrants } from '../plugins/file-grants.js';
@@ -44,7 +45,7 @@ import { ownReaderDeps, startOwnReaders } from '../attach/own-readers.js';
 import { pickOs } from './pick-os.js';
 import { extraAllowedHosts } from '../network/host-allowlist.js';
 import { daemonPaths, type DaemonPaths } from '../config/daemon-paths.js';
-import { currentOs, wallClockMs, type Os } from '@gameslate/sources';
+import { currentOs, processesOf, wallClockMs, type Os } from '@gameslate/sources';
 import { startTesterUpdates } from '../updates/tester-updater.js';
 import type { Tray } from '../tray/tray.js';
 import { openPage, startWindowsTray } from '../tray/windows-tray.js';
@@ -189,6 +190,17 @@ function pluginControl(
         'onLiveSources' | 'onAssetsUpdated' | 'currentLocation' | 'install' | 'reading'
     >,
 ): PluginControl {
+    const running = new RunningFolders(
+        paths.configDir,
+        line => console.error(line),
+        pid => {
+            const processes = processesOf(currentOs());
+            return {
+                exePath: () => processes.exePath(pid),
+                environment: () => processes.environment(pid),
+            };
+        },
+    );
     return new PluginControl({
         loaded: plugins,
         settings: new PluginSettings(paths.configDir),
@@ -200,7 +212,8 @@ function pluginControl(
         localAssetsDir: paths.localAssetsDir,
         downloads: downloadCache(paths),
         log: line => console.error(line),
-        gameFolders: () => gameFolderRoots(os.homedir(), line => console.error(line)),
+        gameFolders: () =>
+            gameFolderRoots(os.homedir(), line => console.error(line), undefined, running),
         refreshFolders: () => refreshKnownFolders(),
         ...hooks,
     });

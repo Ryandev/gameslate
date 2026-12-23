@@ -94,6 +94,29 @@ const idOf = (r: Rig) => {
     return p.promptId;
 };
 
+describe("the program's folder (GAMEDIR-01, 02)", () => {
+    it('GAMEDIR-02: a program matched to a game is handed to the folder search once, with its pid', () => {
+        const seen: Array<[string, number]> = [];
+        const desk = new ConsentDesk({
+            consents: new ReadingConsents(dir, () => {}),
+            blocks: new ReadingBlocks(dir, () => {}),
+            plugins: () => [{ manifest: A() }],
+            pc,
+            exePathOf: () => null,
+            log: () => {},
+            say: () => {},
+            readable: () => {},
+            unreadable: () => {},
+            programSeen: (gameId, pid) => seen.push([gameId, pid]),
+        });
+        desk.attached(attach());
+        desk.attached(attach());
+        expect(seen).toEqual([['g', 4123]]);
+        desk.attached(attach({ pid: null }));
+        expect(seen).toEqual([['g', 4123]]);
+    });
+});
+
 describe('the first-time prompt (SETTINGS-107)', () => {
     it('SETTINGS-107: nothing is read until answered, and Allow reads from then on', () => {
         const r = rig([A()]);

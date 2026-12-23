@@ -2,7 +2,7 @@ import type { MapsBuilt, PluginView } from '@gameslate/sdk';
 import { pluginPermissions } from '@gameslate/sdk';
 import { PERMISSION_CONTEXT, updateNotices } from '../config/build-pins.js';
 import { resolvedFolder, type PcGameFolders } from '../game-folders/game-folders.js';
-import { gameFolderChoices } from '../game-folders/input-folders.js';
+import { foundFolder, gameFolderChoices } from '../game-folders/input-folders.js';
 import type { FileGrants } from './file-grants.js';
 import type { PluginInstaller } from '../install/installer.js';
 import { hasNotices } from './notices.js';
@@ -67,6 +67,7 @@ export function pluginViewOf(
                 ...choices,
                 sources: choices.sources.map(f => ({ ...f, blocked: folderBlocked(f.folder) })),
                 blocked: gameBlocked(g.id),
+                found: loaded.assets.has(g.id) ? foundFolder(g, pc) : null,
                 maps: ctx.mapsBuilt(g.id),
             };
         }),

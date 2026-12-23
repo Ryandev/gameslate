@@ -21,7 +21,7 @@ import { startAssetJob, type RunningJob } from '../assets/job-worker.js';
 import { abortedBody, readRequestBody } from '../config/boundaries.js';
 import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
 import { resolvedFolder, type PcGameFolders } from '../game-folders/game-folders.js';
-import { gameFolderChoices, readableInputs } from '../game-folders/input-folders.js';
+import { jobInputsFor } from '../game-folders/input-folders.js';
 import { REVIEW_FIRST, type FileGrants } from './file-grants.js';
 import type { InstallRoutes } from '../install/install-routes.js';
 import type { PluginInstaller } from '../install/installer.js';
@@ -98,6 +98,7 @@ export interface PluginControlOptions {
 }
 
 import { assetJobFor } from '../assets/job-spec.js';
+import { foundFolderPosts } from './found-folders.js';
 export { assetJobFor, registryInputsFor } from '../assets/job-spec.js';
 
 /** The job being run: its status, and its worker once its downloads are in. */
@@ -255,15 +256,9 @@ export class PluginControl {
         const game = owner.games.find(g => g.id === gameId);
         if (!game) return `nothing extracts assets for ${gameId}`;
         if (pc.buildFoldersProblem !== null) return pc.buildFoldersProblem;
-        const location = game.inputs.find(i => i.folders.includes(folder));
-        const folders = gameFolderChoices(game, pc);
-        const unoffered = folders.unoffered.find(u => u.folder === folder);
-        if (unoffered) return unoffered.reason;
-        if (!location || !folders.sources.some(s => s.folder === folder))
-            return 'that folder is not offered';
-        const readable = readableInputs(folder, location, pc);
-        if (typeof readable === 'string') return readable;
-        const { dir, inputs, checkedDirs } = readable;
+        const read = jobInputsFor(game, folder, pc);
+        if (typeof read === 'string') return read;
+        const { location, dir, inputs, checkedDirs } = read;
         const status: JobStatus = {
             id: this.nextJobId++,
             gameId,
@@ -361,6 +356,7 @@ export class PluginControl {
                 await this.opts.refreshFolders();
                 return this.startJob(r.gameId, r.folder);
             },
+            ...foundFolderPosts(this),
             '/api/jobs/cancel': () => {
                 this.cancelJob();
                 return null;

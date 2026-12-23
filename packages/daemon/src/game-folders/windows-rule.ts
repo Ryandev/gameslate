@@ -277,6 +277,25 @@ export function windowsNamedProblem(rule: string): string | null {
     return null;
 }
 
+/** Why a running game's folder (rule form) isn't a place games are kept on Windows, or null
+ * (GAMEDIR-05): `Program Files`, `Program Files (x86)` and `ProgramData` themselves (Windows'
+ * own folder, a drive's root and the player's own folders are never-readable already), and
+ * another account's folder. */
+export function windowsPlaceProblem(rule: string, home: string, env: Env): string | null {
+    const roots = [
+        ...placesOf('C:\\Program Files (x86)', env['ProgramFiles(x86)']),
+        ...placesOf('C:\\Program Files', env.ProgramFiles),
+        ...placesOf('C:\\ProgramData', env.ProgramData),
+    ].map(windowsRuleForm);
+    if (roots.includes(rule)) return "a folder holding every program's files";
+    const parts = rule.split('/').slice(1);
+    if (parts[1] === 'users' && !isWithinRule(rule, home)) return "another account's folder";
+    return null;
+}
+
+const isWithinRule = (rule: string, home: string): boolean =>
+    rule === home || rule.startsWith(`${home}/`);
+
 /** The folder rule's view of Windows, with Windows' last answer on where the player's own
  * files and Steam are (FILES-17..20). */
 export function windowsHost(
@@ -295,6 +314,7 @@ export function windowsHost(
         neverReadable: home => windowsNeverReadable(home, env, known()),
         namedProblem: windowsNamedProblem,
         manifestProblem: windowsManifestProblem,
+        placeProblem: (rule, home) => windowsPlaceProblem(rule, home, env),
         buildFoldersProblem: () => {
             const answer = known();
             return answer.kind === 'known' ? null : cantTellText(lookupFailureText(answer.failure));

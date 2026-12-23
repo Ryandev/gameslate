@@ -1,6 +1,7 @@
 import { guard } from '@gameslate/sdk';
 import { currentOs, processesOf } from '@gameslate/sources';
 import type { PluginControl } from '../plugins/control.js';
+import { seenProgram } from '../plugins/found-folders.js';
 import { ConsentDesk } from './consent-desk.js';
 import type { ReadingNow } from './reading-now.js';
 import { ReadingBlocks } from './reading-blocks.js';
@@ -46,6 +47,10 @@ export function daemonConsent(
         plugins: () => control()?.manifests() ?? null,
         pc: () => control()?.pcFolders() ?? null,
         exePathOf: exePathOrNull,
+        programSeen: (gameId, pid) => {
+            const c = control();
+            if (c) seenProgram(c, { gameId, pid }, line => console.error(line));
+        },
         log: line => console.error(line),
         say,
         readable: ({ gameId, program, pid, buildId }) =>

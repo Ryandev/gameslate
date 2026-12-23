@@ -307,6 +307,13 @@ export const PluginManifestSchema = z
                         title: plainText(GAME_TITLE_MAX),
                         /** short names a player may type for it (`gameslate extract-assets oot`) */
                         aliases: z.array(Id).max(5).optional(),
+                        /** the name of an environment variable the running game's own process
+                         * may hold the folder of its data in (GAMEDIR-01): a name only, never a
+                         * path; the PC reads the value from the process and judges it */
+                        dataFolderEnv: z
+                            .string()
+                            .regex(/^[A-Z][A-Z0-9_]{0,63}$/, 'an upper-case variable name')
+                            .optional(),
                         /** where the player's own files for asset extraction usually are */
                         inputs: z.array(InputLocation).default([]),
                         /** files from the web its asset code reads (fetched only when a job runs) */

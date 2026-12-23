@@ -54,6 +54,8 @@ export interface ConsentDeskDeps {
     /** a program is read from now on / no longer */
     readable: (attach: Attach) => void;
     unreadable: (gameId: string) => void;
+    /** a program was matched to a game: its folder may be offered for map builds (GAMEDIR-01) */
+    programSeen?: (gameId: string, pid: number) => void;
 }
 
 interface Session {
@@ -108,6 +110,7 @@ export class ConsentDesk {
             last: null,
         };
         this.sessions.set(attach.gameId, session);
+        if (attach.pid !== null) this.deps.programSeen?.(attach.gameId, attach.pid);
         /* another program under the same game: what was read of the old one is no longer */
         if (old?.last === 'read') this.deps.unreadable(attach.gameId);
         return this.settle(session);
@@ -156,9 +159,7 @@ export class ConsentDesk {
     mapBuildPaused(gameId: string): boolean {
         this.frame = null;
         if (!PAUSE_SCOPE.mapBuilds) return false;
-        const found = this.find(gameId);
-        if (!found) return false;
-        return this.paused().some(p => p.gameId === gameId);
+        return !!this.find(gameId) && this.paused().some(p => p.gameId === gameId);
     }
 
     /** The game stopped: what it was asked is forgotten, and "Not now" with it (SETTINGS-108). */
