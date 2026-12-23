@@ -739,8 +739,8 @@ change what is read.
   damaged answers file is said above the list; forgetting a Never takes its "Not read" line off the
   screens. Forgetting an answer ends a pause the update dialog began (SETTINGS-113) and lets map
   builds start: with no answer there is only the first-time question, which holds reading, not
-  builds. A game being read stops being read at once, but its live screen stays as it was until the
-  game stops (the same gap as a pause; its ticket is linked in the pull request). Not built: the
+  builds. A game being read stops being read at once, and its live session ends with it
+  (SETTINGS-121). Not built: the
   "Asks" and "Paused" words, and the place inside each card.
 - _SETTINGS-120 (not built: lands after the first slice for the launch wrapper) The Windows
   emulator reader and RetroArch's network commands ask the same question the same way: the prompt
@@ -748,6 +748,11 @@ change what is read.
   it ("**Running:** Banjo-Kazooie (NBKE, rev 0)"), the answer is kept by the same key (the
   game's image is the build, SETTINGS-48), and until it is answered neither reader reads. Until
   they prompt they refuse the game silently as SETTINGS-75 says. _(decision 12, 2026-12-22)_
+- **SETTINGS-121** When the daemon stops reading a game that is running, because the player
+  forgot its answer (SETTINGS-119), chose Never, or an update paused it (SETTINGS-113), the game's
+  live session ends at once, as when the game quits: every screen is told it stopped and shows "No
+  game streaming" (SHELL-25), not the last state as if live. The question about the game is kept:
+  it is asked again, and Allow starts a new live session. _(#264, found in the review of #262)_
 
 #### What the prompt and banner look like (words only)
 
@@ -821,6 +826,7 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-117 | a blocked game with Allow remembered reads nothing and is never prompted; both entries stay in their files; unblocking resumes; the banner says blocked although allowed |
 | SETTINGS-118 | absent file asks; damaged, empty and truncated files ask about everything and allow nothing; the 501st entry is refused; no name or path in an entry; the file is written only by the daemon |
 | SETTINGS-119 | Forget answer asks again at the next attach; a read-only screen can't forget; a removed plugin's answers are listed and can be forgotten |
+| SETTINGS-121 | a game being read, then forgotten, Never, or paused by an update: every screen gets `game:stopped`, no game is active, the question is still asked, and Allow reads again |
 | SETTINGS-120 | the emulator reader and RetroArch's commands read nothing until the prompt, which names the emulator and the game inside it |
 
 #### Not decided (the maintainer's)

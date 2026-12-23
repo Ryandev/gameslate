@@ -3,13 +3,13 @@
         {
             "id": "dreamcast",
             "repo": "Ryandev/gameslate-dreamcast",
-            "version": "0.2.19",
-            "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.2.19/dreamcast-0.2.19.zip",
-            "sha256": "163a471256aeff2c2cdc0604f6d9fd724818d907c42ae57f5f26194fb17fd58a",
+            "version": "0.2.21",
+            "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.2.21/dreamcast-0.2.21.zip",
+            "sha256": "6c960f5e51ec0a7f2c592d791d30970c730885763ec390b35efd38cc457350da",
             "manifest": {
                 "id": "dreamcast",
                 "name": "Dreamcast",
-                "version": "0.2.19",
+                "version": "0.2.21",
                 "sdkApi": 5,
                 "minSdk": "0.24.0",
                 "credits": [
@@ -77,11 +77,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "6eb6119af8b07873cb6c55b8408c18fdc9abcaba69884ba5c877dec339865ed6"
+                    "sha256": "1e0c05b28b422190ce27f8a72b59396dabb30857f258a4b7d2a7a39650646b8a"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "4434fdbdafadb3771ab165cfa18865f781b61be6f7fb447523c3866e62920bc1"
+                    "sha256": "4253750d45f750b655f7f69e3747f56635f173ab280487e407bbcb9e5b8eebe5"
                 }
             }
         },
@@ -1309,14 +1309,14 @@
         {
             "id": "ps1",
             "repo": "Ryandev/gameslate-ps1",
-            "version": "0.4.29",
-            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.29/ps1-0.4.29.zip",
-            "sha256": "78d00d01a080133a7355172dba2a242eee12908a02172f2c6cf7cfda8e332f51",
+            "version": "0.4.30",
+            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.30/ps1-0.4.30.zip",
+            "sha256": "349718139ea6e8697eeb08f010044d4535ebf42340b7cc3b101688fc1cf9497b",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.4.29",
+                "version": "0.4.30",
                 "sdkApi": 5,
                 "games": [
                     {
@@ -1628,25 +1628,26 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "1fd9f44a6edb37bf17f5efafff5f89b7d4567757beeff1c763cf1135c31a8348"
+                    "sha256": "f790d383556357c40d75d04ee1c52f99c66dc93a30881f01262e8ca8030cde24"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "f6ee3f371814d80d0509f76bc7dd7ae967c71f952e4eb3ba0e66627f58806dea"
+                    "sha256": "ae678cc099caab176e0e11ef6f45ac4a02c8d34c058c32b0d283a5e4ad61bacf"
                 }
             }
         },
         {
             "id": "ps3",
             "repo": "Ryandev/gameslate-ps3",
-            "version": "0.2.9",
-            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.9/ps3-0.2.9.zip",
-            "sha256": "1e39604931a63b0dbe788607e9fde6d0c341f66a3986695ab5500c2d22f0cd30",
+            "version": "0.2.10",
+            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.10/ps3-0.2.10.zip",
+            "sha256": "7fd9eb936497138e6d25abbf47a2a70bc4759fa295d7ee235b326d182ab56ea1",
             "manifest": {
                 "id": "ps3",
                 "name": "PlayStation 3",
-                "version": "0.2.9",
+                "version": "0.2.10",
                 "sdkApi": 5,
+                "minSdk": "0.23.0",
                 "credits": [
                     {
                         "name": "Soulbrandt (JonathanDC64)",
@@ -1662,6 +1663,16 @@
                         "name": "DeS-SaveEdit (Wulf2k)",
                         "for": "The warp positions a shared save was moved to on the PC, through DemonSave-PS3's table (not included)",
                         "url": "https://github.com/Wulf2k/DeS-SaveEdit"
+                    },
+                    {
+                        "name": "SoulsFormats (JKAnderson)",
+                        "for": "What the disc's map files hold (layout facts only; the reader is our own)",
+                        "url": "https://github.com/JKAnderson/SoulsFormats"
+                    },
+                    {
+                        "name": "soulstruct (Grimrukh)",
+                        "for": "What the disc's map files hold (layout facts only; the reader is our own)",
+                        "url": "https://github.com/Grimrukh/soulstruct"
                     },
                     {
                         "name": "Apollo Save Tool's save database (bucanero)",
@@ -1688,6 +1699,28 @@
                                 "kind": "image",
                                 "sha1": "f30a2b1ccfb22d5762e83c3cc62ea1333951db46"
                             }
+                        ],
+                        "inputs": [
+                            {
+                                "label": "Demon's Souls (European disc, BLES00932) as an unpacked game folder: its map files",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ps3/Demon's Souls/PS3_GAME/USRDIR/map",
+                                    "~/Emulation/roms/ps3/Demon's Souls/PS3_GAME/USRDIR/map",
+                                    "~/Emulation/roms/ps3/Demon's Souls.ps3/PS3_GAME/USRDIR/map",
+                                    "~/Emulation/roms/ps3/BLES00932/PS3_GAME/USRDIR/map",
+                                    "~/retrodeck/roms/ps3/Demon's Souls.ps3/PS3_GAME/USRDIR/map",
+                                    "~/ROMs/ps3/Demon's Souls/PS3_GAME/USRDIR/map",
+                                    "~/ROMs/ps3/BLES00932/PS3_GAME/USRDIR/map",
+                                    "~/roms/ps3/Demon's Souls/PS3_GAME/USRDIR/map",
+                                    "~/roms/ps3/BLES00932/PS3_GAME/USRDIR/map",
+                                    "~/Games/PS3/Demon's Souls/PS3_GAME/USRDIR/map",
+                                    "~/Games/PS3/BLES00932/PS3_GAME/USRDIR/map"
+                                ],
+                                "files": [
+                                    "mapstudio/*.msb",
+                                    "*/*.nvmbnd"
+                                ]
+                            }
                         ]
                     }
                 ],
@@ -1696,25 +1729,25 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "d07f2d00a27aa4b0e9cccf7be671e36f815f86f4c3ec6d3372f2a53ea6374fee"
+                    "sha256": "60876220835aa3c5ff52adf2792d63bf4866980ece70676dc4c58f437cdbe2bf"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "aa7724559817ceab22ae91f6c31f3b63085b6343594c32d77d819b0975a4db26"
+                    "sha256": "7e6c35b6fcb1638ddbd560ddeb98421fce5d23226bfee7d799e2a61bbefaa42d"
                 }
             }
         },
         {
             "id": "shipofharkinian",
             "repo": "Ryandev/gameslate-shipofharkinian",
-            "version": "0.8.16",
-            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.16/shipofharkinian-0.8.16.zip",
-            "sha256": "6afc7bd6f078a0292d68367431184550baa585b9178b8a9d3e5fea4db80df9e4",
+            "version": "0.8.17",
+            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.17/shipofharkinian-0.8.17.zip",
+            "sha256": "52dae02a34b28ce68a4008f01055ad043191b5abd82eaa64d08ebff8250dabfb",
             "manifest": {
                 "id": "shipofharkinian",
                 "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
                 "author": "Ryandev",
-                "version": "0.8.16",
+                "version": "0.8.17",
                 "sdkApi": 5,
                 "games": [
                     {
@@ -1897,11 +1930,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "9c0f5e7b947cb1ffc5283a98918f776af0cb4d1b849071b71145890a78b453f9"
+                    "sha256": "34a587f1ea46ef698f90539257410522e2a01014db079ace91ba732468fc075d"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "1be7b4d49c458c01ef6eaf483dd020803d3fe38101ad7c76bd3991fa03d4ef6d"
+                    "sha256": "7457df3da1e8288bf715fbfba09187293f486538d7c60bc10e3cb788e9acc90d"
                 }
             }
         },

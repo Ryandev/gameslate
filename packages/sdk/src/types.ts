@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { PackViewsSchema } from './views.js';
-import { boundedId, boundedRecord, STATE_LIMITS } from './state/state-limits.js';
+import { boundedId, boundedRecord, boundedText, STATE_LIMITS } from './state/state-limits.js';
 
 export const GameCapabilitySchema = z.enum([
     'location',
@@ -215,26 +215,26 @@ export type SessionEvent = z.infer<typeof SessionEventSchema>;
 // --- Sequenced Wire Protocol (H7, C4) ---
 
 export const SpotlightTargetSchema = z.object({
-    objectiveId: z.string().optional(),
-    landmarkId: z.string().optional(),
-    label: z.string().optional(),
+    objectiveId: boundedId().optional(),
+    landmarkId: boundedId().optional(),
+    label: boundedText().optional(),
     clear: z.boolean().optional(),
 });
 export type SpotlightTarget = z.infer<typeof SpotlightTargetSchema>;
 
 export const MapTrailWaypointSchema = z.object({
-    landmarkId: z.string().optional(),
+    landmarkId: boundedId().optional(),
     world: z.tuple([z.number(), z.number(), z.number()]),
-    label: z.string().optional(),
-    layerId: z.string().optional(),
+    label: boundedText().optional(),
+    layerId: boundedId().optional(),
 });
 export type MapTrailWaypoint = z.infer<typeof MapTrailWaypointSchema>;
 
 export const MapTrailSchema = z.object({
-    label: z.string(),
-    objectiveId: z.string().optional(),
+    label: boundedText(),
+    objectiveId: boundedId().optional(),
     nudgeOnly: z.boolean().optional(),
-    waypoints: z.array(MapTrailWaypointSchema),
+    waypoints: z.array(MapTrailWaypointSchema).max(STATE_LIMITS.trailWaypoints),
 });
 export type MapTrail = z.infer<typeof MapTrailSchema>;
 
@@ -263,13 +263,7 @@ export const ClientWsMessageSchema = z.discriminatedUnion('type', [
     z.object({
         type: z.literal('resync'),
     }),
-    z.object({
-        type: z.literal('spotlight'),
-        objectiveId: z.string().optional(),
-        landmarkId: z.string().optional(),
-        label: z.string().optional(),
-        clear: z.boolean().optional(),
-    }),
+    SpotlightTargetSchema.extend({ type: z.literal('spotlight') }),
     z.object({
         type: z.literal('trail'),
         trail: MapTrailSchema.nullable(),

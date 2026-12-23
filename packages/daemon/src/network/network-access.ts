@@ -123,7 +123,7 @@ export function daemonNetwork(
     const access: NetworkAccess = new NetworkAccess({
         saved: opts.network.saved,
         fixed: opts.network.fixed,
-        listeners: new Listeners(daemon.serve, opts.port, log, secure),
+        listeners: new Listeners(daemon.serve, opts.port, log, { secure }),
         https,
         save: lan => saveLanAccess(opts.configDir, lan),
         startMdns: () => startMdns(daemon.mdnsFqdn, getPrimaryLanIp),

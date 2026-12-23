@@ -249,3 +249,26 @@
   asset index records it: a game whose pictures are PNG shows them as one whose pictures are WebP
   does. _(gameslate-idtech1#9, 2026-12-18: Doom's pictures, built as PNG like its textures, would
   have been asked for as WebP and shown nothing)_
+- **ITEMS-48** A checklist row whose entry names a map pin (`pinId`) that is on the map the
+  player is on opens it, as Ref's "Show on map" does: the whole row, when it has no facts (the
+  map's glyph before its state mark, the tick last), shuts the sheet and opens the map routed to
+  that pin; a row with facts (Where, Needs, Reward) opens them as any row does, "Show on map"
+  among its actions. A row with no pin stays a plain row, opening its facts and "Ask in Chat"
+  only. _(#277; Ryandev/gameslate-n64#3, item 2: Super Mario 64's Stars, one row per pinned star)_
+- **ITEMS-49** A row still masked as "?" (SPOILERS-09) opens no pin: the "?" row has its Reveal
+  and nothing else, no name, no place and no way to the map, until it is revealed. _(#277: a
+  row's route would name where the star is)_
+- **ITEMS-50** A row whose pin isn't on the map the player is on, because its place is another or
+  because that place's map isn't built, says what Ref's pin action says, "On the map in
+  <place>", among its facts and actions, and opens no map; with no place named, or the player in
+  that place, it says nothing (the pin isn't on the map to show). _(#277: wording and rule of
+  Ref's `PinAction`)_
+- **ITEMS-51** In a place of several floors or areas, a row's "Show on map" routes to the pin on
+  the floor that holds it: the stop names that floor, so the route, the map and the distance
+  readout place it there whether or not the walk graphs have loaded. A map the row opens shows
+  that floor; a map already open (a second screen) keeps the player's floor and says where the
+  route goes by its tags (MAP-13). _(#277)_
+- _ITEMS-52 (not built: the map draws only the place the player is in, so a row whose pin is in
+  another place can say where, ITEMS-50, but not open it) A row whose pin is in a place the
+  player isn't in opens the map on that place, with the pin selected, wherever the player is.
+  (#277, "wherever the player is")_

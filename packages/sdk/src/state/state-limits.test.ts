@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { STATE_LIMITS } from './state-limits.js';
-import { GameStateSchema } from '../types.js';
+import {
+    ClientWsMessageSchema,
+    GameStateSchema,
+    MapTrailSchema,
+    SpotlightTargetSchema,
+} from '../types.js';
 import { PackViewsSchema } from '../views.js';
 
 /* SETTINGS-51 (security audit 2026-12-12, M2): a plugin's state and views are bounded, so it can't copy game
@@ -131,5 +136,93 @@ describe('PackViewsSchema bounds', () => {
             ],
         });
         expect(parsed.success).toBe(false);
+    });
+});
+
+/* NETWORK-24: a trail comes from any screen and goes to every other, so it is bounded as a state is */
+describe('MapTrailSchema bounds', () => {
+    const waypoint = { world: [1, 2, 3] as [number, number, number] };
+    const trail = { label: 'Nudge', waypoints: [waypoint] };
+    const refusedAt = (value: unknown) => {
+        const parsed = MapTrailSchema.safeParse(value);
+        return parsed.success ? null : parsed.error.issues[0]?.path;
+    };
+
+    it('NETWORK-24: takes a trail at its limits', () => {
+        expect(
+            MapTrailSchema.safeParse({
+                label: 'x'.repeat(STATE_LIMITS.textChars),
+                objectiveId: 'o'.repeat(STATE_LIMITS.idChars),
+                waypoints: Array.from({ length: STATE_LIMITS.trailWaypoints }, () => ({
+                    ...waypoint,
+                    landmarkId: 'l'.repeat(STATE_LIMITS.idChars),
+                    layerId: 'y'.repeat(STATE_LIMITS.idChars),
+                    label: 'w'.repeat(STATE_LIMITS.textChars),
+                })),
+            }).success,
+        ).toBe(true);
+    });
+
+    it.each([
+        ['its label', { ...trail, label: 'x'.repeat(STATE_LIMITS.textChars + 1) }, ['label']],
+        [
+            'its objective id',
+            { ...trail, objectiveId: 'x'.repeat(STATE_LIMITS.idChars + 1) },
+            ['objectiveId'],
+        ],
+        [
+            'a waypoint landmark id',
+            { ...trail, waypoints: [{ ...waypoint, landmarkId: 'x'.repeat(201) }] },
+            ['waypoints', 0, 'landmarkId'],
+        ],
+        [
+            'a waypoint layer id',
+            { ...trail, waypoints: [{ ...waypoint, layerId: 'x'.repeat(201) }] },
+            ['waypoints', 0, 'layerId'],
+        ],
+        [
+            'a waypoint label',
+            { ...trail, waypoints: [{ ...waypoint, label: 'x'.repeat(1001) }] },
+            ['waypoints', 0, 'label'],
+        ],
+        [
+            'the number of waypoints',
+            {
+                ...trail,
+                waypoints: Array.from({ length: STATE_LIMITS.trailWaypoints + 1 }, () => waypoint),
+            },
+            ['waypoints'],
+        ],
+    ])('NETWORK-24: refuses %s over its limit', (_what, value, path) => {
+        expect(refusedAt(value)).toEqual(path);
+    });
+
+    it('NETWORK-24: a screen sending a trail over a limit sends a message the daemon drops', () => {
+        const message = (waypoints: number) => ({
+            type: 'trail',
+            trail: { ...trail, waypoints: Array.from({ length: waypoints }, () => waypoint) },
+        });
+        expect(ClientWsMessageSchema.safeParse(message(STATE_LIMITS.trailWaypoints)).success).toBe(
+            true,
+        );
+        expect(
+            ClientWsMessageSchema.safeParse(message(STATE_LIMITS.trailWaypoints + 1)).success,
+        ).toBe(false);
+    });
+});
+
+describe('SpotlightTargetSchema bounds', () => {
+    it.each([
+        ['objectiveId', STATE_LIMITS.idChars],
+        ['landmarkId', STATE_LIMITS.idChars],
+        ['label', STATE_LIMITS.textChars],
+    ])('NETWORK-24: takes %s at its limit and refuses it over', (field, limit) => {
+        expect(SpotlightTargetSchema.safeParse({ [field]: 'x'.repeat(limit) }).success).toBe(true);
+        const over = SpotlightTargetSchema.safeParse({ [field]: 'x'.repeat(limit + 1) });
+        expect(over.success).toBe(false);
+        expect(
+            ClientWsMessageSchema.safeParse({ type: 'spotlight', [field]: 'x'.repeat(limit + 1) })
+                .success,
+        ).toBe(false);
     });
 });
