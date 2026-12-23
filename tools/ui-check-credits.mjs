@@ -8,6 +8,7 @@
  */
 
 import path from 'node:path';
+import { closeRouted } from './close-routed.mjs';
 
 const TOUCH_PX = 44;
 /* a host at CREDIT_HOST_MAX (packages/sdk/src/plugin-package/credits.ts) */
@@ -35,13 +36,6 @@ const CREDITS = [
 ];
 const HOSTS = ['github.com', LONG_HOST, 'xn--80ak6aa92e.com'];
 const AUTHOR = 'The plugin author';
-
-/* The app polls /api/plugins: a poll in flight when the context closes fails its route.fetch
- * ("Request context disposed") and killed ui:demo once (2026-12-14). */
-async function closeRouted(ctx) {
-    await ctx.unrouteAll({ behavior: 'ignoreErrors' });
-    await ctx.close();
-}
 
 /** Hands the page the real plugin list with credits on its first plugin; that plugin's name. */
 async function withCredits(ctx) {

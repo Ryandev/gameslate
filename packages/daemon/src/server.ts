@@ -1,4 +1,3 @@
-import crypto from 'node:crypto';
 import os from 'node:os';
 import type { WebSocket } from 'ws';
 import {
@@ -10,7 +9,6 @@ import {
     type NetworkAccessResponse,
     type PairingView,
     type ServerWsMessage,
-    type SessionEvent,
 } from '@gameslate/sdk';
 import { accessPolicy, type AccessPolicy } from './network/access.js';
 import { GameObjectiveRules, loadGameObjectives } from './pack/game-objectives.js';
@@ -18,7 +16,14 @@ import { serveOn, type HttpContext } from './http/http-routes.js';
 import { newScreenServer, SocketCounts } from './http/ws-limits.js';
 import { LaunchWrapperIpc, type WrapperMessage } from './ipc-server.js';
 import type { KnownWrapper } from './attach/launch-descent.js';
-import { clearOnEntry, locationIn, newLiveSession, stopLiveGame } from './live-session.js';
+import {
+    clearOnEntry,
+    emitSessionEvent,
+    emitStageEntered,
+    locationIn,
+    newLiveSession,
+    stopLiveGame,
+} from './live-session.js';
 import { setUnsupported } from './live-unsupported.js';
 import { daemonNetwork, type NetworkAccess } from './network/network-access.js';
 import { daemonPairing, MIGRATED_NOTICE, type Pairing } from './pairing/pairing.js';
@@ -195,6 +200,7 @@ export class GameSlateDaemon {
             control: () => this.pluginControl,
             say: (notice, onlyIf) => this.reportUnsupported(notice, onlyIf),
             reading: this.readingNow,
+            unread: gameId => this.endLiveSession(gameId),
         });
         this.policy = accessPolicy(os.hostname(), opts.extraHosts, () => this.network.httpsName);
         this.store = new PlayerStore(opts.configDir);
@@ -340,7 +346,7 @@ export class GameSlateDaemon {
                 now,
                 rules: this.objectiveRules.of(gameId, stabilizedState),
             },
-            event => this.emitSessionEvent(event),
+            event => emitSessionEvent(this.live, event, m => this.broadcast(m)),
         );
 
         const { patch, removed, discrete, live: liveChange } = diffGameState(prev, stabilizedState);
@@ -425,14 +431,10 @@ export class GameSlateDaemon {
             discrete: true,
         });
 
-        if (!this.progress.played) return;
-        this.emitSessionEvent({
-            id: crypto.randomBytes(6).toString('hex'),
-            timestamp: now,
-            gameId,
-            kind: 'stage_entered',
-            key: stabilizedState.locationId,
-        });
+        if (this.progress.played)
+            emitStageEntered(this.live, { gameId, state: stabilizedState, now }, m =>
+                this.broadcast(m),
+            );
     }
 
     ingestGameStopped(gameId: string): void {
@@ -440,15 +442,13 @@ export class GameSlateDaemon {
         this.reading.clear(gameId);
         this.readingNow.end(gameId);
         this.consent.gameStopped(gameId);
-        const keep = (id: string, state: GameState) => this.takeSample(id, state, true);
-        stopLiveGame(this.live, gameId, { keep, broadcast: m => this.broadcast(m) });
+        this.endLiveSession(gameId);
     }
 
-    private emitSessionEvent(event: SessionEvent): void {
-        const live = this.live;
-        live.recentEvents = [...live.recentEvents, event].slice(-60);
-        live.seq++;
-        this.broadcast({ type: 'event', sessionId: live.sessionId, seq: live.seq, event });
+    /* a quit's end of the live session, the consent question left alone (SETTINGS-121) */
+    private endLiveSession(gameId: string): void {
+        const keep = (id: string, state: GameState) => this.takeSample(id, state, true);
+        stopLiveGame(this.live, gameId, { keep, broadcast: m => this.broadcast(m) });
     }
 
     private ingestWrapperState(msg: Extract<WrapperMessage, { type: 'bridge:state' }>): void {

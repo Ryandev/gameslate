@@ -273,3 +273,61 @@ describe('forgetting an answer, end to end (SETTINGS-119)', () => {
         s.close();
     });
 });
+
+describe('a game stops being read while it runs (SETTINGS-121)', () => {
+    /* the types of the messages a screen is sent, to see it told the game stopped */
+    async function typesSeen(): Promise<{ types: string[]; close: () => void }> {
+        const types: string[] = [];
+        const ws = new WebSocket(`ws://127.0.0.1:${daemon.port}/ws`);
+        ws.on('message', (d: Buffer) => {
+            const json: unknown = JSON.parse(d.toString('utf8'));
+            if (typeof json === 'object' && json !== null && 'type' in json)
+                types.push(String(json.type));
+        });
+        await new Promise(r => ws.once('open', r));
+        return { types, close: () => ws.close() };
+    }
+
+    async function readingGame() {
+        writeAllow(tmp, 'g', [BUILD_ID]);
+        const s = await typesSeen();
+        send(reading);
+        stream();
+        await until(() => daemon.activeGame() === 'g');
+        return s;
+    }
+
+    it('SETTINGS-121: forgetting the answer of a running game ends its live session and asks again; Allow starts a new one', async () => {
+        const s = await readingGame();
+        expect((await forget('demo', 'g')).status).toBe(200);
+        await until(() => s.types.includes('game:stopped'));
+        expect(daemon.activeGame()).toBeNull();
+        expect(daemon.readingNow.list()).toEqual([]);
+        const asked = daemon.consent.stateFor({ canChange: true }).prompts;
+        expect(asked).toHaveLength(1);
+        expect((await answer(asked[0]?.promptId ?? '', 'allow')).status).toBe(200);
+        stream();
+        await until(() => daemon.activeGame() === 'g');
+        s.close();
+    });
+
+    it('SETTINGS-121: an update that adds a program ends the live session of a running game; Allow starts a new one', async () => {
+        const s = await readingGame();
+        const control = emptyPluginControl(tmp, undefined, daemon.consent);
+        daemon.setPluginControl(control);
+        control.setLoaded(
+            pluginListing('g', [
+                { id: BUILD_ID, name: 'Build' },
+                { id: 'new', name: 'New' },
+            ]),
+        );
+        daemon.consent.refresh();
+        await until(() => s.types.includes('game:stopped'));
+        expect(daemon.activeGame()).toBeNull();
+        const pause = daemon.consent.stateFor({ canChange: true }).paused[0];
+        expect((await answer(`update:${pause?.pauseId}`, 'allow')).status).toBe(200);
+        stream();
+        await until(() => daemon.activeGame() === 'g');
+        s.close();
+    });
+});
