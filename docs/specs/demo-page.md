@@ -295,15 +295,15 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
 - **DEMO-30** The engine starts on Doom's title screen and plays its own title and demo reels when nobody presses anything (Freedoom's WAD has DEMO1 to DEMO4; measured in headless Chromium: a demo is on screen within the first minute). It does not start a game by itself. A primary "Start playing" button asks the frame to walk the menu to a new game (first episode, the default skill: Enter pressed and let go four times, 350 ms apart); a visitor's own keys can too. The button is there once the engine is running (before that the frame does not hear keys), says "Starting…" while the menu is walked and "Playing" in a level, and is back when the app reads the title screen again (End Game, say), which is also the way back to a new game on a phone. Pressing it puts the keyboard on the game. During a reel the plugin (gameslate-idtech1 from 0.9.0, the commit in `tools/demo-plugin/COMMIT`) reads the title screen's phase at the reel's level, with the reel's marine and no progress: the Map shows the reel's level and follows the marine, the core keeps none of it (SHELL-28, SHELL-29, SPOILERS-30), and the button still says "Start playing" (it goes by the phase, not the place). Between reels, on the title screen itself, there is no position. After Start the reading is E1M1 in play and the player's position follows the keys. Checked in a browser with no input: a reel is read (a level and a position on the title phase), the app's map draws the player, the position moves, and no game starts by itself (until 2026-12-19 the reading said only "title", and the app did not follow the reels).
 - **DEMO-31** The keyboard drives the engine only while its frame has the focus: a click on the game, or Start playing, takes it; a press anywhere outside the game gives it back (the page blurs the frame itself: a click on bare page does not move the focus out of a frame), and so does Tab (the frame does not pass Tab to the engine, so a keyboard user is never trapped, WCAG 2.1.2), every held key is let go, and the page says which it is. The engine reads the arrows, Ctrl (fire), Space (use), Shift (run), 1-7 (weapons), Enter and Esc (the menu); W A S D and E are translated in the frame's script (W forward, S back, A and D strafe, E use), so the engine is not patched and its pin does not move. Esc is the game's menu key, so it goes to the engine and does not give the keyboard back; the hint says so. Holds are counted per engine key: W and the real Up arrow held together stay held until both are let go. The page's hint has four texts: keyboard on the game, started but not focused ("Click the game to play with the keyboard"), not playing yet, and, on a touch screen with the keyboard not on the game, that the game is there to watch and is played with a keyboard (there is no touch pad, #86). Gap: Ctrl+W closes a browser tab and cannot be stopped, so fire with Ctrl while walking with W can close the tab: the arrows are safe. W A S D and E are remapped everywhere in the frame, so a cheat code or a save name typed there loses those letters. The game is played with the keyboard only (the maintainer, 2026-12-20): the engine is started with `-nomouse`, so it reads no mouse movement or button and never grabs the pointer, a click on the game only gives it the keyboard, and moving the mouse over the game does not turn the player (checked in a browser: the angle the app reads is the same after a mouse sweep over the game). The frame's shell still answers a `requestPointerLock` with nothing and counts any such request, and the page check expects none after clicks on the game, so a click outside always reaches the page (until 2026-12-19 a click on the game locked the pointer in a browser that granted it, #85; until 2026-12-20 the engine read the mouse, with `-nograbmouse`). The hint names the keys plainly: "arrows or W A S D to move, Ctrl to fire, Space to open doors, Shift to run". Start always presses Enter four times: if the menu last stood on Options, it walks into Options.
 - **DEMO-48** The browser the page check downloads runs only in a job that cannot publish (#75).
-  `pages.yml` has three jobs after the engine and plugin jobs: `build` builds the page and hands
+  `pages.yml` has four jobs after the engine and plugin jobs: `build` builds the page and hands
   it on as the plain artifact `demo-page` and installs no browser; `check` (read-only token, no
   secrets) takes that artifact, installs the pinned Playwright browser, takes the front page's
   pictures, runs the page check and hands on only `packages/web/dist-demo/shots/*.png` as
-  `demo-shots`; `deploy` (the only job with a write permission, main only, no checkout and no
-  install) takes the page and the pictures, stops the deploy unless each picture is a plain file
+  `demo-shots`; `package` (read-only token, main only, no checkout and no
+  install: DEMO-50) takes the page and the pictures, stops unless each picture is a plain file
   (no link, no folder) named with letters, digits, dots, dashes and underscores and ending `.png`,
-  with the PNG signature as its first eight bytes, and only then uploads the Pages artifact and
-  deploys. `tests/demo-pages-workflow.test.ts` fails when the job that installs the browser is not
+  with the PNG signature as its first eight bytes, and only then uploads the Pages artifact;
+  `deploy` (the only job with a write permission, main only, no checkout and no install) deploys it. `tests/demo-pages-workflow.test.ts` fails when the job that installs the browser is not
   `check`, sets any permission, or uses the Pages upload, configure or deploy actions.
 - **DEMO-49** **A pull request that touches the page is checked as main is, and deploys nothing**
   (#218, after #217 and #201: a change that turned the page's check red was found only by a hand run
@@ -320,6 +320,18 @@ field, so no key is ever stored on the shared origin (DEMO-06). No field, to no 
   jobs, or on a deploy that a pull request could reach. Not held by the test (only a run shows it):
   that the jobs pass on a pull request's merge commit; making the check required to merge is a
   Settings change, a required check now has no skipped runs to block on.
+- **DEMO-50** **The Pages artifact is uploaded in the job before `deploy`, and `deploy` uploads
+  none** (#237, GitHub's own Pages template shape). Uploading in `deploy` made "Re-run job" on a
+  failed deploy upload a second artifact named `github-pages` ("Multiple artifacts named
+  github-pages", so a re-run could never succeed), and `deploy-pages` could look for the artifact
+  before it was listed ("No artifacts named github-pages", also on a first attempt). The
+  `package` job (read-only token, main only, no checkout, no install) takes the page and the
+  pictures, checks the pictures (DEMO-48) and uploads the one artifact; `deploy` `needs: package`,
+  keeps the `github-pages` environment and the Pages permissions, and only sets up Pages and
+  deploys, so a re-run of it reuses the one artifact. `tests/demo-pages-workflow.test.ts` fails
+  when the job calling `deploy-pages` also calls `upload-pages-artifact`, when it does not need
+  the one job that does, and on the old shape. Not held by the test (only a run shows it): that a
+  re-run of `deploy` alone deploys, and that the artifact is listed in time.
 - **DEMO-47** The engine frame's own timers (the tic count it reports each second, the check of
   the keyboard focus) stop when the frame's page is left, and run on in a page kept whole for the
   back button; a timer that outlived its page ran against a document that was gone and failed
