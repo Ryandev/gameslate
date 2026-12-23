@@ -440,10 +440,10 @@ describe('SettingsPage', () => {
         ['the PC itself', pairingApi(), true],
         [
             'a paired device',
-            pairingApi({ view: { asker: 'paired', name: 'iPad · Safari' } }),
+            pairingApi({ view: { asker: 'paired', name: 'iPad · Safari', hasMain: true } }),
             false,
         ],
-        ['an unpaired device', pairingApi({ view: { asker: 'unpaired' } }), false],
+        ['an unpaired device', pairingApi({ view: { asker: 'unpaired', hasMain: true } }), false],
         ["a page the PC hasn't answered yet", pairingApi({ view: undefined }), false],
     ])(
         "REPORTS-26: About on %s asks for a plugin's own words only if it is the PC",

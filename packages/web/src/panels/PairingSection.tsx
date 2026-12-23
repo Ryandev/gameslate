@@ -1,15 +1,21 @@
 /* Settings → Share with another device's pairing (docs/specs/pairing.md, PAIRING-11, 13, 14,
- * 17, 18): on the PC's own page, Add a device, the Devices list and Reset pairing; on another
- * device, whether it's paired. The PC is the only primary (the maintainer, 2026-12-18). */
+ * 17, 18, 60, 64): on the PC's own page and the main device's, Add a device, the Devices list and
+ * Reset pairing; on another device, whether it's paired and whether it is the main device. The
+ * main device is the first to load GameSlate (the maintainer, 2026-12-22). */
 import { useState } from 'react';
 import type { PairedDeviceView, PairingCode, PairingView } from '@gameslate/sdk';
-import type { PairingApi } from '../hooks/usePairing.js';
+import { managesDevices, type PairingApi } from '../hooks/usePairing.js';
 import { QrCode } from './ShareSheet.js';
 
 /** What an unpaired device is told where it can't change something (PAIRING-17). */
 export const UNPAIRED_NOTE =
     'Only a paired device can change plugins or build maps. Add this device from GameSlate on the PC: Settings → Share with another device → Add a device.';
 export const PAIRED_NOTE = 'This device is paired: it can install plugins and build maps.';
+export const MAIN_NOTE =
+    'This is the main device: it can add and remove devices, and install plugins and build maps.';
+export const NOT_MAIN_NOTE = "This isn't the main device.";
+export const NO_MAIN_NOTE =
+    'GameSlate has no main device yet: the first device to open it becomes the main device.';
 
 const lastSeen = (d: PairedDeviceView) =>
     d.connected
@@ -71,11 +77,25 @@ function ResetPairing(props: { onReset: () => void }) {
     );
 }
 
-/** The PC's own page: Add a device, then the devices and pending codes, then Reset. */
-function OnThePc(props: { view: Extract<PairingView, { asker: 'pc' }>; api: PairingApi }) {
+/** Who the main device is, when the PC's own page says (PAIRING-64). */
+function mainLine(view: Extract<PairingView, { asker: 'pc' | 'primary' }>): string | null {
+    if (view.asker === 'primary') return MAIN_NOTE;
+    if (view.main === 'pc') return "The main device is this PC's own browser.";
+    const main = view.devices.find(d => d.main);
+    return main === undefined ? null : `The main device is ${main.name}.`;
+}
+
+/** The page that manages devices: Add a device, then the devices and pending codes, then
+ * Reset. */
+function Managing(props: {
+    view: Extract<PairingView, { asker: 'pc' | 'primary' }>;
+    api: PairingApi;
+}) {
     const { view, api } = props;
+    const main = mainLine(view);
     return (
         <div className="pairing-pc">
+            {main !== null && <p className="qr-help">{main}</p>}
             {api.code === null ? (
                 <button type="button" className="tool-btn" onClick={api.add}>
                     <span>Add a device</span>
@@ -88,14 +108,18 @@ function OnThePc(props: { view: Extract<PairingView, { asker: 'pc' }>; api: Pair
                     {view.devices.map(d => (
                         <li key={d.id}>
                             <span className="pairing-name">{d.name}</span>
+                            {d.main && <span className="pairing-main">Main device</span>}
                             <span className="pairing-seen">{lastSeen(d)}</span>
-                            <button
-                                type="button"
-                                className="text-link-btn"
-                                onClick={() => api.remove(d.id)}
-                            >
-                                Remove
-                            </button>
+                            {/* the main device is removed by a factory reset only (PAIRING-60) */}
+                            {!d.main && (
+                                <button
+                                    type="button"
+                                    className="text-link-btn"
+                                    onClick={() => api.remove(d.id)}
+                                >
+                                    Remove
+                                </button>
+                            )}
                         </li>
                     ))}
                 </ul>
@@ -131,9 +155,12 @@ export function PairingSection(props: { api: PairingApi }) {
     const { view, error } = props.api;
     return (
         <>
-            {view?.asker === 'pc' && <OnThePc view={view} api={props.api} />}
+            {managesDevices(view) && <Managing view={view} api={props.api} />}
             {view?.asker === 'paired' && <p className="qr-help">{PAIRED_NOTE}</p>}
             {view?.asker === 'unpaired' && <p className="qr-help">{UNPAIRED_NOTE}</p>}
+            {(view?.asker === 'paired' || view?.asker === 'unpaired') && (
+                <p className="qr-help">{view.hasMain ? NOT_MAIN_NOTE : NO_MAIN_NOTE}</p>
+            )}
             {error !== null && (
                 <p className="plugin-job-note is-error" role="alert">
                     {error}

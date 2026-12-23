@@ -154,6 +154,14 @@ export interface OsDesktop {
     findInstall(execPath: string): { install: UninstallInstall; uninstaller: string | null };
     /** the separator a path is shown with */
     pathSeparator: '/' | '\\';
+    /** whether this session has a screen a browser could open on, from its environment: not an
+     * SSH session (`ssh -X` would show the page on the SSH client's screen), on Linux a
+     * `DISPLAY` or `WAYLAND_DISPLAY`, and not gaming mode (PAIRING-52) */
+    hasScreen(env: NodeJS.ProcessEnv): boolean;
+    /** whether GameSlate runs with more rights than the player's own session (root, `sudo`,
+     * `pkexec`; a Windows administrator's elevated token): an opener would open a page the
+     * player's account never loads (PAIRING-58) */
+    elevated(env: NodeJS.ProcessEnv): boolean;
 }
 
 /** Where wrappers reach the daemon: a Unix socket's path, or nothing, said with why (a Windows

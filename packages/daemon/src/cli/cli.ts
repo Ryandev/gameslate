@@ -54,8 +54,12 @@ declare const __GAMESLATE_VERSION__: string | undefined;
 const CORE_VERSION = typeof __GAMESLATE_VERSION__ === 'string' ? __GAMESLATE_VERSION__ : 'dev';
 /* the tester's build: started by GameSlate.cmd, which names the folder it was unpacked to */
 const TESTER = { appDir: process.env.GAMESLATE_APP_DIR, installed: CORE_VERSION };
-/* where `open`, `status`, `pairing` and `certificate` print (loopback-commands.ts) */
-const TERMINAL = { appDir: TESTER.appDir, say: (line: string) => console.log(line) };
+/* where `open`, `status`, `pairing`, `certificate` and `install-open` print (loopback-commands.ts) */
+const terminalFor = (paths: Paths) => ({
+    appDir: TESTER.appDir,
+    configDir: paths.configDir,
+    say: (line: string) => console.log(line),
+});
 
 /* a plugin's download gives up after */
 const FETCH_TIMEOUT_MS = 60 * 1000;
@@ -366,7 +370,7 @@ export async function main(given: Os | undefined) {
         process.exit(sub.exit);
     }
     if (sub === 'drive') process.exit(await runDrive(args.slice(1)));
-    const asked = await runLoopbackCommand(sub, args.slice(1), paths.port, TERMINAL);
+    const asked = await runLoopbackCommand(sub, args.slice(1), paths.port, terminalFor(paths));
     if (asked !== null) process.exit(asked);
     /* where a plugin's failures go: the daemon's problem log, or a wrapper's link to it; the
      * other commands keep none (docs/specs/reports.md) */

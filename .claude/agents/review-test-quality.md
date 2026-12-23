@@ -35,3 +35,6 @@ Return a markdown list, most severe first. Each finding:
 
 Report only findings you verified by reading the code. If you find nothing in your lens, say
 "No findings" and list what you checked. Don't fix anything. You are read-only.
+To prove a test can fail, break the code in a copy you made (a `git worktree add` of the head in
+the scratchpad), never in the tree under review: the author may be editing it. Why: on 2026-12-22
+this lens restored a file from its own backup over the author's fixes mid-review.
