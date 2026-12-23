@@ -1,4 +1,6 @@
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -9,7 +11,14 @@ import {
     GATE_DAYS,
     parseLock,
 } from '../tools/dependency-freshness.mjs';
-import { OUTAGE_TITLE, planIssues, STALE_TITLE, staleBody } from '../tools/freshness-issues.mjs';
+import {
+    LIST_LIMIT,
+    OUTAGE_TITLE,
+    outageBody,
+    planIssues,
+    STALE_TITLE,
+    staleBody,
+} from '../tools/freshness-issues.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DAY_MS = 86_400_000;
@@ -37,12 +46,194 @@ describe('the install age gate', () => {
 
 describe('the nightly workflow', () => {
     const text = fs.readFileSync(path.join(ROOT, '.github/workflows/freshness.yml'), 'utf8');
-    /* the two jobs' lines, split where the second begins */
-    const [checkJob = '', issuesJob = ''] = text.split(/^ {2}issues:$/m);
-    const jobs = new Map([
-        ['check', checkJob],
-        ['issues', issuesJob],
-    ]);
+    /* each job's lines, from `  <name>:` to the next job */
+    const jobs = new Map(
+        [...text.split(/^jobs:$/m)[1].split(/^ {2}(?=[\w-]+:$)/m)]
+            .filter(chunk => /^[\w-]+:$/m.test(chunk.split('\n')[0] ?? ''))
+            .map(chunk => [chunk.split(':')[0] ?? '', chunk] as const),
+    );
+
+    /* the apply step's script, as the workflow holds it */
+    const applyScript = () => {
+        const step = (jobs.get('issues') ?? '').split(/^ {6}- name: Carry out the plan$/m)[1] ?? '';
+        const lines = step.split('\n');
+        const start = lines.findIndex(l => l.trim() === 'run: |');
+        expect(start).toBeGreaterThan(-1);
+        return lines
+            .slice(start + 1)
+            .filter(l => l.startsWith(' '.repeat(10)) || l === '')
+            .map(l => l.slice(10))
+            .join('\n');
+    };
+
+    /* runs the script on a plan, with a gh that logs its calls and answers from a table */
+    const apply = (opts: {
+        actions: { op: string; number?: number; title: string }[];
+        issues?: { number: number; title: string; state: string; login: string }[];
+        failOn?: string;
+    }) => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fresh-apply-'));
+        fs.mkdirSync(path.join(dir, 'plan'));
+        fs.mkdirSync(path.join(dir, 'bin'));
+        fs.writeFileSync(
+            path.join(dir, 'plan', 'plan.json'),
+            JSON.stringify({ actions: opts.actions }),
+        );
+        opts.actions.forEach((_, i) =>
+            fs.writeFileSync(path.join(dir, 'plan', `body-${i}.md`), `body ${i}`),
+        );
+        const issues = (opts.issues ?? []).map(i => ({
+            number: i.number,
+            title: i.title,
+            state: i.state,
+            author: { login: i.login },
+        }));
+        fs.writeFileSync(path.join(dir, 'issues.json'), JSON.stringify(issues));
+        fs.writeFileSync(
+            path.join(dir, 'bin', 'gh'),
+            [
+                '#!/bin/bash',
+                'echo "$*" >> "$FAKE_LOG"',
+                'if [ -n "${FAKE_FAIL:-}" ] && [[ "$*" == *"$FAKE_FAIL"* ]]; then exit 1; fi',
+                'case "$1 $2" in',
+                '  "issue list") cat "$FAKE_ISSUES" ;;',
+                '  "issue view") jq --argjson n "$3" ".[] | select(.number == \\$n)" "$FAKE_ISSUES" ;;',
+                'esac',
+                '',
+            ].join('\n'),
+            { mode: 0o755 },
+        );
+        const r = spawnSync('bash', ['-c', applyScript()], {
+            cwd: dir,
+            encoding: 'utf8',
+            env: {
+                PATH: `${path.join(dir, 'bin')}:${process.env.PATH}`,
+                FAKE_LOG: path.join(dir, 'log'),
+                FAKE_ISSUES: path.join(dir, 'issues.json'),
+                FAKE_FAIL: opts.failOn ?? '',
+                GITHUB_OUTPUT: path.join(dir, 'output'),
+            },
+        });
+        const read = (name: string) =>
+            fs.existsSync(path.join(dir, name))
+                ? fs.readFileSync(path.join(dir, name), 'utf8')
+                : '';
+        const writes = read('log')
+            .split('\n')
+            .filter(l => /^issue (create|edit|close|comment)/.test(l));
+        return { status: r.status, stderr: r.stderr, writes, output: read('output').trim() };
+    };
+
+    const mine = (number: number, title: string) => ({
+        number,
+        title,
+        state: 'OPEN',
+        login: 'github-actions',
+    });
+
+    it('FRESH-16: an empty plan changes nothing and reports no failure', () => {
+        const r = apply({ actions: [] });
+        expect(r).toMatchObject({ status: 0, writes: [], output: 'failed=false' });
+    });
+
+    it('FRESH-16: create opens an issue from the body file, unless the bot already has one open', () => {
+        const create = [{ op: 'create', title: 'T one' }];
+        expect(apply({ actions: create }).writes).toEqual([
+            'issue create --title T one --body-file plan/body-0.md',
+        ]);
+        /* a re-run of the job finds the issue the first run made and edits it */
+        expect(apply({ actions: create, issues: [mine(4, 'T one')] }).writes).toEqual([
+            'issue edit 4 --body-file plan/body-0.md',
+        ]);
+        /* a stranger's issue of that title is not the bot's */
+        const stranger = { ...mine(4, 'T one'), login: 'someone' };
+        expect(apply({ actions: create, issues: [stranger] }).writes).toEqual([
+            'issue create --title T one --body-file plan/body-0.md',
+        ]);
+    });
+
+    it('FRESH-16: edit and close act only on an open issue of the bot with that title', () => {
+        const edit = [{ op: 'edit', number: 4, title: 'T one' }];
+        const close = [{ op: 'close', number: 4, title: 'T one' }];
+        expect(apply({ actions: edit, issues: [mine(4, 'T one')] }).writes).toEqual([
+            'issue edit 4 --body-file plan/body-0.md',
+        ]);
+        expect(apply({ actions: close, issues: [mine(4, 'T one')] }).writes).toEqual([
+            'issue comment 4 --body-file plan/body-0.md',
+            'issue close 4',
+        ]);
+        const theirs = [{ ...mine(4, 'T one'), login: 'someone' }];
+        const retitled = [mine(4, 'T other')];
+        const closed = [{ ...mine(4, 'T one'), state: 'CLOSED' }];
+        for (const issues of [theirs, retitled, closed, []]) {
+            for (const actions of [edit, close]) {
+                const r = apply({ actions, issues });
+                expect(r.writes).toEqual([]);
+                expect(r.output).toBe('failed=true');
+            }
+        }
+    });
+
+    it('FRESH-16: a title with shell syntax in it is one argument', () => {
+        const title = '"$(touch pwned)" `x` $HOME';
+        const r = apply({ actions: [{ op: 'create', title }] });
+        expect(r.writes).toEqual([`issue create --title ${title} --body-file plan/body-0.md`]);
+    });
+
+    it('FRESH-16: a long title is cut, and more than five actions are refused', () => {
+        const long = 'x'.repeat(500);
+        expect(apply({ actions: [{ op: 'create', title: long }] }).writes).toEqual([
+            `issue create --title ${'x'.repeat(200)} --body-file plan/body-0.md`,
+        ]);
+        const many = Array.from({ length: 6 }, (_, i) => ({ op: 'create', title: `T${i}` }));
+        const r = apply({ actions: many });
+        expect(r.writes).toEqual([]);
+        expect(r.output).toBe('failed=true');
+    });
+
+    it('FRESH-16: one failing gh call does not stop the rest, and the run still ends red', () => {
+        const r = apply({
+            actions: [
+                { op: 'create', title: 'T one' },
+                { op: 'create', title: 'T two' },
+            ],
+            failOn: 'issue create --title T one',
+        });
+        expect(r.writes).toEqual([
+            'issue create --title T one --body-file plan/body-0.md',
+            'issue create --title T two --body-file plan/body-1.md',
+        ]);
+        expect(r.status).toBe(0);
+        expect(r.output).toBe('failed=true');
+    });
+
+    it('FRESH-16: an unknown op is a failure, not a skip', () => {
+        const r = apply({ actions: [{ op: 'delete', number: 4, title: 'T one' }] });
+        expect(r.output).toBe('failed=true');
+    });
+
+    it('FRESH-16: the red verdict is its own job, so re-running failed jobs repeats no write', () => {
+        const write = jobs.get('issues') ?? '';
+        const verdict = jobs.get('verdict') ?? '';
+        expect(write).toMatch(/outputs:\n\s+failed: \$\{\{ steps\.apply\.outputs\.failed \}\}/);
+        expect(write).not.toMatch(/\bexit [1-9]/);
+        expect(verdict).toMatch(/needs: issues\n\s+if: always\(\)/);
+        expect(verdict).toMatch(/\$\{\{ needs\.issues\.outputs\.failed \}\}/);
+        expect(verdict).toMatch(/\$\{\{ needs\.issues\.result \}\}/);
+        expect(verdict).not.toMatch(/:\s*write\b|actions\/checkout@/);
+    });
+
+    it('FRESH-15: setup and the check cannot stop the plan from running', () => {
+        const read = jobs.get('check') ?? '';
+        expect(read).toMatch(/name: Enable Corepack\n\s+continue-on-error: true/);
+        expect(read).toMatch(/name: Plan the issue changes\n\s+if: always\(\)/);
+    });
+
+    it('FRESH-13: the issue list asks for authors and the same limit the plan refuses at', () => {
+        const read = jobs.get('check') ?? '';
+        expect(read).toContain(`--limit ${LIST_LIMIT}`);
+        expect(read).toMatch(/--json number,title,state,author/);
+    });
 
     it('FRESH-08: reads in a job that cannot write, and writes in one that checks out and runs no repository code', () => {
         const read = jobs.get('check') ?? '';
@@ -195,7 +386,53 @@ describe('planIssues', () => {
             kind: 'major' as const,
         },
     ];
-    const open = (title: string, number: number) => ({ number, title, state: 'open' });
+    const open = (title: string, number: number, login = 'github-actions') => ({
+        number,
+        title,
+        state: 'open',
+        author: { login },
+    });
+
+    it('FRESH-13: only issues the Actions bot wrote count as ours', () => {
+        const result = { status: 'checked' as const, stale };
+        for (const login of ['github-actions', 'app/github-actions', 'github-actions[bot]'])
+            expect(planIssues({ result, existing: [open(STALE_TITLE, 7, login)] })).toMatchObject([
+                { op: 'edit', number: 7 },
+            ]);
+        /* a stranger's look-alike is neither edited nor closed: the bot opens its own */
+        expect(planIssues({ result, existing: [open(STALE_TITLE, 7, 'someone')] })).toMatchObject([
+            { op: 'create' },
+        ]);
+        expect(
+            planIssues({
+                result: { status: 'checked', stale: [] },
+                existing: [open(STALE_TITLE, 7, 'someone')],
+            }),
+        ).toEqual([]);
+    });
+
+    it('FRESH-13: a list that may have been cut at the limit is an error, not a short list', () => {
+        const existing = Array.from({ length: LIST_LIMIT }, (_, i) => open(`issue ${i}`, i + 1));
+        expect(() => planIssues({ result: { status: 'checked', stale: [] }, existing })).toThrow(
+            /limit/,
+        );
+    });
+
+    it('FRESH-14: registry text goes in a fence longer than any backtick run in it', () => {
+        const reason = 'bad ````` &commat;someone @someone https://x.example ~~y~~';
+        const body = outageBody(reason);
+        expect(body).toContain(`\n\`\`\`\`\`\`\n${reason}\n\`\`\`\`\`\`\n`);
+        expect(outageBody('plain')).toContain('\n```\nplain\n```\n');
+    });
+
+    it('FRESH-14: a package name npm would not accept is refused, not stripped', () => {
+        expect(() => staleBody([{ ...stale[0], name: '@evil|x' }])).toThrow(/package name/);
+        expect(() => staleBody([{ ...stale[0], name: 'pkg\n@someone' }])).toThrow(/package name/);
+        expect(staleBody([{ ...stale[0], name: '@types/node' }])).toContain('| @types/node |');
+        expect(staleBody([{ ...stale[0], name: 'string_decoder' }])).toContain(
+            '| string_decoder |',
+        );
+    });
 
     it('FRESH-09: opens the rolling issue when something is behind', () => {
         const [action, ...rest] = planIssues({
@@ -238,7 +475,7 @@ describe('planIssues', () => {
             existing: [open(OUTAGE_TITLE, 8), open(STALE_TITLE, 7)],
         });
         expect(again).toMatchObject([{ op: 'edit', number: 8 }]);
-        expect(again[0]?.body).toContain('Reason: no registry data for b');
+        expect(again[0]?.body).toContain('Reason:\n```\nno registry data for b\n```');
     });
 
     it('FRESH-12: a recovered check closes the outage issue', () => {
@@ -261,5 +498,50 @@ describe('planIssues', () => {
     it('throws on a result it does not know', () => {
         // @ts-expect-error a result of an unknown status
         expect(() => planIssues({ result: { status: 'weird' }, existing: [] })).toThrow(/unknown/);
+    });
+});
+
+describe('the plan command', () => {
+    const run = (result: string | undefined, existing: unknown) => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fresh-plan-'));
+        const resultPath = path.join(dir, 'result.json');
+        if (result !== undefined) fs.writeFileSync(resultPath, result);
+        fs.writeFileSync(path.join(dir, 'existing.json'), JSON.stringify(existing));
+        const out = path.join(dir, 'nested', 'plan');
+        const r = spawnSync(
+            'node',
+            [
+                path.join(ROOT, 'tools/dependency-freshness.mjs'),
+                'plan',
+                '--result',
+                resultPath,
+                '--existing',
+                path.join(dir, 'existing.json'),
+                '--out',
+                out,
+            ],
+            { encoding: 'utf8' },
+        );
+        const planFile = path.join(out, 'plan.json');
+        const plan = fs.existsSync(planFile) ? JSON.parse(fs.readFileSync(planFile, 'utf8')) : null;
+        return { status: r.status, plan };
+    };
+
+    it('FRESH-15: a clean night writes an empty plan and exits 0', () => {
+        const r = run(JSON.stringify({ status: 'checked', stale: [] }), []);
+        expect(r.status).toBe(0);
+        expect(r.plan).toEqual({ actions: [] });
+    });
+
+    it('FRESH-15: a result file that cannot be read is the "couldn\'t run" outcome', () => {
+        for (const text of ['', '{not json', '{"status":"weird"}']) {
+            const r = run(text, []);
+            expect(r.status).toBe(0);
+            expect(r.plan).toMatchObject({ actions: [{ op: 'create', title: OUTAGE_TITLE }] });
+        }
+    });
+
+    it('FRESH-15: a missing result file is the "couldn\'t run" outcome', () => {
+        expect(run(undefined, []).plan).toMatchObject({ actions: [{ op: 'create' }] });
     });
 });

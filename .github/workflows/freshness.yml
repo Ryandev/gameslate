@@ -32,7 +32,10 @@ jobs:
         with:
           node-version: '24'
 
+      # a failure here (or in the check) is the "couldn't run" outcome, which the plan turns into
+      # its issue: the plan scripts import only Node built-ins and need no install
       - name: Enable Corepack
+        continue-on-error: true
         run: corepack enable
 
       # exit 3 means the registry couldn't answer: the result file says so, and the plan below
@@ -41,15 +44,19 @@ jobs:
         continue-on-error: true
         run: node tools/dependency-freshness.mjs check --out "$RUNNER_TEMP/result.json"
 
-      # `state` is "open" because only open issues are listed (gh prints it in capitals)
+      # `state` is "open" because only open issues are listed (gh prints it in capitals); the
+      # plan keeps only the Actions bot's issues and refuses a list that reached the limit. The
+      # limit is LIST_LIMIT in tools/freshness-issues.mjs; no body is listed
       - name: List the open issues
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh issue list --state open --limit 200 --json number,title \
-            --jq '[.[] | {number, title, state: "open"}]' > "$RUNNER_TEMP/existing.json"
+          gh issue list --state open --limit 1000 --json number,title,state,author \
+            --jq '[.[] | {number, title, state: "open", author: {login: .author.login}}]' \
+            > "$RUNNER_TEMP/existing.json"
 
       - name: Plan the issue changes
+        if: always()
         run: |
           node tools/dependency-freshness.mjs plan \
             --result "$RUNNER_TEMP/result.json" \
@@ -69,39 +76,84 @@ jobs:
     timeout-minutes: 10
     permissions:
       issues: write
+    outputs:
+      failed: ${{ steps.apply.outputs.failed }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: freshness-plan
           path: plan
 
+      # Acts on at most 5 actions, only on open issues the Actions bot wrote (a title alone proves
+      # nothing on a public repo), and carries on past a failing call. It always exits 0 and says
+      # so in its `failed` output: the next job turns that into the red run, so "Re-run failed
+      # jobs" repeats no write. A create looks for the bot's open issue of that title first.
       - name: Carry out the plan
+        id: apply
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          count=$(jq '.actions | length' plan/plan.json)
-          i=0
-          while [ "$i" -lt "$count" ]; do
-            op=$(jq -r ".actions[$i].op" plan/plan.json)
-            number=$(jq -r ".actions[$i].number // empty" plan/plan.json)
-            title=$(jq -r ".actions[$i].title" plan/plan.json)
-            body="plan/body-$i.md"
+          set -u -o pipefail
+          bot='(.author.login // "") | sub("^app/"; "") | sub("\\[bot\\]$"; "") | . == "github-actions"'
+          failed=false
+          fail() { echo "failed: $1" >&2; failed=true; }
+          apply() {
+            local i="$1" op number title body="plan/body-$1.md" found
+            op=$(jq -r ".actions[$i].op" plan/plan.json) || return 1
+            number=$(jq -r ".actions[$i].number // empty" plan/plan.json) || return 1
+            title=$(jq -r ".actions[$i].title" plan/plan.json | head -c 200) || return 1
             case "$op" in
               create)
-                gh issue create --title "$title" --body-file "$body"
+                found=$(gh issue list --state open --limit 1000 --json number,title,author |
+                  jq -r --arg t "$title" "[.[] | select(.title == \$t and ($bot))] | first | .number // empty") || return 1
+                if [ -n "$found" ]; then
+                  gh issue edit "$found" --body-file "$body"
+                else
+                  gh issue create --title "$title" --body-file "$body"
+                fi
                 ;;
-              edit)
-                gh issue edit "$number" --body-file "$body"
-                ;;
-              close)
-                gh issue comment "$number" --body-file "$body"
-                gh issue close "$number"
+              edit | close)
+                case "$number" in '' | *[!0-9]*) echo "bad issue number" >&2; return 1 ;; esac
+                gh issue view "$number" --json title,author,state |
+                  jq -e --arg t "$title" "select(.title == \$t and .state == \"OPEN\" and ($bot))" > /dev/null ||
+                  { echo "issue $number is not an open issue of ours with that title" >&2; return 1; }
+                if [ "$op" = edit ]; then
+                  gh issue edit "$number" --body-file "$body"
+                else
+                  gh issue comment "$number" --body-file "$body" && gh issue close "$number"
+                fi
                 ;;
               *)
                 echo "unknown action: $op" >&2
-                exit 1
+                return 1
                 ;;
             esac
+          }
+          if ! count=$(jq -e '.actions | length' plan/plan.json); then
+            fail "the plan could not be read"
+            count=0
+          fi
+          if [ "$count" -gt 5 ]; then
+            fail "the plan has $count actions"
+            count=0
+          fi
+          i=0
+          while [ "$i" -lt "$count" ]; do
+            apply "$i" || fail "action $i"
             i=$((i + 1))
           done
+          echo "failed=$failed" >> "$GITHUB_OUTPUT"
+
+  # The red run lives here, apart from the writes (see above).
+  verdict:
+    needs: issues
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail when an action failed or the write job didn't finish
+        env:
+          FAILED: ${{ needs.issues.outputs.failed }}
+          RESULT: ${{ needs.issues.result }}
+        run: test "$FAILED" = false && test "$RESULT" = success

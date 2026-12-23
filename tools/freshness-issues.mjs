@@ -11,6 +11,28 @@
 export const STALE_TITLE = 'Dependencies with updates older than 7 days';
 export const OUTAGE_TITLE = "The dependency freshness check couldn't run";
 
+/* The most open issues the workflow lists; a list this long may have been cut, so it is an error. */
+export const LIST_LIMIT = 1000;
+
+/* npm's own package-name pattern: a name outside it is refused, never cleaned up. */
+const NPM_NAME = /^(@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/;
+
+const checkName = name => {
+    if (!NPM_NAME.test(name)) throw new Error(`not an npm package name: ${JSON.stringify(name)}`);
+    return name;
+};
+
+/* Only issues the Actions bot wrote are ours: the repo is public and anyone can title an issue. */
+const BOT_LOGINS = new Set(['github-actions', 'app/github-actions', 'github-actions[bot]']);
+export const isOurs = issue => BOT_LOGINS.has(issue.author?.login);
+
+/* Text from outside goes in a fence longer than any backtick run in it, so it can't be markdown. */
+export function fenced(text) {
+    const longest = Math.max(0, ...[...text.matchAll(/`+/g)].map(m => m[0].length));
+    const fence = '`'.repeat(Math.max(3, longest + 1));
+    return [fence, text, fence].join('\n');
+}
+
 const KIND_ORDER = { major: 0, minor: 1, patch: 2 };
 
 /** The rolling issue's body: a table of what is behind, majors first. */
@@ -19,7 +41,7 @@ export function staleBody(stale) {
         .sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.name.localeCompare(b.name))
         .map(
             s =>
-                `| ${s.name} | ${s.workspace} | ${s.current} | ${s.newer} | ${s.kind}${s.kind === 'major' ? ' (breaking)' : ''} | ${s.ageDays} |`,
+                `| ${checkName(s.name)} | ${checkName(s.workspace)} | ${s.current} | ${s.newer} | ${s.kind}${s.kind === 'major' ? ' (breaking)' : ''} | ${s.ageDays} |`,
         );
     return [
         'Each version below was published more than 7 days ago, so the install age gate lets it in.',
@@ -32,13 +54,14 @@ export function staleBody(stale) {
     ].join('\n');
 }
 
-/** The outage issue's body: the reason is our own text from the check, as plain text. */
+/** The outage issue's body: the reason is registry or error text, so it goes in a fence. */
 export function outageBody(reason) {
     return [
         "Last night's freshness check could not tell whether any dependency is behind, so it is not",
         'reporting that none is. The rolling dependency issue is left as it was.',
         '',
-        `Reason: ${reason}`,
+        'Reason:',
+        fenced(reason),
         '',
         'This issue is closed by the next night the check runs.',
         '',
@@ -46,7 +69,7 @@ export function outageBody(reason) {
 }
 
 const openWithTitle = (existing, title) =>
-    existing.find(issue => issue.title === title && issue.state === 'open');
+    existing.find(issue => issue.title === title && issue.state === 'open' && isOurs(issue));
 
 /**
  * `result` is `{ status: 'checked', stale }` or `{ status: 'unreachable', reason }`;
@@ -55,6 +78,8 @@ const openWithTitle = (existing, title) =>
  * comment for close.
  */
 export function planIssues({ result, existing }) {
+    if (existing.length >= LIST_LIMIT)
+        throw new Error(`the open issue list reached the limit of ${LIST_LIMIT}`);
     const stale = openWithTitle(existing, STALE_TITLE);
     const outage = openWithTitle(existing, OUTAGE_TITLE);
     switch (result.status) {

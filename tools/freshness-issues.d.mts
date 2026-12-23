@@ -1,5 +1,8 @@
 export const STALE_TITLE: string;
 export const OUTAGE_TITLE: string;
+export const LIST_LIMIT: number;
+export function isOurs(issue: { author?: { login: string } }): boolean;
+export function fenced(text: string): string;
 export interface Stale {
     workspace: string;
     name: string;
@@ -20,5 +23,10 @@ export function staleBody(stale: readonly Stale[]): string;
 export function outageBody(reason: string): string;
 export function planIssues(input: {
     result: FreshnessResult;
-    existing: readonly { number: number; title: string; state: string }[];
+    existing: readonly {
+        number: number;
+        title: string;
+        state: string;
+        author?: { login: string };
+    }[];
 }): IssueAction[];

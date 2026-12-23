@@ -172,11 +172,23 @@ function check(out) {
     return result.status === 'checked' ? 0 : 3;
 }
 
+/* The check's result, or the "couldn't run" outcome when it wrote none or one we can't read. */
+function readResult(resultPath) {
+    if (!existsSync(resultPath))
+        return { status: 'unreachable', reason: 'the check wrote no result' };
+    try {
+        const result = JSON.parse(readFileSync(resultPath, 'utf8'));
+        if (result?.status === 'unreachable' && typeof result.reason === 'string') return result;
+        if (result?.status === 'checked' && Array.isArray(result.stale)) return result;
+    } catch {
+        // Recovered: unreadable output is reported below as the check not having run.
+    }
+    return { status: 'unreachable', reason: 'the check wrote a result that could not be read' };
+}
+
 function plan({ resultPath, existingPath, out }) {
     /* a missing result file means the check never got to write one: an outage, not "current" */
-    const result = existsSync(resultPath)
-        ? JSON.parse(readFileSync(resultPath, 'utf8'))
-        : { status: 'unreachable', reason: 'the check wrote no result' };
+    const result = readResult(resultPath);
     const existing = JSON.parse(readFileSync(existingPath, 'utf8'));
     const actions = planIssues({ result, existing });
     mkdirSync(out, { recursive: true });
