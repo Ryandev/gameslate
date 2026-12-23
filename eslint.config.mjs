@@ -591,9 +591,13 @@ export default tseslint.config(
          * count is zero everywhere. */
         files: ['**/*.test.ts', '**/*.test.tsx'],
         plugins: { vitest },
-        rules: Object.fromEntries(
-            Object.keys(vitest.configs.recommended.rules).map(name => [name, 'warn']),
-        ),
+        rules: {
+            ...Object.fromEntries(
+                Object.keys(vitest.configs.recommended.rules).map(name => [name, 'warn']),
+            ),
+            /* vitest takes `expect(value, message)`; the rule's default of one argument flags it. */
+            'vitest/valid-expect': ['warn', { maxArgs: 2 }],
+        },
     },
     {
         /* Repo CLIs report on stdout, and the UI checks pass browser callbacks to page.evaluate. */
