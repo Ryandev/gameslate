@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
-const TOAST_MS = 2200;
+/** how long a toast stays (the notification area's usual time) */
+export const TOAST_MS = 2200;
 
 /** A short message over the panels; a newer message replaces it and isn't cut short by the old timer. */
 export function useToast() {

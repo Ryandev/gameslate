@@ -31,6 +31,8 @@ export interface InstallFacts {
     gameRunning: boolean;
     /** Share's link, while other devices may connect (NETWORK-12), else null */
     shareLink: string | null;
+    /** the opening follows a Factory reset, not the install: what it says of itself changes */
+    afterReset?: boolean;
 }
 
 export type InstallOpening =
@@ -42,7 +44,7 @@ const OPENING_LINE = 'Opening GameSlate in your browser to set up this PC.';
 const SO_NOTHING = 'so nothing was opened.';
 
 /** PAIRING-52's lines, with what kept the page from being opened said first. */
-function printing(why: string, facts: InstallFacts): InstallOpening {
+function printing(why: string, facts: Pick<InstallFacts, 'port' | 'shareLink'>): InstallOpening {
     const there = facts.shareLink === null ? '' : `; on another device, open ${facts.shareLink}`;
     const here = localPage(facts.port);
     return {
@@ -51,6 +53,14 @@ function printing(why: string, facts: InstallFacts): InstallOpening {
             `${why} ${SO_NOTHING} The first device to open GameSlate becomes its main device. On this PC, open ${here} in its browser${there}.`,
         ],
     };
+}
+
+/** PAIRING-52's sentence for a PC with no screen to open the page on: the Steam shortcut's page
+ * (already on the TV) says it after a Factory reset in place of an open (PAIRING-65). */
+export function noScreenSentence(port: number, shareLink: string | null): string {
+    return printing('No screen to open GameSlate on from here,', { port, shareLink }).lines.join(
+        '\n',
+    );
 }
 
 /** The lines for an opener that was there but didn't start (PAIRING-53), in GameSlate's own
@@ -74,7 +84,7 @@ export function installOpening(facts: InstallFacts): InstallOpening {
         return printing("GameSlate's answers weren't ones this version reads,", facts);
     if (elevatedOrOtherAccount(facts))
         return printing(
-            "This install runs with administrator rights, or isn't the account GameSlate's settings belong to,",
+            `This ${facts.afterReset === true ? 'reset' : 'install'} runs with administrator rights, or isn't the account GameSlate's settings belong to,`,
             facts,
         );
     if (!desktop.hasScreen(env))
@@ -121,9 +131,17 @@ export interface InstallOpenIo {
     settingsOwner: number | null | undefined;
 }
 
-async function askFacts(port: number, io: InstallOpenIo): Promise<InstallFacts> {
+async function askFacts(
+    port: number,
+    io: InstallOpenIo,
+    justReset: boolean,
+): Promise<InstallFacts> {
     const ask = (route: string) => askRunningCopy(port, route, io.fetch);
-    const main = MainSchema.safeParse(await ask('/api/pairing'));
+    /* a reset just written left no main device, as the tray's facts say: a device that claimed
+     * in the meantime is told by the page that opens (PAIRING-65), never "already set up" */
+    const main = justReset
+        ? ({ success: true, data: { main: 'none' } } as const)
+        : MainSchema.safeParse(await ask('/api/pairing'));
     const health = HealthSchema.safeParse(await ask('/healthz'));
     const network = NetworkAccessResponseSchema.safeParse(await ask('/api/network'));
     const readable = main.success && health.success;
@@ -136,13 +154,14 @@ async function askFacts(port: number, io: InstallOpenIo): Promise<InstallFacts> 
         main: readable ? main.data.main : 'unknown',
         gameRunning: health.success && health.data.activeGameId !== null,
         shareLink: network.success && network.data.lan ? network.data.link : null,
+        afterReset: justReset,
     };
 }
 
 /** True when `open` started the program; an opener that throws or says no is not an install
  * failure (PAIRING-53). */
 async function started(
-    io: InstallOpenIo,
+    io: Pick<InstallOpenIo, 'open'>,
     open: { program: string; url: string },
 ): Promise<boolean> {
     try {
@@ -156,10 +175,14 @@ async function started(
 
 /** `gameslate install-open`: asks the running GameSlate, then opens its page or prints the link.
  * 0 whatever it did (nothing opened is not a failure, PAIRING-52); 1 when no GameSlate answers. */
-export async function runInstallOpen(port: number, io: InstallOpenIo): Promise<number> {
+export async function runInstallOpen(
+    port: number,
+    io: InstallOpenIo,
+    after: { justReset: boolean } = { justReset: false },
+): Promise<number> {
     let facts: InstallFacts;
     try {
-        facts = await askFacts(port, io);
+        facts = await askFacts(port, io, after.justReset);
     } catch (e) {
         /* Recovered: nothing answering is said as 'not running', any other failure is shown, and
          * the command exits non-zero */
@@ -168,11 +191,21 @@ export async function runInstallOpen(port: number, io: InstallOpenIo): Promise<n
         else io.say(e instanceof Error ? e.message : String(e));
         return 1;
     }
+    await carryOut(facts, io);
+    return 0;
+}
+
+/** Opens the page the facts allow, or says its lines: the install's last step, and a Factory
+ * reset's from the command and the tray (PAIRING-65). Never throws: an opener that fails is said
+ * in the lines (PAIRING-53). */
+export async function carryOut(
+    facts: InstallFacts,
+    io: Pick<InstallOpenIo, 'say' | 'open'>,
+): Promise<void> {
     const opening = installOpening(facts);
     const done =
         opening.kind === 'open' && !(await started(io, opening)) ? openerFailed(facts) : opening;
     for (const line of done.lines) io.say(line);
-    return 0;
 }
 
 /** Starts `program` on `url` and resolves whether it started, as `openPage` does (the tray's):

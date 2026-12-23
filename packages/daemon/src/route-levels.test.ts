@@ -155,6 +155,10 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'POST /api/plugins/block-game': 'paired',
             /* SETTINGS-107: a read-only screen's answer to the first-time prompt is refused by the route */
             'POST /api/plugins/consent': 'paired',
+            /* SETTINGS-119: what was answered is shown to, and forgotten by, a screen that may change settings */
+            'GET /api/plugins/answers': 'paired',
+            /* SETTINGS-119: forgetting an answer is changing settings */
+            'POST /api/plugins/consent-forget': 'paired',
             'POST /api/plugins/block-folder': 'paired',
             'POST /api/jobs/start': 'paired',
             'POST /api/jobs/cancel': 'paired',
@@ -184,6 +188,8 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'POST /api/pairing/claim': 'anyone',
             /* PAIRING-19: the Steam shortcut's Reset page */
             'GET /reset-pairing': 'pc',
+            /* PAIRING-65: the PC's page asks once whether GameSlate was just reset */
+            'POST /api/first-boot': 'pc',
             'OPTIONS /api/ping': 'anyone',
             'GET /api/guides': 'anyone',
             'POST /api/guides': 'paired',

@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# `busctl` for the check runner's sandbox (docs/remote-check.md): the sandbox has no system bus
+# (it must not reach the PC's D-Bus), and the daemon asks avahi for the PC's name over it before
+# it lets the network in (packages/daemon/src/tls/https-name.ts), which fails on a bus that is
+# down. So the sandbox answers as a system whose bus has no avahi (the laptop's and CI's case),
+# which is true of the sandbox's world, and refuses every other call. Installed as
+# ~/gameslate-runner/shims/busctl, on the checks' PATH only. Why: every game's network check
+# failed in the first remote demo (2026-12-23). The message is busctl's own, which the daemon's
+# NO_AVAHI pattern (https-name.ts) reads; tests/remote-demo.test.ts runs that code against it.
+set -euo pipefail
+case " $* " in
+  *" org.freedesktop.Avahi "*)
+    echo "Call failed: The name org.freedesktop.Avahi was not provided by any .service files" >&2
+    exit 1 ;;
+  *) echo "busctl: the check sandbox has no system bus" >&2; exit 1 ;;
+esac
