@@ -10,6 +10,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { renderSitePage, stockThemeBlock } from './site/page.mjs';
+import { SOH_PATH } from './site/sections.mjs';
+import { renderSohPage } from './site/soh.mjs';
+import { readSupport } from './site/support.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = path.join(ROOT, 'packages/web/dist-demo');
@@ -30,5 +33,8 @@ fs.writeFileSync(
 );
 fs.cpSync(path.join(PUBLIC, 'fonts'), path.join(OUT, 'fonts'), { recursive: true });
 fs.copyFileSync(path.join(PUBLIC, 'icon.svg'), path.join(OUT, 'icon.svg'));
-fs.writeFileSync(path.join(OUT, 'index.html'), renderSitePage());
+const support = readSupport();
+fs.writeFileSync(path.join(OUT, 'index.html'), renderSitePage(support));
+fs.mkdirSync(path.join(OUT, SOH_PATH), { recursive: true });
+fs.writeFileSync(path.join(OUT, SOH_PATH, 'index.html'), renderSohPage(support));
 console.log(`site -> ${OUT}/index.html`);

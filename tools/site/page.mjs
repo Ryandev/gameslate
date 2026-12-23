@@ -4,25 +4,20 @@
  * it here, so a reviewer can check it). The live demo is in its own folder, `demo/`.
  */
 
-export const DEMO_PATH = 'demo/';
-export const REPO_URL = 'https://github.com/Ryandev/gameslate';
-export const RELEASES_URL = `${REPO_URL}/releases/latest`;
-export const INSTALL_URL = `${REPO_URL}#install`;
-export const PLUGIN_DOCS_URL = `${REPO_URL}/blob/main/docs/plugin-architecture.md`;
+import {
+    REPO_URL,
+    RELEASES_URL,
+    INSTALL_URL,
+    PLUGIN_DOCS_URL,
+    DEMO_PATH,
+    SITE_CSP,
+    esc,
+    pageShell,
+} from './shell.mjs';
+import { readSupport } from './support.mjs';
+import { aiSection, firstSection, getSection, safeSection, worksSection } from './sections.mjs';
 
-/* DEMO-08's policy, for this document too: its own origin only, and no script at all */
-export const SITE_CSP = [
-    "default-src 'self'",
-    "script-src 'none'",
-    "style-src 'self'",
-    "img-src 'self'",
-    "font-src 'self'",
-    "connect-src 'none'",
-    "frame-src 'none'",
-    "object-src 'none'",
-    "base-uri 'none'",
-    "form-action 'none'",
-].join('; ');
+export { REPO_URL, RELEASES_URL, INSTALL_URL, PLUGIN_DOCS_URL, DEMO_PATH, SITE_CSP };
 
 /** A picture's size in CSS pixels: the app's in the demo at a phone's width. */
 const SHOT_WIDTH = 352;
@@ -234,13 +229,6 @@ export const TRUST = [
     },
 ];
 
-const esc = s =>
-    String(s)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-
 const card = f =>
     `<li class="card" data-feature="${esc(f.id)}"><h3>${esc(f.title)}</h3><p>${esc(f.text)}</p></li>`;
 
@@ -276,39 +264,22 @@ export function stockThemeBlock(css) {
     return block;
 }
 
-/** The page. */
-export function renderSitePage() {
-    return `<!doctype html>
-<html lang="en">
-<head>
-<meta http-equiv="Content-Security-Policy" content="${SITE_CSP}">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#121311">
-<title>GameSlate: a second screen for the game you are playing</title>
-<meta name="description" content="GameSlate reads the game on your PC and shows its map, your items and what is left to do on your phone or tablet.">
-<link rel="icon" type="image/svg+xml" href="icon.svg">
-<link rel="stylesheet" href="fonts/fonts.css">
-<link rel="stylesheet" href="site.css">
-</head>
-<body>
-<a class="skip" href="#main">Skip to the page</a>
-<header class="wrap bar">
-<a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28">GameSlate</a>
-<nav aria-label="On this page"><a class="optional" href="#features">Features</a><a class="optional" href="#get">Get it</a><a href="${REPO_URL}" rel="noopener noreferrer">Source</a></nav>
-</header>
-<main id="main">
-<div class="wrap hero">
+/** The page. `support` is the plugins' support data (tools/site/support.json). */
+export function renderSitePage(support = readSupport()) {
+    const main = `<div class="wrap hero">
 <div>
 <p class="kicker">A second screen for PC games</p>
 <h1>Your game’s map, items and missions, live on your phone</h1>
 <p class="lede">GameSlate runs on your gaming PC, reads the game you are playing, and shows it on your phone or tablet: where you are, what you carry, what is left to do. Nothing about you leaves your home unless you use Chat.</p>
-<p class="cta"><a class="btn" href="${DEMO_PATH}" data-testid="try-demo">Try the live demo</a><a class="btn btn-ghost" href="#get">Get GameSlate</a></p>
+<p class="cta"><a class="btn" href="${DEMO_PATH}" data-testid="try-demo">Try the live demo</a><a class="btn btn-ghost" href="#works">Does it work for me?</a></p>
 <p class="note">The demo runs Freedoom in your browser with the real app beside it. Nothing to install.</p>
 </div>
 ${shot(shotById('map'))}
 </div>
+${worksSection(support)}
+${getSection()}
+${firstSection()}
+${safeSection()}
 <div id="features">
 ${TABS.map(tabSection).join('\n')}
 </div>
@@ -321,21 +292,13 @@ ${TABS.map(tabSection).join('\n')}
 <p class="intro">GameSlate is free and open source (MIT). It is a service on your PC and a web page on your devices: no account, no cloud.</p>
 <ul class="cards two">${TRUST.map(card).join('')}</ul>
 </section>
-<section id="get" class="wrap" aria-labelledby="get-title">
-<h2 id="get-title">Get GameSlate</h2>
-<p class="intro">Download the latest release for your PC, start it, and open the link it gives you on your phone.</p>
-<div class="get">
-<div class="card"><h3>Windows</h3><ol><li>Download <code>GameSlate-…-Setup.exe</code> from the <a href="${RELEASES_URL}" rel="noopener noreferrer">latest release</a> and run it.</li><li>GameSlate opens in your browser and waits in the tray.</li><li>In Settings → Share with another device, turn on “Let other devices on this network connect”, then open its link on your phone.</li></ol></div>
-<div class="card"><h3>Linux</h3><ol><li>Download <code>gameslate-….tar.gz</code> from the <a href="${RELEASES_URL}" rel="noopener noreferrer">latest release</a> and follow the <a href="${INSTALL_URL}" rel="noopener noreferrer">install steps</a>.</li><li>Start it with <code>gameslate daemon</code>, or as a service at login.</li><li>Launch your games through GameSlate, so it can read them.</li></ol></div>
-</div>
-<p class="cta"><a class="btn" href="${DEMO_PATH}">Try the live demo first</a><a class="btn btn-ghost" href="${REPO_URL}" rel="noopener noreferrer">Read the source</a></p>
-</section>
-</main>
-<footer class="wrap">
-<p>GameSlate is MIT licensed. <a href="${REPO_URL}" rel="noopener noreferrer">Source on GitHub</a> · <a href="${RELEASES_URL}" rel="noopener noreferrer">Latest release</a> · <a href="${PLUGIN_DOCS_URL}" rel="noopener noreferrer">Write a plugin</a></p>
-<p>The pictures show the app reading Freedoom (BSD): <a href="${DEMO_PATH}licences/COPYING-freedoom.txt">notice</a>, <a href="${DEMO_PATH}licences/freedoom-CREDITS.txt">credits</a>. This page loads nothing from anywhere else and keeps nothing about you.</p>
-</footer>
-</body>
-</html>
-`;
+${aiSection()}`;
+    return pageShell({
+        up: '',
+        title: 'GameSlate: a second screen for the game you are playing',
+        description:
+            'GameSlate reads the game on your PC and shows its map, your items and what is left to do on your phone or tablet.',
+        nav: '<a class="optional" href="#works">Does it work?</a><a class="optional" href="#get">Install</a><a class="optional" href="#safe">Is it safe?</a>',
+        main,
+    });
 }
