@@ -17,6 +17,7 @@
  * Screenshots land in `.harness/demo-*.png`.
  */
 
+import { launchWebkit } from './demo-webkit.mjs';
 import { checkMapTilt, unmeasured } from './ui-check-tilt.mjs';
 import { checkMapTools } from './ui-check-map-tools.mjs';
 import { checkPartners, partnersUnreached } from './ui-check-partners.mjs';
@@ -433,12 +434,12 @@ const games = (
     process.env.GAMESLATE_DEMO_GAMES ??
     '2ship2harkinian,ship-of-harkinian,doom,super-mario-64,wind-waker'
 ).split(',');
-const launch = async engine => showingEverything(await engine.launch(), games);
+/* Safari's engine through launchWebkit: here, or the laptop's from the gaming PC (#254); a missing
+ * install fails there, naming the fix, rather than skipping */
+const launch = async engine =>
+    showingEverything(await (engine === webkit ? launchWebkit(engine) : engine.launch()), games);
 const browser = await launch(chromium);
-/* Safari's engine: a missing install fails here, naming the fix, rather than skipping */
-const safari = await launch(webkit).catch(err => {
-    throw new Error(`WebKit won't start (run: yarn playwright install webkit): ${err.message}`);
-});
+const safari = await launch(webkit);
 try {
     for (const game of games) {
         /* a demo that won't start is this game's failure; the other games still run */

@@ -8,6 +8,8 @@ export interface ReleaseArgs {
     releases: Release[];
     summary: string;
     trailers: string[];
+    /* the demo on the pins and the pin commit's check on the gaming PC */
+    remote?: boolean;
 }
 export interface RunResult {
     status: number | null;
