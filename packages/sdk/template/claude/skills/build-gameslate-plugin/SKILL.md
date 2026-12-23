@@ -773,6 +773,24 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     `packages/sdk/bin/gameslate-plugin.mjs`. `yarn release-plugins` takes the lock's plugin id
     (`timesplitters-2`), not the repo's name, and reads it only after its wait for a quiet
     machine: an id typed from the repo name waited 45 minutes to be refused (core #241).
+  - **A pack that serves renamed games names each thing both ways, from its own table.** Doom's
+    pack serves id's IWADs and Freedoom's, which renames nearly every weapon, pickup, key form and
+    skill level, and a Ref entry has no per-variant `when` (core #243). How to Play draws each
+    through one helper, `bothNames` ("Pistol (Freedoom: Handgun)"), fed from the pack's names
+    table, and the test replaces every full pair, longest first, then finds no name of a renamed
+    thing left alone. Give the name check a plural (`(e?s)?`) and no hyphen in its edges: without
+    them "Imps", "Stimpacks" and "spider-like" passed. Run the turn stems over each entry read
+    whole, not string by string: a row's "it" ("Contact: you later teleport across to it") takes
+    its title's place, and the per-string sweep passed it. A source port's own default keys
+    (dsda-doom's `input_defs`) can differ from the manual's: give only the keys both share and
+    send the player to the port's options for the rest. A port can keep the lasting progress the
+    pack doesn't read (dsda-doom's `wad_stats`, exits per map): name it in Limitations as the gate
+    a later read could give. Read each rule's scope in both sources: "each skill up places more
+    monsters" (skills 1 and 2, and 4 and 5, place the same) and "two of a kind never infight"
+    (projectiles only) passed the writer and both `overlap` modes, and the correctness lens caught
+    them. The first rewrite into attribute rows still kept each pair of facts in the manual's
+    order; the data-licensing lens's second pass cleared it once each pair was swapped
+    (gameslate-idtech1 `manual.test.ts`, DOOMREF-02, DOOMREF-04, DOOMREF-05).
   - **A booklet's cast blurb can tell a mid-game turn.** A film tie-in's booklet follows the
     film's order: GoldenEye 007's called Natalya Severnaya's survivor, an event of the game's
     ninth mission, in a Characters line shown from the start. Give each turn its own `TURNS`
