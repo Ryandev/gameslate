@@ -97,6 +97,11 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` to `0.26.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **Unreleased, no bump** (SPOILERS-32 to 35, #206): `revealOnly(why)`, a gate only the player's
+  Reveal opens; `openAfter(flag, { atLeast })`, an unproven flag paired with a proven condition;
+  `unpairedUnprovenGates(catalogue, unprovenFlags)`, the Ref entries that read an unproven flag
+  unpaired; and `spoilerProblems(catalogue, { entryNames, allowedNames })`, which also checks each
+  gated Ref entry's name (its title before the comma). Needs a minor bump (0.27.0).
 - **Unreleased, no bump**: the core's `/api/plugins` answer (`PluginsResponseSchema`) now requires
   `known` (the plugins the core can install itself), `InstalledInfo` requires `index` (its pin, when
   newer) and `PluginPreview` requires `knownAs`. No plugin reads these: only a daemon and a web

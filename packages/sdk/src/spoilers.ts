@@ -297,8 +297,11 @@ interface Drawn {
     gates: Condition[];
 }
 
+/** A Ref entry's name: its title before the first comma ("Snacker, the shark" is "Snacker"). */
+export const entryName = (title: string): string => title.split(',')[0]?.trim() ?? title;
+
 /* Every name the pack gates with a `revealWhen`, keyed as its drawn text is. */
-function gatedNames(cat: Catalogue): Gated[] {
+function gatedNames(cat: Catalogue, entryNames: boolean): Gated[] {
     const of = (key: string, name: string, gate: Condition | undefined): Gated[] =>
         gate ? [{ key, name, gate }] : [];
     const chapters = cat.walkthrough?.chapters ?? [];
@@ -321,9 +324,11 @@ function gatedNames(cat: Catalogue): Gated[] {
             ...of(`chapter ${c.id}`, c.title, c.revealWhen),
             ...c.steps.flatMap(s => of(`step ${s.id}`, s.title, s.revealWhen)),
         ]),
-        ...[...cat.reference.flatMap(sec => sec.entries), ...(cat.itemGuide ?? [])].flatMap(e =>
-            of(`reference ${e.id}`, e.title, e.revealWhen),
-        ),
+        ...[...cat.reference.flatMap(sec => sec.entries), ...(cat.itemGuide ?? [])].flatMap(e => [
+            ...of(`reference ${e.id}`, e.title, e.revealWhen),
+            /* SPOILERS-35: "Snacker, the shark of the bay" holds the name "Snacker" */
+            ...(entryNames ? of(`reference ${e.id}`, entryName(e.title), e.revealWhen) : []),
+        ]),
         ...cat.collectibles.flatMap(set =>
             (set.entries ?? []).flatMap(e =>
                 of(`collectible ${set.id}/${e.id}`, e.name, e.revealWhen),
@@ -397,13 +402,27 @@ function drawnTexts(cat: Catalogue): Drawn[] {
 
 const sameCondition = (a: Condition, b: Condition) => JSON.stringify(a) === JSON.stringify(b);
 
+export interface SpoilerProblemsOptions {
+    /** also check each gated Ref entry's name, its title before the comma, not only the whole
+     * title (SPOILERS-35) */
+    entryNames?: boolean;
+    /** names the pack draws anyway (a label, a counter, a mission title): never reported, however
+     * a gated entry holds them. Whole names, any case (SPOILERS-35) */
+    allowedNames?: readonly string[];
+}
+
 /**
  * Text a pack draws that names a thing it gates, where the text isn't drawn under that thing's
  * own `revealWhen` (SPOILERS-17). A plugin's pack test asserts it's empty, so no always-drawn
  * title or chip gives away what a reveal keeps back.
  */
-export function spoilerProblems(cat: Catalogue): string[] {
-    const gated = gatedNames(cat);
+export function spoilerProblems(cat: Catalogue, options: SpoilerProblemsOptions = {}): string[] {
+    const allowed = new Set(
+        (options.allowedNames ?? []).map(n => foldQuotes(n.trim()).toLowerCase()),
+    );
+    const gated = gatedNames(cat, options.entryNames === true).filter(
+        g => !allowed.has(foldQuotes(g.name.trim()).toLowerCase()),
+    );
     return drawnTexts(cat).flatMap(d =>
         gated
             .filter(g => g.key !== d.key && !d.gates.some(c => sameCondition(c, g.gate)))

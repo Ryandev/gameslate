@@ -222,6 +222,23 @@ the app would otherwise draw.
   holds it, because no demo game draws an all-withheld Ref section. A future check needs a demo
   game with such a section and a way to tell the revealed-of-all badge from a done count (both
   read "0/N").
+- **SPOILERS-32** A pack can gate a Ref entry on `revealOnly(why)`: nothing a game state holds
+  opens it, so below level 3 it stays a "?" (or left out) until the player presses Reveal, and
+  lifting an evidence group never opens it by itself. _(#206: Legend of Mana's arcs, LOM-02, took
+  an absent flag for this, which opened them once a run read it.)_
+- **SPOILERS-33** `openAfter(flag, { atLeast })` gates on a flag no run has proved together with
+  a proved condition: the part opens only when both hold, so a misread flag can only hold a part
+  back (Banjo-Kazooie's quiz, Super Mario 64's star doors). A flag read false or a proved half
+  unmet holds it back; either unread leaves it unknown. _(#206)_
+- **SPOILERS-34** `unpairedUnprovenGates(catalogue, unprovenFlags)` lists each Ref entry whose
+  `revealWhen` reads an unproven flag with no proven condition that must also hold (the flag
+  alone, in an `any`, or under a `not`); a plugin's pack test asserts it is empty. A `revealOnly`
+  gate is not listed. _(#206)_
+- **SPOILERS-35** `spoilerProblems(catalogue, { entryNames: true, allowedNames })` also checks
+  each gated Ref entry's name, its title before the comma, so a bare "Snacker" in always-drawn
+  text names "Snacker, the shark of the bay"; `allowedNames` lists names the pack draws anyway
+  (any case), which are never reported. Off by default, so a pack's existing test is unchanged.
+  _(#206: Banjo-Kazooie's first manual tested full titles and a bare name slipped through.)_
 
 ## Security design (`.claude/rules/security-design.md`)
 
