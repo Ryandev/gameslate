@@ -2840,6 +2840,26 @@ the plugin repos) in the same change as the fix. The next game should not have t
   disassembling the inventory menu's draw (`names[gInventory[i]]`, a pointer table in a
   decompressed data blob) gave the id → name map and the empty value from the init loop. Pin the
   names with a ROM-gated test that decodes the table, so a wrong index fails.
+- **What the player carries now is counter cards, not item slots.** A game that keeps only counts
+  (Symphony of the Night's Equip lists: no record of having had a Potion) can't use `slotGrid`
+  slots of `{ id, when: { has: id } }`: a slot not held reads as not found, so every such name
+  becomes an unseen name the core holds back on pins, enemy drops and the chat; the heading reads
+  "n/n" as if complete; Hide items found empties the grid; and with no inventory read (a menu, a
+  cutscene) every slot draws, name and all. Write one counter per piece (`amount: true`, its
+  picture as the counter's `icon`), in `counters` layouts with `hideMissing: true`, and put a
+  piece's count in state only while one is owned. Declare those counters last: the AI's share of
+  the state fills counters in catalogue order. (SotN SOTN-47, 2026-12-23, the pack-boundary lens.)
+- **A piece in both hands may be one piece.** Count an equipped piece once per hand or slot that
+  holds it (two of one sword, two of one ring), except where the game writes one item into both
+  hands: SotN's two-handed weapons (`ITEM_TWOHAND`, `menu.c`'s equip code) fill the other hand with
+  the same id. Pin which ones from the disc's own category byte.
+- **A person's map token is a square of their portrait, matched by their pin's name.** The map
+  draws a pin's token round (28 px, `object-fit: contain`), so a tall dialogue portrait shrinks
+  to a sliver: cut a square at the face, look at it in a circle before pinning its hash, and give
+  it its own icon id beside the portrait. A pin rule matches on `kind` and `label`, so every pin
+  with that label gets the face: test that all of one person's pins agree, or one with a
+  different picture or none hides behind the rule. An unseen pin draws no token, so the face
+  spoils nothing before the name. (SotN SOTN-48, 2026-12-23.)
 - **A table the decomp hasn't split is still in the ROM.** Quest 64's `gBossData` (8 bosses,
   0x18 bytes each) lives in an unsplit data blob. Scanning the ROM for the struct's shape found
   it at 0xD873A0: plausible map ids, zero padding, RAM pointers, and a `bossNumber` that is a
