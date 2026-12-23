@@ -23,6 +23,8 @@ jobs:
     permissions:
       contents: read
       issues: read
+    outputs:
+      check: ${{ steps.check.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -39,8 +41,10 @@ jobs:
         run: corepack enable
 
       # exit 3 means the registry couldn't answer: the result file says so, and the plan below
-      # turns it into the "couldn't run" issue, so this step must not stop the job
+      # turns it into the "couldn't run" issue, so this step must not stop the job. Its outcome
+      # reaches the verdict job, which shows the run red (an outage is never a green run)
       - name: Check the dependencies
+        id: check
         continue-on-error: true
         run: node tools/dependency-freshness.mjs check --out "$RUNNER_TEMP/result.json"
 
@@ -95,11 +99,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -u -o pipefail
-          bot='(.author.login // "") | sub("^app/"; "") | sub("\\[bot\\]$"; "") | . == "github-actions"'
+          bot='(.author.login // "") == "app/github-actions"'
           failed=false
           fail() { echo "failed: $1" >&2; failed=true; }
           apply() {
-            local i="$1" op number title body="plan/body-$1.md" found
+            local i="$1" op number title body="plan/body-$1.md" found seen
             op=$(jq -r ".actions[$i].op" plan/plan.json) || return 1
             number=$(jq -r ".actions[$i].number // empty" plan/plan.json) || return 1
             title=$(jq -r ".actions[$i].title" plan/plan.json | head -c 200) || return 1
@@ -115,9 +119,14 @@ jobs:
                 ;;
               edit | close)
                 case "$number" in '' | *[!0-9]*) echo "bad issue number" >&2; return 1 ;; esac
-                gh issue view "$number" --json title,author,state |
-                  jq -e --arg t "$title" "select(.title == \$t and .state == \"OPEN\" and ($bot))" > /dev/null ||
-                  { echo "issue $number is not an open issue of ours with that title" >&2; return 1; }
+                seen=$(gh issue view "$number" --json title,author,state) || return 1
+                printf '%s' "$seen" | jq -e --arg t "$title" "select(.title == \$t and ($bot))" > /dev/null ||
+                  { echo "issue $number is not an issue of ours with that title" >&2; return 1; }
+                # closed since the plan was made (a re-run after the close): nothing to do, not a failure
+                if [ "$(printf '%s' "$seen" | jq -r .state)" != OPEN ]; then
+                  echo "issue $number is no longer open: left alone"
+                  return 0
+                fi
                 if [ "$op" = edit ]; then
                   gh issue edit "$number" --body-file "$body"
                 else
@@ -145,15 +154,17 @@ jobs:
           done
           echo "failed=$failed" >> "$GITHUB_OUTPUT"
 
-  # The red run lives here, apart from the writes (see above).
+  # The red run lives here, apart from the writes (see above): red when the check couldn't run
+  # (as the audit workflow's is), when an action failed and when the write job didn't finish.
   verdict:
-    needs: issues
+    needs: [check, issues]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Fail when an action failed or the write job didn't finish
+      - name: Fail when the check couldn't run, an action failed or the write job didn't finish
         env:
+          CHECK: ${{ needs.check.outputs.check }}
           FAILED: ${{ needs.issues.outputs.failed }}
           RESULT: ${{ needs.issues.result }}
-        run: test "$FAILED" = false && test "$RESULT" = success
+        run: test "$CHECK" = success && test "$FAILED" = false && test "$RESULT" = success

@@ -6,7 +6,10 @@ export function findStale(input: {
         name: string;
         dependencies: readonly { name: string; current: string }[];
     }[];
-    registry: Record<string, Record<string, string> | undefined>;
+    registry: Record<
+        string,
+        { time: Record<string, string>; versions: readonly string[]; latest: string } | undefined
+    >;
     now: number;
     days?: number;
 }): FreshnessResult;

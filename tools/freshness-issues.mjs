@@ -22,9 +22,10 @@ const checkName = name => {
     return name;
 };
 
-/* Only issues the Actions bot wrote are ours: the repo is public and anyone can title an issue. */
-const BOT_LOGINS = new Set(['github-actions', 'app/github-actions', 'github-actions[bot]']);
-export const isOurs = issue => BOT_LOGINS.has(issue.author?.login);
+/* Only issues the Actions bot wrote are ours: the repo is public and anyone can title an issue.
+   `gh` prints the bot as `app/github-actions`; the bare login `github-actions` is a person's account. */
+const BOT_LOGIN = 'app/github-actions';
+export const isOurs = issue => issue.author?.login === BOT_LOGIN;
 
 /* Text from outside goes in a fence longer than any backtick run in it, so it can't be markdown. */
 export function fenced(text) {

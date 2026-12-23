@@ -7,10 +7,11 @@
  * The decision is a pure function of the workspaces' direct dependencies, the registry's `time`
  * data and the clock. The registry being unreachable is its own result, never "up to date".
  *
- *   node tools/dependency-freshness.mjs check --out result.json
+ *   node tools/dependency-freshness.mjs check --out result.json [--root <repository>]
  *   node tools/dependency-freshness.mjs plan --result result.json --existing issues.json --out dir
  *
- * `check` exits 3 when the registry couldn't answer (the result file still says so). `plan` writes
+ * `check` exits 3 when the registry couldn't answer (the result file still says so); the first
+ * failed lookup ends it, and a lookup is cut off after a minute. `plan` writes
  * `plan.json` and `body-<n>.md` per action: issue text only ever travels as files.
  */
 import { spawnSync } from 'node:child_process';
@@ -33,49 +34,80 @@ const compare = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 
 const changeKind = (from, to) => (to[0] > from[0] ? 'major' : to[1] > from[1] ? 'minor' : 'patch');
 
-/* The newest version above `current` that is at least `days` old, or undefined. */
-function newestOldEnough({ name, time, current, now, days }) {
+/*
+ * The versions above `current` that are at least `days` old and a real, current release: the
+ * newest overall, and the newest in `current`'s own major (undefined when that is the same one, or
+ * none). A version counts only when the registry still lists it (`time` keeps unpublished ones)
+ * and it is not above the `latest` tag.
+ */
+function newestOldEnough({ name, data, current, now, days }) {
+    const listed = new Set(data.versions);
+    const latest = parse(data.latest);
     let best;
-    for (const [version, published] of Object.entries(time)) {
+    let inMajor;
+    for (const [version, published] of Object.entries(data.time)) {
         const parsed = parse(version);
-        if (!parsed || compare(parsed, current) <= 0) continue;
+        if (!parsed || !listed.has(version) || compare(parsed, current) <= 0) continue;
+        if (latest && compare(parsed, latest) > 0) continue;
         const ageDays = (now - Date.parse(published)) / DAY_MS;
         if (Number.isNaN(ageDays)) throw new Error(`${name}@${version}: bad date`);
         if (ageDays < days) continue;
-        if (!best || compare(parsed, best.parsed) > 0) best = { version, parsed, ageDays };
+        const found = { version, parsed, ageDays };
+        best = newer(best, found);
+        if (parsed[0] === current[0]) inMajor = newer(inMajor, found);
     }
-    return best;
+    return best && inMajor && inMajor.version !== best.version
+        ? [inMajor, best]
+        : best
+          ? [best]
+          : [];
 }
+
+/* The higher of two found versions (either may be undefined). */
+const newer = (a, b) => (!a || compare(b.parsed, a.parsed) > 0 ? b : a);
+
+/* The registry's answer for a package is usable only when it says what we need to compare. */
+const usable = (data, current) =>
+    Boolean(data) &&
+    typeof data.time === 'object' &&
+    data.time !== null &&
+    Object.hasOwn(data.time, current) &&
+    Array.isArray(data.versions) &&
+    data.versions.length > 0 &&
+    typeof data.latest === 'string' &&
+    parse(data.latest) !== undefined;
 
 /**
  * `workspaces`: `[{ name, dependencies: [{ name, current }] }]`. `registry`: package name →
- * the registry's `time` object (version → ISO date), or `undefined` when it couldn't be read.
+ * `{ time, versions, latest }` (`time`: version → ISO date; `versions`: the versions the registry
+ * lists; `latest`: its `latest` dist-tag), or `undefined` when it couldn't be read. Data that
+ * lacks the locked version in `time`, or has no versions or latest, counts as unreadable.
  * Returns `{ status: 'unreachable', reason }` when any package's data is missing, otherwise
  * `{ status: 'checked', stale: [{ workspace, name, current, newer, ageDays, kind }] }`: per
- * dependency, the newest newer version at least `days` old. Prereleases are never offered.
+ * dependency, the newest newer version at least `days` old and, when that is a new major, the
+ * newest in the current major as well. Prereleases are never offered.
  */
 export function findStale({ workspaces, registry, now, days = GATE_DAYS }) {
     const missing = new Set();
     const stale = [];
     for (const ws of workspaces) {
         for (const dep of ws.dependencies) {
-            const time = registry[dep.name];
-            if (!time || typeof time !== 'object') {
+            const data = registry[dep.name];
+            if (!usable(data, dep.current)) {
                 missing.add(dep.name);
                 continue;
             }
             const current = parse(dep.current);
             if (!current)
                 throw new Error(`${dep.name}: current version ${dep.current} isn't x.y.z`);
-            const best = newestOldEnough({ name: dep.name, time, current, now, days });
-            if (best)
+            for (const found of newestOldEnough({ name: dep.name, data, current, now, days }))
                 stale.push({
                     workspace: ws.name,
                     name: dep.name,
                     current: dep.current,
-                    newer: best.version,
-                    ageDays: Math.floor(best.ageDays),
-                    kind: changeKind(current, best.parsed),
+                    newer: found.version,
+                    ageDays: Math.floor(found.ageDays),
+                    kind: changeKind(current, found.parsed),
                 });
         }
     }
@@ -135,30 +167,63 @@ function readWorkspaces(root) {
     }));
 }
 
-/** A package's `time` from the registry through yarn, or `undefined` when it couldn't be read. */
-function fetchTime(name) {
-    const r = spawnSync('yarn', ['npm', 'info', name, '--fields', 'time', '--json'], {
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-        maxBuffer: 64 * 1024 * 1024,
-    });
-    if (r.error || r.status !== 0) return undefined;
+/* How long one lookup may take. Overridable for tests (a hung registry must not take 20 minutes). */
+const LOOKUP_TIMEOUT_MS = Number(process.env.GAMESLATE_FRESHNESS_TIMEOUT_MS) || 60_000;
+
+/**
+ * A package's registry data through yarn: `{ data: { time, versions, latest } }`, or `{ error }`
+ * saying in a few words why it couldn't be read. The error never carries the registry's own
+ * text. A lookup that outlasts the timeout is killed.
+ */
+function lookup(name) {
+    const r = spawnSync(
+        'yarn',
+        ['npm', 'info', name, '--fields', 'time,versions,dist-tags', '--json'],
+        {
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'pipe'],
+            maxBuffer: 64 * 1024 * 1024,
+            timeout: LOOKUP_TIMEOUT_MS,
+            killSignal: 'SIGKILL',
+        },
+    );
+    if (r.error?.code === 'ETIMEDOUT') return { error: `timed out after ${LOOKUP_TIMEOUT_MS} ms` };
+    if (r.error) return { error: 'yarn could not be run' };
+    if (r.status !== 0) return { error: `yarn exited with ${r.status}` };
     try {
-        return JSON.parse(r.stdout).time;
+        const parsed = JSON.parse(r.stdout);
+        return {
+            data: {
+                time: parsed.time,
+                versions: parsed.versions,
+                latest: parsed['dist-tags']?.latest,
+            },
+        };
     } catch {
-        // Recovered: unreadable output counts as no data, which findStale reports as unreachable.
-        return undefined;
+        // Recovered: unreadable output is reported as the lookup failing, which is an outage.
+        return { error: 'yarn printed output that is not JSON' };
     }
 }
 
-function check(out) {
-    const root = fileURLToPath(new URL('..', import.meta.url));
+function check({ out, root }) {
     let result;
     try {
         const workspaces = readWorkspaces(root);
         const names = [...new Set(workspaces.flatMap(w => w.dependencies.map(d => d.name)))];
-        const registry = Object.fromEntries(names.map(n => [n, fetchTime(n)]));
-        result = findStale({ workspaces, registry, now: Date.now() });
+        const registry = {};
+        for (const name of names) {
+            const looked = lookup(name);
+            /* the first lookup that fails ends the check: one outage, not 35 slow ones */
+            if (looked.error) {
+                result = {
+                    status: 'unreachable',
+                    reason: `no registry data for ${name}: ${looked.error}`,
+                };
+                break;
+            }
+            registry[name] = looked.data;
+        }
+        result ??= findStale({ workspaces, registry, now: Date.now() });
     } catch (error) {
         // Reported: the result file says the check couldn't run, and the exit code is 3.
         result = { status: 'unreachable', reason: String(error?.message ?? error).slice(0, 300) };
@@ -212,11 +277,16 @@ export function flags(argv) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
     const [command, ...rest] = process.argv.slice(2);
     const f = flags(rest);
-    if (command === 'check' && f.out) process.exit(check(f.out));
+    if (command === 'check' && f.out)
+        process.exit(
+            check({ out: f.out, root: f.root ?? fileURLToPath(new URL('..', import.meta.url)) }),
+        );
     else if (command === 'plan' && f.result && f.existing && f.out)
         plan({ resultPath: f.result, existingPath: f.existing, out: f.out });
     else {
-        console.error('usage: check --out <file> | plan --result <f> --existing <f> --out <dir>');
+        console.error(
+            'usage: check --out <file> [--root <dir>] | plan --result <f> --existing <f> --out <dir>',
+        );
         process.exit(2);
     }
 }

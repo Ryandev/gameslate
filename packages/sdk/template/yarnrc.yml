@@ -1,6 +1,6 @@
-nodeLinker: node-modules
-
-# a version is installable only a week after it was published (FRESH-02): a hijacked release gets
-# time to be noticed. Minutes; no package is exempt.
+# yarn refuses to choose a version under a week old (FRESH-02): a hijacked release gets time to be
+# noticed. Minutes. The gate acts when yarn chooses a version (add, up, a new lockfile entry); a
+# lockfile that already holds a young version installs as it is. Only our own sdk is exempt: a
+# new plugin asks for the sdk version just published, and plugin repos take a new one within hours.
 npmMinimalAgeGate: 10080
-npmPreapprovedPackages: []
+npmPreapprovedPackages: ['@gameslate/sdk']
