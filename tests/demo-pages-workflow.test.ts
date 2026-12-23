@@ -9,9 +9,10 @@ const text = fs.readFileSync(
 );
 
 const MAIN_ONLY = "github.ref == 'refs/heads/main'";
-/* building and checking (not deploying) may also be run by hand from any branch, to try a change */
+/* building and checking (not deploying) may also be run by hand from any branch, to try a change,
+   and on a pull request (DEMO-49) */
 const MAIN_OR_MANUAL =
-    "github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'";
+    "github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'";
 
 interface Job {
     if?: string;
@@ -53,7 +54,10 @@ function problems(source: string): string[] {
     const wf = parse(source) as Workflow;
     const found: string[] = [];
     const on = wf.on as Record<string, unknown> | undefined;
-    if (JSON.stringify(Object.keys(on ?? {}).sort()) !== '["push","workflow_dispatch"]') {
+    if (
+        JSON.stringify(Object.keys(on ?? {}).sort()) !==
+        '["pull_request","push","workflow_dispatch"]'
+    ) {
         found.push(`triggers are ${Object.keys(on ?? {}).join(', ')}`);
     }
     if (JSON.stringify(on?.push) !== '{"branches":["main"]}') found.push('push is not main only');
@@ -66,7 +70,12 @@ function problems(source: string): string[] {
     }
     for (const [name, job] of Object.entries(jobs)) found.push(...jobProblems(name, job));
     if (/\bsecrets\b/.test(source)) found.push('names a secret');
-    if (/pull_request/.test(source)) found.push('names pull_request');
+    if (/pull_request_target/.test(source)) found.push('names pull_request_target');
+    if (
+        JSON.stringify(on?.pull_request && Object.keys(on.pull_request)) !== '["branches","paths"]'
+    ) {
+        found.push('pull_request is not main only with a paths filter');
+    }
     return found;
 }
 
@@ -257,6 +266,42 @@ describe('the demo page workflow', () => {
         const mutated = mutate(text);
         expect(mutated).not.toBe(text);
         expect(browserJobProblems(mutated).length).toBeGreaterThan(0);
+    });
+
+    it('DEMO-49: a pull request builds and checks the page and deploys nothing, with a read-only token and no secret', () => {
+        expect(problems(text)).toEqual([]);
+        const wf = parse(text) as Workflow;
+        const on = wf.on as Record<string, { branches?: string[]; paths?: string[] }>;
+        expect(on.pull_request?.branches).toEqual(['main']);
+        expect(on.pull_request?.paths).toEqual(
+            expect.arrayContaining([
+                'tools/ui-check-*',
+                'packages/web/**',
+                'plugins.lock.json',
+                '.github/workflows/pages.yml',
+            ]),
+        );
+        expect(text).not.toMatch(/pull_request_target|workflow_run/);
+        for (const name of ['engine', 'plugin', 'build', 'check']) {
+            expect(wf.jobs?.[name]?.if).toContain("github.event_name == 'pull_request'");
+            expect(wf.jobs?.[name]?.permissions).toBeUndefined();
+        }
+        /* the deploy job is the one write, and a pull request's ref is never main's */
+        expect(wf.jobs?.deploy?.if).toBe(MAIN_ONLY);
+        expect(wf.jobs?.deploy?.if).not.toContain('pull_request');
+        expect(wf.permissions).toEqual({ contents: 'read' });
+    });
+
+    it('DEMO-49: a pull request that names pull_request_target, a write permission or a deploy on a pull request is found', () => {
+        const mutated = text.replace('  pull_request:\n', '  pull_request_target:\n');
+        expect(mutated).not.toBe(text);
+        expect(problems(mutated).length).toBeGreaterThan(0);
+        const deploys = text.replace(
+            "if: github.ref == 'refs/heads/main'\n    runs-on: ubuntu-latest\n    permissions:",
+            "if: github.ref == 'refs/heads/main' || github.event_name == 'pull_request'\n    runs-on: ubuntu-latest\n    permissions:",
+        );
+        expect(deploys).not.toBe(text);
+        expect(problems(deploys).length).toBeGreaterThan(0);
     });
 
     it('DEMO-23: pull-request CI builds no engine, which the spec says (the page check of the live line is held in pages.yml only)', () => {
