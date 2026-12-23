@@ -7,7 +7,10 @@ import { EventEmitter } from 'node:events';
 import {
     GAME_EXECUTABLES,
     findGame,
-    findHeadlessGame,
+    classifyGames,
+    readHeadlessRecords,
+    runnerPids,
+    statFields,
     gameOf,
     gameWatch,
     listProcesses,
@@ -35,7 +38,7 @@ import {
     sandboxed,
     type SystemEntry,
 } from '../tools/remote-check-sandbox.mjs';
-import { claimSlot } from '../tools/remote-check-slots.mjs';
+import { HEADLESS_SLOTS, MAX_SLOTS, claimSlot, slotLimit } from '../tools/remote-check-slots.mjs';
 import {
     LAST_BASE_REF,
     installedPaths,
@@ -160,20 +163,218 @@ describe('reading processes', () => {
         },
         30_000,
     );
+});
 
-    it('REMOTE-05: counts a game gs-game started headless, by its recorded gamescope', () => {
-        const dir = tmp('headless');
-        fs.writeFileSync(path.join(dir, '123.pid'), '4001\n');
-        fs.writeFileSync(path.join(dir, '123.display'), ':5\n');
-        const comms = new Map([[4001, 'gamescope-wl']]);
-        expect(findHeadlessGame(dir, pid => comms.get(pid))).toBe('a headless game (pid 4001)');
-        /* a pid reused by something else, or a game that has ended, is none */
-        comms.set(4001, 'bash');
-        expect(findHeadlessGame(dir, pid => comms.get(pid))).toBeUndefined();
-        comms.delete(4001);
-        expect(findHeadlessGame(dir, pid => comms.get(pid))).toBeUndefined();
-        expect(findHeadlessGame(path.join(dir, 'none'))).toBeUndefined();
+/* whose game: only the player's pause a check; an agent's gs-game headless run, proved, doesn't (#290) */
+describe('whose game it is', () => {
+    const SCOPE = 4001;
+    const scope = (start = '777', comm = 'gamescope-wl') => ({
+        ...proc(SCOPE, 1, '/usr/bin/gamescope', [
+            'gamescope',
+            '--backend',
+            'headless',
+            '-W',
+            '1280',
+            '--',
+            'bash',
+        ]),
+        comm,
+        sid: SCOPE,
+        start,
     });
+    const rpcs3 = {
+        ...proc(4003, 4002, '/home/user/Applications/rpcs3'),
+        comm: 'rpcs3',
+        start: '790',
+    };
+    const bash = { ...proc(4002, SCOPE, '/usr/bin/bash'), comm: 'bash', start: '780' };
+    const none = new Set<number>();
+
+    it("REMOTE-14: an emulator under the gamescope gs-game recorded, with the start time it wrote, is an agent's: no pause", () => {
+        const games = classifyGames([scope(), bash, rpcs3], none, [{ pid: SCOPE, start: '777' }]);
+        expect(games).toEqual({
+            player: undefined,
+            headless: "an agent's headless game (pid 4001)",
+        });
+    });
+
+    it.each([
+        [
+            'no record at all',
+            [] as { pid: number; start: string | undefined }[],
+            'rpcs3 (pid 4003)',
+        ],
+        [
+            'a record with no start time',
+            [{ pid: SCOPE, start: undefined }],
+            'a headless game whose record proves nothing (pid 4001)',
+        ],
+        [
+            'a reused pid: another start time',
+            [{ pid: SCOPE, start: '123' }],
+            'a headless game whose record proves nothing (pid 4001)',
+        ],
+    ])("REMOTE-14: is the player's, and pauses, with %s", (_, records, player) => {
+        const games = classifyGames([scope(), bash, rpcs3], none, records);
+        expect(games.player).toBe(player);
+        expect(games.headless).toBeUndefined();
+    });
+
+    it('REMOTE-14: a stale record (its gamescope gone, or its pid now another program) proves nothing for a game elsewhere', () => {
+        const elsewhere = { ...rpcs3, ppid: 1 };
+        for (const processes of [[elsewhere], [{ ...scope(), comm: 'bash' }, elsewhere]]) {
+            const games = classifyGames(processes, none, [{ pid: SCOPE, start: '777' }]);
+            expect(games).toEqual({ player: 'rpcs3 (pid 4003)', headless: undefined });
+        }
+    });
+
+    it("REMOTE-14: both at once pause: the player's game beside a proved headless run", () => {
+        const steam = proc(5000, 1, '/home/user/.steam/reaper', [
+            'reaper',
+            'SteamLaunch',
+            'AppId=4000',
+        ]);
+        const games = classifyGames([scope(), bash, rpcs3, steam], none, [
+            { pid: SCOPE, start: '777' },
+        ]);
+        expect(games.player).toBe('a Steam game (AppId=4000) (pid 5000)');
+        expect(games.headless).toBe("an agent's headless game (pid 4001)");
+    });
+
+    it("REMOTE-14: a game can't claim it by its name, arguments or environment: only by its gamescope", () => {
+        /* named and argued like a headless run, but not under the recorded gamescope */
+        const posing = {
+            ...proc(6000, 1, '/usr/bin/rpcs3', [
+                'rpcs3',
+                '--no-gui',
+                'GAMESLATE_HEADLESS=1',
+                'gameslate-dev',
+            ]),
+            comm: 'gamescope-wl',
+            start: '777',
+        };
+        const games = classifyGames([scope(), posing], none, [{ pid: SCOPE, start: '777' }]);
+        expect(games.player).toBe('rpcs3 (pid 6000)');
+    });
+
+    it.each([
+        [
+            "the player's session gamescope (not headless)",
+            { argv: ['gamescope', '-e', '--', 'steam'] },
+        ],
+        ['a gamescope in a session it does not lead', { sid: 10 }],
+    ])('REMOTE-14: a record naming %s with its start time proves nothing', (_, change) => {
+        const games = classifyGames([{ ...scope(), ...change }, bash, rpcs3], none, [
+            { pid: SCOPE, start: '777' },
+        ]);
+        expect(games.player).toBe('a headless game whose record proves nothing (pid 4001)');
+        expect(games.headless).toBeUndefined();
+    });
+
+    it("REMOTE-14: a game its launcher left behind in the gamescope's session is still an agent's", () => {
+        const orphan = { ...rpcs3, ppid: 1, sid: SCOPE };
+        const games = classifyGames([scope(), orphan], none, [{ pid: SCOPE, start: '777' }]);
+        expect(games).toEqual({
+            player: undefined,
+            headless: "an agent's headless game (pid 4001)",
+        });
+        /* and a session of its own is the player's */
+        expect(
+            classifyGames([scope(), { ...orphan, sid: 4003 }], none, [{ pid: SCOPE, start: '777' }])
+                .player,
+        ).toBe('rpcs3 (pid 4003)');
+    });
+
+    it("REMOTE-14: every runner's checks are left out, the shared one's and a developer's, never another program", () => {
+        const home = '/home/user';
+        const node = (pid: number, script: string) => proc(pid, 1, '/x/node', ['node', script]);
+        const processes = [
+            node(1, '/home/user/gameslate-runner/lib/remote-check-runner.mjs'),
+            node(2, '/home/user/gameslate-runner-rc290/lib/remote-check-runner.mjs'),
+            node(3, '/home/user/gameslate-runner-x/../.ssh/lib/remote-check-runner.mjs'),
+            node(4, '/home/user/other/lib/remote-check-runner.mjs'),
+            node(5, '/home/user/gameslate-runner/lib/remote-check-runner.mjs.bak'),
+        ];
+        expect(runnerPids(processes, home)).toEqual([1, 2]);
+        /* a dev runner's test fake named retroarch is a check, not the player's game */
+        const fake = { ...proc(7, 2, '/tmp/x/retroarch') };
+        expect(
+            classifyGames([...processes, fake], new Set(runnerPids(processes, home)), []).player,
+        ).toBeUndefined();
+    });
+
+    it('REMOTE-14: reads the name and start time from a stat line, however the name is spelt', () => {
+        const fields = (start: string) =>
+            `S 1 4001 4001 0 -1 4194560 100 0 0 0 5 3 0 0 20 0 3 0 ${start} 1000 50`;
+        expect(statFields(`4001 (gamescope-wl) ${fields('777')}`)).toEqual({
+            comm: 'gamescope-wl',
+            sid: 4001,
+            start: '777',
+        });
+        expect(statFields(`4001 (a) b (c) ${fields('9')}`)).toEqual({
+            comm: 'a) b (c',
+            sid: 4001,
+            start: '9',
+        });
+        expect(() => statFields('4001 (x) S 1')).toThrow(/no session or start time/);
+    });
+
+    it("REMOTE-14: reads gs-game's records, a missing or malformed start time as none", () => {
+        const dir = tmp('headless');
+        fs.writeFileSync(path.join(dir, '1.pid'), '4001\n');
+        fs.writeFileSync(path.join(dir, '1.start'), '777\n');
+        fs.writeFileSync(path.join(dir, '2.pid'), '4002\n');
+        fs.writeFileSync(path.join(dir, '3.pid'), '4003\n');
+        fs.writeFileSync(path.join(dir, '3.start'), '7x\n');
+        fs.writeFileSync(path.join(dir, '4.pid'), 'junk\n');
+        fs.writeFileSync(path.join(dir, '1.display'), ':5\n');
+        /* a FIFO would block the runner, and with it every pause; a link is no record */
+        fs.writeFileSync(path.join(dir, '5.pid'), '4005\n');
+        expect(spawnSync('mkfifo', [path.join(dir, '5.start')]).status).toBe(0);
+        fs.writeFileSync(path.join(dir, 'real'), '4006\n');
+        fs.symlinkSync(path.join(dir, 'real'), path.join(dir, '6.pid'));
+        /* anything but a plain file is no start time, and doesn't stop the listing */
+        fs.writeFileSync(path.join(dir, '7.pid'), '4007\n');
+        fs.mkdirSync(path.join(dir, '7.start'));
+        const records = readHeadlessRecords(dir).sort((a, b) => a.pid - b.pid);
+        expect(records).toEqual([
+            { pid: 4001, start: '777' },
+            { pid: 4002, start: undefined },
+            { pid: 4003, start: undefined },
+            { pid: 4005, start: undefined },
+            { pid: 4007, start: undefined },
+        ]);
+        expect(readHeadlessRecords(path.join(dir, 'none'))).toEqual([]);
+    });
+
+    it.runIf(process.platform === 'linux')(
+        "REMOTE-14: gs-game records the start time this machine's /proc gives the runner",
+        () => {
+            const script = fs.readFileSync(
+                path.join(import.meta.dirname, '..', 'deploy', 'gs-game'),
+                'utf8',
+            );
+            const fn = /^start_time\(\) \{\n[\s\S]*?\n\}$/m.exec(script)?.[0] ?? '';
+            expect(fn).not.toBe('');
+            /* written right after the pid, from the same $! */
+            expect(script).toContain(
+                'echo $! > "$HEADLESS/$appid.pid"\n    start_time $! > "$HEADLESS/$appid.start"',
+            );
+            const child = spawn('sleep', ['30'], { stdio: 'ignore' });
+            try {
+                const r = spawnSync('bash', ['-c', `${fn}\nstart_time ${child.pid}`], {
+                    encoding: 'utf8',
+                });
+                const stat = fs.readFileSync(`/proc/${child.pid}/stat`, 'utf8');
+                expect(r.stdout.trim()).toBe(statFields(stat).start);
+                const listed = listProcesses().find(p => p.pid === child.pid);
+                expect(listed?.start).toBe(r.stdout.trim());
+            } finally {
+                child.kill('SIGKILL');
+            }
+        },
+        30_000,
+    );
 });
 
 describe('gameWatch', () => {
@@ -839,6 +1040,37 @@ describe('claimSlot', () => {
         });
         expect(claimed).toBe(false);
         expect(map.has(9)).toBe(false);
+    });
+
+    it("REMOTE-14: takes two slots, not three, while an agent's headless game runs, and stops no check already running", async () => {
+        const { map, markers } = store([marker(1), marker(2)]);
+        let headless = true;
+        const logs: string[] = [];
+        let sleeps = 0;
+        const claimed = await claimSlot(
+            marker(9),
+            {
+                markers,
+                isLive: m => map.has(m.pid),
+                wallClock: () => 100,
+                sleep: () => {
+                    sleeps++;
+                    if (sleeps === 2) headless = false;
+                    return Promise.resolve();
+                },
+                log: l => void logs.push(l),
+                stopped: () => false,
+            },
+            () => slotLimit(headless),
+        );
+        expect(claimed).toBe(true);
+        expect(sleeps).toBe(2);
+        expect(logs).toEqual(['remote check: waiting for a slot (2 checks running on the PC)']);
+        /* the two that ran on were never touched */
+        expect([...map.keys()].sort()).toEqual([1, 2, 9]);
+        expect(slotLimit(true)).toBe(HEADLESS_SLOTS);
+        expect(slotLimit(false)).toBe(MAX_SLOTS);
+        expect([HEADLESS_SLOTS, MAX_SLOTS]).toEqual([2, 3]);
     });
 
     it('REMOTE-07: settles claims made the same millisecond by pid, and clears dead markers', async () => {

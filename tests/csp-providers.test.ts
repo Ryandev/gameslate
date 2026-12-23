@@ -1,3 +1,4 @@
+import { SVG_TRUSTED_TYPES_POLICY } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { AI_PROVIDER_ORIGINS, STRICT_CSP } from '../packages/daemon/src/http/file-routes.js';
 import { AI_KIND_INFO, AI_KINDS } from '../packages/web/src/ai/ai-settings.js';
@@ -35,6 +36,13 @@ describe("the web page's Content-Security-Policy", () => {
                 sources.filter(s => /^(https?|wss?):/.test(s)).map(s => `${n} ${s}`),
             );
         expect(outside).toEqual([]);
+    });
+
+    it("CSP-01: refuses raw HTML and script addresses from code, and allows one named policy, the SVG parser's", () => {
+        expect(directive('require-trusted-types-for')).toEqual(["'script'"]);
+        /* the list names exactly that policy: with no list any script can make a policy, and
+         * 'allow-duplicates' would let a second one reuse its name */
+        expect(directive('trusted-types')).toEqual([SVG_TRUSTED_TYPES_POLICY]);
     });
 
     it('SETTINGS-29: runs only its own scripts: no inline script or eval', () => {

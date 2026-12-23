@@ -42,7 +42,7 @@ import { checkScreens } from './ui-check-screens.mjs';
 import { checkMapsBuild } from './ui-check-maps-build.mjs';
 import { checkSpecs } from './ui-check-specs.mjs';
 import { checkChecklistMarks } from './ui-check-marks.mjs';
-import { checkEntryFacts } from './ui-check-facts.mjs';
+import { checkEntryFacts, FACTS_REACHED } from './ui-check-facts.mjs';
 import { checkCredits } from './ui-check-credits.mjs';
 import { checkPluginFiles, pluginFilesUnreached } from './ui-check-plugin-files.mjs';
 import { checkAiUsageBars } from './ui-check-ai-usage.mjs';
@@ -55,6 +55,7 @@ import { showingEverything } from './demo-spoilers.mjs';
 import { checkSpoilers } from './ui-check-spoilers.mjs';
 import { checkHostSwitch } from './ui-check-host-switch.mjs';
 import { endDemo } from './demo-stamp.mjs';
+import { collectPageErrors } from './ui-check-csp.mjs';
 import { counterRowUnreached } from './ui-check-counters.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -64,7 +65,6 @@ const PORT = await demoPort();
 
 const failures = [];
 /* what ui-check-marks and ui-check-facts reached: the run fails on any no game offered */
-const FACTS_REACHED = ['itemFacts', 'refFacts', 'refIcons', 'missionFacts', 'timelineFacts'];
 const REACHED = ['checklists', 'rowFacts', 'blankSlots', ...FACTS_REACHED];
 const marksReached = Object.fromEntries(REACHED.map(what => [what, 0]));
 const expect = (game, cond, msg) => {
@@ -86,7 +86,7 @@ async function checkGame(browser, game, demo) {
     });
     const page = await ctx.newPage();
     const errors = [];
-    page.on('pageerror', e => errors.push(e.message));
+    await collectPageErrors(page, errors);
     page.on('console', m => {
         // Resource failures are judged by URL below; the console line carries no URL.
         if (m.type() === 'error' && !m.text().startsWith('Failed to load resource'))
