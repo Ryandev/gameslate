@@ -1,0 +1,302 @@
+# Ref manuals and guides
+
+Read when you write a walkthrough, a Ref manual or hint text.
+
+- **A guide (sdk >= 0.4.1):** a story game can carry a `walkthrough` (chapters of short steps,
+  shown at the top of Missions, the next step's title with its directions behind a Hint) and
+  Reference rows that name their `item` (its icon, a tick once held, greyed until then; the
+  inventory's tapped slot shows the same entry's summary and notes), a one-line `summary` and
+  details that open on tap
+  (where to find it, `needs`, a `pinId` for Show on map). Ship of Harkinian's
+  `catalogue/walkthrough.ts` and `catalogue/guide-reference.ts` are the worked example. What
+  that taught:
+  - Write a master walkthrough in your own words first, in the repo's git-ignored
+    `private/<game>/master.md`, from sources kept beside it in `private/<game>/sources/`; cut
+    the catalogue's short steps from it, and run `gameslate-plugin overlap` on both.
+  - Gather sources from at least three independent sites (`private/<game>/sources/<site>/`
+    or `<site>-<page>.txt`): `gameslate-plugin overlap` fails with fewer. Why: on 2026-12-15
+    The Wind Waker's guide was written from 113 pages of one wiki, and a fact the review
+    doubted had nothing to be checked against.
+    `overlap` matches six words exactly, so a source's sentence with one word swapped ("Wait
+    until his claws stop moving", from "Wait until Nipper's claws stop moving") passes it, and an
+    OCR'd guide's misread letters hide a match too. Reword a tip until its sentence is your own,
+    not until the check goes quiet (Banjo-Kazooie's data-licensing review found six such lines,
+    2026-12-21). A booklet's short captions (a character's line beside their picture) are where
+    the OCR misreads most ("fo" for "to"), so a copied run there passes `overlap`: read them
+    against your text by eye (Paper Mario's Twink line, 2026-12-21).
+  - **Read which release a guide walks before counting it.** A guide site files a guide under
+    every platform the game came out on, so its page title doesn't say which release it covers;
+    the guide's own notes do. Sonic Unleashed's three GameFAQs walkthroughs, filed under
+    PlayStation 3, all cover the Wii and PS2 release, whose stages, fights and enemies differ
+    from the Xbox 360's. A fact the releases share (a boss's name, country and who fights it)
+    counts where a source on the pack's own release agrees; a tip or a first appearance doesn't
+    (gameslate-xbox360 SU-22, 2026-12-21).
+  - **Fetch sources that serve plain pages, and never work around a bot wall.** GameFAQs,
+    StrategyWiki, the Fandom and wiki.gg wikis, IGN, Neoseeker and SuperCheats answer a script
+    with a challenge page (403); fetching their archived copies instead was refused as getting
+    around them. Look for guides that serve plain HTML: for Symphony of the Night, Gamer Corner
+    (`guides.gamercorner.net`, whose area pages list every found item with how to reach it and
+    its map cell), LevelWinner, Ludo.guide and old fan sites. Save each page with its URL and
+    the date at the top. A list of links read in zsh goes through `while read`, never an
+    unquoted `$var` (one word: every page fetched as one bad name, 2026-12-17).
+    For an older game, archive.org's search API (`advancedsearch.php?q=<game>+AND+mediatype%3Atexts
+    &fl[]=identifier&output=json`) finds the scanned instruction booklet and the official player's
+    guides, each with OCR text beside it (the "find a scanned guide's text" pitfall below): for
+    Banjo-Kazooie, with StrategyWiki, the Fandom wiki, GameFAQs and TCRF all walled, the US and
+    PAL booklets, Nintendo Power's and Prima's guides and a magazine tips book made five sites
+    with Wikipedia (gameslate-n64, 2026-12-21).
+  - **Read which version a source covers before counting it.** A game released twice (Sonic
+    Unleashed on Xbox 360 and PS3, and a different game of the same name on Wii and PS2) has
+    guides of each: all three saved GameFAQs walkthroughs were the Wii's, so they back the shared
+    story but never a button or a stage list. The header names the platform ("Platform: Wii").
+    A wiki draws its controls table's buttons as pictures, so its saved `.txt` has empty cells:
+    read the `.htm`'s `<img alt>` (StrategyWiki's "A button", the Sonic Wiki Zone's "XboxA"). A
+    scanned manual's OCR turns the PlayStation's face buttons into `@`, `®` and `©`: tell them
+    apart by the moves that share a sign, and count a row as agreeing only where the sign is
+    legible. A control the sources don't name alike three ways is left out of the pack's
+    controls text and named in the README's Limitations (gameslate-xbox360's How to Play, SU-21,
+    2026-12-21).
+  - **A manual's story can open by the game's own progress flags.** With no walkthrough to
+    reach, gate each part of The Story So Far, and the people and enemies first met in it, on the
+    flag the game sets when that part opens (Sonic Unleashed: each country's open-on-the-globe
+    flag, the last battle on the final boss's clear), and test a save just past each flag: its
+    part opens, the next stays back (gameslate-xbox360 `manual.ts`, SU-19). Where the sources
+    disagree on the order parts open in, each part's text stands alone: no "with the professor
+    free" in a part that may open before the rescue. Pin each person's first part in the test as
+    a literal, not through the lookup the code makes.
+    A part whose own flag the pack hasn't seen set in a run (a note door, a final door) opens on
+    `all` of that flag and a proven one before it (every world's entrance): a misread bit can
+    then only hold the part back, never tell it early; a person first met behind such a flag
+    waits for the next proven one (Banjo-Kazooie's Brentilda, past the first note door, waits
+    for Treasure Trove Cove's entrance beyond it). Title a gated person "Name, the description"
+    ("Chimpy, the monkey") where the bare name is an always-drawn mission title, or
+    `spoilerProblems` flags the mission (gameslate-n64 `manual.ts`, BKREF-02, BKREF-03). Then
+    test always-shown text by each gated entry's own name (the title before the comma), less the
+    names the pack draws at every level anyway (item labels, counters, mission titles): a test
+    by full title passed "Mumbo's spells" and a bare "Snacker" (BKREF-05, the test-quality lens).
+  - **A game with one story-progress value gates on its named values.** Where the decomp keeps
+    the story as one counter (Paper Mario's `StoryProgress` byte), each part opens at its
+    chapter's first value, a partner at the value named for their joining (taken with their
+    party slot, unproven), a boss at its `DEFEATED_` value and a freed helper at the chapter's
+    rescue value: add the names to the addresses spec's `constants` and regenerate, never type
+    the numbers, and write them out as literals in the test (gameslate-n64 `paper-mario-64/manual.ts`,
+    PMREF-02, PMREF-03). Title a chapter's part apart from its mission ("Chapter 1 begins"): the
+    mission title is drawn before the part opens, so `spoilerProblems` reads it as naming the part.
+  - **A pack that already holds its levels back opens the manual's parts by the same reveal.**
+    Where a level's mission, layout and Ref entry already share one reveal (Donkey Kong 64: a
+    golden banana found there), export that function and gate the level's part, boss and enemies
+    on it, so `spoilerProblems` reads the part and the level's title as one gate. A person caged
+    in a level opens on their freed flag `all` with that level's reveal: the entry names the
+    level. A purchase the pack doesn't read (Cranky's potions) is told with the one who uses it,
+    once freed, and the gap goes in the README's Limitations; don't add a memory read for the
+    manual alone. In the playthrough sweep, count the gated missions' titles (the level names)
+    among the names held back, not only the manual's people, and check the ending's words in
+    gated text too: the last part opens before the fight (gameslate-n64
+    `donkey-kong-64/manual.ts`, DK64-02, DK64-05). A booklet's level pages are prose like its
+    Story: parts written from them kept their order and adjectives ("grimy", "rusty", "edge
+    round") at 0 `overlap` runs, so give the writer facts per level, not the page.
+  - **With no proven flag, a part waits for the Reveal.** A part whose flag no run has proved
+    (an evidence group still off) is gated on that flag anyway: left out of the state, it reads
+    unknown, so the part stays a "?" until the player reveals it, and opens by itself once a run
+    lifts the group. Test both: the shipped state (flags absent) holds it back, a state with the
+    flags read opens it just past its flag. A game whose arcs run in any order and whose sources
+    don't agree three ways on which quest opens each arc may hold them all on the final story's
+    own quest while it is unread (Legend of Mana, gameslate-ps1 `manual.ts`, LOM-02), but that
+    gate would open unplayed arcs once read: add a test that fails when the group is lifted
+    while the arcs share one gate. The people the game's own manual
+    introduces are safe to name from the start, at the manual's depth: their twists go in the
+    gated parts, and a test of always-shown text against a twist-word list keeps them there.
+  - **A door's or key's flag no run has seen set goes with what the door asks.** Where a part
+    opens on a save bit read from the decomp's constants but never seen set, take it with a
+    proven value the bit can't be set without (Super Mario 64: each star door's bit with the
+    stars that door asks, `savedStars`, read in a run), so a misread bit opens a part only for a
+    player who already holds those stars; test each part opening alone just past its gate, and
+    staying back with its bit but one star fewer, and with the stars but no bit
+    (gameslate-n64 `plugin/super-mario-64/manual.ts`, SM64REF-02).
+  - **A booklet's prologue can be wrong about the game; the pack's own data can't be.** Super
+    Mario 64's booklet says the Toads are missing, and three sources repeat the prologue, but the
+    castle is full of Toads and the pack pins the ones that give stars. Before the manual says
+    who is gone or where something is, check it against the pack's own pins and catalogue.
+  - **A character named inside an always-drawn heading is titled apart.** A course heading "Big
+    Boo's Haunt" names a gated "Big Boo", and `spoilerProblems` flags it though the name is no
+    secret: title the entry "Big Boo, the ghost of the house" (or "Boos", "Whomps"). The
+    reveal-word test that skips names drawn anyway pins the skipped list as a literal, so a new
+    label can't quietly drop a gated name from the check (gameslate-n64 SM64REF-05).
+  - **Test the manual over a playthrough, not one list.** Build the saves a step at a time
+    (each the last plus one item, pearl or boss bit, decoded from fake memory as the live pack
+    reads it), pin which part each step opens and the step each person is first named at, then
+    assert at every step that no entry shown names a person, enemy or twist whose own gate isn't
+    met there (gameslate-gamecube `guide/manual.test.ts`, TWW-54). It catches a boss tip naming
+    an ally met later (Gohma's fight and Valoo), which an always-shown twist list never reads. A
+    How to Play entry for an item takes the item (`item: id`, found once held) and no
+    `revealWhen`: a gated title becomes an unseen name, and `spoilerProblems` then flags every
+    walkthrough step that names the item ("Buy a sail"). Where an older test holds the pack's
+    Ref to a stricter always-shown rule (The Wind Waker's TWW-48: no twist even at Everything),
+    append the manual beside the sections it reads and say in its comment which test covers the
+    manual. Give each gate its own step: a dungeon's item and its boss's beaten bit in one step
+    can't tell which one a boss is gated on (Jalhalla and the Mirror Shield). Run the sweep again
+    on the shipped evidence groups and pin, as literals, where a part reads unknown there.
+    Assert a name stays named at every later step. A person whose name already has a pack-wide
+    gate (STORY_NAMES) takes no "met in" field of its own: the field is never read, so it drifts.
+    Number the criteria with the game's own spec prefix (TWW-51), written in its spec: a prefix
+    no spec defines (TWWREF) is traced by nothing (the test-quality lens, 2026-12-21).
+  - **Read a booklet's prose against your text by hand, a sentence at a time.** `overlap` counts
+    shared runs of six words; run `gameslate-plugin overlap <sourcesDir> <files> --paraphrase`
+    too: it lists each sentence of ours with 0.6+ of its content words (4+) in one source
+    sentence, beside that sentence, for you to read. It is noisy and never fails, so it points
+    at what to read and clears nothing. A retelling that keeps the booklet's order, images and one fact per
+    sentence passes it with none and is still the booklet's text. Write a Backstory from the
+    facts alone, with the booklet shut: a new order, your own pictures, none of its turns of
+    phrase ("the dark one", "golden power"). The same goes for a control hint cut from the
+    booklet's page ("sail with the wind behind you"). Why: The Wind Waker's first Backstory
+    passed `overlap` at 0 runs and the data-licensing lens still found it the booklet's prologue
+    sentence by sentence (gameslate-gamecube, 2026-12-21). A translation passes both checks at
+    0 too, as they compare words in one language: Vagrant Story's first story parts were the
+    Japanese Wikipedia's plot rendered into English clause by clause, in its order and with its
+    images, and only the data-licensing lens caught them (gameslate-ps1, 2026-12-22). Take
+    only facts from a source in another language, and write each part as a recap of where
+    things stand, not as the article's run of events. Synonyms hide an English source's frame
+    the same way: the rewrite still followed the English article's sentences ("escapes with his
+    accomplice Hardin … leaving" became "slipped out with his lieutenant Hardin … leaving") and a
+    guide's bios, field by field. After `overlap`, read each story sentence beside the article's
+    plot and the guide's bios, and recast any that keep their who-with-whom order. Characters written from a booklet's
+    blurbs go the same way ("not a Belmont by blood"): give the writer a list of facts per
+    person (gameslate-ps1 SOTN-44).
+    Per-character plot sections are the trap's commonest shape: Japanese Wikipedia's ストーリー
+    entries and Italian Wikipedia's Trama per character are each a ready-made "start of the
+    story" part, and Sonic Adventure's first draft rendered them clause by clause ("lives alone
+    … bored … a bird crashes into her"; "one night Froggy grew a tail, swallowed the lucky stone
+    … ran off") while passing `overlap` at 0 (gameslate-dreamcast SA-15, 2026-12-22). Read
+    every `*-start` part beside that wiki's entry for the character, and keep to one state
+    sentence plus at most one fact where a source tells the part as a run of events.
+  - **Write the pack's skeleton first, then brief the writer.** Lay out the chapters and steps
+    with every `done`, `needs`, `pinId`, `locationId` and `revealWhen` wired and `'TODO'` text,
+    plus a guide test that fails while any `TODO` is left; the writer fills only text, so the
+    wiring stays the game's and the test says when it's finished. Give the brief the facts the
+    decomp or disc already settled, marked as overriding any source (gameslate-ps1 SOTN-30).
+  - **Before writing a Where line, ask the disc where the thing is.** A probe of each stage's
+    layout (Symphony of the Night's relic orbs, entity 0x0B) gave the zone of 20 relics, where
+    the pack's old Where lines, written from memory, had never been checked against anything,
+    and the guides then gave the room. A test that every Where line starts with its zone's name
+    keeps the line honest when the room detail changes.
+  - **Where guides disagree on a number the game computes, read the comparison in the code,
+    not its comment.** One guide gave 185% for Symphony of the Night's best ending, others
+    "about 196%"; `boss/rbo6/e_conclude_fight.c` compares `g_RoomCount > 1846`, which the map
+    shows as 196.0%, while `include/game.h`'s comment beside the ending names reads the other
+    way. Derive the text's figure from the constant in code (`roomsToTenthsOfPercent(1847)`), so
+    a test holds it.
+  - **A walkthrough step's title is a name `spoilerProblems` guards.** A boss step titled with
+    the bare boss name ("Olrox") makes its own zone's name ("Olrox’s Quarters") in a chapter
+    title or chip read as a leak; title the step by the act or the room ("Olrox’s arena").
+  - **A chapter's chip is offered while the chapter is open:** `when` = in one of its zones, the
+    story chapter before it done (begun) and its own last tracked step not done, with the
+    chapter's own `revealWhen`, built from the walkthrough so the two can't drift (gameslate-ps1
+    `guide/chips.ts`). Without the "begun" half, a zone shared by several chapters offers all
+    their chips on the first visit, each prompt claiming relics the player doesn't hold. Test
+    a new game's first zones offer none of the later chapters' chips.
+  - **The sdk counts a chapter behind once its last tracked step is done.** A chapter the player
+    takes in any order (five guardians, a castle's optional finds) ends on a closing step whose
+    `done` is the `all` of the steps above it, or the next-step card moves on when the last
+    *listed* step falls first. Put a step the route can skip (a ring before or after a boss)
+    after the step it is often skipped for. Test it with `findNextStep` on "everything done but
+    these" states. (gameslate-ps1 SotN, 2026-12-17's correctness review.)
+  - **A time-attack or event flag's place comes from the code that sets it**, not the step it
+    sounds like: SotN's "final save point" record is set on one cell of the Black Marble
+    Gallery, not in the last chamber, so a step on it would tick during the relic hunt.
+  - Draft the text with the `guide-writer` agent (`.claude/agents/guide-writer.md`, on
+    Sonnet): it writes the master and the catalogue's titles, texts and summaries, passes the
+    overlap check, and hands back the steps that need wiring and the facts to check. Then wire
+    the conditions and pins yourself from the game's code, and check each listed fact against
+    it: rewording is cheap work, a wrong order or flag is what a player acts on (2026-12-09).
+  - Ref is for what the inventory can't show (songs, secrets, spells, how the game works). An
+    item already has a slot, and its slot's detail shows its Ref text, so don't give items a
+    Ref section too; a set worth a checklist (Pieces of Heart, bottles) gets a collectible set
+    whose counter opens it from the inventory.
+  - Where an item is comes from the game's data where there is any (SoH's randomizer location
+    table names every vanilla check's item, scene and chest flag), not from a guide or memory:
+    on 2026-12-08 it placed the Spirit Temple's Silver Gauntlets and Mirror Shield chests on the
+    Desert Colossus map (the statue's hands), which no walkthrough said.
+  - A step done by an item accepts its upgrades: a save shows only the newest (the Ocarina of
+    Time replaces the Fairy Ocarina, gauntlets the bracelet), and a shield can burn. Give such a
+    step `done: { any: [...] }`, or the next-step card sends an adult back to the forest.
+  - The next step is in the first chapter not yet behind the player, and a chapter is behind
+    once its **last tracked step** is done. So end each chapter on the step that proves it's
+    over (the boss's reward), and keep steps that can be done early out of a chapter's last
+    place. Chapters the game lets the player take in another order (OoT's temples) each stay
+    open until their own last step, so the card goes back for one skipped.
+  - A step's pin is looked up on its `locationId`'s map, the chapter's unless the step names
+    one: a dungeon's chest in a chapter named for the town outside needs its own.
+  - The guide describes the plain game: a run whose variant is `shuffled` (or undeclared) gets
+    a note in its place, so declare every variant the decoder emits.
+
+## Pitfalls seen in real plugins: Ref manuals and guides
+
+- **A Reference panel states rules, not tables.** "Game rules stated as text" (2026-12-06) covers
+  a single rule the player reads: a cap, a cup's level limit, an unlock. A whole gameplay table
+  restated as text (a type chart, a damage table) is still the table: leave it out until the
+  maintainer rules, even when a gated test proves the text matches the ROM (Stadium's type chart,
+  2026-12-08). Put a rule in only when two published sources agree; write "listed in badge order",
+  not "in this order", unless the game is shown to enforce it. A rejected draft must not reach the
+  pushed history: squash it away before the release.
+- **Check hint facts against a walkthrough, and test hints for quoted labels.** Generated hint prose
+  invents plausible detail: TS2's Siberia hints had the filing cabinets burnt by shooting "red fuel
+  drums" in "four rooms", where the game has five cabinets you open and burn with timed mines,
+  and a dish "console" where you stick a mine on the dish. Write each fact from a walkthrough
+  (a GameFAQs FAQ, often mirrored as PDFs on video-games-museum.com; the Wayback Machine serves
+  pages that refuse fetches; StrategyWiki answers 403; zeldadungeon.net blocks automated fetches
+  behind a bot challenge, but Zelda Wiki serves wikitext at
+  `https://zeldawiki.wiki/wiki/<Page>?action=raw`, following a `#REDIRECT` stub to its target),
+  in your own words, and name it in the commit. Add a test, gated on the local labels file, that
+  fails when a hint holds a label whole,
+  a quoted multi-word piece of one, or a five-word run of one; pin its matcher on made-up labels
+  so it runs everywhere (TS2, 2026-12-05).
+- **Fact-check every level's hints, not only the one caught.** The other nine TS2 levels were
+  invented the same way: a getaway car behind the club (it comes down the street early on), a
+  Jacque who drops the crystal (it sits on the altar), a "police precinct" upload (it's a
+  computer inside the lab), fire against Stone Golems (trapdoors and grenades). Walkthroughs
+  split by difficulty (bomb, poster and golem counts, where the crystal is), so say which
+  difficulty a fact holds for, or leave the number out. Drop `obj_N` ids from hint text: the
+  player never sees them. Then compare the hints with the walkthrough texts and reword any run
+  of six or more words they share: `gameslate-plugin overlap private/<game>/sources <files>`
+  lists each run with its line and source, and exits 1 while any is left; with `--paraphrase`
+  it lists the sentences that follow a source sentence with words swapped, to read (#209). Keep the texts in the
+  repo's git-ignored `private/` (or a scratch folder), never anywhere else in the repo or a
+  worktree (TS2, 2026-12-05; `private/` decided 2026-12-08): name the sources in the commit
+  message only.
+  `plugin/tracked-documents.test.ts` fails on a tracked PDF, HTML, Word, RTF, EPUB or TXT file
+  outside licences and `fixtures/` (data-licensing rule, 2026-12-05).
+- **Invented hints name the wrong tool, place and method.** Perfect Dark's hints were wrong on
+  almost every mission: a Data Uplink on cleaning robots (two consoles start them), Mining
+  Explosives on a hangar door (a technician's key card), a security "booth" with biometrics, a
+  saucer-hangar medpack, made-up `X=…, Z=…` coordinates. Never put coordinates or button names
+  in hint prose unless the plugin's own data supplies them. A game's briefings are often in its
+  language banks; the decomp's extracted text lets you check them locally, but cite a public
+  copy (the LP Archive shows PD's). When no walkthrough covers a level (PD's Pelagic II), write
+  only what the briefing says and keep it vague. Run the run-comparison after every rewrite:
+  writing from a walkthrough copies its phrases (PD's first rewrite shared 41 six-word runs with
+  its sources, against 6 before). Where an extractor already reads the labels from the player's
+  file, the quoted-label test can call it directly, gated on the input's env var (PD, 2026-12-05).
+- **When sources disagree on a number, leave it out; and find a scanned guide's text on
+  archive.org.** Body Harvest's Mutant comes from six harvested people in the Prima guide and
+  eight in Wikipedia, so the reference says "too many". Archive.org keeps OCR text beside a
+  scanned strategy guide (`https://archive.org/download/<id>/<name>_djvu.txt`, the names listed
+  at `https://archive.org/metadata/<id>/files`): read that when the PDF tools aren't installed.
+  `revealWhen` means unlocked by progress: the Reference panel counts an unmet entry as locked
+  ("Not yet", the N of M unlocked count). Gate an entry only on progress the state records,
+  never on where the player is now (Body Harvest, 2026-12-07).
+- **When a hint correction disagrees with the game's code, the code wins.** A reviewer said MM's
+  barn defence starts at 2 AM; the invasion actor runs from `CLOCK_TIME(2, 30)`. Check timings and
+  rewards in the decomp (the Oceanside Spider House's wallet is chosen by the day it's paid out),
+  then name a walkthrough that agrees (2026-12-05).
+- **Write a Ref panel's rules from the game's code, and check the instructions in the ROM.** With
+  the guides behind bot walls, Bomberman Hero's pickup panel came from its pickup routine instead:
+  one `switch` on the touched object's type (a jump table of 25 cases) says what every pickup
+  changes and its limit (`slti at, t3, 200` for the gems that grow the health bar, which the
+  README had credited to hearts). The replay confirmed it (the bar grew exactly where the gem count
+  wrapped past 200). The code is loaded linearly from ROM 0x1000, so a gated test can decode each
+  quoted instruction in the player's ROM (see "by what it does", below). State a threshold table as the rule it encodes ("gold
+  needs every stage at 5": the first threshold is the stage count × 5) and leave its other values
+  out: they are gameplay values (gameslate-n64, 2026-12-07).
+- **In written Ref text, "Name: fact" notes break a reader's sentence chain.** A list of
+  "<person>: <what they do>" lines reads as a table, not a story: write sentences that follow
+  on from each other (gameslate-ps1 0.4.23, the Chrono Trigger rewrite, 2026-12-22).
