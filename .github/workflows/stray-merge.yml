@@ -1,0 +1,32 @@
+name: Stray merge
+
+# A pull request whose merge of `main` changed a file by hand that git did not leave in conflict
+# fails (docs/specs/stray-merge.md, #321). Pull requests only: a push to main has no such merge.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  stray-merge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # the branch's own head, not GitHub's merge of it with main (the default ref)
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          # the whole history: the check reads every merge since the branch left main
+          fetch-depth: 0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      - name: No merge of main changed a file by hand
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node tools/stray-merge-check.mjs origin/main "$HEAD_SHA"

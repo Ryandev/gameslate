@@ -73,3 +73,4 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [overlap.md](overlap.md) | `OVERLAP-`: `gameslate-plugin overlap`, the check of guide text against its sources (#209) |
 | [ignored-result.md](ignored-result.md) | `IGNORED-`: the lint rule on a dropped call result, and what a `void` drop needs (#235) |
 | [placeholders.md](placeholders.md) | `PLACEHOLDER-`: the check that fails on a placeholder left in docs, rules and skills (#270) |
+| [stray-merge.md](stray-merge.md) | `STRAY-`: the PR check that fails a merge of `main` that changed a file by hand outside a conflict (#321) |
