@@ -46,6 +46,9 @@ export function contentSecurityPolicy(frameOrigins: readonly string[] = []): str
         "object-src 'none'",
         "base-uri 'none'",
         "frame-ancestors 'none'",
+        /* CSP-01: no raw HTML or script address from code, and no `trusted-types` list, so the
+         * page can make no policy either (docs/specs/csp.md) */
+        "require-trusted-types-for 'script'",
         ...(frames.length > 0 ? [`frame-src 'self' ${frames.join(' ')}`] : []),
     ].join('; ');
 }

@@ -37,6 +37,11 @@ describe("the web page's Content-Security-Policy", () => {
         expect(outside).toEqual([]);
     });
 
+    it("CSP-01: refuses raw HTML and script addresses from code, and allows no policy of the page's own", () => {
+        expect(directive('require-trusted-types-for')).toEqual(["'script'"]);
+        expect(STRICT_CSP).not.toContain('trusted-types ');
+    });
+
     it('SETTINGS-29: runs only its own scripts: no inline script or eval', () => {
         expect(directive('script-src')).toEqual(["'self'"]);
         expect(STRICT_CSP).not.toMatch(/'unsafe-eval'|'wasm-unsafe-eval'/);
