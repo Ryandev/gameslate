@@ -50,6 +50,7 @@ vi.mock('./panels/SettingsPage.js', () => ({
             <button type="button">Build maps</button>
         </main>
     ),
+    shellSettingsProps: () => ({}),
 }));
 vi.mock('./guides/GuideSlots.js', () => ({
     GuideInFront: () => <main />,
@@ -118,6 +119,7 @@ function modelFor(link: Link): AppModel {
             isGameRunning: link.running,
             unsupportedGame: null,
             readingStopped: link.readingStopped ?? null,
+            consent: null,
             pageIsStale: false,
             gameId: 'zelda-ish',
             guidesTick: 0,
@@ -133,6 +135,8 @@ function modelFor(link: Link): AppModel {
             setShowGlobalSettings: vi.fn(),
             problemFocus: null,
             openProblem: vi.fn(),
+            pluginFocus: null,
+            openPlugin: vi.fn(),
             collectSheet: link.sheetOpen ? 'set1' : null,
         },
         collectibleLoad: { status: 'ready', bySet: { set1: [] } },

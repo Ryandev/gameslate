@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { useSettingsPlugins, type PairingApi } from '../hooks/usePairing.js';
 import { spoilerSettingsOf } from '../spoilers/SpoilerSlots.js';
-import { SettingsPage } from './SettingsPage.js';
+import { SettingsPage, shellSettingsProps } from './SettingsPage.js';
 
 /** Settings, over the pairing the shell holds (PAIRING-59) and the plugins it reads for it. */
 export function SettingsSlot(props: { m: AppModel; titleStrip: ReactNode; pairing: PairingApi }) {
@@ -27,7 +27,7 @@ export function SettingsSlot(props: { m: AppModel; titleStrip: ReactNode; pairin
             chatOptions={prefs.chatOptions}
             onChangeChatOptions={prefs.setChatOptions}
             spoilers={spoilerSettingsOf(m)}
-            problemFocus={m.shell.problemFocus}
+            {...shellSettingsProps(m)}
         />
     );
 }

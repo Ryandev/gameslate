@@ -582,15 +582,16 @@ Everything here is the maintainer's recorded decisions (#25: 1 to 6 relayed on
 2026-12-21, 7 to 12 on 2026-12-22), written as criteria. SETTINGS-85 above is the umbrella these
 split out of; the built never-readable refusal (SETTINGS-104 to 106) is unchanged.
 
-**Built so far (2026-12-22): the daemon's side.** SETTINGS-107 to 113, 117 and 118 are built as the
-daemon's question and rules: the prompt as a message to every open screen (`consent:state`, with
-the answer route `POST /api/plugins/consent`, the first answer winning, buttons only on a screen
-that may change settings), the answers file, the four warnings as facts, the pause, and Block
-winning. Their words on screen are not: the dialog, the toast, the permanent banner and the
-Settings list (SETTINGS-114, 115, 116, 119) are the web's later slice, as is the path joining
-"Reading now" (SETTINGS-110's last sentence), and SETTINGS-120 (the emulator readers) is a later
-slice. Until the web draws the prompt nothing can be answered but through the route, so a daemon
-built from this slice alone reads no game through a launch wrapper. The launch wrapper's own
+**Built so far (2026-12-22): the daemon's side, and the web's dialog, toast and banner.**
+SETTINGS-107 to 113, 117 and 118 are built as the daemon's question and rules: the prompt as a
+message to every open screen (`consent:state`, with the answer route `POST /api/plugins/consent`,
+the first answer winning, buttons only on a screen that may change settings), the answers file,
+the four warnings as facts, the pause, and Block winning. The web draws them: the dialog in the
+plugin's card in Settings (SETTINGS-107, 110, 111, 112), the toast and the permanent banner
+(SETTINGS-114, 115, 117), every sentence in `consent-words.ts` (SETTINGS-116). Not built: the
+Settings list of answers with Forget answer (SETTINGS-119: the daemon sends no list of answers
+and has no route to forget one yet), the path joining "Reading now" (SETTINGS-110's last
+sentence), and SETTINGS-120 (the emulator readers). The launch wrapper's own
 process still opens a game's memory before the daemon says yes (it has no way to ask): what it
 reads is dropped by the daemon (SETTINGS-74's way), not stopped at its source.
 
@@ -682,19 +683,19 @@ change what is read.
   Allow resumes at once; Not now keeps it paused until the daemon restarts; Never ends it
   (SETTINGS-108). The plugin's other games, whose answers stand, are unaffected. _(decision 9b,
   2026-12-22)_
-- _SETTINGS-114 (not built) When a pause begins (SETTINGS-113), every open screen shows a toast
+- **SETTINGS-114** When a pause begins (SETTINGS-113), every open screen shows a toast
   in the notification area (as the map build's toast, MAP-53): "Reading paused: <plugin> wants
   to read more of <game>." with a link "Settings → <plugin>". It shows once per pause, on each
   screen open at that moment and on one connecting later, and goes by itself after the toast's
   usual time. _(decision 9b, 2026-12-22)_
-- _SETTINGS-115 (not built) While a game is paused, in every page and on every screen, a
+- **SETTINGS-115** While a game is paused, in every page and on every screen, a
   permanent banner (no close button, until the dialog is answered) says: "Not read: <game> is
   paused until you decide what <plugin> may read." with a link "Settings → <plugin>" that opens
   Settings with that plugin's card in view and the dialog in it. It sits where the "Not read"
   notice sits (SETTINGS-75, the banner under the bar) and replaces "Launch <game> through
   GameSlate" there. On a read-only screen the link goes to the same card, which shows the
   question without buttons (SETTINGS-107). _(decision 9b, 2026-12-22)_
-- _SETTINGS-116 (not built) Every word of SETTINGS-107 to 115 comes from the core's own fixed
+- **SETTINGS-116** Every word of SETTINGS-107 to 115 comes from the core's own fixed
   text, with the plugin's, game's and program's names in their own slots as text. **What the app
   does today:** the web app has no translation system and no UI language setting: every word of
   the interface is English, written in the code, with no catalogue, locale or library, so there is
