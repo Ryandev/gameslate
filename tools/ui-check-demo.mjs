@@ -341,7 +341,7 @@ const checkZelda = {
 };
 
 const GAME_CHECKS = {
-    doom: { tabs: ['Map', 'Inventory', 'Missions', 'Chat'], run: checkDoom },
+    doom: { tabs: ['Map', 'Inventory', 'Missions', 'Ref', 'Chat'], run: checkDoom },
     'wind-waker': {
         tabs: ['Map', 'Inventory', 'Missions', 'Ref', 'Chat'],
         run: (page, game) => checkWindWaker(page, game, expect),
