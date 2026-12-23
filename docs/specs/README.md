@@ -54,6 +54,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [plugin-files.md](plugin-files.md) | `FILES-`: the files a plugin's asset code reads, declared and shown to the player; Windows' moved folders and Steam anywhere (#38; not built) |
 | [windows-tray.md](windows-tray.md) | `TRAY-`: GameSlate in the Windows tray, with no window |
 | [windows-installer.md](windows-installer.md) | `INSTALLER-`, `DISC-`: the Windows installer, and the game disc found by itself |
+| [linux-install.md](linux-install.md) | `LINUXINSTALL-`: the one-step Linux install (#23; the stub, its checks and the installer in the tarball built; automatic updates, uninstall, the Steam wrappers and a signed tarball not) |
 | [uninstall.md](uninstall.md) | `UNINSTALL-`: uninstalling GameSlate from its own page in Settings |
 | [updates.md](updates.md) | `UPDATES-`: signed tester builds, and the updater that checks them |
 | [theme.md](theme.md) | `THEME-`: game skins, colours and contrast |
@@ -69,3 +70,4 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [remote-check.md](remote-check.md) | `REMOTE-`: `check-and-commit --remote`, the full check on the gaming PC |
 | [csp.md](csp.md) | `CSP-`: the page's Content-Security-Policy and Trusted Types (#231) |
 | [overlap.md](overlap.md) | `OVERLAP-`: `gameslate-plugin overlap`, the check of guide text against its sources (#209) |
+| [placeholders.md](placeholders.md) | `PLACEHOLDER-`: the check that fails on a placeholder left in docs, rules and skills (#270) |

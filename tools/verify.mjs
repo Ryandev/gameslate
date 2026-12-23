@@ -15,11 +15,30 @@ export const STEPS = ['check', 'audit:deps', 'build', 'ui:demo'];
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const key = () => treeKey(repoRoot);
 
-/** Each step's yarn arguments: with `--remote`, the demo runs on the gaming PC's runner
- * (docs/remote-check.md); the rest stays here. */
+/*
+ * tests that run only where this machine's own files or settings are (a ROM's snapshots, a
+ * decomp, a WAD, a build, the PC's address): the PC's runner has none and skips them
+ */
+export const LOCAL_FILE_TESTS = [
+    'tests/machine-paths.test.ts',
+    'tests/demo-os.test.ts',
+    'packages/drive/src/n64/find-series.test.ts',
+    'packages/sdk/src/host/addresses.test.ts',
+    'packages/daemon/src/assets/extract-to-store.test.ts',
+];
+
+/** Each step's yarn arguments: with `--remote`, the check and the demo run on the gaming PC's
+ * runner (docs/remote-check.md), and the tests it would skip run here. */
 export function stepsFor(argv) {
-    const remote = argv.includes('--remote');
-    return STEPS.map(step => (step === 'ui:demo' && remote ? [step, '--remote'] : [step]));
+    if (!argv.includes('--remote')) return STEPS.map(step => [step]);
+    return STEPS.flatMap(step => {
+        if (step === 'check')
+            return [
+                ['node', 'tools/check-remote.mjs'],
+                ['vitest', 'run', '--maxWorkers=2', ...LOCAL_FILE_TESTS],
+            ];
+        return [step === 'ui:demo' ? [step, '--remote'] : [step]];
+    });
 }
 
 function main(argv) {

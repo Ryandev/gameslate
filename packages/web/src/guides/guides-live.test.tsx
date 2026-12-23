@@ -38,7 +38,7 @@ describe('a guide saved on another screen', () => {
                 get: (_t, name) => (name === 'bumpGuides' ? h.result.current.bump : () => {}),
             },
         ) as LiveSink;
-        const cursor: ConnCursor = { backoffMs: 0, sessionId: '', lastSeq: 0 };
+        const cursor: ConnCursor = { backoffMs: 0, sessionId: '', lastSeq: 0, resyncAsked: false };
         act(() => handleServerMessage({ type: 'guides:changed' }, cursor, sink));
         await flush();
         expect(h.result.current.api.guides).toEqual([IGN]);

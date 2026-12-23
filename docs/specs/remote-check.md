@@ -95,3 +95,7 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   writes into this checkout): the PC runs only the full demo on the pins, and compares. When the PC can't be
   reached, before anything is sent, it runs here and says so. `verify --remote` and
   `release-plugins --remote` pass `--remote` to their demo.
+- **REMOTE-15** `verify --remote` runs its check on the PC too: on HEAD's own tree when nothing in
+  the checkout differs from it, and here when anything does. The test files that need this
+  machine's own files or settings (`LOCAL_FILE_TESTS`), whose tests the PC skips, run here after
+  it. _(three deploys stopped on time budgets on a loaded laptop, 2026-12-23)_

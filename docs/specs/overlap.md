@@ -15,7 +15,7 @@ words; `--paraphrase` lists sentences that follow a source sentence (#209).
   and the shared words with their share. `--paraphrase` is a list to read, not a gate: it exits 0
   whatever it lists.
 - **OVERLAP-04** Before comparing, a word an OCR source splits at a line end is rejoined: a letter,
-  then a not-sign (¬) or a hyphen, then the newline, then a lowercase letter ("con¬\ntrols",
+  then a not-sign (¬), a soft hyphen or a hyphen, then the newline, then a lowercase letter ("con¬\ntrols",
   "con-\ntrols" read as "controls"), in a source and in the checked text, for both the run check
   and `--paraphrase`. A run shared through such a split is reported. Why: on 2026-12-22 the
   Xenogears manual copied "at the controls of …" from a guide whose text split "controls" over
@@ -24,5 +24,6 @@ words; `--paraphrase` lists sentences that follow a source sentence (#209).
   when the next line starts with a capital or a digit (a list dash stays a dash). A hyphen at a
   line end before a lowercase letter could be an OCR split ("con-\ntrols") or a compound that
   wraps ("well-\nknown"), so it is read both ways, joined and kept, in a source and in the
-  checked text, and a run that either reading finds is reported. A not-sign (¬) always joins.
+  checked text, and a run that either reading finds is reported. A not-sign (¬) and a soft hyphen always join. A run that a longer reported run already
+  holds is not listed again.
   A word split over three or more lines rejoins whole. The text's line numbers don't move.

@@ -41,7 +41,8 @@ A check that won't pass there but passes here is a runner bug: say so, never com
 The demo goes there too: `yarn ui:demo --remote` (and `yarn verify --remote`,
 `yarn release-plugins --remote …`) builds and runs it on the PC, with Chromium there and this
 laptop's WebKit driven through a socket ssh forwards for the run (the PC's WebKit won't start: no
-EGL driver for its software rendering). It writes the demo stamp here only for a full pass on the
+EGL driver for its software rendering). `yarn verify --remote` runs the check there as well, from
+a clean checkout, so a busy laptop doesn't stop a deploy (REMOTE-15). It writes the demo stamp here only for a full pass on the
 tree's pins, and brings the screenshots back into `.harness/`.
 
 ## Launching games to test
@@ -49,8 +50,11 @@ tree's pins, and brings the screenshots back into `.harness/`.
 The maintainer allowed it (2026-12-01): when testing needs a game running, start and stop it yourself with
 `ssh "$GAMESLATE_PC" .local/bin/gs-game launch|quit|list` (`quit <name>` closes a non-RetroArch game, such as a native port, that you launched) (`deploy/gs-game`, installed by the
 deploy). It launches through the Steam shortcut, so N64 games run under the wrapper. First check
-nothing is running (`pgrep -x retroarch`, or a Steam game in `ps`): never close a game someone is
-playing. Why: on 2026-12-01 a 20-minute PC window was lost waiting for the maintainer to launch Dr. Mario.
+nothing is running with `gs-game running`, which prints `player: … | agent: …`: start a game, or
+deploy, only when both say none, and never close a game someone is playing. Don't ask by process
+name (`pidof`, `pgrep -x`): Xenia's is cut to `xenia_canary.ex` and RetroArch renames itself, so
+on 2026-12-23 two agents' games ran at once and the lead's check before a deploy couldn't have
+seen an Xbox 360 game. Why test yourself: on 2026-12-01 a 20-minute PC window was lost waiting for the maintainer to launch Dr. Mario.
 
 **The screen may be off: test headless.** "You need to be able to test with the screen off as I
 plan on being elsewhere" (the maintainer, 2026-12-14). `gs-game headless <name>` runs the
@@ -58,7 +62,10 @@ shortcut's own command (its exe, start folder and launch options, so still under
 a headless gamescope, with no Steam and no display, and prints its X display;
 `gs-game shot <name> <out.png>` takes a screenshot on the PC (scp it back to read it);
 `gs-game stop <name>` stops only the gamescope it recorded and what runs under it. It refuses a
-game already running, from Steam or headless.
+game already running, from Steam or headless. A memory reader that must start the game goes in
+`gs-game headless <name> --under <program> [args]`; never a start script of your own, whose run
+the check runner takes for the player's and pauses every check for (2026-12-23: a batch's demo
+stopped for 205 s and failed).
 
 **Pressing buttons headless** (the maintainer, 2026-12-14): `gs-game press <name> "<steps>"` and
 `gs-game recipe <name> <file.steps>` press the console's buttons (`Cross`, `Start`, `A`) in a
