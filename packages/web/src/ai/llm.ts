@@ -1,5 +1,6 @@
 import { type GameState, type MapLandmark } from '@gameslate/sdk';
-import type { PinRule } from '@gameslate/sdk';
+import type { PinCategory, PinRule } from '@gameslate/sdk';
+import { isStillAPlace } from '../map/pinDone.js';
 import { effectiveLandmarkKind, isPinCollected, isPinHidden } from '@gameslate/sdk';
 import { z } from 'zod';
 import { userTurnText } from '../prompt/prompt-data.js';
@@ -85,6 +86,16 @@ export function getLandmarkDoneState(
     const auto = isLandmarkAlreadyCollected(lm, state, pinRules);
     const manual = Boolean(state && manualDoneForGame?.has(makePinKey(state.locationId, lm.id)));
     return { done: auto || manual, manual, auto };
+}
+
+/** MAP-62: the game ticked a pin whose category is still a place (an opened door); the player's
+ * own tick ends it. */
+export function isDonePlace(
+    lm: MapLandmark,
+    done: { manual: boolean; auto: boolean },
+    pinCategories: readonly PinCategory[] | undefined,
+): boolean {
+    return done.auto && !done.manual && isStillAPlace(pinCategories, lm);
 }
 
 /* The meta tags the system prompt asks the model to end replies with (read in reply-actions.ts). */

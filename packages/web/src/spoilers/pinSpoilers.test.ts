@@ -22,6 +22,7 @@ const sc = (
     state: here,
     pinRules: over.rules ?? [],
     manualDoneForGame: undefined,
+    pinCategories: [{ id: 'doors', label: 'Doors', shownByDefault: true, stillAPlace: true }],
 });
 const view = (lm: MapLandmark, level: SpoilerLevel, over: Parameters<typeof sc>[1] = {}) =>
     pinSpoilerView(lm, 'temple', sc(level, over));
@@ -131,6 +132,18 @@ describe("SPOILERS-19: a pin's context", () => {
         expect(pinContextShown(held, 'temple', sc('left', { reveals: ['pin:temple/chest'] }))).toBe(
             true,
         );
+    });
+});
+
+describe('SPOILERS-39: a still-a-place category is not a find', () => {
+    /* a door the game tracks, a shut one: its pack says it is a place, so nobody finds it */
+    const shutDoor = pin('shut_door', { category: 'doors', collectedBy: { flag: 'shut' } });
+    const lockedChest = pin('locked_chest', { collectedBy: { flag: 'shut' } });
+    it.each<[string, MapLandmark, SpoilerLevel, string]>([
+        ['a tracked door of the category, level 1', shutDoor, 'found', 'shown'],
+        ['a tracked pin of no category, level 1', lockedChest, 'found', 'withheld'],
+    ])('%s: %s', (_name, lm, level, expected) => {
+        expect(view(lm, level)).toBe(expected);
     });
 });
 

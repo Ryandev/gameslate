@@ -213,6 +213,7 @@ function useChatAndNudge({
                       state: gameState,
                       manualDone: pins.manualDoneForGame,
                       pinRules,
+                      pinCategories: pack?.catalogue.pinCategories,
                       shuffled: variantShuffling(gameState, pack?.catalogue) !== 'plain',
                       categoryShown,
                       spoilers: spoilers.scope,

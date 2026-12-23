@@ -1,0 +1,62 @@
+import type { PinCategory } from '@gameslate/sdk';
+import { describe, expect, it, vi } from 'vitest';
+import { render } from '../testing/render.js';
+import { pin, state } from '../testing/fixtures.js';
+import { SpotPopover, type SpotPopoverProps } from './SpotPopover.js';
+
+/* The card of a pin the game has ticked: "Mark route" stays for a category that is still a place. */
+const categories: PinCategory[] = [
+    { id: 'doors', label: 'Doors', shownByDefault: true, stillAPlace: true },
+    { id: 'chests', label: 'Chests', shownByDefault: true, doneWord: 'Collected' },
+];
+
+function card(category: string, manual: string[] = []) {
+    const landmark = pin('blue_door', {
+        category,
+        ...(manual.length > 0 ? {} : { collectedBy: { flag: 'opened' } }),
+    });
+    const props: SpotPopoverProps = {
+        spotCard: {
+            payload: { title: 'Blue door', tier1: 'A blue door.', landmark },
+            step2Open: false,
+            aiLoading: false,
+            aiReply: null,
+        },
+        setSpotCard: vi.fn(),
+        setNoteDraft: vi.fn(),
+        noteTitleInputRef: { current: null },
+        gameState: state({ locationId: 'town', flags: { opened: true } }),
+        manualDoneForGame: new Set(manual),
+        pinRules: [],
+        pinCategories: categories,
+        resolvePin: () => undefined,
+        onOpenPin: vi.fn(),
+        onAskAiAboutSpot: vi.fn(),
+        onContinueNudgeInChat: vi.fn(),
+        onDeleteCustomPin: vi.fn(),
+        onPlotRouteToLandmark: vi.fn(),
+        onTogglePinDone: vi.fn(),
+        onTriggerWayfind: vi.fn(),
+    };
+    return { props, ...render(<SpotPopover {...props} />) };
+}
+
+describe('SpotPopover', () => {
+    it('MAP-62: a ticked pin of a still-a-place category says its word and keeps Mark route', () => {
+        const { text, button, click, props } = card('doors');
+        expect(text()).toContain('Opened');
+        expect(button('Mark as done')).toBeUndefined();
+        click(button('Mark route'));
+        expect(props.onPlotRouteToLandmark).toHaveBeenCalledWith(props.spotCard.payload.landmark);
+    });
+    it('MAP-62: a ticked pin of another category offers no route, as before', () => {
+        const { text, button } = card('chests');
+        expect(text()).toContain('Collected');
+        expect(button('Mark route')).toBeUndefined();
+    });
+    it('MAP-62: a pin of the category the player ticked by hand is Done and offers no route', () => {
+        const { text, button } = card('doors', ['town:blue_door']);
+        expect(text()).toContain('Done');
+        expect(button('Mark route')).toBeUndefined();
+    });
+});

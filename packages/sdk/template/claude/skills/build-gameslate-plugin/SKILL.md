@@ -4507,8 +4507,11 @@ the plugin repos) in the same change as the fix. The next game should not have t
 - **A `collectedBy` says "finished with", so give it only to what is.** A ticked pin has no "Mark
   route", leaves the AI's list of pins and goes with "Hide completed markers", and until it ticks
   it is a find, not drawn at "Only what I've found". A switch that works once fits; a door that is
-  gone through again doesn't, though the game says it has been opened (gameslate-idtech1 DOOM-25,
-  Ryandev/gameslate#271, 2026-12-23).
+  gone through again doesn't, though the game says it has been opened: put its pins in a pin
+  category with `stillAPlace: true` (with `doneWord` "Opened"), and a ticked pin keeps "Mark
+  route", stays in the AI's list with its state said, stays drawn under "Hide completed markers"
+  and is no find (sdk after 0.26.0, MAP-62; gameslate-idtech1 DOOM-25, Ryandev/gameslate#271,
+  2026-12-23).
 - **Prefer a state the game's memory holds now to one remembered between polls.** Doom clears a
   one-time switch's line type as it is used, so the line answers after a restart or a loaded save.
   A first version that remembered what had changed since the level began kept stale ticks when a

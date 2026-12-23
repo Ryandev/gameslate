@@ -20,6 +20,7 @@ export function pinShownForReply(ctx: SpoilerContext, state: GameState) {
         state,
         pinRules: ctx.pack?.catalogue.pinRules ?? [],
         manualDoneForGame: ctx.manualDoneForGame,
+        pinCategories: ctx.pack?.catalogue.pinCategories,
     };
     return (lm: MapLandmark) => pinSpoilerView(lm, state.locationId, seen) === 'shown';
 }

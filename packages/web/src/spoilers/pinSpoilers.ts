@@ -9,10 +9,12 @@ import {
     spoilerView,
     type GameState,
     type MapLandmark,
+    type PinCategory,
     type PinRule,
     type SpoilerView,
 } from '@gameslate/sdk';
 import { getLandmarkDoneState } from '../ai/llm.js';
+import { isStillAPlace } from '../map/pinDone.js';
 import type { SpoilerScope } from './spoiler-scope.js';
 
 /*
@@ -26,6 +28,8 @@ export interface PinSpoilerContext {
     state: GameState | null;
     pinRules: readonly PinRule[];
     manualDoneForGame: Set<string> | undefined;
+    /** the pack's pin categories: one may be a place, not a find (SPOILERS-39) */
+    pinCategories: readonly PinCategory[] | undefined;
 }
 
 const resultOf = (c: Parameters<typeof evaluate>[0] | undefined, state: GameState | null) =>
@@ -34,6 +38,8 @@ const resultOf = (c: Parameters<typeof evaluate>[0] | undefined, state: GameStat
 /** A pin that's done is found; one with a collected state (or an objective) is a thing to find;
  * the rest (a door, a person) nobody finds. */
 function pinFound(lm: MapLandmark, c: PinSpoilerContext) {
+    /* SPOILERS-39: the pack says it's a place (a door the game tracks), so nobody finds it */
+    if (isStillAPlace(c.pinCategories, lm)) return 'none';
     if (getLandmarkDoneState(lm, c.state, c.manualDoneForGame, c.pinRules).done) return 'met';
     const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
     const findable =

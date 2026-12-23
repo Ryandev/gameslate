@@ -11,3 +11,9 @@ export function autoDoneWord(
 ): PinDoneWord {
     return categories?.find(c => c.id === lm.category)?.doneWord ?? 'Opened';
 }
+
+/** Whether the pack says this pin's category stays a place to go once the game marks it done
+ * (an opened door): MAP-62. */
+export function isStillAPlace(categories: readonly PinCategory[] | undefined, lm: MapLandmark) {
+    return categories?.find(c => c.id === lm.category)?.stillAPlace === true;
+}

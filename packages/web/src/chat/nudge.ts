@@ -9,6 +9,7 @@ import type {
 } from '@gameslate/sdk';
 import type { getActiveObjectivesForDifficulty } from '@gameslate/sdk';
 import { effectiveLandmarkKind, getObjectiveStatus } from '@gameslate/sdk';
+import type { PinCategory } from '@gameslate/sdk';
 import type { DisplayTurn } from '../settings/appConfig.js';
 import { pinMatchesEntry } from '../widgets/pins.js';
 import type { ReplyAction } from '../ai/llm.js';
@@ -51,6 +52,7 @@ export interface PinProgress {
     shuffled: boolean;
     manualDone: Set<string>;
     pinRules: readonly PinRule[];
+    pinCategories?: readonly PinCategory[];
     /** whether pins of this category may be offered (`categoryOfferedFor`): never nudge to a hidden one */
     categoryShown: CategoryShown;
     /** the game's spoiler level: never nudge to a pin it keeps back (SPOILERS-16) */
@@ -60,7 +62,7 @@ export interface PinProgress {
 export function pickNudgeTarget(
     map: LocationMap,
     objectives: readonly ActiveObjective[],
-    { state, manualDone, pinRules, shuffled, categoryShown, spoilers }: PinProgress,
+    { state, manualDone, pinRules, pinCategories, shuffled, categoryShown, spoilers }: PinProgress,
 ): PinOnMap | null {
     /* an objective that may be done (items unread) is never pointed at: that would be a guess */
     const unknown = new Set(
@@ -76,6 +78,7 @@ export function pickNudgeTarget(
             state,
             pinRules,
             manualDoneForGame: manualDone,
+            pinCategories,
         }) === 'shown';
     for (const obj of objectives) {
         if (getObjectiveStatus(obj, state, shuffled) === 'complete') continue;
