@@ -13,9 +13,10 @@ export function doomFrame(t, tick, root) {
             provenance: { source: 'ram', asOf: Date.now(), frame: tick * 7 },
             locationId: 'freedoom1.e1m1',
             /* idtech1 0.10.4 names things as the IWAD does: Freedoom's, with its own ids for
-             * what it names apart (Missiles, the Handgun; DOOM-18) */
+             * what it names apart (Missiles, the Handgun; DOOM-18), and from 0.10.11 its skill
+             * too (Extreme Carnage, not Doom's Ultra-Violence) */
             variant: 'freedoom',
-            difficulty: 'uv',
+            difficulty: 'freedoom_uv',
             /* walking a loop around the start room (Doom map units; z is Doom's y) */
             position: {
                 x: -300 + Math.cos(t) * 160,
