@@ -212,6 +212,49 @@ describe('openLiveSocket default line', () => {
     });
 });
 
+describe('openLiveSocket waking', () => {
+    /* a socket the browser is still opening, as the page sees it for the first moments */
+    class Connecting extends FakeSocket {
+        static made: Connecting[] = [];
+        readyState = 0;
+        constructor() {
+            super();
+            Connecting.made.push(this);
+        }
+    }
+    beforeEach(() => {
+        Connecting.made = [];
+        vi.stubGlobal('WebSocket', Connecting);
+    });
+    afterEach(() => {
+        for (const dispose of disposers.splice(0)) dispose();
+        vi.unstubAllGlobals();
+    });
+
+    const wake = (): void => {
+        /* a phone coming back fires both */
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event('online'));
+    };
+
+    it('NETWORK-23: a wake while a socket is still connecting opens no second one', () => {
+        open();
+        expect(Connecting.made).toHaveLength(1);
+        wake();
+        expect(Connecting.made).toHaveLength(1);
+        expect(Connecting.made[0]?.close).not.toHaveBeenCalled();
+    });
+
+    it('NETWORK-23: a wake after the socket closed opens a new one, once', () => {
+        open();
+        const first = Connecting.made[0];
+        if (first === undefined) throw new Error('no socket');
+        first.readyState = 3;
+        wake();
+        expect(Connecting.made).toHaveLength(2);
+    });
+});
+
 describe('openLiveSocket transport', () => {
     beforeEach(() => {
         QuietTransport.made = [];

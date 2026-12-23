@@ -32,6 +32,8 @@ export type LiveTransportFactory = () => LiveTransport;
 
 /** The `readyState` of an open transport (the same number as `WebSocket.OPEN`). */
 export const TRANSPORT_OPEN = 1;
+/** The `readyState` of a transport still opening (the same number as `WebSocket.CONNECTING`). */
+const TRANSPORT_CONNECTING = 0;
 
 export interface LiveSocketOptions {
     sink: Omit<LiveSink, 'send'>;
@@ -112,7 +114,12 @@ function parseMessage(data: unknown): Parsed {
  * comes back. Returns a function that closes it for good.
  */
 export function openLiveSocket(opts: LiveSocketOptions): () => void {
-    const cursor: ConnCursor = { sessionId: '', lastSeq: 0, backoffMs: INITIAL_BACKOFF_MS };
+    const cursor: ConnCursor = {
+        sessionId: '',
+        lastSeq: 0,
+        backoffMs: INITIAL_BACKOFF_MS,
+        resyncAsked: false,
+    };
     const rejects = createRejectTracker(opts.onIncompatible, opts.log);
     let ws: LiveTransport | null = null;
     let disposed = false;
@@ -166,6 +173,9 @@ export function openLiveSocket(opts: LiveSocketOptions): () => void {
     }, WATCHDOG_INTERVAL_MS);
     const onWake = (): void => {
         if (document.visibilityState !== 'visible' || ws?.readyState === TRANSPORT_OPEN) return;
+        /* a wake fires `visibilitychange` and `online` together: a second socket would be left
+         * open beside the first, and both count against the daemon's limits (NETWORK-21) */
+        if (ws?.readyState === TRANSPORT_CONNECTING) return;
         if (reconnectTimer) clearTimeout(reconnectTimer);
         connect();
     };
