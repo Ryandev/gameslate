@@ -83,5 +83,6 @@ describe('guardSuccess', () => {
         // @ts-expect-error readonly cause
         bad.cause = new Error('why');
         expectTypeOf<Failure<'no-save'>['cause']>().toEqualTypeOf<Error | undefined>();
+        expect(bad.cause).toBeInstanceOf(Error);
     });
 });
