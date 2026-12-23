@@ -4,7 +4,7 @@ import { postConsentAnswer } from '../session/consent-answer.js';
 import { readSaved, STORAGE_KEYS } from '../settings/appConfig.js';
 import { limitNeeded } from '../ai/ai-settings.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
-import { PluginsSection } from './PluginsSection.js';
+import { PluginsCard } from './PluginsCard.js';
 import { AboutSection } from './AboutSection.js';
 import { ReadingKeySection } from './ReadingKeySection.js';
 import { ShareSheet } from './ShareSheet.js';
@@ -215,7 +215,7 @@ export function SettingsPage(props: SettingsPageProps) {
                 'plugins',
                 'Plugins',
                 plugins === undefined ? undefined : String(plugins.length),
-                <PluginsSection
+                <PluginsCard
                     api={props.plugins}
                     gameId={props.gameId}
                     mayChange={mayChange}

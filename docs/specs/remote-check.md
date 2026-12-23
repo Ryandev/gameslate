@@ -8,7 +8,8 @@ the full check on the gaming PC and commits here, as the local one does, only on
 Why: the laptop runs one full check at a time, which held the team to about four agents.
 
 - **REMOTE-01** The tree checked on the PC is the tree the commit will have: HEAD plus the named
-  paths as they are on disk, the same tree the hook is handed. An untracked file, or a staged one
+  paths as they are on disk, the same tree the hook is handed. Its node_modules come from a cache
+  keyed by its lockfile and every package.json in it. An untracked file, or a staged one
   that isn't named, doesn't go, and nothing goes when the hook's secret check refuses the change.
   On the PC the check's folder has HEAD at the laptop's HEAD and its
   index and files at that tree, and a folder holding any other tree is refused before anything
@@ -38,5 +39,59 @@ Why: the laptop runs one full check at a time, which held the team to about four
   read or write the player's files, signal their games, reach the PC's loopback services or
   poison the cache for the next check. Why: the security reviews of 2026-12-23.
 - **REMOTE-07** At most three checks run on the PC at once; the others wait for a slot and say so.
+- **REMOTE-14** Only the player's games pause checks and demos (#290, decided by the lead on
+  2026-12-23: the maintainer's rule is that their play comes first, and an agent's headless run
+  in the dev profiles isn't their play). A game is an agent's only on proof: it runs under, or in
+  the session of, the gamescope `gs-game headless` recorded, and that record names a live
+  gamescope with the start time gs-game wrote beside its pid, leading its own session, started
+  with `--backend headless` (so a record naming the player's own gamescope proves nothing). No
+  record, a record with no start time or another one (a
+  reused pid), and a game anywhere else are the player's, and pause; with both kinds running, the
+  player's pauses. A process's name, arguments or environment prove nothing. While an agent's
+  headless game runs, at most two checks run (memory); a third waits, and no running check is
+  stopped for it. The limit is the PC's: every runner folder (the shared one and a developer's
+  own) claims slots in the shared one's `slots/`, and leaves every runner's checks out of its
+  games. A developer's runner takes the landed sandbox only, and no checks a day after its
+  install.
 
-Not built: `ui:demo`, `verify` and `release-plugins` run on the laptop only (#254).
+## The demo on the PC (#254)
+
+`yarn ui:demo --remote` (or `GAMESLATE_CHECK_REMOTE=1`; `yarn verify --remote` and
+`yarn release-plugins --remote` pass it on) builds and runs the whole offline demo on the PC's
+runner (`tools/remote-demo.mjs` here, the runner's demo job on the PC). Chromium runs on the PC;
+WebKit, whose software rendering finds no EGL driver there, runs on the laptop and is driven
+from the PC through a socket the laptop's ssh forwards for that run alone.
+
+- **REMOTE-08** The tree a remote demo sends is the tree the demo here would build from: HEAD's
+  files with every tracked change and every new file git doesn't ignore, as they are on disk
+  (never an ignored file, such as `.env.local`), scanned for secrets before it is sent. The
+  checkout's own index is left as it was.
+- **REMOTE-09** The demo stamp (what the pre-commit hook reads before a pin commit) is written on
+  the laptop only when the PC's record says the demo passed, on the tree sent, as a demo job, and
+  the demo there stamped the lock that tree holds (a full demo on plugins built from exactly those
+  pins). A failure, a dropped connection, a record of another tree or of a check, or a demo that
+  stamped nothing or another lock, writes nothing.
+- **REMOTE-10** A remote demo's screenshots come back into the laptop's `.harness/`, passed or
+  failed; only plain PNG files at the top of the run's `.harness/`, within a size limit, are sent,
+  and the laptop keeps only those again.
+- **REMOTE-11** The build on the PC runs offline, on plugin releases the runner fetched first:
+  only from release URLs on GitHub named in the tree's `plugins.lock.json`, and kept only when
+  their sha256 is the lock's, into a folder of the runner's that the build's sandbox sees
+  read-only, never into the run's folder (which the tree's code writes, and could link
+  elsewhere). The lock is read from the mirror. A lock naming another host, a path that climbs
+  (`..` or `.` in any segment), or no sha256 fetches nothing.
+- **REMOTE-12** The laptop's WebKit is reached only by the run's demo, and holds nothing of the
+  laptop's: its server runs in namespaces with no network and none of this user's files, on a
+  unix socket, behind a random path given to the runner on stdin (never as an argument), to one
+  client, while the run lasts; its gate admits only Playwright's WebKit connect exposing nothing
+  but loopback, with no launch options. The demo's ssh asks for that one forward, refuses a
+  config that adds others, and still forwards no agent or X11. Only the demo step (offline) gets
+  the socket and the path, and the browsers' folder read-only; the install never does. The PC's browsers must be the tree's Playwright's, and so
+  must the laptop's, or the demo fails naming the fix. With one of the remote variables set and
+  not the other, the demo fails rather than launching WebKit on the PC.
+- **REMOTE-13** The demo runs on the PC with `--remote` or `GAMESLATE_CHECK_REMOTE=1`, and here,
+  saying why, when it picks some games (`GAMESLATE_DEMO_GAMES`), builds local plugins
+  (`GAMESLATE_LOCAL_PLUGINS`) or approves screenshots (`GAMESLATE_APPROVE_BASELINES`, which
+  writes into this checkout): the PC runs only the full demo on the pins, and compares. When the PC can't be
+  reached, before anything is sent, it runs here and says so. `verify --remote` and
+  `release-plugins --remote` pass `--remote` to their demo.
