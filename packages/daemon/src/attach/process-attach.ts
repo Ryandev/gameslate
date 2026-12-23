@@ -81,6 +81,7 @@ type Daemon = Pick<
     | 'hasUnintroducedWrapper'
     | 'reportUnsupported'
     | 'ingestGameState'
+    | 'readerMayRead'
     | 'ingestGameStopped'
 > & { readingNow: Pick<ReadingNow, 'begin' | 'end'> };
 
@@ -218,6 +219,8 @@ export class ProcessAttach {
         }
         /* still searching, or the game hasn't booted */
         if (!memory) return null;
+        /* no answer is asked of these readers yet: they read nothing (SETTINGS-120) */
+        if (!this.daemon.readerMayRead(plugin.gameId)) return null;
         const session = plugin.createSession(memory);
         if (!session) return null;
         this.streamingNow = { plugin, session, emulator, exeName: entry.exeName, failures: 0 };

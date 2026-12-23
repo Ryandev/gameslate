@@ -29,13 +29,14 @@
     "test:coverage": "vitest run --coverage",
     "check": "node tools/wait-for-quiet.mjs -- yarn check:run",
     "check:run": "yarn typecheck && yarn lint:caps && yarn format:check && yarn test",
-    "check-and-commit": "node tools/wait-for-quiet.mjs -- node tools/check-and-commit.mjs",
+    "check-and-commit": "node tools/check-and-commit.mjs",
     "mutation:floor": "node tools/mutation-floor.mjs",
     "audit:deps": "node tools/audit-deps.mjs",
     "plugins:claude": "node tools/plugin-claude-sync.mjs",
     "release-plugins": "node tools/wait-for-quiet.mjs -- node tools/release-plugins.mjs",
     "verify": "node tools/wait-for-quiet.mjs -- node tools/verify.mjs",
     "wait-for-quiet": "node tools/wait-for-quiet.mjs",
+    "runner:setup": "node tools/runner-setup.mjs",
     "postinstall": "git config core.hooksPath .githooks || true"
   },
   "devDependencies": {

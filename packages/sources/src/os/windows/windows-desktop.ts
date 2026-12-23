@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { guard } from '@gameslate/sdk';
 import type { OsDesktop, UninstallRecord } from '../os.js';
@@ -11,6 +12,8 @@ export function windowsExplorerPath(env: NodeJS.ProcessEnv): string {
     return path.win32.join(root, 'explorer.exe');
 }
 
+const set = (value: string | undefined): boolean => value !== undefined && value !== '';
+
 /** `<folder>` of `<folder>\\app\\GameSlate.exe`, or null for any other program (UNINSTALL-09). */
 export function windowsInstallFolder(execPath: string): string | null {
     const appDir = path.win32.dirname(execPath);
@@ -20,8 +23,24 @@ export function windowsInstallFolder(execPath: string): string | null {
     return isBundle ? path.win32.dirname(appDir) : null;
 }
 
-/** Windows' desktop, reading Inno's records with `recordsIn` (a test's, or the real folder read). */
-export function windowsDesktopReading(recordsIn: (folder: string) => UninstallRecord[]): OsDesktop {
+/** Whether `program` (fltmc.exe) ran: it needs an elevated token, so it fails for the player's
+ * own session. Not run on a machine without Windows. */
+function ranElevated(program: string): boolean {
+    try {
+        execFileSync(program, [], { stdio: 'ignore', windowsHide: true });
+        return true;
+    } catch {
+        /* Recovered: fltmc.exe refusing is the answer it gives a session that isn't elevated */
+        return false;
+    }
+}
+
+/** Windows' desktop, reading Inno's records with `recordsIn` and asking whether it is elevated
+ * with `probe` (a test's, or the real folder read and fltmc.exe). */
+export function windowsDesktopReading(
+    recordsIn: (folder: string) => UninstallRecord[],
+    probe: (program: string) => boolean = ranElevated,
+): OsDesktop {
     return {
         platformName: 'win32',
         pageOpener: windowsExplorerPath,
@@ -36,6 +55,14 @@ export function windowsDesktopReading(recordsIn: (folder: string) => UninstallRe
                 : installIn(folder, recordsIn);
         },
         pathSeparator: '\\',
+        /* the session is the player's own: only an SSH session (OpenSSH on Windows sets these)
+         * has none to show a page on */
+        hasScreen: env => !(set(env.SSH_CONNECTION) || set(env.SSH_TTY)),
+        elevated(env) {
+            const root = env.SystemRoot;
+            guard(root, 'SystemRoot is not set, so fltmc.exe could not be found');
+            return probe(path.win32.join(root, 'System32', 'fltmc.exe'));
+        },
     };
 }
 

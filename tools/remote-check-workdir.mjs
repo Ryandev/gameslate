@@ -1,0 +1,192 @@
+/*
+ * A remote check's folder on the gaming PC: a clone of the repo's mirror (`--shared`: it borrows
+ * the mirror's objects, and its config and hooks are its own, so a check can't change what the
+ * runner's git runs for the next one) with HEAD at the laptop's HEAD and the index and files at the tree it pushed, which is checked to be that tree
+ * before anything runs. Its node_modules come from a cache per lockfile (copied with btrfs
+ * reflinks, so a check that writes into one can't change the cache), then `yarn install
+ * --immutable` puts right anything the copy left out.
+ */
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+
+/* caches kept per repo, newest first: a lockfile change makes a new one */
+export const KEEP_CACHES = 3;
+export const RUN_REF = runId => `refs/gameslate-runs/${runId}`;
+/*
+ * kept after each run, so the next push finds what the mirror has: with no ref left, git sends
+ * the whole history every time (the correctness review, 2026-12-23)
+ */
+export const LAST_BASE_REF = 'refs/gameslate/last-base';
+/* a cache this recent may be being copied by another run: pruning leaves it */
+export const CACHE_IN_USE_MS = 30 * 60_000;
+/* the runner's git never runs a hook or an fsmonitor command a checked tree could have set */
+const SAFE_GIT = ['-c', 'core.hooksPath=/dev/null', '-c', 'core.fsmonitor=false'];
+const CACHE_LIST = 'node-modules.json';
+
+/** A git command's output in `cwd`; throws, naming it, when it fails. */
+function git(cwd, args, env) {
+    const r = spawnSync('git', [...SAFE_GIT, ...args], {
+        cwd,
+        env,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    if (r.error || r.status !== 0)
+        throw new Error(
+            `git ${args.join(' ')} failed (${r.status ?? r.error}): ${r.stderr?.trim()}`,
+        );
+    return r.stdout.trim();
+}
+
+/* the object a revision names, or undefined when it names none (a repo with no yarn.lock) */
+function findObject(cwd, rev, env) {
+    const r = spawnSync('git', ['rev-parse', '--verify', '-q', rev], {
+        cwd,
+        env,
+        encoding: 'utf8',
+    });
+    return r.status === 0 ? r.stdout.trim() : undefined;
+}
+
+/**
+ * The folders yarn installs into (`node_modules`, at any depth outside another one) and its
+ * install state, relative to `root`.
+ */
+export function installedPaths(root) {
+    const found = [];
+    const walk = rel => {
+        for (const entry of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
+            if (!entry.isDirectory() || entry.name === '.git') continue;
+            const child = path.join(rel, entry.name);
+            if (entry.name === 'node_modules') found.push(child);
+            else walk(child);
+        }
+    };
+    walk('');
+    if (fs.existsSync(path.join(root, '.yarn', 'install-state.gz')))
+        found.push(path.join('.yarn', 'install-state.gz'));
+    return found.sort();
+}
+
+/* a copy that shares the file's blocks until one side writes (btrfs), else a plain copy */
+function copyTree(from, to) {
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    const r = spawnSync('cp', ['-a', '--reflink=auto', from, to], {
+        stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    if (r.status !== 0) throw new Error(`cp ${from} failed: ${r.stderr}`);
+}
+
+/** Puts a cache's node_modules into `run`; false when there is no cache for that lockfile. */
+export function restoreCache(cacheDir, run) {
+    const list = path.join(cacheDir, CACHE_LIST);
+    if (!fs.existsSync(list)) return false;
+    for (const rel of JSON.parse(fs.readFileSync(list, 'utf8')))
+        copyTree(path.join(cacheDir, 'files', rel), path.join(run, rel));
+    return true;
+}
+
+/**
+ * Saves `run`'s installed folders as the cache for its lockfile: built beside it and renamed
+ * into place, so a half-made cache is never read; when another run saved one first, that stays.
+ */
+export function saveCache(cacheDir, run) {
+    const tmp = `${cacheDir}.tmp-${process.pid}`;
+    fs.rmSync(tmp, { recursive: true, force: true });
+    const rels = installedPaths(run);
+    for (const rel of rels) copyTree(path.join(run, rel), path.join(tmp, 'files', rel));
+    fs.writeFileSync(path.join(tmp, CACHE_LIST), JSON.stringify(rels));
+    try {
+        fs.renameSync(tmp, cacheDir);
+    } catch (e) {
+        /* another run saved this lockfile's cache first: keep that one, drop ours */
+        if (e?.code !== 'ENOTEMPTY' && e?.code !== 'EEXIST') throw e;
+        fs.rmSync(tmp, { recursive: true, force: true });
+    }
+}
+
+/* a file's mtime, or undefined when another runner removed it between the listing and now */
+export function mtimeOf(file) {
+    try {
+        return fs.statSync(file).mtimeMs;
+    } catch (e) {
+        /* Recovered: another runner pruned it first, so there is nothing left to judge */
+        if (e?.code === 'ENOENT') return undefined;
+        throw e;
+    }
+}
+
+/**
+ * Removes all but the newest KEEP_CACHES caches in `repoCaches`, never one used in the last
+ * CACHE_IN_USE_MS (another run may be copying it). `wallNow` is the time of day, ms.
+ */
+export function pruneCaches(repoCaches, wallNow = Date.now()) {
+    if (!fs.existsSync(repoCaches)) return;
+    const caches = fs
+        .readdirSync(repoCaches)
+        .filter(name => !name.includes('.tmp-'))
+        .map(name => ({ name, at: mtimeOf(path.join(repoCaches, name)) }))
+        .filter(c => c.at !== undefined)
+        .sort((a, b) => b.at - a.at);
+    for (const { name, at } of caches.slice(KEEP_CACHES))
+        if (wallNow - at > CACHE_IN_USE_MS)
+            fs.rmSync(path.join(repoCaches, name), { recursive: true, force: true });
+}
+
+/*
+ * The cache a run's dependencies come from: its lockfile and its root package.json (whose own
+ * install scripts ran before the cache was saved), or undefined for a repo with no lockfile.
+ */
+export function cacheKey(run, commit, env) {
+    const lock = findObject(run, `${commit}:yarn.lock`, env);
+    const pkg = findObject(run, `${commit}:package.json`, env);
+    return lock && `${lock.slice(0, 20)}-${(pkg ?? 'none').slice(0, 20)}`;
+}
+
+/**
+ * Makes the run's folder and installs its dependencies. `step(command)` runs a command there
+ * (paused for games like the check) and resolves to `{ status }`. Resolves to `{ kind: 'ready',
+ * tree }` (the tree the folder's index holds, which is `args.tree`) or `{ kind: 'failed', why }`.
+ */
+export async function prepareWorkdir(layout, args, { env, say, step }) {
+    const mirror = layout.mirror(args.repo);
+    const run = layout.run(args.runId);
+    git(layout.runs, ['clone', '--quiet', '--shared', '--no-checkout', mirror, run], env);
+    git(run, ['checkout', '--quiet', '--detach', args.base], env);
+    /* HEAD stays at the base; the index and files move to the commit, as before a commit */
+    git(run, ['read-tree', '-m', '-u', args.base, args.commit], env);
+    const tree = git(run, ['write-tree'], env);
+    if (tree !== args.tree)
+        return { kind: 'failed', why: `the folder holds tree ${tree}, not the ${args.tree} sent` };
+    const key = cacheKey(run, args.commit, env);
+    const cacheDir = key && path.join(layout.cache(args.repo), key);
+    const cached = cacheDir !== undefined && restoreCache(cacheDir, run);
+    if (cached) fs.utimesSync(cacheDir, new Date(), new Date());
+    say(
+        cached
+            ? 'remote check: node_modules from the cache'
+            : 'remote check: no cache for this lockfile',
+    );
+    const install = await step(['yarn', 'install', '--immutable']);
+    if (install.status !== 0)
+        return { kind: 'failed', why: `yarn install --immutable exited ${install.status}` };
+    if (cacheDir !== undefined && !cached) {
+        saveCache(cacheDir, run);
+        pruneCaches(layout.cache(args.repo));
+    }
+    return { kind: 'ready', tree };
+}
+
+/**
+ * Removes the run's folder and the ref the laptop pushed, keeping its base as LAST_BASE_REF for
+ * the next push; safe to call when either is gone.
+ */
+export function removeWorkdir(layout, args, env = process.env) {
+    const mirror = layout.mirror(args.repo);
+    fs.rmSync(layout.run(args.runId), { recursive: true, force: true });
+    if (findObject(mirror, `${args.base}^{commit}`, env) !== undefined)
+        git(mirror, ['update-ref', LAST_BASE_REF, args.base], env);
+    if (findObject(mirror, RUN_REF(args.runId), env) !== undefined)
+        git(mirror, ['update-ref', '-d', RUN_REF(args.runId)], env);
+}
