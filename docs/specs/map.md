@@ -375,3 +375,22 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   plugin adopts the index with one call on its vertex list. _(#273)_
 - **MAP-61** The 3D map draws a version 2 mesh with indexed draws: the opaque triangles with depth
   writes, then the translucent ones blended over them, from where the opaque indices end. _(#273)_
+- **MAP-80** Following a route costs the device little. The app plans again at least every 400 ms
+  while the player walks; a search settles each link of the walk graphs once at most, and what it
+  worked out is kept while the goal and the ways open stay the same. So every re-plan of a whole
+  walk to one goal together settles no more links than the graphs hold, and one from ground
+  already searched settles none. (With no way open, up to three searches are made, one per step of
+  MAP-81, each within the same limit.) The route is still the cheapest there is, measured between
+  the middles of the openings, and never goes through a door and back to stay where it was.
+  _(#332: TimeSplitters 2's levels, of up to 55,000 links, took some 20,000 steps every re-plan;
+  2026-12-23)_
+- **MAP-81** When no way is open to the player, a route first tries the ways that wait only for
+  something done in the place (a switch used, a room cleared), and takes a way that needs a key
+  only when there is no other, however much shorter it is. It says what it needs either way. A
+  pack marks a key by its condition: something carried (`has`, or a `counter`); any other
+  condition is something done. _(#332: on 12 of Freedoom's maps, 35 of 1,407 targets would have been
+  led through a locked key door past a way that needs only a switch; 2026-12-23)_
+- **MAP-82** A route line keeps half a metre off the ends of each opening, by the pack's own scale
+  (`unitsPerMeter`), and crosses an opening of a metre or less at its middle. Doom's routes stay as
+  they were (16 units). _(#332: the 16 was in Doom's units, so in a game measured in metres any opening
+  under 32 m was crossed at its middle; 2026-12-23)_

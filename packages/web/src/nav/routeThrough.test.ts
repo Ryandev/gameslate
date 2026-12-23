@@ -13,10 +13,14 @@ const floor = (y: number, link: NavLink): NavGraph => ({
     areas: [square([0, 0, 100, 100], y)],
     links: [link],
 });
-const nav = new NavMap({
-    f1: floor(0, { from: 0, to: 0, a: [80, 40], b: [80, 60], kind: 'walk', toLayer: 'f2' }),
-    f2: floor(100, { from: 0, to: 0, a: [20, 40], b: [20, 60], kind: 'walk', toLayer: 'f1' }),
-});
+const SCALE = { unitsPerMeter: 32 };
+const nav = new NavMap(
+    {
+        f1: floor(0, { from: 0, to: 0, a: [80, 40], b: [80, 60], kind: 'walk', toLayer: 'f2' }),
+        f2: floor(100, { from: 0, to: 0, a: [20, 40], b: [20, 60], kind: 'walk', toLayer: 'f1' }),
+    },
+    SCALE,
+);
 const at = (x: number, layer: string, y = 0): Spot => ({ layer, world: [x, y, 50] });
 const always = () => true;
 
@@ -36,10 +40,13 @@ describe('routeThrough', () => {
     });
 
     it('goes straight, drawn on both floors, between floors the graphs do not join', () => {
-        const apart = new NavMap({
-            f1: { schemaVersion: 1, areas: [square([0, 0, 100, 100], 0)], links: [] },
-            f2: { schemaVersion: 1, areas: [square([0, 0, 100, 100], 100)], links: [] },
-        });
+        const apart = new NavMap(
+            {
+                f1: { schemaVersion: 1, areas: [square([0, 0, 100, 100], 0)], links: [] },
+                f2: { schemaVersion: 1, areas: [square([0, 0, 100, 100], 100)], links: [] },
+            },
+            SCALE,
+        );
         const route = routeThrough(apart, always, [at(50, 'f1'), at(20, 'f2', 100)]);
         expect(route?.legs.map(l => [l.layer, l.points.map(p => p[0])])).toEqual([
             ['f1', [50, 20]],

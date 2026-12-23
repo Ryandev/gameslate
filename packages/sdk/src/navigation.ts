@@ -35,7 +35,9 @@ export const NavLinkSchema = z.object({
     /** where it puts the player: a teleporter's exit, or the top or foot of stairs to `toLayer`
      * (without it, the player arrives at the opening's middle) */
     dest: Point.optional(),
-    /** only passable while this holds (e.g. carrying the right key); the UI evaluates it live */
+    /** only passable while this holds (e.g. carrying the right key); the UI evaluates it live. A
+     * key is something carried, `has` or `counter`: with no way open, the UI's routes try ways that
+     * wait for anything else (a switch's `flag` or `bit`) before ways that need a key */
     requires: ConditionSchema.optional(),
     /** what `requires` means, for telling the player ("the blue key") */
     requiresLabel: z.string().optional(),

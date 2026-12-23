@@ -133,6 +133,38 @@ describe('MapPanel routing across floors', () => {
         expect(xs.at(-1)).toBeCloseTo(90, 0);
     });
 
+    it.each([
+        [1, 80.5],
+        [10, 85],
+    ])('MAP-82: at %i units a metre, turns half a metre off the door post', async (scale, z) => {
+        /* a door at the north end of the wall, so the way there and back down bends round its post */
+        const door = (l: NavLink): NavLink => ({ ...l, a: [50, 80], b: [50, 100] });
+        const f1 = floorGraph(0);
+        serve({ f1: { ...f1, links: f1.links.map(door) }, f2: floorGraph(10) });
+        const world: [number, number, number] = [80, 0, 10];
+        const floors = namedFloors();
+        /* drawn as the world's x and z (the fixture's drawing leaves z out) */
+        const layers = floors.layers.map(l => ({
+            ...l,
+            affine: [1, 0, 0, 0, 1, 0] satisfies typeof l.affine,
+        }));
+        const base = mapPanelProps({
+            mapConfig: { ...floors, layers },
+            localNavs: new Set(['f1', 'f2']),
+            positionRef: { current: { x: 20, y: 0, z: 10, headingDeg: 0 } },
+            yCoord: 0,
+            unitsPerMeter: scale,
+        });
+        const r = render(<MapPanel {...base} />);
+        await settle();
+        const trail: MapTrail = { label: 'Boss', waypoints: [{ world, layerId: 'f1' }] };
+        r.rerender(<MapPanel {...base} activeTrail={{ trail, seq: 1 }} />);
+        await settle();
+        const d = r.container.querySelector('path.map-route-line')?.getAttribute('d') ?? '';
+        const zs = [...d.matchAll(/[ML] [\d.]+,([\d.]+)/g)].map(m => Number(m[1]));
+        expect(Math.max(...zs)).toBeCloseTo(z, 1);
+    });
+
     it('MAP-49: the route line has a wider dark casing under it, on the same path', async () => {
         serve(GRAPHS);
         const r = await routeUpstairs();

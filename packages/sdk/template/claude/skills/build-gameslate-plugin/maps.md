@@ -51,7 +51,10 @@ Anything with a place to move through, a track or a board still gets one.
   `navs/<layerId>.json`). Stairs or a door to another floor is a link with `toLayer: <layerId>`:
   `to` is then an area of that floor's graph and `dest` where the player arrives there (the top
   or foot of the stairs; without it, the opening's middle). Give each way its link, one per
-  direction, with `requires` and `requiresLabel` on a locked one ("a small key"). The core joins a
+  direction, with `requires` and `requiresLabel` on a locked one ("a small key"). Write a key as
+  something carried (`has`, or a `counter`) and a switch or a cleared room as a `flag` or `bit`:
+  with no way open, the core's routes try the second kind before the first (MAP-81), so a key
+  written as a `flag` is taken for a switch. The core joins a
   place's floors through them and routes over none while `navGraphProblems(graphs)` lists a link
   to an area or floor that isn't there, so test the extractor's graphs with it (sdk 0.4.9).
 - **Build the graph by the engine's movement rules, not the sectors at rest.** A guide that

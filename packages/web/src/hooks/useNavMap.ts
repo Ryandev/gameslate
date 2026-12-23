@@ -26,11 +26,17 @@ async function fetchGraph(url: string, layer: string): Promise<NavGraph> {
 }
 
 /* Every floor's graph or none: a floor left out would cut the stairs that lead to it. */
-async function loadNavMap(gameId: string, layerIds: readonly string[], q: string): Promise<NavMap> {
+async function loadNavMap(
+    { gameId, unitsPerMeter }: { gameId: string; unitsPerMeter: number },
+    layerIds: readonly string[],
+    q: string,
+): Promise<NavMap> {
     const graphs = await Promise.all(
         layerIds.map(id => fetchGraph(`/local-assets/${gameId}/navs/${id}.json${q}`, id)),
     );
-    return new NavMap(Object.fromEntries(layerIds.map((id, i) => [id, graphs[i]])));
+    return new NavMap(Object.fromEntries(layerIds.map((id, i) => [id, graphs[i]])), {
+        unitsPerMeter,
+    });
 }
 
 /**
@@ -40,6 +46,8 @@ async function loadNavMap(gameId: string, layerIds: readonly string[], q: string
  */
 export function useNavMap(
     gameId: string | null | undefined,
+    /** the pack's scale; none until its pack has loaded, and no routes until then */
+    unitsPerMeter: number | undefined,
     /** the place's floors that have a walk graph (memoised: a new array reloads them) */
     floors: readonly MapLayer[],
     assetRev: string,
@@ -52,12 +60,12 @@ export function useNavMap(
     const [attempt, setAttempt] = useState(0);
     const key = `${gameId ?? ''}:${floors.map(f => f.id).join(',')}:${assetRev}:${attempt}`;
     useEffect(() => {
-        if (!gameId || floors.length === 0) return;
+        if (!gameId || unitsPerMeter === undefined || floors.length === 0) return;
         let cancelled = false;
         const q = assetRev ? `?r=${assetRev}` : '';
         const name = (id: string) => floors.find(f => f.id === id)?.name ?? id;
         void loadNavMap(
-            gameId,
+            { gameId, unitsPerMeter },
             floors.map(f => f.id),
             q,
         ).then(
@@ -71,7 +79,7 @@ export function useNavMap(
         return () => {
             cancelled = true;
         };
-    }, [gameId, floors, assetRev, key]);
+    }, [gameId, unitsPerMeter, floors, assetRev, key]);
     const retry = () => setAttempt(n => n + 1);
     const current = floors.length > 0 && loaded?.key === key ? loaded : null;
     return { nav: current?.nav ?? null, problem: current?.problem ?? null, retry };

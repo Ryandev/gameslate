@@ -50,4 +50,16 @@ describe('Heap', () => {
         h.push(4, 5);
         expect(drain(h)).toEqual([3, 1, 4]);
     });
+
+    it('keeps an id once, at the least it was pushed for', () => {
+        const h = new Heap();
+        h.push(1, 5);
+        h.push(2, 3);
+        h.push(3, 4);
+        h.push(1, 1);
+        h.push(2, 9);
+        expect(h.least).toBe(1);
+        expect(drain(h)).toEqual([1, 2, 3]);
+        expect(h.least).toBe(Infinity);
+    });
 });

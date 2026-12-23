@@ -62,7 +62,7 @@ export function useMapRouting(
         () => floors.filter(l => p.localNavs?.has(l.id)),
         [floors, p.localNavs],
     );
-    const { nav, problem, retry } = useNavMap(p.gameId, navFloors, localAssetsRev);
+    const { nav, problem, retry } = useNavMap(p.gameId, p.unitsPerMeter, navFloors, localAssetsRev);
     const [floorChanges, setFloorChanges] = useState<FloorChange[]>([]);
     /* a link's condition (a key) must definitely hold; unknown counts as not yet */
     const canPass = (l: NavLink) =>
