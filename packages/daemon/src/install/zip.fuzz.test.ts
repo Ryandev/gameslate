@@ -132,7 +132,8 @@ describe('readZip properties', () => {
         () => {
             fc.assert(
                 fc.property(anyZip, zip => {
-                    read(zip);
+                    const result = read(zip);
+                    expect(Array.isArray(result) || result instanceof Error).toBe(true);
                 }),
                 PARAMS,
             );
