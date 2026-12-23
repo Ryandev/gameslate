@@ -54,7 +54,7 @@ vi.mock('@gameslate/sources', () => ({
             ...sources.processesOf(sources.osFor('linux')),
             commandLine: (pid: number) =>
                 pid === 103
-                    ? ['node', process.argv[1], 'run', '--', 'emu', 'game.z64']
+                    ? ['node', ...process.argv.slice(1, 2), 'run', '--', 'emu', 'game.z64']
                     : ['emu', 'game.z64'],
             openMemory: (pid: number) => {
                 opened.push(pid);
