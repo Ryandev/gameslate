@@ -69,6 +69,7 @@ async function readerProblems(platform: Platform, plugins = [plugin]): Promise<P
             hasUnintroducedWrapper: () => false,
             reportUnsupported: vi.fn(),
             ingestGameState: vi.fn(),
+            readerMayRead: () => true,
             ingestGameStopped: vi.fn(),
             readingNow: { begin: vi.fn(), end: vi.fn() },
         },

@@ -38,6 +38,9 @@ function runner(statuses: Record<string, number>) {
 }
 
 const commit = { message: 'test(x): y', paths: ['a.ts', 'b.ts'] };
+/* the tool started in a temporary repo checks there, never on the PC, whatever this shell says */
+const localOnly = (env: NodeJS.ProcessEnv) =>
+    Object.fromEntries(Object.entries(env).filter(([k]) => k !== 'GAMESLATE_CHECK_REMOTE'));
 const TREE = 'a'.repeat(40);
 const noTree = () => undefined;
 const allOnDisk = () => true;
@@ -296,6 +299,24 @@ describe('inheritedRunner', () => {
         for (const options of Object.values(seen))
             expect(options.env).not.toHaveProperty(CHECKED_TREE_ENV);
     });
+
+    /* the check's tests start this tool in temporary repos: they must not push to the PC */
+    it('REMOTE-02: passes no GAMESLATE_CHECK_REMOTE to the check, git add or git commit', () => {
+        const seen: SpawnSyncOptions[] = [];
+        const run = inheritedRunner((_cmd, _args, options) => {
+            seen.push(options);
+            return { status: 0 };
+        });
+        const before = process.env.GAMESLATE_CHECK_REMOTE;
+        process.env.GAMESLATE_CHECK_REMOTE = '1';
+        try {
+            run('yarn', ['run', 'check']);
+        } finally {
+            if (before === undefined) delete process.env.GAMESLATE_CHECK_REMOTE;
+            else process.env.GAMESLATE_CHECK_REMOTE = before;
+        }
+        expect(seen[0]?.env).not.toHaveProperty('GAMESLATE_CHECK_REMOTE');
+    });
 });
 
 describe('hookMaySkip', () => {
@@ -535,8 +556,8 @@ describe('the checked tree in a real commit', () => {
 
 describe('parseArgs', () => {
     it.each([
-        [['-m', 'msg', 'a.ts'], { message: 'msg', paths: ['a.ts'] }],
-        [['a.ts', '-m', 'msg', 'b.ts'], { message: 'msg', paths: ['a.ts', 'b.ts'] }],
+        [['-m', 'msg', 'a.ts'], { message: 'msg', paths: ['a.ts'], remote: false }],
+        [['a.ts', '-m', 'msg', 'b.ts'], { message: 'msg', paths: ['a.ts', 'b.ts'], remote: false }],
         [['a.ts'], 'a commit message is required: -m "<message>"'],
         [['-m'], 'usage: check-and-commit -m "<message>" <path>...'],
         [['-m', 'msg'], 'name the paths to commit: never the whole tree in a shared repo'],
@@ -568,7 +589,10 @@ describe('parseArgs', () => {
             const run = spawnSync(process.execPath, [tool, '-m', 'msg', 'a.ts\nb.ts'], {
                 cwd: dir,
                 encoding: 'utf8',
-                env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+                env: {
+                    ...localOnly(process.env),
+                    PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+                },
             });
             expect(run.status).not.toBe(0);
             expect(run.stderr).toContain('newline');
@@ -605,7 +629,7 @@ describe('a path that names no file', () => {
             mode: 0o755,
         });
         const env: Record<string, string | undefined> = {
-            ...process.env,
+            ...localOnly(process.env),
             PATH: `${bin}${path.delimiter}${process.env.PATH}`,
         };
         for (const name of Object.keys(env)) if (name.startsWith('GIT_')) delete env[name];

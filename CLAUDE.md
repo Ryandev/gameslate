@@ -12,6 +12,7 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
 | Task | Command |
 |---|---|
 | Everything a commit must pass | `yarn check` (typecheck + lint caps + prettier + tests) |
+| Commit through a check on the gaming PC (up to three at once there; checks here when the PC is off) | `yarn check-and-commit --remote -m "<message>" <path>...` (`docs/remote-check.md`; set up the PC with `yarn runner:setup`) |
 | Everything a deploy must pass | `yarn verify` (check, `audit:deps`, build, `ui:demo`; stamps the tree) |
 | Dependency audit (advisories, licences; needs the network) | `yarn audit:deps` (triage: the `audit-deps` skill) |
 | Security audit (ways data could leave the PC) | the `security-audit` skill; `/review` runs it on a diff as `review-security` |

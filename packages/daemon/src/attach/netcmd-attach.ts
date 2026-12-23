@@ -76,6 +76,7 @@ type Daemon = Pick<
     | 'hasUnintroducedWrapper'
     | 'reportUnsupported'
     | 'ingestGameState'
+    | 'readerMayRead'
     | 'ingestGameStopped'
 > & { readingNow: Pick<ReadingNow, 'begin' | 'end'> };
 
@@ -179,8 +180,7 @@ export class NetcmdAttach {
         }
         /* RetroArch on its BIOS screen, or running another game */
         if (!memory) return this.say(null);
-        /* a wrapper came while RetroArch was asked */
-        if (this.daemon.hasIpcBridge()) return memory.close();
+        if (this.notReadable(plugin.gameId)) return memory.close();
         const session = openNetcmdSession(plugin, memory);
         if (!session) return;
         this.say(null);
@@ -193,6 +193,12 @@ export class NetcmdAttach {
         });
         this.host.log(`Reading ${plugin.gameId} through RetroArch's network commands`);
         await this.warnIfExposed();
+    }
+
+    /* a wrapper came while RetroArch was asked; or no answer is asked of this reader yet, so it
+     * reads nothing (SETTINGS-120) */
+    private notReadable(gameId: string): boolean {
+        return this.daemon.hasIpcBridge() || !this.daemon.readerMayRead(gameId);
     }
 
     /* REPORTS-19: the reason is the branch that gave up, never the detail text; an image still

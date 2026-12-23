@@ -1,12 +1,16 @@
 name: Demo page
 
 # The site on GitHub Pages: the front page (docs/specs/site.md) and the live demo in demo/
-# (docs/specs/demo-page.md). Deployed from main only; a manual run
-# from any branch builds and checks the page without deploying (the deploy job is main only, and
-# the github-pages environment, set in Settings, allows only main: that is the real guard).
+# (docs/specs/demo-page.md). Deployed from main only; a manual run from any branch, and a pull
+# request (any: the page depends on most of the repo), builds and checks the page without deploying (the
+# deploy job is main only, and the github-pages environment, set in Settings, allows only main:
+# that is the real guard). DEMO-49: the plain pull request trigger only (the one that gives a PR's
+# code a read-only token and nothing else to read).
 # Enabling Pages (Settings -> Pages -> Source: GitHub Actions) is the maintainer's, not this file's.
 on:
   push:
+    branches: [main]
+  pull_request:
     branches: [main]
   workflow_dispatch:
 
@@ -28,7 +32,7 @@ jobs:
   # run and not kept in the Actions cache: the plugin job (third-party code) can write that cache,
   # so a build restored from it would be one that job chose (DEMO-45).
   engine:
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout gameslate
@@ -67,7 +71,7 @@ jobs:
   # Only four files and the source tarball cross, checked against tools/demo-plugin/PINNED, and the commit must be on the
   # plugin repository's main (build.sh).
   plugin:
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout gameslate
@@ -95,9 +99,9 @@ jobs:
 
   build:
     needs: [engine, plugin]
-    # a manual run from another branch builds and checks the page (to try a change before it is
-    # on main) but deploys nothing: the deploy job below is main only
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    # a manual run from another branch, or a pull request, builds and checks the page (to try a
+    # change before it is on main) but deploys nothing: the deploy job below is main only
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout gameslate
@@ -166,7 +170,7 @@ jobs:
   # they are PNGs.
   check:
     needs: build
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout gameslate
