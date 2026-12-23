@@ -60,6 +60,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [site.md](site.md) | `SITE-`: the Pages site's front page, which sells GameSlate (#86) |
 | [demo-page.md](demo-page.md) | `DEMO-`: the live demo page on GitHub Pages (#24; seam, static build and page shell built; engine not) |
 | [reports.md](reports.md) | `REPORTS-`: the problems the PC records, and the report the tester sends |
+| [audit.md](audit.md) | `AUDIT-`: the nightly dependency audit and its issues (#225) |
 | [mutation.md](mutation.md) | `MUTATION-`: the nightly mutation run and its score floor (#178) |
 | [check-and-commit.md](check-and-commit.md) | `COMMIT-`: what `yarn check-and-commit` refuses before it runs the check (#207) |
 | [plugin-template.md](plugin-template.md) | `TEMPLATE-`: what a new plugin repo starts with (#179) |
