@@ -82,3 +82,7 @@
   picture, large or small. _(#236)_
 - **QUEST-17** Opening an actor in Ref's list brings it into view and closes the one open before:
   one is open at a time. _(#143 point 5; design rule 11 of the UI checklist)_
+- **QUEST-19** A Ref section that isn't a slot grid draws its entries one per row at full width,
+  in order, however wide the screen: an iPad in landscape shows no second or third column.
+  _(the maintainer, 2026-12-22, on #223: "its 1 column, many rows. Do that instead of 3 columns
+  many rows (ipad landscape)")_
