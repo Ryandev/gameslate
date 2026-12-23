@@ -251,6 +251,10 @@ describe('the plugin template', { timeout: 30_000 }, () => {
         ['tools/secret-check.sh', 'tools/secret-check.sh'],
         ['tools/secret-patterns.ere', 'tools/secret-patterns.ere'],
         ['plugin/secret-check.test.ts', 'tests/secret-check.test.ts'],
+        /* commits only under identities .mailmap declares (#224) */
+        ['tools/identity-check.mjs', 'tools/identity-check.mjs'],
+        ['tools/identity-check.d.mts', 'tools/identity-check.d.mts'],
+        ['plugin/identity-check.test.ts', 'tests/identity-check.test.ts'],
         /* actions pinned to commits, read-only tokens, Dependabot (security audit 2026-12-12, L8) */
         ['plugin/workflow-pins.test.ts', 'tests/workflow-pins.test.ts'],
         ['.github/dependabot.yml', '.github/dependabot.yml'],

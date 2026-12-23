@@ -36,8 +36,8 @@ import {
 import { checkEnv, demoEnv, sandboxed } from '../tools/remote-check-sandbox.mjs';
 import { cacheKey, pruneRunRefs, STALE_RUN_REF_MS } from '../tools/remote-check-workdir.mjs';
 import type { GroupRun } from '../tools/remote-check-group.mjs';
-import { ran } from '../tools/remote-check.mjs';
-import { RUNNER_FILES, unlandedRunnerFiles } from '../tools/runner-setup.mjs';
+import { ran, runnerDir } from '../tools/remote-check.mjs';
+import { RUNNER_FILES, landedFor, unlandedRunnerFiles } from '../tools/runner-setup.mjs';
 
 /*
  * The gaming PC's side of `yarn ui:demo --remote` (docs/specs/remote-check.md, REMOTE-08 to 12),
@@ -639,4 +639,63 @@ describe('the runner folds', () => {
             expect.arrayContaining([...RUNNER_FILES, 'deploy/gs-runner-install.sh']),
         );
     });
+
+    it('a runner change is tried in a runner folder of its own; the shared one is the default', () => {
+        expect(runnerDir({})).toBe('gameslate-runner');
+        expect(runnerDir({ GAMESLATE_RUNNER_DIR: '' })).toBe('gameslate-runner');
+        /* every runner's slots are the shared folder's, so the limit holds for the machine */
+        expect(runnerLayout('/home/user/gameslate-runner-rc290').slots).toBe(
+            path.join(os.homedir(), 'gameslate-runner', 'slots'),
+        );
+        const unlanded = (...files: string[]) => ({ kind: 'unlanded' as const, files });
+        const games = 'tools/remote-check-games.mjs';
+        const sandbox = 'tools/remote-check-sandbox.mjs';
+        expect(landedFor('gameslate-runner', unlanded(games))).toEqual(unlanded(games));
+        expect(landedFor('gameslate-runner-rc290', unlanded(games))).toEqual({ kind: 'landed' });
+        expect(landedFor('gameslate-runner-rc290', unlanded(games, sandbox))).toEqual(
+            unlanded(sandbox),
+        );
+        expect(landedFor('gameslate-runner-rc290', { kind: 'unknown', why: 'x' })).toEqual({
+            kind: 'unknown',
+            why: 'x',
+        });
+        expect(runnerDir({ GAMESLATE_RUNNER_DIR: 'gameslate-runner-rc290' })).toBe(
+            'gameslate-runner-rc290',
+        );
+        for (const bad of ['../x', 'gameslate-runner/../.ssh', 'runner', 'gameslate-runner-A B'])
+            expect(() => runnerDir({ GAMESLATE_RUNNER_DIR: bad })).toThrow(
+                /isn't gameslate-runner/,
+            );
+    });
+
+    it.runIf(process.platform === 'linux')(
+        "a developer's runner takes no checks a day after its install; the shared one isn't timed",
+        () => {
+            const gsCheck = path.join(import.meta.dirname, '..', 'deploy', 'gs-check');
+            const run = (name: string, installedAgoMin?: number) => {
+                const root = path.join(tmp('runners'), name);
+                fs.mkdirSync(path.join(root, 'bin'), { recursive: true });
+                fs.mkdirSync(path.join(root, 'node/bin'), { recursive: true });
+                fs.copyFileSync(gsCheck, path.join(root, 'bin/gs-check'));
+                fs.writeFileSync(path.join(root, 'node/bin/node'), '#!/bin/sh\necho ran\n', {
+                    mode: 0o755,
+                });
+                if (installedAgoMin !== undefined) {
+                    fs.writeFileSync(path.join(root, 'installed'), '');
+                    const at = new Date(Date.now() - installedAgoMin * 60_000);
+                    fs.utimesSync(path.join(root, 'installed'), at, at);
+                }
+                return spawnSync('bash', [path.join(root, 'bin/gs-check'), 'ping'], {
+                    encoding: 'utf8',
+                });
+            };
+            expect(run('gameslate-runner-rc290', 60).stdout).toBe('ran\n');
+            const old = run('gameslate-runner-rc290', 25 * 60);
+            expect(old.status).toBe(1);
+            expect(old.stderr).toContain('installed over a day ago');
+            expect(run('gameslate-runner-rc290').status).toBe(1);
+            expect(run('gameslate-runner', 25 * 60).stdout).toBe('ran\n');
+        },
+        30_000,
+    );
 });

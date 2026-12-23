@@ -39,6 +39,20 @@ Why: the laptop runs one full check at a time, which held the team to about four
   read or write the player's files, signal their games, reach the PC's loopback services or
   poison the cache for the next check. Why: the security reviews of 2026-12-23.
 - **REMOTE-07** At most three checks run on the PC at once; the others wait for a slot and say so.
+- **REMOTE-14** Only the player's games pause checks and demos (#290, decided by the lead on
+  2026-12-23: the maintainer's rule is that their play comes first, and an agent's headless run
+  in the dev profiles isn't their play). A game is an agent's only on proof: it runs under, or in
+  the session of, the gamescope `gs-game headless` recorded, and that record names a live
+  gamescope with the start time gs-game wrote beside its pid, leading its own session, started
+  with `--backend headless` (so a record naming the player's own gamescope proves nothing). No
+  record, a record with no start time or another one (a
+  reused pid), and a game anywhere else are the player's, and pause; with both kinds running, the
+  player's pauses. A process's name, arguments or environment prove nothing. While an agent's
+  headless game runs, at most two checks run (memory); a third waits, and no running check is
+  stopped for it. The limit is the PC's: every runner folder (the shared one and a developer's
+  own) claims slots in the shared one's `slots/`, and leaves every runner's checks out of its
+  games. A developer's runner takes the landed sandbox only, and no checks a day after its
+  install.
 
 ## The demo on the PC (#254)
 

@@ -304,3 +304,64 @@ describe('SPOILERS-31: a Ref section left out whole, and a count that follows th
         expect(at('all', [tracked]).text()).toContain('1/2');
     });
 });
+
+describe("QUEST-18: a Ref entry's large picture", () => {
+    const pictured: ReferenceSection = {
+        id: 'chars',
+        title: 'Characters',
+        entries: [
+            { id: 'sling', title: 'Fairy Slingshot', item: 'slingshot', summary: 'Shoots seeds.' },
+            { id: 'bare', title: 'Boomerang', item: 'boomerang', summary: 'Stuns.' },
+        ],
+    };
+    const large = (r: { container: HTMLElement }) =>
+        [...r.container.querySelectorAll('img.actor-picture')].map(i => i.getAttribute('src'));
+
+    it('stays the small icon in the row, and opens as the framed picture an enemy has', () => {
+        const r = renderSections([pictured], player);
+        expect(large(r)).toEqual([]);
+        expect(r.container.querySelectorAll('.guide-entry-head .guide-icon')).toHaveLength(1);
+        r.click(r.button(/Fairy Slingshot/));
+        expect(large(r)).toEqual(['/icons/slingshot.webp']);
+        expect(r.container.querySelector('.guide-entry-body > .actor-picture')).not.toBeNull();
+        expect(r.container.querySelectorAll('.guide-entry-head .guide-icon')).toHaveLength(1);
+    });
+
+    it('draws none for an opened entry that has no picture', () => {
+        const r = renderSections([pictured], player);
+        r.click(r.button(/Boomerang/));
+        expect(large(r)).toEqual([]);
+    });
+
+    it('draws no picture, large or small, for a row drawn as "?"', () => {
+        const masked: ReferenceSection = {
+            id: 'chars',
+            title: 'Characters',
+            entries: [
+                {
+                    id: 'sling',
+                    title: 'Fairy Slingshot',
+                    item: 'slingshot',
+                    summary: 'Shoots seeds.',
+                    revealWhen: { flag: 'seen' },
+                },
+            ],
+        };
+        const s = state({ flags: { seen: false } });
+        const r = render(
+            underSpoilers(
+                <ReferenceSections
+                    sections={[masked]}
+                    state={s}
+                    ctx={{}}
+                    isOpen={() => true}
+                    onToggle={() => undefined}
+                    guide={guide}
+                />,
+                scopeAt('left', { state: s }),
+            ),
+        );
+        expect(r.container.querySelector('[data-unseen="ref:chars/sling"]')).not.toBeNull();
+        expect(r.container.querySelectorAll('img')).toHaveLength(0);
+    });
+});
