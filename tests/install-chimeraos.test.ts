@@ -79,3 +79,20 @@ describe("the ChimeraOS installer's Node download", () => {
         );
     });
 });
+
+describe("the ChimeraOS installer's last step", () => {
+    it('PAIRING-52: ends by asking `gameslate install-open`, over its own SSH session, so it prints the link and opens nothing', () => {
+        const remote = SCRIPT.slice(SCRIPT.indexOf("<<'REMOTE'"));
+        const lines = remote.split('\n');
+        const status = lines.findIndex(l => l.trim() === '[ "$answered" = 1 ]');
+        expect(status).toBeGreaterThan(-1);
+        /* after GameSlate answered, and the last thing the remote script does */
+        const after = lines
+            .slice(status + 1)
+            .filter(l => l.trim() !== '' && l.trim() !== 'REMOTE' && !l.startsWith('#'));
+        /* a daemon that stops answering after the status loop must not fail the whole install */
+        expect(after).toEqual([
+            '"$HOME/.local/bin/gameslate" install-open || echo "GameSlate couldn\'t say whether to open its page: open http://localhost:4310/ on this PC, or the link above."',
+        ]);
+    });
+});

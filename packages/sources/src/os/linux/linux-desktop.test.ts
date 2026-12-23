@@ -46,4 +46,66 @@ describe('Linux behind Os.desktop', () => {
     it('OSDESK-05: reports itself as Node names it: linux', () => {
         expect(linuxDesktop.platformName).toBe('linux');
     });
+
+    describe('OSDESK-08: whether the session has a screen to open a page on', () => {
+        it.each([
+            ['a desktop on X', { DISPLAY: ':0' }, true],
+            ['a desktop on Wayland', { WAYLAND_DISPLAY: 'wayland-0' }, true],
+            ['no display at all', {}, false],
+            ['empty display variables', { DISPLAY: '', WAYLAND_DISPLAY: '' }, false],
+            [
+                'ssh -X: SSH_CONNECTION wins over DISPLAY',
+                { SSH_CONNECTION: '1.2.3.4 5 6.7.8.9 22', DISPLAY: 'localhost:10.0' },
+                false,
+            ],
+            [
+                'ssh with a tty: SSH_TTY wins over WAYLAND_DISPLAY',
+                { SSH_TTY: '/dev/pts/0', WAYLAND_DISPLAY: 'wayland-0' },
+                false,
+            ],
+            [
+                'gaming mode on ChimeraOS (gamescope), which has a DISPLAY',
+                { XDG_CURRENT_DESKTOP: 'gamescope', DISPLAY: ':0' },
+                false,
+            ],
+            [
+                'gaming mode named in any case, by the session',
+                { XDG_SESSION_DESKTOP: 'GameScope-Wayland', WAYLAND_DISPLAY: 'gs-0' },
+                false,
+            ],
+            [
+                'a hostile desktop name only mentioning nothing of gaming mode',
+                { XDG_CURRENT_DESKTOP: 'KDE', DISPLAY: ':0' },
+                true,
+            ],
+        ])('%s', (_name, env, screen) => {
+            expect(linuxDesktop.hasScreen(env)).toBe(screen);
+        });
+    });
+
+    describe('OSDESK-09: whether GameSlate runs with more rights than the player', () => {
+        it.each([
+            ['an ordinary session', {}, false],
+            ['under sudo', { SUDO_USER: 'deck' }, true],
+            ['under sudo, by uid', { SUDO_UID: '1000' }, true],
+            ['under pkexec', { PKEXEC_UID: '1000' }, true],
+            ['an empty SUDO_USER is not sudo', { SUDO_USER: '' }, false],
+        ])('%s', (_name, env, elevated) => {
+            vi.spyOn(process, 'getuid').mockReturnValue(1000);
+            try {
+                expect(linuxDesktop.elevated(env)).toBe(elevated);
+            } finally {
+                vi.restoreAllMocks();
+            }
+        });
+
+        it('root (uid 0) is elevated, with no variable to say so', () => {
+            vi.spyOn(process, 'getuid').mockReturnValue(0);
+            try {
+                expect(linuxDesktop.elevated({})).toBe(true);
+            } finally {
+                vi.restoreAllMocks();
+            }
+        });
+    });
 });

@@ -115,4 +115,42 @@ describe('Windows behind Os.desktop', () => {
             fs.rmSync(work, { recursive: true, force: true });
         }
     });
+
+    describe('OSDESK-08: whether the session has a screen to open a page on', () => {
+        it('an ordinary session has one; an SSH session (OpenSSH on Windows) does not', () => {
+            expect(windowsDesktop.hasScreen({})).toBe(true);
+            expect(windowsDesktop.hasScreen({ SSH_CONNECTION: '1.2.3.4 5 6.7.8.9 22' })).toBe(
+                false,
+            );
+            expect(windowsDesktop.hasScreen({ SSH_TTY: 'x' })).toBe(false);
+        });
+    });
+
+    describe('OSDESK-09: whether GameSlate runs with more rights than the player', () => {
+        const env = { SystemRoot: 'C:\\WINDOWS' };
+        it('asks fltmc.exe by its full path under SystemRoot, which only an elevated token may run', () => {
+            const ran: string[] = [];
+            const probe = (program: string) => {
+                ran.push(program);
+                return true;
+            };
+            expect(windowsDesktopReading(() => [], probe).elevated(env)).toBe(true);
+            expect(ran).toEqual(['C:\\WINDOWS\\System32\\fltmc.exe']);
+            expect(
+                windowsDesktopReading(
+                    () => [],
+                    () => false,
+                ).elevated(env),
+            ).toBe(false);
+        });
+
+        it('no SystemRoot is an error: it is not taken for "not elevated"', () => {
+            expect(() =>
+                windowsDesktopReading(
+                    () => [],
+                    () => false,
+                ).elevated({}),
+            ).toThrow('SystemRoot is not set');
+        });
+    });
 });
