@@ -52,6 +52,14 @@ Why: on 2026-12-21 three agents handed back by 12:00 and nothing new started unt
 both Sonic packs listed gaps; the backlog rule above covered only time the maintainer was away.
 The maintainer: "why did you stop then?"
 
+The backlog is never "done". When the list in hand runs short (one kind of work, such as Ref
+manuals), build the next one at once from every pack's README Limitations, Caveats and
+"untested" rows and every plugin repo's open tickets, pick what needs neither the PC nor the
+maintainer, and brief agents on it. Don't report "the end of the list" or ask what to do next.
+Why: on 2026-12-23 the lead let slots sit empty, offered the maintainer two options and called
+the PC the blocker, with ten repos of open gaps to hand. The maintainer: "you need to act as
+the team leader, chose tickets/work and delegate/review to subagents".
+
 ## A ticket says only what was checked
 
 A ticket or a review comment states as fact only what you read in the code or saw in a run;
@@ -184,6 +192,10 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   edit it back by hand. To put a file in step with your commit, do it in your temporary worktree.
   Why: on 2026-12-05 the Castlevania agent restored `tools/registry-specs.test.ts` after its commit
   and erased the SSSV agent's edit to it.
+  `git stash` is out in your own worktree too: every worktree of a repo shares one stash list, so
+  a `stash pop` can take another agent's entry. Commit the work in progress, or make a fresh
+  worktree. Why: on 2026-12-22 the Vagrant Story agent stashed in its own core worktree to
+  fast-forward it; only its own entry was taken, by luck.
 - Stop a process by the PID its own script recorded, never by pattern (`pkill -f`): agents
   run the same commands in their worktrees. Why: on 2026-12-06 a `pkill -f "vitest.*gameslate/"`
   meant for one check could have killed every agent's test run.
