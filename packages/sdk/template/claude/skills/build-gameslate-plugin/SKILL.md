@@ -854,6 +854,33 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     give the Backstory only what the US manual's own introduction tells, as the player's
     situation, not an encyclopedia's setting; drop what the manual doesn't name (FFT's church
     and the Zodiac Braves) rather than retell it (gameslate-ps1 FFT-01).
+  - **A decomp's map names can be its bosses', and the Ref and mission titles draw them.** Quest
+    64's `map_ids.h` names two maps `MAP_NEPTY` and `MAP_MAMMON`, so Places and the boss missions
+    ("Beat the boss of Mammon") named the final villain from a new game. Name such maps by place in
+    the generator (`BY_PLACE` in gameslate-n64's `tools/gen-q64-maps.mjs`), and pick a name that
+    doesn't tell where the endgame goes either: "Beyond Celtland" told the last realm leaves the
+    island, a reveal of its own, and rested on one source. A part that opens on the last gate
+    before the final area ("what follows the castle") tells only what happens before the player
+    goes in, not the area's inside (its last rest stop). In the test, take each part's opening
+    boss count from a literal table of its own, not the code's part-to-boss map: a test that reads
+    the code's map moved with it, and a gate moved a boss early passed 62 tests. Test the unread
+    states (the title, the Controller Pak menu, a map loading) with every progress bit set, so a
+    decode that leaks there opens everything and fails; sweep the chips and `describeState` at
+    every playthrough step with the turns and names; and pin the always-shown lines word for word,
+    not by count, so an edited line is read again (gameslate-n64 `quest-64/manual.test.ts`,
+    Q64REF-02, Q64REF-05). Its prose took four data-licensing passes: most of what a fact list
+    carries in a story game is some character's line (the guard's letter, Leila's stopped wind,
+    Colleen's thief stirring the waves, Shannon on Greenoch), so a part told as events retold the
+    dialogue, and the lens reads the Let's Play's quoted lines beside it. What passed was each part
+    as attribute lines ("Brian's road: …", "Holding it: …", "Missing from …: …"), motives and
+    who-said-what dropped, and each person as a role. Attribute lines still fail when they keep
+    a scene's spoken beats in order: "Shannon holds Bartholomy, and it is a trap. Beigis fights
+    Brian there." was three lines of the throne-room dialogue in sequence, and "trap" was known
+    only from the father's line; keep who is there and who is fought ("Waiting in the throne
+    room: …", "Fought there: …"), and put a role a character announces about themselves ("a
+    servant of Mammon") in the people rows, not as the part's turn. The last pass also read the
+    facts: "Dondoran is the first town" passed every earlier lens (Melrode comes first), so check
+    a "first", "only" or "last" against the map, not the fact list.
   - **A New Game+ save starts its chapter over.** Where the story value resets on New Game+
     (Chrono Cross's SCENARIO), gate each part, person and boss on `any` of its chapter and the
     New Game+ flag, or a second playthrough hides what the first one told. A part the sources
