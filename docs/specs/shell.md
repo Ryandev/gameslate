@@ -159,16 +159,19 @@
   plugin's code gave while running), and a game the core has no listing for is called "a game
   GameSlate knows". _(#317, 2026-12-23; Ship of Harkinian's 9.3.3 against the plugin's 9.1.2)_
 - **SHELL-33** That sentence is the page's body, in place of the empty Map (or whatever page was
-  last open), on every tab the bar offers, as well as the line under the bar; it goes the moment a
-  game streams or stops. _(#317)_
+  last open), on every tab the bar offers; where Settings is in front instead, it is the line under
+  the bar, and it is never said in both places at once. It goes the moment a game streams or stops.
+  For a disc the player named, it waits until an emulator runs; with none, only the developer's
+  line is said. _(#317)_
 - **SHELL-34** Under the sentence: "Works with: <versions>", the version labels the pinned
   plugin's listing gives its builds, each a short plain token (the listing is refused otherwise),
   and no line at all when the listing gives none; the core never fills one in. A plugin that labels
   a build declares `minSdk` 0.28.0 or later, the sdk that first reads the label: a core without it
   refuses the whole manifest. _(#317)_
-- **SHELL-35** What to do next: "Check Settings → Plugins for a newer plugin, or see the support
-  page." The support page is a link to the issues of the plugin's own repository, from the core's
-  pinned list of plugins; a plugin the core doesn't list has no link. _(#317)_
+- **SHELL-35** What to do next: "Check Settings → Plugins for a newer plugin that supports it.",
+  with an "Open Settings" button, and a separate "See the support page" link. The support page is a
+  link to the issues of the plugin's own repository, from the core's pinned list of plugins; a
+  plugin the core doesn't list has no link. _(#317)_
 - **SHELL-36** The build id is not in the sentence: it sits under "For a problem report", as
   selectable text, so it can be pasted into one. _(#317)_
 - **SHELL-37** Every way a game is read gives the same screen, once the game's header is one the
