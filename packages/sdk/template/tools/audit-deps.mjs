@@ -18,7 +18,10 @@
  * The same file is the core's `tools/audit-deps.mjs` and the plugin template's; the template
  * test fails when they differ.
  *
- *   yarn audit:deps [--severity high] [--dev-severity critical] [--allowlist audit-allowlist.json]
+ * `--json` prints the decision as one JSON object (what the nightly audit's issue sync reads)
+ * instead of the text; the exit codes are the same, and on exit 2 nothing is printed to stdout.
+ *
+ *   yarn audit:deps [--severity high] [--dev-severity critical] [--allowlist audit-allowlist.json] [--json]
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -302,6 +305,11 @@ export function render(d, { severity, devSeverity }) {
     return out.join('\n');
 }
 
+/** The decision and the thresholds it was made at, as the JSON `--json` prints. */
+export function renderJson(d, { severity, devSeverity }) {
+    return JSON.stringify({ ...d, severity, devSeverity });
+}
+
 /** Parses the command's flags; the problem as a string. */
 export function parseArgs(argv) {
     const opts = {
@@ -314,11 +322,17 @@ export function parseArgs(argv) {
         '--dev-severity': 'devSeverity',
         '--allowlist': 'allowlistPath',
     };
-    for (let i = 0; i < argv.length; i += 2) {
+    const usage =
+        'usage: audit-deps [--severity <level>] [--dev-severity <level>] [--allowlist <file>] [--json]';
+    for (let i = 0; i < argv.length; i += 1) {
+        if (argv[i] === '--json') {
+            opts.json = true;
+            continue;
+        }
         const name = flags[argv[i]];
-        if (!name || argv[i + 1] === undefined)
-            return 'usage: audit-deps [--severity <level>] [--dev-severity <level>] [--allowlist <file>]';
+        if (!name || argv[i + 1] === undefined) return usage;
         opts[name] = argv[i + 1];
+        i += 1;
     }
     for (const level of [opts.severity, opts.devSeverity])
         if (!SEVERITIES.includes(level)) return `severity must be one of ${SEVERITIES.join(', ')}`;
@@ -366,7 +380,7 @@ function main() {
         severity: opts.severity,
         devSeverity: opts.devSeverity,
     });
-    console.log(render(decision, opts));
+    console.log(opts.json ? renderJson(decision, opts) : render(decision, opts));
     process.exit(decision.ok ? 0 : 1);
 }
 
