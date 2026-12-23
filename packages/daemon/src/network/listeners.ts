@@ -167,6 +167,8 @@ export class Listeners {
                 });
             });
         } catch (e) {
+            /* `plain` was told it listens, so its slow-request check runs until it is closed */
+            plain.close();
             if (!isNoIpv6(address, e)) throw e;
             this.log(`[gameslate] no IPv6 loopback here (${String(e)}): listening on IPv4 only`);
             return;

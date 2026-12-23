@@ -1,5 +1,6 @@
+import http from 'node:http';
 import net from 'node:net';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Listeners } from './listeners.js';
 import {
     makeHttpServer,
@@ -103,5 +104,48 @@ describe("the daemon's listeners cut a slow connection (NETWORK-18)", () => {
         const socket = net.connect(port, '127.0.0.1');
         socket.write('POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 100\r\n\r\nab');
         await cutOff(socket);
+    });
+});
+
+describe('a listen that fails leaves nothing running (NETWORK-18)', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    /* each http server's slow-request check is a timer that only its `close` clears: a server made
+     * and dropped keeps it, so every one made is closed */
+    it('NETWORK-18: five failed listens (an address this computer lacks) leave no checks behind', async () => {
+        const closed = vi.spyOn(http.Server.prototype, 'close');
+        const listeners = new Listeners(
+            () => undefined,
+            0,
+            () => undefined,
+        );
+        for (let i = 0; i < 5; i++)
+            await expect(listeners.listenOn(['203.0.113.1'])).rejects.toThrow();
+        expect(closed).toHaveBeenCalledTimes(5);
+    });
+
+    it('NETWORK-18: five listens that find no IPv6 here leave no checks behind either', async () => {
+        const closed = vi.spyOn(http.Server.prototype, 'close');
+        const listen = vi.spyOn(net.Server.prototype, 'listen').mockImplementation(function (
+            this: net.Server,
+        ) {
+            queueMicrotask(() =>
+                this.emit('error', Object.assign(new Error('no IPv6'), { code: 'EADDRNOTAVAIL' })),
+            );
+            return this;
+        });
+        try {
+            const lines: string[] = [];
+            const listeners = new Listeners(
+                () => undefined,
+                0,
+                line => lines.push(line),
+            );
+            for (let i = 0; i < 5; i++) await listeners.listenOn(['::1']);
+            expect(lines).toHaveLength(5);
+            expect(closed).toHaveBeenCalledTimes(5);
+        } finally {
+            listen.mockRestore();
+        }
     });
 });
