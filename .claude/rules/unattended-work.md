@@ -204,6 +204,14 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   a `stash pop` can take another agent's entry. Commit the work in progress, or make a fresh
   worktree. Why: on 2026-12-22 the Vagrant Story agent stashed in its own core worktree to
   fast-forward it; only its own entry was taken, by luck.
+- **A script that makes a throwaway repo never relies on `cd`.** Start it with `set -e`, make the
+  folder with `mktemp -d`, name it in every git call (`git -C "$dir" …`), and stop unless
+  `git -C "$dir" rev-parse --show-toplevel` is that folder. Give identities through `GIT_AUTHOR_*`
+  and `GIT_COMMITTER_*`, never `git config`: every worktree shares that file. Why: on 2026-12-23 a
+  `cd` failed in a blind approver's probe, and it ran in the main checkout: test commits on
+  `main`, changed `tools/` files, and the shared git identity and hook path. It put everything
+  back within two minutes, and nothing was pushed; another agent's unsaved edits there would
+  have been lost.
 - Stop a process by the PID its own script recorded, never by pattern (`pkill -f`): agents
   run the same commands in their worktrees. Why: on 2026-12-06 a `pkill -f "vitest.*gameslate/"`
   meant for one check could have killed every agent's test run.
