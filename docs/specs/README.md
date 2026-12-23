@@ -63,6 +63,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [mutation.md](mutation.md) | `MUTATION-`: the nightly mutation run and its score floor (#178) |
 | [check-and-commit.md](check-and-commit.md) | `COMMIT-`: what `yarn check-and-commit` refuses before it runs the check (#207) |
 | [plugin-template.md](plugin-template.md) | `TEMPLATE-`: what a new plugin repo starts with (#179) |
+| [identity-check.md](identity-check.md) | `IDENT-`: `tools/identity-check.mjs`, the commit identities `.mailmap` declares (#224) |
 | [remote-check.md](remote-check.md) | `REMOTE-`: `check-and-commit --remote`, the full check on the gaming PC |
 | [csp.md](csp.md) | `CSP-`: the page's Content-Security-Policy and Trusted Types (#231) |
 | [overlap.md](overlap.md) | `OVERLAP-`: `gameslate-plugin overlap`, the check of guide text against its sources (#209) |

@@ -30,6 +30,12 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+    checkMessageTrailers,
+    checkPendingIdentity,
+    describeProblem,
+    readDeclared,
+} from './identity-check.mjs';
 import { REMOTE_ENV, remoteCheckFromEnv } from './remote-check.mjs';
 
 export const CHECKED_TREE_ENV = 'GAMESLATE_CHECKED_TREE';
@@ -268,6 +274,29 @@ function readHookTree() {
     return exitStatus(written) === 0 ? written.stdout.trim() : undefined;
 }
 
+/**
+ * Why the commit would be made under an identity `.mailmap` doesn't declare (the author, the
+ * committer, or a Co-Authored-By line of `message`), or undefined: refused before the check runs
+ * (IDENT-06). A local terminal, so the identity is named.
+ */
+export function identityProblem(message, spawn) {
+    let declared;
+    try {
+        declared = readDeclared();
+    } catch (error) {
+        /* Reported: the caller prints it and exits 2 with nothing committed */
+        return `identity check: ${error.message}, so nothing could be checked.`;
+    }
+    const pending = checkPendingIdentity(declared, spawn);
+    if (pending.kind === 'failed') return `identity check: ${pending.reason}`;
+    const problems = [...pending.problems, ...checkMessageTrailers(message, declared)];
+    if (problems.length === 0) return undefined;
+    return [
+        ...problems.map(problem => describeProblem(problem, true)),
+        'identity check: set user.name and user.email (git config) to a declared identity: nothing committed.',
+    ].join('\n');
+}
+
 function main(argv) {
     if (argv[0] === '--tree-checked') {
         const skip = hookMaySkip(process.env[CHECKED_TREE_ENV], readHookTree);
@@ -290,6 +319,11 @@ function main(argv) {
     const ignored = ignoredPathProblem(parsed.paths, path => isUntrackedIgnored(path, spawnSync));
     if (ignored !== undefined) {
         console.error(ignored);
+        process.exit(2);
+    }
+    const identity = identityProblem(parsed.message, spawnSync);
+    if (identity !== undefined) {
+        console.error(identity);
         process.exit(2);
     }
     const readTree = (paths, base) => readCommitTree(paths, spawnSync, base);
