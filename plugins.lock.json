@@ -4,9 +4,9 @@
     {
       "id": "dreamcast",
       "repo": "Ryandev/gameslate-dreamcast",
-      "version": "0.2.19",
-      "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.2.19/dreamcast-0.2.19.zip",
-      "sha256": "163a471256aeff2c2cdc0604f6d9fd724818d907c42ae57f5f26194fb17fd58a"
+      "version": "0.2.21",
+      "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.2.21/dreamcast-0.2.21.zip",
+      "sha256": "6c960f5e51ec0a7f2c592d791d30970c730885763ec390b35efd38cc457350da"
     },
     {
       "id": "gamecube",
@@ -39,23 +39,23 @@
     {
       "id": "ps1",
       "repo": "Ryandev/gameslate-ps1",
-      "version": "0.4.29",
-      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.29/ps1-0.4.29.zip",
-      "sha256": "78d00d01a080133a7355172dba2a242eee12908a02172f2c6cf7cfda8e332f51"
+      "version": "0.4.30",
+      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.30/ps1-0.4.30.zip",
+      "sha256": "349718139ea6e8697eeb08f010044d4535ebf42340b7cc3b101688fc1cf9497b"
     },
     {
       "id": "ps3",
       "repo": "Ryandev/gameslate-ps3",
-      "version": "0.2.9",
-      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.9/ps3-0.2.9.zip",
-      "sha256": "1e39604931a63b0dbe788607e9fde6d0c341f66a3986695ab5500c2d22f0cd30"
+      "version": "0.2.10",
+      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.10/ps3-0.2.10.zip",
+      "sha256": "7fd9eb936497138e6d25abbf47a2a70bc4759fa295d7ee235b326d182ab56ea1"
     },
     {
       "id": "shipofharkinian",
       "repo": "Ryandev/gameslate-shipofharkinian",
-      "version": "0.8.16",
-      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.16/shipofharkinian-0.8.16.zip",
-      "sha256": "6afc7bd6f078a0292d68367431184550baa585b9178b8a9d3e5fea4db80df9e4"
+      "version": "0.8.17",
+      "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.17/shipofharkinian-0.8.17.zip",
+      "sha256": "52dae02a34b28ce68a4008f01055ad043191b5abd82eaa64d08ebff8250dabfb"
     },
     {
       "id": "timesplitters-2",

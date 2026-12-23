@@ -106,7 +106,7 @@ describe('a field the pack stops reporting', () => {
         }
 
         const { sink, current } = screen();
-        const cursor: ConnCursor = { sessionId: '', lastSeq: 0, backoffMs: 0 };
+        const cursor: ConnCursor = { sessionId: '', lastSeq: 0, backoffMs: 0, resyncAsked: false };
         for (const msg of wire) handleServerMessage(msg, cursor, sink);
 
         const expected = { ...sample, ...change };
@@ -127,7 +127,7 @@ describe('an actor list absent for one sample', () => {
     function run(samples: GameState[]) {
         const { daemon, wire } = daemonOnWire();
         const { sink, current } = screen();
-        const cursor: ConnCursor = { sessionId: '', lastSeq: 0, backoffMs: 0 };
+        const cursor: ConnCursor = { sessionId: '', lastSeq: 0, backoffMs: 0, resyncAsked: false };
         const ingest = (s: GameState) => {
             const from = wire.length;
             daemon.ingestGameState('g', 2, ['location'], s);

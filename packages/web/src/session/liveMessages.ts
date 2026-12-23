@@ -19,6 +19,8 @@ export interface ConnCursor {
     sessionId: string;
     lastSeq: number;
     backoffMs: number;
+    /** A resync is out and not answered yet: ask once, until `state:full` or `hello` (NETWORK-22). */
+    resyncAsked: boolean;
 }
 
 export const INITIAL_BACKOFF_MS = 600;
@@ -134,6 +136,7 @@ function onHello(msg: Hello, cursor: ConnCursor, sink: LiveSink): void {
     cursor.backoffMs = INITIAL_BACKOFF_MS;
     cursor.sessionId = msg.sessionId;
     cursor.lastSeq = msg.seq;
+    cursor.resyncAsked = false;
     sink.setConnStatus('live');
     sink.bumpRegistrySync();
     /* a screen that was away (a dropped socket, a phone asleep) missed any guides:changed */
@@ -162,6 +165,10 @@ function onPatch(
 ): void {
     /* a gap in the stream: ask for a full state rather than patch a stale one */
     if (msg.sessionId !== cursor.sessionId || msg.baseSeq !== cursor.lastSeq) {
+        /* every patch queued behind the gap lands here: the daemon answers a screen's sends against
+         * a budget, so one ask per gap, not one per patch */
+        if (cursor.resyncAsked) return;
+        cursor.resyncAsked = true;
         sink.send({ type: 'resync' });
         return;
     }
@@ -258,6 +265,7 @@ export function handleServerMessage(
         case 'state:full':
             cursor.sessionId = msg.sessionId;
             cursor.lastSeq = msg.seq;
+            cursor.resyncAsked = false;
             sink.setGameRunning(true);
             sink.setUnsupportedGame(null);
             return sink.adoptSession(msg.gameId, msg.state, msg.played);

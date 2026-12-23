@@ -110,7 +110,7 @@ refuses checks a day after its install (`deploy/gs-check`). Delete the folder wh
 
 ```sh
 yarn ui:demo --remote            # the full offline demo, built and run on the PC
-yarn verify --remote             # verify's demo step on the PC; check, audit and build stay here
+yarn verify --remote             # verify's check and demo on the PC; audit, build and the tests of local files stay here
 yarn release-plugins --remote …  # the demo on the pins and the pin commit's check on the PC
 ```
 

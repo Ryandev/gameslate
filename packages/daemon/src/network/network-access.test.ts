@@ -10,6 +10,7 @@ import type * as Sources from '@gameslate/sources';
 import WebSocket, { WebSocketServer } from 'ws';
 import { CROSS_ORIGIN, isThisComputer } from './access.js';
 import { serveOn } from '../http/http-routes.js';
+import { SocketCounts } from '../http/ws-limits.js';
 import type * as Mdns from './mdns.js';
 import { hostIdentity } from './host-names.js';
 import { getPrimaryLanIp } from './mdns.js';
@@ -801,6 +802,7 @@ describe('admits', () => {
                 store: new PlayerStore(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-serve-'))),
                 packs: () => new PackCatalog([], [], NO_MISSION_LABELS, new Map()),
                 broadcast: () => undefined,
+                sockets: new SocketCounts(),
             },
         });
         const socket = { remoteAddress: '192.168.1.20', destroy: vi.fn() };

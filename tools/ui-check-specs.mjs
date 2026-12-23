@@ -264,8 +264,10 @@ async function documentScrolls(page) {
     });
 }
 
-/* versions (0.5.9, v24.5.0), paths and addresses: what monospace is for (THEME-06) */
-const MONO_OK = /^(v?\d+(\.\d+)+\S*|[~./\w-]*\/[\w./~-]*|[\w.-]+:\d+|https?:\S+|\S+\.local\S*)$/;
+/* versions (0.5.9, v24.5.0), paths and addresses: what monospace is for (THEME-06). A path from
+ * the home folder or the root may hold spaces and quotes (~/ROMs/ps3/Demon's Souls). */
+export const MONO_OK =
+    /^(v?\d+(\.\d+)+\S*|~?\/\S.*|[~./\w-]*\/[\w./~-]*|[\w.-]+:\d+|https?:\S+|\S+\.local\S*)$/;
 
 /** What sits where: health and magic, the place name, the lists beside a walkthrough. */
 function checkPlacement(m, { game, label, at, expect }) {

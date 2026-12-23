@@ -97,6 +97,7 @@ export function CollectiblesSheet(props: CollectiblesSheetProps) {
             }}
             onClose={props.onClose}
             onShowCells={props.onShowCells}
+            guide={props.guide}
         />
     );
 }

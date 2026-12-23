@@ -183,9 +183,10 @@ had no network pad, so its presses went nowhere). Instead:
    use another table. Before calling a save the player's own, diff it with the shared saves:
    the Wind Waker "player's save" on the card was a shared one put there for them that morning.
    A wait loop over ssh must not `pgrep -f` a name its own command line holds: it never ends.
-   To see whether an emulator runs on the PC before a run, ask `pidof retroarch xenia_canary.exe`
-   (or `pgrep -c -x`), never `pgrep -a` or `ps` with arguments: the emulator's command line
-   names the player's disc or ROM, which then sits in the transcript (a 2026-12-21 check printed
+   To see whether an emulator runs on the PC before a run, ask `gs-game running` there
+   (`player: … | agent: …`; start only when both say none), never by process name (Xenia's is cut
+   to 15 letters, RetroArch renames itself), and never `pgrep -a` or `ps` with arguments: the
+   emulator's command line names the player's disc or ROM, which then sits in the transcript (a 2026-12-21 check printed
    another agent's disc path that way).
    To back a live enemy and NPC list, pick a save whose creature stays on screen: a companion
    following Link (Wind Waker's Tetra in Hyrule Castle) or a boss arena; a town at night or in
