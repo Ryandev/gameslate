@@ -102,6 +102,21 @@ describe('the plain-words notice, from the wrapper to the screen', () => {
         after.close();
     });
 
+    it("SHELL-33: a wrapper takes back its own line when the game is gone, and not another line's", async () => {
+        const live = await screen();
+        send({
+            type: 'bridge:unsupported',
+            detail: 'mine',
+            version: { gameId: SOH, buildId: BUILD },
+        });
+        await until(() => live.of('game:unsupported').length === 1);
+        send({ type: 'bridge:unsupported-gone', detail: 'another line' });
+        send({ type: 'bridge:unsupported-gone', detail: 'mine' });
+        await until(() => live.of('game:unsupported').length === 2);
+        expect(live.of('game:unsupported')[1]).toEqual({ type: 'game:unsupported', detail: null });
+        live.close();
+    });
+
     it("SHELL-39: a game the core doesn't list, and a build id that is no plain token, reach the screen as neither a name nor an id", async () => {
         const live = await screen();
         send({

@@ -272,6 +272,8 @@ export class WrappedGame {
     private readonly unclaimed = new UnclaimedConsoles();
     private readonly refusedNotices = new Set<string>();
     private lastBlockedNotice: string | null = null;
+    /* the line of a game found but not read that the screens are told, until it is taken back */
+    private unsupportedSaid: string | null = null;
 
     private readonly announcer: ReadingAnnouncer;
 
@@ -344,8 +346,31 @@ export class WrappedGame {
         }
     }
 
-    /* A verified build id is required; a game with an unknown build is reported, never read. */
+    /* A verified build id is required; a game with an unknown build is reported, never read:
+     * after the whole walk, and only when no process of it was read, so a supported game found
+     * after an unsupported one isn't called unsupported; and taken back once it is gone (SHELL-33) */
     private scan(rootPid: number): void {
+        const found: { detail?: string; message?: IpcMessage } = {};
+        const opened = this.scanWalk(rootPid, (detail, version) => {
+            if (found.detail !== undefined) return;
+            found.detail = detail;
+            found.message = unsupportedMessage(detail, version);
+        });
+        if (opened || found.detail === undefined || found.message === undefined) {
+            if (this.unsupportedSaid !== null)
+                this.link.send({ type: 'bridge:unsupported-gone', detail: this.unsupportedSaid });
+            this.unsupportedSaid = null;
+            return;
+        }
+        this.unsupportedSaid = found.detail;
+        this.link.send(found.message);
+    }
+
+    /* The walk itself: true once a game is opened; a game found but not read goes to `unsupported` */
+    private scanWalk(
+        rootPid: number,
+        unsupported: (detail: string, version: FoundVersion | undefined) => void,
+    ): boolean {
         for (const pid of [rootPid, ...descendantPids(rootPid, readChildrenMap())]) {
             const match = matchPluginForPid(pid, this.reading.plugins, this.reading.hashes);
             const { plugin, peExePath, console: emulated, unsupportedDetail } = match;
@@ -364,8 +389,7 @@ export class WrappedGame {
                 }
                 continue;
             }
-            if (unsupportedDetail)
-                this.link.send(unsupportedMessage(unsupportedDetail, unsupportedVersion));
+            if (unsupportedDetail) unsupported(unsupportedDetail, unsupportedVersion);
             else if (!plugin) this.unclaimed.check(pid);
             if (!plugin) continue;
             /* blocked: named to the player, never opened (SETTINGS-74, 75) */
@@ -394,8 +418,9 @@ export class WrappedGame {
                 pid,
                 buildId: buildIdOf(match),
             });
-            return;
+            return true;
         }
+        return false;
     }
 }
 

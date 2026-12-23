@@ -24,7 +24,7 @@ import {
     newLiveSession,
     stopLiveGame,
 } from './live-session.js';
-import { setUnsupported, unsupportedFrame } from './live-unsupported.js';
+import { clearUnsupported, setUnsupported, unsupportedFrame } from './live-unsupported.js';
 import type { FoundVersion } from './unsupported-version.js';
 import { daemonNetwork, type NetworkAccess } from './network/network-access.js';
 import { daemonPairing, MIGRATED_NOTICE, type Pairing } from './pairing/pairing.js';
@@ -405,8 +405,7 @@ export class GameSlateDaemon {
         live.activeGameId = gameId;
         live.activeSchemaVersion = stateSchemaVersion;
         live.activeCapabilities = capabilities;
-        live.unsupportedBuild = null;
-        live.unsupportedVersion = null;
+        clearUnsupported(live);
         this.takeSample(gameId, stabilizedState, true);
 
         this.progress.enter(
@@ -476,6 +475,8 @@ export class GameSlateDaemon {
             if (!this.gameBlocked(msg.gameId)) this.consent.fromWrapper(msg);
         } else if (msg.type === 'bridge:unsupported') {
             this.reportUnsupported(msg.detail, undefined, msg.version);
+        } else if (msg.type === 'bridge:unsupported-gone') {
+            this.reportUnsupported(null, msg.detail);
         } else if (msg.type === 'bridge:problem') {
             this.problems?.log.add(msg.record, msg.said);
         } else if (msg.type === 'bridge:reading-stopped') {

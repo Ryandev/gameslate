@@ -286,10 +286,7 @@ export class NetcmdAttach {
         /* "We found <game>" only while RetroArch answers: the named disc alone finds nothing, and
          * at start-up or after quitting it would fill the page with a game that isn't running
          * (SHELL-33) */
-        this.say(
-            match?.unsupportedDetail ?? null,
-            running ? match?.unsupportedVersion : undefined,
-        );
+        this.say(match?.unsupportedDetail ?? null, running ? match?.unsupportedVersion : undefined);
     }
 
     /* Whether RetroArch answers its one VERSION command (NETCMD-01), asked only of a game that

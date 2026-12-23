@@ -293,6 +293,9 @@ export const IpcMessageSchema = z.discriminatedUnion('type', [
             .strict()
             .optional(),
     }),
+    /* the game of an earlier `bridge:unsupported` is gone or read: taken back only while that line
+     * is the one shown (SHELL-33) */
+    z.object({ type: z.literal('bridge:unsupported-gone'), detail: z.string().min(1) }),
     z.object({ type: z.literal('bridge:stopped'), gameId: z.string().min(1) }),
     /* a wrapper opened a game: the process it reads and the build matched (SETTINGS-71). The
      * daemon cleans the name, and takes the plugin and the words from its own records. */

@@ -31,3 +31,9 @@ export function unsupportedFrame(live: LiveSession): ServerWsMessage {
         ...(live.unsupportedVersion ? { version: live.unsupportedVersion } : {}),
     };
 }
+
+/** A game streams: the line and its plain words are no longer true. */
+export function clearUnsupported(live: LiveSession): void {
+    live.unsupportedBuild = null;
+    live.unsupportedVersion = null;
+}
