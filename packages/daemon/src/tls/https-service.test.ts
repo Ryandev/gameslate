@@ -365,7 +365,7 @@ describe('the https server cuts a slow connection (NETWORK-18)', () => {
                 ca,
             });
             socket.once('secureConnect', () => socket.write('GET / HTTP/1.1\r\nHost: x\r\n'));
-            await cut(socket);
+            await expect(cut(socket)).resolves.toBeUndefined();
         },
         KEYGEN_TIMEOUT_MS,
     );
@@ -380,7 +380,7 @@ describe('the https server cuts a slow connection (NETWORK-18)', () => {
             const port = await front(service);
             const socket = net.connect(port, '127.0.0.1');
             socket.write(Buffer.from([0x16, 0x03, 0x01]));
-            await cut(socket);
+            await expect(cut(socket)).resolves.toBeUndefined();
         },
         KEYGEN_TIMEOUT_MS,
     );

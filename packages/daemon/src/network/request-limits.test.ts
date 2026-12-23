@@ -89,21 +89,21 @@ describe('the slow-client limits', () => {
 describe("the daemon's listeners cut a slow connection (NETWORK-18)", () => {
     it('NETWORK-18: one that never sends a byte', async () => {
         const port = await listening();
-        await cutOff(net.connect(port, '127.0.0.1'));
+        await expect(cutOff(net.connect(port, '127.0.0.1'))).resolves.toBeUndefined();
     });
 
     it('NETWORK-18: one that never finishes its request headers', async () => {
         const port = await listening();
         const socket = net.connect(port, '127.0.0.1');
         socket.write('GET / HTTP/1.1\r\nHost: x\r\n');
-        await cutOff(socket);
+        await expect(cutOff(socket)).resolves.toBeUndefined();
     });
 
     it('NETWORK-18: one that never finishes its body, once the request time is up', async () => {
         const port = await listening();
         const socket = net.connect(port, '127.0.0.1');
         socket.write('POST / HTTP/1.1\r\nHost: x\r\nContent-Length: 100\r\n\r\nab');
-        await cutOff(socket);
+        await expect(cutOff(socket)).resolves.toBeUndefined();
     });
 });
 
