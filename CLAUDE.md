@@ -19,7 +19,7 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
 | Typecheck | `yarn typecheck` |
 | Lint ratchet | `yarn lint:caps` (`--update` lowers caps after you fix warnings) |
 | Unit tests | `yarn test` · coverage: `yarn test:coverage` |
-| Offline UI check (no PC needed) | `yarn build && yarn ui:demo` |
+| Offline UI check (no PC needed) | `yarn build && yarn ui:demo` (or `yarn ui:demo --remote`: built and run on the gaming PC, `docs/remote-check.md`) |
 | Live UI check (PC on) | `node tools/ui-check.mjs` |
 | Build | `yarn build` |
 | Use unreleased plugin builds (ui:demo, deploy) | set `GAMESLATE_LOCAL_PLUGINS` to their `dist/<id>` folders, then `yarn build` (see `.env.local.example`) |

@@ -9,9 +9,21 @@ import { openPanel, panelTabs, PANEL_LABEL } from './ui-check-nav.mjs';
 import {
     CHECK_ICON,
     checkRefIcons,
+    checkRefPictureWidth,
     refEntriesWithoutItem,
+    withCheckActors,
     serveCheckIcon,
 } from './ui-check-entry-icons.mjs';
+
+/* what checkEntryFacts returns: the run fails on any that no demo game reached */
+export const FACTS_REACHED = [
+    'itemFacts',
+    'refFacts',
+    'refIcons',
+    'pictureWidths',
+    'missionFacts',
+    'timelineFacts',
+];
 
 const FACT_ORDER = ['Where', 'Needs', 'Reward'];
 
@@ -112,6 +124,7 @@ function withCheckFacts(pack) {
         catalogue: {
             ...cat,
             reference: cat.reference.map(s => ({ ...s, entries: s.entries.map(addRef) })),
+            actorNotes: withCheckActors(cat.actorNotes),
             ...(cat.itemGuide ? { itemGuide: cat.itemGuide.map(add) } : {}),
             missions: cat.missions.map(addMission),
         },
@@ -330,6 +343,13 @@ export async function checkEntryFacts(ctx, { game, url, expect, outDir }) {
                 `${outDir}/demo-${game}-facts-ref.png`,
             );
         const refIcons = await checkRefIcons(page, { game, expect, withoutItem });
+        /* QUEST-18, at the phone's width and at iPad landscape */
+        let pictureWidths = await checkRefPictureWidth(page, { game, expect, at: 'Ref (phone):' });
+        const phone = page.viewportSize();
+        await page.setViewportSize({ width: 1180, height: 820 });
+        await page.waitForTimeout(250);
+        pictureWidths += await checkRefPictureWidth(page, { game, expect, at: 'Ref (iPad):' });
+        if (phone) await page.setViewportSize(phone);
         const missionFacts = await checkMissionRow(page, { game, expect });
         if (missionFacts)
             await shoot(
@@ -344,7 +364,7 @@ export async function checkEntryFacts(ctx, { game, url, expect, outDir }) {
                 '.timeline-list > .goal-item:first-child:has(.facts)',
                 `${outDir}/demo-${game}-facts-timeline.png`,
             );
-        return { itemFacts, refFacts, refIcons, missionFacts, timelineFacts };
+        return { itemFacts, refFacts, refIcons, pictureWidths, missionFacts, timelineFacts };
     } finally {
         await page.close();
     }

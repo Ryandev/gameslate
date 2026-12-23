@@ -169,12 +169,9 @@ function mainCheckoutEnvFile(git) {
         : undefined;
 }
 
-/**
- * `remoteCheck` on this machine: the PC from GAMESLATE_PC (the environment, this checkout's
- * `.env.local`, else the main checkout's), real ssh and git. Throws when no PC is named.
- */
-export function remoteCheckFromEnv(fallback, { spawn = spawnSync, envFile = LOCAL_ENV_FILE } = {}) {
-    const git = (args, env = {}) =>
+/** `git(args, env?)` here, as `ran` reports it; `env` is added to this process's. */
+export function localGit(spawn = spawnSync) {
+    return (args, env = {}) =>
         ran(
             spawn('git', args, {
                 stdio: ['ignore', 'pipe', 'inherit'],
@@ -182,6 +179,13 @@ export function remoteCheckFromEnv(fallback, { spawn = spawnSync, envFile = LOCA
                 env: { ...process.env, ...env },
             }),
         );
+}
+
+/**
+ * The PC (GAMESLATE_PC: the environment, this checkout's `.env.local`, else the main
+ * checkout's) and this repo's mirror name there. Throws when no PC is named.
+ */
+export function findPcAndRepo(git, envFile = LOCAL_ENV_FILE) {
     const mainEnv = mainCheckoutEnvFile(git);
     const pc =
         findLocalEnv(PC_ENV, process.env, envFile) ??
@@ -194,6 +198,16 @@ export function remoteCheckFromEnv(fallback, { spawn = spawnSync, envFile = LOCA
     const origin = git(['remote', 'get-url', 'origin']);
     const top = git(['rev-parse', '--show-toplevel']);
     const repo = repoName(origin.status === 0 ? origin.stdout.trim() : '', top.stdout.trim());
+    return { pc, repo };
+}
+
+/**
+ * `remoteCheck` on this machine: the PC from `findPcAndRepo`, real ssh and git. Throws when no
+ * PC is named.
+ */
+export function remoteCheckFromEnv(fallback, { spawn = spawnSync, envFile = LOCAL_ENV_FILE } = {}) {
+    const git = localGit(spawn);
+    const { pc, repo } = findPcAndRepo(git, envFile);
     const ssh = (args, { stream }) =>
         ran(
             spawn('ssh', [...SSH_OPTIONS, pc, RUNNER, ...args], {

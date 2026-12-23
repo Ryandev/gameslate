@@ -7,6 +7,7 @@
  * --immutable` puts right anything the copy left out.
  */
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -136,14 +137,21 @@ export function pruneCaches(repoCaches, wallNow = Date.now()) {
             fs.rmSync(path.join(repoCaches, name), { recursive: true, force: true });
 }
 
-/*
- * The cache a run's dependencies come from: its lockfile and its root package.json (whose own
- * install scripts ran before the cache was saved), or undefined for a repo with no lockfile.
+/**
+ * The cache a run's dependencies come from: its lockfile and every package.json in the tree (the
+ * root's and the workspaces': their install scripts ran, and their bins were linked, before the
+ * cache was saved), or undefined for a repo with no lockfile.
  */
 export function cacheKey(run, commit, env) {
     const lock = findObject(run, `${commit}:yarn.lock`, env);
-    const pkg = findObject(run, `${commit}:package.json`, env);
-    return lock && `${lock.slice(0, 20)}-${(pkg ?? 'none').slice(0, 20)}`;
+    if (lock === undefined) return undefined;
+    /* -z: a path git would quote (a tab, non-ASCII) is left as it is */
+    const manifests = git(run, ['ls-tree', '-r', '-z', commit], env)
+        .split('\0')
+        .filter(entry => /(^|\/)package\.json$/.test(entry.split('\t')[1] ?? ''))
+        .join('\n');
+    const pkgs = createHash('sha256').update(manifests).digest('hex');
+    return `${lock.slice(0, 20)}-${pkgs.slice(0, 20)}`;
 }
 
 export const FETCH_COMMAND = ['yarn', 'install', '--immutable', '--mode=skip-build'];
@@ -213,6 +221,30 @@ export async function prepareWorkdir(layout, args, { env, say, step }) {
         pruneCaches(layout.cache(args.repo));
     }
     return { kind: 'ready', tree };
+}
+
+/* a run's ref older than this is a laptop's that died between its push and its run */
+export const STALE_RUN_REF_MS = 7 * 24 * 60 * 60_000;
+
+/** Deletes the mirror's run refs whose commits are older than STALE_RUN_REF_MS; their names. */
+export function pruneRunRefs(mirror, wallNow, env = process.env) {
+    const refs = git(
+        mirror,
+        ['for-each-ref', '--format=%(refname) %(committerdate:unix)', 'refs/gameslate-runs/'],
+        env,
+    );
+    const pruned = [];
+    for (const line of refs.split('\n').filter(Boolean)) {
+        const [ref, at] = line.split(' ');
+        const ms = Number(at) * 1000;
+        /* no date is no commit: a ref the laptop never pushes; said, never taken for old */
+        if (at === '' || !Number.isFinite(ms))
+            throw new Error(`${ref} names no commit with a date`);
+        if (wallNow - ms <= STALE_RUN_REF_MS) continue;
+        git(mirror, ['update-ref', '-d', ref], env);
+        pruned.push(ref);
+    }
+    return pruned;
 }
 
 /**

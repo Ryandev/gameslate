@@ -18,7 +18,9 @@ import { unpackPreset } from '../tools/unpack-preset.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const lock = JSON.parse(fs.readFileSync(path.join(root, 'plugins.lock.json'), 'utf8'));
-const cache = path.join(root, '.cache/presets');
+/* the gaming PC's runner fetches a remote demo's releases itself and names its folder here
+ * (tools/remote-check-demo.mjs): the build there has no network */
+const cache = process.env.GAMESLATE_PRESETS_DIR ?? path.join(root, '.cache/presets');
 const outRoot = path.join(root, 'dist/plugins');
 fs.mkdirSync(cache, { recursive: true });
 clearInstalled(root);
