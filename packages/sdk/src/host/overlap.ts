@@ -21,7 +21,7 @@ interface Token {
     line: number;
 }
 
-/* OCR splits a word at a line end with a not-sign or a hyphen ("con¬⏎trols"). A hyphen counts
+/* OCR splits a word at a line end with a not-sign, a soft hyphen or a hyphen ("con¬⏎trols"). A hyphen counts
  * only before a lowercase letter, so a list dash or a capital stays apart. A not-sign always
  * joins. A hyphen is ambiguous: "con-⏎trols" is one word, "well-⏎known" is a compound that
  * keeps its hyphen. So a hyphen reads two ways, 'join' and 'keep', and a run found in either
@@ -29,12 +29,12 @@ interface Token {
  * The tail of the word moves up and the newlines follow it, so the line count stays. */
 type Reading = 'join' | 'keep';
 
-const SPLIT_WORD = /[A-Za-z]+(?:¬[ \t]*\r?\n[ \t]*[A-Za-z]+|-[ \t]*\r?\n[ \t]*[a-z]+)+/g;
+const SPLIT_WORD = /[A-Za-z]+(?:[¬\u00AD][ \t]*\r?\n[ \t]*[A-Za-z]+|-[ \t]*\r?\n[ \t]*[a-z]+)+/g;
 
 function rejoinSplitWords(text: string, reading: Reading = 'join'): string {
     return text.replace(SPLIT_WORD, chain => {
         let breaks = 0;
-        const word = chain.replace(/([¬-])[ \t]*\r?\n[ \t]*/g, (_, sign: string) => {
+        const word = chain.replace(/([¬\u00AD-])[ \t]*\r?\n[ \t]*/g, (_, sign: string) => {
             breaks++;
             return sign === '-' && reading === 'keep' ? '-' : '';
         });
@@ -125,7 +125,19 @@ export function findSharedRuns(
             runs.push(run);
         }
     }
-    return runs.sort((x, y) => x.line - y.line);
+    /* a run a longer one (found in the other reading) already holds is the same copy, cut short */
+    const padded = (r: SharedRun) => ` ${r.words} `;
+    return runs
+        .filter(
+            r =>
+                !runs.some(
+                    o =>
+                        o.line <= r.line &&
+                        o.words.length > r.words.length &&
+                        padded(o).includes(padded(r)),
+                ),
+        )
+        .sort((x, y) => x.line - y.line);
 }
 
 function runsIn(
