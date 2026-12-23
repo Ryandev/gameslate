@@ -136,18 +136,20 @@ export function serveOn(
         if (!daemon.network().admits(req.socket)) return void socket.destroy();
         const address = addressKey(req.socket.remoteAddress);
         const { sockets } = daemon.ws;
-        const admission = sockets.check(address);
+        const context = daemon.context();
+        /* a paired device's live socket is kept, to close when it's removed (PAIRING-14); each
+         * message is checked against who opened it (WS_MESSAGE_WHO). Asked before the count: the
+         * unpaired share is by who asks, so strangers can't use the places of the PC and the paired */
+        const asker = context.pairing.askerOf(req);
+        const admission = sockets.check(address, asker.kind);
         if (admission !== 'ok') {
             debug('socket from %s refused: %s', address, admission);
+            sockets.noteRefused(admission);
             socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n');
             return void socket.destroy();
         }
-        const context = daemon.context();
-        /* a paired device's live socket is kept, to close when it's removed (PAIRING-14); each
-         * message is checked against who opened it (WS_MESSAGE_WHO) */
-        const asker = context.pairing.askerOf(req);
         handleUpgrade(context.policy, daemon.wss, { req, socket, head }, ws => {
-            ws.once('close', sockets.open(address));
+            ws.once('close', sockets.open(address, asker.kind));
             handleWsConnection(daemon.ws, ws, asker);
         });
     });

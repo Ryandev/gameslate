@@ -1,10 +1,10 @@
-import https from 'node:https';
+import type https from 'node:https';
 import type { SecureContextOptions } from 'node:tls';
 import createDebug from 'debug';
 import type { AuthorityCheck } from '@gameslate/sdk';
 import type { CertificateStore, ServerCredentials, ServerIdentity } from './certificate-store.js';
 import type { CertificateReset } from './certificate-reset.js';
-import { HTTP_SERVER_LIMITS } from '../network/request-limits.js';
+import { makeHttpsServer, SERVER_LIMITS, type ServerLimits } from '../network/request-limits.js';
 import { serverIdentity } from './https-name.js';
 import type { HttpsFacts } from './landing-routes.js';
 
@@ -53,6 +53,8 @@ export interface HttpsServiceOptions {
     /** gives the https server the daemon's request and upgrade handlers */
     setup: (server: https.Server) => void;
     log: (line: string) => void;
+    /** the slow-client limits (NETWORK-18): the daemon's own; a test's are shorter */
+    limits?: ServerLimits;
 }
 
 export class HttpsService {
@@ -179,7 +181,7 @@ export class HttpsService {
         this.failedCheck = false;
         const credentials = this.opts.store.serverCredentials();
         if (this.server === null) {
-            this.server = makeServer(credentials);
+            this.server = makeServer(credentials, this.opts.limits ?? SERVER_LIMITS);
             this.opts.setup(this.server);
         } else if (outcome === 'made') {
             this.server.setSecureContext({ ...TLS_SETTINGS, ...credentials });
@@ -191,11 +193,9 @@ export class HttpsService {
     }
 }
 
-function makeServer(credentials: ServerCredentials): https.Server {
-    const server = https.createServer({ ...TLS_SETTINGS, ...credentials, ...HTTP_SERVER_LIMITS });
-    /* never listens itself (the listeners hand it connections), so it is told: that starts its
-     * checks of slow requests and idle sockets, as listening would */
-    server.emit('listening');
+/* never listens itself: the listeners hand it connections (makeHttpsServer says it does) */
+function makeServer(credentials: ServerCredentials, limits: ServerLimits): https.Server {
+    const server = makeHttpsServer({ ...TLS_SETTINGS, ...credentials }, limits);
     /* a failed handshake (an old TLS version, a device that doesn't trust the certificate) is
      * the client's: it closes that one socket */
     server.on('tlsClientError', (e, socket) => {

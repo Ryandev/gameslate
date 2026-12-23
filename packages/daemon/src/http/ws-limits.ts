@@ -1,10 +1,14 @@
 import { WebSocketServer } from 'ws';
+import { monotonicMs } from '@gameslate/sources';
+import type { Asker } from '../pairing/pairing.js';
 
 /*
- * What one device on the Wi-Fi may spend of the live socket (NETWORK-19 to 21): the size of a
- * frame (`MAX_CLIENT_FRAME_BYTES`, checked by ws before a frame is parsed), how
- * fast a screen may send, and how many sockets an address and the daemon hold. A screen's own
- * traffic is a tap now and then (a pin, a spotlight, a trail), so the limits are far above any use.
+ * What one device on the Wi-Fi may spend of the live socket (NETWORK-19 to 21, 24): the size of a
+ * frame (`MAX_CLIENT_FRAME_BYTES`, checked by ws before a frame is parsed), how fast a screen may
+ * send, how many sockets an address, the unpaired devices and the daemon hold, and how much the
+ * daemon queues for a screen that doesn't read (`MAX_BUFFERED_BYTES`). A screen's own traffic is a
+ * tap now and then (a pin, a spotlight, a trail), so the limits are far above any use. The queue's
+ * cut is per screen: the most the daemon holds for screens is that times the sockets it allows.
  */
 
 /*
@@ -22,9 +26,19 @@ export const newScreenServer = (): WebSocketServer =>
 export const MESSAGE_BURST = 50;
 export const MESSAGES_PER_SECOND = 25;
 
-/** Open sockets from one address, and in all. A household has a few devices and some tabs. */
+/** Open sockets from one address, from devices that are neither the PC nor paired, and in all. A
+ * household has a few devices and some tabs. The unpaired share is smaller than the whole, so
+ * strangers on the Wi-Fi can't hold the places the PC's own page and paired devices need. */
 export const MAX_SOCKETS_PER_ADDRESS = 20;
+export const MAX_UNPAIRED_SOCKETS = 60;
 export const MAX_SOCKETS_TOTAL = 100;
+
+/** Queued bytes past which a screen that doesn't read is cut off (NETWORK-24). Far above a whole
+ * state (at most `stateJsonChars`, 512 KiB) and a position frame's 32 KiB drop line. */
+export const MAX_BUFFERED_BYTES = 4 * 1024 * 1024;
+
+/** The most often a refused screen is said in the log. */
+export const REFUSAL_NOTICE_EVERY_MS = 60_000;
 
 /** A budget of messages that refills with time: `take` says whether one more may be handled. */
 export class MessageBudget {
@@ -53,28 +67,59 @@ export class MessageBudget {
     }
 }
 
-export type SocketAdmission = 'ok' | 'address-full' | 'total-full';
+export type SocketAdmission = 'ok' | 'address-full' | 'unpaired-full' | 'total-full';
 
-/** Counts the open sockets by the address they came from. */
+export interface SocketLimits {
+    perAddress: number;
+    unpaired: number;
+    total: number;
+}
+
+export const SOCKET_LIMITS: SocketLimits = {
+    perAddress: MAX_SOCKETS_PER_ADDRESS,
+    unpaired: MAX_UNPAIRED_SOCKETS,
+    total: MAX_SOCKETS_TOTAL,
+};
+
+/** Where a refusal is said, and the clock it is rate-limited on. */
+export interface RefusalLog {
+    warn: (line: string) => void;
+    now: () => number;
+}
+
+const REFUSED_SAYS: Record<Exclude<SocketAdmission, 'ok'>, string> = {
+    'address-full': 'one device holds too many open screens',
+    'unpaired-full': 'too many unpaired devices hold open screens',
+    'total-full': 'the daemon holds too many open screens',
+};
+
+/** Counts the open sockets by the address they came from, and by who opened them. */
 export class SocketCounts {
     private readonly byAddress = new Map<string, number>();
+    private unpaired = 0;
     private total = 0;
+    private lastNoticeMs: number | null = null;
 
     constructor(
-        private readonly perAddress = MAX_SOCKETS_PER_ADDRESS,
-        private readonly all = MAX_SOCKETS_TOTAL,
+        private readonly limits: SocketLimits = SOCKET_LIMITS,
+        private readonly refusals: RefusalLog = {
+            warn: line => console.warn(line),
+            now: monotonicMs,
+        },
     ) {}
 
-    /** Whether one more socket from `address` may open. */
-    check(address: string): SocketAdmission {
-        if (this.total >= this.all) return 'total-full';
-        if ((this.byAddress.get(address) ?? 0) >= this.perAddress) return 'address-full';
+    /** Whether one more socket from `address`, opened by `kind`, may open. */
+    check(address: string, kind: Asker['kind']): SocketAdmission {
+        if (this.total >= this.limits.total) return 'total-full';
+        if (kind === 'unpaired' && this.unpaired >= this.limits.unpaired) return 'unpaired-full';
+        if ((this.byAddress.get(address) ?? 0) >= this.limits.perAddress) return 'address-full';
         return 'ok';
     }
 
     /** Counts a socket that opened; the function it returns counts it out, once. */
-    open(address: string): () => void {
+    open(address: string, kind: Asker['kind']): () => void {
         this.byAddress.set(address, (this.byAddress.get(address) ?? 0) + 1);
+        if (kind === 'unpaired') this.unpaired += 1;
         this.total += 1;
         let released = false;
         return () => {
@@ -83,8 +128,21 @@ export class SocketCounts {
             const left = (this.byAddress.get(address) ?? 1) - 1;
             if (left <= 0) this.byAddress.delete(address);
             else this.byAddress.set(address, left);
+            if (kind === 'unpaired') this.unpaired -= 1;
             this.total -= 1;
         };
+    }
+
+    /**
+     * Says in the log that a screen was refused, at most once a minute: the page shows a refused
+     * screen as "PC offline", so the log is the only place that says why (NETWORK-21).
+     */
+    noteRefused(admission: Exclude<SocketAdmission, 'ok'>): void {
+        const nowMs = this.refusals.now();
+        if (this.lastNoticeMs !== null && nowMs - this.lastNoticeMs < REFUSAL_NOTICE_EVERY_MS)
+            return;
+        this.lastNoticeMs = nowMs;
+        this.refusals.warn(`[gameslate] a screen was refused: ${REFUSED_SAYS[admission]}`);
     }
 }
 

@@ -22,7 +22,7 @@ import { usableLastSession, type PlayerStore } from '../player/player-store.js';
 import { refusalFor, type Asker } from '../pairing/pairing.js';
 import type { Who } from './routes.js';
 import { monotonicMs, wallClockMs } from '@gameslate/sources';
-import { MessageBudget, type SocketCounts } from './ws-limits.js';
+import { MAX_BUFFERED_BYTES, MessageBudget, type SocketCounts } from './ws-limits.js';
 import type { ConsentDesk, ConsentScreen } from '../attach/consent-desk.js';
 
 const debug = createDebug('gameslate:ws');
@@ -82,6 +82,13 @@ export function broadcastTo(
     const encoded = JSON.stringify(msg);
     for (const ws of clients) {
         if (ws.readyState !== WebSocket.OPEN) continue;
+        /* a screen that doesn't read would make the daemon queue everything it is sent: it
+         * reconnects, to a fresh state (NETWORK-24) */
+        if (ws.bufferedAmount > MAX_BUFFERED_BYTES) {
+            debug('a screen has %d bytes unread: cut off', ws.bufferedAmount);
+            ws.terminate();
+            continue;
+        }
         // Backpressure coalescing on slow Wi-Fi clients (H7)
         if (droppablePositionFrame && ws.bufferedAmount > 32768) {
             continue;

@@ -384,7 +384,7 @@ describe('every WebSocket message names who may send it (PAIRING-16)', () => {
      * machine is an unpaired device, `localhost` the PC (PAIRING-10). */
     async function liveSession(
         who: WsHost['messageWho'],
-        extra: { sockets?: SocketCounts; now?: () => number } = {},
+        extra: { sockets?: SocketCounts; now?: () => number; paired?: boolean } = {},
     ) {
         const live = newLiveSession();
         const sent: string[] = [];
@@ -401,6 +401,19 @@ describe('every WebSocket message names who may send it (PAIRING-16)', () => {
         };
         const server = http.createServer();
         const ctx = fullContext();
+        if (extra.paired === true) {
+            /* a device the PC has paired, as the upgrade finds it: the one that says so */
+            const unpairedAskerOf = ctx.pairing.askerOf.bind(ctx.pairing);
+            vi.spyOn(ctx.pairing, 'askerOf').mockImplementation(req =>
+                req.headers['x-test-paired'] === '1'
+                    ? {
+                          kind: 'paired',
+                          device: { id: 'd1', name: 'Phone', lastSeen: 0, main: false },
+                          secret: 's',
+                      }
+                    : unpairedAskerOf(req),
+            );
+        }
         serveOn(server, {
             network: () => ({ admits: () => true }),
             context: () => ctx,
@@ -433,9 +446,13 @@ describe('every WebSocket message names who may send it (PAIRING-16)', () => {
     }
 
     /** What a screen opened with `Host: localhost` met: its socket, or the refusal's status. */
-    function openScreen(port: number): Promise<WebSocket | number> {
+    function openScreen(
+        port: number,
+        hostName = 'localhost',
+        headers: Record<string, string> = {},
+    ): Promise<WebSocket | number> {
         const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, {
-            headers: { host: `localhost:${port}` },
+            headers: { host: `${hostName}:${port}`, ...headers },
         });
         return new Promise((resolve, reject) => {
             ws.once('open', () => resolve(ws));
@@ -445,7 +462,9 @@ describe('every WebSocket message names who may send it (PAIRING-16)', () => {
     }
 
     it('NETWORK-21: an address past its sockets, or the daemon past all of them, is refused (503) until one closes', async () => {
-        const s = await liveSession(WS_MESSAGE_WHO, { sockets: new SocketCounts(2, 3) });
+        const s = await liveSession(WS_MESSAGE_WHO, {
+            sockets: new SocketCounts({ perAddress: 2, unpaired: 1e9, total: 3 }),
+        });
         const open: WebSocket[] = [];
         try {
             for (let i = 0; i < 2; i++) {
@@ -461,6 +480,70 @@ describe('every WebSocket message names who may send it (PAIRING-16)', () => {
             await closed;
             await vi.waitFor(async () => {
                 const again = await openScreen(s.port);
+                expect(typeof again).not.toBe('number');
+                if (typeof again !== 'number') open.push(again);
+            });
+        } finally {
+            for (const ws of open) ws.terminate();
+            s.close();
+        }
+    });
+
+    const NO_LIMIT = { perAddress: 1e9, unpaired: 1e9, total: 1e9 };
+
+    /** Opens a screen that must be let in; the refusal's status fails the test. */
+    async function admitted(
+        port: number,
+        hostName: string,
+        keep: WebSocket[],
+        headers: Record<string, string> = {},
+    ): Promise<void> {
+        const ws = await openScreen(port, hostName, headers);
+        if (typeof ws === 'number') throw new Error(`${hostName} was refused (${ws})`);
+        keep.push(ws);
+    }
+
+    it('NETWORK-21: unpaired sockets fill a share of their own: the PC and a paired device still open', async () => {
+        /* over loopback http, Host `testhost` is an unpaired device, `localhost` the PC; `x-test-paired` makes one paired */
+        const lines: string[] = [];
+        const sockets = new SocketCounts(
+            { ...NO_LIMIT, unpaired: 2, total: 4 },
+            { warn: line => lines.push(line), now: () => 0 },
+        );
+        const s = await liveSession(WS_MESSAGE_WHO, { sockets, paired: true });
+        const open: WebSocket[] = [];
+        try {
+            await admitted(s.port, 'testhost', open);
+            await admitted(s.port, 'testhost', open);
+            expect(await openScreen(s.port, 'testhost')).toBe(503);
+            expect(lines).toHaveLength(1);
+            expect(lines[0]).toContain('unpaired');
+            await admitted(s.port, 'localhost', open);
+            await admitted(s.port, 'testhost', open, { 'x-test-paired': '1' });
+            /* the whole is still the whole: four are open */
+            expect(await openScreen(s.port, 'localhost')).toBe(503);
+        } finally {
+            for (const ws of open) ws.terminate();
+            s.close();
+        }
+    });
+
+    it('NETWORK-21: the daemon past all its sockets refuses anyone, the PC too, until one closes', async () => {
+        const s = await liveSession(WS_MESSAGE_WHO, {
+            sockets: new SocketCounts({ ...NO_LIMIT, total: 3 }),
+        });
+        const open: WebSocket[] = [];
+        try {
+            for (const who of ['localhost', 'testhost', 'localhost'])
+                await admitted(s.port, who, open);
+            expect(await openScreen(s.port, 'localhost')).toBe(503);
+            expect(await openScreen(s.port, 'testhost')).toBe(503);
+            const first = open[0];
+            const closed = new Promise<void>(r => first?.once('close', () => r()));
+            first?.close();
+            await closed;
+            await vi.waitFor(async () => {
+                const again = await openScreen(s.port, 'localhost');
                 expect(typeof again).not.toBe('number');
                 if (typeof again !== 'number') open.push(again);
             });

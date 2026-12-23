@@ -142,17 +142,38 @@ address.
   a size the route names: a body over it is refused, and nothing in the daemon's sources reads
   `req` another way (its `data` or `readable` events, `for await`, `pipe`, `read`,
   `stream/consumers`). _(The maintainer approved #233, 2026-12-22.)_
-- **NETWORK-18** A device that opens a connection and sends its request headers too slowly, or
-  never, is cut off after 15 s, and one that sends a request's body too slowly after 60 s; the
-  http and the https server both, so idle sockets can't hold the daemon open. _(#233.)_
+- **NETWORK-18** A device that opens a connection and sends nothing, starts a TLS handshake and
+  stalls, or sends its request headers too slowly or never, is cut off after 15 s, and one that
+  sends a request's body too slowly after 60 s; the http and the https server both, so idle
+  sockets can't hold the daemon open. All the figures come from one place
+  (`network/request-limits.ts`), the servers are made only there, and ESLint refuses
+  `createServer` and `new http.Server` anywhere else in the daemon. _(#233.)_
 - **NETWORK-19** A frame over 1 MiB on the live socket closes it (1009) as it arrives, before any
   of it is parsed; one of exactly 1 MiB is taken. _(#233; the cap was set 2026-12-12 in the
   security audit, L3.)_
 - **NETWORK-20** A screen may send 50 messages at once and 25 a second after that; the one past
   its budget closes its socket (1008) before it is parsed, and nothing it sent after is handled.
   A screen that taps now and then is never near it. _(#233.)_
-- **NETWORK-21** The live socket is refused (503) to a device that already holds 20 sockets, and
-  to anyone while the daemon holds 100; a socket that closes frees its place at once. _(#233.)_
+- **NETWORK-21** The live socket is refused (503) to a device that already holds 20 sockets, to
+  an unpaired device while unpaired devices hold 60, and to anyone while the daemon holds 100; a
+  socket that closes frees its place at once. Who is unpaired is the pairing's answer (not an
+  address), so with the unpaired 60 taken the PC's own page and a paired device still open. A
+  refused screen is said in the daemon's log, at most once a minute, since the page shows it as
+  "PC offline". _(#233.)_
+- **NETWORK-22** A page that finds a gap in the daemon's patches asks for the whole state once, and
+  asks again only after the whole state (or a new welcome) has come, however many patches were
+  queued behind the gap. _(#233: 60 queued patches sent 60 asks, over a screen's burst of 50.)_
+- **NETWORK-23** A page that wakes (`visibilitychange` and `online` together) while its socket is
+  still connecting opens no second one. _(#233.)_
+- **NETWORK-24** A screen whose socket has more than 4 MiB the daemon sent and it hasn't read is
+  cut off (it reconnects to a fresh state), and a trail from a screen has at most 200 waypoints and
+  labels and ids within the state's limits, so the budget of messages also bounds what the daemon
+  queues. The bound is per screen: the daemon's most is that times the sockets it allows.
+  _(#233; the trail's bounds predate this PR.)_
+
+**Decided (the maintainer, #233, closed here):** the ticket's "pairing codes" bullet is already
+decided: PAIRING-26 gives a code 128 bits and slows wrong tries per address, so the ticket's
+"six-digit code" is stale and nothing is built for it in this change.
 
 ## Proof on the laptop (Windows 11, 2026-12-18)
 
