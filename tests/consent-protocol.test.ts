@@ -63,11 +63,12 @@ describe('the first-time prompt protocol, daemon and web', () => {
 
     it('SETTINGS-119: the list of answers and the forget request read the same in both', () => {
         const list = {
+            problem: 'x',
             answers: [
                 {
                     game: { id: 'g', name: 'Game' },
                     plugin: { id: 'a', name: 'Plugin' },
-                    answer: 'never',
+                    answer: 'some',
                     offered: false,
                 },
             ],

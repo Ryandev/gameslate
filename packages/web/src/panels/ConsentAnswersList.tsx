@@ -11,6 +11,7 @@ import type { ConsentAnswers } from '../session/consent-messages.js';
 const WORDS: Record<ConsentAnswers['answers'][number]['answer'], string> = {
     allow: 'Allowed to read',
     never: 'Never read',
+    some: 'Allowed for some versions, never for others',
 };
 
 function Rows({
@@ -40,7 +41,7 @@ function Rows({
 }
 
 export function ConsentAnswersList({ api }: { api: ConsentAnswersApi }) {
-    const { answers, error, forget } = api;
+    const { answers, problem, error, forget } = api;
     const offered = answers?.filter(a => a.offered) ?? [];
     const gone = answers?.filter(a => !a.offered) ?? [];
     return (
@@ -48,6 +49,12 @@ export function ConsentAnswersList({ api }: { api: ConsentAnswersApi }) {
             {error !== null && (
                 <p className="plugin-job-note is-error" role="alert">
                     {error}
+                </p>
+            )}
+            {problem !== null && (
+                <p className="plugin-job-note is-error" role="alert">
+                    {problem}: nothing allowed before is read, and the answers below are only this
+                    session&apos;s.
                 </p>
             )}
             {offered.length > 0 && (

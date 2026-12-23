@@ -66,8 +66,14 @@ export const ConsentAnswerSchema = z
  * screen that may change settings. `offered` is false when no loaded plugin lists the game now,
  * and then the names are the ids. */
 export const ConsentAnswersSchema = z.object({
+    /** why no answer can be trusted (the file is damaged), in fixed words, or null */
+    problem: z.string().nullable(),
     answers: z.array(
-        GamePluginSchema.extend({ answer: z.enum(['allow', 'never']), offered: z.boolean() }),
+        GamePluginSchema.extend({
+            /** `some`: Allow for some builds and Never for others */
+            answer: z.enum(['allow', 'never', 'some']),
+            offered: z.boolean(),
+        }),
     ),
 });
 export type ConsentAnswers = z.infer<typeof ConsentAnswersSchema>;

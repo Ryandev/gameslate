@@ -1,6 +1,6 @@
 import type { PluginManifest } from '@gameslate/sdk';
 import type { PcGameFolders } from '../game-folders/game-folders.js';
-import { answerRows } from './consent-answers.js';
+import { answerRows, answersFor } from './consent-answers.js';
 import {
     CONSENT_MESSAGE_TYPE,
     type ConsentAnswers,
@@ -49,7 +49,8 @@ export interface ConsentDeskDeps {
     /** the PC's journal: never the problem log */
     log: (line: string) => void;
     /** says why a running game isn't read, where the screens show that (SETTINGS-75) */
-    say: (notice: string) => void;
+    say: (notice: string | null, onlyIf?: string) => void;
+    /* `say(null, notice)` takes `notice` back while it is still the one shown (SETTINGS-119) */
     /** a program is read from now on / no longer */
     readable: (attach: Attach) => void;
     unreadable: (gameId: string) => void;
@@ -170,11 +171,11 @@ export class ConsentDesk {
      * at the next attach, and a game being read stops until then. Returns why not, or null. */
     forget(pluginId: string, gameId: string): string | null {
         this.frame = null;
-        if (
-            !this.files().consents.entries.some(e => e.pluginId === pluginId && e.gameId === gameId)
-        )
-            return 'that answer is not kept';
+        const had = answersFor(this.files().consents, pluginId, gameId);
+        if (had.length === 0) return 'that answer is not kept';
+        const notice = this.neverNotice(gameId);
         const why = this.deps.consents.forget(pluginId, gameId);
+        if (why === null && had.some(e => e.answer === 'never')) this.deps.say(null, notice);
         this.refresh();
         return why;
     }
@@ -441,7 +442,7 @@ export class ConsentDesk {
     answers(): ConsentAnswers {
         this.frame = null;
         return answerRows(
-            this.files().consents.entries,
+            this.files().consents,
             (this.deps.plugins() ?? []).map(p => p.manifest),
         );
     }

@@ -733,8 +733,14 @@ change what is read.
   Built so far: a list under the plugins (not yet inside each card) of each plugin and game with
   "Allowed to read" or "Never read" and Forget answer, and "Answers, not offered now" for a plugin
   that is gone; the daemon tells it only to a screen that may change settings
-  (`GET /api/plugins/answers`) and forgets through `POST /api/plugins/consent-forget`. Not built:
-  the "Asks" and "Paused" words, and the place inside each card.
+  (`GET /api/plugins/answers`) and forgets through `POST /api/plugins/consent-forget`. A game with
+  Allow for some builds and Never for others says "Allowed for some versions, never for others"; a
+  damaged answers file is said above the list; forgetting a Never takes its "Not read" line off the
+  screens. Forgetting an answer ends a pause the update dialog began (SETTINGS-113) and lets map
+  builds start: with no answer there is only the first-time question, which holds reading, not
+  builds. A game being read stops being read at once, but its live screen stays as it was until the
+  game stops (the same gap as a pause; its ticket is linked in the pull request). Not built: the
+  "Asks" and "Paused" words, and the place inside each card.
 - _SETTINGS-120 (not built: lands after the first slice for the launch wrapper) The Windows
   emulator reader and RetroArch's network commands ask the same question the same way: the prompt
   names the emulator as the program ("**Program:** `retroarch`, process 5120") and the game inside
