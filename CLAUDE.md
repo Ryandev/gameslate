@@ -125,5 +125,6 @@ Default to the repo, not personal memory:
 before finishing any non-trivial change. `/add-game` scaffolds a new game pack. A change that
 claims spec criteria also gets `blind-approver`, which judges them without seeing the diff or
 the tests (`docs/mfic.md`: prefer an oracle, then a blind check, over a lens reading the writer's
-work). This session reviews the MacBook's core PRs, and each PR's author merges it once every check
-passes (`.claude/rules/pull-requests.md`, decided 2026-12-22).
+work). The MacBook reviews its own lower-risk core PRs and this session the risky ones; each PR's author
+merges it once every check passes (`.claude/rules/pull-requests.md`, "Who reviews", decided
+2026-12-23).

@@ -15,6 +15,32 @@ The core's PRs (the MacBook session's, since 2026-12-20) merge only when all thr
    depends on the round (below).
 3. **CI green on the head.**
 
+## Who reviews
+
+**Decided (the maintainer, 2026-12-23):** the MacBook reviews its own lower-risk PRs ("I could get
+it to review its own work").
+
+| Change | Reviewer |
+|---|---|
+| Pairing, security, network access, updates and signing; anything that reads game memory or could lose a player's data | this session, every lens |
+| `packages/sdk` or the plugin template | the MacBook, then this session reads the diff |
+| Everything else | the MacBook |
+
+- **A self-review is done by fresh agents** that didn't write the change, given the range and
+  nothing of the writer's reasoning. Correctness always runs; add another lens only where the
+  diff needs it, `review-ui` for a screen. A docs or test-only change takes one reviewer. New
+  criteria still get `blind-approver`.
+- **The comment keeps the literal first line** ("Review (lead session) of ..."), since the tools
+  read it, and its second line says `Self-review: <the lenses run>`.
+- **A PR in the first two rows gets a comment `For the lead session: <why>`** and waits for this
+  session's review; the MacBook posts no `ready` of its own on a first-row PR.
+- **Every merge of `main` into a branch is compared with a clean one** before it's pushed
+  (`git merge-tree --write-tree <branch> origin/main`): only files that really conflicted may
+  differ. Why: on 2026-12-23 three merges put other people's files back.
+
+Why: reviewing the MacBook's PRs took about 100 comments on 2026-12-23 and held up game support,
+while its session sat idle.
+
 ## Two rounds, and only what changed
 
 **Decided (the maintainer, 2026-12-23):** "we need a cap on review rounds", and "only review
@@ -39,8 +65,8 @@ Why: on 2026-12-23, 23 PRs were open; #268 was on its fifth review and #258, #26
 their fourth, with new findings each time in code already read.
 
 **Decided (the maintainer, 2026-12-22): the PR's author merges it.** "If you raise a PR, you
-merge it, if the macbook raises a PR, let it merge it." The lead session reviews the MacBook's
-PRs and posts the literal first line below; the MacBook merges its own once all three hold, and
+merge it, if the macbook raises a PR, let it merge it." The review comes first ("Who reviews"),
+with the literal first line below; the MacBook merges its own once all three hold, and
 the lead never merges them. A PR the lead raises, the lead merges. This replaces the 2026-12-21
 "you=PR owner" ruling, under which the lead merged every PR. The author merges with
 `gh pr merge <n> --merge` (a merge commit), one PR at a time, re-reading the head and its checks
