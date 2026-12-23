@@ -128,4 +128,112 @@ describe('NoMap', () => {
         expect(fetchFn).not.toHaveBeenCalled();
         t.unmount();
     });
+
+    /* MAP-82: the plugin's files not yet agreed to, so the PC builds nothing and the Map asks */
+    const grants = [{ folder: '~/Games/g', pattern: '*.z64' }];
+    const pluginOf = (
+        over: { accepted?: boolean; on?: boolean; blocked?: boolean; gameBlocked?: boolean } = {},
+    ) => ({
+        id: 'demo',
+        name: 'Demo',
+        version: '1.0.0',
+        untested: false,
+        updateNotices: [],
+        installed: null,
+        notices: false,
+        author: null,
+        credits: [],
+        features: {
+            live: { available: true, on: true },
+            assets: { available: true, on: over.on ?? true },
+        },
+        mayRead: [],
+        files: {
+            lines: [{ folder: '~/Games/g', files: 'every .z64 file' }],
+            grants,
+            accepted: over.accepted ?? false,
+            problem: null,
+        },
+        games: [
+            {
+                id: 'g',
+                title: 'Game',
+                sources: [
+                    { label: 'Mine', folder: '~/Games/g', blocked: over.blocked ?? false },
+                    { label: 'Other', folder: '~/Other', blocked: false },
+                ],
+                unoffered: [],
+                blocked: over.gameBlocked ?? false,
+                maps: { state: 'none' },
+            },
+        ],
+    });
+    const asking = { pack: { buildsAssets: true }, localAssets: { extraction: 'not-built' } };
+    const stubPluginsOf = (view: object, job: object | null = null) =>
+        stubPlugins({ ...plugins(job), plugins: [view] });
+
+    it('MAP-82: files not yet agreed to are listed on the Map with Allow and build', async () => {
+        stubPluginsOf(pluginOf());
+        const t = render(<NoMap m={model(asking)} />);
+        await settle();
+        expect(t.text()).toContain('~/Games/g: every .z64 file');
+        expect(t.button('Allow and build')).toBeDefined();
+        t.unmount();
+    });
+
+    it('MAP-82: Allow sends the grants shown, then starts the build from the first unblocked folder', async () => {
+        const fetchFn = stubPluginsOf(pluginOf({ blocked: true }));
+        const t = render(<NoMap m={model(asking)} />);
+        await settle();
+        t.click(t.button('Allow and build'));
+        await settle();
+        await settle();
+        const posts = (fetchFn.mock.calls as unknown as Array<[string, { body?: string }?]>)
+            .filter(([, init]) => init?.body !== undefined)
+            .map((call): [string, unknown] => [
+                call[0],
+                JSON.parse(call[1]?.body ?? '{}') as unknown,
+            ]);
+        expect(posts).toEqual([
+            ['/api/plugins/files', { pluginId: 'demo', grants }],
+            ['/api/jobs/start', { gameId: 'g', folder: '~/Other' }],
+        ]);
+        t.unmount();
+    });
+
+    it('MAP-82: Cancel hides the ask and sends nothing', async () => {
+        const fetchFn = stubPluginsOf(pluginOf());
+        const t = render(<NoMap m={model(asking)} />);
+        await settle();
+        t.click(t.button('Cancel'));
+        expect(t.button('Allow and build')).toBeUndefined();
+        const posted = (
+            fetchFn.mock.calls as unknown as Array<[string, { body?: string }?]>
+        ).filter(([, init]) => init?.body !== undefined);
+        expect(posted).toEqual([]);
+        t.unmount();
+    });
+
+    it('MAP-82: no ask once the files are agreed to, with map building off, or while a build runs', async () => {
+        for (const [view, job] of [
+            [pluginOf({ accepted: true }), null],
+            [pluginOf({ on: false }), null],
+            [pluginOf({ gameBlocked: true }), null],
+            [pluginOf(), running('g')],
+        ] as const) {
+            stubPluginsOf(view, job);
+            const t = render(<NoMap m={model(asking)} />);
+            await settle();
+            expect(t.button('Allow and build')).toBeUndefined();
+            t.unmount();
+        }
+    });
+
+    it('MAP-80: a build the PC started at once says it is getting the files ready, before it has listed its parts', async () => {
+        stubPlugins(plugins({ ...running('g'), total: 0, done: 0, built: 0 }));
+        const t = render(<NoMap m={model(asking)} />);
+        await settle();
+        expect(t.text()).toContain("Getting the game's files ready…");
+        t.unmount();
+    });
 });

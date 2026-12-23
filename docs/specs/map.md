@@ -355,6 +355,40 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   thin outline, so it never hides the player._
 - _MAP-79 (not built: needs a look on the Linux `ui:demo`, which can't run on the MacBook) The
   player's marker reads against every grey of the shaded ground, the mid grey included._
+- **MAP-80** When the PC first gets a game's state (the game has started, or GameSlate has just
+  found it running), and its plugin builds that game's maps, map building is on for the plugin,
+  none of the game's maps are built, every file grant of the plugin is accepted (FILES-09), the
+  game and the folder are not blocked, reading is not paused for it (SETTINGS-113) and no job is
+  running, the PC starts the build itself, from the first offered folder that is not blocked, as
+  the cog's "Build maps" would (`startJob`, so every refusal of a started build holds). The job
+  exists before the worker has started, so the Map says "Getting the game's files ready…" (MAP-45)
+  from the moment the game is seen, and the count (MAP-53) follows once the build has listed its
+  parts. A game whose maps are built, or whose build record can't be read, is not rebuilt.
+  _(#309; Decided here: only "none built" starts by itself, so an older build is never replaced
+  without the player; the cog's "Rebuild maps" stays theirs.)_
+- **MAP-81** A build the PC started this way is tried once per game for as long as GameSlate runs:
+  a failed build is not started again when the game's state stops and comes back, only the
+  player's own press of the build button, or the next run of GameSlate, tries again. A build that
+  could not start (a refusal) is tried again the next time the game is seen. A refusal other than
+  the player's own settings (map building off, files not yet allowed) is written to the log.
+  _(#309: "a failed build isn't retried in a loop")_
+- **MAP-82** While any file grant of the plugin is not accepted, the PC builds nothing by itself and
+  reads no file (FILES-09); the Map, where its maps would be, shows the plugin's file lines
+  (FILES-06) with "Allow and build" and "Cancel", to a page that may change plugins (PAIRING-16).
+  "Allow and build" records the grants the page showed (FILES-08) and starts the build from the
+  first offered folder that is not blocked; "Cancel" hides the ask until the Map is opened again.
+  The Map doesn't know whether its page is paired, so the ask is shown to every page and a page
+  that may not change plugins is refused by the PC with its reason (FILES-08, PAIRING-16; decided
+  here, for the maintainer to confirm: the shell is #317's). The ask is shown only for a game whose
+  plugin has map building on, and not while a build runs. _(#309: "when they haven't agreed, the
+  Map asks there and then")_
+- **MAP-83** Turning map building off, blocking the game or its folder, or pausing reading for it
+  stops a build from starting by itself, as it stops one from the cog (SETTINGS-73, 76, 113); a
+  build already running is stopped by the cog's Cancel as before.
+- **MAP-84** Who may cause it, decided here for the maintainer to confirm (#309): the PC's own sight
+  of the game, never a request. No route starts a build by itself, so no device, paired or not,
+  can make the PC build by asking; the player's agreement to the files (FILES-09) and the plugin's
+  map-building switch are what allow it, and a paired device's press of "Build maps" is unchanged.
 - **MAP-56** A 3D map mesh may be stored as GS3D version 2: each distinct vertex once and its
   triangles as indices into them. Read back, it gives exactly the triangles, in the same order, of
   the version 1 vertex list it was made from; the sdk's `indexMesh` makes one from the other, and

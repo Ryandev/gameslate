@@ -118,7 +118,7 @@ export class PluginControl {
     private nextJobId = 1;
     private loaded: LoadedPlugins;
 
-    constructor(private readonly opts: PluginControlOptions) {
+    constructor(readonly opts: PluginControlOptions) {
         this.loaded = opts.loaded;
     }
 
@@ -177,7 +177,7 @@ export class PluginControl {
     }
 
     /* whether the game's maps are built, and by its plugin's asset code as installed now */
-    private mapsBuilt(gameId: string): MapsBuilt {
+    mapsBuilt(gameId: string): MapsBuilt {
         const installed = this.loaded.assets.get(gameId)?.assetCode ?? null;
         return readMapsBuilt(path.join(this.opts.localAssetsDir, gameId), installed);
     }
@@ -192,7 +192,7 @@ export class PluginControl {
     }
 
     /** Why the plugin's asset code may not read files yet, or null (FILES-07, 09). */
-    private filesProblem(manifest: PluginManifest): string | null {
+    filesProblem(manifest: PluginManifest): string | null {
         const found = this.opts.fileGrants.findUnaccepted(manifest);
         if (found.kind === 'problem') return found.reason;
         return found.grants.length > 0 ? REVIEW_FIRST : null;
@@ -495,7 +495,7 @@ export class PluginControl {
         if (e.kind === 'built' && e.locations.length > 0) this.opts.onAssetsUpdated(status.gameId);
     }
 
-    private ownerOf(gameId: string): PluginManifest | undefined {
+    ownerOf(gameId: string): PluginManifest | undefined {
         return this.loaded.plugins.find(p => p.manifest.games.some(g => g.id === gameId))?.manifest;
     }
 }

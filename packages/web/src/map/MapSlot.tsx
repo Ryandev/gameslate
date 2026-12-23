@@ -1,10 +1,12 @@
+import { useState } from 'react';
 import type { Place } from '../app-props.js';
 import { REGISTRY_URL } from '../settings/appConfig.js';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { useMapCellMarks } from '../hooks/useMapCellMarks.js';
-import { useMapsJob } from '../hooks/useMapsJob.js';
+import { useMapsBuild } from '../hooks/useMapsAsk.js';
 import { MapPanel } from './MapPanel.js';
 import { MapPlaceholder, mapBuildFor } from '../panels/ShellChrome.js';
+import { FilesAsk } from '../panels/PluginFiles.js';
 
 function localAssetProps(a: AppModel['localAssets']) {
     return {
@@ -101,18 +103,34 @@ export function NoMap({
 }) {
     const { gameState, pack, localAssets, loc, nudge } = m;
     /* a game whose maps the PC builds: its build's progress stands where the map will be */
-    const mapsJob = useMapsJob(m.gameId, pack?.buildsAssets === true);
+    const { job: mapsJob, ask } = useMapsBuild(m.gameId, pack?.buildsAssets === true);
+    const [declined, setDeclined] = useState(false);
     return (
-        <MapPlaceholder
-            locationTitle={loc.locationTitle}
-            locationLabel={loc.locMeta?.name ?? gameState?.locationId}
-            hasGame={gameState !== null}
-            phase={gameState?.phase}
-            mapStatus={m.registryStatus}
-            mapBuild={mapBuildFor(pack, localAssets.extraction)}
-            mapsJob={mapsJob}
-            nudgeCard={nudge.nudgeCard}
-            onNudge={tier => void nudge.runMapNudge(tier)}
-        />
+        <>
+            <MapPlaceholder
+                locationTitle={loc.locationTitle}
+                locationLabel={loc.locMeta?.name ?? gameState?.locationId}
+                hasGame={gameState !== null}
+                phase={gameState?.phase}
+                mapStatus={m.registryStatus}
+                mapBuild={mapBuildFor(pack, localAssets.extraction)}
+                mapsJob={mapsJob}
+                nudgeCard={nudge.nudgeCard}
+                onNudge={tier => void nudge.runMapNudge(tier)}
+            />
+            {/* MAP-82: the player hasn't agreed to the files yet, so the PC builds nothing: ask here */}
+            {ask && !declined && (
+                <div className="empty-panels-card">
+                    <FilesAsk
+                        lines={ask.lines}
+                        grants={ask.grants}
+                        problem={ask.problem}
+                        allowLabel="Allow and build"
+                        onAllow={ask.allow}
+                        onCancel={() => setDeclined(true)}
+                    />
+                </div>
+            )}
+        </>
     );
 }
