@@ -153,7 +153,7 @@ describe('Remove and Reset', () => {
         const s = storeIn();
         const a = pairOne(s);
         const { code } = s.store.addCode();
-        s.store.reset('all');
+        s.store.reset();
         expect(s.store.devices()).toEqual([]);
         expect(s.store.deviceFor(a.secret)).toBeNull();
         expect(s.store.spendCode(code, PHONE, IPAD)).toEqual({ kind: 'refused' });
@@ -165,12 +165,30 @@ describe('Remove and Reset', () => {
         const { code } = s.store.addCode();
         fs.chmodSync(s.configDir, 0o500);
         try {
-            expect(() => s.store.reset('all')).toThrow();
+            expect(() => s.store.reset()).toThrow();
         } finally {
             fs.chmodSync(s.configDir, 0o700);
         }
         expect(s.store.devices()).toHaveLength(1);
         expect(s.store.deviceFor(a.secret)).not.toBeNull();
+        expect(s.store.spendCode(code, PHONE, IPAD).kind).toBe('paired');
+    });
+
+    it("PAIRING-62: a factory reset whose file can't be written changes nothing: the main device and the others stay", () => {
+        const s = storeIn();
+        const other = pairOne(s);
+        const claim = s.store.claimForDevice(IPAD, null);
+        if (claim.kind !== 'claimed' || claim.device === null) throw new Error('not claimed');
+        const { code } = s.store.addCode();
+        fs.chmodSync(s.configDir, 0o500);
+        try {
+            expect(() => s.store.reset()).toThrow();
+        } finally {
+            fs.chmodSync(s.configDir, 0o700);
+        }
+        expect(s.store.main()).toEqual({ kind: 'device', id: claim.device.id });
+        expect(s.store.devices()).toHaveLength(2);
+        expect(s.store.deviceFor(other.secret)).not.toBeNull();
         expect(s.store.spendCode(code, PHONE, IPAD).kind).toBe('paired');
     });
 
@@ -181,7 +199,7 @@ describe('Remove and Reset', () => {
         fs.rmSync(file);
         /* a folder in its place: the new file is written, and no rename replaces a folder */
         fs.mkdirSync(path.join(file, 'held'), { recursive: true });
-        expect(() => s.store.reset('all')).toThrow();
+        expect(() => s.store.reset()).toThrow();
         expect(fs.readdirSync(s.configDir)).toEqual(['pairing.json']);
         expect(s.store.devices()).toHaveLength(1);
     });
@@ -309,27 +327,13 @@ describe('the first device to load claims GameSlate (PAIRING-59, 60)', () => {
             pairOne(s);
             if (claim === 'pc') s.store.claimForPc();
             else s.store.claimForDevice(IPAD, null);
-            s.store.reset('all');
+            s.store.reset();
             expect(s.store.devices()).toEqual([]);
             expect(s.store.main()).toEqual({ kind: 'none' });
             const again = storeIn(s.configDir);
             expect(again.store.main()).toEqual({ kind: 'none' });
             expect(again.store.claimForPc().kind).toBe('claimed');
         }
-    });
-
-    it("PAIRING-18, 60: the main device's own page keeps the main device, until the factory reset is built", () => {
-        const s = storeIn();
-        pairOne(s);
-        const claim = s.store.claimForDevice(IPAD, null);
-        if (claim.kind !== 'claimed' || claim.device === null) throw new Error('not claimed');
-        s.store.reset('keepMain');
-        expect(s.store.devices().map(d => d.id)).toEqual([claim.device.id]);
-        expect(s.store.main()).toEqual({ kind: 'device', id: claim.device.id });
-        const pc = storeIn();
-        pc.store.claimForPc();
-        pc.store.reset('keepMain');
-        expect(pc.store.main()).toEqual({ kind: 'pc' });
     });
 
     it('PAIRING-59: the main device never ages out, whatever the clock does, and GameSlate never reopens its claim', () => {
