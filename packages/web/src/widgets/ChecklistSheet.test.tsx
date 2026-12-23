@@ -1,4 +1,10 @@
-import type { CollectibleEntry, CollectibleSet, GameManifest, SpoilerLevel } from '@gameslate/sdk';
+import type {
+    CollectibleEntry,
+    CollectibleSet,
+    GameManifest,
+    MapTrail,
+    SpoilerLevel,
+} from '@gameslate/sdk';
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -7,6 +13,7 @@ import { oneLayerMap, pin, state } from '../testing/fixtures.js';
 import { stubGuide } from '../testing/guide.js';
 import { guideContext, type GuideContext } from '../prompt/guide-context.js';
 import { wayfinding } from '../map/wayfinding.js';
+import { waypointLayer } from '../map/map-focus.js';
 import type { LocationMap } from '../chat/nudge.js';
 import { render, spokenText } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
@@ -1124,7 +1131,7 @@ describe('ITEMS-48 to ITEMS-51: a row opens its pin on the map', () => {
     });
 
     it('ITEMS-51: in a place of several floors, the route ends on the floor that holds the pin', () => {
-        const trails: { waypoints: { landmarkId?: string; layerId?: string }[] }[] = [];
+        const trails: MapTrail[] = [];
         const way = wayfinding({
             gameState: state({ locationId: 'here' }),
             positionRef: { current: null },
@@ -1161,5 +1168,13 @@ describe('ITEMS-48 to ITEMS-51: a row opens its pin on the map', () => {
             expect.objectContaining({ landmarkId: 'on_f2', layerId: 'f2' }),
             expect.objectContaining({ landmarkId: 'on_f1', layerId: 'f1' }),
         ]);
+        /* the floor the stop is drawn on is the one it names, whether the walk graphs have
+         * loaded or not, and whatever floor they would put the point on */
+        const [first] = trails.flatMap(t => t.waypoints.slice(-1));
+        if (!first) throw new Error('no stop');
+        const [f1, f2] = twoFloors.layers;
+        if (!f1 || !f2) throw new Error('no floors');
+        for (const nav of [null, { layerAt: () => 'f1' }, { layerAt: () => null }])
+            expect(waypointLayer(first, twoFloors.layers, f1, nav).id).toBe('f2');
     });
 });

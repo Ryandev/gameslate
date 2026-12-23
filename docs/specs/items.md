@@ -264,7 +264,10 @@
   that place, it says nothing (the pin isn't on the map to show). _(#277: wording and rule of
   Ref's `PinAction`)_
 - **ITEMS-51** In a place of several floors or areas, a row's "Show on map" routes to the pin on
-  the floor that holds it, and the map opens on that floor. _(#277)_
+  the floor that holds it: the stop names that floor, so the route, the map and the distance
+  readout place it there whether or not the walk graphs have loaded. A map the row opens shows
+  that floor; a map already open (a second screen) keeps the player's floor and says where the
+  route goes by its tags (MAP-13). _(#277)_
 - _ITEMS-52 (not built: the map draws only the place the player is in, so a row whose pin is in
   another place can say where, ITEMS-50, but not open it) A row whose pin is in a place the
   player isn't in opens the map on that place, with the pin selected, wherever the player is.
