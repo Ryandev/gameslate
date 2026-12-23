@@ -1,6 +1,7 @@
 /* RGBA → PNG (8-bit RGBA, no interlace): the core encodes the images plugins return as pixels.
  * Node's zlib does the deflate. */
 import { deflateSync } from 'node:zlib';
+import { guard } from '@gameslate/sdk';
 
 export interface Rgba {
     width: number;
@@ -35,6 +36,20 @@ function chunk(type: string, data: Uint8Array): Buffer {
 }
 
 export function encodePng(img: Rgba): Buffer {
+    /* the size comes from a plugin: checked against the pixels before anything is allocated from it */
+    guard(
+        Number.isSafeInteger(img.width) && Number.isSafeInteger(img.height),
+        () => `PNG size ${img.width}x${img.height} is not whole numbers`,
+    );
+    guard(
+        img.width >= 1 && img.height >= 1 && img.width <= 0x7fffffff && img.height <= 0x7fffffff,
+        () => `PNG size ${img.width}x${img.height} is out of range`,
+    );
+    guard(
+        img.pixels.length === img.width * img.height * 4,
+        () =>
+            `PNG ${img.width}x${img.height} needs ${img.width * img.height * 4} bytes of pixels, got ${img.pixels.length}`,
+    );
     const header = Buffer.alloc(13);
     header.writeUInt32BE(img.width, 0);
     header.writeUInt32BE(img.height, 4);
