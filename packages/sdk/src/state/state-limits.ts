@@ -31,6 +31,8 @@ export const STATE_LIMITS = {
     timelineEntries: 1000,
     /** a timeline entry's reward tiers (real: none yet, sdk 0.5.17) */
     rewardTiers: 100,
+    /** a map trail's waypoints (real: 2, the AI nudge's start and target: chat/nudge.ts) */
+    trailWaypoints: 200,
     /** a state's views as JSON (real: 6.8 KB, the MM notebook) */
     viewsJsonChars: 64 * 1024,
 } as const;
