@@ -268,6 +268,17 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   game hands a thing out at random, no row can name its source: say what gives one at random, and
   check a hint that does name one against the reward code (two Sound Novels named bar jobs that
   don't give them).
+  **A scan made once per level is marked done only after every read succeeded**, and the last
+  level's data is cleared first; test it with one failed read of each table. Send no flag or list
+  read from a level's tables while its clock is 0: they may still be empty (on Doom's engine for
+  about 0.2 s, 2026-12-23), and a test on a real engine waits for the clock too. Before inferring
+  a state from something absent, look for the engine's own copy of the original value: a Doom
+  line's side keeps the texture it loaded with, so a switch pressed before GameSlate attached
+  still reads as used (gameslate-idtech1 0.10.14).
+  **A gated test asked for by name fails when its file is missing.** `VAR=$(fetch) vitest …`
+  drops the fetch's exit code, so every test skips and the command passes: fetch in a script that
+  stops, then run. A pre-push hook tests the files on disk, so it refuses a pushed commit that
+  isn't HEAD, and uncommitted changes to files the test reads (`yarn golden`, 2026-12-23).
   **Test a list's bits where a short read would lose them**: the last id as well as the first, a
   count past 255, every state the source returns (a battle, the world map), and another unit's
   record beside the one read, with different values. With low ids in one state, cut-off
