@@ -18,7 +18,7 @@ import { CELL_ID_PATTERN } from './cell-id.js';
  * then the indices (opaque, then translucent), each an unsigned integer into the vertices.
  *
  * Version 3 (#329, MAP-93): version 2 with the cell of each triangle after the indices. u32 at 28
- * is the number of cell names N (not 0). The body is the vertices, the indices, then a u16 a
+ * is the number of cell names N (0 only when every slot is 0, a mesh that names no cell). The body is the vertices, the indices, then a u16 a
  * triangle (opaque first, then translucent: 0 for no cell, k for the kth name), then the N names,
  * each a byte count (1 to 64) and that many bytes, a cell id as MAP-19's drawings tag shapes with.
  * A reader of versions 1 and 2 refuses it, so it never draws a hidden room (MAP-95).
