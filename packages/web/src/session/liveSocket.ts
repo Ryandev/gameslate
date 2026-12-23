@@ -34,6 +34,8 @@ export type LiveTransportFactory = () => LiveTransport;
 export const TRANSPORT_OPEN = 1;
 /** The `readyState` of a transport still opening (the same number as `WebSocket.CONNECTING`). */
 const TRANSPORT_CONNECTING = 0;
+/** A connecting attempt older than this is taken for stuck by a wake. */
+const STUCK_CONNECT_MS = 5000;
 
 export interface LiveSocketOptions {
     sink: Omit<LiveSink, 'send'>;
@@ -125,6 +127,7 @@ export function openLiveSocket(opts: LiveSocketOptions): () => void {
     let disposed = false;
     let reconnectTimer: number | null = null;
     let lastMessageAt = Date.now();
+    let connectingSince = 0;
     const sink: LiveSink = { ...opts.sink, send: payload => ws?.send(JSON.stringify(payload)) };
 
     /* once per transport: its own `onclose` and the watchdog may both report it */
@@ -146,6 +149,7 @@ export function openLiveSocket(opts: LiveSocketOptions): () => void {
         opts.sink.setConnStatus('connecting');
         const socket = open();
         ws = socket;
+        connectingSince = Date.now();
         /* an in-page transport that is open when made never fires `onopen` */
         lastMessageAt = Date.now();
         opts.onSocket(socket);
@@ -174,8 +178,14 @@ export function openLiveSocket(opts: LiveSocketOptions): () => void {
     const onWake = (): void => {
         if (document.visibilityState !== 'visible' || ws?.readyState === TRANSPORT_OPEN) return;
         /* a wake fires `visibilitychange` and `online` together: a second socket would be left
-         * open beside the first, and both count against the daemon's limits (NETWORK-21) */
-        if (ws?.readyState === TRANSPORT_CONNECTING) return;
+         * open beside the first, and both count against the daemon's limits (NETWORK-21). An
+         * attempt that has hung for a while is rescued: it is closed and made again. */
+        if (ws?.readyState === TRANSPORT_CONNECTING) {
+            if (Date.now() - connectingSince < STUCK_CONNECT_MS) return;
+            const stuck = ws;
+            ws = null;
+            stuck.close();
+        }
         if (reconnectTimer) clearTimeout(reconnectTimer);
         connect();
     };

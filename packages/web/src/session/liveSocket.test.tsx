@@ -245,6 +245,24 @@ describe('openLiveSocket waking', () => {
         expect(Connecting.made[0]?.close).not.toHaveBeenCalled();
     });
 
+    it('NETWORK-23: a wake rescues an attempt that has been connecting for a while, closing it', () => {
+        vi.useFakeTimers();
+        try {
+            open();
+            const stuck = Connecting.made[0];
+            if (stuck === undefined) throw new Error('no socket');
+            vi.advanceTimersByTime(4_000);
+            wake();
+            expect(Connecting.made).toHaveLength(1);
+            vi.advanceTimersByTime(1_500);
+            wake();
+            expect(Connecting.made).toHaveLength(2);
+            expect(stuck.close).toHaveBeenCalledOnce();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('NETWORK-23: a wake after the socket closed opens a new one, once', () => {
         open();
         const first = Connecting.made[0];
