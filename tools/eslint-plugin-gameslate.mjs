@@ -150,7 +150,7 @@ const MUTATORS = [
     [['writeHead'], ['ServerResponse', 'Http2ServerResponse']],
     [['setHeader'], ['OutgoingMessage', 'Http2ServerResponse']],
     /* a Buffer's `write*` answers the offset after what it wrote */
-    [/^write(U?Int|BigU?Int|Float|Double)/u, ['Buffer']],
+    [/^write(U?[Ii]nt|BigU?[Ii]nt|Float|Double)/u, ['Buffer']],
 ];
 
 /**
@@ -242,11 +242,21 @@ const makeIsMutatorCall = (ts, checker, services, typeOf) => call => {
  * a trailing comment belongs to the statement before, a blank line cuts it off.
  */
 const hasReason = (sourceCode, node) => {
-    const comment = sourceCode.getCommentsBefore(node).at(-1);
+    const comment = sourceCode
+        .getAllComments()
+        .find(c => c.loc.end.line === node.loc.start.line - 1 && c.range[1] <= node.range[0]);
     if (!comment || comment.value.replace(/[\s*/]/gu, '') === '') return false;
-    if (comment.loc.end.line !== node.loc.start.line - 1) return false;
     const line = sourceCode.lines[comment.loc.start.line - 1];
     return line.slice(0, comment.loc.start.column).trim() === '';
+};
+
+/** A `void` drops a call when it is of one, or of a choice between calls: `void (c ? f() : g())`. */
+const dropsCall = node => {
+    const inner = unwrap(node);
+    if (inner.type === 'ConditionalExpression')
+        return dropsCall(inner.consequent) || dropsCall(inner.alternate);
+    if (inner.type === 'LogicalExpression') return dropsCall(inner.left) || dropsCall(inner.right);
+    return inner.type === 'CallExpression';
 };
 
 const makeDropsNothing = (ts, checker) => {
@@ -285,20 +295,14 @@ const makeNoIgnoredResult = ts => ({
         const typeOf = node => checker.getTypeAtLocation(services.esTreeNodeToTSNodeMap.get(node));
         const isMutatorCall = makeIsMutatorCall(ts, checker, services, typeOf);
         const dropsNothing = makeDropsNothing(ts, checker);
-        const checkVoid = node => {
-            if (
-                unwrap(node.expression.argument).type === 'CallExpression' &&
-                !hasReason(sourceCode, node)
-            )
-                context.report({ node, messageId: 'voidBare' });
-        };
         return {
+            /* wherever it stands: a statement, an arrow's body, after `&&` */
+            'UnaryExpression[operator="void"]'(node) {
+                if (dropsCall(node.argument) && !hasReason(sourceCode, node))
+                    context.report({ node, messageId: 'voidBare' });
+            },
             ExpressionStatement(node) {
-                if (
-                    node.expression.type === 'UnaryExpression' &&
-                    node.expression.operator === 'void'
-                )
-                    return checkVoid(node);
+                if (node.expression.type === 'UnaryExpression') return;
                 const expression = unwrap(node.expression);
                 if (expression.type !== 'CallExpression') return;
                 /* a promise left alone is no-floating-promises' to report; `await f()` is judged by what it yields */
@@ -307,7 +311,17 @@ const makeNoIgnoredResult = ts => ({
                     node.expression.type === 'AwaitExpression';
                 const type = awaited ? typeOf(node.expression) : typeOf(expression);
                 if (dropsNothing(type)) return;
-                if (!awaited && checker.getPropertyOfType(type, 'then')) return;
+                /* nothing or a promise, however mixed (`void | Promise<void>`): no-floating-promises' */
+                if (
+                    !awaited &&
+                    (type.isUnion() ? type.types : [type]).every(
+                        t => t.flags & NOTHING(ts) || checker.getPropertyOfType(t, 'then'),
+                    ) &&
+                    (type.isUnion() ? type.types : [type]).some(t =>
+                        checker.getPropertyOfType(t, 'then'),
+                    )
+                )
+                    return;
                 if (isMutatorCall(expression)) return;
                 context.report({ node, messageId: 'ignored' });
             },

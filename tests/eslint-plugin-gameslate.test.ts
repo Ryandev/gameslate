@@ -143,6 +143,19 @@ describe('gameslate/no-ignored-result', () => {
                     'buf.writeUInt8(1, 0); buf.writeUInt16LE(1, 0); buf.writeUInt32LE(1, 0); buf.writeInt32BE(1, 0); buf.writeDoubleLE(1, 0); buf.writeFloatBE(1, 0); buf.writeBigUInt64LE(1n, 0);',
                 'IGNORED-04: a Buffer write answers the next offset',
             ),
+            ok(
+                buffer +
+                    'buf.writeUint8(1, 0); buf.writeUint16LE(1, 0); buf.writeBigUint64LE(1n, 0);',
+                "IGNORED-04: Node's lower-case aliases are the same writes",
+            ),
+            ok(
+                'declare const h: () => void | Promise<void>; h();',
+                'IGNORED-01: nothing or a promise is never a value',
+            ),
+            ok(
+                '// the result is only a count\nconst f = () => void act();',
+                'IGNORED-02: a reason above an arrow body',
+            ),
             ok('m.delete("a"); set.delete(1);', 'IGNORED-04: a Map or Set delete'),
             ok(emitter + 'em.emit("x");', 'IGNORED-04: emit answers whether anything listened'),
             ok('arr.pop(); arr.shift(); arr.copyWithin(0, 1);', 'IGNORED-04: pop and shift drain'),
@@ -290,6 +303,13 @@ describe('gameslate/no-ignored-result', () => {
             ),
             bad('// far above\n\nvoid load();', 'voidBare', 'IGNORED-03: a blank line between'),
             bad('//\nvoid load();', 'voidBare', 'IGNORED-03: an empty comment'),
+            bad('const f = () => void load();', 'voidBare', 'IGNORED-03: an arrow body'),
+            bad('declare const c: boolean; c && void load();', 'voidBare', 'IGNORED-03: after &&'),
+            bad(
+                'declare const c: boolean; void (c ? load() : later());',
+                'voidBare',
+                'IGNORED-03: a void of a choice of calls',
+            ),
         ],
     });
 });
