@@ -33,7 +33,7 @@ export function daemonConsent(
     configDir: string,
     hooks: {
         control: () => PluginControl | null;
-        say: (notice: string) => void;
+        say: (notice: string | null, onlyIf?: string) => void;
         reading: ReadingNow;
     },
 ): ConsentDesk {

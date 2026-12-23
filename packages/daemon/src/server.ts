@@ -18,6 +18,7 @@ import { serveOn, type HttpContext } from './http/http-routes.js';
 import { LaunchWrapperIpc, type WrapperMessage } from './ipc-server.js';
 import type { KnownWrapper } from './attach/launch-descent.js';
 import { clearOnEntry, locationIn, newLiveSession, stopLiveGame } from './live-session.js';
+import { setUnsupported } from './live-unsupported.js';
 import { daemonNetwork, type NetworkAccess } from './network/network-access.js';
 import { daemonPairing, MIGRATED_NOTICE, type Pairing } from './pairing/pairing.js';
 import { NO_MISSION_LABELS } from './pack/mission-labels.js';
@@ -117,10 +118,9 @@ export class GameSlateDaemon {
     private readonly viewsTarget: ViewsTarget;
 
     /** A running game that can't be read (or null when none): shown to the player, not hidden. */
-    reportUnsupported(detail: string | null): void {
-        if (detail === this.live.unsupportedBuild) return;
-        this.live.unsupportedBuild = detail;
-        this.broadcast({ type: 'game:unsupported', detail });
+    reportUnsupported(detail: string | null, onlyIf?: string): void {
+        if (setUnsupported(this.live, detail, onlyIf))
+            this.broadcast({ type: 'game:unsupported', detail });
     }
 
     /** The game streaming now, or null. */
@@ -202,7 +202,7 @@ export class GameSlateDaemon {
         this.blocks = new ReadingBlocks(opts.configDir, line => console.error(line));
         this.consent = daemonConsent(opts.configDir, {
             control: () => this.pluginControl,
-            say: notice => this.reportUnsupported(notice),
+            say: (notice, onlyIf) => this.reportUnsupported(notice, onlyIf),
             reading: this.readingNow,
         });
         this.policy = accessPolicy(os.hostname(), opts.extraHosts, () => this.network.httpsName);
