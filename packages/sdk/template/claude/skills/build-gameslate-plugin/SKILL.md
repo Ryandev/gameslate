@@ -780,6 +780,27 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     `packages/sdk/bin/gameslate-plugin.mjs`. `yarn release-plugins` takes the lock's plugin id
     (`timesplitters-2`), not the repo's name, and reads it only after its wait for a quiet
     machine: an id typed from the repo name waited 45 minutes to be refused (core #241).
+  - **A save's character byte opens the characters a finished quest unlocks.** Castlevania:
+    Legacy of Darkness reads no unlock record and no story progress, so its manual has no story
+    so far (said in Limitations), but the save's character byte, sent in play only, can't hold a
+    character the game hasn't opened and doesn't change within a save: Henry, Reinhardt and Carrie
+    each open on `{ counter: 'character', gte: id, lte: id }`, shown at every later read in play of
+    that save and unknown off play. Claim only that: the first comment said "once shown stays
+    shown", which game over and a load disprove. Test the ids as literals with one past the last,
+    every off-play screen read through memory with the byte set to each gated id (boot and a
+    pending load too), play with every item and flag set, and a save's run through file select,
+    a scene, game over and a load. Match gated names as whole words in their own case ("Carrie"
+    hit "carried") and twist words as stems in any case, proper names in theirs ("Death" hit
+    "Back from death"). Pin How to Play and the gated entries word for word as well: a twist
+    reworded past the stem list ("Ortega turns on Cornell") passed until they were, and so did a
+    deleted row. The data-licensing lens found the first Backstory one labelled row per prologue
+    sentence in its order ("Where he had been / What he finds / How he follows") and the
+    sub-weapon rows in the booklet's "X; powered up, Y" frame, at 0 `overlap` runs: regroup
+    across items (a path row each, one Levels row, one Higher levels row for all four) rather than
+    one row per blurb (gameslate-n64 `castlevania-legacy-of-darkness/manual.ts`, CVLODREF-02,
+    CVLODREF-04). `yarn release-plugins --summary` takes only the note the pin commit
+    puts in brackets ("Legacy of Darkness's Ref reads like the game's manual"): a summary written
+    as "pin n64 0.159.23 (…)" doubled the subject and had to be amended before the push.
   - **A pack that serves renamed games names each thing both ways, from its own table.** Doom's
     pack serves id's IWADs and Freedoom's, which renames nearly every weapon, pickup, key form and
     skill level, and a Ref entry has no per-variant `when` (core #243). How to Play draws each
