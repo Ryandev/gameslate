@@ -3,6 +3,8 @@ import {
     floorplanFile,
     floorplanToSvg,
     floorplansFromOtherAssets,
+    heightsFile,
+    heightsProblem,
     meshProblem,
     usesRetiredPinFields,
     type AssetOutputWire,
@@ -370,6 +372,25 @@ export class AssetWriter {
         return data;
     }
 
+    /* a floorplan's SVG and, when it has heights, their file beside it (MAP-76); the plugin's
+     * bytes are refused with the reason, nothing of this asset written (MAP-73) */
+    private floorplanWrite(
+        o: Extract<AssetOutputWire, { kind: 'floorplan' }>,
+        binaries: readonly Uint8Array[],
+    ): () => string[] {
+        const svg = floorplanToSvg(o.drawing);
+        const heights = o.drawing.heights ? this.binary(binaries, o.drawing.heights.data) : null;
+        const problem = heights && heightsProblem(heights);
+        guard(!problem, `${o.id}: heights are ${problem}`);
+        return () => {
+            this.store.write(floorplanFile(o.id), svg);
+            this.floorplans.add(floorplanFile(o.id));
+            if (!heights) return [floorplanFile(o.id)];
+            this.store.write(heightsFile(o.id), heights);
+            return [floorplanFile(o.id), heightsFile(o.id)];
+        };
+    }
+
     /* the write for one output (returning the files it wrote), after checking it; throws
      * instead if it's not acceptable */
     private fileFor(
@@ -380,14 +401,8 @@ export class AssetWriter {
     ): () => string[] {
         const at = (...parts: string[]) => parts.join('/');
         switch (o.kind) {
-            case 'floorplan': {
-                const svg = floorplanToSvg(o.drawing);
-                return () => {
-                    this.store.write(at(floorplanFile(o.id)), svg);
-                    this.floorplans.add(floorplanFile(o.id));
-                    return [floorplanFile(o.id)];
-                };
-            }
+            case 'floorplan':
+                return this.floorplanWrite(o, binaries);
             case 'location': {
                 this.checkLayersBuilt(o, all);
                 return () => {

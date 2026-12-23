@@ -266,4 +266,40 @@ describe('exposeAssetsToHost', () => {
         expect(otherName).not.toBe(first);
         expect(otherName?.name).toBe('other.z64');
     });
+
+    it('MAP-75: sends a drawing’s heights across as binary data, with the rest of the drawing', () => {
+        const heights = new Uint8Array([1, 2, 3, 4]);
+        const extractor: AssetExtractor = {
+            listAssets: () => ({ assets: [], notes: [] }),
+            buildAsset: () => [
+                {
+                    kind: 'floorplan',
+                    id: 'act1',
+                    drawing: {
+                        width: 5,
+                        height: 6,
+                        layers: [],
+                        heights: { data: heights, reach: 900 },
+                    },
+                },
+                { kind: 'floorplan', id: 'plain', drawing: { width: 5, height: 6, layers: [] } },
+            ],
+        };
+        exposeAssetsToHost({ id: 'dc', extractors: new Map([['g', () => extractor]]) });
+        const sent: ArrayBuffer[] = [];
+        globalThis.__gsAssetsHost = {
+            inputRead: () => new ArrayBuffer(0),
+            emitBinary: data => sent.push(data) + 6,
+        };
+        const wire: unknown = JSON.parse(globalThis.__gsAssets?.buildAsset('g', 'a', '[]') ?? '');
+        expect(wire).toEqual([
+            {
+                kind: 'floorplan',
+                id: 'act1',
+                drawing: { width: 5, height: 6, layers: [], heights: { data: 7, reach: 900 } },
+            },
+            { kind: 'floorplan', id: 'plain', drawing: { width: 5, height: 6, layers: [] } },
+        ]);
+        expect(sent.map(b => [...new Uint8Array(b)])).toEqual([[1, 2, 3, 4]]);
+    });
 });
