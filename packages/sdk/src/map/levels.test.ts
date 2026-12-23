@@ -177,10 +177,7 @@ describe('levelProblems', () => {
 describe('the skill template', () => {
     it('MAP-41: tells authors to give levels, not joined names', () => {
         const skill = fs.readFileSync(
-            new URL(
-                '../../template/claude/skills/build-gameslate-plugin/SKILL.md',
-                import.meta.url,
-            ),
+            new URL('../../template/claude/skills/build-gameslate-plugin/maps.md', import.meta.url),
             'utf8',
         );
         expect(skill).toContain('Give a place and its floors `levels`, not one joined name');
