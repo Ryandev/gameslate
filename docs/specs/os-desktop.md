@@ -36,6 +36,13 @@ names no OS (`docs/os.md`, #28 follow-up 3). `cli/commands.ts`, `config/running-
   takes the one naming GameSlate's AppId (`windows-install.ts`; behaviour as UNINSTALL-03 and 09);
   Linux says `unsupported` and reads no folder. `uninstall.ts` holds no Inno record format or
   AppId. (The uninstaller's command-line flags, `uninstallArgs`, are still there: see below.)
+- **OSDESK-08** Each OS says whether the session has a screen a browser could open a page on
+  (`desktop.hasScreen`): never in an SSH session (`SSH_CONNECTION` or `SSH_TTY`, whatever
+  `DISPLAY` says); on Linux also a `DISPLAY` or `WAYLAND_DISPLAY`, and not gaming mode (a
+  gamescope session); on Windows any other session (PAIRING-52).
+- **OSDESK-09** Each OS says whether GameSlate runs with more rights than the player
+  (`desktop.elevated`): on Linux root, `sudo` or `pkexec`; on Windows an elevated token, asked of
+  `fltmc.exe` by its full path under `SystemRoot` (PAIRING-58).
 
 ## Not in this slice
 

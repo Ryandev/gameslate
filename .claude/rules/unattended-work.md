@@ -52,6 +52,14 @@ Why: on 2026-12-21 three agents handed back by 12:00 and nothing new started unt
 both Sonic packs listed gaps; the backlog rule above covered only time the maintainer was away.
 The maintainer: "why did you stop then?"
 
+The backlog is never "done". When the list in hand runs short (one kind of work, such as Ref
+manuals), build the next one at once from every pack's README Limitations, Caveats and
+"untested" rows and every plugin repo's open tickets, pick what needs neither the PC nor the
+maintainer, and brief agents on it. Don't report "the end of the list" or ask what to do next.
+Why: on 2026-12-23 the lead let slots sit empty, offered the maintainer two options and called
+the PC the blocker, with ten repos of open gaps to hand. The maintainer: "you need to act as
+the team leader, chose tickets/work and delegate/review to subagents".
+
 ## A ticket says only what was checked
 
 A ticket or a review comment states as fact only what you read in the code or saw in a run;
@@ -125,8 +133,16 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
 
 ## Sharing the tree with agents
 
-- **At most four agents at once, and one full check at a time.** The dev machine has 11 GB
-  and 12 cores. The fourth is for work that runs mostly elsewhere or reads (gaming-PC runs,
+- **Full checks go to the gaming PC when it's on**: `yarn check-and-commit --remote …`
+  (`docs/remote-check.md`), up to three at once there, so they don't count against the laptop's
+  one. Every brief gives the usage line. Decided (the maintainer, 2026-12-23).
+- **At most eight agents at once while the gaming PC takes the checks, four when it's off, and one
+  full check at a time on the laptop.** **Decided (the maintainer, 2026-12-23):** "yes", to a check
+  runner on the PC with three checks at once and "roughly six to eight agents instead of four"
+  (`docs/remote-check.md`). Every brief says to commit with `check-and-commit --remote`. `ui:demo`,
+  `verify` and `release-plugins` still run on the laptop (#254), so no more than two or three of
+  the agents should be releasing at once. The rest of this item is why the laptop alone takes four.
+  The dev machine has 11 GB and 12 cores. The fourth is for work that runs mostly elsewhere or reads (gaming-PC runs,
   source and docs); go back to three when checks queue for long. **Decided (the maintainer,
   2026-12-20):** "sure", to a fourth agent, after seeing the CPU near 50% between checks. The
   limit is the one full check at a time and the memory, not the CPU. Every brief says so, and says to wait while the load average is above 16 before a full check

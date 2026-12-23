@@ -13,7 +13,11 @@ import {
     type ProcessEntry,
     type RamSearch,
 } from '@gameslate/sources';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
+import { readerDaemon } from '../testing/consent.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import { ImageHashes } from '../pack/image-hashes.js';
 import { daemonLoop } from '../loop-watch.js';
@@ -134,6 +138,7 @@ function fakeDaemon() {
         hasUnintroducedWrapper: vi.fn(() => false),
         reportUnsupported: vi.fn(),
         ingestGameState: vi.fn(),
+        readerMayRead: () => true,
         ingestGameStopped: vi.fn(),
         readingNow: { begin: vi.fn(), end: vi.fn() },
     };
@@ -572,3 +577,39 @@ describe("the Windows reader's emulators come from the OS's process view", () =>
         expect(() => osEmulators(osFor('win32'))).toThrow(/koffi\.node wasn't given/);
     });
 });
+
+describe.each(['none', 'never', 'not-now', 'allow'] as const)(
+    'the process reader, with %s answered',
+    answered => {
+        it('SETTINGS-107: its states reach no screen: the emulator reader refuses every game until it asks too', () => {
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-reader-'));
+            try {
+                const daemon = readerDaemon(dir, answered);
+                const { platform } = platformFor(new Map([[40, [consoleMemory]]]));
+                const { access } = emulatorsOf([RETROARCH]);
+                let clock = 0;
+                const attach = new ProcessAttach(
+                    daemon,
+                    [pluginPolling([state('a'), state('b')])],
+                    {
+                        disc: () => ({ path: DISC }),
+                        hashes: new ImageHashes({ file: null, log: () => {} }),
+                        emulators: access,
+                        log: () => {},
+                        now: () => clock,
+                        platforms: [platform],
+                        onProblem: () => {},
+                    },
+                );
+                for (let i = 0; i < 2; i++) {
+                    clock += PROCESS_LOOK_MS;
+                    attach.tick();
+                }
+                expect(daemon.activeGame()).toBeNull();
+                expect(daemon.readingNow.list()).toEqual([]);
+            } finally {
+                fs.rmSync(dir, { recursive: true, force: true });
+            }
+        });
+    },
+);
