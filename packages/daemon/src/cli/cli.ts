@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { extractInputs, readsText, runExtractJob } from '../assets/extract-cli.js';
 import { downloadInputsOrReport, publicDownloadCache } from '../assets/downloads.js';
+import type { ConsentDesk } from '../attach/consent-desk.js';
 import { DirectAttach, DIRECT_POLL_MS } from '../attach/direct-attach.js';
 import { daemonLoop } from '../loop-watch.js';
 import { InstallRoutes } from '../install/install-routes.js';
@@ -177,10 +178,12 @@ async function runExtractAssets(
     );
 }
 
-/** The cog's plugin switches and jobs, over the player's saved settings. */
+/** The cog's plugin switches and jobs, over the player's saved settings. Every caller names the
+ * desk its first-time prompts are answered at: left out, nobody could answer one. */
 function pluginControl(
     paths: Paths,
     plugins: LoadedPlugins,
+    consent: ConsentDesk | undefined,
     hooks: Pick<
         ConstructorParameters<typeof PluginControl>[0],
         'onLiveSources' | 'onAssetsUpdated' | 'currentLocation' | 'install' | 'reading'
@@ -193,6 +196,7 @@ function pluginControl(
         fileGrants: new FileGrants(paths.configDir, line => console.error(line)),
         coreVersion: CORE_VERSION,
         entryFile: fileURLToPath(import.meta.url),
+        consent,
         localAssetsDir: paths.localAssetsDir,
         downloads: downloadCache(paths),
         log: line => console.error(line),
@@ -261,7 +265,8 @@ async function runWrapped(
 ): Promise<number> {
     const sep = args.indexOf('--');
     const cmdArgs = sep !== -1 ? args.slice(sep + 1) : args.slice(1);
-    const control = pluginControl(paths, plugins, {
+    /* no desk: the daemon asks, the wrapper answers nothing */
+    const control = pluginControl(paths, plugins, undefined, {
         onLiveSources: () => {},
         onAssetsUpdated: () => {},
         /* the wrapper reads no listing */
@@ -411,7 +416,7 @@ export async function main(given: Os | undefined) {
     const deps = ownReaderDeps({ hashes, problems: problemLog, log, control: () => control });
     const own = startOwnReaders(daemon, deps, currentOs());
     const install = await pluginInstaller(paths, daemon, () => control, problems.add);
-    const control = pluginControl(paths, plugins, {
+    const control = pluginControl(paths, plugins, daemon.consent, {
         onLiveSources: readerSources(direct, own),
         onAssetsUpdated: coalescedAssetsUpdated(gameId => daemon.announceAssetsUpdated(gameId)),
         currentLocation: gameId => daemon.locationOf(gameId),

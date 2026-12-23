@@ -6,7 +6,8 @@
 # undoes it all. Safe to run again: Node is fetched only when the version differs.
 # Decided by the maintainer, 2026-12-23: "yes", to the runner in ~/gameslate-runner with Node there.
 set -euo pipefail
-RUNNER="$HOME/gameslate-runner"
+# the shared runner, or a developer's own (GAMESLATE_RUNNER_DIR, tools/remote-check.mjs's runnerDir)
+RUNNER="$HOME/${GAMESLATE_RUNNER_DIR:-gameslate-runner}"
 NODE_VERSION=24.5.0
 # node-v24.5.0-linux-x64.tar.xz, from https://nodejs.org/dist/v24.5.0/SHASUMS256.txt (2026-12-23);
 # the download is checked against this and against the SHASUMS256 fetched beside it
@@ -17,7 +18,9 @@ YARN_VERSION=4.14.1
 # the runner's folder is the player's alone: logs hold whole test outputs
 install -d -m 700 "$RUNNER"
 chmod 700 "$RUNNER"
-mkdir -p "$RUNNER"/{bin,lib,repos,runs,homes,temp,cache,results,logs,corepack,yarn-global,shims,downloads}
+mkdir -p "$RUNNER"/{bin,lib,repos,runs,homes,temp,cache,results,logs,corepack,yarn-global,shims,downloads,browsers,presets}
+install -d -m 700 "$RUNNER/sockets"
+chmod 700 "$RUNNER/sockets"
 # the slot markers, like wait-for-quiet's, are read only from a folder no one else can write
 install -d -m 700 "$RUNNER/slots"
 chmod 700 "$RUNNER/slots"
@@ -48,12 +51,27 @@ git config -f "$RUNNER/gitconfig" user.email "runner@localhost"
 git config -f "$RUNNER/gitconfig" init.defaultBranch main
 
 mv -f "$RUNNER"/incoming/*.mjs "$RUNNER/lib/"
+# the remote demo's Chromium (tools/remote-check-demo.mjs), installed by the laptop's Playwright:
+# Chromium only, as WebKit's software rendering finds no EGL driver here (2026-12-23)
+rm -rf "$RUNNER/playwright-core"
+mv "$RUNNER/incoming/playwright-core" "$RUNNER/playwright-core"
+PLAYWRIGHT_BROWSERS_PATH="$RUNNER/browsers" "$RUNNER/node/bin/node" "$RUNNER/playwright-core/cli.js" \
+  install chromium chromium-headless-shell
+# the version the runner checks a demo's tree against (guardPlaywright, tools/remote-check-demo.mjs)
+"$RUNNER/node/bin/node" -p 'require(process.argv[1]).version' "$RUNNER/playwright-core/package.json" > "$RUNNER/browsers/.playwright-version"
+echo "playwright $(PLAYWRIGHT_BROWSERS_PATH="$RUNNER/browsers" "$RUNNER/node/bin/node" "$RUNNER/playwright-core/cli.js" --version)"
 mv -f "$RUNNER/incoming/gs-check" "$RUNNER/bin/gs-check"
 mv -f "$RUNNER/incoming/gs-runner-shasum" "$RUNNER/shims/shasum"
-chmod +x "$RUNNER/bin/gs-check" "$RUNNER/shims/shasum"
+mv -f "$RUNNER/incoming/gs-runner-busctl" "$RUNNER/shims/busctl"
+chmod +x "$RUNNER/bin/gs-check" "$RUNNER/shims/shasum" "$RUNNER/shims/busctl"
 rmdir "$RUNNER/incoming"
 # checks run in a bubblewrap sandbox (tools/remote-check-sandbox.mjs): ChimeraOS ships bwrap
 command -v bwrap >/dev/null || { echo "no bwrap on this machine: checks can't be sandboxed" >&2; exit 1; }
+# when it was installed: a developer's own runner (not ~/gameslate-runner) stops taking checks a
+# day later (deploy/gs-check), so an unlanded runner can't stay in use
+touch "$RUNNER/installed"
+# the slot markers every runner on the PC shares, in the shared runner's folder
+install -d -m 700 "$HOME/gameslate-runner/slots"
 # the runner itself must start, with every module it imports: a "ready" or the setup fails
 [ "$("$RUNNER/bin/gs-check" ping)" = ready ] || { echo "the runner doesn't start (above)" >&2; exit 1; }
 echo "runner ready"

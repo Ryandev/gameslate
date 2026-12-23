@@ -217,6 +217,7 @@ describe('a device claims, over https (PAIRING-59)', () => {
                     fetch,
                     ask: () => Promise.resolve('n'),
                     say: l => void lines.push(l),
+                    afterReset: () => Promise.resolve(),
                 });
                 return { status: 200, headers: {}, body: lines.join('\n') };
             },
@@ -576,6 +577,7 @@ describe('a claim only a load makes (PAIRING-59, 61)', () => {
             fetch,
             ask: () => Promise.resolve('n'),
             say: l => void said.push(l),
+            afterReset: () => Promise.resolve(),
         });
         expect(said.join('\n')).toContain('No main device yet');
         /* a restart over the same folder: the daemon starts again, still with none */
@@ -725,6 +727,7 @@ describe('a reset by who asks it (PAIRING-18, 62)', () => {
                     fetch,
                     ask: () => Promise.resolve('y'),
                     say: () => undefined,
+                    afterReset: () => Promise.resolve(),
                 }),
         ],
         ["the tray's reset", () => Promise.resolve(s.daemon.pairing.reset())],

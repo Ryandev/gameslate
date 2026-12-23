@@ -13,13 +13,17 @@ export interface RunArgs {
     commit: string;
     tree: string;
     commitPaths: string;
+    job: 'check' | 'demo';
+    /* a demo's, read from stdin after parsing */
+    wsPath?: string;
 }
 export type RunnerArgs =
     | RunArgs
     | { kind: 'ping' }
     | { kind: 'prepare'; repo: string }
-    | { kind: 'result'; runId: string };
+    | { kind: 'result' | 'shots' | 'socket'; runId: string };
 export function parseRunnerArgs(argv: readonly string[]): RunnerArgs | string;
+export function parseWsPath(line: string): { wsPath: string } | string;
 export interface RunnerLayout {
     root: string;
     node: string;
@@ -41,6 +45,13 @@ export interface RunnerLayout {
     log(runId: string): string;
     logs: string;
     headless: string;
+    browsers: string;
+    sockets: string;
+    socket(runId: string): string;
+    presets: string;
+    runsPresets: string;
+    runPresets(runId: string): string;
+    shots(runId: string): string;
 }
 export function runnerLayout(root: string): RunnerLayout;
 export function prepareMirror(layout: RunnerLayout, repo: string): void;
@@ -54,6 +65,7 @@ export function waitForNoGame(deps: {
 export function checkOnceMoreAfterPause(
     step: (command: readonly string[]) => Promise<GroupRun>,
     io: { say(line: string): void; abandoned(): boolean; reset(): string | undefined },
+    command?: readonly string[],
 ): Promise<GroupRun[]>;
 export function pruneOld(dirs: readonly string[], wallNow: number): void;
 export function removeOrphans(
@@ -67,3 +79,23 @@ export function watchForAbandon(
     log: (line: string) => void,
 ): () => boolean;
 export function exitStatusFor(status: number): number;
+export function resultRecord(
+    args: Pick<RunArgs, 'runId' | 'job'>,
+    result: {
+        status: number;
+        tree?: string;
+        attempts: readonly {
+            status: number;
+            signal: string | null;
+            ended?: string;
+            pausedMs: number;
+        }[];
+        demo?: string;
+        shots?: number;
+    },
+): string;
+export function demoOnce(
+    step: (command: readonly string[]) => Promise<import('./remote-check-group.mjs').GroupRun>,
+    io: { say(line: string): void },
+    command: readonly string[],
+): Promise<import('./remote-check-group.mjs').GroupRun[]>;

@@ -76,6 +76,18 @@ const WORD_LINES = [
     ['absorbs', 'Absorbs'],
 ] as const;
 
+/** The large framed picture of an enemy and of a Ref entry (QUEST-11, QUEST-18): one class. */
+export function ActorPicture({ src, mark }: { src: string; mark?: ActorMark }) {
+    return (
+        <img
+            className={`actor-picture ${mark ? `is-${mark}` : ''}`}
+            src={src}
+            alt=""
+            decoding="async"
+        />
+    );
+}
+
 /**
  * `actor` is its actor key, for a drop's Reveal; `picture` its picture's URL, once built
  * (QUEST-11); `state` the game's, for a drop's record of being had (QUEST-12).
@@ -96,14 +108,7 @@ export function ActorFactsCard({
 }) {
     return (
         <>
-            {picture && (
-                <img
-                    className={`actor-picture ${mark ? `is-${mark}` : ''}`}
-                    src={picture}
-                    alt=""
-                    decoding="async"
-                />
-            )}
+            {picture && <ActorPicture src={picture} mark={mark} />}
             <ActorFactLines actor={actor} facts={facts} state={state} />
         </>
     );

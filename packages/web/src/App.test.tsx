@@ -50,6 +50,7 @@ vi.mock('./panels/SettingsPage.js', () => ({
             <button type="button">Build maps</button>
         </main>
     ),
+    shellSettingsProps: () => ({}),
 }));
 vi.mock('./guides/GuideSlots.js', () => ({
     GuideInFront: () => <main />,
@@ -58,9 +59,26 @@ vi.mock('./guides/GuideSlots.js', () => ({
 vi.mock('./panels/CollectiblesSheet.js', () => ({
     CollectiblesSheet: () => <div data-testid="collect-sheet" />,
 }));
-vi.mock('./hooks/usePairing.js', () => ({ usePairedPlugins: () => ({}) }));
 
 const { App } = await import('./App.js');
+
+/* a PC that has no main device until a claim, and the calls it was asked */
+function stubUnclaimedPc() {
+    const calls: string[] = [];
+    let claimed = false;
+    vi.stubGlobal(
+        'fetch',
+        vi.fn((url: string, init?: RequestInit) => {
+            calls.push(`${init?.method ?? 'GET'} ${url}`);
+            if (init?.method === 'POST' && url === '/api/pairing/claim') claimed = true;
+            const body = claimed
+                ? { asker: 'primary', name: 'iPhone', devices: [], pending: [] }
+                : { asker: 'unpaired', hasMain: false };
+            return Promise.resolve(new Response(JSON.stringify(body)));
+        }),
+    );
+    return calls;
+}
 
 const THEME = {
     logo: 'logo',
@@ -101,6 +119,7 @@ function modelFor(link: Link): AppModel {
             isGameRunning: link.running,
             unsupportedGame: null,
             readingStopped: link.readingStopped ?? null,
+            consent: null,
             pageIsStale: false,
             gameId: 'zelda-ish',
             guidesTick: 0,
@@ -116,6 +135,8 @@ function modelFor(link: Link): AppModel {
             setShowGlobalSettings: vi.fn(),
             problemFocus: null,
             openProblem: vi.fn(),
+            pluginFocus: null,
+            openPlugin: vi.fn(),
             collectSheet: link.sheetOpen ? 'set1' : null,
         },
         collectibleLoad: { status: 'ready', bySet: { set1: [] } },
@@ -292,5 +313,36 @@ describe('the shell with no game live', () => {
         expect(s.text()).not.toContain('No game streaming');
         expect(s.text()).not.toContain('Last played');
         expect(s.tabs().every(t => t.getAttribute('aria-disabled') === 'true')).toBe(true);
+    });
+});
+
+/* PAIRING-59 (#259): the claim is the app's opening, whichever page it opens on */
+describe('the first load claims from any page (PAIRING-59)', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+    });
+
+    it.each([
+        ['the home page (the Map)', STREAMING, 'map-page'],
+        ['a page with no game live', NO_GAME, null],
+        ['Settings', { ...STREAMING, settingsOpen: true }, 'settings-page'],
+    ])('PAIRING-59: a first load of %s claims once', async (_name, link, testId) => {
+        const calls = stubUnclaimedPc();
+        model.current = modelFor(link);
+        const r = render(<App />);
+        await act(async () => {});
+        /* the page is there when the row names one, and a row naming none shows none */
+        const page =
+            testId === null ? null : r.container.querySelector(`[data-testid="${testId}"]`);
+        expect(page !== null).toBe(testId !== null);
+        expect(calls.filter(c => c === 'POST /api/pairing/claim')).toHaveLength(1);
+        /* a page change is not a new load: no second claim */
+        model.current = modelFor({ ...link, settingsOpen: !link.settingsOpen });
+        r.rerender(<App />);
+        await act(async () => {});
+        expect(calls.filter(c => c === 'POST /api/pairing/claim')).toHaveLength(1);
+        r.unmount();
     });
 });
