@@ -35,7 +35,7 @@ interface Workflow {
 
 function jobProblems(name: string, job: Job): string[] {
     const found: string[] = [];
-    const wanted = name === 'deploy' ? MAIN_ONLY : MAIN_OR_MANUAL;
+    const wanted = name === 'package' || name === 'deploy' ? MAIN_ONLY : MAIN_OR_MANUAL;
     if (job.if !== wanted) found.push(`job ${name} does not run only where it should (${wanted})`);
     const expected = name === 'deploy' ? { pages: 'write', 'id-token': 'write' } : undefined;
     if (JSON.stringify(job.permissions) !== JSON.stringify(expected)) {
@@ -65,7 +65,10 @@ function problems(source: string): string[] {
         found.push('default permissions are not contents: read');
     }
     const jobs = wf.jobs ?? {};
-    if (JSON.stringify(Object.keys(jobs)) !== '["engine","plugin","build","check","deploy"]') {
+    if (
+        JSON.stringify(Object.keys(jobs)) !==
+        '["engine","plugin","build","check","package","deploy"]'
+    ) {
         found.push(`jobs are ${Object.keys(jobs).join(', ')}`);
     }
     for (const [name, job] of Object.entries(jobs)) found.push(...jobProblems(name, job));
@@ -95,6 +98,23 @@ function browserJobProblems(source: string): string[] {
             }
         }
     }
+    return found;
+}
+
+/** DEMO-50: the deploy job uploads no Pages artifact; the one job it needs does (empty when so). */
+function pagesArtifactProblems(source: string): string[] {
+    const jobs = (parse(source) as Workflow).jobs ?? {};
+    const calls = (job: Job | undefined, action: string) =>
+        (job?.steps ?? []).some(step => step.uses?.startsWith(`actions/${action}@`));
+    const found: string[] = [];
+    const deployers = Object.entries(jobs).filter(([, job]) => calls(job, 'deploy-pages'));
+    if (deployers.length !== 1) found.push(`${deployers.length} jobs call deploy-pages`);
+    const deploy = deployers[0]?.[1];
+    if (calls(deploy, 'upload-pages-artifact')) found.push('the deploy job uploads the artifact');
+    const needs = [deploy?.needs ?? []].flat();
+    const uploaders = Object.entries(jobs).filter(([, job]) => calls(job, 'upload-pages-artifact'));
+    if (uploaders.length !== 1) found.push(`${uploaders.length} jobs upload the artifact`);
+    if (!needs.includes(uploaders[0]?.[0] ?? '')) found.push('deploy does not need the uploader');
     return found;
 }
 
@@ -213,12 +233,12 @@ describe('the demo page workflow', () => {
         expect(upload).toBeGreaterThan(check);
     });
 
-    it('DEMO-48: the job that installs the browser has a read-only token and uploads no Pages artifact, and the deploy job takes only PNGs from it', () => {
+    it('DEMO-48: the job that installs the browser has a read-only token and uploads no Pages artifact, and the job that puts the site together takes only PNGs from it', () => {
         expect(browserJobProblems(text)).toEqual([]);
         const wf = parse(text) as Workflow;
         expect(wf.jobs?.check).toMatchObject({ needs: 'build' });
-        expect(wf.jobs?.deploy).toMatchObject({ needs: ['build', 'check'] });
-        const deploy = (wf.jobs?.deploy?.steps ?? []).map(step => step.run ?? '').join('\n');
+        expect(wf.jobs?.package).toMatchObject({ needs: ['build', 'check'] });
+        const deploy = (wf.jobs?.package?.steps ?? []).map(step => step.run ?? '').join('\n');
         expect(deploy).toContain('89504e470d0a1a0a');
         expect(deploy).toMatch(/\.png\$/);
         const shots = (wf.jobs?.check?.steps ?? []).filter(
@@ -264,6 +284,27 @@ describe('the demo page workflow', () => {
         const mutated = mutate(text);
         expect(mutated).not.toBe(text);
         expect(browserJobProblems(mutated).length).toBeGreaterThan(0);
+    });
+
+    it('DEMO-50: the job that deploys the page uploads none, and the job it needs uploads the one Pages artifact (a re-run of deploy reuses it)', () => {
+        expect(pagesArtifactProblems(text)).toEqual([]);
+        const wf = parse(text) as Workflow;
+        expect(wf.jobs?.deploy).toMatchObject({ needs: 'package' });
+        expect(wf.jobs?.deploy?.permissions).toEqual({ pages: 'write', 'id-token': 'write' });
+        expect(wf.jobs?.package?.permissions).toBeUndefined();
+    });
+
+    it('DEMO-50: the old shape, the upload inside the deploy job, is found', () => {
+        const upload = / {6}- name: Upload the page\n(?: {8,}.*\n)+/.exec(text)?.[0] ?? '';
+        expect(upload).toContain('upload-pages-artifact');
+        const old = text
+            .replace(upload, '')
+            .replace(
+                '      - name: Deploy to GitHub Pages',
+                `${upload}\n      - name: Deploy to GitHub Pages`,
+            );
+        expect(old).not.toBe(text);
+        expect(pagesArtifactProblems(old).length).toBeGreaterThan(0);
     });
 
     it('DEMO-49: a pull request builds and checks the page and deploys nothing, with a read-only token and no secret', () => {
