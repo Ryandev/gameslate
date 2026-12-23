@@ -64,6 +64,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [audit.md](audit.md) | `AUDIT-`: the nightly dependency audit and its issues (#225) |
 | [mutation.md](mutation.md) | `MUTATION-`: the nightly mutation run and its score floor (#178) |
 | [check-and-commit.md](check-and-commit.md) | `COMMIT-`: what `yarn check-and-commit` refuses before it runs the check (#207) |
+| [publish-sdk.md](publish-sdk.md) | `PUBSDK-`: `yarn publish:sdk`, publish, confirm on the registry, then tag (#204) |
 | [plugin-template.md](plugin-template.md) | `TEMPLATE-`: what a new plugin repo starts with (#179) |
 | [identity-check.md](identity-check.md) | `IDENT-`: `tools/identity-check.mjs`, the commit identities `.mailmap` declares (#224) |
 | [remote-check.md](remote-check.md) | `REMOTE-`: `check-and-commit --remote`, the full check on the gaming PC |
