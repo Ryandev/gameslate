@@ -212,6 +212,11 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   `main`, changed `tools/` files, and the shared git identity and hook path. It put everything
   back within two minutes, and nothing was pushed; another agent's unsaved edits there would
   have been lost.
+- **Never search from `/`, a home folder or a mounted drive.** Limit a `find` to the project
+  folders with `-maxdepth`. A disc's or ROM's place is in the repo's `.env.local` (names in
+  `.env.local.example`); when it isn't there, say the check is blocked on it. Tell a review lens
+  so in its brief, and that it leaves nothing running. Why: on 2026-12-23 a review agent's search
+  of `/` for a disc, Windows drives included, outlived the agent and held the laptop's load at 35.
 - Stop a process by the PID its own script recorded, never by pattern (`pkill -f`): agents
   run the same commands in their worktrees. Why: on 2026-12-06 a `pkill -f "vitest.*gameslate/"`
   meant for one check could have killed every agent's test run.

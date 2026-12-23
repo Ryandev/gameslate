@@ -2623,6 +2623,27 @@ the plugin repos) in the same change as the fix. The next game should not have t
   reacted by itself on loading it, raising its own count of bosses beaten and setting the next
   flag. Read the whole flag block before and after an edit and look for the game's own changes;
   they're evidence even when the screen you planned to read stays the same (2026-12-22, run ccds3).
+- **An unmatched decomp function isn't a dead end while the disc ships its module.** The decomp
+  had only stubs for the givers of five of Wind Waker's Pieces of Heart and for the Great Fairies.
+  Their `.rel` modules on the disc load the event's number just before the call to the game's own
+  flag setter, whose address `symbols.txt` gives: resolve each call through the module's
+  relocations and read the constant. A `switch` is a jump table in the module's data, so follow
+  its relocations for which case is which, never the order of the code. Commit only the ids, with
+  a disc-gated test that repeats the lookup (gameslate-gamecube, 2026-12-23).
+- **Before calling a checklist row untrackable, look for a total that would prove it.** Ten of
+  Wind Waker's 44 Pieces of Heart ticked for weeks and 34 were listed as unknowable. The save's
+  heart containers say how many pieces were taken, so 18 shared quest logs, decoded offline,
+  proved every row's bit at once: rows ticked equal pieces held in all of them.
+- **A size or a count isn't proof of who gave it.** A pair of Great Fairies raises the same wallet,
+  so the size read "one of the two" for both. The giver's own event names her.
+- **Read the slot's byte in the save before calling a menu item unseen.** An item missing from the
+  runs' screens may sit in a saved file already, and an edited slot byte in a copy of a shared
+  save shows the rest: two copies drew every bottle content and arrow. Move a menu's cursor with
+  the stick: the D-pad did nothing there.
+- **Run the disc-gated tests whenever pins or labels change.** Three had failed unrun since the
+  release that changed the labels they read (0.8.20 to 0.8.25).
+- **A test that takes what it expects from the table it checks holds only the mapping.** Swapping
+  two rows' events passed every ungated test. Keep a second literal copy of a hand-made table.
 - **Read the shared saves before running them, as the card holds them.** A `.gci` is the game's
   save struct as it writes it to the card, often a packed copy (`dSv_player_c_PACKED` in Wind
   Waker: everything after a padding gap sits 2 bytes earlier than in memory), so decode it
