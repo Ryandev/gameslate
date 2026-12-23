@@ -54,7 +54,17 @@ export async function checkRefRows({ browser, engine, game, url, ready, expect }
         await openPanel(page, 'Ref');
         const heads = page.locator('.ref-acc-head[aria-expanded="false"]');
         while ((await heads.count()) > 0) await heads.first().click();
-        await page.waitForTimeout(300);
+        /* settled when no section is closed and every open section's list is attached */
+        await page.waitForFunction(
+            () =>
+                document.querySelectorAll('.ref-acc-head[aria-expanded="false"]').length === 0 &&
+                [...document.querySelectorAll('.quickref-panel .ref-acc')].every(
+                    sec =>
+                        sec.querySelector('.ref-acc-body') === null ||
+                        sec.querySelector('.mm-song-list, .mm-mask-slot') !== null ||
+                        sec.querySelector('.empty-note') !== null,
+                ),
+        );
         const sections = await page.evaluate(measureSections);
         const rows = sections.reduce((n, s) => n + s.rows.length, 0);
         /* the check measured something: a demo game's Ref has sections of entries */
