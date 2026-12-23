@@ -63,12 +63,26 @@ kill_all() {
   if [ -n "$left" ]; then kill -9 $left 2>/dev/null || true; echo "killed after 10 s:" $left; fi
 }
 
+# a process's start time (/proc stat field 22, after its name, which may hold spaces), written
+# beside a headless gamescope's pid: the check runner pauses for no game it proves is under that
+# gamescope, and a reused pid can't pass for it (#290, tools/remote-check-games.mjs)
+start_time() {
+  local s
+  s=$(cat "/proc/$1/stat" 2>/dev/null) || return 0
+  s=${s##*) }
+  cut -d' ' -f20 <<<"$s"
+}
+
 # the recorded headless gamescope of an app id, if it still runs (a reused pid isn't gamescope).
 # A running gamescope renames itself gamescope-wl (seen on the PC, gamescope 3.16.9).
+# With the start time recorded beside it, it must match too: a pid reused by another gamescope
+# (the player's session's) is never taken for ours, so stop can't close the player's game. A
+# record from before start times were written (no .start) is read as before.
 headless_pid() {
   local file="$HEADLESS/$1.pid" pid
   [ -f "$file" ] || return 0
   pid=$(cat "$file")
+  if [ -f "$HEADLESS/$1.start" ] && [ "$(start_time "$pid")" != "$(cat "$HEADLESS/$1.start")" ]; then return 0; fi
   case "$(cat "/proc/$pid/comm" 2>/dev/null)" in gamescope | gamescope-wl) echo "$pid" ;; esac
 }
 
@@ -277,6 +291,7 @@ case "${1:-}" in
     PATH="${shim:+$shim:}$PATH" GAMESLATE_HEADLESS=1 XDG_RUNTIME_DIR="/run/user/$(id -u)" setsid nohup gamescope --backend headless "${HEADLESS_SIZE[@]}" -- bash -c "$cmd" \
       > "$HEADLESS/$appid.log" 2>&1 < /dev/null &
     echo $! > "$HEADLESS/$appid.pid"
+    start_time $! > "$HEADLESS/$appid.start"
     display=""
     for _ in $(seq 1 40); do
       display=$(comm -13 <(printf '%s\n' "$before" | sort) <(ls /tmp/.X11-unix | sort) | sed -n 's/^X/:/p' | head -n1)
@@ -372,7 +387,7 @@ case "${1:-}" in
     appid=$(cut -f1 <<<"$match")
     pid=$(headless_pid "$appid")
     left=$(session_orphans "$appid")
-    if [ -z "$pid" ] && [ -z "$left" ]; then echo "$(cut -f2 <<<"$match") isn't running headless"; rm -f "$HEADLESS/$appid".{pid,display}; exit 0; fi
+    if [ -z "$pid" ] && [ -z "$left" ]; then echo "$(cut -f2 <<<"$match") isn't running headless"; rm -f "$HEADLESS/$appid".{pid,start,display}; exit 0; fi
     if [ -n "$pid" ]; then
       # the game first, then gamescope: a game whose display vanishes first may not exit cleanly
       tree=$(descendants "$pid" | sort -un)
@@ -382,7 +397,7 @@ case "${1:-}" in
       echo "its gamescope had gone; stopping what it left:" $left
       kill_all $left
     fi
-    rm -f "$HEADLESS/$appid".{pid,display}
+    rm -f "$HEADLESS/$appid".{pid,start,display}
     echo "stopped $(cut -f2 <<<"$match")"
     ;;
   *) sed -n '2,22p' "$0"; exit 1 ;;

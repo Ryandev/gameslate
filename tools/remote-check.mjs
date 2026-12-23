@@ -22,8 +22,26 @@ import { LOCAL_ENV_FILE, findLocalEnv } from './local-env.mjs';
 
 export const REMOTE_ENV = 'GAMESLATE_CHECK_REMOTE';
 export const PC_ENV = 'GAMESLATE_PC';
-export const RUNNER = 'gameslate-runner/bin/gs-check';
-export const mirrorPath = repo => `gameslate-runner/repos/${repo}.git`;
+export const RUNNER_DIR_ENV = 'GAMESLATE_RUNNER_DIR';
+export const SHARED_RUNNER_DIR = 'gameslate-runner';
+
+/**
+ * The runner's folder in the PC's home: the one every agent's checks share, or, with
+ * GAMESLATE_RUNNER_DIR=gameslate-runner-<name>, a developer's own, to try a runner change before
+ * it lands (`yarn runner:setup` puts only landed code in the shared one).
+ */
+export function runnerDir(env) {
+    /* empty is unset, as in the install script's ${GAMESLATE_RUNNER_DIR:-…} */
+    const dir = env[RUNNER_DIR_ENV] || SHARED_RUNNER_DIR;
+    if (!/^gameslate-runner(-[a-z0-9]+)?$/.test(dir))
+        throw new Error(
+            `${RUNNER_DIR_ENV}=${dir} isn't gameslate-runner or gameslate-runner-<name>`,
+        );
+    return dir;
+}
+/* asked when used: a bad GAMESLATE_RUNNER_DIR fails only what uses the runner */
+export const runnerCommand = () => `${runnerDir(process.env)}/bin/gs-check`;
+export const mirrorPath = repo => `${runnerDir(process.env)}/repos/${repo}.git`;
 export const runRef = runId => `refs/gameslate-runs/${runId}`;
 /* ssh's own status when it can't connect or the connection drops */
 export const SSH_FAILED = 255;
@@ -210,7 +228,7 @@ export function remoteCheckFromEnv(fallback, { spawn = spawnSync, envFile = LOCA
     const { pc, repo } = findPcAndRepo(git, envFile);
     const ssh = (args, { stream }) =>
         ran(
-            spawn('ssh', [...SSH_OPTIONS, pc, RUNNER, ...args], {
+            spawn('ssh', [...SSH_OPTIONS, pc, runnerCommand(), ...args], {
                 stdio: ['ignore', stream ? 'inherit' : 'pipe', 'inherit'],
                 encoding: 'utf8',
             }),

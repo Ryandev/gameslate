@@ -25,7 +25,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { SHOT_NAME, lockedVersion } from './remote-check-demo.mjs';
 import {
-    RUNNER,
+    runnerCommand,
     SSH_FAILED,
     SSH_OPTIONS,
     findPcAndRepo,
@@ -335,7 +335,7 @@ export function remoteDemoFromEnv({ root, outDir, fallback, writeStamp }) {
     const git = localGit();
     const { pc, repo } = findPcAndRepo(git);
     const ssh = (args, { stream, input, options = SSH_OPTIONS }) => {
-        const r = spawnSync('ssh', [...options, pc, RUNNER, ...args], {
+        const r = spawnSync('ssh', [...options, pc, runnerCommand(), ...args], {
             stdio: [
                 input === undefined ? 'ignore' : 'pipe',
                 stream ? 'inherit' : 'pipe',
@@ -357,7 +357,7 @@ export function remoteDemoFromEnv({ root, outDir, fallback, writeStamp }) {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-remote-demo-'));
     const fetchShots = (runId, into) => {
         const unpack = fs.mkdtempSync(path.join(tmpDir, 'shots-'));
-        const tar = spawnSync('ssh', [...SSH_OPTIONS, pc, RUNNER, 'shots', runId], {
+        const tar = spawnSync('ssh', [...SSH_OPTIONS, pc, runnerCommand(), 'shots', runId], {
             stdio: ['ignore', 'pipe', 'inherit'],
             maxBuffer: 512 * 1024 * 1024,
         });
