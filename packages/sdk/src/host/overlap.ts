@@ -24,8 +24,23 @@ interface Token {
 /* words only: case, punctuation and markup (wiki, HTML, code quotes) don't make text original */
 function tokenize(text: string): Token[] {
     const tokens: Token[] = [];
-    text.split('\n').forEach((lineText, i) => {
-        for (const m of lineText.toLowerCase().matchAll(/[a-z0-9]+(?:'[a-z]+)?/g)) {
+    /* OCR'd text breaks a word at a line end with ¬, a soft hyphen or a hyphen after a letter: the
+     * next line's first word is its tail, so it joins the word it ends and counts on that line */
+    const lines = text.split('\n').map(l => l.toLowerCase());
+    let tail = '';
+    lines.forEach((rawLine, i) => {
+        let lineText = rawLine;
+        if (tail !== '') {
+            lineText = lineText.replace(/^\s*[a-z0-9]+/, '');
+            tail = '';
+        }
+        const split = /[a-z0-9][¬­-]\s*$/.exec(lineText);
+        const next = /^\s*([a-z0-9]+)/.exec(lines[i + 1] ?? '');
+        if (split !== null && next?.[1] !== undefined) {
+            tail = next[1];
+            lineText = `${lineText.slice(0, split.index + 1)}${tail}`;
+        }
+        for (const m of lineText.matchAll(/[a-z0-9]+(?:'[a-z]+)?/g)) {
             tokens.push({ word: m[0], line: i + 1 });
         }
     });
