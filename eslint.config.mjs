@@ -86,6 +86,21 @@ const PROC_RULES = ['Literal[value=/\\/proc\\//]', 'TemplateElement[value.raw=/\
  * branch on process.platform (the follow-ups in docs/os.md); only this list may, it only shrinks
  * (tests/os-lint.test.ts fails for a file that no longer needs its place), and a new file never
  * joins it. */
+/* Every http and https server the daemon makes comes from request-limits.ts, with the slow-client
+ * limits (NETWORK-18); the testing/ fakes may make their own. `net.createServer` is the listeners'
+ * front and the IPC's, not a request server. */
+const SERVER_DOORS = [
+    'packages/daemon/src/network/request-limits.ts',
+    'packages/daemon/src/testing/**',
+];
+const SERVER_MESSAGE =
+    'Make http and https servers with makeHttpServer / makeHttpsServer (network/request-limits.ts): they carry the slow-client limits (NETWORK-18, docs/specs/network-access.md).';
+const SERVER_RULES = [
+    "CallExpression[callee.property.name='createServer']:not([callee.object.name='net'])",
+    "CallExpression[callee.name='createServer']",
+    "NewExpression[callee.object.name=/^https?$/][callee.property.name='Server']",
+    "ImportDeclaration[source.value=/^(node:)?https?$/][importKind!='type'] > ImportSpecifier[importKind!='type'][imported.name=/^(createServer|Server)$/]",
+].map(selector => ({ selector, message: SERVER_MESSAGE }));
 const OS_NAME_DEBT = ['packages/daemon/src/game-folders/game-folders.ts'];
 const OS_NAME_MESSAGE =
     'The daemon never names an operating system: add what differs to the Os interface and ask currentOs() (docs/os.md).';
@@ -413,7 +428,22 @@ export default tseslint.config(
     {
         /* ...nor an operating system, but for the files still to move (OS_NAME_DEBT) */
         files: ['packages/daemon/src/**'],
-        ignores: ['**/*.test.ts', ...OS_NAME_DEBT],
+        ignores: ['**/*.test.ts', ...OS_NAME_DEBT, ...SERVER_DOORS],
+        rules: {
+            'no-restricted-syntax': [
+                'error',
+                GAME_ID_RULE,
+                ...CONSOLE_NAME_RULES,
+                ...PROC_RULES,
+                ...OS_DYNAMIC_IMPORT_RULES,
+                ...OS_NAME_RULES,
+                ...SERVER_RULES,
+            ],
+        },
+    },
+    {
+        /* ...and the one door that makes the servers, and the fakes, may name the Node calls */
+        files: SERVER_DOORS,
         rules: {
             'no-restricted-syntax': [
                 'error',

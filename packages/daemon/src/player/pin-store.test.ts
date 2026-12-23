@@ -1,10 +1,20 @@
 import type { CustomMapPin } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
+import { MAX_BUFFERED_BYTES } from '../http/ws-limits.js';
 import {
+    boundCompletedPins,
+    boundCustomPins,
     deleteCustomPin,
     MAX_COMPLETED_PINS_PER_GAME,
+    MAX_COMPLETED_PINS_TOTAL,
+    MAX_CUSTOM_PINS_PER_GAME,
+    MAX_CUSTOM_PINS_TOTAL,
+    MAX_GAMES_WITH_PINS,
+    PIN_LIMITS,
+    UNPAIRED_PIN_LIMITS,
     resetGamePins,
     setPinDone,
+    setPinDoneWithin,
     upsertCustomPin,
 } from './pin-store.js';
 
@@ -86,5 +96,190 @@ describe('deleteCustomPin', () => {
     });
     it('a game with no notes is no change', () => {
         expect(deleteCustomPin({ custom: {}, completed: {} }, 'g', 'n1')).toBeNull();
+    });
+});
+
+/* NETWORK-25: any device may write pins and every screen is sent them all in its welcome, so the
+ * records are bounded in all, not only per game */
+describe('the records are bounded in all', () => {
+    const games = (n: number) => Array.from({ length: n }, (_, i) => `game-${i}`);
+
+    it('NETWORK-25: a new game past the games limit is refused, a game already held is not', () => {
+        const held = Object.fromEntries(games(MAX_GAMES_WITH_PINS).map(g => [g, [note('a')]]));
+        expect(upsertCustomPin(held, 'one-too-many', note('b'))).toBeNull();
+        expect(setPinDone({}, 'x', 'k', true)).not.toBeNull();
+        const done = Object.fromEntries(games(MAX_GAMES_WITH_PINS).map(g => [g, ['k']]));
+        expect(setPinDone(done, 'one-too-many', 'k', true)).toBeNull();
+        expect(setPinDone(done, 'game-0', 'k2', true)?.['game-0']).toEqual(['k', 'k2']);
+        expect(upsertCustomPin(held, 'game-0', note('b'))?.['game-0']).toHaveLength(2);
+    });
+
+    it('NETWORK-25: a note or mark past the total is refused; replacing a note and unmarking are not', () => {
+        const perGame = MAX_CUSTOM_PINS_PER_GAME;
+        const fullCustom = Object.fromEntries(
+            games(MAX_CUSTOM_PINS_TOTAL / perGame).map(g => [
+                g,
+                Array.from({ length: perGame }, (_, i) => note(`n${i}`)),
+            ]),
+        );
+        expect(upsertCustomPin(fullCustom, 'extra', note('x'))).toBeNull();
+        expect(
+            upsertCustomPin(fullCustom, 'game-0', note('n0', { label: 'Renamed' })),
+        ).not.toBeNull();
+        const perMarks = MAX_COMPLETED_PINS_PER_GAME;
+        const fullDone = Object.fromEntries(
+            games(Math.ceil(MAX_COMPLETED_PINS_TOTAL / perMarks)).map((g, i) => [
+                g,
+                Array.from(
+                    { length: Math.min(perMarks, MAX_COMPLETED_PINS_TOTAL - i * perMarks) },
+                    (_, k) => `k${k}`,
+                ),
+            ]),
+        );
+        expect(setPinDone(fullDone, 'game-0', 'new', true)).toBeNull();
+        expect(setPinDone(fullDone, 'game-0', 'k0', true)).not.toBeNull();
+        expect(setPinDone(fullDone, 'game-0', 'k0', false)).not.toBeNull();
+    });
+
+    it('NETWORK-25: records read from a file are cut to the same bounds', () => {
+        const custom = Object.fromEntries(
+            games(MAX_GAMES_WITH_PINS + 50).map(g => [g, [note('a'), note('b')]]),
+        );
+        const bounded = boundCustomPins(custom);
+        expect(Object.keys(bounded)).toHaveLength(MAX_GAMES_WITH_PINS);
+        const lots = Object.fromEntries(
+            games(10).map(g => [
+                g,
+                Array.from({ length: MAX_CUSTOM_PINS_PER_GAME }, (_, i) => note(`n${i}`)),
+            ]),
+        );
+        const total = Object.values(boundCustomPins(lots)).flat().length;
+        expect(total).toBe(MAX_CUSTOM_PINS_TOTAL);
+        const marks = Object.fromEntries(
+            games(10).map(g => [
+                g,
+                Array.from({ length: MAX_COMPLETED_PINS_PER_GAME }, (_, i) => `k${i}`),
+            ]),
+        );
+        expect(Object.values(boundCompletedPins(marks)).flat()).toHaveLength(
+            MAX_COMPLETED_PINS_TOTAL,
+        );
+        expect(boundCompletedPins({ g: ['a'] })).toEqual({ g: ['a'] });
+    });
+
+    it("NETWORK-25: the most the records can hold is well under a screen's queue line", () => {
+        const worst = note('i'.repeat(80), {
+            locationId: 'l'.repeat(80),
+            layerId: 'y'.repeat(80),
+            label: 'L'.repeat(120),
+            note: 'n'.repeat(400),
+            world: [-123456.789, -123456.789, -123456.789],
+        });
+        const custom = JSON.stringify(
+            Object.fromEntries(
+                games(MAX_CUSTOM_PINS_TOTAL / MAX_CUSTOM_PINS_PER_GAME).map(g => [
+                    g,
+                    Array.from({ length: MAX_CUSTOM_PINS_PER_GAME }, () => worst),
+                ]),
+            ),
+        );
+        const done = JSON.stringify({
+            g: Array.from({ length: MAX_COMPLETED_PINS_TOTAL }, () => 'k'.repeat(160)),
+        });
+        expect(custom.length + done.length).toBeLessThan(MAX_BUFFERED_BYTES * 0.9);
+    });
+});
+
+describe('what unpaired devices may use, and the worst character', () => {
+    /* a control character is six characters in JSON: the worst a count of notes can weigh */
+    const heavy = (id: string) =>
+        note(id, {
+            id: `${id}${'\u0001'.repeat(80 - id.length)}`,
+            locationId: '\u0001'.repeat(80),
+            layerId: '\u0001'.repeat(80),
+            label: '\u0001'.repeat(120),
+            note: '\u0001'.repeat(400),
+        });
+
+    function fillCustom(limits: typeof PIN_LIMITS): Record<string, ReturnType<typeof note>[]> {
+        let records: Record<string, ReturnType<typeof note>[]> = {};
+        for (let n = 0; n < 5000; n++) {
+            const next = upsertCustomPin(records, `game-${n % 50}`, heavy(`n${n}`), limits);
+            if (next === null) return records;
+            records = next;
+        }
+        throw new Error('never refused');
+    }
+
+    it('NETWORK-25: notes of the worst character stop at the JSON bound, on write', () => {
+        const records = fillCustom(PIN_LIMITS);
+        expect(JSON.stringify(records).length).toBeLessThanOrEqual(PIN_LIMITS.customChars);
+        expect(Object.values(records).flat().length).toBeLessThan(MAX_CUSTOM_PINS_TOTAL);
+    });
+
+    it('NETWORK-25: marks of the worst character stop at the JSON bound, on write', () => {
+        let records: Record<string, string[]> = {};
+        for (let n = 0; n < 9000; n++) {
+            const key = `${n}`.padEnd(160, '\u0001');
+            const next = setPinDone(records, `game-${n % 100}`, key, true);
+            if (next === null) break;
+            records = next;
+        }
+        expect(JSON.stringify(records).length).toBeLessThanOrEqual(PIN_LIMITS.completedChars);
+        expect(Object.values(records).flat().length).toBeLessThan(MAX_COMPLETED_PINS_TOTAL);
+    });
+
+    it('NETWORK-25: records read from a file are cut to the JSON bound too, keeping the newest', () => {
+        const file = { g: Array.from({ length: 400 }, (_, i) => heavy(`n${i}`)) };
+        const bounded = boundCustomPins(file);
+        const kept = bounded.g ?? [];
+        expect(JSON.stringify(bounded).length).toBeLessThanOrEqual(PIN_LIMITS.customChars);
+        expect(kept.length).toBeGreaterThan(0);
+        expect(kept.length).toBeLessThan(400);
+        expect(kept.at(-1)?.id).toBe(file.g[399]?.id);
+    });
+
+    it('NETWORK-25: an over-full file keeps its newest games and entries, not its first', () => {
+        const games = Object.fromEntries(
+            Array.from({ length: MAX_GAMES_WITH_PINS + 20 }, (_, i) => [`game-${i}`, [`k${i}`]]),
+        );
+        const kept = Object.keys(boundCompletedPins(games));
+        expect(kept).toHaveLength(MAX_GAMES_WITH_PINS);
+        expect(kept[0]).toBe('game-20');
+        expect(kept.at(-1)).toBe(`game-${MAX_GAMES_WITH_PINS + 19}`);
+        const marks = {
+            g: Array.from({ length: MAX_COMPLETED_PINS_TOTAL + 5 }, (_, i) => `k${i}`),
+        };
+        const list = boundCompletedPins(marks).g ?? [];
+        expect(list).toHaveLength(MAX_COMPLETED_PINS_TOTAL);
+        expect(list.at(-1)).toBe(`k${MAX_COMPLETED_PINS_TOTAL + 4}`);
+    });
+
+    it('NETWORK-25: with the unpaired share full, a note and a mark from the PC or a paired device are kept', () => {
+        const unpaired = fillCustom(UNPAIRED_PIN_LIMITS);
+        expect(upsertCustomPin(unpaired, 'game-0', heavy('more'), UNPAIRED_PIN_LIMITS)).toBeNull();
+        expect(upsertCustomPin(unpaired, 'game-0', note('mine'))?.['game-0']).toContainEqual(
+            note('mine'),
+        );
+        expect(upsertCustomPin(unpaired, 'a-new-game', note('mine'))).not.toBeNull();
+        let marks: Record<string, string[]> = {};
+        for (let n = 0; n < 9000; n++) {
+            const next = setPinDoneWithin(UNPAIRED_PIN_LIMITS, marks, {
+                gameId: `game-${n % 50}`,
+                pinKey: `k${n}`,
+                done: true,
+            });
+            if (next === null) break;
+            marks = next;
+        }
+        expect(
+            setPinDoneWithin(UNPAIRED_PIN_LIMITS, marks, {
+                gameId: 'game-0',
+                pinKey: 'more',
+                done: true,
+            }),
+        ).toBeNull();
+        expect(setPinDone(marks, 'game-0', 'mine', true)?.['game-0']).toContain('mine');
+        expect(setPinDone(marks, 'a-new-game', 'mine', true)).not.toBeNull();
     });
 });
