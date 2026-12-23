@@ -68,6 +68,14 @@ an agent's claim you haven't checked is written as its claim ("the PC run report
 campaigns' maps, relayed from an agent's report; the cog has no file pick, and the next agent
 spent its run finding the bug was CLI-only and in the core.
 
+## Check an item isn't parked before briefing it
+
+Before an agent's brief, read the top of `docs/plan-4of5.md`, where parked work is recorded: **N64
+is parked** (fixes, agreed features, and what every game gets; anything new for one N64 game waits
+until nothing else does). A
+gap in a parked game's README isn't backlog. Why: on 2026-12-23 two N64 batches and a set of new
+map pins were briefed against that decision, and the maintainer had to stop them.
+
 ## Check an item isn't done before briefing it
 
 A backlog line can be stale. Before writing an agent's brief, read the target's own record:

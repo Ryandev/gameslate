@@ -3,13 +3,13 @@
         {
             "id": "dreamcast",
             "repo": "Ryandev/gameslate-dreamcast",
-            "version": "0.2.21",
-            "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.2.21/dreamcast-0.2.21.zip",
-            "sha256": "6c960f5e51ec0a7f2c592d791d30970c730885763ec390b35efd38cc457350da",
+            "version": "0.2.22",
+            "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.2.22/dreamcast-0.2.22.zip",
+            "sha256": "92db8cf756570c6ef70ddfc798f1e46c9f812047cc4b6d369e8fb05156fa9ed9",
             "manifest": {
                 "id": "dreamcast",
                 "name": "Dreamcast",
-                "version": "0.2.21",
+                "version": "0.2.22",
                 "sdkApi": 5,
                 "minSdk": "0.24.0",
                 "credits": [
@@ -81,7 +81,7 @@
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "4253750d45f750b655f7f69e3747f56635f173ab280487e407bbcb9e5b8eebe5"
+                    "sha256": "f456af9266813fae74bb74e172ba2f69b4a5009caf052a7235c34bbbdaa569f6"
                 }
             }
         },
@@ -1226,14 +1226,14 @@
         {
             "id": "perfect-dark",
             "repo": "Ryandev/gameslate-perfectdark",
-            "version": "0.5.8",
-            "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.8/perfect-dark-0.5.8.zip",
-            "sha256": "af08f19b2c71609c23877c046f1870f81944be71ff61adf0eaf854f21e54bb9f",
+            "version": "0.5.10",
+            "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.10/perfect-dark-0.5.10.zip",
+            "sha256": "10128583f1fa18b13b628f0cd3e19e0c1f6fe7f2bf9cfd7a6ff872023c2e355a",
             "manifest": {
                 "id": "perfect-dark",
                 "name": "Perfect Dark",
                 "author": "Ryandev",
-                "version": "0.5.8",
+                "version": "0.5.10",
                 "sdkApi": 5,
                 "games": [
                     {
@@ -1241,7 +1241,7 @@
                         "title": "Perfect Dark",
                         "inputs": [
                             {
-                                "label": "Perfect Dark (US 1.1) ROM: .z64, .v64 or .n64",
+                                "label": "Perfect Dark (US 1.1 or European) ROM: .z64, .v64 or .n64",
                                 "folders": [
                                     "~/Games/PerfectDark/data",
                                     "~/ROMs/n64",
@@ -1298,11 +1298,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "b80cdaa7d62dad974b35d47d67eb95eae240b48e3d3e632effc88a83596c3c1a"
+                    "sha256": "53e854c8749c7691a13e29c8f02731fb7a3dcf25216270a6718d94e69b5b5277"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "c03c173ca2285201091caff22978aa0a7a66499d0e4268fe200dabd3e4e7ae7f"
+                    "sha256": "0344538758794f44f9959a137be6fc0bccdff8ad066e4025d408f49070c7c15e"
                 }
             }
         },

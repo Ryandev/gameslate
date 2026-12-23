@@ -6,7 +6,7 @@ import { CollectPicture } from '../widgets/CollectMark.js';
 import { UntrackedCount } from '../widgets/MissionList.js';
 import { DoneMark, InlineUnknownCount, StatusMark, UnknownMark } from '../widgets/GuideBits.js';
 import { UnseenMark } from '../widgets/Spoilers.js';
-import { FOG_INK } from '../map/MapLayers.js';
+import { FOG_INK } from '../map/MapVectorShapes.js';
 import { PartnerMark } from '../MapPartners.js';
 
 /* a neutral picture, no game's: a gem in two colours, so dimmed and greyed read against it */
@@ -112,7 +112,7 @@ const KEY: readonly { mark: ReactNode; text: string }[] = [
                 <rect x="12" y="3" width="9" height="18" fill="#9fb0c8" />
             </svg>
         ),
-        text: 'Lighter ground on the map is higher ground, not the veil.',
+        text: 'Lighter ground on the map is higher than you, not the veil.',
     },
 ];
 
