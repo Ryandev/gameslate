@@ -355,8 +355,9 @@ function useLinkStatus() {
             connStatus: pageIsStale ? ('offline' as const) : connStatus,
             connectedClients,
             isGameRunning,
-            unsupportedGame,
-            /* SHELL-33: what the PC said last, which a dropped link leaves untold: none then */
+            /* SHELL-32, 33: what the PC said last, which a dropped link leaves untold: neither the
+             * plain words nor the developer's line they stand in for are shown then */
+            unsupportedGame: connStatus === 'live' && !pageIsStale ? unsupportedGame : null,
             unsupportedVersion: connStatus === 'live' && !pageIsStale ? unsupportedVersion : null,
             /* REPORTS-25: what the PC said last, which a dropped link leaves untold: none then */
             readingStopped: connStatus === 'live' && !pageIsStale ? readingStopped : null,
