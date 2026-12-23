@@ -146,7 +146,8 @@ export function serveOn(
             debug('socket from %s refused: %s', address, admission);
             sockets.noteRefused(admission);
             socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n');
-            return void socket.destroy();
+            socket.destroy();
+            return;
         }
         handleUpgrade(context.policy, daemon.wss, { req, socket, head }, ws => {
             ws.once('close', sockets.open(address, asker.kind));
