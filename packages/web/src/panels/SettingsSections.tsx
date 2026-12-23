@@ -7,6 +7,8 @@ import type { UsageRecord } from '../ai/llm-usage.js';
 import { DiscLine, type DiscRead } from './DiscLine.js';
 import type { PairingApi } from '../hooks/usePairing.js';
 import type { ProblemFocus } from '../problem-focus.js';
+import type { PluginFocus } from '../hooks/useShellState.js';
+import type { ConsentAnswer, ConsentState } from '../session/consent-messages.js';
 import { PairingSection } from './PairingSection.js';
 import {
     AddressFallback,
@@ -43,6 +45,11 @@ export interface SettingsPageProps {
     spoilers: SpoilerSettings;
     /** the problem a stopped line's Details opened Settings at (REPORTS-25), if any */
     problemFocus?: ProblemFocus | null;
+    /** the PC's first-time read prompt (SETTINGS-107) and how it is answered */
+    consent?: ConsentState | null;
+    onAnswerConsent?: (promptId: string, answer: ConsentAnswer) => Promise<void>;
+    /** the plugin whose card a pause's link opened Settings at (SETTINGS-115), if any */
+    pluginFocus?: PluginFocus | null;
 }
 
 function statusLabel(p: SettingsPageProps): string {

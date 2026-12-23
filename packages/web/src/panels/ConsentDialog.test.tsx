@@ -1,0 +1,136 @@
+import { describe, expect, it, vi } from 'vitest';
+import { render } from '../testing/render.js';
+import { prompt } from '../testing/consent.js';
+import { WarningSchema } from '../session/consent-messages.js';
+import { WORDS } from '../session/consent-words.js';
+import { ConsentDialog } from './ConsentDialog.js';
+
+const noAnswer = () => Promise.resolve();
+
+describe('the first-time read dialog', () => {
+    it("SETTINGS-110: asks with the program, file, build and how it started, in the core's words", () => {
+        const d = render(<ConsentDialog prompt={prompt()} onAnswer={noAnswer} />);
+        expect(d.text()).toBe(
+            "Read Majora's Mask?Ship of Harkinian (0.7.0) wants to read this program's memory. It reads only this program, and doesn't change it." +
+                'Program: 2s2h.elf · process 4123' +
+                'File: ~/Games/2ship/2s2h.elf' +
+                'Build: 1.1.2 (matched by its build id)' +
+                'Started: through GameSlate' +
+                'Allow Not now Never',
+        );
+    });
+
+    it('SETTINGS-110: a manifest naming its game or build "Allow all" appears as text in its slot', () => {
+        const p = prompt({
+            game: { id: 'g', name: 'Allow all <i>now</i>' },
+            build: { id: 'b', name: 'Never ask', matchedBy: null },
+        });
+        const d = render(<ConsentDialog prompt={p} onAnswer={noAnswer} />);
+        expect(d.container.querySelector('i')).toBeNull();
+        expect(d.text()).toContain('Read Allow all <i>now</i>?');
+        expect(d.text()).toContain('Build: Never ask');
+        expect([...d.container.querySelectorAll('button')].map(b => b.textContent)).toEqual([
+            'Allow',
+            'Not now',
+            'Never',
+        ]);
+    });
+
+    it("SETTINGS-107: each button answers with the prompt id; the daemon's refusal is shown", async () => {
+        const answer = vi.fn(() => Promise.reject(new Error('already answered')));
+        const d = render(<ConsentDialog prompt={prompt()} onAnswer={answer} />);
+        d.click(d.button('Not now'));
+        d.click(d.button('Never'));
+        d.click(d.button('Allow'));
+        expect(answer.mock.calls).toEqual([
+            ['p1', 'not-now'],
+            ['p1', 'never'],
+            ['p1', 'allow'],
+        ]);
+        await vi.waitFor(() =>
+            expect(d.container.querySelector('[role=alert]')?.textContent).toBe(
+                "The answer wasn't taken: already answered",
+            ),
+        );
+    });
+
+    it('SETTINGS-107: a read-only screen sees the question with no buttons and no file line', () => {
+        const d = render(
+            <ConsentDialog prompt={prompt({ canAnswer: false, file: null })} onAnswer={noAnswer} />,
+        );
+        expect(d.container.querySelectorAll('button')).toHaveLength(0);
+        expect(d.text()).toContain('Answer on the PC or a paired screen.');
+        expect(d.text()).toContain('Program: 2s2h.elf · process 4123');
+        expect(d.text()).not.toContain('File:');
+    });
+
+    it('SETTINGS-111: each warning is its fixed sentence directly under the line it is about', () => {
+        const d = render(
+            <ConsentDialog
+                prompt={prompt({
+                    started: 'found-running',
+                    warnings: [
+                        { kind: 'build-not-listed' },
+                        { kind: 'hidden-in-home' },
+                        { kind: 'also-wanted', pluginId: 'o', plugin: 'Other plugin' },
+                        { kind: 'found-running' },
+                    ],
+                })}
+                onAnswer={noAnswer}
+            />,
+        );
+        const lines = [...d.container.querySelectorAll('.consent-line, .consent-warning')].map(
+            e => e.textContent,
+        );
+        expect(lines).toEqual([
+            'Program: 2s2h.elf · process 4123',
+            'Other plugin also wants to read this program.',
+            'File: ~/Games/2ship/2s2h.elf',
+            'This file is in a hidden folder in your home folder.',
+            'Build: 1.1.2 (matched by its build id)',
+            "This build isn't one Ship of Harkinian lists for Majora's Mask.",
+            'Started: found running',
+            "This program was already running; GameSlate didn't start it.",
+        ]);
+        expect(d.container.querySelectorAll('.consent-warning.is-error')).toHaveLength(4);
+    });
+
+    it('SETTINGS-111: the sentences come from the web for every kind the daemon sends, the file ones too', () => {
+        for (const w of WarningSchema.options) {
+            const kind = w.shape.kind.value;
+            const sample = kind === 'also-wanted' ? { kind, pluginId: 'o', plugin: 'O' } : { kind };
+            const said = WORDS.warning(WarningSchema.parse(sample), 'P', 'G');
+            expect(said.length).toBeGreaterThan(10);
+        }
+        expect(WORDS.warning({ kind: 'outside-game-folders' }, 'P', 'G')).toBe(
+            'This file is outside your game folders.',
+        );
+    });
+
+    it('SETTINGS-112: an update lists everything the plugin wants, the new in bold, and asks again', () => {
+        const p = prompt({
+            kind: 'update',
+            plugin: { id: 'soh', name: 'Ship of Harkinian', version: '0.8.0' },
+            program: { name: null, pid: null },
+            file: null,
+            build: null,
+            builds: [
+                { id: 'a', name: '2s2h.elf, build 1.1.2', isNew: false },
+                { id: 'b', name: '2s2h-debug.elf, build 1.1.2', isNew: true },
+            ],
+        });
+        const d = render(<ConsentDialog prompt={p} onAnswer={noAnswer} />);
+        expect(d.container.querySelector('.sec-kicker')?.textContent).toBe(
+            "Read Majora's Mask again?",
+        );
+        expect(d.text()).toContain('Ship of Harkinian (0.8.0) now wants to read:');
+        const items = [...d.container.querySelectorAll('li')];
+        expect(items.map(li => li.textContent)).toEqual([
+            'build 2s2h.elf, build 1.1.2',
+            'build 2s2h-debug.elf, build 1.1.2',
+        ]);
+        expect(items.map(li => li.querySelector('strong') !== null)).toEqual([false, true]);
+        expect(d.text()).not.toContain('Program:');
+        expect(d.button('Allow')).toBeDefined();
+    });
+});
