@@ -50,6 +50,12 @@ that isn't a `v*` tag's is a fault: reject it.
 A release fails when the statement has under 30 days left. Sign a new one with the next serial
 and the same release key (`statement ... --serial 2`), commit it, and release as usual.
 
+The Linux install line (`docs/specs/linux-install.md`) refuses a release whose statement has
+ended, so it stops working for everyone the day the latest release's statement ends: put the new
+statement on the latest release too (the `gh release upload` line below). It also refuses a
+statement with a lower serial than the tag's `deploy/update-keys/release-key.json`, or the same
+serial with other bytes, so commit a replacement before releasing with it.
+
 ## If the release key leaks
 
 1. Sign a statement with the next serial naming a new release key, or `--release none` to stop

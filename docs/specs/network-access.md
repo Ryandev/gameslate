@@ -28,9 +28,10 @@ a switch in Settings → Share with another device.
   into the settings: on ChimeraOS the PC's own browser is the TV's (GNOME Web, not yet checked
   under gamescope), so a phone that turned a saved setting off might find no way back on; with
   the unit's setting the switch can't be turned off there, and Settings says why. The release's
-  `gameslate.service` (README, Install) is the same file: a
-  Linux PC started by it is reachable from the network, as every Linux PC was before; one started
-  by hand (`gameslate daemon`) follows the switch.
+  `gameslate.service` is the same file, with those lines between `# gaming-pc-only` markers: the
+  one-step Linux install (`linux-install.md`, LINUXINSTALL-26) writes it without them, so a
+  desktop follows the switch (off until the player turns it on, and they can turn it off);
+  `deploy-chimeraos` and `install-chimeraos.sh` copy it whole.
 - **The PC's own browser opens `http://localhost:<port>/`**: the tray's Open GameSlate, a second
   launch (`gameslate open`) and the first start. It answers either way. Share's QR code on that
   page draws the PC's network link, which the PC gives. A tester whose browser had the page on
