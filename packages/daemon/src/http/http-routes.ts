@@ -2,7 +2,9 @@ import type { EventEmitter } from 'node:events';
 import type http from 'node:http';
 import type { Duplex } from 'node:stream';
 import type { WebSocket, WebSocketServer } from 'ws';
+import createDebug from 'debug';
 import { handleWsConnection, type WsHost } from './ws-session.js';
+import { addressKey } from './ws-limits.js';
 import type { DiscResponse, DiscStatus } from '@gameslate/sdk';
 import { allowsHost, fromOwnPage, type AccessPolicy } from '../network/access.js';
 import { contentSecurityPolicy, fileRoutes, serveWebApp } from './file-routes.js';
@@ -54,6 +56,8 @@ export interface HttpContext {
     /** who may change what the PC runs or reads (pairing.ts) */
     pairing: Pairing;
 }
+
+const debug = createDebug('gameslate:ws');
 
 /** The request's path as the URL parser normalizes it, or null when it can't parse (`//[`, a
  * Host header with a space): sent by the client, so a refusal, never a throw. */
@@ -130,13 +134,22 @@ export function serveOn(
     });
     server.on('upgrade', (req: http.IncomingMessage, socket: Duplex, head: Buffer) => {
         if (!daemon.network().admits(req.socket)) return void socket.destroy();
+        const address = addressKey(req.socket.remoteAddress);
+        const { sockets } = daemon.ws;
+        const admission = sockets.check(address);
+        if (admission !== 'ok') {
+            debug('socket from %s refused: %s', address, admission);
+            socket.write('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\n\r\n');
+            return void socket.destroy();
+        }
         const context = daemon.context();
         /* a paired device's live socket is kept, to close when it's removed (PAIRING-14); each
          * message is checked against who opened it (WS_MESSAGE_WHO) */
         const asker = context.pairing.askerOf(req);
-        handleUpgrade(context.policy, daemon.wss, { req, socket, head }, ws =>
-            handleWsConnection(daemon.ws, ws, asker),
-        );
+        handleUpgrade(context.policy, daemon.wss, { req, socket, head }, ws => {
+            ws.once('close', sockets.open(address));
+            handleWsConnection(daemon.ws, ws, asker);
+        });
     });
 }
 

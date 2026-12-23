@@ -145,6 +145,14 @@ address.
 - **NETWORK-18** A device that opens a connection and sends its request headers too slowly, or
   never, is cut off after 15 s, and one that sends a request's body too slowly after 60 s; the
   http and the https server both, so idle sockets can't hold the daemon open. _(#233.)_
+- **NETWORK-19** A frame over 1 MiB on the live socket closes it (1009) as it arrives, before any
+  of it is parsed; one of exactly 1 MiB is taken. _(#233; the cap was set 2026-12-12 in the
+  security audit, L3.)_
+- **NETWORK-20** A screen may send 50 messages at once and 25 a second after that; the one past
+  its budget closes its socket (1008) before it is parsed, and nothing it sent after is handled.
+  A screen that taps now and then is never near it. _(#233.)_
+- **NETWORK-21** The live socket is refused (503) to a device that already holds 20 sockets, and
+  to anyone while the daemon holds 100; a socket that closes frees its place at once. _(#233.)_
 
 ## Proof on the laptop (Windows 11, 2026-12-18)
 

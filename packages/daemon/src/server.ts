@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import os from 'node:os';
-import { WebSocketServer, type WebSocket } from 'ws';
+import type { WebSocket } from 'ws';
 import {
     diffGameState,
     type DiscStatus,
@@ -15,6 +15,7 @@ import {
 import { accessPolicy, type AccessPolicy } from './network/access.js';
 import { GameObjectiveRules, loadGameObjectives } from './pack/game-objectives.js';
 import { serveOn, type HttpContext } from './http/http-routes.js';
+import { newScreenServer, SocketCounts } from './http/ws-limits.js';
 import { LaunchWrapperIpc, type WrapperMessage } from './ipc-server.js';
 import type { KnownWrapper } from './attach/launch-descent.js';
 import { clearOnEntry, locationIn, newLiveSession, stopLiveGame } from './live-session.js';
@@ -49,13 +50,6 @@ import { daemonUninstall, type UninstallRoutes } from './cli/uninstall.js';
 
 export type { DaemonOptions } from './daemon-options.js';
 
-/*
- * The largest frame a screen may send. Frames are parsed before auth, from any device on the
- * Wi-Fi; ws's default (100 MiB) let one frame grow the daemon by its size. A screen's largest
- * message is a trail of waypoints, tens of KB.
- */
-export const MAX_CLIENT_FRAME_BYTES = 1024 * 1024;
-
 export class GameSlateDaemon {
     private readonly opts: DaemonOptions;
     private readonly policy: AccessPolicy;
@@ -75,10 +69,7 @@ export class GameSlateDaemon {
     /* Actor lists absent for one sample, shown from the sample before (actor-gap.ts) */
     private readonly actorGap = new Set<ActorField>();
 
-    private readonly wss = new WebSocketServer({
-        noServer: true,
-        maxPayload: MAX_CLIENT_FRAME_BYTES,
-    });
+    private readonly wss = newScreenServer();
     private readonly network: NetworkAccess;
     /** the devices that may change what the PC runs or reads (docs/specs/pairing.md) */
     readonly pairing: Pairing;
@@ -223,6 +214,7 @@ export class GameSlateDaemon {
             packs: () => this.packs,
             broadcast: msg => this.broadcast(msg),
             consent: this.consent,
+            sockets: new SocketCounts(),
         };
         this.viewsTarget = {
             packs: () => this.packs,

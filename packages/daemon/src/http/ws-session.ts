@@ -21,10 +21,14 @@ import {
 import { usableLastSession, type PlayerStore } from '../player/player-store.js';
 import { refusalFor, type Asker } from '../pairing/pairing.js';
 import type { Who } from './routes.js';
-import { wallClockMs } from '@gameslate/sources';
+import { monotonicMs, wallClockMs } from '@gameslate/sources';
+import { MessageBudget, type SocketCounts } from './ws-limits.js';
 import type { ConsentDesk, ConsentScreen } from '../attach/consent-desk.js';
 
 const debug = createDebug('gameslate:ws');
+
+/** WebSocket close code 1008: the screen broke a rule of the server's (RFC 6455 §7.4.1). */
+const CLOSE_POLICY = 1008;
 
 export type ScreenMessage = Exclude<ClientWsMessage, { type: 'auth' }>;
 
@@ -56,6 +60,10 @@ export interface WsHost {
     broadcast(msg: ServerWsMessage): void;
     /** the first-time read prompt, shown to each screen as its level allows (SETTINGS-107) */
     consent?: ConsentDesk;
+    /** the open live sockets by address (NETWORK-21) */
+    sockets: SocketCounts;
+    /** the clock a screen's message budget runs on: a test's own (testing.md, "Time under load") */
+    now?: () => number;
     /** who may send each message: the daemon's is `WS_MESSAGE_WHO`, a test's its own */
     messageWho?: Readonly<Record<ScreenMessage['type'], Who>>;
 }
@@ -261,7 +269,15 @@ export function handleWsConnection(host: WsHost, ws: WebSocket, asker: Asker): v
     };
     host.consent?.open(screen);
 
+    /* checked before the frame is parsed: a screen that floods is closed (1008), not served */
+    const budget = new MessageBudget(host.now ?? monotonicMs);
     ws.on('message', raw => {
+        if (ws.readyState !== WebSocket.OPEN) return;
+        if (!budget.take()) {
+            debug('a screen sent too many messages: closed');
+            ws.close(CLOSE_POLICY, 'too many messages');
+            return;
+        }
         try {
             const parsed = ClientWsMessageSchema.safeParse(JSON.parse(wsFrameText(raw)));
             if (!parsed.success) return;

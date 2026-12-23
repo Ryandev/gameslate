@@ -14,6 +14,7 @@ import type { Asker } from '../pairing/pairing.js';
 import { PlayerStore } from '../player/player-store.js';
 import { manifestOf } from '../testing/consent.js';
 import { handleWsConnection, type WsHost } from './ws-session.js';
+import { SocketCounts } from './ws-limits.js';
 
 let tmp = '';
 beforeEach(() => {
@@ -50,6 +51,7 @@ async function promptSeenBy(asker: Asker) {
         packs: () => new PackCatalog([], [], NO_MISSION_LABELS, new Map()),
         broadcast: () => {},
         consent: desk,
+        sockets: new SocketCounts(),
     };
     const server = new WebSocketServer({ port: 0, host: '127.0.0.1' });
     server.on('connection', ws => handleWsConnection(host, ws, asker));

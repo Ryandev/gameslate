@@ -29,6 +29,7 @@ import { emptyPluginControl } from './testing/plugin-control.js';
 import { UninstallRoutes } from './cli/uninstall.js';
 import { UpdateRoutes } from './updates/update-routes.js';
 import { WS_MESSAGE_WHO, type WsHost } from './http/ws-session.js';
+import { MESSAGE_BURST, SocketCounts } from './http/ws-limits.js';
 import { PlayerStore } from './player/player-store.js';
 import { GuideRoutes } from './guides/guide-routes.js';
 
@@ -381,7 +382,10 @@ describe('every WebSocket message names who may send it (PAIRING-16)', () => {
     /* The daemon's own wiring (serveOn): the socket's asker is the upgrade's, and each
      * message is checked against the host's table. Over loopback http, a Host naming the
      * machine is an unpaired device, `localhost` the PC (PAIRING-10). */
-    async function liveSession(who: WsHost['messageWho']) {
+    async function liveSession(
+        who: WsHost['messageWho'],
+        extra: { sockets?: SocketCounts; now?: () => number } = {},
+    ) {
         const live = newLiveSession();
         const sent: string[] = [];
         const host: WsHost = {
@@ -392,6 +396,8 @@ describe('every WebSocket message names who may send it (PAIRING-16)', () => {
             packs: () => new PackCatalog([], [], NO_MISSION_LABELS, new Map()),
             broadcast: msg => void sent.push(msg.type),
             messageWho: who,
+            sockets: extra.sockets ?? new SocketCounts(),
+            ...(extra.now ? { now: extra.now } : {}),
         };
         const server = http.createServer();
         const ctx = fullContext();
@@ -423,8 +429,62 @@ describe('every WebSocket message names who may send it (PAIRING-16)', () => {
             );
             ws.close();
         };
-        return { live, spotlightFrom, port, close: () => server.close() };
+        return { live, sent, spotlightFrom, port, close: () => server.close() };
     }
+
+    /** What a screen opened with `Host: localhost` met: its socket, or the refusal's status. */
+    function openScreen(port: number): Promise<WebSocket | number> {
+        const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, {
+            headers: { host: `localhost:${port}` },
+        });
+        return new Promise((resolve, reject) => {
+            ws.once('open', () => resolve(ws));
+            ws.once('unexpected-response', (_req, res) => resolve(res.statusCode ?? 0));
+            ws.once('error', reject);
+        });
+    }
+
+    it('NETWORK-21: an address past its sockets, or the daemon past all of them, is refused (503) until one closes', async () => {
+        const s = await liveSession(WS_MESSAGE_WHO, { sockets: new SocketCounts(2, 3) });
+        const open: WebSocket[] = [];
+        try {
+            for (let i = 0; i < 2; i++) {
+                const ws = await openScreen(s.port);
+                expect(typeof ws).not.toBe('number');
+                if (typeof ws !== 'number') open.push(ws);
+            }
+            expect(await openScreen(s.port)).toBe(503);
+            const first = open[0];
+            expect(first).toBeDefined();
+            const closed = new Promise<void>(r => first?.once('close', () => r()));
+            first?.close();
+            await closed;
+            await vi.waitFor(async () => {
+                const again = await openScreen(s.port);
+                expect(typeof again).not.toBe('number');
+                if (typeof again !== 'number') open.push(again);
+            });
+        } finally {
+            for (const ws of open) ws.terminate();
+            s.close();
+        }
+    });
+
+    it('NETWORK-20: a screen over its message budget is closed (1008) and what it sent after is not handled', async () => {
+        /* a clock that never moves: the budget never refills, whatever the machine's load */
+        const s = await liveSession(WS_MESSAGE_WHO, { now: () => 0 });
+        try {
+            const ws = await openScreen(s.port);
+            if (typeof ws === 'number') throw new Error(`refused (${ws})`);
+            const closed = new Promise<number>(r => ws.once('close', code => r(code)));
+            for (let i = 0; i < MESSAGE_BURST + 5; i++)
+                ws.send(JSON.stringify({ type: 'trail', trail: null }));
+            expect(await closed).toBe(1008);
+            expect(s.sent.filter(t => t === 'ui:trail')).toHaveLength(MESSAGE_BURST);
+        } finally {
+            s.close();
+        }
+    });
 
     it('PAIRING-43: a message marked for paired devices is dropped from an unpaired one, and taken from the PC', async () => {
         const s = await liveSession({ ...WS_MESSAGE_WHO, spotlight: 'paired' });
