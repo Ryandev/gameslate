@@ -1,3 +1,4 @@
+import debug from 'debug';
 import { useEffect, useMemo, useState } from 'react';
 import { cellViewFor, layerHidesCells, type MapLayer } from '@gameslate/sdk';
 import { useHeights } from '../hooks/useHeights.js';
@@ -6,6 +7,8 @@ import { baseMapKind } from './base-map-kind.js';
 import { loadMeshAndAtlas } from './mesh-gl.js';
 import { groundShading, medianHeightWithin, shadingReference } from './height-shade.js';
 import type { MapPartProps } from './MapPanelParts.js';
+
+const log = debug('gameslate:map');
 
 /**
  * Whether the layer's local mesh names cells (GS3D version 3), once read; null before, and while
@@ -18,10 +21,12 @@ function useMeshCells(p: MapPartProps['p'], layer: MapLayer, wanted: boolean): b
     useEffect(() => {
         if (!wanted || !gameId) return;
         let cancelled = false;
-        /* an unreadable mesh rejects loudly, as Map3DCanvas's own read does; the plan draws meanwhile */
-        void loadMeshAndAtlas(gameId, layer.id, rev, ext).then(data => {
-            if (!cancelled && data) setRead({ key, cells: data.triangleCells !== null });
-        });
+        /* an unreadable mesh is logged, as Map3DCanvas's own read fails; the vector plan draws */
+        loadMeshAndAtlas(gameId, layer.id, rev, ext)
+            .then(data => {
+                if (!cancelled && data) setRead({ key, cells: data.triangleCells !== null });
+            })
+            .catch((e: unknown) => log('mesh unreadable for %s: %O', layer.id, e));
         return () => {
             cancelled = true;
         };
