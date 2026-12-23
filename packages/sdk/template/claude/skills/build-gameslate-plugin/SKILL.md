@@ -1016,6 +1016,23 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     the decomp per region: the guides gave Captain Falcon's time as 15 or 20 minutes, and the US
     build's `sc1PManagerTrySetChallengers` checks 12 minutes of battle time under `REGION_US`,
     with no continue rule; and one of the four (Luigi) comes from Bonus Practice, not the 1P Game.
+  - **A guide's animal or unit roster is the game's own data: describe each from the decomp's
+    table instead.** Prima's Space Station Silicon Valley "Barnyard" prints each animal's
+    Skill A, Skill B and stat rows as the station's terminals show them, and the first People and
+    Creatures wrote every animal as its two skills re-verbed in that order ("Floaty Hop / Baa!"
+    as "floats far on a hop; bleats"), at 0 `overlap` runs; the data-licensing lens found it high.
+    The decomp's per-kind table (`animals/stats.c`: movement class, water class, biome) gave
+    facts of our own that a player sees in play ("rolls or slides rather than walks", "floats,
+    but the water harms it"), the region to gate each on, and a second source for it; leave the
+    numeric columns (mass, speed, armour) out, and no ratio read off the flags. Where a region
+    opens by "three zones of the one before", gate its animals on its first zone's open byte and
+    test it seeded apart from the completed bits (the byte alone opens them, thirty completed
+    zones with the byte shut don't). A story part that opens late reads every always-shown line
+    beside it: "Evo now: a microchip" contradicted the last part's "the suit is whole", so write
+    the start part as a moment past ("Evo, landed"). Sweep the sections' titles and intros too,
+    not only their entries, and match the reveal (here which suit piece a region gives) on the
+    bare nouns ("torso", "legs", "pieces"), not only near "back" or "suit" (gameslate-n64
+    `space-station-silicon-valley/manual.ts`, SSVREF-03, SSVREF-05).
   - **Write the pack's skeleton first, then brief the writer.** Lay out the chapters and steps
     with every `done`, `needs`, `pinId`, `locationId` and `revealWhen` wired and `'TODO'` text,
     plus a guide test that fails while any `TODO` is left; the writer fills only text, so the
