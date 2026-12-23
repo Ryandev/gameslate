@@ -16,5 +16,7 @@ if git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR | gr
 fi
 # the token shapes are tools/secret-patterns.ere, which CI also checks the whole tree against
 sh tools/secret-check.sh staged || exit 1
+# the author and committer are identities .mailmap declares (tools/identity-check.mjs)
+node tools/identity-check.mjs ident || exit 1
 node tools/check-and-commit.mjs --tree-checked && exit 0
 exec yarn run check

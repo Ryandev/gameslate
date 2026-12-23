@@ -55,6 +55,7 @@ import { showingEverything } from './demo-spoilers.mjs';
 import { checkSpoilers } from './ui-check-spoilers.mjs';
 import { checkHostSwitch } from './ui-check-host-switch.mjs';
 import { endDemo } from './demo-stamp.mjs';
+import { collectPageErrors } from './ui-check-csp.mjs';
 import { counterRowUnreached } from './ui-check-counters.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -85,7 +86,7 @@ async function checkGame(browser, game, demo) {
     });
     const page = await ctx.newPage();
     const errors = [];
-    page.on('pageerror', e => errors.push(e.message));
+    await collectPageErrors(page, errors);
     page.on('console', m => {
         // Resource failures are judged by URL below; the console line carries no URL.
         if (m.type() === 'error' && !m.text().startsWith('Failed to load resource'))

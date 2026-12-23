@@ -3,13 +3,13 @@
         {
             "id": "dreamcast",
             "repo": "Ryandev/gameslate-dreamcast",
-            "version": "0.2.17",
-            "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.2.17/dreamcast-0.2.17.zip",
-            "sha256": "e63d1eb40a815601ace5d489dc0667dc1ab16d338bddb8ccb3d5286cc636a4db",
+            "version": "0.2.19",
+            "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.2.19/dreamcast-0.2.19.zip",
+            "sha256": "163a471256aeff2c2cdc0604f6d9fd724818d907c42ae57f5f26194fb17fd58a",
             "manifest": {
                 "id": "dreamcast",
                 "name": "Dreamcast",
-                "version": "0.2.17",
+                "version": "0.2.19",
                 "sdkApi": 5,
                 "minSdk": "0.24.0",
                 "credits": [
@@ -81,7 +81,7 @@
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "0e203966bf649b56977b63011185ae151cde7796475c9c6912118c0512779eba"
+                    "sha256": "4434fdbdafadb3771ab165cfa18865f781b61be6f7fb447523c3866e62920bc1"
                 }
             }
         },
@@ -244,14 +244,14 @@
         {
             "id": "n64",
             "repo": "Ryandev/gameslate-n64",
-            "version": "0.159.29",
-            "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.29/n64-0.159.29.zip",
-            "sha256": "72cf03a13df073d817aa77149fe965cc0c22081e77f99bc383f1138641a75752",
+            "version": "0.159.30",
+            "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.30/n64-0.159.30.zip",
+            "sha256": "5d973034f0de7faa829ae37fa8ba0e6f6117bee76f388000e09cb97a2eaafd6c",
             "manifest": {
                 "id": "n64",
                 "name": "Nintendo 64",
                 "author": "Ryandev",
-                "version": "0.159.29",
+                "version": "0.159.30",
                 "sdkApi": 5,
                 "games": [
                     {
@@ -1215,25 +1215,25 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "39823f82f36ef9c76b021f01ddbe49d4d5b2ad1e6a730f8fd59ef0bc59b0fe06"
+                    "sha256": "52b2b1f3599a4bfa01ff89b8692596b1dcaa08fe3fb902d9981f7163cf393837"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "b4d8d4603de610a499e11b5be727cb5d72d08d78c4b63928e1e7357254cdbf87"
+                    "sha256": "131b49154e5644605f516569b5b3c8c49a95f7c3b301fd5f7994faf4fad8af33"
                 }
             }
         },
         {
             "id": "perfect-dark",
             "repo": "Ryandev/gameslate-perfectdark",
-            "version": "0.5.6",
-            "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.6/perfect-dark-0.5.6.zip",
-            "sha256": "dc01f685a137e9db3a173f4c485b283ab5c3078e6d13421a55ac29e6e198c7c3",
+            "version": "0.5.8",
+            "url": "https://github.com/Ryandev/gameslate-perfectdark/releases/download/v0.5.8/perfect-dark-0.5.8.zip",
+            "sha256": "af08f19b2c71609c23877c046f1870f81944be71ff61adf0eaf854f21e54bb9f",
             "manifest": {
                 "id": "perfect-dark",
                 "name": "Perfect Dark",
                 "author": "Ryandev",
-                "version": "0.5.6",
+                "version": "0.5.8",
                 "sdkApi": 5,
                 "games": [
                     {
@@ -1298,11 +1298,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "a099c35b3117aa7ac6147f949a7bcdad36ed48652f222dee7938b2f879785364"
+                    "sha256": "b80cdaa7d62dad974b35d47d67eb95eae240b48e3d3e632effc88a83596c3c1a"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "dc3db62ef89073297c06300ae05fe56990df28f43bb459c8ed18148371d19819"
+                    "sha256": "c03c173ca2285201091caff22978aa0a7a66499d0e4268fe200dabd3e4e7ae7f"
                 }
             }
         },
@@ -1639,13 +1639,13 @@
         {
             "id": "ps3",
             "repo": "Ryandev/gameslate-ps3",
-            "version": "0.2.8",
-            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.8/ps3-0.2.8.zip",
-            "sha256": "f833e0f52f2a23d8f0ec28b623f92e73e98be077c4b7ae4c6652b5ecf414f9d0",
+            "version": "0.2.9",
+            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.9/ps3-0.2.9.zip",
+            "sha256": "1e39604931a63b0dbe788607e9fde6d0c341f66a3986695ab5500c2d22f0cd30",
             "manifest": {
                 "id": "ps3",
                 "name": "PlayStation 3",
-                "version": "0.2.8",
+                "version": "0.2.9",
                 "sdkApi": 5,
                 "credits": [
                     {
@@ -1696,7 +1696,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "950ddf394a1550f5bf145745696c76cfc4310c3fbd269bd6ed61984297851548"
+                    "sha256": "d07f2d00a27aa4b0e9cccf7be671e36f815f86f4c3ec6d3372f2a53ea6374fee"
                 },
                 "assets": {
                     "file": "assets.js",
@@ -1707,14 +1707,14 @@
         {
             "id": "shipofharkinian",
             "repo": "Ryandev/gameslate-shipofharkinian",
-            "version": "0.8.14",
-            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.14/shipofharkinian-0.8.14.zip",
-            "sha256": "04a3393aa5519fc46d5e50ebf766704f400e4f3a207c74b1e328da8e748135b7",
+            "version": "0.8.16",
+            "url": "https://github.com/Ryandev/gameslate-shipofharkinian/releases/download/v0.8.16/shipofharkinian-0.8.16.zip",
+            "sha256": "6afc7bd6f078a0292d68367431184550baa585b9178b8a9d3e5fea4db80df9e4",
             "manifest": {
                 "id": "shipofharkinian",
                 "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
                 "author": "Ryandev",
-                "version": "0.8.14",
+                "version": "0.8.16",
                 "sdkApi": 5,
                 "games": [
                     {
@@ -1897,11 +1897,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "98fbf95792436bc7684606972bcfbd66392d4a7f8a0363ef4f16ca84baf0b3eb"
+                    "sha256": "9c0f5e7b947cb1ffc5283a98918f776af0cb4d1b849071b71145890a78b453f9"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "8e1a1f6bbc3495f38a03da7ea3d782eafdc45fbe380ea0ad028cf897b5ba8ead"
+                    "sha256": "1be7b4d49c458c01ef6eaf483dd020803d3fe38101ad7c76bd3991fa03d4ef6d"
                 }
             }
         },

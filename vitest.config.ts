@@ -44,6 +44,8 @@ export default defineConfig({
         /* room for a loaded machine, not a budget (testing.md, "Time under load"): a test of a time
          * budget injects its clock and asserts on what the budget did */
         testTimeout: 30_000,
+        /* its own default is 10 s: a setup that searches a memory image ran past it (#248) */
+        hookTimeout: 30_000,
         setupFiles: ['packages/web/src/testing/jsdom-setup.ts'],
         /* node by default; component tests (.tsx) need a DOM */
         projects: [

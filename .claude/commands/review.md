@@ -12,6 +12,12 @@ then launch `review-security` and `review-correctness` on it, plus `review-fail-
 Verify and report as in steps 3 and 4, citing the design's words. Specs are written before code
 (`testing.md`), so this is the review a feature gets before it's built.
 
+A core PR that already has a review of ours (`.claude/rules/pull-requests.md`, "Two rounds, and
+only what changed"): run `node tools/pr-review-scope.mjs <pr>` first. It prints the round, the
+last reviewed sha and the files changed since. Give each lens **only those files and the held
+findings**, and skip a lens none of whose files changed. No files: no review. Round 2 is the last:
+what isn't high goes into a follow-up ticket and the PR is `ready`.
+
 For code:
 
 1. Run `git diff --stat <range>` and decide which lenses apply. All six apply to most code

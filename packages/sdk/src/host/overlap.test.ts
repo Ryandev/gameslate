@@ -84,6 +84,73 @@ describe('findSharedRuns in code', () => {
     });
 });
 
+describe('a word split at a line end', () => {
+    const guide = 'Take the lift up and stand at the con¬\ntrols of the great machine, then wait.';
+    const ours = 'You stand at the controls of the great machine.';
+
+    it('OVERLAP-04: rejoins a not-sign split in a source', () => {
+        const runs = findSharedRuns(ours, new Map([['guide', guide]]));
+        expect(runs.map(r => r.words)).toEqual(['stand at the controls of the great machine']);
+    });
+
+    it('OVERLAP-04: rejoins a hyphen split in a source, and in the checked text', () => {
+        const hyphen = new Map([['guide', guide.replace('¬', '-')]]);
+        expect(findSharedRuns(ours, hyphen)).toHaveLength(1);
+        const split = 'You stand at the con-\ntrols of the great machine.';
+        expect(findSharedRuns(split, new Map([['g', ours]]))).toHaveLength(1);
+    });
+
+    it('OVERLAP-04: keeps line numbers where the text has them', () => {
+        const runs = findSharedRuns(
+            'one\nstand at the con-\ntrols of the great machine',
+            new Map([['g', ours]]),
+        );
+        expect(runs[0]?.line).toBe(2);
+    });
+
+    it('OVERLAP-04: --paraphrase rejoins the split too', () => {
+        const src = new Map([
+            ['b', 'The ancient dragon guarded the golden temple through the long win-\nter.'],
+        ]);
+        const found = findParaphrases(
+            'The ancient dragon guarded the golden temple through winter.',
+            src,
+        );
+        expect(found.map(f => f.shared)).toEqual([
+            ['ancient', 'dragon', 'golden', 'guard', 'temple', 'through', 'winter'],
+        ]);
+    });
+
+    it('OVERLAP-05: leaves a mid-line hyphen and a hyphen before a capital alone', () => {
+        const compound = new Map([['g', 'Take the well-known road to the old castle gate today.']]);
+        expect(findSharedRuns('Take the well known road to the old castle', compound)).toHaveLength(
+            1,
+        );
+        const dash = new Map([
+            ['g', 'Take the lift up and stand at the con-\nTrols of the great machine.'],
+        ]);
+        expect(findSharedRuns(ours, dash)).toEqual([]);
+    });
+
+    it('OVERLAP-05: a wrapped compound is read both ways, in a source and in the checked text', () => {
+        const road = 'Take the well-known road to the old castle.';
+        const wrapped = 'Take the well-\nknown road to the old castle.';
+        expect(findSharedRuns(road, new Map([['g', wrapped]]))).toHaveLength(1);
+        expect(findSharedRuns(wrapped, new Map([['g', road]]))).toHaveLength(1);
+        expect(findSharedRuns(wrapped, new Map([['g', wrapped]]))).toHaveLength(1);
+        const joined = 'Take the wellknown road to the old castle.';
+        expect(findSharedRuns(wrapped, new Map([['g', joined]]))).toHaveLength(1);
+    });
+
+    it('OVERLAP-05: a word split over three lines rejoins whole', () => {
+        const src = new Map([
+            ['g', 'Take the lift up and stand at the con-\ntrol-\nlers of the great machine.'],
+        ]);
+        const runs = findSharedRuns('You stand at the controllers of the great machine.', src);
+        expect(runs.map(r => r.words)).toEqual(['stand at the controllers of the great machine']);
+    });
+});
+
 describe('sourceSites', () => {
     it('names a source by its folder, else by its name up to the first dash', () => {
         expect(sourceSite('zeldadungeon/chapter-1.txt')).toBe('zeldadungeon');

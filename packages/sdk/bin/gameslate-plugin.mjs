@@ -128,7 +128,7 @@ if (command === 'overlap' && dir && positionals.length > 2) {
 } else if (command === 'init' && dir && values.id) {
     const { SDK_API } = await import('../lib/index.js');
     const pkg = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
-    initPlugin({
+    const declared = initPlugin({
         dir: path.resolve(dir),
         id: values.id,
         name: values.name ?? values.id,
@@ -138,6 +138,11 @@ if (command === 'overlap' && dir && positionals.length > 2) {
     });
     console.log(
         `created ${dir} (a git repository, its files staged): cd ${dir} && yarn install && yarn run check`,
+    );
+    console.log(
+        declared
+            ? `.mailmap declares ${declared.name} <${declared.email}> (your git config) as the identity commits may use; it is published with the repository. Add anyone else who commits.`
+            : '.mailmap declares no one but Claude: git has no user.name and user.email, so set them and add yourself to .mailmap, or every commit is refused by the identity check.',
     );
 } else if (command === 'validate' && dir) {
     const { validatePlugin } = await import('../lib/host/index.js');
