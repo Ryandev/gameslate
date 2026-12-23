@@ -955,7 +955,9 @@ PAIRING-21):
   The app's shell makes that opening claim, so a first load of any page claims, not only
   Settings (#259); a page change in the same load asks nothing more. A test opens the app on the
   Map, on a page with no game live and on Settings, and finds one claim each, and none after a
-  page change.
+  page change. The load's first answer decides whether it may claim: a page opened while a main
+  device exists never claims, not after a reset and a reconnect, nor when the PC's page polls and
+  finds none (tests: both rows).
 - **PAIRING-60** The primary does everything a paired
   device does and manages devices from its own page: Add a device, the Devices list (marking the
   main device), Remove, Cancel and Factory reset (PAIRING-62), wherever this spec says the PC's

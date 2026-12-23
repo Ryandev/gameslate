@@ -102,7 +102,7 @@ export function usePairing(connStatus: ConnStatus, paired: number, polls = true)
             setCode(c => (c !== null && next.pending.some(p => p.id === c.id) ? c : null));
         return next;
     }, []);
-    /* once per opening, so a claim that loses is not asked again; the loser reads who the main
+    /* once per opening (the first answer decides), so a claim that loses is not asked again; the loser reads who the main
      * device is and says so in the PC's words */
     const claimed = useRef(false);
     const claim = useCallback(
@@ -123,9 +123,11 @@ export function usePairing(connStatus: ConnStatus, paired: number, polls = true)
             ask('/api/pairing')
                 .then(show)
                 .then(next => {
-                    if (claimed.current || !mayClaim(next)) return undefined;
+                    /* this load's first answer decides, whatever it says: a page opened while a
+                     * main device existed never claims, e.g. after a reset (PAIRING-59, 62) */
+                    if (claimed.current) return undefined;
                     claimed.current = true;
-                    return claim();
+                    return mayClaim(next) ? claim() : undefined;
                 })
                 .catch((e: unknown) => {
                     setView(undefined);
