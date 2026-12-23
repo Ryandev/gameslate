@@ -3,6 +3,7 @@
  * catch blocks). Both start as capped warnings (`lint-caps.md`). Tested in
  * `tests/eslint-plugin-gameslate.test.ts`.
  */
+import ts from 'typescript';
 
 /**
  * `throw new Error(message)` with the message alone: `guard` can't carry a `{ cause }` (or any
@@ -93,7 +94,98 @@ const catchRecovers = {
     },
 };
 
+/**
+ * Calls whose return nobody needs, by method name and the receiver's type name: they mutate their
+ * receiver and return it, its size or a removed element. The list is short on purpose.
+ */
+const MUTATORS = {
+    set: ['Map', 'WeakMap'],
+    add: ['Set', 'WeakSet'],
+    push: ['Array'],
+    unshift: ['Array'],
+    splice: ['Array'],
+    sort: ['Array'],
+    reverse: ['Array'],
+    fill: ['Array'],
+    /* a stream's `write` answers whether to wait for drain; nothing here waits */
+    write: ['WriteStream', 'Socket', 'Writable', 'ServerResponse'],
+    /* `mkdir` answers the first folder it made; a module namespace has no receiver type to match */
+    mkdirSync: null,
+    mkdir: null,
+};
+
+const NOTHING = ts => ts.TypeFlags.Void | ts.TypeFlags.Undefined | ts.TypeFlags.Never;
+
+/** `await f()` and `f()?.g()` are the call as far as a dropped result goes. */
+const unwrap = node => {
+    let current = node;
+    for (;;) {
+        if (current.type === 'ChainExpression') current = current.expression;
+        else if (current.type === 'AwaitExpression') current = current.argument;
+        else return current;
+    }
+};
+
+const makeNoIgnoredResult = ts => ({
+    meta: {
+        type: 'suggestion',
+        schema: [],
+        messages: {
+            ignored:
+                'This call returns a value that is dropped: use it, check it (guardSuccess, `if (!r.success) return r`, a switch on kind), or write `void` to drop it on purpose. A pure call (trim, filter, slice, safeParse) does nothing as a statement (.claude/rules/code-quality.md).',
+        },
+    },
+    create(context) {
+        const services = context.sourceCode.parserServices;
+        if (!services?.program || !services.esTreeNodeToTSNodeMap)
+            throw new Error(
+                'gameslate/no-ignored-result needs typed linting (parserOptions.projectService)',
+            );
+        const checker = services.program.getTypeChecker();
+        const typeOf = node => checker.getTypeAtLocation(services.esTreeNodeToTSNodeMap.get(node));
+        const nothing = NOTHING(ts);
+        const typeNames = type =>
+            type.isIntersection()
+                ? type.types.flatMap(typeNames)
+                : [(type.getSymbol() ?? type.aliasSymbol)?.getName() ?? ''];
+        const isMutatorCall = call => {
+            const callee = call.callee;
+            if (callee.type !== 'MemberExpression' || callee.computed) return false;
+            if (!Object.hasOwn(MUTATORS, callee.property.name)) return false;
+            const receivers = MUTATORS[callee.property.name];
+            if (receivers === null) return true;
+            const receiver = checker.getApparentType(typeOf(callee.object));
+            return (
+                typeNames(receiver).some(name => receivers.includes(name)) ||
+                (receivers[0] === 'Array' && checker.isArrayType(receiver))
+            );
+        };
+        const dropsNothing = type =>
+            type.flags & ts.TypeFlags.Any ||
+            (type.isUnion() ? type.types : [type]).every(t => t.flags & nothing);
+        return {
+            ExpressionStatement(node) {
+                const expression = unwrap(node.expression);
+                if (expression.type !== 'CallExpression') return;
+                /* a promise left alone is no-floating-promises' to report; `await f()` is judged by what it yields */
+                const awaited =
+                    unwrap(node.expression) !== node.expression &&
+                    node.expression.type === 'AwaitExpression';
+                const type = awaited ? typeOf(node.expression) : typeOf(expression);
+                if (dropsNothing(type)) return;
+                if (!awaited && checker.getPropertyOfType(type, 'then')) return;
+                if (isMutatorCall(expression)) return;
+                context.report({ node, messageId: 'ignored' });
+            },
+        };
+    },
+});
+
 export default {
     meta: { name: 'eslint-plugin-gameslate' },
-    rules: { 'no-manual-guard': noManualGuard, 'catch-recovers': catchRecovers },
+    rules: {
+        'no-manual-guard': noManualGuard,
+        'catch-recovers': catchRecovers,
+        'no-ignored-result': makeNoIgnoredResult(ts),
+    },
 };

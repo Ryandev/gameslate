@@ -363,6 +363,14 @@ export default tseslint.config(
         },
     },
     {
+        /* A dropped result (#235 part 6): needs type information, so only the typed .ts files.
+         * A capped warning until every area is at zero (lint-caps.md). */
+        files: ['**/*.ts', '**/*.tsx'],
+        ignores: ['**/*.test.ts', '**/*.test.tsx', 'tests/**', 'packages/sdk/template/**'],
+        plugins: { gameslate },
+        rules: { 'gameslate/no-ignored-result': 'warn' },
+    },
+    {
         /* The web app and sdk are clean of game ids: keep them that way (lint-caps.md). */
         files: ['packages/web/src/**', 'packages/sdk/src/**'],
         rules: {
