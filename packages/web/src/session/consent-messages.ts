@@ -63,3 +63,24 @@ export const ConsentAnswerSchema = z
     .strict();
 
 export type ConsentAnswer = z.infer<typeof ConsentAnswerSchema>['answer'];
+
+/** What the player answered, as Settings lists it (SETTINGS-119): the daemon's answers route, for a
+ * screen that may change settings. `offered` is false when no loaded plugin lists the game now,
+ * and then the names are the ids. */
+export const ConsentAnswersSchema = z.object({
+    /** why no answer can be trusted (the file is damaged), in fixed words, or null */
+    problem: z.string().nullable(),
+    answers: z.array(
+        GamePluginSchema.extend({
+            /** `some`: Allow for some builds and Never for others */
+            answer: z.enum(['allow', 'never', 'some']),
+            offered: z.boolean(),
+        }),
+    ),
+});
+export type ConsentAnswers = z.infer<typeof ConsentAnswersSchema>;
+
+/** Forget what was answered for a plugin and a game (SETTINGS-119). */
+export const ConsentForgetSchema = z
+    .object({ pluginId: z.string().min(1).max(200), gameId: z.string().min(1).max(200) })
+    .strict();

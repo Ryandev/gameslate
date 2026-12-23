@@ -468,4 +468,42 @@ describe('SettingsPage', () => {
             expect(urls.includes('/api/problems/messages')).toBe(asks);
         },
     );
+
+    it.each([
+        ['the PC itself', pairingApi(), true],
+        [
+            'a paired device',
+            pairingApi({ view: { asker: 'paired', name: 'iPad · Safari', hasMain: true } }),
+            true,
+        ],
+        ['an unpaired device', pairingApi({ view: { asker: 'unpaired', hasMain: true } }), false],
+    ])(
+        'SETTINGS-119: Plugins lists what was answered, with Forget, on %s: %s',
+        async (_who, asker, lists) => {
+            const fetched = vi.fn((_url: string) =>
+                Promise.resolve(
+                    new Response(
+                        JSON.stringify({
+                            problem: null,
+                            answers: [
+                                {
+                                    plugin: { id: 'a', name: 'Plugin A' },
+                                    game: { id: 'g', name: 'Majora' },
+                                    answer: 'allow',
+                                    offered: true,
+                                },
+                            ],
+                        }),
+                    ),
+                ),
+            );
+            vi.stubGlobal('fetch', fetched);
+            localStorage.setItem(STORAGE_KEYS.settingsOpen, JSON.stringify(['plugins']));
+            const r = settings({ pairing: asker });
+            await act(async () => {});
+            expect(r.text().includes('Majora with Plugin A: Allowed to read')).toBe(lists);
+            expect(r.text().includes('Forget answer')).toBe(lists);
+            expect(fetched.mock.calls.some(c => c[0] === '/api/plugins/answers')).toBe(lists);
+        },
+    );
 });
