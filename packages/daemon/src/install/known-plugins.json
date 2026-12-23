@@ -3,13 +3,13 @@
         {
             "id": "dreamcast",
             "repo": "Ryandev/gameslate-dreamcast",
-            "version": "0.2.16",
-            "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.2.16/dreamcast-0.2.16.zip",
-            "sha256": "9a636d6c280673cfe9df37ea91cb0c72484d4042150d021321357f7a683376a0",
+            "version": "0.2.17",
+            "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.2.17/dreamcast-0.2.17.zip",
+            "sha256": "e63d1eb40a815601ace5d489dc0667dc1ab16d338bddb8ccb3d5286cc636a4db",
             "manifest": {
                 "id": "dreamcast",
                 "name": "Dreamcast",
-                "version": "0.2.16",
+                "version": "0.2.17",
                 "sdkApi": 5,
                 "minSdk": "0.24.0",
                 "credits": [
@@ -77,7 +77,7 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "8ca58b05b1d792123c06d21b0a0c6e55e25f9c78ec37f94e66ec9cb5ba38b744"
+                    "sha256": "6eb6119af8b07873cb6c55b8408c18fdc9abcaba69884ba5c877dec339865ed6"
                 },
                 "assets": {
                     "file": "assets.js",
