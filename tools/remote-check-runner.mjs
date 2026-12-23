@@ -4,7 +4,7 @@
  * check on a tree the laptop pushed, so agents' checks stop queueing on the laptop. Installed in
  * `~/gameslate-runner/lib/` by `yarn runner:setup`, and run there through `bin/gs-check`:
  *
- *   gs-check ping                                            the runner starts: "ready"
+ *   gs-check ping                       the runner starts and its sandbox holds (a probe): "ready"
  *   gs-check prepare <repo>                                  the repo's mirror exists: "ready"
  *   gs-check run <repo> <run> <base> <commit> <tree> <paths> check <commit>'s tree on <base>
  *   gs-check result <run>                                    the run's result, as JSON
@@ -23,9 +23,9 @@ import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
 import { findGame, findHeadlessGame, gameWatch, listProcesses } from './remote-check-games.mjs';
 import { GAME_POLL_MS, runGroup } from './remote-check-group.mjs';
-import { checkEnv, sandboxed } from './remote-check-sandbox.mjs';
+import { checkEnv, probeSandbox, sandboxed } from './remote-check-sandbox.mjs';
 import { claimSlot, liveSlots } from './remote-check-slots.mjs';
-import { mtimeOf, prepareWorkdir, removeWorkdir } from './remote-check-workdir.mjs';
+import { mtimeOf, prepareWorkdir, removeWorkdir, resetWorkdir } from './remote-check-workdir.mjs';
 import { ensureMarkerDir, fileMarkers, markerIsLive, procStartOf } from './wait-for-quiet.mjs';
 
 /* running time, pauses left out: a core check took about 2 min on the PC (2026-12-23) */
@@ -184,13 +184,19 @@ export async function waitForNoGame({ gameNow, sleep, say, abandoned }) {
 const SAY_EVERY_POLLS = 60_000 / GAME_POLL_MS;
 
 /**
- * The repo's check through `step`; one that failed after a pause for a game runs once more.
- * Resolves to every attempt, the last one deciding.
+ * The repo's check through `step`; one that failed after a pause for a game runs once more, on
+ * the files of the commit sent again (`reset` puts them back, or says why it can't). Resolves to
+ * every attempt, the last one deciding.
  */
-export async function checkOnceMoreAfterPause(step, { say, abandoned }) {
+export async function checkOnceMoreAfterPause(step, { say, abandoned, reset }) {
     const first = await step(CHECK_COMMAND);
     /* a pause can run a test past its timeout, so the failure may be the pause's */
     if (first.status === 0 || !first.wasPaused || abandoned()) return [first];
+    const notReset = reset();
+    if (notReset !== undefined) {
+        say(`remote check: it failed after a pause, and can't run again: ${notReset}`);
+        return [first];
+    }
     say('remote check: it failed after a pause for a game, which can time tests out: once more');
     return [first, await step(CHECK_COMMAND)];
 }
@@ -241,7 +247,8 @@ async function runCheck(layout, args, io) {
         abandoned: io.abandoned,
         budgetMs: CHECK_BUDGET_MS,
     };
-    const step = command => runGroup(sandboxed(layout, args, command), opts);
+    const step = (command, { network = false } = {}) =>
+        runGroup(sandboxed(layout, args, command, { network }), opts);
     try {
         makeHome(env);
         const prepared = await prepareWorkdir(layout, args, { env, say: io.say, step });
@@ -249,7 +256,8 @@ async function runCheck(layout, args, io) {
             io.say(`remote check: ${prepared.why}`);
             return { status: 1, attempts: [] };
         }
-        const attempts = await checkOnceMoreAfterPause(step, io);
+        const reset = () => resetWorkdir(layout, args, env);
+        const attempts = await checkOnceMoreAfterPause(step, { ...io, reset });
         const last = attempts[attempts.length - 1];
         return { status: last.status, tree: prepared.tree, attempts };
     } finally {
@@ -284,6 +292,11 @@ async function main(argv) {
     }
     const layout = runnerLayout(path.dirname(path.dirname(fileURLToPath(import.meta.url))));
     if (args.kind === 'ping') {
+        const wrong = probeSandbox(layout);
+        if (wrong !== undefined) {
+            console.error(`gs-check: the sandbox isn't as it should be: ${wrong}`);
+            process.exit(1);
+        }
         console.log('ready');
         return;
     }
