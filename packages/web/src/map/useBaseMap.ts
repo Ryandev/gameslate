@@ -1,0 +1,40 @@
+import { cellViewFor, layerHidesCells, type MapLayer } from '@gameslate/sdk';
+import { useHeights } from '../hooks/useHeights.js';
+import { useSpoilers } from '../widgets/Spoilers.js';
+import { baseMapKind } from './MapLayers.js';
+import { groundShading, shadingReference } from './height-shade.js';
+import type { MapPartProps } from './MapPanelParts.js';
+
+/**
+ * Which base map draws, which of its cells the spoiler level lets it draw (MAP-19), and how its
+ * ground is shaded: by the player's height on their floor, by the middle of the floor picked
+ * otherwise, or not at all when the SVG is drawn as it is (MAP-62, MAP-67, MAP-69).
+ */
+export function useBaseMap(
+    p: MapPartProps['p'],
+    v: MapPartProps['v'],
+    activeLayer: MapLayer,
+    playerLayer: MapLayer,
+) {
+    const { scope } = useSpoilers();
+    const kind = baseMapKind({
+        hasMesh: v.base.hasMeshLayer,
+        tilted: v.isTiltedOrRotated,
+        showRendered: v.base.showRendered3d,
+        pitchDeg: v.angles3d.pitchDeg,
+        hasRenderedUrl: Boolean(v.base.renderedMapUrl),
+        hasVector: v.vectorFloorplan !== null,
+        hidesCells: layerHidesCells(activeLayer, scope.level),
+    });
+    const heights = useHeights(v.base.rawSvgUrl, v.vectorFloorplan?.heightsReach);
+    const reference = shadingReference({
+        playerY: p.yCoord,
+        onPlayerFloor: activeLayer.id === playerLayer.id,
+        layer: activeLayer,
+    });
+    return {
+        kind,
+        cellView: cellViewFor(activeLayer, p.gameState, scope.level),
+        shading: groundShading(v.vectorFloorplan, heights, reference),
+    };
+}

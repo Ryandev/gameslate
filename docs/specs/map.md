@@ -288,5 +288,57 @@
   shades, and 1.1:1 against SM64's floor `#5b6b82`; a non-text mark needs 3:1). _(#138, found on
   gameslate-dreamcast's Sonic Adventure maps, 2026-12-20)_
 - **MAP-50** "How to read GameSlate" says that on a map whose ground is shaded by height lighter
-  ground is higher, beside a light and a dark swatch, and that it is not the pale veil of MAP-29.
-  _(#138, 2026-12-20)_
+  ground is higher than you, beside a light and a dark swatch, and that it is not the pale veil
+  of MAP-29. _(#138, 2026-12-20; amended 2026-12-23, #291: "higher", which was higher than the
+  map's lowest ground, is higher than you)_
+
+Maps shaded by height (#291, the core half; the maintainer, 2026-12-23, from a picture of both
+choices: "a map's ground is shaded by its height relative to you, smoothly. Your height is always
+the same mid grey, higher ground is lighter, lower ground darker, and the whole map shifts as you
+climb or drop"). A drawing's optional `heights` (sdk 0.x, `docs/plugin-architecture.md`) carries
+the ground's triangles and the walls; the plugin's half (which game draws it) is its own repo's.
+
+- **MAP-62** Ground at the player's own height is always the same mid grey (`#5a6175`); higher
+  ground is lighter (towards `#8a91a3`) and lower ground darker (towards `#1d212d`), by
+  `log(1 + |d| / (reach / 30)) / log(31)` of the way, which grows without a step with the height
+  difference `d` and stops at the drawing's `reach`.
+- **MAP-63** Ground more than `reach` above or below the player stays drawn, at the lightest or
+  darkest grey; it never goes missing or wraps.
+- **MAP-64** Climbing or dropping changes the ground's shading without rebuilding the map or moving
+  the view: the ground's geometry is sent to the graphics card once per drawing, and a new height
+  sends nothing but the height.
+- **MAP-65** Where floors overlap (a tunnel under a bridge), the ground nearest the player's height
+  is the one drawn: its depth is `|ground height − the player's height|`.
+- **MAP-66** A wall whose span of heights is within the near distance (`reach / 15`) of the
+  player's height is drawn as a white line; one further above or below is not drawn.
+- **MAP-67** With another floor picked, the shading is relative to that floor's own middle height
+  (`yRange`); with the player's height unknown (no position, or a height that isn't a number,
+  MAP-11) and no floor picked, the map is the SVG as it is drawn today.
+- **MAP-68** Only the layers a drawing marks `ground` or `walls` are replaced by the shaded
+  drawing; every other layer (water, edges, cells) is drawn as before, over it.
+- **MAP-69** A plan without heights, a device without WebGL2, a heights file that doesn't load
+  or doesn't pass the app's own check, and a plan whose ground or walls shapes are tagged with
+  map cells (which the shaded drawing could not hide or fog, MAP-19), draw the SVG as today,
+  including its `ground` and `walls` layers.
+- **MAP-70** A heights file that is damaged is refused when the map is built, with the reason, and
+  none of that asset's files are written: a wrong magic or version, a count over 100,000 triangles
+  or 100,000 walls, bytes that don't match the counts (truncated or long), a number that isn't
+  finite or is over 1e9 in size, a wall whose bottom is above its top. A `reach` that isn't a
+  positive finite number is refused with the drawing.
+- **MAP-71** A layer marked `ground` or `walls` needs the drawing's `heights` (and is not both,
+  and not a cell-areas layer): a mark with nothing to shade by is refused at build, not drawn
+  as plain ground.
+- **MAP-72** A plugin's heights bytes cross the sandbox as binary data (`emitBinary`), like a
+  mesh's, and count against the asset's output quota; `isValidAssetOutput` holds the same check as
+  the writer.
+- **MAP-73** The writer stores the heights beside the plan (`maps/<id>.heights.bin`) and the SVG
+  says what the app needs (`data-heights-reach` on the drawing, `data-ground` or `data-walls` on
+  the layers' groups), so an app that doesn't know them draws the SVG as it always did.
+- **MAP-74** The app checks a heights file again before it draws it, since the file is the plugin's:
+  its magic, version, counts against the limits, exact length, and every number finite; a file
+  that fails is not drawn (MAP-69).
+- _MAP-75 (not built: the maintainer's answer to a question in #291's PR on what marks a floor as
+  indoors) Indoors, where the floor buttons stay as now, a floor above the player is drawn only as a
+  thin outline, so it never hides the player._
+- _MAP-76 (not built: needs a look on the Linux `ui:demo`, which can't run on the MacBook) The
+  player's marker reads against every grey of the shaded ground, the mid grey included._

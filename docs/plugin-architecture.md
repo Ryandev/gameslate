@@ -201,7 +201,10 @@ interface AssetExtractor {
     can't smuggle markup. A location's layer names its floorplan's file, which the same asset or
     another asset of the game builds: the core writes the location once that floorplan is
     written or kept this run, and fails its asset when the run ends without it (MAP-21), as it
-    does a mesh whose atlas another asset builds.
+    does a mesh whose atlas another asset builds. A drawing may carry `heights` (the ground's
+    triangles and the walls, binary, with a `reach`, checked by `heightsProblem`) and mark layers
+    `ground` or `walls`: an app that knows them shades the ground by its height relative to the
+    player in place of those layers, one that doesn't draws them (MAP-62 to MAP-74, #291).
   - An image is raw RGBA pixels plus size, and the core encodes the WebP.
   - A mesh is vertex and atlas data in the GS3D layout, checked by the core.
   - Notes are the text of one JSON object, written as `notes/<id>.json` for a pack's
