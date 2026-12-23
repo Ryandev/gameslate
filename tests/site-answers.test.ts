@@ -5,7 +5,14 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseSupportYaml } from '../packages/sdk/src/game-support/yaml.js';
 import { INSTALL_URL, REPO_URL, renderSitePage } from '../tools/site/page.mjs';
-import { AI_STATEMENT, APP_WORDS, FIRST_STEPS, SAFETY, SOH_PATH } from '../tools/site/sections.mjs';
+import {
+    AI_CHECKS,
+    AI_STATEMENT,
+    APP_WORDS,
+    FIRST_STEPS,
+    SAFETY,
+    SOH_PATH,
+} from '../tools/site/sections.mjs';
 import { SOH_CURRENT, renderSohPage } from '../tools/site/soh.mjs';
 import { supportOf } from '../tools/site/support-refresh.mjs';
 import {
@@ -149,7 +156,9 @@ describe("the front page's table, 'Does it work for me?'", () => {
         expect(works).toMatch(/Windows, or with Linux on an x86-64 processor/);
         expect(works).toMatch(/phone or tablet/);
         expect(works).toMatch(/On Windows it reads PlayStation games in RetroArch or DuckStation/);
-        expect(works).toMatch(/only Castlevania: Symphony of the Night has been seen on Windows/);
+        expect(works).toMatch(
+            /only Castlevania: Symphony of the Night has been tried on Windows, by reading its memory/,
+        );
         const doomReadme = read('docs/specs/windows-memory.md');
         expect(doomReadme).toMatch(/Castlevania: Symphony of the Night on the tester's laptop is/);
     });
@@ -168,6 +177,34 @@ describe('the support data the table is made of', () => {
         expect(support.plugins.map(p => [p.id, p.version])).toEqual(
             pinned.plugins.map(p => [p.id, p.version]),
         );
+    });
+
+    it('SITE-12: every row holds known labels, a game once, and a path; a shared save is not worded as played', () => {
+        const ids = new Set<string>();
+        for (const g of support.plugins.flatMap(p => p.games)) {
+            expect(ids.has(g.gameId), `${g.gameId} twice`).toBe(false);
+            ids.add(g.gameId);
+            expect(g.path).toMatch(/README\.md$/);
+            expect(g.builds.length).toBeGreaterThan(0);
+            const buildIds = g.builds.map(b => b.id);
+            expect(new Set(buildIds).size).toBe(buildIds.length);
+            for (const b of g.builds) {
+                expect([...SEEN, 'attract_only', 'unit_only']).toContain(b.verification);
+                expect(b.label.length).toBeGreaterThan(3);
+            }
+        }
+        const shared = supportRows(support).rows.filter(r =>
+            support.plugins
+                .flatMap(p => p.games)
+                .find(g => g.gameId === r.gameId)
+                ?.builds.some(b => b.verification === 'shared_save'),
+        );
+        expect(shared.length).toBeGreaterThan(0);
+        for (const r of shared) {
+            const row = doc.querySelector(`tr[data-game="${r.gameId}"]`);
+            expect(words(row)).toContain('A saved game shared online was loaded');
+        }
+        expect(words(doc.querySelector('#works .notes'))).toMatch(/shared save that was loaded/);
     });
 
     it('SITE-12: reads a game README frontmatter, and nothing else', () => {
@@ -297,7 +334,15 @@ describe('the safety section', () => {
     const safe = words(doc.getElementById('safe'));
 
     it('SITE-15: says it only reads the game, as the code does it', () => {
-        expect(safe).toMatch(/only reads your game, and never changes it/);
+        expect(safe).toMatch(/It only reads the game you play/);
+        expect(safe).toMatch(
+            /gameslate drive, which can write to the memory of an emulator it starts itself/,
+        );
+        expect(safe).toMatch(
+            /project rule, none of GameSlate’s plugins is for a game with anti-cheat/,
+        );
+        expect(safe).toMatch(/not a check in the code/);
+        expect(safe).not.toMatch(/never reads a game that has anti-cheat/);
         const proc = read('packages/sources/src/os/linux/proc-memory.ts');
         expect(
             [...proc.matchAll(/openSync\(`\/proc\/\$\{pid\}\/mem`, '([^']+)'\)/g)].map(m => m[1]),
@@ -312,8 +357,35 @@ describe('the safety section', () => {
         expect(safe).toMatch(/no sign-up and no login/);
         expect(SAFETY.map(s => s.id)).toEqual(['reads', 'account', 'fetches', 'chat']);
         const fetches = SAFETY.find(s => s.id === 'fetches');
-        expect(fetches?.list).toHaveLength(4);
-        expect(safe).toMatch(/about every hour/);
+        expect(fetches?.list).toHaveLength(6);
+        const list = fetches?.list?.join(' | ') ?? '';
+        /* the hourly check is Linux's: the Windows build has no timer (UPDATES-17) */
+        expect(list).toMatch(/on Linux about every hour/);
+        expect(list).toMatch(/In the Windows build only opening Settings does this, not a timer/);
+        expect(list).toMatch(/when you open Settings \(at most once a minute\)/);
+        expect(read('packages/daemon/src/install/update-timers.ts')).toMatch(
+            /if \(testerBuild\) return \[\]/,
+        );
+        expect(read('docs/specs/updates.md')).toMatch(
+            /never re-read on a timer in the tester's build/,
+        );
+        /* the pinned downloads: two, one per game (the plugin manifest of the tracked fixture) */
+        const manifest = JSON.parse(
+            read('tests/fixtures/plugin-manifests/shipofharkinian.json'),
+        ) as {
+            games: { downloads?: unknown[] }[];
+        };
+        expect(manifest.games.map(g => g.downloads?.length ?? 0)).toEqual([1, 1]);
+        expect(list).toMatch(/only Ship of Harkinian has any: two, the source code of each port/);
+        expect(list).toMatch(/Majora’s Mask/);
+        expect(list).not.toMatch(/\bMB\b/);
+        /* the plugin zips and the developer command's emulator download are on the list */
+        expect(list).toMatch(/fetches its description and its zip/);
+        expect(list).toMatch(/gameslate drive[^|]*BizHawk/);
+        expect(read('packages/drive/src/common/bizhawk-install.ts')).toMatch(
+            /io\.download\(url, zip\)/,
+        );
+        expect(safe).toMatch(/every fetch we know of/);
         expect(safe).toMatch(/once a day/);
         expect(safe).toMatch(/internet address/);
         expect(read('packages/daemon/src/install/update-timers.ts')).toMatch(
@@ -394,17 +466,55 @@ describe('the AI statement', () => {
         expect(ai).toMatch(/Co-Authored-By: Claude/);
         expect(ai).toMatch(/not mean the code is free of mistakes/);
         expect(ai).toMatch(/hint chat is an AI too, and can be wrong/);
-        expect(AI_STATEMENT).toHaveLength(4);
+        expect(AI_STATEMENT).toHaveLength(3);
+        expect(AI_CHECKS).toHaveLength(5);
         expect([...doc.querySelectorAll('#ai a')].map(a => a.getAttribute('href'))).toEqual(
             expect.arrayContaining([`${REPO_URL}/issues`, `${REPO_URL}/commits/main`]),
         );
     });
 
-    it('SITE-17: shares the README’s sentences once the README has its section', () => {
-        const readme = read('README.md').replace(/\s+/g, ' ');
+    /* README markdown as plain words: links are their labels, line breaks are spaces */
+    const plain = (md: string) =>
+        md
+            .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+            .replace(/\s+/g, ' ')
+            .trim();
+    const unitsOf = () => [...AI_STATEMENT, ...AI_CHECKS].map(plain);
+    /* the units of the site's statement the README's section lacks; throws when it has no section */
+    const missingFrom = (readme: string) => {
         const at = readme.indexOf('## How AI is used here');
-        const shared = [AI_STATEMENT[0].split(': most')[0], AI_STATEMENT[1], AI_STATEMENT[3]];
-        const missing = at < 0 ? [] : shared.filter(p => !readme.slice(at).includes(p));
-        expect(missing).toEqual([]);
+        if (at < 0) throw new Error('the README has no "How AI is used here" section');
+        const rest = readme.slice(at + 3);
+        const end = rest.indexOf('\n## ');
+        const section = plain(end < 0 ? rest : rest.slice(0, end));
+        return unitsOf().filter(u => !section.includes(u));
+    };
+    const MARKER = 'AI-README-CHECK-PENDING: starts when #342 lands';
+
+    it('SITE-17: the comparison fails on one changed unit, on a missing section, and compares every unit', () => {
+        const units = unitsOf();
+        expect(units).toHaveLength(8);
+        const readme = `# R\n\n## How AI is used here\n\n${units.join('\n\n')}\n\n## Credits\n`;
+        expect(missingFrom(readme)).toEqual([]);
+        for (const u of units) expect(missingFrom(readme.replace(u, 'x'))).toEqual([u]);
+        expect(() => missingFrom('# R\n\n## Credits\n')).toThrow(/no "How AI is used here"/);
+    });
+
+    it('SITE-17: every paragraph and bullet is the README’s, once the README has its section; until then the spec says the check is pending', () => {
+        const readme = read('README.md');
+        const spec = read('docs/specs/site.md');
+        const has = readme.includes('## How AI is used here');
+        /* the only reason not to compare is the README's section not being in main yet (#342) */
+        const problems = has
+            ? [
+                  ...missingFrom(readme).map(u => `the README lacks: ${u}`),
+                  ...(spec.includes(MARKER)
+                      ? ['the README has the section: remove the marker']
+                      : []),
+              ]
+            : spec.includes(MARKER)
+              ? []
+              : ['no README section and no pending marker in the spec'];
+        expect(problems).toEqual([]);
     });
 });

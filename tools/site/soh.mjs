@@ -17,7 +17,7 @@ export const SHOWS = [
     {
         id: 'map',
         title: 'Map',
-        text: 'Your own maps of each place, with the rooms and floors, in 3D if you tilt it. They are drawn on your PC from your own copy of the game (its oot.o2r archive), so there is no map until you build them. On them: where Link is and which way he faces, the enemies and people near him, and pins for chests, Gold Skulltulas and Pieces of Heart in chests, ticked off as the game records them.',
+        text: 'Your own maps of each place in Ocarina of Time and Majora’s Mask, with the rooms and floors, in 3D if you tilt it. They are drawn on your PC from your own copy of the game (its oot.o2r or mm.o2r archive), so there is no map until you build them. On them: where Link is and which way he faces, the enemies and people near him, and pins for chests, Gold Skulltulas and Pieces of Heart in chests, ticked off as the game records them.',
     },
     {
         id: 'inventory',
@@ -77,7 +77,7 @@ export function renderSohPage(support) {
 <div>
 <p class="kicker">Ship of Harkinian</p>
 <h1>GameSlate for Ship of Harkinian</h1>
-<p class="lede">The Legend of Zelda: Ocarina of Time on the PC port, with its map, your items and what is left to do on your phone. It is made first for this game, and it reads one version of it, so check yours.</p>
+<p class="lede">The Legend of Zelda: Ocarina of Time on the PC port, with its map, your items and what is left to do on your phone. The plugin also covers Majora’s Mask, read from 2 Ship 2 Harkinian, and the N64 cartridges in an emulator. It is made first for Ocarina of Time, and it reads one version of each port, so check yours.</p>
 <p class="cta"><a class="btn" href="#version">Which version?</a><a class="btn btn-ghost" href="../">Back to GameSlate</a></p>
 </div>
 </div>
@@ -85,7 +85,7 @@ export function renderSohPage(support) {
 <h2 id="version-title">Which version works</h2>
 <p class="intro">These are the versions seen working, from the plugin in GameSlate ${esc(support.release.replace(/^v/, ''))}, on Linux.</p>
 <div class="cards two">${games}</div>
-<p class="note-block">Not supported yet: any other version of Ship of Harkinian, ${esc(SOH_CURRENT)}, the current release in December 2026, among them (<a href="${SOH_REPO_URL}/issues/6" rel="noopener noreferrer">gameslate-shipofharkinian#6</a>); Ship of Harkinian on Windows; the US 1.0 and 1.1 cartridge images; and randomizer files. On a version the plugin does not list, GameSlate does not read the game. The app’s own words for that are still being made plain.</p>
+<p class="note-block">Not supported yet: any other version of the two ports, Ship of Harkinian ${esc(SOH_CURRENT)}, the current release in December 2026, among them (<a href="${SOH_REPO_URL}/issues/6" rel="noopener noreferrer">gameslate-shipofharkinian#6</a>); Ship of Harkinian on Windows; the US 1.0 and 1.1 cartridge images; and randomizer files. GameSlate matches the game’s build id against the versions the plugin lists and does not guess at one it does not list; what the app then says is still rough, and is being made plain (<a href="${REPO_URL}/issues/317" rel="noopener noreferrer">#317</a>, <a href="${SOH_REPO_URL}/issues/6" rel="noopener noreferrer">gameslate-shipofharkinian#6</a>). The N64 ROM builds give the game’s cartridge icons, and the maps still need the port’s own archive (oot.o2r or mm.o2r).</p>
 </section>
 <section id="shows" class="wrap" aria-labelledby="shows-title">
 <h2 id="shows-title">What it shows</h2>

@@ -14,14 +14,14 @@ export const SEEN_HOW = {
     live_played: 'Played live',
     live_route: 'A live run of a route, checked against the screen',
     tas_verified: 'A recorded replay, checked against the screen',
-    shared_save: 'Saved games shared online, checked against the screen',
+    shared_save: 'A saved game shared online was loaded',
 };
 
-/** Games seen reading live on Windows. The plugins' support data has no operating system in it, so
+/** Games whose memory was read on Windows. The plugins' support data has no operating system in it, so
  * this short record is kept by hand (SITE-11); a test holds each entry to the table. */
 export const WINDOWS_SEEN = {
     'castlevania-sotn': {
-        how: 'Read live in RetroArch and DuckStation on Windows 11',
+        how: 'RAM read on Windows 11 in RetroArch and DuckStation: anchor measurements and a title-screen read',
         source: 'docs/specs/windows-memory.md, #21',
     },
 };

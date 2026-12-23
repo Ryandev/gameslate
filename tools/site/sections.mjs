@@ -53,9 +53,9 @@ ${body}
 </tbody>
 </table>
 <ul class="notes">
-<li>“Seen working” is the plugin’s own record: a run of that version, checked against the game’s screen. Linux is where the plugins are made and checked.</li>
+<li>“Seen working” is the plugin’s own record: a run of that version checked against the game’s screen, or, for Wind Waker, Sonic Adventure, Demon’s Souls and Sonic Unleashed, a shared save that was loaded (the Linux column says which, build by build). Linux is where the plugins are made and checked.</li>
 <li>${unseen} more games have a plugin whose only record is a run of the game’s attract mode, or tests. They are not listed.</li>
-<li>Windows: only Castlevania: Symphony of the Night has been seen on Windows. The other PlayStation games use the same reader there and are not claimed until seen.</li>
+<li>Windows: only Castlevania: Symphony of the Night has been tried on Windows, by reading its memory in RetroArch and DuckStation and a title-screen read. The other PlayStation games use the same reader there and are not claimed until seen.</li>
 <li>Ship of Harkinian: the plugin reads version 9.1.2. Newer ones, 9.3.3 among them, are not supported yet. <a href="${SOH_PATH}">Ship of Harkinian, in detail</a>.</li>
 </ul>
 </section>`;
@@ -100,7 +100,7 @@ export const FIRST_STEPS = [
     {
         id: 'game',
         title: 'Start your game',
-        text: 'On Linux, start it through GameSlate: in Steam, set the game’s launch options to ~/.local/bin/gameslate run -- %command%. That is your yes to GameSlate reading that game, and until then the app says “Launch a game through GameSlate to start”. On Windows, start RetroArch (PCSX-ReARMed) or DuckStation with your disc, kept in a Games\\PSX or ROMs\\psx folder in your user folder, which GameSlate looks in by itself.',
+        text: 'On Linux, start it through GameSlate: for a PC game in Steam, set the game’s launch options to ~/.local/bin/gameslate run -- %command%. That is your yes to GameSlate reading that game, and until then the app says “Launch a game through GameSlate to start”. A console game started from Steam uses a wrapper shortcut instead, named for the system (n64-gameslate, ps1-gameslate, ngc-gameslate, dreamcast-gameslate, and ps3-gameslate and xbox360-gameslate for PS3 and Xbox 360); the install steps list them all. On Windows, start RetroArch (PCSX-ReARMed) or DuckStation with your disc, kept in a Games\\PSX or ROMs\\psx folder in your user folder, which GameSlate looks in by itself.',
     },
     {
         id: 'build',
@@ -128,14 +128,14 @@ export function firstSection() {
 
 /* sources, one per line below: packages/sources/src/os/linux/proc-memory.ts (/proc/<pid>/mem opened
  * 'r'), os/windows/windows-memory.ts (READ_ACCESS), WINMEM-02, README.md "Install" step 5 and the
- * list of what the daemon fetches, daemon install/update-timers.ts (hourly), updates/updater.ts
+ * list of what the daemon fetches, daemon install/update-timers.ts (hourly on Linux, none in the Windows build: UPDATES-17), updates/updater.ts
  * (daily), guides/frame-check.ts and guides/icon/icon-fetch.ts, docs/specs/reports.md, the Windows
  * tester's README ("Each check tells GitHub this laptop's internet address") */
 export const SAFETY = [
     {
         id: 'reads',
-        title: 'It only reads your game, and never changes it',
-        text: 'On Linux GameSlate opens the game’s memory for reading only. On Windows it asks Windows for the right to read and look at the program, and for no other. It reads only a game you started through GameSlate on Linux, and on Windows only RetroArch and DuckStation. It never reads a game that has anti-cheat.',
+        title: 'It only reads the game you play',
+        text: 'On Linux GameSlate opens the game’s memory for reading only. On Windows it asks Windows for the right to read and look at the program, and for no other. It reads only a game you started through GameSlate on Linux, and on Windows only RetroArch and DuckStation. The one exception is a developer command, gameslate drive, which can write to the memory of an emulator it starts itself, to check a plugin; it never touches a game you are running. As a project rule, none of GameSlate’s plugins is for a game with anti-cheat. That is a rule for which plugins are built, not a check in the code.',
     },
     {
         id: 'account',
@@ -146,12 +146,14 @@ export const SAFETY = [
         id: 'fetches',
         title: 'What it fetches, and when',
         list: [
-            'A plugin you add by its web address: when you add it, and then about every hour, to look for a newer version. The plugins that come with GameSlate are not checked.',
-            'Files a plugin pins by hash, when you build its maps. Of the plugins that come with GameSlate only Ship of Harkinian has one: Ship of Harkinian’s own source code, about 11 MB, once.',
+            'A plugin you add: when you look it up and then confirm, GameSlate fetches its description and its zip.',
+            'Updates for a plugin you added by its web address: on Linux about every hour, and on any system when you open Settings (at most once a minute), it looks for a newer version, and fetches that version’s zip when it installs. In the Windows build only opening Settings does this, not a timer. The plugins that come with GameSlate are not checked.',
+            'Files a plugin pins by hash, when you build its maps. Of the plugins that come with GameSlate only Ship of Harkinian has any: two, the source code of each port (Shipwright for Ocarina of Time, 2 Ship 2 Harkinian for Majora’s Mask), each fetched once, when you build that game’s maps.',
             'GameSlate’s own releases, on Windows only, and only once you turn updates on in Settings: once a day, installing only a build whose signature checks out.',
             'A guide site you save in a tab: once, whether it lets itself be shown in a frame, and its icon.',
+            'The developer command gameslate drive, which a player does not need: the first time it is used it downloads the BizHawk emulator, checked against a pinned hash.',
         ],
-        text: 'Each one tells the other end your PC’s internet address, as any download does. All go over https, from public addresses only, never your local network.',
+        text: 'This is every fetch we know of. Each one tells the other end your PC’s internet address, as any download does. All go over https, from public addresses only, never your local network.',
     },
     {
         id: 'chat',
@@ -174,19 +176,27 @@ export function safeSection() {
 </section>`;
 }
 
-/* The same words as the README's "How AI is used here" (#313, origin/docs/313-readme when written): to be matched in review (SITE-17). The
- * commits' Co-Authored-By lines are in `git log`. */
+/* The same words as the README's "How AI is used here" (#313, origin/docs/313-readme at 62a5a39 when
+ * written), sentence for sentence, with its links shown as their labels; the counts are the README's,
+ * "as of" its date. A test holds each to the README once main's README has the section (SITE-17). */
 export const AI_STATEMENT = [
-    "Most of GameSlate is written with AI. The code is written with Claude Code, Anthropic's coding assistant, and the commits credit it: most of this repository's commits carry a `Co-Authored-By: Claude` line (Claude Opus and Claude Sonnet).",
-    'The maintainer, Ryan Powell, directs the work, owns the project, and is responsible for what ships; he approves each release on GitHub.',
-    'What stands between AI-written code and a release is in the repository: tests beside the code, a test that fails when a numbered criterion has no test, separate review agents with their own checklists, memory addresses checked against the game’s own source or screen, and no game’s files, art or text committed.',
+    "Most of GameSlate is written with AI. The code is written with Claude Code, Anthropic's coding assistant, and the commits credit it: as of 23 December 2026 (main at 017f4c9), 1,560 of this repository's 1,793 commits carry a `Co-Authored-By: Claude` line (Claude Opus and Claude Sonnet). The maintainer, Ryan Powell, directs the work, owns the project, and is responsible for what ships; he approves each release on GitHub.",
+    'What stands between AI-written code and a release, all of it in this repository:',
     'This does not mean the code is free of mistakes or has been audited by anyone outside the project. The hint chat is an AI too, and can be wrong, so treat its answers as hints.',
+];
+/** The README's five bullets under the second paragraph. */
+export const AI_CHECKS = [
+    'Tests live beside the code, and every bug fix gets a regression test; CI runs them on every push and pull request, and a nightly run mutates the code to find tests that cannot fail.',
+    'What the app must do is written as numbered criteria in docs/specs, and a test fails if a criterion has no test naming it.',
+    'Changes are read by separate review agents with their own checklists (correctness, security, data licensing, tests and more: .claude/agents).',
+    "A game's memory addresses are never guessed: they are checked against the game's decompiled source or against the game's own screen (the rule).",
+    "No game's files, art or text are committed: they are built on your PC from your own copy (the rule).",
 ];
 
 /** The AI statement (SITE-17). */
 export function aiSection() {
     return `<section id="ai" class="wrap" aria-labelledby="ai-title">
 <h2 id="ai-title">How AI is used here</h2>
-<div class="prose">${AI_STATEMENT.map(p => `<p>${esc(p)}</p>`).join('')}<p><a href="${REPO_URL}/issues" rel="noopener noreferrer">Report a mistake</a> · <a href="${REPO_URL}/commits/main" rel="noopener noreferrer">The history</a></p></div>
+<div class="prose"><p>${esc(AI_STATEMENT[0])}</p><p>${esc(AI_STATEMENT[1])}</p><ul>${AI_CHECKS.map(c => `<li>${esc(c)}</li>`).join('')}</ul><p>${esc(AI_STATEMENT[2])}</p><p><a href="${REPO_URL}/issues" rel="noopener noreferrer">Report a mistake</a> · <a href="${REPO_URL}/commits/main" rel="noopener noreferrer">The history</a></p></div>
 </section>`;
 }

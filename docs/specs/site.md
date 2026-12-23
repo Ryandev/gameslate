@@ -59,13 +59,13 @@ page answers them in this order: does it work with my game (the table), does it 
   file's release is not the one `package.json` names, so a release bump cannot leave it behind.
 - **"Seen working" means the plugin's own record says so.** A build's `verification` in its
   README's frontmatter (`memory-offsets.md`, "What each verification label means"): `live_played`,
-  `live_route`, `tas_verified` and `shared_save` each name a run checked against the game's
-  screen; `attract_only` and `unit_only` do not (the same file: nothing above them ships "as
+  `live_route` and `tas_verified` each name a run checked against the game's screen, and
+  `shared_save` a saved game shared online that was loaded (the page says so); `attract_only` and `unit_only` do not (the same file: nothing above them ships "as
   verified"). Only a game with a build of the first four is in the table, and its cell says which,
   in words. The rest are counted, not named.
 - **The Windows column is a short record kept by hand.** The plugins' support data has no field
   for the operating system, so it cannot say what was seen on Windows. `WINDOWS_SEEN` in
-  `tools/site/support.mjs` names each game seen reading live on Windows, with where that is
+  `tools/site/support.mjs` names each game whose memory was read on Windows, with where that is
   recorded; today only Castlevania: Symphony of the Night (#21, `windows-memory.md`). A test fails
   for a game in it that is not in the table. Every other row says "Not seen yet". A platform
   field in the support schema would replace the record (not done: the sdk is published).
@@ -78,14 +78,30 @@ page answers them in this order: does it work with my game (the table), does it 
   GameSlate is the player's yes to reading it (the README); on Windows GameSlate opens only
   RetroArch and DuckStation (WINMEM-02).
 - **Safety says what the code does, and what it tells the other end.** A fetch tells the server
-  the PC's internet address, as any download does; the page says so once, and lists every fetch.
+  the PC's internet address, as any download does; the page says so once, and lists every fetch it
+  knows of: plugins added and their zips, the hourly check (Linux only: the Windows build has no
+  timer, UPDATES-17, and re-reads the lists when Settings is opened, which on any system re-reads
+  added plugins' manifests), the two pinned source downloads of Ship of Harkinian (no sizes, which
+  the tracked manifest does not give), GameSlate's own releases, a saved guide site, and the
+  developer command `gameslate drive`'s BizHawk download. The anti-cheat sentence is a project rule
+  for which plugins are built, not a check in the code, and `gameslate drive`, which can write to an
+  emulator it starts, is named beside "only reads" (the README's words, #313).
 - **Ship of Harkinian has a page of its own**, `shipofharkinian/`, because it is the game the
   first ten minutes are being made for (#308) and its version matters (the plugin reads 9.1.2; the
   current release is 9.3.3, gameslate-shipofharkinian#6). It speaks of the released plugin (0.8.10
   in `v2.4.2`), not of later ones.
-- **The AI statement** is in the footer's section "How AI is used here" on the front page, in the words of the README's
-  (#313, read from its branch `docs/313-readme` on 2026-12-23, without its commit count, which
-  goes stale). A test holds the shared sentences once the README has the section.
+- **The AI statement** is in the footer's section "How AI is used here" on the front page, in the
+  README's words, paragraph for paragraph and bullet for bullet, links shown as their labels (#313,
+  read from its branch `docs/313-readme` at 62a5a39 on 2026-12-23), with its counts "as of 23
+  December 2026". AI-README-CHECK-PENDING: starts when #342 lands. Main's README has no such
+  section yet, so until then no test can compare; a test says that this marker is the only reason,
+  and fails once the README has the section and the marker is still here. From then every
+  paragraph and bullet is compared, and the test fails when the section is missing.
+- **What the support data's check does not cover.** A wrong build label or verification in
+  `tools/site/support.json` is caught only by `support-refresh.mjs` (needs the network): the tracked
+  plugin manifests are a newer plugin version than the release's and hold no verification. Offline
+  the test checks the data's shape (known labels, a game once, a path), the plugin ids and
+  versions against the release tag, and that the page shows each row as the data has it.
 - **Pictures stay Freedoom and GameSlate's own screens** (#306 is the maintainer's decision). The
   new sections have none.
 
@@ -132,12 +148,13 @@ None. The page has no script and no form, and loads only its own origin's files.
 - **SITE-10** Near the top, after the hero and before any tab's section, a "Does it work for me?"
   section holds a table whose columns are Game, Version, Linux and Windows. It lists every game
   whose plugin data (`tools/site/support.json`) has a build verified `live_played`, `live_route`,
-  `tas_verified` or `shared_save`, and no other; a row's Version cell lists those builds' labels
+  `tas_verified` or `shared_save`, and no other (a shared save's cell says a saved game was loaded, not played); a row's Version cell lists those builds' labels
   as the data has them, and its Linux cell says, build by build, how each was seen. A game
   appears once; the page counts, and does not name, the games left out. A test reads the page's
   table and fails when any row differs from the data.
 - **SITE-11** The Windows column says "Not seen yet" for every game but those in `WINDOWS_SEEN`,
-  each of which is in the table, a PlayStation game, and says where it was seen. The section also
+  each of which is in the table, a PlayStation game, and says what the evidence is (RAM-anchor
+  measurements and a title-screen read, not a plugin run). The section also
   says which PC it needs (Windows and Linux on x86-64, and a phone or tablet on the same network)
   and that Windows reads PlayStation games only so far.
 - **SITE-12** `tools/site/support.json` is the support data of the release it names: its
@@ -152,25 +169,28 @@ None. The page has no script and no form, and loads only its own origin's files.
   on the PC, let the phone connect and add it, start the game, build the maps (which takes
   minutes), then the map follows the player. Every label it puts in quotes (the switch, the
   buttons, the banner) is a string of the app's own source, and in the release.
-- **SITE-15** A section "Is it safe?" says: GameSlate only reads the game and never changes it
-  (the Linux read opens the process's memory read-only; the Windows read asks Windows for read and
-  query rights only); it has no account; it lists every fetch (a plugin added by URL and its
-  hourly check, files a plugin pins by hash when its maps are built, GameSlate's own releases on
-  Windows with updates on and daily, a guide site's frame header and icon when one is saved) and
+- **SITE-15** A section "Is it safe?" says: GameSlate only reads the game you play, apart from the
+  developer command `gameslate drive` (the Linux read opens the process's memory read-only; the
+  Windows read asks Windows for read and query rights only); that no plugin is for a game with
+  anti-cheat, as a project rule and not a check in the code; it has no account; it lists every
+  fetch it knows of (a plugin added by URL and its zip, the update check: about hourly on Linux, on
+  opening Settings, and in the Windows build only then; the two pinned source downloads of Ship of
+  Harkinian when its maps are built; GameSlate's own releases on Windows with updates on and daily;
+  a guide site's frame header and icon when one is saved; `gameslate drive`'s BizHawk download) and
   Chat only when used; that a fetch tells the other end the PC's internet address; and that a
   problem report leaves only when the player taps "Open on GitHub". The two read-only facts are
   checked against the source.
 - **SITE-16** `shipofharkinian/` is a page of the site, under SITE-04's rules, saying: the
   versions of Ship of Harkinian and 2 Ship 2 Harkinian seen working (from the data, with Linux as
-  the system), that other versions, 9.3.3 among them, and Windows builds are not supported yet;
+  the system; the lede covers Majora's Mask too), that other versions, 9.3.3 among them, and Windows builds are not supported yet;
   what it shows; what it does not track yet; and how to report a problem. It names no version it
   does not read, and every version it names as read is in the data.
 - **SITE-17** "How AI is used here" says that most of GameSlate is written with AI (Claude Code,
   Anthropic's coding assistant); that commits carry a `Co-Authored-By: Claude` line; that the
   maintainer directs the work and approves each release; what stands between AI-written code and
   a release; that this does not mean the code is free of mistakes; and that the hint chat is an AI
-  too and can be wrong. Its first sentence, its maintainer sentence and its last paragraph are the
-  README's words (#313).
+  too and can be wrong. Every paragraph and bullet is the README's words (#313), compared by a test
+  once the README has the section (see the pending marker above).
 - **SITE-18** The new sections read on a phone: at 390 px nothing runs off the side, the table's
   rows stack (each cell named by its column), every new link and button is at least 44 px tall,
   and `shipofharkinian/` passes the same checks as the front page. _(offline UI check)_

@@ -12,6 +12,7 @@ export interface Safety extends Step {
 }
 export const SAFETY: readonly Safety[];
 export const AI_STATEMENT: readonly string[];
+export const AI_CHECKS: readonly string[];
 export function worksSection(support: SupportData): string;
 export function getSection(): string;
 export function firstSection(): string;
