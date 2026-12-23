@@ -4458,3 +4458,24 @@ the plugin repos) in the same change as the fix. The next game should not have t
   from asset-build labels as well. A changed Ref section list also changes the README's
   `panels.reference` line and the support table: run `yarn build && yarn validate && yarn support`
   before the full check (2026-12-23).
+- **A `collectedBy` says "finished with", so give it only to what is.** A ticked pin has no "Mark
+  route", leaves the AI's list of pins and goes with "Hide completed markers", and until it ticks
+  it is a find, not drawn at "Only what I've found". A switch that works once fits; a door that is
+  gone through again doesn't, though the game says it has been opened (gameslate-idtech1 DOOM-25,
+  Ryandev/gameslate#271, 2026-12-23).
+- **Prefer a state the game's memory holds now to one remembered between polls.** Doom clears a
+  one-time switch's line type as it is used, so the line answers after a restart or a loaded save.
+  A first version that remembered what had changed since the level began kept stale ticks when a
+  save from later in the same level was loaded (gameslate-idtech1 `switches-live.ts`, 2026-12-23).
+- **An open-source engine can prove its offsets here, headless.** Start the pinned build on free
+  data with its own demos and read `/proc/<pid>/mem` in a gated test: Freedoom's demos showed the
+  switches the engine follows are exactly the ones the Map pins. Wait for the new program to be
+  mapped before opening its memory, run two engines at most, and stop them by PID
+  (gameslate-idtech1 `src/engine.test.ts`, 2026-12-23).
+- **Look for names and records the player's own files or engine already keep** before writing a
+  list: Doom's level names are in the re-release's menu script, and dsda-doom keeps the player's
+  best on every level (gameslate-idtech1 DOOM-22, DOOM-24, 2026-12-23).
+- **A gated test the full check skips still has to run before a release.** An extractor golden
+  that needs a downloaded file is skipped by `yarn run check` and `--remote`, so a stale one was
+  first seen by the tag's release run. Run it from a `.githooks/pre-push`, as gameslate-idtech1
+  does (2026-12-23).
