@@ -42,7 +42,7 @@ const OPENING_LINE = 'Opening GameSlate in your browser to set up this PC.';
 const SO_NOTHING = 'so nothing was opened.';
 
 /** PAIRING-52's lines, with what kept the page from being opened said first. */
-function printing(why: string, facts: InstallFacts): InstallOpening {
+function printing(why: string, facts: Pick<InstallFacts, 'port' | 'shareLink'>): InstallOpening {
     const there = facts.shareLink === null ? '' : `; on another device, open ${facts.shareLink}`;
     const here = localPage(facts.port);
     return {
@@ -51,6 +51,14 @@ function printing(why: string, facts: InstallFacts): InstallOpening {
             `${why} ${SO_NOTHING} The first device to open GameSlate becomes its main device. On this PC, open ${here} in its browser${there}.`,
         ],
     };
+}
+
+/** PAIRING-52's sentence for a PC with no screen to open the page on: the Steam shortcut's page
+ * (already on the TV) says it after a Factory reset in place of an open (PAIRING-65). */
+export function noScreenSentence(port: number, shareLink: string | null): string {
+    return printing('No screen to open GameSlate on from here,', { port, shareLink }).lines.join(
+        '\n',
+    );
 }
 
 /** The lines for an opener that was there but didn't start (PAIRING-53), in GameSlate's own
@@ -142,7 +150,7 @@ async function askFacts(port: number, io: InstallOpenIo): Promise<InstallFacts> 
 /** True when `open` started the program; an opener that throws or says no is not an install
  * failure (PAIRING-53). */
 async function started(
-    io: InstallOpenIo,
+    io: Pick<InstallOpenIo, 'open'>,
     open: { program: string; url: string },
 ): Promise<boolean> {
     try {
@@ -168,11 +176,21 @@ export async function runInstallOpen(port: number, io: InstallOpenIo): Promise<n
         else io.say(e instanceof Error ? e.message : String(e));
         return 1;
     }
+    await carryOut(facts, io);
+    return 0;
+}
+
+/** Opens the page the facts allow, or says its lines: the install's last step, and a Factory
+ * reset's from the command and the tray (PAIRING-65). Never throws: an opener that fails is said
+ * in the lines (PAIRING-53). */
+export async function carryOut(
+    facts: InstallFacts,
+    io: Pick<InstallOpenIo, 'say' | 'open'>,
+): Promise<void> {
     const opening = installOpening(facts);
     const done =
         opening.kind === 'open' && !(await started(io, opening)) ? openerFailed(facts) : opening;
     for (const line of done.lines) io.say(line);
-    return 0;
 }
 
 /** Starts `program` on `url` and resolves whether it started, as `openPage` does (the tray's):

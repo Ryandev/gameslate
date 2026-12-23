@@ -1,4 +1,5 @@
 import type { AppModel } from '../hooks/useAppModel.js';
+import { FirstBootBanner } from './FirstBootBanner.js';
 import { MapsBuildToastSlot } from './MapsBuildToast.js';
 import { NoGameBanner, type StreamStatus } from './NoGameBanner.js';
 import { PackProblemBanner } from './PackProblemBanner.js';
@@ -20,6 +21,7 @@ export function ShellBanners({
     return (
         <>
             <StalePageBanner stale={m.live.pageIsStale} />
+            <FirstBootBanner />
             <PairingRefusedBanner
                 reason={m.pairingLink.refused}
                 onDismiss={m.pairingLink.dismiss}

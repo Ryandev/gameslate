@@ -3,7 +3,7 @@ import http from 'node:http';
 import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import createDebug from 'debug';
 import WebSocket from 'ws';
 import { GameSlateDaemon } from '../server.js';
@@ -588,7 +588,7 @@ describe('who is asking (PAIRING-26)', () => {
     it('a paired cookie counts over TLS only, never over plain http from the network', () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-asker-'));
         const store = new PairingStore({ configDir: dir, now: () => 0, monotonic: () => 0 });
-        const pairing = new Pairing({ store, links: () => null });
+        const pairing = new Pairing({ store, links: () => null, port: () => 4310 });
         const spent = store.spendCode(store.addCode().code, '192.168.1.250', IPAD);
         if (spent.kind !== 'paired') throw new Error(`not paired: ${spent.kind}`);
         const headers = { host: `${HTTPS_NAME}:4310`, cookie: `${DEVICE_COOKIE}=${spent.secret}` };
@@ -727,5 +727,89 @@ describe('work a removed device started (PAIRING-41)', () => {
             vi.unstubAllEnvs();
             fs.rmSync(home, { recursive: true, force: true });
         }
+    });
+});
+
+describe("the first-boot answer for the PC's page (PAIRING-65)", () => {
+    const FIRST_BOOT = '/api/first-boot';
+    /* earlier tests reset on this daemon: start each from a PC page that has read it */
+    beforeEach(async () => {
+        await fromPc({ path: FIRST_BOOT });
+    });
+    const resetOnPc = async () =>
+        expect((await fromPc({ path: '/api/pairing/reset', body: {} })).status).toBe(200);
+
+    it('PAIRING-65: before any reset the PC is told nothing was reset, and a GET changes nothing', async () => {
+        expect(json(await fromPc({ path: FIRST_BOOT }))).toEqual({ reset: false });
+        expect(json(await fromPc({ path: FIRST_BOOT }))).toEqual({ reset: false });
+    });
+
+    it.each([
+        ["the PC's route (the command and the Steam page post it)", resetOnPc],
+        ["the tray's call", () => Promise.resolve(daemon.pairing.resetByPc())],
+    ])(
+        'PAIRING-65: a reset started on the PC by %s is told once, then cleared',
+        async (_way, reset) => {
+            await reset();
+            expect(json(await fromPc({ path: FIRST_BOOT }))).toEqual({ reset: true });
+            expect(json(await fromPc({ path: FIRST_BOOT }))).toEqual({ reset: false });
+        },
+    );
+
+    it('PAIRING-65: a device is refused the answer, and asking does not clear it for the PC', async () => {
+        await resetOnPc();
+        const { cookie } = await pairDevice();
+        for (const asked of [
+            await fromDevice({ path: FIRST_BOOT }),
+            await fromDevice({ path: FIRST_BOOT }, cookie),
+        ]) {
+            expect(asked.status).toBe(403);
+            expect(json(asked)).toEqual({ error: ONLY_PC });
+        }
+        expect(json(await fromPc({ path: FIRST_BOOT }))).toEqual({ reset: true });
+    });
+
+    it('PAIRING-65: another site cannot ask the PC for it (the PC page’s own Origin only)', async () => {
+        await resetOnPc();
+        const foreign = await fromPc({
+            path: FIRST_BOOT,
+            headers: { origin: 'https://evil.example' },
+        });
+        expect(foreign.status).toBe(403);
+        expect(json(await fromPc({ path: FIRST_BOOT }))).toEqual({ reset: true });
+        await fromPc({ path: FIRST_BOOT });
+    });
+
+    it("PAIRING-65: a reset from the main device's own page cannot open the PC's browser, so it tells the PC's page nothing", async () => {
+        await resetOnPc();
+        await fromPc({ path: FIRST_BOOT });
+        const claimed = await fromDevice({ path: '/api/pairing/claim', body: {} });
+        expect(claimed.status).toBe(200);
+        const cookie = claimed.headers['set-cookie']?.[0]?.split(';')[0] ?? '';
+        const reset = await fromDevice({ path: '/api/pairing/reset', body: {} }, cookie);
+        expect(reset.status).toBe(200);
+        expect(json(await fromPc({ path: FIRST_BOOT }))).toEqual({ reset: false });
+        await resetOnPc();
+    });
+
+    it('PAIRING-65: a reset that cannot be written leaves no first-boot notice', () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-firstboot-'));
+        const store = new PairingStore({ configDir: dir, now: () => 0, monotonic: () => 0 });
+        const pairing = new Pairing({ store, links: () => null, port: () => 4310 });
+        vi.spyOn(store, 'reset').mockImplementation(() => {
+            throw new Error('EPERM: rename pairing.json');
+        });
+        expect(() => pairing.resetByPc()).toThrow('EPERM');
+        expect(pairing.firstBoot.take()).toBe(false);
+        vi.restoreAllMocks();
+        fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    it("PAIRING-65, 52: the Steam shortcut's page carries PAIRING-52's words with the localhost link and Share's link", async () => {
+        await pairDevice();
+        const page = await fromPc({ path: RESET_PAGE_PATH });
+        expect(page.body).toContain(
+            `No screen to open GameSlate on from here, so nothing was opened. The first device to open GameSlate becomes its main device. On this PC, open http://localhost:${port}/ in its browser; on another device, open http://${HTTPS_NAME}:${port}/.`,
+        );
     });
 });

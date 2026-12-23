@@ -981,7 +981,7 @@ PAIRING-21):
   is the main one. After a factory reset it says "No main device yet" until a device loads
   GameSlate (PAIRING-62, 65). PAIRING-20's line "This PC's own browser manages devices" becomes
   that line.
-- _**PAIRING-65** (not built: #194, decided 2026-12-22, decision 7) A factory reset started on
+- **PAIRING-65** (decided 2026-12-22, #194, decision 7) A factory reset started on
   the PC opens the PC's browser again, as install's open does (PAIRING-47..49, 53), so the player
   is normally the one who claims (PAIRING-59). The entry points that open it: the tray's
   **Factory reset…** (TRAY-13), `gameslate pairing reset` and the gaming PC's Steam shortcut
@@ -1003,7 +1003,18 @@ PAIRING-21):
   point opens the page once after a successful reset and none after a refused or failed one;
   no display, SSH, a game running and elevation open nothing and print the link; the first-boot
   words show for the claimer and for the one that lost; the primary's page's reset opens
-  nothing and shows its words._
+  nothing and shows its words.
+  Built 2026-12-23 for the PC's own page (#194, slice B2): the daemon keeps one in-memory flag,
+  set by a reset started on the PC (the loopback route the command and the Steam page post, and
+  the tray's own call) and never by the main device's page; the PC's page asks for it once, on
+  opening, on a route only the PC may use (`GET /api/first-boot`, `{ reset }`), and asking
+  clears it, so a restart forgets it and no device is told it. It is on no pairing view. The
+  page then says who became the main device, as above, once the PC's own view says so. The CLI
+  and the tray reuse the install's opener and its facts (`hasScreen`, `elevated`, the Os's page
+  opener), the tray's from its own process; a failed opener is said in GameSlate's words
+  (PAIRING-53). The Steam shortcut's page, already on the TV, says PAIRING-52's words under its
+  own, with the PC's link and Share's. _Not built yet: the main device's own page's words and
+  its not claiming again by itself on that load._
 
 ### Adding and removing devices
 

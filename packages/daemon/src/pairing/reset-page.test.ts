@@ -22,6 +22,10 @@ function styleOf(html: string): string {
     return found;
 }
 
+/* what the page says once the reset is written, with no screen to open (PAIRING-65, 52) */
+const PRINTED =
+    'No screen to open GameSlate on from here, so nothing was opened. The first device to open GameSlate becomes its main device. On this PC, open http://localhost:4310/ in its browser; on another device, open https://gamingpc.local:4310/.';
+
 let posts: { url: string; init: RequestInit | undefined }[] = [];
 
 /** Opens the page for what pairing holds, the reset route answering `answer`. */
@@ -34,7 +38,7 @@ function open(
         posts.push({ url, init });
         return answer();
     });
-    const html = resetPage(held);
+    const html = resetPage(held, PRINTED);
     const page = new DOMParser().parseFromString(html, 'text/html');
     document.body.innerHTML = page.body.innerHTML;
     vm.runInThisContext(scriptOf(html));
@@ -119,6 +123,36 @@ describe('the Reset page (PAIRING-19)', () => {
         expect(said()).not.toContain(RESET_WORDS.removed);
     });
 
+    const opened = () => document.getElementById('opened');
+
+    it("PAIRING-65, 52: once the reset is written, the page says what the PC's browser would have been opened to, in PAIRING-52's words", async () => {
+        open({ devices: 1, pending: 0 });
+        expect(opened()?.hidden).toBe(true);
+        settle();
+        button('remove').click();
+        await vi.waitFor(() => expect(said()).toContain(RESET_WORDS.removed));
+        expect(opened()?.hidden).toBe(false);
+        expect(opened()?.textContent).toBe(PRINTED);
+    });
+
+    it.each([
+        ['refused', () => Promise.resolve(new Response('{}', { status: 403 }))],
+        ['unanswered', () => Promise.reject(new TypeError('network'))],
+    ])('PAIRING-65: a reset %s says no first-boot words', async (_, answer) => {
+        open({ devices: 1, pending: 0 }, answer);
+        settle();
+        button('remove').click();
+        await vi.waitFor(() => expect(said()).not.toBe(''));
+        expect(opened()?.hidden).toBe(true);
+    });
+
+    it('PAIRING-65: keeping them says no first-boot words', () => {
+        open({ devices: 1, pending: 0 });
+        settle();
+        press('Escape');
+        expect(opened()?.hidden).toBe(true);
+    });
+
     it('PAIRING-19: Escape keeps them', () => {
         open({ devices: 1, pending: 0 });
         settle();
@@ -161,7 +195,7 @@ describe('the Reset page (PAIRING-19)', () => {
     });
 
     it('PAIRING-19: the focused button wears the accent ring, the other none', () => {
-        const html = resetPage({ devices: 1, pending: 0 });
+        const html = resetPage({ devices: 1, pending: 0 }, PRINTED);
         open({ devices: 1, pending: 0 });
         const style = document.createElement('style');
         style.textContent = styleOf(html);
@@ -179,7 +213,7 @@ describe('the Reset page (PAIRING-19)', () => {
     });
 
     it('allows only its own script and style, and requests to its own origin', () => {
-        const html = resetPage({ devices: 1, pending: 1 });
+        const html = resetPage({ devices: 1, pending: 1 }, PRINTED);
         const hash = (text: string) =>
             `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
         expect(RESET_PAGE_CSP).toContain(`script-src ${hash(scriptOf(html))}`);

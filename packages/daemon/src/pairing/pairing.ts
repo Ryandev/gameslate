@@ -21,6 +21,11 @@ import {
 import type { Route, Who } from '../http/routes.js';
 import { wayOf } from '../tls/landing-routes.js';
 import { RESET_PAGE_PATH, serveResetPage } from './reset-page.js';
+import { FirstBoot } from './first-boot.js';
+import { noScreenSentence } from '../cli/install-open.js';
+
+/** The PC's page asks it on opening (PAIRING-65). */
+export const FIRST_BOOT_PATH = '/api/first-boot';
 
 /*
  * Pairing (docs/specs/pairing.md): who may change what the PC runs or reads.
@@ -32,6 +37,7 @@ import { RESET_PAGE_PATH, serveResetPage } from './reset-page.js';
  *   POST /api/pairing/reset    {}       every device and code goes            primary, the PC
  *   POST /api/pairing/pair     { code } spend a code: sets the device cookie  over TLS only
  *   POST /api/pairing/claim    {}       the first load makes the primary      once (PAIRING-59)
+ *   GET  /api/first-boot       whether a reset started on the PC awaits its page (PAIRING-65)  the PC only
  *   GET  /reset-pairing        the Steam shortcut's Reset page (PAIRING-19)  the PC only
  *
  * The primary is the first device to load GameSlate (the maintainer, 2026-12-22, #194): the PC's
@@ -106,6 +112,8 @@ export interface PairingOptions {
     /** the https app and landing links a new device opens, or null while other devices may not
      * connect */
     links: () => { secure: string; landing: string } | null;
+    /** the port GameSlate listens on: the Steam shortcut's page says the PC's own link */
+    port: () => number;
 }
 
 /** The daemon's pairing, its devices kept in `configDir`. Add a device's links point at the
@@ -116,6 +124,7 @@ export function daemonPairing(
 ): Pairing {
     return new Pairing({
         store: new PairingStore({ configDir, now: wallClockMs, monotonic: monotonicMs }),
+        port: () => network().port,
         links: () => {
             const { isOn, httpsName, port } = network();
             if (!isOn || httpsName === null) return null;
@@ -132,6 +141,8 @@ export class Pairing {
     private readonly sockets = new Map<string, Set<Duplex>>();
     /* the live connections of devices not paired yet, found again by address and browser when one
      * of them claims or pairs, so its connection reopens at its new level (PAIRING-59) */
+    /** whether a reset started on the PC has not yet been told to the PC's page (PAIRING-65) */
+    readonly firstBoot = new FirstBoot();
     private readonly unpaired = new Set<{ socket: Duplex; address?: string; agent?: string }>();
 
     constructor(private readonly opts: PairingOptions) {}
@@ -166,6 +177,19 @@ export class Pairing {
             if (scope === 'all' || main.kind !== 'device' || main.id !== id) this.closeSockets(id);
     }
 
+    /** A reset started on the PC (the tray, the command, the Steam page: PAIRING-62): the reset,
+     * then the PC's page is to say so on its next opening (PAIRING-65). A reset that throws
+     * marks nothing. */
+    resetByPc(): void {
+        this.reset('all');
+        this.firstBoot.mark();
+    }
+
+    /** The link another device opens (PAIRING-05), while other devices may connect, else null. */
+    shareLink(): string | null {
+        return this.opts.links()?.landing ?? null;
+    }
+
     /** PAIRING-66: at start, before anything listens. Whether it removed the devices. */
     migrateToFirstDevice(): boolean {
         return this.opts.store.migrateToFirstDevice();
@@ -194,7 +218,8 @@ export class Pairing {
                 reply(res, 200, this.viewFor(asker));
             },
             '/api/pairing/reset': (_body, res, asker) => {
-                this.reset(asker.kind === 'pc' ? 'all' : 'keepMain');
+                if (asker.kind === 'pc') this.resetByPc();
+                else this.reset('keepMain');
                 reply(res, 200, this.viewFor(asker));
             },
         };
@@ -223,6 +248,7 @@ export class Pairing {
                     void this.withBody(req, res, body => run(body, res, asker));
                 },
             })),
+            this.firstBootRoute(),
             {
                 method: 'GET',
                 path: RESET_PAGE_PATH,
@@ -231,10 +257,7 @@ export class Pairing {
                 handle: (req, res) => {
                     /* `who` refused it already in the daemon; kept as on the PC's routes above */
                     if (!isThisComputer(req)) return reply(res, 403, { error: ONLY_PC });
-                    serveResetPage(res, {
-                        devices: this.opts.store.devices().length,
-                        pending: this.opts.store.pendingCodes().length,
-                    });
+                    this.serveResetPage(res);
                 },
             },
             {
@@ -254,6 +277,30 @@ export class Pairing {
             },
             this.claimRoute(),
         ];
+    }
+
+    /* the Steam shortcut's page: what pairing holds, and, once it has reset, PAIRING-52's words
+     * in place of an opened browser (PAIRING-65) */
+    private serveResetPage(res: http.ServerResponse): void {
+        const held = {
+            devices: this.opts.store.devices().length,
+            pending: this.opts.store.pendingCodes().length,
+        };
+        serveResetPage(res, held, noScreenSentence(this.opts.port(), this.shareLink()));
+    }
+
+    /* the PC's own page asks once on opening whether GameSlate was just reset (PAIRING-65) */
+    private firstBootRoute(): Route {
+        return {
+            method: 'GET',
+            path: FIRST_BOOT_PATH,
+            who: 'pc',
+            handle: (req, res) => {
+                if (!fromOwnPage(req)) return reply(res, 403, { error: CROSS_ORIGIN });
+                if (!isThisComputer(req)) return reply(res, 403, { error: ONLY_PC });
+                reply(res, 200, { reset: this.firstBoot.take() });
+            },
+        };
     }
 
     /* the first load's claim: the daemon takes one and refuses the rest (PAIRING-59) */

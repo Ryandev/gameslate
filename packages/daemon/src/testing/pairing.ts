@@ -7,5 +7,6 @@ export function noPairing(configDir: string): Pairing {
     return new Pairing({
         store: new PairingStore({ configDir, now: () => 0, monotonic: () => 0 }),
         links: () => null,
+        port: () => 4310,
     });
 }

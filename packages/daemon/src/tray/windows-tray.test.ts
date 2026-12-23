@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as Sources from '@gameslate/sources';
+import { osFor } from '@gameslate/sources';
 import { openPage, startWindowsTray, trayCommands } from './windows-tray.js';
 import { RESTART_TO_UPDATE } from '../updates/tester-updater.js';
 
@@ -23,9 +24,29 @@ afterEach(() => {
     started.calls.length = 0;
 });
 
+/* the OS's screen, elevation and opener are the test's own: nothing really opens */
+function theirComputer(
+    over: { screen?: boolean; elevated?: boolean; game?: string | null; share?: string | null },
+    opens: boolean | 'throws' = true,
+) {
+    const open = vi.fn((_program: string, _url: string) =>
+        opens === 'throws' ? Promise.reject(new Error('C:\\secret path')) : Promise.resolve(opens),
+    );
+    const desktop: Sources.OsDesktop = {
+        ...actualDesktop(),
+        pageOpener: () => 'C:\\WINDOWS\\explorer.exe',
+        hasScreen: () => over.screen ?? true,
+        elevated: () => over.elevated ?? false,
+    };
+    return { open, opening: { env: {}, desktop, open, uid: undefined } };
+}
+function actualDesktop(): Sources.OsDesktop {
+    return osFor('win32').desktop;
+}
+
 describe('startWindowsTray', () => {
     const hooks = {
-        daemon: { activeGame: () => null, pairing: { reset: vi.fn() } },
+        daemon: { activeGame: () => null, pairing: { resetByPc: vi.fn(), shareLink: () => null } },
         titleOf: (id: string) => id,
         shutdown: () => Promise.resolve(),
         log: () => undefined,
@@ -73,36 +94,100 @@ describe('openPage', () => {
 });
 
 describe('trayCommands', () => {
-    function wired() {
-        const reset = vi.fn();
+    function wired(
+        over: {
+            screen?: boolean;
+            elevated?: boolean;
+            game?: string | null;
+            share?: string | null;
+        } = {},
+        opens: boolean | 'throws' = true,
+    ) {
+        const resetByPc = vi.fn();
         const shutdown = vi.fn(() => Promise.resolve());
         const lines: string[] = [];
+        const { open, opening } = theirComputer(over, opens);
         const commands = trayCommands(4310, {
-            daemon: { activeGame: () => null, pairing: { reset } },
+            daemon: {
+                activeGame: () => over.game ?? null,
+                pairing: { resetByPc, shareLink: () => over.share ?? null },
+            },
             titleOf: id => id,
             shutdown,
             log: l => lines.push(l),
+            opening,
         });
-        return { commands, reset, shutdown, lines };
+        return { commands, reset: resetByPc, shutdown, lines, open };
     }
+    const settled = () => new Promise(resolve => setImmediate(resolve));
 
     it("TRAY-13: Reset pairing resets the daemon's own pairing, and nothing else", () => {
         const w = wired();
         expect(w.commands.run('reset-pairing')).toBe('done');
         expect(w.reset).toHaveBeenCalledOnce();
         expect(w.shutdown).not.toHaveBeenCalled();
-        expect(w.lines).toEqual([
+        expect(w.lines).toContain(
             '[tray] Reset pairing: every paired device and pending code is removed',
-        ]);
+        );
     });
 
-    it("TRAY-13: a reset the daemon's pairing can't write comes back as failed, for the tray to say", () => {
+    it('TRAY-13, PAIRING-65: after a reset that worked, with a screen and no game, it opens localhost once', async () => {
+        const w = wired();
+        w.commands.run('reset-pairing');
+        await settled();
+        expect(w.open).toHaveBeenCalledExactlyOnceWith(
+            'C:\\WINDOWS\\explorer.exe',
+            'http://localhost:4310/',
+        );
+        expect(w.lines).toContain('[tray] Opening GameSlate in your browser to set up this PC.');
+    });
+
+    it.each([
+        ['no display', { screen: false }, 'No screen to open GameSlate on from here,'],
+        ['a game running', { game: 'oot' }, 'A game is running,'],
+        [
+            'an elevated session',
+            { elevated: true },
+            "This install runs with administrator rights, or isn't the account GameSlate's settings belong to,",
+        ],
+    ])(
+        'TRAY-13, PAIRING-65, 52, 54, 58: with %s it opens nothing and logs the link',
+        async (_why, over, because) => {
+            const w = wired({ ...over, share: 'http://gamingpc.local:4310/' });
+            w.commands.run('reset-pairing');
+            await settled();
+            expect(w.open).not.toHaveBeenCalled();
+            expect(w.lines).toContain(
+                `[tray] ${because} so nothing was opened. The first device to open GameSlate becomes its main device. On this PC, open http://localhost:4310/ in its browser; on another device, open http://gamingpc.local:4310/.`,
+            );
+        },
+    );
+
+    it.each([
+        ['says it did not start', false],
+        ['throws', 'throws' as const],
+    ])(
+        'TRAY-13, PAIRING-53: an opener that %s is said in GameSlate’s words, and the reset stands',
+        async (_how, opens) => {
+            const w = wired({}, opens);
+            expect(w.commands.run('reset-pairing')).toBe('done');
+            await settled();
+            const said = w.lines.join('\n');
+            expect(said).toContain(
+                "GameSlate couldn't start the program that opens a page, so nothing was opened.",
+            );
+            expect(said).not.toContain('secret path');
+        },
+    );
+
+    it("TRAY-13, PAIRING-65: a reset the daemon's pairing can't write opens nothing", async () => {
         const w = wired();
         w.reset.mockImplementation(() => {
             throw new Error('EPERM: rename pairing.json');
         });
         expect(w.commands.run('reset-pairing')).toBe('reset-failed');
-        expect(w.shutdown).not.toHaveBeenCalled();
+        await settled();
+        expect(w.open).not.toHaveBeenCalled();
         expect(w.lines).toEqual(['[tray] Reset pairing failed: EPERM: rename pairing.json']);
     });
 
@@ -114,5 +199,6 @@ describe('trayCommands', () => {
         quit.commands.run('quit');
         expect(quit.shutdown).toHaveBeenCalledExactlyOnceWith(0);
         expect(quit.reset).not.toHaveBeenCalled();
+        expect(quit.open).not.toHaveBeenCalled();
     });
 });
