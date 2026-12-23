@@ -3,13 +3,22 @@ import type { CollectibleEntry, CollectibleSet, GameManifest, SpoilerLevel } fro
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { state } from '../testing/fixtures.js';
+import { oneLayerMap, pin, state } from '../testing/fixtures.js';
+import { stubGuide } from '../testing/guide.js';
+import { guideContext, type GuideContext } from '../prompt/guide-context.js';
+import { wayfinding } from '../map/wayfinding.js';
+import type { LocationMap } from '../chat/nudge.js';
 import { render, spokenText } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { ChecklistSheet } from './ChecklistSheet.js';
 
 const SET: CollectibleSet = { id: 'jars', title: 'Jars', noun: 'jar' };
-const NO_EXTRAS = { iconUrl: () => null, needItems: () => null, onShowCells: () => undefined };
+const NO_EXTRAS = {
+    iconUrl: () => null,
+    needItems: () => null,
+    onShowCells: () => undefined,
+    guide: stubGuide(),
+};
 const ENTRIES: CollectibleEntry[] = [
     { id: 'got', name: 'Got it', collectedBy: { flag: 'got' } },
     { id: 'gone', name: 'Not yet', collectedBy: { flag: 'gone' } },
@@ -379,6 +388,7 @@ describe('ITEMS-28: an entry’s picture, where and the items it takes', () => {
                 hideFound={false}
                 onAsk={() => undefined}
                 onClose={() => undefined}
+                guide={stubGuide()}
                 iconUrl={id => (id ? `/pics/${id}.webp` : null)}
                 needItems={ids => <span className="test-needs">{ids.join('+')}</span>}
                 onShowCells={() => undefined}
@@ -425,6 +435,7 @@ describe('ITEMS-32: a row’s facts each on a labelled line, Where, Needs, Rewar
                 hideFound={false}
                 onAsk={() => undefined}
                 onClose={() => undefined}
+                guide={stubGuide()}
                 iconUrl={() => null}
                 needItems={ids => <span className="test-needs">{ids.join('+')}</span>}
                 onShowCells={() => undefined}
@@ -488,6 +499,7 @@ describe('ITEMS-29: a checklist row marked by its picture, the tick and the unkn
                 hideFound={false}
                 onAsk={() => undefined}
                 onClose={() => undefined}
+                guide={stubGuide()}
                 iconUrl={id => (id ? `/pics/${id}.webp` : null)}
                 needItems={() => null}
                 onShowCells={() => undefined}
@@ -552,6 +564,7 @@ describe('ITEMS-29: a checklist row marked by its picture, the tick and the unkn
                 hideFound={false}
                 onAsk={() => undefined}
                 onClose={() => undefined}
+                guide={stubGuide()}
                 iconUrl={id => (id && id !== 'unbuilt' ? `/pics/${id}.webp` : null)}
                 needItems={() => null}
                 onShowCells={() => undefined}
@@ -918,5 +931,212 @@ describe('ITEMS-45: a list whose rows are places on the map opens the map', () =
         if (!row) throw new Error('no row');
         plain.click(row);
         expect(row?.getAttribute('aria-expanded')).toBe('true');
+    });
+});
+
+describe('ITEMS-48 to ITEMS-51: a row opens its pin on the map', () => {
+    const STARS: CollectibleSet = { id: 'stars', title: 'Stars', noun: 'star' };
+    const MAPLESS = { f1: pin('on_f1'), f2: pin('on_f2') };
+    const twoFloors: LocationMap = {
+        ...oneLayerMap([MAPLESS.f1], 'f1'),
+        layers: [
+            ...oneLayerMap([MAPLESS.f1], 'f1').layers,
+            ...oneLayerMap([MAPLESS.f2], 'f2').layers,
+        ],
+    };
+    const NAMES = { far: { name: 'Far Keep' }, here: { name: 'Home Keep' } };
+    interface Opts {
+        entries: CollectibleEntry[];
+        here?: string;
+        map?: LocationMap | undefined;
+        level?: SpoilerLevel;
+        flags?: Record<string, boolean>;
+        routed?: string[];
+        closed?: string[];
+        guide?: GuideContext;
+    }
+    function open(o: Opts) {
+        const guide =
+            o.guide ??
+            guideContext({
+                catalogue: undefined,
+                gameId: null,
+                localIcons: new Set(),
+                imageExt: 'png',
+                gameState: state({ locationId: o.here ?? 'here' }),
+                locMap: o.map,
+                locationNames: NAMES,
+                routeTo: lm => o.routed?.push(lm.id),
+                ask: () => undefined,
+            });
+        return render(
+            underSpoilers(
+                <ChecklistSheet
+                    set={STARS}
+                    entries={o.entries}
+                    state={state({ locationId: o.here ?? 'here', flags: o.flags ?? {} })}
+                    locationName={e => e.locationName ?? e.name}
+                    currentLocationName={undefined}
+                    findWayfind={() => null}
+                    {...NO_EXTRAS}
+                    guide={guide}
+                    hideFound={false}
+                    onAsk={() => undefined}
+                    onClose={() => o.closed?.push('closed')}
+                />,
+                scopeAt(o.level ?? 'all'),
+            ),
+        );
+    }
+    const head = (r: ReturnType<typeof open>, name: string) =>
+        [...r.container.querySelectorAll<HTMLButtonElement>('.collect-row-head')].find(b =>
+            b.textContent?.includes(name),
+        );
+    const pinned: CollectibleEntry = {
+        id: 's1',
+        name: 'Star One',
+        collectedBy: { flag: 's1' },
+        pinId: 'on_f1',
+        locationId: 'here',
+        locationName: 'Home Keep',
+    };
+
+    it('ITEMS-48: a pinned row with no facts opens the map routed to its pin, shutting the sheet', () => {
+        const routed: string[] = [];
+        const closed: string[] = [];
+        const r = open({ entries: [pinned], map: twoFloors, routed, closed });
+        const row = head(r, 'Star One');
+        expect(row?.querySelector('[aria-label="Show on map"]')).not.toBeNull();
+        r.click(row);
+        expect(routed).toEqual(['on_f1']);
+        expect(closed).toEqual(['closed']);
+        expect(row?.getAttribute('aria-expanded')).toBeNull();
+    });
+
+    it('ITEMS-48: a pinned row with facts opens them, "Show on map" among its actions', () => {
+        const routed: string[] = [];
+        const closed: string[] = [];
+        const r = open({
+            entries: [{ ...pinned, where: 'Behind the waterfall' }],
+            map: twoFloors,
+            routed,
+            closed,
+        });
+        const row = head(r, 'Star One');
+        expect(row?.querySelector('[aria-label="Show on map"]')).toBeNull();
+        r.click(row);
+        expect(r.text()).toContain('Behind the waterfall');
+        r.click(r.button(/Show on map/));
+        expect(routed).toEqual(['on_f1']);
+        expect(closed).toEqual(['closed']);
+    });
+
+    it('ITEMS-48: a row with no pin stays a plain row', () => {
+        const routed: string[] = [];
+        const bare: CollectibleEntry = { id: 'c', name: '100 coins', collectedBy: { flag: 'c' } };
+        const r = open({ entries: [bare], map: twoFloors, routed });
+        const row = head(r, '100 coins');
+        expect(row?.querySelector('[aria-label="Show on map"]')).toBeNull();
+        expect(row?.getAttribute('aria-expanded')).toBe('false');
+        r.click(row);
+        expect(row?.getAttribute('aria-expanded')).toBe('true');
+        expect(r.button(/Show on map/)).toBeUndefined();
+        expect(r.text()).not.toContain('On the map in');
+        expect(routed).toEqual([]);
+    });
+
+    it('ITEMS-49: a row still masked as "?" opens no pin, and names no place', () => {
+        const routed: string[] = [];
+        const r = open({
+            entries: [pinned],
+            map: twoFloors,
+            level: 'left',
+            flags: { s1: false },
+            routed,
+        });
+        const masked = r.container.querySelector('[data-unseen]');
+        expect(masked?.getAttribute('data-unseen')).toBe('row:stars/s1');
+        expect(r.text()).not.toContain('Star One');
+        expect([...(masked?.querySelectorAll('button') ?? [])].map(b => b.textContent)).toEqual([
+            'Reveal',
+        ]);
+        expect(r.container.querySelector('[aria-label="Show on map"]')).toBeNull();
+        expect(r.text()).not.toContain('On the map in');
+        expect(routed).toEqual([]);
+    });
+
+    it('ITEMS-49: found, the same row is drawn and opens its pin', () => {
+        const routed: string[] = [];
+        const r = open({
+            entries: [pinned],
+            map: twoFloors,
+            level: 'left',
+            flags: { s1: true },
+            routed,
+        });
+        expect(r.container.querySelector('[data-unseen]')).toBeNull();
+        r.click(head(r, 'Star One'));
+        expect(routed).toEqual(['on_f1']);
+    });
+
+    it('ITEMS-50: a pin in another place says "On the map in <place>", as Ref does, and opens nothing', () => {
+        const routed: string[] = [];
+        const elsewhere = { ...pinned, locationId: 'far', locationName: 'Far Keep' };
+        const r = open({ entries: [elsewhere], map: twoFloors, routed });
+        const row = head(r, 'Star One');
+        expect(row?.querySelector('[aria-label="Show on map"]')).toBeNull();
+        r.click(row);
+        expect(r.container.querySelector('.guide-where')?.textContent).toBe(
+            'On the map in Far Keep',
+        );
+        expect(r.button(/Show on map/)).toBeUndefined();
+        expect(routed).toEqual([]);
+    });
+
+    it('ITEMS-50: where the player stands, a pin the map lacks (not built) says nothing', () => {
+        const r = open({ entries: [pinned], map: undefined });
+        r.click(head(r, 'Star One'));
+        expect(r.container.querySelector('.guide-where')).toBeNull();
+        expect(r.container.querySelector('[aria-label="Show on map"]')).toBeNull();
+    });
+
+    it('ITEMS-51: in a place of several floors, the route ends on the floor that holds the pin', () => {
+        const trails: { waypoints: { landmarkId?: string; layerId?: string }[] }[] = [];
+        const way = wayfinding({
+            gameState: state({ locationId: 'here' }),
+            positionRef: { current: null },
+            locMap: twoFloors,
+            customPinsForLocation: [],
+            send: () => undefined,
+            showSpotlight: () => undefined,
+            broadcastTrail: t => {
+                if (t) trails.push(t);
+            },
+            mapShown: true,
+            activePanel: 'map',
+            setActivePanel: () => undefined,
+            connectedClients: 1,
+            flashToast: () => undefined,
+            closeNudgeCard: () => undefined,
+        });
+        const guide = guideContext({
+            catalogue: undefined,
+            gameId: null,
+            localIcons: new Set(),
+            imageExt: 'png',
+            gameState: state({ locationId: 'here' }),
+            locMap: twoFloors,
+            locationNames: NAMES,
+            routeTo: way.plotRouteToLandmark,
+            ask: () => undefined,
+        });
+        const upstairs = { ...pinned, id: 's2', name: 'Star Two', pinId: 'on_f2' };
+        const r = open({ entries: [pinned, upstairs], guide });
+        r.click(head(r, 'Star Two'));
+        r.click(head(r, 'Star One'));
+        expect(trails.map(t => t.waypoints.at(-1))).toEqual([
+            expect.objectContaining({ landmarkId: 'on_f2', layerId: 'f2' }),
+            expect.objectContaining({ landmarkId: 'on_f1', layerId: 'f1' }),
+        ]);
     });
 });

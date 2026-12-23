@@ -4,8 +4,9 @@ import type {
     CollectibleStatus,
     GameState,
     CounterView,
+    MapLandmark,
 } from '@gameslate/sdk';
-import { spoilerKey, type SpoilerLevel } from '@gameslate/sdk';
+import type { SpoilerLevel } from '@gameslate/sdk';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import { IconChat, IconClose, IconMap, IconRoute } from '../icons.js';
@@ -14,8 +15,10 @@ import { checklistRows, checklistRowsShown, type ChecklistRow as Row } from './c
 import { formatNeeds } from './common.js';
 import { CollectDot, CollectPicture } from './CollectMark.js';
 import { FactLines } from './FactLines.js';
-import { DoneMark, InlineUnknownCount, UnknownMark } from './GuideBits.js';
-import { UnseenRow, useSpoilers } from './Spoilers.js';
+import type { GuideContext } from '../prompt/guide-context.js';
+import { DoneMark, InlineUnknownCount, PinAction, UnknownMark } from './GuideBits.js';
+import { useSpoilers } from './Spoilers.js';
+import { UnseenGroup } from './ChecklistUnseen.js';
 
 export interface ChecklistSheetProps {
     set: CollectibleSet;
@@ -38,7 +41,19 @@ export interface ChecklistSheetProps {
     needItems: (ids: readonly string[]) => ReactNode;
     /** opens the map on these cells, in a list whose rows are map cells (MAP-30, ITEMS-45) */
     onShowCells: (cells: readonly string[]) => void;
+    /** where a row's `pinId` is on the map the player is on, and the route to it (ITEMS-48) */
+    guide: GuideContext;
 }
+
+/* ITEMS-48: the pin a row names, when it is on the map the player is on */
+const pinOf = (entry: CollectibleEntry, props: ChecklistSheetProps) =>
+    entry.pinId ? props.guide.pinHere(entry.pinId, entry.locationId) : null;
+
+/* the sheet shuts over the map, as a wayfind does */
+const routeToPin = (lm: MapLandmark, props: ChecklistSheetProps) => {
+    props.onClose();
+    props.guide.routeTo(lm);
+};
 
 function groupRows(rows: Row[], name: (e: CollectibleEntry) => string, here: string | undefined) {
     const groups = new Map<string, Row[]>();
@@ -58,6 +73,7 @@ function ChecklistRowBody({
 }) {
     const needs = formatNeeds(entry.needs);
     const wayfind = props.findWayfind(entry);
+    const pin = pinOf(entry, props);
     return (
         <div className="collect-body">
             <FactLines
@@ -76,6 +92,24 @@ function ChecklistRowBody({
                         <IconMap size={13} />
                         <span>Map</span>
                     </button>
+                )}
+                {pin && (
+                    <button
+                        type="button"
+                        className="tool-btn"
+                        onClick={() => routeToPin(pin, props)}
+                    >
+                        <IconMap size={13} />
+                        <span>Show on map</span>
+                    </button>
+                )}
+                {/* a pin not on this map: where it is, as Ref says (ITEMS-50) */}
+                {!pin && (
+                    <PinAction
+                        guide={props.guide}
+                        pinId={entry.pinId}
+                        locationId={entry.locationId}
+                    />
                 )}
                 {wayfind && (
                     <button type="button" className="tool-btn" onClick={wayfind}>
@@ -138,6 +172,24 @@ function ChecklistRow({
     const [open, setOpen] = useState(false);
     const { entry, status } = row;
     const cell = entry.mapCell;
+    const pin = cell === undefined ? pinOf(entry, props) : null;
+    /* ITEMS-48: a row with a pin on this map and nothing more to say routes to it, as a
+     * mapped row opens the map; one with facts opens them, the map among its actions */
+    if (pin && !hasFacts(entry))
+        return (
+            <div className={`collect-row ${rowClass(status)}`}>
+                <button
+                    type="button"
+                    className="collect-row-head"
+                    onClick={() => routeToPin(pin, props)}
+                >
+                    <RowMarker row={row} props={props} pictured={pictured} />
+                    <span className="collect-name">{entry.name}</span>
+                    <MapGo label="Show on map" />
+                    <RowState status={status} />
+                </button>
+            </div>
+        );
     /* ITEMS-45: a row that is a place on the map, with nothing more to say, opens the map on it;
      * one with facts opens them, the map among its actions */
     if (cell !== undefined && !hasFacts(entry))
@@ -280,57 +332,6 @@ function useRows(props: ChecklistSheetProps): Row[] {
         state: props.state,
         placeName: props.locationName,
     });
-}
-
-/* SPOILERS-09: level 2's "?" rows, no name and no place, each with Reveal; a set of hundreds
- * says them as one count instead (ITEMS-44) */
-function KeptCount({ label, count }: { label: string; count: number }) {
-    if (count === 0) return null;
-    return (
-        <div className="collect-group is-unseen">
-            <div className="sec-kicker">
-                <span>{label}</span>
-                <span>{count}</span>
-            </div>
-        </div>
-    );
-}
-
-function UnseenGroup({
-    setId,
-    rows,
-    counted,
-}: {
-    setId: string;
-    rows: readonly Row[];
-    counted: boolean;
-}) {
-    if (rows.length === 0) return null;
-    if (counted) {
-        /* a row not read isn't known to be missing: counted apart, never as not found (SPOILERS-22) */
-        const missing = rows.filter(r => r.status === 'missing').length;
-        return (
-            <>
-                <KeptCount label="Not found yet" count={missing} />
-                <KeptCount label="Not tracked" count={rows.length - missing} />
-            </>
-        );
-    }
-    return (
-        <div className="collect-group is-unseen">
-            <div className="sec-kicker">
-                <span>Not found yet</span>
-                <span>{rows.length}</span>
-            </div>
-            {rows.map(r => (
-                <UnseenRow
-                    key={r.entry.id}
-                    className="collect-row"
-                    revealKey={spoilerKey.row(setId, r.entry.id)}
-                />
-            ))}
-        </div>
-    );
 }
 
 /** Checklist for any collectible set: grouped by area (current first), collected vs missing. */
