@@ -259,6 +259,19 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
   `validate`, and the pack test asserts none. A list of hundreds (a castle's rooms) sets
   `rows: 'left'` (only what's left is listed, and below level 3 what's kept back is one count);
   a row that joins the list later (a second castle's rooms) takes `when` (ITEMS-41 to ITEMS-44).
+  **Building the list checks the maximum.** Take the whole from the code that computes the
+  game's own percentage, or fills its menu, never from a table's length: Vagrant Story's 409
+  rooms were 361 (its completion mask) and its 80 spells 50 (the menus' four class lists), and
+  Final Fantasy Tactics' 20 jobs 19 for Ramza (men can't be Dancers), so three lists could never
+  have been finished (gameslate-ps1, 2026-12-23). A count of who is with you now (guests in a
+  roster slot) is an `amount`, not progress: the save doesn't say who has ever joined. Where the
+  game hands a thing out at random, no row can name its source: say what gives one at random, and
+  check a hint that does name one against the reward code (two Sound Novels named bar jobs that
+  don't give them).
+  **Test a list's bits where a short read would lose them**: the last id as well as the first, a
+  count past 255, every state the source returns (a battle, the world map), and another unit's
+  record beside the one read, with different values. With low ids in one state, cut-off
+  and misdirected readers passed every test (found by the same work's test review).
   A list whose rows are places on the map (rooms, map squares) gives each entry its `mapCell`,
   the cell id its drawings tag (sdk 0.10.0): the row then opens the map on it, and Map Options'
   "<title> left" veils the cells left (MAP-29, MAP-30). Tag the cell on every layer that shows
@@ -1278,6 +1291,14 @@ first). Commit the spec and the generated table; the decomp and ROM stay local.
    `osMemSize`.
 1. Build the decomp and check the output's **md5 equals the player's ROM**. Mind the region: some
    Makefiles default to another region and still print "OK" against their own checksum.
+   A decomp that says it builds in Docker or Nix often doesn't need it, nor the whole disc: read
+   its Dockerfile for the pinned compilers and unpack them in the scratchpad (32-bit ones run
+   under `qemu-user`), extract only the program files the pack reads, and build those modules.
+   gameslate-ps1 built `fft_decomp`'s five program files byte for byte that way (2026-12-23), so
+   symbols it had shipped untracked as leads became sources. Record the **commit** built and
+   probed: rood-reverse later dropped a symbol file its address test reads, so the test fails at
+   HEAD and passes at `f26b5573`. Read the decomp's README first: one whose authors ask LLMs not to use it is left
+   alone.
 2. Probe the struct offsets by compiling the decomp's headers for the console's ABI. For N64 that's
    MIPS o32: `clang --target=mips-unknown-linux-gnu -mabi=32 -S`, then read the constants back.
 3. Take global addresses from the build's symbol map.
