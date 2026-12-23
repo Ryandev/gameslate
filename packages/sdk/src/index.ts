@@ -1,4 +1,5 @@
 export * from './guard.js';
+export * from './result.js';
 export * from './types.js';
 export * from './state/state-diff.js';
 export * from './registry.js';
