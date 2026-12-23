@@ -21,7 +21,7 @@
     "pc": "node tools/pc.mjs",
     "test": "vitest run",
     "typecheck": "tsc -b packages/sdk packages/sources packages/drive packages/daemon packages/web && tsc -p tests",
-    "ui:demo": "node tools/wait-for-quiet.mjs -- node tools/ui-check-demo.mjs",
+    "ui:demo": "node tools/ui-demo.mjs",
     "lint": "eslint .",
     "lint:caps": "node tools/lint-caps.mjs",
     "format": "prettier --write .",

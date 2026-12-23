@@ -110,7 +110,17 @@ describe('release-plugins', () => {
             ],
             summary: 'rewards apart',
             trailers: ['Co-Authored-By: A <a@example.com>'],
+            remote: false,
         });
+    });
+
+    it("REMOTE-13: with --remote, runs the demo on the pins and the pin commit's check on the gaming PC", async () => {
+        const w = world();
+        await releasePlugins({ ...args, remote: true }, w.deps);
+        const core = w.calls.map(line).filter(l => l.startsWith('gameslate: yarn '));
+        expect(core[1]).toBe('gameslate: yarn ui:demo --remote');
+        expect(core[2]).toMatch(/^gameslate: yarn check-and-commit --remote -m chore\(plugins\)/);
+        expect(parseArgs(['--remote', '--summary', 's', 'a=x']).remote).toBe(true);
     });
 
     it.each([
