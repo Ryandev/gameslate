@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
+import { StringDecoder } from 'node:string_decoder';
 import { STATE_LIMITS } from '@gameslate/sdk';
 import {
     IpcMessageSchema,
@@ -116,6 +117,8 @@ export class LaunchWrapperIpc {
     private accept(conn: net.Socket): void {
         this.connections.add(conn);
         let buffer = '';
+        /* a character's bytes may be split across two chunks: the decoder holds the part until the rest comes */
+        const decoder = new StringDecoder('utf8');
         let streamedGameId: string | null = null;
         /* Once per connection: a broken wrapper sends many lines a second. */
         let warned = false;
@@ -148,7 +151,7 @@ export class LaunchWrapperIpc {
             this.handlers.onMessage(msg);
         };
         conn.on('data', chunk => {
-            buffer += chunk.toString('utf8');
+            buffer += decoder.write(chunk);
             if (
                 buffer.length > MAX_IPC_LINE_CHARS &&
                 !buffer.slice(0, MAX_IPC_LINE_CHARS + 1).includes('\n')
