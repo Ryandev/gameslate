@@ -12,10 +12,11 @@ import { usePlugins, type PluginsApi } from './usePlugins.js';
 /*
  * Pairing as Settings sees it (docs/specs/pairing.md): who this page is to the PC, and on the
  * PC's own page, or the main device's, its devices, pending codes and the code just made. The page
- * that finds GameSlate has no main device claims it, once, when it opens (PAIRING-59).
+ * that finds GameSlate has no main device claims it, once, when it opens (PAIRING-59): the app
+ * shell mounts this for every page, not only Settings (#259).
  */
 
-/* the PC's own page asks again this often while Settings is open: a device that pairs or a code
+/* the PC's own page asks again this often while Settings is open (it asks once on any other page): a device that pairs or a code
  * that runs out shows without a reload */
 const PC_POLL_MS = 5000;
 
@@ -85,7 +86,7 @@ async function ask(url: string, body?: object): Promise<unknown> {
 /** Asks the PC on opening, and again each time the page's live connection comes back (Remove
  * closes a device's connection to tell it) and each time a link pairs this page (`paired`
  * counts them): PAIRING-40. */
-export function usePairing(connStatus: ConnStatus, paired: number): PairingApi {
+export function usePairing(connStatus: ConnStatus, paired: number, polls = true): PairingApi {
     const [view, setView] = useState<PairingView | undefined>(undefined);
     const [error, setError] = useState<string | null>(null);
     const [code, setCode] = useState<PairingCode | null>(null);
@@ -132,7 +133,7 @@ export function usePairing(connStatus: ConnStatus, paired: number): PairingApi {
                 }),
         [show, fail, claim],
     );
-    const onPc = managesDevices(view);
+    const polling = managesDevices(view) && polls;
     const live = connStatus === 'live';
     const wasLive = useRef<boolean | null>(null);
     useEffect(() => {
@@ -145,10 +146,10 @@ export function usePairing(connStatus: ConnStatus, paired: number): PairingApi {
         if (paired > 0) void read();
     }, [read, paired]);
     useEffect(() => {
-        if (!onPc) return undefined;
+        if (!polling) return undefined;
         const timer = window.setInterval(() => void read(), PC_POLL_MS);
         return () => window.clearInterval(timer);
-    }, [read, onPc]);
+    }, [read, polling]);
     const change = (route: string, body: object) =>
         void ask(`/api/pairing/${route}`, body).then(show).catch(fail);
     return {
@@ -170,16 +171,8 @@ export function usePairing(connStatus: ConnStatus, paired: number): PairingApi {
     };
 }
 
-/** Settings' pairing, and its plugins, which re-reads every manifest when the cog opens only
- * for the PC or a paired device (PAIRING-16). */
-export function usePairedPlugins(
-    connStatus: ConnStatus,
-    paired: number,
-): {
-    pairing: PairingApi;
-    plugins: PluginsApi;
-} {
-    const pairing = usePairing(connStatus, paired);
-    const plugins = usePlugins(true, mayChangeOf(pairing.view) === true);
-    return { pairing, plugins };
+/** Settings' plugins, which re-read every manifest when the cog opens only for the PC or a
+ * paired device (PAIRING-16). */
+export function useSettingsPlugins(pairing: PairingApi): PluginsApi {
+    return usePlugins(true, mayChangeOf(pairing.view) === true);
 }
