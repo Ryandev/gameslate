@@ -2,7 +2,7 @@
     "id": "shipofharkinian",
     "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
     "author": "Ryandev",
-    "version": "0.8.17",
+    "version": "0.8.19",
     "sdkApi": 5,
     "games": [
         {
@@ -185,10 +185,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "34a587f1ea46ef698f90539257410522e2a01014db079ace91ba732468fc075d"
+        "sha256": "2b0c159c99f2bd5893b0633ef6b86962bf6da8839b7ff4c2f9242fd10eb1ce92"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "7457df3da1e8288bf715fbfba09187293f486538d7c60bc10e3cb788e9acc90d"
+        "sha256": "45b205bcf5639c28a73b1fceb348bd2ab0508aa301561391a1c1c7a82388d058"
     }
 }

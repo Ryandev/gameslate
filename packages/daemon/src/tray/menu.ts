@@ -1,3 +1,8 @@
+import {
+    FACTORY_RESET_NAME,
+    FACTORY_RESET_QUESTION as QUESTION_TEXT,
+} from '../pairing/factory-reset-words.js';
+
 /*
  * What the Windows tray icon offers (docs/specs/windows-tray.md): the right-click menu, its status
  * line, and which command a click asks for. Pure, so it's tested on Linux; the window that shows
@@ -5,7 +10,7 @@
  */
 
 /** What a click on the tray icon or its menu asks GameSlate to do. */
-export const TRAY_COMMANDS = ['open', 'restart', 'reset-pairing', 'quit'] as const;
+export const TRAY_COMMANDS = ['open', 'restart', 'factory-reset', 'quit'] as const;
 export type TrayCommand = (typeof TRAY_COMMANDS)[number];
 
 /** The menu's ids, as WM_COMMAND and TrackPopupMenu carry them (0 means nothing was chosen). */
@@ -13,24 +18,24 @@ export const MENU_IDS: Readonly<Record<TrayCommand, number>> = {
     open: 1,
     restart: 2,
     quit: 3,
-    'reset-pairing': 4,
+    'factory-reset': 4,
 };
 
-/** What the tray's message box asks before Reset pairing acts (PAIRING-18, TRAY-13): the PC's
+/** What the tray's message box asks before Factory reset acts (PAIRING-18, TRAY-13): the PC's
  * own page asks the same. */
-export const RESET_PAIRING_QUESTION = {
-    caption: 'Reset pairing',
-    text: 'Remove every paired device and pending code? Each device would have to be added again.',
+export const FACTORY_RESET_QUESTION = {
+    caption: FACTORY_RESET_NAME,
+    text: QUESTION_TEXT,
 } as const;
 
 /** What the tray says when a reset the player said Yes to failed (TRAY-13): the core's own words
  * only, as the error's may carry anything; why it failed is in GameSlate.log. */
-export const RESET_PAIRING_FAILED = {
-    caption: 'Reset pairing',
-    text: "Pairing couldn't be reset: see GameSlate's log.",
+export const FACTORY_RESET_FAILED = {
+    caption: FACTORY_RESET_NAME,
+    text: "GameSlate couldn't be reset: see its log.",
 } as const;
 
-/** What a command came to: done, refused as GameSlate stops, or a Reset pairing that failed,
+/** What a command came to: done, refused as GameSlate stops, or a Factory reset that failed,
  * which the player must be told. */
 export type TrayOutcome = 'done' | 'stopping' | 'reset-failed';
 
@@ -44,7 +49,7 @@ export function statusLine(gameTitle: string | null): string {
     return gameTitle === null ? 'Waiting for a game' : `Watching ${gameTitle}`;
 }
 
-/** The right-click menu, in the maintainer's order (TRAY-03), with Reset pairing before Quit
+/** The right-click menu, in the maintainer's order (TRAY-03), with Factory reset before Quit
  * (TRAY-13). "Open" is the left click's action, so it's the menu's default item (drawn bold), as
  * Windows' own tray icons do. */
 export function trayMenu(status: string): TrayMenuItem[] {
@@ -53,7 +58,7 @@ export function trayMenu(status: string): TrayMenuItem[] {
         { kind: 'separator' },
         { kind: 'command', command: 'open', label: 'Open GameSlate', isDefault: true },
         { kind: 'command', command: 'restart', label: 'Restart GameSlate', isDefault: false },
-        { kind: 'command', command: 'reset-pairing', label: 'Reset pairing…', isDefault: false },
+        { kind: 'command', command: 'factory-reset', label: 'Factory reset…', isDefault: false },
         { kind: 'command', command: 'quit', label: 'Quit GameSlate', isDefault: false },
     ];
 }
@@ -93,7 +98,7 @@ export function readStatus(buffer: SharedArrayBuffer): string {
 }
 
 /**
- * The daemon's side of the commands: open the page, reset pairing (asked already, in the tray's
+ * The daemon's side of the commands: open the page, factory reset (asked already, in the tray's
  * message box), or stop for a restart or a quit, each at most once (a second Quit while the
  * first stops does nothing). `stop` is the daemon's own shutdown.
  */
@@ -103,7 +108,7 @@ export class TrayCommands {
     constructor(
         private readonly actions: {
             openPage: () => void;
-            resetPairing: () => void;
+            factoryReset: () => void;
             restart: () => void;
             quit: () => void;
             log: (line: string) => void;
@@ -119,8 +124,8 @@ export class TrayCommands {
             case 'open':
                 this.actions.openPage();
                 return 'done';
-            case 'reset-pairing':
-                return this.resetPairing();
+            case 'factory-reset':
+                return this.factoryReset();
             case 'restart':
                 this.stopping = true;
                 this.actions.log('[tray] Restart GameSlate');
@@ -136,18 +141,20 @@ export class TrayCommands {
 
     /* a store that can't be written is said in the log, and to the player by the tray (tray.ts);
      * it never stops GameSlate */
-    private resetPairing(): TrayOutcome {
+    private factoryReset(): TrayOutcome {
         try {
-            this.actions.resetPairing();
+            this.actions.factoryReset();
         } catch (e) {
             /* Recovered: a failed reset is logged and the menu's outcome reports it, so the
              * player is told */
             this.actions.log(
-                `[tray] Reset pairing failed: ${e instanceof Error ? e.message : String(e)}`,
+                `[tray] Factory reset failed: ${e instanceof Error ? e.message : String(e)}`,
             );
             return 'reset-failed';
         }
-        this.actions.log('[tray] Reset pairing: every paired device and pending code is removed');
+        this.actions.log(
+            '[tray] Factory reset: every device, the main one too, and every pending code is removed',
+        );
         return 'done';
     }
 }

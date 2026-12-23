@@ -5,6 +5,8 @@
  * nothing saved to see the pop-up. The key and shape are the app's (packages/web/src/spoilers/spoiler-prefs.ts).
  */
 
+import { withRoom } from './demo-room.mjs';
+
 export const SPOILERS_KEY = 'gameslate.spoilers';
 
 /** The saved spoiler settings with every game in `games` at `level`, reveals as given. */
@@ -30,6 +32,7 @@ export async function seedSpoilers(ctx, prefs) {
  * names see them all; `raw` is the browser as launched, for a check that sets its own level.
  */
 export function showingEverything(browser, games) {
+    withRoom(browser);
     return {
         raw: browser,
         newContext: async opts => {

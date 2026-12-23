@@ -12,7 +12,7 @@ import { guard } from '@gameslate/sdk';
  * compile shaders on one desktop), no sound, no first-boot hints. EDispMethod and
  * ESoundOutputMethod are the same in 2.1.1 and later 2.x (Config.cs). `LastWrittenFrom` is the
  * version 2.3.3+ check before loading a config: without it a modal "Mismatched version in config
- * file" box waits for a click. It starts minimized, so `RunInBackground` (keep emulating
+ * file" box waits for a click. It never has the focus, so `RunInBackground` (keep emulating
  * without focus) is set and `StartPaused` cleared. Written before every run, so nothing a
  * person changed sticks. Rewind is off: it saves a state as the game loads, which crashed
  * BizHawk 2.3.3's Mupen64Plus (AccessViolation in SaveStateBinary from Rewinder.Initialize);

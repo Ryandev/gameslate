@@ -228,6 +228,12 @@ const bufferOf = (data: Uint8Array): ArrayBuffer => data.slice().buffer;
 function toWire(host: SandboxAssetsHostApi, out: AssetOutput): AssetOutputWire {
     if (out.kind === 'mesh') return { ...out, data: host.emitBinary(bufferOf(out.data)) };
     if (out.kind === 'image') return { ...out, pixels: host.emitBinary(bufferOf(out.pixels)) };
+    if (out.kind === 'floorplan') {
+        const { heights, ...drawing } = out.drawing;
+        if (!heights) return { ...out, drawing };
+        const sent = { data: host.emitBinary(bufferOf(heights.data)), reach: heights.reach };
+        return { ...out, drawing: { ...drawing, heights: sent } };
+    }
     return out;
 }
 

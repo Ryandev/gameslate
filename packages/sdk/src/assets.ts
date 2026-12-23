@@ -3,6 +3,8 @@ import { NavGraphSchema } from './navigation.js';
 import { MissionLabelsSchema } from './mission-labels.js';
 import { LocationMetaSchema, MapCellIdSchema } from './registry.js';
 import { guard } from './guard.js';
+import { HEIGHTS_MAX_ABS, heightsProblem } from './heights.js';
+import { meshProblem } from './gs3d.js';
 
 /*
  * Asset extraction (docs/plugin-architecture.md § Asset extraction). A plugin lists what it can
@@ -57,24 +59,52 @@ export const FloorplanLayerSchema = z
          * only as part of a bigger shape (a room of several cells) when a list's rows are map
          * cells (MAP-29, sdk 0.10.0). Needs `cells`; its paint is ignored */
         cellAreas: z.literal(true).optional(),
+        /** this layer is the ground, or the walls, of the drawing's `heights`: an app that draws
+         * them replaces it with its own shading (MAP-71); one that doesn't draws it as it is.
+         * Needs the drawing's `heights` (MAP-74) */
+        ground: z.literal(true).optional(),
+        walls: z.literal(true).optional(),
     })
     .refine(l => l.cells === undefined || l.cells.length === l.paths.length, {
         message: 'cells names one cell for each path',
     })
     .refine(l => l.cellAreas === undefined || l.cells !== undefined, {
         message: 'a cellAreas layer names the cell of each path',
+    })
+    .refine(l => !(l.ground && l.walls), { message: 'a layer is ground or walls, not both' })
+    .refine(l => !(l.cellAreas && (l.ground || l.walls)), {
+        message: 'a cell-areas layer is never drawn, so it is neither ground nor walls',
     });
 export type FloorplanLayer = z.infer<typeof FloorplanLayerSchema>;
 
-export const FloorplanDrawingSchema = z.object({
-    width: Size,
-    height: Size,
-    /** Ignored since 2026-12-10: a map has no backdrop, the page shows through it (MAP-08).
-     * Accepted so plugins built against sdk 0.4.2 or older, which send it, still validate. */
-    background: Colour.optional(),
-    /** bottom to top */
-    layers: z.array(FloorplanLayerSchema).max(100),
+/** Binary data in an output: in plugin code a Uint8Array; across the sandbox boundary, an index
+ * into the chunks the guest handed the core during that call. */
+const BinaryRef = z.number().int().nonnegative();
+
+/** The ground's triangles and the walls, to shade by height relative to the player (MAP-65 to
+ * MAP-77): the bytes are checked by `heightsProblem`, by the writer. */
+export const FloorplanHeightsSchema = z.object({
+    /** the heights file (heights.ts) */
+    data: BinaryRef,
+    /** the height difference at which the shading stops changing, in the game's units */
+    reach: z.number().positive().max(HEIGHTS_MAX_ABS),
 });
+
+export const FloorplanDrawingSchema = z
+    .object({
+        width: Size,
+        height: Size,
+        /** Ignored since 2026-12-10: a map has no backdrop, the page shows through it (MAP-08).
+         * Accepted so plugins built against sdk 0.4.2 or older, which send it, still validate. */
+        background: Colour.optional(),
+        /** bottom to top */
+        layers: z.array(FloorplanLayerSchema).max(100),
+        /** optional; an app that doesn't know it draws the layers (an old app drops the field) */
+        heights: FloorplanHeightsSchema.optional(),
+    })
+    .refine(d => d.heights !== undefined || !d.layers.some(l => l.ground || l.walls), {
+        message: 'a ground or walls layer needs the drawing’s heights',
+    });
 export type FloorplanDrawing = z.infer<typeof FloorplanDrawingSchema>;
 
 const cellAttr = (cell: string | undefined) => (cell === undefined ? '' : ` data-cell="${cell}"`);
@@ -94,6 +124,11 @@ function strokeRuns(layer: FloorplanLayer): Array<{ cell: string | undefined; d:
 
 /* the web's map reads this group's shapes as cell areas and never draws them (MAP-29) */
 export const CELL_AREAS_ATTR = 'data-cell-areas';
+
+/* the attributes the web's map reads a heights drawing by (MAP-76) */
+export const GROUND_ATTR = 'data-ground';
+export const WALLS_ATTR = 'data-walls';
+export const HEIGHTS_REACH_ATTR = 'data-heights-reach';
 
 function layerToSvg(layer: FloorplanLayer): string[] {
     if (layer.cellAreas)
@@ -123,12 +158,20 @@ function layerToSvg(layer: FloorplanLayer): string[] {
     );
 }
 
+/* a ground or walls layer, in a group that says so: the app that shades by height leaves it out */
+function markedLayerToSvg(layer: FloorplanLayer): string[] {
+    const mark = layer.ground ? GROUND_ATTR : layer.walls ? WALLS_ATTR : null;
+    const lines = layerToSvg(layer);
+    return mark === null ? lines : [`  <g ${mark}="">`, ...lines, '  </g>'];
+}
+
 /** The SVG for a drawing. Every value in it has passed the schema, so it's safe to serve. */
 export function floorplanToSvg(drawing: FloorplanDrawing): string {
     const { width: w, height: h } = drawing;
+    const reach = drawing.heights ? ` ${HEIGHTS_REACH_ATTR}="${drawing.heights.reach}"` : '';
     return [
-        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">`,
-        ...drawing.layers.flatMap(layerToSvg),
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"${reach}>`,
+        ...drawing.layers.flatMap(markedLayerToSvg),
         '</svg>',
         '',
     ].join('\n');
@@ -146,10 +189,6 @@ function isJsonObjectText(text: string): boolean {
         return false;
     }
 }
-
-/** Binary data in an output: in plugin code a Uint8Array; across the sandbox boundary, an index
- * into the chunks the guest handed the core during that call. */
-const BinaryRef = z.number().int().nonnegative();
 
 export const ImagePurposeSchema = z.enum(['atlas', 'map', 'icon', 'actor']);
 export type ImagePurpose = z.infer<typeof ImagePurposeSchema>;
@@ -218,8 +257,14 @@ export type AssetOutputWire = z.infer<typeof AssetOutputSchema>;
 export const AssetResultSchema = z.object({ outputs: z.array(AssetOutputSchema).max(1000) });
 
 /** An output as plugin code builds it: binary data as bytes. */
+type FloorplanWire = Extract<AssetOutputWire, { kind: 'floorplan' }>;
 export type AssetOutput =
-    | Exclude<AssetOutputWire, { kind: 'mesh' | 'image' }>
+    | Exclude<AssetOutputWire, { kind: 'mesh' | 'image' | 'floorplan' }>
+    | (Omit<FloorplanWire, 'drawing'> & {
+          drawing: Omit<FloorplanDrawing, 'heights'> & {
+              heights?: { data: Uint8Array; reach: number };
+          };
+      })
     | (Omit<Extract<AssetOutputWire, { kind: 'mesh' }>, 'data'> & { data: Uint8Array })
     | (Omit<Extract<AssetOutputWire, { kind: 'image' }>, 'pixels'> & { pixels: Uint8Array });
 
@@ -239,27 +284,6 @@ export interface InputFile {
     readonly handle?: number;
 }
 
-const GS3D_MAGIC = 'GS3D';
-const GS3D_HEADER_BYTES = 32;
-const GS3D_VERTEX_BYTES = 36;
-
-/** Why bytes aren't a GS3D mesh (magic, version 1, length matching its opaque and translucent
- * vertex counts), or null. */
-export function meshProblem(data: Uint8Array): string | null {
-    if (data.length < GS3D_HEADER_BYTES) return 'shorter than a GS3D header';
-    /* by loop, not a spread: plugin code runs it in the sandbox, which bounds spread calls */
-    const magic = Array.from(data.subarray(0, 4), b => String.fromCharCode(b)).join('');
-    if (magic !== GS3D_MAGIC) return 'not GS3D';
-    const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-    if (view.getUint32(4, true) !== 1) return 'not GS3D version 1';
-    /* opaque vertices, then translucent ones (packages/web/src/map/mesh-gl.ts reads both) */
-    const vertices = view.getUint32(8, true) + view.getUint32(12, true);
-    if (data.length !== GS3D_HEADER_BYTES + vertices * GS3D_VERTEX_BYTES) {
-        return `length doesn't match its ${vertices} vertices`;
-    }
-    return null;
-}
-
 /* what stands where an output's bytes were once the sandbox has moved them out (the wire form) */
 const BINARY_REF_STANDIN = 0;
 
@@ -273,6 +297,15 @@ const BINARY_REF_STANDIN = 0;
  * refuses, a bad id or 0 × 0 (2026-12-11).
  */
 export function isValidAssetOutput(output: AssetOutput): boolean {
+    if (output.kind === 'floorplan') {
+        const { heights, ...rest } = output.drawing;
+        if (heights && heightsProblem(heights.data) !== null) return false;
+        const standIn = heights && { data: BINARY_REF_STANDIN, reach: heights.reach };
+        return AssetOutputSchema.safeParse({
+            ...output,
+            drawing: { ...rest, ...(standIn ? { heights: standIn } : {}) },
+        }).success;
+    }
     if (output.kind === 'image')
         return (
             output.pixels.length === output.width * output.height * 4 &&

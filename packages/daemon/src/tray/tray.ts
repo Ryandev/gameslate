@@ -55,15 +55,15 @@ const newWorker = (entryFile: string, data: TrayWorkerData): TrayThread =>
 function tellResetFailed(o: TrayOptions, hwnd: bigint | null): void {
     try {
         if (hwnd === null) {
-            o.log("[tray] the tray's window isn't up: it can't say Reset pairing failed");
+            o.log("[tray] the tray's window isn't up: it can't say Factory reset failed");
             return;
         }
         if (o.postMessage()(hwnd, WM_PAIRING_NOT_RESET, 0n, 0n)) return;
-        o.log("[tray] Windows didn't pass the tray's window that Reset pairing failed");
+        o.log("[tray] Windows didn't pass the tray's window that Factory reset failed");
     } catch (e) {
         /* Recovered: if the tray cannot be told, it is logged; there is nothing else to notify */
         o.log(
-            `[tray] ${e instanceof Error ? e.message : String(e)}: the tray can't say Reset pairing failed`,
+            `[tray] ${e instanceof Error ? e.message : String(e)}: the tray can't say Factory reset failed`,
         );
     }
 }
