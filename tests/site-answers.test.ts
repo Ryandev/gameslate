@@ -387,21 +387,24 @@ describe('the Ship of Harkinian page', () => {
 describe('the AI statement', () => {
     it('SITE-17: says what Claude did, what the maintainer does, and what to check', () => {
         const ai = words(doc.getElementById('ai'));
-        expect(ai).toMatch(/written by Claude, an AI model made by Anthropic/);
-        expect(ai).toMatch(/decides what GameSlate does and what is merged/);
+        expect(words(doc.querySelector('#ai h2'))).toBe('How AI is used here');
+        expect(ai).toMatch(/written with Claude Code, Anthropic's coding assistant/);
+        expect(ai).toMatch(/Ryan Powell, directs the work, owns the project/);
+        expect(ai).toMatch(/approves each release on GitHub/);
         expect(ai).toMatch(/Co-Authored-By: Claude/);
-        expect(ai).toMatch(/can be wrong/);
-        expect(ai).toMatch(/Chat, inside the app, uses an AI only if you set one up/);
+        expect(ai).toMatch(/not mean the code is free of mistakes/);
+        expect(ai).toMatch(/hint chat is an AI too, and can be wrong/);
         expect(AI_STATEMENT).toHaveLength(4);
         expect([...doc.querySelectorAll('#ai a')].map(a => a.getAttribute('href'))).toEqual(
             expect.arrayContaining([`${REPO_URL}/issues`, `${REPO_URL}/commits/main`]),
         );
     });
 
-    it('SITE-17: matches the README’s statement once the README has one', () => {
+    it('SITE-17: shares the README’s sentences once the README has its section', () => {
         const readme = read('README.md').replace(/\s+/g, ' ');
-        const at = readme.search(/Made with AI/);
-        if (at < 0) return;
-        for (const p of AI_STATEMENT) expect(readme.slice(at)).toContain(p.replace(/\s+/g, ' '));
+        const at = readme.indexOf('## How AI is used here');
+        const shared = [AI_STATEMENT[0].split(': most')[0], AI_STATEMENT[1], AI_STATEMENT[3]];
+        const missing = at < 0 ? [] : shared.filter(p => !readme.slice(at).includes(p));
+        expect(missing).toEqual([]);
     });
 });

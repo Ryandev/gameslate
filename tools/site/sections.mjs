@@ -174,19 +174,19 @@ export function safeSection() {
 </section>`;
 }
 
-/* The same words as the README's "Made with AI" (#313): to be matched in review (SITE-17). The
+/* The same words as the README's "How AI is used here" (#313, origin/docs/313-readme when written): to be matched in review (SITE-17). The
  * commits' Co-Authored-By lines are in `git log`. */
 export const AI_STATEMENT = [
-    'Most of GameSlate was written by AI. Its code, its tests, its specifications and the words in the app and on this page were written by Claude, an AI model made by Anthropic, working as a coding agent in the project’s repository. The maintainer, Ryan Powell, decides what GameSlate does and what is merged.',
-    'Every commit Claude helped with says so in its message, in a “Co-Authored-By: Claude” line, so the project’s history shows it.',
-    'What that means for you: AI makes mistakes. The hints and guides in the plugins are written the same way and can be wrong, so check one against the game before you rely on it. If you find a mistake, say so on GitHub.',
-    'Chat, inside the app, uses an AI only if you set one up with your own key. GameSlate does not choose one for you.',
+    "Most of GameSlate is written with AI. The code is written with Claude Code, Anthropic's coding assistant, and the commits credit it: most of this repository's commits carry a `Co-Authored-By: Claude` line (Claude Opus and Claude Sonnet).",
+    'The maintainer, Ryan Powell, directs the work, owns the project, and is responsible for what ships; he approves each release on GitHub.',
+    'What stands between AI-written code and a release is in the repository: tests beside the code, a test that fails when a numbered criterion has no test, separate review agents with their own checklists, memory addresses checked against the game’s own source or screen, and no game’s files, art or text committed.',
+    'This does not mean the code is free of mistakes or has been audited by anyone outside the project. The hint chat is an AI too, and can be wrong, so treat its answers as hints.',
 ];
 
 /** The AI statement (SITE-17). */
 export function aiSection() {
     return `<section id="ai" class="wrap" aria-labelledby="ai-title">
-<h2 id="ai-title">Made with AI</h2>
+<h2 id="ai-title">How AI is used here</h2>
 <div class="prose">${AI_STATEMENT.map(p => `<p>${esc(p)}</p>`).join('')}<p><a href="${REPO_URL}/issues" rel="noopener noreferrer">Report a mistake</a> · <a href="${REPO_URL}/commits/main" rel="noopener noreferrer">The history</a></p></div>
 </section>`;
 }

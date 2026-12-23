@@ -83,9 +83,9 @@ page answers them in this order: does it work with my game (the table), does it 
   first ten minutes are being made for (#308) and its version matters (the plugin reads 9.1.2; the
   current release is 9.3.3, gameslate-shipofharkinian#6). It speaks of the released plugin (0.8.10
   in `v2.4.2`), not of later ones.
-- **The AI statement** is in the footer's section "Made with AI" on the front page and says what
-  Claude did and what the maintainer does. It must match the README's (#313); the README's was
-  not yet pushed when this was written, so the two are to be matched in review.
+- **The AI statement** is in the footer's section "How AI is used here" on the front page, in the words of the README's
+  (#313, read from its branch `docs/313-readme` on 2026-12-23, without its commit count, which
+  goes stale). A test holds the shared sentences once the README has the section.
 - **Pictures stay Freedoom and GameSlate's own screens** (#306 is the maintainer's decision). The
   new sections have none.
 
@@ -165,11 +165,12 @@ None. The page has no script and no form, and loads only its own origin's files.
   the system), that other versions, 9.3.3 among them, and Windows builds are not supported yet;
   what it shows; what it does not track yet; and how to report a problem. It names no version it
   does not read, and every version it names as read is in the data.
-- **SITE-17** "Made with AI" says that most of GameSlate's code, tests, specs and words were
-  written by Claude, an AI model made by Anthropic, working as a coding agent; that the maintainer
-  decides what is merged; that commits carry a `Co-Authored-By: Claude` line (the history has
-  them); that the plugins' written hints and guides can be wrong; and that Chat uses an AI only
-  when the player sets one up. It links the source. Its sentences match the README's.
+- **SITE-17** "How AI is used here" says that most of GameSlate is written with AI (Claude Code,
+  Anthropic's coding assistant); that commits carry a `Co-Authored-By: Claude` line; that the
+  maintainer directs the work and approves each release; what stands between AI-written code and
+  a release; that this does not mean the code is free of mistakes; and that the hint chat is an AI
+  too and can be wrong. Its first sentence, its maintainer sentence and its last paragraph are the
+  README's words (#313).
 - **SITE-18** The new sections read on a phone: at 390 px nothing runs off the side, the table's
   rows stack (each cell named by its column), every new link and button is at least 44 px tall,
   and `shipofharkinian/` passes the same checks as the front page. _(offline UI check)_
