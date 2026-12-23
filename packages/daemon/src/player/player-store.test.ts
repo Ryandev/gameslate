@@ -37,6 +37,49 @@ describe('PlayerStore', () => {
         expect(new PlayerStore(dir).completedPins).toEqual({ g: ['town:chest'] });
     });
 
+    it('NETWORK-25: pins already saved past the bounds are cut when read, newest kept, the original kept beside the file and said', () => {
+        const store = fresh();
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const manyGames = (value: (i: number) => unknown) =>
+            Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`g${i}`, value(i)]));
+        const completedText = JSON.stringify(manyGames(i => [`k${i}`]));
+        fs.writeFileSync(path.join(dir, 'completed-pins.json'), completedText);
+        fs.writeFileSync(
+            path.join(dir, 'custom-pins.json'),
+            JSON.stringify(
+                manyGames(i => [
+                    {
+                        id: `a${i}`,
+                        locationId: 'l',
+                        layerId: 'y',
+                        u: 0,
+                        v: 0,
+                        world: [0, 0, 0],
+                        label: 'n',
+                        createdAt: 0,
+                    },
+                ]),
+            ),
+        );
+        const reread = new PlayerStore(dir);
+        const games = Object.keys(reread.completedPins);
+        expect(games.length).toBeLessThan(300);
+        expect(games.at(-1)).toBe('g299');
+        expect(Object.keys(reread.customPins).at(-1)).toBe('g299');
+        expect(Object.keys(store.completedPins)).toEqual([]);
+        /* nothing is lost without a trace */
+        expect(fs.readFileSync(path.join(dir, 'completed-pins.json.over-cap'), 'utf8')).toBe(
+            completedText,
+        );
+        expect(fs.existsSync(path.join(dir, 'custom-pins.json.over-cap'))).toBe(true);
+        expect(warn.mock.calls.flat().join('\n')).toContain('over-cap');
+        /* a file within the bounds is left alone: no copy */
+        fs.rmSync(path.join(dir, 'completed-pins.json.over-cap'));
+        fs.writeFileSync(path.join(dir, 'completed-pins.json'), '{"g":["k"]}');
+        new PlayerStore(dir);
+        expect(fs.existsSync(path.join(dir, 'completed-pins.json.over-cap'))).toBe(false);
+    });
+
     it('writes owner-only files', () => {
         fresh().setCustomPins({});
         expect(fs.statSync(path.join(dir, 'custom-pins.json')).mode & 0o777).toBe(0o600);

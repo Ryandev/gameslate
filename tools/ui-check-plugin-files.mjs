@@ -7,6 +7,7 @@
  */
 
 import path from 'node:path';
+import { closeRouted } from './close-routed.mjs';
 import { openSettings } from './ui-check-nav.mjs';
 
 /* plugins checked over the run's games: a full run that checked none fails */
@@ -107,6 +108,6 @@ export async function checkPluginFiles(browser, { game, port, expect, outDir }) 
         fail(after?.files.accepted === true, "Allow didn't record the files shown");
         fail(after?.features.assets.on === true, "Allow didn't turn map building on");
     } finally {
-        await ctx.close();
+        await closeRouted(ctx);
     }
 }

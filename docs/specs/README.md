@@ -54,6 +54,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [plugin-files.md](plugin-files.md) | `FILES-`: the files a plugin's asset code reads, declared and shown to the player; Windows' moved folders and Steam anywhere (#38; not built) |
 | [windows-tray.md](windows-tray.md) | `TRAY-`: GameSlate in the Windows tray, with no window |
 | [windows-installer.md](windows-installer.md) | `INSTALLER-`, `DISC-`: the Windows installer, and the game disc found by itself |
+| [linux-install.md](linux-install.md) | `LINUXINSTALL-`: the one-step Linux install (#23; the stub, its checks and the installer in the tarball built; automatic updates, uninstall, the Steam wrappers and a signed tarball not) |
 | [uninstall.md](uninstall.md) | `UNINSTALL-`: uninstalling GameSlate from its own page in Settings |
 | [updates.md](updates.md) | `UPDATES-`: signed tester builds, and the updater that checks them |
 | [theme.md](theme.md) | `THEME-`: game skins, colours and contrast |
@@ -65,6 +66,8 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [check-and-commit.md](check-and-commit.md) | `COMMIT-`: what `yarn check-and-commit` refuses before it runs the check (#207) |
 | [plugin-template.md](plugin-template.md) | `TEMPLATE-`: what a new plugin repo starts with (#179) |
 | [identity-check.md](identity-check.md) | `IDENT-`: `tools/identity-check.mjs`, the commit identities `.mailmap` declares (#224) |
+| [release-plugins.md](release-plugins.md) | `RELPLUG-`: what `yarn release-plugins` refuses before it waits for a quiet machine (#241, #245) |
 | [remote-check.md](remote-check.md) | `REMOTE-`: `check-and-commit --remote`, the full check on the gaming PC |
 | [csp.md](csp.md) | `CSP-`: the page's Content-Security-Policy and Trusted Types (#231) |
 | [overlap.md](overlap.md) | `OVERLAP-`: `gameslate-plugin overlap`, the check of guide text against its sources (#209) |
+| [placeholders.md](placeholders.md) | `PLACEHOLDER-`: the check that fails on a placeholder left in docs, rules and skills (#270) |

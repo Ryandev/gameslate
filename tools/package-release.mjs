@@ -2,7 +2,7 @@
 /*
  * Packs a built tree (`yarn build`) into release/gameslate-<version>.tar.gz and its .sha256: the
  * daemon, the web app, the preset plugins, the gameslate command and the console launch wrappers, the user
- * service, and the licences of everything bundled. The release workflow runs it after `yarn verify`.
+ * service, the Linux installer (deploy/linux), and the licences of everything bundled. The release workflow runs it after `yarn verify`.
  */
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -27,6 +27,10 @@ export const RELEASE_FILES = [
     ['deploy/ps3-gameslate', 'bin/ps3-gameslate'],
     ['deploy/xbox360-gameslate', 'bin/xbox360-gameslate'],
     ['deploy/gameslate.service', 'gameslate.service'],
+    /* the installer install.sh runs after checking the release, and the QR it ends with
+     * (docs/specs/linux-install.md): deploy/linux/verify-release.mjs checks both against the tag */
+    ['deploy/linux/install-release.sh', 'install-release.sh'],
+    ['deploy/linux/print-address.mjs', 'print-address.mjs'],
     ['LICENSE', 'LICENSE'],
     ['THIRD_PARTY_NOTICES.md', 'THIRD_PARTY_NOTICES.md'],
     ['README.md', 'README.md'],
