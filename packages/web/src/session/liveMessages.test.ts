@@ -49,6 +49,7 @@ const cursor = (over: Partial<ConnCursor> = {}): ConnCursor => ({
     sessionId: 's1',
     lastSeq: 10,
     backoffMs: 5000,
+    resyncAsked: false,
     ...over,
 });
 
@@ -159,7 +160,12 @@ describe('handleServerMessage', () => {
             cur,
             sink,
         );
-        expect(cur).toEqual({ sessionId: 's2', lastSeq: 3, backoffMs: 600 });
+        expect(cur).toEqual({
+            sessionId: 's2',
+            lastSeq: 3,
+            backoffMs: 600,
+            resyncAsked: false,
+        });
         expect(sink.setConnStatus).toHaveBeenCalledWith('live');
         expect(sink.setGameRunning).toHaveBeenCalledWith(false);
         expect(sink.setConnectedClients).toHaveBeenCalledWith(1);
@@ -275,6 +281,54 @@ describe('handleServerMessage', () => {
         handleServerMessage(patch(10), cur, sink);
         expect(sink.applyPatch).toHaveBeenCalledWith({ inventory: ['bow'] }, []);
         expect(cur.lastSeq).toBe(11);
+    });
+
+    describe('NETWORK-22: a resync is asked once', () => {
+        const gapPatch = (baseSeq: number): ServerWsMessage => ({
+            type: 'state:patch',
+            sessionId: 's1',
+            seq: baseSeq + 1,
+            baseSeq,
+            timestamp: 0,
+            gameId: 'g',
+            patch: { inventory: ['bow'] },
+        });
+        const full: ServerWsMessage = {
+            type: 'state:full',
+            sessionId: 's1',
+            seq: 20,
+            timestamp: 0,
+            gameId: 'g',
+            stateSchemaVersion: 2,
+            capabilities: [],
+            state: state(),
+        };
+
+        it('60 patches queued behind one gap send one resync, not 60', () => {
+            const sink = fakeSink();
+            const cur = cursor();
+            for (let i = 0; i < 60; i += 1) handleServerMessage(gapPatch(50 + i), cur, sink);
+            expect(sink.send).toHaveBeenCalledTimes(1);
+            expect(sink.applyPatch).not.toHaveBeenCalled();
+        });
+
+        it('the full state answers it: a later gap asks again', () => {
+            const sink = fakeSink();
+            const cur = cursor();
+            handleServerMessage(gapPatch(50), cur, sink);
+            handleServerMessage(full, cur, sink);
+            handleServerMessage(gapPatch(50), cur, sink);
+            expect(sink.send).toHaveBeenCalledTimes(2);
+        });
+
+        it('a new hello (a reconnect) answers it too', () => {
+            const sink = fakeSink();
+            const cur = cursor();
+            handleServerMessage(gapPatch(50), cur, sink);
+            handleServerMessage(hello(), cur, sink);
+            handleServerMessage(gapPatch(50), cur, sink);
+            expect(sink.send).toHaveBeenCalledTimes(2);
+        });
     });
 
     it("passes a patch's removed fields to the session", () => {

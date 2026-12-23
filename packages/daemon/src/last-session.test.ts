@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { BUILD_ID, wireAllowed } from './testing/consent.js';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -175,6 +176,13 @@ describe('the last session on an idle daemon', () => {
             await new Promise(r => wrapper.once('connect', r));
             const send = (msg: object) => wrapper.write(JSON.stringify(msg) + '\n');
             send({
+                type: 'bridge:reading',
+                gameId: 'g',
+                program: 'x',
+                pid: 4123,
+                buildId: BUILD_ID,
+            });
+            send({
                 type: 'bridge:state',
                 gameId: 'g',
                 plugin: { id: 'p', version: '1.0.0' },
@@ -220,6 +228,14 @@ describe('the last session on an idle daemon', () => {
         try {
             const wrapper = net.createConnection(path.join(tmp, 's.sock'));
             await new Promise(r => wrapper.once('connect', r));
+            const reading = {
+                type: 'bridge:reading',
+                gameId: 'g',
+                program: 'x',
+                pid: 4123,
+                buildId: BUILD_ID,
+            };
+            wrapper.write(JSON.stringify(reading) + '\n');
             wrapper.write(JSON.stringify({ type: 'bridge:state', gameId: 'g', state }) + '\n');
             await until(() => !fs.existsSync(sessionFile()));
             wrapper.end();
@@ -246,6 +262,7 @@ function idleDaemon(packs: PackCatalog): GameSlateDaemon {
         network: { saved: false, fixed: false },
     });
     daemon.setPacks(packs);
+    wireAllowed(daemon, tmp);
     return daemon;
 }
 

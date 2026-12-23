@@ -95,8 +95,11 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x` to `0.26.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.27.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.27.0** (#198): `PIN_DONE_WORDS` gains `Found`, for a place the player finds (a Doom
+  secret sector reads "Secret (Found)", not "(Opened)"). A plugin that sets it requires the sdk
+  that ships it: an older core's catalogue schema refuses it.
 - **Unreleased, no bump**: the core's `/api/plugins` answer (`PluginsResponseSchema`) now requires
   `known` (the plugins the core can install itself), `InstalledInfo` requires `index` (its pin, when
   newer) and `PluginPreview` requires `knownAs`. No plugin reads these: only a daemon and a web
@@ -104,6 +107,12 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 - **0.26.0** (OVERLAP-01 to 03, #209): `gameslate-plugin overlap <sourcesDir> <file>... --paraphrase`
   lists each sentence with 0.6+ of its stemmed content words (4+) in one source sentence, beside
   that sentence, for a person to read (`findParaphrases`, `formatParaphrase`). It never fails.
+- **Unreleased** (MAP-56 to 61, #273): GS3D version 2, a mesh with an index block (each distinct
+  vertex once, 16-bit indices, 32-bit from 65,536 vertices), and `indexMesh(vertexList)`, which
+  makes one from a version 1 vertex list (and returns the list when version 2 would not be smaller),
+  with `parseMesh` and `meshVertexList`; `meshProblem` reads both versions. **A plugin whose mesh
+  uses `indexMesh` needs a core on the sdk that ships it, so it sets `minSdk` to that version**: an
+  older core refuses version 2 and the player gets no 3D map. Version 1 meshes still read.
 - **0.25.0** (SETTINGS-104 to 106, #25, #199): `NEVER_READ`, the core's fixed list of programs no
   plugin may read (browsers, password managers and keyrings, chat apps, mail, Steam's client and
   GameSlate itself), with `isNeverRead` and `neverReadName` to match a program's name (case and
@@ -118,7 +127,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   core refuses the whole labels file as built for another version of the pack. A collectible's
   Where line is not labellable yet (its ids are per set; a separate ticket).
 - **0.23.0** (#144): a pin category may set `doneWord`
-  (`PIN_DONE_WORDS`: `Opened`, `Collected`, `Activated`, `Unlocked`), what its pins are called when
+  (`PIN_DONE_WORDS`: `Opened`, `Collected`, `Activated`, `Unlocked`; `Found` from 0.27.0), what its pins are called when
   the game itself marks them done (the map's tooltip and the spot card's pill, and the fallback
   line's "Mark as done once ..."). Absent: `Opened`. `collectedBy` says only that the game tracks
   a pin, so each pack names the true word (an emblem is `Collected`, an owl statue `Activated`).

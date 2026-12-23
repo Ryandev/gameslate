@@ -23,6 +23,7 @@ import {
     pushTrailPoint,
 } from '../session/liveMessages.js';
 import { openLiveSocket, TRANSPORT_OPEN, type LiveTransport } from '../session/liveSocket.js';
+import type { ConsentState } from '../session/consent-messages.js';
 import { LiveTransportContext } from '../session/liveTransportContext.js';
 import { useStreamStatus } from '../banners/NoGameBanner.js';
 import { playerPlaceOf } from '../spoilers/spoiler-scope.js';
@@ -327,6 +328,7 @@ function useLinkStatus() {
     const [registrySyncTick, setRegistrySyncTick] = useState(0);
     const [guidesTick, setGuidesTick] = useState(0);
     const [pageIsStale, setPageIsStale] = useState(false);
+    const [consent, setConsent] = useState<ConsentState | null>(null);
     /* one object for the life of the screen: the socket effect depends on it */
     const setters = useMemo(
         () => ({
@@ -338,6 +340,7 @@ function useLinkStatus() {
             setRegistrySyncTick,
             setGuidesTick,
             setPageIsStale,
+            setConsent,
         }),
         [],
     );
@@ -353,6 +356,9 @@ function useLinkStatus() {
             registrySyncTick,
             guidesTick,
             pageIsStale,
+            /* the PC's first-time read prompt as it stands; a dropped link leaves it untold, as
+             * with the stopped line (SETTINGS-107, 115) */
+            consent: connStatus === 'live' && !pageIsStale ? consent : null,
         },
         setters,
     };
@@ -399,6 +405,7 @@ export function useLiveSession() {
             onSocket: ws => (wsRef.current = ws),
             onDisconnected: () => link.setters.setConnStatus('offline'),
             onIncompatible: () => link.setters.setPageIsStale(true),
+            onConsent: link.setters.setConsent,
         });
         /* every dependency is a stable setter or ref (the transport is chosen once): the socket opens once */
     }, [

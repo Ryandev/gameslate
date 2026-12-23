@@ -1,0 +1,99 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { PluginManifestSchema, type PluginManifest } from '@gameslate/sdk';
+import { GameSlateDaemon } from '../server.js';
+import type { LoadedPlugins } from '../plugins/loader.js';
+import { emptyPluginControl, loaded } from './plugin-control.js';
+
+/* A daemon with a loaded plugin that lists one build of game `gameId`, and the player's Allow for
+ * it already remembered, so a test of what a launch wrapper streams starts from "answered"
+ * (SETTINGS-108). Without the Allow it is the first-time prompt's own start. */
+
+export const BUILD_ID = 'abc';
+
+export function pluginListing(
+    gameId: string,
+    builds: { id: string; name: string }[],
+): LoadedPlugins {
+    const base = loaded();
+    return {
+        ...base,
+        plugins: base.plugins.map(p => ({
+            ...p,
+            manifest: {
+                ...p.manifest,
+                games: p.manifest.games.map(g => ({ ...g, id: gameId, builds })),
+            },
+        })),
+    };
+}
+
+export function writeAllow(dir: string, gameId: string, builds: string[], listed = builds): void {
+    fs.writeFileSync(
+        path.join(dir, 'reading-consents.json'),
+        JSON.stringify({
+            entries: [{ pluginId: 'demo', gameId, builds, listed, answer: 'allow' }],
+        }),
+    );
+}
+
+export function wireAllowed(daemon: GameSlateDaemon, dir: string, gameId = 'g'): void {
+    writeAllow(dir, gameId, [BUILD_ID]);
+    const control = emptyPluginControl(dir, undefined, daemon.consent);
+    control.setLoaded(pluginListing(gameId, [{ id: BUILD_ID, name: 'Build' }]));
+    daemon.setPluginControl(control);
+}
+
+/** A manifest of one plugin listing `builds` for one game, parsed as a real one is. */
+export function manifestOf(spec: {
+    id: string;
+    name?: string;
+    version?: string;
+    gameId?: string;
+    title?: string;
+    builds: { id: string; name: string }[];
+}): PluginManifest {
+    return PluginManifestSchema.parse({
+        id: spec.id,
+        name: spec.name ?? `${spec.id} plugin`,
+        version: spec.version ?? '1.0.0',
+        sdkApi: 3,
+        testedWith: ['1.0.0'],
+        code: { file: 'live.js', sha256: 'a'.repeat(64) },
+        games: [
+            {
+                id: spec.gameId ?? 'g',
+                title: spec.title ?? 'Game',
+                inputs: [{ label: 'Copy', folders: ['~/Games/g'] }],
+                downloads: [],
+                builds: spec.builds,
+            },
+        ],
+    });
+}
+
+/** What the player answered about game `g` before a direct reader (the emulator's, RetroArch's)
+ * streams it. */
+export type Answered = 'none' | 'allow' | 'never' | 'not-now';
+
+/** A real daemon (not started) holding the answer, for tests of what a reader's states reach. */
+export function readerDaemon(dir: string, answered: Answered): GameSlateDaemon {
+    const daemon = new GameSlateDaemon({
+        port: 0,
+        webDistDir: dir,
+        configDir: dir,
+        localAssetsDir: dir,
+        ipcSocketPath: path.join(dir, 's.sock'),
+        network: { saved: false, fixed: false },
+    });
+    const control = emptyPluginControl(dir, undefined, daemon.consent);
+    control.setLoaded(pluginListing('g', [{ id: BUILD_ID, name: 'Build' }]));
+    daemon.setPluginControl(control);
+    if (answered === 'allow') writeAllow(dir, 'g', [BUILD_ID]);
+    if (answered === 'never' || answered === 'not-now') {
+        daemon.consent.fromWrapper({ gameId: 'g', program: 'g.elf', pid: 4123, buildId: BUILD_ID });
+        const id = daemon.consent.stateFor({ canChange: true }).prompts[0]?.promptId ?? '';
+        daemon.consent.answer(id, answered);
+    }
+    return daemon;
+}

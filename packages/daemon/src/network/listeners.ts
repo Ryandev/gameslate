@@ -1,6 +1,7 @@
-import http from 'node:http';
+import type http from 'node:http';
 import net from 'node:net';
 import { guard } from '@gameslate/sdk';
+import { makeHttpServer, SERVER_LIMITS, type ServerLimits } from './request-limits.js';
 
 /*
  * The addresses GameSlate listens on (docs/specs/network-access.md). Off, only the loopback
@@ -15,10 +16,6 @@ import { guard } from '@gameslate/sdk';
 
 /** A TLS record's first byte when it carries a handshake: every TLS connection starts so. */
 export const TLS_HANDSHAKE_BYTE = 0x16;
-/** A connection that sends nothing in this long is closed: until its first byte it belongs to
- * no server, so no server's timeouts hold it. */
-const FIRST_BYTE_TIMEOUT_MS = 30_000;
-
 const LOOPBACK_V4 = '127.0.0.1';
 const LOOPBACK_V6 = '::1';
 const ANY_V4 = '0.0.0.0';
@@ -48,12 +45,14 @@ export function isNoIpv6(address: string, e: unknown): boolean {
 }
 
 /** Hands a new connection to the server its first byte calls for: the https server for a TLS
- * handshake, else `plain`. A TLS connection with no https server (the switch off) is closed. */
+ * handshake, else `plain`. A TLS connection with no https server (the switch off) is closed. A
+ * connection that sends nothing in `firstByteTimeoutMs` is closed too: until its first byte it
+ * belongs to no server, so no server's timeouts hold it (NETWORK-18). */
 export function routeByFirstByte(
     socket: net.Socket,
     plain: net.Server,
     secure: () => net.Server | null,
-    firstByteTimeoutMs = FIRST_BYTE_TIMEOUT_MS,
+    firstByteTimeoutMs = SERVER_LIMITS.firstByteTimeoutMs,
 ): void {
     /* a reset before the first byte would otherwise be an uncaught error */
     socket.on('error', () => socket.destroy());
@@ -84,19 +83,25 @@ export class Listeners {
     private readonly servers = new Map<string, Listening>();
     private readonly sockets = new Set<net.Socket>();
     private boundPort: number | null = null;
+    private readonly secure: () => net.Server | null;
+    private readonly limits: ServerLimits;
 
     /**
      * @param setup gives each new server its request and upgrade handlers
      * @param port the configured port; 0 asks the system for one (tests), then every address
      *   takes the port the first was given
-     * @param secure the https server TLS connections go to, or null while there is none
+     * @param opts.secure the https server TLS connections go to, or null while there is none
+     * @param opts.limits the slow-client limits (NETWORK-18): the daemon's own; a test's are shorter
      */
     constructor(
         private readonly setup: (server: http.Server) => void,
         private readonly port: number,
         private readonly log: (line: string) => void,
-        private readonly secure: () => net.Server | null = () => null,
-    ) {}
+        opts: { secure?: () => net.Server | null; limits?: ServerLimits } = {},
+    ) {
+        this.secure = opts.secure ?? (() => null);
+        this.limits = opts.limits ?? SERVER_LIMITS;
+    }
 
     /** The port listened on. Throws before the first listen. */
     get listeningPort(): number {
@@ -145,12 +150,12 @@ export class Listeners {
     }
 
     private async open(address: string): Promise<void> {
-        const plain = http.createServer();
+        const plain = makeHttpServer(this.limits);
         this.setup(plain);
         const server = net.createServer(socket => {
             this.sockets.add(socket);
             socket.on('close', () => this.sockets.delete(socket));
-            routeByFirstByte(socket, plain, this.secure);
+            routeByFirstByte(socket, plain, this.secure, this.limits.firstByteTimeoutMs);
         });
         const port = this.boundPort ?? this.port;
         try {
@@ -162,6 +167,8 @@ export class Listeners {
                 });
             });
         } catch (e) {
+            /* `plain` was told it listens, so its slow-request check runs until it is closed */
+            plain.close();
             if (!isNoIpv6(address, e)) throw e;
             this.log(`[gameslate] no IPv6 loopback here (${String(e)}): listening on IPv4 only`);
             return;
@@ -171,9 +178,6 @@ export class Listeners {
         this.boundPort = bound.port;
         /* a listening server's later error (rare) is logged, never an uncaught throw */
         server.on('error', e => this.log(`[gameslate] the server on ${address}: ${e.message}`));
-        /* the http server never listens itself (the front does), so it is told: that starts its
-         * checks of slow requests and idle sockets, as listening would */
-        plain.emit('listening');
         this.servers.set(address, { front: server, http: plain });
     }
 }

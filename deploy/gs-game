@@ -10,6 +10,10 @@
 #                             an agent launched: SIGTERM, then SIGKILL what's left after 10 s
 #   gs-game headless <name>   run the shortcut's own command in a headless gamescope (no Steam, no
 #                             display needed); prints its X display
+#   gs-game headless <name> --under <program> [args]
+#                             the same, with <program> starting the game (its command comes after
+#                             args): a memory reader has to be the game's parent
+#   gs-game running           what runs now: "player: <game or none> | agent: <game or none>"
 #   gs-game shot <name> <png> screenshot a headless game into <png> (gamescope's own, else the emulator's)
 #   gs-game stop <name>       stop a headless game: its recorded gamescope and what runs under it,
 #                             or, if gamescope died first, what its session left (Proton under Xenia)
@@ -63,12 +67,26 @@ kill_all() {
   if [ -n "$left" ]; then kill -9 $left 2>/dev/null || true; echo "killed after 10 s:" $left; fi
 }
 
+# a process's start time (/proc stat field 22, after its name, which may hold spaces), written
+# beside a headless gamescope's pid: the check runner pauses for no game it proves is under that
+# gamescope, and a reused pid can't pass for it (#290, tools/remote-check-games.mjs)
+start_time() {
+  local s
+  s=$(cat "/proc/$1/stat" 2>/dev/null) || return 0
+  s=${s##*) }
+  cut -d' ' -f20 <<<"$s"
+}
+
 # the recorded headless gamescope of an app id, if it still runs (a reused pid isn't gamescope).
 # A running gamescope renames itself gamescope-wl (seen on the PC, gamescope 3.16.9).
+# With the start time recorded beside it, it must match too: a pid reused by another gamescope
+# (the player's session's) is never taken for ours, so stop can't close the player's game. A
+# record from before start times were written (no .start) is read as before.
 headless_pid() {
   local file="$HEADLESS/$1.pid" pid
   [ -f "$file" ] || return 0
   pid=$(cat "$file")
+  if [ -f "$HEADLESS/$1.start" ] && [ "$(start_time "$pid")" != "$(cat "$HEADLESS/$1.start")" ]; then return 0; fi
   case "$(cat "/proc/$pid/comm" 2>/dev/null)" in gamescope | gamescope-wl) echo "$pid" ;; esac
 }
 
@@ -258,8 +276,26 @@ case "${1:-}" in
     kill_all $pids
     echo "closed $(cut -f2 <<<"$match")"
     ;;
+  running)
+    # the check runner's own rule for what is a game and whose (tools/remote-check-games.mjs), so
+    # both agree. A process name isn't enough: Xenia's is cut to "xenia_canary.ex", which pidof
+    # missed, and RetroArch renames itself (2026-12-23)
+    games="$HOME/gameslate-runner/lib/remote-check-games.mjs"
+    [ -f "$games" ] || { echo "the check runner isn't installed here (yarn runner:setup), so nothing can tell" >&2; exit 1; }
+    GAMES="$games" RECORDS="$HEADLESS" "$NODE" --input-type=module -e '
+      const g = await import(process.env.GAMES);
+      const all = g.listProcesses();
+      const { player, headless } = g.classifyGames(
+        all, new Set(g.runnerPids(all, process.env.HOME)), g.readHeadlessRecords(process.env.RECORDS));
+      console.log(`player: ${player ?? "none"} | agent: ${headless ?? "none"}`);'
+    ;;
   headless)
-    match=$(match_one "${2:?usage: gs-game headless <name>}")
+    match=$(match_one "${2:?usage: gs-game headless <name> [--under <program> [args]]}")
+    under=()
+    if [ $# -gt 2 ]; then
+      [ "$3" = --under ] && [ $# -gt 3 ] || { echo "usage: gs-game headless <name> [--under <program> [args]]" >&2; exit 1; }
+      under=("${@:4}")
+    fi
     appid=$(cut -f1 <<<"$match")
     [ -z "$(steam_reaper "$appid")" ] || { echo "$(cut -f2 <<<"$match") is running from Steam; not starting a second" >&2; exit 1; }
     [ -z "$(headless_pid "$appid")" ] || { echo "$(cut -f2 <<<"$match") is already running headless" >&2; exit 1; }
@@ -274,9 +310,10 @@ case "${1:-}" in
     cd "$cwd"
     # no Steam and no display: gamescope makes its own Xwayland for the game. Its own session
     # (setsid execs in place, so $! stays gamescope) lets stop find the game if gamescope dies first.
-    PATH="${shim:+$shim:}$PATH" GAMESLATE_HEADLESS=1 XDG_RUNTIME_DIR="/run/user/$(id -u)" setsid nohup gamescope --backend headless "${HEADLESS_SIZE[@]}" -- bash -c "$cmd" \
+    PATH="${shim:+$shim:}$PATH" GAMESLATE_HEADLESS=1 XDG_RUNTIME_DIR="/run/user/$(id -u)" setsid nohup gamescope --backend headless "${HEADLESS_SIZE[@]}" -- "${under[@]}" bash -c "$cmd" \
       > "$HEADLESS/$appid.log" 2>&1 < /dev/null &
     echo $! > "$HEADLESS/$appid.pid"
+    start_time $! > "$HEADLESS/$appid.start"
     display=""
     for _ in $(seq 1 40); do
       display=$(comm -13 <(printf '%s\n' "$before" | sort) <(ls /tmp/.X11-unix | sort) | sed -n 's/^X/:/p' | head -n1)
@@ -372,7 +409,7 @@ case "${1:-}" in
     appid=$(cut -f1 <<<"$match")
     pid=$(headless_pid "$appid")
     left=$(session_orphans "$appid")
-    if [ -z "$pid" ] && [ -z "$left" ]; then echo "$(cut -f2 <<<"$match") isn't running headless"; rm -f "$HEADLESS/$appid".{pid,display}; exit 0; fi
+    if [ -z "$pid" ] && [ -z "$left" ]; then echo "$(cut -f2 <<<"$match") isn't running headless"; rm -f "$HEADLESS/$appid".{pid,start,display}; exit 0; fi
     if [ -n "$pid" ]; then
       # the game first, then gamescope: a game whose display vanishes first may not exit cleanly
       tree=$(descendants "$pid" | sort -un)
@@ -382,7 +419,7 @@ case "${1:-}" in
       echo "its gamescope had gone; stopping what it left:" $left
       kill_all $left
     fi
-    rm -f "$HEADLESS/$appid".{pid,display}
+    rm -f "$HEADLESS/$appid".{pid,start,display}
     echo "stopped $(cut -f2 <<<"$match")"
     ;;
   *) sed -n '2,22p' "$0"; exit 1 ;;

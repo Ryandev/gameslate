@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { wireAllowed } from './testing/consent.js';
 import os from 'node:os';
 import path from 'node:path';
 import { GameManifestSchema, type GameState, type ServerWsMessage } from '@gameslate/sdk';
@@ -99,6 +100,7 @@ describe("a launch wrapper's reading record (SETTINGS-71)", () => {
 
     it('is kept, with the name cleaned, until the game stops', () => {
         const { daemon } = daemonWithFrames();
+        wireAllowed(daemon, tmp);
         handle(daemon, message);
         expect(daemon.readingNow.list()).toMatchObject([
             { gameId: 'g', program: 'soh.elf', pid: 4123, buildId: 'abc', how: 'launch wrapper' },

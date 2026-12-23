@@ -1,6 +1,5 @@
-import crypto from 'node:crypto';
 import os from 'node:os';
-import { WebSocketServer, type WebSocket } from 'ws';
+import type { WebSocket } from 'ws';
 import {
     diffGameState,
     type DiscStatus,
@@ -10,22 +9,31 @@ import {
     type NetworkAccessResponse,
     type PairingView,
     type ServerWsMessage,
-    type SessionEvent,
 } from '@gameslate/sdk';
 import { accessPolicy, type AccessPolicy } from './network/access.js';
 import { GameObjectiveRules, loadGameObjectives } from './pack/game-objectives.js';
 import { serveOn, type HttpContext } from './http/http-routes.js';
+import { newScreenServer, SocketCounts } from './http/ws-limits.js';
 import { LaunchWrapperIpc, type WrapperMessage } from './ipc-server.js';
 import type { KnownWrapper } from './attach/launch-descent.js';
-import { clearOnEntry, locationIn, newLiveSession, stopLiveGame } from './live-session.js';
+import {
+    clearOnEntry,
+    emitSessionEvent,
+    emitStageEntered,
+    locationIn,
+    newLiveSession,
+    stopLiveGame,
+} from './live-session.js';
+import { setUnsupported } from './live-unsupported.js';
 import { daemonNetwork, type NetworkAccess } from './network/network-access.js';
 import { daemonPairing, MIGRATED_NOTICE, type Pairing } from './pairing/pairing.js';
-import type { PcNames } from './tls/https-service.js';
 import { NO_MISSION_LABELS } from './pack/mission-labels.js';
 import { PackCatalog } from './pack/pack-views.js';
 import type { PluginControl } from './plugins/control.js';
 import { ReadingNow } from './attach/reading-now.js';
 import { ReadingBlocks } from './attach/reading-blocks.js';
+import type { ConsentDesk } from './attach/consent-desk.js';
+import { answeringAt, daemonConsent } from './attach/consent-wiring.js';
 import { retiredLlmConfigNotice } from './config/retired-llm-config.js';
 import { PlayerStore, sessionReader, type KeptUnder } from './player/player-store.js';
 import { holdActorGap, type ActorField } from './pack/actor-gap.js';
@@ -36,45 +44,17 @@ import {
     type ViewsSchedule,
     type ViewsTarget,
 } from './pack/views.js';
-import { broadcastTo, closeAllClients, startHeartbeat, type WsHost } from './http/ws-session.js';
+import { closeAllClients, sendToAll, startHeartbeat, type WsHost } from './http/ws-session.js';
 import { wallClockMs } from '@gameslate/sources';
 import type { ProblemLog } from './problems/problem-log.js';
 import { ReadingStoppedState } from './reading-stopped.js';
 import { GuideRoutes } from './guides/guide-routes.js';
-import type { FetchFn } from './install/fetch-plugin.js';
+import type { DaemonOptions } from './daemon-options.js';
 import type { ProblemRoutes } from './problems/problem-routes.js';
 import { UpdateRoutes } from './updates/update-routes.js';
 import { daemonUninstall, type UninstallRoutes } from './cli/uninstall.js';
 
-export interface DaemonOptions {
-    port: number;
-    webDistDir: string;
-    localAssetsDir?: string;
-    installedRoot?: string;
-    configDir: string;
-    /* null: the OS has no endpoint (OSDIR-05) */
-    ipcSocketPath: string | null;
-    /** Host names to answer to besides this machine's own (`GAMESLATE_ALLOWED_HOSTS`). */
-    extraHosts?: readonly string[];
-    /** "Let other devices on this network connect": as saved (config.json), and whether the
-     * service keeps it on (`GAMESLATE_NETWORK_ACCESS`). Required: a start that forgot the
-     * service's setting would lock the gaming PC's phones out (NETWORK-08). */
-    network: { saved: boolean; fixed: boolean };
-    /** the mDNS responder (a test's stand-in records its starts and stops) */
-    startMdns?: (fqdn: string, getIp: () => string | null) => () => void;
-    /** the PC's https name and address (a test's stand-in for `daemonHttps`'s) */
-    pcNames?: () => Promise<PcNames>;
-    /** how the PC asks a guide's site whether it can be framed: the public-only fetch (a test's
-     * stand-in answers); absent, a saved guide's check is `unknown` */
-    guideFetch?: FetchFn;
-}
-
-/*
- * The largest frame a screen may send. Frames are parsed before auth, from any device on the
- * Wi-Fi; ws's default (100 MiB) let one frame grow the daemon by its size. A screen's largest
- * message is a trail of waypoints, tens of KB.
- */
-export const MAX_CLIENT_FRAME_BYTES = 1024 * 1024;
+export type { DaemonOptions } from './daemon-options.js';
 
 export class GameSlateDaemon {
     private readonly opts: DaemonOptions;
@@ -95,10 +75,7 @@ export class GameSlateDaemon {
     /* Actor lists absent for one sample, shown from the sample before (actor-gap.ts) */
     private readonly actorGap = new Set<ActorField>();
 
-    private readonly wss = new WebSocketServer({
-        noServer: true,
-        maxPayload: MAX_CLIENT_FRAME_BYTES,
-    });
+    private readonly wss = newScreenServer();
     private readonly network: NetworkAccess;
     /** the devices that may change what the PC runs or reads (docs/specs/pairing.md) */
     readonly pairing: Pairing;
@@ -137,10 +114,9 @@ export class GameSlateDaemon {
     private readonly viewsTarget: ViewsTarget;
 
     /** A running game that can't be read (or null when none): shown to the player, not hidden. */
-    reportUnsupported(detail: string | null): void {
-        if (detail === this.live.unsupportedBuild) return;
-        this.live.unsupportedBuild = detail;
-        this.broadcast({ type: 'game:unsupported', detail });
+    reportUnsupported(detail: string | null, onlyIf?: string): void {
+        if (setUnsupported(this.live, detail, onlyIf))
+            this.broadcast({ type: 'game:unsupported', detail });
     }
 
     /** The game streaming now, or null. */
@@ -166,10 +142,12 @@ export class GameSlateDaemon {
     /** what the player blocked: the daemon asks the file itself from its first state on, so no game
      * is read in the window before the plugin control is wired in (SETTINGS-74, 78) */
     private readonly blocks: Pick<ReadingBlocks, 'gameRefused'>;
+    /** the first-time read prompt: nothing a wrapper sends is taken until it says so (SETTINGS-107) */
+    readonly consent: ConsentDesk;
     private gameBlocked = (gameId: string) => this.blocks.gameRefused(gameId);
 
     setPluginControl(control: PluginControl): void {
-        this.pluginControl = control;
+        this.pluginControl = answeringAt(this.consent, control);
     }
 
     /** Where /api/disc reads the game disc's status (DISC-02..05). */
@@ -218,6 +196,12 @@ export class GameSlateDaemon {
     constructor(opts: DaemonOptions) {
         this.opts = opts;
         this.blocks = new ReadingBlocks(opts.configDir, line => console.error(line));
+        this.consent = daemonConsent(opts.configDir, {
+            control: () => this.pluginControl,
+            say: (notice, onlyIf) => this.reportUnsupported(notice, onlyIf),
+            reading: this.readingNow,
+            unread: gameId => this.endLiveSession(gameId),
+        });
         this.policy = accessPolicy(os.hostname(), opts.extraHosts, () => this.network.httpsName);
         this.store = new PlayerStore(opts.configDir);
         this.guides = new GuideRoutes(this.store, opts.guideFetch, undefined, () =>
@@ -235,6 +219,8 @@ export class GameSlateDaemon {
             store: this.store,
             packs: () => this.packs,
             broadcast: msg => this.broadcast(msg),
+            consent: this.consent,
+            sockets: new SocketCounts(),
         };
         this.viewsTarget = {
             packs: () => this.packs,
@@ -311,6 +297,12 @@ export class GameSlateDaemon {
         };
     }
 
+    /** Whether the Windows emulator reader or RetroArch's may read a game: never, whatever was
+     * answered, until they ask the first-time question too (SETTINGS-120). */
+    readerMayRead(_gameId: string): boolean {
+        return false;
+    }
+
     /** Ingests a state sample read with the daemon's own loaded plugins. */
     ingestGameState(
         gameId: string,
@@ -354,7 +346,7 @@ export class GameSlateDaemon {
                 now,
                 rules: this.objectiveRules.of(gameId, stabilizedState),
             },
-            event => this.emitSessionEvent(event),
+            event => emitSessionEvent(this.live, event, m => this.broadcast(m)),
         );
 
         const { patch, removed, discrete, live: liveChange } = diffGameState(prev, stabilizedState);
@@ -439,34 +431,30 @@ export class GameSlateDaemon {
             discrete: true,
         });
 
-        if (!this.progress.played) return;
-        this.emitSessionEvent({
-            id: crypto.randomBytes(6).toString('hex'),
-            timestamp: now,
-            gameId,
-            kind: 'stage_entered',
-            key: stabilizedState.locationId,
-        });
+        if (this.progress.played)
+            emitStageEntered(this.live, { gameId, state: stabilizedState, now }, m =>
+                this.broadcast(m),
+            );
     }
 
     ingestGameStopped(gameId: string): void {
         /* a game whose first reads failed stops without ever streaming */
         this.reading.clear(gameId);
         this.readingNow.end(gameId);
+        this.consent.gameStopped(gameId);
+        this.endLiveSession(gameId);
+    }
+
+    /* a quit's end of the live session, the consent question left alone (SETTINGS-121) */
+    private endLiveSession(gameId: string): void {
         const keep = (id: string, state: GameState) => this.takeSample(id, state, true);
         stopLiveGame(this.live, gameId, { keep, broadcast: m => this.broadcast(m) });
     }
 
-    private emitSessionEvent(event: SessionEvent): void {
-        const live = this.live;
-        live.recentEvents = [...live.recentEvents, event].slice(-60);
-        live.seq++;
-        this.broadcast({ type: 'event', sessionId: live.sessionId, seq: live.seq, event });
-    }
-
     private ingestWrapperState(msg: Extract<WrapperMessage, { type: 'bridge:state' }>): void {
-        /* before anything of it is kept: a blocked game's state changes nothing (SETTINGS-74) */
-        if (this.gameBlocked(msg.gameId)) return;
+        /* before anything of it is kept: a blocked game's state, or one no answer lets a plugin
+         * read, changes nothing (SETTINGS-74, 107, 113) */
+        if (this.gameBlocked(msg.gameId) || !this.consent.mayRead(msg.gameId)) return;
         const state = this.bridgeStateEnricher?.(msg.gameId, msg.state) ?? msg.state;
         this.keptUnder = sessionReader(msg.gameId, msg.plugin ?? 'unknown', this.packs);
         this.ingestSample(
@@ -483,7 +471,7 @@ export class GameSlateDaemon {
         if (msg.type === 'bridge:state') {
             this.ingestWrapperState(msg);
         } else if (msg.type === 'bridge:reading') {
-            if (!this.gameBlocked(msg.gameId)) this.readingNow.fromWrapper(msg);
+            if (!this.gameBlocked(msg.gameId)) this.consent.fromWrapper(msg);
         } else if (msg.type === 'bridge:unsupported') {
             this.reportUnsupported(msg.detail);
         } else if (msg.type === 'bridge:problem') {
@@ -497,6 +485,6 @@ export class GameSlateDaemon {
     }
 
     private broadcast(msg: ServerWsMessage, droppablePositionFrame = false): void {
-        broadcastTo(this.clients, msg, droppablePositionFrame);
+        sendToAll(this.wsHost, msg, droppablePositionFrame);
     }
 }

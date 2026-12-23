@@ -33,7 +33,10 @@ const { timestamp: _omitted, ...patchWithoutTimestamp } = validPatch;
 
 const disposers: Array<() => void> = [];
 
-function open(log: (...args: unknown[]) => void = vi.fn()) {
+function open(
+    log: (...args: unknown[]) => void = vi.fn(),
+    onConsent?: LiveSocketOptions['onConsent'],
+) {
     const sink = {
         setConnStatus: vi.fn(),
         bumpRegistrySync: vi.fn(),
@@ -60,6 +63,7 @@ function open(log: (...args: unknown[]) => void = vi.fn()) {
         onDisconnected: () => undefined,
         onIncompatible,
         log,
+        onConsent,
     });
     disposers.push(dispose);
     return { sink, onIncompatible, dispose };
@@ -86,6 +90,22 @@ describe('openLiveSocket rejected messages', () => {
         expect(logged).toContain('timestamp');
         expect(logged).not.toContain('hunter2');
         expect(log.mock.calls[0]).toContain(1);
+    });
+
+    it("SETTINGS-107: the daemon's first-time prompt state is handed on, and is never counted as a message this page can't take", () => {
+        const onConsent = vi.fn();
+        const { onIncompatible } = open(vi.fn(), onConsent);
+        const state = {
+            type: 'consent:state',
+            problem: null,
+            prompts: [],
+            paused: [],
+            blockedAllowed: [],
+        };
+        for (let i = 0; i < 5; i++) FakeSocket.last.receive(state);
+        expect(onConsent).toHaveBeenCalledTimes(5);
+        expect(onConsent).toHaveBeenCalledWith(state);
+        expect(onIncompatible).not.toHaveBeenCalled();
     });
 
     it('SHELL-20: two rejected patches say nothing, the third says the page is out of date', () => {
@@ -189,6 +209,67 @@ describe('openLiveSocket default line', () => {
         expect(urls[0]).toMatch(/^wss?:\/\/[^/]+\/ws$/);
         FakeSocket.last.receive(validPatch);
         expect(sink.applyPatch).toHaveBeenCalledOnce();
+    });
+});
+
+describe('openLiveSocket waking', () => {
+    /* a socket the browser is still opening, as the page sees it for the first moments */
+    class Connecting extends FakeSocket {
+        static made: Connecting[] = [];
+        readyState = 0;
+        constructor() {
+            super();
+            Connecting.made.push(this);
+        }
+    }
+    beforeEach(() => {
+        Connecting.made = [];
+        vi.stubGlobal('WebSocket', Connecting);
+    });
+    afterEach(() => {
+        for (const dispose of disposers.splice(0)) dispose();
+        vi.unstubAllGlobals();
+    });
+
+    const wake = (): void => {
+        /* a phone coming back fires both */
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event('online'));
+    };
+
+    it('NETWORK-23: a wake while a socket is still connecting opens no second one', () => {
+        open();
+        expect(Connecting.made).toHaveLength(1);
+        wake();
+        expect(Connecting.made).toHaveLength(1);
+        expect(Connecting.made[0]?.close).not.toHaveBeenCalled();
+    });
+
+    it('NETWORK-23: a wake rescues an attempt that has been connecting for a while, closing it', () => {
+        vi.useFakeTimers();
+        try {
+            open();
+            const stuck = Connecting.made[0];
+            if (stuck === undefined) throw new Error('no socket');
+            vi.advanceTimersByTime(4_000);
+            wake();
+            expect(Connecting.made).toHaveLength(1);
+            vi.advanceTimersByTime(1_500);
+            wake();
+            expect(Connecting.made).toHaveLength(2);
+            expect(stuck.close).toHaveBeenCalledOnce();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('NETWORK-23: a wake after the socket closed opens a new one, once', () => {
+        open();
+        const first = Connecting.made[0];
+        if (first === undefined) throw new Error('no socket');
+        first.readyState = 3;
+        wake();
+        expect(Connecting.made).toHaveLength(2);
     });
 });
 

@@ -34,6 +34,8 @@ import { SourceGate } from '../attach/source-gate.js';
 import { blocksSummary, readingEntries, type ReadingSource } from '../attach/reading-view.js';
 import type { Route } from '../http/routes.js';
 import { sendNotices } from './notices.js';
+import type { ConsentDesk } from '../attach/consent-desk.js';
+import { consentPosts, consentRoutes, pausedProblem } from '../attach/consent-posts.js';
 
 /*
  * The cog's Plugins section, served by the daemon: what's installed, each plugin's feature switches
@@ -89,6 +91,8 @@ export interface PluginControlOptions {
     reading: () => ReadingSource;
     /** what the player blocked GameSlate from reading (SETTINGS-73..79) */
     blocks: ReadingBlocks;
+    /** the first-time read prompt (SETTINGS-107..113); absent: no answer route, nothing asked */
+    consent?: ConsentDesk;
     /** plugins added by URL, and their routes (absent: the cog can't add plugins) */
     install?: { installer: PluginInstaller; routes: InstallRoutes };
 }
@@ -118,10 +122,19 @@ export class PluginControl {
         this.loaded = opts.loaded;
     }
 
+    /** Whether an answer posted to its routes reaches `desk` (SETTINGS-107). */
+    answersAt = (desk: ConsentDesk): boolean => this.opts.consent === desk;
+
     /** The plugins loaded again (an install, update, rollback or removal). */
     setLoaded(loaded: LoadedPlugins): void {
         this.loaded = loaded;
+        this.opts.consent?.refresh();
         this.opts.onLiveSources(this.liveSources(), this.blockedSources());
+    }
+
+    /** the game folders on this PC now (the first-time prompt judges a program's file by them) */
+    pcFolders(): PcGameFolders {
+        return this.opts.gameFolders();
     }
 
     manifests(): LoadedPlugins['plugins'] {
@@ -214,6 +227,7 @@ export class PluginControl {
     /** Blocks or allows reading a game (SETTINGS-73): every reader is told at once. */
     setGameBlocked(gameId: string, blocked: boolean): string | null {
         const problem = this.opts.blocks.setGame(gameId, blocked, this.gate().offersGame(gameId));
+        this.opts.consent?.refresh();
         this.opts.onLiveSources(this.liveSources(), this.blockedSources());
         return problem;
     }
@@ -231,6 +245,8 @@ export class PluginControl {
         const owner = this.ownerOf(gameId);
         if (!assets || !owner) return `nothing extracts assets for ${gameId}`;
         if (!this.opts.settings.isOn(owner.id, 'assets')) return 'map building is switched off';
+        const paused = pausedProblem(this.opts.consent, gameId);
+        if (paused) return paused;
         const pc = this.opts.gameFolders();
         const blocked = this.opts.blocks.folderProblem(folder, f => resolvedFolder(f, pc));
         if (blocked) return blocked;
@@ -338,6 +354,7 @@ export class PluginControl {
                 return this.setFeature(r.pluginId, r.feature, r.on);
             },
             ...blockPosts(this),
+            ...consentPosts(this.opts.consent),
             /* the build waits for the system's answer on the player's own files (FILES-19) */
             '/api/jobs/start': async body => {
                 const r = JobRequestSchema.parse(body);
@@ -356,6 +373,7 @@ export class PluginControl {
                 who: 'anyone',
                 handle: (_req, res) => replyNoStore(res, 200, this.listing()),
             },
+            ...consentRoutes(this.opts.consent),
             {
                 /* a game's maps and its plugin, for the Map (MAP-17) */
                 method: 'GET',

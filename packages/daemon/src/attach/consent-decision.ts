@@ -1,0 +1,70 @@
+import type { ConsentEntry } from './reading-consents.js';
+
+/*
+ * Whether a plugin may read a program now (docs/specs/settings.md, SETTINGS-107, 108, 112, 113,
+ * 117): one pure answer from what is known, so every reader asks the same question. `ask` is the
+ * first-time prompt; `paused` is a plugin update that added programs the earlier Allow never
+ * covered; `refused` says why nothing is read.
+ */
+
+export type Refusal =
+    /** the player blocked the game, and has not answered for the plugin (SETTINGS-75) */
+    | 'blocked'
+    /** blocked, and the plugin's Allow is remembered: both are kept (SETTINGS-117) */
+    | 'blocked-though-allowed'
+    | 'never'
+    /** "Not now" was answered: nothing is read until the daemon restarts or the game starts again */
+    | 'not-now'
+    /** an answer can't widen the manifest: a build it doesn't list is never read (SETTINGS-47, 111) */
+    | 'not-listed'
+    | 'no-plugin';
+
+export type Decision =
+    | { kind: 'read' }
+    | { kind: 'ask' }
+    | { kind: 'paused'; added: readonly string[]; notNow: boolean }
+    | { kind: 'refused'; reason: Refusal };
+
+export interface DecisionInput {
+    blocked: boolean;
+    /** the build the program matched, or null when the reader did not say */
+    buildId: string | null;
+    /** every build the plugin lists for the game now, by id */
+    listed: readonly string[];
+    entries: readonly ConsentEntry[];
+    /** Allow was answered for a program that matched no build, which nothing can key */
+    answeredNoBuild: boolean;
+    /** "Not now" answered for this program, this session */
+    notNowFirst: boolean;
+    /** "Not now" answered for the update dialog, this session */
+    notNowUpdate: boolean;
+}
+
+/** The ids the plugin lists now that an Allow of this game never saw (SETTINGS-112). */
+export function addedPrograms(
+    entries: readonly ConsentEntry[],
+    listed: readonly string[],
+): string[] {
+    const allows = entries.filter(e => e.answer === 'allow');
+    if (allows.length === 0) return [];
+    return listed.filter(id => allows.some(e => !e.listed.includes(id)));
+}
+
+export function decide(input: DecisionInput): Decision {
+    const { entries, buildId, listed } = input;
+    const covering = buildId === null ? undefined : entries.find(e => e.builds.includes(buildId));
+    const allowed = entries.some(e => e.answer === 'allow');
+    /* block always wins, and both records stay (SETTINGS-117) */
+    if (input.blocked)
+        return { kind: 'refused', reason: allowed ? 'blocked-though-allowed' : 'blocked' };
+    const added = addedPrograms(entries, listed);
+    if (added.length > 0) return { kind: 'paused', added, notNow: input.notNowUpdate };
+    if (covering?.answer === 'never') return { kind: 'refused', reason: 'never' };
+    if (covering?.answer === 'allow')
+        return buildId !== null && listed.includes(buildId)
+            ? { kind: 'read' }
+            : { kind: 'refused', reason: 'not-listed' };
+    if (input.answeredNoBuild) return { kind: 'refused', reason: 'not-listed' };
+    if (input.notNowFirst) return { kind: 'refused', reason: 'not-now' };
+    return { kind: 'ask' };
+}

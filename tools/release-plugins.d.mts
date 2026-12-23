@@ -8,6 +8,8 @@ export interface ReleaseArgs {
     releases: Release[];
     summary: string;
     trailers: string[];
+    /* the demo on the pins and the pin commit's check on the gaming PC */
+    remote?: boolean;
 }
 export interface RunResult {
     status: number | null;
@@ -28,6 +30,8 @@ export interface ReleaseDeps {
 export const RELEASE_WAIT_MS: number;
 export const POLL_MS: number;
 export function parseArgs(argv: readonly string[]): ReleaseArgs;
+export function checkReleaseIds(args: ReleaseArgs, lock: PluginLock): void;
+export const VALIDATED_ENV: string;
 export function nextPatch(version: string): string;
 export function withVersion(text: string, from: string, to: string, file: string): string;
 export function commitMessage(subject: string, trailers: readonly string[]): string;

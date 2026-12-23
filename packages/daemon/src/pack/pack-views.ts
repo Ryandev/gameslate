@@ -42,6 +42,11 @@ export class PackCatalog {
         this.assetGameIds = new Set(assetGameIds);
     }
 
+    /** Whether a loaded plugin provides this game's pack. */
+    provides(gameId: string): boolean {
+        return this.packs.has(gameId);
+    }
+
     /** The plugin build that provides the game's pack, or undefined without the pack. */
     findProvider(gameId: string): PackProvider | undefined {
         return this.packs.has(gameId) ? this.providers.get(gameId) : undefined;

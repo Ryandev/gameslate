@@ -217,6 +217,7 @@ describe('a device claims, over https (PAIRING-59)', () => {
                     fetch,
                     ask: () => Promise.resolve('n'),
                     say: l => void lines.push(l),
+                    afterReset: () => Promise.resolve(),
                 });
                 return { status: 200, headers: {}, body: lines.join('\n') };
             },
@@ -577,6 +578,7 @@ describe('a claim only a load makes (PAIRING-59, 61)', () => {
             fetch,
             ask: () => Promise.resolve('n'),
             say: l => void said.push(l),
+            afterReset: () => Promise.resolve(),
         });
         expect(said.join('\n')).toContain('No main device yet');
         /* a restart over the same folder: the daemon starts again, still with none */
@@ -731,6 +733,29 @@ describe('a reset by who asks it (PAIRING-18, 62)', () => {
         return cookieOf(res);
     };
     const NONE = { asker: 'unpaired', hasMain: false };
+    /* a second, ordinary device, paired by a code from the PC, with its live connection open */
+    const pairAndroid = async () => {
+        const code = (
+            json(await s.fromPc({ path: '/api/pairing/add', body: {} })) as { link: string }
+        ).link.split('#pair=')[1];
+        const paired = await s.fromDevice(
+            { path: '/api/pairing/pair', body: { code } },
+            undefined,
+            ANDROID,
+        );
+        expect(paired.status).toBe(200);
+        const cookie = cookieOf(paired);
+        const ws = await openLiveOf(s, cookie, ANDROID);
+        const closed = new Promise<void>(resolve => ws.once('close', () => resolve()));
+        return { cookie, closed };
+    };
+    /* every other device is gone too: its connection closes and its key reads as unpaired */
+    const expectGone = async (other: { cookie: string; closed: Promise<void> }) => {
+        await other.closed;
+        expect(json(await s.fromDevice({ path: '/api/pairing' }, other.cookie, ANDROID))).toEqual(
+            NONE,
+        );
+    };
 
     /* every entry point is the same factory reset (decision 7) */
     it.each<[string, () => Promise<unknown>]>([
@@ -745,6 +770,7 @@ describe('a reset by who asks it (PAIRING-18, 62)', () => {
                     fetch,
                     ask: () => Promise.resolve('y'),
                     say: () => undefined,
+                    afterReset: () => Promise.resolve(),
                 }),
         ],
         ["the tray's reset", () => Promise.resolve(s.daemon.pairing.reset())],
@@ -752,7 +778,9 @@ describe('a reset by who asks it (PAIRING-18, 62)', () => {
         'PAIRING-18, 62: a reset from %s removes the main device too, and the next device claims',
         async (_way, reset) => {
             const cookie = await claimAsPhone();
+            const other = await pairAndroid();
             await reset();
+            await expectGone(other);
             expect(await mainSeenByPc(s)).toBe('none');
             expect(json(await s.fromDevice({ path: '/api/pairing' }, cookie))).toEqual(NONE);
             expect(JSON.parse(fs.readFileSync(s.file(), 'utf8'))).toEqual({
@@ -766,12 +794,14 @@ describe('a reset by who asks it (PAIRING-18, 62)', () => {
 
     it("PAIRING-18, 62: a reset from the main device's own page takes the main device too, answers it as an unpaired device and closes its connection", async () => {
         const cookie = await claimAsPhone();
+        const other = await pairAndroid();
         const ws = await openLiveOf(s, cookie);
         const closed = new Promise<void>(resolve => ws.once('close', () => resolve()));
         const res = await s.fromDevice({ path: '/api/pairing/reset', body: {} }, cookie);
         expect(res.status).toBe(200);
         expect(json(res)).toEqual(NONE);
         await closed;
+        await expectGone(other);
         expect(await mainSeenByPc(s)).toBe('none');
         expect(JSON.parse(fs.readFileSync(s.file(), 'utf8'))).toEqual({
             devices: [],
@@ -795,6 +825,17 @@ describe('a reset by who asks it (PAIRING-18, 62)', () => {
         expect([old, other].filter(r => r.status === 409)).toHaveLength(1);
         expect(await mainSeenByPc(s)).toBe('device');
         await s.fromPc({ path: '/api/pairing/reset', body: {} });
+    });
+
+    it("PAIRING-19, 62: the Steam page asks when the PC's own browser is the main device, though no device is paired, and says nothing to reset when no one is", async () => {
+        expect((await s.fromPc(CLAIM)).status).toBe(200);
+        const asking = await s.fromPc({ path: RESET_PAGE_PATH });
+        expect(asking.status).toBe(200);
+        expect(asking.body).toContain('id="remove"');
+        expect(asking.body).toContain("This PC's own browser is the main device.");
+        await s.fromPc({ path: '/api/pairing/reset', body: {} });
+        const nothing = await s.fromPc({ path: RESET_PAGE_PATH });
+        expect(nothing.body).not.toContain('id="remove"');
     });
 
     it('PAIRING-62: a reset with no main device page open resets from the PC alone, and one with nothing paired still works', async () => {

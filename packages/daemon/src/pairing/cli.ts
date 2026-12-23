@@ -16,6 +16,13 @@ export interface PairingCliIo {
     say: (line: string) => void;
 }
 
+/** What `gameslate pairing` needs besides the terminal. */
+export interface PairingRunIo extends PairingCliIo {
+    /** what the PC does once a reset is written: opens GameSlate's page, or prints its link
+     * (PAIRING-65) */
+    afterReset: () => Promise<void>;
+}
+
 export const PAIRING_USAGE = `Usage: gameslate pairing [reset [--yes]]
   pairing           add a device: prints a link that pairs it, once, for 5 minutes
   pairing reset     Factory reset: remove every device, the main one too, and every pending code
@@ -25,7 +32,7 @@ export const PAIRING_USAGE = `Usage: gameslate pairing [reset [--yes]]
 export async function runPairing(
     args: readonly string[],
     port: number,
-    io: PairingCliIo,
+    io: PairingRunIo,
 ): Promise<number> {
     const [sub, ...rest] = args;
     if (sub === undefined) return addDevice(port, io);
@@ -87,7 +94,7 @@ async function addDevice(port: number, io: PairingCliIo): Promise<number> {
     }
 }
 
-async function reset(port: number, yes: boolean, io: PairingCliIo): Promise<number> {
+async function reset(port: number, yes: boolean, io: PairingRunIo): Promise<number> {
     if (!yes) {
         const answer = await io.ask(`${FACTORY_RESET_QUESTION} [y/N] `);
         if (!/^y(es)?$/i.test(answer.trim())) {
@@ -99,11 +106,13 @@ async function reset(port: number, yes: boolean, io: PairingCliIo): Promise<numb
         const view = PairingViewSchema.parse(await post(port, '/api/pairing/reset', io));
         guard(view.asker === 'pc', 'GameSlate didn’t take this as the PC itself.');
         io.say(FACTORY_RESET_DONE);
-        return 0;
     } catch (e) {
         /* Recovered: the failure is shown to the person running the command and the command
          * exits non-zero (1) */
         io.say(e instanceof Error ? e.message : String(e));
         return 1;
     }
+    /* the reset is written: nothing the opening does can undo it or fail the command */
+    await io.afterReset();
+    return 0;
 }

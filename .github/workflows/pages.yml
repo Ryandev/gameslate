@@ -1,12 +1,16 @@
 name: Demo page
 
 # The site on GitHub Pages: the front page (docs/specs/site.md) and the live demo in demo/
-# (docs/specs/demo-page.md). Deployed from main only; a manual run
-# from any branch builds and checks the page without deploying (the deploy job is main only, and
-# the github-pages environment, set in Settings, allows only main: that is the real guard).
+# (docs/specs/demo-page.md). Deployed from main only; a manual run from any branch, and a pull
+# request (any: the page depends on most of the repo), builds and checks the page without deploying (the
+# deploy job is main only, and the github-pages environment, set in Settings, allows only main:
+# that is the real guard). DEMO-49: the plain pull request trigger only (the one that gives a PR's
+# code a read-only token and nothing else to read).
 # Enabling Pages (Settings -> Pages -> Source: GitHub Actions) is the maintainer's, not this file's.
 on:
   push:
+    branches: [main]
+  pull_request:
     branches: [main]
   workflow_dispatch:
 
@@ -28,7 +32,7 @@ jobs:
   # run and not kept in the Actions cache: the plugin job (third-party code) can write that cache,
   # so a build restored from it would be one that job chose (DEMO-45).
   engine:
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout gameslate
@@ -67,7 +71,7 @@ jobs:
   # Only four files and the source tarball cross, checked against tools/demo-plugin/PINNED, and the commit must be on the
   # plugin repository's main (build.sh).
   plugin:
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout gameslate
@@ -95,9 +99,9 @@ jobs:
 
   build:
     needs: [engine, plugin]
-    # a manual run from another branch builds and checks the page (to try a change before it is
-    # on main) but deploys nothing: the deploy job below is main only
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    # a manual run from another branch, or a pull request, builds and checks the page (to try a
+    # change before it is on main) but deploys nothing: the deploy job below is main only
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout gameslate
@@ -166,7 +170,7 @@ jobs:
   # they are PNGs.
   check:
     needs: build
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout gameslate
@@ -223,19 +227,17 @@ jobs:
           path: packages/web/dist-demo/shots/*.png
           if-no-files-found: error
 
-  # The only job with a write permission, and it runs nothing of the repo's (no checkout, no
-  # install): it takes the page from the build job and, from the check job, only files that are
-  # plain PNGs, and publishes them.
-  deploy:
+  # Puts the site together and uploads it as THE Pages artifact (#237), in a job before deploy, as
+  # GitHub's own Pages template does. It has no write permission and runs nothing of the repo's
+  # (no checkout, no install): it takes the page from the build job and, from the check job, only
+  # files that are plain PNGs. Why a job of its own: uploading in the deploy job made "Re-run
+  # job" on deploy upload a second artifact called github-pages ("Multiple artifacts named
+  # github-pages"), and deploy-pages could look for the artifact before it was listed ("No
+  # artifacts named github-pages"). Here a re-run of deploy reuses this job's one artifact.
+  package:
     needs: [build, check]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Take the page from the build job
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -275,13 +277,27 @@ jobs:
           [ "$count" -gt 0 ] || { echo "no pictures"; exit 1; }
           echo "$count pictures"
 
-      - name: Set up Pages
-        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-
       - name: Upload the page
         uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: ${{ runner.temp }}/in/packages/web/dist-demo
+
+  # The only job with a write permission, and it runs nothing of the repo's: it deploys the
+  # artifact the package job uploaded and uploads none (a re-run of this job alone must find that
+  # one artifact, never make a second).
+  deploy:
+    needs: package
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Set up Pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
 
       - name: Deploy to GitHub Pages
         id: deployment

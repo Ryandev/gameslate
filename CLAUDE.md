@@ -12,13 +12,15 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
 | Task | Command |
 |---|---|
 | Everything a commit must pass | `yarn check` (typecheck + lint caps + prettier + tests) |
+| Commit through a check on the gaming PC (up to three at once there; checks here when the PC is off) | `yarn check-and-commit --remote -m "<message>" <path>...` (`docs/remote-check.md`; set up the PC with `yarn runner:setup`) |
 | Everything a deploy must pass | `yarn verify` (check, `audit:deps`, build, `ui:demo`; stamps the tree) |
 | Dependency audit (advisories, licences; needs the network) | `yarn audit:deps` (triage: the `audit-deps` skill) |
 | Security audit (ways data could leave the PC) | the `security-audit` skill; `/review` runs it on a diff as `review-security` |
+| Copyright audit (game material or copied text in what we publish) | the `audit-copyright` skill, before each public release; `/review` runs it on a diff as `review-data-licensing` |
 | Typecheck | `yarn typecheck` |
 | Lint ratchet | `yarn lint:caps` (`--update` lowers caps after you fix warnings) |
 | Unit tests | `yarn test` · coverage: `yarn test:coverage` |
-| Offline UI check (no PC needed) | `yarn build && yarn ui:demo` |
+| Offline UI check (no PC needed) | `yarn build && yarn ui:demo` (or `yarn ui:demo --remote`: built and run on the gaming PC, `docs/remote-check.md`) |
 | Live UI check (PC on) | `node tools/ui-check.mjs` |
 | Build | `yarn build` |
 | Use unreleased plugin builds (ui:demo, deploy) | set `GAMESLATE_LOCAL_PLUGINS` to their `dist/<id>` folders, then `yarn build` (see `.env.local.example`) |
@@ -123,5 +125,6 @@ Default to the repo, not personal memory:
 before finishing any non-trivial change. `/add-game` scaffolds a new game pack. A change that
 claims spec criteria also gets `blind-approver`, which judges them without seeing the diff or
 the tests (`docs/mfic.md`: prefer an oracle, then a blind check, over a lens reading the writer's
-work). This session reviews the MacBook's core PRs, and each PR's author merges it once every check
-passes (`.claude/rules/pull-requests.md`, decided 2026-12-22).
+work). The MacBook reviews its own lower-risk core PRs and this session the risky ones; each PR's author
+merges it once every check passes (`.claude/rules/pull-requests.md`, "Who reviews", decided
+2026-12-23).

@@ -268,5 +268,6 @@ describe.skipIf(!WAD || !fs.existsSync(PLUGIN))('the real Doom extractor in memo
             JSON.parse(fs.readFileSync(path.join(FIXTURE, 'manifest.json'), 'utf8')),
         );
         expect(built.locations['freedoom1.e1m1']).toEqual(fixture.locations['freedoom1.e1m1']);
-    }, 300_000);
+        /* not a budget: the builder takes about 160 s alone, and took 500 s on a loaded laptop */
+    }, 1_200_000);
 });

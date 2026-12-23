@@ -1,0 +1,284 @@
+/*
+ * Checks a downloaded Linux release before anything of it is installed (docs/specs/linux-install.md,
+ * LINUXINSTALL-04..07). install.sh runs it with the pinned Node, from the release's tag.
+ *
+ * It checks the signature chain the updater checks (docs/specs/updates.md, UPDATES-11): the
+ * release-key statement against the root key, the update manifest against the release key the
+ * statement names. Then every file of the unpacked tarball that the manifest vouches for must
+ * match it, and the three that the manifest can't vouch for (the installer, the unit, the
+ * command) must equal the copies fetched from the tag.
+ *
+ * Node built-ins only, because install.sh fetches it alone. The signature format is a copy of
+ * tools/update-signing.mjs (the bundle can't import a tool, nor can this): tests/linux-install.test.ts
+ * signs with that file and verifies here, so the copies fail together when they drift.
+ */
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+export const SIGNED_KINDS = {
+    statement: 'gameslate-release-key-v1',
+    manifest: 'gameslate-update-manifest-v1',
+};
+export const PRODUCT = 'gameslate-windows-tester';
+export const MAX_MANIFEST_BYTES = 4 * 1024 * 1024;
+const MAX_SMALL_BYTES = 64 * 1024;
+const KEY_TEXT = /^[A-Za-z0-9+/]{43}=$/;
+const DAY_END = 'T23:59:59.999Z';
+const VERSION = /^\d+\.\d+\.\d+$/;
+
+/** What the tarball holds that the manifest vouches for, by its path inside the tarball's folder.
+ * The Windows zip's `app/` holds the same bytes (one build makes both), so its entries vouch for
+ * these. Everything under `web/` and `plugins/` too. */
+export const SIGNED_FILES = [
+    'gameslate.mjs',
+    'quickjs.wasm',
+    'webp_enc.wasm',
+    'webp_enc.LICENSE',
+    'THIRD_PARTY_LICENSES.txt',
+];
+export const SIGNED_FOLDERS = ['web', 'plugins'];
+/** What the manifest can't vouch for, and the tag's own copy it must equal: what the installer
+ * runs or installs (the installer, the command and the unit; print-address.mjs shows the QR). */
+export const TAG_COPIES = {
+    'install-release.sh': 'install-release.sh',
+    'print-address.mjs': 'print-address.mjs',
+    'gameslate.service': 'gameslate.service',
+    'bin/gameslate': 'gameslate',
+    LICENSE: 'LICENSE',
+    'THIRD_PARTY_NOTICES.md': 'THIRD_PARTY_NOTICES.md',
+};
+/** Files the installer never reads or runs: the other console wrappers and the README. (The two
+ * licence files are copied, so they are tag copies.) */
+const INERT = [/^README\.md$/, /^bin\/[a-z0-9]+-gameslate$/];
+
+const sha256 = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
+const refuse = message => {
+    throw new Error(message);
+};
+
+function publicKeyFrom(text) {
+    if (
+        typeof text !== 'string' ||
+        !KEY_TEXT.test(text) ||
+        Buffer.from(text, 'base64').length !== 32
+    )
+        refuse('a public key is 32 bytes in base64');
+    return crypto.createPublicKey({
+        key: { kty: 'OKP', crv: 'Ed25519', x: Buffer.from(text, 'base64').toString('base64url') },
+        format: 'jwk',
+    });
+}
+
+const keyId = text => sha256(Buffer.from(text, 'base64')).slice(0, 16);
+
+function verifyFile(kind, bytes, signatureText, publicText) {
+    const sig = JSON.parse(signatureText);
+    if (sig === null || typeof sig !== 'object' || typeof sig.signature !== 'string')
+        refuse('the signature file is malformed');
+    if (sig.keyId !== keyId(publicText)) refuse(`signed by another key (${sig.keyId})`);
+    const signed = Buffer.concat([Buffer.from(`${SIGNED_KINDS[kind]}\n`, 'utf8'), bytes]);
+    if (
+        !crypto.verify(
+            null,
+            signed,
+            publicKeyFrom(publicText),
+            Buffer.from(sig.signature, 'base64'),
+        )
+    )
+        refuse('the signature does not verify');
+}
+
+function readCapped(file, maxBytes) {
+    const size = fs.statSync(file).size;
+    if (size > maxBytes) refuse(`${path.basename(file)} is over ${maxBytes} bytes`);
+    return fs.readFileSync(file);
+}
+
+/** The key in root.json, which must be one `publicKey`. */
+function rootKey(text) {
+    const json = JSON.parse(text);
+    if (Object.keys(json).join() !== 'publicKey') refuse('root.json holds only { "publicKey": … }');
+    if (json.publicKey === null)
+        refuse('this release has no root key, so nothing signed can be trusted yet');
+    publicKeyFrom(json.publicKey);
+    return json.publicKey;
+}
+
+/* a signed file of the release, checked as `kind` against `key`, or the reason it isn't */
+function readSigned({ kind, name, releaseDir, key, who }) {
+    const max = kind === 'manifest' ? MAX_MANIFEST_BYTES : MAX_SMALL_BYTES;
+    const bytes = readCapped(path.join(releaseDir, name), max);
+    const signature = readCapped(path.join(releaseDir, `${name}.sig`), MAX_SMALL_BYTES);
+    try {
+        verifyFile(kind, bytes, signature.toString('utf8'), key);
+    } catch (e) {
+        refuse(`${name} isn't signed by the ${who}: ${e.message}`);
+    }
+    return bytes;
+}
+
+/* The tag's own release-key.json (the trust anchor, as root.json is) is the floor: a statement
+ * with a lower serial is an old one, and one with the same serial must be the same bytes. A higher
+ * serial is allowed: a new statement is put on the latest release before the next tag. */
+function checkAgainstTag(statement, bytes, rawDir) {
+    let held;
+    let heldSerial;
+    try {
+        held = readCapped(path.join(rawDir, 'release-key.json'), MAX_SMALL_BYTES);
+        heldSerial = JSON.parse(held.toString('utf8')).serial;
+        if (!Number.isSafeInteger(heldSerial) || heldSerial < 1) throw new Error('no serial');
+    } catch (e) {
+        refuse(`the tag's release-key.json can't be read (${e.message})`);
+    }
+    if (statement.serial < heldSerial)
+        refuse(
+            `the release's key statement (serial ${statement.serial}) is older than the tag's serial ${heldSerial}: its release key was replaced`,
+        );
+    if (statement.serial === heldSerial && !held.equals(bytes))
+        refuse("the release's key statement has the same serial as the tag's, with other content");
+}
+
+/* the release key the root-signed statement names, while the statement holds */
+function releaseKeyOf(rootText, releaseDir, rawDir, nowMs) {
+    const bytes = readSigned({
+        kind: 'statement',
+        name: 'release-key.json',
+        releaseDir,
+        key: rootKey(rootText),
+        who: 'root key',
+    });
+    const statement = JSON.parse(bytes.toString('utf8'));
+    if (statement.format !== 1 || !Number.isSafeInteger(statement.serial) || statement.serial < 1)
+        refuse('release-key.json is not a release-key statement');
+    if (statement.releaseKey === null) refuse('the release key was revoked: no release is trusted');
+    publicKeyFrom(statement.releaseKey);
+    if (typeof statement.notAfter !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(statement.notAfter))
+        refuse('release-key.json has no end date');
+    const endMs = Date.parse(`${statement.notAfter}${DAY_END}`);
+    /* a date no calendar has (2020-13-45) parses to NaN, which no time is ever past */
+    if (Number.isNaN(endMs) || !new Date(endMs).toISOString().startsWith(statement.notAfter))
+        refuse('release-key.json has no end date');
+    checkAgainstTag(statement, bytes, rawDir);
+    if (nowMs > endMs) refuse(`the release key's statement ended on ${statement.notAfter}`);
+    return statement.releaseKey;
+}
+
+/** Throws unless the statement and the manifest verify. Returns the manifest, parsed. */
+export function checkSignatures({ rootText, releaseDir, rawDir, version, nowMs }) {
+    const releaseKey = releaseKeyOf(rootText, releaseDir, rawDir, nowMs);
+    const bytes = readSigned({
+        kind: 'manifest',
+        name: 'update-manifest.json',
+        releaseDir,
+        key: releaseKey,
+        who: 'release key',
+    });
+    const manifest = JSON.parse(bytes.toString('utf8'));
+    if (manifest.format !== 1 || manifest.product !== PRODUCT || !Array.isArray(manifest.files))
+        refuse('update-manifest.json is not a GameSlate release manifest');
+    if (typeof manifest.version !== 'string' || !VERSION.test(manifest.version))
+        refuse('update-manifest.json has no version');
+    if (manifest.version !== version)
+        refuse(`the signed manifest is for ${manifest.version}, not ${version}`);
+    return manifest;
+}
+
+/* every regular file under `dir`, as slash paths relative to it; throws on anything else */
+function filesUnder(dir, prefix = '') {
+    const found = [];
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const rel = `${prefix}${entry.name}`;
+        if (entry.isDirectory()) found.push(...filesUnder(path.join(dir, entry.name), `${rel}/`));
+        else if (entry.isFile()) found.push(rel);
+        else refuse(`${rel} is a link or a special file`);
+    }
+    return found;
+}
+
+/** How a file in the tarball is vouched for: by the signed manifest, by the tag's own copy, as a
+ * file the installer never reads, or null for a file a release shouldn't hold. */
+export function classify(rel) {
+    if (SIGNED_FILES.includes(rel) || SIGNED_FOLDERS.some(f => rel.startsWith(`${f}/`)))
+        return 'signed';
+    if (rel in TAG_COPIES) return 'tag';
+    return INERT.some(re => re.test(rel)) ? 'inert' : null;
+}
+
+/** Throws unless the unpacked tarball is what the manifest and the tag's copies say. `tree` is
+ * the folder inside the tarball. */
+export function checkTree({ tree, manifest, rawDir }) {
+    const signed = new Map(
+        manifest.files
+            .map(f => [f.path, f])
+            .filter(([p]) => typeof p === 'string' && p.startsWith('app/')),
+    );
+    const present = filesUnder(tree);
+    for (const rel of present) {
+        const how = classify(rel);
+        if (how === null) refuse(`${rel} is a file this release shouldn't hold`);
+        if (how === 'signed') {
+            const want = signed.get(`app/${rel}`);
+            if (want === undefined) refuse(`${rel} isn't in the signed manifest`);
+            const bytes = fs.readFileSync(path.join(tree, rel));
+            if (bytes.length !== want.size || sha256(bytes) !== want.sha256)
+                refuse(`${rel} isn't what the signed manifest says`);
+        } else if (how === 'tag') {
+            const copy = fs.readFileSync(path.join(rawDir, TAG_COPIES[rel]));
+            if (!copy.equals(fs.readFileSync(path.join(tree, rel))))
+                refuse(`${rel} isn't the copy in the release's tag`);
+        }
+    }
+    const have = new Set(present);
+    const lacking = [...signed.keys()]
+        .map(p => p.slice('app/'.length))
+        .filter(rel => classify(rel) === 'signed' && !have.has(rel));
+    for (const rel of Object.keys(TAG_COPIES)) if (!have.has(rel)) lacking.push(rel);
+    if (lacking.length > 0) refuse(`the release is missing ${lacking.slice(0, 5).join(', ')}`);
+    return present.length;
+}
+
+/** The whole check; returns what it checked. `stage` holds exactly `gameslate-<version>/`. */
+export function verifyRelease({ rootText, releaseDir, stage, rawDir, tag, nowMs }) {
+    const version = tag.replace(/^v/, '');
+    if (!/^v\d+\.\d+\.\d+$/.test(tag)) refuse(`${tag} isn't a release tag`);
+    const manifest = checkSignatures({ rootText, releaseDir, rawDir, version, nowMs });
+    const folder = `gameslate-${version}`;
+    const entries = fs.readdirSync(stage);
+    if (entries.length !== 1 || entries[0] !== folder)
+        refuse(`the tarball holds ${entries.join(', ') || 'nothing'}, not just ${folder}/`);
+    const files = checkTree({ tree: path.join(stage, folder), manifest, rawDir });
+    return { version, files };
+}
+
+function main(argv) {
+    const args = new Map();
+    for (let i = 0; i < argv.length; i += 2) args.set(argv[i], argv[i + 1]);
+    const need = flag =>
+        args.get(flag) ??
+        refuse(
+            `usage: verify-release.mjs --root <root.json> --release <dir> --stage <dir> --raw <dir> --tag <vX.Y.Z> (no ${flag})`,
+        );
+    const done = verifyRelease({
+        rootText: fs.readFileSync(need('--root'), 'utf8'),
+        releaseDir: need('--release'),
+        stage: need('--stage'),
+        rawDir: need('--raw'),
+        tag: need('--tag'),
+        nowMs: Date.now(),
+    });
+    process.stdout.write(
+        `signature and ${done.files} files checked for GameSlate ${done.version}\n`,
+    );
+}
+
+/* real paths: a temporary folder under a link (macOS's /var) would otherwise make this a silent no-op */
+if (fs.realpathSync(process.argv[1] ?? '') === fs.realpathSync(fileURLToPath(import.meta.url))) {
+    try {
+        main(process.argv.slice(2));
+    } catch (e) {
+        console.error(`verify-release: ${e instanceof Error ? e.message : String(e)}`);
+        process.exit(1);
+    }
+}

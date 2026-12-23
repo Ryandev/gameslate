@@ -203,7 +203,9 @@ interface AssetExtractor {
     written or kept this run, and fails its asset when the run ends without it (MAP-21), as it
     does a mesh whose atlas another asset builds.
   - An image is raw RGBA pixels plus size, and the core encodes the WebP.
-  - A mesh is vertex and atlas data in the GS3D layout, checked by the core.
+  - A mesh is vertex and atlas data in the GS3D layout (version 1, a vertex list; version 2, each
+    distinct vertex once and an index block: `indexMesh` in the sdk makes one from the other),
+    checked by the core.
   - Notes are the text of one JSON object, written as `notes/<id>.json` for a pack's
     `localSource` to read (OoT's check notes). Text, not an object, so the order of number-like
     keys survives. A pack reads notes by name, so a complete run deletes the notes no current
