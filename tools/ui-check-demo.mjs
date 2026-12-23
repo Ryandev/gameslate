@@ -41,7 +41,7 @@ import { checkScreens } from './ui-check-screens.mjs';
 import { checkMapsBuild } from './ui-check-maps-build.mjs';
 import { checkSpecs } from './ui-check-specs.mjs';
 import { checkChecklistMarks } from './ui-check-marks.mjs';
-import { checkEntryFacts } from './ui-check-facts.mjs';
+import { checkEntryFacts, FACTS_REACHED } from './ui-check-facts.mjs';
 import { checkCredits } from './ui-check-credits.mjs';
 import { checkPluginFiles, pluginFilesUnreached } from './ui-check-plugin-files.mjs';
 import { checkAiUsageBars } from './ui-check-ai-usage.mjs';
@@ -63,7 +63,6 @@ const PORT = await demoPort();
 
 const failures = [];
 /* what ui-check-marks and ui-check-facts reached: the run fails on any no game offered */
-const FACTS_REACHED = ['itemFacts', 'refFacts', 'refIcons', 'missionFacts', 'timelineFacts'];
 const REACHED = ['checklists', 'rowFacts', 'blankSlots', ...FACTS_REACHED];
 const marksReached = Object.fromEntries(REACHED.map(what => [what, 0]));
 const expect = (game, cond, msg) => {

@@ -47,6 +47,11 @@
     line-height: 1.35;
     color: var(--muted);
 }
+/* an opened entry takes the whole row of the Ref grid: a narrow column would draw its picture
+ * smaller than an Enemies picture's 224 px (QUEST-18) */
+.mm-song-list > .guide-entry:has(> .guide-entry-body) {
+    grid-column: 1 / -1;
+}
 .guide-entry-body {
     display: flex;
     flex-direction: column;
