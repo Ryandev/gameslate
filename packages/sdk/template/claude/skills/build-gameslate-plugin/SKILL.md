@@ -1033,6 +1033,27 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     not only their entries, and match the reveal (here which suit piece a region gives) on the
     bare nouns ("torso", "legs", "pieces"), not only near "back" or "suit" (gameslate-n64
     `space-station-silicon-valley/manual.ts`, SSVREF-03, SSVREF-05).
+  - **A shooter's manual from the start holds back the weapon its booklet doesn't name.** Doom
+    64's booklet has an "Artifacts" page, but it means the Doom pickups (the blur and
+    invulnerability spheres); the weapon the game adds, its three keys and the last monster are
+    in no booklet page, only in guides and the plot. The pack reads them only as held in the
+    current game, so the manual leaves them out and the README says why (gameslate-n64
+    `doom-64/manual.ts`, D64REF-03). The pack already draws their names (a weapon slot, its pin,
+    the monster's live dot), and the core holds an unheld item's name back (SPOILERS-05, 07): in
+    the sweep of every string the pack draws, exempt each such name only where it is drawn by
+    its own kind (slot labels, pin labels, dots), never by the bare string anywhere, or the same
+    name in a Levels note passes. The sweep reaches the asset build's labels and notes and the
+    plugin manifest's game entry too: both are drawn, and a twist there passed the first sweep.
+    Take the place and booklet-monster names out whole before the patterns run ("Final
+    Outpost", "Baron of Hell" are no turns), and title the manual's own text clear of the stems
+    ("your last fight" and "Ending a level" tripped "last fight" and "ending"). The test-quality
+    lens found the turn stems missing plain retellings ("artefacts", "their realm", "the marine
+    never returns", "their leader"): prove each turn on sentences that use none of its stems'
+    obvious words. The first Backstory, written from a fact list in the booklet's story-page
+    order (satellite, a creature hidden by radiation, the dead remade, stronger than before),
+    was those pages sentence by sentence; three bare rows (You, Where, Why now), the satellite
+    and the mechanism dropped, passed. One archive.org copy of the booklet had its OCR in
+    Cyrillic look-alike letters: search for a second scan before transliterating.
   - **Write the pack's skeleton first, then brief the writer.** Lay out the chapters and steps
     with every `done`, `needs`, `pinId`, `locationId` and `revealWhen` wired and `'TODO'` text,
     plus a guide test that fails while any `TODO` is left; the writer fills only text, so the
