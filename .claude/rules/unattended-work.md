@@ -135,13 +135,14 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
 
 - **Full checks go to the gaming PC when it's on**: `yarn check-and-commit --remote …`
   (`docs/remote-check.md`), up to three at once there, so they don't count against the laptop's
-  one. Every brief gives the usage line. Decided (the maintainer, 2026-12-23).
+  one, and so do demos: `yarn ui:demo --remote` (`yarn release-plugins --remote …` for pins).
+  Every brief gives the usage lines. Decided (the maintainer, 2026-12-23).
 - **At most eight agents at once while the gaming PC takes the checks, four when it's off, and one
   full check at a time on the laptop.** **Decided (the maintainer, 2026-12-23):** "yes", to a check
   runner on the PC with three checks at once and "roughly six to eight agents instead of four"
-  (`docs/remote-check.md`). Every brief says to commit with `check-and-commit --remote`. `ui:demo`,
-  `verify` and `release-plugins` still run on the laptop (#254), so no more than two or three of
-  the agents should be releasing at once. The rest of this item is why the laptop alone takes four.
+  (`docs/remote-check.md`). Every brief says to commit with `check-and-commit --remote`. With `--remote`,
+  `ui:demo` and `release-plugins`' demo run on the PC too (#254); their build and WebKit still
+  use the laptop, so no more than two or three of the agents should be releasing at once. The rest of this item is why the laptop alone takes four.
   The dev machine has 11 GB and 12 cores. The fourth is for work that runs mostly elsewhere or reads (gaming-PC runs,
   source and docs); go back to three when checks queue for long. **Decided (the maintainer,
   2026-12-20):** "sure", to a fourth agent, after seeing the CPU near 50% between checks. The
