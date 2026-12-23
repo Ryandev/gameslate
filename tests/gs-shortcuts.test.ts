@@ -380,6 +380,31 @@ describe('gs-game stop', () => {
         STOP_TIMEOUT_MS,
     );
 
+    /* #290: a pid reused by another gamescope (the player's session's) is never taken for ours */
+    it(
+        "leaves a gamescope alone whose start time isn't the one recorded",
+        () => {
+            const h = home();
+            const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-bin-'));
+            const fake = path.join(bin, 'gamescope');
+            fs.writeFileSync(fake, '#!/bin/sh\nsleep 60 &\nwait\n', { mode: 0o755 });
+            const scope = startOrphan(`"${fake}"`);
+            try {
+                const headless = path.join(h, '.cache/gameslate/headless');
+                fs.writeFileSync(path.join(headless, '12345.pid'), String(scope));
+                fs.writeFileSync(path.join(headless, '12345.start'), '1\n');
+                const run = stop(h, 'Perfect');
+                expect(run.status).toBe(0);
+                expect(run.stdout).toContain("Perfect Dark isn't running headless");
+                expect(alive(scope)).toBe(true);
+                expect(fs.existsSync(path.join(headless, '12345.start'))).toBe(false);
+            } finally {
+                process.kill(scope);
+            }
+        },
+        STOP_TIMEOUT_MS,
+    );
+
     /* a running gamescope names itself gamescope-wl: the first run on the PC took two live
      * games for stale pids and left them running (2026-12-14) */
     it.each(['gamescope', 'gamescope-wl'])(

@@ -633,6 +633,14 @@ describe('a path that names no file', () => {
             PATH: `${bin}${path.delimiter}${process.env.PATH}`,
         };
         for (const name of Object.keys(env)) if (name.startsWith('GIT_')) delete env[name];
+        /* the tool refuses an identity .mailmap doesn't declare (IDENT-06): declare this one */
+        Object.assign(env, {
+            GIT_AUTHOR_NAME: 't',
+            GIT_AUTHOR_EMAIL: 't@t',
+            GIT_COMMITTER_NAME: 't',
+            GIT_COMMITTER_EMAIL: 't@t',
+        });
+        fs.writeFileSync(path.join(repo, '.mailmap'), 't <t@t>\n');
         const git = (...args: string[]) =>
             spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
                 cwd: repo,

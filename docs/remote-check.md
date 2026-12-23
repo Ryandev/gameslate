@@ -89,6 +89,23 @@ the game ends. The game is never signalled. A paused check still holds its memor
 core check's peak); a check that failed after a pause runs once more, because the pause can run a
 test past its timeout. The budget of two hours counts only running time.
 
+Only the player's games pause (REMOTE-14, #290). An agent's own `gs-game headless` run, in the dev
+profiles, doesn't: it is known by proof, not by name. gs-game writes its gamescope's pid
+(`~/.cache/gameslate/headless/<appid>.pid`) and that process's start time beside it
+(`<appid>.start`), and a game counts as an agent's only when it runs under a live gamescope
+whose start time matches. Anything else, a stale or reused record included, is the player's
+and pauses. While an agent's headless game runs, at most two checks run instead of three; a
+running check is never stopped for it. A gs-game from before this (no `.start`) proves
+nothing, so its games still pause until gs-game is deployed again.
+
+To try a runner change before it lands, set `GAMESLATE_RUNNER_DIR=gameslate-runner-<name>` for
+`yarn runner:setup` and the `--remote` command: the runner goes into `~/gameslate-runner-<name>`
+and the shared one is left alone. `yarn runner:setup` refuses to put unlanded runner files in the
+shared folder, and unlanded sandbox code (`remote-check-sandbox.mjs`) in any. Both runners claim
+slots in the shared folder's `slots/`, so the PC's limit of three (two beside an agent's headless
+game) holds for both, and each leaves the other's checks out of its games. A developer's runner
+refuses checks a day after its install (`deploy/gs-check`). Delete the folder when you're done.
+
 ## The demo on the PC
 
 ```sh
