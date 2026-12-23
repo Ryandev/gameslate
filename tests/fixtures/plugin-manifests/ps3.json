@@ -1,7 +1,7 @@
 {
     "id": "ps3",
     "name": "PlayStation 3",
-    "version": "0.2.13",
+    "version": "0.2.14",
     "sdkApi": 5,
     "minSdk": "0.23.0",
     "credits": [
@@ -85,7 +85,7 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "071c1455b5713a7ff08e4dba99500b05cef9f6ccaf6c3bbce2c3a985568c7242"
+        "sha256": "10ca7c9cb31e1512f4bbd2f26b0bdd687e93da9842776add63acd964ee74cb47"
     },
     "assets": {
         "file": "assets.js",
