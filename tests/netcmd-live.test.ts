@@ -88,6 +88,7 @@ describe.runIf(LIVE)('reading RetroArch over its network commands, live', () => 
                     hasIpcBridge: () => false,
                     hasUnintroducedWrapper: () => false,
                     reportUnsupported: () => {},
+                    readerMayRead: () => true,
                     ingestGameState: (gameId, _v, _c, state) => states.push({ gameId, state }),
                     ingestGameStopped: gameId => stopped.push(gameId),
                     readingNow: { begin: () => {}, end: () => {} },

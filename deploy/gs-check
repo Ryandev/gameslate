@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# The gaming PC's check runner (tools/remote-check-runner.mjs), on the runner's own Node.
+# Installed in ~/gameslate-runner/bin by `yarn runner:setup`; docs/remote-check.md.
+# its logs, results and run folders are the player's alone
+umask 077
+RUNNER="$(dirname "$(dirname "$(readlink -f "$0")")")"
+exec "$RUNNER/node/bin/node" "$RUNNER/lib/remote-check-runner.mjs" "$@"
