@@ -334,7 +334,8 @@ describe('the first load claims from any page (PAIRING-59)', () => {
         const r = render(<App />);
         await act(async () => {});
         /* the page is there when the row names one, and a row naming none shows none */
-        const page = testId === null ? null : r.container.querySelector(`[data-testid="${testId}"]`);
+        const page =
+            testId === null ? null : r.container.querySelector(`[data-testid="${testId}"]`);
         expect(page !== null).toBe(testId !== null);
         expect(calls.filter(c => c === 'POST /api/pairing/claim')).toHaveLength(1);
         /* a page change is not a new load: no second claim */
