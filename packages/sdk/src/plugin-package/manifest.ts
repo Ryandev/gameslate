@@ -17,6 +17,7 @@ import {
     MAX_FOLDER_CHARS,
 } from './files.js';
 import { guard } from '../guard.js';
+import { BuildVersionSchema } from '../unsupported-version.js';
 
 /*
  * A plugin's manifest (docs/plugin-architecture.md): who it is, which contract it speaks, the
@@ -203,6 +204,9 @@ export const GameBuildSchema = z
         kind: z.enum(['program', 'image']).optional(),
         /** an image's sha1 (contract 5); a program has none */
         sha1: Sha1Schema.optional(),
+        /** the game's version this build is ("9.1.2"), shown to the player as one of the versions
+         * that work when another is found (SHELL-34); never read as anything else */
+        version: BuildVersionSchema.optional(),
     })
     .strict()
     .refine(b => b.sha1 === undefined || b.kind === 'image', {

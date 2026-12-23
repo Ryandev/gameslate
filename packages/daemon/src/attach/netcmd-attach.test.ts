@@ -188,6 +188,8 @@ describe('the attach loop', () => {
         await tick();
         expect(daemon.reportUnsupported).toHaveBeenCalledWith(
             'SLUS-00001 (buildId SLUS-00001.12345678 not in verified offset table)',
+            undefined,
+            { gameId: 'g', buildId: 'SLUS-00001.12345678' },
         );
     });
 

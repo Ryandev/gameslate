@@ -97,6 +97,13 @@ interface Link {
     sheetOpen?: boolean;
     /** the game's plugin failed a read (REPORTS-25) */
     readingStopped?: { gameId: string; plugin: string; game: string; problemId: number | null };
+    /** a known game in a version no plugin checked (SHELL-32) */
+    unsupportedVersion?: {
+        game: string | null;
+        works: string[];
+        supportUrl: string | null;
+        buildId: string | null;
+    };
 }
 
 function modelFor(link: Link): AppModel {
@@ -117,7 +124,8 @@ function modelFor(link: Link): AppModel {
         live: {
             connStatus: link.conn,
             isGameRunning: link.running,
-            unsupportedGame: null,
+            unsupportedGame: link.unsupportedVersion ? 'soh.elf (buildId abc …)' : null,
+            unsupportedVersion: link.unsupportedVersion ?? null,
             readingStopped: link.readingStopped ?? null,
             consent: null,
             pageIsStale: false,
@@ -206,6 +214,39 @@ describe('the shell with no game live', () => {
         expect(s.text()).toContain('Last played: The Game');
         expect(s.text()).not.toContain('Forest');
         expect(s.r.container.querySelector('[data-testid="spoiler-question"]')).toBeNull();
+    });
+
+    it('SHELL-33: a found game in an unchecked version is said in the body, in place of the empty Map, and on Settings only as the line under the bar', () => {
+        const unsupportedVersion = {
+            game: 'Ship of Harkinian',
+            works: ['9.1.2'],
+            supportUrl: 'https://github.com/Ryandev/gameslate-shipofharkinian/issues',
+            buildId: 'abc',
+        };
+        const s = shell({ ...NO_GAME, unsupportedVersion });
+        const body = s.r.container.querySelector('main.unsupported-version');
+        expect(body?.textContent).toContain(
+            "We found Ship of Harkinian, but this version isn't supported yet.",
+        );
+        expect(body?.textContent).toContain('Works with: 9.1.2');
+        /* said once: the developer's line is not shown, and the sentence is not under the bar too */
+        expect(s.text()).not.toContain('soh.elf (buildId');
+        expect(s.r.container.querySelectorAll('.unsupported-game')).toHaveLength(0);
+        expect(s.text()).not.toContain('No game streaming');
+
+        /* Settings in front: the body is Settings', so the sentence is the line under the bar */
+        const inSettings = shell({ ...NO_GAME, unsupportedVersion, settingsOpen: true });
+        expect(inSettings.r.container.querySelector('main.unsupported-version')).toBeNull();
+        expect(inSettings.r.container.querySelector('.unsupported-game')?.textContent).toBe(
+            "We found Ship of Harkinian, but this version isn't supported yet.",
+        );
+    });
+
+    it("SHELL-33: while a game streams the notice isn't said, and its Map shows", () => {
+        const unsupportedVersion = { game: 'G', works: [], supportUrl: null, buildId: null };
+        const streaming = shell({ ...STREAMING, unsupportedVersion });
+        expect(streaming.r.container.querySelector('.unsupported-version')).toBeNull();
+        expect(streaming.r.container.querySelector('[data-testid="map-page"]')).not.toBeNull();
     });
 
     it('REPORTS-25: the stopped line sits under the tabs on every page, Settings too, and Details opens the problem', () => {

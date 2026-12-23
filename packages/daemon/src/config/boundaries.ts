@@ -283,7 +283,16 @@ export const IpcMessageSchema = z.discriminatedUnion('type', [
         plugin: z.object({ id: z.string().min(1), version: z.string().min(1) }).optional(),
         state: BridgeStateSchema,
     }),
-    z.object({ type: z.literal('bridge:unsupported'), detail: z.string().min(1) }),
+    z.object({
+        type: z.literal('bridge:unsupported'),
+        detail: z.string().min(1),
+        /* a game a plugin knows, in a version none verified (SHELL-37): the daemon says it in its
+         * own words from these two, so a wrapper's text never reaches the screen's sentence */
+        version: z
+            .object({ gameId: z.string().min(1).max(200), buildId: z.string().max(200).nullable() })
+            .strict()
+            .optional(),
+    }),
     z.object({ type: z.literal('bridge:stopped'), gameId: z.string().min(1) }),
     /* a wrapper opened a game: the process it reads and the build matched (SETTINGS-71). The
      * daemon cleans the name, and takes the plugin and the words from its own records. */

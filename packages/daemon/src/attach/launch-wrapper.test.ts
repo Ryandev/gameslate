@@ -10,6 +10,7 @@ import { ImageHashes } from '../pack/image-hashes.js';
 import { readProcStat } from './launch-descent.js';
 import {
     bridgeStateMessage,
+    unsupportedMessage,
     descendantPids,
     runLaunchWrapper,
     WrapperProblems,
@@ -143,5 +144,23 @@ describe('runLaunchWrapper', () => {
         }
         /* and so does the game's end (its session stops) */
         expect(tellAgain).toHaveBeenCalledTimes(relinked.mock.calls.length + 1);
+    });
+});
+
+describe('unsupportedMessage', () => {
+    it('SHELL-37: carries the game and build id beside the line, in a message the daemon accepts', () => {
+        const msg = unsupportedMessage('soh.elf (buildId abc not in verified offset table)', {
+            gameId: 'g',
+            buildId: 'abc',
+        });
+        expect(IpcMessageSchema.parse(msg)).toEqual({
+            type: 'bridge:unsupported',
+            detail: 'soh.elf (buildId abc not in verified offset table)',
+            version: { gameId: 'g', buildId: 'abc' },
+        });
+    });
+
+    it('SHELL-37: a game with no version to say sends the line alone, as before', () => {
+        expect(unsupportedMessage('x')).toEqual({ type: 'bridge:unsupported', detail: 'x' });
     });
 });

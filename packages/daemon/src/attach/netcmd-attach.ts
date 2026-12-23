@@ -16,6 +16,7 @@ import type { ProblemRecord } from '@gameslate/sdk';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { exposedPortWarning, portExposure, type PortExposure } from './netcmd-exposure.js';
+import type { FoundVersion } from '../unsupported-version.js';
 import { matchConsole, type PluginMatch } from './process-match.js';
 import type { ReadingNow } from './reading-now.js';
 import type { GameSlateDaemon } from '../server.js';
@@ -156,7 +157,7 @@ export class NetcmdAttach {
         const image = match?.console;
         if (!match?.plugin || !image) {
             this.recordUnread(match);
-            return this.say(match?.unsupportedDetail ?? null);
+            return this.sayUnmatched(match);
         }
         if (!image.attachOverNetcmd) {
             this.record('not-over-netcmd', image.platform.id);
@@ -279,11 +280,17 @@ export class NetcmdAttach {
         }
     }
 
+    /* what the match says of a game it didn't read: the line, and the game and build id (SHELL-37) */
+    private sayUnmatched(match: PluginMatch | null): void {
+        this.say(match?.unsupportedDetail ?? null, match?.unsupportedVersion);
+    }
+
     /* Its own notice only: clearing never takes down another reader's. */
-    private say(detail: string | null): void {
+    private say(detail: string | null, found?: FoundVersion): void {
         if (detail === this.notice) return;
         this.notice = detail;
-        this.daemon.reportUnsupported(detail);
+        if (found) this.daemon.reportUnsupported(detail, undefined, found);
+        else this.daemon.reportUnsupported(detail);
     }
 
     private logOnce(line: string): void {

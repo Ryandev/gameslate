@@ -576,6 +576,32 @@ describe("the Windows reader's emulators come from the OS's process view", () =>
         );
         expect(() => osEmulators(osFor('win32'))).toThrow(/koffi\.node wasn't given/);
     });
+
+    it('SHELL-37: a disc in a revision no plugin verified is said with its game and build id, beside the line', () => {
+        const other = 'SLUS-00001.deadbeef';
+        const platform: Platform = {
+            id: 'test',
+            label: 'Test console',
+            identify: args => (args[0] === DISC ? image : null),
+            ownsBuildId: () => true,
+        };
+        const image: ConsoleImage = {
+            platform,
+            buildId: other,
+            path: DISC,
+            sha1: () => Promise.resolve('0'),
+            withRamAnchor: () => image,
+            unverifiedRevision: () => `SLUS-00001 (buildId ${other} not in verified offset table)`,
+            attach: () => null,
+        };
+        const { daemon, tick } = attachWith(platform, emulatorsOf([RETROARCH]).access);
+        tick();
+        expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(
+            `SLUS-00001 (buildId ${other} not in verified offset table)`,
+            undefined,
+            { gameId: 'g', buildId: other },
+        );
+    });
 });
 
 describe.each(['none', 'never', 'not-now', 'allow'] as const)(

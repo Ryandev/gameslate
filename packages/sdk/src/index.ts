@@ -1,5 +1,6 @@
 export * from './guard.js';
 export * from './types.js';
+export * from './unsupported-version.js';
 export * from './state/state-diff.js';
 export * from './registry.js';
 export * from './map/levels.js';

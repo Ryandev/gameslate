@@ -18,6 +18,7 @@ import type { PinnedSource } from '../config/build-pins.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { daemonLoop } from '../loop-watch.js';
 import { logRefused } from './never-read.js';
+import type { FoundVersion } from '../unsupported-version.js';
 import { matchConsole, type PluginMatch } from './process-match.js';
 import type { ReadingNow } from './reading-now.js';
 import type { GameSlateDaemon } from '../server.js';
@@ -175,7 +176,7 @@ export class ProcessAttach {
         if (!plugin || !image) {
             this.closeOpened(new Set());
             this.recordUnread(match);
-            return this.say(match?.unsupportedDetail ?? null);
+            return this.sayUnmatched(match);
         }
         /* never read (SETTINGS-104): not opened, not recorded; the rest are looked in */
         const running = this.host.emulators.list().filter(entry => {
@@ -322,11 +323,17 @@ export class ProcessAttach {
         }
     }
 
+    /* what the match says of a game it didn't read: the line, and the game and build id (SHELL-37) */
+    private sayUnmatched(match: PluginMatch | null): void {
+        this.say(match?.unsupportedDetail ?? null, match?.unsupportedVersion);
+    }
+
     /* Its own notice only: clearing never takes down another reader's. */
-    private say(detail: string | null): void {
+    private say(detail: string | null, found?: FoundVersion): void {
         if (detail === this.notice) return;
         this.notice = detail;
-        this.daemon.reportUnsupported(detail);
+        if (found) this.daemon.reportUnsupported(detail, undefined, found);
+        else this.daemon.reportUnsupported(detail);
     }
 
     private logOnce(line: string): void {

@@ -408,6 +408,7 @@ describe('matchPsxDisc', () => {
             platformId: 'psx',
             unsupportedReason: 'unverified-build',
             unsupportedDetail: `SLUS-01041 (buildId ${buildId} not in verified offset table)`,
+            unsupportedVersion: { gameId: 'g', buildId },
         });
         const otherGame = plugin(undefined, ['SCUS-94163.12345678']);
         expect(matchPsxDisc(['retroarch', '/roms/cc.cue'], [otherGame], discFs)).toBeNull();
@@ -842,5 +843,64 @@ describe('never-readable programs in the matcher', () => {
 
     it('SETTINGS-104: a game that is not on the list is matched as before', () => {
         expect(matchElfProgram('dsda-doom', () => 'B', [pinned('B')], [])?.plugin).toBeDefined();
+    });
+});
+
+/* #317, SHELL-37: every way a game is read says which game's plugin knew it and the build read,
+ * beside the developer's line, so the page can say it in plain words. */
+describe('a known game in a version no plugin checked', () => {
+    const hinted = (hints: string[], buildIds: string[] = ['VERIFIED']) => ({
+        ...plugin(undefined, buildIds, { kind: 'program' }),
+        executableHints: hints,
+    });
+
+    it("SHELL-37: a native program names its plugin's game and the build id read", () => {
+        const match = matchElfProgram('soh.elf', () => 'abc123', [hinted(['soh.elf'])], []);
+        expect(match?.unsupportedVersion).toEqual({ gameId: 'g', buildId: 'abc123' });
+        expect(match?.plugin).toBeUndefined();
+    });
+
+    it('SHELL-37: a Windows game under Proton names its game and the PE build id', () => {
+        const exe = '/home/u/.steam/compatdata/1/pfx/drive_c/Game/soh.exe';
+        const match = matchPeImages(
+            [{ exePath: exe, pe: { buildId: 'PE-NEW' } }],
+            [hinted(['soh.exe'])],
+            [],
+        );
+        expect(match.unsupportedVersion).toEqual({ gameId: 'g', buildId: 'PE-NEW' });
+    });
+
+    it('SHELL-37: a PE with no build id says so with no id, never an invented one', () => {
+        const match = matchPeImages(
+            [{ exePath: '/p/soh.exe', pe: { buildId: null } }],
+            [hinted(['soh.exe'])],
+            [],
+        );
+        expect(match.unsupportedVersion).toEqual({ gameId: 'g', buildId: null });
+    });
+
+    it("SHELL-37: a game in an emulator names its plugin's game and the image's build id", () => {
+        const image = psxIsoImage();
+        const slice = (o: number, l: number) =>
+            o >= 0 && o + l <= image.length ? image.subarray(o, o + l) : null;
+        const disc = readPsxDisc(slice)!;
+        const discFs: DiscFs = {
+            readText: p => (p === '/roms/cc.cue' ? 'FILE "cc.bin" BINARY\n' : null),
+            stamp: p => (p === '/roms/cc.bin' ? { size: image.length, mtimeMs: 1 } : null),
+            openSliceReader: (p, run) => (p === '/roms/cc.bin' ? run(slice) : null),
+        };
+        const match = matchPsxDisc(
+            ['retroarch', '/roms/cc.cue'],
+            [plugin(undefined, ['SLUS-01041.00000000'])],
+            discFs,
+        );
+        expect(match?.unsupportedVersion).toEqual({ gameId: 'g', buildId: psxBuildId(disc) });
+    });
+
+    it('SHELL-37: a plugin that lists no such game, and a verified build, say nothing of a version', () => {
+        expect(matchElfProgram('other', () => 'abc', [hinted(['soh.elf'])], [])).toBeNull();
+        const ok = matchElfProgram('soh.elf', () => 'VERIFIED', [hinted(['soh.elf'])], []);
+        expect(ok?.plugin).toBeDefined();
+        expect(ok?.unsupportedVersion).toBeUndefined();
     });
 });

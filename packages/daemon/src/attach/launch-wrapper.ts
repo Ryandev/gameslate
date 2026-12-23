@@ -17,6 +17,7 @@ import type { PackProvider } from '../pack/pack-views.js';
 import { buildIdOf, matchPluginForPid } from './process-match.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
+import type { FoundVersion } from '../unsupported-version.js';
 import { logRefused, neverReadNotice } from './never-read.js';
 import { notReadNotice } from './reading-blocks.js';
 import { UnclaimedConsoles } from './unclaimed-console.js';
@@ -90,6 +91,14 @@ export type WrapperProblem = Omit<Extract<IpcMessage, { type: 'bridge:problem' }
 export const problemMessage = (problem: WrapperProblem): IpcMessage => ({
     type: 'bridge:problem',
     ...problem,
+});
+
+/** The IPC message that says a game isn't read: the developer's line, and (SHELL-37) the game's
+ * plugin and the build id, from which the daemon words it for the player. */
+export const unsupportedMessage = (detail: string, version?: FoundVersion): IpcMessage => ({
+    type: 'bridge:unsupported',
+    detail,
+    ...(version ? { version } : {}),
 });
 
 /* distinct problems a wrapper sends in its life: a plugin failing every tick is one */
@@ -340,6 +349,7 @@ export class WrappedGame {
         for (const pid of [rootPid, ...descendantPids(rootPid, readChildrenMap())]) {
             const match = matchPluginForPid(pid, this.reading.plugins, this.reading.hashes);
             const { plugin, peExePath, console: emulated, unsupportedDetail } = match;
+            const { unsupportedVersion } = match;
             /* never read (SETTINGS-104, 105): nothing opened or recorded, but its children are
              * still walked to: the loop goes on to the next pid */
             if (match.refused) {
@@ -355,7 +365,7 @@ export class WrappedGame {
                 continue;
             }
             if (unsupportedDetail)
-                this.link.send({ type: 'bridge:unsupported', detail: unsupportedDetail });
+                this.link.send(unsupportedMessage(unsupportedDetail, unsupportedVersion));
             else if (!plugin) this.unclaimed.check(pid);
             if (!plugin) continue;
             /* blocked: named to the player, never opened (SETTINGS-74, 75) */

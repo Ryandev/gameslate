@@ -8,6 +8,7 @@ import {
 } from '@gameslate/sources';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
+import type { FoundVersion } from '../unsupported-version.js';
 import { bridgeStateNeedsEnrich, enrichBridgeState } from '../pack/enrich-bridge-state.js';
 import { readProcStat, wrapperOf, type ReadProcStat } from './launch-descent.js';
 import { isGameSlateProcess, logRefused, neverReadNotice } from './never-read.js';
@@ -44,6 +45,8 @@ export function launchThroughGameSlate(title: string, launcherHint?: string): st
 interface UnreadGame {
     kind: 'not-launched' | 'unsupported';
     notice: string;
+    /** the plain-words screen's facts, when the notice is a known game in an unchecked version */
+    found?: FoundVersion;
 }
 
 function logIfNew(previous: string | null, what: string, e: unknown): string {
@@ -148,7 +151,7 @@ export class DirectAttach {
         }
         if (!bridge) {
             this.launchNoticeShown = found?.kind === 'not-launched';
-            this.daemon.reportUnsupported(found?.notice ?? null);
+            this.sayUnread(found);
             return;
         }
         /* a wrapper from before `bridge:hello` may have launched it: unknown, so not claimed */
@@ -161,6 +164,12 @@ export class DirectAttach {
             this.launchNoticeShown = false;
             this.daemon.reportUnsupported(null);
         }
+    }
+
+    /* what the scan found, or nothing; a known game in an unchecked version says which (SHELL-37) */
+    private sayUnread(found: UnreadGame | null): void {
+        if (found?.found) this.daemon.reportUnsupported(found.notice, undefined, found.found);
+        else this.daemon.reportUnsupported(found?.notice ?? null);
     }
 
     /** The wrapper's state, with what an older wrapper omits filled from a direct read. */
@@ -187,12 +196,14 @@ export class DirectAttach {
     private unreadGame(): UnreadGame | null {
         const wrappers = this.daemon.launchWrappers();
         let unsupported: string | null = null;
+        let unsupportedFound: FoundVersion | undefined;
         for (const pid of this.ownProcessIds()) {
             if (wrapperOf(pid, wrappers, this.readStat) !== null) continue;
             const {
                 plugin,
                 console: emulated,
                 unsupportedDetail,
+                unsupportedVersion,
                 refused,
                 refusedProgram,
             } = matchPluginForPid(pid, this.plugins, this.host.hashes);
@@ -211,7 +222,10 @@ export class DirectAttach {
                     notice: launchThroughGameSlate(title, emulated?.platform.launcherHint),
                 };
             }
-            unsupported ??= unsupportedDetail ?? null;
+            if (unsupported === null && unsupportedDetail !== undefined) {
+                unsupported = unsupportedDetail;
+                unsupportedFound = unsupportedVersion;
+            }
             /* a blocked game is named, never opened (SETTINGS-75) */
             const blocked = matchPluginForPid(pid, this.blocked, this.host.hashes).plugin;
             if (blocked) {
@@ -224,7 +238,12 @@ export class DirectAttach {
                 };
             }
         }
-        return unsupported === null ? null : { kind: 'unsupported', notice: unsupported };
+        if (unsupported === null) return null;
+        return {
+            kind: 'unsupported',
+            notice: unsupported,
+            ...(unsupportedFound ? { found: unsupportedFound } : {}),
+        };
     }
 
     /* The attached process is the one it attached to, and its wrapper is still connected. */

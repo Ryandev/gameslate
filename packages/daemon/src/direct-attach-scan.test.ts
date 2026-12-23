@@ -27,6 +27,7 @@ let match: {
     plugin?: PinnedSource;
     console?: { platform: { launcherHint?: string } };
     unsupportedDetail?: string;
+    unsupportedVersion?: { gameId: string; buildId: string | null };
     refused?: true;
     refusedProgram?: string;
 } = {};
@@ -109,13 +110,17 @@ function setup(opts: {
     vi.spyOn(fs, 'statSync').mockReturnValue({ uid: process.getuid?.() ?? 0 } as fs.Stats);
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const notices: Array<string | null> = [];
+    const versions: unknown[] = [];
     const lines: string[] = [];
     const daemon = {
         activeGame: () => opts.active ?? null,
         hasIpcBridge: () => opts.bridge,
         hasUnintroducedWrapper: () => opts.unintroduced ?? false,
         launchWrappers: () => opts.wrappers,
-        reportUnsupported: (r: string | null) => notices.push(r),
+        reportUnsupported: (r: string | null, _onlyIf?: string, found?: unknown) => {
+            notices.push(r);
+            versions.push(found);
+        },
     };
     const direct = new DirectAttach(
         daemon,
@@ -129,7 +134,7 @@ function setup(opts: {
         readStat,
     );
     if (opts.blocked) direct.setBlocked([plugin]);
-    return { direct, notices, lines, daemon: opts };
+    return { direct, notices, versions, lines, daemon: opts };
 }
 
 beforeEach(() => {
@@ -229,6 +234,17 @@ describe('a game running outside a launch wrapper', () => {
         const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
         direct.pollTick();
         expect(notices).toEqual([want]);
+    });
+
+    it('SHELL-37: a known game in an unchecked build is reported with its game and build id beside the line', () => {
+        match = {
+            unsupportedDetail: 'soh.elf (buildId abc not in verified offset table)',
+            unsupportedVersion: { gameId: 'oot', buildId: 'abc' },
+        };
+        const { direct, notices, versions } = setup({ bridge: false, wrappers: [], pids: ['50'] });
+        direct.pollTick();
+        expect(notices).toEqual(['soh.elf (buildId abc not in verified offset table)']);
+        expect(versions).toEqual([{ gameId: 'oot', buildId: 'abc' }]);
     });
 
     it('is reported while a wrapper is connected, if it runs outside every wrapper', () => {
