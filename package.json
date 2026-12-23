@@ -33,6 +33,7 @@
     "mutation:floor": "node tools/mutation-floor.mjs",
     "audit:deps": "node tools/audit-deps.mjs",
     "plugins:claude": "node tools/plugin-claude-sync.mjs",
+    "publish:sdk": "node tools/publish-sdk.mjs",
     "release-plugins": "node tools/wait-for-quiet.mjs -- node tools/release-plugins.mjs",
     "verify": "node tools/wait-for-quiet.mjs -- node tools/verify.mjs",
     "wait-for-quiet": "node tools/wait-for-quiet.mjs",
