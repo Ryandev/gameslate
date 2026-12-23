@@ -736,7 +736,7 @@ describe('audit-sync.mjs, run as the workflow runs it', () => {
         expect(planned).toEqual(['001']);
         expect(read('plan', '001', 'title')).toBe(COULDNT_RUN_TITLE);
         expect(read('exit')).toBe('2');
-        if (err) expect(read('plan', '001', 'body')).toContain(err);
+        expect(read('plan', '001', 'body')).toContain(err);
     });
 
     it('AUDIT-03: a stranger’s issue with the audit’s title is not the tracker, and is not printed', () => {
