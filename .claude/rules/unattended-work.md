@@ -133,6 +133,9 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
 
 ## Sharing the tree with agents
 
+- **Full checks go to the gaming PC when it's on**: `yarn check-and-commit --remote …`
+  (`docs/remote-check.md`), up to three at once there, so they don't count against the laptop's
+  one. Every brief gives the usage line. Decided (the maintainer, 2026-12-23).
 - **At most four agents at once, and one full check at a time.** The dev machine has 11 GB
   and 12 cores. The fourth is for work that runs mostly elsewhere or reads (gaming-PC runs,
   source and docs); go back to three when checks queue for long. **Decided (the maintainer,

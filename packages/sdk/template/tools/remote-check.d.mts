@@ -1,0 +1,39 @@
+import type { SpawnSyncOptions } from 'node:child_process';
+import type { Check } from './check-and-commit.mjs';
+
+type Ran = { status: number; stdout: string; why: string };
+type Spawn = (
+    cmd: string,
+    args: readonly string[],
+    options: SpawnSyncOptions,
+) => {
+    status: number | null;
+    signal?: NodeJS.Signals | null;
+    error?: Error;
+    stdout?: string | Buffer | null;
+};
+
+export const REMOTE_ENV: 'GAMESLATE_CHECK_REMOTE';
+export const PC_ENV: 'GAMESLATE_PC';
+export const RUNNER: string;
+export const SSH_FAILED: 255;
+export const SSH_OPTIONS: readonly string[];
+export function mirrorPath(repo: string): string;
+export function runRef(runId: string): string;
+export function repoName(originUrl: string, topLevel: string): string;
+export interface RemoteDeps {
+    ssh(args: readonly string[], options: { stream: boolean }): Ran;
+    git(args: readonly string[], env?: Record<string, string>): Ran;
+    secretScan(range: string): Ran;
+    pushUrl: string;
+    repo: string;
+    runId: string;
+    log(line: string): void;
+    fallback: Check;
+}
+export function ran(r: ReturnType<Spawn>): Ran;
+export function remoteCheck(deps: RemoteDeps): Check;
+export function remoteCheckFromEnv(
+    fallback: Check,
+    options?: { spawn?: Spawn; envFile?: string },
+): Check;
