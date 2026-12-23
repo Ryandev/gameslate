@@ -6,6 +6,7 @@ import {
     type MonoQuery,
 } from '@gameslate/sdk';
 import { monotonicMs } from '../clock.js';
+import type { LoadedBuild } from '../elf.js';
 import type { LoadedModule } from '../memory.js';
 import { MONO_LAYOUTS, MONO_LIBRARIES, UNITY_PLAYER, type MonoLayout } from './mono-layouts.js';
 import { MonoMemory, NotYet } from './mono-memory.js';
@@ -85,6 +86,10 @@ export class MonoReader {
     private readonly images = new Map<string, number>();
     private readonly indexes = new Map<number, ClassIndex>();
     private readonly finished = new Map<number, FinishedClass>();
+    /* by the type they are of: read once a field, however many calls a big query takes */
+    private readonly attributes = new Map<number, number>();
+    /* a query's classes already answered in full, by what was asked of each */
+    private readonly found = new Map<string, FoundClass>();
     private memory: MonoMemory | null = null;
     private library: { readonly layout: MonoLayout; readonly base: number } | null = null;
     private refusedLibrary: string | null = null;
@@ -136,22 +141,28 @@ export class MonoReader {
         for (const name of MONO_LIBRARIES) {
             const module = this.process.findModule(name);
             if (!module) continue;
-            const ids = [
-                { file: name, buildId: module.buildId },
-                {
-                    file: UNITY_PLAYER,
-                    buildId: this.process.findModule(UNITY_PLAYER)?.buildId ?? null,
-                },
-            ].filter(id => id.buildId !== null);
+            const builds: Array<[string, LoadedBuild]> = [
+                [name, module.build],
+                [UNITY_PLAYER, this.process.findModule(UNITY_PLAYER)?.build ?? { kind: 'none' }],
+            ];
             const layout = (this.opts.layouts ?? MONO_LAYOUTS).find(
                 l =>
                     l.library === name &&
-                    ids.some(
-                        id => id.file === l.identity.file && id.buildId === l.identity.buildId,
+                    builds.some(
+                        ([file, build]) =>
+                            file === l.identity.file &&
+                            build.kind === 'id' &&
+                            build.id === l.identity.buildId,
                     ),
             );
             if (layout) return (this.library = { layout, base: Number(module.base) });
-            const said = ids.map(id => `${id.file} build ${id.buildId}`).join(', ');
+            if (builds.some(([, build]) => build.kind === 'unreadable'))
+                throw new NotYet(`${name} to be readable`);
+            const said = builds
+                .flatMap(([file, build]) =>
+                    build.kind === 'id' ? `${file} build ${build.id}` : [],
+                )
+                .join(', ');
             this.refusedLibrary = `GameSlate can't read this version of Unity's Mono (${name}: ${said || 'no build id'})`;
             throw new Refused(this.refusedLibrary);
         }
@@ -161,15 +172,24 @@ export class MonoReader {
     /* what stays true for the session, kept between calls */
     readonly kept = {
         image: (name: string) => this.images.get(name),
-        keepImage: (name: string, at: number) => this.images.set(name, at),
+        keepImage: (name: string, at: number): void => {
+            this.images.set(name, at);
+        },
         index: (image: number): ClassIndex => {
             const held = this.indexes.get(image);
             if (held) return held;
-            const made = { byName: new Map(), known: new Set<number>(), table: null, firsts: [] };
+            const made: ClassIndex = {
+                byName: new Map(),
+                known: new Set(),
+                table: null,
+                firsts: [],
+            };
             this.indexes.set(image, made);
             return made;
         },
         finished: this.finished,
+        attributes: this.attributes,
+        found: this.found,
     };
 }
 
@@ -193,7 +213,9 @@ class Lookup {
         const classes = wanted.map(([key, q]): [string, FoundClass | null] => {
             const image = images.get(q.assembly);
             guard(typeof image === 'number', `${q.assembly} was looked for`);
-            const found = this.classOf(image, q);
+            const asked = JSON.stringify(q);
+            const found = this.reader.kept.found.get(asked) ?? this.classOf(image, q);
+            if (typeof found !== 'string') this.reader.kept.found.set(asked, found);
             if (typeof found === 'string') missing.push(found);
             return [key, typeof found === 'string' ? null : found];
         });
@@ -222,6 +244,8 @@ class Lookup {
             if (found.get(name) === null) {
                 const image = this.memory.pointer(at + assembly.image);
                 if (image === 0) throw new NotYet(`${name} to load`);
+                /* kept for the session: only an address that is there */
+                void this.memory.read(image, 1);
                 kept.keepImage(name, image);
                 found.set(name, image);
             }
@@ -378,7 +402,13 @@ class Lookup {
     }
 
     private attributesOf(field: Field): number {
-        return this.memory.read(field.type + this.layout.typeAttributes, 2).getUint16(0, true);
+        const { attributes } = this.reader.kept;
+        const known = attributes.get(field.type);
+        if (known !== undefined) return known;
+        const at = field.type + this.layout.typeAttributes;
+        const read = this.memory.read(at, 2).getUint16(0, true);
+        attributes.set(field.type, read);
+        return read;
     }
 
     private instanceField(cls: FinishedClass, className: string, name: string): number {
@@ -388,8 +418,12 @@ class Lookup {
             if (this.attributesOf(field) & IS_STATIC)
                 throw new Refused(`${className}'s ${name} is a static`);
             /* before an object's own fields there is only its header */
-            if (field.offset < this.layout.objectHeader)
+            if (field.offset < this.layout.objectHeader) {
+                /* misread: nothing of the class or its parents is kept */
+                for (let p: FinishedClass | null = cls; p !== null; p = p.parent)
+                    this.reader.kept.finished.delete(p.at);
                 throw new NotYet(`${className} to be finished`);
+            }
             return field.offset;
         }
         throw new Refused(`${className} has no field ${name}`);
@@ -435,6 +469,9 @@ class Lookup {
                 ? statics.at
                 : statics.methods + row.getInt32(statics.methodCount, true) * POINTER_BYTES;
         const found = this.memory.pointer(table + slot);
-        return found === 0 ? null : found;
+        if (found === 0) return null;
+        /* the answer is final: only for statics that are there */
+        void this.memory.read(found, 1);
+        return found;
     }
 }

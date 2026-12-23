@@ -11,6 +11,8 @@ const PAGE = 4096;
 const LIBRARY = 0x7f00_0000_0000;
 const STATIC = 0x10;
 const CONSTANT = 0x40;
+/* so that a place counted from it isn't the place without it */
+const METHODS = 5;
 
 export interface FakeField {
     name: string;
@@ -42,6 +44,8 @@ export class FakeMono implements MonoProcess {
     /** runs before read number `n` (from 0); true makes that read fail */
     beforeRead: (n: number, at: number) => boolean = () => false;
     modules = new Map<string, LoadedModule>();
+    /** libraries whose build can't be read at the next look */
+    readonly unreadBuilds = new Set<string>();
     private readonly perThread = new Map<number, number[]>();
     /** each class's statics, by the class's address */
     readonly staticsAt = new Map<number, number>();
@@ -49,13 +53,19 @@ export class FakeMono implements MonoProcess {
     constructor(readonly layout: MonoLayout) {
         this.modules.set(layout.library, {
             base: BigInt(LIBRARY),
-            buildId: layout.identity.file === layout.library ? layout.identity.buildId : null,
+            build:
+                layout.identity.file === layout.library
+                    ? { kind: 'id', id: layout.identity.buildId }
+                    : { kind: 'none' },
         });
         this.write(LIBRARY + layout.assemblyList, 0, 8);
     }
 
     findModule(name: string): LoadedModule | null {
-        return this.modules.get(name) ?? null;
+        const module = this.modules.get(name);
+        if (!module) return null;
+        const isUnread = this.unreadBuilds.delete(name);
+        return isUnread ? { ...module, build: { kind: 'unreadable' } } : module;
     }
 
     refreshMappings(): void {
@@ -152,6 +162,8 @@ export class FakeMono implements MonoProcess {
         this.write(at + cls.name, this.text(c.name), 8);
         this.write(at + cls.namespace, this.text(c.namespace ?? ''), 8);
         this.write(at + cls.fieldCount, c.fields?.length ?? 0, 4);
+        if (this.layout.statics.kind === 'after-methods')
+            this.write(at + this.layout.statics.methodCount, METHODS, 4);
         if (c.finished !== false) this.finish(at, c.fields ?? []);
         if (c.setUp !== false && c.finished !== false) this.setUp(at);
         this.list(image, at);
@@ -208,8 +220,9 @@ export class FakeMono implements MonoProcess {
         this.write(cls + at.runtimeInfo, info, 8);
     }
 
-    /** Moves an image's classes to a new table of `rows` rows, wrecking the old one. */
-    rebuild(image: number, rows: number): void {
+    /** Moves an image's classes to a new table of `rows` rows, wrecking the old one, or (as freed
+     * memory can) leaving it as it was. */
+    rebuild(image: number, rows: number, isWrecked = true): void {
         const { cls, classTable } = this.layout;
         const old = this.pointer(image + classTable.rows);
         const listed: number[] = [];
@@ -220,7 +233,7 @@ export class FakeMono implements MonoProcess {
                 at = this.pointer(at + cls.nextInRow)
             )
                 listed.push(at);
-            this.write(old + i * 8, 0xdead_0000, 8);
+            if (isWrecked) this.write(old + i * 8, 0xdead_0000, 8);
         }
         this.table(image, rows);
         for (const at of listed) this.list(image, at);

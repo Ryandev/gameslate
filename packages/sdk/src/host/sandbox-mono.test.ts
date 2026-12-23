@@ -163,18 +163,35 @@ describe('findMono', () => {
                 objects: { stringLength: 0, stringChars: 0, arrayLength: 0, arrayItems: 0 },
             },
             { kind: 'refused', reason: 'x'.repeat(2000) },
+            { kind: 'waiting', for: Array(3).fill('y'.repeat(250)) },
         ]);
         const { poll, lines } = open(
             `(__gsHost.log(h, 'its own line ' + Math.random()), ${asked(JSON.stringify(query))})`,
             { mono },
         );
-        for (let i = 0; i < 7; i++) poll();
+        for (let i = 0; i < 8; i++) poll();
         const said = lines.filter(l => l.includes('Mono: '));
-        expect(said).toHaveLength(3);
+        expect(said).toHaveLength(4);
         expect(said[0]).toContain(
             'Mono: waiting for C0 to be used; C1 to be used; C2 to be used and 2 more',
         );
         expect(said[1]).toContain('Mono: waiting for Hero to be finished');
         expect(said[2]?.match(/Mono: x+$/)?.[0]).toHaveLength(500);
+        expect(said[3]?.match(/Mono: waiting for y.*$/)?.[0]).toHaveLength(500);
+    });
+
+    it('MONO-14: two lookups unanswered are each said once, not in turn for ever', () => {
+        const mono = {
+            find: (asked: MonoQuery): MonoAnswer => ({
+                kind: 'waiting',
+                for: [`${Object.keys(asked).join()} to be used`],
+            }),
+        };
+        const other = JSON.stringify({ second: { assembly: 'Game', name: 'Map' } });
+        const { poll, lines } = open(`(${asked(JSON.stringify(query))}, ${asked(other)})`, {
+            mono,
+        });
+        for (let i = 0; i < 5; i++) poll();
+        expect(lines.filter(l => l.includes('Mono: '))).toHaveLength(2);
     });
 });

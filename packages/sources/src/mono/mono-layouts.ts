@@ -6,8 +6,14 @@ import type { MonoObjects } from '@gameslate/sdk';
  * `mono-library.test.ts` checks an entry against the library itself.
  */
 
-/** Unity's Mono libraries on Linux: the old one, and the one since Unity 2018. */
-export const MONO_LIBRARIES: readonly string[] = ['libmono.so', 'libmonobdwgc-2.0.so'];
+/** Unity's Mono libraries, the old one and the one since Unity 2018: on Linux, then in a Windows
+ * game under Proton, which no layout is for, so it is refused and not waited for. */
+export const MONO_LIBRARIES: readonly string[] = [
+    'libmono.so',
+    'libmonobdwgc-2.0.so',
+    'mono.dll',
+    'mono-2.0-bdwgc.dll',
+];
 /** Whose build id names a library that has none of its own. */
 export const UNITY_PLAYER = 'UnityPlayer.so';
 

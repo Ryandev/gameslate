@@ -7,6 +7,7 @@ import {
     MonoQuerySchema,
     SignatureSchema,
     type MonoAnswer,
+    type SandboxHostApi,
 } from '../index.js';
 import type { GameMemory } from '../plugin/index.js';
 import type { HostFunction } from './quickjs-guest-core.js';
@@ -22,7 +23,7 @@ interface MemoryHost {
     maxReadBytes: number;
     log: (handle: number, line: string) => void;
     /** what a Mono lookup says now; null when it found everything */
-    logMono: (handle: number, line: string | null) => void;
+    logMono: (handle: number, query: string, line: string | null) => void;
 }
 
 /* characters of one line in a plugin's log */
@@ -125,7 +126,7 @@ export function memoryCapabilities(host: MemoryHost): Record<string, HostFunctio
             const text = vm().getString(query);
             guard(text.length <= MONO_LIMITS.queryChars, 'a Mono query that is too long');
             const answer = mono.find(MonoQuerySchema.parse(JSON.parse(text)));
-            host.logMono(vm().getNumber(handle), monoLogLine(answer));
+            host.logMono(vm().getNumber(handle), text, monoLogLine(answer));
             return vm().newString(monoAnswerJson(answer));
         },
         /* the guest's signature is untrusted: parsed here, before the core scans anything */
@@ -143,5 +144,5 @@ export function memoryCapabilities(host: MemoryHost): Record<string, HostFunctio
                 .slice(0, MAX_LOG_CHARS);
             host.log(vm().getNumber(handle), clean);
         },
-    };
+    } satisfies { [K in keyof SandboxHostApi]-?: HostFunction };
 }

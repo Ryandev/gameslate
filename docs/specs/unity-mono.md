@@ -39,7 +39,8 @@ reader.
   one a plugin reads and nothing of it is opened.
 - **MONO-02** A program with a `<program>_Data` folder beside it, native or under Proton, is matched
   only by a build that gives `gameCodeSha1`. Game code that is missing or can't be read is refused,
-  never matched by the program's build id alone. (A folder the core can't see at all, such as a
+  never matched by the program's build id alone. The folder is found in any case, and `UnityPlayer`
+  beside a program says it is Unity's too. (A folder the core can't see at all, such as a
   Flatpak's own, looks like a program without one.)
 - **MONO-03** The permission for the build names its game code, and an update that pins another
   asks for that permission again.
@@ -57,8 +58,9 @@ reader.
 
 ### Finding classes and fields
 
-- **MONO-07** A class is found by assembly, namespace and name, and a field by name, its parents'
-  fields among them; the class's own wins over a parent's of the same name. A nested class is never
+- **MONO-07** A class is found by assembly, namespace and name, and an instance field by name, its
+  parents' fields among them; the class's own wins over a parent's of the same name. A static is
+  asked of the class that declares it. A nested class is never
   taken for a top-level one of its name.
 - **MONO-08** These are `waiting`, each named: the library or an assembly not loaded yet, a class not
   used yet, one Mono hasn't finished making (its own flag says so, on it and each parent), and the
@@ -69,7 +71,7 @@ reader.
   address (which it is shows only once the class is set up); and a struct, whose fields sit elsewhere inside another object.
 - **MONO-10** Once found, the same query is answered without reading the game again.
 - **MONO-11** One call stops after 2,000 reads or 50 ms and says `waiting`; the next goes on where it
-  stopped, and starts its search again if Mono has rebuilt the class table meanwhile.
+  stopped, so the biggest query allowed is answered, and starts its search again if Mono has rebuilt the class table meanwhile.
 - **MONO-12** Whichever read fails, and whichever changes under it, a lookup gives the right offsets
   or `waiting`, never wrong ones. What can't be Mono's (a list that doesn't end, a count past its
   bound) is `waiting` too: it is what a change half made looks like.
@@ -85,7 +87,7 @@ reader.
 - **MONO-14** A refusal is final for that query (an unknown library, for the session), and neither
   ends the plugin's session nor is an error. The core writes it, and what is being waited for, to the
   plugin's log, once per change, at most 500 characters.
-- **MONO-15** No answer, log line or notice of a lookup holds a path or anything read from memory but
+- **MONO-15** No answer or log line of a lookup holds a path or anything read from memory but
   a build id.
 
 ## Bounds

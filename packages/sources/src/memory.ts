@@ -1,6 +1,6 @@
 import { Bytes, SignatureSchema } from '@gameslate/sdk';
 import type { GameMemory, GamePlugin, PluginSession } from '@gameslate/sdk/plugin';
-import type { ElfSymbol } from './elf.js';
+import type { ElfSymbol, LoadedBuild } from './elf.js';
 import { currentOs } from './os/current.js';
 import { processesOf, type Os } from './os/os.js';
 import type {
@@ -23,8 +23,8 @@ export interface MemoryMapping {
 /** A library the process has loaded. */
 export interface LoadedModule {
     readonly base: bigint;
-    /** read from the library as it is loaded; null for one without a build id */
-    readonly buildId: string | null;
+    /** read from the library as it is loaded */
+    readonly build: LoadedBuild;
 }
 
 export interface MemoryReader {

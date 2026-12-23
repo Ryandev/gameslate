@@ -46,7 +46,7 @@ export interface GameMemory {
     /**
      * A Unity game's classes and fields by name (docs/specs/unity-mono.md). Ask on each poll until
      * it answers `found`, which is then kept, or `refused`, which is final. Absent on cores before
-     * sdk 0.29.0 and for a console's memory.
+     * sdk 0.29.0; `find` throws for a console's memory.
      */
     readonly mono?: { find(query: MonoQuery): MonoAnswer };
     /**

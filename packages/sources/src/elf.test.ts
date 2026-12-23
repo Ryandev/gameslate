@@ -50,6 +50,18 @@ function loaded(headers: Array<{ type: number; at: number; bytes: number }>, not
     return image;
 }
 
+it.each([0x8000_0000, 0xffff_fff0, 0xffff_fff4, 0xffff_ffff])(
+    'MONO-12: a note with a size of %i ends the walk',
+    size => {
+        const wrong = (at: number) => {
+            const notes = Buffer.alloc(64);
+            notes.writeUInt32LE(size, at);
+            return buildIdFromNotes(notes);
+        };
+        expect([wrong(0), wrong(4)]).toEqual([null, null]);
+    },
+);
+
 describe('MONO-04: mappedElfBuildId', () => {
     const notes = note('GNU', 3, [0xde, 0xad, 0xbe, 0xef]);
     const [LOAD, NOTE] = [1, 4];
@@ -63,17 +75,15 @@ describe('MONO-04: mappedElfBuildId', () => {
     ];
 
     it('finds the note among the program headers', () => {
-        expect(mappedElfBuildId(from(loaded(headers, notes)))).toBe('deadbeef');
+        expect(mappedElfBuildId(from(loaded(headers, notes)))).toEqual({
+            kind: 'id',
+            id: 'deadbeef',
+        });
     });
 
     it.each<[string, (at: number, n: number) => Buffer | null]>([
         ['what is not an ELF', from(Buffer.alloc(0x1000))],
         ['a library without a build id', from(loaded(headers.slice(0, 2), notes))],
-        ['a library that cannot be read', () => null],
-        [
-            'headers that cannot be read',
-            (at, n) => (at === 0 ? from(loaded(headers, notes))(at, n) : null),
-        ],
         ['notes past any size', from(loaded([{ type: NOTE, at: 0x400, bytes: 1 << 20 }], notes))],
         [
             'more headers than a library has',
@@ -84,8 +94,20 @@ describe('MONO-04: mappedElfBuildId', () => {
                 ),
             ),
         ],
-    ])('is null for %s', (_, read) => {
-        expect(mappedElfBuildId(read)).toBeNull();
+    ])('is none for %s', (_, read) => {
+        expect(mappedElfBuildId(read)).toEqual({ kind: 'none' });
+    });
+
+    it.each([
+        ['its header', 0],
+        ['its program headers', 1],
+        ['its notes', 2],
+    ])('is unreadable, not none, when %s can’t be read', (_, bad) => {
+        let reads = 0;
+        const image = from(loaded([good], notes));
+        const read = (at: number, n: number) => (reads++ === bad ? null : image(at, n));
+        expect(mappedElfBuildId(read)).toEqual({ kind: 'unreadable' });
+        expect(mappedElfBuildId(read)).toEqual({ kind: 'id', id: 'deadbeef' });
     });
 });
 

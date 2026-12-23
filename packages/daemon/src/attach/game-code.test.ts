@@ -32,6 +32,7 @@ describe('gameCodeBeside', () => {
     it.each([
         ['Game.x86_64', 'Game_Data'],
         ['Game.exe', 'Game_Data'],
+        ['Game.exe', 'game_data'],
         ['Game', 'Game_Data'],
         ['Game 2.5', 'Game 2.5_Data'],
         ['Game.x86_64 (deleted)', 'Game_Data'],
@@ -49,14 +50,35 @@ describe('gameCodeBeside', () => {
 
     it('MONO-02: unreadable, not none, where the folder is there without its code', () => {
         install('Game_Data', null);
-        expect(beside('Game.x86_64')).toEqual({ kind: 'unreadable' });
+        expect(beside('Game.x86_64')).toEqual({
+            kind: 'unreadable',
+            reason: expect.stringContaining("Assembly-CSharp.dll couldn't be hashed"),
+        });
     });
 
+    it.each(['UnityPlayer.so', 'UnityPlayer.dll'])(
+        'MONO-02: unreadable, not none, for a program beside %s and no data folder',
+        player => {
+            fs.writeFileSync(path.join(folder, player), '');
+            expect(beside('Game.x86_64').kind).toBe('unreadable');
+        },
+    );
+
+    /* a file system that ignores case makes one folder of them */
+    it.runIf(process.platform === 'linux')(
+        'MONO-02: unreadable when two folders differ only in case',
+        () => {
+            install('Game_Data', 'our game');
+            install('game_data', 'another game');
+            expect(beside('Game.exe').kind).toBe('unreadable');
+        },
+    );
+
     it('MONO-02: unreadable, not none, when it cannot tell whether the folder is there', () => {
-        vi.spyOn(fs, 'statSync').mockImplementation(() => {
+        vi.spyOn(fs, 'readdirSync').mockImplementation(() => {
             throw Object.assign(new Error('EACCES'), { code: 'EACCES' });
         });
-        expect(beside('Game.x86_64')).toEqual({ kind: 'unreadable' });
+        expect(beside('Game.x86_64').kind).toBe('unreadable');
         vi.restoreAllMocks();
     });
 });
@@ -114,7 +136,7 @@ describe.each([
         expect(found?.unsupportedDetail).toContain('checking');
     });
 
-    it.each<GameCode>([{ kind: 'unreadable' }, { kind: 'none' }])(
+    it.each<GameCode>([{ kind: 'unreadable', reason: 'the store is damaged' }, { kind: 'none' }])(
         'MONO-02: is refused when its code is $kind, though the build id is right',
         code => {
             const found = match([ours], code);
@@ -126,7 +148,7 @@ describe.each([
     it.each<[GameCode['kind'], GameCode]>([
         ['sha1', { kind: 'sha1', sha1: OURS }],
         ['checking', { kind: 'checking' }],
-        ['unreadable', { kind: 'unreadable' }],
+        ['unreadable', { kind: 'unreadable', reason: 'the store is damaged' }],
     ])('MONO-02: is refused to a build that pins no code (%s)', (_kind, code) => {
         for (const pin of [{ kind: 'program' }, { kind: 'unsaid' }] as const) {
             const found = match([plugin('any', pin)], code);
@@ -140,11 +162,24 @@ describe.each([
         expect(match([any], { kind: 'none' })?.plugin).toBe(any);
     });
 
-    it('MONO-15: no notice holds a path', () => {
+    it('MONO-02: the player is told why the code could not be read', () => {
+        const found = match([ours], { kind: 'unreadable', reason: 'the store is damaged' });
+        expect(found?.unsupportedDetail).toContain('the store is damaged');
+    });
+
+    it('every plugin that refuses is said', () => {
+        const found = match([plugin('any', { kind: 'program' }), ours], {
+            kind: 'sha1',
+            sha1: THEIRS,
+        });
+        expect(found?.unsupportedDetail).toMatch(/any: .*; ours: /);
+    });
+
+    it('no notice holds the path of the program', () => {
         const codes: GameCode[] = [
             { kind: 'none' },
             { kind: 'checking' },
-            { kind: 'unreadable' },
+            { kind: 'unreadable', reason: 'the store is damaged' },
             { kind: 'sha1', sha1: THEIRS },
         ];
         for (const code of codes)

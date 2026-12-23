@@ -117,8 +117,8 @@ describe.runIf(onLinux)('MONO-04: LinuxProcMemoryReader.findModule, on this proc
         const reader = LinuxProcMemoryReader.open(process.pid);
         guardNotNull(reader, 'this process can be read');
         const { file, start } = libraryOf(reader);
-        const buildId = readElfBuildId(file);
-        expect(reader.findModule(path.basename(file))).toEqual({ base: start, buildId });
+        const build = { kind: 'id', id: readElfBuildId(file) };
+        expect(reader.findModule(path.basename(file))).toEqual({ base: start, build });
         expect(reader.findModule('libnot-loaded.so')).toBeNull();
         /* the whole name, not part of a path */
         expect(reader.findModule(path.basename(path.dirname(file)))).toBeNull();

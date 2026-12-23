@@ -237,7 +237,7 @@ export class LinuxProcMemoryReader implements MemoryReader {
         const base = first.start;
         return {
             base,
-            buildId: mappedElfBuildId((at, length) => this.read(base + BigInt(at), length)),
+            build: mappedElfBuildId((at, length) => this.read(base + BigInt(at), length)),
         };
     }
 

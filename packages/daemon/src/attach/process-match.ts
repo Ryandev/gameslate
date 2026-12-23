@@ -270,9 +270,10 @@ function codeMatch(
                 unsupportedReason: 'checking',
             };
         case 'none':
+            return refused("there is no Unity game's code beside it, so it isn't read");
         case 'unreadable':
             return refused(
-                "the Unity game's code (Assembly-CSharp.dll) couldn't be read, so the game isn't either",
+                `which Unity game this is can't be told (${gameCode.reason}), so it isn't read`,
             );
         case 'sha1':
             return pinned.includes(gameCode.sha1)
@@ -295,11 +296,13 @@ function programPlugin(
     if (verified.length === 0) return null;
     const code = gameCode();
     const matches = verified.map(p => programMatch(p, buildId, code));
+    const refusals = matches.flatMap(m => m.unsupportedDetail ?? []);
     return (
         matches.find(m => m.plugin) ??
-        matches.find(m => m.unsupportedReason === 'checking') ??
-        matches[0] ??
-        null
+        matches.find(m => m.unsupportedReason === 'checking') ?? {
+            ...matches[0],
+            unsupportedDetail: refusals.join('; '),
+        }
     );
 }
 

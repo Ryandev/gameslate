@@ -1,5 +1,6 @@
-import { guardNotNull, MONO_LIMITS, type MonoAnswer, type MonoQuery } from '@gameslate/sdk';
+import { guard, guardNotNull, MONO_LIMITS, type MonoAnswer, type MonoQuery } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
+import type { LoadedBuild } from '../elf.js';
 import { MONO_LAYOUTS, type MonoLayout } from './mono-layouts.js';
 import { MonoReader, MS_A_CALL, READS_A_CALL } from './mono-reader.js';
 import { FakeMono } from './testing/fake-mono.js';
@@ -97,7 +98,10 @@ describe('MonoReader finds classes and fields', () => {
 
     it('MONO-05: in a library with no build id of its own, named by UnityPlayer.so', () => {
         const g = withHero(newer);
-        g.mono.modules.set('UnityPlayer.so', { base: 1n, buildId: newer.identity.buildId });
+        g.mono.modules.set('UnityPlayer.so', {
+            base: 1n,
+            build: { kind: 'id', id: newer.identity.buildId },
+        });
         expect(readerOf(g.mono).find(QUERY)).toEqual(g.want);
     });
 
@@ -196,26 +200,32 @@ describe('MONO-08: MonoReader waits', () => {
 });
 
 describe('MonoReader refuses', () => {
-    it.each([
-        ['another build id', { buildId: 'bb'.repeat(20) }, `build ${'bb'.repeat(20)}`],
-        ['no build id', { buildId: null }, 'no build id'],
-    ])('MONO-05, MONO-14: a library with %s, for the session', (_, { buildId }, said) => {
+    it.each<[string, LoadedBuild, string]>([
+        ['another build id', { kind: 'id', id: 'bb'.repeat(20) }, `build ${'bb'.repeat(20)}`],
+        ['no build id', { kind: 'none' }, 'no build id'],
+    ])('MONO-05, MONO-14: a library with %s, for the session', (_, build, said) => {
         const { mono } = withHero();
-        mono.modules.set('libmono.so', { base: 1n, buildId });
+        mono.modules.set('libmono.so', { base: 1n, build });
         const reader = readerOf(mono);
         const answer = reader.find(QUERY);
         expect(answer).toMatchObject({ kind: 'refused' });
         expect(answer).toHaveProperty('reason', expect.stringContaining('libmono.so'));
         expect(answer).toHaveProperty('reason', expect.stringContaining(said));
         expect(mono.reads).toEqual([]);
-        mono.modules.set('libmono.so', { base: 1n, buildId: old.identity.buildId });
+        mono.modules.set('libmono.so', {
+            base: 1n,
+            build: { kind: 'id', id: old.identity.buildId },
+        });
         expect(reader.find(heroQuery({}))).toEqual(answer);
     });
 
     it("MONO-05: the newer Mono, which has no layout yet, even with the old one's build id", () => {
         const { mono } = withHero();
         mono.modules.clear();
-        mono.modules.set('libmonobdwgc-2.0.so', { base: 1n, buildId: old.identity.buildId });
+        mono.modules.set('libmonobdwgc-2.0.so', {
+            base: 1n,
+            build: { kind: 'id', id: old.identity.buildId },
+        });
         expect(new MonoReader(mono).find(QUERY)).toHaveProperty(
             'reason',
             expect.stringContaining('libmonobdwgc-2.0.so'),
@@ -454,6 +464,7 @@ describe('MONO-12: MonoReader is never wrong', () => {
             },
         ],
         ['statics in several domains', ({ mono, hero }) => mono.setUp(hero, { inEach: true })],
+        ['more domains than a game has', ({ mono, hero }) => mono.setUp(hero, { domains: 65 })],
         [
             'a field inside the object header',
             ({ mono, hero }) =>
@@ -468,13 +479,179 @@ describe('MONO-12: MonoReader is never wrong', () => {
 });
 
 it('MONO-15: no answer holds a path, or a name the plugin did not give', () => {
-    const { mono } = withHero();
     const secret = 'home-user-secret';
-    mono.modules.set('libmono.so', { base: 1n, buildId: 'cc'.repeat(20) });
+    const { mono, image } = withHero();
     mono.assembly(secret);
-    const answers = [readerOf(mono).find(QUERY), new MonoReader(game().mono).find(QUERY)];
-    for (const answer of answers) {
+    mono.cls(image, { name: secret, namespace: secret, fields: [{ name: secret, offset: 16 }] });
+    const unknown = withHero().mono;
+    unknown.modules.set('libmono.so', { base: 1n, build: { kind: 'id', id: 'cc'.repeat(20) } });
+    const answers = [
+        readerOf(unknown).find(QUERY),
+        readerOf(mono).find(QUERY),
+        readerOf(mono).find({ a: { assembly: 'Missing', name: 'A' } }),
+        readerOf(mono).find({ a: { assembly: 'Game', name: 'Missing' } }),
+        readerOf(mono).find(heroQuery({ fields: ['missing'] })),
+    ];
+    expect(answers.map(answer => answer.kind)).toEqual([
+        'refused',
+        'found',
+        'waiting',
+        'waiting',
+        'refused',
+    ]);
+    for (const answer of answers.filter(({ kind }) => kind !== 'found')) {
         expect(JSON.stringify(answer)).not.toContain('/');
         expect(JSON.stringify(answer)).not.toContain(secret);
     }
+});
+
+describe('MONO-12: what a change under a read could make of it', () => {
+    it('a per-thread static is never given an address, whichever read its class is set up under', () => {
+        const query = heroQuery({ fields: ['health'], statics: ['perThread'] });
+        const refused = {
+            kind: 'refused',
+            reason: "Play.Hero's perThread is kept once per thread",
+        };
+        let refusals = 0;
+        for (let at = 0; at < 60; at++) {
+            const g = game();
+            const hero = g.mono.cls(g.image, {
+                name: 'Hero',
+                namespace: 'Play',
+                parent: g.thing,
+                fields: g.heroFields,
+                setUp: false,
+            });
+            g.mono.beforeRead = n => {
+                if (n === at) g.mono.setUp(hero);
+                return false;
+            };
+            const first = readerOf(g.mono).find(query);
+            const waiting = { kind: 'waiting', for: ['Play.Hero to be set up'] };
+            expect([refused, waiting], `set up at read ${at}`).toContainEqual(first);
+            if (first.kind === 'refused') refusals++;
+        }
+        expect(refusals).toBeGreaterThan(20);
+    });
+
+    it('a table rebuilt while its rows are read is looked at again, though the old one stands', () => {
+        const { mono, image, want } = withHero();
+        const rows = mono.pointer(image + old.classTable.rows);
+        let isRebuilt = false;
+        mono.beforeRead = (_, at) => {
+            if (at === rows && !isRebuilt) {
+                isRebuilt = true;
+                mono.rebuild(image, 11, false);
+            }
+            return false;
+        };
+        const reader = readerOf(mono);
+        expect(reader.find(QUERY)).toEqual({
+            kind: 'waiting',
+            for: ['the class table to settle'],
+        });
+        expect(reader.find(QUERY)).toEqual(want);
+    });
+
+    it('a name at the end of the last page there is, is read', () => {
+        const g = game();
+        const end = 0x5000_0000 + 4096;
+        [...'Edge'].forEach((c, i) => g.mono.write(end - 5 + i, c.charCodeAt(0), 1));
+        const edge = g.mono.cls(g.image, { name: 'x' });
+        g.mono.write(edge + old.cls.name, end - 5, 8);
+        expect(readerOf(g.mono).find({ e: { assembly: 'Game', name: 'Edge' } }).kind).toBe('found');
+    });
+});
+
+describe('MONO-12: what is misread once is not kept', () => {
+    it.each([old.library, 'UnityPlayer.so'])(
+        'a build of %s that could not be read is read again, not refused',
+        file => {
+            const layout = file === old.library ? old : newer;
+            const { mono, want } = withHero(layout);
+            if (layout === newer)
+                mono.modules.set(file, {
+                    base: 1n,
+                    build: { kind: 'id', id: newer.identity.buildId },
+                });
+            mono.unreadBuilds.add(file);
+            const reader = readerOf(mono);
+            expect(reader.find(QUERY)).toEqual({
+                kind: 'waiting',
+                for: [`${layout.library} to be readable`],
+            });
+            expect(reader.find(QUERY)).toEqual(want);
+        },
+    );
+
+    const imageAt = (mono: FakeMono) => {
+        const library = Number(mono.findModule(old.library)?.base);
+        /* the list's second assembly is the game's: the last loaded comes first */
+        const second = mono.pointer(mono.pointer(library + old.assemblyList) + 8);
+        return mono.pointer(second) + old.assembly.image;
+    };
+    const staticsAt = (mono: FakeMono, hero: number) => {
+        guard(old.statics.kind === 'slot', 'the old Mono keeps statics in a slot');
+        const table = mono.pointer(
+            mono.pointer(hero + old.cls.runtimeInfo) + old.runtimeInfo.tables,
+        );
+        return table + old.statics.at;
+    };
+    it.each<[string, (g: ReturnType<typeof withHero>) => number, number]>([
+        ['statics at no address', ({ mono, hero }) => staticsAt(mono, hero), -1],
+        ['statics where nothing is', ({ mono, hero }) => staticsAt(mono, hero), 0x6000_0000],
+        ['an image at no address', ({ mono }) => imageAt(mono), -1],
+        ['an image where nothing is', ({ mono }) => imageAt(mono), 0x6000_0000],
+        [
+            'a field inside the object header',
+            ({ mono, hero }) => mono.pointer(hero + old.cls.fields) + old.field.offset,
+            4,
+        ],
+    ])('%s: waited for, and right once it is', (_, placeOf, wrong) => {
+        const g = withHero();
+        const place = placeOf(g);
+        const good = g.mono.pointer(place);
+        g.mono.write(place, wrong, 8);
+        const reader = readerOf(g.mono);
+        expect(reader.find(QUERY).kind).toBe('waiting');
+        g.mono.write(place, good, 8);
+        expect(reader.find(QUERY)).toEqual(g.want);
+    });
+});
+
+it('MONO-11: the biggest query there may be is answered, over several calls', () => {
+    const mono = new FakeMono(old);
+    const image = mono.assembly('Game', 31);
+    const many = (prefix: string) =>
+        Array.from({ length: MONO_LIMITS.fields }, (_, i) => `${prefix}${i}`);
+    const query = Object.fromEntries(
+        Array.from({ length: MONO_LIMITS.classes }, (_, i) => {
+            const name = `Class${i}`;
+            mono.cls(image, {
+                name,
+                fields: [
+                    ...many('f').map((field, n) => ({ name: field, offset: 16 + n * 8 })),
+                    ...many('s').map((field, n) => ({ name: field, offset: n, static: true })),
+                ],
+            });
+            return [name, { assembly: 'Game', name, fields: many('f'), statics: many('s') }];
+        }),
+    );
+    const reader = readerOf(mono);
+    const answers = Array.from({ length: 20 }, () => reader.find(query));
+    expect(answers[0]?.kind).toBe('waiting');
+    const last = answers.at(-1);
+    guard(last?.kind === 'found', 'the search ended');
+    expect(Object.keys(last.classes)).toHaveLength(MONO_LIMITS.classes);
+    expect(last.classes.Class31?.fields.f63).toBe(16 + 63 * 8);
+});
+
+it('MONO-05: a Windows game under Proton is refused, not waited for', () => {
+    const mono = new FakeMono(old);
+    mono.modules.clear();
+    mono.modules.set('mono-2.0-bdwgc.dll', { base: 1n, build: { kind: 'none' } });
+    expect(readerOf(mono).find(QUERY)).toMatchObject({
+        kind: 'refused',
+        reason: expect.stringContaining('mono-2.0-bdwgc.dll'),
+    });
 });

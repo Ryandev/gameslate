@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
     GameStateSchema,
     findInventoryContradiction,
+    MONO_LIMITS,
     PackViewsSchema,
     SandboxDescriptionSchema,
     STATE_LIMITS,
@@ -135,8 +136,8 @@ export class PluginSandbox {
             gameId: string;
             buildId: string | null;
             lastLog: string | null;
-            /* the last line said of a lookup, which a plugin's own lines come between */
-            lastMono: string | null;
+            /* the last said of each lookup, by its query */
+            lastMono: Map<string, string | null>;
         }
     >();
     private readonly onProblem: OnProblem;
@@ -299,7 +300,7 @@ export class PluginSandbox {
             gameId,
             buildId: memory.buildId,
             lastLog: null,
-            lastMono: null,
+            lastMono: new Map(),
         });
         const info: SandboxMemoryInfo = {
             buildId: memory.buildId,
@@ -400,10 +401,13 @@ export class PluginSandbox {
     }
 
     /* what a lookup said, once per change (MONO-14) */
-    private logMono(handle: number, line: string | null): void {
-        const meta = this.sessionGames.get(handle);
-        if (!meta || line === meta.lastMono) return;
-        meta.lastMono = line;
+    private logMono(handle: number, query: string, line: string | null): void {
+        const last = this.sessionGames.get(handle)?.lastMono;
+        if (!last) return;
+        /* every query past those a session may ask is refused alike: one entry for them all */
+        const key = last.has(query) || last.size < MONO_LIMITS.queries ? query : '';
+        if (line === (last.get(key) ?? null)) return;
+        last.set(key, line);
         if (line !== null) this.sessionLog(handle, line);
     }
 
@@ -468,7 +472,7 @@ export class PluginSandbox {
             spend: bytes => this.spendReadBudget(bytes),
             maxReadBytes: SANDBOX_LIMITS.maxReadBytes,
             log: (handle, line) => this.sessionLog(handle, line),
-            logMono: (handle, line) => this.logMono(handle, line),
+            logMono: (handle, query, line) => this.logMono(handle, query, line),
         });
     }
 }

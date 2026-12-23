@@ -36,9 +36,11 @@ export class MonoMemory {
         return new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
     }
 
-    /** An address in what was read; one past what a number holds is no address, and reads as none. */
+    /** An address in what was read. One no process has, past what a number holds, is a misread. */
     pointerIn(view: DataView, at: number): number {
-        return Number(view.getBigUint64(at, true));
+        const pointer = Number(view.getBigUint64(at, true));
+        if (!Number.isSafeInteger(pointer)) throw new NotYet('an address to settle');
+        return pointer;
     }
 
     pointer(at: number): number {

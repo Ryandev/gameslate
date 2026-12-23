@@ -624,6 +624,35 @@ describe('matchPluginForPid', { timeout: 30_000 }, () => {
         }
     });
 
+    it("MONO-01, MONO-02: a running Unity player is read only by the plugin that pins its game's code", async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-unity-'));
+        const player = path.join(dir, 'Game.x86_64');
+        const managed = path.join(dir, 'Game_Data', 'Managed');
+        fs.copyFileSync(process.execPath, player, fs.constants.COPYFILE_FICLONE);
+        fs.mkdirSync(managed, { recursive: true });
+        fs.writeFileSync(path.join(managed, 'Assembly-CSharp.dll'), 'our game');
+        const sha1 = createHash('sha1').update('our game').digest('hex');
+        const buildId = readElfBuildId(player) ?? '';
+        const pinning = (gameCodeSha1?: string[]) =>
+            plugin(undefined, [buildId], {
+                kind: 'program',
+                ...(gameCodeSha1 ? { gameCodeSha1 } : {}),
+            });
+        const [ours, theirs, unsaid] = [pinning([sha1]), pinning(['0'.repeat(40)]), pinning()];
+        const program = spawn(player, ['-e', 'setTimeout(() => {}, 60000)']);
+        try {
+            await new Promise(resolve => program.once('spawn', resolve));
+            const hashes = memoryHashes();
+            const match = (p: PinnedSource) => matchPluginForPid(program.pid ?? 0, [p], hashes);
+            await vi.waitFor(() => expect(match(ours).plugin).toBe(ours), { timeout: 20_000 });
+            expect(match(theirs)).toMatchObject({ unsupportedReason: 'image-refused' });
+            expect(match(unsaid)).toMatchObject({ unsupportedReason: 'image-refused' });
+        } finally {
+            program.kill();
+            fs.rmSync(dir, { recursive: true });
+        }
+    });
+
     it("finds a relative ROM path in the emulator's own working directory", async () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-roms-'));
         fs.writeFileSync(path.join(dir, 'game.z64'), romHead());
