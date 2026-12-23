@@ -106,7 +106,7 @@ describe('gameslate pairing reset opens the PC’s page (PAIRING-65)', () => {
         expect(c.open).toHaveBeenCalledTimes(1);
         expect(c.open).toHaveBeenCalledWith('xdg-open', `http://localhost:${daemon.port}/`);
         expect(c.lines).toEqual([
-            'Every paired device and pending code is removed.',
+            'GameSlate was reset. Every device is removed, including the main one. The next device to open GameSlate becomes the main device.',
             'Opening GameSlate in your browser to set up this PC.',
         ]);
     });

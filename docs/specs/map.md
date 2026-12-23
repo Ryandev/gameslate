@@ -305,7 +305,7 @@ climb or drop"). A drawing's optional `heights` (sdk 0.x, `docs/plugin-architect
 the ground's triangles and the walls; the plugin's half (which game draws it) is its own repo's.
 
 - **MAP-65** Ground at the player's own height is always the same mid grey (`#5a6175`); higher
-  ground is lighter (towards `#8a91a3`) and lower ground darker (towards `#1d212d`), by
+  ground is lighter (towards `#8a91a3`) and lower ground darker (towards `#383e4e`, which stands at least 1.5 to 1 off the map's page), by
   `log(1 + |d| / (reach / 30)) / log(31)` of the way, which grows without a step with the height
   difference `d` and stops at the drawing's `reach`.
 - **MAP-66** Ground more than `reach` above or below the player stays drawn, at the lightest or
@@ -316,7 +316,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-68** Where floors overlap (a tunnel under a bridge), the ground nearest the player's height
   is the one drawn: its depth is `|ground height − the player's height|`.
 - **MAP-69** A wall whose span of heights is within the near distance (`reach / 15`) of the
-  player's height is drawn as a white line; one further above or below is not drawn.
+  player's height is drawn as a light line, softer than the player's marker; one further above or below is not drawn.
 - **MAP-70** What the shading is relative to: the player's height on their floor; with another
   floor picked, that floor's own ground (the median height of its ground inside its `yRange`,
   never the middle of the range, which is no height when an end is open); with the player's
@@ -350,11 +350,24 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   that fails is not drawn (MAP-72). A file longer than the largest a heights file can be
   (6,000,016 bytes) is not read, by its announced length or by what arrives; and the heights of a
   drawing stay while its next revision loads, so a rebuild doesn't flip the map to the SVG.
+- **MAP-90** The shading glides to a new height as the player's marker glides to a new place, a
+  share of the way each frame, so ten samples a second don't show as jumps; another drawing starts
+  at the height at once. _(#291, 2026-12-23: seen in the app on Sonic Adventure's maps)_
+- **MAP-91** The shaded ground is drawn at the screen's own sharpness at every zoom: only the part
+  of the map the stage shows, with some room round it, is drawn, and a pan within that room draws
+  nothing. A wall is the same width on the screen at every zoom. _(#291, 2026-12-23: at 5x the
+  whole map in one 2,048-pixel canvas was a blur, and a wall half a CSS pixel wide)_
 - _MAP-78 (not built: the maintainer's answer to a question in #291's PR on what marks a floor as
   indoors) Indoors, where the floor buttons stay as now, a floor above the player is drawn only as a
   thin outline, so it never hides the player._
-- _MAP-79 (not built: needs a look on the Linux `ui:demo`, which can't run on the MacBook) The
-  player's marker reads against every grey of the shaded ground, the mid grey included._
+- **MAP-79** The player's marker reads against every grey of the shaded ground, the mid grey
+  included: its edge is at least 3 to 1 against each, and brighter than the wall lines. _(looked
+  at on Sonic Adventure's maps on a real graphics card, 2026-12-23)_
+- **MAP-92** A device whose WebGL2 is too slow to follow the player (no graphics card: the
+  processor draws) goes back to the plan's own SVG after 12 draws over 50 ms with none faster. It
+  stays so while the page is open, floor after floor. One fast draw clears it for that size, since a good card is slow too while a page starts.
+  _(#291, 2026-12-23: about 6 frames a second,
+  measured in Chromium's software drawing)_
 - **MAP-56** A 3D map mesh may be stored as GS3D version 2: each distinct vertex once and its
   triangles as indices into them. Read back, it gives exactly the triangles, in the same order, of
   the version 1 vertex list it was made from; the sdk's `indexMesh` makes one from the other, and

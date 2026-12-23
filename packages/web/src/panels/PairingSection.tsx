@@ -1,6 +1,6 @@
 /* Settings → Share with another device's pairing (docs/specs/pairing.md, PAIRING-11, 13, 14,
  * 17, 18, 60, 64): on the PC's own page and the main device's, Add a device, the Devices list and
- * Reset pairing; on another device, whether it's paired and whether it is the main device. The
+ * Factory reset; on another device, whether it's paired and whether it is the main device. The
  * main device is the first to load GameSlate (the maintainer, 2026-12-22). */
 import { useState } from 'react';
 import type { PairedDeviceView, PairingCode, PairingView } from '@gameslate/sdk';
@@ -44,33 +44,50 @@ function NewCode(props: { code: PairingCode; onClose: () => void }) {
     );
 }
 
-function ResetPairing(props: { onReset: () => void }) {
+/** What the confirmation says: the maintainer's own words, the same as the tray's message box
+ * and the command's question (PAIRING-62; the daemon's factory-reset-words.ts, which this package
+ * can't import). */
+export const FACTORY_RESET_QUESTION =
+    'Factory reset GameSlate? Every device is removed, including the main one. The next device to open GameSlate becomes the main device.';
+
+/** The button, and on a tap a confirmation dialog with Yes and No, No the default: a tap that
+ * is dismissed or not confirmed changes nothing (PAIRING-62). */
+function FactoryReset(props: { onReset: () => void }) {
     const [asking, setAsking] = useState(false);
     if (!asking)
         return (
             <button type="button" className="text-link-btn" onClick={() => setAsking(true)}>
-                Reset pairing…
+                Factory reset…
             </button>
         );
+    const close = () => setAsking(false);
     return (
-        <div className="pairing-reset" role="alertdialog" aria-label="Reset pairing">
-            <p className="qr-help">
-                Remove every paired device and pending code? Each device would have to be added
-                again.
+        <div
+            className="pairing-reset"
+            role="alertdialog"
+            aria-label="Factory reset"
+            aria-describedby="factory-reset-question"
+            onKeyDown={e => {
+                if (e.key === 'Escape') close();
+            }}
+        >
+            <p className="qr-help" id="factory-reset-question">
+                {FACTORY_RESET_QUESTION}
             </p>
             <div className="qr-actions-row">
                 <button
                     type="button"
                     className="tool-btn"
                     onClick={() => {
-                        setAsking(false);
+                        close();
                         props.onReset();
                     }}
                 >
-                    Remove them all
+                    Yes
                 </button>
-                <button type="button" className="tool-btn" onClick={() => setAsking(false)}>
-                    Keep them
+                {/* No is the default: it has the focus, so a stray Enter changes nothing */}
+                <button type="button" className="tool-btn" autoFocus onClick={close}>
+                    No
                 </button>
             </div>
         </div>
@@ -86,7 +103,7 @@ function mainLine(view: Extract<PairingView, { asker: 'pc' | 'primary' }>): stri
 }
 
 /** The page that manages devices: Add a device, then the devices and pending codes, then
- * Reset. */
+ * Factory reset. */
 function Managing(props: {
     view: Extract<PairingView, { asker: 'pc' | 'primary' }>;
     api: PairingApi;
@@ -143,8 +160,10 @@ function Managing(props: {
                     ))}
                 </ul>
             )}
-            {(view.devices.length > 0 || view.pending.length > 0) && (
-                <ResetPairing onReset={api.reset} />
+            {(view.devices.length > 0 ||
+                view.pending.length > 0 ||
+                (view.asker === 'pc' && view.main === 'pc')) && (
+                <FactoryReset onReset={api.reset} />
             )}
         </div>
     );

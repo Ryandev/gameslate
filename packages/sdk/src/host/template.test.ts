@@ -41,6 +41,10 @@ describe('the plugin template', { timeout: 30_000 }, () => {
         });
         expect(fs.existsSync(path.join(dir, '.gitignore'))).toBe(true);
         expect(fs.existsSync(path.join(dir, '.github/workflows/ci.yml'))).toBe(true);
+        /* FRESH-01: the install age gate comes with the scaffold */
+        expect(fs.readFileSync(path.join(dir, '.yarnrc.yml'), 'utf8')).toMatch(
+            /^npmMinimalAgeGate: 10080$/m,
+        );
         /* the release uploads the zip, its hash and the published manifest players add by URL */
         const releaseYml = fs.readFileSync(path.join(dir, '.github/workflows/release.yml'), 'utf8');
         expect(releaseYml).toContain('yarn build --release release');
