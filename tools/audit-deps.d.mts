@@ -60,6 +60,10 @@ export function render(
     decision: Decision,
     opts: { severity: Severity; devSeverity: Severity },
 ): string;
+export function renderJson(
+    decision: Decision,
+    opts: { severity: Severity; devSeverity: Severity },
+): string;
 export function parseArgs(
     argv: readonly string[],
-): { severity: Severity; devSeverity: Severity; allowlistPath: string } | string;
+): { severity: Severity; devSeverity: Severity; allowlistPath: string; json?: true } | string;
