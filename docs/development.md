@@ -33,6 +33,7 @@ Yarn 4 workspaces, TypeScript throughout.
 |---|---|
 | `packages/sdk` | `@gameslate/sdk` on npm: the game-state schema, conditions, the plugin contract and the `gameslate-plugin` CLI |
 | `packages/sources` | Ways to read games: ELF/PE build ids, `/proc` memory, N64 RAM inside an emulator |
+| `packages/drive` | `gameslate drive`: runs an emulator of its own to check a plugin or a screen, and can write that emulator's RAM (a developer tool) |
 | `packages/daemon` | The PC service: plugin sandbox, WebSocket and HTTP, asset extraction |
 | `packages/web` | The phone app (Vite and React) |
 | `plugins.lock.json` | The plugins a build bundles, pinned to their releases by sha256 |

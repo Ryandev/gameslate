@@ -98,15 +98,20 @@ network connect" in Settings, Share with another device, and open the link it sh
 
 ## Is it safe?
 
-- GameSlate reads a game's memory while you play, as speedrun timers do. It has no code that writes
-  to a game. On Linux it reads only games you start through its launch wrapper, which is your
-  consent; it never reads games with anti-cheat.
+- GameSlate reads a game's memory while you play, as speedrun timers do. The daemon only
+  reads a game you are playing; it never writes to it. (`gameslate drive`, a developer command that
+  ships with it, can write to the RAM of an emulator it starts itself, to check a plugin; it never
+  touches your running game.) On Linux it reads only games you start through its launch wrapper,
+  which is your consent. As a project rule, GameSlate does not read the memory of games with
+  anti-cheat, and none of its plugins is for one.
 - Plugins run in a sandbox, read only the game they declare, and never reach the network.
-- It sends nothing about you or your games anywhere, with one exception you control: if you use
-  the hint chat, your progress, notes and questions go from your phone straight to the AI you
-  chose, with your own key, which stays in that phone's browser.
+- It sends no data about you or your games, with one exception you control: if you use the hint
+  chat, your progress, notes and questions go from your phone straight to the AI you chose, with
+  your own key, which stays in that phone's browser. Every server it fetches from (below) can see
+  your PC's internet address, as any website you open can.
 - It fetches only the plugins you add, their updates, files a plugin pins by hash when you build
-  its maps, and, on Windows with updates turned on, GameSlate's own signed releases. The
+  its maps, the headers and icon of a guide site you save, and, on Windows with updates turned on,
+  GameSlate's own signed releases. The
   complete list is in [docs/safety.md](docs/safety.md).
 - Anyone on your Wi-Fi can see what GameSlate shows; only a device you pair on the PC can install
   plugins or build maps.
@@ -124,8 +129,8 @@ For Ocarina of Time and Majora's Mask, that is
 ## How AI is used here
 
 Most of GameSlate is written with AI. The code is written with Claude Code, Anthropic's coding
-assistant, and the commits credit it: as of 23 December 2026, 1,555 of this repository's 1,786
-commits carry a `Co-Authored-By: Claude` line (Claude Opus and Claude Sonnet). The maintainer,
+assistant, and the commits credit it: as of 23 December 2026 (main at 017f4c9), 1,560 of this
+repository's 1,793 commits carry a `Co-Authored-By: Claude` line (Claude Opus and Claude Sonnet). The maintainer,
 Ryan Powell, directs the work, owns the project, and is responsible for what ships; he approves
 each release on GitHub.
 

@@ -137,4 +137,19 @@ describe('the README', () => {
             expect(readme).toContain(`docs/${doc}`);
         }
     });
+
+    it('README-08: every relative link in the README and docs/safety.md names a file that exists', () => {
+        for (const [file, text] of [
+            ['README.md', readme],
+            ['docs/safety.md', fs.readFileSync(path.join(ROOT, 'docs/safety.md'), 'utf8')],
+        ]) {
+            const base = path.dirname(path.join(ROOT, file));
+            const targets = [...text.matchAll(/\]\(([^)#\s]+)(?:#[^)]*)?\)/g)]
+                .map(m => m[1])
+                .filter(t => !/^[a-z]+:/i.test(t));
+            for (const target of targets) {
+                expect(fs.existsSync(path.join(base, target)), `${file}: ${target}`).toBe(true);
+            }
+        }
+    });
 });
