@@ -6,7 +6,8 @@
 # undoes it all. Safe to run again: Node is fetched only when the version differs.
 # Decided by the maintainer, 2026-12-23: "yes", to the runner in ~/gameslate-runner with Node there.
 set -euo pipefail
-RUNNER="$HOME/gameslate-runner"
+# the shared runner, or a developer's own (GAMESLATE_RUNNER_DIR, tools/remote-check.mjs's runnerDir)
+RUNNER="$HOME/${GAMESLATE_RUNNER_DIR:-gameslate-runner}"
 NODE_VERSION=24.5.0
 # node-v24.5.0-linux-x64.tar.xz, from https://nodejs.org/dist/v24.5.0/SHASUMS256.txt (2026-12-23);
 # the download is checked against this and against the SHASUMS256 fetched beside it
@@ -66,6 +67,11 @@ chmod +x "$RUNNER/bin/gs-check" "$RUNNER/shims/shasum" "$RUNNER/shims/busctl"
 rmdir "$RUNNER/incoming"
 # checks run in a bubblewrap sandbox (tools/remote-check-sandbox.mjs): ChimeraOS ships bwrap
 command -v bwrap >/dev/null || { echo "no bwrap on this machine: checks can't be sandboxed" >&2; exit 1; }
+# when it was installed: a developer's own runner (not ~/gameslate-runner) stops taking checks a
+# day later (deploy/gs-check), so an unlanded runner can't stay in use
+touch "$RUNNER/installed"
+# the slot markers every runner on the PC shares, in the shared runner's folder
+install -d -m 700 "$HOME/gameslate-runner/slots"
 # the runner itself must start, with every module it imports: a "ready" or the setup fails
 [ "$("$RUNNER/bin/gs-check" ping)" = ready ] || { echo "the runner doesn't start (above)" >&2; exit 1; }
 echo "runner ready"

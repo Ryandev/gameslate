@@ -45,7 +45,8 @@ criteria, `blind-approver` (rung 2):
 - It answers per criterion: met, not met, or can't tell blind.
 
 A "not met" the sighted review passed is the catch this exists for. It goes to the PR as a
-finding, and the maintainer decides; nothing resolves it automatically. "Can't tell blind" means
+finding and holds it for one round; still not met after round 2, it becomes a follow-up ticket
+unless it's high (`.claude/rules/pull-requests.md`, decided 2026-12-23). "Can't tell blind" means
 the criterion has no runnable or inspectable check, which is a hint to write one. It's a trial
 from 2026-12-21: note what it catches in the PR comments, and drop it if a few weeks show nothing
 the lenses missed.

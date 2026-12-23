@@ -290,3 +290,9 @@
 - **MAP-50** "How to read GameSlate" says that on a map whose ground is shaded by height lighter
   ground is higher, beside a light and a dark swatch, and that it is not the pale veil of MAP-29.
   _(#138, 2026-12-20)_
+- **MAP-55** A label is filed under the chest's picture and facts (`chest`, or `boss_chest` for a
+  boss key chest) only when it names a chest: what is left of it, once a bracketed part and what
+  follows a colon are dropped ("Chest: Tonic"), ends in the word "chest". A name that merely holds
+  the word ("Treasure Chest Man", "Chest Shop Girl") is a person's or place's and keeps its own
+  key (`actorLabelToSlug`). _(#279, found by gameslate-shipofharkinian's map-token sweep,
+  2026-12-23: the Treasure Chest Man and the Chest Shop Girl were drawn as chests)_

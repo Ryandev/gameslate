@@ -44,6 +44,7 @@ export function checkAndCommit(
 export function exitStatus(result: { status: number | null; error?: Error }): number;
 export function inheritedRunner(spawn: Spawn): Run;
 export function readHead(spawn: Spawn): string | undefined;
+export function identityProblem(message: string, spawn: Spawn): string | undefined;
 export function readCommitTree(
     paths: readonly string[],
     spawn: Spawn,
