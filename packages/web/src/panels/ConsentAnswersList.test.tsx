@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PluginsApi } from '../hooks/usePlugins.js';
@@ -125,6 +127,31 @@ describe('useConsentAnswers (SETTINGS-119)', () => {
         await act(async () => seen.latest?.forget('a', 'g'));
         expect(seen.latest?.error).toBe('that answer is not kept');
         expect(seen.latest?.answers).toHaveLength(1);
+    });
+});
+
+describe('where the list sits (SETTINGS-119)', () => {
+    it('SETTINGS-119: each list is a card on a dark plate, never bare on the gold page', () => {
+        const r = render(
+            <ConsentAnswersList
+                api={{
+                    answers: [row(), row({ offered: false, plugin: 'B' })],
+                    problem: null,
+                    error: null,
+                    forget: vi.fn(),
+                }}
+            />,
+        );
+        const lists = [...r.container.querySelectorAll('.consent-answers')];
+        expect(lists).toHaveLength(2);
+        expect(lists.every(l => l.classList.contains('plugin-block'))).toBe(true);
+        const css = fs
+            .readFileSync(path.resolve(__dirname, '../styles.css'), 'utf8')
+            .replace(/\/\*[\s\S]*?\*\//g, '');
+        const card = [...css.matchAll(/([^{}]*)\{([^}]*)\}/g)].find(
+            ([, sel]) => sel?.trim() === '.settings-page .plugin-block',
+        );
+        expect(card?.[2]).toMatch(/background:\s*var\(--surface\)/);
     });
 });
 

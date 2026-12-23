@@ -53,7 +53,7 @@ export function waitForNoGame(deps: {
 }): Promise<boolean>;
 export function checkOnceMoreAfterPause(
     step: (command: readonly string[]) => Promise<GroupRun>,
-    io: { say(line: string): void; abandoned(): boolean },
+    io: { say(line: string): void; abandoned(): boolean; reset(): string | undefined },
 ): Promise<GroupRun[]>;
 export function pruneOld(dirs: readonly string[], wallNow: number): void;
 export function removeOrphans(

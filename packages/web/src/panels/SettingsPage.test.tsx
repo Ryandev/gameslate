@@ -331,6 +331,22 @@ describe('SettingsPage', () => {
         expect(about(r)).toEqual(['About', 'true']);
     });
 
+    it("SETTINGS-115: a pause's link opens Plugins, each tap, and isn't kept as the player's choice", () => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response('{}', { status: 404 }))),
+        );
+        const plugs = (r: ReturnType<typeof settings>) => heads(r)[1];
+        expect(plugs(settings())).toEqual(['Plugins', 'false']);
+        const r = settings({ pluginFocus: { pluginId: 'soh', seq: 1 } });
+        expect(plugs(r)).toEqual(['Plugins', 'true']);
+        expect(localStorage.getItem(STORAGE_KEYS.settingsOpen)).toBeNull();
+        r.click(r.button(/^Plugins/));
+        expect(plugs(r)).toEqual(['Plugins', 'false']);
+        r.rerender(<SettingsPage {...props()} pluginFocus={{ pluginId: 'soh', seq: 2 }} />);
+        expect(plugs(r)).toEqual(['Plugins', 'true']);
+    });
+
     it('SETTINGS-03: opens Connection by itself while no game runs', () => {
         expect(heads(settings({ isGameRunning: false }))[0]).toEqual(['Connection', 'true']);
     });

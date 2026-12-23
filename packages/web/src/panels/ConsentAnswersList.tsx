@@ -40,6 +40,8 @@ function Rows({
     ));
 }
 
+/* each list is a card (a dark plate), as Reading now and Never read are: bare on the page its text
+ * sat on the themes' gold pages, under 4.5:1 */
 export function ConsentAnswersList({ api }: { api: ConsentAnswersApi }) {
     const { answers, problem, error, forget } = api;
     const offered = answers?.filter(a => a.offered) ?? [];
@@ -58,7 +60,7 @@ export function ConsentAnswersList({ api }: { api: ConsentAnswersApi }) {
                 </p>
             )}
             {offered.length > 0 && (
-                <div className="plugin-reading">
+                <div className="plugin-block consent-answers">
                     <div className="sec-kicker">
                         <span>What you told GameSlate to read</span>
                     </div>
@@ -70,7 +72,7 @@ export function ConsentAnswersList({ api }: { api: ConsentAnswersApi }) {
                 </div>
             )}
             {gone.length > 0 && (
-                <div className="plugin-reading">
+                <div className="plugin-block consent-answers">
                     <div className="sec-kicker">
                         <span>Answers, not offered now</span>
                     </div>

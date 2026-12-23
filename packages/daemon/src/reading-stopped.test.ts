@@ -108,7 +108,7 @@ function daemonWithFrames(): { daemon: GameSlateDaemon; frames: ServerWsMessage[
         ipcSocketPath: path.join(tmp, 's.sock'),
         network: { saved: false, fixed: false },
     });
-    const control = emptyPluginControl(tmp);
+    const control = emptyPluginControl(tmp, undefined, daemon.consent);
     control.setLoaded(loaded());
     daemon.setPluginControl(control);
     const frames: ServerWsMessage[] = [];
@@ -213,7 +213,7 @@ describe('REPORTS-25: what a screen and a launch wrapper tell', () => {
             ipcSocketPath: null,
             network: { saved: false, fixed: false },
         });
-        const control = emptyPluginControl(tmp);
+        const control = emptyPluginControl(tmp, undefined, daemon.consent);
         control.setLoaded(loaded());
         daemon.setPluginControl(control);
         await daemon.start();

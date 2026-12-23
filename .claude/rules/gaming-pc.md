@@ -27,7 +27,11 @@ commits on the laptop on its pass; up to three run at once, and none runs while 
 (`docs/remote-check.md`, `docs/specs/remote-check.md`). Set up or update it with
 `yarn runner:setup`. Everything it adds is inside `~/gameslate-runner`: a tool a check needs that
 the PC lacks goes there as a shim (`deploy/gs-runner-shasum`), never into the system. A check
-there runs in a home of its own, never the player's.
+there runs in a sandbox that sees none of the player's files and, but for yarn's fetch, no network
+(`docs/remote-check.md`). The PC's address comes from `GAMESLATE_PC` (the environment, the
+checkout's `.env.local`, or its main checkout's); a plugin repo has none, so export it from the
+core's first: `export GAMESLATE_PC="$(sed -n 's/^GAMESLATE_PC=//p' <core>/.env.local)"`.
+A check that won't pass there but passes here is a runner bug: say so, never commit past it.
 
 ## Launching games to test
 

@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import type { AppModel } from '../hooks/useAppModel.js';
+import { postConsentAnswer } from '../session/consent-answer.js';
 import { readSaved, STORAGE_KEYS } from '../settings/appConfig.js';
 import { limitNeeded } from '../ai/ai-settings.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
@@ -23,6 +25,26 @@ import {
 } from './SettingsSections.js';
 
 export { type SettingsPageProps } from './SettingsSections.js';
+
+/** What the shell tells Settings beyond its prefs: where a stopped line or a pause's link opened it, and the PC's first-time read prompt. */
+export function shellSettingsProps(
+    m: AppModel,
+): Pick<SettingsPageProps, 'problemFocus' | 'consent' | 'pluginFocus' | 'onAnswerConsent'> {
+    return {
+        problemFocus: m.shell.problemFocus,
+        consent: m.live.consent,
+        pluginFocus: m.shell.pluginFocus,
+        onAnswerConsent: postConsentAnswer,
+    };
+}
+
+/* the plugins section's share of Settings' props (SETTINGS-107, 115) */
+const consentOf = (p: SettingsPageProps) => ({
+    consent: p.consent ?? null,
+    onAnswerConsent: p.onAnswerConsent,
+    focusPluginId: p.pluginFocus?.pluginId ?? null,
+    focusSeq: p.pluginFocus?.seq,
+});
 
 type SectionId =
     | 'connection'
@@ -52,7 +74,7 @@ const isSectionId = (v: unknown): v is SectionId => SECTION_IDS.some(id => id ==
 /* which sections were open, per device; Connection opens by itself while the PC or the game
  * isn't connected (SETTINGS-03), and Chat AI while its usage limit isn't chosen (SETTINGS-36) */
 function useOpenSections(
-    { connStatus, isGameRunning, problemFocus }: SettingsPageProps,
+    { connStatus, isGameRunning, problemFocus, pluginFocus }: SettingsPageProps,
     aiNeedsLimit: boolean,
 ) {
     const [open, setOpen] = useState<ReadonlySet<SectionId>>(() => {
@@ -69,7 +91,17 @@ function useOpenSections(
     useEffect(() => {
         if (focusSeq !== undefined) setFocusOpened(true);
     }, [focusSeq]);
+    /* SETTINGS-115: a pause's link opens Plugins, each tap; not kept, as it wasn't the player's choice */
+    const [pluginsOpened, setPluginsOpened] = useState(false);
+    const pluginSeq = pluginFocus?.seq;
+    useEffect(() => {
+        if (pluginSeq !== undefined) setPluginsOpened(true);
+    }, [pluginSeq]);
     const toggle = (id: SectionId) => {
+        if (id === 'plugins' && pluginsOpened) {
+            setPluginsOpened(false);
+            if (!open.has(id)) return;
+        }
         if (id === 'about' && focusOpened) {
             setFocusOpened(false);
             if (!open.has(id)) return;
@@ -80,7 +112,8 @@ function useOpenSections(
         localStorage.setItem(STORAGE_KEYS.settingsOpen, JSON.stringify([...next]));
     };
     return {
-        isOpen: (id: SectionId) => open.has(id) || (id === 'about' && focusOpened),
+        isOpen: (id: SectionId) =>
+            open.has(id) || (id === 'about' && focusOpened) || (id === 'plugins' && pluginsOpened),
         toggle,
     };
 }
@@ -182,7 +215,12 @@ export function SettingsPage(props: SettingsPageProps) {
                 'plugins',
                 'Plugins',
                 plugins === undefined ? undefined : String(plugins.length),
-                <PluginsCard api={props.plugins} gameId={props.gameId} mayChange={mayChange} />,
+                <PluginsCard
+                    api={props.plugins}
+                    gameId={props.gameId}
+                    mayChange={mayChange}
+                    {...consentOf(props)}
+                />,
             )}
             {card(
                 'share',

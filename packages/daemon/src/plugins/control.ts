@@ -122,6 +122,9 @@ export class PluginControl {
         this.loaded = opts.loaded;
     }
 
+    /** Whether an answer posted to its routes reaches `desk` (SETTINGS-107). */
+    answersAt = (desk: ConsentDesk): boolean => this.opts.consent === desk;
+
     /** The plugins loaded again (an install, update, rollback or removal). */
     setLoaded(loaded: LoadedPlugins): void {
         this.loaded = loaded;

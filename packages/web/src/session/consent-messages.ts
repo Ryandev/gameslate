@@ -2,8 +2,8 @@
  * The daemon's first-time read prompt messages, as this page reads them (docs/specs/settings.md,
  * SETTINGS-107, 110, 111, 114, 115, 117). A mirror of `packages/daemon/src/attach/consent-messages.ts`,
  * which the sdk's `ServerWsMessage` does not carry (the sdk is published to npm); the copy is why
- * this file says so, and `tests/consent-protocol.test.ts` fails when the two drift. The page draws
- * nothing from them yet: the dialog, toast, banner and Settings list are the web's later slice.
+ * this file says so, and `tests/consent-protocol.test.ts` fails when the two drift. The dialog, toast and banner draw from them (ConsentDialog.tsx,
+ * ConsentBanners.tsx); every sentence is in consent-words.ts (SETTINGS-116).
  */
 import { z } from 'zod';
 
@@ -61,6 +61,8 @@ export const ConsentAnswerSchema = z
         answer: z.enum(['allow', 'not-now', 'never']),
     })
     .strict();
+
+export type ConsentAnswer = z.infer<typeof ConsentAnswerSchema>['answer'];
 
 /** What the player answered, as Settings lists it (SETTINGS-119): the daemon's answers route, for a
  * screen that may change settings. `offered` is false when no loaded plugin lists the game now,

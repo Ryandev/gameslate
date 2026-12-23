@@ -95,6 +95,8 @@ export function saveCache(cacheDir, run) {
     const tmp = `${cacheDir}.tmp-${process.pid}`;
     fs.rmSync(tmp, { recursive: true, force: true });
     const rels = installedPaths(run);
+    /* made even when the install linked no node_modules (a Plug'n'Play repo): an empty list */
+    fs.mkdirSync(tmp, { recursive: true });
     for (const rel of rels) copyTree(path.join(run, rel), path.join(tmp, 'files', rel));
     fs.writeFileSync(path.join(tmp, CACHE_LIST), JSON.stringify(rels));
     try {
@@ -144,9 +146,40 @@ export function cacheKey(run, commit, env) {
     return lock && `${lock.slice(0, 20)}-${(pkg ?? 'none').slice(0, 20)}`;
 }
 
+export const FETCH_COMMAND = ['yarn', 'install', '--immutable', '--mode=skip-build'];
+export const INSTALL_COMMAND = ['yarn', 'install', '--immutable'];
+
+/* what yarn and the linker leave beside the tree, which a reset keeps */
+const INSTALLED = ['node_modules', '.yarn', '.pnp.cjs', '.pnp.loader.mjs'];
+
 /**
- * Makes the run's folder and installs its dependencies. `step(command)` runs a command there
- * (paused for games like the check) and resolves to `{ status }`. Resolves to `{ kind: 'ready',
+ * Puts the run's files back to the commit sent, after a check that may have written to them (a
+ * formatter, a snapshot), keeping what the install left. Returns `undefined`, or why the folder
+ * isn't the commit sent.
+ */
+export function resetWorkdir(layout, args, env) {
+    const run = layout.run(args.runId);
+    git(run, ['read-tree', '--reset', args.commit], env);
+    git(run, ['checkout-index', '--all', '--force'], env);
+    git(run, ['clean', '-fdxq', ...INSTALLED.flatMap(p => ['-e', p])], env);
+    const tree = git(run, ['write-tree'], env);
+    /* against the index (the commit), not HEAD (the base): files changed, gone or added */
+    const left = git(
+        run,
+        [
+            ...['ls-files', '--modified', '--deleted', '--others', '--exclude-standard'],
+            ...INSTALLED.map(p => `--exclude=${p}`),
+        ],
+        env,
+    );
+    if (tree !== args.tree) return `the folder holds tree ${tree}, not the ${args.tree} sent`;
+    if (left !== '') return `the folder still differs from the commit sent:\n${left}`;
+    return undefined;
+}
+
+/**
+ * Makes the run's folder and installs its dependencies. `step(command, { network })` runs a command
+ * there in the sandbox (paused for games like the check) and resolves to `{ status }`. Resolves to `{ kind: 'ready',
  * tree }` (the tree the folder's index holds, which is `args.tree`) or `{ kind: 'failed', why }`.
  */
 export async function prepareWorkdir(layout, args, { env, say, step }) {
@@ -168,9 +201,13 @@ export async function prepareWorkdir(layout, args, { env, say, step }) {
             ? 'remote check: node_modules from the cache'
             : 'remote check: no cache for this lockfile',
     );
-    const install = await step(['yarn', 'install', '--immutable']);
+    /* fetched with the network but no package's scripts; then built offline, scripts and all */
+    const fetched = await step(FETCH_COMMAND, { network: true });
+    if (fetched.status !== 0)
+        return { kind: 'failed', why: `${FETCH_COMMAND.join(' ')} exited ${fetched.status}` };
+    const install = await step(INSTALL_COMMAND, { network: false });
     if (install.status !== 0)
-        return { kind: 'failed', why: `yarn install --immutable exited ${install.status}` };
+        return { kind: 'failed', why: `${INSTALL_COMMAND.join(' ')} exited ${install.status}` };
     if (cacheDir !== undefined && !cached) {
         saveCache(cacheDir, run);
         pruneCaches(layout.cache(args.repo));
