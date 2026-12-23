@@ -861,7 +861,7 @@ describe('a known game in a version no plugin checked', () => {
     });
 
     it('SHELL-37: a Windows game under Proton names its game and the PE build id', () => {
-        const exe = '/home/u/.steam/compatdata/1/pfx/drive_c/Game/soh.exe';
+        const exe = '/home/user/.steam/compatdata/1/pfx/drive_c/Game/soh.exe';
         const match = matchPeImages(
             [{ exePath: exe, pe: { buildId: 'PE-NEW' } }],
             [hinted(['soh.exe'])],
