@@ -3831,6 +3831,13 @@ the plugin repos) in the same change as the fix. The next game should not have t
   already know (TS2's crystal one) against its label. When the level files can't be had (they
   ship encrypted), the exe alone still gives every mission its labels: offer them as locations
   with no map rather than nothing (TS2 0.4.7, 2026-12-23).
+- **Pickups from a setup's spawn list: copy every skip the spawn loop makes.** Pin only what the
+  loop would spawn: walk the loop's disassembly and list each branch that skips an entry (the
+  placement flags, a pad of -1, an index past the loadout, and also a loadout slot of 0, a mode
+  flag), then either apply it or name it as unchecked in the reader's comment. Refuse a kind the
+  build's setups don't use rather than dropping it, and in the gated test check that every entry
+  the reader returns lands on a drawn floor. TS2's first cut pinned an empty slot as "Unarmed"
+  and dropped unknown kinds silently; the lenses caught both (0.4.8, 2026-12-23).
 - **Expected pixels in tests follow the port's rounding.** A Python-faithful port rounds half to
   even (401.25 → 401.2): write the expected numbers out rather than computing them with
   `Math.round` (2026-12-05).
