@@ -617,6 +617,21 @@ evaluator in the SDK decides "done", "collected" and "available". Rules:
     plot and the guide's bios, and recast any that keep their who-with-whom order. Characters written from a booklet's
     blurbs go the same way ("not a Belmont by blood"): give the writer a list of facts per
     person (gameslate-ps1 SOTN-44).
+    Per-character plot sections are the trap's commonest shape: Japanese Wikipedia's ストーリー
+    entries and Italian Wikipedia's Trama per character are each a ready-made "start of the
+    story" part, and Sonic Adventure's first draft rendered them clause by clause ("lives alone
+    … bored … a bird crashes into her"; "one night Froggy grew a tail, swallowed the lucky stone
+    … ran off") while passing `overlap` at 0 (gameslate-dreamcast SA-15, 2026-12-22). Read
+    every `*-start` part beside that wiki's entry for the character, and keep to one state
+    sentence plus at most one fact where a source tells the part as a run of events.
+  - **A part shows from its stage's clear until the next one, scenes and all.** Write what
+    still holds through the scenes that follow the clear: Sonic Adventure's Casinopolis part
+    said Sonic "holds" two emeralds that the next scene's sleeping gas takes, so it was wrong
+    for nearly all the time it showed. And a part never tells another story's ending, even a
+    scene its own character sees ("Big has Froggy back", in Sonic's story; SA-19).
+  - **A new README Caveat changes the pack's README tests.** A pack whose test counts its
+    Caveats (gameslate-dreamcast SA-03) fails on the bullet a manual adds: run the whole pack's
+    tests, not only the manual's, before the lenses.
   - **Where guides print the face buttons differently, the decomp's button settings decide.**
     Symphony of the Night's 1997 official guide and Prima's give the hands the other way round
     from the manual's legible scan; the game's own Button settings strings (`config_us.h`'s
