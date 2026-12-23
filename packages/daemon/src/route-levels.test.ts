@@ -184,6 +184,8 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'POST /api/pairing/claim': 'anyone',
             /* PAIRING-19: the Steam shortcut's Reset page */
             'GET /reset-pairing': 'pc',
+            /* PAIRING-65: the PC's page asks once whether GameSlate was just reset */
+            'POST /api/first-boot': 'pc',
             'OPTIONS /api/ping': 'anyone',
             'GET /api/guides': 'anyone',
             'POST /api/guides': 'paired',

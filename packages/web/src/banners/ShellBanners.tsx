@@ -1,5 +1,6 @@
 import type { ConsentState } from '../session/consent-messages.js';
 import type { AppModel } from '../hooks/useAppModel.js';
+import { FirstBootBanner } from './FirstBootBanner.js';
 import { ConsentBanners, ConsentToast, consentSpeaksOf } from './ConsentBanners.js';
 import { MapsBuildToastSlot } from './MapsBuildToast.js';
 import { NoGameBanner, type StreamStatus } from './NoGameBanner.js';
@@ -29,6 +30,7 @@ export function ShellBanners({
                 onOpenPlugin={m.shell.openPlugin}
             />
             <StalePageBanner stale={m.live.pageIsStale} />
+            <FirstBootBanner />
             <PairingRefusedBanner
                 reason={m.pairingLink.refused}
                 onDismiss={m.pairingLink.dismiss}
