@@ -32,7 +32,7 @@ export function openPage(
 }
 
 export interface TrayHooks {
-    /** the game GameSlate reads, by id; and its pairing, which Reset pairing resets once the
+    /** the game GameSlate reads, by id; and its pairing, which Factory reset resets once the
      * player said Yes in the tray's message box (PAIRING-18, TRAY-13) */
     daemon: Pick<GameSlateDaemon, 'activeGame'> & { pairing: Pick<Pairing, 'reset'> };
     /** the game's display name */
@@ -42,11 +42,11 @@ export interface TrayHooks {
     log: (line: string) => void;
 }
 
-/** What the tray's commands do in the daemon: Reset pairing is the daemon's own (TRAY-13). */
+/** What the tray's commands do in the daemon: Factory reset is the daemon's own (TRAY-13). */
 export function trayCommands(port: number, hooks: TrayHooks): TrayCommands {
     return new TrayCommands({
         openPage: () => openPage(pageFor(port, currentOs().desktop, process.env), hooks.log),
-        resetPairing: () => hooks.daemon.pairing.reset(),
+        factoryReset: () => hooks.daemon.pairing.reset(),
         restart: () => void hooks.shutdown(RESTART_TO_UPDATE),
         quit: () => void hooks.shutdown(0),
         log: hooks.log,

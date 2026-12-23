@@ -694,6 +694,25 @@ describe('the start of a GameSlate paired before the main device (PAIRING-66)', 
     });
 });
 
+/** A live connection over https, with the device's cookie when it has one. */
+async function openLiveOf(s: Running, cookie?: string, agent = IPAD): Promise<WebSocket> {
+    const options: object = {
+        ca: fs.readFileSync(path.join(s.dir, 'tls', 'authority.pem'), 'utf8'),
+        servername: HTTPS_NAME,
+        headers: {
+            host: `${HTTPS_NAME}:${s.port}`,
+            'user-agent': agent,
+            ...(cookie === undefined ? {} : { cookie }),
+        },
+    };
+    const ws = new WebSocket(`wss://${LAN}:${s.port}/ws`, options);
+    await new Promise<void>((resolve, reject) => {
+        ws.once('open', () => resolve());
+        ws.once('error', reject);
+    });
+    return ws;
+}
+
 describe('a reset by who asks it (PAIRING-18, 62)', () => {
     let s: Running;
     beforeAll(async () => {
@@ -712,7 +731,7 @@ describe('a reset by who asks it (PAIRING-18, 62)', () => {
     };
     const NONE = { asker: 'unpaired', hasMain: false };
 
-    /* the stopgap before the factory reset: what the PC asks takes the main device too */
+    /* every entry point is the same factory reset (decision 7) */
     it.each<[string, () => Promise<unknown>]>([
         [
             "the PC page's route (the Steam shortcut's page posts it)",
@@ -744,12 +763,42 @@ describe('a reset by who asks it (PAIRING-18, 62)', () => {
         },
     );
 
-    it("PAIRING-18, 60: a reset from the main device's own page keeps it, until the factory reset is built", async () => {
+    it("PAIRING-18, 62: a reset from the main device's own page takes the main device too, answers it as an unpaired device and closes its connection", async () => {
         const cookie = await claimAsPhone();
+        const ws = await openLiveOf(s, cookie);
+        const closed = new Promise<void>(resolve => ws.once('close', () => resolve()));
         const res = await s.fromDevice({ path: '/api/pairing/reset', body: {} }, cookie);
         expect(res.status).toBe(200);
-        expect(json(res)).toMatchObject({ asker: 'primary' });
+        expect(json(res)).toEqual(NONE);
+        await closed;
+        expect(await mainSeenByPc(s)).toBe('none');
+        expect(JSON.parse(fs.readFileSync(s.file(), 'utf8'))).toEqual({
+            devices: [],
+            migrated: true,
+        });
+        /* the old main device finds itself unpaired, viewing only */
+        expect(json(await s.fromDevice({ path: '/api/pairing' }, cookie))).toEqual(NONE);
+        expect((await s.fromDevice({ path: '/api/jobs/cancel', body: {} }, cookie)).status).toBe(
+            403,
+        );
+    });
+
+    it('PAIRING-62: after a reset the first of two claims wins, the removed main device may claim like any other', async () => {
+        const cookie = await claimAsPhone();
+        await s.fromDevice({ path: '/api/pairing/reset', body: {} }, cookie);
+        const [old, other] = await Promise.all([
+            s.fromDevice(CLAIM, cookie, IPAD),
+            s.fromDevice(CLAIM, undefined, ANDROID),
+        ]);
+        expect([old, other].filter(r => r.status === 200)).toHaveLength(1);
+        expect([old, other].filter(r => r.status === 409)).toHaveLength(1);
         expect(await mainSeenByPc(s)).toBe('device');
+        await s.fromPc({ path: '/api/pairing/reset', body: {} });
+    });
+
+    it('PAIRING-62: a reset with no main device page open resets from the PC alone, and one with nothing paired still works', async () => {
+        expect((await s.fromPc({ path: '/api/pairing/reset', body: {} })).status).toBe(200);
+        expect(await mainSeenByPc(s)).toBe('none');
     });
 });
 
@@ -764,23 +813,7 @@ describe('a device that claims or pairs reconnects at its new level (PAIRING-59)
         vi.restoreAllMocks();
     });
 
-    const openLive = async (cookie?: string, agent = IPAD) => {
-        const options: object = {
-            ca: fs.readFileSync(path.join(s.dir, 'tls', 'authority.pem'), 'utf8'),
-            servername: HTTPS_NAME,
-            headers: {
-                host: `${HTTPS_NAME}:${s.port}`,
-                'user-agent': agent,
-                ...(cookie === undefined ? {} : { cookie }),
-            },
-        };
-        const ws = new WebSocket(`wss://${LAN}:${s.port}/ws`, options);
-        await new Promise<void>((resolve, reject) => {
-            ws.once('open', () => resolve());
-            ws.once('error', reject);
-        });
-        return ws;
-    };
+    const openLive = (cookie?: string, agent = IPAD) => openLiveOf(s, cookie, agent);
 
     it('PAIRING-59: a phone that claims after its socket opened has that socket closed, and its next socket is the main device', async () => {
         const asked: string[] = [];

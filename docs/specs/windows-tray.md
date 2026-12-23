@@ -168,7 +168,7 @@ the browser page stays the only real UI. The tray is a way in, and a way to rest
   _Changed 2026-12-22, the maintainer, #194 (decisions 4 and 5): this was "Reset pairing…", "Remove
   every paired device and pending code? Each device would have to be added again.", which kept
   the PC's own browser the primary; the failure box said "Pairing couldn't be reset: see
-  GameSlate's log." The code and its tests still say the old words until PAIRING-62 is built.
+  GameSlate's log." Built 2026-12-23 with PAIRING-62.
   (The failure's box added 2026-12-18, a follow-up to the tray's reset: a player who pressed Yes
   saw nothing when the reset failed.)_
 
@@ -187,10 +187,12 @@ Nothing new leaves the laptop. What crosses a boundary:
 - **Anything a plugin controls is hostile.** A plugin's game title reaches the menu as text only,
   cut to 256 characters; menus don't interpret it.
 - **Another program posting to the window** can open the page, restart or quit GameSlate, and
-  reset pairing: its message box guards against a mistaken click, not against a program, which
+  Factory reset: its message box guards against a mistaken click, not against a program, which
   can answer the box as well. A program running as the player can do all of that already (end
-  the process, open a URL, post to `/api/pairing/reset` on loopback, which takes the PC as its
-  own primary), so this opens nothing new. The reset only removes devices: it lets none in.
+  the process, open a URL, post to `/api/pairing/reset` on loopback, which is the PC), so this
+  opens nothing new. The reset removes every device, the main one too, and lets none in; the
+  next device to load GameSlate becomes the main device (PAIRING-59, and "Not covered" in
+  `pairing.md`).
 
 ## Not in this slice
 

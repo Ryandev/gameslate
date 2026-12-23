@@ -87,6 +87,32 @@ describe('usePairing', () => {
         h.unmount();
     });
 
+    it("PAIRING-62: the main device's own page, once the PC has answered a reset, is an unpaired device's and asks to claim nothing", async () => {
+        const main: PairingView = {
+            asker: 'primary',
+            name: 'iPhone · Safari',
+            devices: [
+                { id: 'd1', name: 'iPhone · Safari', lastSeen: 0, connected: true, main: true },
+            ],
+            pending: [],
+        };
+        const after: PairingView = { asker: 'unpaired', hasMain: false };
+        let reset = false;
+        const calls = stubPc(() => (reset ? after : main), {
+            '/api/pairing/reset': () => {
+                reset = true;
+                return after;
+            },
+        });
+        const h = renderHook(() => usePairing('live', 0));
+        await settle();
+        act(() => h.result.current.reset());
+        await settle();
+        expect(h.result.current.view).toEqual(after);
+        expect(calls).not.toContain('POST /api/pairing/claim');
+        h.unmount();
+    });
+
     it('PAIRING-18: Reset takes the code off the screen', async () => {
         let pending = ['c1'];
         stubPc(() => pcWith(pending), {

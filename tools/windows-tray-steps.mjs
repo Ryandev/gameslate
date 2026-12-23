@@ -1,5 +1,5 @@
 /*
- * Steps of tools/windows-tray-check.mjs (docs/specs/windows-tray.md), Windows only: Reset pairing
+ * Steps of tools/windows-tray-check.mjs (docs/specs/windows-tray.md), Windows only: Factory reset
  * (TRAY-13) posted to the tray's window as its menu item posts it, its message box read back,
  * then answered No (nothing is reset) and Yes (GameSlate.log says it's reset), then Yes with the
  * pairing file unwritable (the tray's message says it failed); and a Node with the tray up
@@ -19,27 +19,28 @@ const WM_COMMAND = 0x0111;
 /* MessageBoxW's buttons, as WM_COMMAND ids to its dialog */
 const IDYES = 6;
 const IDNO = 7;
-/* tray/menu.ts: MENU_IDS['reset-pairing'] and RESET_PAIRING_QUESTION, and TrayCommands' log line */
+/* tray/menu.ts: MENU_IDS['factory-reset'] and FACTORY_RESET_QUESTION, and TrayCommands' log line */
 export const RESET_MENU_ID = 4;
-export const RESET_CAPTION = 'Reset pairing';
+export const RESET_CAPTION = 'Factory reset';
 export const RESET_TEXT =
-    'Remove every paired device and pending code? Each device would have to be added again.';
-export const RESET_DONE = '[tray] Reset pairing: every paired device and pending code is removed';
-/* tray/menu.ts: RESET_PAIRING_FAILED, and TrayCommands' log line's start */
-export const RESET_FAILED_TEXT = "Pairing couldn't be reset: see GameSlate's log.";
-export const RESET_FAILED_LOGGED = '[tray] Reset pairing failed: ';
+    'Factory reset GameSlate? Every device is removed, including the main one. The next device to open GameSlate becomes the main device.';
+export const RESET_DONE =
+    '[tray] Factory reset: every device, the main one too, and every pending code is removed';
+/* tray/menu.ts: FACTORY_RESET_FAILED, and TrayCommands' log line's start */
+export const RESET_FAILED_TEXT = "GameSlate couldn't be reset: see its log.";
+export const RESET_FAILED_LOGGED = '[tray] Factory reset failed: ';
 const BOX_WAIT_MS = 10_000;
 /* a reset by mistake after No would be logged within this */
 const NO_SETTLE_MS = 3000;
 const DONE_WAIT_MS = 30_000;
 
-/* Reset pairing asked for, its message box read back and answered with `button`; resolves with
+/* Factory reset asked for, its message box read back and answered with `button`; resolves with
  * the tray's thread once it's answered, before any box it leads to */
 async function answerReset(u, hwnd, button, waitFor) {
     const { thread } = u.pidOf(hwnd);
     u.post(hwnd, WM_COMMAND, BigInt(RESET_MENU_ID), 0n);
     const [box] = await waitFor(
-        "Reset pairing's message box",
+        "Factory reset's message box",
         () => {
             const open = u.dialogsOf(thread);
             return open.length ? open : null;
@@ -72,8 +73,8 @@ export async function checkResetPairing(u, hwnd, log, waitFor) {
     const before = done();
     await answerResetAndClose(u, hwnd, IDNO, waitFor);
     await new Promise(r => setTimeout(r, NO_SETTLE_MS));
-    if (done() !== before) throw new Error('TRAY-13: No in the message box reset pairing');
-    console.log('ok   TRAY-13: Reset pairing asks in a message box, and No resets nothing');
+    if (done() !== before) throw new Error('TRAY-13: No in the message box factory reset');
+    console.log('ok   TRAY-13: Factory reset asks in a message box, and No resets nothing');
     await answerResetAndClose(u, hwnd, IDYES, waitFor);
     await waitFor(`"${RESET_DONE}" in GameSlate.log`, () => done() > before, DONE_WAIT_MS);
     /* a late reset from the No would show as a second line */
@@ -133,7 +134,7 @@ export async function checkResetPairingFails(u, hwnd, { log, home }, waitFor) {
         const thread = await answerReset(u, hwnd, IDYES, waitFor);
         /* the question may still be closing: the failure's box is told by its text */
         const box = await waitFor(
-            'the message that Reset pairing failed',
+            'the message that Factory reset failed',
             () =>
                 u
                     .dialogsOf(thread)

@@ -64,7 +64,9 @@ describe('gameslate pairing', () => {
     it('PAIRING-18: reset asks y/N first, and does nothing on no', async () => {
         const no = io({ '/api/pairing/reset': { status: 200, body: RESET } }, 'n');
         expect(await runPairing(['reset'], 4310, no.deps)).toBe(1);
-        expect(no.asked[0]).toMatch(/\[y\/N\] $/);
+        expect(no.asked).toEqual([
+            'Factory reset GameSlate? Every device is removed, including the main one. The next device to open GameSlate becomes the main device. [y/N] ',
+        ]);
         expect(no.fetch).not.toHaveBeenCalled();
         const yes = io({ '/api/pairing/reset': { status: 200, body: RESET } }, 'y');
         expect(await runPairing(['reset'], 4310, yes.deps)).toBe(0);
@@ -75,7 +77,9 @@ describe('gameslate pairing', () => {
         const t = io({ '/api/pairing/reset': { status: 200, body: RESET } });
         expect(await runPairing(['reset', '--yes'], 4310, t.deps)).toBe(0);
         expect(t.asked).toEqual([]);
-        expect(t.lines).toEqual(['Every paired device and pending code is removed.']);
+        expect(t.lines).toEqual([
+            'GameSlate was reset. Every device is removed, including the main one. The next device to open GameSlate becomes the main device.',
+        ]);
     });
 
     it('anything else prints the usage and exits 2', async () => {

@@ -197,18 +197,18 @@ jobs:
       # the tray, as a double-click starts it: GameSlate.cmd returns and leaves GameSlate hidden,
       # its right-click menu is opened and read back, and opens at the icon, Restart is chosen in
       # it with the arrow keys,
-      # then Restart is posted to its window, Reset pairing is posted and its message box answered
+      # then Restart is posted to its window, Factory reset is posted and its message box answered
       # No then Yes, then Yes with pairing.json unwritable (the failure's own box), GameSlate.cmd is run again (it names the running one,
       # starting nothing), Quit is posted, GameSlate.cmd is run on a port a listener holds, and a
       # Node with the tray up exits at once (docs/specs/windows-tray.md, TRAY-12, TRAY-13, TRAY-14)
-      - name: The tray icon's menu, Restart, Reset pairing, a second double-click, Quit and a held port
+      - name: The tray icon's menu, Restart, Factory reset, a second double-click, Quit and a held port
         run: |
           dir="$(ls -d "$(cygpath -u "$RUNNER_TEMP")"/gameslate-zip/GameSlate-*)"
           home="$(cygpath -u "$RUNNER_TEMP")/gs-tray-home"
           mkdir -p "$home"
           node tools/windows-tray-check.mjs --koffi "$(cygpath -w "$dir/app/koffi.node")" \
             --port auto --start "$(cygpath -w "$dir")" --home "$(cygpath -w "$home")" \
-            --status 'Waiting for a game' menu menu-at-icon menu-restart restart reset-pairing second quit held exit
+            --status 'Waiting for a game' menu menu-at-icon menu-restart restart factory-reset second quit held exit
 
       - name: The tray run's log
         if: always()

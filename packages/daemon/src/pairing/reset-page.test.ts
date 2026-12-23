@@ -26,7 +26,7 @@ let posts: { url: string; init: RequestInit | undefined }[] = [];
 
 /** Opens the page for what pairing holds, the reset route answering `answer`. */
 function open(
-    held: { devices: number; pending: number },
+    held: { devices: number; pending: number; pcIsMain?: boolean },
     answer: () => Promise<Response> = () => Promise.resolve(new Response('{}')),
 ): void {
     posts = [];
@@ -34,7 +34,7 @@ function open(
         posts.push({ url, init });
         return answer();
     });
-    const html = resetPage(held);
+    const html = resetPage({ pcIsMain: false, ...held });
     const page = new DOMParser().parseFromString(html, 'text/html');
     document.body.innerHTML = page.body.innerHTML;
     vm.runInThisContext(scriptOf(html));
@@ -161,7 +161,7 @@ describe('the Reset page (PAIRING-19)', () => {
     });
 
     it('PAIRING-19: the focused button wears the accent ring, the other none', () => {
-        const html = resetPage({ devices: 1, pending: 0 });
+        const html = resetPage({ devices: 1, pending: 0, pcIsMain: false });
         open({ devices: 1, pending: 0 });
         const style = document.createElement('style');
         style.textContent = styleOf(html);
@@ -179,7 +179,7 @@ describe('the Reset page (PAIRING-19)', () => {
     });
 
     it('allows only its own script and style, and requests to its own origin', () => {
-        const html = resetPage({ devices: 1, pending: 1 });
+        const html = resetPage({ devices: 1, pending: 1, pcIsMain: false });
         const hash = (text: string) =>
             `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
         expect(RESET_PAGE_CSP).toContain(`script-src ${hash(scriptOf(html))}`);
