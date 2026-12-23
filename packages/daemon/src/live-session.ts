@@ -100,3 +100,33 @@ export function stopLiveGame(
         gameId,
     });
 }
+
+/** One event of the live session: kept for screens that join, and sent to those open. */
+export function emitSessionEvent(
+    live: LiveSession,
+    event: SessionEvent,
+    broadcast: (msg: ServerWsMessage) => void,
+): void {
+    live.recentEvents = [...live.recentEvents, event].slice(-60);
+    live.seq++;
+    broadcast({ type: 'event', sessionId: live.sessionId, seq: live.seq, event });
+}
+
+/** The player entered a place: logged as a stage (not one before play, which the caller skips). */
+export function emitStageEntered(
+    live: LiveSession,
+    entry: { gameId: string; state: GameState; now: number },
+    broadcast: (msg: ServerWsMessage) => void,
+): void {
+    emitSessionEvent(
+        live,
+        {
+            id: crypto.randomBytes(6).toString('hex'),
+            timestamp: entry.now,
+            gameId: entry.gameId,
+            kind: 'stage_entered',
+            key: entry.state.locationId,
+        },
+        broadcast,
+    );
+}

@@ -5,6 +5,7 @@
  * and a reward in tiers one line a tier (ITEMS-35). Also a Ref entry's own picture (QUEST-08).
  */
 
+import { closeRouted } from './close-routed.mjs';
 import { openPanel, panelTabs, PANEL_LABEL } from './ui-check-nav.mjs';
 import {
     CHECK_ICON,
@@ -366,7 +367,7 @@ export async function checkEntryFacts(ctx, { game, url, expect, outDir }) {
             );
         return { itemFacts, refFacts, refIcons, pictureWidths, missionFacts, timelineFacts };
     } finally {
-        await page.close();
+        await closeRouted(page);
     }
 }
 

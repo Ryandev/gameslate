@@ -10,6 +10,10 @@
 #                             an agent launched: SIGTERM, then SIGKILL what's left after 10 s
 #   gs-game headless <name>   run the shortcut's own command in a headless gamescope (no Steam, no
 #                             display needed); prints its X display
+#   gs-game headless <name> --under <program> [args]
+#                             the same, with <program> starting the game (its command comes after
+#                             args): a memory reader has to be the game's parent
+#   gs-game running           what runs now: "player: <game or none> | agent: <game or none>"
 #   gs-game shot <name> <png> screenshot a headless game into <png> (gamescope's own, else the emulator's)
 #   gs-game stop <name>       stop a headless game: its recorded gamescope and what runs under it,
 #                             or, if gamescope died first, what its session left (Proton under Xenia)
@@ -272,8 +276,26 @@ case "${1:-}" in
     kill_all $pids
     echo "closed $(cut -f2 <<<"$match")"
     ;;
+  running)
+    # the check runner's own rule for what is a game and whose (tools/remote-check-games.mjs), so
+    # both agree. A process name isn't enough: Xenia's is cut to "xenia_canary.ex", which pidof
+    # missed, and RetroArch renames itself (2026-12-23)
+    games="$HOME/gameslate-runner/lib/remote-check-games.mjs"
+    [ -f "$games" ] || { echo "the check runner isn't installed here (yarn runner:setup), so nothing can tell" >&2; exit 1; }
+    GAMES="$games" RECORDS="$HEADLESS" "$NODE" --input-type=module -e '
+      const g = await import(process.env.GAMES);
+      const all = g.listProcesses();
+      const { player, headless } = g.classifyGames(
+        all, new Set(g.runnerPids(all, process.env.HOME)), g.readHeadlessRecords(process.env.RECORDS));
+      console.log(`player: ${player ?? "none"} | agent: ${headless ?? "none"}`);'
+    ;;
   headless)
-    match=$(match_one "${2:?usage: gs-game headless <name>}")
+    match=$(match_one "${2:?usage: gs-game headless <name> [--under <program> [args]]}")
+    under=()
+    if [ $# -gt 2 ]; then
+      [ "$3" = --under ] && [ $# -gt 3 ] || { echo "usage: gs-game headless <name> [--under <program> [args]]" >&2; exit 1; }
+      under=("${@:4}")
+    fi
     appid=$(cut -f1 <<<"$match")
     [ -z "$(steam_reaper "$appid")" ] || { echo "$(cut -f2 <<<"$match") is running from Steam; not starting a second" >&2; exit 1; }
     [ -z "$(headless_pid "$appid")" ] || { echo "$(cut -f2 <<<"$match") is already running headless" >&2; exit 1; }
@@ -288,7 +310,7 @@ case "${1:-}" in
     cd "$cwd"
     # no Steam and no display: gamescope makes its own Xwayland for the game. Its own session
     # (setsid execs in place, so $! stays gamescope) lets stop find the game if gamescope dies first.
-    PATH="${shim:+$shim:}$PATH" GAMESLATE_HEADLESS=1 XDG_RUNTIME_DIR="/run/user/$(id -u)" setsid nohup gamescope --backend headless "${HEADLESS_SIZE[@]}" -- bash -c "$cmd" \
+    PATH="${shim:+$shim:}$PATH" GAMESLATE_HEADLESS=1 XDG_RUNTIME_DIR="/run/user/$(id -u)" setsid nohup gamescope --backend headless "${HEADLESS_SIZE[@]}" -- "${under[@]}" bash -c "$cmd" \
       > "$HEADLESS/$appid.log" 2>&1 < /dev/null &
     echo $! > "$HEADLESS/$appid.pid"
     start_time $! > "$HEADLESS/$appid.start"

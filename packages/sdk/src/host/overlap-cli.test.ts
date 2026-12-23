@@ -34,27 +34,39 @@ beforeAll(() => {
 
 afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
+/* Room for a loaded check, where spawnSync under vitest's 5 s default timed out (#248). A
+ * synchronous test is timed too; this is not a budget, the CLI has none. */
+const SPAWN_TEST_TIMEOUT_MS = 60_000;
+
 describe('gameslate-plugin overlap --paraphrase', () => {
     const run = (...args: string[]) =>
         spawnSync(process.execPath, [bin, 'overlap', ...args], { encoding: 'utf8' });
 
-    it('OVERLAP-03: prints the sentence, its source sentence, the shared words and the count, and exits 0', () => {
-        const guide = path.join(tmp, 'guide.md');
-        const r = run(path.join(tmp, 'sources'), guide, '--paraphrase');
-        expect(r.stderr).toBe('');
-        expect(r.stdout.split('\n')).toEqual([
-            `${guide}:2: "A wizard of darkness stole the sleeping kingdom's golden relic, long ago."`,
-            '    follows wiki-a.txt: "Long ago, a dark wizard stole the golden relic from the sleeping kingdom."',
-            '    shared 8 (89%): ago golden kingdom long relic sleep stole wizard',
-            '1 sentence(s) to read against 1 source file(s)',
-            '',
-        ]);
-        expect(r.status).toBe(0);
-    });
+    it(
+        'OVERLAP-03: prints the sentence, its source sentence, the shared words and the count, and exits 0',
+        () => {
+            const guide = path.join(tmp, 'guide.md');
+            const r = run(path.join(tmp, 'sources'), guide, '--paraphrase');
+            expect(r.stderr).toBe('');
+            expect(r.stdout.split('\n')).toEqual([
+                `${guide}:2: "A wizard of darkness stole the sleeping kingdom's golden relic, long ago."`,
+                '    follows wiki-a.txt: "Long ago, a dark wizard stole the golden relic from the sleeping kingdom."',
+                '    shared 8 (89%): ago golden kingdom long relic sleep stole wizard',
+                '1 sentence(s) to read against 1 source file(s)',
+                '',
+            ]);
+            expect(r.status).toBe(0);
+        },
+        SPAWN_TEST_TIMEOUT_MS,
+    );
 
-    it('OVERLAP-03: the default mode still fails on a shared run, so only --paraphrase is no gate', () => {
-        const same = path.join(tmp, 'same.md');
-        fs.writeFileSync(same, 'a dark wizard stole the golden relic');
-        expect(run(path.join(tmp, 'sources'), same).status).toBe(1);
-    });
+    it(
+        'OVERLAP-03: the default mode still fails on a shared run, so only --paraphrase is no gate',
+        () => {
+            const same = path.join(tmp, 'same.md');
+            fs.writeFileSync(same, 'a dark wizard stole the golden relic');
+            expect(run(path.join(tmp, 'sources'), same).status).toBe(1);
+        },
+        SPAWN_TEST_TIMEOUT_MS,
+    );
 });
