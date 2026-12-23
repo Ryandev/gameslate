@@ -215,9 +215,9 @@ export type SessionEvent = z.infer<typeof SessionEventSchema>;
 // --- Sequenced Wire Protocol (H7, C4) ---
 
 export const SpotlightTargetSchema = z.object({
-    objectiveId: z.string().optional(),
-    landmarkId: z.string().optional(),
-    label: z.string().optional(),
+    objectiveId: boundedId().optional(),
+    landmarkId: boundedId().optional(),
+    label: boundedText().optional(),
     clear: z.boolean().optional(),
 });
 export type SpotlightTarget = z.infer<typeof SpotlightTargetSchema>;
@@ -263,13 +263,7 @@ export const ClientWsMessageSchema = z.discriminatedUnion('type', [
     z.object({
         type: z.literal('resync'),
     }),
-    z.object({
-        type: z.literal('spotlight'),
-        objectiveId: z.string().optional(),
-        landmarkId: z.string().optional(),
-        label: z.string().optional(),
-        clear: z.boolean().optional(),
-    }),
+    SpotlightTargetSchema.extend({ type: z.literal('spotlight') }),
     z.object({
         type: z.literal('trail'),
         trail: MapTrailSchema.nullable(),

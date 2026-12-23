@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { STATE_LIMITS } from './state-limits.js';
-import { ClientWsMessageSchema, GameStateSchema, MapTrailSchema } from '../types.js';
+import {
+    ClientWsMessageSchema,
+    GameStateSchema,
+    MapTrailSchema,
+    SpotlightTargetSchema,
+} from '../types.js';
 import { PackViewsSchema } from '../views.js';
 
 /* SETTINGS-51 (security audit 2026-12-12, M2): a plugin's state and views are bounded, so it can't copy game
@@ -202,6 +207,22 @@ describe('MapTrailSchema bounds', () => {
         );
         expect(
             ClientWsMessageSchema.safeParse(message(STATE_LIMITS.trailWaypoints + 1)).success,
+        ).toBe(false);
+    });
+});
+
+describe('SpotlightTargetSchema bounds', () => {
+    it.each([
+        ['objectiveId', STATE_LIMITS.idChars],
+        ['landmarkId', STATE_LIMITS.idChars],
+        ['label', STATE_LIMITS.textChars],
+    ])('NETWORK-24: takes %s at its limit and refuses it over', (field, limit) => {
+        expect(SpotlightTargetSchema.safeParse({ [field]: 'x'.repeat(limit) }).success).toBe(true);
+        const over = SpotlightTargetSchema.safeParse({ [field]: 'x'.repeat(limit + 1) });
+        expect(over.success).toBe(false);
+        expect(
+            ClientWsMessageSchema.safeParse({ type: 'spotlight', [field]: 'x'.repeat(limit + 1) })
+                .success,
         ).toBe(false);
     });
 });

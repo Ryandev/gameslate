@@ -13,7 +13,12 @@ import {
 } from '../config/boundaries.js';
 import type { Guides } from '../guides/guide-store.js';
 import type { PackCatalog, PackProvider } from '../pack/pack-views.js';
-import type { CompletedPins, CustomPins } from './pin-store.js';
+import {
+    boundCompletedPins,
+    boundCustomPins,
+    type CompletedPins,
+    type CustomPins,
+} from './pin-store.js';
 import { monotonicMs, wallClockMs } from '@gameslate/sources';
 
 /* Live samples arrive many times a second; the last session is a resume snapshot, not a log. */
@@ -87,8 +92,12 @@ export class PlayerStore {
             readPersistedJson(this.files.session, PersistedLastSessionSchema) ?? null,
             this.files.session,
         );
-        this.completedPins = readPersistedJson(this.files.completed, CompletedPinsFileSchema) ?? {};
-        this.customPins = readPersistedJson(this.files.custom, CustomPinsFileSchema) ?? {};
+        this.completedPins = boundCompletedPins(
+            readPersistedJson(this.files.completed, CompletedPinsFileSchema) ?? {},
+        );
+        this.customPins = boundCustomPins(
+            readPersistedJson(this.files.custom, CustomPinsFileSchema) ?? {},
+        );
         this.guides = this.readGuides();
     }
 

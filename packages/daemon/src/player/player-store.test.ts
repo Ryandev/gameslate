@@ -37,6 +37,34 @@ describe('PlayerStore', () => {
         expect(new PlayerStore(dir).completedPins).toEqual({ g: ['town:chest'] });
     });
 
+    it('NETWORK-24: pins already saved past the bounds are cut when read, not served whole', () => {
+        const store = fresh();
+        const manyGames = (value: unknown) =>
+            Object.fromEntries(Array.from({ length: 300 }, (_, i) => [`g${i}`, value]));
+        fs.writeFileSync(path.join(dir, 'completed-pins.json'), JSON.stringify(manyGames(['k'])));
+        fs.writeFileSync(
+            path.join(dir, 'custom-pins.json'),
+            JSON.stringify(
+                manyGames([
+                    {
+                        id: 'a',
+                        locationId: 'l',
+                        layerId: 'y',
+                        u: 0,
+                        v: 0,
+                        world: [0, 0, 0],
+                        label: 'n',
+                        createdAt: 0,
+                    },
+                ]),
+            ),
+        );
+        const reread = new PlayerStore(dir);
+        expect(Object.keys(reread.completedPins).length).toBeLessThan(300);
+        expect(Object.keys(reread.customPins).length).toBeLessThan(300);
+        expect(Object.keys(store.completedPins)).toEqual([]);
+    });
+
     it('writes owner-only files', () => {
         fresh().setCustomPins({});
         expect(fs.statSync(path.join(dir, 'custom-pins.json')).mode & 0o777).toBe(0o600);

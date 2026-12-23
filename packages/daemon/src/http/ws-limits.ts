@@ -37,6 +37,10 @@ export const MAX_SOCKETS_TOTAL = 100;
  * state (at most `stateJsonChars`, 512 KiB) and a position frame's 32 KiB drop line. */
 export const MAX_BUFFERED_BYTES = 4 * 1024 * 1024;
 
+/** How long a screen may stay over that line before it is cut off: a welcome bigger than the line
+ * is over it as it is sent, and drains in moments on a screen that reads. */
+export const OVER_THE_LINE_GRACE_MS = 5_000;
+
 /** The most often a refused screen is said in the log. */
 export const REFUSAL_NOTICE_EVERY_MS = 60_000;
 
@@ -95,6 +99,8 @@ const REFUSED_SAYS: Record<Exclude<SocketAdmission, 'ok'>, string> = {
 
 /** Counts the open sockets by the address they came from, and by who opened them. */
 export class SocketCounts {
+    /* by address and kind together: a proxy on the PC makes every unpaired device 127.0.0.1, which
+     * must not use up the PC's own page's places */
     private readonly byAddress = new Map<string, number>();
     private unpaired = 0;
     private total = 0;
@@ -112,22 +118,24 @@ export class SocketCounts {
     check(address: string, kind: Asker['kind']): SocketAdmission {
         if (this.total >= this.limits.total) return 'total-full';
         if (kind === 'unpaired' && this.unpaired >= this.limits.unpaired) return 'unpaired-full';
-        if ((this.byAddress.get(address) ?? 0) >= this.limits.perAddress) return 'address-full';
+        if ((this.byAddress.get(`${kind} ${address}`) ?? 0) >= this.limits.perAddress)
+            return 'address-full';
         return 'ok';
     }
 
     /** Counts a socket that opened; the function it returns counts it out, once. */
     open(address: string, kind: Asker['kind']): () => void {
-        this.byAddress.set(address, (this.byAddress.get(address) ?? 0) + 1);
+        const key = `${kind} ${address}`;
+        this.byAddress.set(key, (this.byAddress.get(key) ?? 0) + 1);
         if (kind === 'unpaired') this.unpaired += 1;
         this.total += 1;
         let released = false;
         return () => {
             if (released) return;
             released = true;
-            const left = (this.byAddress.get(address) ?? 1) - 1;
-            if (left <= 0) this.byAddress.delete(address);
-            else this.byAddress.set(address, left);
+            const left = (this.byAddress.get(key) ?? 1) - 1;
+            if (left <= 0) this.byAddress.delete(key);
+            else this.byAddress.set(key, left);
             if (kind === 'unpaired') this.unpaired -= 1;
             this.total -= 1;
         };

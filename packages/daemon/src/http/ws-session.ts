@@ -22,7 +22,12 @@ import { usableLastSession, type PlayerStore } from '../player/player-store.js';
 import { refusalFor, type Asker } from '../pairing/pairing.js';
 import type { Who } from './routes.js';
 import { monotonicMs, wallClockMs } from '@gameslate/sources';
-import { MAX_BUFFERED_BYTES, MessageBudget, type SocketCounts } from './ws-limits.js';
+import {
+    MAX_BUFFERED_BYTES,
+    MessageBudget,
+    OVER_THE_LINE_GRACE_MS,
+    type SocketCounts,
+} from './ws-limits.js';
 import type { ConsentDesk, ConsentScreen } from '../attach/consent-desk.js';
 
 const debug = createDebug('gameslate:ws');
@@ -74,21 +79,31 @@ export function sendTo(ws: WebSocket, msg: ServerWsMessage): void {
     }
 }
 
+/* when each screen was first seen over MAX_BUFFERED_BYTES, until it is seen under it again */
+const overTheLineSince = new WeakMap<WebSocket, number>();
+
 export function broadcastTo(
     clients: ReadonlySet<WebSocket>,
     msg: ServerWsMessage,
     droppablePositionFrame: boolean,
+    now: () => number = monotonicMs,
 ): void {
     const encoded = JSON.stringify(msg);
     for (const ws of clients) {
         if (ws.readyState !== WebSocket.OPEN) continue;
-        /* a screen that doesn't read would make the daemon queue everything it is sent: it
-         * reconnects, to a fresh state (NETWORK-24) */
         if (ws.bufferedAmount > MAX_BUFFERED_BYTES) {
-            debug('a screen has %d bytes unread: cut off', ws.bufferedAmount);
-            ws.terminate();
+            /* a screen that doesn't read would make the daemon queue everything it is sent, but
+             * one that is reading a big welcome is over the line for a moment: cut it only when
+             * it is still over a grace later; it reconnects to a fresh state (NETWORK-24) */
+            const since = overTheLineSince.get(ws) ?? now();
+            overTheLineSince.set(ws, since);
+            if (now() - since >= OVER_THE_LINE_GRACE_MS) {
+                debug('a screen has %d bytes unread: cut off', ws.bufferedAmount);
+                ws.terminate();
+            }
             continue;
         }
+        overTheLineSince.delete(ws);
         // Backpressure coalescing on slow Wi-Fi clients (H7)
         if (droppablePositionFrame && ws.bufferedAmount > 32768) {
             continue;
@@ -183,6 +198,9 @@ function handleClientMessage(host: WsHost, ws: WebSocket, msg: ScreenMessage): v
     const { live, store } = host;
     switch (msg.type) {
         case 'resync':
+            /* a full state is asked for again and again by a screen that isn't reading the last:
+             * not while that socket's queue is over the line, or the bound is a way round (NETWORK-24) */
+            if (ws.bufferedAmount > MAX_BUFFERED_BYTES) return;
             sendFullState(host, ws);
             return;
         case 'spotlight':

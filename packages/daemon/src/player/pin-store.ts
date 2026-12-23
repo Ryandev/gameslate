@@ -13,6 +13,31 @@ const MAX_GAME_ID_CHARS = 80;
 const MAX_PIN_KEY_CHARS = 160;
 export const MAX_COMPLETED_PINS_PER_GAME = 2500;
 export const MAX_CUSTOM_PINS_PER_GAME = 500;
+/* Any device may write these and every screen is sent them all in its welcome (NETWORK-24): the
+ * most they hold in all stays under about 3 MiB, below a screen's queue line (pin-store.test.ts) */
+export const MAX_GAMES_WITH_PINS = 100;
+export const MAX_CUSTOM_PINS_TOTAL = 1500;
+export const MAX_COMPLETED_PINS_TOTAL = 8000;
+
+const countOf = (records: Record<string, unknown[]>): number =>
+    Object.values(records).reduce((n, list) => n + list.length, 0);
+
+/** Records read from a file, cut to the same bounds as a write: whole games first-come, then the
+ * list that crosses the total is cut. An older or edited file can't hold what a write can't. */
+function boundRecords<T>(records: Record<string, T[]>, total: number): Record<string, T[]> {
+    const kept: Record<string, T[]> = {};
+    let left = total;
+    for (const [gid, list] of Object.entries(records).slice(0, MAX_GAMES_WITH_PINS)) {
+        if (left <= 0) break;
+        kept[gid] = list.slice(0, left);
+        left -= kept[gid].length;
+    }
+    return kept;
+}
+export const boundCustomPins = (records: CustomPins): CustomPins =>
+    boundRecords(records, MAX_CUSTOM_PINS_TOTAL);
+export const boundCompletedPins = (records: CompletedPins): CompletedPins =>
+    boundRecords(records, MAX_COMPLETED_PINS_TOTAL);
 
 const validGameId = (gid: string) => gid.length > 0 && gid.length <= MAX_GAME_ID_CHARS;
 
@@ -32,6 +57,11 @@ export function setPinDone(
     const key = pinKey.trim();
     if (!validGameId(gid) || key.length === 0 || key.length > MAX_PIN_KEY_CHARS) return null;
     const keys = new Set(completed[gid] ?? []);
+    if (done && !keys.has(key)) {
+        const newGame = completed[gid] === undefined;
+        if (newGame && Object.keys(completed).length >= MAX_GAMES_WITH_PINS) return null;
+        if (countOf(completed) >= MAX_COMPLETED_PINS_TOTAL) return null;
+    }
     if (done) keys.add(key);
     else keys.delete(key);
     return withList(completed, gid, [...keys].slice(-MAX_COMPLETED_PINS_PER_GAME));
@@ -55,6 +85,11 @@ export function upsertCustomPin(
     const normalized: CustomMapPin = { ...pin, label, note: note || undefined };
     const list = [...(custom[gid] ?? [])];
     const at = list.findIndex(p => p.id === normalized.id);
+    if (at < 0) {
+        if (custom[gid] === undefined && Object.keys(custom).length >= MAX_GAMES_WITH_PINS)
+            return null;
+        if (countOf(custom) >= MAX_CUSTOM_PINS_TOTAL) return null;
+    }
     if (at >= 0) list[at] = normalized;
     else list.push(normalized);
     return { ...custom, [gid]: list.slice(-MAX_CUSTOM_PINS_PER_GAME) };

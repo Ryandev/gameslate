@@ -88,36 +88,6 @@ describe('MessageBudget', () => {
     });
 });
 
-describe('MessageBudget', () => {
-    it('NETWORK-20: takes a burst, then refuses, then refills with the clock', () => {
-        let nowMs = 1_000;
-        const budget = new MessageBudget(() => nowMs, 3, 2);
-        expect([budget.take(), budget.take(), budget.take(), budget.take()]).toEqual([
-            true,
-            true,
-            true,
-            false,
-        ]);
-        nowMs += 499; /* 0.998 of a message back: not yet one */
-        expect(budget.take()).toBe(false);
-        nowMs += 1; /* 0.5 s at 2 a second */
-        expect(budget.take()).toBe(true);
-        expect(budget.take()).toBe(false);
-    });
-
-    it('NETWORK-20: a quiet screen never holds more than the burst', () => {
-        let nowMs = 0;
-        const budget = new MessageBudget(() => nowMs, 3, 2);
-        nowMs += 3_600_000;
-        expect([budget.take(), budget.take(), budget.take(), budget.take()]).toEqual([
-            true,
-            true,
-            true,
-            false,
-        ]);
-    });
-});
-
 describe('SocketCounts', () => {
     it('NETWORK-21: refuses an address at its limit, and any address at the total', () => {
         const counts = new SocketCounts(limits({ perAddress: 2, total: 3 }));
@@ -157,6 +127,18 @@ describe('SocketCounts', () => {
         counts.open('10.0.0.6', 'pc');
         counts.open('10.0.0.7', 'paired');
         expect(counts.check('10.0.0.4', 'unpaired')).toBe('total-full');
+    });
+
+    it('NETWORK-21: an address is counted per kind: behind a proxy on the PC, unpaired sockets from 127.0.0.1 leave the PC its own', () => {
+        const counts = new SocketCounts(limits({ perAddress: 2 }));
+        counts.open('127.0.0.1', 'unpaired');
+        counts.open('127.0.0.1', 'unpaired');
+        expect(counts.check('127.0.0.1', 'unpaired')).toBe('address-full');
+        expect(counts.check('127.0.0.1', 'pc')).toBe('ok');
+        expect(counts.check('127.0.0.1', 'paired')).toBe('ok');
+        counts.open('127.0.0.1', 'pc');
+        counts.open('127.0.0.1', 'pc');
+        expect(counts.check('127.0.0.1', 'pc')).toBe('address-full');
     });
 
     it('NETWORK-21: an IPv4 address over IPv6 is the same device', () => {

@@ -143,8 +143,8 @@ address.
   `req` another way (its `data` or `readable` events, `for await`, `pipe`, `read`,
   `stream/consumers`). _(The maintainer approved #233, 2026-12-22.)_
 - **NETWORK-18** A device that opens a connection and sends nothing, starts a TLS handshake and
-  stalls, or sends its request headers too slowly or never, is cut off after 15 s, and one that
-  sends a request's body too slowly after 60 s; the http and the https server both, so idle
+  stalls, or sends its request headers too slowly or never, is cut off after 15 s (a check runs every 5 s, so the cut can come up to 5 s late), and one
+  that sends a request's body too slowly after 60 s; the http and the https server both, so idle
   sockets can't hold the daemon open. All the figures come from one place
   (`network/request-limits.ts`), the servers are made only there, and ESLint refuses
   `createServer` and `new http.Server` anywhere else in the daemon. _(#233.)_
@@ -154,7 +154,8 @@ address.
 - **NETWORK-20** A screen may send 50 messages at once and 25 a second after that; the one past
   its budget closes its socket (1008) before it is parsed, and nothing it sent after is handled.
   A screen that taps now and then is never near it. _(#233.)_
-- **NETWORK-21** The live socket is refused (503) to a device that already holds 20 sockets, to
+- **NETWORK-21** The live socket is refused (503) to a device that already holds 20 sockets (counted by address and who it is, so a
+  proxy on the PC that makes every device 127.0.0.1 doesn't use up the PC's own), to
   an unpaired device while unpaired devices hold 60, and to anyone while the daemon holds 100; a
   socket that closes frees its place at once. Who is unpaired is the pairing's answer (not an
   address), so with the unpaired 60 taken the PC's own page and a paired device still open. A
@@ -168,7 +169,11 @@ address.
 - **NETWORK-24** A screen whose socket has more than 4 MiB the daemon sent and it hasn't read is
   cut off (it reconnects to a fresh state), and a trail from a screen has at most 200 waypoints and
   labels and ids within the state's limits, so the budget of messages also bounds what the daemon
-  queues. The bound is per screen: the daemon's most is that times the sockets it allows.
+  queues. A screen over that line is cut only when it is still over it 5 s later (a welcome is over it as it
+  is sent, and drains), and a `resync` is not answered while its queue is over it. The pins every
+  welcome carries are bounded in all: at most 100 games, 1,500 custom notes and 8,000 done marks
+  (on write and when read from the file), and a spotlight's ids and label are bounded as a state's
+  are. The bound is per screen: the daemon's most is that times the sockets it allows.
   _(#233; the trail's bounds predate this PR.)_
 
 **Decided (the maintainer, #233, closed here):** the ticket's "pairing codes" bullet is already
