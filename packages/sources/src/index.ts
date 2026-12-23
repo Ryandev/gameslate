@@ -16,6 +16,7 @@ export * from './platforms/platform.js';
 export * from './platforms/common/code-search.js';
 export * from './platforms/common/console-memory.js';
 export * from './platforms/common/crc32.js';
+export * from './platforms/common/file-sha1.js';
 export * from './platforms/common/live-copy.js';
 export * from './platforms/common/netcmd-link.js';
 export * from './platforms/common/netcmd-memory.js';

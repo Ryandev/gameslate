@@ -95,8 +95,12 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x` to `0.28.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.29.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.29.0** (#297): a Unity game's memory by class and field name (`memory.mono.find`, with
+  `getMonoField`, `getMonoStatic` and `readMonoString`), many addresses in one call
+  (`memory.readMany`), and a build's `gameCodeSha1`: a Unity program is read only when its
+  `Assembly-CSharp.dll` is one the build pins (`docs/specs/unity-mono.md` in the core).
 - **0.27.0** (#198): `PIN_DONE_WORDS` gains `Found`, for a place the player finds (a Doom
   secret sector reads "Secret (Found)", not "(Opened)"). A plugin that sets it requires the sdk
   that ships it: an older core's catalogue schema refuses it.

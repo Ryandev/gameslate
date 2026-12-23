@@ -70,7 +70,7 @@ function memoryPermissions(
 function pinKey(pin: BuildPin): string {
     switch (pin.kind) {
         case 'program':
-            return '@program';
+            return pin.gameCodeSha1 ? `@program:${pin.gameCodeSha1.join(',')}` : '@program';
         case 'image':
             return `@image:${pin.sha1}`;
         case 'unsaid':
@@ -85,8 +85,10 @@ function memoryLabel(
     context: PermissionContext,
 ): string {
     switch (pin.kind) {
-        case 'program':
-            return `Read the memory of ${b.name} (${title}, build ${shortBuildId(b.id)})`;
+        case 'program': {
+            const code = (pin.gameCodeSha1 ?? []).map(shortBuildId).join(', ');
+            return `Read the memory of ${b.name} (${title}, build ${shortBuildId(b.id)}${code ? `, game code ${code}` : ''})`;
+        }
         case 'image':
             return `Read ${title} running in an emulator (${b.name}, ${b.id}, sha1 ${shortBuildId(pin.sha1)})`;
         case 'unsaid':
