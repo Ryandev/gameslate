@@ -15,5 +15,7 @@ export function claimSlot(
         log(line: string): void;
         stopped(): boolean;
     },
-    max?: number,
+    limit?: () => number,
 ): Promise<boolean>;
+export const HEADLESS_SLOTS: number;
+export function slotLimit(headlessRunning: boolean): number;

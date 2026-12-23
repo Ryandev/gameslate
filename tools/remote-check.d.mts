@@ -15,7 +15,10 @@ type Spawn = (
 
 export const REMOTE_ENV: 'GAMESLATE_CHECK_REMOTE';
 export const PC_ENV: 'GAMESLATE_PC';
-export const RUNNER: string;
+export const RUNNER_DIR_ENV: 'GAMESLATE_RUNNER_DIR';
+export const SHARED_RUNNER_DIR: string;
+export function runnerDir(env: Record<string, string | undefined>): string;
+export function runnerCommand(): string;
 export const SSH_FAILED: 255;
 export const SSH_OPTIONS: readonly string[];
 export function mirrorPath(repo: string): string;
@@ -37,3 +40,10 @@ export function remoteCheckFromEnv(
     fallback: Check,
     options?: { spawn?: Spawn; envFile?: string },
 ): Check;
+export function localGit(
+    spawn?: Spawn,
+): (args: readonly string[], env?: Record<string, string>) => Ran;
+export function findPcAndRepo(
+    git: (args: readonly string[], env?: Record<string, string>) => Ran,
+    envFile?: string,
+): { pc: string; repo: string };

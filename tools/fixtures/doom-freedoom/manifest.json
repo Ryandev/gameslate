@@ -2275,6 +2275,9 @@
               },
               {
                 "id": "switch_753",
+                "collectedBy": {
+                    "flag": "freedoom1.e1m1.switch_used.753"
+                },
                 "label": "Floor Switch",
                 "world": [
                   2064,

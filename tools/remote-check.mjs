@@ -22,8 +22,26 @@ import { LOCAL_ENV_FILE, findLocalEnv } from './local-env.mjs';
 
 export const REMOTE_ENV = 'GAMESLATE_CHECK_REMOTE';
 export const PC_ENV = 'GAMESLATE_PC';
-export const RUNNER = 'gameslate-runner/bin/gs-check';
-export const mirrorPath = repo => `gameslate-runner/repos/${repo}.git`;
+export const RUNNER_DIR_ENV = 'GAMESLATE_RUNNER_DIR';
+export const SHARED_RUNNER_DIR = 'gameslate-runner';
+
+/**
+ * The runner's folder in the PC's home: the one every agent's checks share, or, with
+ * GAMESLATE_RUNNER_DIR=gameslate-runner-<name>, a developer's own, to try a runner change before
+ * it lands (`yarn runner:setup` puts only landed code in the shared one).
+ */
+export function runnerDir(env) {
+    /* empty is unset, as in the install script's ${GAMESLATE_RUNNER_DIR:-…} */
+    const dir = env[RUNNER_DIR_ENV] || SHARED_RUNNER_DIR;
+    if (!/^gameslate-runner(-[a-z0-9]+)?$/.test(dir))
+        throw new Error(
+            `${RUNNER_DIR_ENV}=${dir} isn't gameslate-runner or gameslate-runner-<name>`,
+        );
+    return dir;
+}
+/* asked when used: a bad GAMESLATE_RUNNER_DIR fails only what uses the runner */
+export const runnerCommand = () => `${runnerDir(process.env)}/bin/gs-check`;
+export const mirrorPath = repo => `${runnerDir(process.env)}/repos/${repo}.git`;
 export const runRef = runId => `refs/gameslate-runs/${runId}`;
 /* ssh's own status when it can't connect or the connection drops */
 export const SSH_FAILED = 255;
@@ -169,12 +187,9 @@ function mainCheckoutEnvFile(git) {
         : undefined;
 }
 
-/**
- * `remoteCheck` on this machine: the PC from GAMESLATE_PC (the environment, this checkout's
- * `.env.local`, else the main checkout's), real ssh and git. Throws when no PC is named.
- */
-export function remoteCheckFromEnv(fallback, { spawn = spawnSync, envFile = LOCAL_ENV_FILE } = {}) {
-    const git = (args, env = {}) =>
+/** `git(args, env?)` here, as `ran` reports it; `env` is added to this process's. */
+export function localGit(spawn = spawnSync) {
+    return (args, env = {}) =>
         ran(
             spawn('git', args, {
                 stdio: ['ignore', 'pipe', 'inherit'],
@@ -182,6 +197,13 @@ export function remoteCheckFromEnv(fallback, { spawn = spawnSync, envFile = LOCA
                 env: { ...process.env, ...env },
             }),
         );
+}
+
+/**
+ * The PC (GAMESLATE_PC: the environment, this checkout's `.env.local`, else the main
+ * checkout's) and this repo's mirror name there. Throws when no PC is named.
+ */
+export function findPcAndRepo(git, envFile = LOCAL_ENV_FILE) {
     const mainEnv = mainCheckoutEnvFile(git);
     const pc =
         findLocalEnv(PC_ENV, process.env, envFile) ??
@@ -194,9 +216,19 @@ export function remoteCheckFromEnv(fallback, { spawn = spawnSync, envFile = LOCA
     const origin = git(['remote', 'get-url', 'origin']);
     const top = git(['rev-parse', '--show-toplevel']);
     const repo = repoName(origin.status === 0 ? origin.stdout.trim() : '', top.stdout.trim());
+    return { pc, repo };
+}
+
+/**
+ * `remoteCheck` on this machine: the PC from `findPcAndRepo`, real ssh and git. Throws when no
+ * PC is named.
+ */
+export function remoteCheckFromEnv(fallback, { spawn = spawnSync, envFile = LOCAL_ENV_FILE } = {}) {
+    const git = localGit(spawn);
+    const { pc, repo } = findPcAndRepo(git, envFile);
     const ssh = (args, { stream }) =>
         ran(
-            spawn('ssh', [...SSH_OPTIONS, pc, RUNNER, ...args], {
+            spawn('ssh', [...SSH_OPTIONS, pc, runnerCommand(), ...args], {
                 stdio: ['ignore', stream ? 'inherit' : 'pipe', 'inherit'],
                 encoding: 'utf8',
             }),
