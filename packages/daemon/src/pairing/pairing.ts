@@ -151,11 +151,12 @@ export class Pairing {
     /** Factory reset (PAIRING-18, 62): every device, the main one too, and every pending code
      * goes, and every connection closes. Asked first by its caller: the PC's page, the command,
      * the tray, the Steam page, the main device's page: every entry point does the same
-     * (decision 7). A store that can't be written throws before anything changes, connections
+     * (decision 7); `asked` is the page's response on the route, answered before its connection
+     * closes. A store that can't be written throws before anything changes, connections
      * included. */
-    reset(): void {
+    reset(asked?: http.ServerResponse): void {
         this.opts.store.reset();
-        for (const id of [...this.sockets.keys()]) this.closeSockets(id);
+        for (const id of [...this.sockets.keys()]) this.closeSockets(id, asked);
     }
 
     /** PAIRING-66: at start, before anything listens. Whether it removed the devices. */
@@ -186,7 +187,7 @@ export class Pairing {
                 reply(res, 200, this.viewFor(asker));
             },
             '/api/pairing/reset': (_body, res, asker) => {
-                this.reset();
+                this.reset(res);
                 /* the main device asked and is gone: its answer is an unpaired device's, with no
                  * main device yet */
                 reply(res, 200, this.viewFor(asker.kind === 'pc' ? asker : { kind: 'unpaired' }));
@@ -448,10 +449,16 @@ export class Pairing {
         this.keepSocket(deviceId, req.socket);
     }
 
-    private closeSockets(deviceId: string): void {
+    /* `answering` is the response being sent: its connection closes once the answer is out, not
+     * before, so the page that asked is told (a device's own reset is its last request) */
+    private closeSockets(deviceId: string, answering?: http.ServerResponse): void {
         const open = this.sockets.get(deviceId);
         this.sockets.delete(deviceId);
-        for (const socket of open ?? []) socket.destroy();
+        for (const socket of open ?? []) {
+            if (answering !== undefined && socket === answering.socket)
+                answering.once('finish', () => socket.end());
+            else socket.destroy();
+        }
     }
 }
 

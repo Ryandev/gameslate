@@ -17,8 +17,8 @@ import { RESET_PAGE_PATH } from './reset-page.js';
  * The first device to load GameSlate claims the primary (PAIRING-59..61, 63, 64), against a
  * running daemon with other devices let in. A connection to this machine's own network address
  * comes from that address, not loopback: the test's stand-in for a phone. A claim can't be
- * undone before the factory reset (the factory reset), so each describe has a daemon of its own and its
- * tests run in order: those that claim nothing come first.
+ * undone but by the factory reset, so each describe has a daemon of its own and its tests run in
+ * order: those that claim nothing come first.
  */
 
 /* Not a budget: two RSA 2048 keys are made at the start, which takes seconds on a loaded
@@ -361,12 +361,13 @@ describe('the main device, as a phone (PAIRING-59, 60, 63, 64)', () => {
         { path: '/api/pairing/reset', body: {} },
     ];
 
-    it.each(managing)(
+    /* the reset takes the main device too, from either: the describe of resets says so, and each
+     * has a daemon of its own there */
+    it.each(managing.filter(ask => ask.path !== '/api/pairing/reset'))(
         'PAIRING-27, 60: $path is taken from the main device and from the PC',
         async ask => {
             expect((await s.fromDevice(ask, cookie)).status).toBe(200);
-            /* the PC's own reset takes the main device too: its own test says so */
-            if (ask.path !== '/api/pairing/reset') expect((await s.fromPc(ask)).status).toBe(200);
+            expect((await s.fromPc(ask)).status).toBe(200);
         },
     );
 
@@ -778,7 +779,7 @@ describe('a reset by who asks it (PAIRING-18, 62)', () => {
         });
         /* the old main device finds itself unpaired, viewing only */
         expect(json(await s.fromDevice({ path: '/api/pairing' }, cookie))).toEqual(NONE);
-        expect((await s.fromDevice({ path: '/api/jobs/cancel', body: {} }, cookie)).status).toBe(
+        expect((await s.fromDevice({ path: '/api/pairing/add', body: {} }, cookie)).status).toBe(
             403,
         );
     });
