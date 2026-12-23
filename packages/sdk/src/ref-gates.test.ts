@@ -85,6 +85,21 @@ describe('unpairedUnprovenGates (SPOILERS-34)', () => {
         ['an any inside a paired all', { all: [{ any: [{ flag: 'bit' }, proven] }, proven] }, 0],
         ['a proven flag only', { flag: 'seen' }, 0],
         ['a revealOnly gate', revealOnly('part'), 0],
+        [
+            'an all under a not, which opens when the flag reads false',
+            { not: { all: [{ flag: 'bit' }, proven] } },
+            1,
+        ],
+        [
+            'an any under a not, which needs the proven half false too',
+            { not: { any: [{ flag: 'bit' }, proven] } },
+            0,
+        ],
+        [
+            'a not of a not of a paired all',
+            { not: { not: openAfter('bit', { atLeast: proven }) } },
+            0,
+        ],
         ['nested pairing', { all: [{ all: [{ flag: 'bit' }, proven] }] }, 0],
     ];
     it.each(rows)('SPOILERS-34: %s lists %i', (_n, gate, count) => {

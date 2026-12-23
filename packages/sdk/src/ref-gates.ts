@@ -36,16 +36,21 @@ const readsFlag = (c: Condition, flags: ReadonlySet<string>): boolean => {
     return false;
 };
 
-/* The unproven flags a condition reads where nothing proven also has to hold. */
-function unpairedFlags(c: Condition, flags: ReadonlySet<string>, paired: boolean): string[] {
+/* The unproven flags a condition reads where nothing proven also has to hold. `negated` is odd
+ * under a `not`: there an `any` is the one that needs both parts and an `all` opens on either. */
+function unpairedFlags(
+    c: Condition,
+    flags: ReadonlySet<string>,
+    paired: boolean,
+    negated: boolean,
+): string[] {
     if ('flag' in c) return flags.has(c.flag) && !paired ? [c.flag] : [];
-    if ('all' in c) {
-        const covered = paired || c.all.some(p => !readsFlag(p, flags));
-        return c.all.flatMap(p => unpairedFlags(p, flags, covered));
-    }
-    if ('any' in c) return c.any.flatMap(p => unpairedFlags(p, flags, paired));
-    if ('not' in c) return unpairedFlags(c.not, flags, paired);
-    return [];
+    if ('not' in c) return unpairedFlags(c.not, flags, paired, !negated);
+    const parts = 'all' in c ? c.all : 'any' in c ? c.any : null;
+    if (parts === null) return [];
+    const needsAll = 'all' in c !== negated;
+    const covered = paired || (needsAll && parts.some(p => !readsFlag(p, flags)));
+    return parts.flatMap(p => unpairedFlags(p, flags, covered, negated));
 }
 
 /**
@@ -59,7 +64,7 @@ export function unpairedUnprovenGates(cat: Catalogue, unproven: readonly string[
     return [...cat.reference.flatMap(sec => sec.entries), ...(cat.itemGuide ?? [])].flatMap(e =>
         e.revealWhen === undefined
             ? []
-            : [...new Set(unpairedFlags(e.revealWhen, flags, false))].map(
+            : [...new Set(unpairedFlags(e.revealWhen, flags, false, false))].map(
                   f =>
                       `reference ${e.id}: revealWhen reads the unproven flag "${f}" with no proven condition beside it`,
               ),
