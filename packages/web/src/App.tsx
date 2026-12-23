@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import { useAppModel, type AppModel } from './hooks/useAppModel.js';
 
 import { PANEL_ORDER, type PanelId } from './settings/appConfig.js';
@@ -18,8 +17,8 @@ import {
 } from './app-props.js';
 import { ChatPanel } from './panels/ChatPanel.js';
 import { CollectiblesSheet } from './panels/CollectiblesSheet.js';
-import { usePairedPlugins } from './hooks/usePairing.js';
-import { SettingsPage, shellSettingsProps } from './panels/SettingsPage.js';
+import { usePairing, type PairingApi } from './hooks/usePairing.js';
+import { SettingsSlot } from './panels/SettingsSlot.js';
 import { InventoryPanel } from './panels/InventoryPanel.js';
 import { MissionsPanel } from './panels/MissionsPanel.js';
 import { PAGES_WITH_OPTIONS, PageTitleStrip, type PanelChromeProps } from './panels/PanelChrome.js';
@@ -38,34 +37,9 @@ import { HostSwitchToast } from './banners/HostSwitchToast.js';
 import { limitNeeded, settingsProblem } from './ai/ai-settings.js';
 import { ShellBanners } from './banners/ShellBanners.js';
 // prettier-ignore
-import { SpoilerQuestionSlot, spoilerQuestionFor, spoilerSettingsOf } from './spoilers/SpoilerSlots.js';
+import { SpoilerQuestionSlot, spoilerQuestionFor } from './spoilers/SpoilerSlots.js';
 import { useHostSwitch } from './hooks/useHostSwitch.js';
 import { SpoilersProvider } from './widgets/Spoilers.js';
-
-function SettingsSlot({ m, titleStrip }: { m: AppModel; titleStrip: ReactNode }) {
-    const { prefs, live, gameId, stayAwakeOn, toggleStayAwake, manifest, pack } = m;
-    const access = usePairedPlugins(live.connStatus, m.pairingLink.paired);
-    return (
-        <SettingsPage
-            {...access}
-            titleStrip={titleStrip}
-            connStatus={live.connStatus}
-            isGameRunning={live.isGameRunning}
-            gameId={gameId}
-            gameTitle={manifest?.title ?? pack?.title}
-            connectedClients={live.connectedClients}
-            stayAwakeOn={stayAwakeOn}
-            onToggleStayAwake={() => void toggleStayAwake()}
-            llmSettings={prefs.llmSettings}
-            onChangeLlmSettings={prefs.setLlmSettings}
-            aiUsage={prefs.aiUsage}
-            chatOptions={prefs.chatOptions}
-            onChangeChatOptions={prefs.setChatOptions}
-            spoilers={spoilerSettingsOf(m)}
-            {...shellSettingsProps(m)}
-        />
-    );
-}
 
 /** What the map needs to know about the player's extracted assets. */
 function InventorySlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps }) {
@@ -293,6 +267,7 @@ function pageShown(p: {
  * the pop-up (SPOILERS-03). */
 function PageBody(props: {
     m: AppModel;
+    pairing: PairingApi;
     page: Page | null;
     currentPanel: PanelId;
     chrome: PanelChromeProps;
@@ -300,7 +275,7 @@ function PageBody(props: {
     guides: GuideTabs;
     live: boolean;
 }) {
-    const { m, page, chrome, guides, live } = props;
+    const { m, pairing, page, chrome, guides, live } = props;
     const askSpoilersFor = spoilerQuestionFor(m);
     return (
         <SpoilersProvider value={m.spoilers}>
@@ -308,7 +283,7 @@ function PageBody(props: {
                 /* SHELL-23: no game live: the banners above say it; nothing of the game below */
                 <main className="fm-main" />
             ) : page === 'settings' ? (
-                <SettingsSlot m={m} titleStrip={chrome.titleStrip} />
+                <SettingsSlot m={m} titleStrip={chrome.titleStrip} pairing={pairing} />
             ) : isGuidePage(page) ? (
                 <GuideInFront guides={guides} />
             ) : askSpoilersFor ? (
@@ -356,6 +331,8 @@ export function App() {
     const m = useAppModel();
     const { toastMsg, nav, setActivePanel, loc, openSettings, shell } = m;
     const hostSwitch = useHostSwitch();
+    /* PAIRING-59: the first load of any page claims, so this is the shell's, not Settings' */
+    const pairing = usePairing(m.live.connStatus, m.pairingLink.paired, shell.showGlobalSettings);
     const stream = m.live.stream;
     /* SHELL-23: the game's theme and tabs only while a game streams */
     const live = stream === 'streaming';
@@ -411,6 +388,7 @@ export function App() {
 
             <PageBody
                 m={m}
+                pairing={pairing}
                 page={page}
                 currentPanel={currentPanel}
                 chrome={chrome}
