@@ -13,7 +13,7 @@
  *   yarn publish:sdk      # after bumping packages/sdk/package.json and SDK_VERSION, on main
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
@@ -63,8 +63,9 @@ export function preflightProblem({ packageVersion, sdkVersion, dirty, onMain, ta
 }
 
 /**
- * Polls `statusOf(url)` until the registry answers 200 for the version: true. A 404 or a failed
- * request is "not yet" (a new version takes 20 minutes or more to list); any other status throws.
+ * Polls `statusOf(url)` until the registry answers 200 for the version: true. A 404, a 429, a 5xx
+ * or a failed request is "not yet" (a new version takes 20 minutes or more to list, and the
+ * publish already worked); any other status throws.
  * Gives up, throwing, once `waitMs` of the injected clock has passed.
  */
 export async function waitForVersion(url, deps, waitMs = REGISTRY_WAIT_MS) {
@@ -74,8 +75,10 @@ export async function waitForVersion(url, deps, waitMs = REGISTRY_WAIT_MS) {
         try {
             const status = await deps.statusOf(url);
             if (status === 200) return true;
-            if (status !== 404) throw new Error(`the registry answered ${status} for ${url}`);
-            last = '404';
+            if (status !== 404 && status !== 429 && status < 500) {
+                throw new Error(`the registry answered ${status} for ${url}`);
+            }
+            last = String(status);
         } catch (error) {
             /* Recovered: a dropped request is retried until the deadline; a refusal other than 404 is rethrown. */
             if (error instanceof Error && error.message.startsWith('the registry answered')) {
@@ -96,7 +99,7 @@ export async function waitForVersion(url, deps, waitMs = REGISTRY_WAIT_MS) {
 
 /**
  * deps: `readFile`, `git(args) → {status, stdout}`, `publish(env) → {status, stdout, stderr}`,
- * `statusOf(url) → status`, `sleep`, `now`, `log`, `registry`, `sdkDir`, `envFile`.
+ * `statusOf(url) → status`, `gitHeadOf(url) → sha | undefined`, `removeBuildOutput()`, `sleep`, `now`, `log`, `registry`, `sdkDir`, `envFile`.
  * Returns the tag made. An existing tag is refused up front, so a tag is made only after the
  * registry listed the version.
  */
@@ -109,21 +112,58 @@ export async function publishSdk(deps) {
     );
     const tag = `sdk-v${packageVersion}`;
     const git = args => deps.git(args);
+    /* HEAD is read once: the wait can last 45 minutes in a checkout others commit to */
+    const head = git(['rev-parse', 'HEAD']);
+    const sha = head.stdout.trim();
+    if (head.status !== 0 || !sha) throw new Error(`git rev-parse HEAD failed: ${head.stdout}`);
     const problem = preflightProblem({
         packageVersion,
         sdkVersion,
         dirty: git(['status', '--porcelain']).stdout.trim() !== '',
-        onMain: git(['merge-base', '--is-ancestor', 'HEAD', 'origin/main']).status === 0,
+        onMain: git(['merge-base', '--is-ancestor', sha, 'origin/main']).status === 0,
         tagExists: git(['rev-parse', '--verify', '-q', `refs/tags/${tag}`]).status === 0,
         tag,
     });
     if (problem) throw new Error(problem);
 
     const url = versionUrl(deps.registry, packageVersion);
-    const token = readToken(deps.readFile(deps.envFile), deps.envFile);
+    /* the registry records the commit a version was published from: it must be the one to tag */
+    const confirmCommit = async () => {
+        const recorded = await deps.gitHeadOf(url);
+        if (recorded !== sha) {
+            throw new Error(
+                `${PACKAGE_NAME}@${packageVersion} on the registry was published from ` +
+                    `${recorded ?? 'no recorded commit'}, not ${sha}: nothing is tagged`,
+            );
+        }
+    };
     if ((await deps.statusOf(url)) === 200) {
         deps.log(`${PACKAGE_NAME}@${packageVersion} is already on the registry: not publishing`);
     } else {
+        let token;
+        try {
+            token = readToken(deps.readFile(deps.envFile), deps.envFile);
+        } catch (error) {
+            if (error instanceof Error && error.message.endsWith('does not exist')) {
+                throw new Error(`${TOKEN_VARIABLE} is not set: ${error.message}`, { cause: error });
+            }
+            throw error;
+        }
+        /* old build output is not deleted by the build, and git status doesn't show ignored files */
+        deps.removeBuildOutput();
+        const leftover = git([
+            'ls-files',
+            '-o',
+            '-i',
+            '--exclude-standard',
+            '--',
+            'packages/sdk/build',
+            'packages/sdk/bin',
+            'packages/sdk/template',
+        ]).stdout.trim();
+        if (leftover) {
+            throw new Error(`untracked files would be published (delete them first):\n${leftover}`);
+        }
         const result = deps.publish({ YARN_NPM_AUTH_TOKEN: token });
         const output = redact(`${result.stdout}${result.stderr}`, token);
         if (output.trim()) deps.log(output.trimEnd());
@@ -135,10 +175,11 @@ export async function publishSdk(deps) {
         }
         await waitForVersion(url, deps);
     }
+    await confirmCommit();
 
-    const made = git(['tag', '-a', tag, '-m', `${TAG_MESSAGE_PREFIX} ${packageVersion}`]);
+    const made = git(['tag', '-a', tag, '-m', `${TAG_MESSAGE_PREFIX} ${packageVersion}`, sha]);
     if (made.status !== 0) throw new Error(`git tag ${tag} failed: ${made.stdout}`);
-    deps.log(`tagged ${tag}; push it with: git push origin ${tag}`);
+    deps.log(`tagged ${tag} at ${sha}; push it with: git push origin ${tag}`);
     return tag;
 }
 
@@ -165,6 +206,11 @@ export function realDeps(root, registry = REGISTRY_URL) {
             return { status: r.status ?? 1, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
         },
         statusOf: async url => (await fetch(url)).status,
+        gitHeadOf: async url => {
+            const body = await (await fetch(url)).json();
+            return typeof body?.gitHead === 'string' ? body.gitHead : undefined;
+        },
+        removeBuildOutput: () => rmSync(path.join(sdkDir, 'lib'), { recursive: true, force: true }),
         sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
         now: () => performance.now(),
         log: line => console.log(line),

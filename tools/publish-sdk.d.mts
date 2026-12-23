@@ -12,6 +12,8 @@ export interface PublishDeps {
     git(args: string[]): GitResult;
     publish(env: Record<string, string>): PublishResult;
     statusOf(url: string): Promise<number>;
+    gitHeadOf(url: string): Promise<string | undefined>;
+    removeBuildOutput(): void;
     sleep(ms: number): Promise<void>;
     now(): number;
     log(line: string): void;
