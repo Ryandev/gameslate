@@ -138,8 +138,13 @@ function EquipmentList(props: {
     manifest: GameManifest | null;
     localIcons: Set<string>;
     localImageExt: ImageExt;
+    /** the page already draws the pack's own inventory: an empty list is left out (ITEMS-53) */
+    packDrawsInventory: boolean;
 }) {
     const { items, gameId, gameState, manifest, localIcons } = props;
+    /* a read, empty list under a drawn inventory says nothing the page doesn't; an unread one
+     * still says "Not tracked" (fail-loud) */
+    if (items?.length === 0 && props.packDrawsInventory) return null;
     const iconUrl = makeIconUrl(gameId, localIcons, props.localImageExt);
     return (
         <div>
@@ -249,6 +254,16 @@ function InventoryHead(props: { vitals: Vital[]; contextLabel: string }) {
     );
 }
 
+/* the pack's own slot grids and counter cards are on the page (ITEMS-53) */
+function drawsPackInventory(props: InventoryPanelProps): boolean {
+    return (
+        props.pack !== undefined &&
+        props.pack.catalogue.inventoryLayouts.length > 0 &&
+        props.options.showFieldManual !== false &&
+        props.gameState !== null
+    );
+}
+
 /** Inventory: counters, the pack's subscreen layouts, and the equipment list. */
 export function InventoryPanel(props: InventoryPanelProps) {
     const { pack, gameId, gameState, localIcons, options } = props;
@@ -258,6 +273,7 @@ export function InventoryPanel(props: InventoryPanelProps) {
         shownElsewhere && options.showFieldManual !== false
             ? props.sortedItems?.filter(id => !shownElsewhere.has(id))
             : props.sortedItems;
+    const packDrawsInventory = drawsPackInventory(props);
     return (
         <section className="standalone-panel inv-panel">
             <div className="p-body">
@@ -306,6 +322,7 @@ export function InventoryPanel(props: InventoryPanelProps) {
                         manifest={props.manifest}
                         localIcons={localIcons}
                         localImageExt={props.localImageExt}
+                        packDrawsInventory={packDrawsInventory}
                     />
                 )}
             </div>

@@ -272,3 +272,12 @@
   another place can say where, ITEMS-50, but not open it) A row whose pin is in a place the
   player isn't in opens the map on that place, with the pin selected, wherever the player is.
   (#277, "wherever the player is")_
+- **ITEMS-53** When the pack draws its own inventory (slot grids or counter cards on the page),
+  a "Gear" list that is read and empty, or empty once what the grids show is left out
+  (ITEMS-16), is left out of the page: no "Gear: 0 items" and "No gear recorded yet." under a
+  full inventory. A list the game isn't reporting still says "Not tracked", and a page with no
+  pack inventory still says "No gear recorded yet." _(#328, Demon's Souls pack work)_
+- **ITEMS-54** With no inventory read at all, a slot whose item or `when` is unknown is drawn not
+  tracked (dashed, "?" count), never as held and never as missing; it is not hidden, since
+  hiding it would read as "not there" (fail-loud: unknown is not false). _(#328 reported such
+  slots drawn as if carried; not reproduced, this is the behaviour as it stands)_
