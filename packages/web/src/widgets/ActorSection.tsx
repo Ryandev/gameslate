@@ -13,6 +13,7 @@ import { actorNameView } from './actorNameView.js';
 import { ActorFilterChips } from './ActorFilterChips.js';
 import {
     activeFilterWords,
+    drawnFilters,
     heldChoices,
     nameMatches,
     passesFilters,
@@ -164,7 +165,10 @@ export function ActorSection({
     const [search, setSearch] = useState('');
     const rows = useActorRows(notes, state, section.namesSafe === true);
     if (rows.length === 0) return null;
-    const filters = section.filters ?? [];
+    const filters = drawnFilters(
+        section.filters ?? [],
+        rows.map(r => r.facts),
+    );
     const held = heldChoices(filters, picks, scope, state);
     const inFilters = rows.filter(r => passesFilters(r.facts, held));
     const shown = inFilters.filter(r => r.view === 'shown' && nameMatches(r.name, search));
@@ -196,7 +200,7 @@ export function ActorSection({
             {open && (
                 <div id={`ref-acc-${section.id}`} className="ref-acc-body">
                     {section.intro && <p className="guide-intro">{section.intro}</p>}
-                    {filters.length > 0 && (
+                    {(section.filters?.length ?? 0) > 0 && (
                         <ActorFilterChips
                             filters={filters}
                             held={held}

@@ -6,6 +6,17 @@ import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 /** The player's own picks, by filter id; null is "All". A filter never touched has no entry. */
 export type FilterPicks = Readonly<Record<string, string | null>>;
 
+/**
+ * The filters worth drawing: a kind that no entry of the loaded file has a value for (a list built
+ * before the filter existed) is neither drawn nor held, so it cannot empty the list.
+ */
+export function drawnFilters(
+    filters: readonly ActorFilter[],
+    entries: readonly ActorFacts[],
+): ActorFilter[] {
+    return filters.filter(f => entries.some(e => (e.filters?.[f.id]?.length ?? 0) > 0));
+}
+
 /** A filter's choices the player is offered: below "Everything", only those whose condition holds. */
 export function offeredChoices(
     filter: ActorFilter,

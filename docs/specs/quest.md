@@ -107,4 +107,6 @@
   list says why: which filters and words are on. _(#458, the maintainer, 2026-12-24)_
 - **QUEST-24** Below "Everything", a choice whose `revealWhen` is not met is not offered as a
   chip, and one chosen before is let go when it is no longer offered; a search matches only names
-  the list would show (never a name it keeps back). _(#458)_
+  the list would show (never a name it keeps back). A filter no entry of the loaded file has a
+  value for (a list built before the filter existed) is not drawn and not held, so
+  `startsOnHere` cannot empty the list; "All" is the state of a filter not drawn. _(#458)_

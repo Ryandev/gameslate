@@ -187,3 +187,41 @@ describe('what is offered (QUEST-24)', () => {
         expect(r.container.textContent).not.toContain('Dracula');
     });
 });
+
+describe('a list built before the filters existed (QUEST-24)', () => {
+    function listOf(notes: ActorNotes, locationId = 'keep') {
+        const s = state({ flags: {}, locationId });
+        return render(
+            underSpoilers(
+                <ActorSection
+                    section={{ id: 'enemies', title: 'Enemies', filters: FILTERS, namesSafe: true }}
+                    notes={notes}
+                    state={s}
+                    open
+                    onToggle={() => undefined}
+                    pictureSrc={() => null}
+                />,
+                scopeAt('all', { state: s }),
+            ),
+        );
+    }
+
+    it('QUEST-24: no entry with filters: the full list, no chip rows, nothing held', () => {
+        const r = listOf({ drac: { name: 'Dracula' }, bat: { name: 'Bat' } });
+        expect(names(r)).toEqual(['Dracula', 'Bat']);
+        expect(r.container.querySelector('.actor-filter-row')).toBeNull();
+        expect(r.container.querySelector('.actor-none')).toBeNull();
+    });
+
+    it('QUEST-24: only the kinds some entry has a value for are drawn and held', () => {
+        const r = listOf({
+            drac: { name: 'Dracula', filters: { kind: ['boss'] } },
+            bat: { name: 'Bat', filters: { kind: ['common'] } },
+        });
+        expect(chips(r, 'Kind')[0]).toEqual(['All', 'true']);
+        expect(chips(r, 'Area')).toEqual([]);
+        expect(names(r)).toEqual(['Dracula', 'Bat']);
+        r.click(r.button('Bosses'));
+        expect(names(r)).toEqual(['Dracula']);
+    });
+});
