@@ -185,7 +185,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   core refuses the whole labels file as built for another version of the pack. A collectible's
   Where line is not labellable yet (its ids are per set; a separate ticket).
 - **0.23.0** (#144): a pin category may set `doneWord`
-  (`PIN_DONE_WORDS`: `Opened`, `Collected`, `Activated`, `Unlocked`; `Found` from 0.27.0), what its pins are called when
+  (`PIN_DONE_WORDS`: `Opened`, `Collected`, `Activated`, `Unlocked`; `Found` from 0.27.0, `Beaten` from 0.31.0), what its pins are called when
   the game itself marks them done (the map's tooltip and the spot card's pill, and the fallback
   line's "Mark as done once ..."). Absent: `Opened`. `collectedBy` says only that the game tracks
   a pin, so each pack names the true word (an emblem is `Collected`, an owl statue `Activated`).

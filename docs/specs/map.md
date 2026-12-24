@@ -278,8 +278,9 @@
   says the pin's category's done word ("Crisanta is already beaten in your live game progress."),
   `Opened` by default, never "collected" for all; `Beaten` is a done word, for a boss. For an
   enemy or a person the pin's own text (its pack context, or what it needs) is the card's line,
-  and the stock line ("NPC in … tap Ask AI …") stays only for a pin with none. _(#406, seen in
-  Blasphemous)_
+  and the stock line ("NPC in … tap Ask AI …") stays only for a pin with none. That text is the
+  pin as the level draws it (SPOILERS-19): a card a nudge opens (its banner, or a tap on its
+  highlight) says no context the level holds back. _(#406, seen in Blasphemous)_
 - **MAP-47** While the game's difficulty isn't known, an objective's pin that carries its own
   `hiddenWhen` is shown or hidden by that condition (hidden only when it holds), not left off
   because its objective is gated by a difficulty not yet read (MISSIONS-24); a pin with no

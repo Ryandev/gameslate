@@ -119,6 +119,15 @@ describe('buildSpotHint', () => {
         );
     });
 
+    it("MAP-103: an enemy's needs win over its own context and the stock line", () => {
+        const checkNotes = { temple: { wolfos: { name: 'Wolfos', needs: [['Bow']] } } };
+        const foe = pin('wolfos', { kind: 'enemy', context: 'Weak to fire.' });
+        expect(buildSpotHint(ctx({ checkNotes }), foe).tier1).toMatch(/^Needs: Bow/);
+        expect(buildSpotHint(ctx({ checkNotes }), pin('wolfos', { kind: 'enemy' })).tier1).toMatch(
+            /^Needs: Bow/,
+        );
+    });
+
     it('MAP-46: a goal pin says its goal and then its own text, never the goal in place of it', () => {
         const s = state({ objectiveProgress: { rings: { current: 2, target: 5 } } });
         const active = [{ id: 'rings', label: 'Find rings' }];

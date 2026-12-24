@@ -179,4 +179,38 @@ describe('SPOILERS-12: the map at a spoiler level', () => {
         tap(all.pinNamed('chest'));
         expect(all.container.querySelector('.spot-held-context')).toBeNull();
     });
+
+    /* a nudge points at a pin by its raw landmark: the card it opens must hold back the context too */
+    it('MAP-103: the nudge banner opens an enemy or person whose context is held back without it', () => {
+        for (const kind of ['enemy', 'npc'] as const) {
+            const foe = pin('foe', {
+                kind,
+                world: [20, 0, 20],
+                context: 'Weak to fire',
+                contextRevealWhen: { flag: 'seen' },
+            });
+            const getSpotHint = vi.fn((lm: MapLandmark | null) =>
+                lm ? { title: lm.label, tier1: lm.context ?? 'No context', landmark: lm } : null,
+            );
+            const m = mapAt('left', {
+                panel: {
+                    mapConfig: oneLayerMap([foe]),
+                    getSpotHint,
+                    activeTrail: {
+                        seq: 1,
+                        trail: {
+                            label: 'Nudge',
+                            nudgeOnly: true,
+                            waypoints: [{ landmarkId: 'foe', world: [20, 0, 20] }],
+                        },
+                    },
+                    spotlight: { target: { landmarkId: 'foe', label: 'Foe' }, seq: 1 },
+                },
+            });
+            tap(m.container.querySelector<HTMLButtonElement>('.trail-tag-label') ?? undefined);
+            expect(getSpotHint).toHaveBeenCalled();
+            for (const [lm] of getSpotHint.mock.calls) expect(lm?.context).toBeUndefined();
+            expect(m.container.querySelector('.spot-popover')?.textContent).not.toContain('fire');
+        }
+    });
 });
