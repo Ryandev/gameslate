@@ -5,6 +5,7 @@
  * Why: on 2026-12-23 idtech1 0.10.13 changed E1M1 and only CI, which set the file, saw it.
  */
 import { spawnSync } from 'node:child_process';
+import path from 'node:path';
 import { freedoom1Wad } from './freedoom-wad.mjs';
 
 export const EXTRACTOR_TEST = 'packages/daemon/src/assets/extract-to-store.test.ts';
@@ -25,11 +26,18 @@ export async function freedoomExtractorCheck(
         /* Reported: the demo run fails with this reason, never a skipped test */
         return { passed: false, reason: `Freedoom could not be fetched: ${e.message ?? e}` };
     }
-    const r = run('yarn', ['vitest', 'run', EXTRACTOR_TEST, '-t', EXTRACTOR_FILTER], {
-        cwd: root,
-        stdio: 'inherit',
-        env: { ...env, GAMESLATE_FREEDOOM1_WAD: wad, [REQUIRE_ENV]: '1' },
-    });
+    /* behind the same wait as the demo itself: a minute of extraction beside another full check is
+       what wait-for-quiet prevents (a holder's child, as under release-plugins, neither waits nor holds) */
+    const quiet = path.join(root, 'tools/wait-for-quiet.mjs');
+    const r = run(
+        process.execPath,
+        [quiet, '--', 'yarn', 'vitest', 'run', EXTRACTOR_TEST, '-t', EXTRACTOR_FILTER],
+        {
+            cwd: root,
+            stdio: 'inherit',
+            env: { ...env, GAMESLATE_FREEDOOM1_WAD: wad, [REQUIRE_ENV]: '1' },
+        },
+    );
     return r.status === 0
         ? { passed: true }
         : {

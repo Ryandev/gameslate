@@ -55,6 +55,10 @@ describe('the real Doom extractor check of yarn ui:demo', () => {
         );
         expect(calls).toHaveLength(1);
         expect(calls[0]?.args).toContain(EXTRACTOR_TEST);
+        expect(calls[0]?.args.slice(0, 2)).toEqual([
+            expect.stringMatching(/wait-for-quiet\.mjs$/),
+            '--',
+        ]);
         expect(calls[0]?.env).toMatchObject({
             GAMESLATE_FREEDOOM1_WAD: '/home/user/repo/.cache/freedoom1.wad',
             [REQUIRE_ENV]: '1',
@@ -140,8 +144,9 @@ describe('the real Doom extractor check of yarn ui:demo', () => {
 
     it('DEMO-57: ui:demo calls the gate with the real check', () => {
         const src = fs.readFileSync(path.join(import.meta.dirname, '../tools/ui-demo.mjs'), 'utf8');
+        /* a line of its own: a commented-out call must not pass */
         expect(src).toMatch(
-            /await gateDemo\(process\.env, \(\) => freedoomExtractorCheck\(ROOT\)\)/,
+            /^\s*await gateDemo\(process\.env, \(\) => freedoomExtractorCheck\(ROOT\)\)/m,
         );
     });
 });
