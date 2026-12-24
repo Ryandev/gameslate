@@ -358,6 +358,7 @@ describe('the rules a plugin repo gets', () => {
                 'data-licensing.md',
                 'fail-loud.md',
                 'memory-offsets.md',
+                'principles.md',
                 'testing.md',
                 'typescript.md',
             ].sort(),

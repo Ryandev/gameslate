@@ -17,6 +17,7 @@ import type { PackProvider } from '../pack/pack-views.js';
 import { buildIdOf, matchPluginForPid } from './process-match.js';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
+import { plainBuildId, type FoundVersion } from '../unsupported-version.js';
 import { logRefused, neverReadNotice } from './never-read.js';
 import { notReadNotice } from './reading-blocks.js';
 import { UnclaimedConsoles } from './unclaimed-console.js';
@@ -90,6 +91,16 @@ export type WrapperProblem = Omit<Extract<IpcMessage, { type: 'bridge:problem' }
 export const problemMessage = (problem: WrapperProblem): IpcMessage => ({
     type: 'bridge:problem',
     ...problem,
+});
+
+/** The IPC message that says a game isn't read: the developer's line, and (SHELL-37) the game's
+ * plugin and the build id, from which the daemon words it for the player. */
+export const unsupportedMessage = (detail: string, version?: FoundVersion): IpcMessage => ({
+    type: 'bridge:unsupported',
+    detail,
+    /* a build id that isn't a plain token is sent as none: one over the message's size would fail
+     * its schema and lose the line too */
+    ...(version ? { version: { ...version, buildId: plainBuildId(version.buildId) } } : {}),
 });
 
 /* distinct problems a wrapper sends in its life: a plugin failing every tick is one */
@@ -263,6 +274,8 @@ export class WrappedGame {
     private readonly unclaimed = new UnclaimedConsoles();
     private readonly refusedNotices = new Set<string>();
     private lastBlockedNotice: string | null = null;
+    /* the line of a game found but not read that the screens are told, until it is taken back */
+    private unsupportedSaid: string | null = null;
 
     private readonly announcer: ReadingAnnouncer;
 
@@ -335,11 +348,35 @@ export class WrappedGame {
         }
     }
 
-    /* A verified build id is required; a game with an unknown build is reported, never read. */
+    /* A verified build id is required; a game with an unknown build is reported, never read:
+     * after the whole walk, and only when no process of it was read, so a supported game found
+     * after an unsupported one isn't called unsupported; and taken back once it is gone (SHELL-33) */
     private scan(rootPid: number): void {
+        const found: { detail?: string; message?: IpcMessage } = {};
+        const opened = this.scanWalk(rootPid, (detail, version) => {
+            if (found.detail !== undefined) return;
+            found.detail = detail;
+            found.message = unsupportedMessage(detail, version);
+        });
+        if (opened || found.detail === undefined || found.message === undefined) {
+            /* not taken back until the daemon took the word: it is asked again next tick */
+            const said = this.unsupportedSaid;
+            if (said !== null && this.link.send({ type: 'bridge:unsupported-gone', detail: said }))
+                this.unsupportedSaid = null;
+            return;
+        }
+        if (this.link.send(found.message)) this.unsupportedSaid = found.detail;
+    }
+
+    /* The walk itself: true once a game is opened; a game found but not read goes to `unsupported` */
+    private scanWalk(
+        rootPid: number,
+        unsupported: (detail: string, version: FoundVersion | undefined) => void,
+    ): boolean {
         for (const pid of [rootPid, ...descendantPids(rootPid, readChildrenMap())]) {
             const match = matchPluginForPid(pid, this.reading.plugins, this.reading.hashes);
             const { plugin, peExePath, console: emulated, unsupportedDetail } = match;
+            const { unsupportedVersion } = match;
             /* never read (SETTINGS-104, 105): nothing opened or recorded, but its children are
              * still walked to: the loop goes on to the next pid */
             if (match.refused) {
@@ -354,8 +391,7 @@ export class WrappedGame {
                 }
                 continue;
             }
-            if (unsupportedDetail)
-                this.link.send({ type: 'bridge:unsupported', detail: unsupportedDetail });
+            if (unsupportedDetail) unsupported(unsupportedDetail, unsupportedVersion);
             else if (!plugin) this.unclaimed.check(pid);
             if (!plugin) continue;
             /* blocked: named to the player, never opened (SETTINGS-74, 75) */
@@ -384,8 +420,9 @@ export class WrappedGame {
                 pid,
                 buildId: buildIdOf(match),
             });
-            return;
+            return true;
         }
+        return false;
     }
 }
 

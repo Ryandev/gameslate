@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
     MENU_IDS,
-    RESET_PAIRING_FAILED,
-    RESET_PAIRING_QUESTION,
+    FACTORY_RESET_FAILED,
+    FACTORY_RESET_QUESTION,
     type TrayCommand,
 } from './menu.js';
 import {
@@ -121,8 +121,8 @@ describe('the menu', () => {
             { kind: 'text', id: MENU_IDS.restart, label: 'Restart GameSlate', enabled: true },
             {
                 kind: 'text',
-                id: MENU_IDS['reset-pairing'],
-                label: 'Reset pairing…',
+                id: MENU_IDS['factory-reset'],
+                label: 'Factory reset…',
                 enabled: true,
             },
             { kind: 'text', id: MENU_IDS.quit, label: 'Quit GameSlate', enabled: true },
@@ -273,17 +273,17 @@ describe('the icon', () => {
     });
 });
 
-describe('Reset pairing… (TRAY-13, PAIRING-18)', () => {
+describe('Factory reset… (TRAY-13, PAIRING-18)', () => {
     const IDNO = 7;
-    const RESET = MENU_IDS['reset-pairing'];
-    const QUESTION = `askYesNo ${HWND} ${RESET_PAIRING_QUESTION.caption}: ${RESET_PAIRING_QUESTION.text}`;
+    const RESET = MENU_IDS['factory-reset'];
+    const QUESTION = `askYesNo ${HWND} ${FACTORY_RESET_QUESTION.caption}: ${FACTORY_RESET_QUESTION.text}`;
 
     it('chosen in the menu, asks in a message box, and resets only on Yes', () => {
         const yes = fakeApi({ chosen: RESET, asked: [IDYES] });
         const said = trayOn(yes.api);
         said.tray.handle(...iconEvent(WM_CONTEXTMENU));
         expect(yes.calls).toContain(QUESTION);
-        expect(said.commands).toEqual(['reset-pairing']);
+        expect(said.commands).toEqual(['factory-reset']);
 
         const no = fakeApi({ chosen: RESET, asked: [IDNO] });
         const kept = trayOn(no.api);
@@ -299,7 +299,7 @@ describe('Reset pairing… (TRAY-13, PAIRING-18)', () => {
         expect(tray.handle(WM_COMMAND, BigInt(RESET), 0n)).toBe(0n);
         expect(commands).toEqual([]);
         tray.handle(WM_COMMAND, BigInt(RESET), 0n);
-        expect(commands).toEqual(['reset-pairing']);
+        expect(commands).toEqual(['factory-reset']);
         expect(calls.filter(c => c === QUESTION)).toHaveLength(2);
     });
 
@@ -309,7 +309,7 @@ describe('Reset pairing… (TRAY-13, PAIRING-18)', () => {
         tray.handle(WM_COMMAND, BigInt(RESET), 0n);
         expect(commands).toEqual([]);
         expect(logs).toEqual([
-            '[tray] Windows showed no question for Reset pairing: nothing was reset (error 1400)',
+            '[tray] Windows showed no question for Factory reset: nothing was reset (error 1400)',
         ]);
     });
 
@@ -327,8 +327,8 @@ describe('Reset pairing… (TRAY-13, PAIRING-18)', () => {
         tray = on.tray;
         tray.handle(WM_COMMAND, BigInt(RESET), 0n);
         expect(calls.filter(c => c === QUESTION)).toHaveLength(1);
-        expect(on.commands).toEqual(['reset-pairing']);
-        expect(on.logs).toEqual(['[tray] Reset pairing: its question is open already']);
+        expect(on.commands).toEqual(['factory-reset']);
+        expect(on.logs).toEqual(['[tray] Factory reset: its question is open already']);
         /* answered, a later Reset asks again */
         expect(() => tray?.handle(WM_COMMAND, BigInt(RESET), 0n)).toThrow('no answer');
     });
@@ -348,7 +348,7 @@ describe('Reset pairing… (TRAY-13, PAIRING-18)', () => {
         tray.handle(WM_COMMAND, BigInt(RESET), 0n);
         expect(on.commands).toEqual([]);
         expect(on.logs).toEqual([
-            '[tray] Reset pairing: GameSlate stopped before it was answered; nothing was reset',
+            '[tray] Factory reset: GameSlate stopped before it was answered; nothing was reset',
         ]);
     });
 
@@ -361,13 +361,13 @@ describe('Reset pairing… (TRAY-13, PAIRING-18)', () => {
     });
 });
 
-describe('a Reset pairing that failed (TRAY-13)', () => {
-    const WARNING = `warn ${HWND} Reset pairing: Pairing couldn't be reset: see GameSlate's log.`;
+describe('a Factory reset that failed (TRAY-13)', () => {
+    const WARNING = `warn ${HWND} Factory reset: GameSlate couldn't be reset: see its log.`;
 
     it("says so in a message box with the core's own words, and nothing else", () => {
-        expect(RESET_PAIRING_FAILED).toEqual({
-            caption: 'Reset pairing',
-            text: "Pairing couldn't be reset: see GameSlate's log.",
+        expect(FACTORY_RESET_FAILED).toEqual({
+            caption: 'Factory reset',
+            text: "GameSlate couldn't be reset: see its log.",
         });
         const { api, calls } = fakeApi();
         const { tray, commands, logs } = trayOn(api);
@@ -383,7 +383,7 @@ describe('a Reset pairing that failed (TRAY-13)', () => {
         const { tray, logs } = trayOn(api);
         tray.handle(WM_PAIRING_NOT_RESET, 0n, 0n);
         expect(logs).toEqual([
-            '[tray] Windows showed no message that Reset pairing failed (error 1400)',
+            '[tray] Windows showed no message that Factory reset failed (error 1400)',
         ]);
     });
 
@@ -401,7 +401,7 @@ describe('a Reset pairing that failed (TRAY-13)', () => {
         tray = on.tray;
         tray.handle(WM_PAIRING_NOT_RESET, 0n, 0n);
         expect(calls.filter(c => c === WARNING)).toHaveLength(1);
-        expect(on.logs).toEqual(['[tray] Reset pairing failed again while its message was open']);
+        expect(on.logs).toEqual(['[tray] Factory reset failed again while its message was open']);
         /* closed, a later failure shows again */
         tray.handle(WM_PAIRING_NOT_RESET, 0n, 0n);
         expect(calls.filter(c => c === WARNING)).toHaveLength(2);
@@ -421,7 +421,7 @@ describe('a Reset pairing that failed (TRAY-13)', () => {
         tray = on.tray;
         tray.handle(WM_PAIRING_NOT_RESET, 0n, 0n);
         expect(on.logs).toEqual([
-            '[tray] Reset pairing failed: GameSlate stopped before its message was closed',
+            '[tray] Factory reset failed: GameSlate stopped before its message was closed',
         ]);
     });
 });

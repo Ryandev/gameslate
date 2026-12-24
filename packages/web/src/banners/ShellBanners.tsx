@@ -9,6 +9,7 @@ import { PairingRefusedBanner } from './PairingRefusedBanner.js';
 import { ReadingStoppedLine } from '../ReadingStoppedLine.js';
 import { StalePageBanner } from './StalePageBanner.js';
 import { UnreadGameBanner } from './UnreadGameBanner.js';
+import { unsupportedSentence, versionToSay } from './UnsupportedVersionScreen.js';
 
 const NONE: ConsentState['paused'] = [];
 
@@ -23,6 +24,11 @@ export function ShellBanners({
     lastPlayed: string | null;
 }) {
     const pausedHere = consentSpeaksOf(m.live.consent, m.live.unsupportedGame);
+    /* SHELL-32, 33: in plain words; the page's body says it all when it is the body, and the
+     * line under the bar says the sentence where Settings is in front instead */
+    const version = versionToSay(m.live);
+    const bodySaysIt = version !== null && !m.shell.showGlobalSettings;
+    const line = version === null ? m.live.unsupportedGame : unsupportedSentence(version);
     return (
         <>
             <ConsentToast
@@ -38,7 +44,7 @@ export function ShellBanners({
             {/* SETTINGS-115: where the "Not read" notice sits, and in place of its launch line for the game it is about */}
             <ConsentBanners consent={m.live.consent} onOpenPlugin={m.shell.openPlugin} />
             <UnreadGameBanner
-                detail={pausedHere ? null : m.live.unsupportedGame}
+                detail={pausedHere || bodySaysIt ? null : line}
                 gameRunning={m.live.isGameRunning}
             />
             <ReadingStoppedLine stopped={m.live.readingStopped} onDetails={m.shell.openProblem} />

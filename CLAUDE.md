@@ -54,6 +54,7 @@ Node 24 (with nvm: `~/.nvm/versions/node/v24.5.0/bin`; prepend it to `PATH` in n
   `yarn plugins:claude --write`) or into `gameslate drive` /
   `gameslate-plugin`, in the same change. A build-skill lesson goes in the side file it belongs to
   (`SKILL.md` lists them). Brief agents to do the same (`game-packs.md`).
+- **`PRINCIPLES.md` is the promise to players.** A change that breaks one is refused and raised with the maintainer, never worked around; a game's memory, files and saves are never written to in anything a player runs (`.claude/rules/principles.md`).
 - No `any`, no type assertions (`as`) outside tests. Validate untrusted input once, at the
   boundary, with zod.
 - Use `debug` (`gameslate:<area>`) for logging in libraries, not `console.log`.

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { UnsupportedVersionSchema } from './unsupported-version.js';
 import { PackViewsSchema } from './views.js';
 import { boundedId, boundedRecord, boundedText, STATE_LIMITS } from './state/state-limits.js';
 
@@ -309,7 +310,12 @@ export type ReadingStopped = z.infer<typeof ReadingStoppedSchema>;
 
 export const ServerWsMessageSchema = z.discriminatedUnion('type', [
     /** A running game GameSlate can't read (e.g. an unverified build), or null once it's gone. */
-    z.object({ type: z.literal('game:unsupported'), detail: z.string().nullable() }),
+    z.object({
+        type: z.literal('game:unsupported'),
+        detail: z.string().nullable(),
+        /** a found game's unchecked version, said in plain words (SHELL-32 to 39) */
+        version: UnsupportedVersionSchema.nullable().optional(),
+    }),
     /** A plugin failed a read of the running game, or null once reading works again or the game
      * stops (REPORTS-25). */
     z.object({ type: z.literal('game:reading'), stopped: ReadingStoppedSchema.nullable() }),
@@ -322,6 +328,7 @@ export const ServerWsMessageSchema = z.discriminatedUnion('type', [
         activeGameId: z.string().nullable(),
         stateSchemaVersion: z.number().int().nullable(),
         unsupportedBuild: z.string().nullable().optional(),
+        unsupportedVersion: UnsupportedVersionSchema.nullable().optional(),
         /** a game whose reads stopped on its plugin's failure (REPORTS-25) */
         readingStopped: ReadingStoppedSchema.nullable().optional(),
         connectedClients: z.number().int().nonnegative().optional(),

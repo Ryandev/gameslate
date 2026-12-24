@@ -153,3 +153,44 @@
   no game streams, before any line is in it, so a screen reader announces the first line
   (iOS VoiceOver may miss a region created together with its text); an empty one takes no room.
   _(#100, review finding)_
+- **SHELL-32** A game GameSlate knows, running in a version no plugin has checked, is said in plain
+  words that name it: "We found <game>, but this version isn't supported yet." The name is the
+  core's own: the title in the listing of the plugin the core pins for that game (never a word a
+  plugin's code gave while running), and a game the core has no listing for is called "a game
+  GameSlate knows". _(#317, 2026-12-23; Ship of Harkinian's 9.3.3 against the plugin's 9.1.2)_
+- **SHELL-33** That sentence is the page's body, in place of the empty Map (or whatever page was
+  last open), on every tab the bar offers; where Settings is in front instead, it is the line under
+  the bar, and it is never said in both places at once. It goes the moment a game streams or stops.
+  For a disc the player named, it waits until an emulator runs; with none, only the developer's
+  line is said. _(#317)_
+- **SHELL-34** Under the sentence: "Works with: <versions>", the version labels the pinned
+  plugin's listing gives its builds, each a short plain token (the listing is refused otherwise),
+  and no line at all when the listing gives none; the core never fills one in. A plugin that labels
+  a build declares `minSdk` 0.30.0 or later, the sdk that first reads the label: a core without it
+  refuses the whole manifest. _(#317)_
+- **SHELL-35** What to do next: "Check Settings → Plugins for a newer plugin that supports it.",
+  with an "Open Settings" button, and a separate "See the support page" link. The support page is a
+  link to the issues of the plugin's own repository, from the core's pinned list of plugins; a
+  plugin the core doesn't list has no link. _(#317)_
+- **SHELL-36** The build id is not in the sentence: it sits under "For a problem report", as
+  selectable text, so it can be pasted into one. _(#317)_
+- **SHELL-37** Every way a game is read gives the same screen, once the game's header is one the
+  core's pinned plugin lists in another revision: a native program, a Windows game under Proton, a
+  game on a disc in an emulator, and a game started through a launch wrapper. Left out, and still
+  said only in the developer's line: an N64 ROM (the platform names no other revision of a game),
+  and an image whose header a plugin lists but whose sha1 isn't the pinned one. _(#317)_
+- **SHELL-38** Nothing leaves the PC because of it: showing the screen sends nothing, and its one
+  link is the support page's address alone, with no query, no build id, no game or player data,
+  opened in a new tab without the page as referrer. _(#317; `security-design.md`: the receiver may be the
+  plugin's author)_
+- **SHELL-39** A plugin's runtime words never reach this screen: the sentence, the versions and the
+  link come from the core's own pinned listing, and the build id is shown only as the plain token
+  the core read from the program (anything else is dropped). The developer's line, shown in the old
+  banner where this screen isn't, is unchanged and may still carry a plugin's own `reason`.
+  _(#317; `security-design.md`)_
+- _SHELL-40 (not built: nothing reads a running game's version yet) The version found is named
+  ("We found <game> 9.3.3") only when the PC could read it from the game, never guessed from its
+  build id._
+- **SHELL-41** The screen at a phone's width (360 px) shows the sentence, the versions, the link
+  and the build id with nothing running off the side, the link and the build id's row at least 44 px
+  tall to touch, in readable colours. _(#317; held by `tools/ui-check-unsupported-version.mjs`)_
