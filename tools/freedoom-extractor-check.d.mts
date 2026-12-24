@@ -1,4 +1,5 @@
 export const EXTRACTOR_TEST: string;
+export const EXTRACTOR_FILTER: string;
 export const REQUIRE_ENV: string;
 export type ExtractorCheckResult = { passed: true } | { passed: false; reason: string };
 export function freedoomExtractorCheck(
@@ -13,3 +14,8 @@ export function freedoomExtractorCheck(
         ) => { status: number | null; signal?: string | null };
     },
 ): Promise<ExtractorCheckResult>;
+export function gateDemo(
+    env: Record<string, string | undefined>,
+    check: () => Promise<ExtractorCheckResult>,
+    exit?: (code: number) => void,
+): Promise<boolean>;

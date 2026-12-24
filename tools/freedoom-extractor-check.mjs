@@ -8,6 +8,8 @@ import { spawnSync } from 'node:child_process';
 import { freedoom1Wad } from './freedoom-wad.mjs';
 
 export const EXTRACTOR_TEST = 'packages/daemon/src/assets/extract-to-store.test.ts';
+/* DEMO-51 holds the whole run's checks (no map fails), which DEMO-07's first-map test no longer builds */
+export const EXTRACTOR_FILTER = 'DEMO-07|DEMO-51|DEMO-57';
 export const REQUIRE_ENV = 'GAMESLATE_REQUIRE_FREEDOOM1';
 
 /** `{ passed: true }`, or `{ passed: false, reason }`; `fetchWad` and `run` are injected by tests. */
@@ -23,7 +25,7 @@ export async function freedoomExtractorCheck(
         /* Reported: the demo run fails with this reason, never a skipped test */
         return { passed: false, reason: `Freedoom could not be fetched: ${e.message ?? e}` };
     }
-    const r = run('yarn', ['vitest', 'run', EXTRACTOR_TEST, '-t', 'DEMO-07|DEMO-57'], {
+    const r = run('yarn', ['vitest', 'run', EXTRACTOR_TEST, '-t', EXTRACTOR_FILTER], {
         cwd: root,
         stdio: 'inherit',
         env: { ...env, GAMESLATE_FREEDOOM1_WAD: wad, [REQUIRE_ENV]: '1' },
@@ -34,4 +36,18 @@ export async function freedoomExtractorCheck(
               passed: false,
               reason: `the real Doom extractor check exited ${r.status ?? r.signal}`,
           };
+}
+
+/**
+ * Whether `yarn ui:demo` may go on: a full demo (no `GAMESLATE_DEMO_GAMES`, even an empty one,
+ * is a run over some games) runs `check` first and `exit(1)`s, saying why, when it fails.
+ * `check` and `exit` are injected by tests.
+ */
+export async function gateDemo(env, check, exit = code => process.exit(code)) {
+    if (env.GAMESLATE_DEMO_GAMES !== undefined) return true;
+    const result = await check();
+    if (result.passed) return true;
+    console.error(`ui:demo: ${result.reason}`);
+    exit(1);
+    return false;
 }

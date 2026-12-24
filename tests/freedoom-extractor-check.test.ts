@@ -2,10 +2,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+    EXTRACTOR_FILTER,
     EXTRACTOR_TEST,
     REQUIRE_ENV,
     freedoomExtractorCheck,
+    gateDemo,
 } from '../tools/freedoom-extractor-check.mjs';
+import type { ExtractorCheckResult } from '../tools/freedoom-extractor-check.mjs';
 import { checkedFreedomZip } from '../tools/freedoom-wad.mjs';
 
 /*
@@ -63,8 +66,82 @@ describe('the real Doom extractor check of yarn ui:demo', () => {
         expect(() => checkedFreedomZip(Buffer.from('not freedoom'))).toThrow(/sha256/);
     });
 
-    it('DEMO-57: ui:demo runs the check on a full demo only', () => {
+    it('DEMO-57: the test run takes DEMO-07, DEMO-51 (the whole run has no failed map) and DEMO-57', async () => {
+        const calls: string[][] = [];
+        await freedoomExtractorCheck(
+            '/home/user/repo',
+            {},
+            {
+                fetchWad: () => Promise.resolve('/home/user/repo/w.wad'),
+                run: (_c: string, args: string[]) => {
+                    calls.push(args);
+                    return { status: 0 };
+                },
+            },
+        );
+        expect(EXTRACTOR_FILTER).toBe('DEMO-07|DEMO-51|DEMO-57');
+        expect(calls[0]).toContain(EXTRACTOR_FILTER);
+    });
+
+    describe('the gate of yarn ui:demo', () => {
+        const gate = async (
+            env: Record<string, string>,
+            check: () => Promise<ExtractorCheckResult>,
+        ) => {
+            const exits: number[] = [];
+            let checked = 0;
+            const mayRun = await gateDemo(
+                env,
+                () => {
+                    checked += 1;
+                    return check();
+                },
+                code => {
+                    exits.push(code);
+                },
+            );
+            return { mayRun, exits, checked };
+        };
+
+        it.each([
+            ['set to games', 'doom'],
+            ['set and empty', ''],
+        ])(
+            'DEMO-57: a run over some games (GAMESLATE_DEMO_GAMES %s) skips the check',
+            async (_n, games) => {
+                expect(
+                    await gate({ GAMESLATE_DEMO_GAMES: games }, () =>
+                        Promise.reject(new Error('ran')),
+                    ),
+                ).toEqual({
+                    mayRun: true,
+                    exits: [],
+                    checked: 0,
+                });
+            },
+        );
+
+        it('DEMO-57: a full demo runs the check and is blocked, exiting 1, when it fails', async () => {
+            expect(await gate({}, () => Promise.resolve({ passed: false, reason: 'no' }))).toEqual({
+                mayRun: false,
+                exits: [1],
+                checked: 1,
+            });
+        });
+
+        it('DEMO-57: a full demo goes on when the check passes', async () => {
+            expect(await gate({}, () => Promise.resolve({ passed: true }))).toEqual({
+                mayRun: true,
+                exits: [],
+                checked: 1,
+            });
+        });
+    });
+
+    it('DEMO-57: ui:demo calls the gate with the real check', () => {
         const src = fs.readFileSync(path.join(import.meta.dirname, '../tools/ui-demo.mjs'), 'utf8');
-        expect(src).toMatch(/GAMESLATE_DEMO_GAMES === undefined[\s\S]*freedoomExtractorCheck/);
+        expect(src).toMatch(
+            /await gateDemo\(process\.env, \(\) => freedoomExtractorCheck\(ROOT\)\)/,
+        );
     });
 });

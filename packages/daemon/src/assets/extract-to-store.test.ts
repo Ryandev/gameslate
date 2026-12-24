@@ -451,6 +451,24 @@ describe.skipIf(SKIP_REAL)('the real Doom extractor in memory', () => {
         const all = await open(whole);
         all.build(all.assets);
         all.close();
+        /* what DEMO-07's test held of the whole run before it built one map only (#415): no map
+         * fails, and each map the plugin names is in the run's manifest and the fixture's first
+         * one is what it was */
+        expect(all.result.failed).toEqual([]);
+        const wholeLocations = LocalManifestSchema.parse(
+            JSON.parse(whole.readText('manifest.json') ?? ''),
+        ).locations;
+        const named = new Set(all.assets.flatMap(a => a.locations ?? []));
+        expect(named.size).toBeGreaterThan(1);
+        expect(Object.keys(wholeLocations).sort()).toEqual([...named].sort());
+        expect(wholeLocations['freedoom1.e1m1']).toEqual(
+            LocalManifestSchema.parse(
+                JSON.parse(fs.readFileSync(path.join(FIXTURE, 'manifest.json'), 'utf8')),
+            ).locations['freedoom1.e1m1'],
+        );
+        expect(whole.readText('navs/freedoom1.e1m1.json')).toBe(
+            fs.readFileSync(path.join(FIXTURE, 'navs/freedoom1.e1m1.json'), 'utf8'),
+        );
         for (const f of ['maps/freedoom1.e1m5.svg', 'navs/freedoom1.e1m5.json']) {
             expect(asked.readText(f)).toBe(whole.readText(f));
         }
