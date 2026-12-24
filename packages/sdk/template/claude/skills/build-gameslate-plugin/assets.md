@@ -7,6 +7,10 @@ Read when the plugin has `assets.ts` or committed map data: extractors, pictures
   Mark a location `partial: true` when it builds only some of the game's assets: a complete
   build from any other location drops what it didn't build, so a cartridge source that makes
   only icons would wipe the maps a port's archive made (caught in review, 2026-12-10).
+  A pattern reaches one folder down, so a disc whose files sit in several folders needs a location
+  and a build for each until core #401 lands. Mark the others `partial`, build the maps first (any
+  other build first counts the game as built, so its start builds no maps), and say in the README
+  the order and that rebuilding the maps drops the rest (Demon's Souls, 2026-12-24).
   Only game folders may be offered (SETTINGS-40..43 in the core, #17, sdk 0.4.9): a game's
   folder in a Steam library (`<library>/steamapps/common/<game>`), ChimeraOS content
   (`~/.local/share/chimera/content`), or a folder under `~/Games`, `~/ROMs`, `~/roms`,
@@ -73,6 +77,9 @@ Read when the plugin has `assets.ts` or committed map data: extractors, pictures
   and name them in a note. Before calling bytes past a file's end unknowable, find what the game
   has loaded there: JKRMemArchive holds a whole archive, so past one file lies the archive's next;
   only past its last file is it the heap (2026-12-16).
+  An empty list leaves an earlier build alone; any other list, from a location that isn't
+  `partial`, replaces it. So before offering a new asset where nothing was listed, check the maps
+  are listed there too, or it deletes them (TimeSplitters 2's pictures, 2026-12-24).
 - `buildAsset(id, inputs)` runs in a fresh sandbox (each builder thread its own) that never ran
   `listAssets`, and isn't told the pick: work out from the inputs and the id alone what to read,
   and read a file as your format only once its header says so. A picked folder holds more than
@@ -167,6 +174,10 @@ In the sandbox:
   hand.
 - **One asset per unit of work** (per map, per actor): each gets its own time budget (10 minutes)
   and its own up-to-date stamp, and jobs build assets across several threads.
+  A slow picture is an asset of its own, after the line plan. The picture keeps the old asset's id
+  and the plan takes the new one, or a picture that fails on a rebuild loses the one built before.
+  Never read the whole disc before the first map (Symphony of the Night's went from 81 s to 1.4 s,
+  Legend of Mana's from 30 to 3; 2026-12-24).
 - **One asset writes at most 256 MB, counted raw** (RGBA before encoding): a 1200 px render is
   about 5.5 MB and a 2048 px atlas up to 16 MB, so a place of dozens of layers passes it. Split
   it into an asset per layer (The Wind Waker's Savage Labyrinth builds a textured asset a room,

@@ -312,3 +312,10 @@ Anything with a place to move through, a track or a board still gets one.
   everything or makes the build run away, and thin slanted walkways vanish as cells.
 - **Objects add ground too** (Sonic): list set objects with no ground beneath them by kind, look for
   ground the next act's code places, and tell trapdoors from catch floors.
+- **The three landmarks a layer must have are `kind: 'calibration'`** when the map marks nothing: they
+  are never drawn. Final Fantasy Tactics' battlefields showed a meaningless "Centre" pin (2026-12-24).
+- **Filler in a placement table makes false pins:** find how the game pads it (one entry four times
+  over in Final Fantasy Tactics), and test that the extractor puts the pins on the maps it builds.
+- **A pin's text must still be true once the thing is found** (Final Fantasy Tactics, 2026-12-24).
+- **A map file can hold several rooms.** Take which one a scene is from the doors that lead to it:
+  Legend of Mana drew 191 scenes with another room's plan (2026-12-24).

@@ -36,6 +36,9 @@ The rest is what the first fourteen games taught on 2026-12-23 and 24.
   floor is shaded around its own ground, and needs a finite `yRange`. Where a place opens on a wider
   map listing the same room (The Wind Waker's Great Sea), its close-up counts as picked (#345).
 - **Check which view the Map opens on.** A game with a mesh opens on Drawn, where no shading shows.
+- **A map that hides rooms (`exploredWhen`) can't be shaded yet** (MAP-72; core #367): it draws flat.
+  Never take the cells off to get the shading: every hidden room's ground showed (Ocarina of Time's
+  Forest Temple, 2026-12-24).
 
 ## Which ground to shade
 

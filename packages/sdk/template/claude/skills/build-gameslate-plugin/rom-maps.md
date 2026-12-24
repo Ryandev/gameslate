@@ -423,4 +423,6 @@ Read before you decode a ROM or disc: its tables, packed data, collision, textur
 - **Pictures drawn from models.** Texture and drawing state carries over from one display list to
   the next. Compile the decomp's C as an oracle for texture unpacking. Lighten near-black items so
   they show on the app's navy. Test pictures with textures and colours that change down a face,
-  not only across it (gameslate-perfectdark, 2026-12-23).
+  not only across it (gameslate-perfectdark, 2026-12-23). Points two bones share may be stored second
+  bone first, and the wrong order looks almost right: measure the gap at the joints (Chrono Cross,
+  2026-12-24).

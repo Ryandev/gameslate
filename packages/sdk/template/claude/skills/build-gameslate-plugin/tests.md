@@ -66,8 +66,10 @@ Read before you write the plugin's tests.
   dies on an import or type error proved nothing: read which assertion failed
   (gameslate-n64#3, 2026-12-23).
 - **Run the disc-gated tests before committing a change to what they cover,** pins and labels
-  above all. Three had failed unrun since the release that changed the labels they read (0.8.20 to
-  0.8.25).
+  above all, and before a release. `yarn run check` skips them, and a check on the gaming PC
+  (`--remote`) has no discs or downloaded files: three had failed unrun from 0.8.20 to 0.8.25, and
+  a Legend of Mana commit went in with one failing (2026-12-24). A `.githooks/pre-push` can run
+  them, as gameslate-idtech1's does.
 - **A test that takes what it expects from the table it checks holds only the mapping.** Swapping
   two rows' events passed every ungated test. Keep a second literal copy of a hand-made table.
   A table transcribed from a source is tested row by row against it, never by a total
@@ -151,10 +153,6 @@ Read before you write the plugin's tests.
 - **Make up test values from scratch, never from a dump you just read.** A value typed in right
   after reading a disc dump tends to be the dump's, which commits game data in a test: a review
   found a start position copied this way (gameslate-xbox360 0.2.17, 2026-12-22).
-- **A gated test the full check skips still has to run before a release.** An extractor golden
-  that needs a downloaded file is skipped by `yarn run check` and `--remote`, so a stale one was
-  first seen by the tag's release run. Run it from a `.githooks/pre-push`, as gameslate-idtech1
-  does (2026-12-23).
 - **Run all of `plugin/`, not only the game's folder:** `plugin/live.test.ts` lists every counter
   (gameslate-ps3 0.2.12, 2026-12-23).
 - **Look at the whole page in a picture, not only the new block.** World Tendency's picture also

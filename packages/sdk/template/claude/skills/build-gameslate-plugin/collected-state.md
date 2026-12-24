@@ -47,7 +47,7 @@ Read before you decide from a save bit, a spawn mark or a freed object that some
 - **Bits a game reads as words aren't byte-addressed flags.** DK64's model bits go through
   `eepromReadBitfield` as big-endian u32s, so bit *n* is byte `(n >> 5) * 4 + 3 - ((n & 31) >> 3)`
   of the slot, while its file flags are byte `n >> 3`. Give each its own helper and test a bit in
-  each byte of a word.
+  each byte of a word, in a buffer built the way that function reads it, not by the formula.
 - **A save item as a mission step is its slot bit, or `has` on an inventory left out off a
   file.** An inventory sent as `[]` off a file makes `{ has }` read "to do" where the truth is
   unknown; leave `inventory` out there (sdk >= 0.3.35), or use a `{ bit }` on the streamed slot,
@@ -67,13 +67,6 @@ Read before you decide from a save bit, a spawn mark or a freed object that some
   has no fixed place: leave it unpinned, or pin the NPC's start and say so in the pin's text and
   Limitations. A `push(...tuple)` spread fails the sandbox build: pass an object (SM64,
   2026-12-07).
-- **Save bits that count across maps need a game-wide index.** DK64's coloured bananas and coins
-  take one bit each in a run that counts every map before this one, so the extractor reads every
-  map's setup once per builder (a build went from 13 s to 60 s). Pin the run against the game's
-  own total (`gModelCountTotal`) in a ROM test.
-- **Bits a game reads as big-endian words are not byte-addressed flags.** DK64's
-  `eepromReadBitfield` takes bit n lowest-first inside a big-endian u32: build the test buffer the
-  way that function reads it, cite the line, and don't test the formula against itself.
 - **Stream a game's bitset word as `flagSets` bytes, low byte first, and check its numbering in a
   replay.** Body Harvest tests mission m as `word & (1 << m)` (the decomp's three-line bit helper
   says the order; read it, don't assume). Streamed as the word's bytes from its low end, mission
@@ -247,3 +240,11 @@ Read before you decide from a save bit, a spawn mark or a freed object that some
   two Venom slots made a list of 16 medals the game gives 15 of (2026-12-23).
 - **Check that a "done" rule fails when swapped for "cleared":** tests that set every bit can't tell
   them apart.
+- **Prove a packed bit in a run once for each half of its byte:** Final Fantasy Tactics' hidden items
+  took one find on an even battlefield and one on an odd (2026-12-24).
+- **A chest or a gift ticks on one bit of its own script, or never** (Xenogears, Chrono Cross,
+  2026-12-24). The bit keeps the thing back once set, is set whenever it's given and never without
+  it, and nothing else in the room touches it; none, or more than one, and the pin never ticks.
+  - Know a chest by the shape of its talk script; the rest are gifts, named by what they give.
+  - Find every way the scripts write a flag first (Xenogears has four).
+  - Read the save's copy of the record: the field's own is junk while a room loads.

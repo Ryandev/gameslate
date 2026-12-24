@@ -147,6 +147,8 @@ Read when the game has checklists, pins, collectibles, item grids or mission ste
     items, counters and sets name is in that game's icon table: Majora's Mask's Wallet and Bomb
     Bag named Ocarina-only icons and nothing caught it (gameslate-shipofharkinian `b02a7f4`,
     MM-12).
+    A wired icon can still be a bad crop: look at every picture beside its name. All 16 of Chrono
+    Cross's characters had one, and most showed only hair (2026-12-24).
   - **Read the HUD's palette code before writing "one picture for all" or "untinted".**
     Banjo-Kazooie's `jinjoscore.c` builds a separate palette per Jinjo, so one picture would draw
     every Jinjo the same colour (gameslate-n64 `932e1cd`).
