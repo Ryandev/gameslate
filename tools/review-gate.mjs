@@ -4,9 +4,12 @@
  * latest review comment by the repository's owner says `ready` and covers the head, or an ancestor
  * of it with only plain merges of `main` since. Run by .github/workflows/review-gate.yml with
  * GITHUB_TOKEN, GITHUB_REPOSITORY, GITHUB_REPOSITORY_OWNER and PR_NUMBER in the environment.
+ * With `--print` it posts nothing: it writes `state`, `description` and `head` to the file named
+ * by GITHUB_OUTPUT (or to stdout), for a later job that holds the write permission to post.
  * Comment bodies are data: they are matched here and never reach a shell.
  */
 import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { strayFiles } from './stray-merge-check.mjs';
@@ -123,6 +126,25 @@ function onMain(git, mainRef, sha) {
     }
 }
 
+const STATES = new Set(['success', 'failure', 'pending', 'error']);
+
+/**
+ * The `name=value` lines a job output file takes for a verdict. The description is one line of
+ * the command's own text and the head a full sha, so no value can carry a line break of its own.
+ */
+export function outputLines({ state, description, head }) {
+    if (!STATES.has(state)) throw new Error(`not a commit status state: ${state}`);
+    if (!/^[0-9a-f]{40}$/.test(head)) throw new Error('the head is not a full sha');
+    const line = description.replace(/[\r\n]+/g, ' ').slice(0, 140);
+    return `state=${state}\ndescription=${line}\nhead=${head}\n`;
+}
+
+/** Appends to the file GitHub names for job outputs, or prints when run by hand. */
+function emit(text) {
+    if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, text);
+    else process.stdout.write(text);
+}
+
 async function api(token, url, init) {
     const response = await fetch(url, {
         ...init,
@@ -154,6 +176,7 @@ async function fetchComments(token, repo, number) {
 }
 
 async function main() {
+    const print = process.argv.includes('--print');
     const {
         GITHUB_TOKEN: token,
         GITHUB_REPOSITORY: repo,
@@ -177,10 +200,12 @@ async function main() {
             stdio: ['ignore', 'pipe', 'inherit'],
         });
     const post = (state, description) =>
-        api(token, `https://api.github.com/repos/${repo}/statuses/${head}`, {
-            method: 'POST',
-            body: JSON.stringify({ state, context: 'review-gate', description }),
-        });
+        print
+            ? Promise.resolve(emit(outputLines({ state, description, head })))
+            : api(token, `https://api.github.com/repos/${repo}/statuses/${head}`, {
+                  method: 'POST',
+                  body: JSON.stringify({ state, context: 'review-gate', description }),
+              });
     try {
         const comments = await fetchComments(token, repo, number);
         const result = judge({ comments, owner, head, since: gitSince(git, 'origin/main', head) });

@@ -40,7 +40,12 @@ public, so anyone can write the first line.
   in conflict (the same rule as `tools/stray-merge-check.mjs`). A merge that holds any other
   changed or added file is a real commit under GATE-02 and GATE-03.
 - **GATE-09** The workflow runs on `pull_request` (opened, synchronize, reopened) and on
-  `issue_comment` (created, edited) for a pull request's comments only; its permissions are
-  `contents: read`, `pull-requests: read` and `statuses: write`; it runs `main`'s copy of the
-  command; actions are pinned by sha; and no `run:` line holds a `${{ }}` expression, so a
-  comment's text reaches the command through the API and never through a shell line.
+  `issue_comment` (created, edited) for a pull request's comments only; its top-level permissions
+  are `contents: read`; the `verdict` job (`contents: read`, `pull-requests: read`) runs `main`'s
+  copy of the command; actions are pinned by sha; and no `run:` line holds a `${{ }}` expression,
+  so a comment's text reaches the command through the API and never through a shell line.
+- **GATE-12** With `--print` the command posts nothing and writes `state`, `description` and `head`
+  to `GITHUB_OUTPUT` (a crash writes an `error` state once the head is known, and fails). The
+  description is the command's own text on one line, never a comment's. The `post` job (`needs:
+  verdict`, `statuses: write` and nothing else) checks out and installs nothing, and posts the
+  status with `gh api` from those outputs passed through `env:`.

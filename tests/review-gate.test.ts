@@ -3,7 +3,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { gitSince, judge, parseReview, type GateComment } from '../tools/review-gate.mjs';
+import {
+    gitSince,
+    judge,
+    outputLines,
+    parseReview,
+    type GateComment,
+} from '../tools/review-gate.mjs';
 
 /* a pre-commit hook sets GIT_*, which would point these calls at the outer repo */
 const outsideGit = {
@@ -374,6 +380,16 @@ describe('the review-gate history rule on real git', () => {
     });
 });
 
+/** A workflow's jobs, by name: each job's lines. */
+const jobsOf = (text: string) =>
+    new Map(
+        text
+            .slice(text.indexOf('\njobs:\n') + 7)
+            .split(/^ {2}(?=[\w-]+:$)/m)
+            .filter(Boolean)
+            .map(job => [job.split(':')[0] ?? '', job] as const),
+    );
+
 describe('the review-gate command and workflow', () => {
     const tool = path.join(import.meta.dirname, '..', 'tools', 'review-gate.mjs');
     const workflow = fs.readFileSync(
@@ -406,13 +422,35 @@ describe('the review-gate command and workflow', () => {
         expect(workflow).not.toMatch(
             /^ {2}(push|schedule|workflow_dispatch|pull_request_target):/m,
         );
-        expect(workflow).toMatch(
-            /^permissions:\n {2}contents: read\n {2}pull-requests: read\n {2}statuses: write\n/m,
+        expect(workflow).toMatch(/^permissions:\n {2}contents: read\n(?! )/m);
+        const jobs = jobsOf(workflow);
+        expect(jobs.get('verdict')).toMatch(
+            /permissions:\n {6}contents: read\n {6}pull-requests: read\n/,
         );
+        expect(jobs.get('verdict')).not.toMatch(/write/);
+        expect(jobs.get('verdict')).toContain('run: node tools/review-gate.mjs --print');
+        expect(jobs.get('post')).toMatch(/permissions:\n {6}statuses: write\n {4}steps:/);
+        expect(jobs.get('post')).toContain('needs: verdict');
+        expect(jobs.get('post')).not.toMatch(/\buses:|\b(node|yarn|npm|npx|corepack)\b/);
         expect(workflow.match(/write/g)).toHaveLength(1);
         expect(workflow).toContain('github.event.issue.pull_request');
         expect(workflow).toContain('ref: ${{ github.event.repository.default_branch }}');
         expect(workflow).toContain('node tools/review-gate.mjs');
+    });
+
+    it('GATE-12: --print writes the verdict as outputs and posts nothing', () => {
+        expect(outputLines({ state: 'success', description: 'ready: x', head: HEAD })).toBe(
+            `state=success\ndescription=ready: x\nhead=${HEAD}\n`,
+        );
+        /* nothing can add a line of its own to the output file */
+        expect(outputLines({ state: 'failure', description: 'a\nstate=success', head: HEAD })).toBe(
+            `state=failure\ndescription=a state=success\nhead=${HEAD}\n`,
+        );
+        expect(() => outputLines({ state: 'ok', description: '', head: HEAD })).toThrow();
+        expect(() => outputLines({ state: 'error', description: '', head: 'abc\nx' })).toThrow();
+        const text = fs.readFileSync(tool, 'utf8');
+        expect(text).toContain("process.argv.includes('--print')");
+        expect(text).toContain('GITHUB_OUTPUT');
     });
 
     it('GATE-09: actions are pinned by sha, and no run line holds an expression', () => {

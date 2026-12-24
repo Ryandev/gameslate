@@ -4,6 +4,8 @@ name: Review gate
 # owner's latest review comment says `ready` and covers the head (docs/specs/review-gate.md, #182).
 # A comment's text is data from anyone on a public repo: the command reads it from the API and
 # no `run:` line below holds an expression, so none of it can reach a shell.
+# Two jobs: `verdict` checks out and runs the command with a read-only token and only prints the
+# answer; `post` holds the status permission and checks out and runs nothing of the repo's.
 on:
   pull_request:
     branches: [main]
@@ -13,19 +15,24 @@ on:
 
 permissions:
   contents: read
-  pull-requests: read
-  statuses: write
 
 concurrency:
   group: review-gate-${{ github.event.pull_request.number || github.event.issue.number }}
   cancel-in-progress: true
 
 jobs:
-  gate:
+  verdict:
     # a comment on an issue is not a review of anything
     if: github.event_name == 'pull_request' || github.event.issue.pull_request
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      state: ${{ steps.judge.outputs.state }}
+      description: ${{ steps.judge.outputs.description }}
+      head: ${{ steps.judge.outputs.head }}
     steps:
       # main's copy of the command, never the branch's: a branch doesn't choose what judges it
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,8 +50,32 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
         run: git fetch --quiet origin "refs/pull/${PR_NUMBER}/head"
 
-      - name: Post the review-gate status
+      # prints state, description and head to the step's outputs; the description is the command's own text
+      - name: Judge the pull request
+        id: judge
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
-        run: node tools/review-gate.mjs
+        run: node tools/review-gate.mjs --print
+
+  post:
+    # also after a verdict job that failed once it knew the head: it left an `error` state to post
+    if: ${{ !cancelled() && needs.verdict.outputs.head != '' }}
+    needs: verdict
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - name: Post the review-gate status
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          STATE: ${{ needs.verdict.outputs.state }}
+          DESCRIPTION: ${{ needs.verdict.outputs.description }}
+          HEAD_SHA: ${{ needs.verdict.outputs.head }}
+        run: |
+          set -eu
+          case "$STATE" in success|failure|pending|error) ;; *) echo "bad state" >&2; exit 1 ;; esac
+          case "$HEAD_SHA" in *[!0-9a-f]*) echo "bad head" >&2; exit 1 ;; esac
+          gh api "repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}" \
+            -f state="$STATE" -f context=review-gate -f description="$DESCRIPTION"

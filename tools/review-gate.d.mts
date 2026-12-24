@@ -29,3 +29,4 @@ export function gitSince(
     mainRef: string,
     head: string,
 ): (sha: string) => GateCommit[] | null;
+export function outputLines(verdict: { state: string; description: string; head: string }): string;
