@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import createDebug from 'debug';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import {
     undeclaredPinCategories,
@@ -23,10 +24,15 @@ import {
     waitsForParts,
     type Held,
 } from '@gameslate/sdk/assets-core';
+import { rest, restMs } from './job-rest.js';
+import { failureLine, partsInOtherFormat } from './job-format.js';
 import { listedNavs, unjoinedNavs } from './nav-check.js';
 import { AssetStamps, runKey } from './stamps.js';
 import type { WebpEncoder } from './webp.js';
 import { ASSETS_MANIFEST, AssetWriter, MANIFEST } from './writer.js';
+
+export { rest, restMs };
+const debug = createDebug('gameslate:assets');
 
 /*
  * One extraction run (docs/plugin-architecture.md § Asset extraction): open the player's files,
@@ -145,6 +151,8 @@ interface Run {
     /** built, waiting for an atlas or a floorplan another asset builds (store) */
     held: Held[];
     failedIds: string[];
+    /** the first part that failed, and why (logFailure) */
+    failures: Array<{ label: string; error: string }>;
     /** assets written this run (the others counted were up to date) */
     builtIds: Set<string>;
     /** locations this plugin's asset code built: written this run, or kept as up to date */
@@ -193,24 +201,6 @@ async function drain(run: Run, queue: AssetDescriptor[], builder: AssetBuilder):
         await rest(restMs(run.job.gentle === true, queue.length, monotonicMs() - began), () =>
             run.hooks.isCancelled(),
         );
-    }
-}
-
-/** How long a builder rests after a part (MAP-86): as long as the part took, when gentle, and
- * not after the last one, which nothing follows (MAP-104). */
-export function restMs(gentle: boolean, partsLeft: number, tookMs: number): number {
-    return gentle && partsLeft > 0 ? tookMs : 0;
-}
-
-const REST_SLICE_MS = 100;
-
-/** Rests for `ms`, ending early when the run is cancelled: a cancel waits one slice at most. */
-export async function rest(ms: number, isCancelled: () => boolean): Promise<void> {
-    const until = monotonicMs() + ms;
-    while (!isCancelled()) {
-        const left = until - monotonicMs();
-        if (left <= 0) return;
-        await new Promise(r => setTimeout(r, Math.min(left, REST_SLICE_MS)));
     }
 }
 
@@ -273,6 +263,7 @@ function failHeld(run: Run): void {
 function fail(run: Run, asset: AssetDescriptor, error: string): void {
     run.result.failed++;
     run.failedIds.push(asset.id);
+    run.failures.push({ label: asset.label, error });
     run.writer.keep(run.stamps.indexOf(asset.id));
     run.stamps.failed(asset.id);
     run.hooks.onEvent({
@@ -283,6 +274,25 @@ function fail(run: Run, asset: AssetDescriptor, error: string): void {
         done: doneCount(run),
         total: run.total,
     });
+}
+
+/* Builds the stale parts, then the kept ones whose pictures are in another format than the one this
+ * run's code writes, known once it has built a picture: they may be what held parts wait for
+ * (MAP-118). Whatever then waits, or was left, fails. */
+async function buildQueued(
+    run: Run,
+    queue: AssetDescriptor[],
+    kept: readonly AssetDescriptor[],
+    builders: readonly AssetBuilder[],
+): Promise<void> {
+    await Promise.all(builders.map(b => drain(run, queue, b)));
+    const redo = run.result.cancelled
+        ? []
+        : partsInOtherFormat(run.writer.writtenFormat, kept, id => run.stamps.getFiles(id));
+    run.result.upToDate -= redo.length;
+    await Promise.all(builders.map(b => drain(run, redo, b)));
+    if (!run.result.cancelled) failRemaining(run, [...queue, ...redo]);
+    failHeld(run);
 }
 
 /* what's left when every builder died: failed, so the job ends instead of waiting forever */
@@ -308,6 +318,7 @@ function failUnjoinedNavs(run: Run, assets: readonly AssetDescriptor[], written:
             continue;
         }
         run.result.failed++;
+        run.failures.push({ label: owner?.label ?? `Walk data of ${bad.layer}`, error });
         const id = owner?.id ?? `navs/${bad.layer}`;
         const label = owner?.label ?? `Walk data of ${bad.layer}`;
         run.hooks.onEvent({
@@ -409,15 +420,18 @@ export async function runAssetJob(
             total: assets.length,
             held: [],
             failedIds: [],
+            failures: [],
             builtIds: new Set(),
             current: new Set(),
         };
         const stale: AssetDescriptor[] = [];
+        const kept: AssetDescriptor[] = [];
         for (const asset of assets) {
             if (!run.stamps.isUpToDate(asset.id)) {
                 stale.push(asset);
                 continue;
             }
+            kept.push(asset);
             run.result.upToDate++;
             const index = run.stamps.indexOf(asset.id);
             run.writer.keep(index);
@@ -437,15 +451,15 @@ export async function runAssetJob(
         for (let i = 0; i < count; i++)
             builders.push(parallel ? parallel.spawn() : localBuilder(quickJs, job, hooks.log));
         if (queue.length) {
-            await Promise.all(builders.map(b => drain(run, queue, b)));
-            if (!run.result.cancelled) failRemaining(run, queue);
-            failHeld(run);
+            await buildQueued(run, queue, kept, builders);
         }
         const written = run.writer.finish({ complete: replacesIndex(run) });
         failUnjoinedNavs(run, assets, written);
         run.result.undeclaredPinCategories = pinCategoryReport(run, written);
         run.stamps.save();
         recordJobRun(run, hadMaps);
+        if (runOutcome(run.result) === 'failed')
+            debug(failureLine(job.gameId, run.failures[0], run.result.failed));
         return run.result;
     } finally {
         for (const b of builders) b.close();

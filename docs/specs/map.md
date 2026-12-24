@@ -572,3 +572,18 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   objective is second and "3. Locate secret hangar" where it is third. A pin whose objective isn't
   active keeps its own label, so nothing only a harder difficulty has shows. _(#388, the
   maintainer, 2026-12-24)_
+- **MAP-117** A build takes its pictures' format (PNG or WebP) from the plugin's code as it is
+  now, never from the folder an earlier build left: a game last built with PNG pictures, whose
+  plugin now makes WebP, builds every part again as WebP and ends `done`, where it ended `failed`
+  on every picture ("a webp image, but this game's images are png"). The index then says WebP and
+  lists no PNG. One run still never mixes formats: a part that makes a second format fails with
+  that reason. _(#461, the maintainer, 2026-12-24)_
+- **MAP-118** A part kept as up to date whose pictures are in the other format than this run
+  builds in is built again with the rest, instead of failing the parts that follow or leaving
+  the index pointing at files that are not there: a plugin that changed format for some parts
+  (the others' stamps still match) ends with every picture in the new format. _(#461)_
+- **MAP-119** A build that ended failed is said so where the player looks, and logged. The cog's
+  line for the game names that the last build failed, why in one line (the first part's reason,
+  and how many others), and that the maps shown are the earlier ones; the notification over every
+  tab, the Map's included, says the same. The daemon logs the same facts under
+  `gameslate:assets`. _(#461)_

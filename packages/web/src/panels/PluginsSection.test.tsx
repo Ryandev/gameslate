@@ -719,6 +719,23 @@ describe('PluginsSection: building maps', () => {
         expect(container.querySelector('[role="alert"]')).toBeNull();
     });
 
+    it('MAP-119: a failed build says in the cog that it failed, why, and that the maps shown are the earlier ones', () => {
+        const failed = job({
+            gameId: 'alpha',
+            folder: '~/a',
+            state: 'failed',
+            total: 34,
+            done: 34,
+            failed: 34,
+            failures: [{ label: 'The Holy Line: picture', error: 'd01z01: a webp image' }],
+        });
+        const r = render(<PluginsSection mayChange api={withGames([alpha], { job: failed })} />);
+        expect(r.text()).toContain(
+            'The last build failed: The Holy Line: picture: d01z01: a webp image (and 33 more). ' +
+                'The maps shown are from the earlier build.',
+        );
+    });
+
     it('PAIRING-17: offers the PC and a paired device the build, with no word of pairing', () => {
         const r = render(<PluginsSection mayChange api={withGames([alpha])} />);
         const build = r.container.querySelector<HTMLButtonElement>('.plugin-source-row button');

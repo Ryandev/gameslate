@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import createDebug from 'debug';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { loadQuickJs, type WasmFile } from '@gameslate/sdk/host';
@@ -512,6 +513,72 @@ globalThis.__gsAssets = {
             });
             expect(fs.statSync(path.join(out, 'atlases', 'c.webp')).nlink).toBe(3);
             expect(fs.existsSync(path.join(out, 'meshes', 'c.map01.webp'))).toBe(true);
+        });
+
+        /* #461: a plugin that changed from PNG to WebP failed every picture of every player who
+         * had built before ("a webp image, but this game's images are png"). */
+        const icon = (id: string, webpQuality?: number): Built => ({
+            outputs: [
+                {
+                    kind: 'image',
+                    id,
+                    width: 1,
+                    height: 1,
+                    pixels: 0,
+                    purpose: 'icon',
+                    ...(webpQuality ? { encoding: { format: 'webp', quality: webpQuality } } : {}),
+                },
+            ],
+            binaries: [Uint8Array.of(1, 2, 3, 255)],
+        });
+        const indexOf = (out: string): unknown =>
+            JSON.parse(fs.readFileSync(path.join(out, 'assets-manifest.json'), 'utf8'));
+
+        it('builds every part again in the new format when the plugin changed it (MAP-117)', async () => {
+            const webp = await loadWebpEncoder();
+            const dir = tmp();
+            await runOrdered({ a: icon('a'), b: icon('b') }, { dir, last: 'b' });
+            const { result, out, failure } = await runOrdered(
+                { a: icon('a', 80), b: icon('b', 80) },
+                { dir, last: 'b', webp, coreVersion: 'newer' },
+            );
+            expect(failure('a')).toBeUndefined();
+            expect(result).toMatchObject({ built: 2, failed: 0 });
+            expect(indexOf(out)).toMatchObject({ imageExt: 'webp', icons: ['a', 'b'] });
+            expect(fs.existsSync(path.join(out, 'icons', 'a.webp'))).toBe(true);
+        });
+
+        it('builds again a part kept in the other format, instead of listing it as the new one (MAP-118)', async () => {
+            const webp = await loadWebpEncoder();
+            const dir = tmp();
+            const first = await runOrdered({ a: icon('a'), b: icon('b') }, { dir, last: 'b' });
+            /* b's file is gone, so b builds; a still stamps as up to date, in PNG */
+            fs.rmSync(path.join(first.out, 'icons', 'b.png'));
+            const { result, out, failure } = await runOrdered(
+                { a: icon('a', 80), b: icon('b', 80) },
+                { dir, last: 'none', webp },
+            );
+            expect(failure('a')).toBeUndefined();
+            expect(failure('b')).toBeUndefined();
+            expect(result).toMatchObject({ built: 2, upToDate: 0, failed: 0 });
+            expect(indexOf(out)).toMatchObject({ imageExt: 'webp', icons: ['a', 'b'] });
+            expect(fs.existsSync(path.join(out, 'icons', 'a.webp'))).toBe(true);
+        });
+
+        it('says in the log why a build failed (MAP-119)', async () => {
+            const lines: string[] = [];
+            const was = createDebug.log;
+            const enabled = createDebug.disable();
+            createDebug.enable('gameslate:assets');
+            createDebug.log = (...args: unknown[]) => lines.push(args.join(' '));
+            try {
+                await runOrdered({ a: icon('a'), b: 'fails' }, { last: 'b' });
+            } finally {
+                createDebug.log = was;
+                createDebug.disable();
+                createDebug.enable(enabled);
+            }
+            expect(lines.join('\n')).toMatch(/build of g failed: B?b?.*malformed.*earlier ones/);
         });
 
         it('writes a held asset whose write frees another held one', async () => {

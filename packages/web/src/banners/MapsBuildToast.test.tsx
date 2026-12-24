@@ -61,6 +61,24 @@ describe('the map build in the notification area', () => {
     });
 });
 
+describe('a failed build in the notification area, on every tab the Map included', () => {
+    it("MAP-119: gives the first part's reason and says the maps shown are the earlier ones", () => {
+        const t = render(
+            <MapsBuildToast
+                job={job({
+                    state: 'failed',
+                    failed: 34,
+                    failures: [{ label: 'Picture', error: 'a webp image, but png' }],
+                })}
+            />,
+        );
+        expect(t.text()).toContain(
+            'The maps could not be built: Picture: a webp image, but png (and 33 more). ' +
+                'The maps shown are from the earlier build.',
+        );
+    });
+});
+
 describe('the toast for the game on screen', () => {
     const plugins = (j: object | null) => ({
         plugins: [],
