@@ -55,9 +55,17 @@ describe('the real Doom extractor check of yarn ui:demo', () => {
         );
         expect(calls).toHaveLength(1);
         expect(calls[0]?.args).toContain(EXTRACTOR_TEST);
-        expect(calls[0]?.args.slice(0, 2)).toEqual([
+        /* the whole call, so the run stays behind the wait with vitest as its child: that a child
+         * of a holder neither waits nor holds is wait-for-quiet's own tests' to prove */
+        expect(calls[0]?.args).toEqual([
             expect.stringMatching(/wait-for-quiet\.mjs$/),
             '--',
+            'yarn',
+            'vitest',
+            'run',
+            EXTRACTOR_TEST,
+            '-t',
+            EXTRACTOR_FILTER,
         ]);
         expect(calls[0]?.env).toMatchObject({
             GAMESLATE_FREEDOOM1_WAD: '/home/user/repo/.cache/freedoom1.wad',
