@@ -298,6 +298,21 @@ describe('lastRunOf and a restart of the PC', () => {
         expect(lastRunOf(out, clock)?.runningElsewhere).toBe(true);
     });
 
+    it.each([
+        ['missing', undefined],
+        ['not a datetime', 'yesterday'],
+    ])('MAP-106: a begun record whose time is %s is replaced, not read', (_name, startedAt) => {
+        const kill = vi.spyOn(process, 'kill').mockReturnValue(true);
+        const out = begunAt(BOOT_MS + 60_000);
+        const file = path.join(out, '.last-build.json');
+        const record = JSON.parse(fs.readFileSync(file, 'utf8'));
+        expect(record.started.at).toBeTypeOf('string');
+        record.started.at = startedAt;
+        fs.writeFileSync(file, JSON.stringify(record));
+        expect(lastRunOf(out, clock)).toBeNull();
+        expect(kill).not.toHaveBeenCalled();
+    });
+
     it('MAP-106: an unexpected process-check code after this boot still throws', () => {
         vi.spyOn(process, 'kill').mockImplementation(() => {
             throw Object.assign(new Error('EINVAL'), { code: 'EINVAL' });
