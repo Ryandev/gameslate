@@ -11,3 +11,4 @@ export function supportedGames(repoRoot: string): Array<{
 }>;
 export function gamesTable(repoRoot: string): string;
 export function spliceGamesTable(readme: string, repoRoot: string): string;
+export function writeGamesTable(repoRoot: string): void;
