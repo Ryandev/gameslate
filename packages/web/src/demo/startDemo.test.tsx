@@ -318,6 +318,52 @@ describe('starting the demo page', () => {
         expect(asked).toEqual(['e1m1', 'e1m5']);
     });
 
+    it('DEMO-56: a recording that says no place and a live reading that has not either fails the job with why, and nothing is asked of the Worker', async () => {
+        let opened = 0;
+        data.messages = [hello];
+        await act(async () => {
+            await startDemo(
+                deps({
+                    openMapBuilder: () => {
+                        opened += 1;
+                        return Promise.resolve(builderOf(() => Promise.resolve(BUILT)));
+                    },
+                }),
+            );
+        });
+        await flush();
+        const plugins = (await (await window.fetch('/api/plugins')).json()) as {
+            job: { state: string; error: string };
+        };
+        expect(plugins.job.state).toBe('failed');
+        expect(plugins.job.error).toContain('does not say which level');
+        expect(opened).toBe(0);
+        expect(loadSteps.get().map).toBe('failed');
+    });
+
+    it('DEMO-56: a place entered later after that is built, and the job is no longer failed', async () => {
+        let theLine: DemoLine | undefined;
+        data.messages = [hello];
+        await act(async () => {
+            await startDemo(
+                deps({
+                    liveTransport: (d2, _q, line) => {
+                        theLine = line;
+                        return Promise.resolve(staticTransport(d2.messages, line));
+                    },
+                }),
+            );
+        });
+        await flush();
+        act(() => theLine?.enter('e1m1'));
+        await flush();
+        const plugins = (await (await window.fetch('/api/plugins')).json()) as {
+            job: { state: string };
+        };
+        expect(plugins.job.state).toBe('done');
+        expect(loadSteps.get().map).toBe('done');
+    });
+
     it('DEMO-55, MAP-52: a place whose part fails after another part was shown keeps what was built, says why, and the next place is built', async () => {
         const said: unknown[] = [];
         const asked: string[] = [];
@@ -357,7 +403,7 @@ describe('starting the demo page', () => {
             state: 'failed',
             error: 'e1m1.mesh: the plugin stopped',
         });
-        /* the builder is fine: the step is not failed, and the other place is built */
+        /* the builder is fine and open, so the step is done, not failed or still working; the other place is built */
         expect(loadSteps.get().map).toBe('done');
         act(() => theLine?.enter('e1m2'));
         await flush();

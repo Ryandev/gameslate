@@ -99,6 +99,8 @@ function startDownloads(deps: DemoDeps, data: DemoData) {
     return { allInputs, quickJs, files, paths };
 }
 
+const NO_PLACE = 'The recording does not say which level the player is in, so no map was built';
+
 /** The place the recording opens on, where the live reading will start (MAP-51): its part is
  * built first. */
 export function firstLocationOf(messages: DemoData['messages']): string | undefined {
@@ -156,7 +158,7 @@ function buildBehindTheApp(
         },
         settled: s => {
             if (s.outcome === 'failed') log('%s could not be built: %s', s.place, s.message);
-            /* a place that failed on its own leaves the builder, and so the step, working */
+            /* a place that failed on its own leaves the builder open and the step done; only a Worker that stopped fails it */
             loadSteps.set('map', s.outcome === 'failed' && s.stopped ? 'failed' : 'done');
             if (s.outcome !== 'built') return;
             try {
@@ -172,6 +174,12 @@ function buildBehindTheApp(
     void line.onEnter(place => queue.need(place));
     const first = firstLocationOf(data.messages);
     if (first !== undefined) queue.need(first);
+    else {
+        /* nothing says which level to build (DEMO-56): said, rather than left building nothing; the first place the live reading enters takes it away */
+        log('the recording opens on no place: no map is built until the reading enters one');
+        job.fail(NO_PLACE);
+        loadSteps.set('map', 'failed');
+    }
 }
 
 /**

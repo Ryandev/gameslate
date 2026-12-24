@@ -144,9 +144,14 @@ export function openExtraction(req: ExtractRequest): ExtractSession {
     }
     const { assets, notes } = listed;
     const result: ExtractResult = { built: 0, failed: [], notes };
+    let writer: AssetWriter | null = null;
     const run: Run = {
-        /* nothing recognised says nothing about what an earlier run built: no writer, no write */
-        writer: new AssetWriter(req.store, req.gameId, req.encoders),
+        /* made when first used: nothing recognised says nothing about what an earlier run built, and
+         * the writer makes the store's folders, so a list that finds nothing makes none */
+        get writer() {
+            writer ??= new AssetWriter(req.store, req.gameId, req.encoders);
+            return writer;
+        },
         result,
         held: [],
         onStored: req.onStored,

@@ -331,6 +331,18 @@ globalThis.__gsAssets = {
         expect([...store.entries()].map(([name, bytes]) => [name, bytes.length])).toEqual(files);
     });
 
+    it('DEMO-07: a list that finds nothing creates no folders on the store', async () => {
+        const store = new MemoryAssetStore();
+        const made: string[] = [];
+        const makeFolders = store.makeFolders.bind(store);
+        store.makeFolders = dirs => {
+            made.push(...dirs);
+            makeFolders(dirs);
+        };
+        await run(GUEST.replace("['a', 'bad']", '[]'), store);
+        expect(made).toEqual([]);
+    });
+
     it('DEMO-07: the inputs are closed when the sandbox cannot be opened', async () => {
         let closed = 0;
         const inputs = new BytesInputSet([{ name: 'in.bin', bytes: new Uint8Array([7]) }]);
