@@ -283,3 +283,6 @@
   `when` is known to be unmet (a place the player isn't in) is still left out, as it is with an
   inventory read. _(#328 reported such
   slots drawn as if carried; not reproduced, this is the behaviour as it stands)_
+- **ITEMS-55** Where the pack names its level progress (MAP-116), the vitals strip on Items shows
+  the same bar and text as the Map (MAP-123), after the health and magic meters, as its own
+  meter labelled "Level progress". _(#458)_

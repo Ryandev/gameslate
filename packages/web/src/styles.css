@@ -4484,6 +4484,158 @@ select {
     font-variant-numeric: tabular-nums;
 }
 
+/* The level bar (MAP-123, ITEMS-55): a slim track and "320 to level 14", in the strip and on the Map */
+.level-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.level-bar-track {
+    flex: 1;
+    min-width: 40px;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--surface-subtle);
+    overflow: hidden;
+}
+
+.level-bar-fill {
+    display: block;
+    height: 100%;
+    background: var(--accent, var(--magic));
+}
+
+.level-bar-text {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* Along the top of the Map, under its top row; taps pass through to the map (MAP-121, MAP-123) */
+.map-status-bars {
+    position: absolute;
+    top: 56px;
+    left: 8px;
+    right: 8px;
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    pointer-events: none;
+}
+
+.map-level-bar {
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--surface) 88%, transparent);
+}
+
+/* readable at arm's length: name 16 px or more, bar 12 px or more (MAP-121) */
+.boss-bar {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 4px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--surface) 92%, transparent);
+    border: 1px solid var(--border);
+    color: var(--ink);
+}
+
+.boss-bar-name {
+    font-size: 18px;
+    font-weight: 700;
+}
+
+.boss-bar-amount {
+    font-size: 16px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.boss-bar-track {
+    grid-column: 1 / -1;
+    height: 14px;
+    border-radius: 7px;
+    background: var(--surface-subtle);
+    overflow: hidden;
+}
+
+.boss-bar-fill {
+    display: block;
+    height: 100%;
+    background: #c4495d;
+}
+
+/* The chips and search above Ref's list of enemies (QUEST-23): a row a kind, touch-sized */
+.actor-filters {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.actor-filter-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.actor-chip {
+    min-height: 36px;
+    padding: 0 14px;
+    border-radius: 18px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.actor-chip[aria-pressed='true'] {
+    background: var(--ink);
+    color: var(--surface);
+    border-color: var(--ink);
+}
+
+.actor-search {
+    min-height: 36px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-size: 14px;
+}
+
+/* A hurt enemy's thin bar under its pin (MAP-120) */
+.enemy-health {
+    position: absolute;
+    left: 50%;
+    top: calc(100% + 2px);
+    width: 28px;
+    height: 4px;
+    transform: translateX(-50%);
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--ink) 35%, var(--surface));
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.enemy-health-fill {
+    display: block;
+    height: 100%;
+    background: #c4495d;
+}
+
 /* The once-per-origin offer to move from an IP address to the .local name (hostSwitch.ts): at the
  * top, over the bar's tabs, until it's dismissed or acted on (SHELL-21, decided 2026-12-08), in the
  * theme's own colours */

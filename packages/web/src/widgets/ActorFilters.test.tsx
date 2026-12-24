@@ -1,0 +1,189 @@
+import { guardNotNull, type ActorFilter, type SpoilerLevel } from '@gameslate/sdk';
+import { act } from 'react';
+import { describe, expect, it } from 'vitest';
+import type { ActorNotes } from '../notes/actorNotes.js';
+import { state } from '../testing/fixtures.js';
+import { render } from '../testing/render.js';
+import { scopeAt, underSpoilers } from '../testing/spoilers.js';
+import { ActorSection } from './ActorSection.js';
+
+/* QUEST-23, QUEST-24: the chips and the search above Ref's list of enemies. */
+
+const FILTERS: ActorFilter[] = [
+    {
+        id: 'kind',
+        label: 'Kind',
+        choices: [
+            { id: 'boss', label: 'Bosses' },
+            { id: 'common', label: 'Common' },
+        ],
+    },
+    {
+        id: 'area',
+        label: 'Area',
+        startsOnHere: true,
+        choices: [
+            { id: 'keep', label: 'Keep', locationId: 'keep' },
+            {
+                id: 'vault',
+                label: 'Vault',
+                locationId: 'vault',
+                revealWhen: { flag: 'vault_seen' },
+            },
+        ],
+    },
+];
+
+const NOTES: ActorNotes = {
+    drac: { name: 'Dracula', filters: { kind: ['boss'], area: ['vault'] } },
+    bat: { name: 'Bat', filters: { kind: ['common'], area: ['keep', 'vault'] } },
+    zombie: { name: 'Zombie', filters: { kind: ['common'], area: ['keep'] } },
+    plain: { name: 'Plain' },
+};
+
+function list(
+    level: SpoilerLevel = 'all',
+    flags: Record<string, boolean> = {},
+    locationId = 'cave',
+) {
+    const s = state({ flags, locationId });
+    return render(
+        underSpoilers(
+            <ActorSection
+                section={{ id: 'enemies', title: 'Enemies', filters: FILTERS, namesSafe: true }}
+                notes={NOTES}
+                state={s}
+                open
+                onToggle={() => undefined}
+                pictureSrc={() => null}
+            />,
+            scopeAt(level, { state: s }),
+        ),
+    );
+}
+/* sets the search box's value the way typing does */
+function typeInto(container: HTMLElement, value: string) {
+    const input = container.querySelector<HTMLInputElement>('input[type="search"]');
+    guardNotNull(input, 'the list has a search box');
+    const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    act(() => {
+        descriptor?.set?.call(input, value);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+}
+const names = (r: { container: HTMLElement }) =>
+    [...r.container.querySelectorAll('.guide-entry-title')].map(e => e.textContent);
+const chips = (r: ReturnType<typeof list>, row: string) =>
+    [...r.container.querySelectorAll(`[aria-label="${row}"] .actor-chip`)].map(e => [
+        e.textContent,
+        e.getAttribute('aria-pressed'),
+    ]);
+
+describe('the chips above the list (QUEST-23)', () => {
+    it('offers All and each choice a row a kind, all held to begin with', () => {
+        const r = list();
+        expect(chips(r, 'Kind')).toEqual([
+            ['All', 'true'],
+            ['Bosses', 'false'],
+            ['Common', 'false'],
+        ]);
+        expect(names(r)).toEqual(['Dracula', 'Bat', 'Zombie', 'Plain']);
+    });
+
+    it('a choice narrows the list, kinds combine, All clears the row', () => {
+        const r = list();
+        r.click(r.button('Common'));
+        expect(names(r)).toEqual(['Bat', 'Zombie']);
+        r.click(r.button('Keep'));
+        expect(names(r)).toEqual(['Bat', 'Zombie']);
+        r.click(r.button('Vault'));
+        expect(names(r)).toEqual(['Bat']);
+        const kindAll = r.container.querySelector<HTMLElement>('[aria-label="Kind"] .actor-chip');
+        r.click(kindAll ?? undefined);
+        expect(names(r)).toEqual(['Dracula', 'Bat']);
+    });
+
+    it('an area that starts here opens on the area the player is in', () => {
+        const r = list('all', {}, 'keep');
+        expect(names(r)).toEqual(['Bat', 'Zombie']);
+        expect(chips(r, 'Area')[1]).toEqual(['Keep', 'true']);
+        /* the player's own All stays All */
+        r.click(
+            r.container.querySelector<HTMLElement>('[aria-label="Area"] .actor-chip') ?? undefined,
+        );
+        expect(names(r)).toHaveLength(4);
+    });
+
+    it('with no choice naming the place, no area is held', () => {
+        expect(names(list('all', {}, 'elsewhere'))).toHaveLength(4);
+    });
+
+    it('a search narrows by name, and an empty result says what is on', () => {
+        const r = list();
+        typeInto(r.container, 'zom');
+        expect(names(r)).toEqual(['Zombie']);
+        r.click(r.button('Bosses'));
+        expect(names(r)).toEqual([]);
+        expect(r.container.querySelector('.actor-none')?.textContent).toBe(
+            'No enemies match Kind: Bosses, "zom".',
+        );
+    });
+});
+
+describe('what is offered (QUEST-24)', () => {
+    it('below Everything, a choice whose condition is not met is not offered', () => {
+        const r = list('left', { vault_seen: false });
+        expect(chips(r, 'Area').map(c => c[0])).toEqual(['All', 'Keep']);
+        expect(chips(list('left', { vault_seen: true }), 'Area').map(c => c[0])).toEqual([
+            'All',
+            'Keep',
+            'Vault',
+        ]);
+        expect(chips(list('all', { vault_seen: false }), 'Area').map(c => c[0])).toContain('Vault');
+    });
+
+    it('a choice held that is no longer offered is let go', () => {
+        const draw = (seen: boolean) => {
+            const s = state({ flags: { vault_seen: seen }, locationId: 'cave' });
+            return underSpoilers(
+                <ActorSection
+                    section={{ id: 'e', title: 'Enemies', filters: FILTERS, namesSafe: true }}
+                    notes={NOTES}
+                    state={s}
+                    open
+                    onToggle={() => undefined}
+                    pictureSrc={() => null}
+                />,
+                scopeAt('left', { state: s }),
+            );
+        };
+        const r = render(draw(true));
+        r.click(r.button('Vault'));
+        expect(names(r)).toEqual(['Dracula', 'Bat']);
+        r.rerender(draw(false));
+        expect(names(r)).toHaveLength(4);
+    });
+
+    it('a search never matches a name the list keeps back', () => {
+        const s = state({ flags: { met_drac: false } });
+        const notes: ActorNotes = {
+            drac: { name: 'Dracula', seenWhen: { flag: 'met_drac' }, filters: { kind: ['boss'] } },
+        };
+        const r = render(
+            underSpoilers(
+                <ActorSection
+                    section={{ id: 'e', title: 'Enemies', filters: FILTERS }}
+                    notes={notes}
+                    state={s}
+                    open
+                    onToggle={() => undefined}
+                    pictureSrc={() => null}
+                />,
+                scopeAt('left', { state: s }),
+            ),
+        );
+        typeInto(r.container, 'drac');
+        expect(names(r)).toEqual([]);
+        expect(r.container.textContent).not.toContain('Dracula');
+    });
+});
