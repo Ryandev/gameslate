@@ -522,9 +522,12 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   maintainer, 2026-12-24: maps built on 20 December by plugin 0.2.8 left Inventory with "no
   graphics/icons", and nothing there said a rebuild would bring them)_
 - **MAP-107** A pin group's badge counts only the pins the Map draws: where the level leaves a
-  cell out (MAP-99), the pins of that cell are not in the group's count, so a group of six pins,
-  three of them in a cell not explored, says 3 at "Only what I've found" and 6 at "Everything".
-  _(#382, a gap in #379's tests)_
+  cell out (MAP-99), the pins of that cell are not in the group's count. So take six pins within
+  one grouping radius, none of them a priority pin (spotlit, entry, exit, objective, secret or
+  one with a key glyph), three in a cell not explored: at "Only what I've found" the group says
+  3 (the remaining three are at the minimum group size, 3), and at "Everything" it says 6. A
+  pin drawn as a "?" (masked) is still drawn, so it stays in the count.
+  _(#382, a gap in #379's tests; #424, the blind pass's wording)_
 - **MAP-108** A pin that needs an objective (`requiresObjective`) which is active on the game's
   difficulty is drawn, its tag and its title, with that objective's own label, the one Missions
   and the pin's card show: for one pin, "2. Locate secret hangar" on a difficulty where the

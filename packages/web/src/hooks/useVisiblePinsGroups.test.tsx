@@ -62,6 +62,10 @@ describe('MAP-107: a pin group counts only the pins the level draws', () => {
         expect(groupSizes('found')).toEqual({ sizes: [3], singles: 0 });
     });
 
+    it('at "Only what is left" the cell reads masked, and the pins stay counted: a group of 6', () => {
+        expect(groupSizes('left')).toEqual({ sizes: [6], singles: 0 });
+    });
+
     it('at "Everything" the same pins make a group of 6', () => {
         expect(groupSizes('all')).toEqual({ sizes: [6], singles: 0 });
     });
