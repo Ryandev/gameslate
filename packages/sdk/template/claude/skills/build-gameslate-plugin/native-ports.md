@@ -28,3 +28,6 @@ difference (memory-offsets.md, "The decomp route"; 2026-12-13).
   by wall checks. Get past a place's first-visit scene before counting exit runs
   (Zelda 0.8.19, 2026-12-23).
 - **`gs-game press` and `gs-game recipe` don't drive the two Zelda ports** (2026-12-23).
+- **Read a port's own list of loaded files, not its command line** (Doom, 2026-12-23).
+- **`gs-game headless --under` with its own save and home folders;** compare the player's files
+  before and after.

@@ -8,6 +8,7 @@ import {
 import { monotonicMs } from '../clock.js';
 import type { LoadedBuild } from '../elf.js';
 import type { LoadedModule } from '../memory.js';
+import { readFieldCount } from './mono-field-count.js';
 import { MONO_LAYOUTS, MONO_LIBRARIES, UNITY_PLAYER, type MonoLayout } from './mono-layouts.js';
 import { MonoMemory, NotYet } from './mono-memory.js';
 
@@ -370,7 +371,7 @@ class Lookup {
 
     private ownFields(row: DataView): Map<string, Field> {
         const { cls, field } = this.layout;
-        const count = row.getInt32(cls.fieldCount, true);
+        const count = readFieldCount(this.memory, cls, row);
         const table = this.memory.pointerIn(row, cls.fields);
         if (count < 0 || count > MOST_FIELDS || (count > 0 && table === 0))
             throw new NotYet("a class's fields to settle");
@@ -443,14 +444,14 @@ class Lookup {
     /* Read only once the class is set up: that is when Mono marks a per-thread static, with a
      * negative offset where there was a 0. */
     private staticOffset(at: number, name: string): number {
-        const offset = this.memory.read(at + this.layout.field.offset, 4).getInt32(0, true);
+        const offset = this.memory.int32(at + this.layout.field.offset);
         if (offset < 0) throw new Refused(`${name} is kept once per thread`);
         return offset;
     }
 
     /* Where a class's statics are; null before the game has set the class up. A class has a method
      * table per domain, and Unity's player runs one. */
-    private staticsOf({ at, row }: FinishedClass): number | null {
+    private staticsOf({ at }: FinishedClass): number | null {
         const { cls, runtimeInfo, statics } = this.layout;
         const info = this.memory.pointer(at + cls.runtimeInfo);
         if (info === 0) return null;
@@ -463,10 +464,11 @@ class Lookup {
         if (tables.length > 1) throw new NotYet('one domain: the game runs in several');
         const [table] = tables;
         if (table === undefined) return null;
+        /* read now, not from `row`: Mono may count the methods only as it makes the table */
         const slot =
             statics.kind === 'slot'
                 ? statics.at
-                : statics.methods + row.getInt32(statics.methodCount, true) * POINTER_BYTES;
+                : statics.methods + this.memory.int32(at + statics.methodCount) * POINTER_BYTES;
         const found = this.memory.pointer(table + slot);
         if (found === 0) return null;
         /* the answer is final: only for statics that are there */
