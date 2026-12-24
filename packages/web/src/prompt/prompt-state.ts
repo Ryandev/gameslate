@@ -96,7 +96,14 @@ function withoutSpoilers(p: PromptStateInput): { input: PromptStateInput; keptBa
             stage: facts.stage,
             ...(facts.progressFacts ? { progressFacts: facts.progressFacts } : {}),
         },
-        keptBack: p.spoilers.level === 'left' ? { ...keptBack, spots: p.unseenPins } : keptBack,
+        keptBack:
+            p.spoilers.level === 'left'
+                ? {
+                      ...keptBack,
+                      spots: p.unseenPins,
+                      counters: counterKeptBack(p.state, p.pack, p.spoilers),
+                  }
+                : keptBack,
     };
 }
 
@@ -156,6 +163,20 @@ function readableCounters(
         const view = getCounterView(counter, state);
         return view ? [[counter.label, view.text]] : [];
     });
+}
+
+/* SPOILERS-41: how many counters with a value the level kept out of `readableCounters` */
+function counterKeptBack(
+    state: GameState,
+    pack: PackData | undefined,
+    spoilers: SpoilerScope,
+): number {
+    return (pack?.catalogue.counters ?? []).filter(
+        counter =>
+            getCounterView(counter, state) !== undefined &&
+            pack &&
+            !counterNamedByItems(spoilers, pack.catalogue, state, counter.id),
+    ).length;
 }
 
 interface Known {
