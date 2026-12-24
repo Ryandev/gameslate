@@ -95,8 +95,21 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x` to `0.27.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.31.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.31.0** (MAP-93 to 97, #329): GS3D version 3, a mesh that names the cell of each triangle,
+  and `meshWithCells(mesh, cells)`, which makes one from a version 1 or 2 mesh and one cell id (or
+  `undefined`) per triangle, opaque ones first; `parseMesh` gives `triangleCells`, `meshProblem`
+  reads it. A map layer that hides cells (`exploredWhen`) keeps its 3D view and draws only the
+  triangles of the cells explored; a cell the layer names no condition for, or whose state isn't
+  read, is drawn. **A plugin whose mesh uses `meshWithCells` needs a core on the sdk that ships it,
+  so it sets `minSdk` to `0.31.0`**: an older core refuses version 3 (it never draws a room that
+  should be hidden) and its build would fail. A mesh with no cells, version 1 or 2, reads as
+  before, and on a layer that hides cells is still not drawn (the vector plan is).
+- **0.29.0** (#297): a Unity game's memory by class and field name (`memory.mono.find`, with
+  `getMonoField`, `getMonoStatic` and `readMonoString`), many addresses in one call
+  (`memory.readMany`), and a build's `gameCodeSha1`: a Unity program is read only when its
+  `Assembly-CSharp.dll` is one the build pins (`docs/specs/unity-mono.md` in the core).
 - **0.27.0** (#198): `PIN_DONE_WORDS` gains `Found`, for a place the player finds (a Doom
   secret sector reads "Secret (Found)", not "(Opened)"). A plugin that sets it requires the sdk
   that ships it: an older core's catalogue schema refuses it.
@@ -104,7 +117,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `known` (the plugins the core can install itself), `InstalledInfo` requires `index` (its pin, when
   newer) and `PluginPreview` requires `knownAs`. No plugin reads these: only a daemon and a web
   page built together do, so the two must ship together (as they do in the core's release).
-- **0.27.0** (unreleased; MAP-65 to MAP-77, #291): a map can be shaded by height relative to the
+- **0.28.0** (MAP-65 to MAP-77, #291): a map can be shaded by height relative to the
   player. A floorplan output's `drawing` may carry `heights: { data, reach }`: `data` is a heights
   file (a `Uint8Array` in plugin code, little-endian: magic `GSHT`, version 1, a triangle count and
   a wall count as `u32`; then each triangle as 3 corners of x, y, height in `float32` (36 bytes),
@@ -119,10 +132,16 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `encodeHeights({ triangles, walls })` (9 and 6 numbers each), `decodeHeights`, and the limits.
   **An older core drops the unknown field and draws the SVG as before** (no `minSdk` needed), as
   does a newer one with no WebGL2. The core writes `maps/<id>.heights.bin` beside the SVG.
+  `FloorplanDrawingOutput` is the type of a drawing a plugin returns, its heights as bytes
+  (`FloorplanDrawing` is what crosses the sandbox).
+- **0.30.0** (SHELL-34, #317): a build in a manifest's `builds` may carry a `version`, a short
+  plain label for the game version it matches, which the core shows as "Works with" when it finds a
+  game in a version no plugin lists. **A plugin that labels a build sets `minSdk` to `0.30.0` or
+  later**: an older core refuses the whole manifest. `BUILD_VERSION_SDK` names that version.
 - **0.26.0** (OVERLAP-01 to 03, #209): `gameslate-plugin overlap <sourcesDir> <file>... --paraphrase`
   lists each sentence with 0.6+ of its stemmed content words (4+) in one source sentence, beside
   that sentence, for a person to read (`findParaphrases`, `formatParaphrase`). It never fails.
-- **Unreleased** (MAP-56 to 61, #273): GS3D version 2, a mesh with an index block (each distinct
+- **0.28.0** (MAP-56 to 61, #273): GS3D version 2, a mesh with an index block (each distinct
   vertex once, 16-bit indices, 32-bit from 65,536 vertices), and `indexMesh(vertexList)`, which
   makes one from a version 1 vertex list (and returns the list when version 2 would not be smaller),
   with `parseMesh` and `meshVertexList`; `meshProblem` reads both versions. **A plugin whose mesh

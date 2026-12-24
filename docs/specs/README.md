@@ -44,6 +44,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [spoilers.md](spoilers.md) | `SPOILERS-`: the per-game spoiler level, every page's "?" and Reveal, the chat's filter |
 | [netcmd.md](netcmd.md) | `NETCMD-`: reading a game through RetroArch's network commands (macOS's route; not started on Windows) |
 | [windows-memory.md](windows-memory.md) | `WINMEM-`: reading an emulator's memory on Windows, through koffi |
+| [unity-mono.md](unity-mono.md) | `MONO-`: reading a Unity game's Mono objects by class and field name (#297) |
 | [os-processes.md](os-processes.md) | `OSPROC-`: the OS layer's process view, and what an OS can't do (#28) |
 | [os-dirs.md](os-dirs.md) | `OSDIR-`: the OS layer's folders and IPC endpoint, and the Windows named pipe's ACL (#28; 01-06 built, the pipe not) |
 | [os-network.md](os-network.md) | `OSNET-`: the OS layer's network view: adapters, what the PC is, the port probe (#28) |
@@ -68,6 +69,7 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [identity-check.md](identity-check.md) | `IDENT-`: `tools/identity-check.mjs`, the commit identities `.mailmap` declares (#224) |
 | [release-plugins.md](release-plugins.md) | `RELPLUG-`: what `yarn release-plugins` refuses before it waits for a quiet machine (#241, #245) |
 | [remote-check.md](remote-check.md) | `REMOTE-`: `check-and-commit --remote`, the full check on the gaming PC |
+| [freshness.md](freshness.md) | `FRESH-`: the 7-day install age gate and the nightly list of dependencies with older updates (#226) |
 | [csp.md](csp.md) | `CSP-`: the page's Content-Security-Policy and Trusted Types (#231) |
 | [overlap.md](overlap.md) | `OVERLAP-`: `gameslate-plugin overlap`, the check of guide text against its sources (#209) |
 | [ignored-result.md](ignored-result.md) | `IGNORED-`: the lint rule on a dropped call result, and what a `void` drop needs (#235) |

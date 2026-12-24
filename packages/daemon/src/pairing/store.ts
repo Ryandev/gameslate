@@ -76,9 +76,6 @@ const PairingFileSchema = z
 /** Who the main device is (PAIRING-59, 64): none yet, the PC's own page, or a paired device. */
 export type Main = { kind: 'none' } | { kind: 'pc' } | { kind: 'device'; id: string };
 
-/** What a reset takes: everything, or all but the main device (PAIRING-18, 62). */
-export type ResetScope = 'all' | 'keepMain';
-
 /** What a claim came to: the first one wins, the rest are told it's taken (PAIRING-59). */
 export type ClaimOutcome =
     { kind: 'claimed'; device: PairedDevice | null; secret: string | null } | { kind: 'taken' };
@@ -298,18 +295,16 @@ export class PairingStore {
         return this.drop(id);
     }
 
-    /** Reset pairing: every device and pending code goes (PAIRING-18). `all` takes the main
-     * device too, as the PC's own reset does; `keepMain` is the main device's own page, which
-     * keeps it until the factory reset is built (PAIRING-62). A file that can't be written throws
-     * and changes nothing: cleared only in memory, the devices would be refused now and paired
-     * again at the next start. */
-    reset(scope: ResetScope): void {
+    /** Factory reset: every device, the main device and the record of it, and every pending code
+     * go (PAIRING-18, 62), whoever asked. A file that can't be written throws and changes
+     * nothing: cleared only in memory, the devices would be refused now and paired again at the
+     * next start. */
+    reset(): void {
         const devices = [...this.devicesById];
         const pending = this.pending;
         const primary = this.primary;
-        for (const [id] of devices)
-            if (scope === 'all' || !this.isMain(id)) this.devicesById.delete(id);
-        if (scope === 'all') this.primary = null;
+        this.devicesById.clear();
+        this.primary = null;
         const migrated = this.migrated;
         this.migrated = true;
         this.pending = [];
@@ -338,7 +333,7 @@ export class PairingStore {
             this.migrated = true;
             return false;
         }
-        this.reset('all');
+        this.reset();
         return true;
     }
 

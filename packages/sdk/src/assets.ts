@@ -256,15 +256,17 @@ export type AssetOutputWire = z.infer<typeof AssetOutputSchema>;
 
 export const AssetResultSchema = z.object({ outputs: z.array(AssetOutputSchema).max(1000) });
 
-/** An output as plugin code builds it: binary data as bytes. */
+/** A floorplan's drawing as plugin code returns it: its heights as bytes (`encodeHeights`).
+ * `FloorplanDrawing` is what crosses the sandbox, where they are a reference. */
+export type FloorplanDrawingOutput = Omit<FloorplanDrawing, 'heights'> & {
+    heights?: { data: Uint8Array; reach: number };
+};
+
 type FloorplanWire = Extract<AssetOutputWire, { kind: 'floorplan' }>;
+/** An output as plugin code builds it: binary data as bytes. */
 export type AssetOutput =
     | Exclude<AssetOutputWire, { kind: 'mesh' | 'image' | 'floorplan' }>
-    | (Omit<FloorplanWire, 'drawing'> & {
-          drawing: Omit<FloorplanDrawing, 'heights'> & {
-              heights?: { data: Uint8Array; reach: number };
-          };
-      })
+    | (Omit<FloorplanWire, 'drawing'> & { drawing: FloorplanDrawingOutput })
     | (Omit<Extract<AssetOutputWire, { kind: 'mesh' }>, 'data'> & { data: Uint8Array })
     | (Omit<Extract<AssetOutputWire, { kind: 'image' }>, 'pixels'> & { pixels: Uint8Array });
 
