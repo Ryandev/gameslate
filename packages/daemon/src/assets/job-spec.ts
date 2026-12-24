@@ -79,13 +79,16 @@ export function keepOutcome(
     spec: AssetJob,
     state: JobStatus['state'],
     log: (line: string) => void,
-): void {
-    if (state !== 'failed' && state !== 'cancelled') return;
+): 'kept' | 'not kept' | 'nothing to keep' {
+    if (state !== 'failed' && state !== 'cancelled') return 'nothing to keep';
     try {
         recordEnded(spec.outDir, state, spec.assetCode);
+        return 'kept';
     } catch (e) {
-        /* Reported: the outcome could not be kept; the log says it, the job's own state stands */
+        /* Reported: the outcome could not be kept; the log says it, the job's own state stands,
+         * and the caller keeps it in memory for as long as GameSlate runs (MAP-103) */
         log(`[maps] could not keep how ${spec.gameId}'s build ended: ${String(e)}`);
+        return 'not kept';
     }
 }
 

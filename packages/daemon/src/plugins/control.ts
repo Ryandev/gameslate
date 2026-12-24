@@ -107,6 +107,8 @@ interface ActiveJob {
     cancelled: boolean;
 }
 
+const unkeptKey = (gameId: string, sha256: string) => `${gameId}\n${sha256}`;
+
 function replyNoStore(res: http.ServerResponse, status: number, body: unknown): void {
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(body));
@@ -118,6 +120,9 @@ export class PluginControl {
     private loaded: LoadedPlugins;
     /** told whenever a job has ended, whatever its outcome (the one game waiting for it, MAP-86) */
     onJobEnd: (() => void) | null = null;
+    /* games whose cancelled or failed end could not be written to disk (a read-only maps folder),
+     * by asset code: still the player's no until GameSlate next runs (MAP-103) */
+    private readonly unkeptOutcomes = new Set<string>();
 
     constructor(readonly opts: PluginControlOptions) {
         this.loaded = opts.loaded;
@@ -291,7 +296,8 @@ export class PluginControl {
                 status.error = e instanceof Error ? e.message : String(e);
             })
             .finally(() => {
-                keepOutcome(spec, status.state, this.opts.log);
+                if (keepOutcome(spec, status.state, this.opts.log) === 'not kept')
+                    this.unkeptOutcomes.add(unkeptKey(gameId, spec.assetCode.sha256));
                 this.onJobEnd?.();
             });
         return null;
@@ -326,6 +332,11 @@ export class PluginControl {
         /* the plugin author's to fix, not the player's: the map is written and the pins draw */
         for (const u of result.undeclaredPinCategories) this.opts.log(`pin category: ${u.line}`);
         status.state = runOutcome(result);
+    }
+
+    /** Whether the last end of `gameId`'s build with this asset code was kept only in memory. */
+    outcomeUnkept(gameId: string, sha256: string): boolean {
+        return this.unkeptOutcomes.has(unkeptKey(gameId, sha256));
     }
 
     private liveLocation(gameId: string): string | null {

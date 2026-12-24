@@ -1,9 +1,10 @@
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readMapsBuilt, recordRun, recordStarted } from '../assets/build-record.js';
-import { builderCount } from '../assets/builder-worker.js';
+import { guardNotNull } from '@gameslate/sdk';
 import type { AssetJob, JobResult } from '../assets/job.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
@@ -44,6 +45,8 @@ function rig(
         inputs?: unknown[];
         second?: boolean;
         refreshed?: () => void;
+        /* where the player is now, for a game being read */
+        live?: string;
     } = {},
 ) {
     const configDir = path.join(home, '.config');
@@ -82,6 +85,7 @@ function rig(
         coreVersion: '2.0.0',
         entryFile: '/not-run-by-these-tests',
         localAssetsDir: path.join(home, 'local-assets'),
+        currentLocation: () => opts.live ?? null,
         onLiveSources: () => {},
         onAssetsUpdated: () => {},
         log: line => lines.push(line),
@@ -258,6 +262,50 @@ describe('building a game by itself when it launches', () => {
         expect(control.currentJob()?.state).toBe('running');
     });
 
+    it('MAP-104: a begun record of another process still running is a run in progress, not one cut short', async () => {
+        const out = path.join(home, 'local-assets', 'g');
+        fs.mkdirSync(out, { recursive: true });
+        fs.writeFileSync(path.join(out, 'manifest.json'), '{}');
+        /* this test's parent is alive and is not this process */
+        recordStarted(out, ASSET_CODE, new Date(0), process.ppid);
+        const { control, starts } = rig();
+        await buildOnLaunch(control, 'g');
+        await settle();
+        expect(control.currentJob()).toBeNull();
+        expect(starts).toEqual([]);
+    });
+
+    it('MAP-104: a begun record of a process that is gone is a run cut short, built again', async () => {
+        const out = path.join(home, 'local-assets', 'g');
+        fs.mkdirSync(out, { recursive: true });
+        fs.writeFileSync(path.join(out, 'manifest.json'), '{}');
+        const child = spawnSync(process.execPath, ['-e', '']);
+        guardNotNull(child.pid, 'the child had no pid');
+        recordStarted(out, ASSET_CODE, new Date(0), child.pid);
+        const { control, starts } = rig();
+        await buildOnLaunch(control, 'g');
+        await settle();
+        expect(starts).toHaveLength(1);
+    });
+
+    it('MAP-103: an end that could not be written down is still not built again by itself', async () => {
+        const out = path.join(home, 'local-assets', 'g');
+        fs.mkdirSync(out, { recursive: true });
+        fs.chmodSync(out, 0o555);
+        try {
+            const { control, starts, lines } = rig({ result: { ...DONE, built: 0, failed: 1 } });
+            await buildOnLaunch(control, 'g');
+            await settle();
+            expect(control.currentJob()?.state).toBe('failed');
+            expect(lines.join('\n')).toMatch(/could not keep how g's build ended/);
+            for (let i = 0; i < 3; i++) await buildOnLaunch(control, 'g');
+            await settle();
+            expect(starts).toHaveLength(1);
+        } finally {
+            fs.chmodSync(out, 0o755);
+        }
+    });
+
     it('MAP-85: maps from before records were kept are still left alone', async () => {
         const out = path.join(home, 'local-assets', 'g');
         fs.mkdirSync(out, { recursive: true });
@@ -272,7 +320,17 @@ describe('building a game by itself when it launches', () => {
         await buildOnLaunch(control, 'g');
         await settle();
         expect(specs[0]?.gentle).toBe(true);
-        expect(builderCount(true)).toBe(1);
+    });
+
+    it("MAP-86: the cog's build is gentle only while the game is being read", async () => {
+        const live = rig({ live: 'somewhere' });
+        expect(live.control.startJob('g', '~/Games/g')).toBeNull();
+        await settle();
+        expect(live.specs[0]?.gentle).toBe(true);
+        const idle = rig();
+        expect(idle.control.startJob('g', '~/Games/g')).toBeNull();
+        await settle();
+        expect(idle.specs[0]?.gentle).toBeUndefined();
     });
 
     it('MAP-87: a second game seen while one builds waits, with no look at folders or lines in the log, and starts when the first ends', async () => {

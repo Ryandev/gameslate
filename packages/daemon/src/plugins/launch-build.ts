@@ -81,6 +81,7 @@ async function start(control: PluginControl, w: Watch, gameId: string): Promise<
     if (!opts.settings.isOn(owner.id, 'assets') || opts.blocks.gameRefused(gameId)) return;
     if (control.mapsBuilt(gameId).state !== 'none') return;
     if (declined(control, gameId, installed.sha256)) return;
+    /* a run of another process (`extract-assets` in a terminal) is on: two would write one folder */
     const files = control.filesProblem(owner);
     /* not agreed yet: nothing is read, and the Map asks (MAP-82) */
     if (files === REVIEW_FIRST) return;
@@ -119,6 +120,10 @@ function buildFolder(control: PluginControl, game: Game): string | undefined {
 /* A cancel or a failure of this very asset code is the player's no, kept on disk: only a run cut
  * short, or a new asset code, builds again by itself (MAP-81, MAP-85) */
 function declined(control: PluginControl, gameId: string, sha256: string): boolean {
+    if (control.outcomeUnkept(gameId, sha256)) return true;
     const last = lastRunOf(path.join(control.opts.localAssetsDir, gameId));
+    /* a run of another process (`extract-assets` in a terminal) is on: two would write one folder
+     * (MAP-104) */
+    if (last?.runningElsewhere) return true;
     return !!last && !last.unfinished && last.outcome !== 'done' && last.sha256 === sha256;
 }
