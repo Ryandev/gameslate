@@ -53,6 +53,19 @@ it to review its own work").
 Why: reviewing the MacBook's PRs took about 100 comments on 2026-12-23 and held up game support,
 while its session sat idle.
 
+## Whose turn it is
+
+`node tools/pr-turns.mjs` lists every open PR under the session whose turn it is. Each session
+runs it at the start of a PR pass and **before saying it's waiting on the other**.
+
+- A PR stays the lead's turn from `For the lead session: ...` until the lead posts the literal
+  review line, for a plain read too. "Read it, yours to merge" in free text answers nothing.
+- With no PR of its own to move, a session takes its next ticket; it never stops to wait.
+
+Why: on 2026-12-24 the lead answered #452, #453 and #455 at 19:51 without the line. The MacBook
+waited for it until the maintainer asked at 21:56, holding up a release and a deploy; #453 merged
+the minute the line went up.
+
 ## Two rounds, and only what changed
 
 **Decided (the maintainer, 2026-12-23):** "we need a cap on review rounds", and "only review

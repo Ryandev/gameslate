@@ -977,17 +977,23 @@ describe('the plugin control (GAMEDIR-07, 08, 10)', () => {
         const { c } = controlWith(r);
         r.run(path.join(home, 'Apps', 'soh', 'soh'));
         expect(r.answer({ id: foundFolder(r.game, r.pc())!.id, use: true })).toBeNull();
+        const forgotten: string[] = [];
         const grants = fileGrantsForgettingFolders(
             path.join(home, 'grants2'),
             () => {},
             () => c,
+            { forgetPlugin: id => void forgotten.push(id) },
         );
         grants.acceptAll(r.manifest);
         grants.forget('demo');
         expect(r.running.agreed('demo', 'g')).toEqual([]);
+        /* and the player's Allow to read its games is forgotten with them (SETTINGS-125) */
+        expect(forgotten).toEqual(['demo']);
         /* and the daemon's entry point builds its grants through it */
         const cli = fs.readFileSync(path.join(import.meta.dirname, '../cli/cli.ts'), 'utf8');
-        expect(cli).toContain('fileGrantsForgettingFolders(paths.configDir, log, control)');
+        expect(cli).toContain(
+            'fileGrantsForgettingFolders(paths.configDir, log, control, daemon.consent)',
+        );
     });
 
     it('GAMEDIR-07, 08: the listing carries the found folder as shown; a yes through the route offers it; a build reads it', async () => {

@@ -174,8 +174,9 @@
   one byte are read, so a file that grows after it was measured is refused, not read whole. A
   manifest that can't be opened for any reason but being absent (no permission, a path under a
   file) gives no names and is logged once per cause, like an unreadable one; only an absent
-  manifest is silent. Each views call costs one open, one fstat and one close even when the
-  cache answers; any more per-call work than that belongs in this criterion. _(#434, lows from
+  manifest is silent. Each views call costs, when the manifest opens, one open, one fstat and
+  one close even when the cache answers (an absent or unopenable manifest costs one open and no
+  fstat or close); any more per-call work than that belongs in this criterion. _(#434, lows from
   #430; #445)_
 - **MISSIONS-33** A timeline (`ui.timelines`) may say which tab it belongs to: `group: 'main'`
   draws it under Main Quests, last in that tab (after the Walkthrough, or after the missions list

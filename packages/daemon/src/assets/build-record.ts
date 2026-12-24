@@ -188,8 +188,8 @@ export function recordEnded(
     });
 }
 
-/* Slack for the boot time being computed: a suspend may not count in `os.uptime()`, which moves
- * the computed boot later. Erring toward "after boot" keeps a possibly live run held back. */
+/* Slack for the boot time being computed from `os.uptime()` and the wall clock, which differ by
+ * clock rounding and skew. Erring toward "after boot" keeps a possibly live run held back. */
 const BOOT_MARGIN_MS = 10_000;
 
 /* A pid written before the PC last started is some other program's now (processes started at boot
