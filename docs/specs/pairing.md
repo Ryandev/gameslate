@@ -1217,11 +1217,16 @@ PAIRING-21):
   A presses the one in focus, B keeps. The keys go on working. Nothing is read while the page is
   hidden or unfocused, and nothing is sent to the controller. A button already held when the page
   loads, shows again or gains focus does nothing until it is let go, and a press in PAIRING-19's
-  settle half second is ignored: the A that launched the shortcut never answers. Its script stays
-  allowed by hash, with no new permission. Tests (a fake `getGamepads` and animation frame): the
-  stick and the D-pad move the focus; A presses the focused button; B keeps; A held before the
-  settle does nothing; a button held at load, at focus and at showing again needs a release first;
-  nothing is read while hidden or unfocused.
+  settle half second is ignored: the A that launched the shortcut never answers. A pad the browser
+  lists late (an empty list is not a let-go) must let go of its buttons before it answers, which can
+  cost the player one extra first press. A diagonal stick follows its stronger axis. B keeps
+  before A is read, so A and B together keep; an A in the frame that moved the focus is dropped,
+  so "Remove them all" is never pressed before its ring is drawn; with neither button in focus, A
+  keeps. Its script stays allowed by hash, with no new permission. Tests (a fake `getGamepads` and
+  animation frame, with the pad in any slot): the stick and the D-pad move the focus; A presses the
+  focused button; B keeps; A held before the settle does nothing; a button held at load, at focus,
+  at showing again or on a pad listed late needs a release first; a direction with A in one frame
+  presses nothing; nothing is read while hidden or unfocused.
 
 ### Saying where it stands
 

@@ -33,6 +33,8 @@ let posts: { url: string; init: RequestInit | undefined }[] = [];
  * the next animation frame reads */
 let padDown = new Set<number>();
 let axes: [number, number] = [0, 0];
+/* which slots of getGamepads() hold the pad; a false one is the null a browser lists for no pad */
+let padSlots: boolean[] = [true];
 let frames: FrameRequestCallback[] = [];
 let reads = 0;
 let focused = true;
@@ -45,7 +47,9 @@ function fakePads(): Gamepad[] {
         touched: false,
         value: 0,
     }));
-    return [{ buttons, axes: [...axes] } as unknown as Gamepad];
+    return padSlots.map(
+        present => (present ? { buttons, axes: [...axes] } : null) as unknown as Gamepad,
+    );
 }
 
 /** One animation frame: the page's poll runs once. */
@@ -63,6 +67,7 @@ function open(
     posts = [];
     padDown = new Set();
     axes = [0, 0];
+    padSlots = [true];
     frames = [];
     reads = 0;
     focused = true;
@@ -467,6 +472,82 @@ describe('the Reset page answers a controller (PAIRING-68)', () => {
         expect(reads).toBe(before);
         expect(said()).toBe('');
         expect(posts).toEqual([]);
+    });
+
+    it('PAIRING-68: a pad listed late with A held does nothing until it lets go', () => {
+        open({ devices: 1, pending: 0 });
+        padSlots = [false]; /* the browser lists no pad yet */
+        padDown = new Set([0]);
+        frame();
+        settle();
+        frame();
+        padSlots = [true]; /* listed at last, A still down */
+        frame();
+        frame();
+        expect(said()).toBe('');
+        padDown = new Set([0, 15]); /* A with the D-pad right: no reset either */
+        frame();
+        expect(posts).toEqual([]);
+        padDown = new Set();
+        frame();
+        tap(0);
+        expect(said()).toBe(`${RESET_WORDS.kept} ${RESET_WORDS.close}`);
+    });
+
+    it('PAIRING-68: a direction and A read in one frame move the focus and press nothing', () => {
+        open({ devices: 1, pending: 0 });
+        ready();
+        padDown = new Set([0, 15]);
+        frame();
+        expect(document.activeElement).toBe(button('remove'));
+        expect(posts).toEqual([]);
+        expect(said()).toBe('');
+        padDown = new Set([0]); /* A still held from that frame: it does not fire later */
+        frame();
+        expect(posts).toEqual([]);
+    });
+
+    it('PAIRING-68: A and B together keep them', () => {
+        open({ devices: 1, pending: 0 });
+        ready();
+        tap(15);
+        tap(0, 1);
+        expect(posts).toEqual([]);
+        expect(said()).toBe(`${RESET_WORDS.kept} ${RESET_WORDS.close}`);
+    });
+
+    it('PAIRING-68: with neither button in focus, A keeps them', () => {
+        open({ devices: 1, pending: 0 });
+        ready();
+        button('keep').blur();
+        expect(document.activeElement).toBe(document.body);
+        tap(0);
+        expect(posts).toEqual([]);
+        expect(said()).toBe(`${RESET_WORDS.kept} ${RESET_WORDS.close}`);
+    });
+
+    it('PAIRING-68: a diagonal stick follows its stronger axis', () => {
+        open({ devices: 1, pending: 0 });
+        ready();
+        axes = [0.8, -0.55]; /* mostly right, a little up */
+        frame();
+        expect(document.activeElement).toBe(button('remove'));
+        axes = [0, 0];
+        frame();
+        button('keep').focus();
+        axes = [-0.55, 0.8]; /* mostly down */
+        frame();
+        expect(document.activeElement).toBe(button('remove'));
+    });
+
+    it('PAIRING-68: the pad is found in any slot, past an empty one', () => {
+        open({ devices: 1, pending: 0 });
+        padSlots = [false, true];
+        ready();
+        tap(15);
+        expect(document.activeElement).toBe(button('remove'));
+        tap(0);
+        expect(posts).toHaveLength(1);
     });
 
     it('PAIRING-68: a browser with no gamepad support still works by keys', () => {
