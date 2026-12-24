@@ -721,6 +721,33 @@ describe('the answers in Settings, and forgetting one (SETTINGS-119)', () => {
         expect(r.desk.answers().answers).toMatchObject([{ offered: false, game: { name: 'g' } }]);
     });
 
+    it("SETTINGS-125: forgetting a plugin's Allows stops a game it was reading and keeps its Never and other plugins' answers", () => {
+        const r = answered();
+        r.consents.record(
+            { pluginId: 'a', gameId: 'h', builds: ['b1'], listed: ['b1'], answer: 'never' },
+            false,
+        );
+        r.consents.record(
+            { pluginId: 'z', gameId: 'g', builds: ['b1'], listed: ['b1'], answer: 'allow' },
+            false,
+        );
+        expect(r.desk.mayRead('g')).toBe(true);
+        r.desk.forgetPlugin('a');
+        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.stopped).toContain('g');
+        expect(r.consents.now().entries.map(e => `${e.pluginId}:${e.gameId}:${e.answer}`)).toEqual([
+            'a:h:never',
+            'z:g:allow',
+        ]);
+    });
+
+    it('SETTINGS-128: a plugin whose Allows cannot be forgotten throws, and the Allow stays', () => {
+        const r = answered();
+        fs.mkdirSync(path.join(dir, 'reading-consents.json.tmp'));
+        expect(() => r.desk.forgetPlugin('a')).toThrow(/Can't save/);
+        expect(r.desk.mayRead('g')).toBe(true);
+    });
+
     it('SETTINGS-119: a forget that cannot be saved says why, keeps the answer listed and keeps reading', () => {
         const r = answered();
         fs.mkdirSync(path.join(dir, 'reading-consents.json.tmp'));

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { extractInputs, readsText, runExtractJob } from '../assets/extract-cli.js';
 import { downloadInputsOrReport, publicDownloadCache } from '../assets/downloads.js';
 import type { ConsentDesk } from '../attach/consent-desk.js';
+import { forgetWithGrants } from '../attach/consent-wiring.js';
 import { DirectAttach, DIRECT_POLL_MS } from '../attach/direct-attach.js';
 import { daemonLoop } from '../loop-watch.js';
 import { InstallRoutes } from '../install/install-routes.js';
@@ -247,7 +248,10 @@ async function pluginInstaller(
         /* the tester's build updates only through the core's signed channel (UPDATES-17) */
         selfUpdates: TESTER.appDir === undefined,
         fileGrants: new FileGrants(paths.configDir, log, id =>
-            control().pcFolders().running?.forgetPlugin(id),
+            forgetWithGrants({
+                folders: control().pcFolders().running,
+                consent: daemon.consent,
+            })(id),
         ),
         reload: async () => {
             const previous = control().loadedPlugins();

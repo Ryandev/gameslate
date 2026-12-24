@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { guard } from '@gameslate/sdk';
 import { z } from 'zod';
 import { writePrivateFileOrThrow } from '../config/boundaries.js';
 
@@ -155,6 +156,23 @@ export class ReadingConsents {
             return null;
         }
         return this.write(without(loaded.entries));
+    }
+
+    /**
+     * Forgets every Allow the plugin holds, for every game (SETTINGS-125): the plugin is removed or
+     * another is added under its id. Nevers stay, since keeping one can only refuse (SETTINGS-129).
+     * Unlike `forget` it throws while the file can't be read or written, so the caller changes
+     * nothing: a damaged file would bring the Allow back once fixed by hand.
+     */
+    forgetAllows(pluginId: string): 'forgot' | 'had-none' {
+        const loaded = load(this.file);
+        /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
+        if (loaded.kind === 'problem') throw new Error(loaded.reason);
+        const kept = loaded.entries.filter(e => e.pluginId !== pluginId || e.answer !== 'allow');
+        if (kept.length === loaded.entries.length) return 'had-none';
+        const why = this.write(kept);
+        guard(why === null, () => `${why}`);
+        return 'forgot';
     }
 
     private write(entries: readonly ConsentEntry[]): string | null {

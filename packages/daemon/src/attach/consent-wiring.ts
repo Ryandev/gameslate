@@ -28,6 +28,19 @@ export function answeringAt(desk: ConsentDesk, control: PluginControl): PluginCo
     return control;
 }
 
+/** What is forgotten with a plugin's file grants (FILES-22): the folders agreed to for it
+ * (GAMEDIR-15) and the player's Allow to read a game (SETTINGS-125). One function, so the daemon's
+ * wiring has a test that fails when either is left out. Throws while a record can't be changed. */
+export function forgetWithGrants(parts: {
+    folders: { forgetPlugin(id: string): void } | undefined;
+    consent: { forgetPlugin(id: string): void } | undefined;
+}): (id: string) => void {
+    return id => {
+        parts.folders?.forgetPlugin(id);
+        parts.consent?.forgetPlugin(id);
+    };
+}
+
 /** The daemon's first-time prompt: its files in `configDir`, its journal on stderr, the OS's own
  * look at each program; a program it lets be read is recorded in `reading`. */
 export function daemonConsent(

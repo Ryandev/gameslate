@@ -729,8 +729,9 @@ change what is read.
   answer ("Allowed", "Never", "Asks", or "Paused: waiting for your answer") with Forget answer,
   the way Never is undone ("shown and undone in Settings"). Forgetting asks again at the next
   attach. Only a screen that may change settings can forget one; a request from a plugin never
-  can. Answers for a plugin that is removed stay in the file and count toward the 500, and show
-  under "Answers, not offered now" with Forget, as SETTINGS-79 does for blocks. _(the ticket's first comment; design call 3)_
+  can. Never answers for a plugin that is removed stay in the file and count toward the 500, and
+  show under "Answers, not offered now" with Forget, as SETTINGS-79 does for blocks; its Allows go
+  with it (SETTINGS-125). _(the ticket's first comment; design call 3)_
   Built so far: a list under the plugins (not yet inside each card) of each plugin and game with
   "Allowed to read" or "Never read" and Forget answer, and "Answers, not offered now" for a plugin
   that is gone; the daemon tells it only to a screen that may change settings
@@ -753,6 +754,22 @@ change what is read.
   live session ends at once, as when the game quits: every screen is told it stopped and shows "No
   game streaming" (SHELL-25), not the last state as if live. The question about the game is kept:
   it is asked again, and Allow starts a new live session. _(#264, found in the review of #262)_
+- **SETTINGS-125** Removing a plugin forgets every Allow the player gave it, for every game, as it
+  forgets its file permissions (FILES-22): Settings no longer lists them, and a game it was
+  reading stops (SETTINGS-121). Another plugin's answers are untouched. _(#392)_
+- **SETTINGS-126** Adding a plugin by URL, or a known plugin the index installs where none is
+  held, starts with no Allow, whatever `reading-consents.json` holds for its id (a plugin removed
+  by hand, or an earlier plugin under the id). Its first read asks. _(#392)_
+- **SETTINGS-127** Only an add counts: an update of the installed plugin (the player's Update, or
+  one that installs itself) keeps its Allow. A plugin whose source changes, a known plugin now
+  from a URL or one URL's plugin from another, is an add. _(#392)_
+- **SETTINGS-128** A removal or an add whose Allows can't be forgotten, because
+  `reading-consents.json` can't be read, is damaged or can't be written, is refused before
+  anything changes, with the reason in fixed words naming the file. The plugin installed stays as
+  it was, and nothing is read for a plugin that was not there. _(#392)_
+- **SETTINGS-129** Never answers stay when the plugin goes or is added again. Decided here
+  (2026-12-24, from #392's suggestion): keeping one can only refuse, and the player undoes it with
+  Forget answer (SETTINGS-119). _(#392)_
 
 #### What the prompt and banner look like (words only)
 
@@ -827,6 +844,7 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-118 | absent file asks; damaged, empty and truncated files ask about everything and allow nothing; the 501st entry is refused; no name or path in an entry; the file is written only by the daemon |
 | SETTINGS-119 | Forget answer asks again at the next attach; a read-only screen can't forget; a removed plugin's answers are listed and can be forgotten |
 | SETTINGS-121 | a game being read, then forgotten, Never, or paused by an update: every screen gets `game:stopped`, no game is active, the question is still asked, and Allow reads again |
+| SETTINGS-125 to 129 | removing or adding a plugin forgets its Allows (not an update's, not a Never); a file that can't be saved refuses it; the daemon's wiring (`forgetWithGrants`) does it through the installer |
 | SETTINGS-120 | the emulator reader and RetroArch's commands read nothing until the prompt, which names the emulator and the game inside it |
 
 #### Not decided (the maintainer's)

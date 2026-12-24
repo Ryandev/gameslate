@@ -46,7 +46,7 @@ export interface ConsentScreen {
 }
 
 export interface ConsentDeskDeps {
-    consents: Pick<ReadingConsents, 'now' | 'record' | 'forget'>;
+    consents: Pick<ReadingConsents, 'now' | 'record' | 'forget' | 'forgetAllows'>;
     blocks: Pick<ReadingBlocks, 'now'>;
     /** the loaded plugins, or null before they are (nothing is read then) */
     plugins: () => readonly { manifest: PluginManifest }[] | null;
@@ -177,6 +177,11 @@ export class ConsentDesk {
         if (why === null && had.some(e => e.answer === 'never')) this.deps.say(null, notice);
         this.refresh();
         return why;
+    }
+
+    /** Forgets a removed or re-added plugin's Allows (SETTINGS-125, 126); throws why not (128). */
+    forgetPlugin(pluginId: string): void {
+        if (this.deps.consents.forgetAllows(pluginId) === 'forgot') this.refresh();
     }
 
     /** Plugins, blocks or answers changed: asks again what every program may do. */
