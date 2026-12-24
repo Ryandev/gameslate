@@ -248,7 +248,7 @@ the app would otherwise draw.
   (any case), which are never reported. Off by default, so a pack's existing test is unchanged.
   _(#206: Banjo-Kazooie's first manual tested full titles and a bare name slipped through.)_
 
-## Gaps found by the Smash Bros. pack's boundary review (#244, sdk 0.30.0)
+## Gaps found by the Smash Bros. pack's boundary review (#244, sdk 0.31.0)
 
 - **SPOILERS-36** A map floor can carry a `revealWhen` (`MapLayer.revealWhen`). At levels 1 and 2,
   while it doesn't hold (unmet or not read), the Map's floor buttons and dropdown leave the floor

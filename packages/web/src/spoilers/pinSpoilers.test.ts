@@ -228,4 +228,22 @@ describe('MAP-99: a pin in a cell the level leaves out is kept back with it', ()
         const byHand = { ...sc('found'), manualDoneForGame: new Set(['temple:in_b']) };
         expect(pinSpoilerView(door, 'temple', inLayer(byHand, layer))).toBe('shown');
     });
+
+    it('stays when the player ticked it by hand', () => {
+        const ticked = { ...sc('found'), manualDoneForGame: new Set(['temple:in_b']) };
+        expect(pinSpoilerView(inB, 'temple', inLayer(ticked, layer))).toBe('shown');
+    });
+
+    it('is drawn when its cell is not one the layer lists', () => {
+        expect(at('found', pin('elsewhere', { kind: 'entry', cell: 'zzz' }))).toBe('shown');
+    });
+
+    it('is drawn, not withheld, when the cell reads masked ("Only what is left")', () => {
+        /* the real cell view: an unexplored cell at level 2 is "masked", and only "withheld" holds a pin back */
+        expect(inLayer(sc('left'), layer).cellView?.('b')).toBe('masked');
+        expect(at('left')).toBe('shown');
+        expect(pinSpoilerView(inB, 'temple', { ...sc('found'), cellView: () => 'masked' })).toBe(
+            'shown',
+        );
+    });
 });

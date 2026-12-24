@@ -61,6 +61,9 @@ export const TimelineViewSchema = z.object({
     id: boundedId(),
     title: boundedText(),
     subtitle: boundedText().optional(),
+    /** the Missions tab it is drawn in: Main Quests or Side Quests (the default; MISSIONS-33,
+     * sdk 0.31.0) */
+    group: z.enum(['main', 'side']).optional(),
     entries: z.array(TimelineEntrySchema).max(STATE_LIMITS.timelineEntries),
 });
 export type TimelineView = z.infer<typeof TimelineViewSchema>;

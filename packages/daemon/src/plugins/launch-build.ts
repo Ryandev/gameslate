@@ -81,15 +81,15 @@ async function start(control: PluginControl, w: Watch, gameId: string): Promise<
     if (!owner || !installed) return;
     if (!opts.settings.isOn(owner.id, 'assets') || opts.blocks.gameRefused(gameId)) return;
     if (control.mapsBuilt(gameId).state !== 'none') return;
-    if (declined(control, gameId, installed.sha256)) return;
-    const files = control.filesProblem(owner);
-    /* not agreed yet: nothing is read, and the Map asks (MAP-82) */
-    if (files === REVIEW_FIRST) return;
     const said = (why: string) => {
         if (w.said.get(gameId) === why) return;
         w.said.set(gameId, why);
         opts.log(`[maps] not building ${gameId} on launch: ${why}`);
     };
+    if (declined(control, gameId, installed.sha256, said)) return;
+    const files = control.filesProblem(owner);
+    /* not agreed yet: nothing is read, and the Map asks (MAP-82) */
+    if (files === REVIEW_FIRST) return;
     if (files !== null) return said(files);
     await opts.refreshFolders();
     /* blocked while the folders were looked up (MAP-83) */
@@ -119,7 +119,19 @@ function buildFolder(control: PluginControl, game: Game, pluginId: string): stri
 
 /* A cancel or a failure of this very asset code is the player's no, kept on disk: only a run cut
  * short, or a new asset code, builds again by itself (MAP-81, MAP-85) */
-function declined(control: PluginControl, gameId: string, sha256: string): boolean {
+function declined(
+    control: PluginControl,
+    gameId: string,
+    sha256: string,
+    said: (why: string) => void,
+): boolean {
+    if (control.outcomeUnkept(gameId, sha256)) return true;
     const last = lastRunOf(path.join(control.opts.localAssetsDir, gameId));
+    /* a run of another process (`extract-assets` in a terminal) is on: two would write one folder
+     * (MAP-106); said, since a reused pid holds a build back the same way */
+    if (last?.runningElsewhere) {
+        said('a process that began an earlier build is still running');
+        return true;
+    }
     return !!last && !last.unfinished && last.outcome !== 'done' && last.sha256 === sha256;
 }

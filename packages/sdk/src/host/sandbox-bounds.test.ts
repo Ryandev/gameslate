@@ -196,6 +196,8 @@ describe('PluginSandbox bounds', () => {
         expect(() =>
             views?.describeState?.(state, {
                 missionLabels: {},
+                locationNames: {},
+                locationName: () => undefined,
                 missionTitle: () => '',
                 stepText: () => '',
             }),
