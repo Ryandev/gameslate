@@ -1,6 +1,7 @@
 import type { MapLayer, MapTrail } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { baseMapKind, nudgeHighlightFor, routeWaypointsFor } from './MapLayers.js';
+import { baseMapKind } from './base-map-kind.js';
+import { nudgeHighlightFor, routeWaypointsFor } from './MapLayers.js';
 
 /* identity affine: world (x, z) = map (u, v) */
 const layer = {
@@ -125,6 +126,50 @@ describe('baseMapKind', () => {
         [
             'MAP-19: a layer hiding cells, tilted with a mesh',
             { hidesCells: true, hasMesh: true, tilted: true, hasVector: true },
+            'vector',
+        ],
+        [
+            'MAP-97: a layer hiding cells, tilted with a mesh naming cells: the mesh',
+            { hidesCells: true, meshCells: true, hasMesh: true, tilted: true, hasVector: true },
+            'mesh',
+        ],
+        [
+            'MAP-97: the same, its plan not loaded: the mesh needs no plan',
+            { hidesCells: true, meshCells: true, hasMesh: true, tilted: true },
+            'mesh',
+        ],
+        [
+            'MAP-97: a layer hiding cells, the mesh not yet read: the vector plan',
+            { hidesCells: true, meshCells: null, hasMesh: true, tilted: true, hasVector: true },
+            'vector',
+        ],
+        [
+            'MAP-97: a layer hiding cells, flat with a mesh naming cells and a render: the render cut to its cells',
+            {
+                hidesCells: true,
+                meshCells: true,
+                hasMesh: true,
+                showRendered: true,
+                hasRenderedUrl: true,
+                hasVector: true,
+            },
+            'rendered-cells',
+        ],
+        [
+            'MAP-97: a layer hiding cells, the 3D view with a mesh naming cells',
+            {
+                hidesCells: true,
+                meshCells: true,
+                hasMesh: true,
+                showRendered: true,
+                pitchDeg: 60,
+                hasVector: true,
+            },
+            'mesh',
+        ],
+        [
+            'MAP-97: a mesh naming no cells is never drawn for a layer hiding cells',
+            { hidesCells: true, meshCells: false, hasMesh: true, tilted: true, hasVector: true },
             'vector',
         ],
         [

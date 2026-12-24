@@ -8,6 +8,7 @@ import {
     type VectorShape,
 } from './floorplan.js';
 import { Map3DCanvas } from './Map3DCanvas.js';
+import type { BaseMapKind } from './base-map-kind.js';
 import { UnexploredFog, VectorShapeEl } from './MapVectorShapes.js';
 import { useShadedGround } from './HeightShadedGround.js';
 import { splitAtGround, type GroundShading } from './height-shade.js';
@@ -69,34 +70,6 @@ export function routeWaypointsFor(trail: MapTrail | null, view: MapView3D): Rout
         const uv = projectWorldToMap3D(view, worldPoint(wp.world));
         return { index: idx + 1, isDestination: idx === stops.length - 1, u: uv.u, v: uv.v };
     });
-}
-
-export type BaseMapKind = 'mesh' | 'rendered' | 'rendered-cells' | 'vector' | 'raw' | 'none';
-
-/**
- * The 3D mesh while tilted/rotated (or for the 3D view), else the render, the vector plan, the SVG.
- * A layer hiding cells (MAP-19) is drawn by the vector plan, the one drawing that knows its cells,
- * or by the render cut to the plan's drawn cells (MAP-27), and by nothing until the plan has
- * loaded; never by the mesh, which can't leave a cell out.
- */
-export function baseMapKind(o: {
-    hasMesh: boolean;
-    tilted: boolean;
-    showRendered: boolean;
-    pitchDeg: number;
-    hasRenderedUrl: boolean;
-    hasVector: boolean;
-    hidesCells?: boolean;
-}): BaseMapKind {
-    if (o.hidesCells) {
-        if (!o.hasVector) return 'none';
-        return o.showRendered && o.hasRenderedUrl && !o.tilted ? 'rendered-cells' : 'vector';
-    }
-    if (o.hasMesh && (o.tilted || (o.showRendered && o.pitchDeg < 89.2))) return 'mesh';
-    if (o.showRendered && o.hasRenderedUrl) return 'rendered';
-    /* A mesh but no pre-rendered image (Doom): the mesh, seen from above, is the textured view */
-    if (o.hasMesh && o.showRendered) return 'mesh';
-    return o.hasVector ? 'vector' : 'raw';
 }
 
 function VectorFloorplan({
@@ -274,6 +247,7 @@ export function BaseMap(props: {
                 vbH={view.vbH}
                 angles={view.angles}
                 pivotY={view.pivotY ?? 0}
+                cellView={props.cellView}
                 onCenterYLoaded={props.onCenterYLoaded}
             />
         );

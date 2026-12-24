@@ -18,6 +18,7 @@ import { checkUninstallCovers } from './ui-check-uninstall.mjs';
 import { checkPairingRefused } from './ui-check-pairing-refused.mjs';
 import { checkLanding } from './ui-check-landing.mjs';
 import { checkReadingStopped } from './ui-check-reading-stopped.mjs';
+import { checkUnsupportedVersion } from './ui-check-unsupported-version.mjs';
 
 /* games whose pages draw slots, checked at iPad size in both engines (ITEMS-06) */
 const SLOT_GAMES = new Set(['2ship2harkinian', 'ship-of-harkinian']);
@@ -80,6 +81,7 @@ async function checkHeldScreens({ browser, safari, game, port, expect, root, out
         ]) {
             await checkPluginWords({ browser: b, engine, game, url, expect });
             await checkReadingStopped({ browser: b, engine, game, url, root, expect, outDir });
+            await checkUnsupportedVersion({ browser: b, engine, game, url, expect, outDir });
         }
     }
 }

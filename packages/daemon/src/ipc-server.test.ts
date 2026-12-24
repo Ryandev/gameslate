@@ -132,6 +132,28 @@ describe('LaunchWrapperIpc', () => {
         expect(ipc?.hasBridge()).toBe(false);
     });
 
+    it('SHELL-33: a wrapper that disconnects takes back its last unsupported line, and only that one', async () => {
+        const { conn, messages } = await started();
+        const say = (detail: string) =>
+            conn.write(JSON.stringify({ type: 'bridge:unsupported', detail }) + '\n');
+        say('first');
+        say('second');
+        await settle();
+        conn.end();
+        await settle();
+        expect(messages.at(-1)).toEqual({ type: 'bridge:unsupported-gone', detail: 'second' });
+    });
+
+    it('SHELL-33: a line the wrapper already took back is not taken back again on disconnect', async () => {
+        const { conn, messages } = await started();
+        conn.write(JSON.stringify({ type: 'bridge:unsupported', detail: 'x' }) + '\n');
+        conn.write(JSON.stringify({ type: 'bridge:unsupported-gone', detail: 'x' }) + '\n');
+        await settle();
+        conn.end();
+        await settle();
+        expect(messages.filter(m => m.type === 'bridge:unsupported-gone')).toHaveLength(1);
+    });
+
     /* "Closing the sandbox" item 4: only a connected wrapper's descendants are read */
     it('knows a wrapper by its hello, pinned to its start time, until it disconnects', async () => {
         const { conn, messages } = await started();

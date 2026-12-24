@@ -120,6 +120,9 @@ export class LaunchWrapperIpc {
         /* a character's bytes may be split across two chunks: the decoder holds the part until the rest comes */
         const decoder = new StringDecoder('utf8');
         let streamedGameId: string | null = null;
+        /* the line this wrapper last said a game isn't read: taken back when it disconnects, as its
+         * game's exit ends the wrapper and no scan runs again (SHELL-33) */
+        let unsupportedSaid: string | null = null;
         /* Once per connection: a broken wrapper sends many lines a second. */
         let warned = false;
         const handleLine = (line: string): void => {
@@ -148,6 +151,9 @@ export class LaunchWrapperIpc {
             }
             if (msg.type === 'bridge:state' || msg.type === 'bridge:reading')
                 streamedGameId = msg.gameId;
+            if (msg.type === 'bridge:unsupported') unsupportedSaid = msg.detail;
+            else if (msg.type === 'bridge:unsupported-gone' && msg.detail === unsupportedSaid)
+                unsupportedSaid = null;
             this.handlers.onMessage(msg);
         };
         conn.on('data', chunk => {
@@ -182,6 +188,11 @@ export class LaunchWrapperIpc {
             this.connections.delete(conn);
             this.introduced.delete(conn);
             if (streamedGameId) this.handlers.onGameGone(streamedGameId);
+            if (unsupportedSaid !== null)
+                this.handlers.onMessage({
+                    type: 'bridge:unsupported-gone',
+                    detail: unsupportedSaid,
+                });
         });
     }
 }

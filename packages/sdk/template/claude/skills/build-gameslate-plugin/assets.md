@@ -83,7 +83,8 @@ Read when the plugin has `assets.ts` or committed map data: extractors, pictures
   (GS3D: return `indexMesh(vertexList)` for `data`, each distinct vertex stored once, about a third
   smaller; a plain version 1 vertex list is still read. A plugin that returns `indexMesh` output
   sets `minSdk` to the sdk version that ships it (the README names it): an older core refuses a
-  version 2 mesh and the player gets no 3D map), image, notes (the text of one JSON object, written as `notes/<id>.json` for a
+  version 2 mesh and the player gets no 3D map. To keep a map that hides cells in 3D, return
+  `meshWithCells(mesh, cells)`, one cell id or `undefined` per triangle, and set `minSdk` to 0.31.0), image, notes (the text of one JSON object, written as `notes/<id>.json` for a
   pack's `localSource`, e.g. `{ file: 'notes/check-notes.json', key: 'collectibleSets.gs' }`),
   and labels (below). A notes file the catalogue names as `pinNotes: { file }` is the map's pin
   notes: its `locations` give each location's notes by pin id, `{ <pinId>: { name, needs? } }`

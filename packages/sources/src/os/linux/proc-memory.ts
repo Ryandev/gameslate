@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { parseElfFile, type ElfSymbol } from '../../elf.js';
-import type { MemoryMapping, MemoryReader } from '../../memory.js';
+import { mappedElfBuildId, parseElfFile, type ElfSymbol } from '../../elf.js';
+import type { LoadedModule, MemoryMapping, MemoryReader } from '../../memory.js';
 import { parsePeFile } from '../../pe.js';
 import type { MemoryRegion, SharedMapping } from '../../platforms/common/console-memory.js';
 import type { MappedPeExecutable } from '../os.js';
@@ -215,12 +215,30 @@ export class LinuxProcMemoryReader implements MemoryReader {
     isValidRange(address: bigint, byteLength: number): boolean {
         if (address < 0x10000n || byteLength <= 0) return false;
         const end = address + BigInt(byteLength);
-        for (const m of this.mappings) {
-            if (m.readable && address >= m.start && end <= m.end) {
-                return true;
-            }
+        /* the kernel lists mappings in address order, none over another, and a Unity game has a
+         * thousand: halve to the last that starts at or before the address */
+        let low = 0;
+        let high = this.mappings.length;
+        while (low < high) {
+            const middle = (low + high) >> 1;
+            const m = this.mappings[middle];
+            if (m && m.start <= address) low = middle + 1;
+            else high = middle;
         }
-        return false;
+        const holds = this.mappings[low - 1];
+        return holds !== undefined && holds.readable && end <= holds.end;
+    }
+
+    findModule(name: string): LoadedModule | null {
+        const first = this.mappings.find(
+            m => path.basename(m.pathname.replace(/ \(deleted\)$/, '')) === name,
+        );
+        if (!first) return null;
+        const base = first.start;
+        return {
+            base,
+            build: mappedElfBuildId((at, length) => this.read(base + BigInt(at), length)),
+        };
     }
 
     imageRegions(): Array<{ start: bigint; end: bigint }> {
