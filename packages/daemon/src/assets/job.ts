@@ -197,7 +197,7 @@ async function drain(run: Run, queue: AssetDescriptor[], builder: AssetBuilder):
 }
 
 /** How long a builder rests after a part (MAP-86): as long as the part took, when gentle, and
- * not after the last one, which nothing follows (MAP-102). */
+ * not after the last one, which nothing follows (MAP-104). */
 export function restMs(gentle: boolean, partsLeft: number, tookMs: number): number {
     return gentle && partsLeft > 0 ? tookMs : 0;
 }

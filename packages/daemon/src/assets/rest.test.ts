@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { builderCount } from './builder-worker.js';
 import { rest, restMs } from './job.js';
 
-/* How a gentle build spares the game's frame rate (MAP-86) and ends its rests (MAP-102). */
+/* How a gentle build spares the game's frame rate (MAP-86) and ends its rests (MAP-104). */
 
 describe('the rests of a gentle build', () => {
     it.each([
@@ -11,7 +11,7 @@ describe('the rests of a gentle build', () => {
         { gentle: true, left: 0, took: 40, ms: 0 },
         { gentle: false, left: 3, took: 40, ms: 0 },
         { gentle: false, left: 0, took: 40, ms: 0 },
-    ])('MAP-86, MAP-102: gentle $gentle, $left left, took $took: rests $ms ms', row => {
+    ])('MAP-86, MAP-104: gentle $gentle, $left left, took $took: rests $ms ms', row => {
         expect(restMs(row.gentle, row.left, row.took)).toBe(row.ms);
     });
 
@@ -27,7 +27,7 @@ describe('the rests of a gentle build', () => {
         expect(performance.now() - began).toBeGreaterThanOrEqual(240);
     });
 
-    it('MAP-102: a cancel ends a long rest within a slice, not after the part’s whole time', async () => {
+    it('MAP-104: a cancel ends a long rest within a slice, not after the part’s whole time', async () => {
         let cancelled = false;
         setTimeout(() => (cancelled = true), 50);
         const began = performance.now();

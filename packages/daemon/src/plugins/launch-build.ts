@@ -123,7 +123,7 @@ function declined(control: PluginControl, gameId: string, sha256: string): boole
     if (control.outcomeUnkept(gameId, sha256)) return true;
     const last = lastRunOf(path.join(control.opts.localAssetsDir, gameId));
     /* a run of another process (`extract-assets` in a terminal) is on: two would write one folder
-     * (MAP-104) */
+     * (MAP-106) */
     if (last?.runningElsewhere) return true;
     return !!last && !last.unfinished && last.outcome !== 'done' && last.sha256 === sha256;
 }

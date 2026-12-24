@@ -46,7 +46,7 @@ const BuildRecordSchema = z.object({
             sha256: Sha256Schema,
             at: z.string().datetime(),
             /** the process that began it: one still alive is a run in progress, not a cut-short one
-             * (MAP-104); absent in a record from before this was kept */
+             * (MAP-106); absent in a record from before this was kept */
             pid: z.number().int().positive().optional(),
         })
         .optional(),

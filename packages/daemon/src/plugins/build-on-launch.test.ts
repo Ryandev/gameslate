@@ -262,7 +262,7 @@ describe('building a game by itself when it launches', () => {
         expect(control.currentJob()?.state).toBe('running');
     });
 
-    it('MAP-104: a begun record of another process still running is a run in progress, not one cut short', async () => {
+    it('MAP-106: a begun record of another process still running is a run in progress, not one cut short', async () => {
         const out = path.join(home, 'local-assets', 'g');
         fs.mkdirSync(out, { recursive: true });
         fs.writeFileSync(path.join(out, 'manifest.json'), '{}');
@@ -275,7 +275,7 @@ describe('building a game by itself when it launches', () => {
         expect(starts).toEqual([]);
     });
 
-    it('MAP-104: a begun record of a process that is gone is a run cut short, built again', async () => {
+    it('MAP-106: a begun record of a process that is gone is a run cut short, built again', async () => {
         const out = path.join(home, 'local-assets', 'g');
         fs.mkdirSync(out, { recursive: true });
         fs.writeFileSync(path.join(out, 'manifest.json'), '{}');
@@ -288,7 +288,7 @@ describe('building a game by itself when it launches', () => {
         expect(starts).toHaveLength(1);
     });
 
-    it('MAP-103: an end that could not be written down is still not built again by itself', async () => {
+    it('MAP-105: an end that could not be written down is still not built again by itself', async () => {
         const out = path.join(home, 'local-assets', 'g');
         fs.mkdirSync(out, { recursive: true });
         fs.chmodSync(out, 0o555);

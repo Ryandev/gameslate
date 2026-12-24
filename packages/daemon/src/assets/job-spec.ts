@@ -86,7 +86,7 @@ export function keepOutcome(
         return 'kept';
     } catch (e) {
         /* Reported: the outcome could not be kept; the log says it, the job's own state stands,
-         * and the caller keeps it in memory for as long as GameSlate runs (MAP-103) */
+         * and the caller keeps it in memory for as long as GameSlate runs (MAP-105) */
         log(`[maps] could not keep how ${spec.gameId}'s build ended: ${String(e)}`);
         return 'not kept';
     }

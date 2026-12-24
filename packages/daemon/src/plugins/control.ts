@@ -121,7 +121,7 @@ export class PluginControl {
     /** told whenever a job has ended, whatever its outcome (the one game waiting for it, MAP-86) */
     onJobEnd: (() => void) | null = null;
     /* games whose cancelled or failed end could not be written to disk (a read-only maps folder),
-     * by asset code: still the player's no until GameSlate next runs (MAP-103) */
+     * by asset code: still the player's no until GameSlate next runs (MAP-105) */
     private readonly unkeptOutcomes = new Set<string>();
 
     constructor(readonly opts: PluginControlOptions) {

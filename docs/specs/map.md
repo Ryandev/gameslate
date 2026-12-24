@@ -495,13 +495,13 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   Map's own line (MAP-17) stands where there is a map, so it gets no second one. _(#383, the
   maintainer, 2026-12-24: maps built on 20 December by plugin 0.2.8 left Inventory with "no
   graphics/icons", and nothing there said a rebuild would bring them)_
-- **MAP-102** A cancel of a gentle build (MAP-86) ends its rest within a tenth of a second, however
+- **MAP-104** A cancel of a gentle build (MAP-86) ends its rest within a tenth of a second, however
   long the last part took, and the last part is not followed by a rest at all: nothing follows it.
   _(#351)_
-- **MAP-103** A cancelled or failed end of a build that could not be written down (a maps folder
+- **MAP-105** A cancelled or failed end of a build that could not be written down (a maps folder
   that is read-only) is kept in memory until GameSlate next runs, so the PC does not start that
   game again each time it is seen (MAP-81); the log says once that it could not be kept. _(#351)_
-- **MAP-104** A build the PC would start by itself because its last run began and never ended
+- **MAP-106** A build the PC would start by itself because its last run began and never ended
   (MAP-85) is not started while the process that began it is still alive and is not the PC's own:
   `extract-assets` run in a terminal is a run in progress, not one cut short, and two builds would
   write one folder. A record without that process (from before it was kept) reads as cut short, as
