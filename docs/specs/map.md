@@ -108,7 +108,8 @@
   read as rooms), and not drawn at "Only what I've found"; at "Everything" every cell is drawn. A cell
   the layer names no condition for, or whose condition isn't read, is drawn (unknown is never
   "not explored"). While a layer hides cells it's drawn by its vector drawing, or by its rendered
-  picture cut to those cells (MAP-27), never by a 3D mesh, which can't leave a cell out; and by
+  picture cut to those cells (MAP-27), or by a 3D mesh that names the cell of each part (MAP-93 to
+  MAP-97), never by a mesh that doesn't, which can't leave a cell out; and by
   nothing until the vector drawing has loaded. _(gameslate-ps1's
   Castlevania: Symphony of the Night, which streams `g_CastleMap`, 2026-12-16)_
 - **MAP-20** A pack can file what its game's data says of each kind of enemy or actor (`actorNotes`,
@@ -305,7 +306,7 @@ climb or drop"). A drawing's optional `heights` (sdk 0.x, `docs/plugin-architect
 the ground's triangles and the walls; the plugin's half (which game draws it) is its own repo's.
 
 - **MAP-65** Ground at the player's own height is always the same mid grey (`#5a6175`); higher
-  ground is lighter (towards `#8a91a3`) and lower ground darker (towards `#1d212d`), by
+  ground is lighter (towards `#8a91a3`) and lower ground darker (towards `#383e4e`, which stands at least 1.5 to 1 off the map's page), by
   `log(1 + |d| / (reach / 30)) / log(31)` of the way, which grows without a step with the height
   difference `d` and stops at the drawing's `reach`.
 - **MAP-66** Ground more than `reach` above or below the player stays drawn, at the lightest or
@@ -316,7 +317,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-68** Where floors overlap (a tunnel under a bridge), the ground nearest the player's height
   is the one drawn: its depth is `|ground height − the player's height|`.
 - **MAP-69** A wall whose span of heights is within the near distance (`reach / 15`) of the
-  player's height is drawn as a white line; one further above or below is not drawn.
+  player's height is drawn as a light line, softer than the player's marker; one further above or below is not drawn.
 - **MAP-70** What the shading is relative to: the player's height on their floor; with another
   floor picked, that floor's own ground (the median height of its ground inside its `yRange`,
   never the middle of the range, which is no height when an end is open); with the player's
@@ -350,11 +351,89 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   that fails is not drawn (MAP-72). A file longer than the largest a heights file can be
   (6,000,016 bytes) is not read, by its announced length or by what arrives; and the heights of a
   drawing stay while its next revision loads, so a rebuild doesn't flip the map to the SVG.
+- **MAP-90** The shading glides to a new height as the player's marker glides to a new place, a
+  share of the way each frame, so ten samples a second don't show as jumps; another drawing starts
+  at the height at once. _(#291, 2026-12-23: seen in the app on Sonic Adventure's maps)_
+- **MAP-91** The shaded ground is drawn at the screen's own sharpness at every zoom: only the part
+  of the map the stage shows, with some room round it, is drawn, and a pan within that room draws
+  nothing. A wall is the same width on the screen at every zoom. _(#291, 2026-12-23: at 5x the
+  whole map in one 2,048-pixel canvas was a blur, and a wall half a CSS pixel wide)_
 - _MAP-78 (not built: the maintainer's answer to a question in #291's PR on what marks a floor as
   indoors) Indoors, where the floor buttons stay as now, a floor above the player is drawn only as a
   thin outline, so it never hides the player._
-- _MAP-79 (not built: needs a look on the Linux `ui:demo`, which can't run on the MacBook) The
-  player's marker reads against every grey of the shaded ground, the mid grey included._
+- **MAP-79** The player's marker reads against every grey of the shaded ground, the mid grey
+  included: its edge is at least 3 to 1 against each, and brighter than the wall lines. _(looked
+  at on Sonic Adventure's maps on a real graphics card, 2026-12-23)_
+- **MAP-80** When the PC first gets a game's state (the game has started, or GameSlate has just
+  found it running), and its plugin builds that game's maps, map building is on for the plugin,
+  none of the game's maps are built, every file grant of the plugin is accepted (FILES-09), the
+  game and the folder are not blocked, reading is not paused for it (SETTINGS-113) and no job is
+  running, the PC starts the build itself (MAP-88 says from which folder), as the cog's "Build
+  maps" would (`startJob`, so every refusal of a started build holds). The job exists before the
+  worker has started, so the Map says "Getting the game's files ready…" (MAP-45) from the moment
+  the game is seen, and the count (MAP-53) follows once the build has listed its parts. A game
+  whose maps are built, or whose build record can't be read, is not rebuilt. Like the cog's
+  button, a build fetches the downloads its plugin's manifest declares (the registry's hash-pinned
+  files), so a launch fetches them with no press of the player's; the files the plugin reads on
+  the PC are the ones the player allowed (MAP-82).
+  _(#309; Decided here: only "none built" starts by itself, so an older build is never replaced
+  without the player; the cog's "Rebuild maps" stays theirs.)_
+- **MAP-81** The last way a build of a game's maps ended (done, cancelled or failed), with the
+  plugin's asset code that ran it, is kept with the maps (`.last-build.json`), whoever started
+  it: the cog's button or the PC. The PC does not start a game by itself when its last run, of
+  the asset code installed now, was cancelled or failed, and not again after GameSlate is run
+  again; only the player's own press of the build button, or a new asset code of the plugin, builds
+  again. A build that could not start (a refusal) is tried again the next time the game is seen,
+  its reason written to the log once and not for each sample. A refusal other than the player's
+  own settings (map building off, files not yet allowed) is written to the log.
+  _(#309: "a failed build isn't retried in a loop")_
+- **MAP-82** While any file grant of the plugin is not accepted, the PC builds nothing by itself and
+  reads no file (FILES-09); the Map, where its maps would be, shows the plugin's file lines
+  (FILES-06) with "Allow and build" and "Cancel", to a page that may change plugins (PAIRING-16).
+  "Allow and build" records the grants the page showed (FILES-08) and starts the build from the
+  first offered folder that is not blocked; "Cancel" hides the ask until the Map is opened again.
+  A page that may not change plugins (PAIRING-17) is offered no such button: the app tells the Map
+  whether its page may, and an unpaired page is shown no ask. The ask is shown
+  only for a game whose plugin has map building on, and not while a build runs. _(#309: "when
+  they haven't agreed, the Map asks there and then"; 2026-12-23: the earlier text had the ask shown to every page
+  and refused by the PC, which PAIRING-17 forbids.)_
+- **MAP-83** Turning map building off, blocking the game or its folder, or pausing reading for it
+  stops a build from starting by itself, as it stops one from the cog (SETTINGS-73, 76, 113),
+  also when it is done while the PC looks up the game's folders: that is checked again after the
+  lookup, and by every start of a build, the cog's too. A build already running is stopped by the
+  cog's Cancel as before.
+- **MAP-84** Who may cause it, decided here for the maintainer to confirm (#309): the PC's own sight
+  of the game, never a request. No route starts a build by itself, so no device, paired or not,
+  can make the PC build by asking; the player's agreement to the files (FILES-09) and the plugin's
+  map-building switch are what allow it, and a paired device's press of "Build maps" is unchanged.
+- **MAP-85** A build that was cut short (the PC switched off, or GameSlate updated, while it ran)
+  is found unfinished: the PC writes that a run has begun before the first part is built, and the
+  record of its end replaces that. A game found so, whose maps are not all built, is built again
+  by itself the next time it is seen, as one with none built (MAP-80), unless its last run of the
+  installed asset code was cancelled or failed (MAP-81).
+- **MAP-86** A build the PC starts by itself, or any build while the game is being read, uses one
+  builder thread and rests after each part as long as the part took, so that the game's frame
+  rate is the last thing it takes; Node gives no priority to one thread. _(Unmeasured: the effect
+  on the game's frame rate is not yet measured on the gaming PC; #309 asks for it before the
+  build is on by default.)_
+- **MAP-87** While a build runs, or the PC is starting one, a second game seen is kept (one game
+  only, the first) and started when the job ends; the rest, and the same game seen again, are
+  dropped without a look at its folders or a line in the log, however many samples arrive.
+- **MAP-88** The PC builds by itself only from a source that builds all of the game's maps (not one
+  its plugin marks `partial`, such as a ROM kept "for icons") and that holds the plugin's files
+  now; the first such folder that is not blocked is used. A game with none is not built, and the
+  log says so once.
+- **MAP-89** When "Allow and build" is refused (the PC's reason: a build already running, a folder
+  blocked, the page not paired), the Map keeps and shows the reason after the ask has gone, until
+  the player allows again or a build runs.
+- **MAP-98** While the Map has none to show, it looks at the PC's plugins every second for its
+  first ten seconds, so that a build the PC started at once is said ("Getting the game's files
+  ready…") and never "press Build maps" for the length of an idle look.
+- **MAP-92** A device whose WebGL2 is too slow to follow the player (no graphics card: the
+  processor draws) goes back to the plan's own SVG after 12 draws over 50 ms with none faster. It
+  stays so while the page is open, floor after floor. One fast draw clears it for that size, since a good card is slow too while a page starts.
+  _(#291, 2026-12-23: about 6 frames a second,
+  measured in Chromium's software drawing)_
 - **MAP-56** A 3D map mesh may be stored as GS3D version 2: each distinct vertex once and its
   triangles as indices into them. Read back, it gives exactly the triangles, in the same order, of
   the version 1 vertex list it was made from; the sdk's `indexMesh` makes one from the other, and
@@ -375,3 +454,30 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   plugin adopts the index with one call on its vertex list. _(#273)_
 - **MAP-61** The 3D map draws a version 2 mesh with indexed draws: the opaque triangles with depth
   writes, then the translucent ones blended over them, from where the opaque indices end. _(#273)_
+- **MAP-93** A 3D map mesh may be stored as GS3D version 3: version 2 with a cell block, the cell
+  of each triangle. A triangle names a cell or none; the cell ids are the plugin's own strings (the
+  core knows no game's ids, only that they are cell ids as MAP-19's are). Read back, it gives the
+  same triangles as the version 2 it was made from, each with its cell; the sdk's
+  `meshWithCells(mesh, cells)` makes one from a version 1 or 2 mesh and one cell (or none) per
+  triangle, opaque triangles first, and throws when the count of cells is not the count of
+  triangles. A version 1 or 2 mesh names no cells. _(#329: Zelda's dungeons hide the rooms not
+  entered and lost their 3D view)_
+- **MAP-94** A version 3 mesh that is cut short, has a byte too many, names a cell that is no cell
+  id, or has a triangle whose cell is past the names is refused by the core when the build writes it and by the 3D map when it reads it, naming
+  the fault, as MAP-59; never drawn in part. _(#329)_
+- **MAP-95** A core from before version 3 refuses a version 3 mesh as a mesh it cannot read, so it
+  never draws a room that should be hidden: **a plugin whose mesh uses `meshWithCells` sets
+  `minSdk` to the sdk that ships it (0.31.0)**, as for version 2 (MAP-56), and a core older than
+  that refuses the plugin at install rather than its build failing. A mesh with no cells (version
+  1 or 2) is read as before. _(#329)_
+- **MAP-96** The 3D map of a layer that hides cells (MAP-19) draws a version 3 mesh's triangles by
+  what the spoiler level draws of their cell, as the vector drawing does: a triangle in a cell not
+  explored is not drawn, below "Everything", fogged (level 2) or not (level 1) alike, and at
+  "Everything" every triangle is. A triangle with no cell, in a cell the layer names no condition
+  for, or in one whose condition isn't read, is drawn: an unread cell is neither hidden nor
+  explored (fail-loud.md), and is shown. When a cell becomes explored its triangles are drawn at
+  once. _(#329)_
+- **MAP-97** A layer that hides cells is drawn by its 3D mesh, tilted, turned or as the 3D view,
+  only when the mesh names cells (version 3); a mesh that names none is never drawn for it, as
+  before (MAP-19): the vector drawing is, and until the mesh has loaded and said whether it names
+  cells, too. _(#329)_

@@ -1114,7 +1114,7 @@ describe('PluginsSection: the files a plugin reads', () => {
 
     it('FILES-06, FILES-11: the card lists the lines under its map switch, the folder apart', () => {
         const r = render(<PluginsSection api={api()} mayChange />);
-        expect(r.text()).toContain('Read, to build maps, from the folder you pick:');
+        expect(r.text()).toContain('Read, to build maps, from these folders:');
         const folder = r.container.querySelector('.plugin-files-folder');
         expect(folder?.textContent).toBe('~/Steam/rerelease');
         expect(folder?.parentElement?.textContent).toBe('~/Steam/rerelease: every .wad file');

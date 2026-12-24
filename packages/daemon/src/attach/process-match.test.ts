@@ -18,6 +18,7 @@ import {
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import type { PinnedSource } from '../config/build-pins.js';
 import { ImageHashes } from '../pack/image-hashes.js';
+import type { GameCode } from './game-code.js';
 import type * as neverRead from './never-read.js';
 import {
     isUnreadableProgram,
@@ -27,6 +28,7 @@ import {
     matchPeImages,
     matchPluginForPid,
     programMatch,
+    type ProgramContext,
 } from './process-match.js';
 
 /* The process scan runs on the daemon's event loop for every process of the player's: it reads
@@ -96,6 +98,12 @@ const plugin = (
     ...(unsupportedExecutables ? { unsupportedExecutables } : {}),
     createSession: () => null,
     pins: new Map(buildIds.map(b => [b, pin])),
+});
+
+const NOT_UNITY: GameCode = { kind: 'none' };
+const notUnity = (platforms: readonly Platform[]): ProgramContext => ({
+    platforms,
+    gameCode: () => NOT_UNITY,
 });
 
 describe('knownUnsupported', () => {
@@ -326,18 +334,22 @@ describe('matchConsole with an image pinned by its sha1', () => {
 describe('programMatch', () => {
     it('SETTINGS-48: matches a program or a contract-4 build, never a build listed as an image', () => {
         const program = plugin(undefined, ['abc'], { kind: 'program' });
-        expect(programMatch(program, 'abc')).toEqual({ plugin: program, buildId: 'abc' });
+        expect(programMatch(program, 'abc', NOT_UNITY)).toEqual({
+            plugin: program,
+            buildId: 'abc',
+        });
         const old = plugin(undefined, ['abc']);
-        expect(programMatch(old, 'abc')).toEqual({ plugin: old, buildId: 'abc' });
+        expect(programMatch(old, 'abc', NOT_UNITY)).toEqual({ plugin: old, buildId: 'abc' });
         expect(
             programMatch(
                 plugin(undefined, ['abc'], { kind: 'image', sha1: 'd'.repeat(40) }),
                 'abc',
+                NOT_UNITY,
             ),
         ).toEqual({
             unsupportedDetail: 'g: abc is listed as a game image, not a program',
         });
-        expect(programMatch({ ...program, pins: new Map() }, 'abc')).toEqual({
+        expect(programMatch({ ...program, pins: new Map() }, 'abc', NOT_UNITY)).toEqual({
             unsupportedDetail: "g: abc isn't a build its plugin's manifest lists",
         });
     });
@@ -408,6 +420,7 @@ describe('matchPsxDisc', () => {
             platformId: 'psx',
             unsupportedReason: 'unverified-build',
             unsupportedDetail: `SLUS-01041 (buildId ${buildId} not in verified offset table)`,
+            unsupportedVersion: { gameId: 'g', buildId },
         });
         const otherGame = plugin(undefined, ['SCUS-94163.12345678']);
         expect(matchPsxDisc(['retroarch', '/roms/cc.cue'], [otherGame], discFs)).toBeNull();
@@ -612,6 +625,35 @@ describe('matchPluginForPid', { timeout: 30_000 }, () => {
         }
     });
 
+    it("MONO-01, MONO-02: a running Unity player is read only by the plugin that pins its game's code", async () => {
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-unity-'));
+        const player = path.join(dir, 'Game.x86_64');
+        const managed = path.join(dir, 'Game_Data', 'Managed');
+        fs.copyFileSync(process.execPath, player, fs.constants.COPYFILE_FICLONE);
+        fs.mkdirSync(managed, { recursive: true });
+        fs.writeFileSync(path.join(managed, 'Assembly-CSharp.dll'), 'our game');
+        const sha1 = createHash('sha1').update('our game').digest('hex');
+        const buildId = readElfBuildId(player) ?? '';
+        const pinning = (gameCodeSha1?: string[]) =>
+            plugin(undefined, [buildId], {
+                kind: 'program',
+                ...(gameCodeSha1 ? { gameCodeSha1 } : {}),
+            });
+        const [ours, theirs, unsaid] = [pinning([sha1]), pinning(['0'.repeat(40)]), pinning()];
+        const program = spawn(player, ['-e', 'setTimeout(() => {}, 60000)']);
+        try {
+            await new Promise(resolve => program.once('spawn', resolve));
+            const hashes = memoryHashes();
+            const match = (p: PinnedSource) => matchPluginForPid(program.pid ?? 0, [p], hashes);
+            await vi.waitFor(() => expect(match(ours).plugin).toBe(ours), { timeout: 20_000 });
+            expect(match(theirs)).toMatchObject({ unsupportedReason: 'image-refused' });
+            expect(match(unsaid)).toMatchObject({ unsupportedReason: 'image-refused' });
+        } finally {
+            program.kill();
+            fs.rmSync(dir, { recursive: true });
+        }
+    });
+
     it("finds a relative ROM path in the emulator's own working directory", async () => {
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-roms-'));
         fs.writeFileSync(path.join(dir, 'game.z64'), romHead());
@@ -671,7 +713,7 @@ describe('programs a plugin never reads', () => {
         ['RPCS3 under Wine', '/home/user/emu/rpcs3.exe'],
     ])('SETTINGS-70: a plugin pinning %s as its program does not match it', (_, exePath) => {
         const p = pinned('PE-BUILD');
-        expect(matchPeImages([image(exePath, 'PE-BUILD')], [p])).toEqual({});
+        expect(matchPeImages([image(exePath, 'PE-BUILD')], [p], notUnity(PLATFORMS))).toEqual({});
     });
 
     it('SETTINGS-70: still matches the game, in the same prefix as a Wine program mapped before it', () => {
@@ -679,6 +721,7 @@ describe('programs a plugin never reads', () => {
         const match = matchPeImages(
             [image(WINE_PE, 'GAME-BUILD'), image(GAME_PE, 'GAME-BUILD')],
             [p],
+            notUnity(PLATFORMS),
         );
         expect(match.plugin).toBe(p);
         expect(match.peExePath).toBe(GAME_PE);
@@ -686,7 +729,7 @@ describe('programs a plugin never reads', () => {
 
     it('SETTINGS-70: a Wine program the plugin names unsupported is skipped too, never reported', () => {
         const p = plugin([{ executable: 'winedevice.exe', reason: 'no' }], ['X']);
-        expect(matchPeImages([image(WINE_PE, 'X')], [p])).toEqual({});
+        expect(matchPeImages([image(WINE_PE, 'X')], [p], notUnity(PLATFORMS))).toEqual({});
     });
 
     it.each([
@@ -741,7 +784,7 @@ describe('programs a plugin never reads', () => {
     describe('a native program', () => {
         const p = pinned('ELF-BUILD');
         const match = (name: string, platforms: readonly Platform[]) =>
-            matchElfProgram(name, () => 'ELF-BUILD', [p], platforms);
+            matchElfProgram(name, () => 'ELF-BUILD', [p], notUnity(platforms));
         const emulator: Platform = {
             id: 'e',
             label: 'E',
@@ -778,16 +821,18 @@ describe('never-readable programs in the matcher', () => {
     it.each(['firefox', 'Chrome', 'discord', 'gpg-agent', 'steamwebhelper', 'gameslate'])(
         'SETTINGS-104: a native %s is not matched whatever build the plugin pins or hints',
         name => {
-            expect(matchElfProgram(name, () => 'B', [pinned('B')], [])).toEqual({ refused: true });
-            expect(matchElfProgram(name, () => 'B', [pinned('B', [name])], [])?.plugin).toBe(
-                undefined,
-            );
+            expect(matchElfProgram(name, () => 'B', [pinned('B')], notUnity([]))).toEqual({
+                refused: true,
+            });
+            expect(
+                matchElfProgram(name, () => 'B', [pinned('B', [name])], notUnity([]))?.plugin,
+            ).toBe(undefined);
         },
     );
 
     it('SETTINGS-104: the build id of a refused program is never read', () => {
         let read = 0;
-        matchElfProgram('firefox', () => (read++, 'B'), [pinned('B')], []);
+        matchElfProgram('firefox', () => (read++, 'B'), [pinned('B')], notUnity([]));
         expect(read).toBe(0);
     });
 
@@ -798,7 +843,7 @@ describe('never-readable programs in the matcher', () => {
             '/home/user/pfx/drive_c/Program Files/Discord/Discord.EXE',
             '/home/user/pfx/drive_c/Slack/slack.exe',
         ])
-            expect(matchPeImages([image(exe, 'PE')], [pinned('PE')], []), exe).toEqual({
+            expect(matchPeImages([image(exe, 'PE')], [pinned('PE')], notUnity([])), exe).toEqual({
                 refused: true,
             });
     });
@@ -807,40 +852,127 @@ describe('never-readable programs in the matcher', () => {
         const match = matchPeImages(
             [image('/x/Games/steam.exe', 'PE'), image('/x/Game/game.exe', 'PE')],
             [pinned('PE')],
-            [],
+            notUnity([]),
         );
         expect(match).toEqual({ refused: true });
         const after = matchPeImages(
             [image('/x/Game/game.exe', 'PE'), image('/x/Games/steam.exe', 'PE')],
             [pinned('PE')],
-            [],
+            notUnity([]),
         );
         expect(after).toEqual({ refused: true });
     });
 
     it('SETTINGS-104: a native program whose file was replaced while it ran is refused, whatever the plugin pins', () => {
         let read = 0;
-        const match = matchElfProgram('firefox (deleted)', () => (read++, 'B'), [pinned('B')], []);
+        const match = matchElfProgram(
+            'firefox (deleted)',
+            () => (read++, 'B'),
+            [pinned('B')],
+            notUnity([]),
+        );
         expect(match).toEqual({ refused: true });
         expect(read).toBe(0);
         expect(
-            matchElfProgram('firefox (deleted)', () => 'B', [pinned('B', ['firefox'])], []),
+            matchElfProgram(
+                'firefox (deleted)',
+                () => 'B',
+                [pinned('B', ['firefox'])],
+                notUnity([]),
+            ),
         ).toEqual({ refused: true, refusedProgram: 'firefox' });
     });
 
     it('SETTINGS-105: the name rides along only when a plugin lists the program', () => {
-        expect(matchElfProgram('firefox', () => 'B', [pinned('B', ['Firefox'])], [])).toEqual({
+        expect(
+            matchElfProgram('firefox', () => 'B', [pinned('B', ['Firefox'])], notUnity([])),
+        ).toEqual({
             refused: true,
             refusedProgram: 'firefox',
         });
         const stub = '/pfx/drive_c/windows/system32/steam.exe';
-        expect(matchPeImages([image(stub, 'PE')], [pinned('PE', ['steam.exe'])], [])).toEqual({
+        expect(
+            matchPeImages([image(stub, 'PE')], [pinned('PE', ['steam.exe'])], notUnity([])),
+        ).toEqual({
             refused: true,
             refusedProgram: 'steam.exe',
         });
     });
 
     it('SETTINGS-104: a game that is not on the list is matched as before', () => {
-        expect(matchElfProgram('dsda-doom', () => 'B', [pinned('B')], [])?.plugin).toBeDefined();
+        expect(
+            matchElfProgram('dsda-doom', () => 'B', [pinned('B')], notUnity([]))?.plugin,
+        ).toBeDefined();
+    });
+});
+
+/* #317, SHELL-37: every way a game is read says which game's plugin knew it and the build read,
+ * beside the developer's line, so the page can say it in plain words. */
+describe('a known game in a version no plugin checked', () => {
+    const hinted = (hints: string[], buildIds: string[] = ['VERIFIED']) => ({
+        ...plugin(undefined, buildIds, { kind: 'program' }),
+        executableHints: hints,
+    });
+
+    it("SHELL-37: a native program names its plugin's game and the build id read", () => {
+        const match = matchElfProgram(
+            'soh.elf',
+            () => 'abc123',
+            [hinted(['soh.elf'])],
+            notUnity([]),
+        );
+        expect(match?.unsupportedVersion).toEqual({ gameId: 'g', buildId: 'abc123' });
+        expect(match?.plugin).toBeUndefined();
+    });
+
+    it('SHELL-37: a Windows game under Proton names its game and the PE build id', () => {
+        const exe = '/home/user/.steam/compatdata/1/pfx/drive_c/Game/soh.exe';
+        const match = matchPeImages(
+            [{ exePath: exe, pe: { buildId: 'PE-NEW' } }],
+            [hinted(['soh.exe'])],
+            notUnity([]),
+        );
+        expect(match.unsupportedVersion).toEqual({ gameId: 'g', buildId: 'PE-NEW' });
+    });
+
+    it('SHELL-37: a PE with no build id says so with no id, never an invented one', () => {
+        const match = matchPeImages(
+            [{ exePath: '/p/soh.exe', pe: { buildId: null } }],
+            [hinted(['soh.exe'])],
+            notUnity([]),
+        );
+        expect(match.unsupportedVersion).toEqual({ gameId: 'g', buildId: null });
+    });
+
+    it("SHELL-37: a game in an emulator names its plugin's game and the image's build id", () => {
+        const image = psxIsoImage();
+        const slice = (o: number, l: number) =>
+            o >= 0 && o + l <= image.length ? image.subarray(o, o + l) : null;
+        const disc = readPsxDisc(slice)!;
+        const discFs: DiscFs = {
+            readText: p => (p === '/roms/cc.cue' ? 'FILE "cc.bin" BINARY\n' : null),
+            stamp: p => (p === '/roms/cc.bin' ? { size: image.length, mtimeMs: 1 } : null),
+            openSliceReader: (p, run) => (p === '/roms/cc.bin' ? run(slice) : null),
+        };
+        const match = matchPsxDisc(
+            ['retroarch', '/roms/cc.cue'],
+            [plugin(undefined, ['SLUS-01041.00000000'])],
+            discFs,
+        );
+        expect(match?.unsupportedVersion).toEqual({ gameId: 'g', buildId: psxBuildId(disc) });
+    });
+
+    it('SHELL-37: a plugin that lists no such game, and a verified build, say nothing of a version', () => {
+        expect(
+            matchElfProgram('other', () => 'abc', [hinted(['soh.elf'])], notUnity([])),
+        ).toBeNull();
+        const ok = matchElfProgram(
+            'soh.elf',
+            () => 'VERIFIED',
+            [hinted(['soh.elf'])],
+            notUnity([]),
+        );
+        expect(ok?.plugin).toBeDefined();
+        expect(ok?.unsupportedVersion).toBeUndefined();
     });
 });

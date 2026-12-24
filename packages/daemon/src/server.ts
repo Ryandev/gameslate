@@ -24,7 +24,8 @@ import {
     newLiveSession,
     stopLiveGame,
 } from './live-session.js';
-import { setUnsupported } from './live-unsupported.js';
+import { clearUnsupported, setUnsupported, unsupportedFrame } from './live-unsupported.js';
+import type { FoundVersion } from './unsupported-version.js';
 import { daemonNetwork, type NetworkAccess } from './network/network-access.js';
 import { daemonPairing, MIGRATED_NOTICE, type Pairing } from './pairing/pairing.js';
 import { NO_MISSION_LABELS } from './pack/mission-labels.js';
@@ -33,6 +34,7 @@ import type { PluginControl } from './plugins/control.js';
 import { ReadingNow } from './attach/reading-now.js';
 import { ReadingBlocks } from './attach/reading-blocks.js';
 import type { ConsentDesk } from './attach/consent-desk.js';
+import { buildOnLaunch } from './plugins/launch-build.js';
 import { answeringAt, daemonConsent } from './attach/consent-wiring.js';
 import { retiredLlmConfigNotice } from './config/retired-llm-config.js';
 import { PlayerStore, sessionReader, type KeptUnder } from './player/player-store.js';
@@ -114,9 +116,9 @@ export class GameSlateDaemon {
     private readonly viewsTarget: ViewsTarget;
 
     /** A running game that can't be read (or null when none): shown to the player, not hidden. */
-    reportUnsupported(detail: string | null, onlyIf?: string): void {
-        if (setUnsupported(this.live, detail, onlyIf))
-            this.broadcast({ type: 'game:unsupported', detail });
+    reportUnsupported(detail: string | null, onlyIf?: string, found?: FoundVersion): void {
+        if (setUnsupported(this.live, detail, onlyIf, found))
+            this.broadcast(unsupportedFrame(this.live));
     }
 
     /** The game streaming now, or null. */
@@ -402,9 +404,11 @@ export class GameSlateDaemon {
         clearOnEntry(live, { isNewGame, now }, msg => this.broadcast(msg));
         this.actorGap.clear();
         live.activeGameId = gameId;
+        // buildOnLaunch never rejects (a failure is logged inside it), so the drop is safe (MAP-80)
+        if (isNewGame && this.pluginControl) void buildOnLaunch(this.pluginControl, gameId);
         live.activeSchemaVersion = stateSchemaVersion;
         live.activeCapabilities = capabilities;
-        live.unsupportedBuild = null;
+        clearUnsupported(live);
         this.takeSample(gameId, stabilizedState, true);
 
         this.progress.enter(
@@ -473,7 +477,9 @@ export class GameSlateDaemon {
         } else if (msg.type === 'bridge:reading') {
             if (!this.gameBlocked(msg.gameId)) this.consent.fromWrapper(msg);
         } else if (msg.type === 'bridge:unsupported') {
-            this.reportUnsupported(msg.detail);
+            this.reportUnsupported(msg.detail, undefined, msg.version);
+        } else if (msg.type === 'bridge:unsupported-gone') {
+            this.reportUnsupported(null, msg.detail);
         } else if (msg.type === 'bridge:problem') {
             this.problems?.log.add(msg.record, msg.said);
         } else if (msg.type === 'bridge:reading-stopped') {

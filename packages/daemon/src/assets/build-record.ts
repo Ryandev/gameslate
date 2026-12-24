@@ -39,6 +39,14 @@ const BuildRecordSchema = z.object({
     /** the asset code every map came from; absent before any run did that one way, or in a record
      * from before this was kept (2026-12-13): both read as older */
     builtWith: AssetCodeSchema.optional(),
+    /** a run that began and has not ended (written before its first part): one found still here
+     * was cut short, by the PC switching off or the update, and its maps are unfinished (MAP-85) */
+    started: z.object({ sha256: Sha256Schema, at: z.string().datetime() }).optional(),
+    /** how the last run ended, with the asset code it ran: the PC does not start that one again
+     * by itself after a cancel or a failure (MAP-81) */
+    lastRun: z
+        .object({ outcome: z.enum(['done', 'failed', 'cancelled']), sha256: Sha256Schema })
+        .optional(),
 });
 
 const isMissing = (e: unknown) => e instanceof Error && 'code' in e && e.code === 'ENOENT';
@@ -106,8 +114,62 @@ export function recordRun(
         schemaVersion: 1,
         builtAt: whole ? now.toISOString() : earlierAt,
         ...(builtWith ? { builtWith } : {}),
+        lastRun: { outcome: run.outcome, sha256: code.sha256 },
     };
+    writeRecord(outDir, record);
+}
+
+function writeRecord(outDir: string, record: BuildRecord): void {
+    fs.mkdirSync(outDir, { recursive: true });
     fs.writeFileSync(path.join(outDir, RECORD_FILE), `${JSON.stringify(record, null, 2)}\n`);
+}
+
+/** Records that a run is about to build parts, before the first is written: a record left like
+ * this is a run that was cut short (`unfinishedRun`). The earlier time and code are kept; the
+ * earlier outcome goes, since this run supersedes it. */
+export function recordStarted(outDir: string, code: AssetCode, now: Date): void {
+    const earlier = readEarlierRecord(outDir);
+    writeRecord(outDir, {
+        schemaVersion: 1,
+        builtAt: earlier?.builtAt ?? null,
+        ...(earlier?.builtWith ? { builtWith: earlier.builtWith } : {}),
+        started: { sha256: code.sha256, at: now.toISOString() },
+    });
+}
+
+/** Records how a run ended that built nothing (cancelled while it fetched its downloads, failed
+ * before it started, or found nothing in its folder), so the PC does not start it again by itself.
+ * Maps built before records were kept (`unknown`) are left as they are. */
+export function recordEnded(
+    outDir: string,
+    outcome: 'failed' | 'cancelled',
+    code: AssetCode,
+): void {
+    const earlier = readEarlierRecord(outDir);
+    if (!earlier && readIfThere(path.join(outDir, MANIFEST)) !== null) return;
+    writeRecord(outDir, {
+        schemaVersion: 1,
+        builtAt: earlier?.builtAt ?? null,
+        ...(earlier?.builtWith ? { builtWith: earlier.builtWith } : {}),
+        lastRun: { outcome, sha256: code.sha256 },
+    });
+}
+
+/** What the PC knows of the game's last run, for starting a build by itself (MAP-81, MAP-85):
+ * `unfinished` when one began and never ended, else how the last one ended and with which asset
+ * code; null when none is recorded or the record can't be read. */
+export function lastRunOf(outDir: string): {
+    unfinished: boolean;
+    outcome: 'done' | 'failed' | 'cancelled' | null;
+    sha256: string | null;
+} | null {
+    const record = readEarlierRecord(outDir);
+    if (!record) return null;
+    return {
+        unfinished: record.started !== undefined,
+        outcome: record.lastRun?.outcome ?? null,
+        sha256: record.lastRun?.sha256 ?? null,
+    };
 }
 
 /* compared by the code's hash: a release that left its asset code alone built the same maps */

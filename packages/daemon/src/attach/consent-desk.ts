@@ -164,6 +164,9 @@ export class ConsentDesk {
     /** The game stopped: what it was asked is forgotten, and "Not now" with it (SETTINGS-108). */
     gameStopped(gameId: string): void {
         this.frame = null;
+        const session = this.sessions.get(gameId);
+        /* its "you chose Never" line goes with the game, while it is still the one shown */
+        if (session?.last === 'refused') this.deps.say(null, this.neverNotice(gameId));
         if (this.sessions.delete(gameId)) this.broadcast();
     }
 

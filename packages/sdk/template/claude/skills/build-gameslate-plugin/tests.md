@@ -160,3 +160,9 @@ Read before you write the plugin's tests.
 - **Look at the whole page in a picture, not only the new block.** World Tendency's picture also
   showed hundreds of weapon cards and two counters drawn twice, and the report didn't mention
   them (2026-12-23).
+- **Fixtures built from the decoder's own address constants can't catch a wrong offset:** add one test
+  with literal offsets. Fixtures need several of everything, or "reads only the first" passes; a
+  distance test needs a row per axis, up and down included (2026-12-23).
+- **A test over a run checks that the run finished,** or a replay that lost its way passes. Compare
+  with the game's own totals, and note when a menu shows only its first page.
+- **A mutation run on a loaded machine needs a long test timeout,** or timeouts count as caught.
