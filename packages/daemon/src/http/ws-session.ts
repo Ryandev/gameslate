@@ -363,8 +363,8 @@ function refusedMarks(host: WsHost, ws: WebSocket): void {
     });
 }
 
-/* A note that wasn't kept is answered with its id, not the whole list (about 1 MB at the bounds:
- * 36 ms, #377). A refused edit of a note the daemon holds is the exception: the screen shows the
+/* A new note that wasn't kept is answered with its id and the page's own stamp of that save, not the
+ * whole list (about 1 MB at the bounds: 36 ms, #377), to a page that sent a stamp. A refused edit of a note the daemon holds is the exception: the screen shows the
  * edit, so it needs the kept version back, and dropping the note would lose it. */
 function refusedNote(
     host: WsHost,
@@ -380,7 +380,21 @@ function refusedNote(
             timestamp: wallClockMs(),
             customPins: host.store.customPins,
         });
-    sendTo(ws, { type: 'ui:pinRefused', timestamp: wallClockMs(), gameId, pinId: msg.pin.id });
+    /* a page from before ui:pinRefused rejects it as an unknown type, and keeps the note: it is
+     * answered with the list, as it always was. A page that stamps its saves takes the id. */
+    if (msg.pin.savedAt === undefined)
+        return sendTo(ws, {
+            type: 'ui:customPins',
+            timestamp: wallClockMs(),
+            customPins: host.store.customPins,
+        });
+    sendTo(ws, {
+        type: 'ui:pinRefused',
+        timestamp: wallClockMs(),
+        gameId,
+        pinId: msg.pin.id,
+        savedAt: msg.pin.savedAt,
+    });
 }
 
 /** Saves and shares new done marks; null means the request changed nothing. */

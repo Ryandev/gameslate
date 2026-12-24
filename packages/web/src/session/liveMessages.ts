@@ -59,7 +59,7 @@ export interface LiveSink {
     setCompletedPins: (pins: Record<string, string[]>) => void;
     setCustomPins: (pins: Record<string, CustomMapPin[]>) => void;
     /** a new note the daemon refused: only that one goes (NETWORK-31) */
-    dropCustomPin: (gameId: string, pinId: string) => void;
+    dropCustomPin: (gameId: string, pinId: string, savedAt: number) => void;
     applyPatch: (patch: Partial<GameState>, removed: OptionalStateField[]) => void;
     currentGameId: () => string | null;
     /** only the messages the daemon's schema takes (none carries the AI settings: SETTINGS-17) */
@@ -116,14 +116,23 @@ export function patchState(
     return { stored: next, shown: onlyPosition && sameSpot ? prev : next };
 }
 
-/** The notes without one the daemon refused; `notes` itself when it held no such note. */
+/** A save's stamp: the time, and always later than the note's last, so two saves in one
+ * millisecond still differ. */
+export function nextSavedAt(held: CustomMapPin | undefined, now: number): number {
+    return Math.max(now, (held?.savedAt ?? -Infinity) + 1);
+}
+
+/** The notes without the one the daemon refused, if it is still the save that was refused (its
+ * own `savedAt` is the one named: a note saved again since has a later one, and stays);
+ * `notes` itself when it held no such note. */
 export function dropNote(
     notes: Record<string, CustomMapPin[]>,
     gameId: string,
     pinId: string,
+    savedAt: number,
 ): Record<string, CustomMapPin[]> {
     const list = notes[gameId];
-    if (!list?.some(p => p.id === pinId)) return notes;
+    if (!list?.some(p => p.id === pinId && p.savedAt === savedAt)) return notes;
     const { [gameId]: _dropped, ...rest } = notes;
     const kept = list.filter(p => p.id !== pinId);
     return kept.length === 0 ? rest : { ...rest, [gameId]: kept };
@@ -220,7 +229,7 @@ function onOverlayMessage(msg: OverlayMessage, sink: LiveSink): void {
         case 'ui:customPins':
             return sink.setCustomPins(msg.customPins);
         case 'ui:pinRefused':
-            return sink.dropCustomPin(msg.gameId, msg.pinId);
+            return sink.dropCustomPin(msg.gameId, msg.pinId, msg.savedAt);
     }
 }
 

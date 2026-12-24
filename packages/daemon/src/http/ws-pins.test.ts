@@ -86,12 +86,17 @@ describe('pins over the socket', () => {
         const a = await s.screen('unpaired');
         try {
             a.ws.send(
-                JSON.stringify({ type: 'pin:custom:upsert', gameId: 'made-up', pin: note('x') }),
+                JSON.stringify({
+                    type: 'pin:custom:upsert',
+                    gameId: 'made-up',
+                    pin: { ...note('x'), savedAt: 42 },
+                }),
             );
             await vi.waitFor(() => expect(a.sent('ui:pinRefused')).toBe(1));
             expect(a.told.find(m => m.type === 'ui:pinRefused')).toMatchObject({
                 gameId: 'made-up',
                 pinId: 'x',
+                savedAt: 42,
             });
             expect(a.sent('ui:customPins')).toBe(0);
             expect(s.host.store.customPins).toEqual({});
@@ -128,7 +133,11 @@ describe('pins over the socket', () => {
         const paired = await s.screen('paired');
         try {
             unpaired.ws.send(
-                JSON.stringify({ type: 'pin:custom:upsert', gameId: 'game-0', pin: note('u') }),
+                JSON.stringify({
+                    type: 'pin:custom:upsert',
+                    gameId: 'game-0',
+                    pin: { ...note('u'), savedAt: 1 },
+                }),
             );
             await vi.waitFor(() => expect(unpaired.sent('ui:pinRefused')).toBe(1));
             expect(unpaired.told.find(m => m.type === 'ui:pinRefused')).toMatchObject({
@@ -181,6 +190,23 @@ describe('pins over the socket', () => {
             expect(JSON.stringify(a.told.find(m => m.type === 'ui:customPins'))).toContain(
                 '"id":"held"',
             );
+        } finally {
+            a.ws.terminate();
+            s.close();
+        }
+    });
+
+    it('NETWORK-31: a page that does not say it takes the id answer (an older page) is answered with the list', async () => {
+        const s = await serve(['real-game']);
+        const a = await s.screen('pc');
+        try {
+            /* no savedAt: this page would reject ui:pinRefused as unknown, and keep the note */
+            a.ws.send(
+                JSON.stringify({ type: 'pin:custom:upsert', gameId: 'made-up', pin: note('x') }),
+            );
+            await vi.waitFor(() => expect(a.sent('ui:customPins')).toBe(1));
+            expect(a.sent('ui:pinRefused')).toBe(0);
+            expect(s.host.store.customPins).toEqual({});
         } finally {
             a.ws.terminate();
             s.close();

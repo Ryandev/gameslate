@@ -174,7 +174,8 @@ function sessionSink(s: SessionSetters, refs: SessionRefs): Omit<LiveSink, 'send
         showTrail: trail => s.setActiveTrail(bumpTrail(trail)),
         setCompletedPins: s.setCompletedPins,
         setCustomPins: s.setCustomPins,
-        dropCustomPin: (gameId, pinId) => s.updateCustomPins(prev => dropNote(prev, gameId, pinId)),
+        dropCustomPin: (gameId, pinId, savedAt) =>
+            s.updateCustomPins(prev => dropNote(prev, gameId, pinId, savedAt)),
         applyPatch: (patch, removed) => {
             /* a run is closed only by a stop or a reconnect, and a full state comes next */
             const run = refs.runRef.current;

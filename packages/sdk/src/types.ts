@@ -261,6 +261,10 @@ export const CustomMapPinSchema = z.object({
     label: z.string().min(1).max(120),
     note: z.string().max(400).optional(),
     createdAt: z.number(),
+    /* when the page last saved it, a stamp later on every save: a page that sets it takes
+     * `ui:pinRefused` for a refusal and gets it back, to tell this save from a later one of the same
+     * note (NETWORK-31). A page from before it sets none, and is answered with the list. */
+    savedAt: z.number().finite().optional(),
 });
 export type CustomMapPin = z.infer<typeof CustomMapPinSchema>;
 
@@ -424,7 +428,8 @@ export const ServerWsMessageSchema = z.discriminatedUnion('type', [
         type: z.literal('ui:pinRefused'),
         timestamp: z.number(),
         gameId: z.string(),
-        pinId: z.string(),
+        pinId: z.string().max(80),
+        savedAt: z.number().finite(),
     }),
     z.object({
         type: z.literal('game:stopped'),

@@ -6,6 +6,7 @@ import {
     appendEvent,
     dropNote,
     handleServerMessage,
+    nextSavedAt,
     mergeRecentEvents,
     patchState,
     pushTrailPoint,
@@ -446,20 +447,35 @@ describe('a refused note (NETWORK-31)', () => {
     it('NETWORK-31: the page drops the one note the daemon named, and asks for nothing', () => {
         const sink = fakeSink();
         handleServerMessage(
-            { type: 'ui:pinRefused', timestamp: 0, gameId: 'g', pinId: 'x' },
+            { type: 'ui:pinRefused', timestamp: 0, gameId: 'g', pinId: 'x', savedAt: 7 },
             cursor(),
             sink,
         );
-        expect(sink.dropCustomPin).toHaveBeenCalledWith('g', 'x');
+        expect(sink.dropCustomPin).toHaveBeenCalledWith('g', 'x', 7);
         expect(sink.setCustomPins).not.toHaveBeenCalled();
         expect(sink.send).not.toHaveBeenCalled();
     });
 
+    it('NETWORK-31: a refusal drops a note only when it is the save refused, and not one saved again since', () => {
+        const at = (savedAt: number): CustomMapPin => ({ ...note('a'), savedAt });
+        const held = { g: [at(1000)] };
+        expect(dropNote(held, 'g', 'a', 1000)).toEqual({});
+        /* saved again before the answer came (and perhaps kept): a later stamp stays */
+        expect(dropNote({ g: [at(1001)] }, 'g', 'a', 1000)).toEqual({ g: [at(1001)] });
+        /* a note this page never stamped is not the one refused */
+        expect(dropNote({ g: [note('a')] }, 'g', 'a', 1000)).toEqual({ g: [note('a')] });
+        /* two saves in one millisecond still differ */
+        expect(nextSavedAt(at(1000), 1000)).toBe(1001);
+        expect(nextSavedAt(at(1000), 5000)).toBe(5000);
+        expect(nextSavedAt(undefined, 5000)).toBe(5000);
+    });
+
     it('NETWORK-31: dropNote takes only that note, the game with its last one, and nothing for a note it lacks', () => {
-        const held = { g: [note('a'), note('b')], h: [note('c')] };
-        expect(dropNote(held, 'g', 'a')).toEqual({ g: [note('b')], h: [note('c')] });
-        expect(dropNote({ g: [note('a')], h: [note('c')] }, 'g', 'a')).toEqual({ h: [note('c')] });
-        expect(dropNote(held, 'g', 'zzz')).toBe(held);
-        expect(dropNote(held, 'nope', 'a')).toBe(held);
+        const a = { ...note('a'), savedAt: 5 };
+        const held = { g: [a, note('b')], h: [note('c')] };
+        expect(dropNote(held, 'g', 'a', 5)).toEqual({ g: [note('b')], h: [note('c')] });
+        expect(dropNote({ g: [a], h: [note('c')] }, 'g', 'a', 5)).toEqual({ h: [note('c')] });
+        expect(dropNote(held, 'g', 'zzz', 5)).toBe(held);
+        expect(dropNote(held, 'nope', 'a', 5)).toBe(held);
     });
 });
