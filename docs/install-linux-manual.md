@@ -23,7 +23,8 @@ finished, so this is still how it is done. The phone must be on the same network
    installs) and the devices you've paired. The gaming PC (ChimeraOS), whose own browser is
    on the TV, sets `GAMESLATE_NETWORK_ACCESS=always`, as the `gameslate.service` below does, so
    phones can always connect. A phone opens the link once, installs GameSlate's certificate as
-   the page says, and then uses GameSlate over https. Any device on your Wi-Fi can see what GameSlate shows and
+   the page says, and then uses GameSlate over https. Once other devices can connect (the switch on, or the service's
+   `always`), any device on your Wi-Fi can see what GameSlate shows and
    change pins and notes; only a device you add from GameSlate on this PC (Settings → Share with
    another device → Add a device, or `gameslate pairing` in a terminal on the PC) can install
    plugins or build maps. Your AI key stays in your phone's browser and is never
