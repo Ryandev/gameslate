@@ -8,6 +8,7 @@ import {
 } from '@gameslate/sources';
 import type { PinnedSource } from '../config/build-pins.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
+import type { FoundVersion } from '../unsupported-version.js';
 import { bridgeStateNeedsEnrich, enrichBridgeState } from '../pack/enrich-bridge-state.js';
 import { readProcStat, wrapperOf, type ReadProcStat } from './launch-descent.js';
 import { isGameSlateProcess, logRefused, neverReadNotice } from './never-read.js';
@@ -44,6 +45,8 @@ export function launchThroughGameSlate(title: string, launcherHint?: string): st
 interface UnreadGame {
     kind: 'not-launched' | 'unsupported';
     notice: string;
+    /** the plain-words screen's facts, when the notice is a known game in an unchecked version */
+    found?: FoundVersion;
 }
 
 function logIfNew(previous: string | null, what: string, e: unknown): string {
@@ -72,6 +75,8 @@ export class DirectAttach {
     private lastAttachError: string | null = null;
     /* whether the notice up now is this scan's "Launch <game> through GameSlate" */
     private launchNoticeShown = false;
+    /* the notice this scan last put up, so it takes back only that one */
+    private said: string | null = null;
     private enrichInterval = { gameId: '', ms: ENRICH_SCAN_INTERVAL_MS };
     private readonly myUid = process.getuid ? process.getuid() : -1;
 
@@ -143,23 +148,42 @@ export class DirectAttach {
             /* Reported: a timer's throw would stop the daemon: say so, rather than leave an old notice up */
             const message = logIfNew(this.lastAttachError, 'Process scan failed', e);
             this.lastAttachError = message;
-            this.daemon.reportUnsupported(`GameSlate couldn't check the running games: ${message}`);
+            this.say(`GameSlate couldn't check the running games: ${message}`);
             return;
         }
         if (!bridge) {
             this.launchNoticeShown = found?.kind === 'not-launched';
-            this.daemon.reportUnsupported(found?.notice ?? null);
+            this.sayUnread(found);
             return;
         }
         /* a wrapper from before `bridge:hello` may have launched it: unknown, so not claimed */
         if (found?.kind === 'not-launched' && !this.daemon.hasUnintroducedWrapper()) {
             this.launchNoticeShown = true;
-            this.daemon.reportUnsupported(found.notice);
+            this.say(found.notice);
         } else if (this.launchNoticeShown) {
             /* its own notice, gone stale (the game was relaunched through a wrapper); a
              * wrapper's own reports are left alone */
             this.launchNoticeShown = false;
-            this.daemon.reportUnsupported(null);
+            this.say(null);
+        }
+    }
+
+    /* what the scan found, or nothing; a known game in an unchecked version says which (SHELL-37) */
+    private sayUnread(found: UnreadGame | null): void {
+        this.say(found?.notice ?? null, found?.found);
+    }
+
+    /* Its own notice only: taking it back never takes down another reader's, which this scan
+     * repeats every second or so (SHELL-37) */
+    private say(notice: string | null, found?: FoundVersion): void {
+        if (notice !== null) {
+            this.said = notice;
+            if (found) this.daemon.reportUnsupported(notice, undefined, found);
+            else this.daemon.reportUnsupported(notice);
+        } else if (this.said !== null) {
+            const mine = this.said;
+            this.said = null;
+            this.daemon.reportUnsupported(null, mine);
         }
     }
 
@@ -187,12 +211,14 @@ export class DirectAttach {
     private unreadGame(): UnreadGame | null {
         const wrappers = this.daemon.launchWrappers();
         let unsupported: string | null = null;
+        let unsupportedFound: FoundVersion | undefined;
         for (const pid of this.ownProcessIds()) {
             if (wrapperOf(pid, wrappers, this.readStat) !== null) continue;
             const {
                 plugin,
                 console: emulated,
                 unsupportedDetail,
+                unsupportedVersion,
                 refused,
                 refusedProgram,
             } = matchPluginForPid(pid, this.plugins, this.host.hashes);
@@ -211,7 +237,10 @@ export class DirectAttach {
                     notice: launchThroughGameSlate(title, emulated?.platform.launcherHint),
                 };
             }
-            unsupported ??= unsupportedDetail ?? null;
+            if (unsupported === null && unsupportedDetail !== undefined) {
+                unsupported = unsupportedDetail;
+                unsupportedFound = unsupportedVersion;
+            }
             /* a blocked game is named, never opened (SETTINGS-75) */
             const blocked = matchPluginForPid(pid, this.blocked, this.host.hashes).plugin;
             if (blocked) {
@@ -224,7 +253,12 @@ export class DirectAttach {
                 };
             }
         }
-        return unsupported === null ? null : { kind: 'unsupported', notice: unsupported };
+        if (unsupported === null) return null;
+        return {
+            kind: 'unsupported',
+            notice: unsupported,
+            ...(unsupportedFound ? { found: unsupportedFound } : {}),
+        };
     }
 
     /* The attached process is the one it attached to, and its wrapper is still connected. */

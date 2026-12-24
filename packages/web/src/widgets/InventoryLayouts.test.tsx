@@ -686,7 +686,7 @@ describe('InventoryLayouts', () => {
 
     describe('a slot grid with per-level slots', () => {
         const weaponsUi = (
-            inventory: string[],
+            inventory: string[] | undefined,
             flags: Record<string, boolean>,
             locationId: string,
         ) => (
@@ -760,6 +760,14 @@ describe('InventoryLayouts', () => {
                     .querySelector('.mm-mask-detail [role="img"]')
                     ?.getAttribute('aria-label'),
             ).toBe('Not tracked');
+        });
+
+        /* #328: with no inventory read at all, nothing is drawn as carried */
+        it('ITEMS-54: draws every slot not tracked, none held, when no inventory is read', () => {
+            const r = render(weaponsUi(undefined, {}, 'java'));
+            const cells = drawn(r.container);
+            expect(cells.length).toBeGreaterThan(0);
+            expect(cells.map(([, cls]) => cls)).toEqual(cells.map(() => 'is-untracked'));
         });
 
         it("deselects a slot that stops applying, so its detail doesn't reopen on return", () => {

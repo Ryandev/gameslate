@@ -134,6 +134,10 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   does a newer one with no WebGL2. The core writes `maps/<id>.heights.bin` beside the SVG.
   `FloorplanDrawingOutput` is the type of a drawing a plugin returns, its heights as bytes
   (`FloorplanDrawing` is what crosses the sandbox).
+- **0.30.0** (SHELL-34, #317): a build in a manifest's `builds` may carry a `version`, a short
+  plain label for the game version it matches, which the core shows as "Works with" when it finds a
+  game in a version no plugin lists. **A plugin that labels a build sets `minSdk` to `0.30.0` or
+  later**: an older core refuses the whole manifest. `BUILD_VERSION_SDK` names that version.
 - **0.26.0** (OVERLAP-01 to 03, #209): `gameslate-plugin overlap <sourcesDir> <file>... --paraphrase`
   lists each sentence with 0.6+ of its stemmed content words (4+) in one source sentence, beside
   that sentence, for a person to read (`findParaphrases`, `formatParaphrase`). It never fails.

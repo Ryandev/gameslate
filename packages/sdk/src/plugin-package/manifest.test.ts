@@ -5,6 +5,7 @@ import {
     downloadInputName,
     downloadUrlProblem,
     isCoreInput,
+    BUILD_VERSION_SDK,
     FILES_SDK,
     GAME_CODE_SDK,
     MIN_SDK_FLOOR,
@@ -160,6 +161,19 @@ describe('the manifest', () => {
         ]);
         expect(issues(manifest({ minSdk: FILES_SDK }, { inputs }))).toEqual([]);
         expect(issues(manifest({ minSdk: '1.0.0' }, { inputs }))).toEqual([]);
+    });
+
+    it("SHELL-34: a plugin labelling a build with its game's version declares the sdk that reads it", () => {
+        expect(BUILD_VERSION_SDK).toBe('0.30.0');
+        expect(compareVersions(MIN_SDK_FLOOR, BUILD_VERSION_SDK)).toBe(-1);
+        const builds = [{ id: 'b', name: 'n', version: '9.1.2' }];
+        const needs = [expect.stringContaining(`needs minSdk ${BUILD_VERSION_SDK}`)];
+        expect(issues(manifest({}, { builds }))).toEqual(needs);
+        expect(issues(manifest({ minSdk: FILES_SDK }, { builds }))).toEqual(needs);
+        expect(issues(manifest({ minSdk: '0.27.0' }, { builds }))).toEqual(needs);
+        expect(issues(manifest({ minSdk: BUILD_VERSION_SDK }, { builds }))).toEqual([]);
+        /* a build with no label needs nothing of the sdk */
+        expect(issues(manifest({}, { builds: [{ id: 'b', name: 'n' }] }))).toEqual([]);
     });
 
     it.each([

@@ -17,6 +17,7 @@ import {
     MAX_FOLDER_CHARS,
 } from './files.js';
 import { guard } from '../guard.js';
+import { BuildVersionSchema } from '../unsupported-version.js';
 
 /*
  * A plugin's manifest (docs/plugin-architecture.md): who it is, which contract it speaks, the
@@ -203,6 +204,9 @@ export const GameBuildSchema = z
         kind: z.enum(['program', 'image']).optional(),
         /** an image's sha1 (contract 5); a program has none */
         sha1: Sha1Schema.optional(),
+        /** the game's version this build is ("9.1.2"), shown to the player as one of the versions
+         * that work when another is found (SHELL-34); never read as anything else */
+        version: BuildVersionSchema.optional(),
         /** a Unity program's: the sha1 of each `<program>_Data/Managed/Assembly-CSharp.dll` it was
          * checked on, since the program itself can be the same in many games (MONO-01) */
         gameCodeSha1: z.array(Sha1Schema).min(1).max(20).optional(),
@@ -366,6 +370,14 @@ export const PluginManifestSchema = z
                 path: ['games'],
             });
         const usesFiles = m.games.some(g => g.inputs.some(i => i.files !== undefined));
+        /* an older core's strict build schema refuses the key, and the author is never told why */
+        const labelsBuilds = m.games.some(g => (g.builds ?? []).some(b => b.version !== undefined));
+        if (labelsBuilds && !atLeast(m.minSdk, BUILD_VERSION_SDK))
+            ctx.addIssue({
+                code: 'custom',
+                message: `a build's version needs minSdk ${BUILD_VERSION_SDK} or later`,
+                path: ['minSdk'],
+            });
         if (usesFiles && !atLeast(m.minSdk, FILES_SDK))
             ctx.addIssue({
                 code: 'custom',
@@ -386,6 +398,10 @@ export const GAME_CODE_SDK = '0.29.0';
 
 /** The sdk whose core first reads a location's `files` (FILES-12). */
 export const FILES_SDK = '0.15.0';
+
+/** The sdk whose core first reads a build's `version`, the label shown as a version that works
+ * (SHELL-34): a core without it refuses the whole manifest. */
+export const BUILD_VERSION_SDK = '0.30.0';
 
 export type PluginManifest = z.infer<typeof PluginManifestSchema>;
 

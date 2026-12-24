@@ -4,6 +4,7 @@ import {
     NetcmdUnansweredError,
     type ConsoleImage,
     type NetcmdMemory,
+    type OpenTry,
     osFor,
     type Platform,
 } from '@gameslate/sources';
@@ -102,6 +103,8 @@ function attachWith(
         exposure?: 'network' | 'loopback' | 'unbound';
         clock?: 'default';
         real?: GameSlateDaemon;
+        /** whether RetroArch answers VERSION; unset: the platform is faked and nothing is asked */
+        answers?: () => boolean;
     } = {},
 ) {
     const fake = fakeDaemon();
@@ -113,7 +116,13 @@ function attachWith(
         hashes: new ImageHashes({ file: null, log: () => {} }),
         log,
         ...(opts.clock === 'default' ? {} : { now: () => clock }),
-        open: () => Promise.reject(new Error('not used: the platform is faked')),
+        open: () =>
+            opts.answers
+                ? Promise.resolve({
+                      version: () => Promise.resolve(opts.answers?.() ? '1.20.0' : null),
+                      close: () => {},
+                  } as unknown as Awaited<ReturnType<OpenTry>>)
+                : Promise.reject(new Error('not used: the platform is faked')),
         platforms: [platform],
         exposure: () => Promise.resolve(opts.exposure ?? 'loopback'),
     });
@@ -184,11 +193,34 @@ describe('the attach loop', () => {
     it('NETCMD-12: an unverified revision is said to the player', async () => {
         const { daemon, tick } = attachWith(
             platformFor(() => Promise.resolve(null), 'SLUS-00001.12345678'),
+            { answers: () => true },
         );
         await tick();
         expect(daemon.reportUnsupported).toHaveBeenCalledWith(
             'SLUS-00001 (buildId SLUS-00001.12345678 not in verified offset table)',
+            undefined,
+            { gameId: 'g', buildId: 'SLUS-00001.12345678' },
         );
+    });
+
+    it('SHELL-33: the plain words wait for RetroArch to answer; with it not running, only the line is said, and the words follow when it starts', async () => {
+        let running = false;
+        const { daemon, tick } = attachWith(
+            platformFor(() => Promise.resolve(null), 'SLUS-00001.12345678'),
+            { answers: () => running },
+        );
+        const line = 'SLUS-00001 (buildId SLUS-00001.12345678 not in verified offset table)';
+        await tick();
+        expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(line);
+        running = true;
+        await tick();
+        expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(line, undefined, {
+            gameId: 'g',
+            buildId: 'SLUS-00001.12345678',
+        });
+        running = false;
+        await tick();
+        expect(daemon.reportUnsupported).toHaveBeenLastCalledWith(line);
     });
 
     it('NETCMD-12: a disc whose sha1 is not the pinned one is refused', async () => {
