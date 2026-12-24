@@ -244,14 +244,14 @@
         {
             "id": "n64",
             "repo": "Ryandev/gameslate-n64",
-            "version": "0.159.31",
-            "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.31/n64-0.159.31.zip",
-            "sha256": "cdd8c8326a9c7b3a43be0772cfc82d055bd79cae271a7ab29e3528ac056002b7",
+            "version": "0.159.32",
+            "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.32/n64-0.159.32.zip",
+            "sha256": "a8fe1529fad97c136f1354ecb68214f600afb6471e0799890ebf38352fd0d754",
             "manifest": {
                 "id": "n64",
                 "name": "Nintendo 64",
                 "author": "Ryandev",
-                "version": "0.159.31",
+                "version": "0.159.32",
                 "sdkApi": 5,
                 "games": [
                     {
@@ -1215,11 +1215,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "8e99e278f003844a5470b1cce9e70bfc790057c448eaa9ca3ee1ca2c6f4228ea"
+                    "sha256": "ac0046924bd37033625003072d6d1802b85399a295756385e92e37b4a08159f1"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "bb1664d8083084fb13fb58fa1479507b6b7ff14c0b57c77f7095d002e662a505"
+                    "sha256": "767d0b756f70688cea66163cea6cce94f7898854b6fecfccc042b576b7e04562"
                 }
             }
         },
@@ -1309,14 +1309,14 @@
         {
             "id": "ps1",
             "repo": "Ryandev/gameslate-ps1",
-            "version": "0.4.30",
-            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.30/ps1-0.4.30.zip",
-            "sha256": "349718139ea6e8697eeb08f010044d4535ebf42340b7cc3b101688fc1cf9497b",
+            "version": "0.4.31",
+            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.31/ps1-0.4.31.zip",
+            "sha256": "010768701cb4dd264e7591049509820926d6d2ad02e3a9bab7eb856ff423b6c5",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.4.30",
+                "version": "0.4.31",
                 "sdkApi": 5,
                 "games": [
                     {
@@ -1628,11 +1628,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "f790d383556357c40d75d04ee1c52f99c66dc93a30881f01262e8ca8030cde24"
+                    "sha256": "9e70da0151c83f41096bd9156efbffead8cf69cae5b190deb72569705adff0db"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "ae678cc099caab176e0e11ef6f45ac4a02c8d34c058c32b0d283a5e4ad61bacf"
+                    "sha256": "565b53eed7109a857fa5b0ad1822e86569e8da3bf2efbd7d62ac8799969faed9"
                 }
             }
         },
