@@ -525,3 +525,9 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   cell out (MAP-99), the pins of that cell are not in the group's count, so a group of six pins,
   three of them in a cell not explored, says 3 at "Only what I've found" and 6 at "Everything".
   _(#382, a gap in #379's tests)_
+- **MAP-108** A pin that needs an objective (`requiresObjective`) which is active on the game's
+  difficulty is drawn, its tag and its title, with that objective's own label, the one Missions
+  and the pin's card show: for one pin, "2. Locate secret hangar" on a difficulty where the
+  objective is second and "3. Locate secret hangar" where it is third. A pin whose objective isn't
+  active keeps its own label, so nothing only a harder difficulty has shows. _(#388, the
+  maintainer, 2026-12-24)_

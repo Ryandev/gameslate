@@ -35,9 +35,20 @@ function GlyphToken({
     );
 }
 
+/*
+ * What a pin is called on the Map: its objective's label while that objective is active, as its
+ * card has it (MAP-108): the game numbers objectives by their place on the current difficulty.
+ */
+export const pinLabel = (
+    lm: MapLandmark,
+    activeObjectives: ReadonlyArray<{ id: string; label: string }>,
+): string => activeObjectives.find(o => o.id === lm.requiresObjective)?.label ?? lm.label;
+
 /** One map pin: its model token (or a dot), a done tick, its label; tapping opens its card. */
 export function MapPinButton(props: {
     lm: MapLandmark;
+    /** what the pin says (`pinLabel`) */
+    label: string;
     kind: string;
     left: string;
     top: string;
@@ -59,8 +70,8 @@ export function MapPinButton(props: {
             style={{ left: props.left, top: props.top }}
             title={
                 done.done
-                    ? `${lm.label} (${done.auto ? props.doneWord : 'Done'})`
-                    : `Tap for options: ${lm.label}`
+                    ? `${props.label} (${done.auto ? props.doneWord : 'Done'})`
+                    : `Tap for options: ${props.label}`
             }
             onClick={e => openNearestPin(e, () => props.onOpen(lm))}
         >
@@ -76,7 +87,7 @@ export function MapPinButton(props: {
             ) : (
                 <span className="landmark-dot">{tick}</span>
             )}
-            <span className="landmark-tag">{lm.label}</span>
+            <span className="landmark-tag">{props.label}</span>
         </button>
     );
 }
