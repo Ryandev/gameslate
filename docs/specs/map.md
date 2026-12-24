@@ -274,7 +274,7 @@
   the game tracks a pin (a chest, a statue, an emblem), so it changes no word, and "Mark as done"
   is offered as before. A pin the player marked done by hand still reads "Done". _(#144: Sonic
   Adventure's emblems read "Opened")_
-- **MAP-102** A tapped pin's card (#406): when the game has marked the pin done, its sentence
+- **MAP-103** A tapped pin's card (#406): when the game has marked the pin done, its sentence
   says the pin's category's done word ("Crisanta is already beaten in your live game progress."),
   `Opened` by default, never "collected" for all; `Beaten` is a done word, for a boss. For an
   enemy or a person the pin's own text (its pack context, or what it needs) is the card's line,

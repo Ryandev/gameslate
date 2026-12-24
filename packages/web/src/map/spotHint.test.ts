@@ -95,7 +95,7 @@ describe('buildSpotHint', () => {
         expect(buildSpotHint(ctx(), emblem).tier1).toMatch(/Mark as done once opened,/);
     });
 
-    it("MAP-102: the done sentence uses the pin's category's word", () => {
+    it("MAP-103: the done sentence uses the pin's category's word", () => {
         const boss = pin('boss', { category: 'bosses', collectedBy: { has: 'bow' } });
         const categories = [
             { id: 'bosses', label: 'Bosses', shownByDefault: true, doneWord: 'Beaten' as const },
@@ -107,7 +107,7 @@ describe('buildSpotHint', () => {
         expect(got.tier1).toBe('boss is already beaten in your live game progress.');
     });
 
-    it("MAP-102: a person's or enemy's own text wins over the stock line, which stays without one", () => {
+    it("MAP-103: a person's or enemy's own text wins over the stock line, which stays without one", () => {
         for (const kind of ['npc', 'enemy'] as const) {
             expect(buildSpotHint(ctx(), pin('x', { kind, context: 'Sells maps.' })).tier1).toBe(
                 'Sells maps.',

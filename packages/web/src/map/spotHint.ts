@@ -66,7 +66,7 @@ function ownText(ctx: SpotContext, lm: MapLandmark, needsText: string | null): s
 function pinLine(ctx: SpotContext, lm: MapLandmark, needsText: string | null): string {
     const where = ctx.locName ?? 'this area';
     const own = ownText(ctx, lm, needsText);
-    /* the pack's own line about the pin wins over the stock one for its kind (MAP-102) */
+    /* the pack's own line about the pin wins over the stock one for its kind (MAP-103) */
     if (lm.kind === 'enemy') {
         return (
             own ??

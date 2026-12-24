@@ -117,7 +117,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   so it sets `minSdk` to `0.31.0`**: an older core refuses version 3 (it never draws a room that
   should be hidden) and its build would fail. A mesh with no cells, version 1 or 2, reads as
   before, and on a layer that hides cells is still not drawn (the vector plan is).
-- **0.31.0** (MAP-102, #406): `PIN_DONE_WORDS` gains `Beaten`, for a boss the player has beaten. A
+- **0.31.0** (MAP-103, #406): `PIN_DONE_WORDS` gains `Beaten`, for a boss the player has beaten. A
   plugin that sets it requires the sdk that ships it: an older core's catalogue schema refuses it.
 - **0.30.0** (RESULT-01 to 05, #235): `Success<Kind, Value>` and `Failure<Kind>`, the one shape for a
   failure a caller can act on, and `guardSuccess(result, message)`, which lets a success through and
