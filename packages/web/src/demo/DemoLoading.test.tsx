@@ -98,6 +98,32 @@ describe('the loading list', () => {
         act(() => root.unmount());
     });
 
+    it('DEMO-44: a failed map step does not hold the app dimmed or the list open once the live reading has come', () => {
+        const host = document.createElement('div');
+        const root = createRoot(host);
+        act(() =>
+            root.render(
+                <DemoFrame paths={PATHS} sizes={SIZES}>
+                    <button>app</button>
+                </DemoFrame>,
+            ),
+        );
+        settle({
+            engineFiles: 'done',
+            gameFiles: 'done',
+            sandbox: 'done',
+            engine: 'done',
+            live: 'working',
+            map: 'failed',
+        });
+        expect(row(host, 'live')?.getAttribute('data-state')).toBe('working');
+        act(() => engineBridge.setStatus({ state: 'running', readings: 1 }));
+        const body = host.querySelector<HTMLElement>('[data-testid=demo-app-body]');
+        expect(body?.hasAttribute('inert')).toBe(false);
+        expect(host.querySelector('[data-testid=demo-loading]')).toBeNull();
+        act(() => root.unmount());
+    });
+
     it('DEMO-44: until the app is connected it is dimmed and inert with the list on top of it, and then the list is gone and the app is as it is', () => {
         const host = document.createElement('div');
         const root = createRoot(host);
