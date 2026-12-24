@@ -48,7 +48,7 @@ export const TimelineEntrySchema = z
         needsText: boundedText().optional(),
         reward: TimelineRewardSchema.optional(),
         detail: boundedText().optional(),
-        status: z.enum(['done', 'now', 'soon', 'later', 'missed']),
+        status: z.enum(['done', 'partial', 'now', 'soon', 'later', 'missed']),
         ask: boundedText().optional(),
     })
     .superRefine((entry, ctx) => {

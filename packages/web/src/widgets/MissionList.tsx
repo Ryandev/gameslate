@@ -247,6 +247,8 @@ export function MissionList(props: MissionListProps) {
 
 const TIMELINE_PILL: Record<TimelineView['entries'][number]['status'], string> = {
     done: 'is-done-pill',
+    /* can be replayed any time, so the open style, not missed's muted one (MISSIONS-31) */
+    partial: 'is-soon-pill',
     now: 'is-live-pill',
     soon: 'is-soon-pill',
     later: 'is-muted-pill',
@@ -254,6 +256,11 @@ const TIMELINE_PILL: Record<TimelineView['entries'][number]['status'], string> =
 };
 
 type TimelineEntry = TimelineView['entries'][number];
+
+/* the words the pill shows where the status isn't one itself */
+const TIMELINE_PILL_TEXT: Partial<Record<TimelineEntry['status'], string>> = {
+    partial: 'More to get',
+};
 
 /*
  * MISSIONS-22: an entry with facts gives them, then its detail, across the row's whole width under
@@ -271,7 +278,9 @@ function TimelineEntryRow({ e, onAsk }: { e: TimelineEntry; onAsk: AskGuide }) {
                 {!hasFacts && detail}
             </div>
             <div className="goal-item-right">
-                <span className={`bomber-badge ${TIMELINE_PILL[e.status]}`}>{e.status}</span>
+                <span className={`bomber-badge ${TIMELINE_PILL[e.status]}`}>
+                    {TIMELINE_PILL_TEXT[e.status] ?? e.status}
+                </span>
                 {e.ask && e.status !== 'done' && (
                     <button
                         type="button"

@@ -9,17 +9,18 @@ import {
     patternsNameTheirFiles,
     patternSubfolders,
     type PluginManifest,
-    type PluginView,
 } from '@gameslate/sdk';
 import {
     expandHome,
     judgeInputFolder,
+    type InputFolderVerdict,
     subfolderIsGame,
     shown,
     UnreadablePath,
     unreadableText,
     type PcGameFolders,
 } from './game-folders.js';
+import { judgeRunningFolder, subfolderProblem } from './running-folder.js';
 
 const debug = createDebug('gameslate:folders');
 
@@ -175,11 +176,26 @@ function judgedFolders(location: InputLocation, pc: PcGameFolders) {
         }));
 }
 
+/* the folder rule for the `*` folders a folder reaches: a manifest folder's by the game folders,
+ * an agreed one's by staying inside it (GAMEDIR-06) */
+const keepIn = (dir: string, agreed: boolean, pc: PcGameFolders) => (subdir: string) =>
+    agreed
+        ? subfolderProblem(subdir, dir, path.basename(subdir), pc) === null
+        : subfolderIsGame(subdir, pc);
+
 /** Whether the real folder `dir` holds a file the location takes: any file, when it names no
  * extensions. */
-function holdsInputs(location: InputLocation, dir: string, pc: PcGameFolders): boolean {
+export function holdsInputs(
+    location: InputLocation,
+    dir: string,
+    pc: PcGameFolders,
+    agreed = false,
+): boolean {
+    /* a folder the PC found is offered only for files the plugin names, never for `*`: a plugin
+     * declaring every file would be given any folder a program happens to run from (GAMEDIR-06) */
+    if (agreed && !patternsNameTheirFiles(declaredFiles(location))) return false;
     try {
-        return folderInputs(dir, declaredFiles(location), d => subfolderIsGame(d, pc)).length > 0;
+        return folderInputs(dir, declaredFiles(location), keepIn(dir, agreed, pc)).length > 0;
     } catch (e) {
         /* Recovered: over a limit it holds inputs, too many: offered, so picking it says why */
         if (e instanceof InputLimitError) return true;
@@ -212,22 +228,27 @@ export function unofferedFolders(
     );
 }
 
-/** A game's folders for the cog: those offered, with their location's label, and those that
- * exist but aren't offered, with why. A folder can exist and hold none of the game's files
- * (EmuDeck's placeholder folders): it's offered only while no other folder holds any. */
-export function gameFolderChoices(
-    game: PluginManifest['games'][number],
+/* the verdict on an offered folder of either kind: a manifest's `~/…` folder, or an agreed one by
+ * its alias, which is judged as GAMEDIR-03..06 say. Anything else, a path a request carried
+ * included, is never read (GAMEDIR-08). */
+export function judgeOffered(
+    folder: string,
+    subfolders: readonly string[],
     pc: PcGameFolders,
-): {
-    sources: Array<{ label: string; folder: string }>;
-    unoffered: PluginView['games'][number]['unoffered'];
-} {
-    return {
-        sources: game.inputs.flatMap(input =>
-            offeredFolders(input, pc).map(folder => ({ label: input.label, folder })),
-        ),
-        unoffered: game.inputs.flatMap(input => unofferedFolders(input, pc)),
-    };
+): InputFolderVerdict {
+    if (folder.startsWith('~/')) return judgeInputFolder(folder, subfolders, pc);
+    const dir = folder.startsWith('@') ? pc.running?.resolve(folder) : null;
+    if (dir === null || dir === undefined)
+        return { verdict: 'forbidden', reason: 'that folder is not offered' };
+    const judged = judgeRunningFolder(dir, pc);
+    if (judged.kind === 'refused') return { verdict: 'forbidden', reason: judged.reason };
+    const problems = subfolders.map(sub =>
+        subfolderProblem(pc.host.join(judged.dir, sub), judged.dir, sub, pc),
+    );
+    const reason = problems.find(p => p !== null);
+    return reason === undefined || reason === null
+        ? { verdict: 'game', dir: judged.dir }
+        : { verdict: 'forbidden', reason };
 }
 
 /** What a job reads from an offered folder: its real path, its files, and where each folder
@@ -248,12 +269,14 @@ export function readableInputs(
 ): ReadableInputs | string {
     if (pc.buildFoldersProblem !== null) return pc.buildFoldersProblem;
     const subfolders = locationSubfolders(location);
-    const judged = judgeInputFolder(folder, subfolders, pc);
+    const judged = judgeOffered(folder, subfolders, pc);
     if (judged.verdict !== 'game') return judged.reason;
     const listed = [judged.dir, ...subfolders.map(s => path.join(judged.dir, s))];
     try {
-        const inputs = folderInputs(judged.dir, declaredFiles(location), d =>
-            subfolderIsGame(d, pc),
+        const inputs = folderInputs(
+            judged.dir,
+            declaredFiles(location),
+            keepIn(judged.dir, folder.startsWith('@'), pc),
         );
         return {
             dir: judged.dir,
