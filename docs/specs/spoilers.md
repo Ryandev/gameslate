@@ -264,6 +264,21 @@ the app would otherwise draw.
   lists it; a counter drawn under none is flagged) and a Ref section's `intro` (always drawn), so a plugin's pack
   test catches a gated name there. _(#244, 2026-12-23: the pack swept them with its own test)_
 
+- **SPOILERS-40** A floor's `revealWhen` and a counter's (or its set's) are evaluated with the
+  pack's catalogue as context, as a Ref entry's and a row's are (`createEvaluationContext`), so a
+  `{ mission }` condition resolves rather than staying unknown and keeping the floor or counter
+  back for good. The Map takes the catalogue as a prop (`MapPanelProps.catalogue`); with none, a
+  `{ mission }` condition is unknown. The chat's prompt still reads a floor's reveal without it
+  (more is kept back, never less). _(#330, from the review of #293)_
+- **SPOILERS-41** At level 2 the chat's "not shown" line counts the counters SPOILERS-37 leaves
+  out ("kept back by the player's spoiler setting"), in the `counters` kind, apart from those over
+  the prompt's size limit; level 1 says nothing. A counter whose value the state doesn't carry is
+  not counted: there was nothing to name. _(#330)_
+- **SPOILERS-42** When every floor of a map is left out (SPOILERS-36) and no position is known, the
+  Map still opens on its first floor, but lists no floor button or option and gives the floor no
+  name (not in its list, not in the picture's alt text). A floor the player then picks is the
+  shown one and is listed (SPOILERS-36), alone. _(#330: the first floor was shown and named)_
+
 ## Security design (`.claude/rules/security-design.md`)
 
 The chat sends the prompt to the player's AI provider. This change only removes fields from it

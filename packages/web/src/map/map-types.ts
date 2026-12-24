@@ -1,4 +1,5 @@
 import type {
+    Catalogue,
     CustomMapPin,
     GameState,
     LocationMapConfig,
@@ -96,6 +97,8 @@ export interface MapPanelProps {
     roomId?: number;
     yCoord?: number;
     gameState: GameState | null;
+    /** the pack's catalogue, to resolve a floor's `revealWhen` as a counter's is (SPOILERS-40) */
+    catalogue?: Catalogue;
     manualDoneForGame: Set<string>;
     /** the game pack's pin rules (status + presence); empty for games without a pack */
     pinRules: readonly PinRule[];

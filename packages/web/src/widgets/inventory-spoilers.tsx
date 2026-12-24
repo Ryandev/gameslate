@@ -1,4 +1,5 @@
 import {
+    createEvaluationContext,
     evaluate,
     layoutSlotViews,
     readCounterView,
@@ -32,11 +33,13 @@ export function counterSpoilerView(
     /* a set's card is the counter that totals it: the set's reveal holds it too */
     const reveal =
         counter.revealWhen ?? catalogue.collectibles.find(c => c.counter === id)?.revealWhen;
+    /* SPOILERS-40: a `{ mission }` reveal resolves against the catalogue */
+    const ctx = createEvaluationContext(catalogue, state);
     return scope.view(
         spoilerKey.counter(id),
         {
             found: reading.kind === 'shown' && reading.view.value > 0 ? 'met' : 'none',
-            safe: reveal ? evaluate(reveal, state) : undefined,
+            safe: reveal ? evaluate(reveal, state, ctx) : undefined,
             kind: 'title',
         },
         [counter.label],
