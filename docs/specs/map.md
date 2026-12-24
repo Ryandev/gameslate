@@ -602,3 +602,9 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   counter it names that the pack doesn't declare is a problem the pack check reports. A pack
   that names none reads as before. (The bar is not built: the web half of #458.) _(#458, the maintainer, 2026-12-24: "no exp bar, cannot see when I will level up
   next")_
+- **MAP-124** A pin's `cell` (MAP-99) that is not a key of its own layer's `exploredWhen` is a
+  problem the plugin check reports (`gameslate-plugin validate`), one line per game naming how many
+  pins and the first: a mistyped cell would otherwise be drawn, as a cell the layer names no
+  condition for is (unknown is never "not explored"), and the pin the author meant to hide
+  would show. A layer with no `exploredWhen` at all is the same problem for each pin that names a
+  cell. A pin naming no cell is never one. The loader still accepts it. _(#382, a gap in #379)_
