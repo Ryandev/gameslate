@@ -78,6 +78,22 @@ describe('LaunchWrapperIpc', () => {
         expect(messages.map(m => m.type)).toEqual(['bridge:state', 'bridge:unsupported']);
     });
 
+    it('#326: a character cut across two chunks arrives whole, at every byte offset', async () => {
+        const { conn, messages } = await started();
+        const detail = 'caf\u00e9 \u65e5\u672c \u{1F600}.exe';
+        const bytes = Buffer.from(JSON.stringify({ type: 'bridge:unsupported', detail }) + '\n');
+        for (let cut = 1; cut < bytes.length; cut++) {
+            conn.write(bytes.subarray(0, cut));
+            /* the first half is on the wire before the second, so they arrive as two chunks */
+            await new Promise(r => setImmediate(r));
+            conn.write(bytes.subarray(cut));
+            await vi.waitFor(() => expect(messages).toHaveLength(cut), { timeout: 5000 });
+        }
+        expect(messages.every(m => m.type === 'bridge:unsupported' && m.detail === detail)).toBe(
+            true,
+        );
+    });
+
     it('skips noise and malformed lines (warning once) and keeps going', async () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         const { conn, messages } = await started();
@@ -114,6 +130,28 @@ describe('LaunchWrapperIpc', () => {
         await settle();
         expect(gone).toEqual(['g']);
         expect(ipc?.hasBridge()).toBe(false);
+    });
+
+    it('SHELL-33: a wrapper that disconnects takes back its last unsupported line, and only that one', async () => {
+        const { conn, messages } = await started();
+        const say = (detail: string) =>
+            conn.write(JSON.stringify({ type: 'bridge:unsupported', detail }) + '\n');
+        say('first');
+        say('second');
+        await settle();
+        conn.end();
+        await settle();
+        expect(messages.at(-1)).toEqual({ type: 'bridge:unsupported-gone', detail: 'second' });
+    });
+
+    it('SHELL-33: a line the wrapper already took back is not taken back again on disconnect', async () => {
+        const { conn, messages } = await started();
+        conn.write(JSON.stringify({ type: 'bridge:unsupported', detail: 'x' }) + '\n');
+        conn.write(JSON.stringify({ type: 'bridge:unsupported-gone', detail: 'x' }) + '\n');
+        await settle();
+        conn.end();
+        await settle();
+        expect(messages.filter(m => m.type === 'bridge:unsupported-gone')).toHaveLength(1);
     });
 
     /* "Closing the sandbox" item 4: only a connected wrapper's descendants are read */

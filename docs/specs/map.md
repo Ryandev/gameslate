@@ -108,7 +108,8 @@
   read as rooms), and not drawn at "Only what I've found"; at "Everything" every cell is drawn. A cell
   the layer names no condition for, or whose condition isn't read, is drawn (unknown is never
   "not explored"). While a layer hides cells it's drawn by its vector drawing, or by its rendered
-  picture cut to those cells (MAP-27), never by a 3D mesh, which can't leave a cell out; and by
+  picture cut to those cells (MAP-27), or by a 3D mesh that names the cell of each part (MAP-93 to
+  MAP-97), never by a mesh that doesn't, which can't leave a cell out; and by
   nothing until the vector drawing has loaded. _(gameslate-ps1's
   Castlevania: Symphony of the Night, which streams `g_CastleMap`, 2026-12-16)_
 - **MAP-20** A pack can file what its game's data says of each kind of enemy or actor (`actorNotes`,
@@ -388,3 +389,30 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   plugin adopts the index with one call on its vertex list. _(#273)_
 - **MAP-61** The 3D map draws a version 2 mesh with indexed draws: the opaque triangles with depth
   writes, then the translucent ones blended over them, from where the opaque indices end. _(#273)_
+- **MAP-93** A 3D map mesh may be stored as GS3D version 3: version 2 with a cell block, the cell
+  of each triangle. A triangle names a cell or none; the cell ids are the plugin's own strings (the
+  core knows no game's ids, only that they are cell ids as MAP-19's are). Read back, it gives the
+  same triangles as the version 2 it was made from, each with its cell; the sdk's
+  `meshWithCells(mesh, cells)` makes one from a version 1 or 2 mesh and one cell (or none) per
+  triangle, opaque triangles first, and throws when the count of cells is not the count of
+  triangles. A version 1 or 2 mesh names no cells. _(#329: Zelda's dungeons hide the rooms not
+  entered and lost their 3D view)_
+- **MAP-94** A version 3 mesh that is cut short, has a byte too many, names a cell that is no cell
+  id, or has a triangle whose cell is past the names is refused by the core when the build writes it and by the 3D map when it reads it, naming
+  the fault, as MAP-59; never drawn in part. _(#329)_
+- **MAP-95** A core from before version 3 refuses a version 3 mesh as a mesh it cannot read, so it
+  never draws a room that should be hidden: **a plugin whose mesh uses `meshWithCells` sets
+  `minSdk` to the sdk that ships it (0.31.0)**, as for version 2 (MAP-56), and a core older than
+  that refuses the plugin at install rather than its build failing. A mesh with no cells (version
+  1 or 2) is read as before. _(#329)_
+- **MAP-96** The 3D map of a layer that hides cells (MAP-19) draws a version 3 mesh's triangles by
+  what the spoiler level draws of their cell, as the vector drawing does: a triangle in a cell not
+  explored is not drawn, below "Everything", fogged (level 2) or not (level 1) alike, and at
+  "Everything" every triangle is. A triangle with no cell, in a cell the layer names no condition
+  for, or in one whose condition isn't read, is drawn: an unread cell is neither hidden nor
+  explored (fail-loud.md), and is shown. When a cell becomes explored its triangles are drawn at
+  once. _(#329)_
+- **MAP-97** A layer that hides cells is drawn by its 3D mesh, tilted, turned or as the 3D view,
+  only when the mesh names cells (version 3); a mesh that names none is never drawn for it, as
+  before (MAP-19): the vector drawing is, and until the mesh has loaded and said whether it names
+  cells, too. _(#329)_

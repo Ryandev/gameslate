@@ -83,7 +83,8 @@ Read when the plugin has `assets.ts` or committed map data: extractors, pictures
   (GS3D: return `indexMesh(vertexList)` for `data`, each distinct vertex stored once, about a third
   smaller; a plain version 1 vertex list is still read. A plugin that returns `indexMesh` output
   sets `minSdk` to the sdk version that ships it (the README names it): an older core refuses a
-  version 2 mesh and the player gets no 3D map), image, notes (the text of one JSON object, written as `notes/<id>.json` for a
+  version 2 mesh and the player gets no 3D map. To keep a map that hides cells in 3D, return
+  `meshWithCells(mesh, cells)`, one cell id or `undefined` per triangle, and set `minSdk` to 0.31.0), image, notes (the text of one JSON object, written as `notes/<id>.json` for a
   pack's `localSource`, e.g. `{ file: 'notes/check-notes.json', key: 'collectibleSets.gs' }`),
   and labels (below). A notes file the catalogue names as `pinNotes: { file }` is the map's pin
   notes: its `locations` give each location's notes by pin id, `{ <pinId>: { name, needs? } }`
@@ -386,3 +387,9 @@ bundles; a package without a licence file fails the build) and copies the repo's
 - **Time one stage in the sandbox early:** native timings hid a tenfold slowdown. Map keys above
   31 bits, and unpacking arrays in inner loops, are slow there (gameslate-perfectdark,
   2026-12-23).
+- **Check which ROM or region the player's PC has against what the asset step accepts.** Perfect
+  Dark 0.5.9 took only the US ROM, and the PC has the European one (2026-12-23).
+- **Log the byte ranges the extractor reads from a big disc once, and replay them locally** (72 MB of
+  7.8 GB, 2026-12-23). `extract-assets` saying "No plugin builds assets" can be the sandbox's time
+  budget on a loaded machine: `DEBUG='gameslate:*'` shows the real reason.
+- **Whether maps need a rebuild:** compare the released `assets.js` with the pinned one.

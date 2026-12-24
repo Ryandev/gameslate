@@ -301,22 +301,14 @@ Anything with a place to move through, a track or a board still gets one.
   2026-12-23; better than the room-box rule above). Check on the real archive that a room's own
   actors stand on its floor. When floor filing changes, keep the old floor split, so floor names
   and ids don't move.
-- **Hand over heights and the app shades the ground by the player's own** (Sonic Adventure,
-  gameslate-dreamcast, 2026-12-23; spec MAP-65 to MAP-92):
-  - Type the drawing `FloorplanDrawingOutput` and set
-    `drawing.heights = { data: encodeHeights({ triangles, walls }), reach }`: triangles in the
-    drawing's x and y with the height in the game's units, each wall a line with its bottom and
-    top. Use the ground's real triangles, not the grid the drawing was made from.
-  - `reach` is about the climb between one stretch and the next; the app draws walls within a
-    fifteenth of it from the player's height, so give each wall its own span and don't join
-    walls that run down a hill.
-  - Mark the flat drawing's fills **and its outlines** `ground: true`, and its wall lines
-    `walls: true`: they are what an older app, or a device without WebGL, still shows.
-  - Draw one quiet outline, not white, before the first marked layer: it goes under the ground
-    and keeps the darkest ground apart from the page. Take it from the triangles' own edges; a
-    grid's outline is a staircase that doesn't match the smooth ground.
-  - On an act split into floors, leave the ground above a floor out of that floor's heights and
-    draw it as an outline, so it can't hide the player.
-  - Leave invisible barriers out of an open level's walls (solid, but not drawn by the game): as a
-    line they read as a fence or a path the player can't see.
-  - Look at it zoomed in, on a phone, high up and low down. Players rebuild their maps to get it.
+- **Hand over heights and the app shades the ground by the player's own:** `height-shading.md`.
+- **Test a walk graph by following it:** ask for the route again each metre, for every pin. Static
+  checks missed every back-and-forth fault. Count the planner's search steps on the real levels:
+  milliseconds depend on the laptop's load. A straight line between a link's ends is wrong on stairs.
+- **A stage's collision gives its real ground** (gameslate-xbox360, 2026-12-23). Count every shape kind over
+  every act before leaving one out, look for geometry held beside the main mesh, and make an unknown
+  or empty shape an error. Work faces out from the points, not the stored planes (1 in 20 was wrong).
+- **Choose a drawing's cell size from the ground on the map:** one huge triangle off it coarsens
+  everything or makes the build run away, and thin slanted walkways vanish as cells.
+- **Objects add ground too** (Sonic): list set objects with no ground beneath them by kind, look for
+  ground the next act's code places, and tell trapdoors from catch floors.

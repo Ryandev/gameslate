@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { CELL_ID_PATTERN } from './cell-id.js';
 import { ConditionSchema } from './condition.js';
 import { levelProblems } from './map/levels.js';
 import { GameCapabilitySchema } from './types.js';
@@ -79,7 +80,7 @@ export const LandmarkSchema = z.object({
 export type MapLandmark = z.infer<typeof LandmarkSchema>;
 
 /** A map cell's id, as a drawing tags its shapes and a map layer's `exploredWhen` names it. */
-export const MapCellIdSchema = z.string().regex(/^[A-Za-z0-9_.:-]{1,64}$/, 'a cell id');
+export const MapCellIdSchema = z.string().regex(CELL_ID_PATTERN, 'a cell id');
 
 /**
  * A place's name, drawn as text over its part of the map rather than as a pin (MAP-31, sdk
@@ -125,6 +126,10 @@ export const MapLayerSchema = z.object({
     /** where the floor is, broadest first, its own level last ("Lea Monde", "Wine Cellar",
      * "Gallows"); the floor's button shows the last and the caption the one above (MAP-37) */
     levels: LevelsSchema.optional(),
+    /** below spoiler level 3 the floor is left out of the Map's floor list until this holds, so a
+     * floor's name gives nothing away early (SPOILERS-36, sdk 0.30.0); the floor shown is always
+     * listed */
+    revealWhen: ConditionSchema.optional(),
 });
 export type MapLayer = z.infer<typeof MapLayerSchema>;
 

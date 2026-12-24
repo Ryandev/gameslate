@@ -95,8 +95,23 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x` to `0.29.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.31.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **Unreleased, no bump** (SPOILERS-36 to 38, #244): a map floor (`MapLayer`) takes `revealWhen`: below
+  spoiler level 3 the Map's floor list leaves it out until it holds (`isFloorWithheld(level, floor,
+  state)` says so, for a plugin's test); the chat's prompt names a counter only as Items draws it;
+  and `spoilerProblems` also reads a mission's `detail`, `where`, `location` and `needsText`, a
+  counter's label and a Ref section's `intro`. Needs a minor bump (0.30.0); a pack that used to pass
+  `spoilerProblems` may now list text in those fields.
+- **0.31.0** (MAP-93 to 97, #329): GS3D version 3, a mesh that names the cell of each triangle,
+  and `meshWithCells(mesh, cells)`, which makes one from a version 1 or 2 mesh and one cell id (or
+  `undefined`) per triangle, opaque ones first; `parseMesh` gives `triangleCells`, `meshProblem`
+  reads it. A map layer that hides cells (`exploredWhen`) keeps its 3D view and draws only the
+  triangles of the cells explored; a cell the layer names no condition for, or whose state isn't
+  read, is drawn. **A plugin whose mesh uses `meshWithCells` needs a core on the sdk that ships it,
+  so it sets `minSdk` to `0.31.0`**: an older core refuses version 3 (it never draws a room that
+  should be hidden) and its build would fail. A mesh with no cells, version 1 or 2, reads as
+  before, and on a layer that hides cells is still not drawn (the vector plan is).
 - **0.30.0** (RESULT-01 to 05, #235): `Success<Kind, Value>` and `Failure<Kind>`, the one shape for a
   failure a caller can act on, and `guardSuccess(result, message)`, which lets a success through and
   throws the given message (with the failure's `cause`) for a failure. Plugins get them through the
@@ -129,6 +144,10 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   does a newer one with no WebGL2. The core writes `maps/<id>.heights.bin` beside the SVG.
   `FloorplanDrawingOutput` is the type of a drawing a plugin returns, its heights as bytes
   (`FloorplanDrawing` is what crosses the sandbox).
+- **0.30.0** (SHELL-34, #317): a build in a manifest's `builds` may carry a `version`, a short
+  plain label for the game version it matches, which the core shows as "Works with" when it finds a
+  game in a version no plugin lists. **A plugin that labels a build sets `minSdk` to `0.30.0` or
+  later**: an older core refuses the whole manifest. `BUILD_VERSION_SDK` names that version.
 - **0.26.0** (OVERLAP-01 to 03, #209): `gameslate-plugin overlap <sourcesDir> <file>... --paraphrase`
   lists each sentence with 0.6+ of its stemmed content words (4+) in one source sentence, beside
   that sentence, for a person to read (`findParaphrases`, `formatParaphrase`). It never fails.

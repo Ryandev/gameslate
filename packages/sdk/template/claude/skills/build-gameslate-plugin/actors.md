@@ -266,3 +266,8 @@ Read before you read the game's actor list, or put enemies or people on a map or
   most derived one: a first guess from shape was the base class (gameslate-xbox360, 2026-12-23).
 - **Some enemies have a beaten flag of their own:** read the actor's Init, not only the
   room-clear flag (Zelda 0.8.19, 2026-12-23).
+- **Look for the game's own list of characters before using the disc's placements,** and filter it by
+  the player's part of the world, or people show on the wrong map. Some "enemies" are only trap
+  launchers, with 1 health (Demon's Souls, 2026-12-23).
+- **After changing a README's `actors:`, run `yarn support --write`,** and keep prettier off a README
+  with the generated table.

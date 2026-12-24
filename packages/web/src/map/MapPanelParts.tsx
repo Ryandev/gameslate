@@ -65,11 +65,14 @@ export interface MapPartProps {
 export function MapChromeLayer({
     p,
     activeLayer,
+    floors,
     pop,
     pins,
     manualLayerId,
     setManualLayerId,
 }: Pick<MapPartProps, 'p' | 'activeLayer' | 'pop' | 'pins'> & {
+    /** the floors the list draws (SPOILERS-36) */
+    floors: readonly MapLayer[];
     manualLayerId: string | null;
     setManualLayerId: (id: string | null) => void;
 }) {
@@ -78,7 +81,7 @@ export function MapChromeLayer({
     return (
         <>
             <MapTopBar
-                floors={p.mapConfig.layers}
+                floors={floors}
                 activeFloorId={activeLayer.id}
                 onSelectFloor={id => setManualLayerId(manualLayerId === id ? null : id)}
                 noteActive={Boolean(pop.noteDraft)}

@@ -9,6 +9,7 @@ import {
     type Platform,
 } from '@gameslate/sources';
 import type { PinnedSource } from '../config/build-pins.js';
+import type { FoundVersion } from '../unsupported-version.js';
 import type { ImageHashes } from '../pack/image-hashes.js';
 import { gameCodeBeside, type GameCode } from './game-code.js';
 import { isGameSlateItself, neverReadRefusal, ownNodePath } from './never-read.js';
@@ -40,6 +41,9 @@ export interface PluginMatch<I extends ConsoleImage = ConsoleImage> {
      * reads the console's memory) */
     console?: I;
     unsupportedDetail?: string;
+    /** a game a plugin knows, found in a version none has verified: the game's plugin and the
+     * build id read, for the plain-words screen (SHELL-32 to 39); the detail stays the log's */
+    unsupportedVersion?: FoundVersion;
     /** why it isn't read, beside the detail: the code a problem record takes, never the text
      * (`checking` while an image is hashed is passing, and records nothing) */
     unsupportedReason?: UnsupportedReason;
@@ -113,9 +117,16 @@ function matchOn<I extends ConsoleImage>(
         const detail = image.unverifiedRevision(
             plugins.flatMap(p => [...p.supportedBuildIds.keys()]),
         );
-        return detail === null
-            ? null
-            : { unsupportedDetail: detail, unsupportedReason: 'unverified-build', platformId };
+        if (detail === null) return null;
+        const known = plugins.find(p => knowsGameOf(p, image.buildId));
+        return {
+            unsupportedDetail: detail,
+            unsupportedReason: 'unverified-build',
+            platformId,
+            ...(known
+                ? { unsupportedVersion: { gameId: known.gameId, buildId: image.buildId } }
+                : {}),
+        };
     }
     const picked = pinnedPlugin(candidates, image, hashes);
     if ('unsupportedDetail' in picked) return { ...picked, platformId };
@@ -134,6 +145,13 @@ function matchOn<I extends ConsoleImage>(
             platformId,
         };
     }
+}
+
+/* whether `plugin` verifies another build of the game `buildId` names: the part before its first
+ * dot is the game's header id (a serial, a title id, a disc's game id) */
+function knowsGameOf(plugin: PinnedSource, buildId: string): boolean {
+    const game = buildId.split('.')[0];
+    return [...plugin.supportedBuildIds.keys()].some(id => id.startsWith(`${game}.`));
 }
 
 /* The first plugin whose pin `image` passes: two plugins may read one header id, each pinning its
@@ -351,8 +369,12 @@ export function matchElfProgram(
     if (!buildId) return null;
     const match = programPlugin(buildId, plugins, () => gameCode(exePath));
     if (match) return match;
-    return plugins.some(p => p.executableHints.includes(baseName))
-        ? { unsupportedDetail: `${baseName} (buildId ${buildId} not in verified offset table)` }
+    const hinted = plugins.find(p => p.executableHints.includes(baseName));
+    return hinted
+        ? {
+              unsupportedDetail: `${baseName} (buildId ${buildId} not in verified offset table)`,
+              unsupportedVersion: { gameId: hinted.gameId, buildId },
+          }
         : null;
 }
 
@@ -370,6 +392,7 @@ export function matchPeImages(
     { platforms, gameCode }: ProgramContext,
 ): PluginMatch {
     let unsupportedDetail: string | undefined;
+    let unsupportedVersion: FoundVersion | undefined;
     /* one never-readable PE refuses the whole process: openMemory would read all of it */
     const refusal = neverReadRefusal(
         images.map(img => img.exePath),
@@ -389,10 +412,11 @@ export function matchPeImages(
         for (const plugin of plugins) {
             if (plugin.executableHints.some(h => h.toLowerCase() === peBase.toLowerCase())) {
                 unsupportedDetail = `${peBase} (PE buildId ${img.pe.buildId ?? 'none'} not in verified offset table)`;
+                unsupportedVersion = { gameId: plugin.gameId, buildId: img.pe.buildId };
             }
         }
     }
-    return unsupportedDetail ? { unsupportedDetail } : {};
+    return unsupportedDetail && unsupportedVersion ? { unsupportedDetail, unsupportedVersion } : {};
 }
 
 /** A process's arguments with relative paths resolved against its own working directory, not
