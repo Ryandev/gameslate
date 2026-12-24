@@ -2,7 +2,7 @@ import type { MapsBuilt, PluginView } from '@gameslate/sdk';
 import { pluginPermissions } from '@gameslate/sdk';
 import { PERMISSION_CONTEXT, updateNotices } from '../config/build-pins.js';
 import { resolvedFolder, type PcGameFolders } from '../game-folders/game-folders.js';
-import { gameFolderChoices } from '../game-folders/input-folders.js';
+import { agreedLines, gameFolderChoices } from '../game-folders/agreed-folders.js';
 import type { FileGrants } from './file-grants.js';
 import type { PluginInstaller } from '../install/installer.js';
 import { hasNotices } from './notices.js';
@@ -28,6 +28,7 @@ export function pluginViewOf(
     ctx: PluginViewContext,
     { manifest, dir }: LoadedPlugins['plugins'][number],
     pc: PcGameFolders,
+    paired: boolean,
 ): PluginView {
     const { loaded, settings, blocks } = ctx;
     const gameBlocked = (id: string) => blocks.kind === 'problem' || blocks.games.has(id);
@@ -56,11 +57,11 @@ export function pluginViewOf(
                 on: settings.isOn(manifest.id, 'assets'),
             },
         },
-        files: ctx.fileGrants.view(manifest),
+        files: agreedLines(ctx.fileGrants.view(manifest), manifest, pc, paired),
         games: manifest.games.map(g => {
             const choices = loaded.assets.has(g.id)
-                ? gameFolderChoices(g, pc)
-                : { sources: [], unoffered: [] };
+                ? gameFolderChoices(g, pc, { pluginId: manifest.id, paired })
+                : { sources: [], unoffered: [], found: null };
             return {
                 id: g.id,
                 title: g.title,

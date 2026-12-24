@@ -540,3 +540,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   says so). `extract-assets` run in a terminal is a run in progress, not one cut short, and two
   builds would write one folder. A record without that process (from before it was kept) reads as
   cut short, as before. _(#351)_
+- **MAP-107** A pin group's badge counts only the pins the Map draws: where the level leaves a
+  cell out (MAP-99), the pins of that cell are not in the group's count, so a group of six pins,
+  three of them in a cell not explored, says 3 at "Only what I've found" and 6 at "Everything".
+  _(#382, a gap in #379's tests)_

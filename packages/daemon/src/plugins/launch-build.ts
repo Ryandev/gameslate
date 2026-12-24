@@ -1,6 +1,7 @@
 import path from 'node:path';
 import type { PluginManifest } from '@gameslate/sdk';
-import { gameFolderChoices, readableInputs } from '../game-folders/input-folders.js';
+import { gameFolderChoices } from '../game-folders/agreed-folders.js';
+import { readableInputs } from '../game-folders/input-folders.js';
 import { resolvedFolder } from '../game-folders/game-folders.js';
 import { lastRunOf } from '../assets/build-record.js';
 import { REVIEW_FIRST } from './file-grants.js';
@@ -95,17 +96,17 @@ async function start(control: PluginControl, w: Watch, gameId: string): Promise<
     if (opts.blocks.gameRefused(gameId)) return;
     const game = owner.games.find(g => g.id === gameId);
     if (!game) return;
-    const folder = buildFolder(control, game);
+    const folder = buildFolder(control, game, owner.id);
     if (folder === undefined) return said('no folder to build from');
     const refused = control.startJob(gameId, folder, 'launch');
     if (refused !== null) said(refused);
 }
 
 /* the first offered folder that builds all of the game's maps, is not blocked and holds files */
-function buildFolder(control: PluginControl, game: Game): string | undefined {
+function buildFolder(control: PluginControl, game: Game, pluginId: string): string | undefined {
     const { opts } = control;
     const pc = opts.gameFolders();
-    return gameFolderChoices(game, pc).sources.find(s => {
+    return gameFolderChoices(game, pc, { pluginId, paired: false }).sources.find(s => {
         const location = game.inputs.find(i => i.folders.includes(s.folder));
         /* a source that builds only some of the maps (an N64 ROM "for icons") builds none of
          * the rest, and would record the game as built (MAP-88) */

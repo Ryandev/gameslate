@@ -148,9 +148,10 @@ export function useVisiblePins(
             difficultyUnknown: p.difficultyUnknown,
             isSpotlighted,
             categoryShown,
-            cellView,
         }),
     );
+    /* A pin in a cell the level leaves out is held back by `usePinsAsSeen` (MAP-99), the one
+     * place that also keeps it from links and the chat; `isPinVisible` doesn't ask twice. */
     const seen = usePinsAsSeen(passed, p, isSpotlighted, cellView);
     /* Recomputed every render: whether a note shows depends on the spotlight and route too. */
     const notes = visibleNotes(p, activeLayer, isSpotlighted);

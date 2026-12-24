@@ -101,6 +101,28 @@ describe('usePlugins', () => {
         expect(api().error).toBeNull();
     });
 
+    it("GAMEDIR-08: throws the daemon's refusal of a folder answer to the row, not the section", async () => {
+        const calls = stubFetch({
+            '/api/plugins': { status: 200, body: empty },
+            '/api/plugins/game-folder': {
+                status: 400,
+                body: { error: 'that folder is no longer the one offered' },
+            },
+        });
+        const { api } = await mount(true);
+        await act(async () => {
+            await expect(api().answerFolder('g', 'offer-1', true)).rejects.toThrow(
+                'that folder is no longer the one offered',
+            );
+        });
+        expect(api().error).toBeNull();
+        expect(calls.find(c => c.url === '/api/plugins/game-folder')?.body).toEqual({
+            gameId: 'g',
+            id: 'offer-1',
+            use: true,
+        });
+    });
+
     it('PAIRING-17: an unpaired device reads the list but never asks for the check, which it would be refused', async () => {
         const calls = stubFetch({ '/api/plugins': { status: 200, body: empty } });
         await mount(true, false);

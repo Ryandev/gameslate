@@ -1,11 +1,5 @@
 import path from 'node:path';
-import { REGISTRY_INPUT_NAME, type JobStatus, type PluginManifest } from '@gameslate/sdk';
-import {
-    gameFolderChoices,
-    readableInputs,
-    type ReadableInputs,
-} from '../game-folders/input-folders.js';
-import type { PcGameFolders } from '../game-folders/game-folders.js';
+import { REGISTRY_INPUT_NAME, type JobStatus } from '@gameslate/sdk';
 import { recordEnded } from './build-record.js';
 import type { AssetJob } from './job.js';
 import type { GameAssets } from '../plugins/loader.js';
@@ -90,24 +84,4 @@ export function keepOutcome(
         log(`[maps] could not keep how ${spec.gameId}'s build ended: ${String(e)}`);
         return 'not kept';
     }
-}
-
-type Game = PluginManifest['games'][number];
-
-/** The input location `folder` belongs to and what a job reads from it, or why a job may not
- * (SETTINGS-43). */
-export function readableFrom(
-    game: Game,
-    folder: string,
-    pc: PcGameFolders,
-): string | { location: Game['inputs'][number]; readable: ReadableInputs } {
-    if (pc.buildFoldersProblem !== null) return pc.buildFoldersProblem;
-    const location = game.inputs.find(i => i.folders.includes(folder));
-    const folders = gameFolderChoices(game, pc);
-    const unoffered = folders.unoffered.find(u => u.folder === folder);
-    if (unoffered) return unoffered.reason;
-    if (!location || !folders.sources.some(s => s.folder === folder))
-        return 'that folder is not offered';
-    const readable = readableInputs(folder, location, pc);
-    return typeof readable === 'string' ? readable : { location, readable };
 }

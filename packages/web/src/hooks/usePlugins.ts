@@ -47,6 +47,9 @@ export interface PluginsApi {
     setAutoUpdate: (pluginId: string, on: boolean) => Promise<void>;
     /** the player's yes to the files shown (FILES-08); throws the daemon's reason */
     acceptFiles: (pluginId: string, grants: readonly FileGrant[]) => Promise<void>;
+    /** the player's yes or no to the folder the PC found a game running from (GAMEDIR-08);
+     * throws the daemon's reason */
+    answerFolder: (gameId: string, id: string, use: boolean) => Promise<void>;
 }
 
 const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -152,6 +155,7 @@ export function usePlugins(open: boolean, mayChange: boolean, idleMs = IDLE_POLL
         setFeature: (pluginId, feature, on) =>
             post('/api/plugins/feature', { pluginId, feature, on }),
         startJob: (gameId, folder) => send('/api/jobs/start', { gameId, folder }),
+        answerFolder: (gameId, id, use) => send('/api/plugins/game-folder', { gameId, id, use }),
         cancelJob: () => post('/api/jobs/cancel', {}),
         ...switches(post),
         preview: async url =>

@@ -1309,14 +1309,14 @@
         {
             "id": "ps1",
             "repo": "Ryandev/gameslate-ps1",
-            "version": "0.4.40",
-            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.40/ps1-0.4.40.zip",
-            "sha256": "78cfc33dec7fbecdc7d1d4cba6ad4c9d26a9c8b66c0807183a93472b35411c52",
+            "version": "0.4.41",
+            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.41/ps1-0.4.41.zip",
+            "sha256": "074bf775677da3936c3146ce9414fcc5b09c6bab030059d70785badb9bd0e7cb",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.4.40",
+                "version": "0.4.41",
                 "sdkApi": 5,
                 "games": [
                     {
@@ -1632,20 +1632,20 @@
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "a9b334940c0ca9fb643d8064a8fb4b10faf56edd7e9a7572db945a0209fc0e31"
+                    "sha256": "f1079748368dd35b8ba8ad25151645b6b6a4f19227435fce111dbc12a17eda4a"
                 }
             }
         },
         {
             "id": "ps3",
             "repo": "Ryandev/gameslate-ps3",
-            "version": "0.2.17",
-            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.17/ps3-0.2.17.zip",
-            "sha256": "5bd673a13fa030fee239d3c9248c28d116350f64479efc531b765629d5223412",
+            "version": "0.2.18",
+            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.18/ps3-0.2.18.zip",
+            "sha256": "6fda1c3d00b296877cf30bb66bbf9513400c81bafefb196c5c2876190c4a4cf0",
             "manifest": {
                 "id": "ps3",
                 "name": "PlayStation 3",
-                "version": "0.2.17",
+                "version": "0.2.18",
                 "sdkApi": 5,
                 "minSdk": "0.23.0",
                 "credits": [
@@ -1718,7 +1718,8 @@
                                 ],
                                 "files": [
                                     "mapstudio/*.msb",
-                                    "*/*.nvmbnd"
+                                    "*/*.nvmbnd",
+                                    "*/*.hkxfilebnd"
                                 ]
                             },
                             {
@@ -1798,7 +1799,7 @@
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "b52650fcbe858bf8a9783424e75d26f9fb2cc04c1649a8e658de0488ba954679"
+                    "sha256": "809f9fc3cc97adfa1e998a36b85104a1241f682f691017414d9c5ab40d0661d0"
                 }
             }
         },
