@@ -870,6 +870,31 @@ describe('SPOILERS-43: an Items reveal on a mission resolves it', () => {
         ).not.toBeNull();
         expect(at({ rescued: true }, 'nope').text()).not.toContain('Sword');
     });
+
+    it('a slot grid\'s own reveal is drawn once the mission is done, and stays a "?" until then', () => {
+        const grid = (mission: string) => ({
+            items: [{ id: 'sword', label: 'Sword' }],
+            missions,
+            inventoryLayouts: [
+                {
+                    kind: 'slotGrid' as const,
+                    id: 'pouch',
+                    title: 'Pouch',
+                    columns: 3,
+                    slots: ['sword'],
+                    revealWhen: { mission },
+                },
+            ],
+        });
+        const at = (flags: Record<string, boolean>, mission = 'rescue') =>
+            renderLayouts(grid(mission), {}, [], { level: 'left', flags });
+        expect(at({ rescued: true }).text()).toContain('Pouch');
+        expect(at({ rescued: false }).text()).not.toContain('Pouch');
+        expect(
+            at({ rescued: false }).container.querySelector('[data-unseen="layout:pouch"]'),
+        ).not.toBeNull();
+        expect(at({ rescued: true }, 'nope').text()).not.toContain('Pouch');
+    });
 });
 
 describe('ITEMS-41: a counter card opens the checklist it names', () => {
