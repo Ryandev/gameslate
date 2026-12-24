@@ -65,6 +65,7 @@ export function MapSlot({ m, place }: { m: AppModel; place: Place }) {
             onTogglePinDone={pins.togglePinDone}
             onResetManualPins={pins.resetManualPins}
             activeObjectiveIds={loc.activeObjectiveIds}
+            activeObjectives={loc.activeObjectives}
             difficultyUnknown={loc.difficultyUnknown}
             objectives={gameState?.objectives ?? {}}
             mapOptions={prefs.mapOptions}

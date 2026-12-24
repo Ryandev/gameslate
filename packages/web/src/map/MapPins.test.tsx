@@ -12,6 +12,7 @@ function pinButton(over: Partial<Parameters<typeof MapPinButton>[0]> = {}) {
     const r = render(
         <MapPinButton
             lm={pin('blue_key')}
+            label="blue key"
             kind="item"
             left="10%"
             top="20%"

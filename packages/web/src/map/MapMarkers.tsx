@@ -12,7 +12,7 @@ import {
 } from '@gameslate/sdk';
 import { mapPercent, projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { autoDoneWord } from './pinDone.js';
-import { LiveActorPin, MapPinButton, NotePin, noteLandmark } from './MapPins.js';
+import { LiveActorPin, MapPinButton, NotePin, noteLandmark, pinLabel } from './MapPins.js';
 import type { NoteDraft } from '../notes/note-draft.js';
 import { glyphFor } from './map-glyphs.js';
 import { clearOfPins, clusterPins, type PlacedCluster } from './map-clusters.js';
@@ -37,11 +37,16 @@ export interface LocalPinArt {
     imageExt: ImageExt;
     gameState: GameState | null;
     pinRules: readonly PinRule[];
+    /** the objectives active here: a pin that needs one is called by its numbered label (MAP-108) */
+    activeObjectives: MapPanelProps['activeObjectives'];
 }
 
 /** The map panel's extracted art, for the pins */
 export const localPinArt = (
-    p: Pick<MapPanelProps, 'gameId' | 'localActors' | 'localIcons' | 'localImageExt' | 'pinRules'>,
+    p: Pick<
+        MapPanelProps,
+        'gameId' | 'localActors' | 'localIcons' | 'localImageExt' | 'pinRules' | 'activeObjectives'
+    >,
     gameState: GameState | null,
 ): LocalPinArt => ({
     gameId: p.gameId,
@@ -50,6 +55,7 @@ export const localPinArt = (
     imageExt: p.localImageExt,
     gameState,
     pinRules: p.pinRules,
+    activeObjectives: p.activeObjectives,
 });
 
 /** A pin's token image: the actor's model render, else the pack's icon for it, else none. */
@@ -91,6 +97,7 @@ function LandmarkPin(props: {
     return (
         <MapPinButton
             lm={lm}
+            label={pinLabel(lm, props.art.activeObjectives)}
             kind={kind}
             left={`${((p.u / view.vbW) * 100).toFixed(2)}%`}
             top={`${((p.v / view.vbH) * 100).toFixed(2)}%`}
