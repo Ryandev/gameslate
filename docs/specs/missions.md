@@ -151,5 +151,5 @@
   was done, with more still to get. It is drawn with the pill "More to get", in the pill style
   of an open entry (it can be replayed any time, so never the muted `missed` pill), and keeps its
   Ask Guide button, which only `done` hides. An older core refuses a view with the status, so a
-  plugin using it requires the sdk that adds it. _(#272, Doom's levels finished with secrets
+  plugin using it requires sdk 0.31.0, the one that adds it. _(#272, Doom's levels finished with secrets
   left)_
