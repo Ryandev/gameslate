@@ -233,7 +233,9 @@ the app would otherwise draw.
 - **SPOILERS-34** `unpairedUnprovenGates(catalogue, unprovenFlags)` lists each Ref entry whose
   `revealWhen` reads an unproven flag with no proven condition that must also hold (the flag
   alone, in an `any`, or under a `not`); a plugin's pack test asserts it is empty. A `revealOnly`
-  gate is not listed. _(#206)_
+  gate is not listed. A proven condition counts at any depth: an `all` is paired when any part
+  must have a proven condition hold (an `all` part, an `any` whose every part does, a `not`
+  swapping the two), so `{ all: [u, { all: [v, P] }] }` is not listed. _(#206, #300)_
 - **SPOILERS-35** `spoilerProblems(catalogue, { entryNames: true, allowedNames })` also checks
   each gated Ref entry's name, its title before the comma, so a bare "Snacker" in always-drawn
   text names "Snacker, the shark of the bay"; `allowedNames` lists names the pack draws anyway

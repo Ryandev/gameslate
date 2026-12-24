@@ -28,13 +28,18 @@ export function openAfter(unprovenFlag: string, { atLeast }: { atLeast: Conditio
     return { all: [{ flag: unprovenFlag }, atLeast] };
 }
 
-const readsFlag = (c: Condition, flags: ReadonlySet<string>): boolean => {
-    if ('flag' in c) return flags.has(c.flag);
-    if ('all' in c) return c.all.some(p => readsFlag(p, flags));
-    if ('any' in c) return c.any.some(p => readsFlag(p, flags));
-    if ('not' in c) return readsFlag(c.not, flags);
-    return false;
-};
+/* Whether `c` can only hold when a proven condition does, at any depth. A leaf that is not an
+ * unproven flag is proven; an `all` needs one such part, an `any` needs every part to, and a `not`
+ * swaps which of the two a part is (so `negated` is odd under a `not`). */
+function needsProven(c: Condition, flags: ReadonlySet<string>, negated: boolean): boolean {
+    if ('flag' in c) return !flags.has(c.flag);
+    if ('not' in c) return needsProven(c.not, flags, !negated);
+    const parts = 'all' in c ? c.all : 'any' in c ? c.any : null;
+    if (parts === null) return true;
+    return 'all' in c !== negated
+        ? parts.some(p => needsProven(p, flags, negated))
+        : parts.every(p => needsProven(p, flags, negated));
+}
 
 /* The unproven flags a condition reads where nothing proven also has to hold. `negated` is odd
  * under a `not`: there an `any` is the one that needs both parts and an `all` opens on either. */
@@ -49,7 +54,7 @@ function unpairedFlags(
     const parts = 'all' in c ? c.all : 'any' in c ? c.any : null;
     if (parts === null) return [];
     const needsAll = 'all' in c !== negated;
-    const covered = paired || (needsAll && parts.some(p => !readsFlag(p, flags)));
+    const covered = paired || (needsAll && parts.some(p => needsProven(p, flags, negated)));
     return parts.flatMap(p => unpairedFlags(p, flags, covered, negated));
 }
 
