@@ -102,6 +102,86 @@ describe('unpairedUnprovenGates (SPOILERS-34)', () => {
         ],
         ['nested pairing', { all: [{ all: [{ flag: 'bit' }, proven] }] }, 0],
     ];
+    /* a part that reads an unproven flag may itself hold a proven condition that must hold */
+    const other: Condition = { flag: 'bit2' };
+    const nested: Array<[string, Condition, number]> = [
+        [
+            'a paired all one level down',
+            { all: [{ flag: 'bit' }, openAfter('bit2', { atLeast: proven })] },
+            0,
+        ],
+        ['the issue shape', { all: [{ flag: 'bit' }, { all: [other, proven] }] }, 0],
+        ['an unproven pair one level down', { all: [{ flag: 'bit' }, { all: [other, other] }] }, 2],
+        [
+            'an any one level down, proven half beside',
+            { all: [{ flag: 'bit' }, { any: [other, proven] }] },
+            2,
+        ],
+        [
+            'an any one level down, both proven',
+            { all: [{ flag: 'bit' }, { any: [proven, { flag: 'seen' }] }] },
+            0,
+        ],
+        [
+            'an any one level down, both unproven',
+            { all: [{ flag: 'bit' }, { any: [other, other] }] },
+            2,
+        ],
+        [
+            'a not one level down, over an any with a proven half',
+            { all: [{ flag: 'bit' }, { not: { any: [other, proven] } }] },
+            0,
+        ],
+        [
+            'a not one level down, over an all with a proven half',
+            { all: [{ flag: 'bit' }, { not: { all: [other, proven] } }] },
+            2,
+        ],
+        [
+            'two levels down',
+            { all: [{ flag: 'bit' }, { all: [other, { all: [other, proven] }] }] },
+            0,
+        ],
+        [
+            'three levels down',
+            {
+                all: [
+                    { flag: 'bit' },
+                    { all: [{ all: [other, { all: [other, proven] }] }, other] },
+                ],
+            },
+            0,
+        ],
+        [
+            'two levels down, never proven',
+            { all: [{ flag: 'bit' }, { all: [other, { all: [other, other] }] }] },
+            2,
+        ],
+        [
+            'an any over a paired all, flag beside',
+            { any: [{ flag: 'bit' }, { all: [other, proven] }] },
+            1,
+        ],
+        [
+            'an any of two paired alls',
+            { any: [{ all: [{ flag: 'bit' }, proven] }, { all: [other, proven] }] },
+            0,
+        ],
+        [
+            'a not over a not, one level down',
+            { all: [{ flag: 'bit' }, { not: { not: { all: [other, proven] } } }] },
+            0,
+        ],
+        [
+            'a not over a proven-less not, one level down',
+            { all: [{ flag: 'bit' }, { not: { not: { all: [other, other] } } }] },
+            2,
+        ],
+    ];
+    it.each(nested)('SPOILERS-34: nested, %s', (_n, gate, count) => {
+        const list = unpairedUnprovenGates(catOf(entry('e', 'Entry', gate)), ['bit', 'bit2']);
+        expect(list).toHaveLength(count);
+    });
     it.each(rows)('SPOILERS-34: %s lists %i', (_n, gate, count) => {
         const list = unpairedUnprovenGates(catOf(entry('e', 'Entry', gate)), ['bit']);
         expect(list).toHaveLength(count);
