@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { wallClockMs } from '@gameslate/sources';
 import { MapsBuilderSchema, Sha256Schema, type MapsBuilt, type MapsCode } from '@gameslate/sdk';
 import { z } from 'zod';
 import { MANIFEST } from './writer.js';
@@ -186,10 +188,30 @@ export function recordEnded(
     });
 }
 
+/* Slack for the boot time being computed: a suspend may not count in `os.uptime()`, which moves
+ * the computed boot later. Erring toward "after boot" keeps a possibly live run held back. */
+const BOOT_MARGIN_MS = 10_000;
+
+/* A pid written before the PC last started is some other program's now (processes started at boot
+ * get much the same numbers each time), so the run it began was cut short (MAP-106). */
+function beganBeforeBoot(
+    startedAt: string,
+    clock: { nowMs: number; uptimeSeconds: number },
+): boolean {
+    const bootMs = clock.nowMs - clock.uptimeSeconds * 1000;
+    return Date.parse(startedAt) < bootMs - BOOT_MARGIN_MS;
+}
+
 /** What the PC knows of the game's last run, for starting a build by itself (MAP-81, MAP-85):
  * `unfinished` when one began and never ended, else how the last one ended and with which asset
  * code; null when none is recorded or the record can't be read. */
-export function lastRunOf(outDir: string): {
+export function lastRunOf(
+    outDir: string,
+    clock: { nowMs: number; uptimeSeconds: number } = {
+        nowMs: wallClockMs(),
+        uptimeSeconds: os.uptime(),
+    },
+): {
     unfinished: boolean;
     /** the unfinished run belongs to another process still alive (`extract-assets` in a terminal) */
     runningElsewhere: boolean;
@@ -200,7 +222,10 @@ export function lastRunOf(outDir: string): {
     if (!record) return null;
     return {
         unfinished: record.started !== undefined,
-        runningElsewhere: record.started?.pid !== undefined && aliveElsewhere(record.started.pid),
+        runningElsewhere:
+            record.started?.pid !== undefined &&
+            !beganBeforeBoot(record.started.at, clock) &&
+            aliveElsewhere(record.started.pid),
         outcome: record.lastRun?.outcome ?? null,
         sha256: record.lastRun?.sha256 ?? null,
     };

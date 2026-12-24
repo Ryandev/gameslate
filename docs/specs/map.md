@@ -556,7 +556,9 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   cut short, as before. When the system will not say whether that process is there (any answer
   but "no such process" or "not allowed"), nothing is started, and the log says so once for that
   game and that message, however often the game's state arrives; a try that ends without the
-  failure lets the next one be logged. _(#351, #418)_
+  failure lets the next one be logged. A begun record from before this boot (`os.uptime()`, with
+  10 seconds' slack for a suspend) is a run cut short whatever its pid answers: the number may be
+  another program's now, and the PC does not ask. _(#351, #418)_
 - **MAP-107** A pin group's badge counts only the pins the Map draws: where the level leaves a
   cell out (MAP-99), the pins of that cell are not in the group's count. So take six pins within
   one grouping radius, none of them a priority pin (spotlit, entry, exit, objective, secret or
