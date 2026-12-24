@@ -2,6 +2,9 @@
 export const SETTLE_LIMIT_MS = 3000;
 /** How long the target must stay put before the page counts as laid out. */
 export const SETTLE_STABLE_MS = 400;
+/** ...and over how many frames: on a slow machine one frame can take longer than SETTLE_STABLE_MS,
+ * and a page that hasn't had a frame to move in hasn't shown it is still. */
+export const SETTLE_STABLE_FRAMES = 5;
 
 const USER_INPUTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
 
@@ -21,13 +24,14 @@ const browserClock: SettleClock = {
  * Brings `target` to the middle of its scroller, and again each time it moves while what's above
  * it is still filling in (REPORTS-25: Settings' sections grow after Details opens About, and one
  * scroll then left the problem's row thousands of pixels below the screen). Stops once the row
- * has stayed put for SETTLE_STABLE_MS, after SETTLE_LIMIT_MS, or at the player's first scroll,
+ * has stayed put for SETTLE_STABLE_MS and SETTLE_STABLE_FRAMES frames, after SETTLE_LIMIT_MS, or at the player's first scroll,
  * tap or key, so it never fights them. Returns a function that stops it.
  */
 export function settleIntoView(target: HTMLElement, clock: SettleClock = browserClock): () => void {
     const started = clock.now();
     let lastTop = Number.NaN;
     let stableSince = started;
+    let stillFrames = 0;
     let frameId = 0;
     let stopped = false;
     const stop = () => {
@@ -43,8 +47,12 @@ export function settleIntoView(target: HTMLElement, clock: SettleClock = browser
             target.scrollIntoView({ block: 'center' });
             lastTop = target.getBoundingClientRect().top;
             stableSince = at;
+            stillFrames = 0;
+        } else {
+            stillFrames++;
         }
-        if (at - stableSince >= SETTLE_STABLE_MS || at - started >= SETTLE_LIMIT_MS) {
+        const still = at - stableSince >= SETTLE_STABLE_MS && stillFrames >= SETTLE_STABLE_FRAMES;
+        if (still || at - started >= SETTLE_LIMIT_MS) {
             stop();
             return;
         }

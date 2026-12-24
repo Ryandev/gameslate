@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     SETTLE_LIMIT_MS,
+    SETTLE_STABLE_FRAMES,
     SETTLE_STABLE_MS,
     settleIntoView,
     type SettleClock,
@@ -30,7 +31,7 @@ function steppedClock() {
             run();
         }
     };
-    return { clock, step, running: () => queued !== null };
+    return { clock, step, running: () => queued !== null, wait: (ms: number) => (t += ms) };
 }
 
 /* A row whose top the test moves, as content laid out above it would */
@@ -64,6 +65,20 @@ describe('REPORTS-25: the problem stays in view while Settings lays out', () => 
         step(Math.ceil(SETTLE_STABLE_MS / FRAME_MS) + 1);
         expect(running()).toBe(false);
         expect(r.scrolls).toHaveBeenCalledTimes(2);
+    });
+
+    it('does not call the page still after one slow frame: it needs frames, not only time', () => {
+        const { clock, step, running, wait } = steppedClock();
+        const r = row();
+        settleIntoView(r.el, clock);
+        wait(SETTLE_STABLE_MS + 50);
+        step();
+        expect(running()).toBe(true);
+        r.moveBy(7000);
+        step();
+        expect(r.scrolls).toHaveBeenCalledTimes(2);
+        step(SETTLE_STABLE_FRAMES + Math.ceil(SETTLE_STABLE_MS / FRAME_MS));
+        expect(running()).toBe(false);
     });
 
     it('stops at the limit however long the page keeps moving', () => {
