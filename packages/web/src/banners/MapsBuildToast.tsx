@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { JobStatus } from '@gameslate/sdk';
 import type { AppModel } from '../hooks/useAppModel.js';
 import { useMapsJob } from '../hooks/useMapsJob.js';
-import { buildFailureWhy, EARLIER_MAPS_SHOWN } from './buildFailure.js';
+import { buildFailureWhy, failureAfterWhy } from './buildFailure.js';
 
 /**
  * The PC's map build in the notification area, on every tab (MAP-53): "Building maps: N of M" and
@@ -44,7 +44,8 @@ export function MapsBuildToast({ job }: { job: JobStatus | null }) {
     return (
         <div className="maps-build-toast is-failed" role="status">
             <p>
-                The maps could not be built: {buildFailureWhy(job)}. {EARLIER_MAPS_SHOWN}
+                The maps could not be built: {buildFailureWhy(job)}
+                {failureAfterWhy(job)}
             </p>
             <button
                 type="button"

@@ -560,6 +560,15 @@ describe('PluginControl: the files a plugin reads', () => {
         expect(c.currentJob()?.state).toBe('done');
     });
 
+    it('MAP-119: a job says whether maps from an earlier build stood when it began', async () => {
+        const first = await finishedJob(control());
+        expect(first?.earlierMaps).toBe(false);
+        fs.mkdirSync(path.join(home, 'local-assets', 'g'), { recursive: true });
+        fs.writeFileSync(path.join(home, 'local-assets', 'g', 'manifest.json'), '{}');
+        const second = await finishedJob(control());
+        expect(second?.earlierMaps).toBe(true);
+    });
+
     it('FILES-09: a grant left out of the yes still holds the build', () => {
         fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
         const c = control({ filesAccepted: false });

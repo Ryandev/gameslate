@@ -201,6 +201,9 @@ export class AssetWriter {
     private readonly atlases = new Set<string>();
     /** Floorplan files a layer may draw from another asset (MAP-21), on the same terms as atlases. */
     private readonly floorplans = new Set<string>();
+    /** the format of the files each listed picture or mesh stands on (`list/id`): a part kept from
+     * an earlier run, or one written this run (a mesh's is its link's extension) */
+    private readonly listedFormat = new Map<string, ImageFormat>();
 
     constructor(
         private readonly store: AssetStore,
@@ -287,9 +290,17 @@ export class AssetWriter {
         }
     }
 
-    /** Lists an asset this run didn't write (up to date, or failed after an earlier build). */
-    keep(index: AssetIndex): void {
-        for (const { list, id } of index.entries) this.lists[list].add(id);
+    /**
+     * Lists an asset this run didn't write (up to date, or failed after an earlier build). Its
+     * `format` is the one its files are in: the index drops it if the game ends in another, as
+     * its files can't be reached by that extension (MAP-118).
+     */
+    keep(index: AssetIndex, format: ImageFormat | null = null): void {
+        for (const { list, id } of index.entries) {
+            this.lists[list].add(id);
+            const key = `${list}/${id}`;
+            if (format && !this.listedFormat.has(key)) this.listedFormat.set(key, format);
+        }
         for (const id of index.locations) this.keptLocations.add(id);
         for (const id of index.notes) this.notes.add(id);
         for (const id of index.labels) this.labels.add(id);
@@ -342,13 +353,19 @@ export class AssetWriter {
             !complete &&
             (this.imageFormat === null || this.imageFormat === this.earlierImageFormat);
         const format = this.imageFormat ?? this.keptImageFormat ?? this.earlierImageFormat;
+        /* a kept or written part whose files are in the other format (its redo failed, or was cut
+         * short, or came before the picture that set the format) is not listed */
+        const reachable = (list: IndexList, id: string) => {
+            const had = this.listedFormat.get(`${list}/${id}`);
+            return had === undefined || format === null || had === format;
+        };
         const lists = Object.fromEntries(
             ALL_LISTS.map(key => [
                 key,
                 [
                     ...new Set([
                         ...(keepsEarlier ? namesIn(this.before, key) : []),
-                        ...this.lists[key],
+                        ...[...this.lists[key]].filter(id => reachable(key, id)),
                     ]),
                 ].sort(),
             ]),
@@ -449,6 +466,7 @@ export class AssetWriter {
                     this.store.write(at('meshes', `${o.id}.bin`), data);
                     this.store.link(atlas, at('meshes', `${o.id}.${ext}`));
                     this.lists.meshes.add(o.id);
+                    this.listedFormat.set(`meshes/${o.id}`, ext);
                     return [`meshes/${o.id}.bin`, `meshes/${o.id}.${ext}`, ASSETS_MANIFEST];
                 };
             }
@@ -479,6 +497,7 @@ export class AssetWriter {
                     if ((o.purpose ?? 'atlas') === 'atlas') this.atlases.add(imageFile(o));
                     if (!list) return [imageFile(o)];
                     this.lists[list].add(o.id);
+                    this.listedFormat.set(`${list}/${o.id}`, formatOf(o));
                     /* listed: its stamp needs the index too, so a lost index rebuilds it */
                     return [imageFile(o), ASSETS_MANIFEST];
                 };

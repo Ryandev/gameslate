@@ -10,5 +10,10 @@ export function buildFailureWhy(job: JobStatus): string {
     return `${first.label}: ${first.error}${others > 0 ? ` (and ${others} more)` : ''}`;
 }
 
-/** What the player is told once a build failed: the maps on screen are from before it. */
-export const EARLIER_MAPS_SHOWN = 'The maps shown are from the earlier build.';
+/** What a failed build says after its reason (MAP-119): that the maps shown are the earlier
+ * build's, only where that holds: an earlier build left maps, and this one built none (a first
+ * build has no earlier maps, and a part failed build shows some it made). */
+export function failureAfterWhy(job: JobStatus): string {
+    const earlierShown = job.earlierMaps === true && job.built === 0;
+    return earlierShown ? '. The maps shown are from the earlier build.' : '.';
+}

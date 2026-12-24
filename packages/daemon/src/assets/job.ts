@@ -1,5 +1,3 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import createDebug from 'debug';
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import {
@@ -25,11 +23,11 @@ import {
     type Held,
 } from '@gameslate/sdk/assets-core';
 import { rest, restMs } from './job-rest.js';
-import { failureLine, partsInOtherFormat } from './job-format.js';
+import { failureLine, hasMaps, partsToRedo } from './job-format.js';
 import { listedNavs, unjoinedNavs } from './nav-check.js';
 import { AssetStamps, runKey } from './stamps.js';
 import type { WebpEncoder } from './webp.js';
-import { ASSETS_MANIFEST, AssetWriter, MANIFEST } from './writer.js';
+import { AssetWriter } from './writer.js';
 
 export { rest, restMs };
 const debug = createDebug('gameslate:assets');
@@ -153,6 +151,8 @@ interface Run {
     failedIds: string[];
     /** the first part that failed, and why (logFailure) */
     failures: Array<{ label: string; error: string }>;
+    /** parts built again for their pictures' format (MAP-118), and the count each leaves once rebuilt */
+    redo: Map<string, 'upToDate' | 'built'>;
     /** assets written this run (the others counted were up to date) */
     builtIds: Set<string>;
     /** locations this plugin's asset code built: written this run, or kept as up to date */
@@ -225,6 +225,9 @@ function store(run: Run, asset: AssetDescriptor, built: BuiltAsset): boolean {
         return false;
     }
     run.result.built++;
+    const redone = run.redo.get(asset.id);
+    if (redone) run.result[redone]--;
+    run.redo.delete(asset.id);
     run.builtIds.add(asset.id);
     run.hooks.onEvent({
         kind: 'built',
@@ -262,9 +265,11 @@ function failHeld(run: Run): void {
 
 function fail(run: Run, asset: AssetDescriptor, error: string): void {
     run.result.failed++;
+    /* a built part whose redo fails is a failure, no longer a build */
+    if (run.redo.get(asset.id) === 'built') run.result.built--;
     run.failedIds.push(asset.id);
     run.failures.push({ label: asset.label, error });
-    run.writer.keep(run.stamps.indexOf(asset.id));
+    run.writer.keep(run.stamps.indexOf(asset.id), run.stamps.formatOf(asset.id));
     run.stamps.failed(asset.id);
     run.hooks.onEvent({
         kind: 'failed',
@@ -276,20 +281,21 @@ function fail(run: Run, asset: AssetDescriptor, error: string): void {
     });
 }
 
-/* Builds the stale parts, then the kept ones whose pictures are in another format than the one this
- * run's code writes, known once it has built a picture: they may be what held parts wait for
- * (MAP-118). Whatever then waits, or was left, fails. */
+/* Builds the stale parts, then those whose pictures are in another format than this run's code
+ * writes (MAP-118): kept ones, and any built before the format was known. Leftovers fail. */
 async function buildQueued(
     run: Run,
     queue: AssetDescriptor[],
     kept: readonly AssetDescriptor[],
     builders: readonly AssetBuilder[],
 ): Promise<void> {
+    const stale = [...queue];
     await Promise.all(builders.map(b => drain(run, queue, b)));
+    const built = stale.filter(a => run.builtIds.has(a.id));
     const redo = run.result.cancelled
         ? []
-        : partsInOtherFormat(run.writer.writtenFormat, kept, id => run.stamps.getFiles(id));
-    run.result.upToDate -= redo.length;
+        : partsToRedo(run.writer.writtenFormat, { kept, built }, id => run.stamps.getFiles(id));
+    for (const a of redo) run.redo.set(a.id, kept.includes(a) ? 'upToDate' : 'built');
     await Promise.all(builders.map(b => drain(run, redo, b)));
     if (!run.result.cancelled) failRemaining(run, [...queue, ...redo]);
     failHeld(run);
@@ -301,7 +307,8 @@ function failRemaining(run: Run, queue: AssetDescriptor[]) {
         fail(run, asset, 'no builder thread was left to build it');
 }
 
-const doneCount = (run: Run) => run.result.built + run.result.upToDate + run.result.failed;
+const doneCount = (run: Run) =>
+    Math.min(run.total, run.result.built + run.result.upToDate + run.result.failed);
 
 /* A place whose floors' walk graphs don't meet fails the asset that wrote each bad floor (it then
  * rebuilds next run), so the cog says which floor; one no listed asset owns fails on its own. */
@@ -358,20 +365,6 @@ function replacesIndex(run: Run): boolean {
     return !run.result.cancelled && run.stamps.knowIndex && !run.job.partial;
 }
 
-/* whether a file is there; only its absence is no, anything else (no permission) throws */
-function isThere(file: string): boolean {
-    try {
-        fs.statSync(file);
-        return true;
-    } catch (e) {
-        if (e instanceof Error && 'code' in e && e.code === 'ENOENT') return false;
-        throw e;
-    }
-}
-
-const hasMaps = (outDir: string) =>
-    [MANIFEST, ASSETS_MANIFEST].some(f => isThere(path.join(outDir, f)));
-
 /* Every map is this run's when it replaced the index, or when there were none before it. */
 function recordJobRun(run: Run, hadMaps: boolean): void {
     const { outDir, assetCode } = run.job;
@@ -421,6 +414,7 @@ export async function runAssetJob(
             held: [],
             failedIds: [],
             failures: [],
+            redo: new Map(),
             builtIds: new Set(),
             current: new Set(),
         };
@@ -434,7 +428,7 @@ export async function runAssetJob(
             kept.push(asset);
             run.result.upToDate++;
             const index = run.stamps.indexOf(asset.id);
-            run.writer.keep(index);
+            run.writer.keep(index, run.stamps.formatOf(asset.id));
             for (const id of index.locations) run.current.add(id);
             run.writer.keepFiles(run.stamps.getFiles(asset.id));
             hooks.onEvent({
@@ -459,7 +453,7 @@ export async function runAssetJob(
         run.stamps.save();
         recordJobRun(run, hadMaps);
         if (runOutcome(run.result) === 'failed')
-            debug(failureLine(job.gameId, run.failures[0], run.result.failed));
+            debug(failureLine(job.gameId, run.failures, run.result, hadMaps));
         return run.result;
     } finally {
         for (const b of builders) b.close();

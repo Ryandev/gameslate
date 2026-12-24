@@ -584,6 +584,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   (the others' stamps still match) ends with every picture in the new format. _(#461)_
 - **MAP-119** A build that ended failed is said so where the player looks, and logged. The cog's
   line for the game names that the last build failed, why in one line (the first part's reason,
-  and how many others), and that the maps shown are the earlier ones; the notification over every
-  tab, the Map's included, says the same. The daemon logs the same facts under
+  and how many others), and that the maps shown are the earlier ones only where that holds (an
+  earlier build left maps and this one built none: not on a first build, nor after a build some of
+  whose parts built); the notification over every tab, the Map's included, says the same. The daemon logs the same facts under
   `gameslate:assets`. _(#461)_

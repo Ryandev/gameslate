@@ -578,7 +578,9 @@ globalThis.__gsAssets = {
                 createDebug.disable();
                 createDebug.enable(enabled);
             }
-            expect(lines.join('\n')).toMatch(/build of g failed: B?b?.*malformed.*earlier ones/);
+            /* a first build: there are no earlier maps to say are shown */
+            expect(lines.join('\n')).toMatch(/build of g failed: B?b?.*malformed/);
+            expect(lines.join('\n')).not.toContain('earlier ones');
         });
 
         it('writes a held asset whose write frees another held one', async () => {
