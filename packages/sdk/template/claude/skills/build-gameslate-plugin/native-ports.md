@@ -1,0 +1,33 @@
+# Native ports
+
+Read for an open-source port that runs as its own program (Ship of Harkinian, 2 Ship 2 Harkinian, dsda-doom).
+
+**Open-source ports.** Compile a probe against the game's headers: print `sizeof` of a big struct
+(it must equal what the shipped build uses) and the `offsetof` of each field. Put each value in
+`offsets.ts`, with a comment naming the struct field and where the number came from. Header
+comments like `/* 0x0E9C */` are not a source, and never carry N64 decomp offsets onto a 64-bit PC
+port (pointer widening shifts every downstream member: Perfect Dark's `chrdata` grows `0x354 → 0x3d0`
+and `floorroom` moves `0x2b2 → 0x2fe`).
+Then check the probe was compiled the way the code that owns each global was: every struct you
+read has one `sizeof` across all the build's translation units (`llvm-dwarfdump --debug-info`
+on its debug info), and each global's size in the map is count × `sizeof`. Chocolate Doom's
+WebAssembly build had two `player_t` layouts, 268 and 288 bytes, from one include-order
+difference (memory-offsets.md, "The decomp route"; 2026-12-13).
+
+## Pitfalls seen in real plugins: Native ports
+
+- **Texture packs:** a port's HD packs (`mods/*.o2r`) replace textures. Read them the way the game
+  does: packs first, in name order, each preferring its `alt/` asset, then the base archive.
+  Otherwise you overwrite HD output with vanilla.
+- **Zelda doors: a `Door_Shutter`'s type holds from `sides[1]` into `sides[0]`** (swapped in the
+  front room); a door's lock state needs the scene's switch flags streamed; a door between floors
+  is a link with `toLayer` (sdk 0.4.9). gameslate-shipofharkinian up to 0.6.0 had no way to say
+  so: MM's Woodfall Temple lost its only small-key door and both staircases, and the route crossed
+  floors in a straight line (#13, 2026-12-12).
+- **To place Link headless, warp through the respawn record;** writing his position gets clamped
+  by wall checks. Get past a place's first-visit scene before counting exit runs
+  (Zelda 0.8.19, 2026-12-23).
+- **`gs-game press` and `gs-game recipe` don't drive the two Zelda ports** (2026-12-23).
+- **Read a port's own list of loaded files, not its command line** (Doom, 2026-12-23).
+- **`gs-game headless --under` with its own save and home folders;** compare the player's files
+  before and after.

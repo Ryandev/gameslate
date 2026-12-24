@@ -1,11 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
     AssetOutputSchema,
     FloorplanDrawingSchema,
     floorplanToSvg,
     isValidAssetOutput,
     NOTES_MAX_CHARS,
+    type AssetOutput,
+    type FloorplanDrawing,
+    type FloorplanDrawingOutput,
 } from './assets.js';
+import { encodeHeights } from './heights.js';
 import { MISSION_LABEL_MAX_CHARS, MISSION_LABELS_MAX } from './mission-labels.js';
 
 const notes = (json: string) => AssetOutputSchema.safeParse({ kind: 'notes', id: 'n', json });
@@ -188,5 +192,118 @@ describe('isValidAssetOutput', () => {
     it('checks every other output by the schema', () => {
         expect(isValidAssetOutput({ kind: 'notes', id: 'n', json: '{}' })).toBe(true);
         expect(isValidAssetOutput({ kind: 'notes', id: 'n', json: '[]' })).toBe(false);
+    });
+});
+
+describe('a drawing with heights (#291)', () => {
+    const base = { width: 10, height: 20 };
+    const ground = { fill: '#112233', ground: true as const, paths: ['M0 0L1 0L1 1Z'] };
+    const walls = { stroke: '#ffffff', walls: true as const, paths: ['M0 0L1 1'] };
+    const water = { fill: '#0a192f', paths: ['M2 2L3 2L3 3Z'] };
+    const heights = (reach: unknown) => ({ data: 0, reach });
+    const parse = (drawing: unknown) => FloorplanDrawingSchema.safeParse(drawing);
+
+    it('MAP-74: takes ground and walls layers beside layers with no mark, with heights', () => {
+        const drawing = { ...base, layers: [water, ground, walls], heights: heights(900) };
+        expect(parse(drawing).success).toBe(true);
+    });
+
+    it('MAP-72: takes a drawing with no heights as it always was', () => {
+        expect(parse({ ...base, layers: [water] }).success).toBe(true);
+    });
+
+    it.each<[string, unknown]>([
+        ['a ground layer and no heights', { ...base, layers: [ground] }],
+        ['a walls layer and no heights', { ...base, layers: [walls] }],
+        [
+            'a layer that is both ground and walls',
+            { ...base, layers: [{ ...ground, walls: true }], heights: heights(900) },
+        ],
+        [
+            'a cell-areas layer marked ground',
+            {
+                ...base,
+                layers: [{ ...ground, cellAreas: true, cells: ['a'] }],
+                heights: heights(900),
+            },
+        ],
+        ['a ground mark that is false', { ...base, layers: [{ ...ground, ground: false }] }],
+    ])('MAP-74: refuses %s', (_what, drawing) => {
+        expect(parse(drawing).success).toBe(false);
+    });
+
+    it.each<[string, unknown]>([
+        ['zero', 0],
+        ['negative', -5],
+        ['NaN', NaN],
+        ['infinite', Infinity],
+        ['over the bound a height may have', 1e9 + 1],
+        ['text', '900'],
+        ['missing', undefined],
+    ])('MAP-73: refuses a reach that is %s', (_what, reach) => {
+        expect(parse({ ...base, layers: [], heights: heights(reach) }).success).toBe(false);
+    });
+
+    it('MAP-73: refuses heights whose data is not a binary reference', () => {
+        expect(parse({ ...base, layers: [], heights: { data: -1, reach: 9 } }).success).toBe(false);
+        expect(parse({ ...base, layers: [], heights: { data: 'x', reach: 9 } }).success).toBe(
+            false,
+        );
+    });
+
+    it('MAP-76: says the reach on the drawing and the mark on each marked layer, as groups', () => {
+        const svg = floorplanToSvg(
+            FloorplanDrawingSchema.parse({
+                ...base,
+                layers: [water, ground, walls],
+                heights: heights(900),
+            }),
+        );
+        expect(svg).toContain('data-heights-reach="900"');
+        expect(svg).toContain('<g data-ground="">');
+        expect(svg).toContain('<g data-walls="">');
+        /* the unmarked layer is written as before */
+        expect(svg).toContain('<g fill="#0a192f" stroke="none">');
+        expect(svg.split('data-ground').length).toBe(2);
+    });
+
+    it('MAP-76, MAP-72: a drawing with no heights is written with none of it', () => {
+        const svg = floorplanToSvg(FloorplanDrawingSchema.parse({ ...base, layers: [water] }));
+        expect(svg).not.toMatch(/data-heights|data-ground|data-walls/);
+    });
+
+    it('MAP-75: isValidAssetOutput holds the heights bytes to the writer’s rule', () => {
+        const floorplan = (data: Uint8Array) => ({
+            kind: 'floorplan' as const,
+            id: 'act1',
+            drawing: { ...base, layers: [ground], heights: { data, reach: 900 } },
+        });
+        const good = encodeHeights({ triangles: [[0, 0, 0, 1, 0, 0, 0, 1, 5]], walls: [] });
+        expect(isValidAssetOutput(floorplan(good))).toBe(true);
+        expect(isValidAssetOutput(floorplan(good.subarray(0, 40)))).toBe(false);
+        expect(isValidAssetOutput(floorplan(new Uint8Array(0)))).toBe(false);
+        expect(
+            isValidAssetOutput({
+                ...floorplan(good),
+                drawing: { ...base, layers: [ground], heights: { data: good, reach: 0 } },
+            }),
+        ).toBe(false);
+    });
+});
+
+describe("MAP-75: the type of a plugin's drawing", () => {
+    it('has its heights as bytes, and is what a floorplan output takes', () => {
+        const drawing: FloorplanDrawingOutput = {
+            width: 10,
+            height: 10,
+            layers: [],
+            heights: { data: encodeHeights({ triangles: [], walls: [] }), reach: 900 },
+        };
+        const output: AssetOutput = { kind: 'floorplan', id: 'act1', drawing };
+        expect(output.drawing.heights?.data).toBeInstanceOf(Uint8Array);
+        /* what crosses the sandbox stays a reference */
+        type Data<T extends { heights?: unknown }> = NonNullable<T['heights']>;
+        expectTypeOf<Data<FloorplanDrawingOutput>['data']>().toEqualTypeOf<Uint8Array>();
+        expectTypeOf<Data<FloorplanDrawing>>().toHaveProperty('data').toEqualTypeOf<number>();
     });
 });

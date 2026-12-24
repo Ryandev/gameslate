@@ -12,6 +12,8 @@ import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { render } from '../testing/render.js';
+import { prompt } from '../testing/consent.js';
+import { consentState } from '../testing/consent.js';
 import { jobSummary, mapsStatus, PluginsSection } from './PluginsSection.js';
 import { UNPAIRED_NOTE } from './PairingSection.js';
 
@@ -1111,7 +1113,7 @@ describe('PluginsSection: the files a plugin reads', () => {
 
     it('FILES-06, FILES-11: the card lists the lines under its map switch, the folder apart', () => {
         const r = render(<PluginsSection api={api()} mayChange />);
-        expect(r.text()).toContain('Read, to build maps, from the folder you pick:');
+        expect(r.text()).toContain('Read, to build maps, from these folders:');
         const folder = r.container.querySelector('.plugin-files-folder');
         expect(folder?.textContent).toBe('~/Steam/rerelease');
         expect(folder?.parentElement?.textContent).toBe('~/Steam/rerelease: every .wad file');
@@ -1434,5 +1436,59 @@ describe('what GameSlate reads (#25)', () => {
         folder?.click();
         expect(a.blockGame).toHaveBeenCalledWith('gone', false);
         expect(a.blockFolder).toHaveBeenCalledWith('~/Games/gone', false);
+    });
+
+    it("SETTINGS-107: the question is in its plugin's card, answered from there; another plugin's isn't", () => {
+        const answer = vi.fn(async () => {});
+        const mine = prompt({
+            plugin: { id: 'idtech1', name: 'idTech 1', version: '0.1.0' },
+            game: { id: 'doom', name: 'Doom' },
+        });
+        const other = prompt({
+            promptId: 'p2',
+            plugin: { id: 'nope', name: 'Nope', version: '1' },
+        });
+        const r = render(
+            <PluginsSection
+                mayChange
+                api={api()}
+                consent={consentState({ prompts: [mine, other] })}
+                onAnswerConsent={answer}
+            />,
+        );
+        const dialogs = r.container.querySelectorAll('.plugin-block .plugin-body .consent-dialog');
+        expect(dialogs).toHaveLength(1);
+        r.click(r.button('Allow'));
+        expect(answer).toHaveBeenCalledWith('p1', 'allow');
+    });
+
+    it("SETTINGS-115: a pause's link opens that plugin's card, over the playing one, even when the list loads after, and again on a second tap", () => {
+        const loaded = api({
+            data: {
+                ...(api().data as PluginsResponse),
+                plugins: [plugin, { ...plugin, id: 'b', name: 'B', games: [] }],
+            },
+        });
+        const waiting = api({ data: null });
+        const open = (r: ReturnType<typeof render>) =>
+            [...r.container.querySelectorAll('details.plugin-block')].map(d =>
+                d.hasAttribute('open'),
+            );
+        const at = (a: PluginsApi, seq: number) => (
+            <PluginsSection mayChange api={a} gameId="doom" focusPluginId="b" focusSeq={seq} />
+        );
+        const r = render(at(waiting, 1));
+        r.rerender(at(loaded, 1));
+        /* the plugin that plays doom is listed first, and the link's card is open instead of it */
+        expect(open(r)).toEqual([false, true]);
+        /* the player closes it; the next tap opens it again */
+        const card = r.container.querySelectorAll('details.plugin-block')[1];
+        act(() => {
+            card?.removeAttribute('open');
+            card?.dispatchEvent(new Event('toggle'));
+        });
+        expect(open(r)).toEqual([false, false]);
+        r.rerender(at(loaded, 2));
+        expect(open(r)).toEqual([false, true]);
     });
 });

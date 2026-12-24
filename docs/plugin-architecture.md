@@ -171,6 +171,7 @@ log under the cog.
 | Capability | Available to | What the core enforces |
 |---|---|---|
 | `readMemory(addr, len)` | Features with `needs.memory` | Only the game process the core attached to, matched by the manifest's process names and build ids. Read-only. At most 16 MB a read and 64 MB in any one second over all its sessions (`SANDBOX_LIMITS`); past the budget the plugin is switched off, even if it catches the error. The plugin never sees a process id and never calls ptrace. The command line it is handed holds each argument's last path segment only (no home folder), but a plugin reading a native process can still find argv and the environment on that process's own `[stack]`: the narrowing keeps paths out of what it is given, not out of reach. |
+| `readMany(addrs, len)`, `mono.find(query)` | Live features, on a game's own process (`mono` never on a console's) | The same process as `readMemory`. `readMany`: the same read budget, at most 4,096 addresses and 16 MB, counted before the first read. `mono.find` looks a Unity game's classes and fields up by name: the query is checked by schema and bounded, one call stops at 2,000 reads or 50 ms (its own bound, not the read budget: what it reads never reaches the plugin), and it answers offsets, addresses or why not (`docs/specs/unity-mono.md`). |
 | `emitState(state)` | Live features | Validated against the `GameState` zod schema, bounded (`STATE_LIMITS`, each at least 4x the largest value measured from the pinned plugins on 2026-12-13): ids and labels 200 characters, actor and item lists 4,000 entries, records 4,000 keys, a flag set 8 KB, the whole poll's JSON 512 K characters. Views likewise: text 1,000 characters, 200 facts, 50 timelines of 1,000 entries, 64 K characters of JSON. Over a bound the state is dropped and logged with the field and the limit, never cut short. |
 | `input.size(h)`, `input.read(h, offset, len)` | Features with `needs.inputs` | Handles exist only for inputs the manifest declares and the user picked or confirmed. Random access by range: no whole-file loads, no paths. A file is at most 4 GiB, or 64 GiB from a location that declares its `extensions` (SETTINGS-52); a read at most 64 MB, and one sandbox reads each file at most 3 times its size plus 64 MB (`ASSET_LIMITS.inputReadPasses`, SETTINGS-64): past that the asset fails and its sandbox is switched off, even if it catches the error. |
 | `emitChunk(bytes)` | `buildAsset`, for large results | Write-only into the core-owned buffer for the asset being built. Counted against the asset's quota. |
@@ -201,9 +202,14 @@ interface AssetExtractor {
     can't smuggle markup. A location's layer names its floorplan's file, which the same asset or
     another asset of the game builds: the core writes the location once that floorplan is
     written or kept this run, and fails its asset when the run ends without it (MAP-21), as it
-    does a mesh whose atlas another asset builds.
+    does a mesh whose atlas another asset builds. A drawing may carry `heights` (the ground's
+    triangles and the walls, binary, with a `reach`, checked by `heightsProblem`) and mark layers
+    `ground` or `walls`: an app that knows them shades the ground by its height relative to the
+    player in place of those layers, one that doesn't draws them (MAP-65 to MAP-77, #291).
   - An image is raw RGBA pixels plus size, and the core encodes the WebP.
-  - A mesh is vertex and atlas data in the GS3D layout, checked by the core.
+  - A mesh is vertex and atlas data in the GS3D layout (version 1, a vertex list; version 2, each
+    distinct vertex once and an index block: `indexMesh` in the sdk makes one from the other),
+    checked by the core.
   - Notes are the text of one JSON object, written as `notes/<id>.json` for a pack's
     `localSource` to read (OoT's check notes). Text, not an object, so the order of number-like
     keys survives. A pack reads notes by name, so a complete run deletes the notes no current

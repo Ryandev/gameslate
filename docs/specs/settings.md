@@ -582,15 +582,16 @@ Everything here is the maintainer's recorded decisions (#25: 1 to 6 relayed on
 2026-12-21, 7 to 12 on 2026-12-22), written as criteria. SETTINGS-85 above is the umbrella these
 split out of; the built never-readable refusal (SETTINGS-104 to 106) is unchanged.
 
-**Built so far (2026-12-22): the daemon's side.** SETTINGS-107 to 113, 117 and 118 are built as the
-daemon's question and rules: the prompt as a message to every open screen (`consent:state`, with
-the answer route `POST /api/plugins/consent`, the first answer winning, buttons only on a screen
-that may change settings), the answers file, the four warnings as facts, the pause, and Block
-winning. Their words on screen are not: the dialog, the toast, the permanent banner and the
-Settings list (SETTINGS-114, 115, 116, 119) are the web's later slice, as is the path joining
-"Reading now" (SETTINGS-110's last sentence), and SETTINGS-120 (the emulator readers) is a later
-slice. Until the web draws the prompt nothing can be answered but through the route, so a daemon
-built from this slice alone reads no game through a launch wrapper. The launch wrapper's own
+**Built so far (2026-12-22): the daemon's side, and the web's dialog, toast and banner.**
+SETTINGS-107 to 113, 117 and 118 are built as the daemon's question and rules: the prompt as a
+message to every open screen (`consent:state`, with the answer route `POST /api/plugins/consent`,
+the first answer winning, buttons only on a screen that may change settings), the answers file,
+the four warnings as facts, the pause, and Block winning. The web draws them: the dialog in the
+plugin's card in Settings (SETTINGS-107, 110, 111, 112), the toast and the permanent banner
+(SETTINGS-114, 115, 117), every sentence in `consent-words.ts` (SETTINGS-116). Not built: the
+path joining "Reading now" (SETTINGS-110's last sentence), and SETTINGS-120 (the emulator
+readers). The Settings list of answers with Forget answer (SETTINGS-119) is built apart from
+`consent:state`: a read route and a forget route, below. The launch wrapper's own
 process still opens a game's memory before the daemon says yes (it has no way to ask): what it
 reads is dropped by the daemon (SETTINGS-74's way), not stopped at its source.
 
@@ -682,19 +683,19 @@ change what is read.
   Allow resumes at once; Not now keeps it paused until the daemon restarts; Never ends it
   (SETTINGS-108). The plugin's other games, whose answers stand, are unaffected. _(decision 9b,
   2026-12-22)_
-- _SETTINGS-114 (not built) When a pause begins (SETTINGS-113), every open screen shows a toast
+- **SETTINGS-114** When a pause begins (SETTINGS-113), every open screen shows a toast
   in the notification area (as the map build's toast, MAP-53): "Reading paused: <plugin> wants
   to read more of <game>." with a link "Settings → <plugin>". It shows once per pause, on each
   screen open at that moment and on one connecting later, and goes by itself after the toast's
   usual time. _(decision 9b, 2026-12-22)_
-- _SETTINGS-115 (not built) While a game is paused, in every page and on every screen, a
+- **SETTINGS-115** While a game is paused, in every page and on every screen, a
   permanent banner (no close button, until the dialog is answered) says: "Not read: <game> is
   paused until you decide what <plugin> may read." with a link "Settings → <plugin>" that opens
   Settings with that plugin's card in view and the dialog in it. It sits where the "Not read"
   notice sits (SETTINGS-75, the banner under the bar) and replaces "Launch <game> through
   GameSlate" there. On a read-only screen the link goes to the same card, which shows the
   question without buttons (SETTINGS-107). _(decision 9b, 2026-12-22)_
-- _SETTINGS-116 (not built) Every word of SETTINGS-107 to 115 comes from the core's own fixed
+- **SETTINGS-116** Every word of SETTINGS-107 to 115 comes from the core's own fixed
   text, with the plugin's, game's and program's names in their own slots as text. **What the app
   does today:** the web app has no translation system and no UI language setting: every word of
   the interface is English, written in the code, with no catalogue, locale or library, so there is
@@ -724,18 +725,34 @@ change what is read.
   the parser's words, never its contents. While it is damaged an answer given in a prompt holds
   for this session only, in memory, and never overwrites the damaged file. It is never sent
   anywhere. _(decision 11, 2026-12-22; the fail-closed rule of SETTINGS-78)_
-- _SETTINGS-119 (not built) Settings → Plugins, in each plugin's card, shows each game's
+- **SETTINGS-119** Settings → Plugins, in each plugin's card, shows each game's
   answer ("Allowed", "Never", "Asks", or "Paused: waiting for your answer") with Forget answer,
   the way Never is undone ("shown and undone in Settings"). Forgetting asks again at the next
   attach. Only a screen that may change settings can forget one; a request from a plugin never
   can. Answers for a plugin that is removed stay in the file and count toward the 500, and show
   under "Answers, not offered now" with Forget, as SETTINGS-79 does for blocks. _(the ticket's first comment; design call 3)_
+  Built so far: a list under the plugins (not yet inside each card) of each plugin and game with
+  "Allowed to read" or "Never read" and Forget answer, and "Answers, not offered now" for a plugin
+  that is gone; the daemon tells it only to a screen that may change settings
+  (`GET /api/plugins/answers`) and forgets through `POST /api/plugins/consent-forget`. A game with
+  Allow for some builds and Never for others says "Allowed for some versions, never for others"; a
+  damaged answers file is said above the list; forgetting a Never takes its "Not read" line off the
+  screens. Forgetting an answer ends a pause the update dialog began (SETTINGS-113) and lets map
+  builds start: with no answer there is only the first-time question, which holds reading, not
+  builds. A game being read stops being read at once, and its live session ends with it
+  (SETTINGS-121). Not built: the
+  "Asks" and "Paused" words, and the place inside each card.
 - _SETTINGS-120 (not built: lands after the first slice for the launch wrapper) The Windows
   emulator reader and RetroArch's network commands ask the same question the same way: the prompt
   names the emulator as the program ("**Program:** `retroarch`, process 5120") and the game inside
   it ("**Running:** Banjo-Kazooie (NBKE, rev 0)"), the answer is kept by the same key (the
   game's image is the build, SETTINGS-48), and until it is answered neither reader reads. Until
   they prompt they refuse the game silently as SETTINGS-75 says. _(decision 12, 2026-12-22)_
+- **SETTINGS-121** When the daemon stops reading a game that is running, because the player
+  forgot its answer (SETTINGS-119), chose Never, or an update paused it (SETTINGS-113), the game's
+  live session ends at once, as when the game quits: every screen is told it stopped and shows "No
+  game streaming" (SHELL-25), not the last state as if live. The question about the game is kept:
+  it is asked again, and Allow starts a new live session. _(#264, found in the review of #262)_
 
 #### What the prompt and banner look like (words only)
 
@@ -809,6 +826,7 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-117 | a blocked game with Allow remembered reads nothing and is never prompted; both entries stay in their files; unblocking resumes; the banner says blocked although allowed |
 | SETTINGS-118 | absent file asks; damaged, empty and truncated files ask about everything and allow nothing; the 501st entry is refused; no name or path in an entry; the file is written only by the daemon |
 | SETTINGS-119 | Forget answer asks again at the next attach; a read-only screen can't forget; a removed plugin's answers are listed and can be forgotten |
+| SETTINGS-121 | a game being read, then forgotten, Never, or paused by an update: every screen gets `game:stopped`, no game is active, the question is still asked, and Allow reads again |
 | SETTINGS-120 | the emulator reader and RetroArch's commands read nothing until the prompt, which names the emulator and the game inside it |
 
 #### Not decided (the maintainer's)

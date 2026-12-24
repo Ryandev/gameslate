@@ -37,15 +37,21 @@ export const POLL_MS = 15 * 1000;
  */
 const PUSH_AUTH = ['-c', 'credential.helper=', '-c', 'credential.helper=!gh auth git-credential'];
 const USAGE =
-    'usage: release-plugins --summary "<text>" [--trailer "<line>"]... <id>="<release note>"...';
+    'usage: release-plugins [--remote] --summary "<text>" [--trailer "<line>"]... <id>="<release note>"...';
 
 /** `{ releases: [{ id, note }], summary, trailers }` from the command line; throws on a bad one. */
 export function parseArgs(argv) {
     const releases = [];
     const trailers = [];
     let summary;
+    let remote = false;
     for (let i = 0; i < argv.length; i++) {
         const arg = argv[i];
+        /* the demo on the pins and the pin commit's check run on the gaming PC (docs/remote-check.md) */
+        if (arg === '--remote') {
+            remote = true;
+            continue;
+        }
         if (arg === '--summary' || arg === '--trailer') {
             const value = argv[++i];
             if (!value) throw new Error(`${arg} needs a value. ${USAGE}`);
@@ -63,8 +69,22 @@ export function parseArgs(argv) {
     }
     if (!releases.length) throw new Error(`name at least one plugin. ${USAGE}`);
     if (!summary) throw new Error(`--summary is required (the pin commit's note). ${USAGE}`);
-    return { releases, summary, trailers };
+    if (/^(pin |chore\()/i.test(summary.trim()))
+        throw new Error(
+            `--summary "${summary}" repeats the pin commit's subject. The subject is made here ` +
+                '("chore(plugins): pin <id> <version> (<summary>)"); the summary is only the note ' +
+                `in the brackets, what the pins bring. ${USAGE}`,
+        );
+    return { releases, summary, trailers, remote };
 }
+
+/** Throws unless every release's id is in the lock (the lock's id, not the repo's name). */
+export function checkReleaseIds({ releases }, lock) {
+    for (const { id } of releases) lockEntry(lock, id);
+}
+
+/** Set on the re-run under wait-for-quiet, so arguments are checked once, before the wait. */
+export const VALIDATED_ENV = 'GAMESLATE_RELEASE_ARGS_CHECKED';
 
 /** The next patch version: 0.8.18 → 0.8.19. */
 export function nextPatch(version) {
@@ -127,7 +147,7 @@ const printable = text =>
  * Runs every step; `deps` gives `run(cmd, args, { cwd })` → `{ status, stdout, stderr }`,
  * `readFile`, `writeFile`, `sleep(ms)`, `now()`, `log(line)`, and `coreDir`, `reposDir` (the plugin repos' folder), `lock`.
  */
-export async function releasePlugins({ releases, summary, trailers }, deps) {
+export async function releasePlugins({ releases, summary, trailers, remote = false }, deps) {
     const { run, readFile, writeFile, sleep, now, log, coreDir, reposDir, lock } = deps;
     const must = (what, cmd, args, cwd) => {
         const result = run(cmd, args, { cwd });
@@ -176,10 +196,11 @@ export async function releasePlugins({ releases, summary, trailers }, deps) {
         ...released.map(p => `tests/fixtures/plugin-manifests/${p.id}.json`),
     ];
     const subject = `chore(plugins): pin ${released.map(p => `${p.id} ${p.version}`).join(', ')} (${summary})`;
-    const commit = ['check-and-commit', '-m', commitMessage(subject, trailers), ...paths];
+    const onPc = remote ? ['--remote'] : [];
+    const commit = ['check-and-commit', ...onPc, '-m', commitMessage(subject, trailers), ...paths];
     try {
         must('building the core on the pins', 'yarn', ['build'], coreDir);
-        must('yarn ui:demo on the pins', 'yarn', ['ui:demo'], coreDir);
+        must('yarn ui:demo on the pins', 'yarn', ['ui:demo', ...onPc], coreDir);
         /* a demo that passed on other builds (a local plugin) records nothing: say so now, not
          * after the check, when the hook would refuse the commit */
         must('the demo stamp of the pins', 'node', ['tools/demo-stamp.mjs', 'check-lock'], coreDir);
@@ -287,9 +308,24 @@ export function mainCheckout(dir, env = process.env) {
     return path.dirname(common.stdout.trim());
 }
 
+/*
+ * Arguments are checked here, before the wait: this tool re-runs itself under wait-for-quiet,
+ * so a bad id or summary fails at once and not after a queue behind other agents' checks (#241).
+ * `--no-wait` is passed on to wait-for-quiet.
+ */
 async function main(argv) {
-    const args = parseArgs(argv);
     const lock = JSON.parse(fs.readFileSync(path.join(ROOT, 'plugins.lock.json'), 'utf8'));
+    const args = parseArgs(argv.filter(a => a !== '--no-wait'));
+    checkReleaseIds(args, lock);
+    if (!process.env[VALIDATED_ENV]) {
+        const self = fileURLToPath(import.meta.url);
+        const waiting = spawnSync(
+            process.execPath,
+            [path.join(ROOT, 'tools/wait-for-quiet.mjs'), '--', process.execPath, self, ...argv],
+            { stdio: 'inherit', env: { ...process.env, [VALIDATED_ENV]: '1' } },
+        );
+        process.exit(waiting.status ?? 1);
+    }
     await releasePlugins(args, {
         /* no stdin: a background shell's SIGHUP reaches a check through it (check-and-commit.mjs) */
         run: (cmd, cmdArgs, { cwd }) =>

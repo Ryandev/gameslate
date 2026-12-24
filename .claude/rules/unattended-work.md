@@ -68,6 +68,25 @@ an agent's claim you haven't checked is written as its claim ("the PC run report
 campaigns' maps, relayed from an agent's report; the cog has no file pick, and the next agent
 spent its run finding the bug was CLI-only and in the core.
 
+## Check an item isn't parked before briefing it
+
+Before an agent's brief, read the top of `docs/plan-4of5.md`, where parked work is recorded: **N64
+is parked** (fixes, agreed features, and what every game gets; anything new for one N64 game waits
+until nothing else does). Read the open issues labelled `backlog` too (`gh issue list --label
+backlog`, core and plugin repo): each waits until someone asks. A gap in a parked game's README isn't
+backlog. Path finding (#315) was briefed on 2026-12-23, the day it was put there. Why: on
+2026-12-23 two N64 batches and a set of new map pins were briefed against that decision, and the
+maintainer had to stop them.
+
+## Draw a line
+
+A feature that is built, tested and released is done. An "untested in play" note, a small visual nit
+or a low review finding goes in a ticket, never an agent's brief of its own; do it now only when it's
+quick, or when a player reports it. **Decided (the maintainer, 2026-12-23):** "sometimes a piece of
+software is like art, there is always room for improvement, but if its minor/small I think we can put
+it in a ticket & move on". Why: a Wind Waker run to watch a pin tick was put in the overnight plan
+though the pins were released and matched shared saves.
+
 ## Check an item isn't done before briefing it
 
 A backlog line can be stale. Before writing an agent's brief, read the target's own record:
@@ -133,8 +152,17 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
 
 ## Sharing the tree with agents
 
-- **At most four agents at once, and one full check at a time.** The dev machine has 11 GB
-  and 12 cores. The fourth is for work that runs mostly elsewhere or reads (gaming-PC runs,
+- **Full checks go to the gaming PC when it's on**: `yarn check-and-commit --remote …`
+  (`docs/remote-check.md`), up to three at once there, so they don't count against the laptop's
+  one, and so do demos: `yarn ui:demo --remote` (`yarn release-plugins --remote …` for pins).
+  Every brief gives the usage lines. Decided (the maintainer, 2026-12-23).
+- **At most eight agents at once while the gaming PC takes the checks, four when it's off, and one
+  full check at a time on the laptop.** **Decided (the maintainer, 2026-12-23):** "yes", to a check
+  runner on the PC with three checks at once and "roughly six to eight agents instead of four"
+  (`docs/remote-check.md`). Every brief says to commit with `check-and-commit --remote`. With `--remote`,
+  `ui:demo` and `release-plugins`' demo run on the PC too (#254); their build and WebKit still
+  use the laptop, so no more than two or three of the agents should be releasing at once. The rest of this item is why the laptop alone takes four.
+  The dev machine has 11 GB and 12 cores. The fourth is for work that runs mostly elsewhere or reads (gaming-PC runs,
   source and docs); go back to three when checks queue for long. **Decided (the maintainer,
   2026-12-20):** "sure", to a fourth agent, after seeing the CPU near 50% between checks. The
   limit is the one full check at a time and the memory, not the CPU. Every brief says so, and says to wait while the load average is above 16 before a full check
@@ -196,6 +224,19 @@ read matches the game's own screen. Saves stay in the scratchpad, like walkthrou
   a `stash pop` can take another agent's entry. Commit the work in progress, or make a fresh
   worktree. Why: on 2026-12-22 the Vagrant Story agent stashed in its own core worktree to
   fast-forward it; only its own entry was taken, by luck.
+- **A script that makes a throwaway repo never relies on `cd`.** Start it with `set -e`, make the
+  folder with `mktemp -d`, name it in every git call (`git -C "$dir" …`), and stop unless
+  `git -C "$dir" rev-parse --show-toplevel` is that folder. Give identities through `GIT_AUTHOR_*`
+  and `GIT_COMMITTER_*`, never `git config`: every worktree shares that file. Why: on 2026-12-23 a
+  `cd` failed in a blind approver's probe, and it ran in the main checkout: test commits on
+  `main`, changed `tools/` files, and the shared git identity and hook path. It put everything
+  back within two minutes, and nothing was pushed; another agent's unsaved edits there would
+  have been lost.
+- **Never search from `/`, a home folder or a mounted drive.** Limit a `find` to the project
+  folders with `-maxdepth`. A disc's or ROM's place is in the repo's `.env.local` (names in
+  `.env.local.example`); when it isn't there, say the check is blocked on it. Tell a review lens
+  so in its brief, and that it leaves nothing running. Why: on 2026-12-23 a review agent's search
+  of `/` for a disc, Windows drives included, outlived the agent and held the laptop's load at 35.
 - Stop a process by the PID its own script recorded, never by pattern (`pkill -f`): agents
   run the same commands in their worktrees. Why: on 2026-12-06 a `pkill -f "vitest.*gameslate/"`
   meant for one check could have killed every agent's test run.

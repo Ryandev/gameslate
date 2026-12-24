@@ -95,6 +95,11 @@ export interface SandboxHostApi {
     refreshMappings(handle: number): void;
     /** a signature scan (JSON of a Signature); the address as a decimal string, or null */
     scan(handle: number, signature: string): string | null;
+    /** the same number of bytes at each address (unsigned 64-bit, little-endian): one byte per
+     * address saying whether it was read, then every address's bytes (absent before sdk 0.29.0) */
+    readMany?: (handle: number, addresses: ArrayBuffer, byteLength: number) => ArrayBuffer;
+    /** a MonoQuery as JSON, answered by a MonoAnswer as JSON (absent before sdk 0.29.0) */
+    findMono?: (handle: number, query: string) => string;
     /** a diagnostic line from the guest; consecutive duplicates per session are suppressed */
     log?(handle: number, message: string): void;
 }

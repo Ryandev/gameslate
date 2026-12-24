@@ -67,7 +67,12 @@ had no network pad, so its presses went nowhere). Instead:
    `gs-game press`. To snapshot memory beside the screen,
    a probe started as the game's parent (gamescope → probe → `gameslate run` → rpcs3) may read it
    under `ptrace_scope=1`; keep its reads inside the guest's 4 GiB, past which lies RPCS3's own
-   memory (gameslate-ps3 `tools/ps3-headless/`). RPCS3's real process is `AppRun.wrapped`, not
+   memory (gameslate-ps3 `tools/ps3-headless/`). Start it with `gs-game headless <name> --under
+   <program> [args]`, never a start script of your own, whose game the check runner takes for the
+   player's and pauses every check for. In its trace, record "the pointer is 0" and "the page isn't
+   mapped" as different values. Have the run tool refuse a reused run name and wait for a dump to
+   finish before it stops the game, and keep the dumps until the reviews are in (Demon's Souls,
+   2026-12-23). RPCS3's real process is `AppRun.wrapped`, not
    the AppImage. A paused emulator can't be screenshotted: read memory just before and just
    after the shot instead. Wait on a PID, never `pgrep -f '<pattern>'` in a loop: the loop's own
    command line matches and it never ends (twice on 2026-12-15).
@@ -94,7 +99,9 @@ had no network pad, so its presses went nowhere). Instead:
    across runs: aim a leg so that still ends on the target); a sideways push
    instead curves as the camera swings after Link. Measure each turn and leg from the state's
    position log, plan the next run's numbers from it, and end a leg by walking into the thing
-   (a pot stops Link, facing it). Plan the route on the room's ground drawn from the player's own
+   (a pot stops Link, facing it). In Demon's Souls a strafe swings the camera and bends the path,
+   and R3 locks on when an enemy is near: check the route against the walkable floor before the
+   run (2026-12-23). Plan the route on the room's ground drawn from the player's own
    files, with the pot and the spawn from the room's actor list.
    To catch the memory behind a state change you can't time (a stage or place switching as a
    walk crosses a doorway), have the script that tails your scratch daemon's state log run
@@ -115,7 +122,9 @@ had no network pad, so its presses went nowhere). Instead:
    bits in two patterns (even numbers only, then odd only), and fix the game's own checksums (Wind
    Waker sums each Quest Log's bytes, and their complements, into the 8 bytes after it). Record the
    tool, the byte ranges changed and the sha1 before and after, and keep the saves in the
-   scratchpad. Compare one Quest Log edited two ways, never two Quest Logs: each loads Link facing
+   scratchpad. A game may ignore an edited position: compare the first position read with the
+   edit. Edit only to a place the save's character could have reached: otherwise the game may move
+   them or leave state unset (Demon's Souls, 2026-12-23). Compare one Quest Log edited two ways, never two Quest Logs: each loads Link facing
    its own way, so the same recipe frames another view, while the two edits of one Quest Log
    frame the same view and differ only in what the bits draw. Each spot is then filled in one
    frame and empty in the other; name the spots from the room's actor list drawn as a plan.
@@ -151,7 +160,8 @@ had no network pad, so its presses went nowhere). Instead:
    A pickup made blind: from a spawn with the thing ahead, `L` puts the camera behind Link, a held
    `Stick Up` runs about 510 units a second (Wind Waker), so time the leg from the distance and
    end with a short sideways step across the spot; the state log's bit going 0 to 1 with the
-   counter moving (rupees 820 to 840) is the change the game made (run take-1). At sea, pick a
+   counter moving (rupees 820 to 840) is the change the game made (run take-1). Random battles ruin
+   a blind walk: pick a save with a chest beside its save point (gameslate-ps1, 2026-12-23). At sea, pick a
    sector with nothing that shoots: at Cyclops Reef by night Link was knocked out of the boat
    two seconds into the turn (run salvage-1), and the boat turns in place far faster than the
    tiller's numbers suggest (about 70 degrees a second at full stick).
@@ -183,9 +193,10 @@ had no network pad, so its presses went nowhere). Instead:
    use another table. Before calling a save the player's own, diff it with the shared saves:
    the Wind Waker "player's save" on the card was a shared one put there for them that morning.
    A wait loop over ssh must not `pgrep -f` a name its own command line holds: it never ends.
-   To see whether an emulator runs on the PC before a run, ask `pidof retroarch xenia_canary.exe`
-   (or `pgrep -c -x`), never `pgrep -a` or `ps` with arguments: the emulator's command line
-   names the player's disc or ROM, which then sits in the transcript (a 2026-12-21 check printed
+   To see whether an emulator runs on the PC before a run, ask `gs-game running` there
+   (`player: … | agent: …`; start only when both say none), never by process name (Xenia's is cut
+   to 15 letters, RetroArch renames itself), and never `pgrep -a` or `ps` with arguments: the
+   emulator's command line names the player's disc or ROM, which then sits in the transcript (a 2026-12-21 check printed
    another agent's disc path that way).
    To back a live enemy and NPC list, pick a save whose creature stays on screen: a companion
    following Link (Wind Waker's Tetra in Hyrule Castle) or a boss arena; a town at night or in
@@ -547,6 +558,7 @@ Script the route per game as inputs plus checks, such as "Start until game state
   untested in play. What counts: write the player's position onto a medal the save's record
   lacks (the stage, not the record), and the game's own pickup moved the HUD's count and the
   record's bit within a second (gameslate-xbox360 runs su5-visit and su5-medal, 2026-12-21).
+  Hold the written position about 4 s for the pickup to take (2026-12-23).
   Pick the save and the form by the records first: a town whose record is full in every save
   (every medal there collected) can't show a change, so check the bits before planning its run
   (three of eight towns, 2026-12-21).
@@ -684,7 +696,8 @@ puts their terminal in front and stalls the run.
 
 1. Build the plugin: `yarn run check`.
 2. Start a local GameSlate daemon with your build:
-   `GAMESLATE_PLUGINS_DIR=$PWD/dist node <gameslate>/dist/gameslate.mjs`.
+   `GAMESLATE_PLUGINS_DIR=$PWD/dist node <gameslate>/dist/gameslate.mjs`. Each plugin in it must be
+   a real folder: a symlinked one is skipped (2026-12-23).
    Beside a daemon that's already running, give yours its own `GAMESLATE_PORT`, its own `HOME`
    (it keeps its config and pins in `.config/gameslate/`), and a short `GAMESLATE_SOCK`: a UNIX
    socket path over 107 bytes fails with `EINVAL`, and a scratch folder's often is. Then set the
@@ -702,7 +715,13 @@ everything matched. Run it twice: a route that passes once can depend on what th
 
 The JSON checks what you predicted. The screenshots catch what you didn't: a pin in the wrong
 room, a counter shown under the wrong label, a menu reported as gameplay. Open both and compare
-them with the game's screen. Write down anything odd as a finding, even if the JSON passed.
+them with the game's screen. Write down anything odd as a finding, even if the JSON passed. Look
+at every screenshot before claiming what a run showed (2026-12-23).
+
+A probe of your own on the app must answer the first-visit spoiler question (seed it as the core's
+`tools/demo-spoilers.mjs` does), or its taps land on the pop-up and the page looks stuck; take a
+screenshot before believing a "stuck" page. When a browser check fails on a loaded machine, time
+the same step on the old release and the new before blaming either (2026-12-23).
 
 At the moment, `verify` also screenshots the web app's tabs when the spec has `ui`: the page's
 URL (`"ui": "http://localhost:4310/"` opens Map, Inventory, Missions and Ref in turn; `localhost`

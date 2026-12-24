@@ -265,6 +265,88 @@ describe('gs-game stop', () => {
     }
     const calls = (h: string) =>
         fs.readFileSync(path.join(h, 'gameslate.log'), 'utf8').trim().split('\n');
+
+    /* gs-game headless with a gamescope that only writes down its arguments and ends */
+    function gamescopeArgs(h: string, ...more: string[]) {
+        const bin = path.join(h, 'fake-bin');
+        fs.mkdirSync(bin);
+        const args = path.join(h, 'gamescope-args');
+        const game = entry(0, [
+            ['int', 'AppId', 12345],
+            ['str', 'appname', 'Perfect Dark'],
+            ['str', 'exe', '/home/user/pd.x86_64'],
+            ['str', 'StartDir', h],
+        ]);
+        const config = path.join(h, '.local/share/Steam/userdata/42/config');
+        fs.writeFileSync(path.join(config, 'shortcuts.vdf'), vdf([game]));
+        fs.writeFileSync(
+            path.join(bin, 'gamescope'),
+            `#!/bin/sh\nfor a; do printf '%s\\n' "$a"; done > "${args}"\n`,
+            { mode: 0o755 },
+        );
+        const run = spawnSync(gsGame, ['headless', 'Perfect', ...more], {
+            encoding: 'utf8',
+            env: { ...process.env, ...ENV, HOME: h, PATH: `${bin}:${process.env.PATH}` },
+        });
+        return {
+            stderr: run.stderr,
+            args: fs.existsSync(args) ? fs.readFileSync(args, 'utf8').trim().split('\n') : [],
+        };
+    }
+
+    it(
+        'headless starts the game itself, or under the program --under names',
+        () => {
+            const [plain, under, wrong] = [home(), home(), home()];
+            try {
+                const game = gamescopeArgs(plain).args;
+                const at = game.indexOf('--');
+                expect(game.slice(at + 1, at + 3)).toEqual(['bash', '-c']);
+                /* each argument stays one word */
+                const reader = ['node', 'my probe.mjs', 'fifo'];
+                expect(gamescopeArgs(under, '--under', ...reader).args).toEqual([
+                    ...game.slice(0, at + 1),
+                    ...reader,
+                    ...game.slice(at + 1).map(a => a.replaceAll(plain, under)),
+                ]);
+                const refused = gamescopeArgs(wrong, '--unde', 'node');
+                expect(refused.stderr).toContain('usage: gs-game headless');
+                expect(refused.args).toEqual([]);
+            } finally {
+                for (const h of [plain, under, wrong])
+                    fs.rmSync(h, { recursive: true, force: true });
+            }
+        },
+        STOP_TIMEOUT_MS,
+    );
+
+    it(
+        "running says whose game runs by the check runner's rule, or that it can't tell",
+        () => {
+            const h = home();
+            const run = () =>
+                spawnSync(gsGame, ['running'], {
+                    encoding: 'utf8',
+                    env: { ...process.env, ...ENV, HOME: h },
+                });
+            try {
+                const without = run();
+                expect(without.status).toBe(1);
+                expect(without.stderr).toContain("the check runner isn't installed here");
+                const lib = path.join(h, 'gameslate-runner/lib');
+                fs.mkdirSync(lib, { recursive: true });
+                fs.copyFileSync(
+                    fileURLToPath(new URL('../tools/remote-check-games.mjs', import.meta.url)),
+                    path.join(lib, 'remote-check-games.mjs'),
+                );
+                /* what runs on the machine testing this isn't the test's: only the shape is */
+                expect(run().stdout).toMatch(/^player: .+ \| agent: .+\n$/);
+            } finally {
+                fs.rmSync(h, { recursive: true, force: true });
+            }
+        },
+        STOP_TIMEOUT_MS,
+    );
     /* started from a shell that exits, so init reaps it and a killed one leaves no zombie */
     function startOrphan(command: string): number {
         const run = spawnSync('sh', ['-c', `${command} >/dev/null 2>&1 & echo $!`], {
@@ -375,6 +457,31 @@ describe('gs-game stop', () => {
                 expect(fs.existsSync(pidFile)).toBe(false);
             } finally {
                 process.kill(other);
+            }
+        },
+        STOP_TIMEOUT_MS,
+    );
+
+    /* #290: a pid reused by another gamescope (the player's session's) is never taken for ours */
+    it(
+        "leaves a gamescope alone whose start time isn't the one recorded",
+        () => {
+            const h = home();
+            const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-game-bin-'));
+            const fake = path.join(bin, 'gamescope');
+            fs.writeFileSync(fake, '#!/bin/sh\nsleep 60 &\nwait\n', { mode: 0o755 });
+            const scope = startOrphan(`"${fake}"`);
+            try {
+                const headless = path.join(h, '.cache/gameslate/headless');
+                fs.writeFileSync(path.join(headless, '12345.pid'), String(scope));
+                fs.writeFileSync(path.join(headless, '12345.start'), '1\n');
+                const run = stop(h, 'Perfect');
+                expect(run.status).toBe(0);
+                expect(run.stdout).toContain("Perfect Dark isn't running headless");
+                expect(alive(scope)).toBe(true);
+                expect(fs.existsSync(path.join(headless, '12345.start'))).toBe(false);
+            } finally {
+                process.kill(scope);
             }
         },
         STOP_TIMEOUT_MS,

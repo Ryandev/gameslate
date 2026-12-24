@@ -11,12 +11,14 @@
 import path from 'node:path';
 import { checkBaselines } from './ui-baselines.mjs';
 import { checkSlotGeometry } from './ui-check-slots.mjs';
+import { checkRefRows } from './ui-check-ref-rows.mjs';
 import { checkFloorList } from './ui-check-floors.mjs';
 import { checkPluginWords, checkReportCopies } from './ui-check-reports.mjs';
 import { checkUninstallCovers } from './ui-check-uninstall.mjs';
 import { checkPairingRefused } from './ui-check-pairing-refused.mjs';
 import { checkLanding } from './ui-check-landing.mjs';
 import { checkReadingStopped } from './ui-check-reading-stopped.mjs';
+import { checkUnsupportedVersion } from './ui-check-unsupported-version.mjs';
 
 /* games whose pages draw slots, checked at iPad size in both engines (ITEMS-06) */
 const SLOT_GAMES = new Set(['2ship2harkinian', 'ship-of-harkinian']);
@@ -62,6 +64,7 @@ async function checkHeldScreens({ browser, safari, game, port, expect, root, out
     ]) {
         if (SLOT_GAMES.has(game))
             await checkSlotGeometry({ browser: b, engine, game, url, ready, expect, outDir });
+        await checkRefRows({ browser: b, engine, game, url, ready, expect });
         await checkFloorList({ browser: b, engine, game, url, ready, expect, outDir });
         await checkReportCopies({ browser: b, engine, game, url, expect });
     }
@@ -78,6 +81,7 @@ async function checkHeldScreens({ browser, safari, game, port, expect, root, out
         ]) {
             await checkPluginWords({ browser: b, engine, game, url, expect });
             await checkReadingStopped({ browser: b, engine, game, url, root, expect, outDir });
+            await checkUnsupportedVersion({ browser: b, engine, game, url, expect, outDir });
         }
     }
 }

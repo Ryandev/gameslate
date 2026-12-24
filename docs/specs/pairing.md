@@ -951,14 +951,18 @@ PAIRING-21):
   WebSocket connections (those of its address and browser that had no key, and its own), so its
   page opens them again at its new level; a test has a phone claim after its socket opened, and
   its next socket is the main device's.
+
+  The app's shell makes that opening claim, so a first load of any page claims, not only
+  Settings (#259); a page change in the same load asks nothing more. A test opens the app on the
+  Map, on a page with no game live and on Settings, and finds one claim each, and none after a
+  page change. The load's first answer decides whether it may claim: a page opened while a main
+  device exists never claims, not after a reset and a reconnect, nor when the PC's page polls and
+  finds none (tests: both rows).
 - **PAIRING-60** The primary does everything a paired
   device does and manages devices from its own page: Add a device, the Devices list (marking the
   main device), Remove, Cancel and Factory reset (PAIRING-62), wherever this spec says the PC's
-  own page has them (PAIRING-11, 13; until PAIRING-62 is built the page's button is still "Reset pairing…", which
-  keeps the primary: a reset asked by the main device's own page, the only reset it can ask,
-  keeps the main device until PAIRING-62; a reset asked by the PC itself, the tray, `gameslate
-  pairing reset` and the Steam shortcut's page, already removes it, as a step on the way to
-  PAIRING-62). The daemon's level for these is **primary**: the primary
+  own page has them (PAIRING-11, 13; the page's button is "Factory reset…" and takes the main device too, as every
+  other way of resetting does: PAIRING-62). The daemon's level for these is **primary**: the primary
   device, or the PC itself (PAIRING-10, so the tray, `gameslate pairing`, `gameslate status` and
   the Steam shortcut's page keep working with no primary's page). The primary's key is checked as
   a device's is (PAIRING-26) and is never taken from a cookie the browser merely sent on http. A
@@ -981,7 +985,7 @@ PAIRING-21):
   is the main one. After a factory reset it says "No main device yet" until a device loads
   GameSlate (PAIRING-62, 65). PAIRING-20's line "This PC's own browser manages devices" becomes
   that line.
-- _**PAIRING-65** (not built: #194, decided 2026-12-22, decision 7) A factory reset started on
+- **PAIRING-65** (decided 2026-12-22, #194, decision 7) A factory reset started on
   the PC opens the PC's browser again, as install's open does (PAIRING-47..49, 53), so the player
   is normally the one who claims (PAIRING-59). The entry points that open it: the tray's
   **Factory reset…** (TRAY-13), `gameslate pairing reset` and the gaming PC's Steam shortcut
@@ -995,15 +999,34 @@ PAIRING-21):
   has claimed, it shows a notice under the bar, in these words (a draft for the maintainer to
   approve): "GameSlate was reset. This device is now the main device." once it has claimed, or,
   when another device claimed first, "GameSlate was reset. Another device is now the main
-  device." A reset started from the primary's page cannot open the PC's browser; that page shows,
+  device." Tests: each PC entry
+  point opens the page once after a successful reset and none after a refused or failed one;
+  no display, SSH, a game running and elevation open nothing and print the link; the first-boot
+  words show for the claimer and for the one that lost. A reset started from the main device's
+  own page is PAIRING-67.
+  Built 2026-12-23 for the PC's own page (#194, slice B2): the daemon keeps one in-memory flag,
+  set by a reset started on the PC (the loopback route the command and the Steam page post, and
+  the tray's own call) and never by the main device's page; the PC's page asks for it once, on
+  opening, on a route only the PC may use (`POST /api/first-boot`, `{ reset }`: a POST, because answering clears it), and asking
+  clears it, so a restart forgets it and no device is told it. It is on no pairing view. The
+  page then says who became the main device, as above, once the PC's own view says so. The CLI
+  and the tray reuse the install's opener and its facts (`hasScreen`, `elevated`, the Os's page
+  opener), the tray's from its own process; a failed opener is said in GameSlate's words
+  (PAIRING-53). The Steam shortcut's page, already on the TV, says PAIRING-52's words under its
+  own, with the PC's link and Share's, and after a few seconds loads GameSlate's own page (a link
+  to it too), so the PC's page claims at once. The command takes the facts as the tray does (no
+  main device), so a device that claimed in the meantime is told by the page, never "This PC is
+  already set up." Elevated, the opening says "This reset runs with administrator rights, or
+  isn't the account GameSlate's settings belong to, so nothing was opened." and then PAIRING-52's
+  words (PAIRING-58's lines, said of the reset, not "This install").
+- _PAIRING-67 (not built: #251, the factory reset, builds it with PAIRING-62; split out of
+  PAIRING-65 so that criterion claims only what is built) The main device's own page's
+  Factory reset: A reset started from the primary's page cannot open the PC's browser; that page shows,
   once the PC has answered, "GameSlate was reset. Every device is removed, including this one.
   The next device to open GameSlate becomes the main device." with the link (the one Share gave),
   and it doesn't claim again by itself on that load, so a reset from a phone doesn't make the same
-  phone the primary at once: it claims when reopened, like any device. Tests: each PC entry
-  point opens the page once after a successful reset and none after a refused or failed one;
-  no display, SSH, a game running and elevation open nothing and print the link; the first-boot
-  words show for the claimer and for the one that lost; the primary's page's reset opens
-  nothing and shows its words._
+  phone the primary at once: it claims when reopened, like any device. Tests: a reset from the main device's page opens nothing,
+  shows its words with the link, and that page doesn't claim again by itself on that load._
 
 ### Adding and removing devices
 
@@ -1122,9 +1145,8 @@ PAIRING-21):
   kept the PC's own browser the primary. It is a **factory reset**: it also removes the primary,
   and GameSlate is then fresh, with no main device, so the next device to load it becomes the
   primary (PAIRING-59). It is named "Factory reset" everywhere (the tray, the page's button, the
-  command's words, the Steam page) and is not "Reset pairing". The code still says "Reset
-  pairing" and keeps the primary until PAIRING-62 is built._
-- _**PAIRING-62** (not built: #194, decided 2026-12-22) The factory reset lives with the PC and
+  command's words, the Steam page) and is not "Reset pairing". Built 2026-12-23 with PAIRING-62._
+- **PAIRING-62** (decided 2026-12-22, #194) The factory reset lives with the PC and
   never needs the primary's page. Its ways in: the tray's **Factory reset…** (TRAY-13),
   `gameslate pairing reset`, and the gaming PC's Steam shortcut (PAIRING-19), each through
   loopback as the PC (PAIRING-10); and the **Factory reset** button on the primary's page
@@ -1142,11 +1164,13 @@ PAIRING-21):
   a reset with no primary page open works; the dialog's No resets nothing; a failed write resets
   nothing; and after a reset the first of two claims wins. Every entry point does the same
   (decision 7, 2026-12-22: no narrowing); a reset started on the PC then opens the PC's browser
-  (PAIRING-65)._
+  (PAIRING-65).
 - **PAIRING-19** A Steam shortcut "Reset GameSlate pairing" on the gaming PC opens the PC's own
   Reset page in GNOME Web on the TV, which asks and resets as PAIRING-18 does (renamed "Factory
-  reset GameSlate", with its page's words, by the maintainer on 2026-12-22, #194; the shortcut
-  and `gs-reset-pairing` keep the old name until PAIRING-62 is built), answered with
+  reset GameSlate", with its page's words, by the maintainer on 2026-12-22, #194; the page, its
+  words and its failure page say "Factory reset" (PAIRING-62); the Steam shortcut's own name and
+  `gs-reset-pairing` keep the old name until a rename that carries an installed shortcut over is
+  decided), answered with
   only the keys Steam's desktop configuration gives a controller (open question 4):
   - `install-chimeraos.sh` and the deploy install `gs-reset-pairing` and write ChimeraOS's
     shortcut file for it (`chimera.gameslate.yaml`), which ChimeraOS adds to Steam at Steam's
@@ -1162,16 +1186,19 @@ PAIRING-21):
   - The page (`GET /reset-pairing`) is the PC's only (PAIRING-10, 43): another device, paired
     or not, gets "Only GameSlate on the PC itself can do this" over https, and over plain http
     the landing page, as every path there does (PAIRING-03); nothing of what pairing holds.
-    It says how many devices are paired and codes wait (leaving out a count of none), asks "Remove every paired device and
-    pending code?", and starts on "Keep them", so a stray press keeps them. Left and Up go to
+    It says how many devices are paired (the main one among them, or that this PC's own browser is
+    the main device) and codes wait (leaving out a count of none), asks PAIRING-62's question,
+    "Factory reset GameSlate? Every device is removed, including the main one. The next device to
+    open GameSlate becomes the main device.", and starts on "Keep them", so a stray press keeps them. Left and Up go to
     "Keep them", Right and Down to "Remove them all", Enter presses, Escape keeps. A press in
     the first half second after the page opens, shows again or the window gains focus is
     ignored. "Remove
     them all" posts PAIRING-18's own route (`POST /api/pairing/reset`); the page then says
-    "Every paired device and pending code is removed." (or that nothing changed, when it was
+    "GameSlate was reset. Every device is removed, including the main one. The next device to open
+    GameSlate becomes the main device." (or that nothing changed, when it was
     kept or the PC refused; or, when the PC didn't answer, that it can't tell and to open the
     page again) and "To close this, press the Steam button and choose Exit
-    Game." With nothing paired and no code waiting it asks nothing.
+    Game." With nothing paired, no main device and no code waiting it asks nothing.
   - Its policy allows only its own script and style (by hash) and requests to its own origin,
     and no page may frame it or keep a handle on it.
 

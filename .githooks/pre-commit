@@ -2,6 +2,10 @@
 # 1. No secrets: refuse .env files and anything shaped like an npm, GitHub or AI provider token.
 # 2. Lint caps only go down: refuse a commit that raises any area's error or warning count.
 # 3. Plugin pins only once yarn ui:demo passed on them: the check runs no demo (tools/demo-stamp.mjs).
+# 4. Lint caps, but not when `yarn check-and-commit` has just checked exactly the tree being
+#    committed, here or on the gaming PC (it hands the tree over in GAMESLATE_CHECKED_TREE): its
+#    check ran them. Any doubt and they run.
+# 5. Commit identities: the author and committer are declared in .mailmap.
 # Installed by `yarn install` (postinstall sets core.hooksPath). Skip once with --no-verify.
 if git diff --cached --name-only --diff-filter=ACMR | grep -E '(^|/)\.env($|\.)' | grep -v '\.example$'; then
     echo "pre-commit: refusing to commit .env files (local secrets)." >&2
@@ -11,5 +15,7 @@ fi
 sh tools/secret-check.sh staged || exit 1
 NODE_BIN="$HOME/.nvm/versions/node/v24.5.0/bin"
 [ -d "$NODE_BIN" ] && PATH="$NODE_BIN:$PATH"
+node tools/identity-check.mjs ident || exit 1
 node tools/demo-stamp.mjs check-staged || exit 1
+node tools/check-and-commit.mjs --tree-checked && exit 0
 exec yarn lint:caps

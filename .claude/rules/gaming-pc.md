@@ -18,13 +18,43 @@ description: Working with the gaming PC — access, deploy, verification, and wh
   builder threads). A first Zelda build takes minutes (about 11 for OoT with the HD pack on the
   dev machine); later runs rebuild only what changed. Safe to rerun.
 
+## The check runner
+
+**Decided (the maintainer, 2026-12-23): the PC runs agents' full checks** ("yes", to a runner in
+`~/gameslate-runner` with Node installed there, and checks pausing whenever a game runs). Whose
+games pause: the player's (decided by the lead, 2026-12-23, #290). An agent's own
+`gs-game headless` run, proved by its recorded gamescope and start time, doesn't pause them,
+and while one runs at most two checks run (REMOTE-14).
+`yarn check-and-commit --remote …` sends the tree being committed to the PC, checks it there and
+commits on the laptop on its pass; up to three run at once, and none runs while a game does
+(`docs/remote-check.md`, `docs/specs/remote-check.md`). Set up or update it with
+`yarn runner:setup`, from landed code only: every agent's checks share the PC's runner, so the
+setup refuses runner files that differ from `origin/main` (on 2026-12-23 an unlanded runner
+failed six repos' installs); try a runner change in a folder of your own first
+(`GAMESLATE_RUNNER_DIR=gameslate-runner-<name>`, `docs/remote-check.md`). Everything it adds is inside `~/gameslate-runner`: a tool a check needs that
+the PC lacks goes there as a shim (`deploy/gs-runner-shasum`), never into the system. A check
+there runs in a sandbox that sees none of the player's files and, but for yarn's fetch, no network
+(`docs/remote-check.md`). The PC's address comes from `GAMESLATE_PC` (the environment, the
+checkout's `.env.local`, or its main checkout's); a plugin repo has none, so export it from the
+core's first: `export GAMESLATE_PC="$(sed -n 's/^GAMESLATE_PC=//p' <core>/.env.local)"`.
+A check that won't pass there but passes here is a runner bug: say so, never commit past it.
+The demo goes there too: `yarn ui:demo --remote` (and `yarn verify --remote`,
+`yarn release-plugins --remote …`) builds and runs it on the PC, with Chromium there and this
+laptop's WebKit driven through a socket ssh forwards for the run (the PC's WebKit won't start: no
+EGL driver for its software rendering). `yarn verify --remote` runs the check there as well, from
+a clean checkout, so a busy laptop doesn't stop a deploy (REMOTE-15). It writes the demo stamp here only for a full pass on the
+tree's pins, and brings the screenshots back into `.harness/`.
+
 ## Launching games to test
 
 The maintainer allowed it (2026-12-01): when testing needs a game running, start and stop it yourself with
 `ssh "$GAMESLATE_PC" .local/bin/gs-game launch|quit|list` (`quit <name>` closes a non-RetroArch game, such as a native port, that you launched) (`deploy/gs-game`, installed by the
 deploy). It launches through the Steam shortcut, so N64 games run under the wrapper. First check
-nothing is running (`pgrep -x retroarch`, or a Steam game in `ps`): never close a game someone is
-playing. Why: on 2026-12-01 a 20-minute PC window was lost waiting for the maintainer to launch Dr. Mario.
+nothing is running with `gs-game running`, which prints `player: … | agent: …`: start a game, or
+deploy, only when both say none, and never close a game someone is playing. Don't ask by process
+name (`pidof`, `pgrep -x`): Xenia's is cut to `xenia_canary.ex` and RetroArch renames itself, so
+on 2026-12-23 two agents' games ran at once and the lead's check before a deploy couldn't have
+seen an Xbox 360 game. Why test yourself: on 2026-12-01 a 20-minute PC window was lost waiting for the maintainer to launch Dr. Mario.
 
 **The screen may be off: test headless.** "You need to be able to test with the screen off as I
 plan on being elsewhere" (the maintainer, 2026-12-14). `gs-game headless <name>` runs the
@@ -32,7 +62,10 @@ shortcut's own command (its exe, start folder and launch options, so still under
 a headless gamescope, with no Steam and no display, and prints its X display;
 `gs-game shot <name> <out.png>` takes a screenshot on the PC (scp it back to read it);
 `gs-game stop <name>` stops only the gamescope it recorded and what runs under it. It refuses a
-game already running, from Steam or headless.
+game already running, from Steam or headless. A memory reader that must start the game goes in
+`gs-game headless <name> --under <program> [args]`; never a start script of your own, whose run
+the check runner takes for the player's and pauses every check for (2026-12-23: a batch's demo
+stopped for 205 s and failed).
 
 **Pressing buttons headless** (the maintainer, 2026-12-14): `gs-game press <name> "<steps>"` and
 `gs-game recipe <name> <file.steps>` press the console's buttons (`Cross`, `Start`, `A`) in a
@@ -98,6 +131,9 @@ redirect on GitHub). No plugin repo is another agent's today.
 
 ## Known gotchas
 
+- **In zsh, brace the PC's variable before a colon**: `scp f "${GAMESLATE_PC}:dir/"`. Unbraced,
+  `"$GAMESLATE_PC:gameslate-runner/"` reads `:g` as a history modifier, and scp's error then
+  prints the mangled address. Why: on 2026-12-23 an scp to the runner folder did both.
 - Plugin changes reach a running game only after it's relaunched through the wrapper (ptrace).
 - Phones cache aggressively. `/local-assets` is served `no-cache` + ETag and URLs carry `?r=`.
 - An open page keeps running the app it loaded: it doesn't notice a deploy. When you report a

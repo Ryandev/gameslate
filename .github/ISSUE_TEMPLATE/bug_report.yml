@@ -1,0 +1,49 @@
+name: Bug report
+description: Something did not work, or showed the wrong thing
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for telling us. This page is public: do not paste passwords, API keys, pairing codes or anything else private.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead. A picture of GameSlate's own screen helps; leave out pictures of a game.
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game and version
+      description: For example "Ocarina of Time, 9.1.2", or the disc or ROM region if you know it.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: What the game runs in
+      description: The emulator or port, and its version if you know it.
+  - type: dropdown
+    id: os
+    attributes:
+      label: Your PC's operating system
+      options:
+        - Windows
+        - Linux
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: gameslate-version
+    attributes:
+      label: GameSlate version
+      description: Shown in GameSlate's Settings, under About.
+    validations:
+      required: true
+  - type: input
+    id: plugin-version
+    attributes:
+      label: Plugin version
+      description: Shown beside the game's plugin in Settings, if you can see it.

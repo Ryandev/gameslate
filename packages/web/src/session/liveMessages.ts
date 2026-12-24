@@ -6,6 +6,7 @@ import type {
     PackViews,
     Position3D,
     ReadingStopped,
+    UnsupportedVersion,
     ServerWsMessage,
     ClientWsMessage,
     SessionEvent,
@@ -19,6 +20,8 @@ export interface ConnCursor {
     sessionId: string;
     lastSeq: number;
     backoffMs: number;
+    /** A resync is out and not answered yet: ask once, until `state:full` or `hello` (NETWORK-22). */
+    resyncAsked: boolean;
 }
 
 export const INITIAL_BACKOFF_MS = 600;
@@ -39,6 +42,8 @@ export interface LiveSink {
     setGameRunning: (running: boolean) => void;
     /** A running game the daemon can't read, with the reason; null when there's none. */
     setUnsupportedGame: (detail: string | null) => void;
+    /** The same line in plain words, when it is a known game in an unchecked version (SHELL-32) */
+    setUnsupportedVersion: (version: UnsupportedVersion | null) => void;
     /** The game whose plugin failed a read, until it reads again or stops (REPORTS-25). */
     setReadingStopped: (stopped: ReadingStopped | null) => void;
     setConnectedClients: (count: number) => void;
@@ -134,12 +139,14 @@ function onHello(msg: Hello, cursor: ConnCursor, sink: LiveSink): void {
     cursor.backoffMs = INITIAL_BACKOFF_MS;
     cursor.sessionId = msg.sessionId;
     cursor.lastSeq = msg.seq;
+    cursor.resyncAsked = false;
     sink.setConnStatus('live');
     sink.bumpRegistrySync();
     /* a screen that was away (a dropped socket, a phone asleep) missed any guides:changed */
     sink.bumpGuides();
     sink.setGameRunning(Boolean(msg.activeGameId));
     sink.setUnsupportedGame(msg.unsupportedBuild ?? null);
+    sink.setUnsupportedVersion(msg.unsupportedVersion ?? null);
     sink.setReadingStopped(msg.readingStopped ?? null);
     if (msg.connectedClients !== undefined)
         sink.setConnectedClients(Math.max(1, msg.connectedClients));
@@ -162,6 +169,10 @@ function onPatch(
 ): void {
     /* a gap in the stream: ask for a full state rather than patch a stale one */
     if (msg.sessionId !== cursor.sessionId || msg.baseSeq !== cursor.lastSeq) {
+        /* every patch queued behind the gap lands here: the daemon answers a screen's sends against
+         * a budget, so one ask per gap, not one per patch */
+        if (cursor.resyncAsked) return;
+        cursor.resyncAsked = true;
         sink.send({ type: 'resync' });
         return;
     }
@@ -224,6 +235,7 @@ function isGameMessage(msg: ServerWsMessage): msg is GameMessage {
 function onGameMessage(msg: GameMessage, sink: LiveSink): void {
     switch (msg.type) {
         case 'game:unsupported':
+            sink.setUnsupportedVersion(msg.version ?? null);
             return sink.setUnsupportedGame(msg.detail);
         case 'game:reading':
             return sink.setReadingStopped(msg.stopped);
@@ -258,8 +270,10 @@ export function handleServerMessage(
         case 'state:full':
             cursor.sessionId = msg.sessionId;
             cursor.lastSeq = msg.seq;
+            cursor.resyncAsked = false;
             sink.setGameRunning(true);
             sink.setUnsupportedGame(null);
+            sink.setUnsupportedVersion(null);
             return sink.adoptSession(msg.gameId, msg.state, msg.played);
         case 'state:patch':
             return onPatch(msg, cursor, sink);

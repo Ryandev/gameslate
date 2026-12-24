@@ -484,3 +484,33 @@ describe("SHELL-28: this device's last played and the player's state wait for th
         hook.unmount();
     });
 });
+
+describe('useLiveSession unsupported game', () => {
+    it("SHELL-32, SHELL-36: a dropped link leaves neither the plain words nor the developer's line they stand in for", () => {
+        const hook = renderHook(() => useLiveSession());
+        const say = (msg: ServerWsMessage) =>
+            act(() => FakeSocket.last.onmessage?.({ data: JSON.stringify(msg) }));
+        act(() => FakeSocket.last.onopen?.());
+        say({
+            type: 'hello',
+            protocolVersion: 1,
+            sessionId: 's',
+            seq: 0,
+            hostname: 'pc',
+            activeGameId: null,
+            stateSchemaVersion: null,
+        });
+        say({
+            type: 'game:unsupported',
+            detail: 'soh.elf (buildId abc not in verified offset table)',
+            version: { game: 'G', works: [], supportUrl: null, buildId: 'abc' },
+        });
+        expect(hook.result.current.connStatus).toBe('live');
+        expect(hook.result.current.unsupportedGame).toContain('soh.elf');
+        expect(hook.result.current.unsupportedVersion).not.toBeNull();
+        say({ type: 'daemon:shutdown', timestamp: 0 });
+        expect(hook.result.current.unsupportedVersion).toBeNull();
+        expect(hook.result.current.unsupportedGame).toBeNull();
+        hook.unmount();
+    });
+});

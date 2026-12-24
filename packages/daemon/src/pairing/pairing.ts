@@ -11,16 +11,15 @@ import { ZodError } from 'zod';
 import { abortedBody, readRequestBody } from '../config/boundaries.js';
 import { monotonicMs, wallClockMs } from '@gameslate/sources';
 import { landingLink, secureLink, type NetworkAccess } from '../network/network-access.js';
-import {
-    DEVICE_COOKIE,
-    DEVICE_LIFETIME_MS,
-    PairingStore,
-    type PairedDevice,
-    type ResetScope,
-} from './store.js';
+import { DEVICE_COOKIE, DEVICE_LIFETIME_MS, PairingStore, type PairedDevice } from './store.js';
 import type { Route, Who } from '../http/routes.js';
 import { wayOf } from '../tls/landing-routes.js';
 import { RESET_PAGE_PATH, serveResetPage } from './reset-page.js';
+import { FirstBoot } from './first-boot.js';
+import { noScreenSentence } from '../cli/install-open.js';
+
+/** The PC's page asks it on opening (PAIRING-65). */
+export const FIRST_BOOT_PATH = '/api/first-boot';
 
 /*
  * Pairing (docs/specs/pairing.md): who may change what the PC runs or reads.
@@ -29,10 +28,11 @@ import { RESET_PAGE_PATH, serveResetPage } from './reset-page.js';
  *   POST /api/pairing/add      {}       Add a device: a one-time code         primary, the PC
  *   POST /api/pairing/cancel   { id }   cancel a pending code                 primary, the PC
  *   POST /api/pairing/remove   { id }   remove a device, closing its sockets  primary, the PC
- *   POST /api/pairing/reset    {}       every device and code goes            primary, the PC
+ *   POST /api/pairing/reset    {}       Factory reset: every device, the main one too, and every code goes   primary, the PC
  *   POST /api/pairing/pair     { code } spend a code: sets the device cookie  over TLS only
  *   POST /api/pairing/claim    {}       the first load makes the primary      once (PAIRING-59)
- *   GET  /reset-pairing        the Steam shortcut's Reset page (PAIRING-19)  the PC only
+ *   POST /api/first-boot       whether a reset started on the PC awaits its page (PAIRING-65)  the PC only
+ *   GET  /reset-pairing        the Steam shortcut's Factory reset page (PAIRING-19)  the PC only
  *
  * The primary is the first device to load GameSlate (the maintainer, 2026-12-22, #194): the PC's
  * own page, or a device over TLS with its own key. Only it and the PC manage devices
@@ -106,6 +106,8 @@ export interface PairingOptions {
     /** the https app and landing links a new device opens, or null while other devices may not
      * connect */
     links: () => { secure: string; landing: string } | null;
+    /** the port GameSlate listens on: the Steam shortcut's page says the PC's own link */
+    port: () => number;
 }
 
 /** The daemon's pairing, its devices kept in `configDir`. Add a device's links point at the
@@ -116,6 +118,7 @@ export function daemonPairing(
 ): Pairing {
     return new Pairing({
         store: new PairingStore({ configDir, now: wallClockMs, monotonic: monotonicMs }),
+        port: () => network().port,
         links: () => {
             const { isOn, httpsName, port } = network();
             if (!isOn || httpsName === null) return null;
@@ -130,6 +133,8 @@ export function daemonPairing(
 export class Pairing {
     /* each paired device's open connections, closed when it's removed (PAIRING-14) */
     private readonly sockets = new Map<string, Set<Duplex>>();
+    /** whether a reset started on the PC has not yet been told to the PC's page (PAIRING-65) */
+    readonly firstBoot = new FirstBoot();
     /* the live connections of devices not paired yet, found again by address and browser when one
      * of them claims or pairs, so its connection reopens at its new level (PAIRING-59) */
     private readonly unpaired = new Set<{ socket: Duplex; address?: string; agent?: string }>();
@@ -154,16 +159,28 @@ export class Pairing {
         return { kind: 'paired', device, secret };
     }
 
-    /** Reset pairing (PAIRING-18): every device and pending code goes, and the devices'
-     * connections close. Asked first by its caller: the PC's page, the command, the tray. A
-     * store that can't be written throws before anything changes, connections included. */
-    reset(scope: ResetScope = 'all'): void {
-        const main = this.opts.store.main();
-        this.opts.store.reset(scope);
-        /* the main device's own page keeps the main device until the factory reset is built
-         * (PAIRING-62): the PC's reset (the tray, the command, the Steam page) takes it too */
-        for (const id of [...this.sockets.keys()])
-            if (scope === 'all' || main.kind !== 'device' || main.id !== id) this.closeSockets(id);
+    /** Factory reset (PAIRING-18, 62): every device, the main one too, and every pending code
+     * goes, and every connection closes. Asked first by its caller: the PC's page, the command,
+     * the tray, the Steam page, the main device's page: every entry point does the same
+     * (decision 7); `asked` is the page's response on the route, answered before its connection
+     * closes. A store that can't be written throws before anything changes, connections
+     * included. */
+    reset(asked?: http.ServerResponse): void {
+        this.opts.store.reset();
+        for (const id of [...this.sockets.keys()]) this.closeSockets(id, asked);
+    }
+
+    /** A reset started on the PC (the tray, the command, the Steam page: PAIRING-62): the reset,
+     * then the PC's page is to say so on its next opening (PAIRING-65). A reset that throws
+     * marks nothing. */
+    resetByPc(asked?: http.ServerResponse): void {
+        this.reset(asked);
+        this.firstBoot.mark();
+    }
+
+    /** The link another device opens (PAIRING-05), while other devices may connect, else null. */
+    shareLink(): string | null {
+        return this.opts.links()?.landing ?? null;
     }
 
     /** PAIRING-66: at start, before anything listens. Whether it removed the devices. */
@@ -194,8 +211,11 @@ export class Pairing {
                 reply(res, 200, this.viewFor(asker));
             },
             '/api/pairing/reset': (_body, res, asker) => {
-                this.reset(asker.kind === 'pc' ? 'all' : 'keepMain');
-                reply(res, 200, this.viewFor(asker));
+                if (asker.kind === 'pc') this.resetByPc(res);
+                else this.reset(res);
+                /* the main device asked and is gone: its answer is an unpaired device's, with no
+                 * main device yet */
+                reply(res, 200, this.viewFor(asker.kind === 'pc' ? asker : { kind: 'unpaired' }));
             },
         };
         return [
@@ -223,6 +243,7 @@ export class Pairing {
                     void this.withBody(req, res, body => run(body, res, asker));
                 },
             })),
+            this.firstBootRoute(),
             {
                 method: 'GET',
                 path: RESET_PAGE_PATH,
@@ -231,10 +252,7 @@ export class Pairing {
                 handle: (req, res) => {
                     /* `who` refused it already in the daemon; kept as on the PC's routes above */
                     if (!isThisComputer(req)) return reply(res, 403, { error: ONLY_PC });
-                    serveResetPage(res, {
-                        devices: this.opts.store.devices().length,
-                        pending: this.opts.store.pendingCodes().length,
-                    });
+                    this.serveResetPage(res);
                 },
             },
             {
@@ -254,6 +272,35 @@ export class Pairing {
             },
             this.claimRoute(),
         ];
+    }
+
+    /* the Steam shortcut's page: what pairing holds, and, once it has reset, PAIRING-52's words
+     * in place of an opened browser (PAIRING-65) */
+    private serveResetPage(res: http.ServerResponse): void {
+        const held = {
+            devices: this.opts.store.devices().length,
+            pending: this.opts.store.pendingCodes().length,
+            pcIsMain: this.opts.store.main().kind === 'pc',
+        };
+        serveResetPage(res, held, noScreenSentence(this.opts.port(), this.shareLink()));
+    }
+
+    /* the PC's own page asks once on opening whether GameSlate was just reset (PAIRING-65) */
+    private firstBootRoute(): Route {
+        return {
+            /* a POST, because answering clears the flag: a GET that carries no Origin (an <img> on
+             * any page in the PC's browser) would clear it for the page that should read it */
+            method: 'POST',
+            path: FIRST_BOOT_PATH,
+            who: 'pc',
+            handle: (req, res) => {
+                if (!fromOwnPage(req)) return reply(res, 403, { error: CROSS_ORIGIN });
+                if (!isThisComputer(req)) return reply(res, 403, { error: ONLY_PC });
+                void this.withBody(req, res, () =>
+                    reply(res, 200, { reset: this.firstBoot.take() }),
+                );
+            },
+        };
     }
 
     /* the first load's claim: the daemon takes one and refuses the rest (PAIRING-59) */
@@ -453,10 +500,16 @@ export class Pairing {
         this.keepSocket(deviceId, req.socket);
     }
 
-    private closeSockets(deviceId: string): void {
+    /* `answering` is the response being sent: its connection closes once the answer is out, not
+     * before, so the page that asked is told (a device's own reset is its last request) */
+    private closeSockets(deviceId: string, answering?: http.ServerResponse): void {
         const open = this.sockets.get(deviceId);
         this.sockets.delete(deviceId);
-        for (const socket of open ?? []) socket.destroy();
+        for (const socket of open ?? []) {
+            if (answering !== undefined && socket === answering.socket)
+                answering.once('finish', () => socket.end());
+            else socket.destroy();
+        }
     }
 }
 

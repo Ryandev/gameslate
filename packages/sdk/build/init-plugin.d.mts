@@ -13,4 +13,5 @@ export interface InitPluginOptions {
     today?: Date;
 }
 
-export function initPlugin(options: InitPluginOptions): void;
+/** The identity declared in the new .mailmap (the git config's), or undefined when git has none. */
+export function initPlugin(options: InitPluginOptions): { name: string; email: string } | undefined;

@@ -14,6 +14,9 @@ Look for:
 - A throw, guard or schema parse softened into a default, `?? 0`, `|| []`, or a silent `return`.
 - A value read from memory used without a bound the game can hold, so a wrong address shows
   nonsense instead of throwing.
+- **"Couldn't be read" merged with "there is none"** (both `null`): the caller then settles for good
+  on an answer that one failed read gave. Why: on 2026-12-23 a library whose build id couldn't be
+  read once was refused for the whole session as one without an id (#297).
 - `catch` blocks that log and continue with made-up state.
 - Memory reads against an unpinned or unknown build id, "nearest offsets" for an unlisted
   revision, or a match looser than the manifest's builds.

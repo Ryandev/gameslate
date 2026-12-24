@@ -38,6 +38,9 @@ function runner(statuses: Record<string, number>) {
 }
 
 const commit = { message: 'test(x): y', paths: ['a.ts', 'b.ts'] };
+/* the tool started in a temporary repo checks there, never on the PC, whatever this shell says */
+const localOnly = (env: NodeJS.ProcessEnv) =>
+    Object.fromEntries(Object.entries(env).filter(([k]) => k !== 'GAMESLATE_CHECK_REMOTE'));
 const TREE = 'a'.repeat(40);
 const noTree = () => undefined;
 const allOnDisk = () => true;
@@ -296,6 +299,24 @@ describe('inheritedRunner', () => {
         for (const options of Object.values(seen))
             expect(options.env).not.toHaveProperty(CHECKED_TREE_ENV);
     });
+
+    /* the check's tests start this tool in temporary repos: they must not push to the PC */
+    it('REMOTE-02: passes no GAMESLATE_CHECK_REMOTE to the check, git add or git commit', () => {
+        const seen: SpawnSyncOptions[] = [];
+        const run = inheritedRunner((_cmd, _args, options) => {
+            seen.push(options);
+            return { status: 0 };
+        });
+        const before = process.env.GAMESLATE_CHECK_REMOTE;
+        process.env.GAMESLATE_CHECK_REMOTE = '1';
+        try {
+            run('yarn', ['run', 'check']);
+        } finally {
+            if (before === undefined) delete process.env.GAMESLATE_CHECK_REMOTE;
+            else process.env.GAMESLATE_CHECK_REMOTE = before;
+        }
+        expect(seen[0]?.env).not.toHaveProperty('GAMESLATE_CHECK_REMOTE');
+    });
 });
 
 describe('hookMaySkip', () => {
@@ -535,8 +556,8 @@ describe('the checked tree in a real commit', () => {
 
 describe('parseArgs', () => {
     it.each([
-        [['-m', 'msg', 'a.ts'], { message: 'msg', paths: ['a.ts'] }],
-        [['a.ts', '-m', 'msg', 'b.ts'], { message: 'msg', paths: ['a.ts', 'b.ts'] }],
+        [['-m', 'msg', 'a.ts'], { message: 'msg', paths: ['a.ts'], remote: false }],
+        [['a.ts', '-m', 'msg', 'b.ts'], { message: 'msg', paths: ['a.ts', 'b.ts'], remote: false }],
         [['a.ts'], 'a commit message is required: -m "<message>"'],
         [['-m'], 'usage: check-and-commit -m "<message>" <path>...'],
         [['-m', 'msg'], 'name the paths to commit: never the whole tree in a shared repo'],
@@ -568,7 +589,10 @@ describe('parseArgs', () => {
             const run = spawnSync(process.execPath, [tool, '-m', 'msg', 'a.ts\nb.ts'], {
                 cwd: dir,
                 encoding: 'utf8',
-                env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` },
+                env: {
+                    ...localOnly(process.env),
+                    PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+                },
             });
             expect(run.status).not.toBe(0);
             expect(run.stderr).toContain('newline');
@@ -605,10 +629,18 @@ describe('a path that names no file', () => {
             mode: 0o755,
         });
         const env: Record<string, string | undefined> = {
-            ...process.env,
+            ...localOnly(process.env),
             PATH: `${bin}${path.delimiter}${process.env.PATH}`,
         };
         for (const name of Object.keys(env)) if (name.startsWith('GIT_')) delete env[name];
+        /* the tool refuses an identity .mailmap doesn't declare (IDENT-06): declare this one */
+        Object.assign(env, {
+            GIT_AUTHOR_NAME: 't',
+            GIT_AUTHOR_EMAIL: 't@t',
+            GIT_COMMITTER_NAME: 't',
+            GIT_COMMITTER_EMAIL: 't@t',
+        });
+        fs.writeFileSync(path.join(repo, '.mailmap'), 't <t@t>\n');
         const git = (...args: string[]) =>
             spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
                 cwd: repo,
@@ -696,4 +728,45 @@ describe('exitStatus', () => {
         expect(killed.signal).toBe('SIGHUP');
         expect(exitStatus(killed)).toBe(1);
     });
+});
+
+describe('bad arguments with another check holding the machine', () => {
+    const TOOL = fileURLToPath(new URL('../tools/check-and-commit.mjs', import.meta.url));
+    /* a live marker (this test's own pid) that started first: a tool that waited would sit */
+    const runTool = (...toolArgs: string[]) => {
+        const quietDir = fs.mkdtempSync(path.join(os.tmpdir(), 'commit-args-quiet-'));
+        try {
+            fs.chmodSync(quietDir, 0o700);
+            fs.writeFileSync(
+                path.join(quietDir, `${process.pid}.json`),
+                JSON.stringify({
+                    pid: process.pid,
+                    procStart: null,
+                    startedAt: 0,
+                    command: 'a full check',
+                    cwd: '/home/user/x',
+                }),
+            );
+            const env: NodeJS.ProcessEnv = { ...process.env, GAMESLATE_QUIET_DIR: quietDir };
+            delete env.GAMESLATE_QUIET_HOLDER;
+            return spawnSync(process.execPath, [TOOL, ...toolArgs], {
+                env,
+                encoding: 'utf8',
+                timeout: 20_000,
+            });
+        } finally {
+            fs.rmSync(quietDir, { recursive: true, force: true });
+        }
+    };
+
+    it('COMMIT-03: -F (no such option) is refused at once, with no wait', () => {
+        const noMessage = runTool('-F', 'message.txt', 'package.json');
+        expect(noMessage.signal).toBeNull();
+        expect(noMessage.status).toBe(2);
+        expect(noMessage.stderr).toContain('a commit message is required');
+        const withMessage = runTool('-m', 'x', '-F', 'message.txt', 'package.json');
+        expect(withMessage.signal).toBeNull();
+        expect(withMessage.status).toBe(2);
+        expect(withMessage.stderr).toContain('-F');
+    }, 30_000);
 });

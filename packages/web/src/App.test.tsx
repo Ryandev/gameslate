@@ -50,6 +50,7 @@ vi.mock('./panels/SettingsPage.js', () => ({
             <button type="button">Build maps</button>
         </main>
     ),
+    shellSettingsProps: () => ({}),
 }));
 vi.mock('./guides/GuideSlots.js', () => ({
     GuideInFront: () => <main />,
@@ -58,9 +59,26 @@ vi.mock('./guides/GuideSlots.js', () => ({
 vi.mock('./panels/CollectiblesSheet.js', () => ({
     CollectiblesSheet: () => <div data-testid="collect-sheet" />,
 }));
-vi.mock('./hooks/usePairing.js', () => ({ usePairedPlugins: () => ({}) }));
 
 const { App } = await import('./App.js');
+
+/* a PC that has no main device until a claim, and the calls it was asked */
+function stubUnclaimedPc() {
+    const calls: string[] = [];
+    let claimed = false;
+    vi.stubGlobal(
+        'fetch',
+        vi.fn((url: string, init?: RequestInit) => {
+            calls.push(`${init?.method ?? 'GET'} ${url}`);
+            if (init?.method === 'POST' && url === '/api/pairing/claim') claimed = true;
+            const body = claimed
+                ? { asker: 'primary', name: 'iPhone', devices: [], pending: [] }
+                : { asker: 'unpaired', hasMain: false };
+            return Promise.resolve(new Response(JSON.stringify(body)));
+        }),
+    );
+    return calls;
+}
 
 const THEME = {
     logo: 'logo',
@@ -79,6 +97,13 @@ interface Link {
     sheetOpen?: boolean;
     /** the game's plugin failed a read (REPORTS-25) */
     readingStopped?: { gameId: string; plugin: string; game: string; problemId: number | null };
+    /** a known game in a version no plugin checked (SHELL-32) */
+    unsupportedVersion?: {
+        game: string | null;
+        works: string[];
+        supportUrl: string | null;
+        buildId: string | null;
+    };
 }
 
 function modelFor(link: Link): AppModel {
@@ -99,8 +124,10 @@ function modelFor(link: Link): AppModel {
         live: {
             connStatus: link.conn,
             isGameRunning: link.running,
-            unsupportedGame: null,
+            unsupportedGame: link.unsupportedVersion ? 'soh.elf (buildId abc …)' : null,
+            unsupportedVersion: link.unsupportedVersion ?? null,
             readingStopped: link.readingStopped ?? null,
+            consent: null,
             pageIsStale: false,
             gameId: 'zelda-ish',
             guidesTick: 0,
@@ -116,6 +143,8 @@ function modelFor(link: Link): AppModel {
             setShowGlobalSettings: vi.fn(),
             problemFocus: null,
             openProblem: vi.fn(),
+            pluginFocus: null,
+            openPlugin: vi.fn(),
             collectSheet: link.sheetOpen ? 'set1' : null,
         },
         collectibleLoad: { status: 'ready', bySet: { set1: [] } },
@@ -185,6 +214,39 @@ describe('the shell with no game live', () => {
         expect(s.text()).toContain('Last played: The Game');
         expect(s.text()).not.toContain('Forest');
         expect(s.r.container.querySelector('[data-testid="spoiler-question"]')).toBeNull();
+    });
+
+    it('SHELL-33: a found game in an unchecked version is said in the body, in place of the empty Map, and on Settings only as the line under the bar', () => {
+        const unsupportedVersion = {
+            game: 'Ship of Harkinian',
+            works: ['9.1.2'],
+            supportUrl: 'https://github.com/Ryandev/gameslate-shipofharkinian/issues',
+            buildId: 'abc',
+        };
+        const s = shell({ ...NO_GAME, unsupportedVersion });
+        const body = s.r.container.querySelector('main.unsupported-version');
+        expect(body?.textContent).toContain(
+            "We found Ship of Harkinian, but this version isn't supported yet.",
+        );
+        expect(body?.textContent).toContain('Works with: 9.1.2');
+        /* said once: the developer's line is not shown, and the sentence is not under the bar too */
+        expect(s.text()).not.toContain('soh.elf (buildId');
+        expect(s.r.container.querySelectorAll('.unsupported-game')).toHaveLength(0);
+        expect(s.text()).not.toContain('No game streaming');
+
+        /* Settings in front: the body is Settings', so the sentence is the line under the bar */
+        const inSettings = shell({ ...NO_GAME, unsupportedVersion, settingsOpen: true });
+        expect(inSettings.r.container.querySelector('main.unsupported-version')).toBeNull();
+        expect(inSettings.r.container.querySelector('.unsupported-game')?.textContent).toBe(
+            "We found Ship of Harkinian, but this version isn't supported yet.",
+        );
+    });
+
+    it("SHELL-33: while a game streams the notice isn't said, and its Map shows", () => {
+        const unsupportedVersion = { game: 'G', works: [], supportUrl: null, buildId: null };
+        const streaming = shell({ ...STREAMING, unsupportedVersion });
+        expect(streaming.r.container.querySelector('.unsupported-version')).toBeNull();
+        expect(streaming.r.container.querySelector('[data-testid="map-page"]')).not.toBeNull();
     });
 
     it('REPORTS-25: the stopped line sits under the tabs on every page, Settings too, and Details opens the problem', () => {
@@ -292,5 +354,36 @@ describe('the shell with no game live', () => {
         expect(s.text()).not.toContain('No game streaming');
         expect(s.text()).not.toContain('Last played');
         expect(s.tabs().every(t => t.getAttribute('aria-disabled') === 'true')).toBe(true);
+    });
+});
+
+/* PAIRING-59 (#259): the claim is the app's opening, whichever page it opens on */
+describe('the first load claims from any page (PAIRING-59)', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+    });
+
+    it.each([
+        ['the home page (the Map)', STREAMING, 'map-page'],
+        ['a page with no game live', NO_GAME, null],
+        ['Settings', { ...STREAMING, settingsOpen: true }, 'settings-page'],
+    ])('PAIRING-59: a first load of %s claims once', async (_name, link, testId) => {
+        const calls = stubUnclaimedPc();
+        model.current = modelFor(link);
+        const r = render(<App />);
+        await act(async () => {});
+        /* the page is there when the row names one, and a row naming none shows none */
+        const page =
+            testId === null ? null : r.container.querySelector(`[data-testid="${testId}"]`);
+        expect(page !== null).toBe(testId !== null);
+        expect(calls.filter(c => c === 'POST /api/pairing/claim')).toHaveLength(1);
+        /* a page change is not a new load: no second claim */
+        model.current = modelFor({ ...link, settingsOpen: !link.settingsOpen });
+        r.rerender(<App />);
+        await act(async () => {});
+        expect(calls.filter(c => c === 'POST /api/pairing/claim')).toHaveLength(1);
+        r.unmount();
     });
 });

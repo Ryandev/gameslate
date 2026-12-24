@@ -1,0 +1,314 @@
+# Maps
+
+Read before you draw a map, place a pin on it or build routes, from any source.
+
+**No space to map?** A single-screen puzzle (Dr. Mario's bottle, Puzzle League's stack) gets no
+map: set `panels: { map: false }` on the pack (sdk 0.3.12) and the app leaves the map panel out.
+Anything with a place to move through, a track or a board still gets one.
+
+- **Check a gap's proposed cause against the disc before building it.** A ticket's "the game
+  skips cells flagged X" is a guess until the files bear it out: SotN's 942-of-945 rooms was put
+  down to the hidden-on-map layer flag, and every room with that flag lies off the drawn map, so
+  the fix would have dropped nothing. Hold the finding in a disc-gated test (gameslate-ps1
+  `rooms.test.ts`) and say what is still unknown, rather than tune a filter to hit the number.
+- **Name a map's places as text, not pins (sdk 0.12.0):** a place's name over a map that spans
+  several (a castle's zones, a sea's squares, a world's regions) goes in the map layer's
+  `placeNames` (`{ label, world, area }`, the area its location id), never as a `poi` pin. A pin
+  is a thing to tap: at the overview zoom the core groups pins into count bubbles, and a name
+  inside one is never read (MAP-31; the maintainer on Symphony of the Night's Whole map,
+  2026-12-17: "I didnt see the area names"). The core draws each name on its own plate, moves it
+  off pins and fades it while nothing is free, and below level 3 waits for the player to reach
+  its `area`. Put the point at the middle of the place's own rooms (the cell nearest their mean:
+  a mean can fall outside an L-shaped zone), and leave out a place scattered across the map (warp
+  rooms): one name at their middle would sit in another place.
+- **Give a place and its floors `levels`, not one joined name (sdk 0.16.0):** `levels` on a
+  location and on a map layer is the ordered list of where it is, broadest first, its own level
+  last: `["Lea Monde", "Wine Cellar", "Gallows"]` for a floor, `["Lea Monde", "Wine Cellar"]`
+  for its place. Never fold the levels into one string ("Wine Cellar - Gallows"): the core shows a
+  floor's button as its own level, the caption under it as the level above, and a place named
+  without its map (the AI chat, the Missions heading) as the whole list joined with " › ". Don't
+  name the kinds of level (region, area, room): they mean different things in each game, and the
+  core only needs how deep one is. A floor's list starts with its place's, and a level never
+  repeats the one above it (`levelProblems(manifest.locations)`; the core refuses the registry
+  that fails it, so call it in the extractor's test). A build keeps every level and never drops
+  one to shorten a name: shortening is the UI's job (the maintainer, 2026-12-12). A plugin that
+  gives none keeps working: the UI strips a repeated place prefix from floor names as a fallback.
+- **Hide what the player hasn't explored (sdk 0.7.0):** a floorplan layer's `cells` names the cell
+  each path draws (one id a path), and the map layer's `exploredWhen` gives each cell id its
+  explored condition, a bit of the game's own map memory where it keeps one (Symphony of the
+  Night's `g_CastleMap`). Below spoiler level 3 an unexplored cell is a flat grey fog or not drawn;
+  an unread one is drawn. A cell with no condition is always drawn. Tag every shape of a cell,
+  outlines and floors too, or the hidden cell's walls still draw it. Explored is the player's
+  visit, not what a bought map shows: Symphony of the Night keeps both in one pair of bits a cell,
+  and only the low one counts the rooms explored. A room bigger than a cell is one id explored by
+  `any` of its cells; a passage the game's map never counts gets no condition, or it never shows.
+  Use the same id for a cell on every layer (the whole map's cell and the cell-area path on a
+  zone's map): a list's `mapCell` then finds it wherever the player is.
+  Test it at levels 1 to 3 with the core's own rule, `cellViewFor(layer, state, level)(cell)`
+  (sdk 0.7.3; never a copy of it), on hand-made map bytes, the bought map's bit alone and an
+  unread map among the rows (gameslate-ps1 `map.test.ts`, SOTN-15).
+- **A nav graph is one map floor's** (`{ kind: 'nav', id: <layerId>, graph }`, written as
+  `navs/<layerId>.json`). Stairs or a door to another floor is a link with `toLayer: <layerId>`:
+  `to` is then an area of that floor's graph and `dest` where the player arrives there (the top
+  or foot of the stairs; without it, the opening's middle). Give each way its link, one per
+  direction, with `requires` and `requiresLabel` on a locked one ("a small key"). The core joins a
+  place's floors through them and routes over none while `navGraphProblems(graphs)` lists a link
+  to an area or floor that isn't there, so test the extractor's graphs with it (sdk 0.4.9).
+- **Build the graph by the engine's movement rules, not the sectors at rest.** A guide that
+  orders keys or says what an exit needs reads them off the graph, so a missed way reads as "no
+  set of keys reaches it". Three the first Doom graph missed (gameslate-idtech1 0.10.5, DOOM-19):
+  - a lift is a height range, from its rest down to the lowest floor beside it (the engine's own
+    rule), so a crossing tries the rest floors first, then the lift's floor level with the other
+    side; one resting shut against its ceiling is a way through, not a wall;
+  - a key is taken from beside its ledge or rail: across a line its box overlaps, while it lies
+    within the game's pickup reach of that floor (Doom: the player's height above, 8 below);
+  - a switch is used from beside a nook too low to stand in, across a line of the nook that is
+    open at rest and within the game's use range of the switch (Doom: 64).
+  Then audit every level, not the one you tested: list each level's exit row and count those that
+  name no needs (Freedoom had 27 of 68). Diagnose them by searching back from the target (the
+  sectors that reach the exit) and printing the lines between what the start reaches and those,
+  with both sides' heights. Prove no named exit changed, only unknowns became known, and pin one
+  real level per rule in the golden.
+- **A textured map is one still picture, lit at one clear light.** Don't build scrolling water
+  and lava or per-hour lighting into it: the map is for finding things, so it keeps the light
+  that shows the ground and pins best. Every hour drawn is another full build under the asset
+  time limit, plus a clock read to verify. Moving textures would make the map redraw every
+  frame on a phone, where it otherwise draws only when something changes. Ocarina of Time's and
+  Majora's Mask's maps, which have a day clock too, are drawn the same way (design rule 7,
+  consistency). Say so in the README's Limitations, and put what the hour changes (a night-only
+  spot) in pins or conditions instead. Why: The Wind Waker's map polish ticket
+  (gameslate-gamecube#11, 2026-12-16) was closed on these grounds.
+
+## Pitfalls seen in real plugins: Maps
+
+- **A collision triangle's winding tells a floor from a ceiling, with exceptions.** Strips
+  alternate, one can start reversed, and a material can be two-sided: check the floors against
+  where the items lie. Without it, indoor maps drew the roof (Sonic Adventure's Egg Carrier and
+  Casinopolis). A gap in a level's ground may be ground its objects add: find the call that adds
+  to the collision world, then those kinds in the placement files. Take the addresses from the
+  symbols of the build you read (gameslate-dreamcast 0.2.18, 2026-12-23).
+- **Check a built map against the game's own list of checks, and read every played setup.**
+  Ship of Harkinian's map lacked 108 of the 265 chests and Gold Skulltulas its check notes listed
+  (2026-12-08, unnoticed since the pins were first built). Rooms were read only in their main
+  (child, day) setup, though OoT's alternate headers 1-3 (child night, adult day, adult night) hold
+  most overworld Skulltulas; and a chest whose item the label table didn't name got no pin at all,
+  though it is still a check. After a build, count the notes or checklist entries with no pin, and
+  list what stays unpinned (actors the game spawns at run time) in the README's Limitations.
+- **A level file's kinds aren't the level's.** Mario Party's boards rewrite their spaces' types
+  at runtime (`BoardSpaceTypeSet`): pins taken from the file's Star spaces missed four places the
+  star can stand (DK's board has two the file calls something else; Yoshi's two are invisible in
+  the file). Take candidates from the code that sets the state, and read the live value to show
+  the current one (gameslate-n64, 2026-12-07).
+- **A map panel is turned off only by the maintainer** (`panels: { map: false }`, 2026-12-04), even
+  where a plan row seems to allow it: Stadium's battles need no map, but its GB Tower runs Game Boy
+  games with an overworld. Keep the map `open` and say in the README why nothing is drawn.
+- **Declare `'map_2d'` on `source.capabilities`, not only in the registry manifest.** Five N64
+  games shipped map extractors and `map_2d` in `gameslate-registry` while omitting `'map_2d'` from
+  `source.capabilities` in `source.ts`. `gameslate-plugin support` cross-checks `map.status`
+  against `source.capabilities` so the two cannot drift.
+- **Map from the collision data, not the display meshes.** Wave Race 64's land sat in compressed
+  display lists with untraced matrices, but its collision walls and ground triangles were already
+  uncompressed, in world units, inside the course file the buoys came from. Find the function that
+  answers "what floor is under this point" or "push this point out of a wall", and read what it
+  reads. Rebuild a triangle stored as planes (normal, edge planes, distance) by meeting the planes,
+  and check each one against the game's own inside test.
+- **Exit pins: read the spawn function first.** Some exits never place the player (BK's 0x65),
+  some use hard-coded positions (0x80 and up): neither gets a pin. Keep duplicate exit nodes
+  with unique ids (a `Map` keeps the last, not the one the game uses). Many exits drop the
+  player in from above: check every exit lands over a drawn floor in plan, and most on the
+  ground, not ±N units for all. The player's wall and ceiling queries pass through water, so
+  draw only water faces that point up (BK, 2026-12-05).
+- **Draw links the game makes, never links you guess.** Mario Party's first map joined board
+  chains to the nearest space within 500 units and drew the joins as paths; a fork could show a
+  road the board doesn't have, and a link it didn't find looked like a dead end. Read the joins
+  from the board code; where you can't, mark the loose end "not read" rather than drawing or
+  hiding it (fail-loud, MP1 review, 2026-12-05).
+- **Bound a map by every place the game can put a player**, not just what's drawn: invisible
+  event spots and the standoff of a waiting player (MP1's ±60, from a table in `.data`).
+- **Band a painter's-order drawing by height, not by colour runs.** A layer per run of one
+  colour made 324 layers on one Conker level and passed the 99-layer cap on DK64's Jungle
+  Japes; a fixed number of height bands, each drawn water, then ground, then hazard, don't
+  blow up.
+- **A game's "no data" fallback is rarely a fact about the level.** Conker's spawn fallback
+  reads the first record of a block every level shares: refuse the level instead, and show by
+  census that no supported level hits it. Likewise check where water lives (props and zones,
+  not the mesh's materials) before claiming it's drawn, and when walls are resolved in
+  hand-written asm, say the wall threshold is a drawing choice.
+- **Classify triangles on the stored integers, before scaling.** Dividing first turns an exact
+  zero cross product into rounding noise, so edge-on faces slip into the floors (DK64).
+- **Check a known-wet map before trusting the floors for water.** DK64 keeps water as rectangles
+  in the map file, apart from the collision mesh. Asset tables can redirect one entry to
+  another's data (bit 31 in DK64): follow redirects with a hop limit, and test a loop.
+- **A place that covers several maps can't get a drawing.** DK64's live reader groups 95
+  unnamed maps as a world's "elsewhere"; plan for one place per map when a game has unnamed
+  maps.
+- **A place name is a stated fact: two written sources, or the id.** Name a map only as far as
+  two written sources agree (decomp code or tables, a survey note, a recorded live run), cite both
+  beside the name, and otherwise name it by id ("map 0x38") while the live read supplies context.
+  Uncited player knowledge isn't a source: 33 of 44 names in DK64's first pass didn't survive
+  this. Slug unnamed places by id alone (`map-0c`), so a later name or ruling never changes a
+  slug; and a decomp's `.data` tables copied from the ROM: those that only map ids (DK64's map → world,
+  Conker's scene → task) may be committed with a ROM-gated test, but gameplay values (start cash,
+  prices) are read live, not committed (`data-licensing.md`, decided 2026-12-06).
+- **An "exit" node may be where the player arrives, not what sends them on.** Banjo-Kazooie's
+  numbered entrance markers are arrival spots; the ways out are separate trigger boxes whose
+  destination comes from the warp function table the box's id selects. Read the code that fires
+  the warp before labelling anything. Filter nodes by the game's own test: a node-prop bit can mean
+  the game never tests the node, and such nodes carry ids past the table (BK's bit0, 0x8000,
+  2026-12-06).
+- **Follow every source the floor or water query asks.** DK64's floor query merges the map mesh,
+  placed models and actor boxes; Conker's water height comes from water props, trigger-zone
+  volumes and surface type 8 at once. Port the game's query, not one of its sources, and say in
+  Limitations which sources are built at run time (animated bones, actor floors, scripted water)
+  and so aren't drawn.
+- **A trigger volume isn't a surface.** Port its contains-test exactly (Conker's
+  `zone_isOutside`: thresholds, integer truncation, rotation order), draw the floors it holds as
+  water rather than its outline, check whether overlaps resolve last-wins or highest-wins, and
+  check any pre-filter the caller applies (a bounds box that rotates when the test doesn't).
+  Recolour floors under water as water, so a band painter can't hide a pond under ground of the
+  same band.
+- **Prove a rotation's sign at a non-90° angle, axes combined.** A 90° turn or one axis lets a
+  sign error through, as does a shape centred on its pivot (turn an off-centre one), and a ROM
+  check over mostly unrotated objects can't see it: derive order and sign from the game's matrix chain (row vectors, `guMtxCatF` is a × b), pin per-axis goldens,
+  order goldens and an independent matrix oracle. Use the SDK's documented conventions, not the
+  decomp's copy of libultra, which is Nintendo's code.
+- **Read the spawn function before blaming a spawn with no floor.** DK64's "nothing under"
+  spawns were doorway walk-ins (the kong walks 50 units along its yaw): test the walk's end over
+  a floor instead of raising a cap.
+- **Mirror modes: draw the course as built.** `roomId` means a room to shared code (layer
+  choice, actor filters, AI prompts: "I'm in Room 1"), so never use it for a mode. Where the
+  game mirrors its world (Mario Kart 64's Extra cups), the reader negates x and the heading
+  back; where it mirrors only the screen (DKR), positions already fit the map as built. Showing
+  a mirrored map would need a contract field, not a second layer per race (DKR review,
+  2026-12-05). A new `map_2d` goes in the source's capabilities, `registry-specs.ts` and the
+  manifest together, or the support step refuses `map.status: partial`.
+- **Triangles with no footprint widen a top-down crop.** A wall that stands on one x/z point
+  (mini golf had some at the origin) adds nothing to a map seen from above, yet it stretched the
+  frame by half the course. Leave out of the framing whatever the drawing leaves out (2026-12-05).
+- **Find a mirrored axis on a level with a shape you can read.** A top-down map can be drawn the
+  wrong way round and still look plausible. Mario Golf's mini-golf holes are built as their
+  numbers, and they read the right way only with +x on the left. Once the axis is mirrored,
+  re-derive the heading's sign and offset from the game's own direction maths (`atan2` in its
+  shot code), and pin them with a test that walks a point along the heading through the affine
+  (2026-12-05).
+- **The map's affine is one scale for both axes.** If the game's ground texels aren't square
+  (Mario Golf's mini golf spreads a 256 × 512 grid over a square), draw each texel at its true
+  aspect rather than stretching the grid. Then the affine stays a plain scale and headings point
+  true. A lookup that reads half a texel back (`GetMiniGolfSurface`) moves the drawing too: test
+  that a point lands on the texel the game reads under it, on each ground (2026-12-05).
+- **Draw a map with the game's own spoiler rules.** Doom 64's automap draws a line flagged
+  `ML_HIDEAUTOMAPTRIGGER` as the wall or step it is built as: colouring it by its special put
+  the hidden secret exit on the map in purple. Before giving a line or pin a colour from what it
+  does, find every flag the game's map uses to hide that, and table each branch's precedence.
+- **A title or demo screen may mix assets.** Mario Golf's title hole reuses a real hole's terrain
+  but loads its own points file. Check RAM against the asset the game actually loaded, not the
+  real hole it looks like (2026-12-05).
+- **Check which axis the renderer treats as up.** Some games hand (x, z, height) to the renderer
+  as (x, y, z), so z runs up the page seen from above (SSSV). Read the camera set-up before
+  choosing the map's axes (2026-12-05).
+- **A live position without a drawing is still `map: open`.** `partial` means some map is drawn.
+  Don't add `map_2d` just to pass the support check: the app never reads capabilities, the panel
+  shows "No floorplan is registered", and the game drops off the list of maps still owed
+  (Castlevania LoD, 2026-12-05). Ship the position with `status: open` and `map_2d` left out.
+- **A floorplan drawing is not an SVG.** It has no text, no fill opacity, and fills and strokes are
+  separate layers (every stroke above every fill). Porting a hand-written SVG drops its title,
+  needs a group's opacity blended into the fill colour by hand, and shows outlines a later fill
+  used to cover. Check the port against the old output by geometry (each polygon's points), not
+  by bytes (TS2, 2026-12-05).
+- **A drawing has no backdrop.** The core ignores `background` (MAP-08, sdk 0.4.3): the page shows
+  through wherever no layer draws. So every surface the game has, its lowest land or the out of
+  bounds around a course included, is a layer of its own. A test's colour reader starts from
+  nothing, never from `background`, so an undrawn cell fails; and a test ties the layers to the
+  codes the parser accepts. Why: Body Harvest's lowest land and Mario Golf's out of bounds were the
+  backdrop and showed as blank page once the core dropped it (2026-12-11, n64 0.151.0).
+- **A local location replaces the registry's fields one level deep** (`{ ...registry, ...local }`),
+  and `name` is required. Leave `objectives` out of it to keep the registry's numbered ones; send
+  them only with the real labels and every difficulty rule (TS2, 2026-12-05).
+- **One background can serve several stages, under another stage's code.** Mr. Blonde's Revenge
+  uses Defection's `ame` pads under setup code `wax`: name pads by number from the file the stage
+  loads, not by the setup's `PAD_WAX_…` names (the old text builder lost its spawn) (2026-12-05).
+- **Collision has no rooms.** Sort a floor into a room by where the room's own meshes are: the
+  smallest room whose drawn extent holds the floor's centre, else the nearest. A floor under a
+  water box isn't water when the box is a puddle a unit deep; count it as submerged only below
+  wading depth (Zelda, 2026-12-05).
+- **Frame each pin on a layer that shows it.** Grottos are separate layers, each framed on its own
+  room; an exit placed by height alone landed on another grotto's frame, thousands of pixels off
+  screen. Pick among the layers whose frame holds the pin, then by height (Zelda, 2026-12-05).
+- **One exit number can be many places:** group its collision polygons by distance before
+  averaging them into pins (Zelda, 2026-12-23).
+- **"Missing ground" may be a second model, not a new format.** Bomberman Hero's maps 0E and 12
+  drew 36 and 156 triangles, and their undrawn data was taken for a height grid; the map's file
+  entry had three more words (+0x14, +0x18, +0x1C), each the offset of a whole model in the file
+  (0xFFFFFFFF for none), and the second held the ground the replay stands on. Before decoding
+  data you can't place, dump every word of the record that points at it, and test each against
+  the replay: a floor exactly under a standing player's height is proof. Check every word on every
+  map against the ROM in a gated test: one entry (0B) repeats another map's offset into its own
+  texture data, so list such strays by map with the word they hold, and throw when the slot holds
+  anything else or another map has one (gameslate-n64, 2026-12-06).
+- **A drawing several locations share is built once, by one asset.** A layer may draw a
+  floorplan another asset of the same game builds (MAP-21, a core with sdk 0.7.3): the core
+  writes the location once that floorplan is written this run (or kept with an up-to-date asset),
+  and fails its asset, naming the floorplan, when the run ends without it. So a whole-castle
+  layer under each of 30 zones is one `castle` asset's floorplan, named by every zone's layer as
+  `maps/castle.svg`, not rebuilt in each zone (Symphony of the Night did that before 0.7.3). Keep
+  the drawing's asset free of layers naming the zones' drawings: two assets each waiting on the
+  other's floorplan both fail. A core older than this fails every asset whose layer names
+  another's floorplan, so require `@gameslate/sdk` ^0.7.3 once you rely on it. One asset holding
+  the world and all its sectors is fine too (The Wind Waker's Great Sea, 49 sectors built in under
+  a second in the sandbox, gameslate-gamecube, 2026-12-16). Either way, test the rule: the gated
+  disc test runs every listed asset and asserts `builtAssetProblems(assets)` is empty (sdk 0.7.3:
+  the core's writer's own rule, never a copy of it). `isValidAssetOutput` checks one output at a
+  time and can't see a layer's floorplan: ps1 0.4.3 passed it and built 4 of Symphony of the
+  Night's 34 assets, on Linux and Windows alike.
+- **A layer that hides cells can still have a rendered picture.** A `map` image with the layer's
+  id is shown, when the map's switch is on the picture, cut to the shapes of the cells the spoiler
+  level draws whole (MAP-27). A shape with no `data-cell` uncovers nothing (it's drawn as on the
+  line plan), and lines and open polylines cut nothing out, so give every cell a
+  filled or closed shape covering its whole area (Symphony of the Night: each room's rectangle),
+  or its part of the picture never shows. Frame the picture as the layer's floorplan (the same
+  viewBox square), so pins and the player line up; draw a 2D game's tiles at no more than one
+  picture pixel a game pixel, averaged down to a size a phone decodes whole (gameslate-ps1 caps
+  at 3072 px). Read the tiles where the game puts them in video memory (its loader's strip table),
+  not where a file seems to hold them: SotN's colour tables sit among the stage's tile strips,
+  and a save room's walls come from `F_GAME.BIN` (gameslate-ps1, 2026-12-17). Lay a room's
+  layout at its own rect (SotN's `LayerDef.rect`, which the game takes as the room's), for the
+  line plan's walls and the picture alike: a review found the two reading one room differently.
+- **One picture for a layer many places show: give their layers one id.** A layer's picture is
+  `maps/<layer id>.<ext>`, so a whole-castle layer with an id per zone would need a copy of the
+  picture per zone (30 for SotN, 0.7 MB each). Give every place's copy of the shared layer the
+  shared id (layer ids need only be unique within a location), and have the asset that draws the
+  shared floorplan write the picture too. A picture framed as a whole game's map must cut what
+  reaches past that map (SotN's Outer Wall outside, the road up to the entrance), where a single
+  place's picture fails such a room (gameslate-ps1 SOTN-18, 2026-12-17).
+- **A floorplan path takes only M, L, H, V and Z.** Flatten curves (Béziers, splines) into
+  straight steps yourself, and draw a straight run as one step, not many (gameslate-xbox360
+  `2ea54c0`, 2026-12-22).
+- **A place with no position read picks its map by location id alone.** Two places that need
+  different maps (an act by day and by night) need different location ids, or both show the
+  first one's map (gameslate-xbox360 0.2.17, `rooftop-run-night`, 2026-12-22).
+- **The game's own character waypoints make good routes** (gameslate-perfectdark, 2026-12-23):
+  - make each an area with no outline, join ground only to waypoints that see each other, and put
+    tiles in one area only if they see each other (the app draws a straight line inside an area);
+  - give unreachable ground and every pin its own area, or the app routes to the floor above or
+    below;
+  - check what height the game reports for the player (there, eye level);
+  - check the drawn stretches with the core's own planner, not only that a route exists.
+- **List a pin only on the floor its ground is on,** not on every floor whose height range holds
+  it. A routes test picks the floor the way the app does (the first floor listing the pin),
+  through the core's own planner: Perfect Dark 0.5.9's test used its own floor pick and passed
+  while 183 of 726 pins had no route, or one to the wrong floor (2026-12-23).
+- **File a floor by the rooms that draw its corners, not by room boxes** (Zelda 0.8.19,
+  2026-12-23; better than the room-box rule above). Check on the real archive that a room's own
+  actors stand on its floor. When floor filing changes, keep the old floor split, so floor names
+  and ids don't move.
+- **Hand over heights and the app shades the ground by the player's own:** `height-shading.md`.
+- **Test a walk graph by following it:** ask for the route again each metre, for every pin. Static
+  checks missed every back-and-forth fault. Count the planner's search steps on the real levels:
+  milliseconds depend on the laptop's load. A straight line between a link's ends is wrong on stairs.
+- **A stage's collision gives its real ground** (gameslate-xbox360, 2026-12-23). Count every shape kind over
+  every act before leaving one out, look for geometry held beside the main mesh, and make an unknown
+  or empty shape an error. Work faces out from the points, not the stored planes (1 in 20 was wrong).
+- **Choose a drawing's cell size from the ground on the map:** one huge triangle off it coarsens
+  everything or makes the build run away, and thin slanted walkways vanish as cells.
+- **Objects add ground too** (Sonic): list set objects with no ground beneath them by kind, look for
+  ground the next act's code places, and tell trapdoors from catch floors.

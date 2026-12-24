@@ -41,6 +41,10 @@ describe('the plugin template', { timeout: 30_000 }, () => {
         });
         expect(fs.existsSync(path.join(dir, '.gitignore'))).toBe(true);
         expect(fs.existsSync(path.join(dir, '.github/workflows/ci.yml'))).toBe(true);
+        /* FRESH-01: the install age gate comes with the scaffold */
+        expect(fs.readFileSync(path.join(dir, '.yarnrc.yml'), 'utf8')).toMatch(
+            /^npmMinimalAgeGate: 10080$/m,
+        );
         /* the release uploads the zip, its hash and the published manifest players add by URL */
         const releaseYml = fs.readFileSync(path.join(dir, '.github/workflows/release.yml'), 'utf8');
         expect(releaseYml).toContain('yarn build --release release');
@@ -226,6 +230,11 @@ describe('the plugin template', { timeout: 30_000 }, () => {
         ['tools/check-and-commit.mjs', 'tools/check-and-commit.mjs'],
         ['tools/check-and-commit.d.mts', 'tools/check-and-commit.d.mts'],
         ['plugin/check-and-commit.test.ts', 'tests/check-and-commit.test.ts'],
+        /* and may run that check on the gaming PC (`--remote`, docs/specs/remote-check.md) */
+        ['tools/remote-check.mjs', 'tools/remote-check.mjs'],
+        ['tools/remote-check.d.mts', 'tools/remote-check.d.mts'],
+        ['plugin/remote-check.test.ts', 'tests/remote-check.test.ts'],
+        ['tools/local-env.mjs', 'tools/local-env.mjs'],
         /* full checks wait for a quiet machine, holding the same markers as the core's */
         ['tools/wait-for-quiet.mjs', 'tools/wait-for-quiet.mjs'],
         ['tools/wait-for-quiet.d.mts', 'tools/wait-for-quiet.d.mts'],
@@ -242,6 +251,10 @@ describe('the plugin template', { timeout: 30_000 }, () => {
         ['tools/secret-check.sh', 'tools/secret-check.sh'],
         ['tools/secret-patterns.ere', 'tools/secret-patterns.ere'],
         ['plugin/secret-check.test.ts', 'tests/secret-check.test.ts'],
+        /* commits only under identities .mailmap declares (#224) */
+        ['tools/identity-check.mjs', 'tools/identity-check.mjs'],
+        ['tools/identity-check.d.mts', 'tools/identity-check.d.mts'],
+        ['plugin/identity-check.test.ts', 'tests/identity-check.test.ts'],
         /* actions pinned to commits, read-only tokens, Dependabot (security audit 2026-12-12, L8) */
         ['plugin/workflow-pins.test.ts', 'tests/workflow-pins.test.ts'],
         ['.github/dependabot.yml', '.github/dependabot.yml'],
@@ -253,9 +266,7 @@ describe('the plugin template', { timeout: 30_000 }, () => {
             fs.readFileSync(path.join(ROOT, core), 'utf8'),
         );
         const pkg = fs.readFileSync(path.join(dir, 'package.json'), 'utf8');
-        expect(pkg).toContain(
-            '"check-and-commit": "node tools/wait-for-quiet.mjs -- node tools/check-and-commit.mjs"',
-        );
+        expect(pkg).toContain('"check-and-commit": "node tools/check-and-commit.mjs"');
         /* under Yarn 1 `yarn check` runs no tests; the pin keeps CI and agents on Yarn 4 */
         expect(pkg).toMatch(/"packageManager": "yarn@4\./);
     });

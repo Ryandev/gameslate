@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# The gaming PC's check runner (tools/remote-check-runner.mjs), on the runner's own Node.
+# Installed in ~/gameslate-runner/bin by `yarn runner:setup`; docs/remote-check.md.
+# its logs, results and run folders are the player's alone
+umask 077
+RUNNER="$(dirname "$(dirname "$(readlink -f "$0")")")"
+# a developer's own runner, for trying a change before it lands, lasts a day from its install
+if [ "$(basename "$RUNNER")" != gameslate-runner ] && [ -z "$(find "$RUNNER/installed" -mmin -1440 2>/dev/null)" ]; then
+  echo "this runner ($(basename "$RUNNER")) was installed over a day ago, or never: run yarn runner:setup again, or use the shared one" >&2
+  exit 1
+fi
+exec "$RUNNER/node/bin/node" "$RUNNER/lib/remote-check-runner.mjs" "$@"

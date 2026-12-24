@@ -20,6 +20,36 @@ describe('parseVectorFloorplan', () => {
         expect(parsed?.shapes.map(s => s.cell)).toEqual(['r1', 'r2', undefined, undefined]);
     });
 
+    it('MAP-71: tells the ground and walls groups from the rest, and reads the reach', () => {
+        const parsed = parseVectorFloorplan(
+            `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-heights-reach="900">` +
+                '<g fill="#0a192f"><path d="M0 0L1 1"/></g>' +
+                '<g data-ground=""><g fill="#112233"><path data-cell="r1" d="M2 2L3 3"/></g></g>' +
+                '<g data-walls=""><path d="M4 4L5 5"/></g></svg>',
+        );
+        expect(parsed?.heightsReach).toBe(900);
+        expect(parsed?.shapes.map(s => s.role)).toEqual([undefined, 'ground', 'walls']);
+        /* a group nested in the ground group keeps the cell and the paint */
+        expect(parsed?.shapes[1]?.cell).toBe('r1');
+        expect(parsed?.shapes[1]?.paint.fill).toBe('#112233');
+    });
+
+    it.each(['0', '-3', 'NaN', 'Infinity', '9e999', '1000000001', 'abc', ''])(
+        'MAP-77: takes a reach of %j as no heights',
+        reach => {
+            const parsed = parseVectorFloorplan(
+                `<svg xmlns="http://www.w3.org/2000/svg" data-heights-reach="${reach}"><path d="M0 0L1 1"/></svg>`,
+            );
+            expect(parsed?.heightsReach).toBeUndefined();
+        },
+    );
+
+    it('MAP-72: a plan with none of it has no reach and no roles', () => {
+        const parsed = parseVectorFloorplan(svg('<path d="M0 0L1 1"/>'));
+        expect(parsed?.heightsReach).toBeUndefined();
+        expect(parsed?.shapes[0]?.role).toBeUndefined();
+    });
+
     it.each([
         ['a script', '<script>alert(1)</script>'],
         ['an event handler', '<rect onclick="x()" width="1" height="1"/>'],

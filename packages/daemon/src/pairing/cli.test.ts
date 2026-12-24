@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { runPairing, type PairingCliIo } from './cli.js';
+import { runPairing, type PairingRunIo } from './cli.js';
+import { FACTORY_RESET_DONE } from './factory-reset-words.js';
 
 /* `gameslate pairing` against a stand-in for the running GameSlate (PAIRING-10, 18). */
 
@@ -22,15 +23,17 @@ function io(answers: Record<string, { status: number; body: unknown }>, typed = 
             new Response(JSON.stringify(answer.body), { status: answer.status }),
         );
     });
-    const deps: PairingCliIo = {
+    const afterReset = vi.fn(() => Promise.resolve());
+    const deps: PairingRunIo = {
         fetch: fetch as unknown as typeof globalThis.fetch,
         ask: q => {
             asked.push(q);
             return Promise.resolve(typed);
         },
         say: line => lines.push(line),
+        afterReset,
     };
-    return { deps, lines, asked, fetch };
+    return { deps, lines, asked, fetch, afterReset };
 }
 
 describe('gameslate pairing', () => {
@@ -64,7 +67,9 @@ describe('gameslate pairing', () => {
     it('PAIRING-18: reset asks y/N first, and does nothing on no', async () => {
         const no = io({ '/api/pairing/reset': { status: 200, body: RESET } }, 'n');
         expect(await runPairing(['reset'], 4310, no.deps)).toBe(1);
-        expect(no.asked[0]).toMatch(/\[y\/N\] $/);
+        expect(no.asked).toEqual([
+            'Factory reset GameSlate? Every device is removed, including the main one. The next device to open GameSlate becomes the main device. [y/N] ',
+        ]);
         expect(no.fetch).not.toHaveBeenCalled();
         const yes = io({ '/api/pairing/reset': { status: 200, body: RESET } }, 'y');
         expect(await runPairing(['reset'], 4310, yes.deps)).toBe(0);
@@ -75,7 +80,48 @@ describe('gameslate pairing', () => {
         const t = io({ '/api/pairing/reset': { status: 200, body: RESET } });
         expect(await runPairing(['reset', '--yes'], 4310, t.deps)).toBe(0);
         expect(t.asked).toEqual([]);
-        expect(t.lines).toEqual(['Every paired device and pending code is removed.']);
+        expect(t.lines).toEqual([
+            'GameSlate was reset. Every device is removed, including the main one. The next device to open GameSlate becomes the main device.',
+        ]);
+    });
+
+    it('PAIRING-65: once a reset is written the command opens the PC’s page (or says its link), once, after saying it removed everyone', async () => {
+        const t = io({ '/api/pairing/reset': { status: 200, body: RESET } }, 'y');
+        t.afterReset.mockImplementation(() => {
+            t.lines.push('opening');
+            return Promise.resolve();
+        });
+        expect(await runPairing(['reset'], 4310, t.deps)).toBe(0);
+        expect(t.afterReset).toHaveBeenCalledTimes(1);
+        expect(t.lines).toEqual([FACTORY_RESET_DONE, 'opening']);
+    });
+
+    it.each([
+        ['is answered no', io({ '/api/pairing/reset': { status: 200, body: RESET } }, 'n')],
+        ['fails', io({ '/api/pairing/reset': { status: 500, body: { error: 'EPERM' } } }, 'y')],
+        ['is refused', io({ '/api/pairing/reset': { status: 403, body: { error: 'no' } } }, 'y')],
+        ['is not answered', io({}, 'y')],
+        [
+            'is taken for another asker',
+            io(
+                {
+                    '/api/pairing/reset': {
+                        status: 200,
+                        body: { asker: 'unpaired', hasMain: false },
+                    },
+                },
+                'y',
+            ),
+        ],
+    ])('PAIRING-65: a reset that %s opens nothing', async (_what, t) => {
+        expect(await runPairing(['reset'], 4310, t.deps)).toBe(1);
+        expect(t.afterReset).not.toHaveBeenCalled();
+    });
+
+    it('PAIRING-65: adding a device opens nothing', async () => {
+        const t = io({ '/api/pairing/add': { status: 200, body: CODE } });
+        await runPairing([], 4310, t.deps);
+        expect(t.afterReset).not.toHaveBeenCalled();
     });
 
     it('anything else prints the usage and exits 2', async () => {

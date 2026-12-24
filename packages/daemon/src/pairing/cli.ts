@@ -1,9 +1,10 @@
 import { PairingCodeSchema, PairingViewSchema, guard } from '@gameslate/sdk';
 import { localPage } from '../cli/commands.js';
+import { FACTORY_RESET_DONE, FACTORY_RESET_QUESTION } from './factory-reset-words.js';
 
 /*
- * `gameslate pairing` on the PC (docs/specs/pairing.md, PAIRING-10, 18): Add a device, or Reset
- * pairing, by asking the GameSlate running on this computer through loopback, as the PC's own
+ * `gameslate pairing` on the PC (docs/specs/pairing.md, PAIRING-10, 18): Add a device, or Factory
+ * reset, by asking the GameSlate running on this computer through loopback, as the PC's own
  * page does. Over SSH it is how the gaming PC adds a phone when its browser on the TV isn't at
  * hand (decided 2026-12-18, pairing.md).
  */
@@ -15,15 +16,23 @@ export interface PairingCliIo {
     say: (line: string) => void;
 }
 
+/** What `gameslate pairing` needs besides the terminal. */
+export interface PairingRunIo extends PairingCliIo {
+    /** what the PC does once a reset is written: opens GameSlate's page, or prints its link
+     * (PAIRING-65) */
+    afterReset: () => Promise<void>;
+}
+
 export const PAIRING_USAGE = `Usage: gameslate pairing [reset [--yes]]
   pairing           add a device: prints a link that pairs it, once, for 5 minutes
-  pairing reset     remove every paired device and pending code (asks first unless --yes)`;
+  pairing reset     Factory reset: remove every device, the main one too, and every pending code
+                    (asks first unless --yes)`;
 
 /** Runs `gameslate pairing …`; the exit code. */
 export async function runPairing(
     args: readonly string[],
     port: number,
-    io: PairingCliIo,
+    io: PairingRunIo,
 ): Promise<number> {
     const [sub, ...rest] = args;
     if (sub === undefined) return addDevice(port, io);
@@ -85,11 +94,9 @@ async function addDevice(port: number, io: PairingCliIo): Promise<number> {
     }
 }
 
-async function reset(port: number, yes: boolean, io: PairingCliIo): Promise<number> {
+async function reset(port: number, yes: boolean, io: PairingRunIo): Promise<number> {
     if (!yes) {
-        const answer = await io.ask(
-            'Remove every paired device? Each would have to be added again. [y/N] ',
-        );
+        const answer = await io.ask(`${FACTORY_RESET_QUESTION} [y/N] `);
         if (!/^y(es)?$/i.test(answer.trim())) {
             io.say('Nothing changed.');
             return 1;
@@ -98,12 +105,14 @@ async function reset(port: number, yes: boolean, io: PairingCliIo): Promise<numb
     try {
         const view = PairingViewSchema.parse(await post(port, '/api/pairing/reset', io));
         guard(view.asker === 'pc', 'GameSlate didn’t take this as the PC itself.');
-        io.say('Every paired device and pending code is removed.');
-        return 0;
+        io.say(FACTORY_RESET_DONE);
     } catch (e) {
         /* Recovered: the failure is shown to the person running the command and the command
          * exits non-zero (1) */
         io.say(e instanceof Error ? e.message : String(e));
         return 1;
     }
+    /* the reset is written: nothing the opening does can undo it or fail the command */
+    await io.afterReset();
+    return 0;
 }

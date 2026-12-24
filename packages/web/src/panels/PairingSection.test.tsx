@@ -1,3 +1,4 @@
+import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 import type { PairingView } from '@gameslate/sdk';
 import { mayChangeOf } from '../hooks/usePairing.js';
@@ -91,16 +92,54 @@ describe('PairingSection on the PC', () => {
         expect(api.cancel).toHaveBeenCalledWith('c9');
     });
 
-    it('PAIRING-18: Reset pairing… asks first, and Keep them changes nothing', () => {
+    it('PAIRING-18, 62: Factory reset… asks first in a dialog, and No changes nothing', () => {
         const api = pairingApi({ view: ON_PC });
         const r = render(<PairingSection api={api} />);
-        r.click(r.button('Reset pairing…'));
-        expect(r.text()).toContain('Remove every paired device and pending code?');
-        r.click(r.button('Keep them'));
+        /* attached, so the focus can be read */
+        document.body.append(r.container);
+        expect(r.text()).not.toContain('Reset pairing');
+        r.click(r.button('Factory reset…'));
+        const dialog = r.container.querySelector('[role="alertdialog"]');
+        expect(dialog?.getAttribute('aria-label')).toBe('Factory reset');
+        expect(dialog?.textContent).toContain(
+            'Factory reset GameSlate? Every device is removed, including the main one. The next device to open GameSlate becomes the main device.',
+        );
+        /* No is the default: it has the focus */
+        expect(document.activeElement?.textContent).toBe('No');
+        r.click(r.button('No'));
         expect(api.reset).not.toHaveBeenCalled();
-        r.click(r.button('Reset pairing…'));
-        r.click(r.button('Remove them all'));
+        expect(r.container.querySelector('[role="alertdialog"]')).toBeNull();
+        r.click(r.button('Factory reset…'));
+        r.click(r.button('Yes'));
         expect(api.reset).toHaveBeenCalledTimes(1);
+        r.container.remove();
+    });
+
+    it('PAIRING-62: a dialog dismissed with Escape resets nothing', () => {
+        const api = pairingApi({ view: ON_PC });
+        const r = render(<PairingSection api={api} />);
+        r.click(r.button('Factory reset…'));
+        const dialog = r.container.querySelector('[role="alertdialog"]');
+        if (!dialog) throw new Error('no dialog');
+        act(() => {
+            dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        });
+        expect(r.container.querySelector('[role="alertdialog"]')).toBeNull();
+        expect(api.reset).not.toHaveBeenCalled();
+    });
+
+    it("PAIRING-62: the PC's own browser as the only main device can still be reset", () => {
+        const api = pairingApi({ view: { asker: 'pc', main: 'pc', devices: [], pending: [] } });
+        const r = render(<PairingSection api={api} />);
+        r.click(r.button('Factory reset…'));
+        r.click(r.button('Yes'));
+        expect(api.reset).toHaveBeenCalledTimes(1);
+    });
+
+    it('PAIRING-62: nothing to reset, no main device, no button', () => {
+        const api = pairingApi({ view: { asker: 'pc', main: 'none', devices: [], pending: [] } });
+        const r = render(<PairingSection api={api} />);
+        expect(r.container.textContent).not.toContain('Factory reset');
     });
 });
 

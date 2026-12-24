@@ -21,7 +21,6 @@ import { startAssetJob, type RunningJob } from '../assets/job-worker.js';
 import { abortedBody, readRequestBody } from '../config/boundaries.js';
 import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
 import { resolvedFolder, type PcGameFolders } from '../game-folders/game-folders.js';
-import { gameFolderChoices, readableInputs } from '../game-folders/input-folders.js';
 import { REVIEW_FIRST, type FileGrants } from './file-grants.js';
 import type { InstallRoutes } from '../install/install-routes.js';
 import type { PluginInstaller } from '../install/installer.js';
@@ -35,7 +34,7 @@ import { blocksSummary, readingEntries, type ReadingSource } from '../attach/rea
 import type { Route } from '../http/routes.js';
 import { sendNotices } from './notices.js';
 import type { ConsentDesk } from '../attach/consent-desk.js';
-import { consentPosts, pausedProblem } from '../attach/consent-posts.js';
+import { consentPosts, consentRoutes, pausedProblem } from '../attach/consent-posts.js';
 
 /*
  * The cog's Plugins section, served by the daemon: what's installed, each plugin's feature switches
@@ -52,13 +51,13 @@ import { consentPosts, pausedProblem } from '../attach/consent-posts.js';
 const MAX_BODY_CHARS = 2000;
 const MAX_ACCEPT_BODY_CHARS = 200_000;
 
-const FeatureRequestSchema = z.object({
+export const FeatureRequestSchema = z.object({
     pluginId: z.string(),
     feature: PluginFeatureSchema,
     on: z.boolean(),
 });
-const JobRequestSchema = z.object({ gameId: z.string(), folder: z.string() });
-const AcceptFilesSchema = z.object({
+export const JobRequestSchema = z.object({ gameId: z.string(), folder: z.string() });
+export const AcceptFilesSchema = z.object({
     pluginId: z.string(),
     grants: z.array(FileGrantSchema).max(MAX_FILE_GRANTS),
 });
@@ -97,7 +96,7 @@ export interface PluginControlOptions {
     install?: { installer: PluginInstaller; routes: InstallRoutes };
 }
 
-import { assetJobFor } from '../assets/job-spec.js';
+import { assetJobFor, keepOutcome, readableFrom, startedStatus } from '../assets/job-spec.js';
 export { assetJobFor, registryInputsFor } from '../assets/job-spec.js';
 
 /** The job being run: its status, and its worker once its downloads are in. */
@@ -117,10 +116,15 @@ export class PluginControl {
     private job: ActiveJob | null = null;
     private nextJobId = 1;
     private loaded: LoadedPlugins;
+    /** told whenever a job has ended, whatever its outcome (the one game waiting for it, MAP-86) */
+    onJobEnd: (() => void) | null = null;
 
-    constructor(private readonly opts: PluginControlOptions) {
+    constructor(readonly opts: PluginControlOptions) {
         this.loaded = opts.loaded;
     }
+
+    /** Whether an answer posted to its routes reaches `desk` (SETTINGS-107). */
+    answersAt = (desk: ConsentDesk): boolean => this.opts.consent === desk;
 
     /** The plugins loaded again (an install, update, rollback or removal). */
     setLoaded(loaded: LoadedPlugins): void {
@@ -174,7 +178,7 @@ export class PluginControl {
     }
 
     /* whether the game's maps are built, and by its plugin's asset code as installed now */
-    private mapsBuilt(gameId: string): MapsBuilt {
+    mapsBuilt(gameId: string): MapsBuilt {
         const installed = this.loaded.assets.get(gameId)?.assetCode ?? null;
         return readMapsBuilt(path.join(this.opts.localAssetsDir, gameId), installed);
     }
@@ -189,7 +193,7 @@ export class PluginControl {
     }
 
     /** Why the plugin's asset code may not read files yet, or null (FILES-07, 09). */
-    private filesProblem(manifest: PluginManifest): string | null {
+    filesProblem(manifest: PluginManifest): string | null {
         const found = this.opts.fileGrants.findUnaccepted(manifest);
         if (found.kind === 'problem') return found.reason;
         return found.grants.length > 0 ? REVIEW_FIRST : null;
@@ -235,8 +239,9 @@ export class PluginControl {
         return this.opts.blocks.setFolder(folder, blocked, offered);
     }
 
-    /** Starts building `gameId`'s assets from one of its offered folders; a reason if it can't. */
-    startJob(gameId: string, folder: string): string | null {
+    /** Starts building `gameId`'s assets from one of its offered folders; a reason if it can't.
+     * `how` 'launch': the PC's own start (MAP-80). */
+    startJob(gameId: string, folder: string, how: 'player' | 'launch' = 'player'): string | null {
         if (this.job?.status.state === 'running') return 'a job is already running';
         const assets = this.loaded.assets.get(gameId);
         const owner = this.ownerOf(gameId);
@@ -247,33 +252,17 @@ export class PluginControl {
         const pc = this.opts.gameFolders();
         const blocked = this.opts.blocks.folderProblem(folder, f => resolvedFolder(f, pc));
         if (blocked) return blocked;
+        /* blocked while the folder lookup was awaited, too (MAP-83) */
+        if (this.opts.blocks.gameRefused(gameId)) return 'reading that game is blocked';
         const filesProblem = this.filesProblem(owner);
         if (filesProblem) return filesProblem;
         const game = owner.games.find(g => g.id === gameId);
         if (!game) return `nothing extracts assets for ${gameId}`;
-        if (pc.buildFoldersProblem !== null) return pc.buildFoldersProblem;
-        const location = game.inputs.find(i => i.folders.includes(folder));
-        const folders = gameFolderChoices(game, pc);
-        const unoffered = folders.unoffered.find(u => u.folder === folder);
-        if (unoffered) return unoffered.reason;
-        if (!location || !folders.sources.some(s => s.folder === folder))
-            return 'that folder is not offered';
-        const readable = readableInputs(folder, location, pc);
-        if (typeof readable === 'string') return readable;
+        const found = readableFrom(game, folder, pc);
+        if (typeof found === 'string') return found;
+        const { location, readable } = found;
         const { dir, inputs, checkedDirs } = readable;
-        const status: JobStatus = {
-            id: this.nextJobId++,
-            gameId,
-            folder,
-            state: 'running',
-            total: 0,
-            done: 0,
-            built: 0,
-            upToDate: 0,
-            failed: 0,
-            notes: [],
-            failures: [],
-        };
+        const status = startedStatus(this.nextJobId++, gameId, folder);
         const job: ActiveJob = { status, running: null, cancelled: false };
         this.job = job;
         const spec = assetJobFor({
@@ -293,11 +282,18 @@ export class PluginControl {
             outDir: path.join(this.opts.localAssetsDir, gameId),
             firstLocation: this.liveLocation(gameId),
         });
-        void this.runJob(job, game.downloads, spec).catch((e: unknown) => {
-            /* a fetch cancelled meanwhile ends as the player asked, whatever it failed with */
-            status.state = job.cancelled ? 'cancelled' : 'failed';
-            status.error = e instanceof Error ? e.message : String(e);
-        });
+        /* beside a running game, the build takes one thread's half (MAP-86) */
+        if (how === 'launch' || this.liveLocation(gameId) !== null) spec.gentle = true;
+        void this.runJob(job, game.downloads, spec)
+            .catch((e: unknown) => {
+                /* a fetch cancelled meanwhile ends as the player asked, whatever it failed with */
+                status.state = job.cancelled ? 'cancelled' : 'failed';
+                status.error = e instanceof Error ? e.message : String(e);
+            })
+            .finally(() => {
+                keepOutcome(spec, status.state, this.opts.log);
+                this.onJobEnd?.();
+            });
         return null;
     }
 
@@ -370,6 +366,7 @@ export class PluginControl {
                 who: 'anyone',
                 handle: (_req, res) => replyNoStore(res, 200, this.listing()),
             },
+            ...consentRoutes(this.opts.consent),
             {
                 /* a game's maps and its plugin, for the Map (MAP-17) */
                 method: 'GET',
@@ -491,7 +488,7 @@ export class PluginControl {
         if (e.kind === 'built' && e.locations.length > 0) this.opts.onAssetsUpdated(status.gameId);
     }
 
-    private ownerOf(gameId: string): PluginManifest | undefined {
+    ownerOf(gameId: string): PluginManifest | undefined {
         return this.loaded.plugins.find(p => p.manifest.games.some(g => g.id === gameId))?.manifest;
     }
 }

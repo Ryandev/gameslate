@@ -43,6 +43,7 @@ function open(
         bumpGuides: vi.fn(),
         setGameRunning: vi.fn(),
         setUnsupportedGame: vi.fn(),
+        setUnsupportedVersion: vi.fn(),
         setReadingStopped: vi.fn(),
         setConnectedClients: vi.fn(),
         adoptSession: vi.fn(),
@@ -164,6 +165,7 @@ function openOn(transport: () => QuietTransport) {
         bumpGuides: vi.fn(),
         setGameRunning: vi.fn(),
         setUnsupportedGame: vi.fn(),
+        setUnsupportedVersion: vi.fn(),
         setReadingStopped: vi.fn(),
         setConnectedClients: vi.fn(),
         adoptSession: vi.fn(),
@@ -209,6 +211,67 @@ describe('openLiveSocket default line', () => {
         expect(urls[0]).toMatch(/^wss?:\/\/[^/]+\/ws$/);
         FakeSocket.last.receive(validPatch);
         expect(sink.applyPatch).toHaveBeenCalledOnce();
+    });
+});
+
+describe('openLiveSocket waking', () => {
+    /* a socket the browser is still opening, as the page sees it for the first moments */
+    class Connecting extends FakeSocket {
+        static made: Connecting[] = [];
+        readyState = 0;
+        constructor() {
+            super();
+            Connecting.made.push(this);
+        }
+    }
+    beforeEach(() => {
+        Connecting.made = [];
+        vi.stubGlobal('WebSocket', Connecting);
+    });
+    afterEach(() => {
+        for (const dispose of disposers.splice(0)) dispose();
+        vi.unstubAllGlobals();
+    });
+
+    const wake = (): void => {
+        /* a phone coming back fires both */
+        document.dispatchEvent(new Event('visibilitychange'));
+        window.dispatchEvent(new Event('online'));
+    };
+
+    it('NETWORK-23: a wake while a socket is still connecting opens no second one', () => {
+        open();
+        expect(Connecting.made).toHaveLength(1);
+        wake();
+        expect(Connecting.made).toHaveLength(1);
+        expect(Connecting.made[0]?.close).not.toHaveBeenCalled();
+    });
+
+    it('NETWORK-23: a wake rescues an attempt that has been connecting for a while, closing it', () => {
+        vi.useFakeTimers();
+        try {
+            open();
+            const stuck = Connecting.made[0];
+            if (stuck === undefined) throw new Error('no socket');
+            vi.advanceTimersByTime(4_000);
+            wake();
+            expect(Connecting.made).toHaveLength(1);
+            vi.advanceTimersByTime(1_500);
+            wake();
+            expect(Connecting.made).toHaveLength(2);
+            expect(stuck.close).toHaveBeenCalledOnce();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it('NETWORK-23: a wake after the socket closed opens a new one, once', () => {
+        open();
+        const first = Connecting.made[0];
+        if (first === undefined) throw new Error('no socket');
+        first.readyState = 3;
+        wake();
+        expect(Connecting.made).toHaveLength(2);
     });
 });
 

@@ -1,3 +1,4 @@
+import { guard } from '@gameslate/sdk';
 import { currentOs, processesOf } from '@gameslate/sources';
 import type { PluginControl } from '../plugins/control.js';
 import { ConsentDesk } from './consent-desk.js';
@@ -16,17 +17,29 @@ function exePathOrNull(pid: number): string | null {
     }
 }
 
+/** `control`, once sure its routes answer the prompts `desk` asks (SETTINGS-107): wired without
+ * it, the daemon would wait for an answer nobody can give. */
+export function answeringAt(desk: ConsentDesk, control: PluginControl): PluginControl {
+    guard(
+        control.answersAt(desk),
+        "the plugin routes can't answer this daemon's first-time prompts",
+    );
+    return control;
+}
+
 /** The daemon's first-time prompt: its files in `configDir`, its journal on stderr, the OS's own
  * look at each program; a program it lets be read is recorded in `reading`. */
 export function daemonConsent(
     configDir: string,
     hooks: {
         control: () => PluginControl | null;
-        say: (notice: string) => void;
+        say: (notice: string | null, onlyIf?: string) => void;
         reading: ReadingNow;
+        /** a game that was read is read no more while it runs (SETTINGS-121) */
+        unread: (gameId: string) => void;
     },
 ): ConsentDesk {
-    const { control, say, reading } = hooks;
+    const { control, say, reading, unread } = hooks;
     return new ConsentDesk({
         consents: new ReadingConsents(configDir, line => console.error(line)),
         blocks: new ReadingBlocks(configDir, line => console.error(line)),
@@ -37,6 +50,9 @@ export function daemonConsent(
         say,
         readable: ({ gameId, program, pid, buildId }) =>
             reading.begin(gameId, { program, pid, buildId, how: 'launch wrapper' }),
-        unreadable: gameId => reading.end(gameId),
+        unreadable: gameId => {
+            reading.end(gameId);
+            unread(gameId);
+        },
     });
 }

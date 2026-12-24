@@ -8,6 +8,7 @@ import type {
     ServerWsMessage,
     SessionEvent,
     SpotlightTarget,
+    UnsupportedVersion,
 } from '@gameslate/sdk';
 
 /** What every screen is shown now: the daemon's one live record, shared by the ingest path and
@@ -22,6 +23,8 @@ export interface LiveSession {
     /** whether `currentState` is the player's: its run has reached play (SHELL-28) */
     played: boolean;
     unsupportedBuild: string | null;
+    /** the same line in plain words, when it is a found game in an unchecked version (SHELL-32) */
+    unsupportedVersion: UnsupportedVersion | null;
     /** a game whose plugin failed a read, until it reads again or stops (REPORTS-25) */
     readingStopped: ReadingStopped | null;
     recentEvents: SessionEvent[];
@@ -44,6 +47,7 @@ export function newLiveSession(): LiveSession {
         currentState: null,
         played: false,
         unsupportedBuild: null,
+        unsupportedVersion: null,
         readingStopped: null,
         recentEvents: [],
         activeSpotlight: null,
@@ -99,4 +103,34 @@ export function stopLiveGame(
         timestamp: (host.now ?? wallClockMs)(),
         gameId,
     });
+}
+
+/** One event of the live session: kept for screens that join, and sent to those open. */
+export function emitSessionEvent(
+    live: LiveSession,
+    event: SessionEvent,
+    broadcast: (msg: ServerWsMessage) => void,
+): void {
+    live.recentEvents = [...live.recentEvents, event].slice(-60);
+    live.seq++;
+    broadcast({ type: 'event', sessionId: live.sessionId, seq: live.seq, event });
+}
+
+/** The player entered a place: logged as a stage (not one before play, which the caller skips). */
+export function emitStageEntered(
+    live: LiveSession,
+    entry: { gameId: string; state: GameState; now: number },
+    broadcast: (msg: ServerWsMessage) => void,
+): void {
+    emitSessionEvent(
+        live,
+        {
+            id: crypto.randomBytes(6).toString('hex'),
+            timestamp: entry.now,
+            gameId: entry.gameId,
+            kind: 'stage_entered',
+            key: entry.state.locationId,
+        },
+        broadcast,
+    );
 }

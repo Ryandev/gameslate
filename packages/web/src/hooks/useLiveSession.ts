@@ -10,6 +10,7 @@ import {
     type PackViews,
     type Position3D,
     type ReadingStopped,
+    type UnsupportedVersion,
     type SessionEvent,
     type SpotlightTarget,
 } from '@gameslate/sdk';
@@ -23,6 +24,7 @@ import {
     pushTrailPoint,
 } from '../session/liveMessages.js';
 import { openLiveSocket, TRANSPORT_OPEN, type LiveTransport } from '../session/liveSocket.js';
+import type { ConsentState } from '../session/consent-messages.js';
 import { LiveTransportContext } from '../session/liveTransportContext.js';
 import { useStreamStatus } from '../banners/NoGameBanner.js';
 import { playerPlaceOf } from '../spoilers/spoiler-scope.js';
@@ -80,6 +82,7 @@ interface SessionSetters {
     setGuidesTick: Dispatch<SetStateAction<number>>;
     setIsGameRunning: (running: boolean) => void;
     setUnsupportedGame: (detail: string | null) => void;
+    setUnsupportedVersion: (version: UnsupportedVersion | null) => void;
     setReadingStopped: (stopped: ReadingStopped | null) => void;
     setConnectedClients: (count: number) => void;
     setGameId: (gameId: string) => void;
@@ -139,6 +142,7 @@ function sessionSink(s: SessionSetters, refs: SessionRefs): Omit<LiveSink, 'send
             s.setIsGameRunning(running);
         },
         setUnsupportedGame: s.setUnsupportedGame,
+        setUnsupportedVersion: s.setUnsupportedVersion,
         setReadingStopped: s.setReadingStopped,
         setConnectedClients: s.setConnectedClients,
         adoptSession: (gameId, state, said) => {
@@ -323,10 +327,12 @@ function useLinkStatus() {
     const [connectedClients, setConnectedClients] = useState(1);
     const [isGameRunning, setIsGameRunning] = useState(false);
     const [unsupportedGame, setUnsupportedGame] = useState<string | null>(null);
+    const [unsupportedVersion, setUnsupportedVersion] = useState<UnsupportedVersion | null>(null);
     const [readingStopped, setReadingStopped] = useState<ReadingStopped | null>(null);
     const [registrySyncTick, setRegistrySyncTick] = useState(0);
     const [guidesTick, setGuidesTick] = useState(0);
     const [pageIsStale, setPageIsStale] = useState(false);
+    const [consent, setConsent] = useState<ConsentState | null>(null);
     /* one object for the life of the screen: the socket effect depends on it */
     const setters = useMemo(
         () => ({
@@ -334,10 +340,12 @@ function useLinkStatus() {
             setConnectedClients,
             setIsGameRunning,
             setUnsupportedGame,
+            setUnsupportedVersion,
             setReadingStopped,
             setRegistrySyncTick,
             setGuidesTick,
             setPageIsStale,
+            setConsent,
         }),
         [],
     );
@@ -347,12 +355,18 @@ function useLinkStatus() {
             connStatus: pageIsStale ? ('offline' as const) : connStatus,
             connectedClients,
             isGameRunning,
-            unsupportedGame,
+            /* SHELL-32, 33: what the PC said last, which a dropped link leaves untold: neither the
+             * plain words nor the developer's line they stand in for are shown then */
+            unsupportedGame: connStatus === 'live' && !pageIsStale ? unsupportedGame : null,
+            unsupportedVersion: connStatus === 'live' && !pageIsStale ? unsupportedVersion : null,
             /* REPORTS-25: what the PC said last, which a dropped link leaves untold: none then */
             readingStopped: connStatus === 'live' && !pageIsStale ? readingStopped : null,
             registrySyncTick,
             guidesTick,
             pageIsStale,
+            /* the PC's first-time read prompt as it stands; a dropped link leaves it untold, as
+             * with the stopped line (SETTINGS-107, 115) */
+            consent: connStatus === 'live' && !pageIsStale ? consent : null,
         },
         setters,
     };
@@ -399,6 +413,7 @@ export function useLiveSession() {
             onSocket: ws => (wsRef.current = ws),
             onDisconnected: () => link.setters.setConnStatus('offline'),
             onIncompatible: () => link.setters.setPageIsStale(true),
+            onConsent: link.setters.setConsent,
         });
         /* every dependency is a stable setter or ref (the transport is chosen once): the socket opens once */
     }, [

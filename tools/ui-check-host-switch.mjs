@@ -16,6 +16,7 @@
  */
 
 import path from 'node:path';
+import { closeRouted } from './close-routed.mjs';
 import { contrast, channels } from './css-colour.mjs';
 
 /* an address on no network here: only this check's routes answer for it */
@@ -124,7 +125,7 @@ async function checkAt(browser, { width, port, label, outDir, engine, expect }) 
         await offer.getByRole('button', { name: 'Dismiss' }).click();
         expect(label, (await offer.count()) === 0, 'still there after ×'); /* SHELL-11 */
     } finally {
-        await ctx.close();
+        await closeRouted(ctx);
     }
 }
 
