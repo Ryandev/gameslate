@@ -21,13 +21,15 @@ interface Watch {
     starting: string | null;
     pending: string | null;
     said: Map<string, string>;
+    /* the failure last logged per game, forgotten when a try ends without one (MAP-106) */
+    failed: Map<string, string>;
 }
 const watches = new WeakMap<PluginControl, Watch>();
 
 function watchOf(control: PluginControl): Watch {
     let w = watches.get(control);
     if (!w) {
-        const made: Watch = { starting: null, pending: null, said: new Map() };
+        const made: Watch = { starting: null, pending: null, said: new Map(), failed: new Map() };
         w = made;
         watches.set(control, made);
         /* the waiting game starts when the job ends (MAP-86) */
@@ -57,9 +59,15 @@ async function attempt(control: PluginControl, w: Watch, gameId: string): Promis
     w.starting = gameId;
     try {
         await start(control, w, gameId);
+        w.failed.delete(gameId);
     } catch (e: unknown) {
-        /* Reported: a failure here must not reach the state's own path; the log says it */
-        control.opts.log(`[maps] building ${gameId} on launch failed: ${String(e)}`);
+        /* Reported: a failure here must not reach the state's own path; the log says it, once
+         * for each game and message, as a pid the system will not answer for fails every launch */
+        const why = String(e);
+        if (w.failed.get(gameId) !== why) {
+            w.failed.set(gameId, why);
+            control.opts.log(`[maps] building ${gameId} on launch failed: ${why}`);
+        }
     } finally {
         w.starting = null;
     }
