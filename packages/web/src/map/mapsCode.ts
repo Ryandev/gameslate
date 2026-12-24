@@ -29,6 +29,12 @@ const codeOf = (maps: MapsBuilt) => (maps.state === 'none' ? null : maps.code);
 /** Whether other asset code than the installed plugin's built the maps. */
 export const mapsAreOlder = (maps: MapsBuilt): boolean => codeOf(maps)?.state === 'older';
 
+/** The installed plugin whose code is newer than what built the maps (so a rebuild brings them
+ * up to date), or null: current, none built, no code to rebuild with, or the record unreadable. */
+export function olderMapsPlugin({ plugin, maps }: MapsBuiltResponse): string | null {
+    return mapsAreOlder(maps) ? plugin.pluginId : null;
+}
+
 /** The line under a game in the cog when other asset code built its maps, or null. Maps the
  * installed plugin can't rebuild get none: its games without asset code have no row there. */
 export function olderMapsNote(maps: MapsBuilt, installed: MapsBuilder): string | null {

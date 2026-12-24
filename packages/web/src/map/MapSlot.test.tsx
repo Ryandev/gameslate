@@ -18,10 +18,20 @@ function model(over: object = {}): Parameters<typeof NoMap>[0]['m'] {
         loc: { locationTitle: 'Menus', locMeta: undefined },
         nudge: { nudgeCard: null, runMapNudge: () => Promise.resolve() },
         registryStatus: 'ready',
+        mapsOlderBy: null,
+        shell: { openPlugin: () => undefined },
         ...over,
     } as unknown as Pick<
         AppModel,
-        'gameId' | 'gameState' | 'pack' | 'localAssets' | 'loc' | 'nudge' | 'registryStatus'
+        | 'gameId'
+        | 'gameState'
+        | 'pack'
+        | 'localAssets'
+        | 'loc'
+        | 'nudge'
+        | 'registryStatus'
+        | 'mapsOlderBy'
+        | 'shell'
     >;
 }
 
@@ -31,6 +41,27 @@ describe('NoMap', () => {
         expect(t.text()).toContain(
             "On the game's title screen: the map shows once you're playing.",
         );
+    });
+
+    it('MAP-101: where there is no map, older maps are said once, and the line opens the cog on the plugin', () => {
+        const opened: string[] = [];
+        const t = render(
+            <NoMap
+                m={model({
+                    mapsOlderBy: 'plugin-a',
+                    shell: { openPlugin: (id: string) => opened.push(id) },
+                })}
+            />,
+        );
+        expect(t.container.querySelectorAll('.plugin-job-note')).toHaveLength(1);
+        expect(t.text()).toContain('maps and pictures were built with an older version');
+        t.click(t.button(/Rebuild in the cog/));
+        expect(opened).toEqual(['plugin-a']);
+    });
+
+    it('MAP-100: where there is no map, current or never built maps add no line', () => {
+        const t = render(<NoMap m={model()} />);
+        expect(t.text()).not.toContain('older version');
     });
 
     const plugins = (job: object | null) => ({

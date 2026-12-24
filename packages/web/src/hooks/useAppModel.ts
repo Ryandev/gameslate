@@ -143,6 +143,7 @@ function useCore() {
         /* built maps and pin notes that can't be used, for the banner */
         assetProblems: [mapsProblem, notesLoad.problem, actorLoad.problem],
         mapsBuild: registry.mapsBuild,
+        mapsOlderBy: registry.mapsOlderBy,
         registryStatus,
         loc,
         locMap,
@@ -375,6 +376,7 @@ export function useAppModel() {
         localAssets: m.localAssets,
         assetProblems: m.assetProblems,
         mapsBuild: m.mapsBuild,
+        mapsOlderBy: m.mapsOlderBy,
         registryStatus: m.registryStatus,
         loc: m.loc,
         locMap: m.locMap,

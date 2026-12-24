@@ -177,6 +177,25 @@ describe('unpairedUnprovenGates (SPOILERS-34)', () => {
             { all: [{ flag: 'bit' }, { not: { not: { all: [other, other] } } }] },
             2,
         ],
+        /* the proven-flag leaf: a flag outside `unproven` is a proven condition at any depth */
+        ['a proven flag beside the unproven one', { all: [{ flag: 'bit' }, { flag: 'seen' }] }, 0],
+        [
+            'an any of two proven flags one level down',
+            { all: [{ flag: 'bit' }, { any: [{ flag: 'seen' }, { flag: 'seen2' }] }] },
+            0,
+        ],
+        /* Known blind spots: pairing is per condition, not a tautology check. These rows document
+         * today's behaviour so a change to it is deliberate. */
+        [
+            'blind spot: one proven condition repeated in both senses passes as paired',
+            { all: [{ flag: 'bit' }, { all: [proven, { not: proven }] }] },
+            0,
+        ],
+        [
+            'blind spot: contradictory reads of the unproven flag are still listed',
+            { all: [{ flag: 'bit' }, { not: { flag: 'bit' } }] },
+            1,
+        ],
     ];
     it.each(nested)('SPOILERS-34: nested, %s', (_n, gate, count) => {
         const list = unpairedUnprovenGates(catOf(entry('e', 'Entry', gate)), ['bit', 'bit2']);

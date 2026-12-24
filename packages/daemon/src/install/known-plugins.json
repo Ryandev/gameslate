@@ -1309,14 +1309,14 @@
         {
             "id": "ps1",
             "repo": "Ryandev/gameslate-ps1",
-            "version": "0.4.38",
-            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.38/ps1-0.4.38.zip",
-            "sha256": "254e88a8e508b91ffc12ef7336f33492a987caf8c2e5a75c295936054f32b51c",
+            "version": "0.4.40",
+            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.40/ps1-0.4.40.zip",
+            "sha256": "78cfc33dec7fbecdc7d1d4cba6ad4c9d26a9c8b66c0807183a93472b35411c52",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.4.38",
+                "version": "0.4.40",
                 "sdkApi": 5,
                 "games": [
                     {
@@ -1628,24 +1628,24 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "7d2e6067bdf3156c3dce02c2c76ed1eb03992cbb2219f4094b6a3562ef32f349"
+                    "sha256": "de4664acf3ecaf26741ad6e328e1004058e6124c82c2c0e809e4808e84b22305"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "ac15c8919a10efe9012c8c3c1052e602d2b5ede6ea020187d859317e97355427"
+                    "sha256": "a9b334940c0ca9fb643d8064a8fb4b10faf56edd7e9a7572db945a0209fc0e31"
                 }
             }
         },
         {
             "id": "ps3",
             "repo": "Ryandev/gameslate-ps3",
-            "version": "0.2.15",
-            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.15/ps3-0.2.15.zip",
-            "sha256": "c7133a5ae59589aa9f6c0170bd913f41318cc1fe03801684111979527a7c9e74",
+            "version": "0.2.16",
+            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.16/ps3-0.2.16.zip",
+            "sha256": "e5180eabc7db79737fa8db03d6843bd83f66c07f65bfc723ad4c55a4510b13c2",
             "manifest": {
                 "id": "ps3",
                 "name": "PlayStation 3",
-                "version": "0.2.15",
+                "version": "0.2.16",
                 "sdkApi": 5,
                 "minSdk": "0.23.0",
                 "credits": [
@@ -1666,12 +1666,12 @@
                     },
                     {
                         "name": "SoulsFormats (JKAnderson)",
-                        "for": "What the disc's map files hold (layout facts only; the reader is our own)",
+                        "for": "What the disc's map, model and texture files hold (layout facts only; the readers are our own)",
                         "url": "https://github.com/JKAnderson/SoulsFormats"
                     },
                     {
                         "name": "soulstruct (Grimrukh)",
-                        "for": "What the disc's map files hold (layout facts only; the reader is our own)",
+                        "for": "What the disc's map, model and texture files hold (layout facts only; the readers are our own)",
                         "url": "https://github.com/Grimrukh/soulstruct"
                     },
                     {
@@ -1720,6 +1720,71 @@
                                     "mapstudio/*.msb",
                                     "*/*.nvmbnd"
                                 ]
+                            },
+                            {
+                                "label": "Demon's Souls' chr folder (the same disc): pictures of the demons for Ref",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ps3/Demon's Souls/PS3_GAME/USRDIR/chr",
+                                    "~/Emulation/roms/ps3/Demon's Souls/PS3_GAME/USRDIR/chr",
+                                    "~/Emulation/roms/ps3/Demon's Souls.ps3/PS3_GAME/USRDIR/chr",
+                                    "~/Emulation/roms/ps3/BLES00932/PS3_GAME/USRDIR/chr",
+                                    "~/retrodeck/roms/ps3/Demon's Souls.ps3/PS3_GAME/USRDIR/chr",
+                                    "~/ROMs/ps3/Demon's Souls/PS3_GAME/USRDIR/chr",
+                                    "~/ROMs/ps3/BLES00932/PS3_GAME/USRDIR/chr",
+                                    "~/roms/ps3/Demon's Souls/PS3_GAME/USRDIR/chr",
+                                    "~/roms/ps3/BLES00932/PS3_GAME/USRDIR/chr",
+                                    "~/Games/PS3/Demon's Souls/PS3_GAME/USRDIR/chr",
+                                    "~/Games/PS3/BLES00932/PS3_GAME/USRDIR/chr"
+                                ],
+                                "partial": true,
+                                "files": [
+                                    "c5001/c5001.chrbnd",
+                                    "c5000/c5000.chrbnd",
+                                    "c5010/c5010.chrbnd",
+                                    "c5020/c5020.chrbnd",
+                                    "c5100/c5100.chrbnd",
+                                    "c4050/c4050.chrbnd",
+                                    "c6050/c6050.chrbnd",
+                                    "c5060/c5060.chrbnd",
+                                    "c3040/c3040.chrbnd",
+                                    "c6030/c6030.chrbnd",
+                                    "c5040/c5040.chrbnd",
+                                    "c6020/c6020.chrbnd",
+                                    "c5030/c5030.chrbnd",
+                                    "c5090/c5090.chrbnd",
+                                    "c5080/c5080.chrbnd",
+                                    "c6040/c6040.chrbnd"
+                                ]
+                            },
+                            {
+                                "label": "Demon's Souls' menu folder (the same disc): pictures of the people, for Ref and the Map",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ps3/Demon's Souls/PS3_GAME/USRDIR/menu",
+                                    "~/Emulation/roms/ps3/Demon's Souls/PS3_GAME/USRDIR/menu",
+                                    "~/Emulation/roms/ps3/Demon's Souls.ps3/PS3_GAME/USRDIR/menu",
+                                    "~/Emulation/roms/ps3/BLES00932/PS3_GAME/USRDIR/menu",
+                                    "~/retrodeck/roms/ps3/Demon's Souls.ps3/PS3_GAME/USRDIR/menu",
+                                    "~/ROMs/ps3/Demon's Souls/PS3_GAME/USRDIR/menu",
+                                    "~/ROMs/ps3/BLES00932/PS3_GAME/USRDIR/menu",
+                                    "~/roms/ps3/Demon's Souls/PS3_GAME/USRDIR/menu",
+                                    "~/roms/ps3/BLES00932/PS3_GAME/USRDIR/menu",
+                                    "~/Games/PS3/Demon's Souls/PS3_GAME/USRDIR/menu",
+                                    "~/Games/PS3/BLES00932/PS3_GAME/USRDIR/menu"
+                                ],
+                                "partial": true,
+                                "files": [
+                                    "01.tpf",
+                                    "03.tpf",
+                                    "05.tpf",
+                                    "06.tpf",
+                                    "08.tpf",
+                                    "09.tpf",
+                                    "10.tpf",
+                                    "13.tpf",
+                                    "14.tpf",
+                                    "15.tpf",
+                                    "16.tpf"
+                                ]
                             }
                         ]
                     }
@@ -1729,11 +1794,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "f74d21da5e078514d995e0c1058dc14b736954fad05418c71d5021c4298c0380"
+                    "sha256": "81f5e29bb27c5534934c305f18b2d56f305a4f6815bec188ec6b852c4564f450"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "837630c77ca562b747002fe0d80a50d28a86df7bc1339bb1024abe5304a9c3be"
+                    "sha256": "8ad24355c82abd56ccedecaf1271bcac72b6c050b18980c14a4aa301f5e9a6ab"
                 }
             }
         },
