@@ -36,6 +36,9 @@ words; `--paraphrase` lists sentences that follow a source sentence (#209).
   past it, so a search that stops being linear fails a test and doesn't hang (#378).
 - **OVERLAP-10** A run through very many split words is found in time linear in its length: the
   search shares the words it has taken and copies none of them per step (#378).
+- **OVERLAP-11** A shared run of any length is found: the search holds no more than a fixed
+  stack depth for the text's length, whether the run is plain words or words split at line
+  ends (#423).
 - **OVERLAP-06** `--paraphrase` rejoins a split word without cutting the sentence it is in: a tail
   alone on its line, or a word split over three lines, leaves no blank line, so the sentence stays
   one sentence, and its line number is where it starts (#305).

@@ -4,7 +4,7 @@
  * commit). `gameslate-plugin overlap` runs it over a plugin's files and its private/ sources.
  */
 
-import { guard } from '../guard.js';
+import { chainToWords, makeTake, type Chain } from './overlap-extend.js';
 
 /** The default run length the licensing rule names. */
 export const OVERLAP_MIN_WORDS = 6;
@@ -190,25 +190,6 @@ function searchRuns(args: {
     return runsIn(units, sourceShingles, minWords, args.maxSteps);
 }
 
-/* Words a run took, as a linked list: a run's tail is shared by every run that leads into it,
- * so extending one copies nothing. */
-interface Chain {
-    word: string;
-    next: Chain | undefined;
-}
-
-function chainToWords(chain: Chain | undefined): string[] {
-    const words: string[] = [];
-    for (let at = chain; at !== undefined; at = at.next) words.push(at.word);
-    return words;
-}
-
-function prepend(words: readonly string[], onto: Chain | undefined): Chain | undefined {
-    let chain = onto;
-    for (let i = words.length - 1; i >= 0; i--) chain = { word: words[i] ?? '', next: chain };
-    return chain;
-}
-
 interface Found {
     head: string[];
     extra: Chain | undefined;
@@ -217,13 +198,6 @@ interface Found {
     /** the unit after the last one the run took a word from */
     end: number;
     sources: string[];
-}
-
-interface Extension {
-    /** the words a run takes past the ones it has */
-    extra: Chain | undefined;
-    length: number;
-    end: number;
 }
 
 /* The run search works out each (unit, last n-1 words) once: a memo state. A unit is reached with
@@ -253,48 +227,12 @@ function makeBegin(
     n: number,
     maxSteps = defaultMaxSteps(units, n),
 ): (from: number, words: readonly string[]) => Found | undefined {
-    let steps = 0;
     const shared = (words: readonly string[]) => {
         const key = words.slice(-n).join(' ');
         return sourceShingles.some(([, set]) => set.has(key));
     };
-    /* The last n-1 words, all the next word needs to complete a window. */
+    const take = makeTake(units, shared, n, maxSteps);
     const tailOf = (words: readonly string[]) => (n > 1 ? words.slice(-(n - 1)) : []);
-    /* The longest further run from unit `from` given the last n-1 words taken; the first of equal
-     * readings wins. It depends on nothing else, so each (unit, tail) is worked out once: a run
-     * through m split words stays linear instead of 2^m. */
-    const memo = new Map<string, Extension>();
-    const extend = (from: number, tail: readonly string[]): Extension => {
-        const key = `${from}|${tail.join(' ')}`;
-        const known = memo.get(key);
-        if (known !== undefined) return known;
-        guard(++steps <= maxSteps, () => `overlap search passed ${maxSteps} states: not linear`);
-        let best: Extension = { extra: undefined, length: 0, end: from };
-        for (const option of units[from]?.options ?? []) {
-            const found = take(from + 1, tail, option);
-            if (found.length > best.length) best = found;
-        }
-        memo.set(key, best);
-        return best;
-    };
-    /* take `pending` word by word while each window is shared, then try each reading of the next unit */
-    const take = (from: number, tail: readonly string[], pending: readonly string[]): Extension => {
-        let words = tail;
-        const got: string[] = [];
-        for (const word of pending) {
-            if (!shared([...words, word])) {
-                return { extra: prepend(got, undefined), length: got.length, end: from };
-            }
-            words = tailOf([...words, word]);
-            got.push(word);
-        }
-        const rest = extend(from, words);
-        return {
-            extra: prepend(got, rest.extra),
-            length: got.length + rest.length,
-            end: rest.end,
-        };
-    };
     /* gather the first n words, trying each reading, and start the run if a source has them */
     const begin = (from: number, words: readonly string[]): Found | undefined => {
         if (words.length >= n) {
