@@ -151,14 +151,20 @@ export function recordStarted(
 }
 
 /* whether another process than this one is alive: signal 0 only asks (EPERM: alive, not ours) */
-function aliveElsewhere(pid: number): boolean {
+export function aliveElsewhere(pid: number): boolean {
     if (pid === process.pid) return false;
     try {
         process.kill(pid, 0);
         return true;
     } catch (e) {
+        const code = e instanceof Error && 'code' in e ? e.code : undefined;
         /* Recovered: ESRCH means no such process, so the run is over; EPERM means it is there */
-        return e instanceof Error && 'code' in e && e.code === 'EPERM';
+        if (code === 'ESRCH') return false;
+        if (code === 'EPERM') return true;
+        /* Not recovered: any other code says nothing of the process, and reading it as "not
+         * running" would let a second build into a folder one is writing. The caller reports it
+         * (`attempt` in launch-build.ts logs it and builds nothing), so the next launch asks again. */
+        throw new Error(`could not tell whether process ${pid} is running`, { cause: e });
     }
 }
 

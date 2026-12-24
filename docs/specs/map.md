@@ -502,10 +502,12 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   that is read-only) is kept in memory until GameSlate next runs, so the PC does not start that
   game again each time it is seen (MAP-81); the log says once that it could not be kept. _(#351)_
 - **MAP-106** A build the PC would start by itself because its last run began and never ended
-  (MAP-85) is not started while the process that began it is still alive and is not the PC's own:
-  `extract-assets` run in a terminal is a run in progress, not one cut short, and two builds would
-  write one folder. A record without that process (from before it was kept) reads as cut short, as
-  before. _(#351)_
+  (MAP-85) is not started while the process that began it is still alive and is not the PC's own
+  (modulo a reused pid: the PC checks the number, not the program, so a run that died and left a
+  number another program now holds holds the build back until that program ends, and the log
+  says so). `extract-assets` run in a terminal is a run in progress, not one cut short, and two
+  builds would write one folder. A record without that process (from before it was kept) reads as
+  cut short, as before. _(#351)_
 - **MAP-100** The line (MAP-101) is drawn once for the page, not for each picture or section, and
   only when the PC says other code built the maps ("older"). It is not drawn when the maps are
   current, when none were ever built (the Map's own message for that stands), when the installed

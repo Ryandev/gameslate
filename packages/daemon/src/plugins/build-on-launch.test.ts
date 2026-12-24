@@ -35,6 +35,22 @@ const DONE: JobResult = {
     cancelled: false,
     undeclaredPinCategories: [],
 };
+/* A read-only folder stays writable for root, and on Windows chmod does nothing: the MAP-105 test
+ * then has no failed write to see, so it is left out there (it runs wherever chmod 0555 holds). */
+const readOnlyHolds = (() => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-readonly-'));
+    try {
+        fs.chmodSync(dir, 0o555);
+        fs.accessSync(dir, fs.constants.W_OK);
+        return false;
+    } catch {
+        /* Recovered: not writable is the answer asked for */
+        return true;
+    } finally {
+        fs.chmodSync(dir, 0o755);
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+})();
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
 function rig(
@@ -268,11 +284,17 @@ describe('building a game by itself when it launches', () => {
         fs.writeFileSync(path.join(out, 'manifest.json'), '{}');
         /* this test's parent is alive and is not this process */
         recordStarted(out, ASSET_CODE, new Date(0), process.ppid);
-        const { control, starts } = rig();
+        const { control, starts, lines } = rig();
         await buildOnLaunch(control, 'g');
         await settle();
         expect(control.currentJob()).toBeNull();
         expect(starts).toEqual([]);
+        /* held back by a number that may be another program's now: the log says so, once */
+        await buildOnLaunch(control, 'g');
+        await settle();
+        expect(
+            lines.filter(l => /not building g on launch: a process that began/.test(l)),
+        ).toHaveLength(1);
     });
 
     it('MAP-106: a begun record of a process that is gone is a run cut short, built again', async () => {
@@ -288,23 +310,28 @@ describe('building a game by itself when it launches', () => {
         expect(starts).toHaveLength(1);
     });
 
-    it('MAP-105: an end that could not be written down is still not built again by itself', async () => {
-        const out = path.join(home, 'local-assets', 'g');
-        fs.mkdirSync(out, { recursive: true });
-        fs.chmodSync(out, 0o555);
-        try {
-            const { control, starts, lines } = rig({ result: { ...DONE, built: 0, failed: 1 } });
-            await buildOnLaunch(control, 'g');
-            await settle();
-            expect(control.currentJob()?.state).toBe('failed');
-            expect(lines.join('\n')).toMatch(/could not keep how g's build ended/);
-            for (let i = 0; i < 3; i++) await buildOnLaunch(control, 'g');
-            await settle();
-            expect(starts).toHaveLength(1);
-        } finally {
-            fs.chmodSync(out, 0o755);
-        }
-    });
+    it.runIf(readOnlyHolds)(
+        'MAP-105: an end that could not be written down is still not built again by itself',
+        async () => {
+            const out = path.join(home, 'local-assets', 'g');
+            fs.mkdirSync(out, { recursive: true });
+            fs.chmodSync(out, 0o555);
+            try {
+                const { control, starts, lines } = rig({
+                    result: { ...DONE, built: 0, failed: 1 },
+                });
+                await buildOnLaunch(control, 'g');
+                await settle();
+                expect(control.currentJob()?.state).toBe('failed');
+                expect(lines.join('\n')).toMatch(/could not keep how g's build ended/);
+                for (let i = 0; i < 3; i++) await buildOnLaunch(control, 'g');
+                await settle();
+                expect(starts).toHaveLength(1);
+            } finally {
+                fs.chmodSync(out, 0o755);
+            }
+        },
+    );
 
     it('MAP-85: maps from before records were kept are still left alone', async () => {
         const out = path.join(home, 'local-assets', 'g');
