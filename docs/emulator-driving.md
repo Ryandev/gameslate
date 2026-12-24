@@ -348,8 +348,11 @@ game over (lives lost at the Corneria boss from frame 20000), so the glitchless 
   (`DispMethod` 1; 1.9.2's OpenGL path failed with "Error compiling shader") and no sound. If the
   script hasn't written its first line 3 minutes after launch, BizHawk is stopped. The display method doesn't touch
   sync: Star Fox 64's 7400 logged identical lives, hits and shields under GDI+ and D3D11.
-- **Out of the way**: BizHawk starts minimized (`Start-Process -WindowStyle Minimized`) with
-  `RunInBackground` on; it emulated about 1000 frames per 4 s minimized. Before each run the
+- **Out of the way**: BizHawk starts on a Windows desktop of its own (`gameslate-drive`), with
+  `RunInBackground` on, so its windows never show and can't take the focus from whoever is at the
+  laptop: started minimized on the desktop in use, it came to the front for 0.8 s (2026-12-23).
+  The desktop goes when BizHawk does. A start WSL dropped and `drive` tries again gives back the
+  BizHawk already on that run. Before each run the
   tool empties every `SaveRAM` folder of its BizHawk, so a movie starts from its own save RAM
   (`StartsFromSaveRam`, `MovieSaveRam.bin`) or none, never an earlier run's.
 - **Prerequisites on Windows**: .NET 4.8 (Release ≥ 528040), the VC++ 2010 and 2015+ runtimes,

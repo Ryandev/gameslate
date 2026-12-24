@@ -54,6 +54,7 @@ export function useConsentAnswers(active: boolean): ConsentAnswersApi {
                 () => !stopped && setPollError(null),
                 (e: unknown) => !stopped && setPollError(errorText(e)),
             );
+        /* the first read of this poll: tick() handles its own failure (pollError), so it has no result to keep */
         void tick();
         const timer = window.setInterval(() => void tick(), POLL_MS);
         return () => {

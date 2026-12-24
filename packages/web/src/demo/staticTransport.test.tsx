@@ -21,6 +21,7 @@ const sink = () => ({
     bumpGuides: vi.fn(),
     setGameRunning: vi.fn(),
     setUnsupportedGame: vi.fn(),
+    setUnsupportedVersion: vi.fn(),
     setReadingStopped: vi.fn(),
     setConnectedClients: vi.fn(),
     adoptSession: vi.fn(),

@@ -68,6 +68,25 @@ an agent's claim you haven't checked is written as its claim ("the PC run report
 campaigns' maps, relayed from an agent's report; the cog has no file pick, and the next agent
 spent its run finding the bug was CLI-only and in the core.
 
+## Check an item isn't parked before briefing it
+
+Before an agent's brief, read the top of `docs/plan-4of5.md`, where parked work is recorded: **N64
+is parked** (fixes, agreed features, and what every game gets; anything new for one N64 game waits
+until nothing else does). Read the open issues labelled `backlog` too (`gh issue list --label
+backlog`, core and plugin repo): each waits until someone asks. A gap in a parked game's README isn't
+backlog. Path finding (#315) was briefed on 2026-12-23, the day it was put there. Why: on
+2026-12-23 two N64 batches and a set of new map pins were briefed against that decision, and the
+maintainer had to stop them.
+
+## Draw a line
+
+A feature that is built, tested and released is done. An "untested in play" note, a small visual nit
+or a low review finding goes in a ticket, never an agent's brief of its own; do it now only when it's
+quick, or when a player reports it. **Decided (the maintainer, 2026-12-23):** "sometimes a piece of
+software is like art, there is always room for improvement, but if its minor/small I think we can put
+it in a ticket & move on". Why: a Wind Waker run to watch a pin tick was put in the overnight plan
+though the pins were released and matched shared saves.
+
 ## Check an item isn't done before briefing it
 
 A backlog line can be stale. Before writing an agent's brief, read the target's own record:

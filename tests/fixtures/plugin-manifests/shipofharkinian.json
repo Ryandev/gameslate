@@ -2,7 +2,7 @@
     "id": "shipofharkinian",
     "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
     "author": "Ryandev",
-    "version": "0.8.16",
+    "version": "0.8.22",
     "sdkApi": 5,
     "games": [
         {
@@ -12,7 +12,8 @@
                 {
                     "label": "Ship of Harkinian's oot.o2r",
                     "folders": [
-                        "~/Games/ShipOfHarkinan"
+                        "~/Games/ShipOfHarkinan",
+                        "~/Games/ShipOfHarkinian"
                     ],
                     "subfolders": [
                         "mods"
@@ -57,6 +58,11 @@
                     "kind": "program"
                 },
                 {
+                    "id": "1bef0c52c153f99b32de4776051d3c9a59beb19b",
+                    "name": "soh.elf",
+                    "kind": "program"
+                },
+                {
                     "id": "CZLE.2",
                     "name": "THE LEGEND OF ZELDA",
                     "kind": "image",
@@ -71,7 +77,8 @@
                 {
                     "label": "2 Ship 2 Harkinian's mm.o2r",
                     "folders": [
-                        "~/Games/2Ship2Harkinan"
+                        "~/Games/2Ship2Harkinan",
+                        "~/Games/2Ship2Harkinian"
                     ],
                     "subfolders": [
                         "mods"
@@ -185,10 +192,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "9c0f5e7b947cb1ffc5283a98918f776af0cb4d1b849071b71145890a78b453f9"
+        "sha256": "7d74dfa2e2e4f2e890b591f662ceaa30f653bf6d75183c27752df28675df768f"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "1be7b4d49c458c01ef6eaf483dd020803d3fe38101ad7c76bd3991fa03d4ef6d"
+        "sha256": "cc6b34ff6c177a88295c57ae5be7cda2d86f094be20c39f622e4e05e3a71cb4f"
     }
 }

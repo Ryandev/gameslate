@@ -52,13 +52,13 @@ import { consentPosts, consentRoutes, pausedProblem } from '../attach/consent-po
 const MAX_BODY_CHARS = 2000;
 const MAX_ACCEPT_BODY_CHARS = 200_000;
 
-const FeatureRequestSchema = z.object({
+export const FeatureRequestSchema = z.object({
     pluginId: z.string(),
     feature: PluginFeatureSchema,
     on: z.boolean(),
 });
-const JobRequestSchema = z.object({ gameId: z.string(), folder: z.string() });
-const AcceptFilesSchema = z.object({
+export const JobRequestSchema = z.object({ gameId: z.string(), folder: z.string() });
+export const AcceptFilesSchema = z.object({
     pluginId: z.string(),
     grants: z.array(FileGrantSchema).max(MAX_FILE_GRANTS),
 });

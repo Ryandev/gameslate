@@ -211,7 +211,7 @@ describe('a Windows emulator as the OS-neutral reader', () => {
         expect(() => reader.read(0x1000n, 1)).toThrow(/handle is closed/);
     });
 
-    it.each(['isValidRange', 'resolveSymbol', 'imageRegions'] as const)(
+    it.each(['isValidRange', 'resolveSymbol', 'findModule', 'imageRegions'] as const)(
         'OSPROC-10: %s is refused by name, never answered with nothing',
         operation => {
             const { reader } = openedReader();

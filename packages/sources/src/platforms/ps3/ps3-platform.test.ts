@@ -294,6 +294,7 @@ describe('openPluginSession for a PlayStation 3 game', () => {
                 const bytes = fake.read(a, n);
                 return bytes ? Buffer.from(bytes) : null;
             },
+            findModule: () => null,
             imageRegions: () => [],
             readableRegions: () => {
                 throw new Error("a PS3's guest is found in shared memory");

@@ -28,9 +28,10 @@ a switch in Settings → Share with another device.
   into the settings: on ChimeraOS the PC's own browser is the TV's (GNOME Web, not yet checked
   under gamescope), so a phone that turned a saved setting off might find no way back on; with
   the unit's setting the switch can't be turned off there, and Settings says why. The release's
-  `gameslate.service` (README, Install) is the same file: a
-  Linux PC started by it is reachable from the network, as every Linux PC was before; one started
-  by hand (`gameslate daemon`) follows the switch.
+  `gameslate.service` is the same file, with those lines between `# gaming-pc-only` markers: the
+  one-step Linux install (`linux-install.md`, LINUXINSTALL-26) writes it without them, so a
+  desktop follows the switch (off until the player turns it on, and they can turn it off);
+  `deploy-chimeraos` and `install-chimeraos.sh` copy it whole.
 - **The PC's own browser opens `http://localhost:<port>/`**: the tray's Open GameSlate, a second
   launch (`gameslate open`) and the first start. It answers either way. Share's QR code on that
   page draws the PC's network link, which the PC gives. A tester whose browser had the page on
@@ -138,6 +139,55 @@ address.
   Android's resolver asks this way and listens only on its own port, so without it no Android
   phone opened `gameslate-<pc>.local`. _(Found 2026-12-21, #17: a Pixel 7a on Android 17 asked
   from its own port and got no answer.)_
+- **NETWORK-17** No route reads a request's body except through `readRequestBody`, which stops at
+  a size the route names: a body over it is refused, and nothing in the daemon's sources reads
+  `req` another way (its `data` or `readable` events, `for await`, `pipe`, `read`,
+  `stream/consumers`). _(The maintainer approved #233, 2026-12-22.)_
+- **NETWORK-18** A device that opens a connection and sends nothing, starts a TLS handshake and
+  stalls, or sends its request headers too slowly or never, is cut off after 15 s (a check runs every 5 s, so the cut can come up to 5 s late), and one
+  that sends a request's body too slowly after 60 s; the http and the https server both, so idle
+  sockets can't hold the daemon open. All the figures come from one place
+  (`network/request-limits.ts`), the servers are made only there, and ESLint refuses
+  `createServer` and `new http.Server` anywhere else in the daemon. _(#233.)_
+- **NETWORK-19** A frame over 1 MiB on the live socket closes it (1009) as it arrives, before any
+  of it is parsed; one of exactly 1 MiB is taken. _(#233; the cap was set 2026-12-12 in the
+  security audit, L3.)_
+- **NETWORK-20** A screen may send 50 messages at once and 25 a second after that; the one past
+  its budget closes its socket (1008) before it is parsed, and nothing it sent after is handled.
+  A screen that taps now and then is never near it. _(#233.)_
+- **NETWORK-21** The live socket is refused (503) to a device that already holds 20 sockets (counted by address and who it is, so a
+  proxy on the PC that makes every device 127.0.0.1 doesn't use up the PC's own), to
+  an unpaired device while unpaired devices hold 60, and to anyone while the daemon holds 100; a
+  socket that closes frees its place at once. Who is unpaired is the pairing's answer (not an
+  address), so with the unpaired 60 taken the PC's own page and a paired device still open. A
+  refused screen is said in the daemon's log, at most once a minute, since the page shows it as
+  "PC offline". _(#233.)_
+- **NETWORK-22** A page that finds a gap in the daemon's patches asks for the whole state once, and
+  asks again only after the whole state (or a new welcome) has come, however many patches were
+  queued behind the gap. _(#233: 60 queued patches sent 60 asks, over a screen's burst of 50.)_
+- **NETWORK-23** A page that wakes (`visibilitychange` and `online` together) while its socket is
+  still connecting opens no second one. _(#233.)_
+- **NETWORK-24** A screen whose socket has more than 4 MiB the daemon sent and it hasn't read is
+  cut off, but only when it is still over that line 5 s after it was first seen over (a welcome
+  is over it as it is sent, and drains); until then it is sent nothing, and once it is back under
+  the line it is welcomed again, so it isn't left out of date. A `resync` is not answered while its
+  queue is over the line. A trail from a screen has at most 200 waypoints, and the trail's and the
+  spotlight's labels and ids are bounded as a state's are, so the budget of messages also bounds
+  what the daemon queues. The bound is per screen: the daemon's most is that times the sockets it
+  allows.
+- **NETWORK-25** Every welcome carries the pins, so they are bounded in all, on write and when
+  read from the file: at most 100 games, 1,500 custom notes and 8,000 done marks, and no more than
+  1.5 MiB (notes) and 1.25 MiB (marks) of JSON, which a count can't bound (a control character is
+  six characters in JSON). A pin may name only a game a loaded pack provides, or one that already
+  holds pins. Unpaired devices may fill 60% of that, so the PC's and the paired devices' notes
+  always have room; a pin that isn't kept is answered to its screen with the pins that are. A file
+  over the bounds is cut to its newest games and entries, and the file as it was is kept beside it
+  (`.over-cap`) and said in the log. A game no pack provides is not dropped first: the packs aren't
+  loaded when the file is read, and a plugin missing today keeps its notes. _(#233.)_
+
+**Decided (the maintainer, #233, closed here):** the ticket's "pairing codes" bullet is already
+decided: PAIRING-26 gives a code 128 bits and slows wrong tries per address, so the ticket's
+"six-digit code" is stale and nothing is built for it in this change.
 
 ## Proof on the laptop (Windows 11, 2026-12-18)
 

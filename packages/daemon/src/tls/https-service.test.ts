@@ -1,7 +1,7 @@
 import { X509Certificate } from 'node:crypto';
 import fs from 'node:fs';
 import type https from 'node:https';
-import type { AddressInfo } from 'node:net';
+import net, { type AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import tls from 'node:tls';
@@ -9,6 +9,7 @@ import createDebug from 'debug';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CertificateStore } from './certificate-store.js';
 import { CHECK_EVERY_MS, HttpsService, type PcNames } from './https-service.js';
+import { SERVER_LIMITS, type ServerLimits } from '../network/request-limits.js';
 
 /* Not a budget: RSA 2048 keys take from 50 ms to seconds on a loaded machine. */
 const KEYGEN_TIMEOUT_MS = 60_000;
@@ -22,7 +23,7 @@ afterEach(() => {
     for (const dir of folders.splice(0)) fs.rmSync(dir, { recursive: true, force: true });
 });
 
-function serviceWith(names: { now: PcNames | Error }) {
+function serviceWith(names: { now: PcNames | Error }, limits?: ServerLimits) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-https-service-'));
     folders.push(dir);
     const asked = { count: 0 };
@@ -42,6 +43,7 @@ function serviceWith(names: { now: PcNames | Error }) {
         },
         setup: () => undefined,
         log: line => lines.push(line),
+        ...(limits ? { limits } : {}),
     });
     return { service, dir, asked, lines };
 }
@@ -304,6 +306,81 @@ describe('the https service', () => {
             expect(service.address).toBeNull();
             await service.refresh();
             expect(service.address).toBe(address);
+        },
+        KEYGEN_TIMEOUT_MS,
+    );
+});
+
+describe('the https server cuts a slow connection (NETWORK-18)', () => {
+    const QUICK: ServerLimits = {
+        ...SERVER_LIMITS,
+        headersTimeout: 100,
+        requestTimeout: 200,
+        connectionsCheckingInterval: 50,
+        handshakeTimeout: 100,
+    };
+    /* the listeners' way: a front server hands each connection to the https server */
+    async function front(service: HttpsService): Promise<number> {
+        await service.start();
+        service.stop();
+        const server = service.secureServer;
+        if (server === null) throw new Error('no server after start');
+        const net_ = net.createServer(socket => server.emit('connection', socket));
+        fronts.push(net_);
+        await new Promise<void>(resolve => net_.listen(0, '127.0.0.1', resolve));
+        return (net_.address() as AddressInfo).port;
+    }
+    const fronts: net.Server[] = [];
+    afterEach(() => {
+        for (const f of fronts.splice(0)) f.close();
+    });
+    /* never waits for a fixed time: it fails if the server hasn't cut the socket in the room */
+    const cut = (socket: net.Socket): Promise<void> =>
+        new Promise((resolve, reject) => {
+            const timer = setTimeout(() => {
+                socket.destroy();
+                reject(new Error('the server had not closed the socket'));
+            }, 10_000);
+            socket.on('close', () => {
+                clearTimeout(timer);
+                resolve();
+            });
+            socket.on('error', () => undefined);
+            socket.resume();
+        });
+
+    it(
+        'NETWORK-18: a TLS client that never finishes its request headers',
+        async () => {
+            const { service, dir } = serviceWith(
+                { now: { httpsName: 'chimeraos.local', ip: '192.168.1.250' } },
+                QUICK,
+            );
+            const port = await front(service);
+            const ca = fs.readFileSync(path.join(dir, 'tls', 'authority.pem'), 'utf8');
+            const socket = tls.connect({
+                host: '127.0.0.1',
+                port,
+                servername: 'chimeraos.local',
+                ca,
+            });
+            socket.once('secureConnect', () => socket.write('GET / HTTP/1.1\r\nHost: x\r\n'));
+            await expect(cut(socket)).resolves.toBeUndefined();
+        },
+        KEYGEN_TIMEOUT_MS,
+    );
+
+    it(
+        'NETWORK-18: a connection that starts a TLS handshake and stalls',
+        async () => {
+            const { service } = serviceWith(
+                { now: { httpsName: 'chimeraos.local', ip: '192.168.1.250' } },
+                QUICK,
+            );
+            const port = await front(service);
+            const socket = net.connect(port, '127.0.0.1');
+            socket.write(Buffer.from([0x16, 0x03, 0x01]));
+            await expect(cut(socket)).resolves.toBeUndefined();
         },
         KEYGEN_TIMEOUT_MS,
     );

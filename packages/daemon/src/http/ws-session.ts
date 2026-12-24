@@ -13,7 +13,9 @@ import type { PackCatalog } from '../pack/pack-views.js';
 import {
     deleteCustomPin,
     resetGamePins,
-    setPinDone,
+    PIN_LIMITS,
+    setPinDoneWithin,
+    UNPAIRED_PIN_LIMITS,
     upsertCustomPin,
     type CompletedPins,
     type CustomPins,
@@ -21,10 +23,19 @@ import {
 import { usableLastSession, type PlayerStore } from '../player/player-store.js';
 import { refusalFor, type Asker } from '../pairing/pairing.js';
 import type { Who } from './routes.js';
-import { wallClockMs } from '@gameslate/sources';
+import { monotonicMs, wallClockMs } from '@gameslate/sources';
+import {
+    MAX_BUFFERED_BYTES,
+    MessageBudget,
+    OVER_THE_LINE_GRACE_MS,
+    type SocketCounts,
+} from './ws-limits.js';
 import type { ConsentDesk, ConsentScreen } from '../attach/consent-desk.js';
 
 const debug = createDebug('gameslate:ws');
+
+/** WebSocket close code 1008: the screen broke a rule of the server's (RFC 6455 §7.4.1). */
+const CLOSE_POLICY = 1008;
 
 export type ScreenMessage = Exclude<ClientWsMessage, { type: 'auth' }>;
 
@@ -56,6 +67,10 @@ export interface WsHost {
     broadcast(msg: ServerWsMessage): void;
     /** the first-time read prompt, shown to each screen as its level allows (SETTINGS-107) */
     consent?: ConsentDesk;
+    /** the open live sockets by address (NETWORK-21) */
+    sockets: SocketCounts;
+    /** the clock a screen's message budget runs on: a test's own (testing.md, "Time under load") */
+    now?: () => number;
     /** who may send each message: the daemon's is `WS_MESSAGE_WHO`, a test's its own */
     messageWho?: Readonly<Record<ScreenMessage['type'], Who>>;
 }
@@ -66,20 +81,60 @@ export function sendTo(ws: WebSocket, msg: ServerWsMessage): void {
     }
 }
 
+/* when each screen was first seen over MAX_BUFFERED_BYTES, until it is seen under it again */
+const overTheLineSince = new WeakMap<WebSocket, number>();
+/* the screens skipped while over it: they missed something, and nothing on the page would say so */
+const missedWhileOver = new WeakSet<WebSocket>();
+
 export function broadcastTo(
     clients: ReadonlySet<WebSocket>,
     msg: ServerWsMessage,
     droppablePositionFrame: boolean,
+    opts: {
+        now?: () => number;
+        /** welcomes a screen again, once it is back under the line after missing messages */
+        catchUp?: (ws: WebSocket) => void;
+    } = {},
 ): void {
+    const now = opts.now ?? monotonicMs;
     const encoded = JSON.stringify(msg);
     for (const ws of clients) {
         if (ws.readyState !== WebSocket.OPEN) continue;
+        if (ws.bufferedAmount > MAX_BUFFERED_BYTES) {
+            /* a screen that doesn't read would make the daemon queue everything it is sent, but
+             * one that is reading a big welcome is over the line for a moment: cut it only when
+             * it is still over a grace later; it reconnects to a fresh state (NETWORK-25) */
+            const since = overTheLineSince.get(ws) ?? now();
+            overTheLineSince.set(ws, since);
+            missedWhileOver.add(ws);
+            if (now() - since >= OVER_THE_LINE_GRACE_MS) {
+                debug('a screen has %d bytes unread: cut off', ws.bufferedAmount);
+                ws.terminate();
+            }
+            continue;
+        }
+        overTheLineSince.delete(ws);
+        if (missedWhileOver.delete(ws) && opts.catchUp) {
+            opts.catchUp(ws);
+            continue;
+        }
         // Backpressure coalescing on slow Wi-Fi clients (H7)
         if (droppablePositionFrame && ws.bufferedAmount > 32768) {
             continue;
         }
         ws.send(encoded);
     }
+}
+
+/** `broadcastTo` the host's screens, welcoming again one that missed messages while over the line. */
+export function sendToAll(
+    host: WsHost,
+    msg: ServerWsMessage,
+    droppablePositionFrame: boolean,
+): void {
+    broadcastTo(host.clients, msg, droppablePositionFrame, {
+        catchUp: ws => sendWelcome(host, ws),
+    });
 }
 
 /** Closes every screen's socket and forgets them, at shutdown. */
@@ -131,7 +186,8 @@ function heartbeat(live: LiveSession, connectedClients: number): ServerWsMessage
     };
 }
 
-function sendWelcomeToClient(host: WsHost, ws: WebSocket): void {
+/** What a screen is sent when it opens, and again when it is caught up: the whole picture. */
+export function sendWelcome(host: WsHost, ws: WebSocket): void {
     const { live, store } = host;
     const openCount = countOpenClients(host.clients);
     const lastSession = live.activeGameId
@@ -146,6 +202,7 @@ function sendWelcomeToClient(host: WsHost, ws: WebSocket): void {
         activeGameId: live.activeGameId,
         stateSchemaVersion: live.activeSchemaVersion,
         unsupportedBuild: live.unsupportedBuild,
+        unsupportedVersion: live.unsupportedVersion,
         readingStopped: live.readingStopped,
         connectedClients: openCount,
         recentEvents: live.recentEvents,
@@ -160,14 +217,27 @@ function sendWelcomeToClient(host: WsHost, ws: WebSocket): void {
     } else if (lastSession) {
         sendViews(host.packs(), ws, lastSession.gameId, lastSession.state);
     }
-    if (openCount > 1) host.broadcast(heartbeat(live, openCount));
+}
+
+function sendWelcomeToClient(host: WsHost, ws: WebSocket): void {
+    sendWelcome(host, ws);
+    const openCount = countOpenClients(host.clients);
+    if (openCount > 1) host.broadcast(heartbeat(host.live, openCount));
 }
 
 /** Messages from a screen: any screen on the network may change pins and overlays. */
-function handleClientMessage(host: WsHost, ws: WebSocket, msg: ScreenMessage): void {
-    const { live, store } = host;
+function handleClientMessage(
+    host: WsHost,
+    ws: WebSocket,
+    from: { msg: ScreenMessage; asker: Asker },
+): void {
+    const { msg } = from;
+    const { live } = host;
     switch (msg.type) {
         case 'resync':
+            /* a full state is asked for again and again by a screen that isn't reading the last:
+             * not while that socket's queue is over the line, or the bound is a way round (NETWORK-25) */
+            if (ws.bufferedAmount > MAX_BUFFERED_BYTES) return;
             sendFullState(host, ws);
             return;
         case 'spotlight':
@@ -190,17 +260,44 @@ function handleClientMessage(host: WsHost, ws: WebSocket, msg: ScreenMessage): v
             host.broadcast({ type: 'ui:trail', timestamp: wallClockMs(), trail: live.activeTrail });
             return;
         case 'pin:done':
-            commitCompletedPins(
-                host,
-                setPinDone(store.completedPins, msg.gameId, msg.pinKey, msg.done),
-            );
+        case 'pin:resetGame':
+        case 'pin:custom:upsert':
+        case 'pin:custom:delete':
+            return handlePinMessage(host, ws, { msg, asker: from.asker });
+    }
+}
+
+type PinMessage = Extract<ScreenMessage, { type: `pin:${string}` }>;
+
+/** A change to the pins every screen shows. Who may fill how much of the room is by who asked. */
+function handlePinMessage(
+    host: WsHost,
+    ws: WebSocket,
+    from: { msg: PinMessage; asker: Asker },
+): void {
+    const { msg, asker } = from;
+    const { store } = host;
+    const limits = asker.kind === 'unpaired' ? UNPAIRED_PIN_LIMITS : PIN_LIMITS;
+    switch (msg.type) {
+        case 'pin:done': {
+            const next = mayNameGame(host, store.completedPins, msg.gameId)
+                ? setPinDoneWithin(limits, store.completedPins, msg)
+                : null;
+            if (next === null) return refusedPins(host, ws, 'completed');
+            commitCompletedPins(host, next);
             return;
+        }
         case 'pin:resetGame':
             commitCompletedPins(host, resetGamePins(store.completedPins, msg.gameId));
             return;
-        case 'pin:custom:upsert':
-            commitCustomPins(host, upsertCustomPin(store.customPins, msg.gameId, msg.pin));
+        case 'pin:custom:upsert': {
+            const next = mayNameGame(host, store.customPins, msg.gameId)
+                ? upsertCustomPin(store.customPins, msg.gameId, msg.pin, limits)
+                : null;
+            if (next === null) return refusedPins(host, ws, 'custom');
+            commitCustomPins(host, next);
             return;
+        }
         case 'pin:custom:delete': {
             const result = deleteCustomPin(
                 { custom: store.customPins, completed: store.completedPins },
@@ -233,6 +330,33 @@ function sendFullState(host: WsHost, ws: WebSocket): void {
 }
 
 /** Saves and shares new done marks; null means the request changed nothing. */
+/* A pin names a game a loaded pack provides, or one that already holds pins (so a note made before
+ * its plugin went can still be edited or unmarked): any device may write, and the game is a string
+ * of its choosing (NETWORK-25). */
+function mayNameGame(host: WsHost, held: Record<string, unknown>, gameId: string): boolean {
+    const gid = gameId.trim();
+    return host.packs().provides(gid) || held[gid] !== undefined;
+}
+
+/* A pin that wasn't kept (a game no pack provides, no room, bad input): its screen is told what
+ * is kept, so it isn't left showing a note or mark that the next welcome would drop. Not while its
+ * queue is over the line. */
+function refusedPins(host: WsHost, ws: WebSocket, which: 'custom' | 'completed'): void {
+    if (ws.bufferedAmount > MAX_BUFFERED_BYTES) return;
+    if (which === 'custom')
+        sendTo(ws, {
+            type: 'ui:customPins',
+            timestamp: wallClockMs(),
+            customPins: host.store.customPins,
+        });
+    else
+        sendTo(ws, {
+            type: 'ui:completedPins',
+            timestamp: wallClockMs(),
+            completedPins: host.store.completedPins,
+        });
+}
+
 function commitCompletedPins(host: WsHost, next: CompletedPins | null): void {
     if (!next) return;
     host.store.setCompletedPins(next);
@@ -261,7 +385,15 @@ export function handleWsConnection(host: WsHost, ws: WebSocket, asker: Asker): v
     };
     host.consent?.open(screen);
 
+    /* checked before the frame is parsed: a screen that floods is closed (1008), not served */
+    const budget = new MessageBudget(host.now ?? monotonicMs);
     ws.on('message', raw => {
+        if (ws.readyState !== WebSocket.OPEN) return;
+        if (!budget.take()) {
+            debug('a screen sent too many messages: closed');
+            ws.close(CLOSE_POLICY, 'too many messages');
+            return;
+        }
         try {
             const parsed = ClientWsMessageSchema.safeParse(JSON.parse(wsFrameText(raw)));
             if (!parsed.success) return;
@@ -271,7 +403,7 @@ export function handleWsConnection(host: WsHost, ws: WebSocket, asker: Asker): v
             if (msg.type === 'auth') return;
             const refusal = refusalFor((host.messageWho ?? WS_MESSAGE_WHO)[msg.type], asker);
             if (refusal !== null) return void debug('%s refused: %s', msg.type, refusal);
-            handleClientMessage(host, ws, msg);
+            handleClientMessage(host, ws, { msg, asker });
         } catch (e) {
             /* Reported: reportHandlerError drops a SyntaxError quietly (a frame that is not JSON, but
              * also a SyntaxError thrown inside the handler) and logs any other failure; the

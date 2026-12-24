@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { StringDecoder } from 'node:string_decoder';
 import createDebug from 'debug';
 import type { CustomMapPin, GameState } from '@gameslate/sdk';
 import {
@@ -207,15 +208,21 @@ export function abortedBody(res: ServerResponse): (e: unknown) => void {
 export function readRequestBody(req: IncomingMessage, maxChars: number): Promise<RequestBody> {
     return new Promise((resolve, reject) => {
         let body = '';
+        /* a character's bytes may be split across two chunks: the decoder holds the part until the rest comes */
+        const decoder = new StringDecoder('utf8');
         const onData = (chunk: Buffer): void => {
-            body += chunk.toString('utf8');
+            body += decoder.write(chunk);
             if (body.length <= maxChars) return;
             req.off('data', onData);
             req.pause();
             resolve({ kind: 'too-large' });
         };
         req.on('data', onData);
-        req.on('end', () => resolve({ kind: 'text', text: body }));
+        req.on('end', () => {
+            body += decoder.end();
+            if (body.length > maxChars) resolve({ kind: 'too-large' });
+            else resolve({ kind: 'text', text: body });
+        });
         req.on('error', reject);
     });
 }
@@ -276,7 +283,19 @@ export const IpcMessageSchema = z.discriminatedUnion('type', [
         plugin: z.object({ id: z.string().min(1), version: z.string().min(1) }).optional(),
         state: BridgeStateSchema,
     }),
-    z.object({ type: z.literal('bridge:unsupported'), detail: z.string().min(1) }),
+    z.object({
+        type: z.literal('bridge:unsupported'),
+        detail: z.string().min(1),
+        /* a game a plugin knows, in a version none verified (SHELL-37): the daemon says it in its
+         * own words from these two, so a wrapper's text never reaches the screen's sentence */
+        version: z
+            .object({ gameId: z.string().min(1).max(200), buildId: z.string().max(200).nullable() })
+            .strict()
+            .optional(),
+    }),
+    /* the game of an earlier `bridge:unsupported` is gone or read: taken back only while that line
+     * is the one shown (SHELL-33) */
+    z.object({ type: z.literal('bridge:unsupported-gone'), detail: z.string().min(1) }),
     z.object({ type: z.literal('bridge:stopped'), gameId: z.string().min(1) }),
     /* a wrapper opened a game: the process it reads and the build matched (SETTINGS-71). The
      * daemon cleans the name, and takes the plugin and the words from its own records. */

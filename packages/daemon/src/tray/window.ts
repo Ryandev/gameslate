@@ -1,8 +1,8 @@
 import {
     commandOfMenuId,
     MENU_IDS,
-    RESET_PAIRING_FAILED,
-    RESET_PAIRING_QUESTION,
+    FACTORY_RESET_FAILED,
+    FACTORY_RESET_QUESTION,
     trayMenu,
     type TrayCommand,
 } from './menu.js';
@@ -56,7 +56,7 @@ const WM_USER = 0x0400;
 const WM_APP = 0x8000;
 /** The icon's own messages to the window (uCallbackMessage). */
 export const WM_TRAY = WM_APP + 1;
-/** The daemon's thread to the window: a Reset pairing the player said Yes to failed (TRAY-13). */
+/** The daemon's thread to the window: a Factory reset the player said Yes to failed (TRAY-13). */
 export const WM_PAIRING_NOT_RESET = WM_APP + 2;
 /* NOTIFYICON_VERSION_4's events, in the low word of lParam */
 export const NIN_SELECT = WM_USER;
@@ -83,11 +83,11 @@ export interface TrayWindowOptions {
 /** The hidden window's behaviour. `handle` answers a message, or null for DefWindowProcW. */
 export class TrayWindow {
     private shown = false;
-    /* Reset pairing's message box is open: its modal loop still runs this window's messages */
+    /* Factory reset's message box is open: its modal loop still runs this window's messages */
     private asking = false;
     /* WM_CLOSE came (a Quit or Restart): it destroys an open question, which then answers 0 */
     private closing = false;
-    /* the message that Reset pairing failed is open: a second failure meanwhile adds no box */
+    /* the message that Factory reset failed is open: a second failure meanwhile adds no box */
     private warning = false;
 
     constructor(
@@ -149,26 +149,26 @@ export class TrayWindow {
         }
     }
 
-    /* the core's words only (RESET_PAIRING_FAILED): the message carries no data, so another
+    /* the core's words only (FACTORY_RESET_FAILED): the message carries no data, so another
      * program posting it can show only this box */
     private warnResetFailed(): void {
         if (this.warning) {
-            this.o.log('[tray] Reset pairing failed again while its message was open');
+            this.o.log('[tray] Factory reset failed again while its message was open');
             return;
         }
         this.warning = true;
         let shown: number;
         try {
-            const { text, caption } = RESET_PAIRING_FAILED;
+            const { text, caption } = FACTORY_RESET_FAILED;
             shown = this.api.warn(this.o.hwnd, text, caption);
         } finally {
             this.warning = false;
         }
         if (shown === 0 && this.closing) {
             this.o.log(
-                '[tray] Reset pairing failed: GameSlate stopped before its message was closed',
+                '[tray] Factory reset failed: GameSlate stopped before its message was closed',
             );
-        } else if (shown === 0) this.failed('showed no message that Reset pairing failed');
+        } else if (shown === 0) this.failed('showed no message that Factory reset failed');
     }
 
     private failed(what: string): void {
@@ -209,28 +209,28 @@ export class TrayWindow {
         }
     }
 
-    /* Reset pairing acts only on the player's Yes (PAIRING-18, TRAY-13), however it was asked
+    /* Factory reset acts only on the player's Yes (PAIRING-18, TRAY-13), however it was asked
      * for: the menu, or a WM_COMMAND another program posted */
     private choose(command: TrayCommand): void {
-        if (command !== 'reset-pairing') return this.o.onCommand(command);
+        if (command !== 'factory-reset') return this.o.onCommand(command);
         if (this.asking) {
-            this.o.log('[tray] Reset pairing: its question is open already');
+            this.o.log('[tray] Factory reset: its question is open already');
             return;
         }
         this.asking = true;
         let answer: number;
         try {
-            const { text, caption } = RESET_PAIRING_QUESTION;
+            const { text, caption } = FACTORY_RESET_QUESTION;
             answer = this.api.askYesNo(this.o.hwnd, text, caption);
         } finally {
             this.asking = false;
         }
         if (answer === 0 && this.closing) {
             this.o.log(
-                '[tray] Reset pairing: GameSlate stopped before it was answered; nothing was reset',
+                '[tray] Factory reset: GameSlate stopped before it was answered; nothing was reset',
             );
         } else if (answer === 0) {
-            this.failed('showed no question for Reset pairing: nothing was reset');
+            this.failed('showed no question for Factory reset: nothing was reset');
         } else if (answer === IDYES) this.o.onCommand(command);
     }
 }

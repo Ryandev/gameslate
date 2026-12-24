@@ -1,5 +1,5 @@
 import { MapRouteLine } from './MapRouteLine.js';
-import { useId, type RefObject } from 'react';
+import { useId, type CSSProperties, type RefObject } from 'react';
 import type { CellView, MapLandmark, MapTrail } from '@gameslate/sdk';
 import {
     findContainingOrNearestPolygon,
@@ -8,6 +8,10 @@ import {
     type VectorShape,
 } from './floorplan.js';
 import { Map3DCanvas } from './Map3DCanvas.js';
+import type { BaseMapKind } from './base-map-kind.js';
+import { UnexploredFog, VectorShapeEl } from './MapVectorShapes.js';
+import { useShadedGround } from './HeightShadedGround.js';
+import { splitAtGround, type GroundShading } from './height-shade.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 
 /*
@@ -68,95 +72,59 @@ export function routeWaypointsFor(trail: MapTrail | null, view: MapView3D): Rout
     });
 }
 
-export type BaseMapKind = 'mesh' | 'rendered' | 'rendered-cells' | 'vector' | 'raw' | 'none';
-
-/**
- * The 3D mesh while tilted/rotated (or for the 3D view), else the render, the vector plan, the SVG.
- * A layer hiding cells (MAP-19) is drawn by the vector plan, the one drawing that knows its cells,
- * or by the render cut to the plan's drawn cells (MAP-27), and by nothing until the plan has
- * loaded; never by the mesh, which can't leave a cell out.
- */
-export function baseMapKind(o: {
-    hasMesh: boolean;
-    tilted: boolean;
-    showRendered: boolean;
-    pitchDeg: number;
-    hasRenderedUrl: boolean;
-    hasVector: boolean;
-    hidesCells?: boolean;
-}): BaseMapKind {
-    if (o.hidesCells) {
-        if (!o.hasVector) return 'none';
-        return o.showRendered && o.hasRenderedUrl && !o.tilted ? 'rendered-cells' : 'vector';
-    }
-    if (o.hasMesh && (o.tilted || (o.showRendered && o.pitchDeg < 89.2))) return 'mesh';
-    if (o.showRendered && o.hasRenderedUrl) return 'rendered';
-    /* A mesh but no pre-rendered image (Doom): the mesh, seen from above, is the textured view */
-    if (o.hasMesh && o.showRendered) return 'mesh';
-    return o.hasVector ? 'vector' : 'raw';
-}
-
-/*
- * MAP-19: a cell not explored, at level 2, is its shape in one flat fog: what's left, never what
- * it is. Every unexplored shape is inked in the fog colour, fill where it had a fill and line where
- * it had a line, and they're drawn together in one group (`.map-unexplored`) that is faded as a
- * whole, so shapes that overlap don't darken and its rooms' lines don't read as rooms.
- */
-export const FOG_INK = 'var(--plan-line-muted)';
-
-/* a shape with no fill is filled (SVG's default black); one with no stroke has no line */
-function fogPaint(paint: VectorShape['paint']): VectorShape['paint'] {
-    return {
-        fill: paint.fill === 'none' ? 'none' : FOG_INK,
-        stroke: paint.stroke === undefined || paint.stroke === 'none' ? 'none' : FOG_INK,
-    };
-}
-
-function VectorShapeEl({ shape: s, unexplored }: { shape: VectorShape; unexplored: boolean }) {
-    const props = {
-        ...s.attrs,
-        style: unexplored ? fogPaint(s.paint) : s.paint,
-        ...(s.cell !== undefined ? { 'data-cell': s.cell } : {}),
-        ...(unexplored ? { className: 'is-unexplored' } : {}),
-    };
-    switch (s.kind) {
-        case 'rect':
-            return <rect {...props} />;
-        case 'line':
-            return <line {...props} />;
-        case 'polygon':
-            return <polygon {...props} />;
-        case 'polyline':
-            return <polyline {...props} />;
-        case 'circle':
-            return <circle {...props} />;
-        case 'path':
-            return <path {...props} />;
-    }
-}
-
-/** The cells not explored, as one fog (MAP-19); nothing when there are none. */
-function UnexploredFog({ shapes }: { shapes: readonly VectorShape[] }) {
-    if (shapes.length === 0) return null;
-    return (
-        <g className="map-unexplored">
-            {shapes.map((s, idx) => (
-                <VectorShapeEl key={idx} shape={s} unexplored />
-            ))}
-        </g>
-    );
-}
-
 function VectorFloorplan({
     plan,
     view,
     rotate,
     cellView,
+    shading,
 }: {
     plan: ParsedVectorFloorplan;
     view: MapView3D;
     rotate?: string;
     cellView: CellView;
+    shading: GroundShading | null;
+}) {
+    const ground = useShadedGround(shading, view, rotate);
+    const { under, over } = ground ? splitAtGround(plan.shapes) : { under: plan.shapes, over: [] };
+    const fog = plan.shapes.filter(s => cellView(s.cell) === 'masked' && !(ground && s.role));
+    const turned = rotate ? { transform: rotate } : {};
+    return (
+        <>
+            <PlanSvg
+                shapes={under}
+                fog={ground ? [] : fog}
+                view={view}
+                cellView={cellView}
+                style={turned}
+            />
+            {ground}
+            {/* the shapes listed after the ground, over it: positioned, so painted over the canvas */}
+            {ground ? (
+                <PlanSvg
+                    shapes={over}
+                    fog={fog}
+                    view={view}
+                    cellView={cellView}
+                    style={{ ...turned, position: 'absolute', inset: 0 }}
+                />
+            ) : null}
+        </>
+    );
+}
+
+function PlanSvg({
+    shapes,
+    fog,
+    view,
+    cellView,
+    style,
+}: {
+    shapes: readonly VectorShape[];
+    fog: readonly VectorShape[];
+    view: MapView3D;
+    cellView: CellView;
+    style: CSSProperties;
 }) {
     return (
         <svg
@@ -164,15 +132,15 @@ function VectorFloorplan({
             viewBox={`0 0 ${view.vbW} ${view.vbH}`}
             preserveAspectRatio="none"
             shape-rendering="geometricPrecision"
-            style={rotate ? { transform: rotate } : undefined}
+            style={Object.keys(style).length ? style : undefined}
         >
-            {plan.shapes.map((s, idx) =>
+            {shapes.map((s, idx) =>
                 cellView(s.cell) === 'shown' ? (
                     <VectorShapeEl key={idx} shape={s} unexplored={false} />
                 ) : null,
             )}
             {/* last, as one: a backdrop drawn after it would cover it */}
-            <UnexploredFog shapes={plan.shapes.filter(s => cellView(s.cell) === 'masked')} />
+            <UnexploredFog shapes={fog} />
         </svg>
     );
 }
@@ -261,6 +229,8 @@ export function BaseMap(props: {
     plan: ParsedVectorFloorplan | null;
     /** what the spoiler level draws of each cell (MAP-19) */
     cellView: CellView;
+    /** the ground drawn by height relative to the player, when the plan has heights (MAP-65) */
+    shading?: GroundShading | null;
     onCenterYLoaded: (y: number) => void;
 }) {
     const { kind, view } = props;
@@ -277,6 +247,7 @@ export function BaseMap(props: {
                 vbH={view.vbH}
                 angles={view.angles}
                 pivotY={view.pivotY ?? 0}
+                cellView={props.cellView}
                 onCenterYLoaded={props.onCenterYLoaded}
             />
         );
@@ -309,6 +280,7 @@ export function BaseMap(props: {
                 view={view}
                 rotate={rotate}
                 cellView={props.cellView}
+                shading={props.shading ?? null}
             />
         );
     if (kind === 'none') return null;

@@ -205,7 +205,7 @@ describe('SettingsPage', () => {
             x.getAttribute('fill'),
         );
         expect(fills).toHaveLength(2);
-        expect(rows[16]?.textContent).toMatch(/^Lighter ground on the map is higher ground/);
+        expect(rows[16]?.textContent).toMatch(/^Lighter ground on the map is higher than you/);
         expect(rows[16]?.querySelector('.map-cell-left')).toBeNull();
     });
 

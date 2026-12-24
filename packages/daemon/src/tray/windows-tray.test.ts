@@ -121,21 +121,21 @@ describe('trayCommands', () => {
     }
     const settled = () => new Promise(resolve => setImmediate(resolve));
 
-    it("TRAY-13: Reset pairing resets the daemon's own pairing, and nothing else", async () => {
+    it("TRAY-13: Factory reset resets the daemon's own pairing, and nothing else", async () => {
         const w = wired();
-        expect(w.commands.run('reset-pairing')).toBe('done');
+        expect(w.commands.run('factory-reset')).toBe('done');
         expect(w.reset).toHaveBeenCalledOnce();
         expect(w.shutdown).not.toHaveBeenCalled();
         await settled();
         expect(w.lines).toEqual([
-            '[tray] Reset pairing: every paired device and pending code is removed',
+            '[tray] Factory reset: every device, the main one too, and every pending code is removed',
             '[tray] Opening GameSlate in your browser to set up this PC.',
         ]);
     });
 
     it('TRAY-13, PAIRING-65: after a reset that worked, with a screen and no game, it opens localhost once', async () => {
         const w = wired();
-        w.commands.run('reset-pairing');
+        w.commands.run('factory-reset');
         await settled();
         expect(w.open).toHaveBeenCalledExactlyOnceWith(
             'C:\\WINDOWS\\explorer.exe',
@@ -156,7 +156,7 @@ describe('trayCommands', () => {
         'TRAY-13, PAIRING-65, 52, 54, 58: with %s it opens nothing and logs the link',
         async (_why, over, because) => {
             const w = wired({ ...over, share: 'http://gamingpc.local:4310/' });
-            w.commands.run('reset-pairing');
+            w.commands.run('factory-reset');
             await settled();
             expect(w.open).not.toHaveBeenCalled();
             expect(w.lines).toContain(
@@ -172,7 +172,7 @@ describe('trayCommands', () => {
         'TRAY-13, PAIRING-53: an opener that %s is said in GameSlate’s words, and the reset stands',
         async (_how, opens) => {
             const w = wired({}, opens);
-            expect(w.commands.run('reset-pairing')).toBe('done');
+            expect(w.commands.run('factory-reset')).toBe('done');
             await settled();
             const said = w.lines.join('\n');
             expect(said).toContain(
@@ -187,11 +187,11 @@ describe('trayCommands', () => {
         w.reset.mockImplementation(() => {
             throw new Error('EPERM: rename pairing.json');
         });
-        expect(w.commands.run('reset-pairing')).toBe('reset-failed');
+        expect(w.commands.run('factory-reset')).toBe('reset-failed');
         expect(w.shutdown).not.toHaveBeenCalled();
         await settled();
         expect(w.open).not.toHaveBeenCalled();
-        expect(w.lines).toEqual(['[tray] Reset pairing failed: EPERM: rename pairing.json']);
+        expect(w.lines).toEqual(['[tray] Factory reset failed: EPERM: rename pairing.json']);
     });
 
     it('TRAY-05, TRAY-06: Restart and Quit are the daemon’s shutdown, with the restart code for Restart', () => {

@@ -9,7 +9,7 @@ import {
 } from './catalogue/catalogue.js';
 import type { Condition } from './condition.js';
 import { WalkthroughChapterSchema, WalkthroughStepSchema } from './guide.js';
-import { LandmarkSchema } from './registry.js';
+import { LandmarkSchema, MapLayerSchema } from './registry.js';
 import {
     findPinArea,
     findPinContextRevealWhen,
@@ -21,6 +21,7 @@ import type { SpoilerFacts, SpoilerLevel, SpoilerView } from './spoilers.js';
 import {
     DEFAULT_SPOILER_LEVEL,
     isChipWithheld,
+    isFloorWithheld,
     isMissionSectionWithheld,
     namesMatcher,
     spoilerKey,
@@ -793,5 +794,125 @@ describe('SPOILERS-26: isChipWithheld', () => {
         const chip = { revealWhen: { mission: 'pearls' } };
         expect(isChipWithheld('left', chip, state)).toBe(true);
         expect(isChipWithheld('left', chip, state, { missionStatus: () => 'met' })).toBe(false);
+    });
+});
+
+describe('SPOILERS-36: isFloorWithheld', () => {
+    it.each<[string, SpoilerLevel, Condition | undefined, boolean]>([
+        ['its reveal unmet, level 1', 'found', UNMET, true],
+        ['its reveal unmet, level 2', 'left', UNMET, true],
+        ['its reveal not read, level 1', 'found', UNKNOWN, true],
+        ['its reveal not read, level 2', 'left', UNKNOWN, true],
+        ['its reveal met, level 1', 'found', MET, false],
+        ['its reveal met, level 2', 'left', MET, false],
+        ['its reveal unmet, level 3', 'all', UNMET, false],
+        ['no reveal, level 1', 'found', undefined, false],
+        ['no reveal, level 2', 'left', undefined, false],
+    ])('%s', (_n, level, revealWhen, withheld) => {
+        expect(isFloorWithheld(level, revealWhen ? { revealWhen } : {}, state)).toBe(withheld);
+    });
+
+    it('takes a floor with a reveal from a pack, and one without', () => {
+        const floor = {
+            id: 'bonus',
+            name: 'Bonus stage',
+            priority: 0,
+            rooms: [],
+            svg: 'b.svg',
+            affine: [1, 0, 0, 0, -1, 0],
+            headingOffsetDeg: 0,
+            headingSign: 1,
+            landmarks: [1, 2, 3].map(i => ({ id: `c${i}`, label: 'C', world: [i, 0, i] })),
+        };
+        expect(MapLayerSchema.parse({ ...floor, revealWhen: MET }).revealWhen).toEqual(MET);
+        expect(MapLayerSchema.parse(floor).revealWhen).toBeUndefined();
+    });
+});
+
+describe('SPOILERS-38: spoilerProblems reads mission details, counter labels and section intros', () => {
+    const zorblax = ItemSchema.parse({ id: 'zorblax', label: 'Zorblax', revealWhen: UNMET });
+    const quest = (over: Record<string, unknown>) =>
+        MissionSchema.parse({
+            id: 'visit',
+            title: 'Visit the keep',
+            group: 'main',
+            done: UNMET,
+            ...over,
+        });
+    const problemsOf = (over: Partial<Catalogue>) =>
+        spoilerProblems({ ...empty, items: [zorblax], ...over });
+
+    it("names a mission's detail, where and needsText that give a gated name away", () => {
+        const problems = problemsOf({
+            missions: [
+                quest({
+                    detail: 'Zorblax waits inside.',
+                    where: "Zorblax's keep",
+                    needsText: 'Beat Zorblax first',
+                }),
+            ],
+        }).join('\n');
+        expect(problems).toContain('mission visit: "Zorblax waits inside." names item zorblax');
+        expect(problems).toContain('mission visit: "Zorblax\'s keep" names item zorblax');
+        expect(problems).toContain('mission visit: "Beat Zorblax first" names item zorblax');
+    });
+
+    it("passes that text under the quest's own reveal or its section's, and clean text", () => {
+        const same = quest({ detail: 'Zorblax waits inside.', revealWhen: UNMET });
+        expect(problemsOf({ missions: [same] })).toEqual([]);
+        const inSection = quest({ detail: 'Zorblax waits inside.', section: 'Keep' });
+        expect(
+            problemsOf({
+                missions: [inSection],
+                missionSections: [{ section: 'Keep', revealWhen: UNMET }],
+            }),
+        ).toEqual([]);
+        expect(problemsOf({ missions: [quest({ detail: 'A quiet keep.' })] })).toEqual([]);
+    });
+
+    it("names a counter's label that gives a gated name away, unless drawn under the same reveal", () => {
+        const counter = { id: 'wins', label: 'Zorblax wins' };
+        expect(problemsOf({ counters: [counter] }).join('\n')).toContain(
+            'counter wins: "Zorblax wins" names item zorblax',
+        );
+        expect(problemsOf({ counters: [{ ...counter, revealWhen: UNMET }] })).toEqual([]);
+        expect(problemsOf({ counters: [{ id: 'wins', label: 'Wins' }] })).toEqual([]);
+        const set = { id: 'all', title: 'All', counter: 'wins', noun: 'win', revealWhen: UNMET };
+        expect(problemsOf({ counters: [counter], collectibles: [set] }).join('\n')).not.toContain(
+            'counter wins',
+        );
+    });
+
+    it('passes a counter its counters rows gate, and names one a row leaves ungated', () => {
+        const counter = { id: 'wins', label: 'Zorblax wins' };
+        const row = (id: string, revealWhen?: Condition) => ({
+            kind: 'counters' as const,
+            id,
+            title: id,
+            counters: ['wins'],
+            revealWhen,
+        });
+        const gated = problemsOf({ counters: [counter], inventoryLayouts: [row('a', UNMET)] });
+        expect(gated).toEqual([]);
+        const both = [row('a', UNMET), row('b', UNMET)];
+        expect(problemsOf({ counters: [counter], inventoryLayouts: both })).toEqual([]);
+        const oneOpen = [row('a', UNMET), row('b')];
+        expect(problemsOf({ counters: [counter], inventoryLayouts: oneOpen }).join('\n')).toContain(
+            'counter wins: "Zorblax wins" names item zorblax',
+        );
+        expect(problemsOf({ counters: [counter] }).join('\n')).toContain('counter wins');
+    });
+
+    it("names a Ref section's intro that gives a gated name away", () => {
+        const section = (intro: string) => ({
+            id: 'fighters',
+            title: 'Fighters',
+            intro,
+            entries: [{ id: 'mario', title: 'Mario' }],
+        });
+        expect(problemsOf({ reference: [section('Unlock Zorblax first.')] }).join('\n')).toContain(
+            'reference section fighters: "Unlock Zorblax first." names item zorblax',
+        );
+        expect(problemsOf({ reference: [section('Who fights.')] })).toEqual([]);
     });
 });

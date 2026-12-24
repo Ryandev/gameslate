@@ -59,8 +59,8 @@ export function localAppData(): string {
 }
 
 /**
- * One argument of a Windows command line: Start-Process joins them with spaces unquoted, so a
- * value with spaces is wrapped in double quotes (after its `--flag=`).
+ * One argument of a Windows command line: they are joined with spaces, so a value with spaces is
+ * wrapped in double quotes (after its `--flag=`).
  */
 export function windowsArg(arg: string): string {
     if (!/\s/.test(arg)) return arg;
@@ -68,16 +68,72 @@ export function windowsArg(arg: string): string {
     return flag?.[1] !== undefined ? `${flag[1]}"${flag[2] ?? ''}"` : `"${arg}"`;
 }
 
+/** The Windows desktop programs are started on: its own, so none can come to the user's front. */
+const DESKTOP = 'gameslate-drive';
+/*
+ * How long the starter waits for the program's windows: Windows removes a desktop nobody holds,
+ * and the program only takes hold of it as its first window opens. A bound, not a wait: it ends
+ * as soon as the program is ready.
+ */
+const PROGRAM_READY_MS = 60_000;
+/* one start at a time, so a retry looks for the program only once the first try is through */
+const START_TURN = 'Local\\gameslate-drive-start';
+const START_TURN_MS = 120_000;
+
+/*
+ * CreateDesktop and CreateProcess with STARTUPINFO.lpDesktop, which Start-Process has no option
+ * for. 0x10000000 is GENERIC_ALL. The PID comes back from CreateProcess.
+ */
+const DESKTOP_STARTER = `
+using System; using System.ComponentModel; using System.Runtime.InteropServices; using System.Text;
+public static class GameSlateDesktop {
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct StartupInfo {
+    public int cb; public string reserved; public string desktop; public string title;
+    public int x, y, width, height, columns, rows, fill, flags; public short show, reserved2Size;
+    public IntPtr reserved2, stdin, stdout, stderr; }
+  [StructLayout(LayoutKind.Sequential)] struct ProcessInfo { public IntPtr process, thread; public int pid, tid; }
+  [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+  static extern IntPtr CreateDesktopW(string name, IntPtr device, IntPtr mode, int flags, uint access, IntPtr security);
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+  static extern bool CreateProcessW(string exe, StringBuilder line, IntPtr processSecurity, IntPtr threadSecurity,
+    bool inherit, uint flags, IntPtr environment, string dir, ref StartupInfo startup, out ProcessInfo started);
+  public static int Start(string desktop, string exe, string args, string dir) {
+    if (CreateDesktopW(desktop, IntPtr.Zero, IntPtr.Zero, 0, 0x10000000, IntPtr.Zero) == IntPtr.Zero) throw new Win32Exception();
+    var startup = new StartupInfo(); startup.cb = Marshal.SizeOf(typeof(StartupInfo)); startup.desktop = "WinSta0\\\\" + desktop;
+    ProcessInfo started;
+    if (!CreateProcessW(exe, new StringBuilder("\\"" + exe + "\\" " + args), IntPtr.Zero, IntPtr.Zero, false, 0, IntPtr.Zero, dir, ref startup, out started))
+      throw new Win32Exception();
+    return started.pid; } }`;
+
 /**
- * The PowerShell that starts a program and prints its PID. Every value goes in as a
- * single-quoted PowerShell string (only `'` is special there, doubled), and the command reaches
- * PowerShell as one argv entry, never through a shell: a hand-typed launch once lost the
- * apostrophe in "Yoshi's Story", so BizHawk opened with no game.
+ * The PowerShell that starts a program on a desktop of its own and prints its PID. Every value
+ * goes in as a single-quoted PowerShell string (only `'` is special there, doubled), and the
+ * command reaches PowerShell as one argv entry, never through a shell: a hand-typed launch once
+ * lost the apostrophe in "Yoshi's Story", so BizHawk opened with no game.
+ *
+ * Its own desktop, because a minimized start isn't enough: on 2026-12-23 BizHawk held the
+ * foreground for 0.8 s, 4 s after one, so what the user was typing went to it.
+ *
+ * Asked again, it gives back the program it already started: `powershell()` retries a call WSL
+ * dropped, and one dropped after the start left two BizHawks on one run (2026-12-23). The
+ * arguments name the run's own folder, so they tell this run's from any other.
  */
 export function startCommand(exe: string, args: readonly string[], workingDir: string): string {
-    const argList = args.map(a => psQuote(windowsArg(a))).join(',');
-    /* minimized, so an unattended run doesn't sit in front of whoever is at the desktop */
-    return `(Start-Process -FilePath ${psQuote(exe)} -WorkingDirectory ${psQuote(workingDir)} -ArgumentList @(${argList}) -WindowStyle Minimized -PassThru).Id`;
+    const line = psQuote(args.map(windowsArg).join(' '));
+    return [
+        `$ErrorActionPreference = 'Stop'`,
+        `$line = ${line}`,
+        `$turn = New-Object System.Threading.Mutex($false, ${psQuote(START_TURN)})`,
+        /* the last starter exits holding it, which counts as giving it up */
+        `try { if (-not $turn.WaitOne(${START_TURN_MS})) { throw 'another start is still going' } } catch [System.Threading.AbandonedMutexException] { }`,
+        `$started = Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq ${psQuote(exe)} -and $_.CommandLine -and $_.CommandLine.Contains($line) } | Select-Object -First 1`,
+        `if ($started) { $started.ProcessId; exit 0 }`,
+        `Add-Type -TypeDefinition ${psQuote(DESKTOP_STARTER)}`,
+        `$id = [GameSlateDesktop]::Start(${psQuote(DESKTOP)}, ${psQuote(exe)}, $line, ${psQuote(workingDir)})`,
+        `$program = Get-Process -Id $id`,
+        `if (-not $program.WaitForInputIdle(${PROGRAM_READY_MS})) { throw "it opened no window in ${PROGRAM_READY_MS / 1000} s" }`,
+        `$id`,
+    ].join('\n');
 }
 
 /** Starts a Windows program; its PID. */

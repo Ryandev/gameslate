@@ -1,5 +1,6 @@
 import {
     Bytes,
+    MonoAnswerSchema,
     SandboxInputFilesSchema,
     SandboxMemoryInfoSchema,
     packToData,
@@ -65,7 +66,24 @@ const wrapperMayOmitData = (w: WrapperMayOmit) => ({
     ...(w.flagSetPrefixes ? { flagSetPrefixes: [...w.flagSetPrefixes] } : {}),
 });
 
+/* `readMany` over the wire: the addresses as 64-bit words, then one byte each and their bytes */
+function readMany(
+    ask: (addresses: ArrayBuffer) => ArrayBuffer,
+    addresses: readonly bigint[],
+    byteLength: number,
+): Array<Bytes | null> {
+    if (addresses.length === 0) return [];
+    const wanted = new DataView(new ArrayBuffer(addresses.length * 8));
+    addresses.forEach((address, i) => wanted.setBigUint64(i * 8, address, true));
+    const answer = new Uint8Array(ask(wanted.buffer));
+    return addresses.map((_address, i) => {
+        const from = addresses.length + i * byteLength;
+        return answer[i] === 1 ? new Bytes(answer.subarray(from, from + byteLength)) : null;
+    });
+}
+
 function memoryFor(host: SandboxHostApi, handle: number, info: SandboxMemoryInfo): GameMemory {
+    const { readMany: many, findMono } = host;
     return {
         buildId: info.buildId,
         commandLine: info.commandLine,
@@ -88,6 +106,16 @@ function memoryFor(host: SandboxHostApi, handle: number, info: SandboxMemoryInfo
         log: message => {
             host.log?.(handle, message);
         },
+        ...(many && {
+            readMany: (addresses, byteLength) =>
+                readMany(wanted => many(handle, wanted, byteLength), addresses, byteLength),
+        }),
+        ...(findMono && {
+            mono: {
+                find: query =>
+                    MonoAnswerSchema.parse(JSON.parse(findMono(handle, JSON.stringify(query)))),
+            },
+        }),
     };
 }
 
@@ -228,6 +256,12 @@ const bufferOf = (data: Uint8Array): ArrayBuffer => data.slice().buffer;
 function toWire(host: SandboxAssetsHostApi, out: AssetOutput): AssetOutputWire {
     if (out.kind === 'mesh') return { ...out, data: host.emitBinary(bufferOf(out.data)) };
     if (out.kind === 'image') return { ...out, pixels: host.emitBinary(bufferOf(out.pixels)) };
+    if (out.kind === 'floorplan') {
+        const { heights, ...drawing } = out.drawing;
+        if (!heights) return { ...out, drawing };
+        const sent = { data: host.emitBinary(bufferOf(heights.data)), reach: heights.reach };
+        return { ...out, drawing: { ...drawing, heights: sent } };
+    }
     return out;
 }
 

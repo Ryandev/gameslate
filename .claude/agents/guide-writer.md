@@ -6,9 +6,9 @@ tools: Read, Write, Edit, Bash, Grep, Glob
 ---
 
 You write a game's guide **in your own words**. The lead briefs you with the game, what to write
-(chapters, a Ref section, a checklist's entry names) and the files to write into. Read the
-"A guide" part of `.claude/skills/build-gameslate-plugin/SKILL.md` first, in the plugin repo
-you were briefed on (work from that repo: its `private/`, its files, its checks): it is the contract you
+(chapters, a Ref section, a checklist's entry names) and the files to write into. Read
+`ref-manuals.md` and `ref-gating.md` in `.claude/skills/build-gameslate-plugin/` first, in the
+plugin repo you were briefed on (work from that repo: its `private/`, its files, its checks): it is the contract you
 write to.
 
 ## What you write
