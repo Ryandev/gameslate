@@ -187,7 +187,7 @@ function searchRuns(args: {
         ([name, body]) => [name, shingles(tokenize(body), minWords)] as const,
     );
     const units = code ? tokenizeCode(text) : tokenize(text);
-    return runsIn(units, sourceShingles, minWords, args.maxSteps ?? defaultMaxSteps(units));
+    return runsIn(units, sourceShingles, minWords, args.maxSteps);
 }
 
 /* Words a run took, as a linked list: a run's tail is shared by every run that leads into it,
@@ -226,15 +226,22 @@ interface Extension {
     end: number;
 }
 
-/* Steps the run search may take per word of every reading of the text. A unit can be reached
- * with as many distinct tails as the readings before it give (2^MAX_MIXED_HYPHENS at most), and
- * linear work stays under that; a search that lost its memo (2^m over m split words) passes it
- * within a few dozen splits. */
-const STEPS_PER_READING_WORD = 2 ** MAX_MIXED_HYPHENS * 8;
-
-function defaultMaxSteps(units: readonly Unit[]): number {
-    const words = units.reduce((sum, u) => sum + u.options.reduce((s, o) => s + o.length, 0), 0);
-    return STEPS_PER_READING_WORD * (words + 1);
+/* The run search works out each (unit, last n-1 words) once: a memo state. A unit is reached with
+ * as many distinct tails as the readings before it give, which can be many (2^6 for a word of six
+ * hyphens, and more where a tail spans several such units), so the bound counts the states the
+ * text can actually reach, found the same way the search reaches them. Linear work stays under
+ * it; a search that lost its memo (2^m over m split words) passes it within a few dozen splits. */
+function defaultMaxSteps(units: readonly Unit[], n: number): number {
+    let tails = [''];
+    let states = 0;
+    for (const unit of units) {
+        states += tails.length;
+        const reached = tails.flatMap(tail =>
+            unit.options.map(o => [...tail.split(' ').filter(Boolean), ...o]),
+        );
+        tails = [...new Set(reached.map(w => w.slice(Math.max(0, w.length - n + 1)).join(' ')))];
+    }
+    return 2 * (states + 1); // twice the states the memo can hold
 }
 
 type SourceShingles = readonly (readonly [string, Set<string>])[];
@@ -244,13 +251,9 @@ function makeBegin(
     units: readonly Unit[],
     sourceShingles: SourceShingles,
     n: number,
-    maxSteps: number,
+    maxSteps = defaultMaxSteps(units, n),
 ): (from: number, words: readonly string[]) => Found | undefined {
     let steps = 0;
-    const step = () => {
-        steps++;
-        guard(steps <= maxSteps, () => `overlap run search passed ${maxSteps} steps: not linear`);
-    };
     const shared = (words: readonly string[]) => {
         const key = words.slice(-n).join(' ');
         return sourceShingles.some(([, set]) => set.has(key));
@@ -265,7 +268,7 @@ function makeBegin(
         const key = `${from}|${tail.join(' ')}`;
         const known = memo.get(key);
         if (known !== undefined) return known;
-        step();
+        guard(++steps <= maxSteps, () => `overlap search passed ${maxSteps} states: not linear`);
         let best: Extension = { extra: undefined, length: 0, end: from };
         for (const option of units[from]?.options ?? []) {
             const found = take(from + 1, tail, option);
@@ -279,7 +282,6 @@ function makeBegin(
         let words = tail;
         const got: string[] = [];
         for (const word of pending) {
-            step();
             if (!shared([...words, word])) {
                 return { extra: prepend(got, undefined), length: got.length, end: from };
             }
@@ -324,7 +326,7 @@ function runsIn(
     units: readonly Unit[],
     sourceShingles: SourceShingles,
     n: number,
-    maxSteps: number,
+    maxSteps?: number,
 ): SharedRun[] {
     const begin = makeBegin(units, sourceShingles, n, maxSteps);
     const runs: SharedRun[] = [];

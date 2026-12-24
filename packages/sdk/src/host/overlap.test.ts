@@ -264,17 +264,38 @@ describe('a word split at a line end', () => {
         }
     });
 
-    it('OVERLAP-08: --paraphrase reads U+2010 at a line end both ways', () => {
-        /* four content words, so the kept reading ("well", "known") is what reaches the minimum */
-        const src = new Map([['g', 'A well-known old dragon.']]);
-        expect(findParaphrases('A well‐\nknown old dragon.', src)).toHaveLength(1);
-        expect(findParaphrases('A well‑\nknown old dragon.', src)).toHaveLength(1);
+    it('OVERLAP-08: --paraphrase reads U+2010 and U+2011 at a line end joined, and kept', () => {
+        /* four content words reach the minimum only as "wellknown", "old", "grey", "dragon" */
+        const joined = new Map([['g', 'A wellknown old grey dragon.']]);
+        const kept = new Map([['g', 'A well-known old dragon.']]);
+        for (const mark of ['‐', '‑']) {
+            expect(findParaphrases(`A well${mark}\nknown old grey dragon.`, joined)).toHaveLength(
+                1,
+            );
+            expect(findParaphrases(`A well${mark}\nknown old dragon.`, kept)).toHaveLength(1);
+        }
     });
 
     it('OVERLAP-09: a search past its step bound throws', () => {
         const wrapped = Array.from({ length: 200 }, () => 'a-\nb').join(' ');
-        expect(() => findSharedRunsWithin(wrapped, new Map([['s', wrapped]]), 10)).toThrow(/steps/);
+        expect(() => findSharedRunsWithin(wrapped, new Map([['s', wrapped]]), 10)).toThrow(
+            /passed 10 states: not linear/,
+        );
     });
+
+    it.each([5, 6])(
+        'OVERLAP-10: a word wrapped over %i line-end hyphens, repeated 20 times, is found without throwing',
+        { timeout: 120_000 }, // a hang guard, not a budget
+        hyphens => {
+            const letters = 'abcdefg'.slice(0, hyphens + 1).split('');
+            const word = letters.join('-\n');
+            const wrapped = Array.from({ length: 20 }, () => word).join(' ');
+            const runs = findSharedRuns(`Intro words here. ${wrapped}`, new Map([['s', wrapped]]));
+            expect(runs).toHaveLength(1);
+            expect(runs[0]?.sources).toEqual(['s']);
+            expect(runs[0]?.words.split(' ').length).toBeGreaterThanOrEqual(20 * 2);
+        },
+    );
 
     it('OVERLAP-10: a run of 1,000 split words is found within the step bound', () => {
         const wrapped = Array.from({ length: 1000 }, () => 'a-\nb').join(' ');
