@@ -161,12 +161,20 @@
   hands them to the pack's code in the sandbox, so a list of levels can say "MAP07: Name" as the
   Map does. They are the publisher's text built from the player's files, so they are local-tier
   (`data-licensing.md`) and never committed. A manifest that can't be read, is over 32 MiB, has
-  more than 4,000 locations or has one bad name gives no names (all or nothing, never the first
-  few) and is logged once, and the list keeps the ids; the names are read again only when the
-  manifest's size or modified time changes, and sent to the pack's code once per change. The core
-  hands the pack every location name and does not gate what a timeline draws, so the pack, not
-  the core, must leave out or mask the names of places the player has not reached yet. A plugin using
-  them requires the sdk that adds them (0.31.0, with MISSIONS-31); an older core passes none. _(#272 item 2, Doom's Missions tab)_
+  more than 4,000 locations, has a location id over the id bound (`STATE_LIMITS.idChars`) or has
+  one bad name gives no names (all or nothing, never the first few) and is logged once, and the
+  list keeps the ids; the names are read again only when the manifest's size or modified time
+  changes, and sent to the pack's code once per change. The core hands the pack every location
+  name and does not gate what a timeline draws, so the pack, not the core, must leave out or
+  mask the names of places the player has not reached yet. A plugin using them requires the sdk
+  that adds them (0.31.0, with MISSIONS-31); an older core passes none.
+  _(#272 item 2, Doom's Missions tab)_
+- **MISSIONS-35** The manifest is opened once and read through that one descriptor: it must be a
+  regular file (a FIFO or device gives no names and is never waited on), and at most 32 MiB plus
+  one byte are read, so a file that grows after it was measured is refused, not read whole. A
+  manifest that can't be opened for any reason but being absent (no permission, a path under a
+  file) gives no names and is logged once per cause, like an unreadable one; only an absent
+  manifest is silent. _(#434, lows from #430)_
 - **MISSIONS-33** A timeline (`ui.timelines`) may say which tab it belongs to: `group: 'main'`
   draws it under Main Quests, last in that tab (after the Walkthrough, or after the missions list
   on a game without one); `group: 'side'`, or none, under Side Quests as
