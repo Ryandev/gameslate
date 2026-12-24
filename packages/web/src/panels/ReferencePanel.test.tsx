@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { ActorNotes } from '../notes/actorNotes.js';
 import { packData, state } from '../testing/fixtures.js';
+import type { ReactNode } from 'react';
+import { RebuildNotice } from './RebuildNotice.js';
 import { stubGuide } from '../testing/guide.js';
 import { render } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
@@ -11,11 +13,17 @@ const actorsOnly = packData({
 });
 const NOTES: ActorNotes = { zombie: { name: 'Zombie', seenWhen: { flag: 'z' } } };
 
-function panel(actorNotes: ActorNotes | null, toggled: string[] = [], packLoading = false) {
+function panel(
+    actorNotes: ActorNotes | null,
+    toggled: string[] = [],
+    packLoading = false,
+    rebuildNotice: ReactNode = null,
+) {
     return render(
         underSpoilers(
             <ReferencePanel
                 titleStrip={null}
+                rebuildNotice={rebuildNotice}
                 openPanelOptions={null}
                 setOpenPanelOptions={() => undefined}
                 pack={packLoading ? undefined : actorsOnly}
@@ -77,5 +85,31 @@ describe('ReferencePanel while the pack loads (SHELL-30)', () => {
             ),
         );
         expect(container.textContent).toBe('');
+    });
+});
+
+describe('ReferencePanel: pictures from older maps (MAP-99)', () => {
+    it('MAP-99: says once that a rebuild redraws them, and the line opens the cog on the plugin', () => {
+        const opened: string[] = [];
+        const r = panel(
+            NOTES,
+            [],
+            false,
+            <RebuildNotice pluginId="plugin-a" onOpen={id => opened.push(id)} />,
+        );
+        expect(r.container.querySelectorAll('.plugin-job-note')).toHaveLength(1);
+        expect(r.text()).toContain('maps and pictures were built with an older version');
+        r.click(r.button(/Rebuild in the cog/));
+        expect(opened).toEqual(['plugin-a']);
+    });
+
+    it('MAP-100: says nothing when the build is current or none was built', () => {
+        const r = panel(
+            NOTES,
+            [],
+            false,
+            <RebuildNotice pluginId={null} onOpen={() => undefined} />,
+        );
+        expect(r.text()).not.toContain('older version');
     });
 });

@@ -481,3 +481,17 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   only when the mesh names cells (version 3); a mesh that names none is never drawn for it, as
   before (MAP-19): the vector drawing is, and until the mesh has loaded and said whether it names
   cells, too. _(#329)_
+- **MAP-99** When the game shown has maps built by older asset code than its installed plugin's
+  (MAP-17), Inventory, Ref and the Map's message for a place without a map each say so in one quiet
+  line above their content, in the muted note style, about the pictures as well as the maps: "This
+  game's maps and pictures were built with an older version." with a link, "Rebuild in the cog
+  (⚙)", that opens the cog on the installed plugin's card, where the game's build button is. The
+  Map's own line (MAP-17) stands where there is a map, so it gets no second one. _(#383, the
+  maintainer, 2026-12-24: maps built on 20 December by plugin 0.2.8 left Inventory with "no
+  graphics/icons", and nothing there said a rebuild would bring them)_
+- **MAP-100** The line (MAP-99) is drawn once for the page, not for each picture or section, and
+  only when the PC says other code built the maps ("older"). It is not drawn when the maps are
+  current, when none were ever built (the Map's own message for that stands), when the installed
+  plugin has no code to rebuild them with, or while the PC has not said (MAP-17 says those in the
+  Map). A build the PC starts when none are built (MAP-80) never replaces an older build, so no
+  line says one is under way. _(#383)_

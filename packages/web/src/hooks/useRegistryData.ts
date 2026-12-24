@@ -16,9 +16,11 @@ export function useRegistryData(gameId: string | null, registryUrl: string, sync
     const [mapsProblem, setMapsProblem] = useState<{ gameId: string; value: string | null } | null>(
         null,
     );
-    const [mapsBuild, setMapsBuild] = useState<{ gameId: string; value: string | null } | null>(
-        null,
-    );
+    const [mapsBuild, setMapsBuild] = useState<{
+        gameId: string;
+        value: string | null;
+        olderBy: string | null;
+    } | null>(null);
     /* which game's manifest has loaded (a re-sync of the same game keeps it shown, no flicker) */
     const [loaded, setLoaded] = useState<{ gameId: string; ok: boolean } | null>(null);
     useEffect(() => {
@@ -52,8 +54,8 @@ export function useRegistryData(gameId: string | null, registryUrl: string, sync
             setMapsProblem: (p: string | null) => {
                 if (!cancelled) setMapsProblem({ gameId, value: p });
             },
-            setMapsBuild: (notice: string | null) => {
-                if (!cancelled) setMapsBuild({ gameId, value: notice });
+            setMapsBuild: (notice: string | null, olderBy: string | null) => {
+                if (!cancelled) setMapsBuild({ gameId, value: notice, olderBy });
             },
         };
         const settle = () => {
@@ -78,16 +80,21 @@ export function useRegistryData(gameId: string | null, registryUrl: string, sync
             : 'failed';
     /* only this game's manifest: on 2026-12-05 the PC showed F-Zero X's title beside Doom 64's
      * state, as Doom 64 had no registry entry and the last game's manifest was never replaced */
+    const build = mapsBuild?.gameId === gameId ? mapsBuild : NO_BUILD;
     return {
         manifest: status === 'ready' ? manifest : null,
         hintGraph: hints?.gameId === gameId ? hints.value : null,
         localAssets: local?.gameId === gameId ? local.value : NO_LOCAL_ASSETS,
         mapsProblem: mapsProblem?.gameId === gameId ? mapsProblem.value : null,
         /* MAP-17: which asset code built this game's maps, said on the Map */
-        mapsBuild: mapsBuild?.gameId === gameId ? mapsBuild.value : null,
+        mapsBuild: build.value,
+        /* MAP-99: the plugin whose newer code would redraw the pictures too */
+        mapsOlderBy: build.olderBy,
         status,
     };
 }
+
+const NO_BUILD = { value: null, olderBy: null };
 
 /* while this game's are loading */
 const NO_LOCAL_ASSETS = emptyLocalAssets('unknown');

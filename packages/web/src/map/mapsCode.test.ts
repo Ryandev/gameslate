@@ -1,6 +1,11 @@
 import type { MapsBuilt } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { MAPS_BUILDER_UNREADABLE, olderMapsNote, olderMapsProblem } from './mapsCode.js';
+import {
+    MAPS_BUILDER_UNREADABLE,
+    olderMapsNote,
+    olderMapsPlugin,
+    olderMapsProblem,
+} from './mapsCode.js';
 
 const plugin = { pluginId: 'plugin-a', name: 'Plugin A', version: '0.7.0' };
 const AT = '2026-12-06T14:02:00.000Z';
@@ -75,5 +80,24 @@ describe("the cog's line on which asset code built the maps", () => {
         ['no maps', { state: 'none' }, null],
     ])('SETTINGS-45: %s', (_, maps, line) => {
         expect(olderMapsNote(maps, plugin)).toBe(line);
+    });
+});
+
+describe('which plugin to rebuild with (MAP-99, MAP-100)', () => {
+    const say = (maps: MapsBuilt) => olderMapsPlugin({ plugin, maps });
+    it('MAP-100: names the installed plugin only for maps other code built', () => {
+        expect(say(older(OLD_A))).toBe('plugin-a');
+        expect(say(older(null))).toBe('plugin-a');
+    });
+    it.each<[string, MapsBuilt]>([
+        ['current maps', { state: 'built', at: AT, code: { state: 'current' } }],
+        ['none built', { state: 'none' }],
+        [
+            'maps it cannot rebuild',
+            { state: 'built', at: AT, code: { state: 'unbuildable', builtWith: OLD_A } },
+        ],
+        ['a record that cannot be read', { state: 'unknown', reason: 'r', code: null }],
+    ])('MAP-100: names none for %s', (_name, maps) => {
+        expect(say(maps)).toBeNull();
     });
 });

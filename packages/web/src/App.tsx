@@ -24,6 +24,7 @@ import { InventoryPanel } from './panels/InventoryPanel.js';
 import { MissionsPanel } from './panels/MissionsPanel.js';
 import { PAGES_WITH_OPTIONS, PageTitleStrip, type PanelChromeProps } from './panels/PanelChrome.js';
 import { ReferencePanel } from './panels/ReferencePanel.js';
+import { rebuildNoticeFor } from './panels/RebuildNotice.js';
 import { TAB_LABEL, TopBar, pageTitle, type Page } from './panels/ShellChrome.js';
 import { GuideAddSlot, GuideInFront } from './guides/GuideSlots.js';
 import { useGuideTabs, type GuideTabs } from './guides/useGuideTabs.js';
@@ -62,6 +63,7 @@ function InventorySlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps })
     return (
         <InventoryPanel
             {...chrome}
+            rebuildNotice={rebuildNoticeFor(m)}
             pack={pack}
             packLoading={m.packLoad.loading}
             gameId={gameId}
@@ -117,6 +119,7 @@ function ReferenceSlot({ m, chrome }: { m: AppModel; chrome: PanelChromeProps })
     return (
         <ReferencePanel
             {...chrome}
+            rebuildNotice={rebuildNoticeFor(m)}
             pack={pack}
             packLoading={m.packLoad.loading}
             gameState={gameState}

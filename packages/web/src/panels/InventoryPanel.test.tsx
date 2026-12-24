@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+import { RebuildNotice } from './RebuildNotice.js';
 import { stubGuide } from '../testing/guide.js';
 import type { GameState, PackData } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
@@ -29,11 +31,13 @@ function panel(
         packLoading?: boolean;
         gameState?: GameState | null;
         showFieldManual?: boolean;
+        rebuildNotice?: ReactNode;
     } = {},
 ) {
     return (
         <InventoryPanel
             titleStrip={null}
+            rebuildNotice={more.rebuildNotice}
             openPanelOptions={more.optionsOpen === true ? 'inventory' : null}
             setOpenPanelOptions={noop}
             pack={pack}
@@ -678,5 +682,26 @@ describe('Inventory while the pack loads (SHELL-30)', () => {
         /* loaded, the grids stand where the line was */
         const loaded = render(panel(['sword'], swordGrid, { vitals }));
         expect(loaded.container.querySelector('.pack-pending')).toBeNull();
+    });
+});
+
+describe('InventoryPanel: pictures from older maps (MAP-99)', () => {
+    it('MAP-99: says once, for the page and not for each picture, that a rebuild redraws them, and the line opens the cog on the plugin', () => {
+        const opened: string[] = [];
+        const notice = <RebuildNotice pluginId="plugin-a" onOpen={id => opened.push(id)} />;
+        const r = render(panel(['sword', 'bow'], undefined, { rebuildNotice: notice }));
+        const lines = [...r.container.querySelectorAll('.plugin-job-note')];
+        expect(lines).toHaveLength(1);
+        expect(lines[0]?.textContent).toContain(
+            'maps and pictures were built with an older version',
+        );
+        r.click(r.button(/Rebuild in the cog/));
+        expect(opened).toEqual(['plugin-a']);
+    });
+
+    it('MAP-100: says nothing when the build is current or none was built', () => {
+        const none = <RebuildNotice pluginId={null} onOpen={noop} />;
+        const r = render(panel(['sword'], undefined, { rebuildNotice: none }));
+        expect(r.text()).not.toContain('older version');
     });
 });

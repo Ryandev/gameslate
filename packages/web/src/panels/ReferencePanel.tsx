@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { PackData, GameState } from '@gameslate/sdk';
 import { createEvaluationContext } from '@gameslate/sdk';
 import { packHasReference } from '../widgets/common.js';
@@ -9,6 +10,8 @@ import { ActorSection } from '../widgets/ActorSection.js';
 import { PackPending } from '../widgets/PackPending.js';
 
 interface ReferencePanelProps extends PanelChromeProps {
+    /** the line that says the pictures need a rebuild (MAP-99), or nothing */
+    rebuildNotice?: ReactNode;
     pack: PackData | undefined;
     /** the pack has not answered yet: the page says so rather than stand blank (SHELL-30) */
     packLoading: boolean;
@@ -42,6 +45,7 @@ export function ReferencePanel(props: ReferencePanelProps) {
         <section className="standalone-panel inv-panel quickref-panel">
             <div className="p-body">
                 {props.titleStrip}
+                {props.rebuildNotice}
                 <ReferenceSections
                     sections={pack.catalogue.reference}
                     state={gameState}

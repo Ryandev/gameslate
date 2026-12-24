@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { GuideContext } from '../prompt/guide-context.js';
 import {
     findCounterChecklist,
@@ -41,6 +42,8 @@ export interface InventoryCounter {
 }
 
 interface InventoryPanelProps extends PanelChromeProps {
+    /** the line that says the pictures need a rebuild (MAP-99), or nothing */
+    rebuildNotice?: ReactNode;
     pack: PackData | undefined;
     /** the pack has not answered yet: its grids say so in their place (SHELL-30) */
     packLoading: boolean;
@@ -278,6 +281,7 @@ export function InventoryPanel(props: InventoryPanelProps) {
         <section className="standalone-panel inv-panel">
             <div className="p-body">
                 {props.titleStrip}
+                {props.rebuildNotice}
                 {/* the options open in the column under the title, never pinned (SHELL-14) */}
                 {props.openPanelOptions === 'inventory' && (
                     <OptionTogglesPopover
