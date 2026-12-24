@@ -1,4 +1,4 @@
-import type { MapLandmark } from '@gameslate/sdk';
+import type { MapLandmark, SpoilerView } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { isPinVisible, type PinVisibilityContext } from './pinVisibility.js';
 
@@ -28,6 +28,7 @@ const ctx = (over: Partial<PinVisibilityContext> = {}): PinVisibilityContext => 
     difficultyUnknown: false,
     isSpotlighted: () => false,
     categoryShown: () => true,
+    cellView: () => 'shown',
     ...over,
 });
 const opts = (over: Partial<PinVisibilityContext['mapOptions']>) => ({
@@ -167,5 +168,42 @@ describe('pin categories', () => {
         expect(isPinVisible(lm({ category: 'ammo' }), ctx(hideBonuses))).toBe(true);
         expect(isPinVisible(bonus, ctx({ ...hideBonuses, isSpotlighted: () => true }))).toBe(true);
         expect(isPinVisible(lm({}), ctx({ categoryShown: () => false }))).toBe(true);
+    });
+
+    describe('a pin in a cell the map hides (MAP-99)', () => {
+        const hides = (view: SpoilerView): Partial<PinVisibilityContext> => ({
+            cellView: cell => (cell === 'room3' ? view : 'shown'),
+        });
+        const gameState = {
+            phase: 'in_stage' as const,
+            provenance: { source: 'ram' as const, asOf: 0 },
+            locationId: 'forest',
+            position: null,
+            inventory: [],
+            objectives: {},
+            flags: {},
+        };
+        const enemy = lm({ kind: 'enemy', cell: 'room3' });
+        it('MAP-99: is not drawn where the level leaves the cell out, of any kind', () => {
+            expect(isPinVisible(enemy, ctx(hides('withheld')))).toBe(false);
+            expect(isPinVisible(lm({ cell: 'room3' }), ctx(hides('withheld')))).toBe(false);
+        });
+        it('MAP-99: is drawn where the cell is fogged, drawn, or not its own, or names none', () => {
+            expect(isPinVisible(enemy, ctx(hides('masked')))).toBe(true);
+            expect(isPinVisible(enemy, ctx(hides('shown')))).toBe(true);
+            expect(isPinVisible(lm({ kind: 'enemy', cell: 'room4' }), ctx(hides('withheld')))).toBe(
+                true,
+            );
+            expect(isPinVisible(lm({ kind: 'enemy' }), ctx(hides('withheld')))).toBe(true);
+        });
+        it('MAP-99: is drawn when the player has found it or routed to it', () => {
+            const found = { gameState, manualDoneForGame: new Set(['forest:p1']) };
+            expect(
+                isPinVisible(lm({ cell: 'room3' }), ctx({ ...found, ...hides('withheld') })),
+            ).toBe(true);
+            expect(
+                isPinVisible(enemy, ctx({ ...hides('withheld'), isSpotlighted: () => true })),
+            ).toBe(true);
+        });
     });
 });

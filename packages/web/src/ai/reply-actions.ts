@@ -103,7 +103,8 @@ function addLandmarkTargets(map: LocationMap, ctx: ReplyContext, state: GameStat
             if (isLandmarkHidden(lm, state, pinRules)) continue;
             const tapped = lm.id === ctx.focusedLandmark?.id;
             /* SPOILERS-25: a pin the map keeps back is never a button, whatever the model guessed */
-            if (!tapped && !(inShownCategory(lm, ctx.categoryShown) && pinShown(lm))) continue;
+            if (!tapped && !(inShownCategory(lm, ctx.categoryShown) && pinShown(lm, layer)))
+                continue;
             into.set(lm.id, {
                 id: lm.id,
                 label: lm.label,
