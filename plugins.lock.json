@@ -25,9 +25,9 @@
     {
       "id": "n64",
       "repo": "Ryandev/gameslate-n64",
-      "version": "0.159.31",
-      "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.31/n64-0.159.31.zip",
-      "sha256": "cdd8c8326a9c7b3a43be0772cfc82d055bd79cae271a7ab29e3528ac056002b7"
+      "version": "0.159.32",
+      "url": "https://github.com/Ryandev/gameslate-n64/releases/download/v0.159.32/n64-0.159.32.zip",
+      "sha256": "a8fe1529fad97c136f1354ecb68214f600afb6471e0799890ebf38352fd0d754"
     },
     {
       "id": "perfect-dark",
@@ -39,9 +39,9 @@
     {
       "id": "ps1",
       "repo": "Ryandev/gameslate-ps1",
-      "version": "0.4.30",
-      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.30/ps1-0.4.30.zip",
-      "sha256": "349718139ea6e8697eeb08f010044d4535ebf42340b7cc3b101688fc1cf9497b"
+      "version": "0.4.31",
+      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.31/ps1-0.4.31.zip",
+      "sha256": "010768701cb4dd264e7591049509820926d6d2ad02e3a9bab7eb856ff423b6c5"
     },
     {
       "id": "ps3",
