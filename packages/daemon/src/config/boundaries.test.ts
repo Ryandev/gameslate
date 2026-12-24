@@ -150,6 +150,19 @@ describe('readRequestBody', () => {
             text: 'abcd',
         });
     });
+    it('#326: a character cut across two chunks comes back whole, at every byte offset', async () => {
+        for (const text of ['caf\u00e9', '\u65e5', '\u{1F600}', 'a\u00e9\u65e5\u{1F600}z']) {
+            const bytes = Buffer.from(text);
+            for (let cut = 1; cut < bytes.length; cut++) {
+                const chunks = [bytes.subarray(0, cut), bytes.subarray(cut)];
+                const stream = Object.assign(
+                    Readable.from(chunks),
+                    {},
+                ) as unknown as IncomingMessage;
+                expect(await readRequestBody(stream, text.length)).toEqual({ kind: 'text', text });
+            }
+        }
+    });
     it('stops once the body passes the limit', async () => {
         expect(await readRequestBody(req(['abc', 'def', 'ghi']), 5)).toEqual({ kind: 'too-large' });
     });

@@ -1,5 +1,8 @@
 import fs from 'node:fs';
+import path from 'node:path';
+import { guardNotNull } from '@gameslate/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { readElfBuildId } from '../../elf.js';
 import {
     LinuxProcMemoryReader,
     parseProcMaps,
@@ -96,6 +99,66 @@ describe('LinuxProcMemoryReader.open', () => {
             '7e8673000000-7e8673800000 rw-s zz 00:06 1234 /dev/x\n',
         );
         expect(() => LinuxProcMemoryReader.open(4242)).toThrow(/shared mapping/);
+    });
+});
+
+const onLinux = process.platform === 'linux';
+
+describe.runIf(onLinux)('MONO-04: LinuxProcMemoryReader.findModule, on this process', () => {
+    /* a library node has loaded: the first the kernel lists that is a file named lib….so… */
+    const libraryOf = (reader: LinuxProcMemoryReader): { file: string; start: bigint } => {
+        const maps = parseProcMaps(fs.readFileSync(`/proc/${reader.pid}/maps`, 'utf8'));
+        const found = maps.find(m => /\/libc\.(so\.6|musl[^/]*)$/.test(m.pathname));
+        guardNotNull(found, 'node loads a C library');
+        return { file: found.pathname, start: found.start };
+    };
+
+    it('gives a loaded library by its file name: its base, and the build id its file has', () => {
+        const reader = LinuxProcMemoryReader.open(process.pid);
+        guardNotNull(reader, 'this process can be read');
+        const { file, start } = libraryOf(reader);
+        const build = { kind: 'id', id: readElfBuildId(file) };
+        expect(reader.findModule(path.basename(file))).toEqual({ base: start, build });
+        expect(reader.findModule('libnot-loaded.so')).toBeNull();
+        /* the whole name, not part of a path */
+        expect(reader.findModule(path.basename(path.dirname(file)))).toBeNull();
+        reader.close();
+    });
+});
+
+describe('LinuxProcMemoryReader.isValidRange', () => {
+    it('is true only inside one readable mapping', () => {
+        const map = (start: bigint, end: bigint, readable = true) => ({
+            start,
+            end,
+            readable,
+            pathname: '',
+        });
+        const reader: LinuxProcMemoryReader = Object.assign(
+            Object.create(LinuxProcMemoryReader.prototype),
+            {
+                mappings: [
+                    map(0x10000n, 0x11000n),
+                    map(0x11000n, 0x12000n, false),
+                    map(0x20000n, 0x21000n),
+                ],
+            },
+        );
+        const valid = (at: bigint, n: number) => reader.isValidRange(at, n);
+        expect([valid(0x10000n, 1), valid(0x10fffn, 1), valid(0x20000n, 0x1000)]).toEqual([
+            true,
+            true,
+            true,
+        ]);
+        /* across an end, unreadable, in a gap, before the first and past the last */
+        expect([
+            valid(0x10fffn, 2),
+            valid(0x11000n, 1),
+            valid(0x1ffffn, 1),
+            valid(0xffffn, 1),
+            valid(0x21000n, 1),
+            valid(0x20000n, 0),
+        ]).toEqual([false, false, false, false, false, false]);
     });
 });
 

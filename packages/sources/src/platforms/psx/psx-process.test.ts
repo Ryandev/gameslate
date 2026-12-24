@@ -317,6 +317,7 @@ describe('openPluginSession for a PlayStation game', () => {
             isValidRange: () => false,
             resolveSymbol: () => null,
             read: () => null,
+            findModule: () => null,
             imageRegions: () => [],
             readableRegions: () => {
                 throw new Error('a PSX search must keep the shared-mapping identity');

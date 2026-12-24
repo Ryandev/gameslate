@@ -56,6 +56,7 @@ function readerOf(mem: WindowsProcessMemory, entry: ProcessEntry): MemoryReader 
             return bytes ? Buffer.from(bytes) : null;
         },
         imageRegions: () => refuse('imageRegions', IMAGE_NEVER_READ),
+        findModule: () => refuse('findModule', IMAGE_NEVER_READ),
         readableRegions: () => mem.regions().map(({ start, end }) => ({ start, end })),
         sharedReadableRegions: () => mem.regions(),
         running: () => mem.running(),

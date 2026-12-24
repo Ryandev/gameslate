@@ -27,6 +27,7 @@ let match: {
     plugin?: PinnedSource;
     console?: { platform: { launcherHint?: string } };
     unsupportedDetail?: string;
+    unsupportedVersion?: { gameId: string; buildId: string | null };
     refused?: true;
     refusedProgram?: string;
 } = {};
@@ -109,13 +110,19 @@ function setup(opts: {
     vi.spyOn(fs, 'statSync').mockReturnValue({ uid: process.getuid?.() ?? 0 } as fs.Stats);
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const notices: Array<string | null> = [];
+    const versions: unknown[] = [];
+    const onlyIfs: Array<string | undefined> = [];
     const lines: string[] = [];
     const daemon = {
         activeGame: () => opts.active ?? null,
         hasIpcBridge: () => opts.bridge,
         hasUnintroducedWrapper: () => opts.unintroduced ?? false,
         launchWrappers: () => opts.wrappers,
-        reportUnsupported: (r: string | null) => notices.push(r),
+        reportUnsupported: (r: string | null, onlyIf?: string, found?: unknown) => {
+            notices.push(r);
+            onlyIfs.push(onlyIf);
+            versions.push(found);
+        },
     };
     const direct = new DirectAttach(
         daemon,
@@ -129,7 +136,7 @@ function setup(opts: {
         readStat,
     );
     if (opts.blocked) direct.setBlocked([plugin]);
-    return { direct, notices, lines, daemon: opts };
+    return { direct, notices, versions, onlyIfs, lines, daemon: opts };
 }
 
 beforeEach(() => {
@@ -223,12 +230,44 @@ describe('a game running outside a launch wrapper', () => {
             { unsupportedDetail: 'x.exe (buildId 1 not in table)' },
             'x.exe (buildId 1 not in table)',
         ],
-        ['nothing to read', {}, null],
     ])('reports %s as before', (_, found, want) => {
         match = found;
         const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
         direct.pollTick();
         expect(notices).toEqual([want]);
+    });
+
+    it("SHELL-37: with nothing to read it says nothing, so it can't wipe another reader's notice; its own is taken back by its own words", () => {
+        match = { unsupportedDetail: 'x.exe (buildId 1 not in table)' };
+        const { direct, notices, onlyIfs } = setup({ bridge: false, wrappers: [], pids: ['50'] });
+        direct.pollTick();
+        match = {};
+        vi.advanceTimersByTime(60_000);
+        direct.pollTick();
+        vi.advanceTimersByTime(60_000);
+        direct.pollTick();
+        expect(notices).toEqual(['x.exe (buildId 1 not in table)', null]);
+        expect(onlyIfs).toEqual([undefined, 'x.exe (buildId 1 not in table)']);
+    });
+
+    it("SHELL-37: with nothing found and nothing said by this scan, no one else's notice is taken down", () => {
+        match = {};
+        const { direct, notices } = setup({ bridge: false, wrappers: [], pids: ['50'] });
+        direct.pollTick();
+        vi.advanceTimersByTime(60_000);
+        direct.pollTick();
+        expect(notices).toEqual([]);
+    });
+
+    it('SHELL-37: a known game in an unchecked build is reported with its game and build id beside the line', () => {
+        match = {
+            unsupportedDetail: 'soh.elf (buildId abc not in verified offset table)',
+            unsupportedVersion: { gameId: 'oot', buildId: 'abc' },
+        };
+        const { direct, notices, versions } = setup({ bridge: false, wrappers: [], pids: ['50'] });
+        direct.pollTick();
+        expect(notices).toEqual(['soh.elf (buildId abc not in verified offset table)']);
+        expect(versions).toEqual([{ gameId: 'oot', buildId: 'abc' }]);
     });
 
     it('is reported while a wrapper is connected, if it runs outside every wrapper', () => {

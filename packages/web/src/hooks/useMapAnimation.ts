@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import type { MapLayer, MapTrail, NavLink, Position3D } from '@gameslate/sdk';
 import type { FloorChange, NavMap, Route } from '../nav/navMap.js';
 import { nextTurn, routeStops, routeThrough, startingAt } from '../nav/routeThrough.js';
+import { MARKER_EASE } from '../map/height-shade.js';
 import { waypointLayer } from '../map/map-focus.js';
 import { projectWorldToMap3D, type Camera3DAngles, type MapView3D } from '../map/map-projection.js';
 import type { Camera } from './useMapGestures.js';
@@ -13,8 +14,6 @@ import { useLatest } from './useLatest.js';
  * arrow and distance readout. Elements are updated directly, so a frame costs no re-render.
  */
 
-/* Marker easing per frame (0..1): smooths 10 Hz position samples into 60 fps movement. */
-const MARKER_EASE = 0.35;
 const FOLLOW_EASE = 0.2;
 /* Closer than this (metres) the wayfinding readout says "Here". */
 const ARRIVED_M = 2.2;

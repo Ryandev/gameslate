@@ -7,6 +7,8 @@ import type {
     GameState,
     InputFile,
     InputPick,
+    MonoAnswer,
+    MonoQuery,
     Signature,
 } from '../index.js';
 import type { WrapperMayOmit } from '../sandbox-protocol.js';
@@ -35,6 +37,18 @@ export interface GameMemory {
      * Absent on cores before sdk 0.3.6 and for memory without an executable image (emulators).
      */
     scan?(signature: Signature): bigint | null;
+    /**
+     * The same number of bytes at each address, in one call: a list's thousand objects cost one
+     * crossing of the sandbox, not a thousand. Null for an address that can't be read. At most
+     * `MAX_READ_MANY` addresses and 16 MB. Absent on cores before sdk 0.29.0.
+     */
+    readMany?: (addresses: readonly bigint[], byteLength: number) => Array<Bytes | null>;
+    /**
+     * A Unity game's classes and fields by name (docs/specs/unity-mono.md). Ask on each poll until
+     * it answers `found`, which is then kept, or `refused`, which is final. Absent on cores before
+     * sdk 0.29.0; `find` throws for a console's memory.
+     */
+    readonly mono?: { find(query: MonoQuery): MonoAnswer };
     /**
      * Emits a diagnostic line to the core's plugin debug log (deduplicated per session and
      * clamped to 500 characters; no-op on older cores).

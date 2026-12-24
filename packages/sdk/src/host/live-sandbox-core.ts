@@ -1,9 +1,9 @@
 import type { QuickJSHandle, QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { z } from 'zod';
 import {
-    SignatureSchema,
     GameStateSchema,
     findInventoryContradiction,
+    MONO_LIMITS,
     PackViewsSchema,
     SandboxDescriptionSchema,
     STATE_LIMITS,
@@ -33,6 +33,7 @@ import {
     type HostFunction,
 } from './quickjs-guest-core.js';
 import { ReadBudget } from './read-budget.js';
+import { memoryCapabilities } from './sandbox-memory.js';
 import { parseOutput, problemOf, type ProblemContext, type OnProblem } from './sandbox-problems.js';
 import type { WasmFile } from './wasm-core.js';
 import { guard } from '../guard.js';
@@ -131,7 +132,13 @@ export class PluginSandbox {
     private readonly memories = new Map<number, GameMemory>();
     private readonly sessionGames = new Map<
         number,
-        { gameId: string; buildId: string | null; lastLog: string | null }
+        {
+            gameId: string;
+            buildId: string | null;
+            lastLog: string | null;
+            /* the last said of each lookup, by its query */
+            lastMono: Map<string, string | null>;
+        }
     >();
     private readonly onProblem: OnProblem;
     private nextHandle = 1;
@@ -289,7 +296,12 @@ export class PluginSandbox {
         this.restartIfSwitchedOff();
         const handle = this.nextHandle++;
         this.memories.set(handle, memory);
-        this.sessionGames.set(handle, { gameId, buildId: memory.buildId, lastLog: null });
+        this.sessionGames.set(handle, {
+            gameId,
+            buildId: memory.buildId,
+            lastLog: null,
+            lastMono: new Map(),
+        });
         const info: SandboxMemoryInfo = {
             buildId: memory.buildId,
             commandLine: commandLineForGuest(memory.commandLine),
@@ -388,6 +400,17 @@ export class PluginSandbox {
         this.memories.get(handle)?.log?.(line);
     }
 
+    /* what a lookup said, once per change (MONO-14) */
+    private logMono(handle: number, query: string, line: string | null): void {
+        const last = this.sessionGames.get(handle)?.lastMono;
+        if (!last) return;
+        /* every query past those a session may ask is refused alike: one entry for them all */
+        const key = last.has(query) || last.size < MONO_LIMITS.queries ? query : '';
+        if (line === (last.get(key) ?? null)) return;
+        last.set(key, line);
+        if (line !== null) this.sessionLog(handle, line);
+    }
+
     private views(gameId: string, state: GameState, missionLabels: MissionLabels): PackViews {
         const labels = JSON.stringify(missionLabels);
         const cached = this.viewsCache.get(state);
@@ -442,56 +465,14 @@ export class PluginSandbox {
         }
     }
 
-    /** `__gsHost`: the plugin's only capabilities, memory reads on the games it was given. */
     private memoryCapabilities(): Record<string, HostFunction> {
-        const vm = () => this.guest.vm;
-        return {
-            read: (handle, address, length) => {
-                const memory = this.memory(handle);
-                const byteLength = vm().getNumber(length);
-                if (!Number.isInteger(byteLength) || byteLength <= 0) return vm().undefined;
-                guard(
-                    byteLength <= SANDBOX_LIMITS.maxReadBytes,
-                    () => `a read of ${byteLength} bytes is over the limit`,
-                );
-                this.spendReadBudget(byteLength);
-                const bytes = memory.read(BigInt(vm().getString(address)), byteLength);
-                /* a copy of just the view: `data` may be a Node Buffer, whose `slice()` shares
-                 * memory, so its `.buffer` was the whole 8 KB allocation pool and the guest read
-                 * the pool's first bytes (every PlayStation game read as booting, 2026-12-12) */
-                return bytes
-                    ? vm().newArrayBuffer(new Uint8Array(bytes.data).buffer)
-                    : vm().undefined;
-            },
-            isValidRange: (handle, address, length) =>
-                this.memory(handle).isValidRange(
-                    BigInt(vm().getString(address)),
-                    vm().getNumber(length),
-                )
-                    ? vm().true
-                    : vm().false,
-            resolveSymbol: (handle, name) => {
-                const at = this.memory(handle).resolveSymbol(vm().getString(name));
-                return at === null ? vm().null : vm().newString(at.toString());
-            },
-            refreshMappings: handle => {
-                this.memory(handle).refreshMappings();
-            },
-            /* the guest's signature is untrusted: parsed here, before the core scans anything */
-            scan: (handle, signature) => {
-                const memory = this.memory(handle);
-                guard(memory.scan !== undefined, 'signature scans are not available for this game');
-                const sig = SignatureSchema.parse(JSON.parse(vm().getString(signature)));
-                const at = memory.scan(sig);
-                return at === null ? vm().null : vm().newString(at.toString());
-            },
-            log: (handle, message) => {
-                const clean = vm()
-                    .getString(message)
-                    .replace(/[\r\n]+/g, ' ')
-                    .slice(0, 500);
-                this.sessionLog(vm().getNumber(handle), clean);
-            },
-        };
+        return memoryCapabilities({
+            vm: () => this.guest.vm,
+            memory: handle => this.memory(handle),
+            spend: bytes => this.spendReadBudget(bytes),
+            maxReadBytes: SANDBOX_LIMITS.maxReadBytes,
+            log: (handle, line) => this.sessionLog(handle, line),
+            logMono: (handle, query, line) => this.logMono(handle, query, line),
+        });
     }
 }

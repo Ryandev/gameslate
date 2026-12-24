@@ -57,6 +57,7 @@ Look hardest at:
   clipboard export, a shared link, an AI prompt, a log shipped off the machine. A report or link
   meant for a plugin's author that carries runtime text is a finding even if the player sees it
   first. So is a channel a plugin can choose the destination of.
+- **The principles** (`PRINCIPLES.md`, `.claude/rules/principles.md`): a change that lets player-facing code write to a game's memory, files or saves or send it input, widens what is fetched beyond the page's list, or breaks any other principle is a finding at least *medium*, and the fix is to refuse it and raise it with the maintainer.
 - **Supply chain**: a new dependency (licence, publisher, install scripts), a plugin release or
   download not pinned by sha256, a workflow action unpinned or given broader `permissions`.
 

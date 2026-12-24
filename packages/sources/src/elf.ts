@@ -39,6 +39,10 @@ function cString(buf: Buffer, offset: number): string {
     return buf.toString('utf8', offset, end === -1 ? buf.length : end);
 }
 
+/* A note's sizes round up to 4. Not by bits: those are signed, so a size near 2^32 in a running
+ * game's memory came out negative and the walk went round for ever. */
+const padded = (bytes: number): number => Math.ceil(bytes / 4) * 4;
+
 /** The GNU build id in an SHT_NOTE section, if it holds one. */
 export function buildIdFromNotes(notes: Buffer): string | null {
     let pos = 0;
@@ -47,15 +51,52 @@ export function buildIdFromNotes(notes: Buffer): string | null {
         const descsz = notes.readUInt32LE(pos + 4);
         const type = notes.readUInt32LE(pos + 8);
         const namePos = pos + 12;
-        const descPos = namePos + ((namesz + 3) & ~3);
+        const descPos = namePos + padded(namesz);
         if (descPos + descsz > notes.length) return null;
         const owner = notes.toString('utf8', namePos, namePos + Math.max(0, namesz - 1));
         if (owner === 'GNU' && type === NT_GNU_BUILD_ID && descsz > 0) {
             return notes.subarray(descPos, descPos + descsz).toString('hex');
         }
-        pos = descPos + ((descsz + 3) & ~3);
+        pos = descPos + padded(descsz);
     }
     return null;
+}
+
+const PT_NOTE = 4;
+const PROGRAM_HEADER_BYTES = 56;
+const MOST_PROGRAM_HEADERS = 64;
+const MOST_NOTE_BYTES = 4096;
+
+/** What a loaded library says of its build: `unreadable` may be read on another look, `none` won't. */
+export type LoadedBuild =
+    | { readonly kind: 'id'; readonly id: string }
+    | { readonly kind: 'none' }
+    | { readonly kind: 'unreadable' };
+
+/** The build id of a library as it is loaded, read through `read` (offsets from its base): from its
+ * program headers, since its section table isn't loaded. */
+export function mappedElfBuildId(
+    read: (at: number, byteLength: number) => Buffer | null,
+): LoadedBuild {
+    const h = read(0, ELF_HEADER_BYTES);
+    if (!h) return { kind: 'unreadable' };
+    if (!isElf64Le(h)) return { kind: 'none' };
+    const count = h.readUInt16LE(56);
+    if (h.readUInt16LE(54) !== PROGRAM_HEADER_BYTES || count === 0 || count > MOST_PROGRAM_HEADERS)
+        return { kind: 'none' };
+    const headers = read(Number(h.readBigUInt64LE(32)), count * PROGRAM_HEADER_BYTES);
+    if (!headers) return { kind: 'unreadable' };
+    let isUnread = false;
+    for (let from = 0; from < headers.length; from += PROGRAM_HEADER_BYTES) {
+        if (headers.readUInt32LE(from) !== PT_NOTE) continue;
+        const bytes = Number(headers.readBigUInt64LE(from + 40));
+        if (bytes === 0 || bytes > MOST_NOTE_BYTES) continue;
+        const notes = read(Number(headers.readBigUInt64LE(from + 16)), bytes);
+        if (!notes) isUnread = true;
+        const id = notes && buildIdFromNotes(notes);
+        if (id) return { kind: 'id', id };
+    }
+    return { kind: isUnread ? 'unreadable' : 'none' };
 }
 
 /** Named, non-zero symbols from a .symtab/.dynsym section and its string table. */

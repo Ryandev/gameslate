@@ -56,6 +56,15 @@ Answer these, in order, and write the answers down (the commit message or the al
 4. **Can it be fixed without a major upgrade?**
    - Inside the dependent's range: `yarn up -R <package>` refreshes the lockfile to the newest
      allowed version. Run `yarn check` after.
+     The install age gate (`npmMinimalAgeGate`, 7 days; `docs/specs/freshness.md`) refuses a
+     version younger than that, so `yarn up -R` won't pick up a fix released this week.
+   - A fix younger than 7 days, for an advisory that can't wait: add an exact
+     `<package>@<fixed version>` entry to `npmPreapprovedPackages` in the root `.yarnrc.yml` (never a bare name
+     or a pattern: that lets every later version in), run `yarn up -R <package>` (or `yarn up
+     <package>@<fixed version>` outside the range), and put the entry's reason in the commit: the
+     advisory, why it can't wait, who decided. Take the entry out a week later, when the gate
+     would let the version in anyway; the lockfile keeps it. `tests/dependency-freshness.test.ts`
+     accepts only exact entries. The plugin template exempts only `@gameslate/sdk` (FRESH-02).
    - Outside it: a `resolutions` entry in the root `package.json` forces a version; only when the
      fixed version is API-compatible (read its changelog), with a comment-free reason in the
      commit message.
