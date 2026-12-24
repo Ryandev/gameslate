@@ -46,13 +46,27 @@ static void need(P library, const char *name, P *into) {
 }
 #define NEED(n) need(library, #n, (P *)&n)
 
+/* a class as a query names it, `Outer/Inner` when nested; the outermost one's namespace */
+static const char *path_of(P cls, char *into, size_t size) {
+    P outer = mono_class_get_nesting_type(cls);
+    if (!outer) {
+        snprintf(into, size, "%s", mono_class_get_name(cls));
+        return mono_class_get_namespace(cls);
+    }
+    const char *space = path_of(outer, into, size);
+    size_t length = strlen(into);
+    snprintf(into + length, size - length, "/%s", mono_class_get_name(cls));
+    return space;
+}
+
 /* every tenth class is only named, so Mono lists it without finishing it (an `unused` line) */
 static void classes(P domain, P image, const char *assembly) {
     int count = mono_image_get_table_rows(image, TYPES);
     for (int i = 2; i <= count; i++) {
         P cls = mono_class_get(image, TYPE_TOKEN | i);
-        if (!cls || mono_class_get_nesting_type(cls)) continue;
-        const char *space = mono_class_get_namespace(cls), *name = mono_class_get_name(cls);
+        if (!cls) continue;
+        char name[4096];
+        const char *space = path_of(cls, name, sizeof name);
         if (i % 10 == 0) {
             printf("unused\t%s\t%s\t%s\n", assembly, space, name);
             continue;

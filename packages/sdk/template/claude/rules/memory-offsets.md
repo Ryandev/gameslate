@@ -360,6 +360,8 @@ pinned to an address: `memory.mono.find()` (sdk 0.29.0) finds classes and fields
   `minSdk` 0.29.0; the core reads no Unity game without it.
 - **Names come from the game's own DLLs** (a decompiler's class list, on your PC, never committed).
   A class and field name is a fact; the decompiled code is the game's.
+- **A class inside another** is asked for by its path, `name: 'Outer/Inner'`, with the outer one's
+  namespace (`minSdk` 0.31.0).
 - **Ask every poll until `found`.** Mono lists a class only when the game first uses it, so `waiting`
   at the title screen is normal; `refused` is a mistake in the query, or a Mono version the core has no
   layout for. Follow pointers again each poll: objects come and go with each scene.
