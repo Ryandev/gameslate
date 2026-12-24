@@ -128,6 +128,14 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `status` gains `partial`: the thing was done, with more still to get, drawn as "More to get". **A
   plugin whose timeline uses it sets `minSdk` to `0.31.0`**: the view schema is strict, so an older
   core refuses the view.
+- **Unreleased, no bump** (MISSIONS-32 to 34, #272; ships with 0.31.0): `PackViewContext` gains
+  `locationNames` and `locationName(id)`, the names of the game's locations as built on the
+  player's PC (empty before a build), so a list of levels can say "MAP07: Name". The core hands
+  the pack every location name and does not gate what a timeline draws, so the pack must leave
+  out or mask the names of places the player has not reached yet. A timeline
+  (`ui.timelines`) gains `group: 'main' | 'side'`, the tab it is drawn in (side by default), and
+  "Hide completed side/main quests" leaves out its `done` entries. **A plugin using either sets
+  `minSdk` to `0.31.0`**: an older core passes no names and refuses the view's `group`.
 - **0.31.0** (MAP-93 to 97, #329): GS3D version 3, a mesh that names the cell of each triangle,
   and `meshWithCells(mesh, cells)`, which makes one from a version 1 or 2 mesh and one cell id (or
   `undefined`) per triangle, opaque ones first; `parseMesh` gives `triangleCells`, `meshProblem`

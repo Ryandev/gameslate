@@ -16,6 +16,7 @@ import { runDrive } from '@gameslate/drive';
 import { runLaunchWrapper, type WrapperProblems } from '../attach/launch-wrapper.js';
 import { attachProblems, problemsFor } from '../problems/daemon-problems.js';
 import { ImageHashes } from '../pack/image-hashes.js';
+import { localLocationNames } from '../pack/location-names.js';
 import { localMissionLabels } from '../pack/mission-labels.js';
 import { PackCatalog } from '../pack/pack-views.js';
 import { gameFolderRoots, refreshKnownFolders } from '../game-folders/game-folders.js';
@@ -89,7 +90,7 @@ function packCatalogOf(plugins: LoadedPlugins, paths: Paths): PackCatalog {
         plugins.assets.keys(),
         localMissionLabels(paths.localAssetsDir),
         packProvidersOf(plugins.plugins),
-    );
+    ).useLocationNames(localLocationNames(paths.localAssetsDir, line => console.error(line)));
 }
 
 function resolveGame(plugins: LoadedPlugins, name: string) {

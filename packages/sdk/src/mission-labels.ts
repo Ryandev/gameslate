@@ -31,6 +31,9 @@ export const MissionLabelsSchema = z
     );
 export type MissionLabels = z.infer<typeof MissionLabelsSchema>;
 
+/** Location id → the name the player's build gave it (`local-assets/<game>/manifest.json`). */
+export type LocationNames = Record<string, string>;
+
 /** A labels file as the core writes it (`labels/<id>.json`). */
 export const MissionLabelsFileSchema = z
     .object({ schemaVersion: z.literal(1), missions: MissionLabelsSchema })
@@ -110,6 +113,11 @@ export function applyMissionLabels(catalogue: Catalogue, labels: MissionLabels):
 export interface PackViewContext {
     /** the labels extracted on the player's PC, by mission id or step id (empty before a build) */
     readonly missionLabels: Readonly<MissionLabels>;
+    /** the names of the game's locations as built on the player's PC, by location id (empty
+     * before a build; MISSIONS-32, sdk 0.31.0) */
+    readonly locationNames: Readonly<LocationNames>;
+    /** a location's name, or undefined for one the build gave none: the list then keeps its id */
+    locationName(locationId: string): string | undefined;
     /** the title the app shows for a mission: its extracted label, else the catalogue's title.
      * Throws for an id the catalogue doesn't have. */
     missionTitle(missionId: string): string;
@@ -121,10 +129,13 @@ export interface PackViewContext {
 export function createPackViewContext(
     catalogue: Catalogue,
     labels: MissionLabels,
+    locationNames: LocationNames = {},
 ): PackViewContext {
     const missions = new Map(applyMissionLabels(catalogue, labels).missions.map(m => [m.id, m]));
     return {
         missionLabels: labels,
+        locationNames,
+        locationName: id => (Object.hasOwn(locationNames, id) ? locationNames[id] : undefined),
         missionTitle: id => {
             const mission = missions.get(id);
             guard(mission !== undefined, `no mission "${id}" in the catalogue`);
