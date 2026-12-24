@@ -308,6 +308,51 @@ describe('NoMap', () => {
         t.unmount();
     });
 
+    it('MAP-89: a refusal ends when a build runs, and is not said under another game', async () => {
+        vi.useFakeTimers();
+        try {
+            let accepted = false;
+            let job: object | null = null;
+            vi.stubGlobal(
+                'fetch',
+                vi.fn((url: string, init?: { body?: string }) => {
+                    if (url === '/api/plugins/files') accepted = true;
+                    if (url === '/api/jobs/start')
+                        return Promise.resolve(
+                            new Response(JSON.stringify({ error: 'a folder is blocked' }), {
+                                status: 400,
+                            }),
+                        );
+                    const body = { ...plugins(job), plugins: [pluginOf({ accepted })] };
+                    return Promise.resolve(new Response(JSON.stringify(init?.body ? {} : body)));
+                }),
+            );
+            const t = render(paired(<NoMap m={model(asking)} />));
+            const tick = (ms: number) =>
+                act(async () => {
+                    await vi.advanceTimersByTimeAsync(ms);
+                });
+            await tick(100);
+            t.click(t.button('Allow and build'));
+            await tick(100);
+            expect(t.text()).toContain('a folder is blocked');
+            t.rerender(paired(<NoMap m={model({ ...asking, gameId: 'h' })} />));
+            await tick(100);
+            expect(t.text()).not.toContain('a folder is blocked');
+            t.rerender(paired(<NoMap m={model(asking)} />));
+            await tick(100);
+            expect(t.text()).toContain('a folder is blocked');
+            job = running('g');
+            await tick(1100);
+            job = null;
+            await tick(1100);
+            expect(t.text()).not.toContain('a folder is blocked');
+            t.unmount();
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     it('MAP-98: the Map looks at the PC every second at first, so a build it started at once is said soon', async () => {
         vi.useFakeTimers();
         try {

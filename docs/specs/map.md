@@ -422,9 +422,14 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   record of its end replaces that. A game found so, whose maps are not all built, is built again
   by itself the next time it is seen, as one with none built (MAP-80), unless its last run of the
   installed asset code was cancelled or failed (MAP-81).
-- **MAP-86** A build the PC starts by itself, or any build while the game is being read, uses one
-  builder thread and rests after each part as long as the part took, so that the game's frame
-  rate is the last thing it takes; Node gives no priority to one thread. _(Unmeasured: the effect
+- **MAP-86** A build the PC starts by itself, or one the player starts while the game is being
+  read, uses one builder thread and rests after each part as long as the part took, so that the
+  game's frame rate is the last thing it takes; Node gives no priority to one thread. This is
+  decided once, when the build starts, and held to its end: a build pressed before the game
+  launches keeps every thread while the game is played, and a build begun at launch stays gentle
+  after the game quits. _(#351, narrowed from "any build while the game is being read" on
+  2026-12-24: deciding per part would need the worker told each time whether a game is live; the
+  slow end is the safe one and the full-speed start is the player's own press.)_ _(Unmeasured: the effect
   on the game's frame rate is not yet measured on the gaming PC; #309 asks for it before the
   build is on by default.)_
 - **MAP-87** While a build runs, or the PC is starting one, a second game seen is kept (one game
@@ -436,7 +441,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   log says so once.
 - **MAP-89** When "Allow and build" is refused (the PC's reason: a build already running, a folder
   blocked, the page not paired), the Map keeps and shows the reason after the ask has gone, until
-  the player allows again or a build runs.
+  the player allows again or a build runs; it is then gone for good (it does not return when the
+  build ends), and is never shown under another game than the one it was said of.
 - **MAP-98** While the Map has none to show, it looks at the PC's plugins every second for its
   first ten seconds, so that a build the PC started at once is said ("Getting the game's files
   ready…") and never "press Build maps" for the length of an idle look.
@@ -521,6 +527,19 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   Map's own line (MAP-17) stands where there is a map, so it gets no second one. _(#383, the
   maintainer, 2026-12-24: maps built on 20 December by plugin 0.2.8 left Inventory with "no
   graphics/icons", and nothing there said a rebuild would bring them)_
+- **MAP-104** A cancel of a gentle build (MAP-86) ends its rest within a tenth of a second, however
+  long the last part took, and the last part is not followed by a rest at all: nothing follows it.
+  _(#351)_
+- **MAP-105** A cancelled or failed end of a build that could not be written down (a maps folder
+  that is read-only) is kept in memory until GameSlate next runs, so the PC does not start that
+  game again each time it is seen (MAP-81); the log says once that it could not be kept. _(#351)_
+- **MAP-106** A build the PC would start by itself because its last run began and never ended
+  (MAP-85) is not started while the process that began it is still alive and is not the PC's own
+  (modulo a reused pid: the PC checks the number, not the program, so a run that died and left a
+  number another program now holds holds the build back until that program ends, and the log
+  says so). `extract-assets` run in a terminal is a run in progress, not one cut short, and two
+  builds would write one folder. A record without that process (from before it was kept) reads as
+  cut short, as before. _(#351)_
 - **MAP-107** A pin group's badge counts only the pins the Map draws: where the level leaves a
   cell out (MAP-99), the pins of that cell are not in the group's count. So take six pins within
   one grouping radius, none of them a priority pin (spotlit, entry, exit, objective, secret or
