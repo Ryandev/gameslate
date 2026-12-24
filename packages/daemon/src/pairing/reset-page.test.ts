@@ -7,7 +7,8 @@ import { HOME_MS, RESET_PAGE_CSP, RESET_WORDS, SETTLE_MS, resetPage } from './re
 /*
  * The Steam shortcut's Reset page as GNOME Web runs it on the TV (PAIRING-19): the served HTML is
  * put in the test's document and its script run as the browser would, with the keys Steam's
- * desktop configuration sends (arrows, Enter as a click, Escape) and a stand-in `fetch`.
+ * desktop configuration sends (arrows, Enter as a click, Escape), a fake gamepad
+ * (`navigator.getGamepads`, PAIRING-68) and a stand-in `fetch`.
  */
 
 function scriptOf(html: string): string {
@@ -28,12 +29,48 @@ const PRINTED =
 
 let posts: { url: string; init: RequestInit | undefined }[] = [];
 
+/* the fake controller: standard mapping, 0 A, 1 B, 12-15 the D-pad; what it holds is what
+ * the next animation frame reads */
+let padDown = new Set<number>();
+let axes: [number, number] = [0, 0];
+let frames: FrameRequestCallback[] = [];
+let reads = 0;
+let focused = true;
+let visibility: DocumentVisibilityState = 'visible';
+
+function fakePads(): Gamepad[] {
+    reads += 1;
+    const buttons = Array.from({ length: 17 }, (_, i) => ({
+        pressed: padDown.has(i),
+        touched: false,
+        value: 0,
+    }));
+    return [{ buttons, axes: [...axes] } as unknown as Gamepad];
+}
+
+/** One animation frame: the page's poll runs once. */
+const frame = () => {
+    const run = frames;
+    frames = [];
+    for (const cb of run) cb(0);
+};
+
 /** Opens the page for what pairing holds, the reset route answering `answer`. */
 function open(
     held: { devices: number; pending: number; pcIsMain?: boolean },
     answer: () => Promise<Response> = () => Promise.resolve(new Response('{}')),
 ): void {
     posts = [];
+    padDown = new Set();
+    axes = [0, 0];
+    frames = [];
+    reads = 0;
+    focused = true;
+    visibility = 'visible';
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
+    vi.spyOn(document, 'hasFocus').mockImplementation(() => focused);
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: fakePads });
     vi.stubGlobal('fetch', (url: string, init?: RequestInit) => {
         posts.push({ url, init });
         return answer();
@@ -60,6 +97,8 @@ beforeEach(() => {
 afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    Reflect.deleteProperty(navigator, 'getGamepads');
     document.body.innerHTML = '';
 });
 
@@ -266,5 +305,185 @@ describe('the Reset page (PAIRING-19)', () => {
         expect(RESET_PAGE_CSP).toContain("connect-src 'self'");
         expect(RESET_PAGE_CSP).toContain("frame-ancestors 'none'");
         expect(RESET_PAGE_CSP).not.toContain('unsafe');
+    });
+});
+
+describe('the Reset page answers a controller (PAIRING-68)', () => {
+    /** Holds these pad inputs for one frame, then lets go for one. */
+    const tap = (...buttons: number[]) => {
+        padDown = new Set(buttons);
+        frame();
+        padDown = new Set();
+        axes = [0, 0];
+        frame();
+    };
+    /** Lets go of everything the load held and waits the settle out. */
+    const ready = () => {
+        frame();
+        settle();
+        frame();
+    };
+
+    it.each([
+        ['D-pad right', () => (padDown = new Set([15])), 'remove'],
+        ['D-pad down', () => (padDown = new Set([13])), 'remove'],
+        ['stick right', () => (axes = [0.9, 0]), 'remove'],
+        ['stick down', () => (axes = [0, 0.9]), 'remove'],
+    ] as const)('PAIRING-68: %s moves to "Remove them all"', (_, push, to) => {
+        open({ devices: 1, pending: 0 });
+        ready();
+        push();
+        frame();
+        expect(document.activeElement).toBe(button(to));
+    });
+
+    it.each([
+        ['D-pad left', () => (padDown = new Set([14]))],
+        ['D-pad up', () => (padDown = new Set([12]))],
+        ['stick left', () => (axes = [-0.9, 0])],
+        ['stick up', () => (axes = [0, -0.9])],
+    ] as const)('PAIRING-68: %s moves back to "Keep them"', (_, push) => {
+        open({ devices: 1, pending: 0 });
+        ready();
+        button('remove').focus();
+        push();
+        frame();
+        expect(document.activeElement).toBe(button('keep'));
+    });
+
+    it('PAIRING-68: a stick short of half way moves nothing', () => {
+        open({ devices: 1, pending: 0 });
+        ready();
+        axes = [0.4, 0.4];
+        frame();
+        expect(document.activeElement).toBe(button('keep'));
+    });
+
+    it('PAIRING-68: A presses the focused button: "Remove them all" resets, "Keep them" keeps', async () => {
+        open({ devices: 1, pending: 0 });
+        ready();
+        tap(15);
+        tap(0);
+        await vi.waitFor(() => expect(said()).toContain(RESET_WORDS.removed));
+        expect(posts).toHaveLength(1);
+
+        open({ devices: 1, pending: 0 });
+        ready();
+        tap(0);
+        expect(posts).toEqual([]);
+        expect(said()).toBe(`${RESET_WORDS.kept} ${RESET_WORDS.close}`);
+    });
+
+    it('PAIRING-68: B keeps them, even with "Remove them all" in focus', () => {
+        open({ devices: 1, pending: 0 });
+        ready();
+        tap(15);
+        expect(document.activeElement).toBe(button('remove'));
+        tap(1);
+        expect(posts).toEqual([]);
+        expect(said()).toBe(`${RESET_WORDS.kept} ${RESET_WORDS.close}`);
+    });
+
+    it('PAIRING-68: A held down does not press again, and one press presses once', async () => {
+        open({ devices: 1, pending: 0 });
+        ready();
+        tap(15);
+        padDown = new Set([0]);
+        frame();
+        frame();
+        frame();
+        await vi.waitFor(() => expect(said()).toContain(RESET_WORDS.removed));
+        expect(posts).toHaveLength(1);
+    });
+
+    it('PAIRING-68: A pressed within the settle half second does nothing, even held past it', () => {
+        open({ devices: 1, pending: 0 });
+        frame(); /* nothing held at load: the pad is free, the settle still runs */
+        padDown = new Set([0]);
+        frame();
+        settle();
+        frame();
+        expect(said()).toBe('');
+        expect(posts).toEqual([]);
+        /* let go, then press again once settled */
+        padDown = new Set();
+        frame();
+        tap(0);
+        expect(said()).toBe(`${RESET_WORDS.kept} ${RESET_WORDS.close}`);
+    });
+
+    it('PAIRING-68: a D-pad press within the settle half second moves nothing', () => {
+        open({ devices: 1, pending: 0 });
+        frame();
+        tap(15);
+        expect(document.activeElement).toBe(button('keep'));
+    });
+
+    it('PAIRING-68: an A held when the page loads does nothing until it is let go', () => {
+        open({ devices: 1, pending: 0 });
+        padDown = new Set([0]); /* held before the page's first read, as at load */
+        settle();
+        frame();
+        frame();
+        expect(said()).toBe('');
+        padDown = new Set();
+        frame();
+        tap(0);
+        expect(said()).toBe(`${RESET_WORDS.kept} ${RESET_WORDS.close}`);
+    });
+
+    it.each([
+        ['the window gains focus', () => window.dispatchEvent(new FocusEvent('focus'))],
+        ['the page shows again', () => window.dispatchEvent(new Event('pageshow'))],
+        ['its tab shows again', () => document.dispatchEvent(new Event('visibilitychange'))],
+    ])('PAIRING-68: an A held when %s needs a release first', (_, event) => {
+        open({ devices: 1, pending: 0 });
+        ready();
+        padDown = new Set([15]);
+        event();
+        settle();
+        frame();
+        frame();
+        expect(document.activeElement).toBe(button('keep'));
+        padDown = new Set([0]);
+        frame();
+        expect(said()).toBe('');
+        padDown = new Set();
+        frame();
+        tap(0);
+        expect(said()).toBe(`${RESET_WORDS.kept} ${RESET_WORDS.close}`);
+    });
+
+    it.each([
+        ['hidden', () => (visibility = 'hidden')],
+        ['without the focus', () => (focused = false)],
+    ])('PAIRING-68: nothing is read, and nothing answers, while the page is %s', (_, away) => {
+        open({ devices: 1, pending: 0 });
+        ready();
+        const before = reads;
+        away();
+        tap(0);
+        tap(1);
+        expect(reads).toBe(before);
+        expect(said()).toBe('');
+        expect(posts).toEqual([]);
+    });
+
+    it('PAIRING-68: a browser with no gamepad support still works by keys', () => {
+        open({ devices: 1, pending: 0 });
+        Reflect.deleteProperty(navigator, 'getGamepads');
+        frame();
+        settle();
+        frame();
+        press('Escape');
+        expect(said()).toBe(`${RESET_WORDS.kept} ${RESET_WORDS.close}`);
+    });
+
+    it('PAIRING-68: once answered, it stops polling', () => {
+        open({ devices: 1, pending: 0 });
+        ready();
+        tap(0);
+        expect(said()).not.toBe('');
+        expect(frames).toEqual([]);
     });
 });
