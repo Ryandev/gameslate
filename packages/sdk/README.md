@@ -95,8 +95,17 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x` to `0.29.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.31.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.31.0** (MAP-93 to 97, #329): GS3D version 3, a mesh that names the cell of each triangle,
+  and `meshWithCells(mesh, cells)`, which makes one from a version 1 or 2 mesh and one cell id (or
+  `undefined`) per triangle, opaque ones first; `parseMesh` gives `triangleCells`, `meshProblem`
+  reads it. A map layer that hides cells (`exploredWhen`) keeps its 3D view and draws only the
+  triangles of the cells explored; a cell the layer names no condition for, or whose state isn't
+  read, is drawn. **A plugin whose mesh uses `meshWithCells` needs a core on the sdk that ships it,
+  so it sets `minSdk` to `0.31.0`**: an older core refuses version 3 (it never draws a room that
+  should be hidden) and its build would fail. A mesh with no cells, version 1 or 2, reads as
+  before, and on a layer that hides cells is still not drawn (the vector plan is).
 - **0.29.0** (#297): a Unity game's memory by class and field name (`memory.mono.find`, with
   `getMonoField`, `getMonoStatic` and `readMonoString`), many addresses in one call
   (`memory.readMany`), and a build's `gameCodeSha1`: a Unity program is read only when its
