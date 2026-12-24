@@ -1,7 +1,7 @@
 {
     "id": "ps3",
     "name": "PlayStation 3",
-    "version": "0.2.18",
+    "version": "0.2.19",
     "sdkApi": 5,
     "minSdk": "0.23.0",
     "credits": [
@@ -142,6 +142,27 @@
                         "15.tpf",
                         "16.tpf"
                     ]
+                },
+                {
+                    "label": "Demon's Souls' param folder (the same disc): the enemies' health and souls for Ref",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps3/Demon's Souls/PS3_GAME/USRDIR/param",
+                        "~/Emulation/roms/ps3/Demon's Souls/PS3_GAME/USRDIR/param",
+                        "~/Emulation/roms/ps3/Demon's Souls.ps3/PS3_GAME/USRDIR/param",
+                        "~/Emulation/roms/ps3/BLES00932/PS3_GAME/USRDIR/param",
+                        "~/retrodeck/roms/ps3/Demon's Souls.ps3/PS3_GAME/USRDIR/param",
+                        "~/ROMs/ps3/Demon's Souls/PS3_GAME/USRDIR/param",
+                        "~/ROMs/ps3/BLES00932/PS3_GAME/USRDIR/param",
+                        "~/roms/ps3/Demon's Souls/PS3_GAME/USRDIR/param",
+                        "~/roms/ps3/BLES00932/PS3_GAME/USRDIR/param",
+                        "~/Games/PS3/Demon's Souls/PS3_GAME/USRDIR/param",
+                        "~/Games/PS3/BLES00932/PS3_GAME/USRDIR/param"
+                    ],
+                    "partial": true,
+                    "files": [
+                        "gameparam/npcparam.param",
+                        "gameparam/speffectparam.param"
+                    ]
                 }
             ]
         }
@@ -151,10 +172,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "459949dbca05c790c84ad4cdc33294c2580c0361fad04e9f973c24fe7d4b450a"
+        "sha256": "08221598446a1ecb4cd4663fcc0f7b489f156ec467409a19800b604d789934d5"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "809f9fc3cc97adfa1e998a36b85104a1241f682f691017414d9c5ab40d0661d0"
+        "sha256": "27ff9c369e908ee8677fe5e057dcc5ee6e7af17c9fee06bcc5956619850d99ed"
     }
 }

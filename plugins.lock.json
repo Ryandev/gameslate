@@ -39,16 +39,16 @@
     {
       "id": "ps1",
       "repo": "Ryandev/gameslate-ps1",
-      "version": "0.4.41",
-      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.41/ps1-0.4.41.zip",
-      "sha256": "074bf775677da3936c3146ce9414fcc5b09c6bab030059d70785badb9bd0e7cb"
+      "version": "0.4.42",
+      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.42/ps1-0.4.42.zip",
+      "sha256": "9934b58c4aa4724a7daffea0e6581974079ba7188a7281623d478185a4bcb9e4"
     },
     {
       "id": "ps3",
       "repo": "Ryandev/gameslate-ps3",
-      "version": "0.2.18",
-      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.18/ps3-0.2.18.zip",
-      "sha256": "6fda1c3d00b296877cf30bb66bbf9513400c81bafefb196c5c2876190c4a4cf0"
+      "version": "0.2.19",
+      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.19/ps3-0.2.19.zip",
+      "sha256": "1369eddf72c96cb8f4bcf18593bcff6122a217c0a307089182c8a48f1e78b214"
     },
     {
       "id": "shipofharkinian",
