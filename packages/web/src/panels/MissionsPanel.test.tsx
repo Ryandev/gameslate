@@ -95,6 +95,75 @@ describe('hasSideContent', () => {
     });
 });
 
+describe('MISSIONS-33, MISSIONS-34: a timeline in its own tab', () => {
+    const levels = (group?: 'main' | 'side'): TimelineView => ({
+        id: `levels-${group ?? 'none'}`,
+        title: `Levels ${group ?? 'none'}`,
+        ...(group ? { group } : {}),
+        entries: [
+            { id: 'a', title: 'MAP01', when: 'w', status: 'done' },
+            { id: 'b', title: 'MAP02', when: 'w', status: 'partial' },
+        ],
+    });
+    const heads = (subTab: MissionsSubTab, timelines: TimelineView[], over = {}) =>
+        [
+            ...panel({
+                pack: withSide,
+                subTab,
+                timelines,
+                options: {
+                    hideCompletedSideQuests: false,
+                    showPersonalNotes: false,
+                    hideFinishedChapters: false,
+                    ...over,
+                },
+            }).container.querySelectorAll('.sec-kicker'),
+        ].map(n => n.textContent);
+
+    it('MISSIONS-33: draws a main timeline under Main Quests, and a side or unplaced one under Side', () => {
+        const all = [levels('main'), levels('side'), levels()];
+        expect(heads('main', all)).toContain('Levels main');
+        expect(heads('main', all)).not.toContain('Levels side');
+        expect(heads('main', all)).not.toContain('Levels none');
+        expect(heads('side', all)).toContain('Levels side');
+        expect(heads('side', all)).toContain('Levels none');
+        expect(heads('side', all)).not.toContain('Levels main');
+    });
+
+    it('MISSIONS-33: a pack whose timelines are all main has no side content', () => {
+        expect(side({ timelines: [levels('main')] })).toBe(false);
+        expect(side({ timelines: [levels('main'), levels('side')] })).toBe(true);
+        expect(side({ timelines: [levels()] })).toBe(true);
+    });
+
+    const rows = (subTab: MissionsSubTab, timelines: TimelineView[], over = {}) =>
+        [
+            ...panel({
+                pack: withSide,
+                subTab,
+                timelines,
+                options: {
+                    hideCompletedSideQuests: false,
+                    showPersonalNotes: false,
+                    hideFinishedChapters: false,
+                    ...over,
+                },
+            }).container.querySelectorAll('.timeline-list .goal-item-main > span:first-child'),
+        ].map(n => n.textContent);
+
+    it('MISSIONS-34: "Hide completed side quests" hides a side timeline\'s done entries, not a main one\'s', () => {
+        const all = [levels('main'), levels('side')];
+        expect(rows('side', all, { hideCompletedSideQuests: true })).toEqual(['MAP02']);
+        expect(rows('main', all, { hideCompletedSideQuests: true })).toEqual(['MAP01', 'MAP02']);
+    });
+
+    it("MISSIONS-34: the main option hides a main timeline's done entries, not a side one's", () => {
+        const all = [levels('main'), levels('side')];
+        expect(rows('main', all, { hideFinishedChapters: true })).toEqual(['MAP02']);
+        expect(rows('side', all, { hideFinishedChapters: true })).toEqual(['MAP01', 'MAP02']);
+    });
+});
+
 /* MISSIONS-20: the panel hands the pack's section notes to its lists, on both tabs */
 describe("the Missions panel's section notes", () => {
     const cup = (id: string, group: 'main' | 'side'): CatalogueMission => ({

@@ -632,3 +632,59 @@ describe('SPOILERS-43: the prompt names a counter whose row is gated on a missio
         expect(prompt({ rescued: true }, false)).not.toContain('Zorblax');
     });
 });
+
+describe('MAP-63: a pin of a still-a-place category stays in the AI list once the game ticks it', () => {
+    const doors = packData({
+        pinCategories: [
+            {
+                id: 'doors',
+                label: 'Doors',
+                shownByDefault: true,
+                stillAPlace: true,
+                doneWord: 'Opened',
+            },
+            { id: 'chests', label: 'Chests', shownByDefault: true },
+        ],
+    });
+    const promptFor = (manual: string[] = []) => {
+        const prompt = buildSpoilerSafeSystemPrompt({
+            manifest: {
+                ...manifest,
+                locations: {
+                    town: {
+                        name: 'Town',
+                        map: oneLayerMap([
+                            pin('blue_door', {
+                                category: 'doors',
+                                collectedBy: { flag: 'opened' },
+                            }),
+                            pin('red_chest', {
+                                category: 'chests',
+                                collectedBy: { flag: 'opened' },
+                            }),
+                        ]),
+                    },
+                },
+            },
+            hintGraph: null,
+            state: { ...state, flags: { opened: true } },
+            recentEvents: [],
+            maxTier: 2,
+            pack: doors,
+            manualDoneForGame: new Set(manual),
+            categoryShown: () => true,
+            spoilers: EVERYTHING_SCOPE,
+        });
+        return prompt;
+    };
+    const listed = () =>
+        JSON.parse(section(promptFor(), 'MAP_LANDMARKS')) as Array<{ id: string; state?: string }>;
+    it('lists the opened door with its state, and drops the opened chest', () => {
+        const pins = listed();
+        expect(pins.find(p => p.id === 'blue_door')?.state).toBe('Opened');
+        expect(pins.some(p => p.id === 'red_chest')).toBe(false);
+    });
+    it('drops a door the player ticked off by hand', () => {
+        expect(promptFor(['town:blue_door']).includes('"blue_door"')).toBe(false);
+    });
+});

@@ -188,6 +188,7 @@ describe('Main Quests without a walkthrough', () => {
             gameState,
             ctx: createEvaluationContext(pack.catalogue, gameState),
             options: { hideFinishedChapters },
+            timelines: [],
             locationTitle: 'Greece',
             activeObjectives: [],
             spotlight: null,

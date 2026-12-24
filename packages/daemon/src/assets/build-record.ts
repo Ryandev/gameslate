@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { wallClockMs } from '@gameslate/sources';
 import { MapsBuilderSchema, Sha256Schema, type MapsBuilt, type MapsCode } from '@gameslate/sdk';
 import { z } from 'zod';
 import { MANIFEST } from './writer.js';
@@ -41,7 +43,15 @@ const BuildRecordSchema = z.object({
     builtWith: AssetCodeSchema.optional(),
     /** a run that began and has not ended (written before its first part): one found still here
      * was cut short, by the PC switching off or the update, and its maps are unfinished (MAP-85) */
-    started: z.object({ sha256: Sha256Schema, at: z.string().datetime() }).optional(),
+    started: z
+        .object({
+            sha256: Sha256Schema,
+            at: z.string().datetime(),
+            /** the process that began it: one still alive is a run in progress, not a cut-short one
+             * (MAP-106); absent in a record from before this was kept */
+            pid: z.number().int().positive().optional(),
+        })
+        .optional(),
     /** how the last run ended, with the asset code it ran: the PC does not start that one again
      * by itself after a cancel or a failure (MAP-81) */
     lastRun: z
@@ -127,14 +137,37 @@ function writeRecord(outDir: string, record: BuildRecord): void {
 /** Records that a run is about to build parts, before the first is written: a record left like
  * this is a run that was cut short (`unfinishedRun`). The earlier time and code are kept; the
  * earlier outcome goes, since this run supersedes it. */
-export function recordStarted(outDir: string, code: AssetCode, now: Date): void {
+export function recordStarted(
+    outDir: string,
+    code: AssetCode,
+    now: Date,
+    pid: number = process.pid,
+): void {
     const earlier = readEarlierRecord(outDir);
     writeRecord(outDir, {
         schemaVersion: 1,
         builtAt: earlier?.builtAt ?? null,
         ...(earlier?.builtWith ? { builtWith: earlier.builtWith } : {}),
-        started: { sha256: code.sha256, at: now.toISOString() },
+        started: { sha256: code.sha256, at: now.toISOString(), pid },
     });
+}
+
+/* whether another process than this one is alive: signal 0 only asks (EPERM: alive, not ours) */
+export function aliveElsewhere(pid: number): boolean {
+    if (pid === process.pid) return false;
+    try {
+        process.kill(pid, 0);
+        return true;
+    } catch (e) {
+        const code = e instanceof Error && 'code' in e ? e.code : undefined;
+        /* Recovered: ESRCH means no such process, so the run is over; EPERM means it is there */
+        if (code === 'ESRCH') return false;
+        if (code === 'EPERM') return true;
+        /* Not recovered: any other code says nothing of the process, and reading it as "not
+         * running" would let a second build into a folder one is writing. The caller reports it
+         * (`attempt` in launch-build.ts logs it and builds nothing), so the next launch asks again. */
+        throw new Error(`could not tell whether process ${pid} is running`, { cause: e });
+    }
 }
 
 /** Records how a run ended that built nothing (cancelled while it fetched its downloads, failed
@@ -155,11 +188,33 @@ export function recordEnded(
     });
 }
 
+/* Slack for the boot time being computed from `os.uptime()` and the wall clock, which differ by
+ * clock rounding and skew. Erring toward "after boot" keeps a possibly live run held back. */
+const BOOT_MARGIN_MS = 10_000;
+
+/* A pid written before the PC last started is some other program's now (processes started at boot
+ * get much the same numbers each time), so the run it began was cut short (MAP-106). */
+function beganBeforeBoot(
+    startedAt: string,
+    clock: { nowMs: number; uptimeSeconds: number },
+): boolean {
+    const bootMs = clock.nowMs - clock.uptimeSeconds * 1000;
+    return Date.parse(startedAt) < bootMs - BOOT_MARGIN_MS;
+}
+
 /** What the PC knows of the game's last run, for starting a build by itself (MAP-81, MAP-85):
  * `unfinished` when one began and never ended, else how the last one ended and with which asset
  * code; null when none is recorded or the record can't be read. */
-export function lastRunOf(outDir: string): {
+export function lastRunOf(
+    outDir: string,
+    clock: { nowMs: number; uptimeSeconds: number } = {
+        nowMs: wallClockMs(),
+        uptimeSeconds: os.uptime(),
+    },
+): {
     unfinished: boolean;
+    /** the unfinished run belongs to another process still alive (`extract-assets` in a terminal) */
+    runningElsewhere: boolean;
     outcome: 'done' | 'failed' | 'cancelled' | null;
     sha256: string | null;
 } | null {
@@ -167,6 +222,10 @@ export function lastRunOf(outDir: string): {
     if (!record) return null;
     return {
         unfinished: record.started !== undefined,
+        runningElsewhere:
+            record.started?.pid !== undefined &&
+            !beganBeforeBoot(record.started.at, clock) &&
+            aliveElsewhere(record.started.pid),
         outcome: record.lastRun?.outcome ?? null,
         sha256: record.lastRun?.sha256 ?? null,
     };

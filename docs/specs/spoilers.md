@@ -104,6 +104,9 @@ the app would otherwise draw.
   daemon's "entered" events), kept per game; past 2,000 the oldest are forgotten. A pin the
   player routed to is theirs, and drawn. A drawn pin's links never name a pin the level keeps
   back, and "Route all" never goes through a "?" pin.
+- **SPOILERS-39** A pin whose category is `stillAPlace` (MAP-62) is not something to find, though
+  its game tracks it with a `collectedBy`: at level 1 a shut door is drawn when it names nothing
+  unseen, as SPOILERS-12 says of a door, and opening it makes no find; a pin that waits on an objective is still a find, and a done door reads as any done pin does. _(#271)_
 - **SPOILERS-30** A place seen only before play (SHELL-28: the title and its attract demos
   playing a level, boot screens, an intro movie, the file select) is not an area visited
   (SPOILERS-12), neither kept on the device nor counted as the player's own place while it shows:
@@ -245,7 +248,7 @@ the app would otherwise draw.
   (any case), which are never reported. Off by default, so a pack's existing test is unchanged.
   _(#206: Banjo-Kazooie's first manual tested full titles and a bare name slipped through.)_
 
-## Gaps found by the Smash Bros. pack's boundary review (#244, sdk 0.30.0)
+## Gaps found by the Smash Bros. pack's boundary review (#244, sdk 0.31.0)
 
 - **SPOILERS-36** A map floor can carry a `revealWhen` (`MapLayer.revealWhen`). At levels 1 and 2,
   while it doesn't hold (unmet or not read), the Map's floor buttons and dropdown leave the floor

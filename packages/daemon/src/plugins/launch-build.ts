@@ -21,13 +21,15 @@ interface Watch {
     starting: string | null;
     pending: string | null;
     said: Map<string, string>;
+    /* the failure last logged per game, forgotten when a try ends without one (MAP-106) */
+    failed: Map<string, string>;
 }
 const watches = new WeakMap<PluginControl, Watch>();
 
 function watchOf(control: PluginControl): Watch {
     let w = watches.get(control);
     if (!w) {
-        const made: Watch = { starting: null, pending: null, said: new Map() };
+        const made: Watch = { starting: null, pending: null, said: new Map(), failed: new Map() };
         w = made;
         watches.set(control, made);
         /* the waiting game starts when the job ends (MAP-86) */
@@ -57,9 +59,15 @@ async function attempt(control: PluginControl, w: Watch, gameId: string): Promis
     w.starting = gameId;
     try {
         await start(control, w, gameId);
+        w.failed.delete(gameId);
     } catch (e: unknown) {
-        /* Reported: a failure here must not reach the state's own path; the log says it */
-        control.opts.log(`[maps] building ${gameId} on launch failed: ${String(e)}`);
+        /* Reported: a failure here must not reach the state's own path; the log says it, once
+         * for each game and message, as a pid the system will not answer for fails every launch */
+        const why = String(e);
+        if (w.failed.get(gameId) !== why) {
+            w.failed.set(gameId, why);
+            control.opts.log(`[maps] building ${gameId} on launch failed: ${why}`);
+        }
     } finally {
         w.starting = null;
     }
@@ -81,15 +89,15 @@ async function start(control: PluginControl, w: Watch, gameId: string): Promise<
     if (!owner || !installed) return;
     if (!opts.settings.isOn(owner.id, 'assets') || opts.blocks.gameRefused(gameId)) return;
     if (control.mapsBuilt(gameId).state !== 'none') return;
-    if (declined(control, gameId, installed.sha256)) return;
-    const files = control.filesProblem(owner);
-    /* not agreed yet: nothing is read, and the Map asks (MAP-82) */
-    if (files === REVIEW_FIRST) return;
     const said = (why: string) => {
         if (w.said.get(gameId) === why) return;
         w.said.set(gameId, why);
         opts.log(`[maps] not building ${gameId} on launch: ${why}`);
     };
+    if (declined(control, gameId, installed.sha256, said)) return;
+    const files = control.filesProblem(owner);
+    /* not agreed yet: nothing is read, and the Map asks (MAP-82) */
+    if (files === REVIEW_FIRST) return;
     if (files !== null) return said(files);
     await opts.refreshFolders();
     /* blocked while the folders were looked up (MAP-83) */
@@ -119,7 +127,19 @@ function buildFolder(control: PluginControl, game: Game, pluginId: string): stri
 
 /* A cancel or a failure of this very asset code is the player's no, kept on disk: only a run cut
  * short, or a new asset code, builds again by itself (MAP-81, MAP-85) */
-function declined(control: PluginControl, gameId: string, sha256: string): boolean {
+function declined(
+    control: PluginControl,
+    gameId: string,
+    sha256: string,
+    said: (why: string) => void,
+): boolean {
+    if (control.outcomeUnkept(gameId, sha256)) return true;
     const last = lastRunOf(path.join(control.opts.localAssetsDir, gameId));
+    /* a run of another process (`extract-assets` in a terminal) is on: two would write one folder
+     * (MAP-106); said, since a reused pid holds a build back the same way */
+    if (last?.runningElsewhere) {
+        said('a process that began an earlier build is still running');
+        return true;
+    }
     return !!last && !last.unfinished && last.outcome !== 'done' && last.sha256 === sha256;
 }

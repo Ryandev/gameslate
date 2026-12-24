@@ -9,6 +9,7 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 /* caches kept per repo, newest first: a lockfile change makes a new one */
@@ -167,22 +168,44 @@ const INSTALLED = ['node_modules', '.yarn', '.pnp.cjs', '.pnp.loader.mjs'];
  */
 export function resetWorkdir(layout, args, env) {
     const run = layout.run(args.runId);
-    git(run, ['read-tree', '--reset', args.commit], env);
-    git(run, ['checkout-index', '--all', '--force'], env);
-    git(run, ['clean', '-fdxq', ...INSTALLED.flatMap(p => ['-e', p])], env);
-    const tree = git(run, ['write-tree'], env);
-    /* against the index (the commit), not HEAD (the base): files changed, gone or added */
-    const left = git(
-        run,
-        [
-            ...['ls-files', '--modified', '--deleted', '--others', '--exclude-standard'],
-            ...INSTALLED.map(p => `--exclude=${p}`),
-        ],
-        env,
-    );
-    if (tree !== args.tree) return `the folder holds tree ${tree}, not the ${args.tree} sent`;
-    if (left !== '') return `the folder still differs from the commit sent:\n${left}`;
-    return undefined;
+    /*
+     * The check wrote into the run's `.git`, so its config and attributes can't be read: git runs
+     * on the runner's mirror, with an index of the runner's own and the run's folder as only the
+     * work tree. The run's `.git` is a folder inside that work tree, left as it is. HOME and
+     * XDG_CONFIG_HOME are the check's (it can write them): git would read `git/attributes` and
+     * `git/ignore` there, so they point at an empty folder of the runner's own.
+     */
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-reset-'));
+    const empty = path.join(scratch, 'empty');
+    fs.mkdirSync(empty);
+    const gitEnv = {
+        ...env,
+        GIT_INDEX_FILE: path.join(scratch, 'index'),
+        HOME: empty,
+        XDG_CONFIG_HOME: empty,
+    };
+    const kept = [...INSTALLED, '.git'];
+    const inRun = rest => ['--git-dir', layout.mirror(args.repo), '--work-tree', run, ...rest];
+    try {
+        git(run, inRun(['read-tree', '--reset', args.commit]), gitEnv);
+        git(run, inRun(['checkout-index', '--all', '--force']), gitEnv);
+        git(run, inRun(['clean', '-fdxq', ...kept.flatMap(p => ['-e', p])]), gitEnv);
+        const tree = git(run, inRun(['write-tree']), gitEnv);
+        /* against the index (the commit), not HEAD (the base): files changed, gone or added */
+        const left = git(
+            run,
+            inRun([
+                ...['ls-files', '--modified', '--deleted', '--others', '--exclude-standard'],
+                ...kept.map(p => `--exclude=${p}`),
+            ]),
+            gitEnv,
+        );
+        if (tree !== args.tree) return `the folder holds tree ${tree}, not the ${args.tree} sent`;
+        if (left !== '') return `the folder still differs from the commit sent:\n${left}`;
+        return undefined;
+    } finally {
+        fs.rmSync(scratch, { recursive: true, force: true });
+    }
 }
 
 /**

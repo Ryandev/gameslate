@@ -18,8 +18,9 @@ import {
     type VariantShuffling,
     type SessionEvent,
 } from '@gameslate/sdk';
-import { getLandmarkDoneState, isLandmarkHidden, makePinKey } from '../ai/llm.js';
+import { getLandmarkDoneState, isDonePlace, isLandmarkHidden, makePinKey } from '../ai/llm.js';
 import { inShownCategory, type CategoryShown } from '../map/pinVisibility.js';
+import { autoDoneWord } from '../map/pinDone.js';
 import {
     boundedActorText,
     findDifficultyLabel,
@@ -75,6 +76,8 @@ interface PromptLandmark {
     context?: string;
     /** how it connects to other pins: e.g. "Opened by" → a switch's id */
     links?: Array<{ label: string; to: string }>;
+    /** the game has marked it done and it's still a place to go: "Opened" (MAP-63) */
+    state?: string;
 }
 
 /** This stage's objectives for the current difficulty, with status and progress counts. */
@@ -114,6 +117,19 @@ function promptLandmark(lm: MapLandmark, kind: string, floor: string): PromptLan
     };
 }
 
+/* MAP-63: a done pin leaves the list, unless the game ticked it and its category is still a place;
+ * a hidden pin leaves it either way */
+function doneListing(
+    lm: MapLandmark,
+    p: SystemPromptParams,
+    pinRules: readonly PinRule[],
+): 'gone' | 'place' | 'open' {
+    const done = getLandmarkDoneState(lm, p.state, p.manualDoneForGame, pinRules);
+    if (!done.done) return isLandmarkHidden(lm, p.state, pinRules) ? 'gone' : 'open';
+    if (!isDonePlace(lm, done, p.pack?.catalogue.pinCategories)) return 'gone';
+    return isLandmarkHidden(lm, p.state, pinRules) ? 'gone' : 'place';
+}
+
 /* Pins worth routing to: not calibration or enemies, for an active objective, not done or hidden,
  * not in a category the player hides.
  * Live NPCs are added once per label. */
@@ -127,7 +143,8 @@ function mapLandmarksFor(
     const mapLandmarks: PromptLandmark[] = [];
     let npcsLeftOut = 0;
     let unseenPins = 0;
-    const sc = { scope: p.spoilers, state, pinRules, manualDoneForGame };
+    const pinCategories = p.pack?.catalogue.pinCategories;
+    const sc = { scope: p.spoilers, state, pinRules, manualDoneForGame, pinCategories };
     if (loc?.map) {
         for (const layer of loc.map.layers) {
             /* SPOILERS-36: a floor the Map leaves out is no name for the model, nor its pins */
@@ -136,8 +153,8 @@ function mapLandmarksFor(
                 const kind = effectiveLandmarkKind(lm);
                 if (kind === 'calibration' || kind === 'enemy') continue;
                 if (lm.requiresObjective && !activeObjSet.has(lm.requiresObjective)) continue;
-                if (getLandmarkDoneState(lm, state, manualDoneForGame, pinRules).done) continue;
-                if (isLandmarkHidden(lm, state, pinRules)) continue;
+                const done = doneListing(lm, p, pinRules);
+                if (done === 'gone') continue;
                 if (!inShownCategory(lm, p.categoryShown)) continue;
                 /* SPOILERS-15: only the pins the map draws by name, their context as it draws it */
                 if (
@@ -147,8 +164,15 @@ function mapLandmarksFor(
                     unseenPins += 1;
                     continue;
                 }
+                const listed = promptLandmark(
+                    pinAsShown(lm, state.locationId, sc),
+                    kind,
+                    layer.name,
+                );
                 mapLandmarks.push(
-                    promptLandmark(pinAsShown(lm, state.locationId, sc), kind, layer.name),
+                    done === 'place'
+                        ? { ...listed, state: autoDoneWord(pinCategories, lm) }
+                        : listed,
                 );
             }
         }

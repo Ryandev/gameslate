@@ -11,6 +11,7 @@ import {
     type PluginFaultKind,
     type GamePack,
     type GameState,
+    type LocationNames,
     type MissionLabels,
     type PackViewContext,
     type PackViews,
@@ -121,6 +122,8 @@ function nullPositionToNone(raw: unknown): { state: unknown; unread: boolean } {
 /* the daemon always passes a context; a caller without one (a test) means no labels */
 const labelsOf = (context: PackViewContext | undefined): MissionLabels =>
     context?.missionLabels ?? {};
+const locationNamesOf = (context: PackViewContext | undefined): LocationNames =>
+    context?.locationNames ?? {};
 
 /** One plugin's live code in its own runtime. */
 export class PluginSandbox {
@@ -144,7 +147,10 @@ export class PluginSandbox {
     private nextHandle = 1;
     private readBudget = PluginSandbox.newReadBudget();
     /* each state's views, so a pack's three view accessors cost one call */
-    private readonly viewsCache = new WeakMap<GameState, { labels: string; views: PackViews }>();
+    /* a names object is serialized once: the daemon hands the same object until the manifest
+     * changes, and the views call runs on every poll */
+    private readonly namesJson = new WeakMap<LocationNames, string>();
+    private readonly viewsCache = new WeakMap<GameState, { key: string; views: PackViews }>();
 
     constructor(
         private readonly quickJs: QuickJSWASMModule,
@@ -280,14 +286,14 @@ export class PluginSandbox {
     }
 
     private pack(data: SandboxDescription['packs'][number]): GamePack {
-        const views = (state: GameState, labels: MissionLabels) =>
-            this.views(data.id, state, labels);
+        const views = (state: GameState, context: PackViewContext | undefined) =>
+            this.views(data.id, state, labelsOf(context), locationNamesOf(context));
         return {
             ...data,
-            describeState: (state, context) => views(state, labelsOf(context)).facts,
+            describeState: (state, context) => views(state, context).facts,
             ui: {
-                statusStrip: (state, context) => views(state, labelsOf(context)).statusStrip,
-                timelines: (state, context) => views(state, labelsOf(context)).timelines,
+                statusStrip: (state, context) => views(state, context).statusStrip,
+                timelines: (state, context) => views(state, context).timelines,
             },
         };
     }
@@ -411,12 +417,23 @@ export class PluginSandbox {
         if (line !== null) this.sessionLog(handle, line);
     }
 
-    private views(gameId: string, state: GameState, missionLabels: MissionLabels): PackViews {
+    private views(
+        gameId: string,
+        state: GameState,
+        missionLabels: MissionLabels,
+        locationNames: LocationNames,
+    ): PackViews {
         const labels = JSON.stringify(missionLabels);
+        let names = this.namesJson.get(locationNames);
+        if (names === undefined) {
+            names = JSON.stringify(locationNames);
+            this.namesJson.set(locationNames, names);
+        }
+        const key = `${labels}\n${names}`;
         const cached = this.viewsCache.get(state);
-        if (cached?.labels === labels) return cached.views;
+        if (cached?.key === key) return cached.views;
         const at: ProblemContext = { call: 'views', gameId };
-        const raw = this.call('views', [gameId, JSON.stringify(state), labels], at);
+        const raw = this.call('views', [gameId, JSON.stringify(state), labels, names], at);
         if (typeof raw !== 'string')
             throw this.fault('unparseable-output', `${this.name}: views returned no text`, at);
         if (raw.length > STATE_LIMITS.viewsJsonChars) {
@@ -440,7 +457,7 @@ export class PluginSandbox {
             );
         }
         const views = parsed.data;
-        this.viewsCache.set(state, { labels, views });
+        this.viewsCache.set(state, { key, views });
         return views;
     }
 

@@ -27,9 +27,18 @@ words; `--paraphrase` lists sentences that follow a source sentence (#209).
   checked text, and a run that either reading finds is reported. Each hyphen is read on its own,
   so a run through both kinds of split ("the con-\ntrols of a well-\nknown ship") matches "the
   controls of a well-known ship" (#305). A word with more than 6 such hyphens reads all joined or
-  all kept, not each its own. A not-sign (¬) and a soft hyphen always join. A run that a longer reported run already
-  holds is not listed again.
+  all kept, not each its own. A not-sign (¬) and a soft hyphen always join. A run that a longer
+  reported run already holds is not listed again.
   A word split over three or more lines rejoins whole. The text's line numbers don't move.
+- **OVERLAP-08** U+2010 (hyphen) and U+2011 (non-breaking hyphen) at a line end count as a
+  hyphen: read joined and kept, as an ASCII `-` is (#378).
+- **OVERLAP-09** The run search takes a bounded number of steps for the text it reads and throws
+  past it, so a search that stops being linear fails a test and doesn't hang (#378).
+- **OVERLAP-10** A run through very many split words is found in time linear in its length: the
+  search shares the words it has taken and copies none of them per step (#378).
+- **OVERLAP-11** A shared run of any length is found: the search holds no more than a fixed
+  stack depth for the text's length, whether the run is plain words or words split at line
+  ends (#423).
 - **OVERLAP-06** `--paraphrase` rejoins a split word without cutting the sentence it is in: a tail
   alone on its line, or a word split over three lines, leaves no blank line, so the sentence stays
   one sentence, and its line number is where it starts (#305).

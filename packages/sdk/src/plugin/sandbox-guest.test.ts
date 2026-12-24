@@ -289,6 +289,25 @@ describe('views', () => {
         expect(facts(globalThis.__gs?.views('sm', state) ?? '')).toEqual(['Star 1']);
     });
 
+    it("MISSIONS-32: hands the pack's code the location names the core sent", () => {
+        const named: GamePack = {
+            ...titled(),
+            describeState: (_s, c) => [c?.locationName('map07') ?? 'no name'],
+        };
+        exposeToHost({ id: 'n64', packs: [named], sources: [] });
+        const names = JSON.stringify({ map07: 'Central Processing' });
+        const out = globalThis.__gs?.views('sm', state, undefined, names);
+        expect(facts(out ?? '')).toEqual(['Central Processing']);
+        expect(facts(globalThis.__gs?.views('sm', state) ?? '')).toEqual(['no name']);
+    });
+
+    it('MISSIONS-32: refuses location names that are not text', () => {
+        exposeToHost({ id: 'n64', packs: [titled()], sources: [] });
+        expect(() =>
+            globalThis.__gs?.views('sm', state, undefined, JSON.stringify({ map07: 3 })),
+        ).toThrow(/location names that are not text/);
+    });
+
     it('refuses labels that are not text', () => {
         exposeToHost({ id: 'n64', packs: [titled()], sources: [] });
         expect(() => globalThis.__gs?.views('sm', state, JSON.stringify({ s1: 3 }))).toThrow(

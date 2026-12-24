@@ -1,5 +1,6 @@
-import type { MapLandmark, SpoilerView } from '@gameslate/sdk';
+import type { MapLandmark } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
+import { state } from '../testing/fixtures.js';
 import { isPinVisible, type PinVisibilityContext } from './pinVisibility.js';
 
 const lm = (over: Partial<MapLandmark>): MapLandmark => ({
@@ -28,7 +29,7 @@ const ctx = (over: Partial<PinVisibilityContext> = {}): PinVisibilityContext => 
     difficultyUnknown: false,
     isSpotlighted: () => false,
     categoryShown: () => true,
-    cellView: () => 'shown',
+    pinCategories: [],
     ...over,
 });
 const opts = (over: Partial<PinVisibilityContext['mapOptions']>) => ({
@@ -62,6 +63,36 @@ describe('isPinVisible', () => {
         expect(isPinVisible(lm({}), ctx({ ...done, ...opts({ hideCompleted: true }) }))).toBe(
             false,
         );
+    });
+    it('MAP-64: "hide completed" keeps a done pin of a still-a-place category, not one done by hand', () => {
+        const gameState = state({ locationId: 'town', flags: { opened: true } });
+        const door = lm({ category: 'doors', collectedBy: { flag: 'opened' } });
+        const hide = {
+            gameState,
+            pinCategories: [
+                { id: 'doors', label: 'Doors', shownByDefault: true, stillAPlace: true },
+            ],
+            ...opts({ hideCompleted: true }),
+        };
+        expect(isPinVisible(door, ctx({ ...hide, manualDoneForGame: new Set() }))).toBe(true);
+        /* the player ticked it off by hand: it goes with the toggle, as any done pin does */
+        expect(
+            isPinVisible(
+                lm({ category: 'doors' }),
+                ctx({
+                    ...hide,
+                    gameState: state({ locationId: 'town' }),
+                    manualDoneForGame: new Set(['town:p1']),
+                }),
+            ),
+        ).toBe(false);
+        /* a category without the flag is hidden as before */
+        expect(
+            isPinVisible(
+                lm({ category: 'chests', collectedBy: { flag: 'opened' } }),
+                ctx({ ...hide, manualDoneForGame: new Set() }),
+            ),
+        ).toBe(false);
     });
     it('MAP-05: an enemy the save says is beaten for good is not drawn; unknown is', () => {
         const gameState = {
@@ -168,42 +199,5 @@ describe('pin categories', () => {
         expect(isPinVisible(lm({ category: 'ammo' }), ctx(hideBonuses))).toBe(true);
         expect(isPinVisible(bonus, ctx({ ...hideBonuses, isSpotlighted: () => true }))).toBe(true);
         expect(isPinVisible(lm({}), ctx({ categoryShown: () => false }))).toBe(true);
-    });
-
-    describe('a pin in a cell the map hides (MAP-99)', () => {
-        const hides = (view: SpoilerView): Partial<PinVisibilityContext> => ({
-            cellView: cell => (cell === 'room3' ? view : 'shown'),
-        });
-        const gameState = {
-            phase: 'in_stage' as const,
-            provenance: { source: 'ram' as const, asOf: 0 },
-            locationId: 'forest',
-            position: null,
-            inventory: [],
-            objectives: {},
-            flags: {},
-        };
-        const enemy = lm({ kind: 'enemy', cell: 'room3' });
-        it('MAP-99: is not drawn where the level leaves the cell out, of any kind', () => {
-            expect(isPinVisible(enemy, ctx(hides('withheld')))).toBe(false);
-            expect(isPinVisible(lm({ cell: 'room3' }), ctx(hides('withheld')))).toBe(false);
-        });
-        it('MAP-99: is drawn where the cell is fogged, drawn, or not its own, or names none', () => {
-            expect(isPinVisible(enemy, ctx(hides('masked')))).toBe(true);
-            expect(isPinVisible(enemy, ctx(hides('shown')))).toBe(true);
-            expect(isPinVisible(lm({ kind: 'enemy', cell: 'room4' }), ctx(hides('withheld')))).toBe(
-                true,
-            );
-            expect(isPinVisible(lm({ kind: 'enemy' }), ctx(hides('withheld')))).toBe(true);
-        });
-        it('MAP-99: is drawn when the player has found it or routed to it', () => {
-            const found = { gameState, manualDoneForGame: new Set(['forest:p1']) };
-            expect(
-                isPinVisible(lm({ cell: 'room3' }), ctx({ ...found, ...hides('withheld') })),
-            ).toBe(true);
-            expect(
-                isPinVisible(enemy, ctx({ ...hides('withheld'), isSpotlighted: () => true })),
-            ).toBe(true);
-        });
     });
 });

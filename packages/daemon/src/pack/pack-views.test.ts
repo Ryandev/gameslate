@@ -124,6 +124,26 @@ describe('pack views', () => {
         }
     });
 
+    it("MISSIONS-32: hands the pack's code the names this PC's build gave its locations", () => {
+        const named: GamePack = {
+            ...pack,
+            describeState: (s, context) => [context?.locationName(s.locationId ?? '') ?? 'no name'],
+        };
+        const asked: string[] = [];
+        const catalog = new PackCatalog([named], [], NO_MISSION_LABELS, new Map()).useLocationNames(
+            gameId => {
+                asked.push(gameId);
+                return { field: 'Hyrule Field' };
+            },
+        );
+        expect(catalog.viewsMessage('g', state(3))?.views.facts).toEqual(['Hyrule Field']);
+        expect(asked).toEqual(['g']);
+        expect(
+            new PackCatalog([named], [], NO_MISSION_LABELS, new Map()).viewsMessage('g', state(3))
+                ?.views.facts,
+        ).toEqual(['no name']);
+    });
+
     it('sends nothing for a game without a pack', () => {
         const { daemon, frames } = daemonWithFrames(
             new PackCatalog([], [], NO_MISSION_LABELS, new Map()),

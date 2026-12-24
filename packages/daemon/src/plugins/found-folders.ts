@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { PluginManifest } from '@gameslate/sdk';
 import { askableFolder } from '../game-folders/agreed-folders.js';
 import type { PluginControl } from './control.js';
+import { FileGrants } from './file-grants.js';
 
 /*
  * The folder a running game was found in, and the player's answer (docs/specs/game-folder.md,
@@ -64,4 +65,15 @@ export function foundFolderPosts(
             return pc.running.answer({ pluginId, game }, { id, use }, pc, askableFolder(game, pc));
         },
     };
+}
+
+/** The plugins' file grants, wired so that forgetting a plugin's grants forgets the folders agreed
+ * to for it too (GAMEDIR-15, FILES-22). A function of its own so a test sees the wiring: with the
+ * callback left out nothing else notices. */
+export function fileGrantsForgettingFolders(
+    configDir: string,
+    log: (line: string) => void,
+    control: () => PluginControl,
+): FileGrants {
+    return new FileGrants(configDir, log, id => control().pcFolders().running?.forgetPlugin(id));
 }

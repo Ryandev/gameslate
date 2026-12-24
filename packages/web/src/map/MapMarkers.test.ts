@@ -11,6 +11,7 @@ const art = (over: Partial<LocalPinArt> = {}): LocalPinArt => ({
     imageExt: 'webp',
     gameState: {} as GameState,
     pinRules: rules,
+    activeObjectives: [],
     ...over,
 });
 
@@ -42,6 +43,7 @@ describe('pinTokenUrl', () => {
                 localIcons: new Set(),
                 localImageExt: 'png',
                 pinRules: rules,
+                activeObjectives: [],
             },
             null,
         );

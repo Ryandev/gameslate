@@ -136,6 +136,10 @@ describe('the manifest', () => {
         'LD_LIBRARY_PATH',
         'APPDIR',
         'USERPROFILE',
+        'HOMEPATH',
+        'HOMEDRIVE',
+        'ALLUSERSPROFILE',
+        'GNUPGHOME',
         'API_TOKEN',
         'STEAM_KEY',
         'SSH_AUTH_SOCK',
@@ -211,7 +215,7 @@ describe('the manifest', () => {
     });
 
     it("SHELL-34: a plugin labelling a build with its game's version declares the sdk that reads it", () => {
-        expect(BUILD_VERSION_SDK).toBe('0.30.0');
+        expect(BUILD_VERSION_SDK).toBe('0.31.0');
         expect(compareVersions(MIN_SDK_FLOOR, BUILD_VERSION_SDK)).toBe(-1);
         const builds = [{ id: 'b', name: 'n', version: '9.1.2' }];
         const needs = [expect.stringContaining(`needs minSdk ${BUILD_VERSION_SDK}`)];

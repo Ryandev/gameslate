@@ -7,6 +7,7 @@ import {
     type ServedPackData,
     type ServerWsMessage,
 } from '@gameslate/sdk';
+import { NO_LOCATION_NAMES, type LocationNameSource } from './location-names.js';
 import { missionLabelsFor, type MissionLabelSource } from './mission-labels.js';
 
 type ViewsMessage = Extract<ServerWsMessage, { type: 'pack:views' }>;
@@ -29,6 +30,7 @@ export class PackCatalog {
     private readonly failing = new Set<string>();
     /* the labels problem last logged per game, so a problem is logged once, not every poll */
     private readonly labelsReported = new Map<string, string | null>();
+    private locationNames: LocationNameSource = NO_LOCATION_NAMES;
 
     /** `assetGameIds`: the games a loaded plugin's asset code builds from the player's files;
      * `providers`: each game's plugin (`packProvidersOf`). */
@@ -40,6 +42,14 @@ export class PackCatalog {
     ) {
         this.packs = new Map(packs.map(p => [p.id, p]));
         this.assetGameIds = new Set(assetGameIds);
+    }
+
+    /** Where the names of each game's locations, as built on this PC, come from: handed to the
+     * pack's code beside the state (MISSIONS-32). None until set. A setter, not a constructor
+     * parameter: the constructor is at its limit. */
+    useLocationNames(source: LocationNameSource): this {
+        this.locationNames = source;
+        return this;
     }
 
     /** Whether a loaded plugin provides this game's pack. */
@@ -86,7 +96,12 @@ export class PackCatalog {
         const pack = this.packs.get(gameId);
         if (!pack) return null;
         try {
-            const views = packViewsFor(pack, state, this.labelsFor(pack).labels);
+            const views = packViewsFor(
+                pack,
+                state,
+                this.labelsFor(pack).labels,
+                this.locationNames(gameId),
+            );
             this.failing.delete(gameId);
             return { type: 'pack:views', gameId, views };
         } catch (e) {

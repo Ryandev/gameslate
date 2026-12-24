@@ -1,9 +1,10 @@
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readMapsBuilt, recordRun, recordStarted } from '../assets/build-record.js';
-import { builderCount } from '../assets/builder-worker.js';
+import { guardNotNull } from '@gameslate/sdk';
 import type { AssetJob, JobResult } from '../assets/job.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
@@ -34,6 +35,22 @@ const DONE: JobResult = {
     cancelled: false,
     undeclaredPinCategories: [],
 };
+/* A read-only folder stays writable for root, and on Windows chmod does nothing: the MAP-105 test
+ * then has no failed write to see, so it is left out there (it runs wherever chmod 0555 holds). */
+const readOnlyHolds = (() => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-readonly-'));
+    try {
+        fs.chmodSync(dir, 0o555);
+        fs.accessSync(dir, fs.constants.W_OK);
+        return false;
+    } catch {
+        /* Recovered: not writable is the answer asked for */
+        return true;
+    } finally {
+        fs.chmodSync(dir, 0o755);
+        fs.rmSync(dir, { recursive: true, force: true });
+    }
+})();
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
 function rig(
@@ -44,6 +61,8 @@ function rig(
         inputs?: unknown[];
         second?: boolean;
         refreshed?: () => void;
+        /* where the player is now, for a game being read */
+        live?: string;
     } = {},
 ) {
     const configDir = path.join(home, '.config');
@@ -82,6 +101,7 @@ function rig(
         coreVersion: '2.0.0',
         entryFile: '/not-run-by-these-tests',
         localAssetsDir: path.join(home, 'local-assets'),
+        currentLocation: () => opts.live ?? null,
         onLiveSources: () => {},
         onAssetsUpdated: () => {},
         log: line => lines.push(line),
@@ -258,6 +278,134 @@ describe('building a game by itself when it launches', () => {
         expect(control.currentJob()?.state).toBe('running');
     });
 
+    it('MAP-106: a begun record of another process still running is a run in progress, not one cut short', async () => {
+        const out = path.join(home, 'local-assets', 'g');
+        fs.mkdirSync(out, { recursive: true });
+        fs.writeFileSync(path.join(out, 'manifest.json'), '{}');
+        /* this test's parent is alive and is not this process; begun after this boot */
+        recordStarted(out, ASSET_CODE, new Date(), process.ppid);
+        const { control, starts, lines } = rig();
+        await buildOnLaunch(control, 'g');
+        await settle();
+        expect(control.currentJob()).toBeNull();
+        expect(starts).toEqual([]);
+        /* held back by a number that may be another program's now: the log says so, once */
+        await buildOnLaunch(control, 'g');
+        await settle();
+        expect(
+            lines.filter(l => /not building g on launch: a process that began/.test(l)),
+        ).toHaveLength(1);
+    });
+
+    it('MAP-106: a process the system will not answer for starts nothing, and the log says so once', async () => {
+        const out = path.join(home, 'local-assets', 'g');
+        fs.mkdirSync(out, { recursive: true });
+        fs.writeFileSync(path.join(out, 'manifest.json'), '{}');
+        recordStarted(out, ASSET_CODE, new Date(), 4242);
+        const kill = vi.spyOn(process, 'kill').mockImplementation(() => {
+            throw Object.assign(new Error('EINVAL'), { code: 'EINVAL' });
+        });
+        try {
+            const { control, starts, lines } = rig();
+            for (let i = 0; i < 3; i++) {
+                await buildOnLaunch(control, 'g');
+                await settle();
+            }
+            expect(kill).toHaveBeenCalledWith(4242, 0);
+            expect(starts).toEqual([]);
+            expect(control.currentJob()).toBeNull();
+            expect(
+                lines.filter(l =>
+                    /\[maps\] building g on launch failed: .*could not tell whether process 4242 is running/.test(
+                        l,
+                    ),
+                ),
+            ).toHaveLength(1);
+        } finally {
+            kill.mockRestore();
+        }
+    });
+
+    it('MAP-106: a begun record from before this boot is a run cut short, whatever its pid answers', async () => {
+        const out = path.join(home, 'local-assets', 'g');
+        fs.mkdirSync(out, { recursive: true });
+        fs.writeFileSync(path.join(out, 'manifest.json'), '{}');
+        /* a live pid (this test's parent) written before the PC last started: another program's now */
+        recordStarted(out, ASSET_CODE, new Date(0), process.ppid);
+        const { control, starts } = rig();
+        await buildOnLaunch(control, 'g');
+        await settle();
+        expect(starts).toHaveLength(1);
+    });
+
+    it('MAP-106: a failure said once is said again after a try that ended without it', async () => {
+        const out = path.join(home, 'local-assets', 'g');
+        fs.mkdirSync(out, { recursive: true });
+        fs.writeFileSync(path.join(out, 'manifest.json'), '{}');
+        recordStarted(out, ASSET_CODE, new Date(), 4242);
+        let answer: 'EINVAL' | 'alive' = 'EINVAL';
+        const kill = vi.spyOn(process, 'kill').mockImplementation(() => {
+            if (answer === 'alive') return true;
+            throw Object.assign(new Error('EINVAL'), { code: 'EINVAL' });
+        });
+        try {
+            const { control, starts, lines } = rig();
+            const failures = () => lines.filter(l => /building g on launch failed/.test(l)).length;
+            await buildOnLaunch(control, 'g');
+            await settle();
+            expect(failures()).toBe(1);
+            /* the pid answers: a try with no failure, held back (said, not failed) */
+            answer = 'alive';
+            await buildOnLaunch(control, 'g');
+            await settle();
+            expect(failures()).toBe(1);
+            answer = 'EINVAL';
+            await buildOnLaunch(control, 'g');
+            await settle();
+            expect(failures()).toBe(2);
+            expect(starts).toEqual([]);
+            expect(kill).toHaveBeenCalled();
+        } finally {
+            kill.mockRestore();
+        }
+    });
+
+    it('MAP-106: a begun record of a process that is gone is a run cut short, built again', async () => {
+        const out = path.join(home, 'local-assets', 'g');
+        fs.mkdirSync(out, { recursive: true });
+        fs.writeFileSync(path.join(out, 'manifest.json'), '{}');
+        const child = spawnSync(process.execPath, ['-e', '']);
+        guardNotNull(child.pid, 'the child had no pid');
+        recordStarted(out, ASSET_CODE, new Date(0), child.pid);
+        const { control, starts } = rig();
+        await buildOnLaunch(control, 'g');
+        await settle();
+        expect(starts).toHaveLength(1);
+    });
+
+    it.runIf(readOnlyHolds)(
+        'MAP-105: an end that could not be written down is still not built again by itself',
+        async () => {
+            const out = path.join(home, 'local-assets', 'g');
+            fs.mkdirSync(out, { recursive: true });
+            fs.chmodSync(out, 0o555);
+            try {
+                const { control, starts, lines } = rig({
+                    result: { ...DONE, built: 0, failed: 1 },
+                });
+                await buildOnLaunch(control, 'g');
+                await settle();
+                expect(control.currentJob()?.state).toBe('failed');
+                expect(lines.join('\n')).toMatch(/could not keep how g's build ended/);
+                for (let i = 0; i < 3; i++) await buildOnLaunch(control, 'g');
+                await settle();
+                expect(starts).toHaveLength(1);
+            } finally {
+                fs.chmodSync(out, 0o755);
+            }
+        },
+    );
+
     it('MAP-85: maps from before records were kept are still left alone', async () => {
         const out = path.join(home, 'local-assets', 'g');
         fs.mkdirSync(out, { recursive: true });
@@ -272,7 +420,17 @@ describe('building a game by itself when it launches', () => {
         await buildOnLaunch(control, 'g');
         await settle();
         expect(specs[0]?.gentle).toBe(true);
-        expect(builderCount(true)).toBe(1);
+    });
+
+    it("MAP-86: the cog's build is gentle only while the game is being read", async () => {
+        const live = rig({ live: 'somewhere' });
+        expect(live.control.startJob('g', '~/Games/g')).toBeNull();
+        await settle();
+        expect(live.specs[0]?.gentle).toBe(true);
+        const idle = rig();
+        expect(idle.control.startJob('g', '~/Games/g')).toBeNull();
+        await settle();
+        expect(idle.specs[0]?.gentle).toBeUndefined();
     });
 
     it('MAP-87: a second game seen while one builds waits, with no look at folders or lines in the log, and starts when the first ends', async () => {

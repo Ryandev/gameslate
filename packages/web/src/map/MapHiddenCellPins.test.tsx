@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SpoilerLevel } from '@gameslate/sdk';
 import { MapPanel } from './MapPanel.js';
+import type { MapPanelProps } from './map-types.js';
+import { makePinKey } from '../ai/llm.js';
 import { mapPanelProps as props } from '../testing/mapPanelProps.js';
 import { render } from '../testing/render.js';
 import { oneLayerMap, pin, state } from '../testing/fixtures.js';
@@ -8,7 +10,11 @@ import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 
 /* MAP-99: a pin the pack put in a cell the level leaves out is left out with it. */
 
-function drawnPins(level: SpoilerLevel, flags: Record<string, boolean>) {
+function drawnPins(
+    level: SpoilerLevel,
+    flags: Record<string, boolean>,
+    over: Partial<MapPanelProps> = {},
+) {
     const gameState = state({ position: null, flags });
     const map = oneLayerMap([
         pin('room_a_enemy', { kind: 'enemy', cell: 'a' }),
@@ -28,6 +34,7 @@ function drawnPins(level: SpoilerLevel, flags: Record<string, boolean>) {
                     gameState,
                     mapConfig: withCells,
                     mapOptions: { ...props().mapOptions, showEnemies: true, groupPinsBelowZoom: 0 },
+                    ...over,
                 })}
             />,
             scopeAt(level, { state: gameState }),
@@ -54,6 +61,24 @@ describe('MAP-99: the Map draws a pin by its cell', () => {
         expect(titles.some(t => t.includes('room a enemy'))).toBe(true);
         expect(titles.some(t => t.includes('room b enemy'))).toBe(false);
         expect(titles.some(t => t.includes('loose enemy'))).toBe(true);
+    });
+
+    it('still draws a pin the player routed to, in a cell not explored', () => {
+        const titles = drawnPins(
+            'found',
+            { a: true, b: false },
+            { spotlight: { target: { landmarkId: 'room_b_enemy', label: 'Foe' }, seq: 1 } },
+        );
+        expect(titles.some(t => t.includes('room b enemy'))).toBe(true);
+    });
+
+    it('still draws a pin the player ticked by hand, in a cell not explored', () => {
+        const titles = drawnPins(
+            'found',
+            { a: true, b: false },
+            { manualDoneForGame: new Set([makePinKey('temple', 'room_b_enemy')]) },
+        );
+        expect(titles.some(t => t.includes('room b enemy'))).toBe(true);
     });
 
     it.each<SpoilerLevel>(['left', 'all'])('at level %s draws every pin', level => {

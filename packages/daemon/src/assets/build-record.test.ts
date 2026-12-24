@@ -1,8 +1,16 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { assetCodeHash, readMapsBuilt, recordRun, type AssetCode } from './build-record.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+    aliveElsewhere,
+    assetCodeHash,
+    lastRunOf,
+    readMapsBuilt,
+    recordRun,
+    recordStarted,
+    type AssetCode,
+} from './build-record.js';
 
 let dir = '';
 beforeEach(() => {
@@ -215,5 +223,101 @@ describe('which asset code built the maps', () => {
         recordRun(dir, { ...WHOLE, built: 3 }, OLD, at(GOOD));
         recordRun(dir, { ...WHOLE, built: 3 }, NEW, at(LATER));
         expect(readMapsBuilt(dir, NEW)).toEqual({ state: 'built', at: LATER, code: CURRENT });
+    });
+});
+
+/* MAP-106: whether the process that began a run is still there. A wrong "not running" lets two
+ * builds write one folder, so only ESRCH reads as gone. */
+describe('aliveElsewhere', () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+    const killFails = (code: string) =>
+        vi.spyOn(process, 'kill').mockImplementation(() => {
+            throw Object.assign(new Error(code), { code });
+        });
+
+    it('MAP-106: a process that answers signal 0 is alive', () => {
+        const kill = vi.spyOn(process, 'kill').mockReturnValue(true);
+        expect(aliveElsewhere(4242)).toBe(true);
+        expect(kill).toHaveBeenCalledWith(4242, 0);
+    });
+
+    it('MAP-106: this very process is not "elsewhere"', () => {
+        const kill = vi.spyOn(process, 'kill');
+        expect(aliveElsewhere(process.pid)).toBe(false);
+        expect(kill).not.toHaveBeenCalled();
+    });
+
+    it('MAP-106: ESRCH (no such process) is gone', () => {
+        killFails('ESRCH');
+        expect(aliveElsewhere(4242)).toBe(false);
+    });
+
+    it('MAP-106: EPERM (there, but another user’s) is alive', () => {
+        killFails('EPERM');
+        expect(aliveElsewhere(4242)).toBe(true);
+    });
+
+    it('MAP-106: any other code is refused, not read as "not running"', () => {
+        killFails('EINVAL');
+        expect(() => aliveElsewhere(4242)).toThrow(/could not tell whether process 4242/);
+    });
+});
+
+/* MAP-106: a pid written before this boot says nothing of the process now holding that number. */
+describe('lastRunOf and a restart of the PC', () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+    const NOW_MS = Date.UTC(2026, 11, 24, 12, 0, 0);
+    const UPTIME_S = 3600;
+    const BOOT_MS = NOW_MS - UPTIME_S * 1000;
+    const clock = { nowMs: NOW_MS, uptimeSeconds: UPTIME_S };
+    const begunAt = (ms: number) => {
+        recordStarted(dir, NEW, new Date(ms), 4242);
+        return dir;
+    };
+
+    it('MAP-106: a begun record from before this boot is cut short, though its pid answers', () => {
+        const kill = vi.spyOn(process, 'kill').mockReturnValue(true);
+        const out = begunAt(BOOT_MS - 60_000);
+        expect(lastRunOf(out, clock)).toMatchObject({ unfinished: true, runningElsewhere: false });
+        expect(kill).not.toHaveBeenCalled();
+    });
+
+    it('MAP-106: a begun record from after this boot with a live pid is still running', () => {
+        vi.spyOn(process, 'kill').mockReturnValue(true);
+        const out = begunAt(BOOT_MS + 60_000);
+        expect(lastRunOf(out, clock)).toMatchObject({ unfinished: true, runningElsewhere: true });
+    });
+
+    it('MAP-106: a record just before the computed boot is kept, as the margin allows for a suspend', () => {
+        vi.spyOn(process, 'kill').mockReturnValue(true);
+        const out = begunAt(BOOT_MS - 5_000);
+        expect(lastRunOf(out, clock)?.runningElsewhere).toBe(true);
+    });
+
+    it.each([
+        ['missing', undefined],
+        ['not a datetime', 'yesterday'],
+    ])('MAP-106: a begun record whose time is %s is replaced, not read', (_name, startedAt) => {
+        const kill = vi.spyOn(process, 'kill').mockReturnValue(true);
+        const out = begunAt(BOOT_MS + 60_000);
+        const file = path.join(out, '.last-build.json');
+        const record = JSON.parse(fs.readFileSync(file, 'utf8'));
+        expect(record.started.at).toBeTypeOf('string');
+        record.started.at = startedAt;
+        fs.writeFileSync(file, JSON.stringify(record));
+        expect(lastRunOf(out, clock)).toBeNull();
+        expect(kill).not.toHaveBeenCalled();
+    });
+
+    it('MAP-106: an unexpected process-check code after this boot still throws', () => {
+        vi.spyOn(process, 'kill').mockImplementation(() => {
+            throw Object.assign(new Error('EINVAL'), { code: 'EINVAL' });
+        });
+        const out = begunAt(BOOT_MS + 60_000);
+        expect(() => lastRunOf(out, clock)).toThrow(/could not tell whether process 4242/);
     });
 });

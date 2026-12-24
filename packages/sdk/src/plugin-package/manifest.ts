@@ -69,6 +69,10 @@ const OWN_PLACES = new Set([
     'OLDPWD',
     'SHELL',
     'USERPROFILE',
+    'HOMEPATH',
+    'HOMEDRIVE',
+    'ALLUSERSPROFILE',
+    'GNUPGHOME',
     'APPDATA',
     'LOCALAPPDATA',
     'PROGRAMDATA',
@@ -466,7 +470,7 @@ export const FILES_SDK = '0.15.0';
 
 /** The sdk whose core first reads a build's `version`, the label shown as a version that works
  * (SHELL-34): a core without it refuses the whole manifest. */
-export const BUILD_VERSION_SDK = '0.30.0';
+export const BUILD_VERSION_SDK = '0.31.0';
 
 export type PluginManifest = z.infer<typeof PluginManifestSchema>;
 

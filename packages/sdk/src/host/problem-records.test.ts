@@ -142,6 +142,8 @@ function viewsProblems(viewsBody: string, calls: SandboxCall[] = []): PluginProb
     expect(() =>
         p?.describeState?.(state, {
             missionLabels: {},
+            locationNames: {},
+            locationName: () => undefined,
             missionTitle: id => id,
             stepText: (_m, s) => s,
         }),

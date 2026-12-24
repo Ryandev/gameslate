@@ -177,12 +177,15 @@ describe('MonoReader finds classes and fields', () => {
         const outer = (name: string, namespace: string, nestedIn?: number) =>
             mono.cls(image, { name, namespace, ...(nestedIn ? { nestedIn } : {}) });
         const [keeper, other] = [outer('Keeper', 'Play'), outer('Other', 'Play')];
-        snap(24, other);
+        /* each Snap's own address, by its offset */
+        const at = new Map<number, number>();
+        at.set(24, snap(24, other));
         const wanted = snap(32, keeper);
-        snap(40, outer('Keeper', 'Menu'));
-        snap(48, wanted);
-        snap(56);
-        return { mono, image, keeper, snap, outer };
+        at.set(32, wanted);
+        at.set(40, snap(40, outer('Keeper', 'Menu')));
+        at.set(48, snap(48, wanted));
+        at.set(56, snap(56));
+        return { mono, image, keeper, snap, outer, at };
     }
     const snapOf = (name: string, namespace?: string): MonoQuery => ({
         snap: {
@@ -209,12 +212,12 @@ describe('MonoReader finds classes and fields', () => {
     )(
         'MONO-17: in $which Mono, $name of $space is itself and no other of its name',
         ({ name, space, offset, layout }) => {
-            const { mono } = nested(layout);
+            const { mono, at } = nested(layout);
             const answer = readerOf(mono).find(snapOf(name, space));
             expect(answer).toMatchObject({ classes: { snap: { fields: { things: offset } } } });
             guard(answer.kind === 'found', 'the class is found');
             const base = Number(answer.classes.snap?.statics.last) - offset;
-            expect([...mono.staticsAt.values()]).toContain(base);
+            expect(base).toBe(mono.staticsAt.get(at.get(offset) ?? 0));
         },
     );
 
@@ -285,14 +288,21 @@ describe('MonoReader finds classes and fields', () => {
     });
 
     it('MONO-17: a class whose outer one is not listed yet is waited for', () => {
-        const { mono, snap } = nested(old);
-        snap(64, mono.alloc(0x200));
+        const { mono, image, snap } = nested(old);
+        const hidden = mono.cls(image, { name: 'Hidden', unlisted: true });
+        snap(64, hidden);
         const reader = readerOf(mono);
         expect(reader.find(snapOf('Hidden/Snap'))).toEqual({
             kind: 'waiting',
             for: ['Hidden/Snap to be used'],
         });
         expect(reader.find(snapOf('Keeper/Snap', 'Play')).kind).toBe('found');
+        /* Mono lists it at its first use: the same reader must not have kept "not there" */
+        mono.list(image, hidden);
+        expect(reader.find(snapOf('Hidden/Snap'))).toMatchObject({
+            kind: 'found',
+            classes: { snap: { fields: { things: 64 } } },
+        });
     });
 
     it('MONO-07: a class of the same name in another namespace or assembly is another class', () => {
@@ -525,6 +535,39 @@ describe('MONO-11: one call does so much', () => {
         expect(calls.length).toBeLessThanOrEqual(
             Math.ceil((mono.reads.length - start) / READS_A_CALL) + 1,
         );
+    });
+
+    it('MONO-11: a class not finished is looked at once a call, however many queries name it', () => {
+        const fields = [{ name: 'x', offset: 16 }];
+        const callOf = (queries: number) => {
+            const { mono, image } = game();
+            const same = Array.from({ length: 12 }, () =>
+                mono.cls(image, { name: '<>c', fields, finished: false }),
+            );
+            const reader = readerOf(mono);
+            const query: MonoQuery = Object.fromEntries(
+                Array.from({ length: queries }, (_, i) => [
+                    `q${i}`,
+                    { assembly: 'Game', name: '<>c', fields: ['x'] },
+                ]),
+            );
+            const before = mono.reads.length;
+            const answer = reader.find(query);
+            return { mono, reader, same, query, answer, reads: mono.reads.length - before };
+        };
+        const one = callOf(1);
+        const many = callOf(9);
+        expect(many.answer).toEqual({
+            kind: 'waiting',
+            for: Array(9).fill('<>c to be finished'),
+        });
+        expect(many.reads).toBe(one.reads);
+        /* the memo is the call's: a class finished since is seen by the next call (MONO-08) */
+        const [last] = many.same.slice(-1);
+        guardNotNull(last, 'a class was made');
+        many.mono.finish(last, fields);
+        many.mono.setUp(last);
+        expect(many.reader.find(many.query).kind).toBe('found');
     });
 
     it('stops at its time, by the clock it is given', () => {

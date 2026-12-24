@@ -12,6 +12,7 @@ import { fullName, nameOf, Nesting, pathOf, type ClassQuery } from './mono-class
 import { readFieldCount } from './mono-field-count.js';
 import { MONO_LAYOUTS, MONO_LIBRARIES, UNITY_PLAYER, type MonoLayout } from './mono-layouts.js';
 import { MonoMemory, NotYet } from './mono-memory.js';
+import { oncePerKey } from './mono-once.js';
 
 /*
  * Finds a Unity game's classes and fields by name in its running Mono (docs/specs/unity-mono.md).
@@ -194,6 +195,9 @@ export class MonoReader {
 
 /** One call's look, in one Mono. */
 class Lookup {
+    /* a Lookup lasts one call, so a class that finishes between calls is seen by the next (MONO-08) */
+    private readonly lookedAt = oncePerKey((at: number) => this.finishedClass(at));
+
     constructor(
         private readonly memory: MonoMemory,
         private readonly layout: MonoLayout,
@@ -316,8 +320,8 @@ class Lookup {
         const name = nameOf(q);
         const { byName, names } = this.reader.kept.index(image);
         const path = pathOf(q);
-        const listed = [...(byName.get(path.at(-1) ?? '') ?? [])];
-        const finished = listed.map(at => this.finishedClass(at));
+        /* once a call each: names like `<>c` are in many classes, and many queries ask for them */
+        const finished = [...(byName.get(path.at(-1) ?? '') ?? [])].map(at => this.lookedAt(at));
         const { nestedIn } = this.layout.cls;
         const readOuter = (at: number) => this.memory.pointer(at + nestedIn);
         const wanted = finished.find(c => {
@@ -391,10 +395,9 @@ class Lookup {
     private isStruct(cls: FinishedClass): boolean {
         const { name, namespace } = this.layout.cls;
         for (let c = cls.parent; c !== null; c = c.parent) {
-            const at = c.row;
             if (
-                this.memory.name(this.memory.pointerIn(at, name)) === 'ValueType' &&
-                this.memory.name(this.memory.pointerIn(at, namespace)) === 'System'
+                this.memory.name(this.memory.pointerIn(c.row, name)) === 'ValueType' &&
+                this.memory.name(this.memory.pointerIn(c.row, namespace)) === 'System'
             )
                 return true;
         }
