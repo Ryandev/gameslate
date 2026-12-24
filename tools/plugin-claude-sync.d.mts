@@ -20,31 +20,49 @@ export function applyPlan(
 ): string[];
 export function pluginReposIn(parent: string): string[];
 export type Committer = (repo: string, paths: string[], message: string, logFd: number) => number;
+export type GitResult = { status: number | null; stdout: string; stderr: string };
+export type GitRunner = (repo: string, args: string[], stdio?: unknown) => GitResult;
 export interface SyncPart {
     from: string;
     to: string;
     files: readonly string[] | undefined;
     targetOf: (file: string) => string;
 }
+export interface StatusEntry {
+    tracked: boolean;
+    path: string;
+}
 export function commitMessage(message: string, trailers: readonly string[]): string;
 export function checkAndCommitArgv(message: string, paths: readonly string[]): string[];
+export function valuesOf(argv: readonly string[], flag: string): string[];
+export function skippedRepos(argv: readonly string[]): Set<string>;
+export function statusEntries(repo: string, git?: GitRunner): StatusEntry[];
+export function pushTarget(
+    repo: string,
+    git?: GitRunner,
+): { kind: 'ready'; branch: string } | { kind: 'refused'; why: string };
+export function pushArgv(branch: string): string[];
 export function runCheckAndCommit(
     repo: string,
     paths: string[],
     message: string,
     logFd: number,
 ): number;
-export function commitAndPush(
-    repo: string,
-    paths: string[],
-    message: string,
-    committer?: Committer,
-): string;
-export function syncRepo(options: {
+export function commitAndPush(options: {
+    repo: string;
+    paths: string[];
+    message: string;
+    branch: string;
+    committer?: Committer;
+    git?: GitRunner;
+}): string;
+interface SyncOptions {
     repo: string;
     templateDir: string;
     parts: readonly SyncPart[];
     earlierOf: (file: string) => readonly string[];
     write: boolean;
-    commit?: { message: string; committer?: Committer };
-}): { lines: string[]; stale: number };
+    commit?: { message: string; committer?: Committer; git?: GitRunner };
+}
+export function syncRepo(options: SyncOptions): { lines: string[]; stale: number };
+export function syncRepoReported(options: SyncOptions): { lines: string[]; stale: number };
