@@ -12,7 +12,7 @@ export function LevelBar({
     return (
         <div
             className={`level-bar ${className}`}
-            role={fill === null ? undefined : 'meter'}
+            role={fill === null ? 'group' : 'meter'}
             aria-label="Level progress"
             aria-valuemin={fill === null ? undefined : 0}
             aria-valuemax={fill === null ? undefined : 100}

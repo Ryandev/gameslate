@@ -2,6 +2,8 @@ import type { Catalogue, GameState } from '@gameslate/sdk';
 
 /* How far the next level is (MAP-116, MAP-123), from the counters the pack names. */
 
+const NUMBER = new Intl.NumberFormat('en-US');
+
 export interface LevelProgressView {
     /** what is left to the next level, as the game holds it */
     toNext: number;
@@ -36,7 +38,7 @@ export function levelProgressFor(
     const target = level === undefined ? 'the next level' : `level ${level + 1}`;
     return {
         toNext,
-        text: `${toNext} to ${target}`,
+        text: `${NUMBER.format(toNext)} to ${target}`,
         fill:
             step !== undefined && step > 0
                 ? Math.min(1, Math.max(0, (step - toNext) / step))

@@ -168,7 +168,8 @@ export function ActorSection({
     const held = heldChoices(filters, picks, scope, state);
     const inFilters = rows.filter(r => passesFilters(r.facts, held));
     const shown = inFilters.filter(r => r.view === 'shown' && nameMatches(r.name, search));
-    const masked = inFilters.filter(r => r.view === 'masked');
+    /* the whole list as it is without the chips: holding one must not tell how many unmet sit in it */
+    const masked = rows.filter(r => r.view === 'masked');
     const notMet = masked.filter(r => r.met === 'unmet').length;
     const notTracked = masked.length - notMet;
     const withheld = inFilters.some(r => r.view === 'withheld' && r.met === 'unmet');

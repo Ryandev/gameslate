@@ -80,7 +80,7 @@ const chips = (r: ReturnType<typeof list>, row: string) =>
     ]);
 
 describe('the chips above the list (QUEST-23)', () => {
-    it('offers All and each choice a row a kind, all held to begin with', () => {
+    it('QUEST-23: offers All and each choice a row a kind, all held to begin with', () => {
         const r = list();
         expect(chips(r, 'Kind')).toEqual([
             ['All', 'true'],
@@ -90,7 +90,7 @@ describe('the chips above the list (QUEST-23)', () => {
         expect(names(r)).toEqual(['Dracula', 'Bat', 'Zombie', 'Plain']);
     });
 
-    it('a choice narrows the list, kinds combine, All clears the row', () => {
+    it('QUEST-23: a choice narrows the list, kinds combine, All clears the row', () => {
         const r = list();
         r.click(r.button('Common'));
         expect(names(r)).toEqual(['Bat', 'Zombie']);
@@ -103,7 +103,7 @@ describe('the chips above the list (QUEST-23)', () => {
         expect(names(r)).toEqual(['Dracula', 'Bat']);
     });
 
-    it('an area that starts here opens on the area the player is in', () => {
+    it('QUEST-23: an area that starts here opens on the area the player is in', () => {
         const r = list('all', {}, 'keep');
         expect(names(r)).toEqual(['Bat', 'Zombie']);
         expect(chips(r, 'Area')[1]).toEqual(['Keep', 'true']);
@@ -114,11 +114,11 @@ describe('the chips above the list (QUEST-23)', () => {
         expect(names(r)).toHaveLength(4);
     });
 
-    it('with no choice naming the place, no area is held', () => {
+    it('QUEST-23: with no choice naming the place, no area is held', () => {
         expect(names(list('all', {}, 'elsewhere'))).toHaveLength(4);
     });
 
-    it('a search narrows by name, and an empty result says what is on', () => {
+    it('QUEST-23: a search narrows by name, and an empty result says what is on', () => {
         const r = list();
         typeInto(r.container, 'zom');
         expect(names(r)).toEqual(['Zombie']);
@@ -131,7 +131,7 @@ describe('the chips above the list (QUEST-23)', () => {
 });
 
 describe('what is offered (QUEST-24)', () => {
-    it('below Everything, a choice whose condition is not met is not offered', () => {
+    it('QUEST-24: below Everything, a choice whose condition is not met is not offered', () => {
         const r = list('left', { vault_seen: false });
         expect(chips(r, 'Area').map(c => c[0])).toEqual(['All', 'Keep']);
         expect(chips(list('left', { vault_seen: true }), 'Area').map(c => c[0])).toEqual([
@@ -142,7 +142,7 @@ describe('what is offered (QUEST-24)', () => {
         expect(chips(list('all', { vault_seen: false }), 'Area').map(c => c[0])).toContain('Vault');
     });
 
-    it('a choice held that is no longer offered is let go', () => {
+    it('QUEST-24: a choice held that is no longer offered is let go', () => {
         const draw = (seen: boolean) => {
             const s = state({ flags: { vault_seen: seen }, locationId: 'cave' });
             return underSpoilers(
@@ -164,7 +164,7 @@ describe('what is offered (QUEST-24)', () => {
         expect(names(r)).toHaveLength(4);
     });
 
-    it('a search never matches a name the list keeps back', () => {
+    it('QUEST-24: a search never matches a name the list keeps back', () => {
         const s = state({ flags: { met_drac: false } });
         const notes: ActorNotes = {
             drac: { name: 'Dracula', seenWhen: { flag: 'met_drac' }, filters: { kind: ['boss'] } },

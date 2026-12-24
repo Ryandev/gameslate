@@ -1,6 +1,7 @@
 import { levelProgressFor } from '../levelProgress.js';
 import { LevelBar } from '../widgets/LevelBar.js';
 import { BossBars } from './BossBar.js';
+import { bossesInFight } from './enemyHealth.js';
 import type { MapPanelProps } from './map-types.js';
 
 /* Under the Map's top row: a boss's named bar while its fight is on (MAP-121) and the level bar
@@ -11,16 +12,11 @@ export function MapStatusBars({
     p: Pick<MapPanelProps, 'catalogue' | 'gameState' | 'actorNotes'>;
 }) {
     const level = levelProgressFor(p.catalogue, p.gameState);
-    const hasBoss = p.gameState?.enemies?.some(e => e.boss === true && e.health) ?? false;
-    if (!level && !hasBoss) return null;
+    const inFight = bossesInFight(p.gameState?.enemies).length > 0;
+    if (!level && !inFight) return null;
     return (
         <div className="map-status-bars">
-            <BossBars
-                enemies={p.gameState?.enemies}
-                notes={p.actorNotes}
-                state={p.gameState}
-                namesSafe={p.catalogue?.actorNotes?.reference?.namesSafe === true}
-            />
+            <BossBars enemies={p.gameState?.enemies} />
             {level && <LevelBar progress={level} className="map-level-bar" />}
         </div>
     );

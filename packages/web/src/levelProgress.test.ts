@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameState } from '@gameslate/sdk';
 import { levelProgressFor } from './levelProgress.js';
-import { hurtFill, bossesInFight } from './map/enemyHealth.js';
+import { hurtFill, bossesInFight, fillOf } from './map/enemyHealth.js';
 
 const state = (counters: Record<string, number>): GameState =>
     ({ counters }) as unknown as GameState;
@@ -14,6 +14,13 @@ describe('levelProgressFor (MAP-123)', () => {
             text: '320 to level 14',
             fill: 0.2,
         });
+    });
+
+    it('MAP-123: amounts of 1,000 or more read with a thousands separator', () => {
+        expect(levelProgressFor(names, state({ next: 12345, lv: 13 }))?.text).toBe(
+            '12,345 to level 14',
+        );
+        expect(levelProgressFor(names, state({ next: 999, lv: 13 }))?.text).toBe('999 to level 14');
     });
 
     it('without a step counter read, only the text', () => {
@@ -55,6 +62,15 @@ describe('enemy health (MAP-120, MAP-121)', () => {
         expect(hurtFill({ left: 100, full: 100 })).toBeNull();
         expect(hurtFill({ left: 40 })).toBeNull();
         expect(hurtFill(undefined)).toBeNull();
+    });
+
+    it('MAP-120: a fill never passes either end, and none without a usable full amount', () => {
+        expect(fillOf(150, 100)).toBe(1);
+        expect(fillOf(-5, 100)).toBe(0);
+        expect(fillOf(50, 100)).toBe(0.5);
+        expect(fillOf(5, 0)).toBeNull();
+        expect(fillOf(5, -10)).toBeNull();
+        expect(fillOf(5, undefined)).toBeNull();
     });
 
     it('MAP-121: a boss is in its fight once its health is read', () => {

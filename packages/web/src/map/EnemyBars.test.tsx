@@ -1,6 +1,5 @@
 import { guardNotNull, type EnemyActor, type SpoilerLevel } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import type { ActorNotes } from '../notes/actorNotes.js';
 import { oneLayerMap, packData, state } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
@@ -51,19 +50,11 @@ describe('the bar under a hurt enemy (MAP-120)', () => {
     });
 });
 
-const NOTES: ActorNotes = {
-    dracula: { name: 'Dracula', seenWhen: { flag: 'met_dracula' } },
-};
 const boss = enemy({ boss: true, health: { left: 300, full: 1200 } });
 
 function bossBars(level: SpoilerLevel, flags: Record<string, boolean>, enemies = [boss]) {
     const s = state({ flags });
-    return render(
-        underSpoilers(
-            <BossBars enemies={enemies} notes={NOTES} state={s} namesSafe={false} />,
-            scopeAt(level, { state: s }),
-        ),
-    );
+    return render(underSpoilers(<BossBars enemies={enemies} />, scopeAt(level, { state: s })));
 }
 
 describe('the boss bar (MAP-121, MAP-122)', () => {
@@ -91,24 +82,13 @@ describe('the boss bar (MAP-121, MAP-122)', () => {
         ).toBeNull();
     });
 
-    it('MAP-122: an unmet boss is "Boss" below Everything, named once met or at Everything', () => {
+    it('MAP-122: the bar names the boss as the pack labels it, at every spoiler level', () => {
         const name = (r: ReturnType<typeof bossBars>) =>
             r.container.querySelector('.boss-bar-name')?.textContent;
-        expect(name(bossBars('left', { met_dracula: false }))).toBe('Boss');
-        expect(name(bossBars('left', { met_dracula: true }))).toBe('Dracula');
-        expect(name(bossBars('all', { met_dracula: false }))).toBe('Dracula');
-    });
-
-    it('MAP-122: a boss with no facts is named only at Everything', () => {
-        const s = state();
-        const draw = (level: SpoilerLevel) =>
-            render(
-                underSpoilers(
-                    <BossBars enemies={[boss]} notes={null} state={s} namesSafe={false} />,
-                    scopeAt(level, { state: s }),
-                ),
-            ).container.querySelector('.boss-bar-name')?.textContent;
-        expect([draw('left'), draw('all')]).toEqual(['Boss', 'Dracula']);
+        expect(name(bossBars('left', { met_dracula: false }))).toBe('Dracula');
+        expect(name(bossBars('found', {}))).toBe('Dracula');
+        const unnamed = enemy({ label: 'Enemy', boss: true, health: { left: 1, full: 2 } });
+        expect(name(bossBars('left', {}, [unnamed]))).toBe('Enemy');
     });
 });
 

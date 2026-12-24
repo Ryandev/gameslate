@@ -592,9 +592,9 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   read at arm's length on a phone and a tablet (the name at least 16 px, the bar at least 12 px
   high). With no full amount the amount left is text with no fill. A boss with no health, or an
   enemy that is not a boss, has none. _(#458)_
-- **MAP-122** The boss bar's name follows the spoiler setting as the Ref list of enemies names
-  that enemy (QUEST-09, QUEST-14): named once the game records the player has met it or at
-  "Everything"; otherwise the bar says "Boss", never the name. _(#458, the maintainer, 2026-12-24)_
+- **MAP-122** The boss bar names the boss as the pack labels it (the pin's label), at every
+  spoiler setting; the pack decides when a live boss may be named. _(#458, the maintainer,
+  2026-12-24)_
 - **MAP-123** Where the pack names its level progress (MAP-116), the Map shows a slim bar under
   its top row: with a step counter read, filled by (step - left) / step (never past either end)
   and, beside it, "320 to level 14" (the level counter plus one; "320 to the next level" with no

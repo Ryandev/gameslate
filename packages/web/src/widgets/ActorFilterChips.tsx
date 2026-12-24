@@ -2,7 +2,7 @@ import type { ActorFilter, GameState } from '@gameslate/sdk';
 import { offeredChoices } from './actorFilters.js';
 import { useSpoilers } from './Spoilers.js';
 
-/* A row of chips a kind of filter, "All" first, and a search box over the names (QUEST-23). */
+/* A row of chips for each kind of filter, "All" first, and a search box over the names (QUEST-23). */
 
 export function ActorFilterChips(props: {
     filters: readonly ActorFilter[];

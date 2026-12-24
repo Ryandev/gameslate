@@ -99,7 +99,7 @@
   the "Everything" spoiler setting it is not offered before then; a condition naming something the
   pack doesn't declare is reported by the pack check. (QUEST-24 holds it back.) _(#458, the maintainer, 2026-12-24: "an area not reached isn't offered")_
 - **QUEST-23** Above a Ref list of enemies that names filters, a row of chips: "All", then each
-  filter's choices, a row a kind of filter. Choosing one narrows the list to the enemies in it;
+  filter's choices, one row for each kind of filter. Choosing one narrows the list to the enemies in it;
   choices of different kinds combine (both must hold), and "All" in a row clears that kind. The
   choice is kept while the page is open, not after a reload. A filter whose area starts "here"
   (`startsOnHere`) starts on the choice naming the place the player is in, when there is one. A

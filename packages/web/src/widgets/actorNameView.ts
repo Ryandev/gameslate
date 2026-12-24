@@ -5,7 +5,7 @@ import { actorMet } from './ActorFactsCard.js';
 /*
  * Whether an enemy's name may be drawn at the player's spoiler level (QUEST-09, QUEST-14): named
  * once the game records it was met; with no record, or before the game's state arrives, only at
- * level 3. The Ref list of enemies and the Map's boss bar (MAP-122) both ask here.
+ * level 3. The Ref list of enemies asks here (the Map's boss bar takes the pack's label, MAP-122).
  */
 export function actorNameView({
     scope,

@@ -1,34 +1,11 @@
-import { actorLabelToSlug, type EnemyActor, type GameState } from '@gameslate/sdk';
-import type { ActorNotes } from '../notes/actorNotes.js';
-import { useSpoilers } from '../widgets/Spoilers.js';
-import { actorNameView } from '../widgets/actorNameView.js';
+import type { EnemyActor } from '@gameslate/sdk';
 import { bossesInFight, fillOf } from './enemyHealth.js';
 
 /* The named bar along the top of the Map while a boss's fight is on (MAP-121, MAP-122). */
 
-/** What the bar calls a boss: its name where the Ref list would name it, else "Boss". */
-function useBossName(
-    boss: EnemyActor,
-    notes: ActorNotes | null | undefined,
-    state: GameState | null,
-    namesSafe: boolean,
-): string {
-    const { scope } = useSpoilers();
-    const key = actorLabelToSlug(boss.label);
-    /* no facts for it: nothing says it has been met, so it is named only at "Everything" */
-    const facts = notes && Object.hasOwn(notes, key) ? notes[key] : undefined;
-    if (!facts) return scope.level === 'all' ? boss.label : 'Boss';
-    return actorNameView({ scope, key, facts, state, namesSafe }) === 'shown' ? boss.label : 'Boss';
-}
-
-function BossRow(props: {
-    boss: EnemyActor;
-    notes: ActorNotes | null | undefined;
-    state: GameState | null;
-    namesSafe: boolean;
-}) {
-    const { boss } = props;
-    const name = useBossName(boss, props.notes, props.state, props.namesSafe);
+function BossRow({ boss }: { boss: EnemyActor }) {
+    /* the pack decides when a live boss may be named: it sends a plainer label until then */
+    const name = boss.label;
     const health = boss.health;
     if (!health) return null;
     const fill = fillOf(health.left, health.full);
@@ -36,7 +13,7 @@ function BossRow(props: {
     return (
         <div
             className="boss-bar"
-            role={fill === null ? undefined : 'meter'}
+            role={fill === null ? 'group' : 'meter'}
             aria-label={name}
             aria-valuemin={fill === null ? undefined : 0}
             aria-valuemax={fill === null ? undefined : 100}
@@ -54,24 +31,13 @@ function BossRow(props: {
     );
 }
 
-export function BossBars(props: {
-    enemies: readonly EnemyActor[] | undefined;
-    notes: ActorNotes | null | undefined;
-    state: GameState | null;
-    namesSafe: boolean;
-}) {
-    const bosses = bossesInFight(props.enemies);
+export function BossBars({ enemies }: { enemies: readonly EnemyActor[] | undefined }) {
+    const bosses = bossesInFight(enemies);
     if (bosses.length === 0) return null;
     return (
         <div className="boss-bars">
             {bosses.map(b => (
-                <BossRow
-                    key={b.id}
-                    boss={b}
-                    notes={props.notes}
-                    state={props.state}
-                    namesSafe={props.namesSafe}
-                />
+                <BossRow key={b.id} boss={b} />
             ))}
         </div>
     );
