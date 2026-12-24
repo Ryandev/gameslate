@@ -778,6 +778,36 @@ describe('what the review of #335 found, shown and agreed (GAMEDIR-01..10, 15, 1
         expect(again.running.aliasOf(guess)).not.toBe(a);
     });
 
+    it('an alias from an earlier run of the daemon resolves to nothing and is not offered (GAMEDIR-30)', () => {
+        const r = rig();
+        touch(path.join(dir(), 'oot.o2r'));
+        r.run(exe());
+        expect(r.answer({ id: offeredId(r), use: true })).toBeNull();
+        const alias = present(
+            gameFolderChoices(r.game, r.pc()).sources[0],
+            'no source offered',
+        ).folder;
+        expect(r.running.resolve(alias)).toBe(dir());
+        /* the daemon starts again: same record on disk, a new secret */
+        const later = new RunningFolders(
+            configDir,
+            () => {},
+            () => view('/nowhere/none'),
+        );
+        expect(later.agreed('demo', 'g')).toEqual([dir()]);
+        expect(later.aliasOf(dir())).not.toBe(alias);
+        expect(later.resolve(alias)).toBeNull();
+        const pcLater = gameFolderRoots(home, () => {}, undefined, later);
+        expect(jobInputsFor(r.game, alias, pcLater, 'demo')).toMatch(/not offered/);
+        /* its own new alias for the same folder is offered */
+        const fresh = present(
+            gameFolderChoices(r.game, pcLater).sources[0],
+            'no source offered',
+        ).folder;
+        expect(fresh).toBe(later.aliasOf(dir()));
+        expect(typeof jobInputsFor(r.game, fresh, pcLater, 'demo')).not.toBe('string');
+    });
+
     it("GAMEDIR-15: forgetting a plugin forgets what was agreed to and declined for it, no other plugin's", () => {
         const r = rig();
         touch(path.join(dir(), 'oot.o2r'), path.join(home, 'Apps', 'two', 'oot.o2r'));
