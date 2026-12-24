@@ -82,7 +82,7 @@ function useZoomKeysA11y() {
 export function MapPanel(p: MapPanelProps) {
     const { mapConfig } = p;
     const el = useMapElements();
-    const layer = useMapLayer(mapConfig, p.positionRef, p.roomId, p.yCoord);
+    const layer = useMapLayer(p);
     const { activeLayer, playerLayer } = layer;
     const localAssetsRev = p.localAssetsRev ?? '';
     const v = useMapView({

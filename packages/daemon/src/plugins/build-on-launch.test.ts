@@ -1,0 +1,330 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readMapsBuilt, recordRun, recordStarted } from '../assets/build-record.js';
+import { builderCount } from '../assets/builder-worker.js';
+import type { AssetJob, JobResult } from '../assets/job.js';
+import { ReadingBlocks } from '../attach/reading-blocks.js';
+import { gameFolderRoots } from '../game-folders/game-folders.js';
+import { ASSET_CODE, grantsFor, loaded } from '../testing/plugin-control.js';
+import { PluginControl } from './control.js';
+import { buildOnLaunch } from './launch-build.js';
+import { FileGrants } from './file-grants.js';
+import { PluginSettings } from './settings.js';
+
+/* A game's maps build by themselves when it launches, once the player has agreed (MAP-80..84). */
+
+let home = '';
+beforeEach(() => {
+    home = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-launch-'));
+    vi.stubEnv('HOME', home);
+    fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
+    fs.writeFileSync(path.join(home, 'Games', 'g', 'g.bin'), 'x');
+});
+afterEach(() => {
+    vi.unstubAllEnvs();
+    fs.rmSync(home, { recursive: true, force: true });
+});
+
+const DONE: JobResult = {
+    built: 1,
+    upToDate: 0,
+    failed: 0,
+    cancelled: false,
+    undeclaredPinCategories: [],
+};
+const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+
+function rig(
+    opts: {
+        agreed?: boolean;
+        result?: JobResult;
+        hold?: boolean;
+        inputs?: unknown[];
+        second?: boolean;
+        refreshed?: () => void;
+    } = {},
+) {
+    const configDir = path.join(home, '.config');
+    const lines: string[] = [];
+    const starts: string[] = [];
+    const specs: AssetJob[] = [];
+    const ends: Array<() => void> = [];
+    const world = loaded();
+    const game = world.plugins[0]?.manifest.games[0];
+    if (game && opts.inputs) game.inputs = opts.inputs as typeof game.inputs;
+    if (game && opts.second) {
+        world.plugins[0]?.manifest.games.push({ ...game, id: 'h' });
+        world.assets.set('h', world.assets.get('g') as never);
+    }
+    let refreshes = 0;
+    const control = new PluginControl({
+        loaded: world,
+        fileGrants:
+            opts.agreed === false
+                ? new FileGrants(configDir, () => {})
+                : grantsFor(configDir, world),
+        startAssetJob: (_entry, job) => {
+            starts.push(job.inputRoot ?? '');
+            specs.push(job);
+            const result = opts.result ?? DONE;
+            /* held: the worker is still running when the test looks, until `ends` lets it go */
+            const done = opts.hold
+                ? new Promise<JobResult>(resolve => ends.push(() => resolve(result)))
+                : Promise.resolve(result);
+            return { done, cancel: () => {} };
+        },
+        downloads: { fileFor: () => Promise.reject(new Error('no downloads')) },
+        settings: new PluginSettings(configDir),
+        blocks: new ReadingBlocks(configDir, () => {}),
+        reading: () => ({ records: [], activeGame: null }),
+        coreVersion: '2.0.0',
+        entryFile: '/not-run-by-these-tests',
+        localAssetsDir: path.join(home, 'local-assets'),
+        onLiveSources: () => {},
+        onAssetsUpdated: () => {},
+        log: line => lines.push(line),
+        gameFolders: () => gameFolderRoots(home, () => {}),
+        refreshFolders: () => {
+            refreshes++;
+            opts.refreshed?.();
+            return Promise.resolve();
+        },
+    });
+    return { control, lines, starts, specs, ends, refreshes: () => refreshes };
+}
+
+describe('building a game by itself when it launches', () => {
+    it('MAP-80: starts at once from the first offered folder, with the job in place before its worker', async () => {
+        const { control, starts } = rig({ hold: true });
+        await buildOnLaunch(control, 'g');
+        await settle();
+        expect(control.currentJob()).toMatchObject({
+            gameId: 'g',
+            folder: '~/Games/g',
+            state: 'running',
+            total: 0,
+        });
+        await settle();
+        expect(starts).toHaveLength(1);
+    });
+
+    it('MAP-80: a game whose maps are built is left alone', async () => {
+        const { control } = rig();
+        const out = path.join(home, 'local-assets', 'g');
+        fs.mkdirSync(out, { recursive: true });
+        recordRun(out, { outcome: 'done', built: 1, replacedAll: true }, ASSET_CODE, new Date(0));
+        await buildOnLaunch(control, 'g');
+        expect(control.currentJob()).toBeNull();
+    });
+
+    it('MAP-80: a game no plugin builds, or one running another job, starts nothing', async () => {
+        const { control } = rig();
+        await buildOnLaunch(control, 'nobody');
+        expect(control.currentJob()).toBeNull();
+        expect(control.startJob('g', '~/Games/g')).toBeNull();
+        const first = control.currentJob()?.id;
+        await buildOnLaunch(control, 'g');
+        expect(control.currentJob()?.id).toBe(first);
+    });
+
+    it('MAP-82: until the player has agreed to the files nothing starts, and nothing is logged', async () => {
+        const { control, lines, starts } = rig({ agreed: false });
+        await buildOnLaunch(control, 'g');
+        await settle();
+        expect(control.currentJob()).toBeNull();
+        expect(starts).toEqual([]);
+        expect(lines).toEqual([]);
+    });
+
+    it('MAP-82: once the files are allowed the next sight of the game builds', async () => {
+        const { control } = rig({ agreed: false, hold: true });
+        await buildOnLaunch(control, 'g');
+        const grants = control.list()[0]?.files.grants ?? [];
+        expect(control.acceptFiles('demo', grants)).toBeNull();
+        await buildOnLaunch(control, 'g');
+        await settle();
+        expect(control.currentJob()?.state).toBe('running');
+    });
+
+    it('MAP-83: map building off starts nothing', async () => {
+        const { control, lines } = rig();
+        control.setFeature('demo', 'assets', false);
+        await buildOnLaunch(control, 'g');
+        expect(control.currentJob()).toBeNull();
+        expect(lines).toEqual([]);
+    });
+
+    it('MAP-83: a blocked game or a blocked folder starts nothing', async () => {
+        const blockedGame = rig();
+        blockedGame.control.setGameBlocked('g', true);
+        await buildOnLaunch(blockedGame.control, 'g');
+        expect(blockedGame.control.currentJob()).toBeNull();
+    });
+
+    it('MAP-83: a block made while the folders are looked up stops the start, and a start of the cog is refused', async () => {
+        const holder: { rig?: ReturnType<typeof rig> } = {};
+        holder.rig = rig({ refreshed: () => holder.rig?.control.setGameBlocked('g', true) });
+        await buildOnLaunch(holder.rig.control, 'g');
+        expect(holder.rig.control.currentJob()).toBeNull();
+        expect(holder.rig.starts).toEqual([]);
+        /* stopped by its own check, not refused by the start: nothing is logged */
+        expect(holder.rig.lines).toEqual([]);
+        expect(holder.rig.control.startJob('g', '~/Games/g')).toMatch(/blocked/);
+    });
+
+    it('MAP-83: a blocked folder is skipped for the next offered one, and all blocked starts nothing', async () => {
+        fs.mkdirSync(path.join(home, 'ROMs', 'g'), { recursive: true });
+        const one = rig();
+        one.control.setFolderBlocked('~/ROMs/g', true);
+        await buildOnLaunch(one.control, 'g');
+        expect(one.control.currentJob()?.folder).toBe('~/Games/g');
+        const all = rig();
+        all.control.setFolderBlocked('~/ROMs/g', true);
+        all.control.setFolderBlocked('~/Games/g', true);
+        await buildOnLaunch(all.control, 'g');
+        expect(all.control.currentJob()).toBeNull();
+        expect(all.lines.join('\n')).toMatch(/no folder to build from/);
+    });
+
+    it('MAP-81: a build that failed is not started again when the game is seen again', async () => {
+        const { control, starts } = rig({ result: { ...DONE, built: 0, failed: 1 } });
+        await buildOnLaunch(control, 'g');
+        await settle();
+        expect(control.currentJob()?.state).toBe('failed');
+        await buildOnLaunch(control, 'g');
+        await settle();
+        expect(starts).toHaveLength(1);
+    });
+
+    it('MAP-81: a refusal is logged and tried again the next time the game is seen', async () => {
+        const { control, lines } = rig({ hold: true });
+        fs.rmSync(path.join(home, 'Games', 'g'), { recursive: true });
+        await buildOnLaunch(control, 'g');
+        expect(lines.join('\n')).toMatch(/not building g on launch/);
+        fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
+        fs.writeFileSync(path.join(home, 'Games', 'g', 'g.bin'), 'x');
+        await buildOnLaunch(control, 'g');
+        await settle();
+        expect(control.currentJob()?.state).toBe('running');
+    });
+
+    it('MAP-81: one reason is logged once, not for each time the game is seen', async () => {
+        const { control, lines } = rig({ hold: true });
+        fs.rmSync(path.join(home, 'Games', 'g'), { recursive: true });
+        for (let i = 0; i < 5; i++) await buildOnLaunch(control, 'g');
+        expect(lines.filter(l => /no folder to build from/.test(l))).toHaveLength(1);
+    });
+
+    it('MAP-81: a build the player cancelled is not started again by itself, nor after a restart', async () => {
+        const first = rig({ result: { ...DONE, built: 0, cancelled: true } });
+        expect(first.control.startJob('g', '~/Games/g')).toBeNull();
+        await settle();
+        expect(first.control.currentJob()?.state).toBe('cancelled');
+        /* a new run of GameSlate: a new control over the same disk */
+        const again = rig();
+        await buildOnLaunch(again.control, 'g');
+        await settle();
+        expect(again.starts).toEqual([]);
+    });
+
+    it('MAP-81: a build that failed is not started again after a restart, while a new asset code is', async () => {
+        const first = rig({ result: { ...DONE, built: 0, failed: 1 } });
+        await buildOnLaunch(first.control, 'g');
+        await settle();
+        const again = rig();
+        await buildOnLaunch(again.control, 'g');
+        await settle();
+        expect(again.starts).toEqual([]);
+        /* the plugin's asset code is another one now than the one that failed */
+        const out = path.join(home, 'local-assets', 'g');
+        const earlier = { ...ASSET_CODE, sha256: 'b'.repeat(64) };
+        recordRun(out, { outcome: 'failed', built: 0, replacedAll: false }, earlier, new Date(0));
+        await buildOnLaunch(again.control, 'g');
+        await settle();
+        expect(again.starts).toHaveLength(1);
+    });
+
+    it('MAP-85: a build cut short, which left maps and a begun record, is built again', async () => {
+        const out = path.join(home, 'local-assets', 'g');
+        fs.mkdirSync(out, { recursive: true });
+        fs.writeFileSync(path.join(out, 'manifest.json'), '{}');
+        recordStarted(out, ASSET_CODE, new Date(0));
+        expect(readMapsBuilt(out, ASSET_CODE).state).toBe('none');
+        const { control } = rig({ hold: true });
+        await buildOnLaunch(control, 'g');
+        await settle();
+        expect(control.currentJob()?.state).toBe('running');
+    });
+
+    it('MAP-85: maps from before records were kept are still left alone', async () => {
+        const out = path.join(home, 'local-assets', 'g');
+        fs.mkdirSync(out, { recursive: true });
+        fs.writeFileSync(path.join(out, 'manifest.json'), '{}');
+        const { control } = rig();
+        await buildOnLaunch(control, 'g');
+        expect(control.currentJob()).toBeNull();
+    });
+
+    it('MAP-86: a build the PC starts uses one builder thread, and says so to its worker', async () => {
+        const { control, specs } = rig({ hold: true });
+        await buildOnLaunch(control, 'g');
+        await settle();
+        expect(specs[0]?.gentle).toBe(true);
+        expect(builderCount(true)).toBe(1);
+    });
+
+    it('MAP-87: a second game seen while one builds waits, with no look at folders or lines in the log, and starts when the first ends', async () => {
+        const { control, lines, ends, refreshes } = rig({ hold: true, second: true });
+        await buildOnLaunch(control, 'g');
+        await settle();
+        const before = refreshes();
+        for (let i = 0; i < 6; i++) {
+            await buildOnLaunch(control, 'h');
+            await buildOnLaunch(control, 'g');
+        }
+        expect(refreshes()).toBe(before);
+        expect(lines).toEqual([]);
+        expect(control.currentJob()?.gameId).toBe('g');
+        ends[0]?.();
+        await settle();
+        await settle();
+        expect(control.currentJob()).toMatchObject({ gameId: 'h', state: 'running' });
+    });
+
+    it('MAP-88: a partial source is never the one built from, and a folder without the files is skipped', async () => {
+        fs.mkdirSync(path.join(home, 'ROMs', 'g'), { recursive: true });
+        fs.writeFileSync(path.join(home, 'ROMs', 'g', 'g.z64'), 'x');
+        const icons = { label: 'ROM, for icons', folders: ['~/ROMs/g'], partial: true };
+        const mixed = rig({
+            hold: true,
+            inputs: [icons, { label: 'Steam copy', folders: ['~/Games/g'] }],
+        });
+        await buildOnLaunch(mixed.control, 'g');
+        await settle();
+        expect(mixed.control.currentJob()?.folder).toBe('~/Games/g');
+        const only = rig({ inputs: [icons] });
+        await buildOnLaunch(only.control, 'g');
+        expect(only.control.currentJob()).toBeNull();
+        expect(only.lines.join('\n')).toMatch(/no folder to build from/);
+    });
+
+    it("MAP-88: a folder that exists but holds none of the plugin's files is not built from", async () => {
+        fs.rmSync(path.join(home, 'Games', 'g', 'g.bin'));
+        const empty = rig({ inputs: [{ label: 'Steam copy', folders: ['~/Games/g'] }] });
+        await buildOnLaunch(empty.control, 'g');
+        expect(empty.control.currentJob()).toBeNull();
+        expect(empty.lines.join('\n')).toMatch(/no folder to build from/);
+    });
+
+    it('MAP-84: no route starts a build by itself; the only starts are the existing ones', () => {
+        const { control } = rig();
+        const posts = control
+            .routes()
+            .filter(r => r.method === 'POST')
+            .map(r => r.path);
+        expect(posts).toContain('/api/jobs/start');
+        expect(posts.filter(p => /launch|auto|seen/.test(p))).toEqual([]);
+    });
+});
