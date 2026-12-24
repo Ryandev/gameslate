@@ -27,6 +27,8 @@ function panel(
         icons?: Set<string>;
         imageExt?: 'webp' | 'png';
         packLoading?: boolean;
+        gameState?: GameState | null;
+        showFieldManual?: boolean;
     } = {},
 ) {
     return (
@@ -37,7 +39,7 @@ function panel(
             pack={pack}
             packLoading={more.packLoading ?? false}
             gameId="game"
-            gameState={state()}
+            gameState={more.gameState === undefined ? state() : more.gameState}
             manifest={null}
             localIcons={more.icons ?? new Set()}
             localImageExt={more.imageExt ?? 'webp'}
@@ -48,6 +50,9 @@ function panel(
                 showEquipment: true,
                 equippedFirst: false,
                 hideFound: false,
+                ...(more.showFieldManual === undefined
+                    ? {}
+                    : { showFieldManual: more.showFieldManual }),
             }}
             onChangeOptions={noop}
             contextLabel={more.contextLabel ?? ''}
@@ -60,8 +65,12 @@ function panel(
     );
 }
 
-function renderEquipment(sortedItems: string[] | undefined, pack?: PackData) {
-    const { container } = render(panel(sortedItems, pack));
+function renderEquipment(
+    sortedItems: string[] | undefined,
+    pack?: PackData,
+    more?: Parameters<typeof panel>[2],
+) {
+    const { container } = render(panel(sortedItems, pack, more));
     const kicker = [...container.querySelectorAll('.sec-kicker')].find(
         k => k.firstElementChild?.textContent === 'Gear',
     );
@@ -157,6 +166,24 @@ describe('InventoryPanel equipment list', () => {
         /* a pack with no inventory layouts, and an unread list, still say so */
         expect(renderEquipment([], packData({})).note).toBe('No gear recorded yet.');
         expect(renderEquipment(undefined, swordGrid).count).toBe('[Not tracked]');
+    });
+
+    /* the pack draws nothing of its own when the subscreen is off or no game state is read, so an
+     * empty Gear list is the only thing on the page and keeps saying so */
+    it('ITEMS-53: keeps an empty Gear list when the subscreen is off', () => {
+        expect(renderEquipment([], swordGrid, { showFieldManual: false })).toEqual({
+            count: '0 Items',
+            note: 'No gear recorded yet.',
+            items: [],
+        });
+    });
+
+    it('ITEMS-53: keeps an empty Gear list when no game state is read', () => {
+        expect(renderEquipment([], swordGrid, { gameState: null })).toEqual({
+            count: '0 Items',
+            note: 'No gear recorded yet.',
+            items: [],
+        });
     });
 
     it("leaves out items a pack's slot grid shows, and stays Not tracked when unread", () => {
