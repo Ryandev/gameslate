@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FREEDOOM_FOLDER, freedoom1Wad } from '../tools/freedoom-wad.mjs';
 
 /* The cached Freedoom is written whole and checked again before it is trusted (#415, DEMO-57). */
@@ -70,6 +70,33 @@ describe('the cached Freedoom WAD', () => {
         fs.rmSync(`${wad}.sha256`);
         await run(root, calls);
         expect(calls.fetched).toBe(2);
+    });
+
+    it('DEMO-57: each file is written whole under a temp name and renamed into place, the sha last', async () => {
+        const root = tmp();
+        const real = fs.renameSync.bind(fs);
+        const seen: { to: string; targetExisted: boolean; tempBytes: string }[] = [];
+        const spy = vi.spyOn(fs, 'renameSync').mockImplementation((from, to) => {
+            seen.push({
+                to: path.basename(String(to)),
+                targetExisted: fs.existsSync(to),
+                tempBytes: fs.readFileSync(from, 'utf8'),
+            });
+            real(from, to);
+        });
+        try {
+            await run(root, { fetched: 0, unzipped: 0 });
+        } finally {
+            spy.mockRestore();
+        }
+        expect(seen).toEqual([
+            { to: `${pinned}.freedoom1.wad`, targetExisted: false, tempBytes: wadBytes.toString() },
+            {
+                to: `${pinned}.freedoom1.wad.sha256`,
+                targetExisted: false,
+                tempBytes: createHash('sha256').update(wadBytes).digest('hex'),
+            },
+        ]);
     });
 
     it('DEMO-57: a GAMESLATE_FREEDOOM_ZIP that is not the pinned release is refused: nothing is extracted or cached', async () => {
