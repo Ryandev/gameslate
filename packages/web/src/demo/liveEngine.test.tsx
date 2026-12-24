@@ -4,6 +4,7 @@ import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { engineBridge } from './engineBridge.js';
 import { engineMemoryOf } from './engineAccess.js';
+import { createDemoLine } from './demoLine.js';
 import { liveEngineTransport } from './liveEngineTransport.js';
 import type { LiveRun } from './liveRunner.js';
 import { createLiveStarter } from './liveStarter.js';
@@ -123,6 +124,27 @@ describe('the live line of a page with an engine', () => {
         expect(live[3]).toMatchObject({ baseSeq: 4, patch: { counters: { health: 80 } } });
         /* the views changed once from the recording's, and once again ('y'), not each reading */
         expect(seen.filter(m => m.type === 'pack:views')).toHaveLength(3);
+        transport.close();
+    });
+
+    it("DEMO-52: the line says each place the live reading is in when it changes (the first reading's too), not the recording's and not a repeat", async () => {
+        vi.useFakeTimers();
+        const line = createDemoLine();
+        const entered: string[] = [];
+        line.onEnter(place => entered.push(place));
+        const other = { ...at(100), locationId: 'e1m5' };
+        const r = run([
+            { state: at(100), views: null },
+            { state: at(90), views: null },
+            { state: other, views: null },
+            { state: at(100), views: null },
+        ]);
+        const transport = liveEngineTransport(recorded, () => r, line)();
+        collect(transport);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(entered).toEqual([]);
+        await vi.advanceTimersByTimeAsync(1300);
+        expect(entered).toEqual(['e1m1', 'e1m5', 'e1m1']);
         transport.close();
     });
 

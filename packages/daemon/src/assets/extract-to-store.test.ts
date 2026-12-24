@@ -5,7 +5,7 @@ import { BytesInputSet, loadQuickJs } from '@gameslate/sdk/host';
 import { LocalManifestSchema } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { encodePng } from '@gameslate/sources';
-import { extractToStore, type ExtractRequest } from '@gameslate/sdk/assets-core';
+import { extractToStore, openExtraction, type ExtractRequest } from '@gameslate/sdk/assets-core';
 import { stalePluginBuild } from './built-plugin.js';
 import { FsAssetStore, MemoryAssetStore } from './store.js';
 
@@ -88,6 +88,129 @@ async function run(code: string, store: MemoryAssetStore, extra: Partial<Extract
         ...extra,
     });
 }
+
+/* a campaign: "pics" and the atlas "atlas" name no place, each level "mN" names its own and links
+ * the atlas "c" that "atlas" writes (the Doom plugin's shape, 0.10.16) */
+function levelsGuest(levels: string[], listed = ['pics', 'atlas', ...levels]): string {
+    return `
+globalThis.__gsAssets = {
+    games: () => ['g'],
+    listAssets: () => JSON.stringify({ assets: ${JSON.stringify(listed)}.map(id => ({
+        id, label: id, ...(id.startsWith('m') ? { locations: [id] } : {}) })), notes: [] }),
+    buildAsset: (gameId, id) => {
+        const bin = bytes => __gsAssetsHost.emitBinary(new Uint8Array(bytes).buffer);
+        if (id === 'pics') return JSON.stringify([{ kind: 'nav', id, graph: { schemaVersion: 1, areas: [], links: [] } }]);
+        if (id === 'atlas') return JSON.stringify([{ kind: 'image', id: 'c', width: 1, height: 1, pixels: bin([1, 2, 3, 255]) }]);
+        if (id === 'm9') throw new Error('malformed');
+        return JSON.stringify([{ kind: 'mesh', id, data: bin(${GS3D_EMPTY}), atlas: 'c' }]);
+    },
+};`;
+}
+
+async function sessionOver(
+    code: string,
+    store: MemoryAssetStore,
+    extra: Partial<ExtractRequest> = {},
+) {
+    const session = openExtraction({
+        quickJs: await loadQuickJs(),
+        pluginId: 'p',
+        code,
+        gameId: 'g',
+        inputs: new BytesInputSet([{ name: 'in.bin', bytes: new Uint8Array([7]) }]),
+        pick: 'files',
+        store,
+        encoders: { png: encodePng, webp: null },
+        ...extra,
+    });
+    const ask = (...ids: string[]) => session.build(session.assets.filter(a => ids.includes(a.id)));
+    return { session, ask };
+}
+
+describe('an extraction kept open for the parts that are asked for', () => {
+    it('DEMO-51: a level asked for is built with what it waits for and nothing else; a level nobody asks for is never built', async () => {
+        const store = new MemoryAssetStore();
+        const { session, ask } = await sessionOver(levelsGuest(['m1', 'm2', 'm3']), store);
+        ask('m2');
+        /* m2, and the two parts listed before the atlas it waits for */
+        expect(session.result).toMatchObject({ built: 3, failed: [] });
+        expect(store.list('meshes')).toEqual(['m2.bin', 'm2.png']);
+        expect(store.list('atlases')).toEqual(['c.png']);
+        ask('m3');
+        expect(session.result.built).toBe(4);
+        expect(store.list('meshes')).toEqual(['m2.bin', 'm2.png', 'm3.bin', 'm3.png']);
+        /* m1 was never asked for: no file of it, and no part of the run built it */
+        expect(store.list('meshes').some(f => f.startsWith('m1'))).toBe(false);
+        session.close();
+    });
+
+    it('DEMO-51: a part asked for again is not built again, and the files of each part land as it does', async () => {
+        const store = new MemoryAssetStore();
+        const told: string[][] = [];
+        const { session, ask } = await sessionOver(levelsGuest(['m1', 'm2']), store, {
+            onStored: files => told.push([...files]),
+        });
+        ask('m1');
+        const after = told.length;
+        ask('m1');
+        ask('pics', 'atlas');
+        expect(told).toHaveLength(after);
+        expect(session.result.built).toBe(3);
+        expect(told.at(-1)).toContain('assets-manifest.json');
+        session.close();
+    });
+
+    it('DEMO-51: a part that waits for something no part writes fails with why, after the others were tried, and the next ask still builds', async () => {
+        const store = new MemoryAssetStore();
+        const { session, ask } = await sessionOver(
+            levelsGuest(['m1', 'm2'], ['m1', 'pics', 'm2']),
+            store,
+        );
+        ask('m1');
+        expect(session.result.built).toBe(1);
+        expect(session.result.failed).toEqual([
+            {
+                id: 'm1',
+                error: 'm1: its atlas c was never written (no asset of this run wrote it)',
+            },
+        ]);
+        ask('m2');
+        expect(session.result.failed.map(f => f.id)).toEqual(['m1', 'm2']);
+        session.close();
+    });
+
+    it('DEMO-53: the count is of what was asked for and what it waited on, not of the list', async () => {
+        const seen: Array<[number, number]> = [];
+        const { session, ask } = await sessionOver(
+            levelsGuest(['m1', 'm2', 'm3']),
+            new MemoryAssetStore(),
+            { onProgress: (d, t) => seen.push([d, t]) },
+        );
+        ask('m2');
+        expect(seen).toEqual([
+            [0, 1],
+            [1, 1],
+            [2, 2],
+            [3, 3],
+        ]);
+        ask('m3');
+        expect(seen.at(-1)).toEqual([4, 4]);
+        session.close();
+    });
+
+    it('DEMO-55: a part that throws fails alone; the other places are built when asked', async () => {
+        const store = new MemoryAssetStore();
+        const { session, ask } = await sessionOver(levelsGuest(['m9', 'm1']), store);
+        ask('m9');
+        expect(session.result.failed).toEqual([
+            { id: 'm9', error: expect.stringContaining('malformed') },
+        ]);
+        ask('m1');
+        expect(session.result.failed).toHaveLength(1);
+        expect(store.list('meshes')).toEqual(['m1.bin', 'm1.png']);
+        session.close();
+    });
+});
 
 describe("an extraction with no disk: what the daemon's job does too", () => {
     it.each([
@@ -208,6 +331,18 @@ globalThis.__gsAssets = {
         expect([...store.entries()].map(([name, bytes]) => [name, bytes.length])).toEqual(files);
     });
 
+    it('DEMO-07: a list that finds nothing creates no folders on the store', async () => {
+        const store = new MemoryAssetStore();
+        const made: string[] = [];
+        const makeFolders = store.makeFolders.bind(store);
+        store.makeFolders = dirs => {
+            made.push(...dirs);
+            makeFolders(dirs);
+        };
+        await run(GUEST.replace("['a', 'bad']", '[]'), store);
+        expect(made).toEqual([]);
+    });
+
     it('DEMO-07: the inputs are closed when the sandbox cannot be opened', async () => {
         let closed = 0;
         const inputs = new BytesInputSet([{ name: 'in.bin', bytes: new Uint8Array([7]) }]);
@@ -269,5 +404,45 @@ describe.skipIf(!WAD || !fs.existsSync(PLUGIN))('the real Doom extractor in memo
         );
         expect(built.locations['freedoom1.e1m1']).toEqual(fixture.locations['freedoom1.e1m1']);
         /* not a budget: the builder takes about 160 s alone, and took 500 s on a loaded laptop */
+    }, 1_200_000);
+
+    it('DEMO-51: Freedoom 1 asked for one level builds its part and the three it waits on (the pictures, the bestiary, the atlas) and no other level, with the same files that level has in a whole run', async () => {
+        expect(stalePluginBuild(ROOT, 'idtech1')).toBeNull();
+        const code = fs.readFileSync(PLUGIN, 'utf8');
+        const wad = fs.readFileSync(WAD ?? '');
+        const open = async (store: MemoryAssetStore) =>
+            openExtraction({
+                quickJs: await loadQuickJs(),
+                pluginId: 'idtech1',
+                code,
+                gameId: 'doom',
+                inputs: new BytesInputSet([{ name: 'freedoom1.wad', bytes: wad }]),
+                pick: 'files',
+                store,
+                encoders: { png: encodePng, webp: null },
+            });
+        const asked = new MemoryAssetStore();
+        const session = await open(asked);
+        const level = session.assets.filter(a => a.locations?.includes('freedoom1.e1m5'));
+        /* the plugin names the place its part builds (0.10.16), as the demo asks for it */
+        expect(level.map(a => a.id)).toEqual(['freedoom1.e1m5']);
+        expect(session.assets).toHaveLength(39);
+        session.build(level);
+        expect(session.result).toMatchObject({ built: 4, failed: [] });
+        session.close();
+        expect(
+            Object.keys(
+                LocalManifestSchema.parse(JSON.parse(asked.readText('manifest.json') ?? ''))
+                    .locations,
+            ),
+        ).toEqual(['freedoom1.e1m5']);
+        expect(asked.list('maps').filter(f => f.endsWith('.svg'))).toEqual(['freedoom1.e1m5.svg']);
+        const whole = new MemoryAssetStore();
+        const all = await open(whole);
+        all.build(all.assets);
+        all.close();
+        for (const f of ['maps/freedoom1.e1m5.svg', 'navs/freedoom1.e1m5.json']) {
+            expect(asked.readText(f)).toBe(whole.readText(f));
+        }
     }, 1_200_000);
 });
