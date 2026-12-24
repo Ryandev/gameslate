@@ -29,4 +29,8 @@ jobs:
       - name: No merge of main changed a file by hand
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: node tools/stray-merge-check.mjs origin/main "$HEAD_SHA"
+        # main's copy, never the branch's: a branch from before the tool has none, and a branch
+        # doesn't choose what judges it
+        run: |
+          git show origin/main:tools/stray-merge-check.mjs > "$RUNNER_TEMP/stray-merge-check.mjs"
+          node "$RUNNER_TEMP/stray-merge-check.mjs" origin/main "$HEAD_SHA"

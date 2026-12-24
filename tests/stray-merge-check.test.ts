@@ -1,8 +1,9 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { guardNotNull } from '@gameslate/sdk';
 import { describe as refusal, strayMerges } from '../tools/stray-merge-check.mjs';
 
 /* a pre-commit hook sets GIT_*, which would point these calls at the outer repo */
@@ -240,8 +241,65 @@ describe('where the check runs', () => {
         expect(workflow).not.toMatch(/^ {2}(push|schedule|workflow_dispatch):/m);
         expect(workflow).toContain('ref: ${{ github.event.pull_request.head.sha }}');
         expect(workflow).toContain('fetch-depth: 0');
-        expect(workflow).toContain('node tools/stray-merge-check.mjs origin/main "$HEAD_SHA"');
         expect(workflow).toMatch(/^permissions:\n {2}contents: read$/m);
         expect(workflow).not.toMatch(/write/);
+    });
+
+    /** The workflow's own last step, run in `r` as Actions would run it. */
+    const runStep = (r: Repo) => {
+        const script = workflow.split(/^ {8}run: \|\n/m)[1];
+        guardNotNull(script, 'the workflow has no run block');
+        const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'stray-merge-step-'));
+        try {
+            return spawnSync('bash', ['-e', '-c', script], {
+                cwd: r.dir,
+                env: {
+                    ...outsideGit,
+                    PATH: `${path.dirname(process.execPath)}:${process.env.PATH ?? ''}`,
+                    RUNNER_TEMP: temp,
+                    HEAD_SHA: r.git('rev-parse', 'pr').trim(),
+                },
+                encoding: 'utf8',
+            });
+        } finally {
+            fs.rmSync(temp, { recursive: true, force: true });
+        }
+    };
+    /** `main` gains the command after the branch `pr` left it. */
+    const landTool = (r: Repo) => {
+        r.git('checkout', '-q', 'main');
+        fs.mkdirSync(path.join(r.dir, 'tools'));
+        r.commit({
+            'tools/stray-merge-check.mjs': fs.readFileSync(TOOL, 'utf8'),
+            'theirs.txt': 'newer\n',
+        });
+        r.git('update-ref', 'refs/remotes/origin/main', 'main');
+        r.git('checkout', '-q', 'pr');
+    };
+
+    it('STRAY-08: a branch from before the command is judged, not failed for lacking it', () => {
+        withRepo(r => {
+            r.commit({ 'mine.txt': 'mine\n' });
+            landTool(r);
+            expect(fs.existsSync(path.join(r.dir, 'tools'))).toBe(false);
+            const done = runStep(r);
+            expect(done.stderr).toBe('');
+            expect(done.status).toBe(0);
+        });
+    });
+
+    it("STRAY-08: a branch's own changed copy of the command doesn't answer for it", () => {
+        withRepo(r => {
+            r.commit({ 'mine.txt': 'mine\n' });
+            landTool(r);
+            r.mergeMain();
+            r.finish({
+                'theirs.txt': 'base\n',
+                'tools/stray-merge-check.mjs': 'process.exit(0);\n',
+            });
+            const done = runStep(r);
+            expect(done.status).toBe(1);
+            expect(done.stderr).toContain('theirs.txt');
+        });
     });
 });

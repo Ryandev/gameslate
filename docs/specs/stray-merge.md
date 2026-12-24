@@ -28,4 +28,6 @@ check required is a repository setting, not part of this change.
 - **STRAY-07** The command exits 1 listing them, 0 when there are none, and 2 without its
   arguments.
 - **STRAY-08** A workflow runs it on every pull request only, with the pull request's own head
-  (not GitHub's merge of it) checked out with the whole history, and no write permission.
+  (not GitHub's merge of it) checked out with the whole history, and no write permission. It runs
+  `main`'s copy of the command, so a branch from before the command, or with a changed copy, gets
+  the same answer.
