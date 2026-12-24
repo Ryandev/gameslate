@@ -173,6 +173,17 @@ describe('a word split at a line end', () => {
         expect(found.map(f => f.line)).toEqual([4]);
     });
 
+    it('OVERLAP-06: --paraphrase counts a line after a word split over three lines', () => {
+        const src = new Map([
+            ['b', 'The ancient dragon guarded the golden temple through winter.'],
+        ]);
+        const found = findParaphrases(
+            'A wi-\nn-\nter sky.\nThe ancient dragon guarded the golden temple through winter.',
+            src,
+        );
+        expect(found.map(f => f.line)).toEqual([4]);
+    });
+
     it('OVERLAP-07: --paraphrase reads a wrapped compound as kept too', () => {
         const src = new Map([
             ['b', 'The ancient dragon guarded the golden well-\nknown temple gate.'],
@@ -213,6 +224,44 @@ describe('a word split at a line end', () => {
         ]);
         const runs = findSharedRuns('You stand at the controllers of the great machine.', src);
         expect(runs.map(r => r.words)).toEqual(['stand at the controllers of the great machine']);
+    });
+
+    it(
+        'OVERLAP-05: a run through 40 wrapped splits, wrapped as in its source, is found at once',
+        {
+            timeout: 60_000, // a hang guard, not a budget: it takes well under a second
+        },
+        () => {
+            const wrapped = Array.from({ length: 40 }, () => 'a-\nb').join(' ');
+            const runs = findSharedRuns(wrapped, new Map([['s', wrapped]]));
+            expect(runs).toHaveLength(1);
+            expect(runs[0]?.words.split(' ')).toHaveLength(80);
+        },
+    );
+
+    it(
+        'OVERLAP-05: 40 words of three wrapped hyphens each are found at once too',
+        {
+            timeout: 60_000, // a hang guard, not a budget
+        },
+        () => {
+            const wrapped = Array.from({ length: 40 }, () => 'a-\nb-\nc-\nd').join(' ');
+            const runs = findSharedRuns(wrapped, new Map([['s', wrapped]]));
+            expect(runs).toHaveLength(1);
+            expect(runs[0]?.words.split(' ')).toHaveLength(160);
+        },
+    );
+
+    it('OVERLAP-05: a word of up to 6 wrapped hyphens reads each one on its own', () => {
+        const src = new Map([['g', 'Take the old a-\nb-\nc-\nd-\ne-\nf-\ng and then it.']]);
+        expect(findSharedRuns('Take the old ab c de f g and then it.', src)).toHaveLength(1);
+    });
+
+    it('OVERLAP-05: past 6 wrapped hyphens a word reads all joined or all kept, not each its own', () => {
+        const src = new Map([['g', 'Take the old a-\nb-\nc-\nd-\ne-\nf-\ng-\nh and then it.']]);
+        expect(findSharedRuns('Take the old abcdefgh and then it.', src)).toHaveLength(1);
+        expect(findSharedRuns('Take the old a b c d e f g h and then it.', src)).toHaveLength(1);
+        expect(findSharedRuns('Take the old ab c de fg h and then it.', src)).toEqual([]);
     });
 });
 

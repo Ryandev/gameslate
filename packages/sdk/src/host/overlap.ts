@@ -170,6 +170,12 @@ interface Found {
     sources: string[];
 }
 
+interface Extension {
+    /** the words a run takes past the ones it has */
+    extra: string[];
+    end: number;
+}
+
 function runsIn(
     units: readonly Unit[],
     sourceShingles: readonly (readonly [string, Set<string>])[],
@@ -179,25 +185,35 @@ function runsIn(
         const key = words.slice(-n).join(' ');
         return sourceShingles.some(([, set]) => set.has(key));
     };
-    /* take `pending` word by word while each window is shared, then try each reading of the next unit */
-    const advance = (
-        from: number,
-        taken: string[],
-        sources: string[],
-        pending: readonly string[],
-    ): Found => {
-        let words = taken;
-        for (const word of pending) {
-            const next = [...words, word];
-            if (!shared(next)) return { words, end: from, sources };
-            words = next;
-        }
-        let best: Found = { words, end: from, sources };
+    /* The last n-1 words, all the next word needs to complete a window. */
+    const tailOf = (words: readonly string[]) => (n > 1 ? words.slice(-(n - 1)) : []);
+    /* The longest further run from unit `from` given the last n-1 words taken; the first of equal
+     * readings wins. It depends on nothing else, so each (unit, tail) is worked out once: a run
+     * through m split words stays linear instead of 2^m. */
+    const memo = new Map<string, Extension>();
+    const extend = (from: number, tail: readonly string[]): Extension => {
+        const key = `${from}|${tail.join(' ')}`;
+        const known = memo.get(key);
+        if (known !== undefined) return known;
+        let best: Extension = { extra: [], end: from };
         for (const option of units[from]?.options ?? []) {
-            const found = advance(from + 1, words, sources, option);
-            if (found.words.length > best.words.length) best = found;
+            const found = take(from + 1, tail, option);
+            if (found.extra.length > best.extra.length) best = found;
         }
+        memo.set(key, best);
         return best;
+    };
+    /* take `pending` word by word while each window is shared, then try each reading of the next unit */
+    const take = (from: number, tail: readonly string[], pending: readonly string[]): Extension => {
+        let words = tail;
+        const got: string[] = [];
+        for (const word of pending) {
+            if (!shared([...words, word])) return { extra: got, end: from };
+            words = tailOf([...words, word]);
+            got.push(word);
+        }
+        const rest = extend(from, words);
+        return { extra: [...got, ...rest.extra], end: rest.end };
     };
     /* gather the first n words, trying each reading, and start the run if a source has them */
     const begin = (from: number, words: readonly string[]): Found | undefined => {
@@ -205,7 +221,9 @@ function runsIn(
             const key = words.slice(0, n).join(' ');
             const sources = sourceShingles.filter(([, set]) => set.has(key)).map(([name]) => name);
             if (sources.length === 0) return undefined;
-            return advance(from, words.slice(0, n), sources, words.slice(n));
+            const head = words.slice(0, n);
+            const found = take(from, tailOf(head), words.slice(n));
+            return { words: [...head, ...found.extra], end: found.end, sources };
         }
         let best: Found | undefined;
         for (const option of units[from]?.options ?? []) {

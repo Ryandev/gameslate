@@ -26,7 +26,8 @@ words; `--paraphrase` lists sentences that follow a source sentence (#209).
   wraps ("well-\nknown"), so it is read both ways, joined and kept, in a source and in the
   checked text, and a run that either reading finds is reported. Each hyphen is read on its own,
   so a run through both kinds of split ("the con-\ntrols of a well-\nknown ship") matches "the
-  controls of a well-known ship" (#305). A not-sign (¬) and a soft hyphen always join. A run that a longer reported run already
+  controls of a well-known ship" (#305). A word with more than 6 such hyphens reads all joined or
+  all kept, not each its own. A not-sign (¬) and a soft hyphen always join. A run that a longer reported run already
   holds is not listed again.
   A word split over three or more lines rejoins whole. The text's line numbers don't move.
 - **OVERLAP-06** `--paraphrase` rejoins a split word without cutting the sentence it is in: a tail
