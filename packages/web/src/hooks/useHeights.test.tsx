@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HEIGHTS_MAX_BYTES, encodeHeights } from '@gameslate/sdk';
+import { HEIGHTS_CELLS_MAX_BYTES, encodeHeights } from '@gameslate/sdk';
 import { renderHook } from '../testing/renderHook.js';
 import { fetchHeights, useHeights } from './useHeights.js';
 
@@ -64,7 +64,7 @@ describe('MAP-77: a file bigger than any heights file is never read', () => {
                 Promise.resolve({
                     ok: true,
                     status: 200,
-                    headers: new Headers({ 'content-length': String(HEIGHTS_MAX_BYTES + 1) }),
+                    headers: new Headers({ 'content-length': String(HEIGHTS_CELLS_MAX_BYTES + 1) }),
                     arrayBuffer,
                 }),
             ),
@@ -74,7 +74,7 @@ describe('MAP-77: a file bigger than any heights file is never read', () => {
     });
 
     it('refuses one that turns out bigger than it said', async () => {
-        answer(new Uint8Array(HEIGHTS_MAX_BYTES + 1));
+        answer(new Uint8Array(HEIGHTS_CELLS_MAX_BYTES + 1));
         expect(await fetchHeights('/x')).toBeNull();
     });
 });

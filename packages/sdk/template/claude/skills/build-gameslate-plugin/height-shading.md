@@ -8,6 +8,12 @@ Read before you shade a map's ground by height, relative to the player.
     `drawing.heights = { data: encodeHeights({ triangles, walls }), reach }`: triangles in the
     drawing's x and y with the height in the game's units, each wall a line with its bottom and
     top. Use the ground's real triangles, not the grid the drawing was made from.
+  - A map that hides rooms (a layer's `exploredWhen`, ground or walls shapes tagged with
+    `data-cell`) is shaded only when the heights name the cells too: pass `triangleCells` and
+    `wallCells` to `encodeHeights` (one cell id or `undefined` a triangle and a wall, the same ids
+    as the drawing's `data-cell`; MAP-109 to MAP-114, #367). Without them the app draws the flat
+    SVG, which is right but unshaded. A core older than that release refuses the file and also
+    draws the flat SVG.
   - `reach` is about the climb between one stretch and the next; the app draws walls within a
     fifteenth of it from the player's height, so give each wall its own span and don't join
     walls that run down a hill.
