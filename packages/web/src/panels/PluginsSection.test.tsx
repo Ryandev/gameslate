@@ -1033,10 +1033,10 @@ describe('PluginsSection: plugins added by URL', () => {
         const withFound = (over: Partial<PluginView['games'][number]> = {}) =>
             plugin.games.map(g => ({ ...g, found, ...over }));
 
-        it('GAMEDIR-07: shows the folder and the files read before anything is read, and posts nothing', () => {
+        it('GAMEDIR-07, GAMEDIR-31: shows the folder and the files read before anything is read, and posts nothing', () => {
             const a = api({ data: data([{ ...plugin, games: withFound() }]) });
             const r = render(<PluginsSection api={a} mayChange />);
-            expect(r.text()).toContain('Doom is running from ~/Apps/doom-port');
+            expect(r.text()).toContain('Found a folder for Doom: ~/Apps/doom-port');
             expect(r.text()).toContain('every .wad file');
             expect(r.button('Use this folder')).toBeTruthy();
             expect(a.answerFolder).not.toHaveBeenCalled();

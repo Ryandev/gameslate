@@ -154,8 +154,9 @@ export function SourceRow(props: {
     );
 }
 
-/** The folder the PC found a game running from, shown before anything is read from it: the
- * player's yes makes it a place to build from, their no leaves it be (GAMEDIR-07, 08). */
+/** A folder the PC found for a game (where it runs, or its data variable), shown before
+ * anything is read from it: the player's yes makes it a place to build from, their no leaves
+ * it be (GAMEDIR-07, 08, 31). */
 export function FoundFolder(props: {
     game: Game;
     found: { id: string; folder: string };
@@ -173,7 +174,7 @@ export function FoundFolder(props: {
     return (
         <div className="plugin-source-row">
             <p className="plugin-job-note">
-                {game.title} is running from{' '}
+                Found a folder for {game.title}:{' '}
                 <span className="plugin-source-folder">{found.folder}</span>. Build maps from it?
             </p>
             <FileLines lines={files.lines} />

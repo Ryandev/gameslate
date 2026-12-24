@@ -166,8 +166,18 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
   journal or on a screen: the plugin chose the variable, so its value may be any text the process
   holds, and neither it nor its last part is said. The cog and the journal say "the folder its
   data variable names" and a fixed reason, whatever refused it.
+- **GAMEDIR-30** The name an agreed folder is known by outside the PC is a hash salted with a
+  secret the daemon makes at each start, so a device that sees the name can't confirm a guessed
+  path by hashing it. A name from an earlier run is "not offered"; the cog's next listing carries
+  the new one.
+- **GAMEDIR-31** The cog doesn't say where a game runs from: a found folder may have come from
+  the data variable, not the program's place. It says "Found a folder for <game>: <folder>".
 
 ## Tests
+
+- **GAMEDIR-30:** `running-folders.test.ts`: the name isn't the unsalted hash, is steady within a
+  run and differs between two runs.
+- **GAMEDIR-31:** `PluginsSection.test.tsx` (GAMEDIR-07's row): the found folder's words.
 
 - **GAMEDIR-01, 02, 12, 14, 17, 18:** `running-folders.test.ts` on a faked process view: the exe's folder; an
   AppImage's, whose own folder is the `APPIMAGE` file's only inside its `APPDIR`; the declared
