@@ -24,6 +24,13 @@ words; `--paraphrase` lists sentences that follow a source sentence (#209).
   when the next line starts with a capital or a digit (a list dash stays a dash). A hyphen at a
   line end before a lowercase letter could be an OCR split ("con-\ntrols") or a compound that
   wraps ("well-\nknown"), so it is read both ways, joined and kept, in a source and in the
-  checked text, and a run that either reading finds is reported. A not-sign (¬) and a soft hyphen always join. A run that a longer reported run already
+  checked text, and a run that either reading finds is reported. Each hyphen is read on its own,
+  so a run through both kinds of split ("the con-\ntrols of a well-\nknown ship") matches "the
+  controls of a well-known ship" (#305). A not-sign (¬) and a soft hyphen always join. A run that a longer reported run already
   holds is not listed again.
   A word split over three or more lines rejoins whole. The text's line numbers don't move.
+- **OVERLAP-06** `--paraphrase` rejoins a split word without cutting the sentence it is in: a tail
+  alone on its line, or a word split over three lines, leaves no blank line, so the sentence stays
+  one sentence, and its line number is where it starts (#305).
+- **OVERLAP-07** `--paraphrase` reads a line-end hyphen both ways too, so a wrapped "well-\nknown"
+  counts as the shared word "well-known" and not as one word no source has (#305).

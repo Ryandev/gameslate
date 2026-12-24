@@ -121,6 +121,71 @@ describe('a word split at a line end', () => {
         ]);
     });
 
+    it('OVERLAP-05: both kinds of hyphen in one run match, in a source and in the checked text', () => {
+        const plain = 'Hold the controls of a well-known ship at the old dock.';
+        const wrapped = 'Hold the con-\ntrols of a well-\nknown ship at the old dock.';
+        const expected = ['hold the controls of a well known ship at the old dock'];
+        expect(findSharedRuns(plain, new Map([['g', wrapped]])).map(r => r.words)).toEqual(
+            expected,
+        );
+        expect(findSharedRuns(wrapped, new Map([['g', plain]])).map(r => r.words)).toEqual(
+            expected,
+        );
+        expect(findSharedRuns(wrapped, new Map([['g', wrapped]]))).toHaveLength(1);
+    });
+
+    it('OVERLAP-06: --paraphrase keeps a sentence whole across a tail alone on its line', () => {
+        const src = new Map([
+            ['b', 'The ancient dragon guarded the golden temple through win-\nter\nand the cold.'],
+        ]);
+        const found = findParaphrases(
+            'The ancient dragon guarded the golden temple through winter and the cold.',
+            src,
+        );
+        expect(found).toHaveLength(1);
+        expect(found[0]?.shared).toContain('cold');
+    });
+
+    it('OVERLAP-06: --paraphrase keeps a word split over three lines in one sentence', () => {
+        const src = new Map([
+            [
+                'b',
+                'The ancient dragon guarded the golden temple through the long win-\nt-\ner and the cold.',
+            ],
+        ]);
+        const found = findParaphrases(
+            'The ancient dragon guarded the golden temple through winter and the cold.',
+            src,
+        );
+        expect(found.map(f => f.shared)).toEqual([
+            ['ancient', 'cold', 'dragon', 'golden', 'guard', 'temple', 'through', 'winter'],
+        ]);
+    });
+
+    it('OVERLAP-06: --paraphrase counts a line from where the sentence starts', () => {
+        const src = new Map([
+            ['b', 'The ancient dragon guarded the golden temple through winter.'],
+        ]);
+        const found = findParaphrases(
+            'Intro.\nA wi-\nde sky.\nThe ancient dragon guarded the golden temple through winter.',
+            src,
+        );
+        expect(found.map(f => f.line)).toEqual([4]);
+    });
+
+    it('OVERLAP-07: --paraphrase reads a wrapped compound as kept too', () => {
+        const src = new Map([
+            ['b', 'The ancient dragon guarded the golden well-\nknown temple gate.'],
+        ]);
+        const found = findParaphrases(
+            'The ancient dragon guarded a well-known golden temple gate.',
+            src,
+        );
+        expect(found.map(f => f.shared)).toEqual([
+            ['ancient', 'dragon', 'gate', 'golden', 'guard', 'known', 'temple', 'well'],
+        ]);
+    });
+
     it('OVERLAP-05: leaves a mid-line hyphen and a hyphen before a capital alone', () => {
         const compound = new Map([['g', 'Take the well-known road to the old castle gate today.']]);
         expect(findSharedRuns('Take the well known road to the old castle', compound)).toHaveLength(

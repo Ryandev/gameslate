@@ -97,6 +97,10 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` to `0.31.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **Unreleased, no bump** (OVERLAP-05 to 07, #305): `gameslate-plugin overlap` reads each
+  line-end hyphen on its own, so a run through both a split word and a wrapped compound matches;
+  `--paraphrase` no longer cuts a sentence at a word split over lines and reads a wrapped
+  compound as kept too.
 - **0.31.0** (MAP-93 to 97, #329): GS3D version 3, a mesh that names the cell of each triangle,
   and `meshWithCells(mesh, cells)`, which makes one from a version 1 or 2 mesh and one cell id (or
   `undefined`) per triangle, opaque ones first; `parseMesh` gives `triangleCells`, `meshProblem`
