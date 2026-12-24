@@ -9,14 +9,15 @@
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { strayFiles } from './stray-merge-check.mjs';
 
 /** The first line of a review, the literal one `.claude/rules/pull-requests.md` names. */
 export const REVIEW_LINE =
-    /^(Review|Re-review|Re-Review) \(lead session\) of ([0-9a-f]{7,40}): (ready|changes needed.*)$/;
+    /^(Review|Re-review|Re-Review) \(lead session\) of ([0-9a-f]{7,40}): (ready|changes needed[^\n]*)$/;
 
 /** What a comment says as a review, or `undefined` when its first line isn't one. */
 export function parseReview(body) {
-    const match = REVIEW_LINE.exec(body.split('\n')[0].replace(/\r$/, ''));
+    const match = REVIEW_LINE.exec(body.split('\n')[0].replace(/[ \t\r]+$/, ''));
     if (!match) return undefined;
     return { sha: match[2], verdict: match[3] === 'ready' ? 'ready' : 'changes-needed' };
 }
@@ -33,7 +34,7 @@ export function latestReview(comments, owner) {
 
 /**
  * `{ pass, reason }` for a pull request. `since(sha)` lists the first-parent commits after `sha`
- * up to the head, oldest first, each `{ sha, parents, secondParentOnMain }`, or `null` when `sha`
+ * up to the head, oldest first, each `{ sha, parents, secondParentOnMain, strayFiles }`, or `null` when `sha`
  * is not in the head's history.
  */
 export function judge({ comments, owner, head, since }) {
@@ -54,7 +55,9 @@ export function judge({ comments, owner, head, since }) {
             pass: false,
             reason: `the review covers ${sha}, which is not in this branch's history`,
         };
-    const real = after.filter(c => !(c.parents.length === 2 && c.secondParentOnMain));
+    const real = after.filter(
+        c => !(c.parents.length === 2 && c.secondParentOnMain && c.strayFiles.length === 0),
+    );
     if (real.length > 0)
         return {
             pass: false,
@@ -86,10 +89,13 @@ export function gitSince(git, mainRef, head) {
             .filter(Boolean);
         return lines.map(line => {
             const [commit, ...parents] = line.split(' ');
+            const secondParentOnMain = parents.length === 2 && onMain(git, mainRef, parents[1]);
+            /* a merge of main holds only what git merges itself: a file added or changed by hand is a real change (GATE-11) */
             return {
                 sha: commit,
                 parents,
-                secondParentOnMain: parents.length === 2 && onMain(git, mainRef, parents[1]),
+                secondParentOnMain,
+                strayFiles: secondParentOnMain ? strayFiles(git, commit) : [],
             };
         });
     };
@@ -154,18 +160,26 @@ async function main() {
     ).json();
     const head = pull.head.sha;
     const git = (...args) =>
-        execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
-    const comments = await fetchComments(token, repo, number);
-    const result = judge({ comments, owner, head, since: gitSince(git, 'origin/main', head) });
-    console.log(`${result.pass ? 'pass' : 'fail'}: ${result.reason}`);
-    await api(token, `https://api.github.com/repos/${repo}/statuses/${head}`, {
-        method: 'POST',
-        body: JSON.stringify({
-            state: result.pass ? 'success' : 'failure',
-            context: 'review-gate',
-            description: result.reason.slice(0, 140),
-        }),
-    });
+        execFileSync('git', args, {
+            encoding: 'utf8',
+            maxBuffer: 256 * 1024 * 1024,
+            stdio: ['ignore', 'pipe', 'inherit'],
+        });
+    const post = (state, description) =>
+        api(token, `https://api.github.com/repos/${repo}/statuses/${head}`, {
+            method: 'POST',
+            body: JSON.stringify({ state, context: 'review-gate', description }),
+        });
+    try {
+        const comments = await fetchComments(token, repo, number);
+        const result = judge({ comments, owner, head, since: gitSince(git, 'origin/main', head) });
+        console.log(`${result.pass ? 'pass' : 'fail'}: ${result.reason}`);
+        await post(result.pass ? 'success' : 'failure', result.reason.slice(0, 140));
+    } catch (error) {
+        /* Reported: the head gets an `error` status, which replaces any earlier success and holds no comment text; the run fails with the cause in its log. */
+        await post('error', 'the gate could not run: see the workflow log');
+        throw error;
+    }
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))

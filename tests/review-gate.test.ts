@@ -34,8 +34,9 @@ const merge = (second: boolean) => ({
     sha: 'm',
     parents: ['p1', 'p2'],
     secondParentOnMain: second,
+    strayFiles: [] as string[],
 });
-const plain = { sha: 'c', parents: ['p1'], secondParentOnMain: false };
+const plain = { sha: 'c', parents: ['p1'], secondParentOnMain: false, strayFiles: [] as string[] };
 
 describe('the review-gate matcher', () => {
     it('GATE-01: a ready review of the head passes, by full sha or a prefix', () => {
@@ -131,6 +132,27 @@ describe('the review-gate matcher', () => {
             sha: HEAD.slice(0, 7),
             verdict: 'ready',
         });
+        /* trailing spaces and tabs don't hide a review, and U+2028 doesn't hide "changes needed" */
+        expect(parseReview(`Review (lead session) of ${HEAD.slice(0, 7)}: ready \t`)?.verdict).toBe(
+            'ready',
+        );
+        expect(
+            parseReview(
+                `Review (lead session) of ${HEAD.slice(0, 7)}: changes needed${String.fromCharCode(0x2028)}x`,
+            )?.verdict,
+        ).toBe('changes-needed');
+    });
+
+    it('GATE-11: a merge of main that holds a file by hand is a real commit', () => {
+        const evil = { ...merge(true), strayFiles: ['added.txt'] };
+        const answer = judge({
+            comments: [review(OLD)],
+            owner: OWNER,
+            head: HEAD,
+            since: () => [evil],
+        });
+        expect(answer.pass).toBe(false);
+        expect(answer.reason).toContain('1 commit ');
     });
 
     it('GATE-06: a body made of shell syntax is data and answers like any other text', () => {
@@ -235,6 +257,60 @@ describe('the review-gate history rule on real git', () => {
         });
     });
 
+    it('GATE-11: on real git an evil merge fails; a clean and a hand-settled conflict pass', () => {
+        const judged = (git: (...a: string[]) => string, reviewed: string) => {
+            const head = git('rev-parse', 'HEAD').trim();
+            return judge({
+                comments: [review(reviewed)],
+                owner: OWNER,
+                head,
+                since: gitSince(git, 'main', head),
+            }).pass;
+        };
+        withRepo((git, dir) => {
+            commit(git, dir, 'base.txt');
+            fs.writeFileSync(path.join(dir, 'shared.txt'), 'base\n');
+            git('add', '--all');
+            git('commit', '-qm', 'shared');
+            git('checkout', '-qb', 'pr');
+            const reviewed = commit(git, dir, 'pr.txt');
+            git('checkout', '-q', 'main');
+            commit(git, dir, 'main1.txt');
+            git('checkout', '-q', 'pr');
+
+            /* evil: a merge of main with a file added by hand */
+            git('merge', '--no-ff', '--no-commit', '-q', 'main');
+            fs.writeFileSync(path.join(dir, 'evil.txt'), 'by hand\n');
+            git('add', '--all');
+            git('commit', '-qm', 'merge main');
+            expect(judged(git, reviewed)).toBe(false);
+
+            /* clean: the same merge without the extra file */
+            git('reset', '-q', '--hard', reviewed);
+            git('merge', '--no-ff', '-qm', 'merge main', 'main');
+            expect(judged(git, reviewed)).toBe(true);
+        });
+        withRepo((git, dir) => {
+            fs.writeFileSync(path.join(dir, 'shared.txt'), 'base\n');
+            git('add', '--all');
+            git('commit', '-qm', 'base');
+            git('checkout', '-qb', 'pr');
+            fs.writeFileSync(path.join(dir, 'shared.txt'), 'pr\n');
+            git('commit', '-qam', 'pr edit');
+            const reviewed = git('rev-parse', 'HEAD').trim();
+            git('checkout', '-q', 'main');
+            fs.writeFileSync(path.join(dir, 'shared.txt'), 'main\n');
+            git('commit', '-qam', 'main edit');
+            git('checkout', '-q', 'pr');
+            /* a conflicted merge, settled by hand in the conflicted file only */
+            expect(() => git('merge', '--no-ff', '-q', 'main')).toThrow();
+            fs.writeFileSync(path.join(dir, 'shared.txt'), 'settled\n');
+            git('add', '--all');
+            git('commit', '-qm', 'merge main');
+            expect(judged(git, reviewed)).toBe(true);
+        });
+    });
+
     it('GATE-02: a merge of another branch, not of main, is a real commit', () => {
         withRepo((git, dir) => {
             commit(git, dir, 'base.txt');
@@ -290,6 +366,8 @@ describe('the review-gate command and workflow', () => {
         const text = fs.readFileSync(tool, 'utf8');
         expect(text).toContain("context: 'review-gate'");
         expect(text).toContain('/statuses/${head}');
+        /* a crashed run replaces an earlier success with an `error` status */
+        expect(text).toContain("post('error'");
     });
 
     it('GATE-09: triggers, permissions and the main copy of the command', () => {

@@ -22,14 +22,21 @@ public, so anyone can write the first line.
 - **GATE-05** A comment by anyone but the repository owner is ignored (logins compare without
   case), however exactly its first line matches; with no other review the answer is "no review".
 - **GATE-06** Only the first line is read, and the whole of it: a matching line further down, text
-  after `ready`, a wrong prefix or a sha under 7 characters is not a review. The body is data and
+  after `ready`, a wrong prefix or a sha under 7 characters is not a review (trailing spaces,
+  tabs and a carriage return are not text). The body is data and
   is never run, so a body made of shell syntax answers like any other text.
 - **GATE-07** With no review the gate fails saying so. The latest of several reviews wins, by the
   order they were written: a `Re-review … ready` after `changes needed` passes, and a later
   `changes needed` after `ready` fails.
 - **GATE-08** The command reads the pull request's comments and head from the GitHub API with
   `GITHUB_TOKEN`, judges the history with local git, posts the answer as the `review-gate` commit
-  status on the head, and exits 2 without its environment.
+  status on the head, and exits 2 without its environment. When the run fails after the head is
+  known, it posts an `error` status (no comment text in it) before failing, so an earlier
+  success on that head does not stand.
+- **GATE-11** A merge counts as a plain merge of `main` only when it also adds nothing by hand:
+  its tree is what `git merge-tree` of its two parents gives, apart from files that merge leaves
+  in conflict (the same rule as `tools/stray-merge-check.mjs`). A merge that holds any other
+  changed or added file is a real commit under GATE-02 and GATE-03.
 - **GATE-09** The workflow runs on `pull_request` (opened, synchronize, reopened) and on
   `issue_comment` (created, edited) for a pull request's comments only; its permissions are
   `contents: read`, `pull-requests: read` and `statuses: write`; it runs `main`'s copy of the
