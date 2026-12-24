@@ -27,6 +27,11 @@ const Name = z
     .min(1)
     .max(MONO_LIMITS.nameChars)
     .regex(/^[\w.<>`$|-]+$/, 'a C# name in ASCII');
+/* a class's, or its path when it is inside others: `Outer/Inner` (sdk 0.31.0) */
+const ClassPath = z
+    .string()
+    .max(MONO_LIMITS.nameChars)
+    .regex(/^[\w.<>`$|-]+(\/[\w.<>`$|-]+)*$/, 'a C# class in ASCII, `Outer/Inner` when nested');
 const Names = z.array(Name).max(MONO_LIMITS.fields).readonly();
 
 const MonoClassQuerySchema = z
@@ -35,7 +40,8 @@ const MonoClassQuerySchema = z
         assembly: Name,
         /** absent for a class in no namespace */
         namespace: Name.optional(),
-        name: Name,
+        /** the class's name; for one inside another, both: `Outer/Inner` */
+        name: ClassPath,
         /** instance fields wanted, the class's own or a parent's */
         fields: Names.optional(),
         /** static fields wanted, of the class itself */

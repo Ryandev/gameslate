@@ -31,6 +31,7 @@ const CLASSES_A_QUERY = 32;
 const QUERIES_A_SESSION = 8;
 /* what a query may name (MonoQuerySchema); the compiler's odder names can't be asked for */
 const ASKABLE = /^[\w.<>`$|-]{1,128}$/;
+const ASKABLE_CLASS = /^(?=.{1,128}$)[\w.<>`$|-]+(\/[\w.<>`$|-]+)*$/;
 
 interface Field {
     name: string;
@@ -122,7 +123,7 @@ describe.skipIf(!LIBRARY || !MANAGED || !ETC)("a game's own Mono", () => {
             : [],
     });
     const askable = (c: Truth) =>
-        ASKABLE.test(c.name) &&
+        ASKABLE_CLASS.test(c.name) &&
         (c.namespace === '' || ASKABLE.test(c.namespace)) &&
         c.fields.length <= 64;
 
@@ -139,9 +140,15 @@ describe.skipIf(!LIBRARY || !MANAGED || !ETC)("a game's own Mono", () => {
         }
     }
 
-    it('MONO-06: every class has the fields and statics Mono says, where it says', () => {
+    it('MONO-06, MONO-17: every class has the fields and statics Mono says, where it says', () => {
         const all = classes.filter(c => askable(c) && !c.struct && c.name !== 'Enum');
         expect(all.length).toBeGreaterThan(500);
+        /* MONO-17: those inside others among them, some of one name in several */
+        const nested = all.filter(c => c.name.includes('/')).map(c => c.name);
+        expect(nested.length).toBeGreaterThan(500);
+        const last = new Set(nested.map(name => name.slice(name.lastIndexOf('/') + 1)));
+        expect(last.size).toBeLessThan(nested.length);
+        expect(nested.some(name => name.split('/').length > 2)).toBe(true);
         let [fields, addresses] = [0, 0];
         for (const [some, answer] of answers(all)) {
             guard(answer.kind === 'found', () => monoAnswerJson(answer));
@@ -178,7 +185,8 @@ describe.skipIf(!LIBRARY || !MANAGED || !ETC)("a game's own Mono", () => {
         };
         const reader = new MonoReader(memory);
         let answer = reader.find(corlib);
-        while (answer.kind === 'waiting') answer = reader.find(corlib);
+        /* so many looks at most: a wrong layout waits for ever */
+        for (let n = 0; n < 1000 && answer.kind === 'waiting'; n++) answer = reader.find(corlib);
         guard(answer.kind === 'found', () => monoAnswerJson(answer));
         const { objects } = answer;
         const game = gameMemoryOf(memory);

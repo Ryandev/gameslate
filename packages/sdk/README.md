@@ -102,6 +102,10 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   below spoiler level 3, the pin is not drawn, named (a link, the chat, a button) or counted until
   it is found. **A plugin that sets `cell` requires the sdk that ships it**: `LandmarkSchema` is
   not strict, so an older core strips `cell` without a word and draws the pin.
+- **Unreleased, no bump** (OVERLAP-05 to 07, #305): `gameslate-plugin overlap` reads each
+  line-end hyphen on its own, so a run through both a split word and a wrapped compound matches;
+  `--paraphrase` no longer cuts a sentence at a word split over lines and reads a wrapped
+  compound as kept too.
 - **Unreleased, no bump** (SPOILERS-32 to 35, #206): `revealOnly(why)`, a gate only the player's
   Reveal opens; `openAfter(flag, { atLeast })`, an unproven flag paired with a proven condition;
   `unpairedUnprovenGates(catalogue, unprovenFlags)`, the Ref entries that read an unproven flag
@@ -113,6 +117,9 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   and `spoilerProblems` also reads a mission's `detail`, `where`, `location` and `needsText`, a
   counter's label and a Ref section's `intro`. Needs a minor bump (0.30.0); a pack that used to pass
   `spoilerProblems` may now list text in those fields.
+- **Unreleased, no bump** (MONO-17; ships with 0.31.0): `memory.mono.find` takes a class inside another by its
+  path, `name: 'Outer/Inner'`, with the outermost one's namespace. **A plugin that asks for one sets
+  `minSdk` to `0.31.0`**: an older core throws on the name, which ends the plugin's session.
 - **0.31.0** (MAP-93 to 97, #329): GS3D version 3, a mesh that names the cell of each triangle,
   and `meshWithCells(mesh, cells)`, which makes one from a version 1 or 2 mesh and one cell id (or
   `undefined`) per triangle, opaque ones first; `parseMesh` gives `triangleCells`, `meshProblem`
