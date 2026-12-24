@@ -963,9 +963,6 @@ select {
 /* the height-shaded ground (MAP-65): under the plan's SVG, which is positioned above it */
 .map-heights-canvas {
     position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
     display: block;
     pointer-events: none;
 }
@@ -1005,6 +1002,82 @@ select {
 .no-game a {
     color: inherit;
     text-decoration: underline;
+}
+
+/* SHELL-32 to 41: a game found in a version no plugin checked, said in the page's body where the
+ * Map would be. Plain ink on the page, the link and the buttons at a finger's size, the build id
+ * selectable in one tap, every long word broken so nothing runs off a 360 px screen. */
+.unsupported-version {
+    overflow-y: auto;
+    padding: 20px max(16px, env(safe-area-inset-right, 16px)) 20px
+        max(16px, env(safe-area-inset-left, 16px));
+}
+
+.unsupported-version-card {
+    max-width: 34rem;
+    margin: 0 auto;
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.unsupported-version-card p {
+    margin: 0 0 12px;
+}
+
+.unsupported-version-sentence {
+    margin: 0 0 12px;
+    color: var(--ink-strong);
+    font-family: var(--font-title);
+    font-size: 20px;
+    line-height: 1.3;
+}
+
+.unsupported-version-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin-bottom: 12px;
+}
+
+.unsupported-version-button,
+.unsupported-version-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--accent-border);
+    border-radius: 8px;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    font: inherit;
+    cursor: pointer;
+}
+
+.unsupported-version-link {
+    border-color: transparent;
+    background: transparent;
+    text-decoration: underline;
+}
+
+.unsupported-version-build {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.unsupported-version-build code {
+    display: block;
+    min-height: 44px;
+    padding: 12px 0;
+    color: var(--ink);
+    font-family: var(--font-mono);
+    -webkit-user-select: all;
+    user-select: all;
+    overflow-wrap: anywhere;
 }
 
 /* PAIRING-42: the refusal and its ×, which keeps a finger-sized target in the banner's row. A

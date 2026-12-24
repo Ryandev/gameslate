@@ -37,6 +37,7 @@ import { HostSwitchToast } from './banners/HostSwitchToast.js';
 import { limitNeeded, settingsProblem } from './ai/ai-settings.js';
 import { InstallOfferSlot } from './banners/InstallOfferSlot.js';
 import { ShellBanners } from './banners/ShellBanners.js';
+import { UnsupportedVersionScreen, versionToSay } from './banners/UnsupportedVersionScreen.js';
 // prettier-ignore
 import { SpoilerQuestionSlot, spoilerQuestionFor } from './spoilers/SpoilerSlots.js';
 import { useHostSwitch } from './hooks/useHostSwitch.js';
@@ -278,11 +279,21 @@ function PageBody(props: {
 }) {
     const { m, pairing, page, chrome, guides, live } = props;
     const askSpoilersFor = spoilerQuestionFor(m);
+    const unsupportedVersion = versionToSay(m.live);
     return (
         <SpoilersProvider value={m.spoilers}>
             {page === null ? (
-                /* SHELL-23: no game live: the banners above say it; nothing of the game below */
-                <main className="fm-main" />
+                /* SHELL-32, 33: a known game in an unchecked version is said here, in place of
+                 * the empty Map; otherwise, SHELL-23: no game live: the banners above say it,
+                 * and nothing of the game is below */
+                unsupportedVersion ? (
+                    <UnsupportedVersionScreen
+                        version={unsupportedVersion}
+                        onOpenSettings={m.openSettings}
+                    />
+                ) : (
+                    <main className="fm-main" />
+                )
             ) : page === 'settings' ? (
                 <SettingsSlot m={m} titleStrip={chrome.titleStrip} pairing={pairing} />
             ) : isGuidePage(page) ? (

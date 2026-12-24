@@ -3,6 +3,7 @@ import {
     HEIGHT_DARK,
     HEIGHT_LIGHT,
     HEIGHT_MID,
+    easedHeight,
     groundDepth,
     heightsUrlOf,
     isWallNear,
@@ -16,9 +17,51 @@ import {
     wallNearBand,
 } from './height-shade.js';
 import type { ParsedVectorFloorplan } from './floorplan.js';
-import type { HeightsData } from '@gameslate/sdk';
+import { contrast, type HeightsData } from '@gameslate/sdk';
 
 const REACH = 900;
+
+describe('MAP-65: the darkest ground stands clear of the page', () => {
+    /* the app's own map page, and a dark game's */
+    const pages = ['#1a1b18', '#18192d'];
+    it.each(pages)('on %s', page => {
+        expect(contrast(HEIGHT_DARK, page)).toBeGreaterThanOrEqual(1.5);
+        /* and is still told from ground at the player's own height */
+        expect(contrast(HEIGHT_DARK, HEIGHT_MID)).toBeGreaterThanOrEqual(1.5);
+    });
+});
+
+describe('MAP-90: the shading eases to a new height', () => {
+    /* the heights shown, frame by frame, until it rests */
+    const glide = (from: number, to: number) => {
+        const shown = [from];
+        while (shown.at(-1) !== to && shown.length < 200)
+            shown.push(easedHeight(shown.at(-1) ?? from, to, REACH));
+        return shown;
+    };
+
+    it.each([
+        ['a climb', 0, 300],
+        ['a drop', 300, -900],
+    ])(
+        '%s takes many small steps, never past the height, and comes to rest on it',
+        (_, from, to) => {
+            const shown = glide(from, to);
+            expect(shown.at(-1)).toBe(to);
+            expect(shown.length).toBeGreaterThan(8);
+            expect(shown.length).toBeLessThan(40);
+            const left = shown.map(y => (to - y) / (to - from));
+            for (let i = 1; i < left.length; i++) expect(left[i]).toBeLessThan(left[i - 1] ?? 0);
+            expect(Math.min(...left)).toBeCloseTo(0);
+            /* no frame takes half the way: a sample is no jump */
+            expect(Math.max(...left.slice(1).map((l, i) => (left[i] ?? 0) - l))).toBeLessThan(0.5);
+        },
+    );
+
+    it('starts at the player\u2019s height, with nothing to ease from', () => {
+        expect(easedHeight(null, 740, REACH)).toBe(740);
+    });
+});
 
 describe('MAP-65: shading by height relative to the player', () => {
     it('is the same mid grey at the player’s own height, whatever the reach', () => {

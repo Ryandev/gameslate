@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { isValidAssetOutput } from './assets.js';
-import { GS3D_VERTEX_BYTES, indexMesh, meshProblem, meshVertexList, parseMesh } from './gs3d.js';
+import {
+    GS3D_VERTEX_BYTES,
+    indexMesh,
+    meshProblem,
+    meshVertexList,
+    meshWithCells,
+    parseMesh,
+} from './gs3d.js';
 
 /* Hand-made meshes: no game data. */
 
@@ -195,7 +202,7 @@ describe('a malformed GS3D version 2 is refused', () => {
 
     it.each([
         ['bad magic', () => Object.assign(good(), { 0: 0x58 }), /not GS3D/],
-        ['version 3', () => patch(4, 3), /version 1 or 2/],
+        ['version 4', () => patch(4, 4), /version 1, 2 or 3/],
         ['index width 3', () => patch(24, 3), /width 3/],
         ['index width 0', () => patch(24, 0), /width 0/],
         ['reserved bytes set', () => patch(28, 1), /reserved/],
@@ -215,5 +222,119 @@ describe('a malformed GS3D version 2 is refused', () => {
             /index 5 is 70000/,
         );
         expect(() => parseMesh(v2Mesh([0, 1, 2], [0, 1, 3], []))).toThrow(/past 3 vertices/);
+    });
+});
+
+describe('GS3D version 3: the cell of each triangle', () => {
+    /* three triangles: two opaque (a quad), one translucent; ids a plugin chose, no game's */
+    const base = () => indexMesh(v1Mesh(QUAD, WATER));
+    const cells = ['room-a', undefined, 'room:b'];
+    const made = () => meshWithCells(base(), cells);
+
+    it('MAP-93: gives the same triangles as the mesh it was made from, each with its cell', () => {
+        const mesh = parseMesh(made());
+        expect(mesh.version).toBe(3);
+        expect(mesh.triangleCells).toEqual(cells);
+        expect(triangles(made())).toEqual(triangles(base()));
+    });
+
+    it('MAP-93: a version 1 mesh takes cells too, and a version 1 or 2 mesh names none', () => {
+        const v1 = v1Mesh(QUAD, WATER);
+        expect(triangles(meshWithCells(v1, cells))).toEqual(triangles(v1));
+        expect(parseMesh(v1).triangleCells).toBeNull();
+        expect(parseMesh(base()).triangleCells).toBeNull();
+    });
+
+    it('MAP-93: one cell per triangle, or it throws', () => {
+        expect(() => meshWithCells(base(), ['a', 'b'])).toThrow(/3 triangles/);
+        expect(() => meshWithCells(base(), ['a', 'b', 'c', 'd'])).toThrow(/3 triangles/);
+    });
+
+    it('MAP-94: a name that is no cell id is refused when it is written', () => {
+        expect(() => meshWithCells(base(), ['has space', undefined, 'ok'])).toThrow(/cell id/);
+        expect(() => meshWithCells(base(), ['', undefined, 'ok'])).toThrow(/cell id/);
+    });
+
+    it('MAP-94: every truncation is refused, and so is a trailing byte', () => {
+        const data = made();
+        expect(meshProblem(data)).toBeNull();
+        for (let cut = 0; cut < data.length; cut++) {
+            expect(meshProblem(data.subarray(0, cut)), `cut at ${cut}`).not.toBeNull();
+        }
+        const longer = new Uint8Array(data.length + 1);
+        longer.set(data);
+        expect(meshProblem(longer)).toMatch(/length/);
+    });
+
+    it('MAP-94: a triangle whose cell is past the names is refused', () => {
+        const data = made();
+        const view = new DataView(data.buffer);
+        const slots = 32 + parseMesh(data).vertices.length + 9 * 2;
+        view.setUint16(slots, 9, true);
+        expect(meshProblem(data)).toMatch(/cell 9/);
+    });
+
+    it('MAP-94: a name that is no cell id is refused when it is read', () => {
+        const data = made();
+        const at = data.length - 'room:b'.length;
+        data[at] = 0x20;
+        expect(meshProblem(data)).toMatch(/cell id/);
+    });
+
+    it('MAP-95: a reader that knows versions 1 and 2 only gets no cells and no mesh', () => {
+        const data = made();
+        /* what such a reader sees of it: the version it knows how to read */
+        new DataView(data.buffer).setUint32(4, 2, true);
+        expect(meshProblem(data)).not.toBeNull();
+        expect(meshProblem(v1Mesh(QUAD, WATER))).toBeNull();
+        expect(meshProblem(base())).toBeNull();
+    });
+
+    /* Why: flipping the version word of a v3 mesh fails on length, not on version, so it never
+     * ran an older reader (#356). This is a fixed v3 mesh against a copy of the reader as it was
+     * before version 3 (versions 1 and 2 only, the version check as it then read) */
+    it('MAP-95: a fixed version 3 mesh is refused by a reader of versions 1 and 2 only', () => {
+        const hex = (...parts: string[]) =>
+            Uint8Array.from(parts.join('').match(/../g) ?? [], b => parseInt(b, 16));
+        const v3 = hex(
+            '47533344', // GS3D
+            '03000000', // version 3
+            '03000000', // opaque indices
+            '00000000', // translucent indices
+            '03000000', // distinct vertices
+            '00000000', // centre height
+            '02000000', // index width
+            '01000000', // one cell name
+            '00'.repeat(3 * GS3D_VERTEX_BYTES), // three vertices
+            '000001000200', // indices 0, 1, 2
+            '0100', // the triangle's cell is the first name
+            '0161', // the name "a"
+        );
+        /* the old reader: magic, then the versions it knows, and v2's exact length */
+        const oldReader = (data: Uint8Array): string | null => {
+            const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+            if (String.fromCharCode(...data.subarray(0, 4)) !== 'GS3D') return 'not GS3D';
+            const version = view.getUint32(4, true);
+            if (version === 2) {
+                const need =
+                    32 +
+                    view.getUint32(16, true) * 36 +
+                    (view.getUint32(8, true) + view.getUint32(12, true)) * view.getUint32(24, true);
+                return data.length === need ? null : 'length';
+            }
+            if (version !== 1) return 'not GS3D version 1 or 2';
+            return null;
+        };
+        expect(oldReader(v3)).toBe('not GS3D version 1 or 2');
+        /* the same copy reads what it always did, so the refusal is the version's */
+        expect(oldReader(v1Mesh(QUAD, WATER))).toBeNull();
+        expect(oldReader(base())).toBeNull();
+        /* and today's reader still takes the fixed bytes, so they are a real version 3 mesh */
+        expect(meshProblem(v3)).toBeNull();
+        expect(parseMesh(v3).version).toBe(3);
+    });
+
+    it('MAP-93: a mesh with cells is a valid asset output', () => {
+        expect(isValidAssetOutput({ kind: 'mesh', id: 'm', data: made(), atlas: 'a' })).toBe(true);
     });
 });

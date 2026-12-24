@@ -108,7 +108,8 @@
   read as rooms), and not drawn at "Only what I've found"; at "Everything" every cell is drawn. A cell
   the layer names no condition for, or whose condition isn't read, is drawn (unknown is never
   "not explored"). While a layer hides cells it's drawn by its vector drawing, or by its rendered
-  picture cut to those cells (MAP-27), never by a 3D mesh, which can't leave a cell out; and by
+  picture cut to those cells (MAP-27), or by a 3D mesh that names the cell of each part (MAP-93 to
+  MAP-97), never by a mesh that doesn't, which can't leave a cell out; and by
   nothing until the vector drawing has loaded. _(gameslate-ps1's
   Castlevania: Symphony of the Night, which streams `g_CastleMap`, 2026-12-16)_
 - **MAP-20** A pack can file what its game's data says of each kind of enemy or actor (`actorNotes`,
@@ -305,7 +306,7 @@ climb or drop"). A drawing's optional `heights` (sdk 0.x, `docs/plugin-architect
 the ground's triangles and the walls; the plugin's half (which game draws it) is its own repo's.
 
 - **MAP-65** Ground at the player's own height is always the same mid grey (`#5a6175`); higher
-  ground is lighter (towards `#8a91a3`) and lower ground darker (towards `#1d212d`), by
+  ground is lighter (towards `#8a91a3`) and lower ground darker (towards `#383e4e`, which stands at least 1.5 to 1 off the map's page), by
   `log(1 + |d| / (reach / 30)) / log(31)` of the way, which grows without a step with the height
   difference `d` and stops at the drawing's `reach`.
 - **MAP-66** Ground more than `reach` above or below the player stays drawn, at the lightest or
@@ -316,7 +317,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-68** Where floors overlap (a tunnel under a bridge), the ground nearest the player's height
   is the one drawn: its depth is `|ground height − the player's height|`.
 - **MAP-69** A wall whose span of heights is within the near distance (`reach / 15`) of the
-  player's height is drawn as a white line; one further above or below is not drawn.
+  player's height is drawn as a light line, softer than the player's marker; one further above or below is not drawn.
 - **MAP-70** What the shading is relative to: the player's height on their floor; with another
   floor picked, that floor's own ground (the median height of its ground inside its `yRange`,
   never the middle of the range, which is no height when an end is open); with the player's
@@ -350,11 +351,24 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   that fails is not drawn (MAP-72). A file longer than the largest a heights file can be
   (6,000,016 bytes) is not read, by its announced length or by what arrives; and the heights of a
   drawing stay while its next revision loads, so a rebuild doesn't flip the map to the SVG.
+- **MAP-90** The shading glides to a new height as the player's marker glides to a new place, a
+  share of the way each frame, so ten samples a second don't show as jumps; another drawing starts
+  at the height at once. _(#291, 2026-12-23: seen in the app on Sonic Adventure's maps)_
+- **MAP-91** The shaded ground is drawn at the screen's own sharpness at every zoom: only the part
+  of the map the stage shows, with some room round it, is drawn, and a pan within that room draws
+  nothing. A wall is the same width on the screen at every zoom. _(#291, 2026-12-23: at 5x the
+  whole map in one 2,048-pixel canvas was a blur, and a wall half a CSS pixel wide)_
 - _MAP-78 (not built: the maintainer's answer to a question in #291's PR on what marks a floor as
   indoors) Indoors, where the floor buttons stay as now, a floor above the player is drawn only as a
   thin outline, so it never hides the player._
-- _MAP-79 (not built: needs a look on the Linux `ui:demo`, which can't run on the MacBook) The
-  player's marker reads against every grey of the shaded ground, the mid grey included._
+- **MAP-79** The player's marker reads against every grey of the shaded ground, the mid grey
+  included: its edge is at least 3 to 1 against each, and brighter than the wall lines. _(looked
+  at on Sonic Adventure's maps on a real graphics card, 2026-12-23)_
+- **MAP-92** A device whose WebGL2 is too slow to follow the player (no graphics card: the
+  processor draws) goes back to the plan's own SVG after 12 draws over 50 ms with none faster. It
+  stays so while the page is open, floor after floor. One fast draw clears it for that size, since a good card is slow too while a page starts.
+  _(#291, 2026-12-23: about 6 frames a second,
+  measured in Chromium's software drawing)_
 - **MAP-56** A 3D map mesh may be stored as GS3D version 2: each distinct vertex once and its
   triangles as indices into them. Read back, it gives exactly the triangles, in the same order, of
   the version 1 vertex list it was made from; the sdk's `indexMesh` makes one from the other, and
@@ -375,3 +389,30 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   plugin adopts the index with one call on its vertex list. _(#273)_
 - **MAP-61** The 3D map draws a version 2 mesh with indexed draws: the opaque triangles with depth
   writes, then the translucent ones blended over them, from where the opaque indices end. _(#273)_
+- **MAP-93** A 3D map mesh may be stored as GS3D version 3: version 2 with a cell block, the cell
+  of each triangle. A triangle names a cell or none; the cell ids are the plugin's own strings (the
+  core knows no game's ids, only that they are cell ids as MAP-19's are). Read back, it gives the
+  same triangles as the version 2 it was made from, each with its cell; the sdk's
+  `meshWithCells(mesh, cells)` makes one from a version 1 or 2 mesh and one cell (or none) per
+  triangle, opaque triangles first, and throws when the count of cells is not the count of
+  triangles. A version 1 or 2 mesh names no cells. _(#329: Zelda's dungeons hide the rooms not
+  entered and lost their 3D view)_
+- **MAP-94** A version 3 mesh that is cut short, has a byte too many, names a cell that is no cell
+  id, or has a triangle whose cell is past the names is refused by the core when the build writes it and by the 3D map when it reads it, naming
+  the fault, as MAP-59; never drawn in part. _(#329)_
+- **MAP-95** A core from before version 3 refuses a version 3 mesh as a mesh it cannot read, so it
+  never draws a room that should be hidden: **a plugin whose mesh uses `meshWithCells` sets
+  `minSdk` to the sdk that ships it (0.31.0)**, as for version 2 (MAP-56), and a core older than
+  that refuses the plugin at install rather than its build failing. A mesh with no cells (version
+  1 or 2) is read as before. _(#329)_
+- **MAP-96** The 3D map of a layer that hides cells (MAP-19) draws a version 3 mesh's triangles by
+  what the spoiler level draws of their cell, as the vector drawing does: a triangle in a cell not
+  explored is not drawn, below "Everything", fogged (level 2) or not (level 1) alike, and at
+  "Everything" every triangle is. A triangle with no cell, in a cell the layer names no condition
+  for, or in one whose condition isn't read, is drawn: an unread cell is neither hidden nor
+  explored (fail-loud.md), and is shown. When a cell becomes explored its triangles are drawn at
+  once. _(#329)_
+- **MAP-97** A layer that hides cells is drawn by its 3D mesh, tilted, turned or as the 3D view,
+  only when the mesh names cells (version 3); a mesh that names none is never drawn for it, as
+  before (MAP-19): the vector drawing is, and until the mesh has loaded and said whether it names
+  cells, too. _(#329)_

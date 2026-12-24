@@ -26,6 +26,7 @@ function fakeSink(currentGameId: string | null = 'g') {
         bumpGuides: vi.fn(),
         setGameRunning: vi.fn(),
         setUnsupportedGame: vi.fn(),
+        setUnsupportedVersion: vi.fn(),
         setReadingStopped: vi.fn(),
         setConnectedClients: vi.fn(),
         adoptSession: vi.fn((id: string) => {
@@ -219,6 +220,44 @@ describe('handleServerMessage', () => {
         expect(sink.showTrail).not.toHaveBeenCalled();
         expect(sink.setCompletedPins).not.toHaveBeenCalled();
         expect(sink.setCustomPins).not.toHaveBeenCalled();
+    });
+
+    it('SHELL-33: the plain-words notice comes with the line, in the hello and in a change, and goes with it', () => {
+        const version = {
+            game: 'G',
+            works: ['1.0'],
+            supportUrl: null,
+            buildId: 'abc',
+        };
+        const sink = fakeSink();
+        handleServerMessage(
+            hello({ unsupportedBuild: 'x', unsupportedVersion: version }),
+            cursor(),
+            sink,
+        );
+        expect(sink.setUnsupportedVersion).toHaveBeenLastCalledWith(version);
+        handleServerMessage({ type: 'game:unsupported', detail: null }, cursor(), sink);
+        expect(sink.setUnsupportedVersion).toHaveBeenLastCalledWith(null);
+        handleServerMessage({ type: 'game:unsupported', detail: 'y', version }, cursor(), sink);
+        expect(sink.setUnsupportedVersion).toHaveBeenLastCalledWith(version);
+        handleServerMessage(
+            {
+                type: 'state:full',
+                sessionId: 's',
+                seq: 1,
+                timestamp: 0,
+                gameId: 'g',
+                stateSchemaVersion: 2,
+                capabilities: [],
+                state: state(),
+            },
+            cursor(),
+            sink,
+        );
+        expect(sink.setUnsupportedVersion).toHaveBeenLastCalledWith(null);
+        /* a hello from an older PC says none */
+        handleServerMessage(hello(), cursor(), sink);
+        expect(sink.setUnsupportedVersion).toHaveBeenLastCalledWith(null);
     });
 
     it("shows a game the daemon can't read, and clears it once a readable game streams", () => {

@@ -153,10 +153,7 @@ the browser page stays the only real UI. The tray is a way in, and a way to rest
   and every pending code and closes their connections, as the page's Factory reset does
   (PAIRING-62); GameSlate is then fresh, and the next device to load it becomes the primary
   (PAIRING-59): every entry point resets the same way, the main device too (the maintainer,
-  2026-12-22, decision 7). After a Yes that worked, the tray opens the PC's browser at
-  `http://localhost:<port>/` once, with the first-boot notice (PAIRING-65), unless there is no
-  display or a game runs, when it opens nothing and says the link in `GameSlate.log`
-  (PAIRING-52, 54). It needs no device's page: it is for a player who has no access to the primary.
+  2026-12-22, decision 7). It needs no device's page: it is for a player who has no access to the primary.
   No changes nothing, and so does GameSlate stopping while the box is open. A reset whose file can't be written
   changes nothing either: every device stays paired and connected. A second reset while the box is open asks
   nothing more. A box Windows won't show is said in `GameSlate.log` and resets nothing. A reset
@@ -168,9 +165,14 @@ the browser page stays the only real UI. The tray is a way in, and a way to rest
   _Changed 2026-12-22, the maintainer, #194 (decisions 4 and 5): this was "Reset pairing…", "Remove
   every paired device and pending code? Each device would have to be added again.", which kept
   the PC's own browser the primary; the failure box said "Pairing couldn't be reset: see
-  GameSlate's log." The code and its tests still say the old words until PAIRING-62 is built.
+  GameSlate's log." Built 2026-12-23 with PAIRING-62.
   (The failure's box added 2026-12-18, a follow-up to the tray's reset: a player who pressed Yes
   saw nothing when the reset failed.)_
+
+- _**TRAY-15** (not built: PAIRING-65, after #221) After a Yes that worked, the tray opens the PC's
+  browser at `http://localhost:<port>/` once, with the first-boot notice (PAIRING-65), unless
+  there is no display or a game runs, when it opens nothing and says the link in `GameSlate.log`
+  (PAIRING-52, 54). Split from TRAY-13 on 2026-12-23: it needs the Os opener of #221._
 
 ## Security design (`.claude/rules/security-design.md`)
 
@@ -187,10 +189,12 @@ Nothing new leaves the laptop. What crosses a boundary:
 - **Anything a plugin controls is hostile.** A plugin's game title reaches the menu as text only,
   cut to 256 characters; menus don't interpret it.
 - **Another program posting to the window** can open the page, restart or quit GameSlate, and
-  reset pairing: its message box guards against a mistaken click, not against a program, which
+  Factory reset: its message box guards against a mistaken click, not against a program, which
   can answer the box as well. A program running as the player can do all of that already (end
-  the process, open a URL, post to `/api/pairing/reset` on loopback, which takes the PC as its
-  own primary), so this opens nothing new. The reset only removes devices: it lets none in.
+  the process, open a URL, post to `/api/pairing/reset` on loopback, which is the PC), so this
+  opens nothing new. The reset removes every device, the main one too, and lets none in; the
+  next device to load GameSlate becomes the main device (PAIRING-59, and "Not covered" in
+  `pairing.md`).
 
 ## Not in this slice
 
