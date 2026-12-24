@@ -80,3 +80,4 @@ nothing tied a test to the promise it kept, so a later change could undo one uns
 | [principles.md](principles.md) | `PRINCIPLES-`: `PRINCIPLES.md`, its links, the rule agents work to, and the scan for writes to another process (#318) |
 | [placeholders.md](placeholders.md) | `PLACEHOLDER-`: the check that fails on a placeholder left in docs, rules and skills (#270) |
 | [stray-merge.md](stray-merge.md) | `STRAY-`: the PR check that fails a merge of `main` that changed a file by hand outside a conflict (#321) |
+| [review-gate.md](review-gate.md) | `GATE-`: the `review-gate` commit status: a PR's head has the owner's `ready` review (#182) |
