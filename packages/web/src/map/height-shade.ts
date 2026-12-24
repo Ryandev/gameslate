@@ -1,4 +1,5 @@
 import { guard, type HeightsData } from '@gameslate/sdk';
+import type { CellView } from '@gameslate/sdk';
 import type { ParsedVectorFloorplan } from './floorplan.js';
 
 /*
@@ -103,22 +104,56 @@ export function shadingReference(o: {
     return o.playerY !== undefined && Number.isFinite(o.playerY) ? o.playerY : null;
 }
 
+/** Whether slot `slot` (a triangle's or wall's cell; undefined or 0 for none) is drawn. */
+export function isShown(slot: number | undefined, shown: Uint8Array): boolean {
+    return slot === undefined || slot === 0 || shown[slot] === 1;
+}
+
+/**
+ * Which of a heights file's cells are drawn (MAP-110): a byte a slot, slot 0 (no cell) always 1,
+ * null for a file that names no cells. A cell is drawn only where the layer shows it, so the
+ * ground and walls of a masked or withheld room are left out (MAP-19) at every spoiler level.
+ */
+export function shownCells(heights: HeightsData, cellView: CellView): Uint8Array | null {
+    if (!heights.cells) return null;
+    const out = new Uint8Array(heights.cells.names.length + 1);
+    out[0] = 1;
+    heights.cells.names.forEach((name, i) => {
+        out[i + 1] = cellView(name) === 'shown' ? 1 : 0;
+    });
+    return out;
+}
+
+/** `next`, or the `prev` that holds the same bytes, so a poll that changes nothing sends nothing. */
+export function stableCells(prev: Uint8Array | null, next: Uint8Array | null): Uint8Array | null {
+    if (prev === null || next === null || prev.length !== next.length) return next;
+    return prev.every((b, i) => b === next[i]) ? prev : next;
+}
+
+/** The mean height of each triangle of a cell shown (all of them without `shown`). */
+function meanHeights(heights: HeightsData, shown: Uint8Array | null): number[] {
+    const out: number[] = [];
+    const t = heights.triangles;
+    for (let i = 0; i + 8 < t.length; i += 9) {
+        if (shown && !isShown(heights.cells?.triangles[i / 9], shown)) continue;
+        out.push(((t[i + 2] ?? 0) + (t[i + 5] ?? 0) + (t[i + 8] ?? 0)) / 3);
+    }
+    return out;
+}
+
 /**
  * The median height of the ground (a triangle by its mean height) inside a floor's `yRange`, or
  * null: the middle of the range is no height when an end is open (a top floor to +100000), so a
- * picked floor is shaded around where its own ground is (MAP-70).
+ * picked floor is shaded around where its own ground is (MAP-70). Ground of a cell not drawn
+ * (`shown`, MAP-113) is no ground to go by.
  */
 export function medianHeightWithin(
     heights: HeightsData,
     yRange: readonly [number, number] | undefined,
+    shown: Uint8Array | null = null,
 ): number | null {
     if (!yRange || !Number.isFinite(yRange[0]) || !Number.isFinite(yRange[1])) return null;
-    const inside: number[] = [];
-    const t = heights.triangles;
-    for (let i = 0; i + 8 < t.length; i += 9) {
-        const mean = ((t[i + 2] ?? 0) + (t[i + 5] ?? 0) + (t[i + 8] ?? 0)) / 3;
-        if (mean >= yRange[0] && mean <= yRange[1]) inside.push(mean);
-    }
+    const inside = meanHeights(heights, shown).filter(m => m >= yRange[0] && m <= yRange[1]);
     if (inside.length === 0) return null;
     inside.sort((a, b) => a - b);
     const mid = inside.length >> 1;
@@ -152,22 +187,26 @@ export function heightsUrlOf(svgUrl: string): string | null {
 
 export interface GroundShading {
     heights: HeightsData;
+    /** the cells drawn (`shownCells`); absent when the heights name none */
+    shown?: Uint8Array;
     reach: number;
     you: number;
 }
 
 /**
  * Whether the ground is drawn shaded, and by what (MAP-70, MAP-72): the plan says it has heights,
- * they loaded and passed the app's check, there is a height to be relative to, and no ground or
- * walls shape of the plan is tagged with a cell, which the shaded drawing couldn't hide or fog
- * (MAP-19). Null: the SVG is drawn as it is.
+ * they loaded and passed the app's check, there is a height to be relative to, and where a ground
+ * or walls shape of the plan is tagged with a cell the heights name cells too (MAP-111), so the
+ * shaded drawing can hide and fog them (MAP-19). Null: the SVG is drawn as it is.
  */
 export function groundShading(
     plan: ParsedVectorFloorplan | null,
     heights: HeightsData | null,
     reference: number | null,
+    shown: Uint8Array | null = null,
 ): GroundShading | null {
     if (!plan || plan.heightsReach === undefined || !heights || reference === null) return null;
-    if (plan.shapes.some(s => s.role !== undefined && s.cell !== undefined)) return null;
-    return { heights, reach: plan.heightsReach, you: reference };
+    const tagged = plan.shapes.some(s => s.role !== undefined && s.cell !== undefined);
+    if (tagged && !heights.cells) return null;
+    return { heights, reach: plan.heightsReach, you: reference, ...(shown ? { shown } : {}) };
 }

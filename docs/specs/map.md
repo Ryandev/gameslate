@@ -336,7 +336,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   after is over it.
 - **MAP-72** A plan without heights, a device without WebGL2, a heights file that doesn't load
   or doesn't pass the app's own check, and a plan whose ground or walls shapes are tagged with
-  map cells (which the shaded drawing could not hide or fog, MAP-19), draw the SVG as today,
+  map cells (MAP-19) where the heights name no cells (MAP-111), draw the SVG as today,
   including its `ground` and `walls` layers. So does a plan whose graphics context is lost
   while it is open.
 - **MAP-73** A heights file that is damaged is refused when the map is built, with the reason, and
@@ -356,7 +356,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-77** The app checks a heights file again before it draws it, since the file is the plugin's:
   its magic, version, counts against the limits, exact length, and every number finite; a file
   that fails is not drawn (MAP-72). A file longer than the largest a heights file can be
-  (6,000,016 bytes) is not read, by its announced length or by what arrives; and the heights of a
+  (6,000,016 bytes; a version 2 file's own largest, MAP-109) is not read, by its announced length or by what arrives; and the heights of a
   drawing stay while its next revision loads, so a rebuild doesn't flip the map to the SVG.
 - **MAP-90** The shading glides to a new height as the player's marker glides to a new place, a
   share of the way each frame, so ten samples a second don't show as jumps; another drawing starts
@@ -369,6 +369,24 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   moved to another screen, or the page zoomed), at the new density, once a frame and sending no
   geometry; until then it would stay as soft or as heavy as the screen it was drawn for. _(#345,
   found by reading the code)_
+- **MAP-109** A heights file may name the cell of each triangle and each wall: version 2 (a 20-byte
+  header, then the same triangles and walls, then a slot a triangle and a wall, 0 for no cell, then
+  the names), checked by the writer and by the app's reader (MAP-73, MAP-77): a slot past the
+  names, a name that is no cell id, a cut-off or long block are refused. A file that names no cell
+  stays version 1. A core that knows only version 1 refuses a version 2 file and draws the SVG
+  (MAP-72), so a plugin may write version 2 before every core can read it. _(#367)_
+- **MAP-110** The ground and walls of a cell the layer does not show (masked, or withheld) are not
+  drawn at any spoiler level, and stay out of the depth test, so they can't hide the floor under
+  them. A triangle or wall with no cell, or a cell the layer names no condition for, is drawn
+  (MAP-19). The shader's pixels are covered by string and mask-byte tests, and the live check of a hidden
+  room is a runsheet item. _(#367)_
+- **MAP-111** A plan whose ground or walls shapes name cells is shaded when the heights name cells
+  too; where they don't, it is drawn as the SVG, as before (MAP-72). _(#367)_
+- **MAP-112** At "What's left, not what it is" the fog covers a masked cell's ground and walls
+  shapes like any other shape of that cell, over the shaded ground. _(#367)_
+- **MAP-113** A picked floor's middle height (MAP-70) comes only from the ground of cells shown. _(#367)_
+- **MAP-114** Entering a room (a cell shown that was not) sends the card the mask of the cells shown,
+  a byte a corner and a wall, and no geometry (MAP-67); a poll that opens none sends nothing. _(#367)_
 - _MAP-78 (not built: the maintainer's answer to a question in #291's PR on what marks a floor as
   indoors) Indoors, where the floor buttons stay as now, a floor above the player is drawn only as a
   thin outline, so it never hides the player._

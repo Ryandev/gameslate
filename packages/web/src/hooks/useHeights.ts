@@ -1,6 +1,11 @@
 import debug from 'debug';
 import { useEffect, useState } from 'react';
-import { HEIGHTS_MAX_BYTES, decodeHeights, heightsProblem, type HeightsData } from '@gameslate/sdk';
+import {
+    HEIGHTS_CELLS_MAX_BYTES,
+    decodeHeights,
+    heightsProblem,
+    type HeightsData,
+} from '@gameslate/sdk';
 import { heightsUrlOf } from '../map/height-shade.js';
 
 const log = debug('gameslate:map-heights');
@@ -19,12 +24,12 @@ export async function fetchHeights(url: string): Promise<HeightsData | null> {
         }
         /* bounded before it is read: the file is the plugin's, and no heights file is this big */
         const announced = Number(resp.headers.get('content-length'));
-        if (announced > HEIGHTS_MAX_BYTES) {
+        if (announced > HEIGHTS_CELLS_MAX_BYTES) {
             log('heights at %s announce %d bytes', url, announced);
             return null;
         }
         const buffer = await resp.arrayBuffer();
-        if (buffer.byteLength > HEIGHTS_MAX_BYTES) {
+        if (buffer.byteLength > HEIGHTS_CELLS_MAX_BYTES) {
             log('heights at %s are %d bytes', url, buffer.byteLength);
             return null;
         }

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HEIGHTS_MAX_BYTES, encodeHeights } from '@gameslate/sdk';
+import { HEIGHTS_CELLS_MAX_BYTES, encodeHeights } from '@gameslate/sdk';
 import { renderHook } from '../testing/renderHook.js';
 import { fetchHeights, useHeights } from './useHeights.js';
 
@@ -64,7 +64,7 @@ describe('MAP-77: a file bigger than any heights file is never read', () => {
                 Promise.resolve({
                     ok: true,
                     status: 200,
-                    headers: new Headers({ 'content-length': String(HEIGHTS_MAX_BYTES + 1) }),
+                    headers: new Headers({ 'content-length': String(HEIGHTS_CELLS_MAX_BYTES + 1) }),
                     arrayBuffer,
                 }),
             ),
@@ -74,7 +74,7 @@ describe('MAP-77: a file bigger than any heights file is never read', () => {
     });
 
     it('refuses one that turns out bigger than it said', async () => {
-        answer(new Uint8Array(HEIGHTS_MAX_BYTES + 1));
+        answer(new Uint8Array(HEIGHTS_CELLS_MAX_BYTES + 1));
         expect(await fetchHeights('/x')).toBeNull();
     });
 });
@@ -109,5 +109,51 @@ describe('MAP-77: the heights of one drawing stay while its next revision loads'
         await flush();
         expect(hook.result.current).toBeNull();
         pending.forEach(done => done());
+    });
+});
+
+describe('MAP-109: the app reads a version 2 file, and not one past the cap', () => {
+    const two = encodeHeights({
+        triangles: [[0, 0, 0, 5, 0, 0, 0, 5, 40]],
+        walls: [[0, 0, 5, 5, 1, 2]],
+        triangleCells: ['hall'],
+        wallCells: ['tower'],
+    });
+
+    it('reads the cells a version 2 file names', async () => {
+        expect(two[4]).toBe(2);
+        answer(two);
+        const data = await fetchHeights('/x/maps/a.heights.bin');
+        expect(Array.from(data?.cells?.triangles ?? [])).toEqual([1]);
+        expect(Array.from(data?.cells?.walls ?? [])).toEqual([2]);
+        expect(data?.cells?.names).toEqual(['hall', 'tower']);
+    });
+
+    it('does not draw a version 2 file cut short, or with a slot past its names', async () => {
+        answer(two.subarray(0, two.length - 2));
+        expect(await fetchHeights('/x')).toBeNull();
+        const bad = two.slice();
+        /* the triangle's slot: after the 20-byte header and the 15 floats */
+        new DataView(bad.buffer).setUint16(20 + 15 * 4, 9, true);
+        answer(bad);
+        expect(await fetchHeights('/x')).toBeNull();
+    });
+
+    it('reads a file of exactly the cap, which is not past it', async () => {
+        /* the length check passes at the cap; the file is then refused as no heights file (MAP-77) */
+        const arrayBuffer = vi.fn(() => Promise.resolve(new ArrayBuffer(0)));
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() =>
+                Promise.resolve({
+                    ok: true,
+                    status: 200,
+                    headers: new Headers({ 'content-length': String(HEIGHTS_CELLS_MAX_BYTES) }),
+                    arrayBuffer,
+                }),
+            ),
+        );
+        expect(await fetchHeights('/x')).toBeNull();
+        expect(arrayBuffer).toHaveBeenCalled();
     });
 });
