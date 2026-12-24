@@ -592,3 +592,43 @@ describe('SPOILERS-40, SPOILERS-41: counters the prompt keeps back', () => {
         expect(notShown(prompt)).toMatch(/1 counter not shown: kept/);
     });
 });
+
+/* SPOILERS-43: a counters row's reveal sees the catalogue's missions, so the prompt names what it lists. */
+describe('SPOILERS-43: the prompt names a counter whose row is gated on a mission once it is done', () => {
+    const pack = packData({
+        counters: [{ id: 'wins', label: 'Zorblax wins' }],
+        missions: [{ id: 'rescue', title: 'Rescue', group: 'main', done: { flag: 'rescued' } }],
+        inventoryLayouts: [
+            {
+                kind: 'counters',
+                id: 'secrets',
+                title: 'Secrets',
+                counters: ['wins'],
+                revealWhen: { mission: 'rescue' },
+            },
+        ],
+    });
+    const prompt = (flags: Record<string, boolean>, withPack = true) => {
+        const s: GameState = { ...state, flags, counters: { wins: 0 } };
+        return buildSpoilerSafeSystemPrompt({
+            manifest,
+            hintGraph: null,
+            state: s,
+            recentEvents: [],
+            maxTier: 2,
+            categoryShown: () => true,
+            spoilers: scopeAt('left', { state: s, catalogue: pack.catalogue }),
+            ...(withPack ? { pack } : {}),
+        });
+    };
+
+    it('names it once the mission is done, and leaves it out until then', () => {
+        expect(liveState(prompt({ rescued: true })).counters).toEqual({ 'Zorblax wins': '0' });
+        expect(liveState(prompt({ rescued: false })).counters).toEqual({});
+        expect(prompt({ rescued: false })).not.toContain('Zorblax');
+    });
+
+    it('names nothing of it when the prompt has no pack', () => {
+        expect(prompt({ rescued: true }, false)).not.toContain('Zorblax');
+    });
+});

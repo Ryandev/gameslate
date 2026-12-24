@@ -26,6 +26,7 @@ function renderLayouts(
         hideFound = false,
         icons = false,
         onAsk = noop,
+        flags = {},
     }: {
         guide?: ReturnType<typeof stubGuide>;
         level?: SpoilerLevel;
@@ -34,14 +35,15 @@ function renderLayouts(
         hideFound?: boolean;
         icons?: boolean;
         onAsk?: () => void;
+        flags?: Record<string, boolean>;
     } = {},
 ) {
-    const { inventory: _unread, ...unread } = state({ counters });
+    const { inventory: _unread, ...unread } = state({ counters, flags });
     return render(
         underSpoilers(
             <InventoryLayouts
                 catalogue={packData(catalogue).catalogue}
-                state={inventory === null ? unread : state({ counters, inventory })}
+                state={inventory === null ? unread : state({ counters, inventory, flags })}
                 iconUrl={id => (icons && id ? `/icons/${id}.webp` : null)}
                 onAsk={onAsk}
                 onOpenCounter={noop}
@@ -812,6 +814,61 @@ describe('InventoryLayouts', () => {
             expect(alien('comet').text()).not.toContain('Alien weapon');
             expect(alien('greece').text()).toContain('Alien weapon');
         });
+    });
+});
+
+describe('SPOILERS-43: an Items reveal on a mission resolves it', () => {
+    const missions = [
+        { id: 'rescue', title: 'Rescue', group: 'main' as const, done: { flag: 'rescued' } },
+    ];
+    const row = (mission: string) => ({
+        counters: [{ id: 'charts', label: 'Charts' }],
+        missions,
+        inventoryLayouts: [
+            {
+                kind: 'counters' as const,
+                id: 'sea',
+                title: 'Salvage',
+                counters: ['charts'],
+                revealWhen: { mission },
+            },
+        ],
+    });
+    const slot = (mission: string) => ({
+        items: [{ id: 'sword', label: 'Sword', revealWhen: { mission } }],
+        missions,
+        inventoryLayouts: [
+            {
+                kind: 'slotGrid' as const,
+                id: 'pouch',
+                title: 'Pouch',
+                columns: 3,
+                slots: ['sword'],
+            },
+        ],
+    });
+
+    it('a counters row is drawn once the mission is done, and stays a "?" until then', () => {
+        const at = (flags: Record<string, boolean>, mission = 'rescue') =>
+            renderLayouts(row(mission), { charts: 0 }, [], { level: 'left', flags });
+        expect(at({ rescued: true }).text()).toContain('Salvage');
+        expect(at({ rescued: false }).text()).not.toContain('Salvage');
+        expect(
+            at({ rescued: false }).container.querySelector('[data-unseen="layout:sea"]'),
+        ).not.toBeNull();
+        /* a mission the pack doesn't have is unknown, never met */
+        expect(at({ rescued: true }, 'nope').text()).not.toContain('Salvage');
+    });
+
+    it('an item slot is drawn once the mission is done, and stays a "?" until then', () => {
+        const at = (flags: Record<string, boolean>, mission = 'rescue') =>
+            renderLayouts(slot(mission), {}, [], { level: 'left', flags });
+        expect(at({ rescued: true }).text()).toContain('Sword');
+        expect(at({ rescued: false }).text()).not.toContain('Sword');
+        expect(
+            at({ rescued: false }).container.querySelector('.mm-mask-slot.is-unseen'),
+        ).not.toBeNull();
+        expect(at({ rescued: true }, 'nope').text()).not.toContain('Sword');
     });
 });
 
