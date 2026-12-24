@@ -53,6 +53,11 @@ Why: the laptop runs one full check at a time, which held the team to about four
   own) claims slots in the shared one's `slots/`, and leaves every runner's checks out of its
   games. A developer's runner takes the landed sandbox only, and no checks a day after its
   install.
+- **REMOTE-16** The reset before a rerun never reads the run's own `.git` (#285). The check wrote
+  into that folder, so its `.git/config` or `.git/info/attributes` may name a filter driver or
+  other config that git would honour outside the sandbox. The reset's git runs against the
+  runner's mirror (`--git-dir`), with an index of the runner's own outside the run's folder and
+  the run's folder only as `--work-tree`; a filter planted in the run's config doesn't run.
 
 ## The demo on the PC (#254)
 

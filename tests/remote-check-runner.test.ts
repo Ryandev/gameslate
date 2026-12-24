@@ -1248,6 +1248,25 @@ describe('the run folder', () => {
         expect(resetWorkdir(layout, { ...args, tree: 'f'.repeat(40) }, env)).toContain('not the');
     });
 
+    it("REMOTE-16: the reset doesn't read the run's own .git config or attributes", async () => {
+        const { layout, args } = pushed();
+        const io = { env, say: () => {}, step: () => Promise.resolve({ status: 0 }) };
+        expect((await prepareWorkdir(layout, args, io)).kind).toBe('ready');
+        const run = layout.run(args.runId);
+        const marker = path.join(tmp('marker'), 'ran');
+        /* what a check could write into its own .git: a filter that runs on checkout */
+        fs.appendFileSync(
+            path.join(run, '.git', 'config'),
+            `[filter "evil"]\n\tsmudge = sh -c 'touch ${marker}; cat'\n\tclean = cat\n\trequired = true\n`,
+        );
+        fs.mkdirSync(path.join(run, '.git', 'info'), { recursive: true });
+        fs.writeFileSync(path.join(run, '.git', 'info', 'attributes'), '* filter=evil\n');
+        fs.writeFileSync(path.join(run, 'a.txt'), 'rewritten by the check\n');
+        expect(resetWorkdir(layout, args, env)).toBeUndefined();
+        expect(fs.existsSync(marker)).toBe(false);
+        expect(fs.readFileSync(path.join(run, 'a.txt'), 'utf8')).toBe('changed\n');
+    });
+
     it("saves and restores every node_modules, and a check's writes never reach the cache", () => {
         const run = tmp('run');
         for (const rel of ['node_modules/a', 'packages/p/node_modules/b', '.yarn'])
