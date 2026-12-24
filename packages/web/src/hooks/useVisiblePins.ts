@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { cellViewFor, type CellView, type MapLandmark, type MapLayer } from '@gameslate/sdk';
 import { getLandmarkDoneState } from '../ai/llm.js';
-import { isSpotlit } from '../map/map-focus.js';
+import { destinationLandmark, isSpotlit } from '../map/map-focus.js';
 import { nudgeHighlightFor, routeWaypointsFor } from '../map/MapLayers.js';
 import type { MapPanelProps } from '../map/map-types.js';
 import { noteLandmark } from '../map/MapPins.js';
@@ -52,6 +52,8 @@ function usePinsAsSeen(
         unseen: { ids, open: open !== null && ids.has(open) ? open : null, setOpen },
         /** a pin of this floor as a link may name it, or undefined while it's kept back */
         named: (lm: MapLandmark) => pinAsNamed(lm, p.locationId, sc, isSpotlighted(lm)),
+        /** a pin of this floor as its card may say it: a held-back context left out (MAP-103) */
+        asShown: (lm: MapLandmark) => pinAsShown(lm, p.locationId, sc),
         /** SPOILERS-24: a drawn pin whose context the level holds back, as it is with it */
         heldContext: (id: string): MapLandmark | undefined => {
             const lm = viewed.find(v => v.lm.id === id && v.view === 'shown')?.lm;
@@ -149,12 +151,7 @@ export function useVisiblePins(
             cellView,
         }),
     );
-    const { landmarks, unseen, named, heldContext } = usePinsAsSeen(
-        passed,
-        p,
-        isSpotlighted,
-        cellView,
-    );
+    const seen = usePinsAsSeen(passed, p, isSpotlighted, cellView);
     /* Recomputed every render: whether a note shows depends on the spotlight and route too. */
     const notes = visibleNotes(p, activeLayer, isSpotlighted);
     /* A nudge highlights only a local target, never a room that is most of the map. */
@@ -165,10 +162,12 @@ export function useVisiblePins(
     );
     const waypoints = useMemo(() => routeWaypointsFor(trail, view3d), [trail, view3d]);
     return {
-        landmarks,
-        unseen,
-        named,
-        heldContext,
+        ...seen,
+        /* the pin a nudge points at, as its card may say it (MAP-103) */
+        destination: () => {
+            const lm = destinationLandmark(trail, activeLayer);
+            return lm ? seen.asShown(lm) : null;
+        },
         notes,
         actors,
         partners,

@@ -43,7 +43,7 @@ describe('buildSpotHint', () => {
     it('says a collected or hand-marked pin is done before anything else', () => {
         const chest = pin('chest', { collectedBy: { has: 'bow' } });
         const got = buildSpotHint(ctx({ gameState: state({ inventory: ['bow'] }) }), chest);
-        expect(got.tier1).toBe('chest is already collected in your live game progress.');
+        expect(got.tier1).toBe('chest is already opened in your live game progress.');
         const marked = buildSpotHint(
             ctx({ manualDoneForGame: new Set(['temple:chest']) }),
             pin('chest'),
@@ -93,6 +93,39 @@ describe('buildSpotHint', () => {
             /Mark as done once collected,/,
         );
         expect(buildSpotHint(ctx(), emblem).tier1).toMatch(/Mark as done once opened,/);
+    });
+
+    it("MAP-103: the done sentence uses the pin's category's word", () => {
+        const boss = pin('boss', { category: 'bosses', collectedBy: { has: 'bow' } });
+        const categories = [
+            { id: 'bosses', label: 'Bosses', shownByDefault: true, doneWord: 'Beaten' as const },
+        ];
+        const got = buildSpotHint(
+            ctx({ gameState: state({ inventory: ['bow'] }), pinCategories: categories }),
+            boss,
+        );
+        expect(got.tier1).toBe('boss is already beaten in your live game progress.');
+    });
+
+    it("MAP-103: a person's or enemy's own text wins over the stock line, which stays without one", () => {
+        for (const kind of ['npc', 'enemy'] as const) {
+            expect(buildSpotHint(ctx(), pin('x', { kind, context: 'Sells maps.' })).tier1).toBe(
+                'Sells maps.',
+            );
+        }
+        const checkNotes = { temple: { sage: { name: 'Sage', needs: [['Bow']] } } };
+        expect(buildSpotHint(ctx({ checkNotes }), pin('sage', { kind: 'npc' })).tier1).toMatch(
+            /^Needs: Bow/,
+        );
+    });
+
+    it("MAP-103: an enemy's needs win over its own context and the stock line", () => {
+        const checkNotes = { temple: { wolfos: { name: 'Wolfos', needs: [['Bow']] } } };
+        const foe = pin('wolfos', { kind: 'enemy', context: 'Weak to fire.' });
+        expect(buildSpotHint(ctx({ checkNotes }), foe).tier1).toMatch(/^Needs: Bow/);
+        expect(buildSpotHint(ctx({ checkNotes }), pin('wolfos', { kind: 'enemy' })).tier1).toMatch(
+            /^Needs: Bow/,
+        );
     });
 
     it('MAP-46: a goal pin says its goal and then its own text, never the goal in place of it', () => {
