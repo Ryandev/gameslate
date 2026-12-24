@@ -117,9 +117,14 @@ describe('the loading list', () => {
             map: 'failed',
         });
         expect(row(host, 'live')?.getAttribute('data-state')).toBe('working');
-        act(() => engineBridge.setStatus({ state: 'running', readings: 1 }));
         const body = host.querySelector<HTMLElement>('[data-testid=demo-app-body]');
+        const stack = host.querySelector<HTMLElement>('.demo-app-stack');
+        /* the control: before the reading comes the app is inert and dimmed, so the checks after it mean something */
+        expect(body?.hasAttribute('inert')).toBe(true);
+        expect(stack?.getAttribute('data-loading')).toBe('true');
+        act(() => engineBridge.setStatus({ state: 'running', readings: 1 }));
         expect(body?.hasAttribute('inert')).toBe(false);
+        expect(stack?.getAttribute('data-loading')).toBe('false');
         expect(host.querySelector('[data-testid=demo-loading]')).toBeNull();
         act(() => root.unmount());
     });
