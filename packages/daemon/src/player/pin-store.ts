@@ -165,7 +165,8 @@ export function upsertCustomPin(
     const at = list.findIndex(p => p.id === normalized.id);
     if (at >= 0) list[at] = normalized;
     else list.push(normalized);
-    const next = { ...custom, [gid]: list.slice(-MAX_CUSTOM_PINS_PER_GAME) };
+    /* the game moves to the end, as a mark's does: it is the newest, so a cut never takes it (NETWORK-27) */
+    const next = withList(custom, gid, list.slice(-MAX_CUSTOM_PINS_PER_GAME));
     const bounds = { games: limits.games, count: limits.custom, chars: limits.customChars };
     return mayWrite({ records: custom, next, gid, adds: at < 0 }, bounds) ? next : null;
 }

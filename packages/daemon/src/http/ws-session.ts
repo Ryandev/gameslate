@@ -25,6 +25,7 @@ import { refusalFor, type Asker } from '../pairing/pairing.js';
 import type { Who } from './routes.js';
 import { monotonicMs, wallClockMs } from '@gameslate/sources';
 import {
+    CAUGHT_UP_BYTES,
     MAX_BUFFERED_BYTES,
     MessageBudget,
     OVER_THE_LINE_GRACE_MS,
@@ -100,7 +101,12 @@ export function broadcastTo(
     const encoded = JSON.stringify(msg);
     for (const ws of clients) {
         if (ws.readyState !== WebSocket.OPEN) continue;
-        if (ws.bufferedAmount > MAX_BUFFERED_BYTES) {
+        const skipped = missedWhileOver.has(ws);
+        /* a skipped screen is welcomed only once its queue is nearly empty: a welcome sent while
+         * it is just under the line puts it back over, and a slow screen would loop (NETWORK-26) */
+        if (
+            skipped ? ws.bufferedAmount > CAUGHT_UP_BYTES : ws.bufferedAmount > MAX_BUFFERED_BYTES
+        ) {
             /* a screen that doesn't read would make the daemon queue everything it is sent, but
              * one that is reading a big welcome is over the line for a moment: cut it only when
              * it is still over a grace later; it reconnects to a fresh state (NETWORK-25) */
@@ -114,10 +120,12 @@ export function broadcastTo(
             continue;
         }
         overTheLineSince.delete(ws);
-        if (missedWhileOver.delete(ws) && opts.catchUp) {
+        if (skipped && opts.catchUp) {
+            missedWhileOver.delete(ws);
             opts.catchUp(ws);
             continue;
         }
+        missedWhileOver.delete(ws);
         // Backpressure coalescing on slow Wi-Fi clients (H7)
         if (droppablePositionFrame && ws.bufferedAmount > 32768) {
             continue;
@@ -329,13 +337,12 @@ function sendFullState(host: WsHost, ws: WebSocket): void {
     sendViews(host.packs(), ws, live.activeGameId, live.currentState);
 }
 
-/** Saves and shares new done marks; null means the request changed nothing. */
 /* A pin names a game a loaded pack provides, or one that already holds pins (so a note made before
  * its plugin went can still be edited or unmarked): any device may write, and the game is a string
  * of its choosing (NETWORK-25). */
 function mayNameGame(host: WsHost, held: Record<string, unknown>, gameId: string): boolean {
     const gid = gameId.trim();
-    return host.packs().provides(gid) || held[gid] !== undefined;
+    return host.packs().provides(gid) || Object.hasOwn(held, gid);
 }
 
 /* A pin that wasn't kept (a game no pack provides, no room, bad input): its screen is told what
@@ -357,6 +364,7 @@ function refusedPins(host: WsHost, ws: WebSocket, which: 'custom' | 'completed')
         });
 }
 
+/** Saves and shares new done marks; null means the request changed nothing. */
 function commitCompletedPins(host: WsHost, next: CompletedPins | null): void {
     if (!next) return;
     host.store.setCompletedPins(next);
