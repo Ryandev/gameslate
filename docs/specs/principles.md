@@ -43,3 +43,10 @@ reviewed by the maintainer).
   `packages/drive` also runs `ssh` and `rsync` to the gaming PC the developer names
   (`pc-host.ts`), which is outside the carve-out wording for downloading BizHawk; the scan does not
   see it and review holds it.
+- **PRINCIPLES-14** The developer command `gameslate drive` is not in a player's build (#337,
+  asked for in `PRINCIPLES.md` principle 1). `yarn build` makes it as `dist/gameslate-drive.mjs`,
+  a file of its own; the `gameslate` bundle does not contain the drive package's code, and no
+  release package, tester zip or deploy to the gaming PC lists the file. Without it,
+  `gameslate drive` says it is a developer tool, is not part of this build, and exits 1.
+- **PRINCIPLES-15** A drive file that loads but does not export `runDrive` fails loudly instead
+  of being treated as absent.
