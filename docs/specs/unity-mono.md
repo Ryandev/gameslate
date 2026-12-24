@@ -15,7 +15,8 @@ reader.
   on (a patch can change the code and keep the program), and the core checks it before the plugin
   gets anything, as it checks a console game's image (SETTINGS-49).
 - **`memory.mono.find(query)`** (sdk 0.29.0) takes a group of classes in one call: each by assembly,
-  namespace and name, with the instance and static fields wanted of it. It answers one of:
+  namespace and name, with the instance and static fields wanted of it. A class inside another is
+  named by its path, `Outer/Inner` (sdk 0.31.0). It answers one of:
   - `found`: each instance field's offset in its object, each static field's address, and where this
     Mono keeps a string's and an array's length and contents;
   - `waiting`, with what for: Mono lists a class only once the game uses it;
@@ -66,6 +67,10 @@ reader.
   parents' fields among them; the class's own wins over a parent's of the same name. A static is
   asked of the class that declares it. A nested class is never
   taken for a top-level one of its name.
+- **MONO-17** A class inside another is found by its whole path, `Outer/Inner`, with the outermost one's
+  namespace, however deep it is. It is never taken for one of its name inside another class, and a path
+  that stops short, or skips a class, finds nothing. Everything above and below holds for it as for a
+  top-level one.
 - **MONO-08** These are `waiting`, each named: the library or an assembly not loaded yet, a class not
   used yet, one Mono hasn't finished making (its own flag says so, on it and each parent), and the
   statics of a class not set up yet. The next call looks again, in memory mapped since too. A lookup
@@ -91,7 +96,7 @@ reader.
 - **MONO-14** A refusal is final for that query (an unknown library, for the session), and neither
   ends the plugin's session nor is an error. The core writes it, and what is being waited for, to the
   plugin's log, once per change, at most 500 characters.
-- **MONO-15** No answer or log line of a lookup holds a path or anything read from memory but
+- **MONO-15** No answer or log line of a lookup holds a file's path or anything read from memory but
   a build id.
 
 ## Bounds
@@ -105,8 +110,8 @@ reader.
 - **4,096 addresses a `readMany`**: four times Blasphemous's map, and about 40 ms of host reads.
 
 At most 8 different queries a session, of 32 classes, 64 fields each, in 64 KB of JSON; names are
-ASCII letters, digits and ``_.<>`$|-``, up to 128 characters. Walks end at 500 assemblies, 65,536 rows
-and 65,536 classes in a table, 32 parents, 4,096 fields a class, 512 bytes a name.
+ASCII letters, digits and ``_.<>`$|-``, with a `/` between a class and the one inside it, up to 128
+characters. Walks end at 500 assemblies, 65,536 rows and 65,536 classes in a table, 32 parents, 4,096 fields a class, 512 bytes a name.
 
 ## Adding a Mono library
 
@@ -190,6 +195,9 @@ programs).
   itself (MONO-11), well short of the 250 ms at which a plugin is switched off. A plugin that calls
   it over and over is stopped by its own clock between calls, as with `read`. What is kept grows with
   the game's classes and the 8 queries, not with what a plugin asks. `readMany` counts every byte.
+- **A nested class is no wider reach**: it is in the same process, listed in the same table, and
+  found under the same permission and bounds. What tells it from another is where Mono says it is
+  nested, followed only as far as the path asked for is long.
 - **No file is opened for a lookup**: the library's build id is read from the mapped library.
 - **Problem records** get two new hook names, both the core's own (`HOST_HOOKS`).
 
@@ -201,7 +209,7 @@ programs).
   known before the game is opened. In the test host the loaded copy is byte for byte the file.
 - **`List<T>` of objects** is laid out as its definition, `` System.Collections.Generic.List`1 `` in
   `mscorlib`, which can be asked for by name (checked in the test host). A list of structs isn't.
-- **Not built:** nested classes and structs by name, Windows and Proton games (a PE library), IL2CPP
+- **Not built:** structs by name, Windows and Proton games (a PE library), IL2CPP
   games (no Mono), and Unity's newer Mono (`libmonobdwgc-2.0.so`), which is recognised and refused
   until its layout is measured: Unity 6's structs are known from source only (MONO-16).
 - **Built before the playthrough probe** that #297 waits for, at the maintainer's request
