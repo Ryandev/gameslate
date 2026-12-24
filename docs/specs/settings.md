@@ -949,14 +949,18 @@ core: an older core carries older pins, and moving a PC to an older core is the 
   screen that may change plugins (PAIRING-17): "Install the <plugin> plugin to track <game>?" with
   Install and Not now. Install asks for the permissions first, as the Known plugins list does
   (SETTINGS-90). Not now silences the offer for that game until the player opens Settings →
-  Plugins, and while the PC runs: nothing is written to disk. The offer makes no request: only
+  Plugins (the section, not the page loading), and while the PC runs: nothing is written to disk. The offer makes no request: only
   Install does (SETTINGS-91). _(the maintainer, 2026-12-15, #36)_
 - **SETTINGS-123** The match behind the offer is made on this PC from what the scan already reads of
   a running program (its build id, a mapped Windows program's build id, an emulator's game id), and
   from the index's build ids alone: an uninstalled plugin adds no executable name, no plugin text
-  and no code to the scan, a never-readable program (SETTINGS-104) is not looked at, and nothing
-  is sent anywhere. The offer is for a plugin in the Known plugins list (SETTINGS-89) that the
-  running core can load (SETTINGS-65). _(the maintainer, 2026-12-15, #36 security table)_
+  and no code to the scan, a never-readable program (SETTINGS-104) and GameSlate's own processes
+  are not looked at (nor their memory maps read), and nothing is sent anywhere. The scan runs only
+  where the attach scan does: not with GAMESLATE_DIRECT_ATTACH=0, and not on Windows, which
+  cannot list a process's program path (WINMEM-02), so no offer is made there yet. It runs only
+  when a known plugin is uninstalled, and a build that pins its game's code (`gameCodeSha1`,
+  MONO-01) is not matched on the program's id alone. The offer is for a plugin in the Known
+  plugins list (SETTINGS-89) that the running core can load (SETTINGS-65). _(the maintainer, 2026-12-15, #36 security table)_
 - **SETTINGS-124** The offer's route is for a screen that may change plugins only (PAIRING-16): any
   other screen is refused it, and sees no offer. _(PAIRING-16, #36)_
 - _SETTINGS-102 (not built) Remove asks whether to also delete the maps and pictures built for

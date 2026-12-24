@@ -14,7 +14,7 @@ import {
 import { PERMISSION_CONTEXT } from '../config/build-pins.js';
 import type { FileGrants } from '../plugins/file-grants.js';
 import { claimProblem } from '../plugins/loader.js';
-import { requireShown, wantsNow } from './shown-lines.js';
+import { requirePermissionsShown, requireShown, wantsNow } from './shown-lines.js';
 import {
     downloadBundle,
     downloadKnownZip,
@@ -214,9 +214,12 @@ export class PluginInstaller {
         return this.serial(async () => {
             const held = this.find(id);
             const pin = known.knownToInstall(this.index, { id, sha256 }, held, this.opts.loaded());
-            /* a newer pin takes the file lines the record doesn't hold yet: only those shown
-             * (SETTINGS-122); a first install shows them all, from the index */
-            if (held) requireShown(this.opts.fileGrants, id, shown, pin.manifest);
+            /* a newer pin takes the permissions it adds and the file lines the record doesn't
+             * hold yet: only those shown (SETTINGS-122); a first install shows them all, from the
+             * index */
+            if (held) {
+                requireShown(this.opts.fileGrants, id, shown, held.permissions, pin.manifest);
+            }
             const zip = await downloadKnownZip(this.opts.fetch, pin);
             await this.activate(
                 zip,
@@ -373,6 +376,10 @@ export class PluginInstaller {
         const entry = this.entry(id);
         const pending = entry.pending;
         guard(pending, `${id} has no update waiting`);
+        /* the yes covers only the permissions the card showed (SETTINGS-122) */
+        if (cardShowed) {
+            requirePermissionsShown(id, cardShowed, entry.permissions, pending.manifest);
+        }
         /* the yes covers only the file lines shown: a pending found before they were listed (an
          * older core's), or a record changed since, shows them again first (FILES-08, 13) */
         /* the lines the player's card showed (SETTINGS-122), else the ones found with the update */

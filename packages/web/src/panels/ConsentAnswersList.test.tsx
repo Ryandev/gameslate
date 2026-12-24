@@ -268,6 +268,7 @@ const noApi = (): PluginsApi => ({
     preview: vi.fn(),
     install: vi.fn(),
     installKnown: vi.fn(),
+    sectionOpened: vi.fn(),
     update: vi.fn(),
     rollback: vi.fn(),
     remove: vi.fn(),

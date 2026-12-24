@@ -88,6 +88,7 @@ function api(over: Partial<PluginsApi> = {}): PluginsApi {
         install: vi.fn(() => Promise.resolve()),
         update: vi.fn(async () => {}),
         installKnown: vi.fn(async () => {}),
+        sectionOpened: vi.fn(async () => {}),
         rollback: vi.fn(async () => {}),
         remove: vi.fn(async () => {}),
         setHidden: vi.fn(async () => {}),
@@ -324,6 +325,16 @@ describe('PluginsSection: which plugin is open', () => {
 });
 
 describe('known plugins (#36)', () => {
+    it('SETTINGS-101: opening the section tells the PC once, for a screen that may change plugins only', () => {
+        const a = api();
+        const r = render(<PluginsSection mayChange api={a} />);
+        r.rerender(<PluginsSection mayChange api={{ ...a }} />);
+        expect(a.sectionOpened).toHaveBeenCalledTimes(1);
+        const b = api();
+        render(<PluginsSection mayChange={false} api={b} />);
+        expect(b.sectionOpened).not.toHaveBeenCalled();
+    });
+
     const known = {
         id: 'n64',
         name: 'Nintendo 64',

@@ -510,6 +510,22 @@ describe('PluginInstaller: updates', () => {
         expect(versionOn()).toBe('1.1.0');
     });
 
+    it('SETTINGS-122: an update takes no memory permission the card did not show', async () => {
+        const s = setup();
+        const installer = await installLatest(s, {});
+        await installer.setAutoUpdate('demo', false);
+        s.latest({ version: '1.1.0', games: ['demo-game', 'extra'] });
+        await installer.checkForUpdates();
+        const seen = installer.info('demo', path.join(root, 'plugins/demo'))?.update;
+        expect(seen?.wants.map(w => w.key)).toEqual([expect.stringMatching(/^memory:extra:/)]);
+        await expect(installer.update('demo', seen?.sha256 ?? '', [])).rejects.toThrow(
+            /changed since you looked/,
+        );
+        expect(versionOn()).toBe('1.0.0');
+        await installer.update('demo', seen?.sha256 ?? '', keysOf(seen?.wants));
+        expect(versionOn()).toBe('1.1.0');
+    });
+
     it('FILES-07: a damaged record of allowed files fails the check and refuses an install before it changes anything', async () => {
         const s = setup();
         const installer = await installLatest(s, { folders: ['~/Games/Demo'] });
@@ -1116,6 +1132,23 @@ describe('PluginInstaller: known plugins (#36)', () => {
         expect(again?.wants).toHaveLength(1);
         await installer.installKnown('demo', newer.entry.sha256, keysOf(again?.wants));
         expect(versionOn()).toBe('1.1.0');
+    });
+
+    it('SETTINGS-122: a newer pin takes no memory permission its card did not show', async () => {
+        const first = pinOf();
+        const s = setup({ known: [first.entry] });
+        s.routes.set(first.entry.url, first.release.zip);
+        await s.make().installKnown('demo', first.entry.sha256, []);
+        const newer = pinOf({ version: '1.1.0', games: ['demo-game', 'extra'] });
+        const ahead = setup({ known: [newer.entry] });
+        ahead.routes.set(newer.entry.url, newer.release.zip);
+        const installer = ahead.make();
+        /* a card drawn before another screen rolled the plugin back showed nothing added */
+        await expect(installer.installKnown('demo', newer.entry.sha256, [])).rejects.toThrow(
+            /changed since you looked/,
+        );
+        expect(versionOn()).toBe('1.0.0');
+        expect(ahead.net.requests).toEqual([]);
     });
 
     it('SETTINGS-96: removing it returns it to the known list', async () => {

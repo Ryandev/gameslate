@@ -1,12 +1,13 @@
 import path from 'node:path';
 import {
     currentOs,
+    OsUnsupportedError,
     PLATFORMS,
     processesOf,
     type MappedPeExecutable,
     type Platform,
 } from '@gameslate/sources';
-import { neverReadRefusal } from '../attach/never-read.js';
+import { isGameSlateItself, neverReadRefusal, ownNodePath } from '../attach/never-read.js';
 import { argumentsAsPaths } from '../attach/process-match.js';
 
 /*
@@ -21,28 +22,78 @@ import { argumentsAsPaths } from '../attach/process-match.js';
 export interface ScanOs {
     pids(): number[];
     exePath(pid: number): string;
+    /** GameSlate by identity (SETTINGS-104): its own process, a wrapper, its own Node */
+    isGameSlate(pid: number, exePath: string): boolean;
     buildId(pid: number): string | null;
     mappedPe(pid: number): MappedPeExecutable[];
     /** the game ids of the emulators' games on its command line */
     consoleIds(pid: number): string[];
 }
 
+/* a process that exited between the list and the read, or isn't this user's to read: no game */
+const GONE_OR_NOT_OURS = new Set(['ENOENT', 'ESRCH', 'ENOTDIR', 'EACCES', 'EPERM']);
+
+function goneOrNotOurs(e: unknown): boolean {
+    return (
+        e instanceof Error &&
+        !(e instanceof OsUnsupportedError) &&
+        'code' in e &&
+        typeof e.code === 'string' &&
+        GONE_OR_NOT_OURS.has(e.code)
+    );
+}
+
 export function runningBuildIds(os: ScanOs): Set<string> {
     const ids = new Set<string>();
     for (const pid of os.pids()) {
         try {
+            /* what is refused by name or identity is decided before its memory map is read */
+            const exePath = os.exePath(pid);
+            if (os.isGameSlate(pid, exePath) || neverReadRefusal([exePath], [])) continue;
             const images = os.mappedPe(pid);
-            const refused = neverReadRefusal([os.exePath(pid), ...images.map(i => i.exePath)], []);
-            if (refused) continue;
+            if (
+                neverReadRefusal(
+                    images.map(i => i.exePath),
+                    [],
+                )
+            )
+                continue;
             const own = os.buildId(pid);
             if (own) ids.add(own);
             for (const image of images) if (image.pe.buildId) ids.add(image.pe.buildId);
             for (const id of os.consoleIds(pid)) ids.add(id);
-        } catch {
-            /* Recovered: a process that exited, or isn't ours to read, has no game to offer for */
+        } catch (e) {
+            /* Recovered: only a process that exited or isn't ours to read has no game to offer for;
+             * any other failure (an OS that can't be read at all) is not hidden as "exited" */
+            if (!goneOrNotOurs(e)) throw e;
         }
     }
     return ids;
+}
+
+/** `runningBuildIds` only where the daemon may look at this machine's games: not with
+ * GAMESLATE_DIRECT_ATTACH=0 (demo runs mustn't touch them), and not where there is no /proc to read
+ * (Windows: its processes can't be listed with their paths, so no offer is made there). */
+export function runningBuildIdsWhen(on: boolean, os: () => ScanOs): Set<string> {
+    return on ? runningBuildIds(os()) : new Set();
+}
+
+/** The id of each game the emulators' platforms find on a command line; one console failing to
+ * read must not hide the others, as the attach scan treats it. */
+export function consoleGameIds(
+    platforms: readonly Platform[],
+    args: string[],
+    pid: number,
+): string[] {
+    return platforms.flatMap(p => {
+        try {
+            const image = p.identify(args, pid);
+            return image ? [image.buildId] : [];
+        } catch {
+            /* Recovered: a game that can't be read has no offer */
+            return [];
+        }
+    });
 }
 
 /** The scan over this machine's processes: this user's, not GameSlate itself. */
@@ -61,14 +112,13 @@ export function machineScan(platforms: readonly Platform[] = PLATFORMS): ScanOs 
                 }
             }),
         exePath: pid => path.resolve(processes.exePath(pid)),
+        isGameSlate: (pid, exePath) =>
+            isGameSlateItself(pid, exePath, processes.commandLine(pid), ownNodePath()),
         buildId: pid => processes.executableBuildId(pid),
         mappedPe: pid => processes.mappedPeExecutables(pid),
         consoleIds: pid => {
             const args = argumentsAsPaths(pid);
-            return platforms.flatMap(p => {
-                const image = p.identify(args, pid);
-                return image ? [image.buildId] : [];
-            });
+            return consoleGameIds(platforms, args, pid);
         },
     };
 }

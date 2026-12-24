@@ -207,7 +207,7 @@ describe('InstallRoutes: the offer (SETTINGS-101, 122)', () => {
             now: () => 0,
         });
 
-    it('SETTINGS-101: GET offers the plugin, Not now silences it, and the cog opening asks again', async () => {
+    it('SETTINGS-101: GET offers the plugin, Not now silences it, and opening Settings → Plugins asks again', async () => {
         const { post, getJson } = await start({ offers: offers() });
         expect(await getJson('/api/plugins/offer')).toMatchObject({
             offer: { plugin: { id: 'demo' }, game: { id: release.manifest.games[0]?.id } },
@@ -217,7 +217,10 @@ describe('InstallRoutes: the offer (SETTINGS-101, 122)', () => {
             (await post('/api/plugins/offer/not-now', { pluginId: 'demo', gameId })).status,
         ).toBe(200);
         expect(await getJson('/api/plugins/offer')).toEqual({ offer: null });
+        /* the check runs whenever a paired page loads: that is not Settings → Plugins opening */
         await post('/api/plugins/check', {});
+        expect(await getJson('/api/plugins/offer')).toEqual({ offer: null });
+        expect((await post('/api/plugins/offer/plugins-opened', {})).status).toBe(200);
         expect((await getJson('/api/plugins/offer')).offer).not.toBeNull();
     });
 

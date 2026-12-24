@@ -5869,6 +5869,10 @@ select {
     bottom: calc(max(20px, env(safe-area-inset-bottom, 20px)) + 148px);
     font-weight: 500;
 }
+.maps-build-toast.install-offer .install-offer-detail {
+    max-height: 35vh;
+    overflow-y: auto;
+}
 .maps-build-toast.install-offer .is-error {
     color: var(--danger-text);
 }

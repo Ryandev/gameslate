@@ -34,13 +34,24 @@ export class InstallOffers {
 
     /** The first offer not silenced, or null (SETTINGS-101: one offer). */
     current(): InstallOffer | null {
+        /* nothing uninstalled to offer, the usual case: the running programs are not looked at */
+        const candidates = this.opts
+            .uninstalled()
+            .flatMap(plugin => {
+                const entry = knownEntry(plugin.id, this.opts.index);
+                return entry && !plugin.blocked ? [{ plugin, entry }] : [];
+            })
+            .filter(({ entry }) => entry.manifest.games.some(g => (g.builds ?? []).length > 0));
+        if (candidates.length === 0) return null;
         const running = this.running();
         if (running.size === 0) return null;
-        for (const plugin of this.opts.uninstalled()) {
-            const entry = knownEntry(plugin.id, this.opts.index);
-            if (!entry || plugin.blocked) continue;
+        for (const { plugin, entry } of candidates) {
             for (const game of entry.manifest.games) {
-                const served = (game.builds ?? []).some(b => running.has(b.id));
+                /* a program build that pins its game's code is not told by the program's id alone:
+                 * one Unity program is shared by many games (MONO-01) */
+                const served = (game.builds ?? []).some(
+                    b => b.gameCodeSha1 === undefined && running.has(b.id),
+                );
                 if (served && !this.silenced.has(keyOf(plugin.id, game.id))) {
                     return { plugin: knownView(entry), game: { id: game.id, title: game.title } };
                 }

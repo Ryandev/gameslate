@@ -20,7 +20,8 @@ import { monotonicMs } from '@gameslate/sources';
  *   /api/plugins/auto-update  { pluginId, on }
  *   /api/plugins/check        {}                re-read every manifest URL (the cog opened)
  *   GET /api/plugins/offer                      → { offer }: a known plugin a running game needs
- *   /api/plugins/offer/not-now { pluginId, gameId }  silence that offer until Settings opens
+ *   /api/plugins/offer/not-now { pluginId, gameId }  silence that offer until Settings → Plugins opens
+ *   /api/plugins/offer/plugins-opened {}      Settings → Plugins opened: every Not now ends
  */
 
 const MAX_BODY_CHARS = 4000;
@@ -84,8 +85,6 @@ export class InstallRoutes {
 
     /** Re-reads the manifest URLs unless that was done within the last minute. */
     private async checkSoon(): Promise<unknown> {
-        /* Settings → Plugins opened: every Not now ends (SETTINGS-101) */
-        this.offers?.settingsOpened();
         if (this.now() - this.lastCheckAt >= CHECK_THROTTLE_MS) {
             this.lastCheckAt = this.now();
             await this.installer.checkForUpdates();
@@ -132,6 +131,17 @@ export class InstallRoutes {
                     this.answer(req, res, (_installer, body) => {
                         const r = notNow.parse(body);
                         offers.notNow(r.pluginId, r.gameId);
+                        return Promise.resolve({ ok: true });
+                    }),
+            },
+            {
+                /* the Plugins section of Settings opened, not the page that loaded (SETTINGS-101) */
+                method: 'POST',
+                path: '/api/plugins/offer/plugins-opened',
+                who: 'paired',
+                handle: (req, res) =>
+                    this.answer(req, res, () => {
+                        offers.settingsOpened();
                         return Promise.resolve({ ok: true });
                     }),
             },

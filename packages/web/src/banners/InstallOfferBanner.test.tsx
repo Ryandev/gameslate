@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { InstallOffer } from '@gameslate/sdk';
@@ -77,6 +79,55 @@ describe('the offer to install a known plugin', () => {
         await clickAsync(r.button('Install'));
         await clickAsync(r.button('Install Nintendo 64'));
         expect(r.text()).toContain('already installed');
+    });
+});
+
+describe('the offer card', () => {
+    const other: InstallOffer = {
+        plugin: { ...offer.plugin, id: 'ps1', name: 'PlayStation', sha256: 'd'.repeat(64) },
+        game: { id: 'ff7', title: 'Final Fantasy VII' },
+    };
+
+    it('SETTINGS-101: another plugin offered in the same place starts at its own question', async () => {
+        const r = render(<InstallOfferBanner api={apiOf()} />);
+        await clickAsync(r.button('Install'));
+        expect(r.button('Install Nintendo 64')).toBeDefined();
+        r.rerender(<InstallOfferBanner api={apiOf({ offer: other })} />);
+        expect(r.text()).toContain('Install the PlayStation plugin to track Final Fantasy VII?');
+        expect(r.button('Install PlayStation')).toBeUndefined();
+        expect(r.button('Install')).toBeDefined();
+    });
+
+    it('SETTINGS-101: it is a status, not an alert, as the other toasts are', () => {
+        const r = render(<InstallOfferBanner api={apiOf()} />);
+        expect(r.container.querySelector('[role="alert"]')).toBeNull();
+        expect(r.container.querySelector('[role="status"]')).not.toBeNull();
+    });
+
+    it('SETTINGS-101: a plugin with 29 permissions lists them in a scrolling area that is capped in height', async () => {
+        const many = Array.from({ length: 29 }, (_, i) => ({
+            key: `memory:g${i}`,
+            label: `Read G${i}'s memory while it runs`,
+        }));
+        const r = render(
+            <InstallOfferBanner
+                api={apiOf({ offer: { ...offer, plugin: { ...offer.plugin, permissions: many } } })}
+            />,
+        );
+        await clickAsync(r.button('Install'));
+        const detail = r.container.querySelector('.install-offer-detail');
+        expect(detail?.querySelectorAll('li')).toHaveLength(29);
+        expect(
+            r.container.querySelector('.install-offer-detail ~ .plugin-job-line'),
+        ).not.toBeNull();
+        const css = fs
+            .readFileSync(path.resolve(__dirname, '../styles.css'), 'utf8')
+            .replace(/\/\*[\s\S]*?\*\//g, '');
+        const rule = [...css.matchAll(/([^{}]*)\{([^}]*)\}/g)].find(
+            ([, sel]) => sel?.trim() === '.maps-build-toast.install-offer .install-offer-detail',
+        );
+        expect(rule?.[2]).toMatch(/max-height:\s*\d+vh/);
+        expect(rule?.[2]).toMatch(/overflow-y:\s*auto/);
     });
 });
 

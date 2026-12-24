@@ -43,6 +43,8 @@ export interface PluginsApi {
      * permissions and file lines the card showed: the daemon refuses one that takes more
      * (SETTINGS-122) */
     update: (pluginId: string, sha256: string, shown: readonly string[]) => Promise<void>;
+    /** Settings → Plugins opened: the install offer's Not now ends (SETTINGS-101) */
+    sectionOpened: () => Promise<void>;
     rollback: (pluginId: string) => Promise<void>;
     remove: (pluginId: string) => Promise<void>;
     setHidden: (pluginId: string, hidden: boolean) => Promise<void>;
@@ -67,7 +69,7 @@ async function okOrThrow(resp: Response): Promise<void> {
 }
 
 /* the switches posted to the daemon: a plugin's auto-update, a game's and a folder's block
- * (SETTINGS-73, 76) */
+ * (SETTINGS-73, 76), and Settings → Plugins opening (SETTINGS-101) */
 const switches = (post: (url: string, body: object) => Promise<void>) => ({
     setAutoUpdate: (pluginId: string, on: boolean) =>
         post('/api/plugins/auto-update', { pluginId, on }),
@@ -75,6 +77,7 @@ const switches = (post: (url: string, body: object) => Promise<void>) => ({
         post('/api/plugins/block-game', { gameId, blocked }),
     blockFolder: (folder: string, blocked: boolean) =>
         post('/api/plugins/block-folder', { folder, blocked }),
+    sectionOpened: () => post('/api/plugins/offer/plugins-opened', {}),
 });
 
 /** The cog's plugins; `open` polls them, and `mayChange` (the PC or a paired device,

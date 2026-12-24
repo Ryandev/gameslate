@@ -1,10 +1,13 @@
 import {
     FILE_GRANT_KEY_PREFIX,
+    addedPermissions,
     fileGrantPermissions,
     guard,
+    pluginPermissions,
     type PluginManifest,
     type PluginPermission,
 } from '@gameslate/sdk';
+import { PERMISSION_CONTEXT } from '../config/build-pins.js';
 import type { FileGrants } from '../plugins/file-grants.js';
 
 /*
@@ -28,16 +31,34 @@ export function wantsNow(
     return pending.wants.filter(w => !w.key.startsWith(FILE_GRANT_KEY_PREFIX) || still.has(w.key));
 }
 
-/** Throws unless every file line a yes now would take is among the keys the card `shown`. */
+const LOOK_AGAIN = (id: string) => `${id}'s update changed since you looked at it: look again`;
+
+/** Throws unless every permission `manifest` adds to the `held` ones is among the keys `shown`. */
+export function requirePermissionsShown(
+    id: string,
+    shown: readonly string[],
+    held: readonly PluginPermission[],
+    manifest: PluginManifest,
+): void {
+    const added = addedPermissions(held, pluginPermissions(manifest, PERMISSION_CONTEXT));
+    guard(
+        added.every(w => shown.includes(w.key)),
+        LOOK_AGAIN(id),
+    );
+}
+
+/** Throws unless everything a yes now would take is among the keys the card `shown`: the
+ * permissions `manifest` adds to the `held` ones, and the file lines the record doesn't hold. */
 export function requireShown(
     grants: Grants,
     id: string,
     shown: readonly string[],
+    held: readonly PluginPermission[],
     manifest: PluginManifest,
 ): void {
-    const asked = fileGrantPermissions(grants.getUnaccepted(manifest));
+    requirePermissionsShown(id, shown, held, manifest);
     guard(
-        asked.every(w => shown.includes(w.key)),
-        `${id}'s update changed since you looked at it: look again`,
+        fileGrantPermissions(grants.getUnaccepted(manifest)).every(w => shown.includes(w.key)),
+        LOOK_AGAIN(id),
     );
 }

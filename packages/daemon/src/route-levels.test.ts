@@ -161,6 +161,7 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             /* SETTINGS-124: the offer to install a known plugin is for a screen that may change plugins */
             'GET /api/plugins/offer': 'paired',
             'POST /api/plugins/offer/not-now': 'paired',
+            'POST /api/plugins/offer/plugins-opened': 'paired',
             'POST /api/plugins/feature': 'paired',
             /* SETTINGS-77: only a paired screen or the PC blocks reading */
             'POST /api/plugins/block-game': 'paired',

@@ -106,4 +106,25 @@ describe('InstallOffers', () => {
         };
         expect(offersFor([needsNewer], state).current()).toBeNull();
     });
+
+    it('SETTINGS-123: with no uninstalled plugin to offer, the running programs are not looked at', () => {
+        const state = { running: [buildOf(demo, 0)], installed: ['demo'], scans: 0, now: 0 };
+        expect(offersFor([demo], state).current()).toBeNull();
+        expect(state.scans).toBe(0);
+    });
+
+    it("SETTINGS-123: a build that pins its game's code is not offered on the program's id alone", () => {
+        const pinned: KnownEntry = {
+            ...demo,
+            manifest: {
+                ...demo.manifest,
+                games: demo.manifest.games.map(g => ({
+                    ...g,
+                    builds: (g.builds ?? []).map(b => ({ ...b, gameCodeSha1: ['b'.repeat(40)] })),
+                })),
+            },
+        };
+        const state = { running: [buildOf(demo, 0)], installed: [] as string[], scans: 0, now: 0 };
+        expect(offersFor([pinned], state).current()).toBeNull();
+    });
 });

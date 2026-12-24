@@ -9,7 +9,7 @@ import { DirectAttach, DIRECT_POLL_MS } from '../attach/direct-attach.js';
 import { daemonLoop } from '../loop-watch.js';
 import { InstallRoutes } from '../install/install-routes.js';
 import { KNOWN_PLUGINS } from '../install/known-plugins.js';
-import { machineScan, runningBuildIds } from '../install/offer-scan.js';
+import { machineScan, runningBuildIdsWhen } from '../install/offer-scan.js';
 import { InstallOffers } from '../install/offers.js';
 import { readInstallState } from '../install/install-state.js';
 import { hiddenPresets } from '../install/install-files.js';
@@ -260,7 +260,9 @@ async function pluginInstaller(
     const offers = new InstallOffers({
         index: KNOWN_PLUGINS,
         uninstalled: () => installer.knownList(),
-        runningBuildIds: () => runningBuildIds(machineScan()),
+        /* GAMESLATE_DIRECT_ATTACH=0, and a PC with no /proc to read, look at no program */
+        runningBuildIds: () =>
+            runningBuildIdsWhen(directAttachOn(process.env, currentOs().desktop), machineScan),
         now: monotonicMs,
     });
     return { installer, routes: new InstallRoutes(installer, undefined, offers) };
