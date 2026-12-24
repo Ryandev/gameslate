@@ -10,7 +10,7 @@ import {
 
 /* A clock the test steps by hand: each frame advances it by FRAME_MS and runs what was asked. */
 const FRAME_MS = 16;
-function steppedClock() {
+function steppedClock({ frameMs = FRAME_MS } = {}) {
     let t = 0;
     let queued: (() => void) | null = null;
     const clock: SettleClock = {
@@ -25,7 +25,7 @@ function steppedClock() {
     };
     const step = (frames = 1) => {
         for (let i = 0; i < frames && queued; i++) {
-            t += FRAME_MS;
+            t += frameMs;
             const run = queued;
             queued = null;
             run();
@@ -39,12 +39,20 @@ function row() {
     const el = document.createElement('li');
     document.body.append(el);
     let top = 5000;
+    let landsAt: number | null = 350;
     vi.spyOn(el, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, top, 300, 80));
     const scrolls = vi.fn(() => {
-        top = 350;
+        if (landsAt !== null) top = landsAt;
     });
     el.scrollIntoView = scrolls;
-    return { el, scrolls, moveBy: (px: number) => (top += px) };
+    return {
+        el,
+        scrolls,
+        moveBy: (px: number) => (top += px),
+        /** where scrollIntoView puts the row; null: the scroll can't move it (not tall enough yet) */
+        scrollLandsAt: (y: number | null) => (landsAt = y),
+        setTop: (y: number) => (top = y),
+    };
 }
 
 afterEach(() => {
@@ -67,7 +75,7 @@ describe('REPORTS-25: the problem stays in view while Settings lays out', () => 
         expect(r.scrolls).toHaveBeenCalledTimes(2);
     });
 
-    it('does not call the page still after one slow frame: it needs frames, not only time', () => {
+    it('a long gap in time without frames does not count as stillness: it needs frames too', () => {
         const { clock, step, running, wait } = steppedClock();
         const r = row();
         settleIntoView(r.el, clock);
@@ -78,6 +86,39 @@ describe('REPORTS-25: the problem stays in view while Settings lays out', () => 
         step();
         expect(r.scrolls).toHaveBeenCalledTimes(2);
         step(SETTLE_STABLE_FRAMES + Math.ceil(SETTLE_STABLE_MS / FRAME_MS));
+        expect(running()).toBe(false);
+    });
+
+    it('does not stop on frames spread over less than the stable time', () => {
+        const { clock, step, running } = steppedClock({ frameMs: 10 });
+        const r = row();
+        settleIntoView(r.el, clock);
+        step(SETTLE_STABLE_FRAMES + 3);
+        expect(running()).toBe(true);
+        step(Math.ceil(SETTLE_STABLE_MS / 10));
+        expect(running()).toBe(false);
+    });
+
+    it('a row still but off screen is not settled: it keeps going until the row is on screen', () => {
+        const { clock, step, running } = steppedClock();
+        const r = row();
+        r.scrollLandsAt(null);
+        settleIntoView(r.el, clock);
+        step(Math.ceil((SETTLE_STABLE_MS * 3) / FRAME_MS));
+        expect(running()).toBe(true);
+        r.setTop(350);
+        step(Math.ceil(SETTLE_STABLE_MS / FRAME_MS) + SETTLE_STABLE_FRAMES);
+        expect(running()).toBe(false);
+    });
+
+    it('a row that never gets on screen stops at the limit', () => {
+        const { clock, step, running } = steppedClock();
+        const r = row();
+        r.scrollLandsAt(null);
+        settleIntoView(r.el, clock);
+        step(Math.floor(SETTLE_LIMIT_MS / FRAME_MS) - 2);
+        expect(running()).toBe(true);
+        step(4);
         expect(running()).toBe(false);
     });
 
