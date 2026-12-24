@@ -485,6 +485,27 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   only when the mesh names cells (version 3); a mesh that names none is never drawn for it, as
   before (MAP-19): the vector drawing is, and until the mesh has loaded and said whether it names
   cells, too. _(#329)_
+- **MAP-99** A pin can name the map cell it is in (`cell`, the same ids as MAP-19's `exploredWhen`).
+  Where its layer hides that cell at "Only what I've found" (not explored), the pin is not drawn,
+  nor counted in a group of pins, whatever its kind, unless the player has it done, routed to it
+  or spotlit it (the spotlight on the pin or its objective, or a route that goes through it; a
+  nudge-only trail spotlights no pin, so it brings none back); their own notes are drawn by the notes' own
+  settings (Show notes, Hide completed), not by their cell. The pin's name goes nowhere
+  either: a spot card's link ("Opens: ..."), the chat's map list and chips, and the buttons and
+  follow-ups under a reply leave it out, as they leave out any pin the level keeps back
+  (SPOILERS-15, 16, 25). At "What's left, not what it is" and
+  "Everything" nothing changes, and a pin naming no cell, or a cell the layer names no condition
+  for or whose condition isn't read, is drawn (unknown is never "not explored"). A pin gets its
+  cell from the pack only: the core does not work it out from its position, as rooms overlap on
+  some floors. Pins looked up by id from pack data (the guide's `pinHere`, the collectible
+  rows) are out of scope of the cell rule. _(#368: a Forest Temple floor with three rooms entered showed the enemy markers
+  and pin groups of the rooms the map hides)_
+- **MAP-100** The line (MAP-101) is drawn once for the page, not for each picture or section, and
+  only when the PC says other code built the maps ("older"). It is not drawn when the maps are
+  current, when none were ever built (the Map's own message for that stands), when the installed
+  plugin has no code to rebuild them with, or while the PC has not said (MAP-17 says those in the
+  Map). A build the PC starts when none are built (MAP-80) never replaces an older build, so no
+  line says one is under way. _(#383)_
 - **MAP-101** When the game shown has maps built by older asset code than its installed plugin's
   (MAP-17), Inventory, Ref and the Map's message for a place without a map each say so in one quiet
   line above their content, in the muted note style, about the pictures as well as the maps: "This
@@ -493,9 +514,3 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   Map's own line (MAP-17) stands where there is a map, so it gets no second one. _(#383, the
   maintainer, 2026-12-24: maps built on 20 December by plugin 0.2.8 left Inventory with "no
   graphics/icons", and nothing there said a rebuild would bring them)_
-- **MAP-100** The line (MAP-101) is drawn once for the page, not for each picture or section, and
-  only when the PC says other code built the maps ("older"). It is not drawn when the maps are
-  current, when none were ever built (the Map's own message for that stands), when the installed
-  plugin has no code to rebuild them with, or while the PC has not said (MAP-17 says those in the
-  Map). A build the PC starts when none are built (MAP-80) never replaces an older build, so no
-  line says one is under way. _(#383)_
