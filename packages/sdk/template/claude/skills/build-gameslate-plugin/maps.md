@@ -44,6 +44,8 @@ Anything with a place to move through, a track or a board still gets one.
   `any` of its cells; a passage the game's map never counts gets no condition, or it never shows.
   Use the same id for a cell on every layer (the whole map's cell and the cell-area path on a
   zone's map): a list's `mapCell` then finds it wherever the player is.
+  A pin in such a cell names it with `cell` (the same id), or its marker still shows at "Only what
+  I've found" where the room doesn't: the core never works a pin's cell out from its position.
   Test it at levels 1 to 3 with the core's own rule, `cellViewFor(layer, state, level)(cell)`
   (sdk 0.7.3; never a copy of it), on hand-made map bytes, the bought map's bit alone and an
   unread map among the rows (gameslate-ps1 `map.test.ts`, SOTN-15).

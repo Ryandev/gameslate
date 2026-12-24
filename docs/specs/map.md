@@ -481,3 +481,12 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   only when the mesh names cells (version 3); a mesh that names none is never drawn for it, as
   before (MAP-19): the vector drawing is, and until the mesh has loaded and said whether it names
   cells, too. _(#329)_
+- **MAP-99** A pin can name the map cell it is in (`cell`, the same ids as MAP-19's `exploredWhen`).
+  Where its layer hides that cell at "Only what I've found" (not explored), the pin is not drawn,
+  nor counted in a group of pins, whatever its kind, unless the player has it done, routed to it
+  or spotlit it; their own notes are always drawn. At "What's left, not what it is" and
+  "Everything" nothing changes, and a pin naming no cell, or a cell the layer names no condition
+  for or whose condition isn't read, is drawn (unknown is never "not explored"). A pin gets its
+  cell from the pack only: the core does not work it out from its position, as rooms overlap on
+  some floors. _(#368: a Forest Temple floor with three rooms entered showed the enemy markers
+  and pin groups of the rooms the map hides)_

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { MapLandmark, MapLayer } from '@gameslate/sdk';
+import { cellViewFor, type MapLandmark, type MapLayer } from '@gameslate/sdk';
 import { getLandmarkDoneState } from '../ai/llm.js';
 import { isSpotlit } from '../map/map-focus.js';
 import { nudgeHighlightFor, routeWaypointsFor } from '../map/MapLayers.js';
@@ -59,6 +59,18 @@ function usePinsAsSeen(
     };
 }
 
+/** What decides whether a pin shows: its category and the level's view of its cell (MAP-99). */
+function usePinFilters(
+    p: Parameters<typeof categoryShownFor>[0] & Pick<MapPanelProps, 'gameState'>,
+    layer: MapLayer,
+) {
+    const { scope } = useSpoilers();
+    return {
+        categoryShown: categoryShownFor(p),
+        cellView: cellViewFor(layer, p.gameState, scope.level),
+    };
+}
+
 /**
  * What the map draws on this floor: the pins that pass the player's filters, their own notes,
  * live actors, and the AI route's highlight and waypoints.
@@ -98,7 +110,7 @@ export function useVisiblePins(
             ),
         [gameState?.partners, p.locationId, activeLayer, p.mapConfig.layers.length],
     );
-    const categoryShown = categoryShownFor(p);
+    const { categoryShown, cellView } = usePinFilters(p, activeLayer);
     /* Opened chests and marked pins stay, greyed out, unless the player hides completed ones. */
     const passed = activeLayer.landmarks.filter(lm =>
         isPinVisible(lm, {
@@ -112,6 +124,7 @@ export function useVisiblePins(
             difficultyUnknown: p.difficultyUnknown,
             isSpotlighted,
             categoryShown,
+            cellView,
         }),
     );
     const { landmarks, unseen, named, heldContext } = usePinsAsSeen(passed, p, isSpotlighted);

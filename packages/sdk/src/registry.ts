@@ -61,6 +61,9 @@ export const LandmarkSchema = z.object({
     /** the area (location id) it is in or leads to, where one map spans several (a sea chart's
      * islands): unvisited, the pin is unseen (SPOILERS-12, sdk 0.6.0) */
     area: z.string().min(1).optional(),
+    /** the map cell (`data-cell`, `exploredWhen`) it is in, named by the pack: where the layer
+     * hides that cell at "Only what I've found" the pin is not drawn until it is found (MAP-99) */
+    cell: z.string().regex(CELL_ID_PATTERN, 'a cell id').optional(),
     /** which story layer of the area it belongs to (the characters of one chapter), for a pack's
      * pin rule to match (`match.storyLayer`) and hide while another layer is live (sdk 0.6.0) */
     storyLayer: z.string().min(1).optional(),
