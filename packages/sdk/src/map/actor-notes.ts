@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { AssetIdSchema } from '../assets.js';
 import { ConditionSchema } from '../condition.js';
+import { CatalogueIdSchema } from '../catalogue/id.js';
 
 /*
  * The file a catalogue names as its `actorNotes` (sdk 0.7.0, MAP-20): what the player's own game
@@ -43,6 +44,10 @@ export const ActorFactsSchema = z
         /** where it is met, one line a group ("Skills 1-2: E1M1-E1M7"), drawn first as the Where
          * line (design rule 10); longer than a `stats` value may be (QUEST-13, sdk 0.22.0) */
         where: z.array(Long).min(1).max(8).optional(),
+        /** the choices of the Ref list's filters it belongs to, by filter id (QUEST-21, sdk
+         * 0.32.0): `{ kind: ['boss'], area: ['a', 'b'] }`, several choices of one filter allowed
+         * (an enemy met in two areas); `actorFilterEntryProblems` checks the ids */
+        filters: z.record(CatalogueIdSchema, z.array(CatalogueIdSchema).min(1).max(20)).optional(),
         hp: z.number().int().nonnegative().optional(),
         /** other numbers the game keeps (Attack, Defence, EXP), in the game's own words */
         stats: z
