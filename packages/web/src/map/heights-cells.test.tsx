@@ -23,8 +23,15 @@ import {
 } from './heights-gl.js';
 import { device } from './heights-speed.js';
 import { BaseMap } from './MapLayers.js';
+import { useBaseMap } from './useBaseMap.js';
+import { SpoilersProvider } from '../widgets/Spoilers.js';
+import { EVERYTHING_SCOPE } from '../spoilers/spoiler-scope.js';
 import { fakeGl } from '../testing/fakeGl.js';
+import { mapPanelProps } from '../testing/mapPanelProps.js';
 import { render } from '../testing/render.js';
+
+/* the heights the hook reads: by hand, not fetched */
+vi.mock('../hooks/useHeights.js', () => ({ useHeights: () => heights }));
 
 /* Two rooms stacked: "hall" (explored) and "tower" (not), each a triangle on the same spot at its
  * own height, a wall each, and a triangle and a wall in no room. By hand, no game data. */
@@ -287,5 +294,131 @@ describe('MAP-110, MAP-112: the map with a hidden room', () => {
         const masks = f.named('bufferData').filter(c => c[2] instanceof Uint8Array);
         expect(Array.from(masks[2]?.[2] as Uint8Array)).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 1]);
         expect(fogged(container)).toEqual([]);
+    });
+});
+
+describe('MAP-114: a poll that opens no room sends the card nothing, through the hook', () => {
+    const SVG =
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-heights-reach="900">' +
+        '<g data-ground="" data-cell="tower"><g fill="#131c2e"><path d="M10 10L30 10L30 20Z"/></g></g></svg>';
+    const plan = parseVectorFloorplan(SVG);
+    const hookLayer = { id: 'act1', name: 'Act 1', yRange: [-1000, 1000], ...layer } as MapLayer;
+    const v = {
+        base: {
+            hasMeshLayer: false,
+            showRendered3d: false,
+            renderedMapUrl: '',
+            rawSvgUrl: 'maps/act1.svg',
+        },
+        isTiltedOrRotated: false,
+        angles3d: { yawDeg: 0, pitchDeg: 90 },
+        vectorFloorplan: plan,
+    } as unknown as Parameters<typeof useBaseMap>[1];
+
+    function Card(props: { gameState: GameState }) {
+        const p = { ...mapPanelProps(), gameState: props.gameState, yCoord: 0 };
+        const { cellView, shading } = useBaseMap(p, v, hookLayer, hookLayer);
+        return (
+            <BaseMap
+                kind="vector"
+                view={{
+                    layer: hookLayer,
+                    vbW: 100,
+                    vbH: 100,
+                    angles: { yawDeg: 0, pitchDeg: 90 },
+                }}
+                gameId="game"
+                assetRev=""
+                imageExt="webp"
+                tilted={false}
+                renderedUrl={null}
+                rawSvgUrl="maps/act1.svg"
+                plan={plan}
+                cellView={cellView}
+                shading={shading}
+                onCenterYLoaded={() => {}}
+            />
+        );
+    }
+    const card = (s: GameState) => (
+        <SpoilersProvider
+            value={{ scope: { ...EVERYTHING_SCOPE, level: 'found' }, reveal: () => {} }}
+        >
+            <Card gameState={s} />
+        </SpoilersProvider>
+    );
+
+    it('sends the mask once for two polls of the same rooms, again when a room opens', () => {
+        let nextId = 0;
+        const asked = new Map<number, () => void>();
+        vi.stubGlobal('requestAnimationFrame', (cb: () => void) => {
+            asked.set(++nextId, cb);
+            return nextId;
+        });
+        vi.stubGlobal('cancelAnimationFrame', (id: number) => asked.delete(id));
+        const f = fakeGl();
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(f.gl as never);
+        const frame = () =>
+            act(() => {
+                const now = [...asked.values()];
+                asked.clear();
+                now.forEach(cb => cb());
+            });
+        const masks = () => f.named('bufferData').filter(c => c[2] instanceof Uint8Array);
+
+        const { rerender } = render(card(hallOnly));
+        frame();
+        expect(masks()).toHaveLength(2);
+        /* a poll: a new game state, the same rooms open */
+        rerender(card(state([0b01, 0])));
+        frame();
+        rerender(card(state([0b01, 0])));
+        frame();
+        expect(masks()).toHaveLength(2);
+        rerender(card(both));
+        frame();
+        expect(masks()).toHaveLength(4);
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+    });
+});
+
+describe('MAP-110, MAP-113: overlapping floors with one room hidden', () => {
+    /* two floors whose triangles overlap in x and z: the upper floor's room is the hidden one */
+    const overlap = decodeHeights(
+        encodeHeights({
+            triangles: [
+                [0, 0, 0, 10, 0, 0, 0, 10, 0],
+                [0, 0, 100, 10, 0, 100, 0, 10, 100],
+            ],
+            walls: [],
+            triangleCells: ['hall', 'tower'],
+            wallCells: [],
+        }),
+    );
+
+    it('only the shown floor is in the median height', () => {
+        const shown = shownCells(overlap, viewAt('found'));
+        expect(Array.from(shown ?? [])).toEqual([1, 1, 0]);
+        expect(medianHeightWithin(overlap, [-1000, 1000], shown)).toBe(0);
+        expect(medianHeightWithin(overlap, [-1000, 1000], shownCells(overlap, viewAt('all')))).toBe(
+            50,
+        );
+    });
+
+    it('only the shown floor is sent as on, so only it is in the depth-tested draw', () => {
+        const f = fakeGl();
+        const st = createHeightsGl(f.canvas);
+        if (!st) throw new Error('no gl');
+        expect(uploadHeights(st, overlap)).toBe(true);
+        uploadShownCells(st, overlap, shownCells(overlap, viewAt('found')) ?? new Uint8Array());
+        const corners = f.named('bufferData').find(c => c[2] instanceof Uint8Array);
+        expect(Array.from((corners?.[2] as Uint8Array | undefined) ?? [])).toEqual([
+            1, 1, 1, 0, 0, 0,
+        ]);
+        /* a corner whose byte is off is discarded before the depth is written (the string test above) */
+        expect(GROUND_FRAGMENT_CELLS.indexOf('if (v_on < 0.5) discard;')).toBeLessThan(
+            GROUND_FRAGMENT_CELLS.indexOf('gl_FragDepth'),
+        );
     });
 });

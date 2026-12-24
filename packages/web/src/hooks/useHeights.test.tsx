@@ -111,3 +111,49 @@ describe('MAP-77: the heights of one drawing stay while its next revision loads'
         pending.forEach(done => done());
     });
 });
+
+describe('MAP-109: the app reads a version 2 file, and not one past the cap', () => {
+    const two = encodeHeights({
+        triangles: [[0, 0, 0, 5, 0, 0, 0, 5, 40]],
+        walls: [[0, 0, 5, 5, 1, 2]],
+        triangleCells: ['hall'],
+        wallCells: ['tower'],
+    });
+
+    it('reads the cells a version 2 file names', async () => {
+        expect(two[4]).toBe(2);
+        answer(two);
+        const data = await fetchHeights('/x/maps/a.heights.bin');
+        expect(Array.from(data?.cells?.triangles ?? [])).toEqual([1]);
+        expect(Array.from(data?.cells?.walls ?? [])).toEqual([2]);
+        expect(data?.cells?.names).toEqual(['hall', 'tower']);
+    });
+
+    it('does not draw a version 2 file cut short, or with a slot past its names', async () => {
+        answer(two.subarray(0, two.length - 2));
+        expect(await fetchHeights('/x')).toBeNull();
+        const bad = two.slice();
+        /* the triangle's slot: after the 20-byte header and the 15 floats */
+        new DataView(bad.buffer).setUint16(20 + 15 * 4, 9, true);
+        answer(bad);
+        expect(await fetchHeights('/x')).toBeNull();
+    });
+
+    it('reads a file of exactly the cap, which is not past it', async () => {
+        /* the length check passes at the cap; the file is then refused as no heights file (MAP-77) */
+        const arrayBuffer = vi.fn(() => Promise.resolve(new ArrayBuffer(0)));
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() =>
+                Promise.resolve({
+                    ok: true,
+                    status: 200,
+                    headers: new Headers({ 'content-length': String(HEIGHTS_CELLS_MAX_BYTES) }),
+                    arrayBuffer,
+                }),
+            ),
+        );
+        expect(await fetchHeights('/x')).toBeNull();
+        expect(arrayBuffer).toHaveBeenCalled();
+    });
+});

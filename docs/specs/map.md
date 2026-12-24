@@ -378,7 +378,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-110** The ground and walls of a cell the layer does not show (masked, or withheld) are not
   drawn at any spoiler level, and stay out of the depth test, so they can't hide the floor under
   them. A triangle or wall with no cell, or a cell the layer names no condition for, is drawn
-  (MAP-19). _(#367)_
+  (MAP-19). The shader's pixels are covered by string and mask-byte tests, and the live check of a hidden
+  room is a runsheet item. _(#367)_
 - **MAP-111** A plan whose ground or walls shapes name cells is shaded when the heights name cells
   too; where they don't, it is drawn as the SVG, as before (MAP-72). _(#367)_
 - **MAP-112** At "What's left, not what it is" the fog covers a masked cell's ground and walls
