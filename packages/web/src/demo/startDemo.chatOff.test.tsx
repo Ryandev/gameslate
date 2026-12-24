@@ -99,7 +99,11 @@ describe('the demo page and the AI chat', () => {
             await startDemo({
                 realFetch,
                 quickJsPath: 'q.wasm',
-                buildLocalMap: () => Promise.resolve({}),
+                openMapBuilder: () =>
+                    Promise.resolve({
+                        level: () => Promise.resolve({ matched: 0, built: 0, failed: [] }),
+                        close: () => undefined,
+                    }),
             });
         });
         const reason = document.querySelector('[data-testid=chat-off-reason]')?.textContent;

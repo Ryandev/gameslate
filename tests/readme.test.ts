@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -8,6 +9,7 @@ import {
     gamesTable,
     spliceGamesTable,
     supportedGames,
+    writeGamesTable,
 } from '../tools/readme-games.mjs';
 
 /* The README for players (docs/specs/readme-players.md): its generated table, its picture, its credits. */
@@ -61,6 +63,34 @@ describe('the README', () => {
         expect(spliceGamesTable(stale, ROOT)).toBe(readme);
         expect(() => spliceGamesTable('no markers', ROOT)).toThrow(TABLE_START);
         expect(readme.indexOf(TABLE_START)).toBeLessThan(readme.indexOf(TABLE_END));
+    });
+
+    it("README-02: pinning a version puts it in the table, and leaves the README's own text", () => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), 'readme-games-'));
+        try {
+            const copies = path.join(root, 'tests/fixtures/plugin-manifests');
+            fs.mkdirSync(copies, { recursive: true });
+            fs.writeFileSync(
+                path.join(copies, 'n64.json'),
+                JSON.stringify({ name: 'N64', games: [{ title: 'A Game' }] }),
+            );
+            const pin = { id: 'n64', repo: 'Owner/gameslate-n64', version: '9.8.7' };
+            fs.writeFileSync(
+                path.join(root, 'plugins.lock.json'),
+                JSON.stringify({ plugins: [pin] }),
+            );
+            const file = path.join(root, 'README.md');
+            fs.writeFileSync(file, `before\n${TABLE_START}\n0.0.1\n${TABLE_END}\nafter\n`);
+            writeGamesTable(root);
+            const written = fs.readFileSync(file, 'utf8');
+            expect(written).toContain(
+                '| A Game | N64 | RetroArch | [gameslate-n64](https://github.com/Owner/gameslate-n64) 9.8.7 |',
+            );
+            expect(written).not.toContain('0.0.1');
+            expect(written.startsWith('before\n') && written.endsWith('\nafter\n')).toBe(true);
+        } finally {
+            fs.rmSync(root, { recursive: true, force: true });
+        }
     });
 
     it('README-02: has a row for every game of every pinned plugin, PlayStation and GameCube too', () => {

@@ -32,7 +32,8 @@ export function daemonPaths({ env, home, uid, dirs, here }: DaemonPathsFrom) {
      * unset: prefer a source checkout (the dist/gameslate.mjs bundle),
      * else the installed ~/.local/share/gameslate layout. */
     const installRoot = dirs.dataDir(home);
-    const firstExisting = (...cands: string[]) => cands.find(c => fs.existsSync(c)) ?? cands[0];
+    const firstExisting = (first: string, ...more: string[]) =>
+        [first, ...more].find(c => fs.existsSync(c)) ?? first;
     const webDistDir =
         env.GAMESLATE_WEB_DIR ??
         firstExisting(path.resolve(here, '../packages/web/dist'), path.join(installRoot, 'web'));

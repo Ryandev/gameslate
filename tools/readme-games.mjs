@@ -75,9 +75,13 @@ export function spliceGamesTable(readme, repoRoot) {
     return `${readme.slice(0, start + TABLE_START.length)}\n\n${gamesTable(repoRoot)}\n\n${readme.slice(end)}`;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-    const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+/** Brings README.md's table in step with the pins on disk; `tools/pin-plugin.mjs` runs it too. */
+export function writeGamesTable(repoRoot) {
     const file = path.join(repoRoot, 'README.md');
     fs.writeFileSync(file, spliceGamesTable(fs.readFileSync(file, 'utf8'), repoRoot));
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+    writeGamesTable(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'));
     console.log('wrote README.md');
 }

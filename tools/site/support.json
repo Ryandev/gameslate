@@ -1,0 +1,633 @@
+{
+  "release": "v2.4.2",
+  "plugins": [
+    {
+      "id": "dreamcast",
+      "repo": "Ryandev/gameslate-dreamcast",
+      "version": "0.2.4",
+      "games": [
+        {
+          "gameId": "sonic-adventure",
+          "title": "Sonic Adventure",
+          "builds": [
+            {
+              "id": "MK-51000.V1.005",
+              "label": "US disc (MK-51000, version 1.005)",
+              "verification": "shared_save"
+            }
+          ],
+          "path": "plugin/sonic-adventure/README.md"
+        }
+      ]
+    },
+    {
+      "id": "gamecube",
+      "repo": "Ryandev/gameslate-gamecube",
+      "version": "0.8.23",
+      "games": [
+        {
+          "gameId": "wind-waker",
+          "title": "The Legend of Zelda: The Wind Waker",
+          "builds": [
+            {
+              "id": "GZLE01.00",
+              "label": "US disc, first revision (GZLE01)",
+              "verification": "shared_save"
+            }
+          ],
+          "path": "plugin/wind-waker/README.md"
+        }
+      ]
+    },
+    {
+      "id": "idtech1",
+      "repo": "Ryandev/gameslate-idtech1",
+      "version": "0.8.8",
+      "games": [
+        {
+          "gameId": "doom",
+          "title": "Doom (idTech 1)",
+          "builds": [
+            {
+              "id": "4c82b6ce72a4173179c49c6b13538376fe92e3e4",
+              "label": "dsda-doom 0.30.1 (Linux x64)",
+              "verification": "live_played"
+            }
+          ],
+          "path": "src/README.md"
+        }
+      ]
+    },
+    {
+      "id": "n64",
+      "repo": "Ryandev/gameslate-n64",
+      "version": "0.159.8",
+      "games": [
+        {
+          "gameId": "banjo-kazooie",
+          "title": "Banjo-Kazooie",
+          "builds": [
+            {
+              "id": "NBKE.0",
+              "label": "US N64 ROM 1.0 (sha1 1fe16320…)",
+              "verification": "live_route"
+            }
+          ],
+          "path": "plugin/banjo-kazooie/README.md"
+        },
+        {
+          "gameId": "body-harvest",
+          "title": "Body Harvest",
+          "builds": [
+            {
+              "id": "NBHE.0",
+              "label": "US N64 ROM (sha1 bbb6666f…)",
+              "verification": "tas_verified"
+            }
+          ],
+          "path": "plugin/body-harvest/README.md"
+        },
+        {
+          "gameId": "bomberman-hero",
+          "title": "Bomberman Hero",
+          "builds": [
+            {
+              "id": "NBDE.0",
+              "label": "US N64 ROM (sha1 a36364b7…)",
+              "verification": "tas_verified"
+            }
+          ],
+          "path": "plugin/bomberman-hero/README.md"
+        },
+        {
+          "gameId": "castlevania-legacy-of-darkness",
+          "title": "Castlevania: Legacy of Darkness",
+          "builds": [
+            {
+              "id": "ND4E.0",
+              "label": "US N64 ROM (sha1 879ead98…)",
+              "verification": "tas_verified"
+            }
+          ],
+          "path": "plugin/castlevania-legacy-of-darkness/README.md"
+        },
+        {
+          "gameId": "conkers-bad-fur-day",
+          "title": "Conker's Bad Fur Day",
+          "builds": [
+            {
+              "id": "NFUE.0",
+              "label": "US N64 ROM (sha1 4cbadd3c…)",
+              "verification": "live_route"
+            }
+          ],
+          "path": "plugin/conkers-bad-fur-day/README.md"
+        },
+        {
+          "gameId": "diddy-kong-racing",
+          "title": "Diddy Kong Racing",
+          "builds": [
+            {
+              "id": "NDYE.1",
+              "label": "US N64 ROM 1.1 (sha1 6d96743d…)",
+              "verification": "live_route"
+            }
+          ],
+          "path": "plugin/diddy-kong-racing/README.md"
+        },
+        {
+          "gameId": "donkey-kong-64",
+          "title": "Donkey Kong 64",
+          "builds": [
+            {
+              "id": "NDOE.0",
+              "label": "US N64 ROM (sha1 cf806ff2…)",
+              "verification": "live_route"
+            }
+          ],
+          "path": "plugin/donkey-kong-64/README.md"
+        },
+        {
+          "gameId": "doom-64",
+          "title": "Doom 64",
+          "builds": [
+            {
+              "id": "NDME.0",
+              "label": "US N64 ROM (sha1 799a588d…)",
+              "verification": "tas_verified"
+            }
+          ],
+          "path": "plugin/doom-64/README.md"
+        },
+        {
+          "gameId": "dr-mario-64",
+          "title": "Dr. Mario 64",
+          "builds": [
+            {
+              "id": "NN6E.0",
+              "label": "US N64 ROM (md5 1a793636…)",
+              "verification": "live_route"
+            }
+          ],
+          "path": "plugin/dr-mario-64/README.md"
+        },
+        {
+          "gameId": "f-zero-x",
+          "title": "F-Zero X",
+          "builds": [
+            {
+              "id": "CFZE.0",
+              "label": "US N64 ROM (md5 753437d0…)",
+              "verification": "live_played"
+            }
+          ],
+          "path": "plugin/f-zero-x/README.md"
+        },
+        {
+          "gameId": "goldeneye-007",
+          "title": "GoldenEye 007",
+          "builds": [
+            {
+              "id": "NGEE.0",
+              "label": "US N64 ROM (sha1 abe01e4a…)",
+              "verification": "live_route"
+            }
+          ],
+          "path": "plugin/goldeneye-007/README.md"
+        },
+        {
+          "gameId": "harvest-moon-64",
+          "title": "Harvest Moon 64",
+          "builds": [
+            {
+              "id": "NYWE.0",
+              "label": "US N64 ROM (sha1 90631460…)",
+              "verification": "live_route"
+            }
+          ],
+          "path": "plugin/harvest-moon-64/README.md"
+        },
+        {
+          "gameId": "kirby-64",
+          "title": "Kirby 64: The Crystal Shards",
+          "builds": [
+            {
+              "id": "NK4E.0",
+              "label": "US N64 ROM (sha1 6cea2d46…)",
+              "verification": "live_route"
+            }
+          ],
+          "path": "plugin/kirby-64/README.md"
+        },
+        {
+          "gameId": "mario-golf",
+          "title": "Mario Golf",
+          "builds": [
+            {
+              "id": "NMFE.0",
+              "label": "US N64 ROM (sha1 c7b9e24f…, the decomp's e2c4e7a9… once padded)",
+              "verification": "tas_verified"
+            }
+          ],
+          "path": "plugin/mario-golf/README.md"
+        },
+        {
+          "gameId": "mario-kart-64",
+          "title": "Mario Kart 64",
+          "builds": [
+            {
+              "id": "NKTE.0",
+              "label": "US N64 ROM (sha1 579c48e2…)",
+              "verification": "live_route"
+            }
+          ],
+          "path": "plugin/mario-kart-64/README.md"
+        },
+        {
+          "gameId": "mario-party",
+          "title": "Mario Party",
+          "builds": [
+            {
+              "id": "CLBE.0",
+              "label": "US N64 ROM (sha1 1159bd56…)",
+              "verification": "live_route"
+            }
+          ],
+          "path": "plugin/mario-party/README.md"
+        },
+        {
+          "gameId": "mario-party-3",
+          "title": "Mario Party 3",
+          "builds": [
+            {
+              "id": "NMVE.0",
+              "label": "US N64 ROM (sha1 6beb80ff…)",
+              "verification": "live_route"
+            }
+          ],
+          "path": "plugin/mario-party-3/README.md"
+        },
+        {
+          "gameId": "mario-tennis",
+          "title": "Mario Tennis",
+          "builds": [
+            {
+              "id": "NM8E.0",
+              "label": "US N64 ROM (sha1 999047f0…)",
+              "verification": "tas_verified"
+            }
+          ],
+          "path": "plugin/mario-tennis/README.md"
+        },
+        {
+          "gameId": "paper-mario-64",
+          "title": "Paper Mario",
+          "builds": [
+            {
+              "id": "NMQE.0",
+              "label": "US N64 ROM (sha1 3837f44c…)",
+              "verification": "live_route"
+            }
+          ],
+          "path": "plugin/paper-mario-64/README.md"
+        },
+        {
+          "gameId": "pokemon-puzzle-league",
+          "title": "Pokémon Puzzle League",
+          "builds": [
+            {
+              "id": "NPNE.0",
+              "label": "US N64 ROM (md5 e722576a…)",
+              "verification": "live_route"
+            }
+          ],
+          "path": "plugin/pokemon-puzzle-league/README.md"
+        },
+        {
+          "gameId": "pokemon-stadium",
+          "title": "Pokémon Stadium",
+          "builds": [
+            {
+              "id": "NPOE.0",
+              "label": "US N64 ROM (sha1 ed7bef5a…)",
+              "verification": "tas_verified"
+            }
+          ],
+          "path": "plugin/pokemon-stadium/README.md"
+        },
+        {
+          "gameId": "quest-64",
+          "title": "Quest 64",
+          "builds": [
+            {
+              "id": "NETE.0",
+              "label": "US N64 ROM (sha1 91b96e93…)",
+              "verification": "live_route"
+            }
+          ],
+          "path": "plugin/quest-64/README.md"
+        },
+        {
+          "gameId": "space-station-silicon-valley",
+          "title": "Space Station Silicon Valley",
+          "builds": [
+            {
+              "id": "NSVE.0",
+              "label": "US N64 ROM (sha1 e5e09205…)",
+              "verification": "tas_verified"
+            }
+          ],
+          "path": "plugin/space-station-silicon-valley/README.md"
+        },
+        {
+          "gameId": "star-fox-64",
+          "title": "Star Fox 64",
+          "builds": [
+            {
+              "id": "NFXE.0",
+              "label": "US 1.0 N64 ROM (md5 caf9a78d…)",
+              "verification": "live_route"
+            },
+            {
+              "id": "NFXE.1",
+              "label": "US 1.1 N64 ROM (sha1 09f0d105…, md5 741a94ee…, the decomp's build)",
+              "verification": "attract_only"
+            }
+          ],
+          "path": "plugin/star-fox-64/README.md"
+        },
+        {
+          "gameId": "super-mario-64",
+          "title": "Super Mario 64",
+          "builds": [
+            {
+              "id": "NSME.0",
+              "label": "US N64 ROM (sha1 9bef1128…)",
+              "verification": "live_route"
+            }
+          ],
+          "path": "plugin/super-mario-64/README.md"
+        },
+        {
+          "gameId": "smash-bros-64",
+          "title": "Super Smash Bros.",
+          "builds": [
+            {
+              "id": "NALE.0",
+              "label": "US N64 ROM (sha1 e2929e10…)",
+              "verification": "live_route"
+            }
+          ],
+          "path": "plugin/smash-bros-64/README.md"
+        },
+        {
+          "gameId": "wave-race-64",
+          "title": "Wave Race 64",
+          "builds": [
+            {
+              "id": "NWRE.1",
+              "label": "US Rev 1 N64 ROM (sha1 508dfc2d…)",
+              "verification": "live_played"
+            }
+          ],
+          "path": "plugin/wave-race-64/README.md"
+        },
+        {
+          "gameId": "yoshis-story",
+          "title": "Yoshi's Story",
+          "builds": [
+            {
+              "id": "NYSE.0",
+              "label": "US N64 ROM (sha1 b13072fe…)",
+              "verification": "tas_verified"
+            }
+          ],
+          "path": "plugin/yoshis-story/README.md"
+        }
+      ]
+    },
+    {
+      "id": "perfect-dark",
+      "repo": "Ryandev/gameslate-perfectdark",
+      "version": "0.5.4",
+      "games": [
+        {
+          "gameId": "perfect-dark",
+          "title": "Perfect Dark",
+          "builds": [
+            {
+              "id": "0925a5f6e0de10051c35266dac91f2e6771078bd",
+              "label": "PC port PAL final (pd.pal.x86_64)",
+              "verification": "live_played"
+            },
+            {
+              "id": "78eeb068a6707049c30a08e925e643cc3cab9e6c",
+              "label": "PC port NTSC final (pd.x86_64)",
+              "verification": "live_played"
+            }
+          ],
+          "path": "plugin/perfect-dark/README.md"
+        }
+      ]
+    },
+    {
+      "id": "ps1",
+      "repo": "Ryandev/gameslate-ps1",
+      "version": "0.4.15",
+      "games": [
+        {
+          "gameId": "castlevania-sotn",
+          "title": "Castlevania: Symphony of the Night",
+          "builds": [
+            {
+              "id": "SLUS-00067.f9c90ea5",
+              "label": "US Disc (SLUS_000.67)",
+              "verification": "tas_verified"
+            }
+          ],
+          "path": "plugin/castlevania-sotn/README.md"
+        },
+        {
+          "gameId": "chrono-cross",
+          "title": "Chrono Cross",
+          "builds": [
+            {
+              "id": "SLUS-01041.3d7086f2",
+              "label": "US Disc 1 (SLUS_010.41)",
+              "verification": "attract_only"
+            },
+            {
+              "id": "SLUS-01080.3d7086f2",
+              "label": "US Disc 2 (SLUS_010.80)",
+              "verification": "unit_only"
+            }
+          ],
+          "path": "plugin/chrono-cross/README.md"
+        },
+        {
+          "gameId": "chrono-trigger",
+          "title": "Chrono Trigger",
+          "builds": [
+            {
+              "id": "SLUS-01363.12d8bb23",
+              "label": "US Disc (SLUS_013.63 / Final Fantasy Chronicles)",
+              "verification": "attract_only"
+            }
+          ],
+          "path": "plugin/chrono-trigger/README.md"
+        },
+        {
+          "gameId": "final-fantasy-tactics",
+          "title": "Final Fantasy Tactics",
+          "builds": [
+            {
+              "id": "SCUS-94221.62bf6c0a",
+              "label": "US Disc (SCUS_942.21)",
+              "verification": "attract_only"
+            }
+          ],
+          "path": "plugin/final-fantasy-tactics/README.md"
+        },
+        {
+          "gameId": "legend-of-mana",
+          "title": "Legend of Mana",
+          "builds": [
+            {
+              "id": "SLUS-01013.f8c50409",
+              "label": "US Disc (SLUS_010.13, lom-decomp matching)",
+              "verification": "attract_only"
+            }
+          ],
+          "path": "plugin/legend-of-mana/README.md"
+        },
+        {
+          "gameId": "vagrant-story",
+          "title": "Vagrant Story",
+          "builds": [
+            {
+              "id": "SLUS-01040.130240e8",
+              "label": "US Disc (SLUS_010.40, rood-reverse matching)",
+              "verification": "tas_verified"
+            }
+          ],
+          "path": "plugin/vagrant-story/README.md"
+        },
+        {
+          "gameId": "xenogears",
+          "title": "Xenogears",
+          "builds": [
+            {
+              "id": "SLUS-00664.25adc86e",
+              "label": "US Disc 1 (SLUS_006.64)",
+              "verification": "attract_only"
+            },
+            {
+              "id": "SLUS-00669.f566b6af",
+              "label": "US Disc 2 (SLUS_006.69)",
+              "verification": "unit_only"
+            }
+          ],
+          "path": "plugin/xenogears/README.md"
+        }
+      ]
+    },
+    {
+      "id": "ps3",
+      "repo": "Ryandev/gameslate-ps3",
+      "version": "0.2.3",
+      "games": [
+        {
+          "gameId": "demons-souls",
+          "title": "Demon's Souls",
+          "builds": [
+            {
+              "id": "BLES00932.01.00",
+              "label": "European disc, version 01.00, no update installed",
+              "verification": "shared_save"
+            }
+          ],
+          "path": "plugin/demons-souls/README.md"
+        }
+      ]
+    },
+    {
+      "id": "shipofharkinian",
+      "repo": "Ryandev/gameslate-shipofharkinian",
+      "version": "0.8.10",
+      "games": [
+        {
+          "gameId": "2ship2harkinian",
+          "title": "The Legend of Zelda: Majora's Mask",
+          "builds": [
+            {
+              "id": "6d7eb1038a1eab8e024a0fa78c02b9ac4ccdff86",
+              "label": "2 Ship 2 Harkinian 4.0.2 (Linux x64)",
+              "verification": "live_played"
+            },
+            {
+              "id": "NZSE.0",
+              "label": "N64 US ROM in emulator",
+              "verification": "live_route"
+            }
+          ],
+          "path": "plugin/2ship2harkinian/README.md"
+        },
+        {
+          "gameId": "ship-of-harkinian",
+          "title": "The Legend of Zelda: Ocarina of Time",
+          "builds": [
+            {
+              "id": "0cd3fd52dd8834afa2fee593e555cb3ea893fab2",
+              "label": "Ship of Harkinian 9.1.2 (Linux x64)",
+              "verification": "live_played"
+            },
+            {
+              "id": "CZLE.2",
+              "label": "N64 US 1.2 ROM in emulator",
+              "verification": "live_route"
+            }
+          ],
+          "path": "plugin/ship-of-harkinian/README.md"
+        }
+      ]
+    },
+    {
+      "id": "timesplitters-2",
+      "repo": "Ryandev/gameslate-timesplitters2",
+      "version": "0.4.5",
+      "games": [
+        {
+          "gameId": "timesplitters-2",
+          "title": "TimeSplitters 2",
+          "builds": [
+            {
+              "id": "8a9aa6d976cb69489e87c4330cf86369",
+              "label": "TS2 Redux / Homefront The Revolution Win64",
+              "verification": "live_played"
+            }
+          ],
+          "path": "plugin/timesplitters-2/README.md"
+        }
+      ]
+    },
+    {
+      "id": "xbox360",
+      "repo": "Ryandev/gameslate-xbox360",
+      "version": "0.2.3",
+      "games": [
+        {
+          "gameId": "sonic-unleashed",
+          "title": "Sonic Unleashed",
+          "builds": [
+            {
+              "id": "53450812.77A0CF1B",
+              "label": "Xbox 360 disc (title 53450812, media 77A0CF1B), no title update",
+              "verification": "shared_save"
+            }
+          ],
+          "path": "plugin/sonic-unleashed/README.md"
+        }
+      ]
+    }
+  ]
+}

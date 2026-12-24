@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { meshWithCells } from '@gameslate/sdk';
+import { guardNotNull, meshWithCells } from '@gameslate/sdk';
 import { useBaseMap } from './useBaseMap.js';
 import { meshBuffers, type ParsedMeshData } from './mesh-gl.js';
 import type * as MeshGl from './mesh-gl.js';
@@ -34,8 +34,10 @@ function cellMesh(): ParsedMeshData {
     };
 }
 
+const firstLayer = mapPanelProps().mapConfig.layers[0];
+guardNotNull(firstLayer, 'the map has no floors');
 const layer = {
-    ...mapPanelProps().mapConfig.layers[0],
+    ...firstLayer,
     exploredWhen: { hall: { bit: { set: 'castleMap', index: 0, mask: 1 } } },
 };
 /* a tilted map whose layer hides cells and has a local mesh, and no vector plan to fall back on */

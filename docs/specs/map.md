@@ -280,7 +280,7 @@
   `hiddenWhen` follows its objective as before. _(#99 item 6: a Doom thing absent on the current
   skill states so itself)_
 - **MAP-54** While a build's parts land, the PC says `assets:updated` for a game at most once per 500 ms: the first announcement goes out at once (the player's place draws as soon as its part is stored), those that follow within the window become one, sent when the window ends, so none is lost and the last one always goes. A game's window does not hold back another game's. _(#164, from the review of #163: a Freedoom 1 build of 38 parts made a screen reload its map data up to 38 times)_
-- **MAP-51** A build starts with the part for the place the player is in (#133: "render the current map as soon as gameslate has finished building that map"). A part names the places it builds in its descriptor's optional `locations` (sdk 0.23.0); the core hands the job the live state's `locationId` (`firstLocation`) and builds the parts that name it first, the rest in the order the plugin listed them, and the demo's Worker does the same for the place its recording opens on. A plugin that names no places, a place no part names, and a game that isn't being read keep the listed order. _(Smallest reading: the ticket's other choice, a plugin-given hint, would need the plugin to know the live place, which it can't; the descriptor field is the one an sdk minor adds. A plugin that doesn't fill `locations` in builds as before.)_
+- **MAP-51** A build starts with the part for the place the player is in (#133: "render the current map as soon as gameslate has finished building that map"). A part names the places it builds in its descriptor's optional `locations` (sdk 0.23.0); the core hands the job the live state's `locationId` (`firstLocation`) and builds the parts that name it first, the rest in the order the plugin listed them, and the demo builds only the places it is asked for (DEMO-51, DEMO-52). A plugin that names no places, a place no part names, and a game that isn't being read keep the listed order. _(Smallest reading: the ticket's other choice, a plugin-given hint, would need the plugin to know the live place, which it can't; the descriptor field is the one an sdk minor adds. A plugin that doesn't fill `locations` in builds as before.)_
 - **MAP-52** A place's map is listed as its part lands, not when the whole build ends: the writer writes the locations index (`manifest.json`) and the asset index (`assets-manifest.json`) after each part it stores, merged into what an earlier run left, and the run's end is still the final, complete write (it drops what no current part built). The PC says `assets:updated` for each part that wrote a place, while the job still runs, so the Map draws the player's place while the rest build, and a place whose part isn't stored yet keeps MAP-45's words for that place only. The browser demo does the same: the Worker tells the page each part's files as it stores it (`extractToStore`'s `onStored`) and the page answers them and says `assets:updated`; a build that then fails takes them back (DEMO-21). _(#133, 4: both places; each part's announcement is not coalesced, so a Freedoom 1 build of 38 parts makes a screen reload its map data up to 38 times)_
 - **MAP-53** While the PC (or the demo page) builds the maps of the game on screen, the app's notification area shows a small bar with "Building maps: N of M" (`role=progressbar`, N of M) on every tab and in Settings, from the same job as MAP-45; nothing before the run has listed its parts. It goes when the build ends. A build that failed with nothing built, or with a reason, says "The maps could not be built:" and why, with a Dismiss ×, until it is dismissed. The Map's own words never carry the count: there is one count on the app's page (the demo's loading list's own row is #132's). _(#133, 3)_
 - **MAP-49** The route line (the dashed red line to where the Map sends the player) has a dark
@@ -364,6 +364,71 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-79** The player's marker reads against every grey of the shaded ground, the mid grey
   included: its edge is at least 3 to 1 against each, and brighter than the wall lines. _(looked
   at on Sonic Adventure's maps on a real graphics card, 2026-12-23)_
+- **MAP-80** When the PC first gets a game's state (the game has started, or GameSlate has just
+  found it running), and its plugin builds that game's maps, map building is on for the plugin,
+  none of the game's maps are built, every file grant of the plugin is accepted (FILES-09), the
+  game and the folder are not blocked, reading is not paused for it (SETTINGS-113) and no job is
+  running, the PC starts the build itself (MAP-88 says from which folder), as the cog's "Build
+  maps" would (`startJob`, so every refusal of a started build holds). The job exists before the
+  worker has started, so the Map says "Getting the game's files ready…" (MAP-45) from the moment
+  the game is seen, and the count (MAP-53) follows once the build has listed its parts. A game
+  whose maps are built, or whose build record can't be read, is not rebuilt. Like the cog's
+  button, a build fetches the downloads its plugin's manifest declares (the registry's hash-pinned
+  files), so a launch fetches them with no press of the player's; the files the plugin reads on
+  the PC are the ones the player allowed (MAP-82).
+  _(#309; Decided here: only "none built" starts by itself, so an older build is never replaced
+  without the player; the cog's "Rebuild maps" stays theirs.)_
+- **MAP-81** The last way a build of a game's maps ended (done, cancelled or failed), with the
+  plugin's asset code that ran it, is kept with the maps (`.last-build.json`), whoever started
+  it: the cog's button or the PC. The PC does not start a game by itself when its last run, of
+  the asset code installed now, was cancelled or failed, and not again after GameSlate is run
+  again; only the player's own press of the build button, or a new asset code of the plugin, builds
+  again. A build that could not start (a refusal) is tried again the next time the game is seen,
+  its reason written to the log once and not for each sample. A refusal other than the player's
+  own settings (map building off, files not yet allowed) is written to the log.
+  _(#309: "a failed build isn't retried in a loop")_
+- **MAP-82** While any file grant of the plugin is not accepted, the PC builds nothing by itself and
+  reads no file (FILES-09); the Map, where its maps would be, shows the plugin's file lines
+  (FILES-06) with "Allow and build" and "Cancel", to a page that may change plugins (PAIRING-16).
+  "Allow and build" records the grants the page showed (FILES-08) and starts the build from the
+  first offered folder that is not blocked; "Cancel" hides the ask until the Map is opened again.
+  A page that may not change plugins (PAIRING-17) is offered no such button: the app tells the Map
+  whether its page may, and an unpaired page is shown no ask. The ask is shown
+  only for a game whose plugin has map building on, and not while a build runs. _(#309: "when
+  they haven't agreed, the Map asks there and then"; 2026-12-23: the earlier text had the ask shown to every page
+  and refused by the PC, which PAIRING-17 forbids.)_
+- **MAP-83** Turning map building off, blocking the game or its folder, or pausing reading for it
+  stops a build from starting by itself, as it stops one from the cog (SETTINGS-73, 76, 113),
+  also when it is done while the PC looks up the game's folders: that is checked again after the
+  lookup, and by every start of a build, the cog's too. A build already running is stopped by the
+  cog's Cancel as before.
+- **MAP-84** Who may cause it, decided here for the maintainer to confirm (#309): the PC's own sight
+  of the game, never a request. No route starts a build by itself, so no device, paired or not,
+  can make the PC build by asking; the player's agreement to the files (FILES-09) and the plugin's
+  map-building switch are what allow it, and a paired device's press of "Build maps" is unchanged.
+- **MAP-85** A build that was cut short (the PC switched off, or GameSlate updated, while it ran)
+  is found unfinished: the PC writes that a run has begun before the first part is built, and the
+  record of its end replaces that. A game found so, whose maps are not all built, is built again
+  by itself the next time it is seen, as one with none built (MAP-80), unless its last run of the
+  installed asset code was cancelled or failed (MAP-81).
+- **MAP-86** A build the PC starts by itself, or any build while the game is being read, uses one
+  builder thread and rests after each part as long as the part took, so that the game's frame
+  rate is the last thing it takes; Node gives no priority to one thread. _(Unmeasured: the effect
+  on the game's frame rate is not yet measured on the gaming PC; #309 asks for it before the
+  build is on by default.)_
+- **MAP-87** While a build runs, or the PC is starting one, a second game seen is kept (one game
+  only, the first) and started when the job ends; the rest, and the same game seen again, are
+  dropped without a look at its folders or a line in the log, however many samples arrive.
+- **MAP-88** The PC builds by itself only from a source that builds all of the game's maps (not one
+  its plugin marks `partial`, such as a ROM kept "for icons") and that holds the plugin's files
+  now; the first such folder that is not blocked is used. A game with none is not built, and the
+  log says so once.
+- **MAP-89** When "Allow and build" is refused (the PC's reason: a build already running, a folder
+  blocked, the page not paired), the Map keeps and shows the reason after the ask has gone, until
+  the player allows again or a build runs.
+- **MAP-98** While the Map has none to show, it looks at the PC's plugins every second for its
+  first ten seconds, so that a build the PC started at once is said ("Getting the game's files
+  ready…") and never "press Build maps" for the length of an idle look.
 - **MAP-92** A device whose WebGL2 is too slow to follow the player (no graphics card: the
   processor draws) goes back to the plan's own SVG after 12 draws over 50 ms with none faster. It
   stays so while the page is open, floor after floor. One fast draw clears it for that size, since a good card is slow too while a page starts.

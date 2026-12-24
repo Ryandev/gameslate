@@ -17,6 +17,15 @@ import { consentState } from '../testing/consent.js';
 import { jobSummary, mapsStatus, PluginsSection } from './PluginsSection.js';
 import { UNPAIRED_NOTE } from './PairingSection.js';
 
+const doomGame: PluginView['games'][number] = {
+    id: 'doom',
+    title: 'Doom',
+    sources: [{ label: 'Steam DOOM + DOOM II', folder: '~/Steam/rerelease', blocked: false }],
+    unoffered: [],
+    blocked: false,
+    maps: { state: 'none' },
+};
+
 const plugin: PluginView = {
     id: 'idtech1',
     name: 'idTech 1',
@@ -35,18 +44,7 @@ const plugin: PluginView = {
         accepted: true,
         problem: null,
     },
-    games: [
-        {
-            id: 'doom',
-            title: 'Doom',
-            sources: [
-                { label: 'Steam DOOM + DOOM II', folder: '~/Steam/rerelease', blocked: false },
-            ],
-            unoffered: [],
-            blocked: false,
-            maps: { state: 'none' },
-        },
-    ],
+    games: [doomGame],
 };
 
 const job = (over: Partial<JobStatus>): JobStatus => ({
@@ -258,7 +256,7 @@ describe('PluginsSection: which plugin is open', () => {
         ...plugin,
         id: 'n64',
         name: 'N64',
-        games: [{ ...plugin.games[0], id: 'mk64', title: 'Mario Kart 64' }],
+        games: [{ ...doomGame, id: 'mk64', title: 'Mario Kart 64' }],
     };
     const both = () =>
         api({
@@ -473,7 +471,10 @@ const data = (plugins: PluginView[], over: Partial<PluginsResponse> = {}): Plugi
  * it was taken; a failed tap's reason showed at the top of the section, out of view; and the Build
  * list named games by the manifest's "Your … ROM" label, in manifest order */
 describe('PluginsSection: building maps', () => {
-    const game = (over: Partial<PluginView['games'][number]>) => ({ ...plugin.games[0], ...over });
+    const game = (over: Partial<PluginView['games'][number]>): PluginView['games'][number] => ({
+        ...doomGame,
+        ...over,
+    });
     const withGames = (games: PluginView['games'], over: Partial<PluginsResponse> = {}) =>
         api({ data: data([{ ...plugin, games }], over) });
     const builtAt = '2026-12-06T14:02:00.000Z';
@@ -1113,7 +1114,7 @@ describe('PluginsSection: the files a plugin reads', () => {
 
     it('FILES-06, FILES-11: the card lists the lines under its map switch, the folder apart', () => {
         const r = render(<PluginsSection api={api()} mayChange />);
-        expect(r.text()).toContain('Read, to build maps, from the folder you pick:');
+        expect(r.text()).toContain('Read, to build maps, from these folders:');
         const folder = r.container.querySelector('.plugin-files-folder');
         expect(folder?.textContent).toBe('~/Steam/rerelease');
         expect(folder?.parentElement?.textContent).toBe('~/Steam/rerelease: every .wad file');
