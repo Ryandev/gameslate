@@ -282,8 +282,8 @@ describe('building a game by itself when it launches', () => {
         const out = path.join(home, 'local-assets', 'g');
         fs.mkdirSync(out, { recursive: true });
         fs.writeFileSync(path.join(out, 'manifest.json'), '{}');
-        /* this test's parent is alive and is not this process */
-        recordStarted(out, ASSET_CODE, new Date(0), process.ppid);
+        /* this test's parent is alive and is not this process; begun after this boot */
+        recordStarted(out, ASSET_CODE, new Date(), process.ppid);
         const { control, starts, lines } = rig();
         await buildOnLaunch(control, 'g');
         await settle();
@@ -301,7 +301,7 @@ describe('building a game by itself when it launches', () => {
         const out = path.join(home, 'local-assets', 'g');
         fs.mkdirSync(out, { recursive: true });
         fs.writeFileSync(path.join(out, 'manifest.json'), '{}');
-        recordStarted(out, ASSET_CODE, new Date(0), 4242);
+        recordStarted(out, ASSET_CODE, new Date(), 4242);
         const kill = vi.spyOn(process, 'kill').mockImplementation(() => {
             throw Object.assign(new Error('EINVAL'), { code: 'EINVAL' });
         });
@@ -321,6 +321,50 @@ describe('building a game by itself when it launches', () => {
                     ),
                 ),
             ).toHaveLength(1);
+        } finally {
+            kill.mockRestore();
+        }
+    });
+
+    it('MAP-106: a begun record from before this boot is a run cut short, whatever its pid answers', async () => {
+        const out = path.join(home, 'local-assets', 'g');
+        fs.mkdirSync(out, { recursive: true });
+        fs.writeFileSync(path.join(out, 'manifest.json'), '{}');
+        /* a live pid (this test's parent) written before the PC last started: another program's now */
+        recordStarted(out, ASSET_CODE, new Date(0), process.ppid);
+        const { control, starts } = rig();
+        await buildOnLaunch(control, 'g');
+        await settle();
+        expect(starts).toHaveLength(1);
+    });
+
+    it('MAP-106: a failure said once is said again after a try that ended without it', async () => {
+        const out = path.join(home, 'local-assets', 'g');
+        fs.mkdirSync(out, { recursive: true });
+        fs.writeFileSync(path.join(out, 'manifest.json'), '{}');
+        recordStarted(out, ASSET_CODE, new Date(), 4242);
+        let answer: 'EINVAL' | 'alive' = 'EINVAL';
+        const kill = vi.spyOn(process, 'kill').mockImplementation(() => {
+            if (answer === 'alive') return true;
+            throw Object.assign(new Error('EINVAL'), { code: 'EINVAL' });
+        });
+        try {
+            const { control, starts, lines } = rig();
+            const failures = () => lines.filter(l => /building g on launch failed/.test(l)).length;
+            await buildOnLaunch(control, 'g');
+            await settle();
+            expect(failures()).toBe(1);
+            /* the pid answers: a try with no failure, held back (said, not failed) */
+            answer = 'alive';
+            await buildOnLaunch(control, 'g');
+            await settle();
+            expect(failures()).toBe(1);
+            answer = 'EINVAL';
+            await buildOnLaunch(control, 'g');
+            await settle();
+            expect(failures()).toBe(2);
+            expect(starts).toEqual([]);
+            expect(kill).toHaveBeenCalled();
         } finally {
             kill.mockRestore();
         }

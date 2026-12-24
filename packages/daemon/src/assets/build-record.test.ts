@@ -5,8 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
     aliveElsewhere,
     assetCodeHash,
+    lastRunOf,
     readMapsBuilt,
     recordRun,
+    recordStarted,
     type AssetCode,
 } from './build-record.js';
 
@@ -260,5 +262,47 @@ describe('aliveElsewhere', () => {
     it('MAP-106: any other code is refused, not read as "not running"', () => {
         killFails('EINVAL');
         expect(() => aliveElsewhere(4242)).toThrow(/could not tell whether process 4242/);
+    });
+});
+
+/* MAP-106: a pid written before this boot says nothing of the process now holding that number. */
+describe('lastRunOf and a restart of the PC', () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+    const NOW_MS = Date.UTC(2026, 11, 24, 12, 0, 0);
+    const UPTIME_S = 3600;
+    const BOOT_MS = NOW_MS - UPTIME_S * 1000;
+    const clock = { nowMs: NOW_MS, uptimeSeconds: UPTIME_S };
+    const begunAt = (ms: number) => {
+        recordStarted(dir, NEW, new Date(ms), 4242);
+        return dir;
+    };
+
+    it('MAP-106: a begun record from before this boot is cut short, though its pid answers', () => {
+        const kill = vi.spyOn(process, 'kill').mockReturnValue(true);
+        const out = begunAt(BOOT_MS - 60_000);
+        expect(lastRunOf(out, clock)).toMatchObject({ unfinished: true, runningElsewhere: false });
+        expect(kill).not.toHaveBeenCalled();
+    });
+
+    it('MAP-106: a begun record from after this boot with a live pid is still running', () => {
+        vi.spyOn(process, 'kill').mockReturnValue(true);
+        const out = begunAt(BOOT_MS + 60_000);
+        expect(lastRunOf(out, clock)).toMatchObject({ unfinished: true, runningElsewhere: true });
+    });
+
+    it('MAP-106: a record just before the computed boot is kept, as the margin allows for a suspend', () => {
+        vi.spyOn(process, 'kill').mockReturnValue(true);
+        const out = begunAt(BOOT_MS - 5_000);
+        expect(lastRunOf(out, clock)?.runningElsewhere).toBe(true);
+    });
+
+    it('MAP-106: an unexpected process-check code after this boot still throws', () => {
+        vi.spyOn(process, 'kill').mockImplementation(() => {
+            throw Object.assign(new Error('EINVAL'), { code: 'EINVAL' });
+        });
+        const out = begunAt(BOOT_MS + 60_000);
+        expect(() => lastRunOf(out, clock)).toThrow(/could not tell whether process 4242/);
     });
 });
