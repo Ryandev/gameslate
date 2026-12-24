@@ -97,6 +97,11 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` to `0.31.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **Unreleased, no bump** (SPOILERS-32 to 35, #206): `revealOnly(why)`, a gate only the player's
+  Reveal opens; `openAfter(flag, { atLeast })`, an unproven flag paired with a proven condition;
+  `unpairedUnprovenGates(catalogue, unprovenFlags)`, the Ref entries that read an unproven flag
+  unpaired; and `spoilerProblems(catalogue, { entryNames, allowedNames })`, which also checks each
+  gated Ref entry's name (its title before the comma). Needs a minor bump (0.27.0).
 - **Unreleased, no bump** (SPOILERS-36 to 38, #244): a map floor (`MapLayer`) takes `revealWhen`: below
   spoiler level 3 the Map's floor list leaves it out until it holds (`isFloorWithheld(level, floor,
   state)` says so, for a plugin's test); the chat's prompt names a counter only as Items draws it;
