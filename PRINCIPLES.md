@@ -24,16 +24,17 @@ own folder. On Windows it asks Windows for read-only access, and only to emulato
   call split over lines or built from pieces, a native add-on, numeric open flags, macOS calls
   (`vm_write`, `task_for_pid`) and anything under a `tests/` folder get past it. It reads
   `.ts .tsx .mts .cts .mjs .cjs .js .py .sh .ps1 .service .c .h` files and the extensionless
-  scripts in `deploy/`. Reviewers check for the rest.
+  scripts directly under `deploy/`. Reviewers check for the rest.
 - One exception, for developers: `gameslate drive` is a testing tool that comes in the same
   command. It can press keys into a window, send RetroArch any command it takes, pause and resume a
   program (`freeze` and `thaw`), change memory in an emulator it starts itself, and put a save
-  into an emulator's own profile (`headless save-import`, and `attract --save`), to test a plugin. It does not run
-  unless you type it. We want it out of player builds ([#337](https://github.com/Ryandev/gameslate/issues/337)).
+  into an emulator's own profile (`headless save-import`, and `attract --save`), to test a plugin.
+  It does not run unless you type it. We want it out of player builds
+  ([#337](https://github.com/Ryandev/gameslate/issues/337)).
   Its code is [named in the test](tests/no-memory-writes.test.ts) as the one place allowed to.
 - On Linux, GameSlate starts your game itself, through a small wrapper, so it is allowed to read it.
   The wrapper starts the game; it does not write to it. Review holds that: the scan reads the
-  wrapper scripts in `deploy/` for the same names, but no test checks what they do.
+  wrapper scripts directly under `deploy/` for the same names, but no test checks what they do.
 
 ### 2. We ask first
 
@@ -50,9 +51,9 @@ waits for your yes. A plugin that later wants more asks again.
 ### 3. Plugins are boxed in
 
 A plugin runs in a sandbox with no network and no way to start programs. It gets only what it
-asked for and you allowed, and the files it reads are handed to it by GameSlate. Anything it needs from the internet is fetched by GameSlate,
-from an address the plugin names, and checked against a fingerprint the plugin published before any
-plugin code sees it.
+asked for and you allowed, and the files it reads are handed to it by GameSlate. Anything it needs
+from the internet is fetched by GameSlate, from an address the plugin names, and checked against a
+fingerprint the plugin published before any plugin code sees it.
 
 - Held by: [the sandbox's tests](packages/sdk/src/host/live-sandbox.test.ts) (no `fetch`, no
   `process`, no `require`), and [the download check](packages/daemon/src/assets/downloads.ts).
@@ -60,18 +61,18 @@ plugin code sees it.
   shows you, and those reach your screens (and Chat, if you use it). We treat everything a plugin
   says as untrusted ([the rule we work to](.claude/rules/security-design.md)).
 - GameSlate itself is fenced in less on Windows than on Linux. On Linux the program runs under a
-  [locked-down service](deploy/gameslate.service) (no debugging calls; it cannot write to your home folder and cannot see the folders that
-  hold keys, browsers and Steam logins, but most of the rest of home is readable). On Windows it runs with your own rights. [#230](https://github.com/Ryandev/gameslate/issues/230)
-  is the plan to close that gap.
+  [locked-down service](deploy/gameslate.service) (no debugging calls; in your home folder it can
+  write only to its own GameSlate folders, and it cannot see the folders that hold keys, browsers
+  and Steam logins, but most of the rest of home is readable). On Windows it runs with your own
+  rights. [#230](https://github.com/Ryandev/gameslate/issues/230) is the plan to close that gap.
 
 ### 4. It stays at home
 
 No account: GameSlate has no sign-in. It sends no usage reports; the list below is every request
-it makes to the internet, apart from `gameslate drive` ([#337](https://github.com/Ryandev/gameslate/issues/337)),
-the developer tool in the same command, which downloads BizHawk from GitHub when you ask it to run
-one. Chat is the
-one way what you are doing in a game can leave your PC, and only when you set up an AI yourself:
-your device talks to the AI you chose, and the PC relays nothing.
+it makes to the internet, apart from `gameslate drive`
+([#337](https://github.com/Ryandev/gameslate/issues/337)), the developer tool in the same command,
+which downloads BizHawk from GitHub when you ask it to run one. Chat is the one way what you are doing in a game can leave your PC, and only when you set up
+an AI yourself: your device talks to the AI you chose, and the PC relays nothing.
 
 - Held by: [CHAT-03](docs/specs/chat.md) (straight from your device to your AI),
   [SETTINGS-34 and 36](docs/specs/settings.md) (spending needs a limit you chose),
@@ -111,8 +112,8 @@ We don't ship or store any. Maps and pictures are made on your PC from your own 
   [a check that fails if a walkthrough or other document is committed](tests/tracked-documents.test.ts).
 - What we checked, 2026-12-23: a sweep of 12 repositories, the plugin release zips, the v2.4.2
   Windows zip and the latest npm sdk found no game artwork, audio, models, ROMs or discs. It did
-  not open the `GameSlate-2.4.2-Setup.exe` installer or older npm versions, and did not compare our written text with the games' or
-  with guides, and it only sampled the numbers
+  not open the `GameSlate-2.4.2-Setup.exe` installer or older npm versions, and did not compare our
+  written text with the games' or with guides, and it only sampled the numbers
   ([#306](https://github.com/Ryandev/gameslate/issues/306) tracks the rest, and the first full run
   of the [copyright audit](.claude/skills/audit-copyright/SKILL.md)).
 - No test fails on a game picture or sound added to the repository. The sweep is a tool a person

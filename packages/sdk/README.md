@@ -101,6 +101,12 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   line-end hyphen on its own, so a run through both a split word and a wrapped compound matches;
   `--paraphrase` no longer cuts a sentence at a word split over lines and reads a wrapped
   compound as kept too.
+- **Unreleased, no bump** (SPOILERS-36 to 38, #244): a map floor (`MapLayer`) takes `revealWhen`: below
+  spoiler level 3 the Map's floor list leaves it out until it holds (`isFloorWithheld(level, floor,
+  state)` says so, for a plugin's test); the chat's prompt names a counter only as Items draws it;
+  and `spoilerProblems` also reads a mission's `detail`, `where`, `location` and `needsText`, a
+  counter's label and a Ref section's `intro`. Needs a minor bump (0.30.0); a pack that used to pass
+  `spoilerProblems` may now list text in those fields.
 - **0.31.0** (MAP-93 to 97, #329): GS3D version 3, a mesh that names the cell of each triangle,
   and `meshWithCells(mesh, cells)`, which makes one from a version 1 or 2 mesh and one cell id (or
   `undefined`) per triangle, opaque ones first; `parseMesh` gives `triangleCells`, `meshProblem`
