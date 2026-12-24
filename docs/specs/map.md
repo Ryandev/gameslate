@@ -493,5 +493,6 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   "Everything" nothing changes, and a pin naming no cell, or a cell the layer names no condition
   for or whose condition isn't read, is drawn (unknown is never "not explored"). A pin gets its
   cell from the pack only: the core does not work it out from its position, as rooms overlap on
-  some floors. _(#368: a Forest Temple floor with three rooms entered showed the enemy markers
+  some floors. Pins looked up by id from pack data (the guide's `pinHere`, the collectible
+  rows) are out of scope of the cell rule. _(#368: a Forest Temple floor with three rooms entered showed the enemy markers
   and pin groups of the rooms the map hides)_
