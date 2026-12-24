@@ -130,7 +130,7 @@ export const MapLayerSchema = z.object({
      * "Gallows"); the floor's button shows the last and the caption the one above (MAP-37) */
     levels: LevelsSchema.optional(),
     /** below spoiler level 3 the floor is left out of the Map's floor list until this holds, so a
-     * floor's name gives nothing away early (SPOILERS-36, sdk 0.30.0); the floor shown is always
+     * floor's name gives nothing away early (SPOILERS-36, sdk 0.31.0); the floor shown is always
      * listed */
     revealWhen: ConditionSchema.optional(),
 });
