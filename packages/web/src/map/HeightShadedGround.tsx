@@ -54,6 +54,7 @@ export function HeightShadedGround({
             you: null,
             reach: null,
             part: null,
+            dpr: null,
             speed: newDrawSpeed(),
         };
         let frame = 0;
@@ -84,6 +85,8 @@ interface Drawn {
     you: number | null;
     reach: number | null;
     part: PartDrawn | null;
+    /* the pixel density it was drawn at (MAP-102) */
+    dpr: number | null;
     speed: DrawSpeed;
 }
 
@@ -116,7 +119,7 @@ function placeCanvas(canvas: HTMLCanvasElement, { part }: PartDrawn, v: GroundVi
 }
 
 /* One frame: the geometry only for another drawing's heights, and a redraw only when the height,
- * the reach or the part of the map shown has changed (MAP-67) */
+ * the reach, the part of the map shown or the pixel density has changed (MAP-67, MAP-102) */
 function drawFrame(
     st: HeightsGl,
     canvas: HTMLCanvasElement,
@@ -128,14 +131,17 @@ function drawFrame(
     const you = easedHeight(fresh ? null : drawn.you, v.shading.you, reach);
     const part = partNow(canvas, drawn, v);
     canvas.style.transform = v.rotate ?? '';
-    if (!fresh && you === drawn.you && reach === drawn.reach && part === drawn.part) return 'ok';
+    const dpr = window.devicePixelRatio || 1;
+    const unchanged =
+        you === drawn.you && reach === drawn.reach && part === drawn.part && dpr === drawn.dpr;
+    if (!fresh && unchanged) return 'ok';
     if (fresh) uploadHeights(st, heights);
     if (part !== drawn.part) placeCanvas(canvas, part, v);
-    const size = canvasSizeFor(part.part, part.scale, window.devicePixelRatio || 1);
+    const size = canvasSizeFor(part.part, part.scale, dpr);
     const pixels = size.pxW * size.pxH;
     const startedAt = performance.now();
     drawHeights(st, canvas, { you, reach, part: part.part, ...size });
-    Object.assign(drawn, { heights, you, reach, part });
+    Object.assign(drawn, { heights, you, reach, part, dpr });
     if (!isTimed(drawn.speed, pixels)) return 'ok';
     finishDrawing(st);
     return isTooSlow(drawn.speed, pixels, performance.now() - startedAt) ? 'too-slow' : 'ok';

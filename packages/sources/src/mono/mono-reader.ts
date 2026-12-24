@@ -8,6 +8,7 @@ import {
 import { monotonicMs } from '../clock.js';
 import type { LoadedBuild } from '../elf.js';
 import type { LoadedModule } from '../memory.js';
+import { fullName, nameOf, Nesting, pathOf, type ClassQuery } from './mono-class-path.js';
 import { readFieldCount } from './mono-field-count.js';
 import { MONO_LAYOUTS, MONO_LIBRARIES, UNITY_PLAYER, type MonoLayout } from './mono-layouts.js';
 import { MonoMemory, NotYet } from './mono-memory.js';
@@ -47,14 +48,14 @@ const IS_CONSTANT = 0x40;
 /** What a second look can't change: the query is never answered. */
 class Refused extends Error {}
 
-type ClassQuery = MonoQuery[string];
 type FoundClass = MonoFound['classes'][string];
 
 /** The classes of one assembly found so far. */
 interface ClassIndex {
     /** by `Namespace.Name`: more than one for a nested class of the same name */
     readonly byName: Map<string, Set<number>>;
-    readonly known: Set<number>;
+    /** each class listed so far, and its `Namespace.Name` */
+    readonly names: Map<number, string>;
     /** the table the rows below are of: Mono builds a bigger one as classes come */
     table: { readonly size: number; readonly rows: number } | null;
     /** each row's first class once the row is read: a new class goes in front of it */
@@ -77,11 +78,6 @@ interface FinishedClass {
     readonly parent: FinishedClass | null;
 }
 
-const fullName = (namespace: string, name: string): string =>
-    namespace === '' ? name : `${namespace}.${name}`;
-
-const nameOf = ({ namespace, name }: ClassQuery): string => fullName(namespace ?? '', name);
-
 export class MonoReader {
     private readonly answers = new Map<string, MonoAnswer>();
     private readonly images = new Map<string, number>();
@@ -89,6 +85,7 @@ export class MonoReader {
     private readonly finished = new Map<number, FinishedClass>();
     /* by the type they are of: on a slow PC one call hasn't the time for a big class's */
     private readonly attributes = new Map<number, number>();
+    private readonly nesting = new Nesting();
     /* a query's classes already answered in full, by what was asked of each */
     private readonly found = new Map<string, FoundClass>();
     private memory: MonoMemory | null = null;
@@ -181,7 +178,7 @@ export class MonoReader {
             if (held) return held;
             const made: ClassIndex = {
                 byName: new Map(),
-                known: new Set(),
+                names: new Map(),
                 table: null,
                 firsts: [],
             };
@@ -190,6 +187,7 @@ export class MonoReader {
         },
         finished: this.finished,
         attributes: this.attributes,
+        nesting: this.nesting,
         found: this.found,
     };
 }
@@ -294,20 +292,20 @@ class Lookup {
         const { cls } = this.layout;
         let steps = 0;
         for (let at = first; at !== 0 && at !== done; steps++) {
-            if (steps > MOST_CLASSES || index.known.size > MOST_CLASSES)
+            if (steps > MOST_CLASSES || index.names.size > MOST_CLASSES)
                 throw new NotYet('the class table to settle');
             const row = this.memory.read(at, cls.bytes);
             /* not a class of this assembly: a row changed under the walk */
             if (this.memory.pointerIn(row, cls.image) !== image)
                 throw new NotYet('the class table to settle');
-            if (!index.known.has(at)) {
+            if (!index.names.has(at)) {
                 const name = fullName(
                     this.memory.name(this.memory.pointerIn(row, cls.namespace)),
                     this.memory.name(this.memory.pointerIn(row, cls.name)),
                 );
                 const same = index.byName.get(name) ?? new Set<number>();
                 index.byName.set(name, same.add(at));
-                index.known.add(at);
+                index.names.set(at, name);
             }
             at = this.memory.pointerIn(row, cls.nextInRow);
         }
@@ -316,29 +314,30 @@ class Lookup {
     /* the class as the query wants it, or what it still waits for */
     private classOf(image: number, q: ClassQuery): FoundClass | string {
         const name = nameOf(q);
-        const listed = [...(this.reader.kept.index(image).byName.get(name) ?? [])];
-        if (listed.length === 0) return `${name} to be used`;
+        const { byName, names } = this.reader.kept.index(image);
+        const path = pathOf(q);
+        const listed = [...(byName.get(path.at(-1) ?? '') ?? [])];
         const finished = listed.map(at => this.finishedClass(at));
-        const top = finished.find(
-            c => c !== null && this.memory.pointerIn(c.row, this.layout.cls.nestedIn) === 0,
-        );
-        if (!top) {
-            if (finished.includes(null)) return `${name} to be finished`;
-            /* only nested ones so far: the top-level class of the name isn't used yet */
-            return `${name} to be used`;
-        }
-        if (this.isStruct(top)) throw new Refused(`${name} is a struct`);
+        const { nestedIn } = this.layout.cls;
+        const readOuter = (at: number) => this.memory.pointer(at + nestedIn);
+        const wanted = finished.find(c => {
+            const outer = c && this.memory.pointerIn(c.row, nestedIn);
+            return outer !== null && this.reader.kept.nesting.isAt(path, outer, names, readOuter);
+        });
+        /* none of the name so far, or only others nested elsewhere: this one isn't used yet */
+        if (!wanted) return `${name} to be ${finished.includes(null) ? 'finished' : 'used'}`;
+        if (this.isStruct(wanted)) throw new Refused(`${name} is a struct`);
         const fields = (q.fields ?? []).map((field): [string, number] => [
             field,
-            this.instanceField(top, name, field),
+            this.instanceField(wanted, name, field),
         ]);
         if ((q.statics ?? []).length === 0)
             return { fields: Object.fromEntries(fields), statics: {} };
         const statics = (q.statics ?? []).map(field => ({
             name: field,
-            at: this.staticField(top, name, field),
+            at: this.staticField(wanted, name, field),
         }));
-        const base = this.staticsOf(top);
+        const base = this.staticsOf(wanted);
         if (base === null) return `${name} to be set up`;
         return {
             fields: Object.fromEntries(fields),
