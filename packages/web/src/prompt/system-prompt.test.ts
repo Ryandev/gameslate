@@ -526,3 +526,69 @@ describe('SPOILERS-37: the prompt names no counter whose only row is kept back',
         expect(liveState(prompt(rowPack(false), {})).counters).toEqual({ 'Zorblax wins': '0' });
     });
 });
+
+/* SPOILERS-40, SPOILERS-41: a counter's reveal sees the catalogue's missions; the ones kept back
+ * are counted at level 2. */
+describe('SPOILERS-40, SPOILERS-41: counters the prompt keeps back', () => {
+    const pack = packData({
+        counters: [
+            { id: 'rupees', label: 'Rupees' },
+            { id: 'wins', label: 'Zorblax wins', revealWhen: { mission: 'rescue' } },
+            { id: 'losses', label: 'Zorblax losses', revealWhen: { flag: 'never' } },
+        ],
+        missions: [{ id: 'rescue', title: 'Rescue', group: 'main', done: { flag: 'rescued' } }],
+    });
+    const promptAt = (level: 'found' | 'left' | 'all', flags: Record<string, boolean>) => {
+        const s: GameState = { ...state, flags, counters: { rupees: 5, wins: 0, losses: 0 } };
+        return buildSpoilerSafeSystemPrompt({
+            manifest,
+            hintGraph: null,
+            state: s,
+            recentEvents: [],
+            maxTier: 2,
+            categoryShown: () => true,
+            spoilers: scopeAt(level, { state: s, catalogue: pack.catalogue }),
+            pack,
+        });
+    };
+    const notShown = (prompt: string) =>
+        (JSON.parse(section(prompt, 'LIVE_STATE')) as { notShown?: string }).notShown ?? '';
+
+    it('SPOILERS-40: a counter gated on a mission is given once the mission is done', () => {
+        expect(liveState(promptAt('left', { rescued: true })).counters).toEqual({
+            Rupees: '5',
+            'Zorblax wins': '0',
+        });
+        expect(liveState(promptAt('left', { rescued: false })).counters).toEqual({ Rupees: '5' });
+    });
+
+    it('SPOILERS-41: level 2 counts the counters it kept back, level 1 says nothing', () => {
+        expect(notShown(promptAt('left', {}))).toMatch(
+            /2 counters not shown: kept back by the player's spoiler setting/,
+        );
+        expect(notShown(promptAt('left', { rescued: true }))).toMatch(/1 counter not shown: kept/);
+        expect(notShown(promptAt('found', {}))).not.toMatch(/counter/);
+        expect(notShown(promptAt('all', {}))).not.toMatch(/counter/);
+    });
+
+    it('SPOILERS-41: a counter the state carries no value for is not counted as kept back', () => {
+        const withGhost = packData({
+            counters: [
+                { id: 'wins', label: 'Zorblax wins', revealWhen: { flag: 'never' } },
+                { id: 'ghost', label: 'Zorblax ghosts', revealWhen: { flag: 'never' } },
+            ],
+        });
+        const s: GameState = { ...state, counters: { wins: 0 } };
+        const prompt = buildSpoilerSafeSystemPrompt({
+            manifest,
+            hintGraph: null,
+            state: s,
+            recentEvents: [],
+            maxTier: 2,
+            categoryShown: () => true,
+            spoilers: scopeAt('left', { state: s, catalogue: withGhost.catalogue }),
+            pack: withGhost,
+        });
+        expect(notShown(prompt)).toMatch(/1 counter not shown: kept/);
+    });
+});

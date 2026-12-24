@@ -1,8 +1,10 @@
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AppModel } from '../hooks/useAppModel.js';
-import { NoMap } from './MapSlot.js';
-import { state } from '../testing/fixtures.js';
+import { MapSlot, NoMap } from './MapSlot.js';
+import { oneLayerMap, packData, state } from '../testing/fixtures.js';
+import { scopeAt, underSpoilers } from '../testing/spoilers.js';
+import { mapPanelProps } from '../testing/mapPanelProps.js';
 import { render } from '../testing/render.js';
 import { MayChange } from '../panels/PluginFiles.js';
 
@@ -319,5 +321,86 @@ describe('NoMap', () => {
         } finally {
             vi.useRealTimers();
         }
+    });
+});
+
+/* SPOILERS-40: the Map is given the pack's catalogue by the slot, not only by its own props. */
+describe('MapSlot', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    const floors = () => {
+        const map = oneLayerMap([]);
+        const [base] = map.layers;
+        if (!base) throw new Error('no layer');
+        return {
+            ...map,
+            layers: [
+                { ...base, id: 'main', name: 'Main stage' },
+                { ...base, id: 'bonus', name: 'Secret stage', revealWhen: { mission: 'rescue' } },
+                { ...base, id: 'last', name: 'Last stage' },
+            ],
+        };
+    };
+    const slot = (flags: Record<string, boolean>) => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response('', { status: 404 }))),
+        );
+        const p = mapPanelProps();
+        const gameState = state({ position: null, flags });
+        const pack = packData({
+            missions: [{ id: 'rescue', title: 'Rescue', group: 'main', done: { flag: 'rescued' } }],
+        });
+        const noop = () => undefined;
+        const m = {
+            prefs: { mapOptions: p.mapOptions, setMapOptions: noop },
+            live: { positionRef: { current: null }, trailRef: { current: [] } },
+            gameId: 'game',
+            gameState,
+            pack,
+            pinRules: [],
+            pinCategories: [],
+            nav: { openPanelOptions: null, setOpenPanelOptions: noop },
+            localAssets: {
+                maps: new Set(),
+                meshes: new Set(),
+                navs: new Set(),
+                rev: 0,
+                imageExt: 'webp',
+                actors: new Set(),
+                icons: new Set(),
+            },
+            loc: { activeObjectiveIds: new Set(), difficultyUnknown: false },
+            locMap: floors(),
+            pins: {
+                manualDoneForGame: new Set(),
+                customPinsForLocation: [],
+                upsertPin: noop,
+                deletePin: noop,
+                togglePinDone: noop,
+                resetManualPins: noop,
+            },
+            nudge: { dismissNudge: noop, runMapNudge: noop, continueNudgeInChat: noop },
+            way: { plotRouteToLandmark: noop, plotRouteThrough: noop, setWaypointFromAction: noop },
+            spot: { getSpotHint: () => null, askAiAboutSpot: () => Promise.resolve(null) },
+            mapsBuild: null,
+            actorNotes: undefined,
+            collectibleLoad: { status: 'idle', bySet: {} },
+            manifest: null,
+            shell: { cellFocus: null, leaveCellFocus: noop, markCellFocusApplied: noop },
+            spoilers: { scope: scopeAt('left', { state: gameState, catalogue: pack.catalogue }) },
+        } as unknown as AppModel;
+        const r = render(
+            underSpoilers(
+                <MapSlot m={m} place={{ title: 'Street' }} />,
+                scopeAt('left', { state: gameState, catalogue: pack.catalogue }),
+            ),
+        );
+        return [...r.container.querySelectorAll('button.fl-btn')].map(b => b.textContent);
+    };
+
+    it('SPOILERS-40: lists a floor gated on a mission once the mission is done, and not before', () => {
+        expect(slot({ rescued: true })).toEqual(['Main stage', 'Secret stage', 'Last stage']);
+        expect(slot({ rescued: false })).toEqual(['Main stage', 'Last stage']);
     });
 });
