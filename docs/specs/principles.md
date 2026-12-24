@@ -20,3 +20,15 @@ reviewed by the maintainer).
   split over lines or built from pieces, a native add-on, numeric open flags and macOS calls. The
   wrapper scripts are scanned for the names only; what they do is held by review.
 - **PRINCIPLES-04** `review-security` and `review-ui` check a change against `PRINCIPLES.md`.
+- **PRINCIPLES-05** No source file of the daemon, sources, web, sdk or drive packages, tracked or
+  new, makes a network request outside a named list: the scan finds calls to `fetch` (a relative
+  address aside, which asks the page's own PC), the global `fetch` passed on as a value, `http`
+  and `https` `get` and `request`, `net` and `tls` `connect`, `net.Socket`, `dgram` sockets,
+  `node:dns`, `undici`, `new WebSocket`, `XMLHttpRequest`, `EventSource` and `sendBeacon`, and
+  fails with `file:line` on any in a file the test doesn't list. Each listed file has a one-line
+  reason that ties it to a line of `PRINCIPLES.md` principle 4 (or says it never leaves the
+  computer or its network), and the number of calls it may make; a file that lists a call it no
+  longer makes, or makes more calls than listed, fails. It is a net, not a proof: it reads one
+  file's text, so a call built from pieces, a request made by a dependency, or an `<img>` or
+  `<link>` the page loads from another address gets past it, and it does not read tests, test
+  helpers under `testing/` folders, Markdown, plugins or `deploy/`.

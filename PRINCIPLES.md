@@ -90,9 +90,10 @@ an AI yourself: your device talks to the AI you chose, and the PC relays nothing
     GitHub, with a signature check ([UPDATES-10](docs/specs/updates.md)).
 - These requests tell GitHub, or the site, your address and that you asked. They carry nothing
   about your games.
-- Not held by a test: that nothing else is ever sent. The
-  [security audit](.claude/skills/security-audit/SKILL.md) looks for it; there is no automatic check
-  yet ([#340](https://github.com/Ryandev/gameslate/issues/340)).
+- Held in part by a test: [PRINCIPLES-05](docs/specs/principles.md) fails when the code gains a
+  network call that a named list of files doesn't cover. It reads source text, so it is a net, not a
+  proof of nothing else being sent; the [security audit](.claude/skills/security-audit/SKILL.md)
+  looks for the rest.
 
 ### 5. Closed until you open it
 
