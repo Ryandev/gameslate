@@ -1,7 +1,7 @@
 {
     "id": "ps3",
     "name": "PlayStation 3",
-    "version": "0.2.15",
+    "version": "0.2.16",
     "sdkApi": 5,
     "minSdk": "0.23.0",
     "credits": [
@@ -22,12 +22,12 @@
         },
         {
             "name": "SoulsFormats (JKAnderson)",
-            "for": "What the disc's map files hold (layout facts only; the reader is our own)",
+            "for": "What the disc's map, model and texture files hold (layout facts only; the readers are our own)",
             "url": "https://github.com/JKAnderson/SoulsFormats"
         },
         {
             "name": "soulstruct (Grimrukh)",
-            "for": "What the disc's map files hold (layout facts only; the reader is our own)",
+            "for": "What the disc's map, model and texture files hold (layout facts only; the readers are our own)",
             "url": "https://github.com/Grimrukh/soulstruct"
         },
         {
@@ -76,6 +76,71 @@
                         "mapstudio/*.msb",
                         "*/*.nvmbnd"
                     ]
+                },
+                {
+                    "label": "Demon's Souls' chr folder (the same disc): pictures of the demons for Ref",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps3/Demon's Souls/PS3_GAME/USRDIR/chr",
+                        "~/Emulation/roms/ps3/Demon's Souls/PS3_GAME/USRDIR/chr",
+                        "~/Emulation/roms/ps3/Demon's Souls.ps3/PS3_GAME/USRDIR/chr",
+                        "~/Emulation/roms/ps3/BLES00932/PS3_GAME/USRDIR/chr",
+                        "~/retrodeck/roms/ps3/Demon's Souls.ps3/PS3_GAME/USRDIR/chr",
+                        "~/ROMs/ps3/Demon's Souls/PS3_GAME/USRDIR/chr",
+                        "~/ROMs/ps3/BLES00932/PS3_GAME/USRDIR/chr",
+                        "~/roms/ps3/Demon's Souls/PS3_GAME/USRDIR/chr",
+                        "~/roms/ps3/BLES00932/PS3_GAME/USRDIR/chr",
+                        "~/Games/PS3/Demon's Souls/PS3_GAME/USRDIR/chr",
+                        "~/Games/PS3/BLES00932/PS3_GAME/USRDIR/chr"
+                    ],
+                    "partial": true,
+                    "files": [
+                        "c5001/c5001.chrbnd",
+                        "c5000/c5000.chrbnd",
+                        "c5010/c5010.chrbnd",
+                        "c5020/c5020.chrbnd",
+                        "c5100/c5100.chrbnd",
+                        "c4050/c4050.chrbnd",
+                        "c6050/c6050.chrbnd",
+                        "c5060/c5060.chrbnd",
+                        "c3040/c3040.chrbnd",
+                        "c6030/c6030.chrbnd",
+                        "c5040/c5040.chrbnd",
+                        "c6020/c6020.chrbnd",
+                        "c5030/c5030.chrbnd",
+                        "c5090/c5090.chrbnd",
+                        "c5080/c5080.chrbnd",
+                        "c6040/c6040.chrbnd"
+                    ]
+                },
+                {
+                    "label": "Demon's Souls' menu folder (the same disc): pictures of the people, for Ref and the Map",
+                    "folders": [
+                        "~/.local/share/chimera/content/ps3/Demon's Souls/PS3_GAME/USRDIR/menu",
+                        "~/Emulation/roms/ps3/Demon's Souls/PS3_GAME/USRDIR/menu",
+                        "~/Emulation/roms/ps3/Demon's Souls.ps3/PS3_GAME/USRDIR/menu",
+                        "~/Emulation/roms/ps3/BLES00932/PS3_GAME/USRDIR/menu",
+                        "~/retrodeck/roms/ps3/Demon's Souls.ps3/PS3_GAME/USRDIR/menu",
+                        "~/ROMs/ps3/Demon's Souls/PS3_GAME/USRDIR/menu",
+                        "~/ROMs/ps3/BLES00932/PS3_GAME/USRDIR/menu",
+                        "~/roms/ps3/Demon's Souls/PS3_GAME/USRDIR/menu",
+                        "~/roms/ps3/BLES00932/PS3_GAME/USRDIR/menu",
+                        "~/Games/PS3/Demon's Souls/PS3_GAME/USRDIR/menu",
+                        "~/Games/PS3/BLES00932/PS3_GAME/USRDIR/menu"
+                    ],
+                    "partial": true,
+                    "files": [
+                        "01.tpf",
+                        "03.tpf",
+                        "05.tpf",
+                        "06.tpf",
+                        "08.tpf",
+                        "09.tpf",
+                        "10.tpf",
+                        "13.tpf",
+                        "14.tpf",
+                        "15.tpf",
+                        "16.tpf"
+                    ]
                 }
             ]
         }
@@ -85,10 +150,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "f74d21da5e078514d995e0c1058dc14b736954fad05418c71d5021c4298c0380"
+        "sha256": "81f5e29bb27c5534934c305f18b2d56f305a4f6815bec188ec6b852c4564f450"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "837630c77ca562b747002fe0d80a50d28a86df7bc1339bb1024abe5304a9c3be"
+        "sha256": "8ad24355c82abd56ccedecaf1271bcac72b6c050b18980c14a4aa301f5e9a6ab"
     }
 }
