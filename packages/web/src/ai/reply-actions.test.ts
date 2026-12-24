@@ -1,7 +1,7 @@
-import type { GameManifest, MapLandmark } from '@gameslate/sdk';
+import { guardNotNull, type GameManifest, type MapLandmark } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { resolveTrailFromReplyOrQuery, type ReplyResult } from './reply-actions.js';
-import { oneLayerMap, packData, pin, pos, state } from '../testing/fixtures.js';
+import { cellMap, oneLayerMap, packData, pin, pos, state } from '../testing/fixtures.js';
 import { categoryShownForCase, PIN_CATEGORY_CASES } from '../testing/pinCategoryCases.js';
 import { EVERYTHING_SCOPE } from '../spoilers/spoiler-scope.js';
 import { scopeAt } from '../testing/spoilers.js';
@@ -59,6 +59,38 @@ describe('resolveTrailFromReplyOrQuery', () => {
         expect(r.actions.some(a => a.kind === 'followup' && a.label.includes('Red Potion'))).toBe(
             true,
         );
+    });
+
+    it('MAP-63: a reply naming an opened door of a still-a-place category gets its waypoint', () => {
+        const door = pin('blue_door', {
+            label: 'Blue Door',
+            kind: 'poi',
+            category: 'doors',
+            collectedBy: { flag: 'opened' },
+        });
+        const reply = (flags: Record<string, boolean>, categories = true) =>
+            resolveTrailFromReplyOrQuery({
+                replyText: 'The Blue Door needs the Blue Keycard.',
+                userQuery: 'Which door needs the Blue Keycard?',
+                manifest: manifest([...palacePins, door]),
+                state: state({ position: pos(0, 0, 220), flags }),
+                maxTier: 2,
+                pack: packData({
+                    pinCategories: [
+                        {
+                            id: 'doors',
+                            label: 'Doors',
+                            shownByDefault: true,
+                            stillAPlace: categories,
+                        },
+                    ],
+                }),
+                categoryShown: showAll,
+                spoilers: EVERYTHING_SCOPE,
+            });
+        expect(waypointTargets(reply({ opened: true }))).toContain('Blue Door');
+        /* a category that isn't a place: an opened pin is done, with no button, as before */
+        expect(waypointTargets(reply({ opened: true }, false))).not.toContain('Blue Door');
     });
 
     it("ITEMS-25: offers how to obtain a named item only when the inventory says it isn't held", () => {
@@ -176,6 +208,7 @@ describe('reply waypoints skip pins from a category the player does not show', (
 
     it('still routes to a hidden-category pin the player tapped', () => {
         const hidden = PIN_CATEGORY_CASES[0];
+        guardNotNull(hidden, 'there are no pin category cases');
         const r = resolveTrailFromReplyOrQuery({
             replyText: 'It is ahead. [[TRAIL:cache|Route to Supply Cache]]',
             userQuery: 'How do I reach this?',
@@ -266,6 +299,42 @@ describe('SPOILERS-25: reply buttons name nothing the spoiler level keeps back',
         );
         /* once revealed, it may be named */
         expect(named(replyAt('left', ['pin:temple/shrine']))).toContain('Hidden Shrine');
+    });
+
+    it('MAP-99: offers no button naming a pin in a cell the level leaves out', () => {
+        const vault = pin('vault', {
+            label: 'Hidden Vault',
+            kind: 'poi',
+            world: [-200, 0, 0],
+            cell: 'b',
+        });
+        const m = manifest(palacePins);
+        const withCell: GameManifest = {
+            ...m,
+            locations: {
+                ...m.locations,
+                temple: { name: 'Palace', map: cellMap([...palacePins, vault], ['b']) },
+            },
+        };
+        const at = (flags: Record<string, boolean>) => {
+            const st = { ...atPalace, flags };
+            return resolveTrailFromReplyOrQuery({
+                replyText: reply
+                    .replaceAll('shrine', 'vault')
+                    .replaceAll('Hidden Shrine', 'Hidden Vault'),
+                userQuery: 'Where next?',
+                manifest: withCell,
+                state: st,
+                maxTier: 3,
+                categoryShown: showAll,
+                spoilers: scopeAt('found', { state: st }),
+            });
+        };
+        /* the waypoint button and the follow-up that names it, both */
+        expect(named(at({ b: false })).join('\n')).not.toContain('Hidden Vault');
+        expect(named(at({ b: true }))).toEqual(
+            expect.arrayContaining(['Hidden Vault', 'Hidden Vault?']),
+        );
     });
 
     it('offers no "More info" on an item the level keeps back', () => {

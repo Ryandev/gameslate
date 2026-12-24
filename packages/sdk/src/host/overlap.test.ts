@@ -3,6 +3,7 @@ import {
     findParaphrases,
     formatParaphrase,
     findSharedRuns,
+    findSharedRunsWithin,
     isCodeFile,
     MIN_SOURCE_SITES,
     sourceSite,
@@ -121,6 +122,82 @@ describe('a word split at a line end', () => {
         ]);
     });
 
+    it('OVERLAP-05: both kinds of hyphen in one run match, in a source and in the checked text', () => {
+        const plain = 'Hold the controls of a well-known ship at the old dock.';
+        const wrapped = 'Hold the con-\ntrols of a well-\nknown ship at the old dock.';
+        const expected = ['hold the controls of a well known ship at the old dock'];
+        expect(findSharedRuns(plain, new Map([['g', wrapped]])).map(r => r.words)).toEqual(
+            expected,
+        );
+        expect(findSharedRuns(wrapped, new Map([['g', plain]])).map(r => r.words)).toEqual(
+            expected,
+        );
+        expect(findSharedRuns(wrapped, new Map([['g', wrapped]]))).toHaveLength(1);
+    });
+
+    it('OVERLAP-06: --paraphrase keeps a sentence whole across a tail alone on its line', () => {
+        const src = new Map([
+            ['b', 'The ancient dragon guarded the golden temple through win-\nter\nand the cold.'],
+        ]);
+        const found = findParaphrases(
+            'The ancient dragon guarded the golden temple through winter and the cold.',
+            src,
+        );
+        expect(found).toHaveLength(1);
+        expect(found[0]?.shared).toContain('cold');
+    });
+
+    it('OVERLAP-06: --paraphrase keeps a word split over three lines in one sentence', () => {
+        const src = new Map([
+            [
+                'b',
+                'The ancient dragon guarded the golden temple through the long win-\nt-\ner and the cold.',
+            ],
+        ]);
+        const found = findParaphrases(
+            'The ancient dragon guarded the golden temple through winter and the cold.',
+            src,
+        );
+        expect(found.map(f => f.shared)).toEqual([
+            ['ancient', 'cold', 'dragon', 'golden', 'guard', 'temple', 'through', 'winter'],
+        ]);
+    });
+
+    it('OVERLAP-06: --paraphrase counts a line from where the sentence starts', () => {
+        const src = new Map([
+            ['b', 'The ancient dragon guarded the golden temple through winter.'],
+        ]);
+        const found = findParaphrases(
+            'Intro.\nA wi-\nde sky.\nThe ancient dragon guarded the golden temple through winter.',
+            src,
+        );
+        expect(found.map(f => f.line)).toEqual([4]);
+    });
+
+    it('OVERLAP-06: --paraphrase counts a line after a word split over three lines', () => {
+        const src = new Map([
+            ['b', 'The ancient dragon guarded the golden temple through winter.'],
+        ]);
+        const found = findParaphrases(
+            'A wi-\nn-\nter sky.\nThe ancient dragon guarded the golden temple through winter.',
+            src,
+        );
+        expect(found.map(f => f.line)).toEqual([4]);
+    });
+
+    it('OVERLAP-07: --paraphrase reads a wrapped compound as kept too', () => {
+        const src = new Map([
+            ['b', 'The ancient dragon guarded the golden well-\nknown temple gate.'],
+        ]);
+        const found = findParaphrases(
+            'The ancient dragon guarded a well-known golden temple gate.',
+            src,
+        );
+        expect(found.map(f => f.shared)).toEqual([
+            ['ancient', 'dragon', 'gate', 'golden', 'guard', 'known', 'temple', 'well'],
+        ]);
+    });
+
     it('OVERLAP-05: leaves a mid-line hyphen and a hyphen before a capital alone', () => {
         const compound = new Map([['g', 'Take the well-known road to the old castle gate today.']]);
         expect(findSharedRuns('Take the well known road to the old castle', compound)).toHaveLength(
@@ -148,6 +225,131 @@ describe('a word split at a line end', () => {
         ]);
         const runs = findSharedRuns('You stand at the controllers of the great machine.', src);
         expect(runs.map(r => r.words)).toEqual(['stand at the controllers of the great machine']);
+    });
+
+    it(
+        'OVERLAP-05: a run through 40 wrapped splits, wrapped as in its source, is found at once',
+        {
+            timeout: 60_000, // a hang guard, not a budget: it takes well under a second
+        },
+        () => {
+            const wrapped = Array.from({ length: 40 }, () => 'a-\nb').join(' ');
+            const runs = findSharedRuns(wrapped, new Map([['s', wrapped]]));
+            expect(runs).toHaveLength(1);
+            expect(runs[0]?.words.split(' ')).toHaveLength(80);
+        },
+    );
+
+    it(
+        'OVERLAP-05: 40 words of three wrapped hyphens each are found at once too',
+        {
+            timeout: 60_000, // a hang guard, not a budget
+        },
+        () => {
+            const wrapped = Array.from({ length: 40 }, () => 'a-\nb-\nc-\nd').join(' ');
+            const runs = findSharedRuns(wrapped, new Map([['s', wrapped]]));
+            expect(runs).toHaveLength(1);
+            expect(runs[0]?.words.split(' ')).toHaveLength(160);
+        },
+    );
+
+    it('OVERLAP-08: a line ending in U+2010 or U+2011 reads joined and kept, like a hyphen', () => {
+        for (const mark of ['‐', '‑']) {
+            const wrapped = `Take the well${mark}\nknown road to the old castle.`;
+            const joined = 'Take the wellknown road to the old castle.';
+            const kept = 'Take the well known road to the old castle.';
+            expect(findSharedRuns(wrapped, new Map([['g', joined]]))).toHaveLength(1);
+            expect(findSharedRuns(wrapped, new Map([['g', kept]]))).toHaveLength(1);
+            expect(findSharedRuns(joined, new Map([['g', wrapped]]))).toHaveLength(1);
+        }
+    });
+
+    it('OVERLAP-08: --paraphrase reads U+2010 and U+2011 at a line end joined, and kept', () => {
+        /* four content words reach the minimum only as "wellknown", "old", "grey", "dragon" */
+        const joined = new Map([['g', 'A wellknown old grey dragon.']]);
+        const kept = new Map([['g', 'A well-known old dragon.']]);
+        for (const mark of ['‐', '‑']) {
+            expect(findParaphrases(`A well${mark}\nknown old grey dragon.`, joined)).toHaveLength(
+                1,
+            );
+            expect(findParaphrases(`A well${mark}\nknown old dragon.`, kept)).toHaveLength(1);
+        }
+    });
+
+    it('OVERLAP-09: a search past its step bound throws', () => {
+        const wrapped = Array.from({ length: 200 }, () => 'a-\nb').join(' ');
+        expect(() => findSharedRunsWithin(wrapped, new Map([['s', wrapped]]), 10)).toThrow(
+            /passed 10 states: not linear/,
+        );
+    });
+
+    it.each([5, 6])(
+        'OVERLAP-10: a word wrapped over %i line-end hyphens, repeated 20 times, is found without throwing',
+        { timeout: 120_000 }, // a hang guard, not a budget
+        hyphens => {
+            const letters = 'abcdefg'.slice(0, hyphens + 1).split('');
+            const word = letters.join('-\n');
+            const wrapped = Array.from({ length: 20 }, () => word).join(' ');
+            const runs = findSharedRuns(`Intro words here. ${wrapped}`, new Map([['s', wrapped]]));
+            expect(runs).toHaveLength(1);
+            expect(runs[0]?.sources).toEqual(['s']);
+            expect(runs[0]?.words.split(' ')).toHaveLength(20 * (hyphens + 1));
+        },
+    );
+
+    /* the search also memoises a state past the last word, so the bound must count it */
+    it.each([4, 5, 6].flatMap(h => [1, 3, 6, 20].map(f => [h, f] as const)))(
+        'OVERLAP-10: a text ending in a word of %i line-end hyphens after %i filler words does not false-throw',
+        { timeout: 120_000 }, // a hang guard, not a budget
+        (hyphens, filler) => {
+            const word = 'abcdefg'
+                .slice(0, hyphens + 1)
+                .split('')
+                .join('-\n');
+            const text = [...Array.from({ length: filler }, (_, i) => `w${i}`), word].join(' ');
+            const runs = findSharedRuns(text, new Map([['s', text]]));
+            expect(runs).toHaveLength(1);
+            expect(runs[0]?.words.split(' ')).toHaveLength(filler + hyphens + 1);
+        },
+    );
+
+    it('OVERLAP-10: a run of 1,000 split words is found within the step bound', () => {
+        const wrapped = Array.from({ length: 1000 }, () => 'a-\nb').join(' ');
+        const runs = findSharedRuns(wrapped, new Map([['s', wrapped]]));
+        expect(runs[0]?.words.split(' ')).toHaveLength(2000);
+    });
+
+    it.each([4000, 10000])(
+        'OVERLAP-11: a verbatim copy of %i words is one run, not a stack overflow',
+        count => {
+            const text = Array.from({ length: count }, (_, i) => `w${i}`).join(' ');
+            const runs = findSharedRuns(text, new Map([['s', text]]));
+            expect(runs).toHaveLength(1);
+            expect(runs[0]?.words.split(' ')).toHaveLength(count);
+        },
+    );
+
+    it.each([4000, 10000])(
+        'OVERLAP-11: a copy of %i words each split over a line end is one run',
+        count => {
+            const words = Array.from({ length: count }, (_, i) => `w${i}`);
+            const wrapped = words.map(w => `${w}-\nx`).join(' ');
+            const runs = findSharedRuns(wrapped, new Map([['s', wrapped]]));
+            expect(runs).toHaveLength(1);
+            expect(runs[0]?.words.split(' ')).toHaveLength(count * 2);
+        },
+    );
+
+    it('OVERLAP-05: a word of up to 6 wrapped hyphens reads each one on its own', () => {
+        const src = new Map([['g', 'Take the old a-\nb-\nc-\nd-\ne-\nf-\ng and then it.']]);
+        expect(findSharedRuns('Take the old ab c de f g and then it.', src)).toHaveLength(1);
+    });
+
+    it('OVERLAP-05: past 6 wrapped hyphens a word reads all joined or all kept, not each its own', () => {
+        const src = new Map([['g', 'Take the old a-\nb-\nc-\nd-\ne-\nf-\ng-\nh and then it.']]);
+        expect(findSharedRuns('Take the old abcdefgh and then it.', src)).toHaveLength(1);
+        expect(findSharedRuns('Take the old a b c d e f g h and then it.', src)).toHaveLength(1);
+        expect(findSharedRuns('Take the old ab c de fg h and then it.', src)).toEqual([]);
     });
 });
 

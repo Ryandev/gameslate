@@ -1,16 +1,8 @@
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
-import type {
-    CustomMapPin,
-    GameState,
-    MapLandmark,
-    MapLayer,
-    MapTrail,
-    PinRule,
-} from '@gameslate/sdk';
+import type { CustomMapPin, GameState, MapLandmark, PinRule } from '@gameslate/sdk';
 import { pointInPolygon } from '../map/floorplan.js';
 import { getLandmarkDoneState } from '../ai/llm.js';
-import { destinationLandmark } from '../map/map-focus.js';
 import type { MapView3D } from '../map/map-projection.js';
 import type { MapPanelProps, SpotHintPayload } from '../map/map-types.js';
 import {
@@ -71,8 +63,8 @@ export interface MapPopoverDeps extends Pick<
     viewportElRef: React.RefObject<HTMLDivElement | null>;
     stageCenterPoint: () => { u: number; v: number };
     nudgeHighlight: Parameters<typeof hitsNudgeHighlight>[2];
-    trail: MapTrail | null;
-    activeLayer: MapLayer;
+    /** the pin a nudge points at, as its card may say it, or null */
+    destination: () => MapLandmark | null;
 }
 
 type ClientTap = (clientX: number, clientY: number) => void;
@@ -253,7 +245,7 @@ export function useMapPopovers(d: MapPopoverDeps) {
         if (dismissOpenPopover()) return;
         const p = pointAt(clientX, clientY, false);
         if (p && hitsNudgeHighlight(p.u, p.v, d.nudgeHighlight)) {
-            showSpotHint(d.getSpotHint(destinationLandmark(d.trail, d.activeLayer), p));
+            showSpotHint(d.getSpotHint(d.destination(), p));
         }
     };
 

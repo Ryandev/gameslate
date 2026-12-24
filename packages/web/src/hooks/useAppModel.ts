@@ -143,6 +143,7 @@ function useCore() {
         /* built maps and pin notes that can't be used, for the banner */
         assetProblems: [mapsProblem, notesLoad.problem, actorLoad.problem],
         mapsBuild: registry.mapsBuild,
+        mapsOlderBy: registry.mapsOlderBy,
         registryStatus,
         loc,
         locMap,
@@ -213,6 +214,7 @@ function useChatAndNudge({
                       state: gameState,
                       manualDone: pins.manualDoneForGame,
                       pinRules,
+                      pinCategories: pack?.catalogue.pinCategories,
                       shuffled: variantShuffling(gameState, pack?.catalogue) !== 'plain',
                       categoryShown,
                       spoilers: spoilers.scope,
@@ -375,6 +377,7 @@ export function useAppModel() {
         localAssets: m.localAssets,
         assetProblems: m.assetProblems,
         mapsBuild: m.mapsBuild,
+        mapsOlderBy: m.mapsOlderBy,
         registryStatus: m.registryStatus,
         loc: m.loc,
         locMap: m.locMap,

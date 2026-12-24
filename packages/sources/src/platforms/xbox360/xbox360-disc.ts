@@ -32,7 +32,8 @@ export function readXbox360Disc(readAt: ReadAt): Xex | null {
     const size = xexHeaderBytes(readAt(file.offset, XEX_HEAD_BYTES));
     guard(size !== null, `an Xbox disc whose ${EXECUTABLE} isn't an XEX2 executable`);
     guard(
-        !(size > XEX_HEADER_MAX_BYTES) && !(size > file.size),
+        /* below the fixed fields it can't be read, and readXex would answer "not an XEX" */
+        size >= XEX_HEAD_BYTES && !(size > XEX_HEADER_MAX_BYTES) && !(size > file.size),
         `an Xbox disc whose ${EXECUTABLE} says its header is ${size} bytes long`,
     );
     return readXex(readAt(file.offset, size));

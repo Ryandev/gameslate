@@ -13,7 +13,17 @@ The core's PRs (the MacBook session's, since 2026-12-20) merge only when all thr
 2. **Every finding that holds the merge answered.** A review numbers its findings. The author
    replies once, per number: `1: fixed in <sha7>` or `1: declined: <why>`. What holds a merge
    depends on the round (below).
-3. **CI green on the head.**
+3. **CI green on the head, from a run newer than the last change to our checks** (lint, types,
+   caps). An older run says nothing about them: take `main` in and let CI run first. Why: on
+   2026-12-24 #335 passed before #280 made the types strict, was merged on the lead's word without
+   `main`, and `main`'s CI was red for 20 minutes.
+
+**`stray-merge` is a required check on `main`** (`docs/specs/stray-merge.md`; decided by the
+maintainer, 2026-12-24: "sure"): GitHub refuses a PR whose merge of `main` puts other files back,
+or that has no such run yet (push, or close and reopen it). It is the only required check, and
+the branch needn't be up to date. The repo's owner can still push straight to `main` and could
+pass it with `--admin`: never do that for a PR; redo its merge of `main`. Why: that morning the
+merges of #281 undid a finished feature, tests included, so nothing failed.
 
 ## Who reviews
 
@@ -40,6 +50,19 @@ it to review its own work").
 
 Why: reviewing the MacBook's PRs took about 100 comments on 2026-12-23 and held up game support,
 while its session sat idle.
+
+## Whose turn it is
+
+`node tools/pr-turns.mjs` lists every open PR under the session whose turn it is. Each session
+runs it at the start of a PR pass and **before saying it's waiting on the other**.
+
+- A PR stays the lead's turn from `For the lead session: ...` until the lead posts the literal
+  review line, for a plain read too. "Read it, yours to merge" in free text answers nothing.
+- With no PR of its own to move, a session takes its next ticket; it never stops to wait.
+
+Why: on 2026-12-24 the lead answered #452, #453 and #455 at 19:51 without the line. The MacBook
+waited for it until the maintainer asked at 21:56, holding up a release and a deploy; #453 merged
+the minute the line went up.
 
 ## Two rounds, and only what changed
 

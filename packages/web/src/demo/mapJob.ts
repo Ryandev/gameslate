@@ -23,10 +23,19 @@ export const MapJobRequestSchema = z.object({
     /** QuickJS's WebAssembly, downloaded once by the page (with its progress shown, DEMO-34) and
      * transferred: the Worker fetches nothing */
     quickJsWasm: z.custom<ArrayBuffer>(isArrayBuffer),
-    /** the place the player is in now: the part that builds its map is built first (MAP-51) */
-    firstLocation: z.string().optional(),
 });
+/** The first message: open the plugin's code over the game's files and list its parts. Nothing is
+ * built until a place is asked for (DEMO-51). */
 export type MapJobRequest = z.infer<typeof MapJobRequestSchema>;
+
+/** Every later message: build the map of one place, and what its parts wait for (DEMO-51). */
+export const LevelRequestSchema = z.object({
+    type: z.literal('level'),
+    location: z.string().min(1),
+});
+export type LevelRequest = z.infer<typeof LevelRequestSchema>;
+
+const FailedSchema = z.array(z.object({ id: z.string(), error: z.string() }));
 
 /* each file an extraction wrote, by path relative to the game's folder (text, or a picture's bytes) */
 const FilesSchema = z.array(
@@ -54,12 +63,16 @@ export const MapJobReplySchema = z.discriminatedUnion('type', [
     /** the files one part has just written, the index files with them (MAP-52, DEMO-36): the page
      * serves them at once, so the place they build draws before the run ends */
     z.object({ type: z.literal('part'), files: FilesSchema }),
+    /** the plugin's code is open over the files, its parts listed (what it noted with them) */
+    z.object({ type: z.literal('opened'), notes: z.array(z.string()) }),
+    /** one place's asking is over: how many parts name it (0: it has no map to build), how many of
+     * those and of what they waited for were built by this asking, and which failed with why */
     z.object({
-        type: z.literal('done'),
-        files: FilesSchema,
-        built: z.number().int(),
-        failed: z.array(z.object({ id: z.string(), error: z.string() })),
-        notes: z.array(z.string()),
+        type: z.literal('level'),
+        location: z.string(),
+        matched: z.number().int().nonnegative(),
+        built: z.number().int().nonnegative(),
+        failed: FailedSchema,
     }),
     z.object({ type: z.literal('error'), message: z.string() }),
 ]);

@@ -502,6 +502,11 @@ The spike served test certificates from the gaming PC to the maintainer's device
    the maintainer with the TV on. Nor was a Steam shortcut added: ChimeraOS adds PAIRING-19's at
    Steam's next start, and Steam is never restarted without a display (`gaming-pc.md`)._
 
+   _Note, 2026-12-24 (#380): Steam's log for this shortcut shows a gamepad layout
+   (`controller_generic_gamepad_joystick.vdf`), not the desktop one, so the page may get gamepad
+   buttons and no keys. The page now reads the pad itself (PAIRING-68), so it answers either way;
+   still for the maintainer with the TV on: that the real controller moves and presses it._
+
 (The questions on claiming by a tap and where the fingerprint shows were settled on 2026-12-18.)
 
 ## Making the certificates (on Linux and on Windows)
@@ -1204,6 +1209,24 @@ PAIRING-21):
 
   (Decided here, 2026-12-21, from open question 4's run; the review lens read the design first.
   Until then PAIRING-19 waited on a window to ask in under gamescope.)
+
+- **PAIRING-68** (#380, part 1) The Factory reset page answers a controller as well as keys, for
+  when Steam gives the shortcut gamepad buttons and no keys (open question 4). While the page is
+  visible and has the focus it reads `navigator.getGamepads()` every animation frame: the D-pad or
+  the left stick (past half) moves to "Keep them" (left, up) or "Remove them all" (right, down),
+  A presses the one in focus, B keeps. The keys go on working. Nothing is read while the page is
+  hidden or unfocused, and nothing is sent to the controller. A button already held when the page
+  loads, shows again or gains focus does nothing until it is let go, and a press in PAIRING-19's
+  settle half second is ignored: the A that launched the shortcut never answers. A pad the browser
+  lists late (an empty list is not a let-go) must let go of its buttons before it answers, which can
+  cost the player one extra first press. A diagonal stick follows its stronger axis. B keeps
+  before A is read, so A and B together keep; an A in the frame that moved the focus is dropped,
+  so "Remove them all" is never pressed before its ring is drawn; with neither button in focus, A
+  keeps. Its script stays allowed by hash, with no new permission. Tests (a fake `getGamepads` and
+  animation frame, with the pad in any slot): the stick and the D-pad move the focus; A presses the
+  focused button; B keeps; A held before the settle does nothing; a button held at load, at focus,
+  at showing again or on a pad listed late needs a release first; a direction with A in one frame
+  presses nothing; nothing is read while hidden or unfocused.
 
 ### Saying where it stands
 

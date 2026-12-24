@@ -4,6 +4,8 @@
  * commit). `gameslate-plugin overlap` runs it over a plugin's files and its private/ sources.
  */
 
+import { chainToWords, makeTake, type Chain } from './overlap-extend.js';
+
 /** The default run length the licensing rule names. */
 export const OVERLAP_MIN_WORDS = 6;
 
@@ -16,50 +18,94 @@ export interface SharedRun {
     sources: string[];
 }
 
-interface Token {
-    word: string;
+/* One place in the text: the readings it can have, each a list of words. A plain word has one
+ * reading. A split word has several, and each hyphen is read on its own, so a text with two
+ * kinds of split ("con-⏎trols of a well-⏎known ship") still matches under one mixed reading. */
+interface Unit {
     line: number;
+    options: string[][];
 }
 
 /* OCR splits a word at a line end with a not-sign, a soft hyphen or a hyphen ("con¬⏎trols"). A hyphen counts
  * only before a lowercase letter, so a list dash or a capital stays apart. A not-sign always
  * joins. A hyphen is ambiguous: "con-⏎trols" is one word, "well-⏎known" is a compound that
- * keeps its hyphen. So a hyphen reads two ways, 'join' and 'keep', and a run found in either
- * counts (the check errs towards reporting). A word split over several lines rejoins whole.
- * The tail of the word moves up and the newlines follow it, so the line count stays. */
-type Reading = 'join' | 'keep';
+ * keeps its hyphen. So each hyphen reads two ways, 'join' and 'keep', independently of the
+ * others, and a run found in any mix counts (the check errs towards reporting). A word split
+ * over several lines rejoins whole. The tail of the word moves up and the newlines follow it,
+ * so the line count stays. */
+const SPLIT_WORD =
+    /[A-Za-z]+(?:[¬\u00AD][ \t]*\r?\n[ \t]*[A-Za-z]+|[-‐‑][ \t]*\r?\n[ \t]*[a-z]+)+/g;
+/* ASCII hyphen, U+2010 and U+2011: the marks that read both ways */
+const HYPHEN_MARKS = /^[-‐‑]$/;
+const SPLIT_BREAK = /([¬\u00AD\u2010\u2011-])[ \t]*\r?\n[ \t]*/;
 
-const SPLIT_WORD = /[A-Za-z]+(?:[¬\u00AD][ \t]*\r?\n[ \t]*[A-Za-z]+|-[ \t]*\r?\n[ \t]*[a-z]+)+/g;
+/* more hyphens than this in one word read only all joined or all kept */
+const MAX_MIXED_HYPHENS = 6;
 
-function rejoinSplitWords(text: string, reading: Reading = 'join'): string {
-    return text.replace(SPLIT_WORD, chain => {
-        let breaks = 0;
-        const word = chain.replace(/([¬\u00AD-])[ \t]*\r?\n[ \t]*/g, (_, sign: string) => {
-            breaks++;
-            return sign === '-' && reading === 'keep' ? '-' : '';
-        });
-        return word + '\n'.repeat(breaks);
+const WORD = /[a-z0-9]+(?:'[a-z]+)?/g;
+
+/* words only: case, punctuation and markup (wiki, HTML, code quotes) don't make text original */
+function plainWords(text: string): string[] {
+    return [...text.toLowerCase().matchAll(WORD)].map(m => m[0]);
+}
+
+function newlines(text: string): number {
+    return text.split('\n').length - 1;
+}
+
+function chainOptions(chain: string): string[][] {
+    const parts = chain.split(SPLIT_BREAK);
+    const isHyphen = (p: string | undefined) => p !== undefined && HYPHEN_MARKS.test(p);
+    const hyphens = parts.filter(isHyphen).length;
+    /* each hyphen joins or keeps; past the cap, all of them do the same */
+    const choose = (sign: string | undefined): string[] => (isHyphen(sign) ? ['', '-'] : ['']);
+    const all = (j: string) =>
+        parts.reduce((acc, p, i) => acc + (i % 2 === 0 ? p : isHyphen(p) ? j : ''), '');
+    let texts: string[] = [all(''), all('-')];
+    if (hyphens <= MAX_MIXED_HYPHENS) {
+        texts = [parts[0] ?? ''];
+        for (let i = 1; i < parts.length; i += 2) {
+            const tail = parts[i + 1] ?? '';
+            texts = texts.flatMap(t => choose(parts[i]).map(j => t + j + tail));
+        }
+    }
+    return dedupe(texts.map(plainWords));
+}
+
+function dedupe(options: string[][]): string[][] {
+    const seen = new Set<string>();
+    return options.filter(o => {
+        const key = o.join(' ');
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
     });
 }
 
-/* the readings of a text that differ: just 'join' when no hyphen is split at a line end */
-function readings(text: string): Reading[] {
-    return rejoinSplitWords(text, 'join') === rejoinSplitWords(text, 'keep')
-        ? ['join']
-        : ['join', 'keep'];
-}
-
-/* words only: case, punctuation and markup (wiki, HTML, code quotes) don't make text original */
-function tokenize(text: string, reading: Reading = 'join'): Token[] {
-    const tokens: Token[] = [];
-    rejoinSplitWords(text, reading)
-        .split('\n')
-        .forEach((lineText, i) => {
-            for (const m of lineText.toLowerCase().matchAll(/[a-z0-9]+(?:'[a-z]+)?/g)) {
-                tokens.push({ word: m[0], line: i + 1 });
-            }
-        });
-    return tokens;
+/* the text as units; each unit's line is where its first word is, a split word's at its head */
+function tokenize(text: string): Unit[] {
+    const units: Unit[] = [];
+    let line = 1;
+    const addPlain = (piece: string) => {
+        const lower = piece.toLowerCase();
+        let at = 0;
+        let l = line;
+        for (const m of lower.matchAll(WORD)) {
+            l += newlines(lower.slice(at, m.index));
+            at = m.index;
+            units.push({ line: l, options: [[m[0]]] });
+        }
+        line += newlines(piece);
+    };
+    let last = 0;
+    for (const m of text.matchAll(SPLIT_WORD)) {
+        addPlain(text.slice(last, m.index));
+        units.push({ line, options: chainOptions(m[0]) });
+        line += newlines(m[0]);
+        last = m.index + m[0].length;
+    }
+    addPlain(text.slice(last));
+    return units;
 }
 
 /* A word no source has: a run can't cross it. */
@@ -70,16 +116,16 @@ const STRING_LITERAL = /'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"|`(?:[^`\\]|\\.)*
 
 /* In code only the strings are prose, each its own: a run across two of them (a song's notes
  * array, an id beside its name) is structure no rewording can change (Wind Waker, 2026-12-15) */
-function tokenizeCode(text: string, reading: Reading = 'join'): Token[] {
-    const tokens: Token[] = [];
+function tokenizeCode(text: string): Unit[] {
+    const units: Unit[] = [];
     for (const m of text.matchAll(STRING_LITERAL)) {
         const startLine = text.slice(0, m.index).split('\n').length;
         const body = m[0].slice(1, -1).replace(/\\(.)/g, '$1');
-        for (const t of tokenize(body, reading))
-            tokens.push({ word: t.word, line: startLine + t.line - 1 });
-        tokens.push({ word: BREAK, line: startLine });
+        for (const u of tokenize(body))
+            units.push({ line: startLine + u.line - 1, options: u.options });
+        units.push({ line: startLine, options: [[BREAK]] });
     }
-    return tokens;
+    return units;
 }
 
 /** Whether a checked file is code, whose strings alone are its prose. */
@@ -87,9 +133,22 @@ export function isCodeFile(name: string): boolean {
     return /\.(?:[cm]?[jt]sx?|json)$/.test(name);
 }
 
-function shingles(words: readonly string[], n: number): Set<string> {
+/* Every n-word window that starts at the head of a unit's reading, the units after it filling
+ * it out; a split word's readings each give their own windows. */
+function shingles(units: readonly Unit[], n: number): Set<string> {
     const out = new Set<string>();
-    for (let i = 0; i + n <= words.length; i++) out.add(words.slice(i, i + n).join(' '));
+    const fill = (from: number, prefix: readonly string[]): void => {
+        if (prefix.length >= n) {
+            out.add(prefix.slice(0, n).join(' '));
+            return;
+        }
+        for (const option of units[from]?.options ?? []) fill(from + 1, [...prefix, ...option]);
+    };
+    units.forEach((unit, i) => {
+        for (const option of unit.options) {
+            for (let k = 0; k < option.length; k++) fill(i + 1, option.slice(k));
+        }
+    });
     return out;
 }
 
@@ -104,73 +163,129 @@ export function findSharedRuns(
     minWords = OVERLAP_MIN_WORDS,
     code = false,
 ): SharedRun[] {
-    /* a source's shingles come from every reading of it; the checked text is run once per reading */
-    const sourceShingles = [...sources].map(([name, body]) => {
-        const set = new Set<string>();
-        for (const reading of readings(body)) {
-            const words = tokenize(body, reading).map(t => t.word);
-            for (const k of shingles(words, minWords)) set.add(k);
-        }
-        return [name, set] as const;
-    });
-    const runs: SharedRun[] = [];
-    const seen = new Set<string>();
-    for (const reading of readings(text)) {
-        const tokens = code ? tokenizeCode(text, reading) : tokenize(text, reading);
-        for (const run of runsIn(tokens, sourceShingles, minWords)) {
-            /* the same run in both readings differs only where a hyphen splits a word */
-            const id = `${run.line}\u0000${run.words.replace(/ /g, '')}`;
-            if (seen.has(id)) continue;
-            seen.add(id);
-            runs.push(run);
-        }
+    return searchRuns({ text, sources, minWords, code });
+}
+
+/** `findSharedRuns` with its own step bound, which throws when the search passes it. */
+export function findSharedRunsWithin(
+    text: string,
+    sources: ReadonlyMap<string, string>,
+    maxSteps: number,
+): SharedRun[] {
+    return searchRuns({ text, sources, minWords: OVERLAP_MIN_WORDS, code: false, maxSteps });
+}
+
+function searchRuns(args: {
+    text: string;
+    sources: ReadonlyMap<string, string>;
+    minWords: number;
+    code: boolean;
+    maxSteps?: number;
+}): SharedRun[] {
+    const { text, sources, minWords, code } = args;
+    const sourceShingles = [...sources].map(
+        ([name, body]) => [name, shingles(tokenize(body), minWords)] as const,
+    );
+    const units = code ? tokenizeCode(text) : tokenize(text);
+    return runsIn(units, sourceShingles, minWords, args.maxSteps);
+}
+
+interface Found {
+    head: string[];
+    extra: Chain | undefined;
+    /** the words in head and extra together */
+    length: number;
+    /** the unit after the last one the run took a word from */
+    end: number;
+    sources: string[];
+}
+
+/* The run search works out each (unit, last n-1 words) once: a memo state. A unit is reached with
+ * as many distinct tails as the readings before it give, which can be many (2^6 for a word of six
+ * hyphens, and more where a tail spans several such units), so the bound counts the states the
+ * text can actually reach, found the same way the search reaches them. Linear work stays under
+ * it; a search that lost its memo (2^m over m split words) passes it within a few dozen splits. */
+function defaultMaxSteps(units: readonly Unit[], n: number): number {
+    let tails = [''];
+    let states = 0;
+    for (const unit of units) {
+        states += tails.length;
+        const reached = tails.flatMap(tail =>
+            unit.options.map(o => [...tail.split(' ').filter(Boolean), ...o]),
+        );
+        tails = [...new Set(reached.map(w => w.slice(Math.max(0, w.length - n + 1)).join(' ')))];
     }
-    /* a run a longer one (found in the other reading) already holds is the same copy, cut short */
-    const padded = (r: SharedRun) => ` ${r.words} `;
-    return runs
-        .filter(
-            r =>
-                !runs.some(
-                    o =>
-                        o.line <= r.line &&
-                        o.words.length > r.words.length &&
-                        padded(o).includes(padded(r)),
-                ),
-        )
-        .sort((x, y) => x.line - y.line);
+    return 2 * (states + tails.length + 1); // twice the states the memo can hold, the tails past the last unit included
+}
+
+type SourceShingles = readonly (readonly [string, Set<string>])[];
+
+/* The search for the run that starts at a unit: `begin` gathers a run's first n words. */
+function makeBegin(
+    units: readonly Unit[],
+    sourceShingles: SourceShingles,
+    n: number,
+    maxSteps = defaultMaxSteps(units, n),
+): (from: number, words: readonly string[]) => Found | undefined {
+    const shared = (words: readonly string[]) => {
+        const key = words.slice(-n).join(' ');
+        return sourceShingles.some(([, set]) => set.has(key));
+    };
+    const take = makeTake(units, shared, n, maxSteps);
+    const tailOf = (words: readonly string[]) => (n > 1 ? words.slice(-(n - 1)) : []);
+    /* gather the first n words, trying each reading, and start the run if a source has them */
+    const begin = (from: number, words: readonly string[]): Found | undefined => {
+        if (words.length >= n) {
+            const key = words.slice(0, n).join(' ');
+            const sources = sourceShingles.filter(([, set]) => set.has(key)).map(([name]) => name);
+            if (sources.length === 0) return undefined;
+            const head = words.slice(0, n);
+            const found = take(from, tailOf(head), words.slice(n));
+            return {
+                head,
+                extra: found.extra,
+                length: n + found.length,
+                end: found.end,
+                sources,
+            };
+        }
+        let best: Found | undefined;
+        for (const option of units[from]?.options ?? []) {
+            const found = begin(from + 1, [...words, ...option]);
+            if (found !== undefined && (best === undefined || found.length > best.length))
+                best = found;
+        }
+        return best;
+    };
+    return begin;
 }
 
 function runsIn(
-    tokens: readonly Token[],
-    sourceShingles: readonly (readonly [string, Set<string>])[],
-    minWords: number,
+    units: readonly Unit[],
+    sourceShingles: SourceShingles,
+    n: number,
+    maxSteps?: number,
 ): SharedRun[] {
-    const words = tokens.map(t => t.word);
+    const begin = makeBegin(units, sourceShingles, n, maxSteps);
     const runs: SharedRun[] = [];
     let i = 0;
-    while (i + minWords <= words.length) {
-        const key = words.slice(i, i + minWords).join(' ');
-        const hits = sourceShingles.filter(([, set]) => set.has(key)).map(([name]) => name);
-        if (hits.length === 0) {
+    while (i < units.length) {
+        const unit = units[i];
+        let best: Found | undefined;
+        for (const option of unit?.options ?? []) {
+            for (let k = 0; k < option.length; k++) {
+                const found = begin(i + 1, option.slice(k));
+                if (found !== undefined && (best === undefined || found.length > best.length))
+                    best = found;
+            }
+        }
+        if (best === undefined || unit === undefined) {
             i++;
             continue;
         }
-        /* extend while the next window is still shared with some source */
-        let end = i + minWords;
-        while (
-            end < words.length &&
-            sourceShingles.some(([, set]) =>
-                set.has(words.slice(end - minWords + 1, end + 1).join(' ')),
-            )
-        ) {
-            end++;
-        }
-        runs.push({
-            line: tokens[i]?.line ?? 0,
-            words: words.slice(i, end).join(' '),
-            sources: hits,
-        });
-        i = end;
+        const words = [...best.head, ...chainToWords(best.extra)].join(' ');
+        runs.push({ line: unit.line, words, sources: best.sources });
+        i = Math.max(best.end, i + 1);
     }
     return runs;
 }
@@ -235,27 +350,51 @@ function stem(word: string): string {
 
 function contentStems(sentence: string): Set<string> {
     const stems = new Set<string>();
-    for (const t of tokenize(sentence)) {
-        if (!STOP_WORDS.has(t.word)) stems.add(stem(t.word));
+    for (const word of plainWords(sentence)) {
+        if (!STOP_WORDS.has(word)) stems.add(stem(word));
     }
     return stems;
 }
 
 interface Sentence {
-    text: string;
+    /** the sentence as each reading of its split words has it: hyphens joined, then kept */
+    texts: string[];
     line: number;
+}
+
+/* In a sentence's text a split word's tail sits next to its head. A newline it took with it is
+ * LINE_BREAK (counted for the line, never a blank line) and a hyphen that could be read either
+ * way is HYPHEN_SPLIT (a hyphen in one reading, nothing in the other). */
+const LINE_BREAK = '\u0001';
+const HYPHEN_SPLIT = '\u0002';
+
+function markSplitWords(text: string): string {
+    return text.replace(SPLIT_WORD, chain => {
+        let breaks = 0;
+        const word = chain.replace(new RegExp(SPLIT_BREAK, 'g'), (_, sign: string) => {
+            breaks++;
+            return HYPHEN_MARKS.test(sign) ? HYPHEN_SPLIT : '';
+        });
+        return word + LINE_BREAK.repeat(breaks);
+    });
+}
+
+function readSentence(marked: string): string[] {
+    const bare = marked.replaceAll(LINE_BREAK, '');
+    return [...new Set([bare.replaceAll(HYPHEN_SPLIT, ''), bare.replaceAll(HYPHEN_SPLIT, '-')])];
 }
 
 /* Sentences end at . ! ? or a blank line, and wrapped lines join; a line is where one starts. */
 function splitSentences(raw: string, firstLine = 1): Sentence[] {
-    const text = rejoinSplitWords(raw);
+    const text = markSplitWords(raw);
     const out: Sentence[] = [];
     for (const m of text.matchAll(/[^.!?]+(?:[.!?]+|$)/g)) {
         for (const part of m[0].split(/\n\s*\n/)) {
             const trimmed = part.trim();
             if (trimmed === '') continue;
             const at = (m.index ?? 0) + m[0].indexOf(part) + part.indexOf(trimmed);
-            out.push({ text: trimmed, line: firstLine + text.slice(0, at).split('\n').length - 1 });
+            const lines = [...text.slice(0, at)].filter(c => c === '\n' || c === LINE_BREAK).length;
+            out.push({ texts: readSentence(trimmed), line: firstLine + lines });
         }
     }
     return out;
@@ -284,26 +423,30 @@ export function findParaphrases(
     code = false,
 ): ParaphraseCandidate[] {
     const sourceSentences = [...sources].flatMap(([source, body]) =>
-        splitSentences(body).map(s => ({ source, text: s.text, stems: contentStems(s.text) })),
+        splitSentences(body).flatMap(s =>
+            s.texts.map(text => ({ source, text, stems: contentStems(text) })),
+        ),
     );
     const found: ParaphraseCandidate[] = [];
     for (const sentence of checkedSentences(text, code)) {
-        const stems = contentStems(sentence.text);
-        if (stems.size === 0) continue;
         let best: ParaphraseCandidate | undefined;
-        for (const src of sourceSentences) {
-            const shared = [...stems].filter(s => src.stems.has(s));
-            const share = shared.length / stems.size;
-            if (shared.length < PARAPHRASE_MIN_SHARED || share < PARAPHRASE_MIN_SHARE) continue;
-            if (best === undefined || share > best.share) {
-                best = {
-                    line: sentence.line,
-                    sentence: sentence.text,
-                    source: src.source,
-                    sourceSentence: src.text,
-                    shared: shared.sort(),
-                    share,
-                };
+        for (const sentenceText of sentence.texts) {
+            const stems = contentStems(sentenceText);
+            if (stems.size === 0) continue;
+            for (const src of sourceSentences) {
+                const shared = [...stems].filter(s => src.stems.has(s));
+                const share = shared.length / stems.size;
+                if (shared.length < PARAPHRASE_MIN_SHARED || share < PARAPHRASE_MIN_SHARE) continue;
+                if (best === undefined || share > best.share) {
+                    best = {
+                        line: sentence.line,
+                        sentence: sentenceText,
+                        source: src.source,
+                        sourceSentence: src.text,
+                        shared: shared.sort(),
+                        share,
+                    };
+                }
             }
         }
         if (best !== undefined) found.push(best);

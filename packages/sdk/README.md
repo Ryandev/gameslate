@@ -95,8 +95,47 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x` to `0.31.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.32.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.31.0** (MAP-99, #368): a map pin (`Landmark`) takes `cell`, the
+  id of the map cell it is in (the same ids as `exploredWhen`). Where the layer hides that cell
+  below spoiler level 3, the pin is not drawn, named (a link, the chat, a button) or counted until
+  it is found. **A plugin that sets `cell` requires the sdk that ships it**: `LandmarkSchema` is
+  not strict, so an older core strips `cell` without a word and draws the pin.
+- **0.31.0** (OVERLAP-05 to 07, #305): `gameslate-plugin overlap` reads each
+  line-end hyphen on its own, so a run through both a split word and a wrapped compound matches;
+  `--paraphrase` no longer cuts a sentence at a word split over lines and reads a wrapped
+  compound as kept too.
+- **0.31.0** (OVERLAP-08 to 10, #378): `gameslate-plugin overlap` joins a word split
+  at a line-end U+2010 or U+2011 as it does one split at a hyphen, in `--paraphrase` too. The run
+  search now has a step bound sized to the text's own split words, so a text it cannot search in
+  linear time makes the command throw instead of hanging.
+- **0.31.0** (SPOILERS-32 to 35, #206): `revealOnly(why)`, a gate only the player's
+  Reveal opens; `openAfter(flag, { atLeast })`, an unproven flag paired with a proven condition;
+  `unpairedUnprovenGates(catalogue, unprovenFlags)`, the Ref entries that read an unproven flag
+  unpaired; and `spoilerProblems(catalogue, { entryNames, allowedNames })`, which also checks each
+  gated Ref entry's name (its title before the comma).
+- **0.31.0** (SPOILERS-36 to 38, #244): a map floor (`MapLayer`) takes `revealWhen`: below
+  spoiler level 3 the Map's floor list leaves it out until it holds (`isFloorWithheld(level, floor,
+  state)` says so, for a plugin's test); the chat's prompt names a counter only as Items draws it;
+  and `spoilerProblems` also reads a mission's `detail`, `where`, `location` and `needsText`, a
+  counter's label and a Ref section's `intro`. A pack that used to pass
+  `spoilerProblems` may now list text in those fields.
+- **0.31.0** (MONO-17): `memory.mono.find` takes a class inside another by its
+  path, `name: 'Outer/Inner'`, with the outermost one's namespace. **A plugin that asks for one sets
+  `minSdk` to `0.31.0`**: an older core throws on the name, which ends the plugin's session.
+- **0.31.0** (MISSIONS-31, #272): a timeline entry (`ui.timelines`)
+  `status` gains `partial`: the thing was done, with more still to get, drawn as "More to get". **A
+  plugin whose timeline uses it sets `minSdk` to `0.31.0`**: the view schema is strict, so an older
+  core refuses the view.
+- **0.31.0** (MISSIONS-32 to 34, #272): `PackViewContext` gains
+  `locationNames` and `locationName(id)`, the names of the game's locations as built on the
+  player's PC (empty before a build), so a list of levels can say "MAP07: Name". The core hands
+  the pack every location name and does not gate what a timeline draws, so the pack must leave
+  out or mask the names of places the player has not reached yet. A timeline
+  (`ui.timelines`) gains `group: 'main' | 'side'`, the tab it is drawn in (side by default), and
+  "Hide completed side/main quests" leaves out its `done` entries. **A plugin using either sets
+  `minSdk` to `0.31.0`**: an older core passes no names and refuses the view's `group`.
 - **0.31.0** (MAP-93 to 97, #329): GS3D version 3, a mesh that names the cell of each triangle,
   and `meshWithCells(mesh, cells)`, which makes one from a version 1 or 2 mesh and one cell id (or
   `undefined`) per triangle, opaque ones first; `parseMesh` gives `triangleCells`, `meshProblem`
@@ -106,10 +145,28 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   so it sets `minSdk` to `0.31.0`**: an older core refuses version 3 (it never draws a room that
   should be hidden) and its build would fail. A mesh with no cells, version 1 or 2, reads as
   before, and on a layer that hides cells is still not drawn (the vector plan is).
+- **0.31.0** (MAP-103, #406): `PIN_DONE_WORDS` gains `Beaten`, for a boss the player has beaten. A
+  plugin that sets it requires the sdk that ships it: an older core's catalogue schema refuses it.
+- **0.31.0** (RESULT-01 to 05, #235): `Success<Kind, Value>` and `Failure<Kind>`, the one shape for a
+  failure a caller can act on, and `guardSuccess(result, message)`, which lets a success through and
+  throws the given message (with the failure's `cause`) for a failure. Plugins get them through the
+  published types.
 - **0.29.0** (#297): a Unity game's memory by class and field name (`memory.mono.find`, with
   `getMonoField`, `getMonoStatic` and `readMonoString`), many addresses in one call
   (`memory.readMany`), and a build's `gameCodeSha1`: a Unity program is read only when its
   `Assembly-CSharp.dll` is one the build pins (`docs/specs/unity-mono.md` in the core).
+- **0.32.0** (OVERLAP-11, #423): `gameslate-plugin overlap` finds a verbatim copy of any length; a
+  very long one used to overflow the stack.
+- **0.32.0** (MAP-62 to MAP-64, SPOILERS-39, #271): a pin category may set `stillAPlace: true`,
+  for pins the game marks done that are still a place to go (an opened door, a lift, a shortcut).
+  Once the game ticks one, the map shows it done with the category's `doneWord` (in the quieter
+  look), its card keeps "Mark route", it stays in the AI's list of the map's pins with its
+  state said, "Hide completed markers" keeps drawing it, and it is not something to find for the
+  spoiler levels (a pin waiting on an objective is still a find; a shut door's `context` shows at
+  level 1, so a door whose context tells too much needs a `contextRevealWhen`). A pin the player
+  ticks by hand is "Done" and goes as any done pin does. A plugin that sets it requires the sdk
+  that ships it: a pin category's schema isn't strict, so an older core drops the field without a
+  word and treats the opened door as done (no route, off the AI's list, a find).
 - **0.27.0** (#198): `PIN_DONE_WORDS` gains `Found`, for a place the player finds (a Doom
   secret sector reads "Secret (Found)", not "(Opened)"). A plugin that sets it requires the sdk
   that ships it: an older core's catalogue schema refuses it.
@@ -134,9 +191,9 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   does a newer one with no WebGL2. The core writes `maps/<id>.heights.bin` beside the SVG.
   `FloorplanDrawingOutput` is the type of a drawing a plugin returns, its heights as bytes
   (`FloorplanDrawing` is what crosses the sandbox).
-- **0.30.0** (SHELL-34, #317): a build in a manifest's `builds` may carry a `version`, a short
+- **0.31.0** (SHELL-34, #317): a build in a manifest's `builds` may carry a `version`, a short
   plain label for the game version it matches, which the core shows as "Works with" when it finds a
-  game in a version no plugin lists. **A plugin that labels a build sets `minSdk` to `0.30.0` or
+  game in a version no plugin lists. **A plugin that labels a build sets `minSdk` to `0.31.0` or
   later**: an older core refuses the whole manifest. `BUILD_VERSION_SDK` names that version.
 - **0.26.0** (OVERLAP-01 to 03, #209): `gameslate-plugin overlap <sourcesDir> <file>... --paraphrase`
   lists each sentence with 0.6+ of its stemmed content words (4+) in one source sentence, beside
@@ -161,11 +218,11 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   core refuses the whole labels file as built for another version of the pack. A collectible's
   Where line is not labellable yet (its ids are per set; a separate ticket).
 - **0.23.0** (#144): a pin category may set `doneWord`
-  (`PIN_DONE_WORDS`: `Opened`, `Collected`, `Activated`, `Unlocked`; `Found` from 0.27.0), what its pins are called when
+  (`PIN_DONE_WORDS`: `Opened`, `Collected`, `Activated`, `Unlocked`; `Found` from 0.27.0, `Beaten` from 0.31.0), what its pins are called when
   the game itself marks them done (the map's tooltip and the spot card's pill, and the fallback
   line's "Mark as done once ..."). Absent: `Opened`. `collectedBy` says only that the game tracks
   a pin, so each pack names the true word (an emblem is `Collected`, an owl statue `Activated`).
-  A plugin that sets it requires the sdk that ships it: an older core's catalogue schema refuses it.
+  A plugin that sets it requires the sdk that ships it: an older core drops the field without a word and says `Opened` (a category's schema isn't strict).
 - **0.23.0**: an asset the plugin lists may carry `locations` (the location ids its part builds the
   map of). The core builds the part of the place the player is in first and writes each place's
   map into the index as its part lands, so the Map draws that level while the rest of the game

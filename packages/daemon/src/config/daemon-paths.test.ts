@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { neverReadableIn } from '@gameslate/sdk';
+import { guardNotNull, neverReadableIn } from '@gameslate/sdk';
 import { osFor } from '@gameslate/sources';
 import { DATA_FOLDERS } from '../cli/uninstall.js';
 import { daemonPaths, type DaemonPaths } from './daemon-paths.js';
@@ -133,13 +133,15 @@ describe('the daemon asks the OS for its folders and endpoint (OSDIR-01, OSDIR-0
     });
 
     it('OSDIR-02: the folders it keeps are the same on both OSes, DATA_FOLDERS', () => {
+        const [config, data, cache] = DATA_FOLDERS;
+        guardNotNull(config, 'DATA_FOLDERS has no config folder');
+        guardNotNull(data, 'DATA_FOLDERS has no data folder');
+        guardNotNull(cache, 'DATA_FOLDERS has no cache folder');
         for (const id of ['linux', 'win32'] as const) {
             const p = forOs(id, {}, 1);
-            expect(p.configDir).toBe(path.join(HOME, ...DATA_FOLDERS[0]));
-            expect(p.imageHashesFile).toBe(
-                path.join(HOME, ...DATA_FOLDERS[2], 'image-hashes.json'),
-            );
-            expect(p.installedRoot).toBe(path.join(HOME, ...DATA_FOLDERS[1], 'installed'));
+            expect(p.configDir).toBe(path.join(HOME, ...config));
+            expect(p.imageHashesFile).toBe(path.join(HOME, ...cache, 'image-hashes.json'));
+            expect(p.installedRoot).toBe(path.join(HOME, ...data, 'installed'));
         }
     });
 });

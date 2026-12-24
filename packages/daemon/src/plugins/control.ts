@@ -21,7 +21,7 @@ import { startAssetJob, type RunningJob } from '../assets/job-worker.js';
 import { abortedBody, readRequestBody } from '../config/boundaries.js';
 import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
 import { resolvedFolder, type PcGameFolders } from '../game-folders/game-folders.js';
-import { gameFolderChoices, readableInputs } from '../game-folders/input-folders.js';
+import { agreedLines, jobInputsFor } from '../game-folders/agreed-folders.js';
 import { REVIEW_FIRST, type FileGrants } from './file-grants.js';
 import type { InstallRoutes } from '../install/install-routes.js';
 import type { PluginInstaller } from '../install/installer.js';
@@ -97,7 +97,8 @@ export interface PluginControlOptions {
     install?: { installer: PluginInstaller; routes: InstallRoutes };
 }
 
-import { assetJobFor } from '../assets/job-spec.js';
+import { assetJobFor, keepOutcome, startedStatus } from '../assets/job-spec.js';
+import { foundFolderPosts } from './found-folders.js';
 export { assetJobFor, registryInputsFor } from '../assets/job-spec.js';
 
 /** The job being run: its status, and its worker once its downloads are in. */
@@ -108,6 +109,8 @@ interface ActiveJob {
     cancelled: boolean;
 }
 
+const unkeptKey = (gameId: string, sha256: string) => `${gameId}\n${sha256}`;
+
 function replyNoStore(res: http.ServerResponse, status: number, body: unknown): void {
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(body));
@@ -117,8 +120,13 @@ export class PluginControl {
     private job: ActiveJob | null = null;
     private nextJobId = 1;
     private loaded: LoadedPlugins;
+    /** told whenever a job has ended, whatever its outcome (the one game waiting for it, MAP-86) */
+    onJobEnd: (() => void) | null = null;
+    /* games whose cancelled or failed end could not be written to disk (a read-only maps folder),
+     * by asset code: still the player's no until GameSlate next runs (MAP-105) */
+    private readonly unkeptOutcomes = new Set<string>();
 
-    constructor(private readonly opts: PluginControlOptions) {
+    constructor(readonly opts: PluginControlOptions) {
         this.loaded = opts.loaded;
     }
 
@@ -166,18 +174,18 @@ export class PluginControl {
         return new SourceGate(this.loaded, this.opts.settings, this.opts.blocks);
     }
 
-    list(pc: PcGameFolders = this.opts.gameFolders()): PluginView[] {
+    list(pc: PcGameFolders = this.opts.gameFolders(), paired = false): PluginView[] {
         const view = {
             ...this.opts,
             loaded: this.loaded,
             blocks: this.opts.blocks.now(),
             mapsBuilt: (gameId: string) => this.mapsBuilt(gameId),
         };
-        return this.loaded.plugins.map(entry => pluginViewOf(view, entry, pc));
+        return this.loaded.plugins.map(entry => pluginViewOf(view, entry, pc, paired));
     }
 
     /* whether the game's maps are built, and by its plugin's asset code as installed now */
-    private mapsBuilt(gameId: string): MapsBuilt {
+    mapsBuilt(gameId: string): MapsBuilt {
         const installed = this.loaded.assets.get(gameId)?.assetCode ?? null;
         return readMapsBuilt(path.join(this.opts.localAssetsDir, gameId), installed);
     }
@@ -192,7 +200,7 @@ export class PluginControl {
     }
 
     /** Why the plugin's asset code may not read files yet, or null (FILES-07, 09). */
-    private filesProblem(manifest: PluginManifest): string | null {
+    filesProblem(manifest: PluginManifest): string | null {
         const found = this.opts.fileGrants.findUnaccepted(manifest);
         if (found.kind === 'problem') return found.reason;
         return found.grants.length > 0 ? REVIEW_FIRST : null;
@@ -238,8 +246,9 @@ export class PluginControl {
         return this.opts.blocks.setFolder(folder, blocked, offered);
     }
 
-    /** Starts building `gameId`'s assets from one of its offered folders; a reason if it can't. */
-    startJob(gameId: string, folder: string): string | null {
+    /** Starts building `gameId`'s assets from one of its offered folders; a reason if it can't.
+     * `how` 'launch': the PC's own start (MAP-80). */
+    startJob(gameId: string, folder: string, how: 'player' | 'launch' = 'player'): string | null {
         if (this.job?.status.state === 'running') return 'a job is already running';
         const assets = this.loaded.assets.get(gameId);
         const owner = this.ownerOf(gameId);
@@ -250,33 +259,17 @@ export class PluginControl {
         const pc = this.opts.gameFolders();
         const blocked = this.opts.blocks.folderProblem(folder, f => resolvedFolder(f, pc));
         if (blocked) return blocked;
+        /* blocked while the folder lookup was awaited, too (MAP-83) */
+        if (this.opts.blocks.gameRefused(gameId)) return 'reading that game is blocked';
         const filesProblem = this.filesProblem(owner);
         if (filesProblem) return filesProblem;
         const game = owner.games.find(g => g.id === gameId);
         if (!game) return `nothing extracts assets for ${gameId}`;
         if (pc.buildFoldersProblem !== null) return pc.buildFoldersProblem;
-        const location = game.inputs.find(i => i.folders.includes(folder));
-        const folders = gameFolderChoices(game, pc);
-        const unoffered = folders.unoffered.find(u => u.folder === folder);
-        if (unoffered) return unoffered.reason;
-        if (!location || !folders.sources.some(s => s.folder === folder))
-            return 'that folder is not offered';
-        const readable = readableInputs(folder, location, pc);
-        if (typeof readable === 'string') return readable;
-        const { dir, inputs, checkedDirs } = readable;
-        const status: JobStatus = {
-            id: this.nextJobId++,
-            gameId,
-            folder,
-            state: 'running',
-            total: 0,
-            done: 0,
-            built: 0,
-            upToDate: 0,
-            failed: 0,
-            notes: [],
-            failures: [],
-        };
+        const read = jobInputsFor(game, folder, pc, owner.id);
+        if (typeof read === 'string') return read;
+        const { location, dir, inputs, checkedDirs } = read;
+        const status = startedStatus(this.nextJobId++, gameId, folder);
         const job: ActiveJob = { status, running: null, cancelled: false };
         this.job = job;
         const spec = assetJobFor({
@@ -296,11 +289,19 @@ export class PluginControl {
             outDir: path.join(this.opts.localAssetsDir, gameId),
             firstLocation: this.liveLocation(gameId),
         });
-        void this.runJob(job, game.downloads, spec).catch((e: unknown) => {
-            /* a fetch cancelled meanwhile ends as the player asked, whatever it failed with */
-            status.state = job.cancelled ? 'cancelled' : 'failed';
-            status.error = e instanceof Error ? e.message : String(e);
-        });
+        /* beside a running game, the build takes one thread's half (MAP-86) */
+        if (how === 'launch' || this.liveLocation(gameId) !== null) spec.gentle = true;
+        void this.runJob(job, game.downloads, spec)
+            .catch((e: unknown) => {
+                /* a fetch cancelled meanwhile ends as the player asked, whatever it failed with */
+                status.state = job.cancelled ? 'cancelled' : 'failed';
+                status.error = e instanceof Error ? e.message : String(e);
+            })
+            .finally(() => {
+                if (keepOutcome(spec, status.state, this.opts.log) === 'not kept')
+                    this.unkeptOutcomes.add(unkeptKey(gameId, spec.assetCode.sha256));
+                this.onJobEnd?.();
+            });
         return null;
     }
 
@@ -335,6 +336,11 @@ export class PluginControl {
         status.state = runOutcome(result);
     }
 
+    /** Whether the last end of `gameId`'s build with this asset code was kept only in memory. */
+    outcomeUnkept(gameId: string, sha256: string): boolean {
+        return this.unkeptOutcomes.has(unkeptKey(gameId, sha256));
+    }
+
     private liveLocation(gameId: string): string | null {
         return this.opts.currentLocation?.(gameId) ?? null;
     }
@@ -347,7 +353,7 @@ export class PluginControl {
 
     /** The cog's plugin and job routes, and those for plugins added by URL when the cog can add
      * them. */
-    routes(): Route[] {
+    routes(isPaired: (req: http.IncomingMessage) => boolean = () => false): Route[] {
         const posts: Record<string, (body: unknown) => Promise<string | null> | string | null> = {
             '/api/plugins/feature': body => {
                 const r = FeatureRequestSchema.parse(body);
@@ -361,6 +367,7 @@ export class PluginControl {
                 await this.opts.refreshFolders();
                 return this.startJob(r.gameId, r.folder);
             },
+            ...foundFolderPosts(this),
             '/api/jobs/cancel': () => {
                 this.cancelJob();
                 return null;
@@ -371,7 +378,7 @@ export class PluginControl {
                 method: 'GET',
                 path: '/api/plugins',
                 who: 'anyone',
-                handle: (_req, res) => replyNoStore(res, 200, this.listing()),
+                handle: (req, res) => replyNoStore(res, 200, this.listing(isPaired(req))),
             },
             ...consentRoutes(this.opts.consent),
             {
@@ -433,12 +440,12 @@ export class PluginControl {
     }
 
     /** The whole answer of GET /api/plugins. */
-    listing(): PluginsResponse {
+    listing(paired = false): PluginsResponse {
         const pc = this.opts.gameFolders();
         /* no answer yet, or a failed one: asked again, for the cog's next look (FILES-19) */
         if (pc.buildFoldersProblem !== null) void this.opts.refreshFolders();
         return {
-            plugins: this.list(pc),
+            plugins: this.list(pc, paired),
             foldersError: pc.buildFoldersProblem,
             job: this.currentJob(),
             known: this.opts.install?.installer.knownList() ?? [],
@@ -446,7 +453,7 @@ export class PluginControl {
                 id: m.id,
                 name: m.name,
                 version: m.version,
-                files: this.opts.fileGrants.view(m),
+                files: agreedLines(this.opts.fileGrants.view(m), m, pc, paired),
             })),
             refused: this.loaded.refused,
             installError: this.opts.install?.installer.damaged ?? null,
@@ -495,7 +502,7 @@ export class PluginControl {
         if (e.kind === 'built' && e.locations.length > 0) this.opts.onAssetsUpdated(status.gameId);
     }
 
-    private ownerOf(gameId: string): PluginManifest | undefined {
+    ownerOf(gameId: string): PluginManifest | undefined {
         return this.loaded.plugins.find(p => p.manifest.games.some(g => g.id === gameId))?.manifest;
     }
 }

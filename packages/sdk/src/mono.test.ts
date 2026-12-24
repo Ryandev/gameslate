@@ -33,11 +33,22 @@ describe('MonoQuerySchema', () => {
         expect(MonoQuerySchema.parse(query)).toEqual(query);
     });
 
+    it('MONO-17: takes a nested class by its path', () => {
+        const query = { a: { ...hero, name: 'Hero/<Walk>c__Iterator0/Step' } };
+        expect(MonoQuerySchema.parse(query)).toEqual(query);
+    });
+
     it.each<[string, unknown]>([
         ['no class', {}],
         ['a name with a line break', { a: { ...hero, name: 'Hero\nfake log line' } }],
         ['a name with a space', { a: { ...hero, fields: ['a sentence'] } }],
         ['a path as an assembly', { a: { ...hero, assembly: '../Game' } }],
+        ['a path with nothing before it', { a: { ...hero, name: '/Hero' } }],
+        ['a path with nothing after it', { a: { ...hero, name: 'Hero/' } }],
+        ['a path with a gap', { a: { ...hero, name: 'Hero//Step' } }],
+        ['a path as a namespace', { a: { ...hero, namespace: 'Play/Hero' } }],
+        ['a path as a field', { a: { ...hero, fields: ['Hero/health'] } }],
+        ['a path too long', { a: { ...hero, name: 'a/'.repeat(64) + 'a' } }],
         ['an empty name', { a: { ...hero, name: '' } }],
         ['a name too long', { a: { ...hero, name: 'a'.repeat(MONO_LIMITS.nameChars + 1) } }],
         ['too many fields', { a: { ...hero, fields: Array(MONO_LIMITS.fields + 1).fill('x') } }],

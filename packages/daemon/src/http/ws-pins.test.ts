@@ -11,7 +11,7 @@ import type { Asker } from '../pairing/pairing.js';
 import { UNPAIRED_PIN_LIMITS } from '../player/pin-store.js';
 import { PlayerStore } from '../player/player-store.js';
 import { broadcastTo, handleWsConnection, type WsHost } from './ws-session.js';
-import { SocketCounts } from './ws-limits.js';
+import { MAX_BUFFERED_BYTES, SocketCounts } from './ws-limits.js';
 
 /* NETWORK-24: any device may write pins, so the games a note may name are the packs', and the
  * room unpaired devices may fill leaves the PC's and the paired devices' notes theirs */
@@ -33,8 +33,9 @@ const note = (id: string): CustomMapPin => ({
     createdAt: 0,
 });
 
+const PC_ASKER: Asker = { kind: 'pc' };
 const ASKERS: Record<string, Asker> = {
-    pc: { kind: 'pc' },
+    pc: PC_ASKER,
     paired: {
         kind: 'paired',
         device: { id: 'd1', name: 'Phone', lastSeen: 0, main: false },
@@ -59,7 +60,7 @@ async function serve(known: string[]) {
     const server = new WebSocketServer({ port: 0, host: '127.0.0.1' });
     server.on('connection', (ws, req) => {
         const as = new URL(req.url ?? '/', 'http://x').searchParams.get('as') ?? 'pc';
-        handleWsConnection(host, ws, ASKERS[as] ?? ASKERS.pc);
+        handleWsConnection(host, ws, ASKERS[as] ?? PC_ASKER);
     });
     await new Promise(r => server.once('listening', r));
     const address = server.address();
@@ -150,6 +151,71 @@ describe('pins over the socket', () => {
             });
         } finally {
             for (const c of [unpaired, pc, paired]) c.ws.terminate();
+            s.close();
+        }
+    });
+
+    /* a screen skipped while over the line, now drained to 2 MiB: under the line, over CAUGHT_UP_BYTES */
+    async function skippedScreen(s: Awaited<ReturnType<typeof serve>>) {
+        const a = await s.screen('unpaired');
+        const [server] = [...s.host.clients];
+        if (server === undefined) throw new Error('no server-side socket');
+        const queue = (value: number) =>
+            Object.defineProperty(server, 'bufferedAmount', { value, configurable: true });
+        queue(MAX_BUFFERED_BYTES + 1);
+        broadcastTo(new Set([server]), { type: 'guides:changed' }, false, { now: () => 0 });
+        queue(2 * 1024 * 1024);
+        /* what the daemon wrote to this screen: counted as it is handled, not as it arrives */
+        return { ...a, sends: vi.spyOn(server, 'send') };
+    }
+    const markDone = JSON.stringify({
+        type: 'pin:done',
+        gameId: 'real-game',
+        pinKey: 'k',
+        done: true,
+    });
+
+    it('NETWORK-26: a resync from a skipped screen is not answered', async () => {
+        const s = await serve(['real-game']);
+        /* a game is live, so a resync has a state to answer with */
+        s.host.live.activeGameId = 'real-game';
+        s.host.live.activeSchemaVersion = 2;
+        s.host.live.currentState = {
+            phase: 'in_stage',
+            provenance: { source: 'ram', asOf: 0 },
+            locationId: 'here',
+            position: null,
+            objectives: {},
+            flags: {},
+        };
+        const a = await skippedScreen(s);
+        const before = a.sends.mock.calls.length;
+        try {
+            a.ws.send(JSON.stringify({ type: 'resync' }));
+            /* handled in order on the same socket: once the mark is stored, the resync was too */
+            a.ws.send(markDone);
+            await vi.waitFor(() => expect(s.host.store.completedPins).toHaveProperty('real-game'));
+            expect(a.sends.mock.calls.length).toBe(before);
+        } finally {
+            a.ws.terminate();
+            s.close();
+        }
+    });
+
+    it('NETWORK-26: a refused note is not answered to a skipped screen', async () => {
+        const s = await serve(['real-game']);
+        const a = await skippedScreen(s);
+        const before = a.sends.mock.calls.length;
+        try {
+            a.ws.send(
+                JSON.stringify({ type: 'pin:custom:upsert', gameId: 'made-up', pin: note('x') }),
+            );
+            a.ws.send(markDone);
+            await vi.waitFor(() => expect(s.host.store.completedPins).toHaveProperty('real-game'));
+            expect(s.host.store.customPins).toEqual({});
+            expect(a.sends.mock.calls.length).toBe(before);
+        } finally {
+            a.ws.terminate();
             s.close();
         }
     });

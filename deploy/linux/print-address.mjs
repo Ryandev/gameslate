@@ -3,8 +3,17 @@
 function guard(condition, message) {
   if (!condition) throw new Error(typeof message === "function" ? message() : message);
 }
+function guardNotNull(value, message) {
+  if (value === null || value === void 0)
+    throw new Error(typeof message === "function" ? message() : message);
+}
 
 // packages/web/src/qr.ts
+function byteAt(bytes, index) {
+  const value = bytes[index];
+  guardNotNull(value, () => `QR table read past its end at ${index}`);
+  return value;
+}
 var VERSION_CAPACITIES_L = [
   0,
   19,
@@ -56,20 +65,21 @@ var GF_LOG = new Uint8Array(256);
     x <<= 1;
     if (x & 256) x ^= 285;
   }
-  for (let i = 255; i < 512; i++) GF_EXP[i] = GF_EXP[i - 255];
+  for (let i = 255; i < 512; i++) GF_EXP[i] = byteAt(GF_EXP, i - 255);
 })();
 function gfMul(a, b) {
   if (a === 0 || b === 0) return 0;
-  return GF_EXP[GF_LOG[a] + GF_LOG[b]];
+  return byteAt(GF_EXP, byteAt(GF_LOG, a) + byteAt(GF_LOG, b));
 }
 function rsGeneratorPoly(degree) {
   let poly = new Uint8Array([1]);
   for (let i = 0; i < degree; i++) {
     const next = new Uint8Array(poly.length + 1);
-    const root = GF_EXP[i];
+    const root = byteAt(GF_EXP, i);
     for (let j = 0; j < poly.length; j++) {
-      next[j] ^= poly[j];
-      next[j + 1] ^= gfMul(poly[j], root);
+      const coefficient = byteAt(poly, j);
+      next[j] = byteAt(next, j) ^ coefficient;
+      next[j + 1] = byteAt(next, j + 1) ^ gfMul(coefficient, root);
     }
     poly = next;
   }
@@ -79,12 +89,12 @@ function rsRemainder(data, eccLen) {
   const gen = rsGeneratorPoly(eccLen);
   const rem = new Uint8Array(eccLen);
   for (let i = 0; i < data.length; i++) {
-    const factor = data[i] ^ rem[0];
+    const factor = byteAt(data, i) ^ byteAt(rem, 0);
     rem.copyWithin(0, 1);
     rem[eccLen - 1] = 0;
     if (factor !== 0) {
       for (let j = 0; j < eccLen; j++) {
-        rem[j] ^= gfMul(gen[j + 1], factor);
+        rem[j] = byteAt(rem, j) ^ gfMul(byteAt(gen, j + 1), factor);
       }
     }
   }

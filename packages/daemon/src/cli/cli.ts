@@ -16,12 +16,15 @@ import { runDrive } from '@gameslate/drive';
 import { runLaunchWrapper, type WrapperProblems } from '../attach/launch-wrapper.js';
 import { attachProblems, problemsFor } from '../problems/daemon-problems.js';
 import { ImageHashes } from '../pack/image-hashes.js';
+import { localLocationNames } from '../pack/location-names.js';
 import { localMissionLabels } from '../pack/mission-labels.js';
 import { PackCatalog } from '../pack/pack-views.js';
 import { gameFolderRoots, refreshKnownFolders } from '../game-folders/game-folders.js';
+import { RunningFolders } from '../game-folders/running-folders.js';
 import { assetJobFor, PluginControl } from '../plugins/control.js';
 import { coalescedAssetsUpdated } from '../plugins/assets-announcer.js';
 import { FileGrants } from '../plugins/file-grants.js';
+import { fileGrantsForgettingFolders } from '../plugins/found-folders.js';
 import { PluginSettings } from '../plugins/settings.js';
 import { folderCheck, readerSources, watchBlocks } from '../attach/block-watch.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
@@ -44,7 +47,7 @@ import { ownReaderDeps, startOwnReaders } from '../attach/own-readers.js';
 import { pickOs } from './pick-os.js';
 import { extraAllowedHosts } from '../network/host-allowlist.js';
 import { daemonPaths, type DaemonPaths } from '../config/daemon-paths.js';
-import { currentOs, wallClockMs, type Os } from '@gameslate/sources';
+import { currentOs, processesOf, wallClockMs, type Os } from '@gameslate/sources';
 import { startTesterUpdates } from '../updates/tester-updater.js';
 import type { Tray } from '../tray/tray.js';
 import { openPage, startWindowsTray } from '../tray/windows-tray.js';
@@ -88,7 +91,7 @@ function packCatalogOf(plugins: LoadedPlugins, paths: Paths): PackCatalog {
         plugins.assets.keys(),
         localMissionLabels(paths.localAssetsDir),
         packProvidersOf(plugins.plugins),
-    );
+    ).useLocationNames(localLocationNames(paths.localAssetsDir, line => console.error(line)));
 }
 
 function resolveGame(plugins: LoadedPlugins, name: string) {
@@ -189,6 +192,17 @@ function pluginControl(
         'onLiveSources' | 'onAssetsUpdated' | 'currentLocation' | 'install' | 'reading'
     >,
 ): PluginControl {
+    const running = new RunningFolders(
+        paths.configDir,
+        line => console.error(line),
+        pid => {
+            const processes = processesOf(currentOs());
+            return {
+                exePath: () => processes.exePath(pid),
+                environment: () => processes.environment(pid),
+            };
+        },
+    );
     return new PluginControl({
         loaded: plugins,
         settings: new PluginSettings(paths.configDir),
@@ -200,7 +214,8 @@ function pluginControl(
         localAssetsDir: paths.localAssetsDir,
         downloads: downloadCache(paths),
         log: line => console.error(line),
-        gameFolders: () => gameFolderRoots(os.homedir(), line => console.error(line)),
+        gameFolders: () =>
+            gameFolderRoots(os.homedir(), line => console.error(line), undefined, running),
         refreshFolders: () => refreshKnownFolders(),
         ...hooks,
     });
@@ -233,7 +248,7 @@ async function pluginInstaller(
         },
         /* the tester's build updates only through the core's signed channel (UPDATES-17) */
         selfUpdates: TESTER.appDir === undefined,
-        fileGrants: new FileGrants(paths.configDir, line => console.error(line)),
+        fileGrants: fileGrantsForgettingFolders(paths.configDir, log, control, daemon.consent),
         reload: async () => {
             const previous = control().loadedPlugins();
             const loaded = await loadPlugins(paths.pluginDirs, {

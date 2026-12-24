@@ -1,4 +1,5 @@
 import type {
+    Catalogue,
     CustomMapPin,
     GameState,
     LocationMapConfig,
@@ -96,6 +97,8 @@ export interface MapPanelProps {
     roomId?: number;
     yCoord?: number;
     gameState: GameState | null;
+    /** the pack's catalogue, to resolve a floor's `revealWhen` as a counter's is (SPOILERS-40) */
+    catalogue?: Catalogue;
     manualDoneForGame: Set<string>;
     /** the game pack's pin rules (status + presence); empty for games without a pack */
     pinRules: readonly PinRule[];
@@ -109,6 +112,8 @@ export interface MapPanelProps {
     onTogglePinDone: (lm: MapLandmark, done: boolean) => void;
     onResetManualPins: () => void;
     activeObjectiveIds: Set<string>;
+    /** the objectives active here, numbered as Missions has them, for a pin's label (MAP-108) */
+    activeObjectives: ReadonlyArray<{ id: string; label: string }>;
     /** the game's difficulty can't be told (MISSIONS-24): its objectives' pins follow their own
      * `hiddenWhen` (MAP-47) */
     difficultyUnknown: boolean;

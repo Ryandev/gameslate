@@ -38,6 +38,12 @@ export const SETTLE_MS = 500;
  * as the PC, and the first device on the network to load it would. */
 export const HOME_MS = 8000;
 
+/* The controller (PAIRING-68): Steam may give the page gamepad buttons and no keys. The D-pad or
+ * left stick moves between the buttons, A presses the one in focus, B keeps. A button held when
+ * the page loads, shows again or gains focus does nothing until it is let go (the A that launched
+ * the shortcut), as does a pad the browser lists late (it may list none for a while, and an empty
+ * list is not a let-go), and nothing is read unless the page is visible and has the focus. B wins
+ * over A, and an A in the frame that moved the focus is dropped: the ring is drawn before a press. */
 /* "Keep them" has the focus from the start, so a stray press keeps them. Left and Up go to
  * Keep, Right and Down to Remove; Escape keeps. A press in the first half second after the page
  * loads, shows again (back/forward cache, a hidden tab) or the window gains focus is ignored, so a page that opened this one can't time a click
@@ -52,7 +58,8 @@ const opened = document.getElementById('opened');
 const home = document.getElementById('home');
 let answered = false;
 let readyAt = performance.now() + W.settleMs;
-const unsettle = () => { readyAt = performance.now() + W.settleMs; };
+let padHeld = true;
+const unsettle = () => { readyAt = performance.now() + W.settleMs; padHeld = true; };
 addEventListener('focus', unsettle);
 addEventListener('pageshow', unsettle);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') unsettle(); });
@@ -80,6 +87,36 @@ if (keep && remove) {
         }
       }, () => finish(W.unanswered));
   });
+  let last = { a: false, b: false, dir: 0 };
+  const known = new Set();
+  const poll = () => {
+    if (answered) return;
+    requestAnimationFrame(poll);
+    if (document.visibilityState !== 'visible' || !document.hasFocus() || typeof navigator.getGamepads !== 'function') return;
+    let a = false, b = false, dir = 0, fresh = false;
+    navigator.getGamepads().forEach((pad, slot) => {
+      if (!pad) { known.delete(slot); return; }
+      if (!known.has(slot)) { known.add(slot); fresh = true; }
+      const on = i => pad.buttons[i] !== undefined && pad.buttons[i].pressed;
+      const x = pad.axes[0] || 0, y = pad.axes[1] || 0;
+      const stick = Math.abs(x) >= Math.abs(y) ? x : y;
+      a = a || on(0);
+      b = b || on(1);
+      if (on(12) || on(14) || stick < -0.5) dir = -1;
+      else if (on(13) || on(15) || stick > 0.5) dir = 1;
+    });
+    const touching = a || b || dir !== 0;
+    if (fresh && touching) padHeld = true;
+    if (padHeld) { if (!touching) padHeld = false; }
+    else if (settled()) {
+      const moved = dir !== 0 && dir !== last.dir;
+      if (moved) (dir < 0 ? keep : remove).focus();
+      if (b && !last.b) finish(W.kept);
+      else if (a && !last.a && !moved) (document.activeElement === remove ? remove : keep).click();
+    }
+    last = { a, b, dir };
+  };
+  requestAnimationFrame(poll);
   addEventListener('keydown', e => {
     if (answered || !settled()) return;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { keep.focus(); e.preventDefault(); }

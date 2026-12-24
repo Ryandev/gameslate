@@ -5,6 +5,7 @@ import type { Condition, ConditionResult, EvaluationContext } from './condition.
 import { evaluate } from './condition.js';
 import type { ReferenceEntry, Walkthrough } from './guide.js';
 import { findNextStep, getReferenceEntryStatus, getStepStatus } from './guide.js';
+import type { MapLayer } from './registry.js';
 import { getMissionReach } from './status.js';
 import type { GameState } from './types.js';
 
@@ -199,6 +200,20 @@ export function isChipWithheld(
     return evaluate(chip.revealWhen, state, ctx) !== 'met';
 }
 
+/**
+ * Whether a level leaves a map floor out of the Map's floor list (SPOILERS-36): below level 3 a
+ * floor with a `revealWhen` waits for it to hold. Unknown is not "holds": it stays out.
+ */
+export function isFloorWithheld(
+    level: SpoilerLevel,
+    floor: Pick<MapLayer, 'revealWhen'>,
+    state: GameState,
+    ctx: EvaluationContext = {},
+): boolean {
+    if (level === 'all' || floor.revealWhen === undefined) return false;
+    return evaluate(floor.revealWhen, state, ctx) !== 'met';
+}
+
 export interface UnseenInput {
     catalogue: Catalogue;
     state: GameState;
@@ -297,8 +312,11 @@ interface Drawn {
     gates: Condition[];
 }
 
+/** A Ref entry's name: its title before the first comma ("Snacker, the shark" is "Snacker"). */
+export const entryName = (title: string): string => title.split(',')[0]?.trim() ?? title;
+
 /* Every name the pack gates with a `revealWhen`, keyed as its drawn text is. */
-function gatedNames(cat: Catalogue): Gated[] {
+function gatedNames(cat: Catalogue, entryNames: boolean): Gated[] {
     const of = (key: string, name: string, gate: Condition | undefined): Gated[] =>
         gate ? [{ key, name, gate }] : [];
     const chapters = cat.walkthrough?.chapters ?? [];
@@ -321,9 +339,11 @@ function gatedNames(cat: Catalogue): Gated[] {
             ...of(`chapter ${c.id}`, c.title, c.revealWhen),
             ...c.steps.flatMap(s => of(`step ${s.id}`, s.title, s.revealWhen)),
         ]),
-        ...[...cat.reference.flatMap(sec => sec.entries), ...(cat.itemGuide ?? [])].flatMap(e =>
-            of(`reference ${e.id}`, e.title, e.revealWhen),
-        ),
+        ...[...cat.reference.flatMap(sec => sec.entries), ...(cat.itemGuide ?? [])].flatMap(e => [
+            ...of(`reference ${e.id}`, e.title, e.revealWhen),
+            /* SPOILERS-35: "Snacker, the shark of the bay" holds the name "Snacker" */
+            ...(entryNames ? of(`reference ${e.id}`, entryName(e.title), e.revealWhen) : []),
+        ]),
         ...cat.collectibles.flatMap(set =>
             (set.entries ?? []).flatMap(e =>
                 of(`collectible ${set.id}/${e.id}`, e.name, e.revealWhen),
@@ -351,11 +371,16 @@ function drawnTexts(cat: Catalogue): Drawn[] {
                 gates: sectionGates(section),
             })),
         ),
-        ...cat.missions.map(m => ({
-            key: `mission ${m.id}`,
-            text: m.title,
-            gates: [...sectionGates(m.section), ...gate(m.revealWhen)],
-        })),
+        /* SPOILERS-38: a quest's title and its lines (detail, where, needs) share its reveals */
+        ...cat.missions.flatMap(m =>
+            [m.title, ...[m.detail, m.where, m.location, m.needsText].flatMap(t => t ?? [])].map(
+                text => ({
+                    key: `mission ${m.id}`,
+                    text,
+                    gates: [...sectionGates(m.section), ...gate(m.revealWhen)],
+                }),
+            ),
+        ),
         ...chapters.flatMap(c => [
             { key: `chapter ${c.id}`, text: c.title, gates: gate(c.revealWhen) },
             ...c.steps.map(s => ({
@@ -365,7 +390,11 @@ function drawnTexts(cat: Catalogue): Drawn[] {
             })),
         ]),
         ...cat.reference.flatMap(sec => [
-            { key: `reference section ${sec.id}`, text: sec.title, gates: [] },
+            ...[sec.title, ...(sec.intro ? [sec.intro] : [])].map(text => ({
+                key: `reference section ${sec.id}`,
+                text,
+                gates: [],
+            })),
             ...sec.entries.flatMap(e =>
                 [e.title, ...(e.summary ? [e.summary] : [])].map(text => ({
                     key: `reference ${e.id}`,
@@ -387,6 +416,19 @@ function drawnTexts(cat: Catalogue): Drawn[] {
             text: s.title,
             gates: gate(s.revealWhen),
         })),
+        /* SPOILERS-38: a counter's card is drawn under its own reveal, its set's, or its rows': a
+         * counter that none of them gates, or no row lists, is flagged (the prompt names it) */
+        ...cat.counters.map(c => {
+            const own = c.revealWhen ?? cat.collectibles.find(s => s.counter === c.id)?.revealWhen;
+            const rows = cat.inventoryLayouts.filter(
+                l => l.kind === 'counters' && l.counters.includes(c.id),
+            );
+            const viaRows =
+                rows.length > 0 && rows.every(l => l.revealWhen)
+                    ? rows.flatMap(l => gate(l.revealWhen))
+                    : [];
+            return { key: `counter ${c.id}`, text: c.label, gates: own ? [own] : viaRows };
+        }),
         ...cat.inventoryLayouts.map(l => ({
             key: `layout ${l.id}`,
             text: l.title,
@@ -397,13 +439,27 @@ function drawnTexts(cat: Catalogue): Drawn[] {
 
 const sameCondition = (a: Condition, b: Condition) => JSON.stringify(a) === JSON.stringify(b);
 
+export interface SpoilerProblemsOptions {
+    /** also check each gated Ref entry's name, its title before the comma, not only the whole
+     * title (SPOILERS-35) */
+    entryNames?: boolean;
+    /** names the pack draws anyway (a label, a counter, a mission title): never reported, however
+     * a gated entry holds them. Whole names, any case (SPOILERS-35) */
+    allowedNames?: readonly string[];
+}
+
 /**
  * Text a pack draws that names a thing it gates, where the text isn't drawn under that thing's
  * own `revealWhen` (SPOILERS-17). A plugin's pack test asserts it's empty, so no always-drawn
  * title or chip gives away what a reveal keeps back.
  */
-export function spoilerProblems(cat: Catalogue): string[] {
-    const gated = gatedNames(cat);
+export function spoilerProblems(cat: Catalogue, options: SpoilerProblemsOptions = {}): string[] {
+    const allowed = new Set(
+        (options.allowedNames ?? []).map(n => foldQuotes(n.trim()).toLowerCase()),
+    );
+    const gated = gatedNames(cat, options.entryNames === true).filter(
+        g => !allowed.has(foldQuotes(g.name.trim()).toLowerCase()),
+    );
     return drawnTexts(cat).flatMap(d =>
         gated
             .filter(g => g.key !== d.key && !d.gates.some(c => sameCondition(c, g.gate)))

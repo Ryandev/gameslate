@@ -3,6 +3,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import {
+    guardNotNull,
     PluginManifestSchema,
     ServerWsMessageSchema,
     type GameState,
@@ -47,6 +48,8 @@ const aliased = PluginManifestSchema.parse({
     ...manifest,
     games: [{ id: 'g', title: 'Game', aliases: ['gg'] }],
 });
+const aliasedGame = aliased.games[0];
+guardNotNull(aliasedGame, 'the aliased manifest has no game');
 
 describe("REPORTS-25: the line's words", () => {
     it.each<[string, ProblemRecord, ReturnType<typeof readingStoppedOf>]>([
@@ -80,7 +83,7 @@ describe("REPORTS-25: the line's words", () => {
         const dirty = {
             ...aliased,
             name: 'Demo\u202E plugin\n',
-            games: [{ ...aliased.games[0], title: 'Ga\u2066me\u0007' }],
+            games: [{ ...aliasedGame, title: 'Ga\u2066me\u0007' }],
         };
         expect(readingStoppedOf(record(), 4, [dirty])).toEqual({
             gameId: 'g',
@@ -88,7 +91,7 @@ describe("REPORTS-25: the line's words", () => {
             game: 'Game',
             problemId: 4,
         });
-        const empty = { ...dirty, games: [{ ...dirty.games[0], title: '\u202E' }] };
+        const empty = { ...dirty, games: [{ ...aliasedGame, title: '\u202E' }] };
         expect(readingStoppedOf(record(), 4, [empty])).toEqual(expect.stringContaining('empty'));
     });
 

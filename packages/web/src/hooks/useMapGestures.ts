@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { guardNotNull } from '@gameslate/sdk';
 import type { MutableRefObject } from 'react';
 import type { Camera3DAngles } from '../map/map-projection.js';
 import { useLatest } from './useLatest.js';
@@ -97,6 +98,13 @@ function clearLongPress(ctx: GestureCtx): void {
     }
 }
 
+/* Callers check `touches.length` first, so a missing touch is a bug. */
+function touchAt(e: TouchEvent, index: number): Touch {
+    const touch = e.touches[index];
+    guardNotNull(touch, () => `no touch at ${index}`);
+    return touch;
+}
+
 function onTouchStart(ctx: GestureCtx, e: TouchEvent): void {
     const { g } = ctx;
     const env = ctx.env();
@@ -110,20 +118,20 @@ function onTouchStart(ctx: GestureCtx, e: TouchEvent): void {
         clearLongPress(ctx);
         g.dragActive = false;
         g.movedDuringTouch = true;
-        g.pinchDist = touchDist(e.touches[0], e.touches[1]);
-        g.lastAngleRad = Math.atan2(
-            e.touches[1].clientY - e.touches[0].clientY,
-            e.touches[1].clientX - e.touches[0].clientX,
-        );
+        const first = touchAt(e, 0);
+        const second = touchAt(e, 1);
+        g.pinchDist = touchDist(first, second);
+        g.lastAngleRad = Math.atan2(second.clientY - first.clientY, second.clientX - first.clientX);
         g.accumTwistDeg = 0;
         g.twistUnlocked = false;
-        g.lastMidX = 0.5 * (e.touches[0].clientX + e.touches[1].clientX);
-        g.lastMidY = 0.5 * (e.touches[0].clientY + e.touches[1].clientY);
+        g.lastMidX = 0.5 * (first.clientX + second.clientX);
+        g.lastMidY = 0.5 * (first.clientY + second.clientY);
     } else if (e.touches.length === 1) {
+        const only = touchAt(e, 0);
         g.movedDuringTouch = false;
         g.longPressed = false;
-        g.startTouchX = e.touches[0].clientX;
-        g.startTouchY = e.touches[0].clientY;
+        g.startTouchX = only.clientX;
+        g.startTouchY = only.clientY;
         g.lastX = g.startTouchX;
         g.lastY = g.startTouchY;
         g.dragActive = env.camRef.current.zoom > 1.02;
@@ -230,8 +238,9 @@ function onDragMove(ctx: GestureCtx, e: TouchEvent): void {
     const { g } = ctx;
     const env = ctx.env();
     const c = env.camRef.current;
-    const dx = e.touches[0].clientX - g.lastX;
-    const dy = e.touches[0].clientY - g.lastY;
+    const finger = touchAt(e, 0);
+    const dx = finger.clientX - g.lastX;
+    const dy = finger.clientY - g.lastY;
     if (Math.hypot(dx, dy) > 3) {
         g.movedDuringTouch = true;
         if (c.follow) c.follow = false;
@@ -240,8 +249,8 @@ function onDragMove(ctx: GestureCtx, e: TouchEvent): void {
     const clamped = env.clampPan(c.zoom, c.panX + dx, c.panY + dy);
     c.panX = clamped.panX;
     c.panY = clamped.panY;
-    g.lastX = e.touches[0].clientX;
-    g.lastY = e.touches[0].clientY;
+    g.lastX = finger.clientX;
+    g.lastY = finger.clientY;
     env.applyCameraDom();
 }
 

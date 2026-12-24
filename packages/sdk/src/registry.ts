@@ -61,6 +61,9 @@ export const LandmarkSchema = z.object({
     /** the area (location id) it is in or leads to, where one map spans several (a sea chart's
      * islands): unvisited, the pin is unseen (SPOILERS-12, sdk 0.6.0) */
     area: z.string().min(1).optional(),
+    /** the map cell (`data-cell`, `exploredWhen`) it is in, named by the pack: where the layer
+     * hides that cell at "Only what I've found" the pin is not drawn, named or counted until it is found (MAP-99, sdk 0.31.0) */
+    cell: z.string().regex(CELL_ID_PATTERN, 'a cell id').optional(),
     /** which story layer of the area it belongs to (the characters of one chapter), for a pack's
      * pin rule to match (`match.storyLayer`) and hide while another layer is live (sdk 0.6.0) */
     storyLayer: z.string().min(1).optional(),
@@ -126,6 +129,10 @@ export const MapLayerSchema = z.object({
     /** where the floor is, broadest first, its own level last ("Lea Monde", "Wine Cellar",
      * "Gallows"); the floor's button shows the last and the caption the one above (MAP-37) */
     levels: LevelsSchema.optional(),
+    /** below spoiler level 3 the floor is left out of the Map's floor list until this holds, so a
+     * floor's name gives nothing away early (SPOILERS-36, sdk 0.31.0); the floor shown is always
+     * listed */
+    revealWhen: ConditionSchema.optional(),
 });
 export type MapLayer = z.infer<typeof MapLayerSchema>;
 

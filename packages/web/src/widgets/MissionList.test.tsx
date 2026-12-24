@@ -5,7 +5,7 @@ import type { CatalogueMission } from '@gameslate/sdk';
 import { createEvaluationContext } from '@gameslate/sdk';
 import { render, spokenText } from '../testing/render.js';
 import { packData, state } from '../testing/fixtures.js';
-import { MissionList, sectionCount } from './MissionList.js';
+import { MissionList, TimelineList, sectionCount } from './MissionList.js';
 
 const noop = () => undefined;
 
@@ -527,5 +527,87 @@ describe('SPOILERS-29: a section kept back by its own reveal', () => {
         const r = show('all', false);
         expect(r.sections).toEqual(['Tower of the Gods', 'Pearls']);
         expect(r.text).toContain('Quest bell');
+    });
+});
+
+describe('MISSIONS-34: hiding the done entries of a timeline', () => {
+    const entry = (id: string, status: 'done' | 'partial' | 'missed' | 'now') => ({
+        id,
+        title: `Level ${id}`,
+        when: 'w',
+        status,
+    });
+    const draw = (statuses: Array<'done' | 'partial' | 'missed' | 'now'>, hideDone: boolean) =>
+        render(
+            <TimelineList
+                timeline={{
+                    id: 't',
+                    title: 'Levels',
+                    entries: statuses.map((s, i) => entry(String(i), s)),
+                }}
+                onAsk={noop}
+                hideDone={hideDone}
+            />,
+        ).container;
+    const titles = (c: HTMLElement) =>
+        [...c.querySelectorAll('.goal-item-main > span:first-child')].map(n => n.textContent);
+
+    it('keeps every entry while the option is off', () => {
+        expect(titles(draw(['done', 'partial'], false))).toEqual(['Level 0', 'Level 1']);
+    });
+
+    it('leaves out done entries only: more to get, missed and open ones stay', () => {
+        expect(titles(draw(['done', 'partial', 'missed', 'now', 'done'], true))).toEqual([
+            'Level 1',
+            'Level 2',
+            'Level 3',
+        ]);
+    });
+
+    it('draws nothing, heading included, for a timeline that had no entry to start with', () => {
+        const c = draw([], true);
+        expect(c.textContent).toBe('');
+        expect(c.querySelector('.sec-kicker')).toBeNull();
+        expect(draw([], false).querySelector('.sec-kicker')).not.toBeNull();
+    });
+
+    it('draws nothing, heading included, when no entry is left', () => {
+        const c = draw(['done', 'done'], true);
+        expect(c.textContent).toBe('');
+        expect(c.querySelector('.sec-kicker')).toBeNull();
+    });
+});
+
+describe('MISSIONS-31: a timeline entry finished with more to get', () => {
+    const draw = (status: 'partial' | 'done') =>
+        render(
+            <TimelineList
+                timeline={{
+                    id: 't',
+                    title: 'Levels',
+                    entries: [
+                        {
+                            id: 'e',
+                            title: 'MAP07',
+                            when: 'Best 20/30 kills',
+                            status,
+                            ask: 'What is left on MAP07?',
+                        },
+                    ],
+                }}
+                onAsk={noop}
+            />,
+        ).container;
+
+    it('reads "More to get" in the open pill style, never the muted missed one', () => {
+        const badge = draw('partial').querySelector('.bomber-badge');
+        expect(badge?.textContent).toBe('More to get');
+        expect(badge?.classList.contains('is-soon-pill')).toBe(true);
+        expect(badge?.classList.contains('is-muted-pill')).toBe(false);
+    });
+
+    it('keeps Ask Guide, which only a done entry loses', () => {
+        expect(draw('partial').querySelector('.bomber-ask-btn')).not.toBeNull();
+        expect(draw('done').querySelector('.bomber-ask-btn')).toBeNull();
     });
 });

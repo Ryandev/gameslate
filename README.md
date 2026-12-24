@@ -2,151 +2,196 @@
 
 [![CI](https://github.com/Ryandev/gameslate/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ryandev/gameslate/actions/workflows/ci.yml?query=branch%3Amain) [![Demo page](https://github.com/Ryandev/gameslate/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/Ryandev/gameslate/actions/workflows/pages.yml?query=branch%3Amain) [![Release](https://github.com/Ryandev/gameslate/actions/workflows/release.yml/badge.svg)](https://github.com/Ryandev/gameslate/actions/workflows/release.yml) [![Audit](https://github.com/Ryandev/gameslate/actions/workflows/audit.yml/badge.svg?branch=main)](https://github.com/Ryandev/gameslate/actions/workflows/audit.yml?query=branch%3Amain)
 
-A second screen for PC games. GameSlate runs on your gaming PC, reads what's happening in the game
-you're playing, and shows it on your phone or tablet: where you are on a map, what you're carrying,
-what's left to do, and a hint chat that knows your progress and won't spoil what's ahead.
+GameSlate runs on your PC while you play, reads what is happening in the game, and shows your map, items and what is left to do on your phone or tablet.
 
-It's built for a couch setup (it's developed on [ChimeraOS](https://chimeraos.org)), and works on
-any Linux gaming PC.
+![GameSlate's map page on a phone, showing the first level of Freedoom, a free Doom-style game: the level's outline, the player's marker and the pins around it](tests/ui-baselines/doom-map.png)
 
-## What you get
+_The map page reading Freedoom, a free game (BSD licence). It is the app's own screen from its offline demo check._
 
-- **Map:** where you are, which way you're facing, and the pins around you (chests, exits,
-  collectibles, enemies), drawn from your own copy of the game.
-- **Inventory and missions:** items, counters, objectives and side quests, updated live.
-- **Reference:** the game's quick-reference pages, revealed as you progress.
-- **Hint chat:** ask an LLM (Claude, Gemini or OpenRouter, with your own key) for help. GameSlate
-  gives it your live state, and only the hints you've already earned.
-- **Several screens:** a tablet for the map and a phone for chat, kept in sync.
+Beside the map there are pages for your inventory, your missions, the game's quick-reference pages
+(revealed as you progress) and a hint chat that knows your progress and won't spoil what is ahead.
+You can try the app in your browser, with nothing to install, at the
+[live demo](https://ryandev.github.io/gameslate/demo/); the project's site is
+[ryandev.github.io/gameslate](https://ryandev.github.io/gameslate/).
 
-## Try it in the browser
+## Supported games and systems
 
-The project's site, [ryandev.github.io/gameslate](https://ryandev.github.io/gameslate/), says what
-GameSlate does, and its [live demo](https://ryandev.github.io/gameslate/demo/) runs Freedoom beside
-the real app, with nothing to install. Both are built by
-[`.github/workflows/pages.yml`](.github/workflows/pages.yml), send nothing anywhere, and are
-specified in [docs/specs/site.md](docs/specs/site.md) and
-[docs/specs/demo-page.md](docs/specs/demo-page.md). Build them yourself with
-`yarn build && yarn build:demo && yarn site:shots`.
+Each system is a plugin in its own repository. A plugin lists the games it can read; this table is
+made from the plugin releases this version of GameSlate bundles, so it names only games a plugin
+exists for. A plugin existing is not a promise that every part of a game is tracked: each plugin's
+README says what it shows and what it does not.
 
-## Games
+<!-- gameslate:games-table:start -->
 
-Games come in plugins. Each is its own repository, released separately and installed by the core:
+| Game | System | Read in | Plugin |
+|---|---|---|---|
+| Doom | Doom | dsda-doom | [gameslate-idtech1](https://github.com/Ryandev/gameslate-idtech1) 0.10.17 |
+| Sonic Adventure | Dreamcast | RetroArch (Flycast core) | [gameslate-dreamcast](https://github.com/Ryandev/gameslate-dreamcast) 0.3.0 |
+| The Legend of Zelda: The Wind Waker | GameCube | RetroArch (Dolphin core) | [gameslate-gamecube](https://github.com/Ryandev/gameslate-gamecube) 0.8.30 |
+| Banjo-Kazooie | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Body Harvest | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Bomberman Hero | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Castlevania: Legacy of Darkness | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Conker's Bad Fur Day | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Diddy Kong Racing | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Donkey Kong 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Doom 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Dr. Mario 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| F-Zero X | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| GoldenEye 007 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Harvest Moon 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Kirby 64: The Crystal Shards | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Mario Golf | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Mario Kart 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Mario Party | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Mario Party 3 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Mario Tennis | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Paper Mario | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Pokémon Puzzle League | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Pokémon Stadium | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Quest 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Space Station Silicon Valley | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Star Fox 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Super Mario 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Super Smash Bros. | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Wave Race 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Yoshi's Story | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Perfect Dark | Perfect Dark | the Perfect Dark PC port | [gameslate-perfectdark](https://github.com/Ryandev/gameslate-perfectdark) 0.5.11 |
+| Castlevania: Symphony of the Night | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.41 |
+| Chrono Cross | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.41 |
+| Chrono Trigger | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.41 |
+| Final Fantasy Tactics | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.41 |
+| Legend of Mana | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.41 |
+| Vagrant Story | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.41 |
+| Xenogears | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.41 |
+| Demon's Souls | PlayStation 3 | RPCS3 | [gameslate-ps3](https://github.com/Ryandev/gameslate-ps3) 0.2.18 |
+| The Legend of Zelda: Majora's Mask (2 Ship 2 Harkinian) | Ship of Harkinian & 2 Ship 2 Harkinian | Ship of Harkinian and 2 Ship 2 Harkinian | [gameslate-shipofharkinian](https://github.com/Ryandev/gameslate-shipofharkinian) 0.8.22 |
+| The Legend of Zelda: Ocarina of Time (Ship of Harkinian) | Ship of Harkinian & 2 Ship 2 Harkinian | Ship of Harkinian and 2 Ship 2 Harkinian | [gameslate-shipofharkinian](https://github.com/Ryandev/gameslate-shipofharkinian) 0.8.22 |
+| TimeSplitters 2 | TimeSplitters 2 | TS2 Redux, under Proton | [gameslate-timesplitters2](https://github.com/Ryandev/gameslate-timesplitters2) 0.4.11 |
+| Sonic Unleashed | Xbox 360 | Xenia Canary, under Proton | [gameslate-xbox360](https://github.com/Ryandev/gameslate-xbox360) 0.2.27 |
 
-| Plugin | Games |
-|---|---|
-| [gameslate-n64](https://github.com/Ryandev/gameslate-n64) | 28 Nintendo 64 games in RetroArch: Mario Kart 64, Super Mario 64, GoldenEye 007, Star Fox 64, Banjo-Kazooie, Donkey Kong 64, Paper Mario and more (see its support table) |
-| [gameslate-idtech1](https://github.com/Ryandev/gameslate-idtech1) | Doom, Doom II, Final Doom, SIGIL and more, in dsda-doom |
-| [gameslate-shipofharkinian](https://github.com/Ryandev/gameslate-shipofharkinian) | Ocarina of Time (Ship of Harkinian) and Majora's Mask (2 Ship 2 Harkinian) |
-| [gameslate-perfectdark](https://github.com/Ryandev/gameslate-perfectdark) | Perfect Dark (the PC port) |
-| [gameslate-timesplitters2](https://github.com/Ryandev/gameslate-timesplitters2) | TimeSplitters 2 (TS2 Redux, under Proton) |
-| [gameslate-ps3](https://github.com/Ryandev/gameslate-ps3) | Demon's Souls (the European disc, in RPCS3) |
-| [gameslate-xbox360](https://github.com/Ryandev/gameslate-xbox360) | Sonic Unleashed (the disc, in Xenia Canary under Proton) |
+<!-- gameslate:games-table:end -->
 
-Nothing from a game is committed to any of these repositories. Maps, icons and anything else
-taken from a game are built on your PC from your own files: use the build button in the app's
-settings, or run `gameslate extract-assets <game>`.
-
-Anyone can write a plugin: `yarn dlx -p @gameslate/sdk gameslate-plugin init` scaffolds one, and
-[docs/plugin-architecture.md](docs/plugin-architecture.md) describes the contract. Plugins run in
-a sandbox (QuickJS), all of their code, may read only the game process they declare, and never
-reach the network: the daemon fetches the files they declare.
+You need your own copy of each game. GameSlate does not come with any game and cannot get one for
+you: its maps and icons are built on your PC from your own files, using the build button in the
+app's Settings.
 
 ## Install
 
-You need a Linux PC (x86-64), and the phone on the same network.
+Both Linux and Windows are supported. The phone or tablet must be on the same network as the PC.
 
-1. Download `gameslate-<version>.tar.gz` from the
-   [releases](https://github.com/Ryandev/gameslate/releases), check it against the `.sha256`
-   beside it, and unpack it into `~/.local/share/gameslate` (the archive holds a
-   `gameslate-<version>/` folder, which `--strip-components=1` drops):
-   `mkdir -p ~/.local/share/gameslate && tar xzf gameslate-<version>.tar.gz --strip-components=1 -C ~/.local/share/gameslate`.
-2. Unpack Node.js 22 or newer ([nodejs.org](https://nodejs.org/en/download), the Linux x64
-   binary) into `~/.local/share/gameslate/node`, so that `~/.local/share/gameslate/node/bin/node`
-   exists. GameSlate brings its own Node because gaming distributions often have none.
-3. Copy `bin/gameslate` and the console launch wrappers (`bin/n64-gameslate`, `bin/ps1-gameslate`,
-   `bin/ngc-gameslate`, `bin/dreamcast-gameslate`, `bin/ps3-gameslate`,
-   `bin/xbox360-gameslate`) into `~/.local/bin`.
-4. Start it: `~/.local/bin/gameslate daemon`. At first it answers only this PC
-   (`http://localhost:4310/`): to open it on your phone, turn on "Let other devices on this
-   network connect" in its Settings → Share with another device, in a browser on this PC.
-   `gameslate status` then prints the link to open on your phone (`http://<pc>.local:4310/`),
-   GameSlate's certificate's fingerprint (to compare, if you like, with the one your phone
-   installs) and the devices you've paired. The gaming PC (ChimeraOS), whose own browser is
-   on the TV, sets `GAMESLATE_NETWORK_ACCESS=always` (the lines of the release's
-   `gameslate.service` between `# gaming-pc-only: begin` and `# gaming-pc-only: end`), so
-   phones can always connect. A phone opens the link once, installs GameSlate's certificate as
-   the page says, and then uses GameSlate over https. Any device on your Wi-Fi can see what GameSlate shows and
-   change pins and notes; only a device you add from GameSlate on this PC (Settings → Share with
-   another device → Add a device, or `gameslate pairing` in a terminal on the PC) can install
-   plugins or build maps. Your AI key stays in your phone's browser and is never
-   sent to the PC. Pages from other websites can't change anything. The daemon answers only to the PC's own names (`<pc>`, `<pc>.local`) and
-   addresses; list any other name you reach it by in `GAMESLATE_ALLOWED_HOSTS` (comma separated).
-   To start it at login on a desktop, copy `gameslate.service` into `~/.config/systemd/user/`,
-   delete the lines between `# gaming-pc-only: begin` and `# gaming-pc-only: end` (they keep the
-   network switch on, which you turn on and off yourself in Settings), and run
-   `systemctl --user enable --now gameslate`. The one-step install
-   (`docs/specs/linux-install.md`) does all of this for you.
-5. Launch games through GameSlate: it reads the memory only of games started through its
-   launch wrapper, and adding the wrapper to a game is your consent to read that game (a plugin
-   can never reach another program, such as your browser). In Steam, set the game's launch
-   options to `~/.local/bin/gameslate run -- %command%`. For console games on ChimeraOS,
-   `n64-gameslate`, `ps1-gameslate`, `ngc-gameslate` and `dreamcast-gameslate` do the same for
-   the system's N64, PS1, GameCube and Dreamcast launchers, and `ps3-gameslate <game folder>`
-   runs RPCS3's AppImage (`~/Applications/rpcs3.AppImage`) on a PS3 game, and
-   `xbox360-gameslate <disc image>` runs EmuDeck's Xenia (under Proton) on an Xbox 360 game. A game GameSlate knows
-   but you started another way isn't read: the app says "Launch <game> through GameSlate to read it",
-   with that launch option.
-6. The release has the plugins in the table above built in. To add another, open the settings (the
-   cog) on your phone, paste the plugin's manifest URL under "Add plugin" (for a GitHub release,
-   `https://github.com/<owner>/<repo>/releases/latest/download/manifest.json`), check the games and
-   permissions it shows, and confirm. Added plugins live in `~/.local/share/gameslate/installed/`.
+**Windows.** Download `GameSlate-<version>-Setup.exe` from the
+[latest release](https://github.com/Ryandev/gameslate/releases/latest) and run it. It installs for
+you alone, with no administrator prompt, puts GameSlate in the tray and opens it in your browser.
+The installer is not code-signed, so Windows shows "Windows protected your PC"; check the
+`.sha256` file beside the download, then choose "More info" and "Run anyway". On Windows,
+GameSlate reads PlayStation games in RetroArch or DuckStation so far.
 
-GameSlate never reads the memory of games with anti-cheat. The daemon fetches only these, over
-https from public addresses (never your local network, redirects included), and sends nothing
-about you or your games:
+**Linux.** Download `gameslate-<version>.tar.gz` from the
+[latest release](https://github.com/Ryandev/gameslate/releases/latest) and follow the
+[manual install steps](docs/install-linux-manual.md): unpack it, add Node.js, start
+`gameslate daemon`, and launch your games through `gameslate run`. A one-step installer is being
+built (#23) and is not finished.
 
-- **A plugin you add.** When you look up a URL under the settings' "Add plugin", it fetches that
-  URL (a plugin's `manifest.json`, or a zip and the `.zip.sha256` beside it). When you confirm,
-  it fetches the zip the manifest names.
-- **Updates for plugins you added by a manifest URL.** It re-reads each of those URLs a minute after
-  it starts, then hourly, and when you open the settings (at most once a minute). When a newer
-  version installs (by itself if it asks for no new permissions, else after you confirm), it fetches
-  that version's zip. A plugin added as a plain zip, and the plugins built into the release, are never
-  checked.
-- **Files a plugin declares as downloads, when you build its maps.** A plugin may name exact files
-  it needs from the web, each pinned by its sha256 and shown among its permissions (adding or
-  changing one asks again). The daemon fetches them only when a build for that game starts,
-  refuses any whose hash differs, and keeps them in `~/.local/share/gameslate/downloads/`, so
-  each is fetched once. Of GameSlate's own plugins only Ship of Harkinian has one: Ship of
-  Harkinian's own source at the version GameSlate supports
-  (`codeload.github.com/HarbourMasters/Shipwright/tar.gz/0dc6989…`, about 11 MB), which gives
-  Ocarina of Time's chest and Gold Skulltula pins their names and requirements.
-- **Never for chat.** The chat goes from each phone or tablet straight to the AI set up on it in
-  Settings → Chat AI, with a key kept on that device; the PC relays nothing.
+Then, on either system, open GameSlate in a browser on the PC, turn on "Let other devices on this
+network connect" in Settings, Share with another device, and open the link it shows on your phone.
 
-## Develop
+## Is it safe?
 
-Yarn 4 workspaces, TypeScript throughout.
+- GameSlate reads a game's memory while you play, as speedrun timers do. The daemon only
+  reads a game you are playing; it never writes to it. (`gameslate drive`, a developer command that
+  ships with it, can press keys into a window, send RetroArch any command it takes, pause and
+  resume a program, put a save into an emulator's own profile, and change memory in an emulator it
+  starts itself, to test a plugin. It does nothing unless the developer types it.) On Linux it reads only games you start through its launch wrapper,
+  which is your consent. As a project rule, GameSlate does not read the memory of games with
+  anti-cheat, and none of its plugins is for one.
+- Plugins run in a sandbox, read only the game they declare, and never reach the network.
+- It sends no data about you or your games, with one exception you control: if you use the hint
+  chat, your progress, notes and questions go from your phone straight to the AI you chose, with
+  your own key, which stays in that phone's browser. Every server it fetches from (below) can see
+  your PC's internet address, as any website you open can.
+- Apart from the developer command `gameslate drive`, which downloads BizHawk from GitHub on
+  request, it fetches only the plugins you add, their updates, files a plugin pins by hash when you build
+  its maps, the headers and icon of a guide site you save, and, on Windows with updates turned on,
+  GameSlate's own signed releases. The
+  complete list is in [docs/safety.md](docs/safety.md).
+- Out of the box only the PC itself can reach GameSlate. Once you turn sharing on, anyone on your
+  network can see what GameSlate shows; only a device you pair on the PC can install plugins or
+  build maps.
+- It is free and open source (MIT): the code is in this repository. What it promises, and what
+  holds each promise, is in [PRINCIPLES.md](PRINCIPLES.md).
 
-| Path | What |
-|---|---|
-| `packages/sdk` | `@gameslate/sdk` on npm: the game-state schema, conditions, the plugin contract and the `gameslate-plugin` CLI |
-| `packages/sources` | Ways to read games: ELF/PE build ids, `/proc` memory, N64 RAM inside an emulator |
-| `packages/daemon` | The PC service: plugin sandbox, WebSocket and HTTP, asset extraction |
-| `packages/web` | The phone app (Vite and React) |
-| `plugins.lock.json` | The plugins a build bundles, pinned to their releases by sha256 |
+## Something wrong? Report a problem
 
-```sh
-yarn install
-yarn check      # typecheck, lint caps, prettier, tests
-yarn build      # dist/gameslate.mjs, the web app, the pinned plugins
-yarn ui:demo    # the app in a headless browser, against demo game sessions
-yarn build:demo # the site in packages/web/dist-demo, the demo in its demo/ (after yarn build)
-```
+[Open a bug report](https://github.com/Ryandev/gameslate/issues/new?template=bug_report.yml). It asks
+what happened, which game and version, your operating system and your GameSlate version (Settings,
+About). It asks for nothing private, and this page is public, so do not paste keys or pairing codes
+into it. A problem with one game's plugin can go in that plugin's repository, in the table above.
+For Ocarina of Time and Majora's Mask, that is
+[gameslate-shipofharkinian](https://github.com/Ryandev/gameslate-shipofharkinian/issues/new/choose).
 
-`CLAUDE.md` and `.claude/rules/` hold the project's working rules. The design is in
-[docs/architecture-v3.md](docs/architecture-v3.md).
+## How AI is used here
+
+Most of GameSlate is written with AI. The code is written with Claude Code, Anthropic's coding
+assistant, and the commits credit it: as of 23 December 2026 (main at 017f4c9), 1,560 of this
+repository's 1,793 commits carry a `Co-Authored-By: Claude` line (Claude Opus and Claude Sonnet). The maintainer,
+Ryan Powell, directs the work, owns the project, and is responsible for what ships; he approves
+each release on GitHub.
+
+What stands between AI-written code and a release, all of it in this repository:
+
+- Tests live beside the code, and every bug fix gets a regression test; CI runs them on every
+  push and pull request, and a nightly run mutates the code to find tests that cannot fail.
+- What the app must do is written as numbered criteria in [docs/specs](docs/specs/), and a test
+  fails if a criterion has no test naming it.
+- Changes are read by separate review agents with their own checklists (correctness, security,
+  data licensing, tests and more: [.claude/agents](.claude/agents/)).
+- A game's memory addresses are never guessed: they are checked against the game's decompiled
+  source or against the game's own screen ([the rule](.claude/rules/memory-offsets.md)).
+- No game's files, art or text are committed: they are built on your PC from your own copy
+  ([the rule](.claude/rules/data-licensing.md)).
+
+This does not mean the code is free of mistakes or has been audited by anyone outside the project.
+The hint chat is an AI too, and can be wrong, so treat its answers as hints.
+
+## Credits
+
+GameSlate reads games through other people's work. Each plugin credits what it relies on in its
+manifest, and Settings, About shows them. The main ones, by system:
+
+- **Nintendo 64:** the decompilation and reverse-engineering projects [n64decomp](https://github.com/n64decomp) (Super Mario 64, Mario Kart 64, GoldenEye 007), [banjo.decomp](https://gitlab.com/banjo.decomp/banjo-kazooie), [decomp_dk64](https://github.com/Unstripped/decomp_dk64), [conker-decomp](https://github.com/sholdee/conker-decomp), [Diddy Kong Racing](https://github.com/DavidSM64/Diddy-Kong-Racing), [papermario](https://github.com/pmret/papermario), [sf64](https://github.com/sonicdcer/sf64), [Wave-Race-64](https://github.com/LLONSIT/Wave-Race-64), [yoshis-story](https://github.com/decompals/yoshis-story), [DOOM64-RE](https://github.com/Erick194/DOOM64-RE), [fzerox](https://github.com/inspectredc/fzerox), [Kirby64Ret](https://github.com/Kirby64Ret/kirby64), [mariogolf64](https://github.com/monde-lointain/mariogolf64), [mariopartyrd](https://github.com/mariopartyrd), [hm64-decomp](https://github.com/harvestwhisperer/hm64-decomp), [Quest64-Decomp](https://github.com/Rainchus/Quest64-Decomp), [ssb-decomp-re](https://github.com/VetriTheRetri/ssb-decomp-re), [sssv](https://github.com/mkst/sssv), [Body Harvest](https://github.com/jaytheham/body-harvest-decompilation), [Bomberhackers](https://github.com/Bomberhackers/bmhero), [k64ret](https://github.com/k64ret), [pret](https://github.com/pret) and [AngheloAlf](https://github.com/AngheloAlf); and the emulators [RetroArch with mupen64plus-next](https://github.com/libretro/RetroArch), [BizHawk](https://github.com/TASEmulators/BizHawk), [ares](https://github.com/ares-emulator/ares) and [Gopher64](https://github.com/gopher64/gopher64).
+- **PlayStation:** [rood-reverse](https://github.com/ser-pounce/rood-reverse) (Vagrant Story), [lom-decomp](https://github.com/celophi/lom-decomp) (Legend of Mana), [Noah](https://github.com/yaz0r/Noah) (Xenogears), [sotn-decomp](https://github.com/Xeeynamo/sotn-decomp) (Symphony of the Night), [fft_decomp](https://github.com/adamrt/fft_decomp) (Final Fantasy Tactics), and the emulators [RetroArch](https://github.com/libretro/RetroArch) with [Beetle PSX](https://github.com/libretro/beetle-psx-libretro), [SwanStation](https://github.com/libretro/swanstation) and [PCSX-ReARMed](https://github.com/libretro/pcsx_rearmed).
+- **GameCube:** [zeldaret/tww](https://github.com/zeldaret/tww) (The Wind Waker's decompilation), the [Wind Waker Randomizer](https://github.com/LagoLunatic/wwrando) and RetroArch's [Dolphin core](https://github.com/libretro/dolphin).
+- **Dreamcast:** [reshaped/sonic-adventure](https://github.com/reshaped/sonic-adventure) and RetroArch's [Flycast core](https://github.com/flyinghead/flycast).
+- **PlayStation 3:** [RPCS3](https://github.com/RPCS3/rpcs3), and for Demon's Souls [Soulbrandt](https://github.com/JonathanDC64/Soulbrandt), [DemonSave-PS3](https://github.com/jij3x/DemonSave-PS3), [DeS-SaveEdit](https://github.com/Wulf2k/DeS-SaveEdit), [SoulsFormats](https://github.com/JKAnderson/SoulsFormats) and [soulstruct](https://github.com/Grimrukh/soulstruct).
+- **Xbox 360:** [Xenia Canary](https://github.com/xenia-canary/xenia-canary) and [hedge-dev/SWA](https://github.com/hedge-dev/SWA) (Sonic Unleashed's reverse-engineered headers).
+- **Ocarina of Time and Majora's Mask:** [Ship of Harkinian](https://github.com/HarbourMasters/Shipwright) and [2 Ship 2 Harkinian](https://github.com/2ship2harkinian/2ship2harkinian) by Harbour Masters, [libultraship](https://github.com/Kenix3/libultraship), and the decompilations [zeldaret/oot](https://github.com/zeldaret/oot) and [zeldaret/mm](https://github.com/zeldaret/mm).
+- **Doom:** [dsda-doom](https://github.com/dsda-org/dsda-doom), and [Freedoom](https://freedoom.github.io/), the free game data our tests and pictures use.
+- **Perfect Dark:** the [PC port](https://github.com/perfect-dark-pc-port/perfect_dark) and the [decompilation it is built from](https://github.com/n64decomp/perfect_dark).
+- **TimeSplitters 2:** TS2 Redux, and [Proton](https://github.com/ValveSoftware/Proton), which runs it on Linux.
+
+Also credited in the plugins: [RetroAchievements](https://retroachievements.org/) and the speedrun
+and TAS community ([TASVideos](https://tasvideos.org/)) for notes and replays that addresses were
+checked against. The packages bundled into releases are listed, with their licences, in
+`THIRD_PARTY_LICENSES.txt` in each release and in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Disclaimer
+
+GameSlate is an unofficial, free, open source project. It is not made, endorsed or sponsored by, or
+affiliated with, any game's publisher or developer, or any console maker. Game and console names
+are trademarks of their owners and are used only to say what GameSlate works with. This repository
+contains no games, ROMs, or artwork or audio copied from them: maps and pictures are built on your
+own PC from your own copy of the game.
+
+If you hold rights in something you think this repository contains, please
+[open an issue](https://github.com/Ryandev/gameslate/issues/new) saying what and where, and it
+will be looked at promptly.
+
+## More
+
+- [Developing GameSlate](docs/development.md): the code, the commands, writing a plugin.
+- [Installing on Linux by hand](docs/install-linux-manual.md), and [what GameSlate fetches](docs/safety.md).
+- [How the design fits together](docs/architecture-v3.md); the working rules are in `CLAUDE.md` and `.claude/rules/`.
 
 ## Licence
 

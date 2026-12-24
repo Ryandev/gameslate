@@ -41,6 +41,10 @@ export const MAX_BUFFERED_BYTES = 4 * 1024 * 1024;
  * is over it as it is sent, and drains in moments on a screen that reads. */
 export const OVER_THE_LINE_GRACE_MS = 5_000;
 
+/** A screen that was skipped while over the line is welcomed again only once its queue is down to
+ * this (NETWORK-26): a welcome sent while it is just under the line puts it back over. */
+export const CAUGHT_UP_BYTES = 64 * 1024;
+
 /** The most often a refused screen is said in the log. */
 export const REFUSAL_NOTICE_EVERY_MS = 60_000;
 

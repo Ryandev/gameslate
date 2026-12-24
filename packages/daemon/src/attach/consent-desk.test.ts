@@ -94,6 +94,60 @@ const idOf = (r: Rig) => {
     return p.promptId;
 };
 
+describe("the program's folder (GAMEDIR-01, 02)", () => {
+    it('GAMEDIR-02: a program matched to a game is handed to the folder search once, with its pid', () => {
+        const seen: Array<[string, number]> = [];
+        const desk = new ConsentDesk({
+            consents: new ReadingConsents(dir, () => {}),
+            blocks: new ReadingBlocks(dir, () => {}),
+            plugins: () => [{ manifest: A() }],
+            pc,
+            exePathOf: () => null,
+            log: () => {},
+            say: () => {},
+            readable: () => {},
+            unreadable: () => {},
+            programSeen: (gameId, pid) => seen.push([gameId, pid]),
+        });
+        desk.attached(attach());
+        desk.attached(attach());
+        expect(seen).toEqual([['g', 4123]]);
+        desk.attached(attach({ pid: null }));
+        expect(seen).toEqual([['g', 4123]]);
+    });
+
+    it('GAMEDIR-17: a refresh (plugins loaded or installed mid-game) asks about the running program again', () => {
+        const seen: Array<[string, number]> = [];
+        const gone: string[] = [];
+        const desk = new ConsentDesk({
+            consents: new ReadingConsents(dir, () => {}),
+            blocks: new ReadingBlocks(dir, () => {}),
+            plugins: () => [],
+            pc,
+            exePathOf: () => null,
+            log: () => {},
+            say: () => {},
+            readable: () => {},
+            unreadable: () => {},
+            programSeen: (gameId, pid) => seen.push([gameId, pid]),
+            programGone: gameId => gone.push(gameId),
+        });
+        desk.attached(attach());
+        expect(seen).toEqual([['g', 4123]]);
+        desk.refresh();
+        expect(seen).toEqual([
+            ['g', 4123],
+            ['g', 4123],
+        ]);
+        desk.attached(attach({ gameId: 'h', pid: null }));
+        desk.refresh();
+        expect(seen).toHaveLength(3);
+        /* GAMEDIR-18: the game stopping is said, so what its run found is dropped */
+        desk.gameStopped('g');
+        expect(gone).toEqual(['g']);
+    });
+});
+
 describe('the first-time prompt (SETTINGS-107)', () => {
     it('SETTINGS-107: nothing is read until answered, and Allow reads from then on', () => {
         const r = rig([A()]);
@@ -665,6 +719,33 @@ describe('the answers in Settings, and forgetting one (SETTINGS-119)', () => {
         expect(row?.game.name).toBe('Maj ora');
         r.plugins.splice(0, 1, { manifest: manifestOf({ id: 'a', gameId: 'h', builds: [one] }) });
         expect(r.desk.answers().answers).toMatchObject([{ offered: false, game: { name: 'g' } }]);
+    });
+
+    it("SETTINGS-125: forgetting a plugin's Allows stops a game it was reading and keeps its Never and other plugins' answers", () => {
+        const r = answered();
+        r.consents.record(
+            { pluginId: 'a', gameId: 'h', builds: ['b1'], listed: ['b1'], answer: 'never' },
+            false,
+        );
+        r.consents.record(
+            { pluginId: 'z', gameId: 'g', builds: ['b1'], listed: ['b1'], answer: 'allow' },
+            false,
+        );
+        expect(r.stopped).toEqual([]);
+        r.desk.forgetPlugin('a');
+        expect(r.stopped).toEqual(['g']);
+        expect(r.desk.mayRead('g')).toBe(false);
+        expect(r.consents.now().entries.map(e => `${e.pluginId}:${e.gameId}:${e.answer}`)).toEqual([
+            'a:h:never',
+            'z:g:allow',
+        ]);
+    });
+
+    it('SETTINGS-128: a plugin whose Allows cannot be forgotten throws, and the Allow stays', () => {
+        const r = answered();
+        fs.mkdirSync(path.join(dir, 'reading-consents.json.tmp'));
+        expect(() => r.desk.forgetPlugin('a')).toThrow(/Can't save/);
+        expect(r.desk.mayRead('g')).toBe(true);
     });
 
     it('SETTINGS-119: a forget that cannot be saved says why, keeps the answer listed and keeps reading', () => {

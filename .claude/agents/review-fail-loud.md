@@ -14,6 +14,8 @@ Look for:
   on an answer that one failed read gave. Why: on 2026-12-23 a library whose build id couldn't be
   read once was refused for the whole session as one without an id (#297).
 - `catch` blocks that log and continue with fabricated state.
+- **Expected failure vs bug** (`code-quality.md`): a broken invariant returned as a `Failure`, or an
+  actionable failure (no save, game not running) thrown, or turned into `null`/a default.
 - Memory reads against an unpinned or unknown build id, or offsets with no `offsetof` source.
 - A script that something with no terminal runs (a Steam shortcut, a systemd unit, the tray)
   and refuses only on stderr: nobody sees it, and the shortcut just closes. It says why where the

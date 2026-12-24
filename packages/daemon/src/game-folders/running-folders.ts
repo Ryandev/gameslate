@@ -1,0 +1,315 @@
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { z } from 'zod';
+import { guard, type PluginManifest } from '@gameslate/sdk';
+import {
+    candidateFolders,
+    judgeRunningFolder,
+    type Candidate,
+    type ProgramView,
+} from './running-folder.js';
+import type { PcGameFolders } from './game-folders.js';
+import { shown } from './game-folders.js';
+
+/*
+ * The folders the player agreed to build a game's maps from, and the one the PC has just found
+ * (docs/specs/game-folder.md, GAMEDIR-07..11). `<configDir>/game-folders.json` is the only record
+ * of an agreement; what the PC found lives in memory and is lost at restart, found again the
+ * next time the game is seen.
+ */
+
+const FILE = 'game-folders.json';
+/** most folders kept per game: a fifth agreement replaces the oldest (GAMEDIR-09) */
+export const MAX_AGREED_PER_GAME = 4;
+const MAX_GAMES = 200;
+
+const Paths = z.array(z.string().min(1).max(4096)).max(MAX_AGREED_PER_GAME);
+/* keyed by the plugin and the game, so an agreement is never another plugin's (GAMEDIR-15) */
+const RecordSchema = z.object({
+    agreed: z.record(z.string().max(201), Paths),
+    declined: z.record(z.string().max(201), z.array(z.string().max(4096)).max(50)),
+});
+type RecordFile = z.infer<typeof RecordSchema>;
+
+export const FOLDERS_UNREADABLE =
+    "Can't read the folders you agreed to build maps from: can't be read";
+export const FOLDERS_DAMAGED = "Can't read the folders you agreed to build maps from: damaged";
+export const FOLDERS_UNWRITABLE = "Can't save the folder you agreed to build maps from";
+export const NOT_THE_OFFER = 'that folder is no longer the one offered';
+/* said when what would be written fails the record's own schema, so it is never saved damaged */
+export const NOT_REMEMBERED_LONG_ID =
+    "a folder can't be remembered for a plugin or game with a name this long";
+
+type Read = { kind: 'ok'; file: RecordFile } | { kind: 'problem'; reason: string; detail: string };
+
+const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));
+
+function load(file: string): Read {
+    let text: string;
+    try {
+        text = fs.readFileSync(file, 'utf8');
+    } catch (e) {
+        /* Recovered: no record is a first run with nothing agreed; any other failure is a problem */
+        if (e instanceof Error && 'code' in e && e.code === 'ENOENT')
+            return { kind: 'ok', file: { agreed: {}, declined: {} } };
+        return { kind: 'problem', reason: FOLDERS_UNREADABLE, detail: errorText(e) };
+    }
+    let detail: string;
+    try {
+        const parsed = RecordSchema.safeParse(JSON.parse(text));
+        if (parsed.success) return { kind: 'ok', file: parsed.data };
+        detail = parsed.error.issues[0]?.message ?? 'invalid';
+    } catch (e) {
+        /* Recovered: unparseable is returned as a 'damaged' problem, never read as empty */
+        detail = errorText(e);
+    }
+    return { kind: 'problem', reason: FOLDERS_DAMAGED, detail };
+}
+
+/** The name a folder is known by outside the PC: a hash, so no path reaches a screen. */
+export const folderAlias = (dir: string): string =>
+    `@${crypto.createHash('sha256').update(dir).digest('hex').slice(0, 16)}`;
+
+const keyOf = (pluginId: string, gameId: string): string => `${pluginId}/${gameId}`;
+
+const own = (record: Record<string, string[]>, key: string): string[] =>
+    Object.hasOwn(record, key) ? (record[key] ?? []) : [];
+
+/** What a screen and the journal say of a refused folder its data variable named: fixed words,
+ * since the value is the process's own text and the plugin chose the variable (GAMEDIR-19). */
+export const DATA_FOLDER_WORDS = 'the folder its data variable names';
+export const DATA_REFUSED_WORDS = "it isn't a folder GameSlate may offer";
+
+/** A folder the PC found a game running from, as GET /api/plugins shows it (GAMEDIR-07). */
+export interface FoundFolder {
+    /** what an answer names: bound to the real folder, so it changes with the folder found */
+    id: string;
+    /** how a screen names it: `~/…` inside the home folder, else its last part */
+    folder: string;
+}
+
+/** What a found folder is worth asking about, by what it holds: asked about, passed over (it holds
+ * none of the files, or the manifest offers it already), or refused with why (GAMEDIR-06). */
+export type Check = 'ask' | 'skip' | { refused: string };
+
+/** What the PC makes of the folders it found a game running from now (GAMEDIR-04..07). */
+export type Refusal = { folder: string; reason: string };
+export type Offer =
+    | { kind: 'offer'; found: FoundFolder; dir: string; refused: Refusal[] }
+    | { kind: 'none'; refused: Refusal[] };
+
+type Game = PluginManifest['games'][number];
+
+/** A plugin's game: what an agreement is for (GAMEDIR-15). */
+export interface Scope {
+    pluginId: string;
+    game: Game;
+}
+
+/* what the process held, in memory: every candidate in the order GAMEDIR-01 gives, and a seed
+ * the offer's id is made from, new for each run */
+interface Found {
+    seed: string;
+    candidates: Candidate[];
+}
+
+const idOf = (seed: string, dir: string): string =>
+    crypto.createHash('sha256').update(`${seed}\0${dir}`).digest('hex').slice(0, 32);
+
+export class RunningFolders {
+    private readonly file: string;
+    private logged: string | null = null;
+    private readonly loggedRefusals = new Set<string>();
+    private readonly found = new Map<string, Found>();
+    /* the notes last logged for each game: asked again at every refresh, said when they change */
+    private readonly noted = new Map<string, string>();
+
+    constructor(
+        private readonly configDir: string,
+        private readonly log: (line: string) => void,
+        /** the process's own file and environment, from the OS layer */
+        private readonly view: (pid: number) => ProgramView,
+    ) {
+        this.file = path.join(configDir, FILE);
+    }
+
+    /** GameSlate's own config folder, which no folder offered may be or hold (GAMEDIR-04) */
+    get ownFolder(): string {
+        return this.configDir;
+    }
+
+    private read(): Read {
+        const loaded = load(this.file);
+        if (loaded.kind === 'ok') {
+            this.logged = null;
+            return loaded;
+        }
+        const line = `${loaded.reason} (${this.file}: ${loaded.detail})`;
+        if (line !== this.logged) this.log(line);
+        this.logged = line;
+        return loaded;
+    }
+
+    /** Why nothing is offered from the record, or null (GAMEDIR-11). */
+    problem(): string | null {
+        const r = this.read();
+        return r.kind === 'problem' ? r.reason : null;
+    }
+
+    /** The real folders the player agreed to for a plugin's game; none while the record can't be
+     * read. */
+    agreed(pluginId: string, gameId: string): string[] {
+        const r = this.read();
+        return r.kind === 'ok' ? own(r.file.agreed, keyOf(pluginId, gameId)) : [];
+    }
+
+    aliasOf = folderAlias;
+
+    /** The real folder an alias names among everything agreed, or null. */
+    resolve(alias: string): string | null {
+        const r = this.read();
+        if (r.kind !== 'ok') return null;
+        const all = Object.values(r.file.agreed).flat();
+        return all.find(d => folderAlias(d) === alias) ?? null;
+    }
+
+    /** The real folders a plugin's games have been agreed to, for the file review (GAMEDIR-15). */
+    agreedBy(pluginId: string): string[] {
+        const r = this.read();
+        if (r.kind !== 'ok') return [];
+        return Object.entries(r.file.agreed).flatMap(([key, dirs]) =>
+            key.startsWith(`${pluginId}/`) ? dirs : [],
+        );
+    }
+
+    /** Forgets every folder agreed or declined for a plugin: it is removed, or another is added
+     * under its id (GAMEDIR-15, with FILES-22). Throws while the record can't be read or
+     * written, so its caller changes nothing. */
+    forgetPlugin(pluginId: string): void {
+        const r = this.read();
+        /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
+        if (r.kind === 'problem') throw new Error(r.reason);
+        const mine = (key: string) => key.startsWith(`${pluginId}/`);
+        const without = (record: Record<string, string[]>) =>
+            Object.fromEntries(Object.entries(record).filter(([key]) => !mine(key)));
+        const had = [...Object.keys(r.file.agreed), ...Object.keys(r.file.declined)].some(mine);
+        if (!had) return;
+        const problem = this.save({
+            agreed: without(r.file.agreed),
+            declined: without(r.file.declined),
+        });
+        guard(!problem, () => `${problem}`);
+    }
+
+    /** A game's process was matched: looks where it runs from (GAMEDIR-01, 02) and keeps what it
+     * finds in memory, in place of what an earlier run found. Nothing is listed or read here. */
+    seen(game: Game, pid: number): void {
+        const { candidates, notes } = candidateFolders(this.view(pid), game.dataFolderEnv);
+        if (this.noted.get(game.id) !== notes.join('\n')) {
+            this.noted.set(game.id, notes.join('\n'));
+            for (const note of notes) this.log(`[folders] ${game.id}: ${note}`);
+        }
+        const key = (list: Candidate[]) => list.map(c => `${c.source}:${c.folder}`).join('\0');
+        const old = this.found.get(game.id);
+        if (candidates.length === 0) this.found.delete(game.id);
+        else if (old === undefined || key(old.candidates) !== key(candidates))
+            this.found.set(game.id, { seed: crypto.randomUUID(), candidates });
+    }
+
+    /** The game stopped: what its run found is no longer offered (GAMEDIR-02). */
+    gone(gameId: string): void {
+        this.found.delete(gameId);
+    }
+
+    /** The first folder the PC found for the game that is still one to offer: judged again now,
+     * not already agreed or declined, and one `check` asks about (GAMEDIR-04..06). The others are left; those the rule refused are returned with why. */
+    offer(scope: Scope, pc: PcGameFolders, check: (dir: string) => Check): Offer {
+        const { pluginId, game } = scope;
+        const found = this.found.get(game.id);
+        const r = this.read();
+        const none: Offer = { kind: 'none', refused: [] };
+        if (!found || r.kind !== 'ok' || pc.buildFoldersProblem !== null) return none;
+        const key = keyOf(pluginId, game.id);
+        const known = [...own(r.file.agreed, key), ...own(r.file.declined, key)];
+        const refused: Refusal[] = [];
+        /* a refusal names the folder and says why, but never for the data variable's value: a plugin
+         * picks that variable, so its value may be anything the process holds (GAMEDIR-19) */
+        const refuse = (candidate: Candidate, named: string, reason: string): void => {
+            const fixed = candidate.source === 'data-env';
+            const said = fixed
+                ? { folder: DATA_FOLDER_WORDS, reason: DATA_REFUSED_WORDS }
+                : { folder: named, reason };
+            refused.push(said);
+            this.noteRefusal(game.id, fixed ? said.folder : candidate.folder, said.reason);
+        };
+        for (const candidate of found.candidates) {
+            const judged = judgeRunningFolder(candidate.folder, pc);
+            if (judged.kind !== 'ok') {
+                refuse(candidate, shown(candidate.folder, pc.homePath), judged.reason);
+                continue;
+            }
+            const worth = known.includes(judged.dir) ? 'skip' : check(judged.dir);
+            if (worth === 'ask') {
+                const id = idOf(found.seed, judged.dir);
+                return {
+                    kind: 'offer',
+                    found: { id, folder: shown(judged.dir, pc.homePath) },
+                    dir: judged.dir,
+                    refused,
+                };
+            }
+            if (worth !== 'skip') refuse(candidate, shown(judged.dir, pc.homePath), worth.refused);
+        }
+        return { kind: 'none', refused };
+    }
+
+    /* a refused candidate is said in the journal, in full, once for each reason */
+    private noteRefusal(gameId: string, candidate: string, reason: string): void {
+        const line = `[folders] ${gameId}: not offered ${candidate}: ${reason}`;
+        if (this.loggedRefusals.has(line)) return;
+        this.loggedRefusals.add(line);
+        this.log(line);
+    }
+
+    /** The player's answer to the offer `id` (GAMEDIR-08): a reason when it isn't recorded. The
+     * id names the real folder, so a link moved since it was shown no longer matches. */
+    answer(
+        scope: Scope,
+        reply: { id: string; use: boolean },
+        pc: PcGameFolders,
+        check: (dir: string) => Check,
+    ): string | null {
+        const { pluginId, game } = scope;
+        const { id, use } = reply;
+        const offered = this.offer(scope, pc, check);
+        if (offered.kind !== 'offer' || offered.found.id !== id) return NOT_THE_OFFER;
+        const r = this.read();
+        if (r.kind !== 'ok') return r.reason;
+        const key = use ? 'agreed' : 'declined';
+        const at = keyOf(pluginId, game.id);
+        const had = own(r.file[key], at);
+        const kept = [...had.filter(f => f !== offered.dir), offered.dir].slice(
+            -(use ? MAX_AGREED_PER_GAME : 50),
+        );
+        if (!Object.hasOwn(r.file[key], at) && Object.keys(r.file[key]).length >= MAX_GAMES)
+            return 'too many games have a remembered folder';
+        return this.save({ ...r.file, [key]: { ...r.file[key], [at]: kept } });
+    }
+
+    private save(file: RecordFile): string | null {
+        /* a record the next read would call damaged is never written (GAMEDIR-11) */
+        if (!RecordSchema.safeParse(file).success) return NOT_REMEMBERED_LONG_ID;
+        try {
+            fs.mkdirSync(this.configDir, { recursive: true, mode: 0o700 });
+            const tmp = `${this.file}.tmp`;
+            fs.writeFileSync(tmp, `${JSON.stringify(file, null, 2)}\n`, { mode: 0o600 });
+            fs.renameSync(tmp, this.file);
+        } catch (e) {
+            /* Recovered: the yes was not kept; said to the player, the path to the log only */
+            this.log(`${FOLDERS_UNWRITABLE} (${this.file}: ${errorText(e)})`);
+            return FOLDERS_UNWRITABLE;
+        }
+        return null;
+    }
+}

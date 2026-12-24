@@ -1,7 +1,7 @@
 import { useContext, useEffect, useState } from 'react';
 import type { FileGrant, PluginView } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
-import { FilesAsk, MayChange } from './PluginFiles.js';
+import { FileLines, FilesAsk, MayChange } from './PluginFiles.js';
 
 /*
  * A game's build buttons in Settings → Plugins: one start at a time across the section, its
@@ -86,6 +86,8 @@ function BuildButton(props: {
  * before a build while any isn't accepted (FILES-09). */
 export function SourceRow(props: {
     folder: string;
+    /** how a folder the player agreed to is named: `folder` then carries no path (GAMEDIR-07) */
+    shown?: string | undefined;
     game: Game;
     /** a folder is named only when there are several to tell apart */
     several: boolean;
@@ -104,7 +106,9 @@ export function SourceRow(props: {
     return (
         <div className="plugin-source-row">
             <div className="plugin-source">
-                {props.several && <span className="plugin-source-folder">{folder}</span>}
+                {props.several && (
+                    <span className="plugin-source-folder">{props.shown ?? folder}</span>
+                )}
                 {props.blocked && <span className="plugin-job-note is-error">Blocked</span>}
                 {mayChange && !props.blocked && (
                     <BuildButton
@@ -145,6 +149,60 @@ export function SourceRow(props: {
                     }}
                     onCancel={() => setReviewing(false)}
                 />
+            )}
+        </div>
+    );
+}
+
+/** The folder the PC found a game running from, shown before anything is read from it: the
+ * player's yes makes it a place to build from, their no leaves it be (GAMEDIR-07, 08). */
+export function FoundFolder(props: {
+    game: Game;
+    found: { id: string; folder: string };
+    files: PluginView['files'];
+    answer: (id: string, use: boolean) => Promise<void>;
+}) {
+    const { game, found, files } = props;
+    const [problem, setProblem] = useState<string | null>(null);
+    /* the answer's failure is caught below and shown: nothing is left to await at a click */
+    const send = (use: boolean) =>
+        props.answer(found.id, use).then(
+            () => setProblem(null),
+            (e: unknown) => setProblem(e instanceof Error ? e.message : String(e)),
+        );
+    return (
+        <div className="plugin-source-row">
+            <p className="plugin-job-note">
+                {game.title} is running from{' '}
+                <span className="plugin-source-folder">{found.folder}</span>. Build maps from it?
+            </p>
+            <FileLines lines={files.lines} />
+            <div className="plugin-source">
+                <button
+                    type="button"
+                    className="spot-action-btn primary"
+                    onClick={() => {
+                        /* `send` shows a refusal itself: nothing is left to await at a click */
+                        void send(true);
+                    }}
+                >
+                    Use this folder
+                </button>
+                <button
+                    type="button"
+                    className="text-link-btn"
+                    onClick={() => {
+                        /* as above */
+                        void send(false);
+                    }}
+                >
+                    Not this one
+                </button>
+            </div>
+            {problem && (
+                <p className="plugin-job-note is-error" role="alert">
+                    {problem}
+                </p>
             )}
         </div>
     );

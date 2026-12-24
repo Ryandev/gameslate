@@ -13,12 +13,14 @@ import {
     type GameState,
     type HintGraph,
     type MapLandmark,
+    type MapLayer,
     type PinRule,
     type VariantShuffling,
     type SessionEvent,
 } from '@gameslate/sdk';
-import { getLandmarkDoneState, isLandmarkHidden, makePinKey } from '../ai/llm.js';
+import { getLandmarkDoneState, isDonePlace, isLandmarkHidden, makePinKey } from '../ai/llm.js';
 import { inShownCategory, type CategoryShown } from '../map/pinVisibility.js';
+import { autoDoneWord } from '../map/pinDone.js';
 import {
     boundedActorText,
     findDifficultyLabel,
@@ -28,7 +30,8 @@ import {
 } from './prompt-names.js';
 import { DATA_RULE, dataSection, promptJson } from './prompt-data.js';
 import { PROMPT_ACTORS_MAX, promptLiveState, type StageObjective } from './prompt-state.js';
-import { pinAsShown, pinSpoilerView } from '../spoilers/pinSpoilers.js';
+import { floorWithheld } from '../spoilers/floorSpoilers.js';
+import { inLayer, pinAsShown, pinSpoilerView } from '../spoilers/pinSpoilers.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 
 /*
@@ -73,6 +76,8 @@ interface PromptLandmark {
     context?: string;
     /** how it connects to other pins: e.g. "Opened by" → a switch's id */
     links?: Array<{ label: string; to: string }>;
+    /** the game has marked it done and it's still a place to go: "Opened" (MAP-63) */
+    state?: string;
 }
 
 /** This stage's objectives for the current difficulty, with status and progress counts. */
@@ -112,6 +117,19 @@ function promptLandmark(lm: MapLandmark, kind: string, floor: string): PromptLan
     };
 }
 
+/* MAP-63: a done pin leaves the list, unless the game ticked it and its category is still a place;
+ * a hidden pin leaves it either way */
+function doneListing(
+    lm: MapLandmark,
+    p: SystemPromptParams,
+    pinRules: readonly PinRule[],
+): 'gone' | 'place' | 'open' {
+    const done = getLandmarkDoneState(lm, p.state, p.manualDoneForGame, pinRules);
+    if (!done.done) return isLandmarkHidden(lm, p.state, pinRules) ? 'gone' : 'open';
+    if (!isDonePlace(lm, done, p.pack?.catalogue.pinCategories)) return 'gone';
+    return isLandmarkHidden(lm, p.state, pinRules) ? 'gone' : 'place';
+}
+
 /* Pins worth routing to: not calibration or enemies, for an active objective, not done or hidden,
  * not in a category the player hides.
  * Live NPCs are added once per label. */
@@ -125,34 +143,54 @@ function mapLandmarksFor(
     const mapLandmarks: PromptLandmark[] = [];
     let npcsLeftOut = 0;
     let unseenPins = 0;
-    const sc = { scope: p.spoilers, state, pinRules, manualDoneForGame };
+    const pinCategories = p.pack?.catalogue.pinCategories;
+    const sc = { scope: p.spoilers, state, pinRules, manualDoneForGame, pinCategories };
     if (loc?.map) {
         for (const layer of loc.map.layers) {
+            /* SPOILERS-36: a floor the Map leaves out is no name for the model, nor its pins */
+            const floorLeftOut = floorWithheld(layer, p.spoilers.level, state);
             for (const lm of layer.landmarks) {
                 const kind = effectiveLandmarkKind(lm);
                 if (kind === 'calibration' || kind === 'enemy') continue;
                 if (lm.requiresObjective && !activeObjSet.has(lm.requiresObjective)) continue;
-                if (getLandmarkDoneState(lm, state, manualDoneForGame, pinRules).done) continue;
-                if (isLandmarkHidden(lm, state, pinRules)) continue;
+                const done = doneListing(lm, p, pinRules);
+                if (done === 'gone') continue;
                 if (!inShownCategory(lm, p.categoryShown)) continue;
                 /* SPOILERS-15: only the pins the map draws by name, their context as it draws it */
-                if (pinSpoilerView(lm, state.locationId, sc) !== 'shown') {
+                if (
+                    floorLeftOut ||
+                    pinSpoilerView(lm, state.locationId, inLayer(sc, layer)) !== 'shown'
+                ) {
                     unseenPins += 1;
                     continue;
                 }
+                const listed = promptLandmark(
+                    pinAsShown(lm, state.locationId, sc),
+                    kind,
+                    layer.name,
+                );
                 mapLandmarks.push(
-                    promptLandmark(pinAsShown(lm, state.locationId, sc), kind, layer.name),
+                    done === 'place'
+                        ? { ...listed, state: autoDoneWord(pinCategories, lm) }
+                        : listed,
                 );
             }
         }
-        npcsLeftOut = addNpcLandmarks(loc.map, state, mapLandmarks);
+        npcsLeftOut = addNpcLandmarks(loc.map, p, mapLandmarks);
     }
     return { mapLandmarks, npcsLeftOut, unseenPins };
 }
 
+/* A floor's name for the model: none where the Map leaves the floor out (SPOILERS-36). */
+function floorNameFor(p: SystemPromptParams, layer: MapLayer | undefined): string {
+    if (!layer || floorWithheld(layer, p.spoilers.level, p.state)) return '';
+    return layer.name;
+}
+
 /* Live NPCs join the pins once per label (a pin may already name them). Their labels and ids are
  * the plugin's own text, so only a few short ones go (CHAT-08); returns how many were left out. */
-function addNpcLandmarks(map: LocationMap, state: GameState, into: PromptLandmark[]): number {
+function addNpcLandmarks(map: LocationMap, p: SystemPromptParams, into: PromptLandmark[]): number {
+    const { state } = p;
     const existingNpcLabels = new Set(
         into.filter(m => m.kind === 'npc').map(m => m.label.toLowerCase()),
     );
@@ -178,7 +216,7 @@ function addNpcLandmarks(map: LocationMap, state: GameState, into: PromptLandmar
             id: np.id,
             label: np.label,
             kind: 'npc',
-            floor: layerMeta?.name ?? '',
+            floor: floorNameFor(p, layerMeta),
             coords: [np.x, np.y, np.z],
         });
     }
@@ -199,11 +237,13 @@ function addPlayerNotes(
             if (manualDoneForGame?.has(doneKey)) continue;
             if (cp.locationId === state.locationId) {
                 const layerMeta = loc?.map?.layers.find(l => l.id === cp.layerId);
+                /* SPOILERS-36: a note on a floor the Map leaves out doesn't name it */
+                const floor = layerMeta ? floorNameFor(p, layerMeta) : cp.layerId;
                 mapLandmarks.push({
                     id: cp.id,
                     label: cp.label,
                     kind: 'note',
-                    floor: layerMeta?.name ?? cp.layerId,
+                    floor,
                     coords: cp.world,
                     ...(cp.note ? { note: cp.note } : {}),
                 });

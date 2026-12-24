@@ -1,4 +1,5 @@
 export * from './guard.js';
+export * from './result.js';
 export * from './types.js';
 export * from './unsupported-version.js';
 export * from './state/state-diff.js';
@@ -50,6 +51,7 @@ export * from './game-support/game-support.js';
 export * from './theme/colours.js';
 export * from './pack/icons.js';
 export * from './spoilers.js';
+export * from './ref-gates.js';
 export * from './problems.js';
 export * from './map/cells.js';
 export * from './updates.js';

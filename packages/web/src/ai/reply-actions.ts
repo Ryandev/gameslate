@@ -12,7 +12,6 @@ import {
 } from '@gameslate/sdk';
 import {
     ASK_TAG_GLOBAL_RE,
-    getLandmarkDoneState,
     isLandmarkHidden,
     makePinKey,
     nextTier,
@@ -23,7 +22,7 @@ import {
     type ReplyAction,
 } from './llm.js';
 import { inShownCategory, type CategoryShown } from '../map/pinVisibility.js';
-import { namedItemsLacking, pinShownForReply, replyNamesKept } from './reply-filters.js';
+import { isSpent, namedItemsLacking, pinShownForReply, replyNamesKept } from './reply-filters.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 
 /*
@@ -95,6 +94,7 @@ const NUDGE_DEFAULT_KIND_SCORE = 26;
 function addLandmarkTargets(map: LocationMap, ctx: ReplyContext, state: GameState, into: Targets) {
     const pinRules: readonly PinRule[] = ctx.pack?.catalogue.pinRules ?? [];
     const pinShown = pinShownForReply(ctx, state);
+    const spent = isSpent(ctx, state);
     for (const layer of map.layers) {
         for (const lm of layer.landmarks) {
             const kind = effectiveLandmarkKind(lm);
@@ -103,7 +103,8 @@ function addLandmarkTargets(map: LocationMap, ctx: ReplyContext, state: GameStat
             if (isLandmarkHidden(lm, state, pinRules)) continue;
             const tapped = lm.id === ctx.focusedLandmark?.id;
             /* SPOILERS-25: a pin the map keeps back is never a button, whatever the model guessed */
-            if (!tapped && !(inShownCategory(lm, ctx.categoryShown) && pinShown(lm))) continue;
+            if (!tapped && !(inShownCategory(lm, ctx.categoryShown) && pinShown(lm, layer)))
+                continue;
             into.set(lm.id, {
                 id: lm.id,
                 label: lm.label,
@@ -111,7 +112,7 @@ function addLandmarkTargets(map: LocationMap, ctx: ReplyContext, state: GameStat
                 world: lm.world,
                 layerId: layer.id,
                 objectiveId: lm.requiresObjective,
-                done: getLandmarkDoneState(lm, state, ctx.manualDoneForGame, pinRules).done,
+                done: spent(lm),
             });
         }
     }
