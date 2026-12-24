@@ -1,6 +1,7 @@
 import path from 'node:path';
 import {
     currentOs,
+    monotonicMs,
     OsUnsupportedError,
     PLATFORMS,
     processesOf,
@@ -9,6 +10,9 @@ import {
 } from '@gameslate/sources';
 import { isGameSlateItself, neverReadRefusal, ownNodePath } from '../attach/never-read.js';
 import { argumentsAsPaths } from '../attach/process-match.js';
+import { KNOWN_PLUGINS } from './known-plugins.js';
+import { InstallOffers } from './offers.js';
+import type { KnownPlugin } from '@gameslate/sdk';
 
 /*
  * The build ids of the programs this user is running, for the install offer (SETTINGS-101, 123):
@@ -76,6 +80,20 @@ export function runningBuildIds(os: ScanOs): Set<string> {
  * (Windows: its processes can't be listed with their paths, so no offer is made there). */
 export function runningBuildIdsWhen(on: boolean, os: () => ScanOs): Set<string> {
     return on ? runningBuildIds(os()) : new Set();
+}
+
+/** The offer over the core's index and this PC's programs; `scanning` false (direct attach off,
+ * or a PC with no /proc to read) looks at no program. */
+export function machineOffers(
+    uninstalled: () => readonly KnownPlugin[],
+    scanning: boolean,
+): InstallOffers {
+    return new InstallOffers({
+        index: KNOWN_PLUGINS,
+        uninstalled,
+        runningBuildIds: () => runningBuildIdsWhen(scanning, machineScan),
+        now: monotonicMs,
+    });
 }
 
 /** The id of each game the emulators' platforms find on a command line; one console failing to

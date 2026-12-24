@@ -80,6 +80,29 @@ const switches = (post: (url: string, body: object) => Promise<void>) => ({
     sectionOpened: () => post('/api/plugins/offer/plugins-opened', {}),
 });
 
+/** A POST whose response body is returned, or whose refusal (the daemon's reason, or the
+ * network's) is thrown; the plugins are re-read after, and a failed re-read is the poll's error. */
+function useRequest(refresh: () => Promise<void>, setPollError: (error: string | null) => void) {
+    return useCallback(
+        async (url: string, body: object): Promise<unknown> => {
+            const headers = { 'Content-Type': 'application/json' };
+            try {
+                const resp = await fetch(url, {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify(body),
+                });
+                await okOrThrow(resp);
+                const result: unknown = await resp.json();
+                return result;
+            } finally {
+                await refresh().catch((e: unknown) => setPollError(errorText(e)));
+            }
+        },
+        [refresh, setPollError],
+    );
+}
+
 /** The cog's plugins; `open` polls them, and `mayChange` (the PC or a paired device,
  * PAIRING-16) re-reads every manifest URL when the cog opens, which only they may ask for. */
 export function usePlugins(open: boolean, mayChange: boolean): PluginsApi {
@@ -111,25 +134,7 @@ export function usePlugins(open: boolean, mayChange: boolean): PluginsApi {
         };
     }, [open, running, refresh]);
 
-    /* the response body; throws the daemon's reason, or the network's */
-    const request = useCallback(
-        async (url: string, body: object): Promise<unknown> => {
-            const headers = { 'Content-Type': 'application/json' };
-            try {
-                const resp = await fetch(url, {
-                    method: 'POST',
-                    headers,
-                    body: JSON.stringify(body),
-                });
-                await okOrThrow(resp);
-                const result: unknown = await resp.json();
-                return result;
-            } finally {
-                await refresh().catch((e: unknown) => setPollError(errorText(e)));
-            }
-        },
-        [refresh],
-    );
+    const request = useRequest(refresh, setPollError);
     /* a switch or button: its problem is shown as the section's error */
     const post = useCallback(
         async (url: string, body: object) => {

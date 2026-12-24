@@ -8,9 +8,7 @@ import type { ConsentDesk } from '../attach/consent-desk.js';
 import { DirectAttach, DIRECT_POLL_MS } from '../attach/direct-attach.js';
 import { daemonLoop } from '../loop-watch.js';
 import { InstallRoutes } from '../install/install-routes.js';
-import { KNOWN_PLUGINS } from '../install/known-plugins.js';
-import { machineScan, runningBuildIdsWhen } from '../install/offer-scan.js';
-import { InstallOffers } from '../install/offers.js';
+import { machineOffers } from '../install/offer-scan.js';
 import { readInstallState } from '../install/install-state.js';
 import { hiddenPresets } from '../install/install-files.js';
 import { PluginInstaller } from '../install/installer.js';
@@ -47,7 +45,7 @@ import { ownReaderDeps, startOwnReaders } from '../attach/own-readers.js';
 import { pickOs } from './pick-os.js';
 import { extraAllowedHosts } from '../network/host-allowlist.js';
 import { daemonPaths, type DaemonPaths } from '../config/daemon-paths.js';
-import { currentOs, monotonicMs, wallClockMs, type Os } from '@gameslate/sources';
+import { currentOs, wallClockMs, type Os } from '@gameslate/sources';
 import { startTesterUpdates } from '../updates/tester-updater.js';
 import type { Tray } from '../tray/tray.js';
 import { openPage, startWindowsTray } from '../tray/windows-tray.js';
@@ -257,14 +255,8 @@ async function pluginInstaller(
         },
     });
     /* the offer when a game an uninstalled known plugin serves runs (SETTINGS-101) */
-    const offers = new InstallOffers({
-        index: KNOWN_PLUGINS,
-        uninstalled: () => installer.knownList(),
-        /* GAMESLATE_DIRECT_ATTACH=0, and a PC with no /proc to read, look at no program */
-        runningBuildIds: () =>
-            runningBuildIdsWhen(directAttachOn(process.env, currentOs().desktop), machineScan),
-        now: monotonicMs,
-    });
+    const scanning = directAttachOn(process.env, currentOs().desktop);
+    const offers = machineOffers(() => installer.knownList(), scanning);
     return { installer, routes: new InstallRoutes(installer, undefined, offers) };
 }
 

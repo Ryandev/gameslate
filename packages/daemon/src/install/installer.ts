@@ -218,7 +218,7 @@ export class PluginInstaller {
              * hold yet: only those shown (SETTINGS-122); a first install shows them all, from the
              * index */
             if (held) {
-                requireShown(this.opts.fileGrants, id, shown, held.permissions, pin.manifest);
+                requireShown(this.opts.fileGrants, pin.manifest, { id, shown, held });
             }
             const zip = await downloadKnownZip(this.opts.fetch, pin);
             await this.activate(

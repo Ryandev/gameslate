@@ -51,12 +51,15 @@ export function requirePermissionsShown(
  * permissions `manifest` adds to the `held` ones, and the file lines the record doesn't hold. */
 export function requireShown(
     grants: Grants,
-    id: string,
-    shown: readonly string[],
-    held: readonly PluginPermission[],
     manifest: PluginManifest,
+    card: {
+        id: string;
+        shown: readonly string[];
+        held: { permissions: readonly PluginPermission[] };
+    },
 ): void {
-    requirePermissionsShown(id, shown, held, manifest);
+    const { id, shown, held } = card;
+    requirePermissionsShown(id, shown, held.permissions, manifest);
     guard(
         fileGrantPermissions(grants.getUnaccepted(manifest)).every(w => shown.includes(w.key)),
         LOOK_AGAIN(id),
