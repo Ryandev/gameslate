@@ -1,4 +1,4 @@
-import type { CustomMapPin } from '@gameslate/sdk';
+import { guardNotNull, type CustomMapPin } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { MAX_BUFFERED_BYTES } from '../http/ws-limits.js';
 import {
@@ -47,9 +47,11 @@ describe('setPinDone', () => {
     it('keeps the most recent marks per game', () => {
         const many = Array.from({ length: MAX_COMPLETED_PINS_PER_GAME }, (_, i) => `k${i}`);
         const next = setPinDone({ g: many }, 'g', 'newest', true);
-        expect(next?.g).toHaveLength(MAX_COMPLETED_PINS_PER_GAME);
-        expect(next?.g.at(-1)).toBe('newest');
-        expect(next?.g[0]).toBe('k1');
+        const marks = next?.g;
+        guardNotNull(marks, 'the game has no marks');
+        expect(marks).toHaveLength(MAX_COMPLETED_PINS_PER_GAME);
+        expect(marks.at(-1)).toBe('newest');
+        expect(marks[0]).toBe('k1');
     });
     it('does not touch other games', () => {
         expect(setPinDone({ other: ['x'] }, 'g', 'k', true)).toEqual({ other: ['x'], g: ['k'] });
@@ -70,7 +72,9 @@ describe('upsertCustomPin', () => {
         const added = upsertCustomPin({}, 'g', note('n1', { label: ' Hookshot ', note: '  ' }));
         expect(added?.g).toEqual([{ ...note('n1'), label: 'Hookshot', note: undefined }]);
         const replaced = upsertCustomPin(added ?? {}, 'g', note('n1', { label: 'Bow' }));
-        expect(replaced?.g.map(p => p.label)).toEqual(['Bow']);
+        const pins = replaced?.g;
+        guardNotNull(pins, 'the game has no pins');
+        expect(pins.map(p => p.label)).toEqual(['Bow']);
     });
     it('rejects a blank label', () => {
         expect(upsertCustomPin({}, 'g', note('n1', { label: ' ' }))).toBeNull();

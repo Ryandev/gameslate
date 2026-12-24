@@ -56,6 +56,7 @@ export function MapSlot({ m, place }: { m: AppModel; place: Place }) {
             roomId={gameState?.position?.roomId}
             yCoord={gameState?.position?.y}
             gameState={gameState}
+            catalogue={pack?.catalogue}
             manualDoneForGame={pins.manualDoneForGame}
             customPinsForLocation={pins.customPinsForLocation}
             onUpsertCustomPin={pins.upsertPin}

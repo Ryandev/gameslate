@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { guardNotNull } from '@gameslate/sdk';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { posixHost } from '../game-folders/folder-host.js';
 import type { PcGameFolders } from '../game-folders/game-folders.js';
@@ -31,9 +32,11 @@ const pcFolders = (): PcGameFolders => ({
     buildFoldersProblem: null,
 });
 const owner = manifestOf({ id: 'a', name: 'Plugin A', builds: [{ id: 'b1', name: 'One' }] });
+const ownerGame = owner.games[0];
+guardNotNull(ownerGame, 'the test manifest has no game');
 const base = (over: Partial<FactsInput> = {}): FactsInput => ({
     owner,
-    game: owner.games[0],
+    game: ownerGame,
     buildId: 'b1',
     exePath: `${home}/Games/game/game.elf`,
     started: 'through-gameslate',

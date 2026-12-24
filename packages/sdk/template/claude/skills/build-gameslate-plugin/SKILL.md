@@ -133,7 +133,7 @@ went in anyway (gameslate-n64, 2026-12-06). Two traps: when a parent folder has 
   `plugin/check-and-commit.test.ts`: copies of the core's, kept as they are;
 - `eslint.config.mjs`, `tools/lint-caps.mjs` and `lint-caps.json`: the core's type-safety rules
   (no `any`, no `as` outside tests, no `!`, exhaustive switches) and its ratchet. `check` runs
-  `yarn lint:caps`, which lints the tracked files and fails when a top folder's errors or warnings
+  `yarn lint:caps`, which lints the tracked files (run `yarn eslint` on a new one yourself) and fails when a top folder's errors or warnings
   rise above its cap; a new scaffold is at 0/0, so keep it there. After fixing warnings, `yarn
   lint:caps --update` lowers the caps; commit `lint-caps.json` with the fix. Caps never rise. A
   cast goes away through a zod parse or a type guard, never through a different cast. Why: until
@@ -418,8 +418,8 @@ the plugin repos) in the same change as the fix. The next game should not have t
   registry `manifest.json` with no `items` (it is required, even `{}`); `validate` refuses it, but
   it was skipped for an evidence build, and the PC's daemon refused the plugin (2026-12-14).
 - **`check-and-commit` takes only `-m`.** It has no `-F`: put a long message in `-m "$(cat file)"`.
-- **A README's build status feeds the support table.** Raising it (`unit_only` →
-  `tas_verified`) fails the check until `gameslate-plugin support plugin --built dist/n64
+- **A README's frontmatter feeds the support table.** Changing a build status (`unit_only` →
+  `tas_verified`) or a feature flag (`npcs`, `enemies`) fails the check until `gameslate-plugin support plugin --built dist/n64
   --write` regenerates the root README; stage that README in the same commit.
 - **Run the support check in `check` once the repo has a support table.** Add `"support":
   "gameslate-plugin support plugin --built dist/<id>"` and `&& yarn support` to `check`. Without
@@ -463,9 +463,6 @@ the plugin repos) in the same change as the fix. The next game should not have t
   reader.
 - **Prove it on real data before writing to a player's files.** Back up what's there before the
   first run on a real machine.
-- **Changing a README's frontmatter changes the root support table.** Run
-  `gameslate-plugin support plugin --built dist/<repo> --write` after editing any of the pack's
-  feature flags (`npcs`, `enemies`, capabilities), or the check refuses (2026-12-05).
 - **Check the licence per file, not per repo.** A CC0 decomp can bundle someone's "All Rights
   Reserved" code (SSSV's `rnc.c`). Those files go through the clean room like GPL code
   (2026-12-05).
@@ -485,5 +482,8 @@ the plugin repos) in the same change as the fix. The next game should not have t
   ("kill any vitest older than 60 s while mutate.py runs") went on killing every agent's
   `yarn check` for 17 hours. Wait on the PID you started (`wait $pid`, or `kill -0 $pid` in the
   loop), and stop a watchdog when its job ends (gameslate-n64, 2026-12-06).
+- **Never add an `rm` for a path you didn't make,** even one you think isn't there: a PS1 agent's
+  command carried one for a folder in the home folder, and only a permission check stopped it
+  (2026-12-24).
 - **Menu labels are game text.** Recipes, READMEs and comments describe a menu item by its place
   ("the title menu's first item", "the save-data menu"), not by quoting it.

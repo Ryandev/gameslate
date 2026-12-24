@@ -1,9 +1,10 @@
-import type {
-    CollectibleEntry,
-    CollectibleSet,
-    GameManifest,
-    MapTrail,
-    SpoilerLevel,
+import {
+    guardNotNull,
+    type CollectibleEntry,
+    type CollectibleSet,
+    type GameManifest,
+    type MapTrail,
+    type SpoilerLevel,
 } from '@gameslate/sdk';
 
 import fs from 'node:fs';
@@ -156,7 +157,7 @@ describe('ChecklistSheet', () => {
 
     it.each([
         ['an empty set', [], {}, '0/0 collected'],
-        ['nothing read', [ENTRIES[2]], {}, '[Not tracked]'],
+        ['nothing read', ENTRIES.slice(2, 3), {}, '[Not tracked]'],
         ['all read', ENTRIES.slice(0, 2), { got: true, gone: false }, '1/2 collected'],
     ] as const)('ITEMS-21: the header count of %s', (_, entries, flags, said) => {
         const r = render(
@@ -742,6 +743,11 @@ describe('ITEMS-43, ITEMS-44: a list of hundreds, and rows that belong only whil
 
 describe('ITEMS-45: a list whose rows are places on the map opens the map', () => {
     const ROOMS: CollectibleSet = { id: 'rooms', title: 'Rooms', noun: 'room', rows: 'left' };
+    const cellRow = (index: number): CollectibleEntry => {
+        const row = CELL_ROWS[index];
+        guardNotNull(row, () => `the fixture has no row ${index}`);
+        return row;
+    };
     const CELL_ROWS: CollectibleEntry[] = [
         {
             id: 'a',
@@ -887,7 +893,7 @@ describe('ITEMS-45: a list whose rows are places on the map opens the map', () =
     it('ITEMS-45: at level 1 a place with rows kept back says more are left, no number', () => {
         /* the Crypt isn't reached: its row is kept back */
         const r = sheetOf(
-            [...CELL_ROWS, { ...CELL_ROWS[3], id: 'e', locationName: 'Keep', mapCell: 'n4_1' }],
+            [...CELL_ROWS, { ...cellRow(3), id: 'e', locationName: 'Keep', mapCell: 'n4_1' }],
             { a: false, b: false, c: false, d: false, keep: true, crypt: false },
             'found',
         );
@@ -897,7 +903,7 @@ describe('ITEMS-45: a list whose rows are places on the map opens the map', () =
     it('ITEMS-45: a mapped row with facts opens them, the map among its actions', () => {
         opened.length = 0;
         const r = sheetOf(
-            [{ ...CELL_ROWS[0], where: 'Behind the clock' }],
+            [{ ...cellRow(0), where: 'Behind the clock' }],
             { a: false, keep: true },
             'all',
         );

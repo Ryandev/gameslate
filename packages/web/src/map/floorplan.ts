@@ -5,6 +5,7 @@
 import {
     CELL_AREAS_ATTR,
     GROUND_ATTR,
+    guardNotNull,
     HEIGHTS_MAX_ABS,
     HEIGHTS_REACH_ATTR,
     WALLS_ATTR,
@@ -248,7 +249,9 @@ function parseActivePolygons(svgText: string): ParsedPolygon[] {
     const scope = activeGroupMatch ? activeGroupMatch[0] : svgText;
     const polyMatches = scope.matchAll(/<polygon\s+points="([^"]+)"/gi);
     for (const m of polyMatches) {
-        const attr = m[1].trim();
+        const captured = m[1];
+        guardNotNull(captured, 'a polygon match has no points group');
+        const attr = captured.trim();
         const pts: Array<[number, number]> = [];
         for (const pair of attr.split(/\s+/)) {
             const [xs, ys] = pair.split(',');
@@ -268,8 +271,12 @@ function parseActivePolygons(svgText: string): ParsedPolygon[] {
 export function pointInPolygon(u: number, v: number, pts: Array<[number, number]>): boolean {
     let inside = false;
     for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-        const [xi, yi] = pts[i];
-        const [xj, yj] = pts[j];
+        const pi = pts[i];
+        const pj = pts[j];
+        guardNotNull(pi, () => `no polygon point at ${i}`);
+        guardNotNull(pj, () => `no polygon point at ${j}`);
+        const [xi, yi] = pi;
+        const [xj, yj] = pj;
         const intersect = yi > v !== yj > v && u < ((xj - xi) * (v - yi)) / (yj - yi + 1e-9) + xi;
         if (intersect) inside = !inside;
     }

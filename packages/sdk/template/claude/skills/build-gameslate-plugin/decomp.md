@@ -350,7 +350,8 @@ just the slot list (gameslate-n64, 2026-12-07).
   has `#if VERSION` entries and a ternary, and four `commands.h` macros disagree with it in size;
   the engine's length wins, the macro gives only operand roles, and a variable-length command
   (`print`, 0x00b5) is sized by scanning to its terminator. Fail loud on an unknown opcode rather
-  than guessing a length (2026-12-05).
+  than guessing a length (2026-12-05). Check that decoded scripts don't overlap: some forty lengths
+  taken from a port were wrong for Xenogears, which hid nine chests and made up pins (2026-12-24).
 - **A decomp's maximum beats a cheat tool's.** ScriptHawk gave SSSV's energy maximum as 0x82; the
   decomp sets 0x7F for every species and clamps to it. Read the setter before committing a max
   (gameslate-n64, 2026-12-06).
