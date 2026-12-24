@@ -5,13 +5,13 @@ import type { MapPanelProps } from './map/map-types.js';
 import { MapPanel } from './map/MapPanel.js';
 import { mapPanelProps as props } from './testing/mapPanelProps.js';
 import { render } from './testing/render.js';
-import { oneLayerMap, pin, state } from './testing/fixtures.js';
+import { cellMap, oneLayerMap, pin, state } from './testing/fixtures.js';
 import { scopeAt, underSpoilers } from './testing/spoilers.js';
 
 /* SPOILERS-12, SPOILERS-13: the map at a spoiler level, mounted: a "?" pin draws nothing that
  * names it, its tap offers only its Reveal, and a drawn pin's links never name a kept-back one. */
 
-const here = state({ position: null, locationId: 'temple', flags: { seen: false } });
+const here = state({ position: null, locationId: 'temple', flags: { seen: false, b: false } });
 const boss = pin('boss_door', {
     world: [40, 0, 40],
     revealWhen: { flag: 'seen' },
@@ -135,6 +135,22 @@ describe('SPOILERS-12: the map at a spoiler level', () => {
         const all = mapAt('all');
         tap(all.pinNamed('lever'));
         expect(all.container.querySelector('.pin-links')?.textContent).toContain('boss door');
+    });
+
+    it("MAP-99: a drawn pin's links never name a pin in a cell the level leaves out", () => {
+        const vault = pin('vault', { kind: 'entry', world: [40, 0, 40], cell: 'b' });
+        const gate = pin('gate', {
+            kind: 'entry',
+            world: [60, 0, 60],
+            links: [{ label: 'Opens', to: 'vault' }],
+        });
+        const opens = (level: SpoilerLevel) => {
+            const m = mapAt(level, { panel: { mapConfig: cellMap([vault, gate], ['b']) } });
+            tap(m.pinNamed('gate'));
+            return m.container.querySelector('.pin-links')?.textContent ?? '';
+        };
+        expect(opens('found')).toBe('');
+        expect(opens('all')).toContain('vault');
     });
 
     it('a pin the player routed to is drawn by name, at every level', () => {

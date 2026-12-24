@@ -9,7 +9,7 @@ import {
     seedTurnsWithNudge,
     withNudgeWaypoint,
 } from './nudge.js';
-import { oneLayerMap, pin, pos, state } from '../testing/fixtures.js';
+import { cellMap, oneLayerMap, pin, pos, state } from '../testing/fixtures.js';
 import { categoryShownForCase, PIN_CATEGORY_CASES } from '../testing/pinCategoryCases.js';
 import { scopeAt } from '../testing/spoilers.js';
 
@@ -80,6 +80,23 @@ describe('SPOILERS-15: a nudge never points at a pin the map keeps back', () => 
         ['level 3', 'all', [], 'boss_door'],
     ])('%s', (_name, level, reveals, expected) => {
         expect(at(level, reveals)).toBe(expected);
+    });
+});
+
+describe('MAP-99: a nudge never points at a pin in a cell the level leaves out', () => {
+    const goal = pin('vault', { kind: 'objective', cell: 'b' });
+    const here = state({ flags: { b: false } });
+    const at = (level: SpoilerLevel) =>
+        pickNudgeTarget(cellMap([goal], ['b']), [], {
+            ...progress(here),
+            spoilers: scopeAt(level, { state: here }),
+        })?.lm.id;
+    it.each<[SpoilerLevel, string | undefined]>([
+        ['found', undefined],
+        ['left', 'vault'],
+        ['all', 'vault'],
+    ])('level %s', (level, expected) => {
+        expect(at(level)).toBe(expected);
     });
 });
 

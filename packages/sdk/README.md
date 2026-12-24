@@ -97,6 +97,11 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` to `0.31.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **Unreleased, no bump** (MAP-99, #368; ships with 0.31.0): a map pin (`Landmark`) takes `cell`, the
+  id of the map cell it is in (the same ids as `exploredWhen`). Where the layer hides that cell
+  below spoiler level 3, the pin is not drawn, named (a link, the chat, a button) or counted until
+  it is found. **A plugin that sets `cell` requires the sdk that ships it**: `LandmarkSchema` is
+  not strict, so an older core strips `cell` without a word and draws the pin.
 - **Unreleased, no bump** (OVERLAP-05 to 07, #305): `gameslate-plugin overlap` reads each
   line-end hyphen on its own, so a run through both a split word and a wrapped compound matches;
   `--paraphrase` no longer cuts a sentence at a word split over lines and reads a wrapped
