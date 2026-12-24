@@ -6,6 +6,7 @@ import { useMapCellMarks } from '../hooks/useMapCellMarks.js';
 import { useMapsBuild } from '../hooks/useMapsAsk.js';
 import { MapPanel } from './MapPanel.js';
 import { MapPlaceholder, mapBuildFor } from '../panels/ShellChrome.js';
+import { rebuildNoticeFor } from '../panels/RebuildNotice.js';
 import { FilesAsk, MayChange } from '../panels/PluginFiles.js';
 
 function localAssetProps(a: AppModel['localAssets']) {
@@ -99,7 +100,15 @@ export function NoMap({
 }: {
     m: Pick<
         AppModel,
-        'gameId' | 'gameState' | 'pack' | 'localAssets' | 'loc' | 'nudge' | 'registryStatus'
+        | 'gameId'
+        | 'gameState'
+        | 'pack'
+        | 'localAssets'
+        | 'loc'
+        | 'nudge'
+        | 'registryStatus'
+        | 'mapsOlderBy'
+        | 'shell'
     >;
 }) {
     const { gameState, pack, localAssets, loc, nudge } = m;
@@ -124,6 +133,8 @@ export function NoMap({
                 nudgeCard={nudge.nudgeCard}
                 onNudge={tier => void nudge.runMapNudge(tier)}
             />
+            {/* MAP-101: older maps say so here too, the Map's own line being on a map */}
+            {rebuildNoticeFor(m)}
             {/* MAP-89: the PC refused the build after "Allow and build": the ask is gone, the reason stays */}
             {refused && !ask && (
                 <p className="plugin-job-note is-error" role="alert">
