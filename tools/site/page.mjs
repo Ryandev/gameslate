@@ -210,7 +210,7 @@ export const TRUST = [
     {
         id: 'private',
         title: 'Private unless you ask',
-        text: 'GameSlate sends nothing about you or your games unless you use Chat, which sends your progress, your notes and your questions to the AI you chose. Otherwise it fetches only: the plugins you added, checking them for updates every hour; files a plugin pins by hash, when you build its maps; a guide site you save; and, on Windows with updates turned on, GameSlate’s own releases.',
+        text: 'GameSlate sends nothing about you or your games unless you use Chat, which sends your progress and your questions to the AI you chose, and a note only when you tap Ask AI on it. Otherwise it fetches only: the plugins you added, which on Linux it checks for updates about every hour (on Windows, when you open Settings); files a plugin pins by hash, when you build its maps; a guide site you save; and, on Windows with updates turned on, GameSlate’s own releases.',
     },
     {
         id: 'plugins',
@@ -220,7 +220,7 @@ export const TRUST = [
     {
         id: 'updates',
         title: 'Signed updates',
-        text: 'Every release is signed. On Windows, GameSlate can update itself once you turn it on in Settings: it installs only a build whose signature checks out, and goes back if the new one does not start.',
+        text: 'The Linux download comes with a checksum, not a signature. On Windows, GameSlate can update itself once you turn it on in Settings: it installs only a build whose signature checks out (the Windows installer itself is not signed yet), and goes back if the new one does not start.',
     },
     {
         id: 'platforms',
@@ -270,7 +270,7 @@ export function renderSitePage(support = readSupport()) {
 <div>
 <p class="kicker">A second screen for PC games</p>
 <h1>Your game’s map, items and missions, live on your phone</h1>
-<p class="lede">GameSlate runs on your gaming PC, reads the game you are playing, and shows it on your phone or tablet: where you are, what you carry, what is left to do. Nothing about you leaves your home unless you use Chat.</p>
+<p class="lede">GameSlate runs on your gaming PC, reads the game you are playing, and shows it on your phone or tablet: where you are, what you carry, what is left to do. Nothing about your game leaves your home unless you use Chat; the few downloads GameSlate makes tell the other end your PC’s internet address.</p>
 <p class="cta"><a class="btn" href="${DEMO_PATH}" data-testid="try-demo">Try the live demo</a><a class="btn btn-ghost" href="#works">Does it work for me?</a></p>
 <p class="note">The demo runs Freedoom in your browser with the real app beside it. Nothing to install.</p>
 </div>

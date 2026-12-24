@@ -331,12 +331,26 @@ describe('the labels in the release', () => {
 });
 
 describe('the safety section', () => {
+    it('SITE-15: the page says only what the updater and the release do', () => {
+        const page = words(doc.body);
+        expect(page).toMatch(
+            /which on Linux it checks for updates about every hour \(on Windows, when you open Settings\)/,
+        );
+        expect(page).toMatch(/a note only when you tap Ask AI on it/);
+        expect(page).toMatch(/The Linux download comes with a checksum, not a signature/);
+        expect(page).toMatch(/the Windows installer itself is not signed yet/);
+        expect(page).toMatch(/tell the other end your PC’s internet address/);
+        expect(page).not.toMatch(/Every release is signed/);
+        expect(page).not.toMatch(/your progress, your notes and your questions/);
+        expect(read('.github/workflows/release.yml')).toMatch(/sha256/);
+    });
+
     const safe = words(doc.getElementById('safe'));
 
     it('SITE-15: says it only reads the game, as the code does it', () => {
         expect(safe).toMatch(/It only reads the game you play/);
         expect(safe).toMatch(
-            /gameslate drive, which, to test a plugin, can press keys into a window, send RetroArch a command, pause a program, and write to the memory of an emulator it starts itself/,
+            /gameslate drive, which, to test a plugin, can press keys into a window, send RetroArch a command, pause a program, and write to the memory of an emulator it starts itself, and put a save into an emulator’s own profile/,
         );
         expect(safe).toMatch(
             /project rule, none of GameSlate’s plugins is for a game with anti-cheat/,
@@ -382,7 +396,8 @@ describe('the safety section', () => {
         expect(list).not.toMatch(/\bMB\b/);
         /* the plugin zips and the developer command's emulator download are on the list */
         expect(list).toMatch(/fetches its description and its zip/);
-        expect(list).toMatch(/gameslate drive[^|]*BizHawk/);
+        expect(list).toMatch(/gameslate drive[^|]*when you ask it to run a game in BizHawk/);
+        expect(list).toMatch(/drive tas or drive attract with --emulator bizhawk/);
         expect(read('packages/drive/src/common/bizhawk-install.ts')).toMatch(
             /io\.download\(url, zip\)/,
         );

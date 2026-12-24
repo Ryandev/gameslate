@@ -85,7 +85,7 @@ page answers them in this order: does it work with my game (the table), does it 
   the tracked manifest does not give), GameSlate's own releases, a saved guide site, and the
   developer command `gameslate drive`'s BizHawk download. The anti-cheat sentence is a project rule
   for which plugins are built, not a check in the code, and `gameslate drive`, which can press keys into a
-  window, send RetroArch a command, pause a program and write to an emulator it starts, is named
+  window, send RetroArch a command, pause a program, write to an emulator it starts and put a save into an emulator's own profile, is named
   beside "only reads" (as PRINCIPLES.md, #343, and the code say; the README's "never touches your
   running game" is wider than the code, raised on #342).
 - **Ship of Harkinian has a page of its own**, `shipofharkinian/`, because it is the game the
@@ -178,10 +178,13 @@ None. The page has no script and no form, and loads only its own origin's files.
   fetch it knows of (a plugin added by URL and its zip, the update check: about hourly on Linux, on
   opening Settings, and in the Windows build only then; the two pinned source downloads of Ship of
   Harkinian when its maps are built; GameSlate's own releases on Windows with updates on and daily;
-  a guide site's frame header and icon when one is saved; `gameslate drive`'s BizHawk download) and
-  Chat only when used; that a fetch tells the other end the PC's internet address; and that a
+  a guide site's frame header and icon when one is saved; `gameslate drive`'s BizHawk download, only when asked to run a game in BizHawk) and
+  Chat only when used, which sends a note only when the player taps Ask AI on it; that a fetch tells the other end the PC's internet address; and that a
   problem report leaves only when the player taps "Open on GitHub". The two read-only facts are
-  checked against the source.
+  checked against the source. The page's "Private unless you ask" and "Signed updates" answers say the
+  hourly check is Linux's (Windows: on opening Settings), that the Linux download has a checksum and not
+  a signature, that Windows self-updates are signature-checked while its installer is not signed yet,
+  and that the few downloads tell the other end the PC's internet address.
 - **SITE-16** `shipofharkinian/` is a page of the site, under SITE-04's rules, saying: the
   versions of Ship of Harkinian and 2 Ship 2 Harkinian seen working (from the data, with Linux as
   the system; the lede covers Majora's Mask too), that other versions, 9.3.3 among them, and Windows builds are not supported yet;

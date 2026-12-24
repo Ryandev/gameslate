@@ -135,7 +135,7 @@ export const SAFETY = [
     {
         id: 'reads',
         title: 'It only reads the game you play',
-        text: 'On Linux GameSlate opens the game’s memory for reading only. On Windows it asks Windows for the right to read and look at the program, and for no other. It reads only a game you started through GameSlate on Linux, and on Windows only RetroArch and DuckStation. The one exception is a developer command, gameslate drive, which, to test a plugin, can press keys into a window, send RetroArch a command, pause a program, and write to the memory of an emulator it starts itself. It does nothing unless you type it. As a project rule, none of GameSlate’s plugins is for a game with anti-cheat. That is a rule for which plugins are built, not a check in the code.',
+        text: 'On Linux GameSlate opens the game’s memory for reading only. On Windows it asks Windows for the right to read and look at the program, and for no other. It reads only a game you started through GameSlate on Linux, and on Windows only RetroArch and DuckStation. The one exception is a developer command, gameslate drive, which, to test a plugin, can press keys into a window, send RetroArch a command, pause a program, write to the memory of an emulator it starts itself, and put a save into an emulator’s own profile. It does nothing unless you type it. As a project rule, none of GameSlate’s plugins is for a game with anti-cheat. That is a rule for which plugins are built, not a check in the code.',
     },
     {
         id: 'account',
@@ -151,14 +151,14 @@ export const SAFETY = [
             'Files a plugin pins by hash, when you build its maps. Of the plugins that come with GameSlate only Ship of Harkinian has any: two, the source code of each port (Shipwright for Ocarina of Time, 2 Ship 2 Harkinian for Majora’s Mask), each fetched once, when you build that game’s maps.',
             'GameSlate’s own releases, on Windows only, and only once you turn updates on in Settings: once a day, installing only a build whose signature checks out.',
             'A guide site you save in a tab: once, whether it lets itself be shown in a frame, and its icon.',
-            'The developer command gameslate drive, which a player does not need: the first time it is used it downloads the BizHawk emulator, checked against a pinned hash.',
+            'The developer command gameslate drive, which a player does not need: when you ask it to run a game in BizHawk (drive tas or drive attract with --emulator bizhawk) it downloads the BizHawk emulator, checked against a pinned hash.',
         ],
         text: 'This is every fetch we know of. Each one tells the other end your PC’s internet address, as any download does. All go over https, from public addresses only, never your local network.',
     },
     {
         id: 'chat',
         title: 'What else leaves your PC',
-        text: 'Chat is the only part that sends anything about your game, and only if you set it up: your phone sends your progress, your notes and your question to the AI service you chose, with your own key, which stays on that phone. The one other thing that can leave is a problem report, and only when you choose “Open on GitHub (sends this text to GitHub)”, after you could read its text.',
+        text: 'Chat is the only part that sends anything about your game, and only if you set it up: your phone sends your progress and your question to the AI service you chose, and a note only when you tap Ask AI on that note, with your own key, which stays on that phone. The one other thing that can leave is a problem report, and only when you choose “Open on GitHub (sends this text to GitHub)”, after you could read its text.',
     },
 ];
 
