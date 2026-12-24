@@ -1,0 +1,168 @@
+# Tests
+
+Read before you write the plugin's tests.
+
+## 6. Tests
+
+- **Decoders:** fixture snapshot in, expected `GameState` out, including menus, no save, and edge
+  values.
+- **Conditions:** table tests, one row per branch.
+- **The sandbox bundle:** the template's test runs the built `live.js` in the core's sandbox. Keep
+  it, and keep an extraction test in the core's asset sandbox on files the test writes
+  (`plugin/assets.sandbox.test.ts`, the example's): vitest's Node has `TextDecoder` and fast
+  spreads the sandbox doesn't. `sandbox-globals.test.ts` follows the imports out of `live.ts`
+  and `assets.ts`, so a helper file can't hide a `TextDecoder`.
+- **A source's reads, without a console:** `fakeN64Memory` / `fakePsxMemory` from
+  `@gameslate/sdk/host` give a `GameMemory` over an 8 MB (or 4 MB) big-endian RDRAM or a 2 MB
+  little-endian PS1 RAM, addressed as the core's readers address it (KSEG0, KSEG1,
+  sign-extended), throwing on a write outside it. Write the fields your decoder reads with
+  `write(address, size, value)` / `writeFloat`, then run the source. The core holds the fakes to
+  its real readers' bounds, so a read that works here works live; don't hand-roll a
+  `GameMemory` that masks a null pointer into RAM.
+- **Ports of existing tools:** compare against the original's real output with **the same library
+  versions** that made it. A newer Pillow or numpy changes pixels on its own: Pillow 12 changed its
+  resample order, and numpy's matmul differs per CPU.
+- **Every bug fix gets a test that fails without the fix.** Break the code, watch it fail, restore.
+- **Acceptance criteria:** what the maintainer asks of this game (a floor's name, a song's colour,
+  a count) goes in `docs/specs/<area>.md` as `- **AREA-NN** one checkable promise` (the prefix is
+  letters only: the trace reads no `TS2-01`, and finds no criteria at all), before it's built, and the test that holds it names the id in its title (`it('BOTTLES-02: …')`).
+  `plugin/spec-trace.test.ts` (the core's, unchanged) fails on a criterion no test names.
+  The trace only sees the id, so name it on the test that checks the promise itself: a criterion
+  for "the coin on the Coins counter" is held by a test of which picture each counter shows, not
+  by one that the coin decodes. Prove it by breaking the promise (drop the counter's icon), not
+  the code under it. Why: on 2026-12-11 six N64 icon criteria were named on decoder tests, so a
+  counter could lose its picture with every criterion still held.
+- **No game data in fixtures:** build synthetic ones (bytes you wrote) and record what the reference
+  tool produced from them. A hand-made fixture's numbers are made up: never copy a position, value
+  or text from your ROM census, a dump or the decomp into it, even beside a real flag id (ids
+  commit, values don't). Grep your test files for numbers from the census output before
+  committing. Twice on 2026-12-07 a census run left real positions in tests (Paper Mario's drop
+  fixtures, and a Flower Saver spot that shipped in gameslate-n64 0.99.0).
+- **Tests against the player's own files** run only when one is given
+  (`describe.runIf(process.env.MK64_ROM)`), read it in `beforeAll` (a describe body runs at
+  collection even when skipped, and a missing file fails the whole file), and pin live facts:
+  positions read in a real race must land on the decoded floors.
+  The normal check skips them, so a change to what an extractor lists or outputs runs them with
+  the ROMs set (one variable per game) before it's committed; a build from the ROM isn't a
+  substitute. On 2026-12-11 five ROM-gated tests had failed since that day's icons: four still
+  counted only the maps, and one searched a `.v64` dump's raw bytes. Search the game's bytes as
+  `readRom` hands them back (big-endian), never the file as read from disk.
+- **A gated test that allows "a few missing" hides a real loss:** assert why each one is left out
+  (gameslate-ps3, 2026-12-23).
+- **A New Game as well as late saves:** a loaded save carries flag bits a New Game never shows, so
+  a decoder tested on late saves alone can misread the start (gameslate-ps1, 2026-12-23).
+- **Get an independent review** of a decoder against the decomp's source (the
+  `review-correctness` lens, or a fresh agent given the code and the decomp's paths, not your
+  conclusions). On Mario Kart 64 it found three real bugs the renders didn't show.
+
+## Pitfalls seen in real plugins: Tests
+
+- **An address tested only against its own constant is not tested.** A fake memory written at
+  `A.bossesBeaten` and read at `A.bossesBeaten` passes with any number there: Kirby 64's boss
+  byte moved by one and every test stayed green. Where the decomp has only asm for the function
+  that reads it, read the function's instructions from the ROM in a gated test, or write the
+  fake at the literal address or at a base plus an offset from another source. A test on a run's
+  dumps likewise writes out the save's offsets, not the pack's constants. And a mutant that
+  dies on an import or type error proved nothing: read which assertion failed
+  (gameslate-n64#3, 2026-12-23).
+- **Run the disc-gated tests before committing a change to what they cover,** pins and labels
+  above all. Three had failed unrun since the release that changed the labels they read (0.8.20 to
+  0.8.25).
+- **A test that takes what it expects from the table it checks holds only the mapping.** Swapping
+  two rows' events passed every ungated test. Keep a second literal copy of a hand-made table.
+  A table transcribed from a source is tested row by row against it, never by a total
+  (2026-12-23).
+- **A headless recipe presses one button at a time.** Anything needing two at once (Wind Waker's
+  arrow types: R while Y holds the bow drawn) can't be done; and a second Z over RetroArch's
+  network pad never swung Wind Waker's Deku Leaf (four runs), so its magic stayed without a
+  change. Pick a change one press makes (a bomb on X), or a save beside the pickup; and to move
+  Link somewhere, give the stick seconds, not presses: 8 s of `Stick Up` from a save's spot
+  carried him through a doorway into the next stage (runs ww17, ww20).
+
+- **A registry test comparing files one by one compares the folder listings first**, both ways,
+  or a writer that stops writing a file passes with nothing checked.
+- **Write a different value at each address in a poll test.** Bomberman Hero's poll test wrote 3
+  to both bombs and fire, so a swap of the two in `readRaw` still passed. Take a snapshot where
+  the fields differ (frame 15000 had bombs 4 and fire 3 on the HUD).
+- **ROM-gated tests assert structure, not ROM counts or ids.** "Which spawns have no floor" or
+  "216 maps have files" read from the ROM are derived data; instead assert bounds and shapes,
+  such as the unreadable map ids forming one run at the end (DK64 review).
+- **Text a pack draws is read by the core's checks: grep the core for the old text before
+  releasing a change to it.** A pin's title, a label or a done word can be what a core check
+  matches (`tools/ui-check-demo*.mjs`, `tests/`), so a plugin release that changes it can turn
+  the core red where the plugin's own check never looks. Before the release,
+  `git -C <core> grep -n '<old text>' -- tools tests` and fix what reads it in the same work.
+  `yarn release-plugins` runs `ui:demo`, but not the Demo page workflow's checks (its attract
+  reels, DEMO-42 and the like), which run only on the core's `main`. Why: idtech1 0.10.8's
+  "Collected" (#167) passed its release, then the Demo page failed DEMO-42, whose check stripped
+  only " (Opened|Done)" from a pin's title, so a taken pin's key changed and never read done.
+- **Keep exploration tests out of a shared tree.** A `*.scratch.test.ts` broke another agent's
+  check: explore from the scratchpad.
+- **A field in the wrong place compiles and vanishes.** TypeScript's excess-property check
+  doesn't look inside a conditional spread (`...(x ? { roomId } : {})`), and the daemon's schema
+  drops unknown keys, so a room put beside `position` instead of inside it never arrives (Quest
+  64's first route caught it; its unit test checked the same wrong place). Write state fields
+  directly, and let a route's `expect` check what the daemon actually sends.
+- **Pin known-undrawn maps in the projection test** by name rather than loosening the bound, so a
+  new failure still names its map (2026-12-05).
+- **Mutation scripts: check each run reports a test count.** zsh doesn't word-split unquoted
+  variables, so a script given `$T="a b"` ran zero tests and looked like a pass (2026-12-05).
+- **Env-var names for ROM-gated tests are per game:** `BH_ROM` was taken by Body Harvest when
+  Bomberman Hero needed one (2026-12-05).
+- **A mutation never uses an empty replacement.** Reverting it matches the empty string at offset
+  0 and corrupts the file. Replace with a comment, and byte-compare with a backup afterwards
+  (2026-12-05).
+- **A check names the statuses it means**, not `!== 'open'`: sdk 0.3.15 refused `puzzle_panel`
+  maps that way (2026-12-05).
+- **Expected pixels in tests follow the port's rounding.** A Python-faithful port rounds half to
+  even (401.25 → 401.2): write the expected numbers out rather than computing them with
+  `Math.round` (2026-12-05).
+- **Run a mutation's test green first.** A test that already fails "kills" every mutant: a TS2
+  test asserting the wrong note passed a mutation run until the full check caught it (2026-12-05).
+- **`describe.skipIf` still runs the describe body.** Work done there (opening the gated input)
+  throws on a fresh clone before the skip applies. Build gated data lazily inside the tests.
+- **Round as the published data did.** Means of integer corners land exactly on .x5; JavaScript's
+  `Math.round` goes up where Python's `round` goes to even, and 4 of 189 exit pins moved by 0.1.
+- **A test that fails only under load: keep its numbers, and ask what wrong input gives exactly
+  them.** Save the failing log (`> log 2>&1`), not a grep of it. Make the assertion print the
+  values it compared (the frame, the affine), not just `false`. Then work out which single slip
+  would produce those exact numbers. Conker's spawn test failed twice in full runs and once in
+  about 140 runs of its file, never on a rerun of its seed. All three were square frames, the x
+  range taken from the z range: that pinned the fault to the frame's x extent, where reruns had
+  found nothing, and the test now prints what tells the framing from its input. To repeat a run
+  "under load" on the shared machine, use `--sequence.shuffle` and loops of the one file, not busy
+  loops. Other agents wait for the load to drop before they commit (2026-12-07).
+- **Check the game's code by what it does, not by its words.** A gated test that compares
+  instruction words commits the game's code. Decode instead (gameslate-n64's shared `plugin/mips.ts`): assert the
+  instruction and its immediate (`slti` 200), and for a jump table, follow each target and assert
+  the globals it loads and stores, what it adds and which routine it calls, comparing cases with
+  each other (the extra-life case calls the routine the gem case calls for a life) rather than
+  pinning their addresses. A walk in address order stops at the first `b`; pass the arms of an
+  if/else on purpose (gameslate-n64, 2026-12-07).
+- **Gated tests over several runs:** pass the run folders in one env var split by
+  `path.delimiter`, in a fixed order, and assert each folder's snapshot count, so a missing or
+  short run fails rather than passing on fewer frames (gameslate-n64, 2026-12-07).
+- **A gated test pairs things the way the core does.** A disc test that paired each
+  `render.<place>` with a `map.<place>` asset by name failed once a shared sea asset built the
+  sectors' layers ("A layer several locations share is built by one asset", above): the core
+  pairs layers by id across every asset's places, so the test failed for no real fault in the
+  maps. Find the partner where the core finds it (by layer id, in whichever asset builds it),
+  not by a naming habit (gameslate-gamecube `9ed7514`, 2026-12-16).
+- **Make up test values from scratch, never from a dump you just read.** A value typed in right
+  after reading a disc dump tends to be the dump's, which commits game data in a test: a review
+  found a start position copied this way (gameslate-xbox360 0.2.17, 2026-12-22).
+- **A gated test the full check skips still has to run before a release.** An extractor golden
+  that needs a downloaded file is skipped by `yarn run check` and `--remote`, so a stale one was
+  first seen by the tag's release run. Run it from a `.githooks/pre-push`, as gameslate-idtech1
+  does (2026-12-23).
+- **Run all of `plugin/`, not only the game's folder:** `plugin/live.test.ts` lists every counter
+  (gameslate-ps3 0.2.12, 2026-12-23).
+- **Look at the whole page in a picture, not only the new block.** World Tendency's picture also
+  showed hundreds of weapon cards and two counters drawn twice, and the report didn't mention
+  them (2026-12-23).
+- **Fixtures built from the decoder's own address constants can't catch a wrong offset:** add one test
+  with literal offsets. Fixtures need several of everything, or "reads only the first" passes; a
+  distance test needs a row per axis, up and down included (2026-12-23).
+- **A test over a run checks that the run finished,** or a replay that lost its way passes. Compare
+  with the game's own totals, and note when a menu shows only its first page.
+- **A mutation run on a loaded machine needs a long test timeout,** or timeouts count as caught.

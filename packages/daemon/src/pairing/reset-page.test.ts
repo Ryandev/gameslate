@@ -30,7 +30,7 @@ let posts: { url: string; init: RequestInit | undefined }[] = [];
 
 /** Opens the page for what pairing holds, the reset route answering `answer`. */
 function open(
-    held: { devices: number; pending: number },
+    held: { devices: number; pending: number; pcIsMain?: boolean },
     answer: () => Promise<Response> = () => Promise.resolve(new Response('{}')),
 ): void {
     posts = [];
@@ -38,7 +38,7 @@ function open(
         posts.push({ url, init });
         return answer();
     });
-    const html = resetPage(held, PRINTED);
+    const html = resetPage({ pcIsMain: false, ...held }, PRINTED);
     const page = new DOMParser().parseFromString(html, 'text/html');
     document.body.innerHTML = page.body.innerHTML;
     vm.runInThisContext(scriptOf(html));
@@ -83,6 +83,29 @@ describe('the Reset page (PAIRING-19)', () => {
     ])('PAIRING-19: %o reads "%s", leaving out a part that is none', (held, sentence) => {
         open(held);
         expect(document.body.textContent).toContain(`${RESET_WORDS.question} ${sentence}`);
+    });
+
+    it.each([
+        [{ devices: 0, pending: 0 }, "This PC's own browser is the main device."],
+        [
+            { devices: 2, pending: 1 },
+            "This PC's own browser is the main device, and 2 devices are paired, and 1 pairing code is waiting.",
+        ],
+    ])(
+        'PAIRING-19, 62: when the PC\'s own browser is the main device, %o still asks, starting a sentence: "%s"',
+        (held, sentence) => {
+            open({ ...held, pcIsMain: true });
+            expect(document.body.textContent).toContain(`${RESET_WORDS.question} ${sentence}`);
+            expect(document.getElementById('ask')).not.toBeNull();
+            expect(document.activeElement).toBe(button('keep'));
+        },
+    );
+
+    it("PAIRING-19, 62: with nothing held and the PC's browser not the main device, it asks nothing", () => {
+        open({ devices: 0, pending: 0, pcIsMain: false });
+        expect(document.getElementById('ask')).toBeNull();
+        expect(document.body.textContent).toContain(RESET_WORDS.nothing);
+        expect(document.getElementById('remove')).toBeNull();
     });
 
     it('PAIRING-19: Right or Down goes to "Remove them all", Left or Up back to "Keep them"', () => {
@@ -216,7 +239,7 @@ describe('the Reset page (PAIRING-19)', () => {
     });
 
     it('PAIRING-19: the focused button wears the accent ring, the other none', () => {
-        const html = resetPage({ devices: 1, pending: 0 }, PRINTED);
+        const html = resetPage({ devices: 1, pending: 0, pcIsMain: false }, PRINTED);
         open({ devices: 1, pending: 0 });
         const style = document.createElement('style');
         style.textContent = styleOf(html);
@@ -234,7 +257,7 @@ describe('the Reset page (PAIRING-19)', () => {
     });
 
     it('allows only its own script and style, and requests to its own origin', () => {
-        const html = resetPage({ devices: 1, pending: 1 }, PRINTED);
+        const html = resetPage({ devices: 1, pending: 1, pcIsMain: false }, PRINTED);
         const hash = (text: string) =>
             `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
         expect(RESET_PAGE_CSP).toContain(`script-src ${hash(scriptOf(html))}`);

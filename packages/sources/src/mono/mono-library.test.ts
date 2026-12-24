@@ -1,0 +1,190 @@
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {
+    guard,
+    guardNotNull,
+    monoAnswerJson,
+    readMonoString,
+    type MonoAnswer,
+    type MonoQuery,
+} from '@gameslate/sdk';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { gameMemoryOf, type MemoryReader } from '../memory.js';
+import { LinuxProcMemoryReader } from '../os/linux/proc-memory.js';
+import { MonoReader } from './mono-reader.js';
+
+/*
+ * MONO-06: each layout against the library it is for. Run by hand, since a game's Mono can't be
+ * committed: UNITY_MONO_LIBRARY (the game's Mono), UNITY_MONO_MANAGED (its Managed folder) and
+ * UNITY_MONO_ETC (its Mono etc folder). A program of ours starts that Mono, prints what Mono's own
+ * functions say of each class, and the reader must say the same from outside.
+ */
+const LIBRARY = process.env.UNITY_MONO_LIBRARY;
+const MANAGED = process.env.UNITY_MONO_MANAGED;
+const ETC = process.env.UNITY_MONO_ETC;
+
+const STATIC = 0x10;
+const CONSTANT = 0x40;
+const CLASSES_A_QUERY = 32;
+const QUERIES_A_SESSION = 8;
+/* what a query may name (MonoQuerySchema); the compiler's odder names can't be asked for */
+const ASKABLE = /^[\w.<>`$|-]{1,128}$/;
+
+interface Field {
+    name: string;
+    offset: number;
+    flags: number;
+}
+
+interface Truth {
+    assembly: string;
+    namespace: string;
+    name: string;
+    struct: boolean;
+    fields: Field[];
+}
+
+const keyOf = (assembly = '', namespace = '', name = '') => `${assembly}/${namespace}/${name}`;
+
+describe.skipIf(!LIBRARY || !MANAGED || !ETC)("a game's own Mono", () => {
+    let host: ChildProcess;
+    let memory: MemoryReader;
+    let folder: string;
+    const classes: Truth[] = [];
+    const unused: Truth[] = [];
+    const statics = new Map<string, bigint>();
+    let text = 0n;
+    let numbers = 0n;
+
+    function take(line: string): void {
+        const [kind, ...rest] = line.split('\t');
+        if (kind === 'objects') [text, numbers] = [BigInt(rest[0] ?? 0), BigInt(rest[1] ?? 0)];
+        if (kind === 'statics') statics.set(keyOf(...rest.slice(0, 3)), BigInt(rest[3] ?? 0));
+        if (kind !== 'class' && kind !== 'unused') return;
+        const [assembly = '', namespace = '', name = '', struct, ...fields] = rest;
+        (kind === 'class' ? classes : unused).push({
+            assembly,
+            namespace,
+            name,
+            struct: struct === '1',
+            fields: fields.map(f => {
+                const [field = '', offset, flags] = f.split(' ');
+                return { name: field, offset: Number(offset), flags: Number(flags) };
+            }),
+        });
+    }
+
+    beforeAll(async () => {
+        guard(LIBRARY && MANAGED && ETC, 'the three variables are set');
+        folder = fs.mkdtempSync(path.join(os.tmpdir(), 'mono-host-'));
+        const program = path.join(folder, 'mono-host');
+        const source = path.join(import.meta.dirname, 'testing', 'mono-host.c');
+        execFileSync('cc', ['-o', program, source, '-ldl']);
+        const version = LIBRARY.includes('bdwgc') ? 'v4.0.30319' : 'v2.0.50727';
+        const child = spawn(program, [LIBRARY, MANAGED, ETC, version], {
+            stdio: ['pipe', 'pipe', 'inherit'],
+        });
+        host = child;
+        let said = '';
+        await new Promise<void>((resolve, reject) => {
+            child.once('exit', code => reject(new Error(`the host ended with ${code}`)));
+            child.stdout.on('data', (chunk: Buffer) => {
+                said += chunk.toString();
+                if (said.endsWith('ready\n')) resolve();
+            });
+        });
+        said.split('\n').forEach(take);
+        guardNotNull(child.pid, 'the host runs');
+        const opened = LinuxProcMemoryReader.open(child.pid);
+        guardNotNull(opened, 'the host can be read');
+        memory = opened;
+    }, 120_000);
+
+    afterAll(() => {
+        memory.close();
+        host.stdin?.end();
+        fs.rmSync(folder, { recursive: true });
+    });
+
+    const isStatic = (f: Field) => (f.flags & STATIC) !== 0;
+    const askFor = (c: Truth): MonoQuery[string] => ({
+        assembly: c.assembly,
+        ...(c.namespace ? { namespace: c.namespace } : {}),
+        name: c.name,
+        fields: c.fields.filter(f => !isStatic(f) && ASKABLE.test(f.name)).map(f => f.name),
+        statics: statics.get(keyOf(c.assembly, c.namespace, c.name))
+            ? c.fields
+                  .filter(f => isStatic(f) && !(f.flags & CONSTANT) && f.offset >= 0)
+                  .filter(f => ASKABLE.test(f.name))
+                  .map(f => f.name)
+            : [],
+    });
+    const askable = (c: Truth) =>
+        ASKABLE.test(c.name) &&
+        (c.namespace === '' || ASKABLE.test(c.namespace)) &&
+        c.fields.length <= 64;
+
+    function* answers(all: readonly Truth[]): Generator<[Truth[], MonoAnswer]> {
+        let reader = new MonoReader(memory);
+        for (let i = 0; i * CLASSES_A_QUERY < all.length; i++) {
+            if (i % QUERIES_A_SESSION === 0) reader = new MonoReader(memory);
+            const some = all.slice(i * CLASSES_A_QUERY, (i + 1) * CLASSES_A_QUERY);
+            const query = Object.fromEntries(some.map((c, n) => [`c${n}`, askFor(c)]));
+            let answer = reader.find(query);
+            for (let n = 0; n < 1000 && monoAnswerJson(answer).includes('still looking'); n++)
+                answer = reader.find(query);
+            yield [some, answer];
+        }
+    }
+
+    it('MONO-06: every class has the fields and statics Mono says, where it says', () => {
+        const all = classes.filter(c => askable(c) && !c.struct && c.name !== 'Enum');
+        expect(all.length).toBeGreaterThan(500);
+        let [fields, addresses] = [0, 0];
+        for (const [some, answer] of answers(all)) {
+            guard(answer.kind === 'found', () => monoAnswerJson(answer));
+            some.forEach((c, n) => {
+                const base = statics.get(keyOf(c.assembly, c.namespace, c.name)) ?? 0n;
+                const wanted = askFor(c);
+                const at = (names: readonly string[] = [], isWanted: (f: Field) => boolean) =>
+                    c.fields.filter(f => names.includes(f.name) && isWanted(f));
+                const inObject = at(wanted.fields, f => !isStatic(f));
+                const own = at(wanted.statics, isStatic);
+                expect(answer.classes[`c${n}`], c.name).toEqual({
+                    fields: Object.fromEntries(inObject.map(f => [f.name, f.offset])),
+                    statics: Object.fromEntries(own.map(f => [f.name, base + BigInt(f.offset)])),
+                });
+                fields += inObject.length;
+                addresses += own.length;
+            });
+        }
+        expect(fields).toBeGreaterThan(1000);
+        expect(addresses).toBeGreaterThan(100);
+    }, 300_000);
+
+    it('MONO-06: a struct is refused, and a class Mono only listed is waited for', () => {
+        const struct = classes.find(c => c.struct && askable(c));
+        guardNotNull(struct, 'the assemblies have a struct');
+        for (const [, answer] of answers([struct])) expect(answer.kind).toBe('refused');
+        const said = [...answers(unused.filter(askable))].map(([, a]) => monoAnswerJson(a));
+        expect(said.join('\n')).toContain('to be finished');
+    }, 300_000);
+
+    it("MONO-06: a string's and an array's length and contents are where the layout says", () => {
+        const corlib: MonoQuery = {
+            text: { assembly: 'mscorlib', namespace: 'System', name: 'String' },
+        };
+        const reader = new MonoReader(memory);
+        let answer = reader.find(corlib);
+        while (answer.kind === 'waiting') answer = reader.find(corlib);
+        guard(answer.kind === 'found', () => monoAnswerJson(answer));
+        const { objects } = answer;
+        const game = gameMemoryOf(memory);
+        expect(readMonoString(game, text, objects, 20)).toBe('Known text');
+        expect(memory.read(numbers + BigInt(objects.arrayLength), 4)?.readInt32LE()).toBe(3);
+        const items = memory.read(numbers + BigInt(objects.arrayItems), 12);
+        expect([0, 4, 8].map(at => items?.readInt32LE(at))).toEqual([70, 71, 72]);
+    }, 300_000);
+});

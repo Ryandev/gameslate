@@ -1,6 +1,5 @@
-import crypto from 'node:crypto';
 import os from 'node:os';
-import { WebSocketServer, type WebSocket } from 'ws';
+import type { WebSocket } from 'ws';
 import {
     diffGameState,
     type DiscStatus,
@@ -10,15 +9,23 @@ import {
     type NetworkAccessResponse,
     type PairingView,
     type ServerWsMessage,
-    type SessionEvent,
 } from '@gameslate/sdk';
 import { accessPolicy, type AccessPolicy } from './network/access.js';
 import { GameObjectiveRules, loadGameObjectives } from './pack/game-objectives.js';
 import { serveOn, type HttpContext } from './http/http-routes.js';
+import { newScreenServer, SocketCounts } from './http/ws-limits.js';
 import { LaunchWrapperIpc, type WrapperMessage } from './ipc-server.js';
 import type { KnownWrapper } from './attach/launch-descent.js';
-import { clearOnEntry, locationIn, newLiveSession, stopLiveGame } from './live-session.js';
-import { setUnsupported } from './live-unsupported.js';
+import {
+    clearOnEntry,
+    emitSessionEvent,
+    emitStageEntered,
+    locationIn,
+    newLiveSession,
+    stopLiveGame,
+} from './live-session.js';
+import { clearUnsupported, setUnsupported, unsupportedFrame } from './live-unsupported.js';
+import type { FoundVersion } from './unsupported-version.js';
 import { daemonNetwork, type NetworkAccess } from './network/network-access.js';
 import { daemonPairing, MIGRATED_NOTICE, type Pairing } from './pairing/pairing.js';
 import { NO_MISSION_LABELS } from './pack/mission-labels.js';
@@ -38,7 +45,7 @@ import {
     type ViewsSchedule,
     type ViewsTarget,
 } from './pack/views.js';
-import { broadcastTo, closeAllClients, startHeartbeat, type WsHost } from './http/ws-session.js';
+import { closeAllClients, sendToAll, startHeartbeat, type WsHost } from './http/ws-session.js';
 import { wallClockMs } from '@gameslate/sources';
 import type { ProblemLog } from './problems/problem-log.js';
 import { ReadingStoppedState } from './reading-stopped.js';
@@ -49,13 +56,6 @@ import { UpdateRoutes } from './updates/update-routes.js';
 import { daemonUninstall, type UninstallRoutes } from './cli/uninstall.js';
 
 export type { DaemonOptions } from './daemon-options.js';
-
-/*
- * The largest frame a screen may send. Frames are parsed before auth, from any device on the
- * Wi-Fi; ws's default (100 MiB) let one frame grow the daemon by its size. A screen's largest
- * message is a trail of waypoints, tens of KB.
- */
-export const MAX_CLIENT_FRAME_BYTES = 1024 * 1024;
 
 export class GameSlateDaemon {
     private readonly opts: DaemonOptions;
@@ -76,10 +76,7 @@ export class GameSlateDaemon {
     /* Actor lists absent for one sample, shown from the sample before (actor-gap.ts) */
     private readonly actorGap = new Set<ActorField>();
 
-    private readonly wss = new WebSocketServer({
-        noServer: true,
-        maxPayload: MAX_CLIENT_FRAME_BYTES,
-    });
+    private readonly wss = newScreenServer();
     private readonly network: NetworkAccess;
     /** the devices that may change what the PC runs or reads (docs/specs/pairing.md) */
     readonly pairing: Pairing;
@@ -118,9 +115,9 @@ export class GameSlateDaemon {
     private readonly viewsTarget: ViewsTarget;
 
     /** A running game that can't be read (or null when none): shown to the player, not hidden. */
-    reportUnsupported(detail: string | null, onlyIf?: string): void {
-        if (setUnsupported(this.live, detail, onlyIf))
-            this.broadcast({ type: 'game:unsupported', detail });
+    reportUnsupported(detail: string | null, onlyIf?: string, found?: FoundVersion): void {
+        if (setUnsupported(this.live, detail, onlyIf, found))
+            this.broadcast(unsupportedFrame(this.live));
     }
 
     /** The game streaming now, or null. */
@@ -204,6 +201,7 @@ export class GameSlateDaemon {
             control: () => this.pluginControl,
             say: (notice, onlyIf) => this.reportUnsupported(notice, onlyIf),
             reading: this.readingNow,
+            unread: gameId => this.endLiveSession(gameId),
         });
         this.policy = accessPolicy(os.hostname(), opts.extraHosts, () => this.network.httpsName);
         this.store = new PlayerStore(opts.configDir);
@@ -223,6 +221,7 @@ export class GameSlateDaemon {
             packs: () => this.packs,
             broadcast: msg => this.broadcast(msg),
             consent: this.consent,
+            sockets: new SocketCounts(),
         };
         this.viewsTarget = {
             packs: () => this.packs,
@@ -348,7 +347,7 @@ export class GameSlateDaemon {
                 now,
                 rules: this.objectiveRules.of(gameId, stabilizedState),
             },
-            event => this.emitSessionEvent(event),
+            event => emitSessionEvent(this.live, event, m => this.broadcast(m)),
         );
 
         const { patch, removed, discrete, live: liveChange } = diffGameState(prev, stabilizedState);
@@ -406,7 +405,7 @@ export class GameSlateDaemon {
         live.activeGameId = gameId;
         live.activeSchemaVersion = stateSchemaVersion;
         live.activeCapabilities = capabilities;
-        live.unsupportedBuild = null;
+        clearUnsupported(live);
         this.takeSample(gameId, stabilizedState, true);
 
         this.progress.enter(
@@ -433,14 +432,10 @@ export class GameSlateDaemon {
             discrete: true,
         });
 
-        if (!this.progress.played) return;
-        this.emitSessionEvent({
-            id: crypto.randomBytes(6).toString('hex'),
-            timestamp: now,
-            gameId,
-            kind: 'stage_entered',
-            key: stabilizedState.locationId,
-        });
+        if (this.progress.played)
+            emitStageEntered(this.live, { gameId, state: stabilizedState, now }, m =>
+                this.broadcast(m),
+            );
     }
 
     ingestGameStopped(gameId: string): void {
@@ -448,15 +443,13 @@ export class GameSlateDaemon {
         this.reading.clear(gameId);
         this.readingNow.end(gameId);
         this.consent.gameStopped(gameId);
-        const keep = (id: string, state: GameState) => this.takeSample(id, state, true);
-        stopLiveGame(this.live, gameId, { keep, broadcast: m => this.broadcast(m) });
+        this.endLiveSession(gameId);
     }
 
-    private emitSessionEvent(event: SessionEvent): void {
-        const live = this.live;
-        live.recentEvents = [...live.recentEvents, event].slice(-60);
-        live.seq++;
-        this.broadcast({ type: 'event', sessionId: live.sessionId, seq: live.seq, event });
+    /* a quit's end of the live session, the consent question left alone (SETTINGS-121) */
+    private endLiveSession(gameId: string): void {
+        const keep = (id: string, state: GameState) => this.takeSample(id, state, true);
+        stopLiveGame(this.live, gameId, { keep, broadcast: m => this.broadcast(m) });
     }
 
     private ingestWrapperState(msg: Extract<WrapperMessage, { type: 'bridge:state' }>): void {
@@ -481,7 +474,9 @@ export class GameSlateDaemon {
         } else if (msg.type === 'bridge:reading') {
             if (!this.gameBlocked(msg.gameId)) this.consent.fromWrapper(msg);
         } else if (msg.type === 'bridge:unsupported') {
-            this.reportUnsupported(msg.detail);
+            this.reportUnsupported(msg.detail, undefined, msg.version);
+        } else if (msg.type === 'bridge:unsupported-gone') {
+            this.reportUnsupported(null, msg.detail);
         } else if (msg.type === 'bridge:problem') {
             this.problems?.log.add(msg.record, msg.said);
         } else if (msg.type === 'bridge:reading-stopped') {
@@ -493,6 +488,6 @@ export class GameSlateDaemon {
     }
 
     private broadcast(msg: ServerWsMessage, droppablePositionFrame = false): void {
-        broadcastTo(this.clients, msg, droppablePositionFrame);
+        sendToAll(this.wsHost, msg, droppablePositionFrame);
     }
 }

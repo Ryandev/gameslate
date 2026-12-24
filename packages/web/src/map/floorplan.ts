@@ -2,7 +2,14 @@
  * Registry floorplans: the C1-safe SVG-to-vector-shapes parser the map draws with, re-inked for
  * the printed field manual look, and the room polygons a tap or a nudge highlight is matched to.
  */
-import { CELL_AREAS_ATTR } from '@gameslate/sdk';
+import {
+    CELL_AREAS_ATTR,
+    GROUND_ATTR,
+    HEIGHTS_MAX_ABS,
+    HEIGHTS_REACH_ATTR,
+    WALLS_ATTR,
+} from '@gameslate/sdk';
+import { parseSvgDocument, UNSAFE_SVG } from './svg-document.js';
 
 /* The registry floorplans' inks, as the map's own CSS variables (styles.css, --plan-*), so the
  * app's palette and a game's theme recolour a floorplan without touching its shapes. */
@@ -32,9 +39,14 @@ export interface VectorShape {
     paint: { fill?: string; stroke?: string };
     /** the map cell it draws (`data-cell`, on it or a group round it), for MAP-19 */
     cell?: string;
+    /** the layer this is of the drawing's heights (`data-ground`, `data-walls`): the app that
+     * shades by height draws it itself (MAP-71) */
+    role?: 'ground' | 'walls';
 }
 
 export interface ParsedVectorFloorplan {
+    /** the reach of the drawing's heights file, when it has one (MAP-76) */
+    heightsReach?: number;
     shapes: VectorShape[];
     /** shapes never drawn: each its cell's area, for marking cells (MAP-29, the sdk's
      * `cellAreas` layer) */
@@ -145,23 +157,41 @@ const cellOf = (el: Element, inherited: string | undefined) => {
     return own !== null && CELL_RE.test(own) ? own : inherited;
 };
 
+/** the cell a group tags, whether it's a cell-areas group (MAP-29), and the heights layer */
+interface Within {
+    cell?: string;
+    areas: boolean;
+    role?: VectorShape['role'];
+}
+
+const roleOf = (el: Element): VectorShape['role'] | undefined =>
+    el.hasAttribute(GROUND_ATTR) ? 'ground' : el.hasAttribute(WALLS_ATTR) ? 'walls' : undefined;
+
+/* what a group passes down to its children, beside its style */
+function groupWithin(el: Element, cell: string | undefined, within: Within): Within {
+    const role = roleOf(el) ?? within.role;
+    return {
+        ...(cell !== undefined ? { cell } : {}),
+        areas: within.areas || el.hasAttribute(CELL_AREAS_ATTR),
+        ...(role ? { role } : {}),
+    };
+}
+
 /* Groups pass their style and cell down; anything that isn't a known shape (text, scripts...) is
  * dropped. */
 function walkShapes(
     el: Element,
     inherited: InheritedStyle,
     into: { shapes: VectorShape[]; cellAreas: VectorShape[] },
-    /** the cell a group tags, and whether it's a cell-areas group (MAP-29) */
-    within: { cell?: string; areas: boolean } = { areas: false },
+    within: Within = { areas: false },
 ): void {
     const tag = el.tagName.toLowerCase();
     const style = styleOf(el, inherited);
     const cell = cellOf(el, within.cell);
     const inAreas = within.areas;
     if (tag === 'g' || tag === 'svg') {
-        const areas = inAreas || el.hasAttribute(CELL_AREAS_ATTR);
-        for (const child of Array.from(el.children))
-            walkShapes(child, style, into, { ...(cell !== undefined ? { cell } : {}), areas });
+        const inside = groupWithin(el, cell, within);
+        for (const child of Array.from(el.children)) walkShapes(child, style, into, inside);
         return;
     }
     if (!isShapeKind(tag)) return;
@@ -174,7 +204,16 @@ function walkShapes(
             attrs: { ...presentationAttrs(style), ...geometry },
             paint: paintOf(style),
             ...(cell !== undefined ? { cell } : {}),
+            ...(within.role ? { role: within.role } : {}),
         });
+}
+
+/* the reach the SVG says its heights have: a positive number or nothing (the file is the
+ * plugin's; the SVG is the writer's, but both are read as untrusted here) */
+function reachOf(svgRoot: Element): number | undefined {
+    const raw = svgRoot.getAttribute(HEIGHTS_REACH_ATTR);
+    const n = raw === null || raw.trim() === '' ? NaN : Number(raw);
+    return n > 0 && n <= HEIGHTS_MAX_ABS ? n : undefined;
 }
 
 /**
@@ -184,14 +223,14 @@ function walkShapes(
  * zooming up to 6× stays 100% razor-sharp on Retina screens!
  */
 export function parseVectorFloorplan(rawSvg: string): ParsedVectorFloorplan | null {
-    if (/<script|<foreignObject|on[a-z]+\s*=|javascript:/i.test(rawSvg)) {
+    if (UNSAFE_SVG.test(rawSvg)) {
         return null;
     }
     const activePolys = parseActivePolygons(rawSvg);
     if (typeof DOMParser === 'undefined') {
         return { shapes: [], cellAreas: [], activePolys };
     }
-    const doc = new DOMParser().parseFromString(rawSvg, 'image/svg+xml');
+    const doc = parseSvgDocument(rawSvg);
     const svgRoot = doc.querySelector('svg');
     if (!svgRoot || doc.querySelector('parsererror')) {
         return null;
@@ -199,7 +238,8 @@ export function parseVectorFloorplan(rawSvg: string): ParsedVectorFloorplan | nu
 
     const into: { shapes: VectorShape[]; cellAreas: VectorShape[] } = { shapes: [], cellAreas: [] };
     walkShapes(svgRoot, {}, into);
-    return { ...into, activePolys };
+    const reach = reachOf(svgRoot);
+    return { ...into, activePolys, ...(reach !== undefined ? { heightsReach: reach } : {}) };
 }
 
 function parseActivePolygons(svgText: string): ParsedPolygon[] {

@@ -35,9 +35,11 @@ export function daemonConsent(
         control: () => PluginControl | null;
         say: (notice: string | null, onlyIf?: string) => void;
         reading: ReadingNow;
+        /** a game that was read is read no more while it runs (SETTINGS-121) */
+        unread: (gameId: string) => void;
     },
 ): ConsentDesk {
-    const { control, say, reading } = hooks;
+    const { control, say, reading, unread } = hooks;
     return new ConsentDesk({
         consents: new ReadingConsents(configDir, line => console.error(line)),
         blocks: new ReadingBlocks(configDir, line => console.error(line)),
@@ -48,6 +50,9 @@ export function daemonConsent(
         say,
         readable: ({ gameId, program, pid, buildId }) =>
             reading.begin(gameId, { program, pid, buildId, how: 'launch wrapper' }),
-        unreadable: gameId => reading.end(gameId),
+        unreadable: gameId => {
+            reading.end(gameId);
+            unread(gameId);
+        },
     });
 }

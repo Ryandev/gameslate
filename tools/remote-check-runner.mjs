@@ -21,10 +21,16 @@ import os from 'node:os';
 import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
-import { findGame, findHeadlessGame, gameWatch, listProcesses } from './remote-check-games.mjs';
+import {
+    classifyGames,
+    gameWatch,
+    listProcesses,
+    readHeadlessRecords,
+    runnerPids,
+} from './remote-check-games.mjs';
 import { GAME_POLL_MS, runGroup } from './remote-check-group.mjs';
 import { checkEnv, demoEnv, probeSandbox, sandboxed } from './remote-check-sandbox.mjs';
-import { claimSlot, liveSlots } from './remote-check-slots.mjs';
+import { claimSlot, liveSlots, slotLimit } from './remote-check-slots.mjs';
 import { firstLine, guardForwarded, runDemo, sendShots } from './remote-check-demo.mjs';
 import {
     mtimeOf,
@@ -119,7 +125,9 @@ export function runnerLayout(root) {
         tmp: runId => at('temp', runId),
         cache: repo => at('cache', repo),
         headless: path.join(os.homedir(), '.cache', 'gameslate', 'headless'),
-        slots: at('slots'),
+        /* one folder for every runner on the PC, the shared one's and a developer's own, so the
+         * limit holds for the machine (the security review of #290) */
+        slots: path.join(os.homedir(), 'gameslate-runner', 'slots'),
         result: runId => at('results', `${runId}.json`),
         results: at('results'),
         log: runId => at('logs', `${runId}.log`),
@@ -238,12 +246,12 @@ export async function checkOnceMoreAfterPause(
 }
 
 /** Waits for no game and a free slot, then for no game again; false when the laptop went away. */
-async function waitForTurn(slots, gameNow, io) {
+async function waitForTurn(slots, { gameNow, limit }, io) {
     const noGame = () => waitForNoGame({ gameNow, sleep, say: io.say, abandoned: io.abandoned });
     if (!(await noGame())) return false;
     const { self, markers, isLive } = slots;
     const deps = { markers, isLive, wallClock: () => Date.now(), sleep, log: io.say };
-    if (!(await claimSlot(self, { ...deps, stopped: io.abandoned }))) return false;
+    if (!(await claimSlot(self, { ...deps, stopped: io.abandoned }, limit))) return false;
     return noGame();
 }
 
@@ -280,8 +288,15 @@ async function runCheck(layout, args, io) {
     const slots = slotsFor(layout, args);
     process.on('exit', () => slots.markers.remove(process.pid));
     const runners = () => new Set([process.pid, ...slots.live().map(m => m.pid)]);
-    const gameNow = () => findGame(listProcesses(), runners()) ?? findHeadlessGame(layout.headless);
-    if (!(await waitForTurn(slots, gameNow, io))) return { status: 1, attempts: [] };
+    const games = () => {
+        const processes = listProcesses();
+        const ours = new Set([...runners(), ...runnerPids(processes, os.homedir())]);
+        return classifyGames(processes, ours, readHeadlessRecords(layout.headless));
+    };
+    /* only the player's games pause; an agent's headless run lowers the slots instead (#290) */
+    const gameNow = () => games().player;
+    const limit = () => slotLimit(games().headless !== undefined);
+    if (!(await waitForTurn(slots, { gameNow, limit }, io))) return { status: 1, attempts: [] };
     const liveRun = runId => slots.live().some(m => path.basename(m.cwd) === runId);
     removeOrphans(layout, liveRun, Date.now());
 

@@ -44,7 +44,7 @@ function trayWith(over: Partial<TrayOptions> = {}) {
         status: () => status,
         commands: new TrayCommands({
             openPage: () => ran.push('open'),
-            resetPairing: () => ran.push('reset-pairing'),
+            factoryReset: () => ran.push('factory-reset'),
             restart: () => ran.push('restart'),
             quit: () => ran.push('quit'),
             log: () => {},
@@ -123,17 +123,17 @@ describe('startTray', () => {
         t.thread.emit('message', { type: 'ready', hwnd: '4660', iconShown: true });
         t.thread.emit('message', { type: 'command', command: 'open' });
         t.thread.emit('message', { type: 'log', line: '[tray] hello' });
-        t.thread.emit('message', { type: 'command', command: 'reset-pairing' });
+        t.thread.emit('message', { type: 'command', command: 'factory-reset' });
         t.thread.emit('message', { type: 'command', command: 'quit' });
-        expect(t.ran).toEqual(['open', 'reset-pairing', 'quit']);
+        expect(t.ran).toEqual(['open', 'factory-reset', 'quit']);
         expect(t.logs).toEqual(['[tray] GameSlate is in the tray', '[tray] hello']);
     });
 
-    describe('TRAY-13: a Reset pairing the player said Yes to', () => {
+    describe('TRAY-13: a Factory reset the player said Yes to', () => {
         const failing = () =>
             new TrayCommands({
                 openPage: () => {},
-                resetPairing: () => {
+                factoryReset: () => {
                     throw new Error('EACCES: pairing.json');
                 },
                 restart: () => {},
@@ -144,32 +144,32 @@ describe('startTray', () => {
         it("that fails is told to the tray's window, which shows it; one that's done isn't", () => {
             const done = trayWith();
             done.thread.emit('message', { type: 'ready', hwnd: '4660', iconShown: true });
-            done.thread.emit('message', { type: 'command', command: 'reset-pairing' });
-            expect(done.ran).toEqual(['reset-pairing']);
+            done.thread.emit('message', { type: 'command', command: 'factory-reset' });
+            expect(done.ran).toEqual(['factory-reset']);
             expect(done.posted).toEqual([]);
 
             const failed = trayWith({ commands: failing() });
             failed.thread.emit('message', { type: 'ready', hwnd: '4660', iconShown: true });
-            failed.thread.emit('message', { type: 'command', command: 'reset-pairing' });
+            failed.thread.emit('message', { type: 'command', command: 'factory-reset' });
             expect(failed.posted).toEqual([`4660 ${WM_PAIRING_NOT_RESET}`]);
             expect(failed.logs).toEqual(['[tray] GameSlate is in the tray']);
         });
 
         it("that fails before the tray's window is up is said in the log as that", () => {
             const early = trayWith({ commands: failing() });
-            early.thread.emit('message', { type: 'command', command: 'reset-pairing' });
+            early.thread.emit('message', { type: 'command', command: 'factory-reset' });
             expect(early.posted).toEqual([]);
             expect(early.logs).toEqual([
-                "[tray] the tray's window isn't up: it can't say Reset pairing failed",
+                "[tray] the tray's window isn't up: it can't say Factory reset failed",
             ]);
         });
 
         it("that fails, where Windows won't pass the message, is said in the log", () => {
             const refused = trayWith({ commands: failing(), postMessage: () => () => false });
             refused.thread.emit('message', { type: 'ready', hwnd: '4660', iconShown: false });
-            refused.thread.emit('message', { type: 'command', command: 'reset-pairing' });
+            refused.thread.emit('message', { type: 'command', command: 'factory-reset' });
             expect(refused.logs).toEqual([
-                "[tray] Windows didn't pass the tray's window that Reset pairing failed",
+                "[tray] Windows didn't pass the tray's window that Factory reset failed",
             ]);
 
             const unbound = trayWith({
@@ -179,9 +179,9 @@ describe('startTray', () => {
                 },
             });
             unbound.thread.emit('message', { type: 'ready', hwnd: '4660', iconShown: false });
-            unbound.thread.emit('message', { type: 'command', command: 'reset-pairing' });
+            unbound.thread.emit('message', { type: 'command', command: 'factory-reset' });
             expect(unbound.logs).toEqual([
-                "[tray] koffi couldn't load: the tray can't say Reset pairing failed",
+                "[tray] koffi couldn't load: the tray can't say Factory reset failed",
             ]);
         });
     });
@@ -265,7 +265,7 @@ parentPort.postMessage({ type: 'log', line: \`\${isMainThread ? 'main' : 'worker
                 status: () => 'Waiting for a game',
                 commands: new TrayCommands({
                     openPage: () => {},
-                    resetPairing: () => {},
+                    factoryReset: () => {},
                     restart: () => {},
                     quit: () => {},
                     log: () => {},

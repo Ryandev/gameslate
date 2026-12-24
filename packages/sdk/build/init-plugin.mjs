@@ -20,6 +20,8 @@ const OUT_NAMES = new Map([
     ['CLAUDE.plugin.md', 'CLAUDE.md'],
     ['GEMINI.plugin.md', 'GEMINI.md'],
     ['gitignore', '.gitignore'],
+    /* the install age gate (FRESH-02) */
+    ['yarnrc.yml', '.yarnrc.yml'],
     /* the machine settings the repo's tools and tests read, with made-up values */
     ['env.local.example', '.env.local.example'],
     ['github', '.github'],
@@ -27,6 +29,8 @@ const OUT_NAMES = new Map([
     ['claude', '.claude'],
     /* the pre-commit hook, which postinstall points git at */
     ['githooks', '.githooks'],
+    /* the identities a commit may be made under (tools/identity-check.mjs) */
+    ['mailmap', '.mailmap'],
 ]);
 /* git runs a hook only when it is executable, and npm may not keep the bit: hooks are always 0755 */
 const EXECUTABLE_DIRS = new Set(['githooks']);
@@ -51,10 +55,36 @@ function copy(from, to, fill, executable = false) {
  * own `yarn check` outside a repo (git exit 128) until 2026-12-12.
  */
 function initRepo(dir) {
-    const git = args => execFileSync('git', args, { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] });
-    if (!fs.existsSync(path.join(dir, '.git'))) git(['init', '-q']);
-    git(['config', 'core.hooksPath', '.githooks']);
-    git(['add', '.']);
+    git(dir, ['config', 'core.hooksPath', '.githooks']);
+    git(dir, ['add', '.']);
+}
+
+const git = (dir, args) =>
+    execFileSync('git', args, { cwd: dir, stdio: ['ignore', 'pipe', 'pipe'] });
+
+/*
+ * The identity the person scaffolding commits as (their git config), declared in the new repo's
+ * .mailmap so their own commits pass the identity check. It publishes that address: every commit
+ * does already, and `init-plugin` says so. Undefined when git has none, or one a .mailmap line
+ * can't carry.
+ */
+function configuredIdentity(dir) {
+    const get = key => {
+        try {
+            return execFileSync('git', ['config', '--get', key], {
+                cwd: dir,
+                encoding: 'utf8',
+                stdio: ['ignore', 'pipe', 'ignore'],
+            }).trim();
+        } catch {
+            /* Reported by the caller: an unset key exits 1, and the scaffold says no identity was declared */
+            return '';
+        }
+    };
+    const name = get('user.name');
+    const email = get('user.email');
+    if (!name || !email || /[<>\r\n]/.test(name + email) || /\s/.test(email)) return undefined;
+    return { name, email };
 }
 
 /* The sdk's accepted advisories, dated from the scaffold: fixed dates in the template would be
@@ -70,18 +100,26 @@ function auditDates(today) {
  * Writes a new plugin into `dir` (which must not exist, be empty, or hold only a `.git`), makes
  * it a git repository with the hook installed and the files staged. `sdkApi` and `sdkVersion`
  * are this sdk's; `coreVersion` the GameSlate version it's built and tested for. `today` dates
- * the audit allowlist's entries the template carries (default: now).
+ * the audit allowlist's entries the template carries (default: now). Returns the identity
+ * declared in the new `.mailmap` (the git config's `user.name <user.email>`), or undefined when
+ * git has none, in which case the `.mailmap` declares only Claude and says so.
  */
 export function initPlugin({ dir, id, name, sdkApi, sdkVersion, coreVersion, today = new Date() }) {
     if (!ID.test(id)) throw new Error(`plugin ids are lower-case words and dashes, not "${id}"`);
     const held = fs.existsSync(dir) ? fs.readdirSync(dir).filter(name => name !== '.git') : [];
     if (held.length > 0) throw new Error(`${dir} isn't empty (it holds ${held.join(', ')})`);
     fs.mkdirSync(dir, { recursive: true });
-    const values = { id, name, sdkVersion, coreVersion, ...auditDates(today) };
+    if (!fs.existsSync(path.join(dir, '.git'))) git(dir, ['init', '-q']);
+    const identity = configuredIdentity(dir);
+    const declaredIdentity = identity
+        ? `${identity.name} <${identity.email}>`
+        : '# no git identity was set when this was made: add yours here as "Name <email>"';
+    const values = { id, name, sdkVersion, coreVersion, declaredIdentity, ...auditDates(today) };
     copy(TEMPLATE, dir, text => text.replace(/\{\{(\w+)\}\}/g, (m, key) => values[key] ?? m));
     /* the manifest stays valid JSON in the template; the contract version is a number */
     const manifestFile = path.join(dir, 'plugin/manifest.json');
     const manifest = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
     fs.writeFileSync(manifestFile, `${JSON.stringify({ ...manifest, sdkApi }, null, 2)}\n`);
     initRepo(dir);
+    return identity;
 }

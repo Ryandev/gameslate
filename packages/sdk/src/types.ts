@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { UnsupportedVersionSchema } from './unsupported-version.js';
 import { PackViewsSchema } from './views.js';
-import { boundedId, boundedRecord, STATE_LIMITS } from './state/state-limits.js';
+import { boundedId, boundedRecord, boundedText, STATE_LIMITS } from './state/state-limits.js';
 
 export const GameCapabilitySchema = z.enum([
     'location',
@@ -215,26 +216,26 @@ export type SessionEvent = z.infer<typeof SessionEventSchema>;
 // --- Sequenced Wire Protocol (H7, C4) ---
 
 export const SpotlightTargetSchema = z.object({
-    objectiveId: z.string().optional(),
-    landmarkId: z.string().optional(),
-    label: z.string().optional(),
+    objectiveId: boundedId().optional(),
+    landmarkId: boundedId().optional(),
+    label: boundedText().optional(),
     clear: z.boolean().optional(),
 });
 export type SpotlightTarget = z.infer<typeof SpotlightTargetSchema>;
 
 export const MapTrailWaypointSchema = z.object({
-    landmarkId: z.string().optional(),
+    landmarkId: boundedId().optional(),
     world: z.tuple([z.number(), z.number(), z.number()]),
-    label: z.string().optional(),
-    layerId: z.string().optional(),
+    label: boundedText().optional(),
+    layerId: boundedId().optional(),
 });
 export type MapTrailWaypoint = z.infer<typeof MapTrailWaypointSchema>;
 
 export const MapTrailSchema = z.object({
-    label: z.string(),
-    objectiveId: z.string().optional(),
+    label: boundedText(),
+    objectiveId: boundedId().optional(),
     nudgeOnly: z.boolean().optional(),
-    waypoints: z.array(MapTrailWaypointSchema),
+    waypoints: z.array(MapTrailWaypointSchema).max(STATE_LIMITS.trailWaypoints),
 });
 export type MapTrail = z.infer<typeof MapTrailSchema>;
 
@@ -263,13 +264,7 @@ export const ClientWsMessageSchema = z.discriminatedUnion('type', [
     z.object({
         type: z.literal('resync'),
     }),
-    z.object({
-        type: z.literal('spotlight'),
-        objectiveId: z.string().optional(),
-        landmarkId: z.string().optional(),
-        label: z.string().optional(),
-        clear: z.boolean().optional(),
-    }),
+    SpotlightTargetSchema.extend({ type: z.literal('spotlight') }),
     z.object({
         type: z.literal('trail'),
         trail: MapTrailSchema.nullable(),
@@ -315,7 +310,12 @@ export type ReadingStopped = z.infer<typeof ReadingStoppedSchema>;
 
 export const ServerWsMessageSchema = z.discriminatedUnion('type', [
     /** A running game GameSlate can't read (e.g. an unverified build), or null once it's gone. */
-    z.object({ type: z.literal('game:unsupported'), detail: z.string().nullable() }),
+    z.object({
+        type: z.literal('game:unsupported'),
+        detail: z.string().nullable(),
+        /** a found game's unchecked version, said in plain words (SHELL-32 to 39) */
+        version: UnsupportedVersionSchema.nullable().optional(),
+    }),
     /** A plugin failed a read of the running game, or null once reading works again or the game
      * stops (REPORTS-25). */
     z.object({ type: z.literal('game:reading'), stopped: ReadingStoppedSchema.nullable() }),
@@ -328,6 +328,7 @@ export const ServerWsMessageSchema = z.discriminatedUnion('type', [
         activeGameId: z.string().nullable(),
         stateSchemaVersion: z.number().int().nullable(),
         unsupportedBuild: z.string().nullable().optional(),
+        unsupportedVersion: UnsupportedVersionSchema.nullable().optional(),
         /** a game whose reads stopped on its plugin's failure (REPORTS-25) */
         readingStopped: ReadingStoppedSchema.nullable().optional(),
         connectedClients: z.number().int().nonnegative().optional(),

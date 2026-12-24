@@ -249,3 +249,37 @@
   asset index records it: a game whose pictures are PNG shows them as one whose pictures are WebP
   does. _(gameslate-idtech1#9, 2026-12-18: Doom's pictures, built as PNG like its textures, would
   have been asked for as WebP and shown nothing)_
+- **ITEMS-48** A checklist row whose entry names a map pin (`pinId`) that is on the map the
+  player is on opens it, as Ref's "Show on map" does: the whole row, when it has no facts (the
+  map's glyph before its state mark, the tick last), shuts the sheet and opens the map routed to
+  that pin; a row with facts (Where, Needs, Reward) opens them as any row does, "Show on map"
+  among its actions. A row with no pin stays a plain row, opening its facts and "Ask in Chat"
+  only. _(#277; Ryandev/gameslate-n64#3, item 2: Super Mario 64's Stars, one row per pinned star)_
+- **ITEMS-49** A row still masked as "?" (SPOILERS-09) opens no pin: the "?" row has its Reveal
+  and nothing else, no name, no place and no way to the map, until it is revealed. _(#277: a
+  row's route would name where the star is)_
+- **ITEMS-50** A row whose pin isn't on the map the player is on, because its place is another or
+  because that place's map isn't built, says what Ref's pin action says, "On the map in
+  <place>", among its facts and actions, and opens no map; with no place named, or the player in
+  that place, it says nothing (the pin isn't on the map to show). _(#277: wording and rule of
+  Ref's `PinAction`)_
+- **ITEMS-51** In a place of several floors or areas, a row's "Show on map" routes to the pin on
+  the floor that holds it: the stop names that floor, so the route, the map and the distance
+  readout place it there whether or not the walk graphs have loaded. A map the row opens shows
+  that floor; a map already open (a second screen) keeps the player's floor and says where the
+  route goes by its tags (MAP-13). _(#277)_
+- _ITEMS-52 (not built: the map draws only the place the player is in, so a row whose pin is in
+  another place can say where, ITEMS-50, but not open it) A row whose pin is in a place the
+  player isn't in opens the map on that place, with the pin selected, wherever the player is.
+  (#277, "wherever the player is")_
+- **ITEMS-53** When the pack draws its own inventory (slot grids or counter cards on the page),
+  a "Gear" list that is read and empty, or empty once what the grids show is left out
+  (ITEMS-16), is left out of the page: no "Gear: 0 items" and "No gear recorded yet." under a
+  full inventory. A list the game isn't reporting still says "Not tracked", and a page with no
+  pack inventory still says "No gear recorded yet." _(#328, Demon's Souls pack work)_
+- **ITEMS-54** With no inventory read at all, a slot whose item or `when` is unknown is drawn not
+  tracked (dashed, "?" count), never as held and never as missing; an unknown slot is never
+  hidden, since hiding it would read as "not there" (fail-loud: unknown is not false). A slot whose
+  `when` is known to be unmet (a place the player isn't in) is still left out, as it is with an
+  inventory read. _(#328 reported such
+  slots drawn as if carried; not reproduced, this is the behaviour as it stands)_

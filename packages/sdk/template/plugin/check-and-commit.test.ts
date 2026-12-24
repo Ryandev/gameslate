@@ -633,6 +633,14 @@ describe('a path that names no file', () => {
             PATH: `${bin}${path.delimiter}${process.env.PATH}`,
         };
         for (const name of Object.keys(env)) if (name.startsWith('GIT_')) delete env[name];
+        /* the tool refuses an identity .mailmap doesn't declare (IDENT-06): declare this one */
+        Object.assign(env, {
+            GIT_AUTHOR_NAME: 't',
+            GIT_AUTHOR_EMAIL: 't@t',
+            GIT_COMMITTER_NAME: 't',
+            GIT_COMMITTER_EMAIL: 't@t',
+        });
+        fs.writeFileSync(path.join(repo, '.mailmap'), 't <t@t>\n');
         const git = (...args: string[]) =>
             spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], {
                 cwd: repo,
@@ -720,4 +728,45 @@ describe('exitStatus', () => {
         expect(killed.signal).toBe('SIGHUP');
         expect(exitStatus(killed)).toBe(1);
     });
+});
+
+describe('bad arguments with another check holding the machine', () => {
+    const TOOL = fileURLToPath(new URL('../tools/check-and-commit.mjs', import.meta.url));
+    /* a live marker (this test's own pid) that started first: a tool that waited would sit */
+    const runTool = (...toolArgs: string[]) => {
+        const quietDir = fs.mkdtempSync(path.join(os.tmpdir(), 'commit-args-quiet-'));
+        try {
+            fs.chmodSync(quietDir, 0o700);
+            fs.writeFileSync(
+                path.join(quietDir, `${process.pid}.json`),
+                JSON.stringify({
+                    pid: process.pid,
+                    procStart: null,
+                    startedAt: 0,
+                    command: 'a full check',
+                    cwd: '/home/user/x',
+                }),
+            );
+            const env: NodeJS.ProcessEnv = { ...process.env, GAMESLATE_QUIET_DIR: quietDir };
+            delete env.GAMESLATE_QUIET_HOLDER;
+            return spawnSync(process.execPath, [TOOL, ...toolArgs], {
+                env,
+                encoding: 'utf8',
+                timeout: 20_000,
+            });
+        } finally {
+            fs.rmSync(quietDir, { recursive: true, force: true });
+        }
+    };
+
+    it('COMMIT-03: -F (no such option) is refused at once, with no wait', () => {
+        const noMessage = runTool('-F', 'message.txt', 'package.json');
+        expect(noMessage.signal).toBeNull();
+        expect(noMessage.status).toBe(2);
+        expect(noMessage.stderr).toContain('a commit message is required');
+        const withMessage = runTool('-m', 'x', '-F', 'message.txt', 'package.json');
+        expect(withMessage.signal).toBeNull();
+        expect(withMessage.status).toBe(2);
+        expect(withMessage.stderr).toContain('-F');
+    }, 30_000);
 });

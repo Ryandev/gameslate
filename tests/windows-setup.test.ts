@@ -7,8 +7,8 @@ import { OPEN_EXIT } from '../packages/daemon/src/config/running-copy.js';
 import { RESTART_TO_UPDATE } from '../packages/daemon/src/updates/tester-updater.js';
 import {
     MENU_IDS,
-    RESET_PAIRING_FAILED,
-    RESET_PAIRING_QUESTION,
+    FACTORY_RESET_FAILED,
+    FACTORY_RESET_QUESTION,
     TrayCommands,
 } from '../packages/daemon/src/tray/menu.js';
 import * as RESET from '../tools/windows-tray-steps.mjs';
@@ -233,42 +233,42 @@ describe('the launcher and the README', () => {
         expect(pauses.every(i => i < hidden)).toBe(true);
     });
 
-    it("TRAY-12, TRAY-13, TRAY-14: CI starts the zip's GameSlate.cmd on Windows, reads the tray's menu back, chooses Restart in it, posts Restart, Reset pairing (answering its question No, then Yes) and Quit to its window, double-clicks it again while it runs and on a held port, and exits a Node with the tray up", () => {
+    it("TRAY-12, TRAY-13, TRAY-14: CI starts the zip's GameSlate.cmd on Windows, reads the tray's menu back, chooses Restart in it, posts Restart, Factory reset (answering its question No, then Yes) and Quit to its window, double-clicks it again while it runs and on a held port, and exits a Node with the tray up", () => {
         const ci = fs.readFileSync(path.join(DIR, '../../.github/workflows/ci.yml'), 'utf8');
         const job = ci.slice(ci.indexOf('\n  windows:\n'), ci.indexOf('\n  windows-launcher:\n'));
         expect(job).toMatch(
-            /node tools\/windows-tray-check\.mjs --koffi "\$\(cygpath -w "\$dir\/app\/koffi\.node"\)" \\\n\s+--port auto --start "\$\(cygpath -w "\$dir"\)" --home "\$\(cygpath -w "\$home"\)" \\\n\s+--status 'Waiting for a game' menu menu-at-icon menu-restart restart reset-pairing second quit held exit\n/,
+            /node tools\/windows-tray-check\.mjs --koffi "\$\(cygpath -w "\$dir\/app\/koffi\.node"\)" \\\n\s+--port auto --start "\$\(cygpath -w "\$dir"\)" --home "\$\(cygpath -w "\$home"\)" \\\n\s+--status 'Waiting for a game' menu menu-at-icon menu-restart restart factory-reset second quit held exit\n/,
         );
         expect(job.indexOf('windows-tray-check')).toBeGreaterThan(
             job.indexOf('yarn package:windows'),
         );
     });
 
-    it("TRAY-13: CI's Reset pairing check posts the menu's id and reads the daemon's own question and log line", () => {
-        expect(RESET.RESET_MENU_ID).toBe(MENU_IDS['reset-pairing']);
-        expect(RESET.RESET_CAPTION).toBe(RESET_PAIRING_QUESTION.caption);
-        expect(RESET.RESET_TEXT).toBe(RESET_PAIRING_QUESTION.text);
+    it("TRAY-13: CI's Factory reset check posts the menu's id and reads the daemon's own question and log line", () => {
+        expect(RESET.RESET_MENU_ID).toBe(MENU_IDS['factory-reset']);
+        expect(RESET.RESET_CAPTION).toBe(FACTORY_RESET_QUESTION.caption);
+        expect(RESET.RESET_TEXT).toBe(FACTORY_RESET_QUESTION.text);
         const logged: string[] = [];
         new TrayCommands({
             openPage: () => {},
-            resetPairing: () => {},
+            factoryReset: () => {},
             restart: () => {},
             quit: () => {},
             log: line => logged.push(line),
-        }).run('reset-pairing');
+        }).run('factory-reset');
         expect(logged).toEqual([RESET.RESET_DONE]);
-        expect(RESET.RESET_FAILED_TEXT).toBe(RESET_PAIRING_FAILED.text);
-        expect(RESET_PAIRING_FAILED.caption).toBe(RESET.RESET_CAPTION);
+        expect(RESET.RESET_FAILED_TEXT).toBe(FACTORY_RESET_FAILED.text);
+        expect(FACTORY_RESET_FAILED.caption).toBe(RESET.RESET_CAPTION);
         logged.length = 0;
         new TrayCommands({
             openPage: () => {},
-            resetPairing: () => {
+            factoryReset: () => {
                 throw new Error('EPERM: rename');
             },
             restart: () => {},
             quit: () => {},
             log: line => logged.push(line),
-        }).run('reset-pairing');
+        }).run('factory-reset');
         expect(logged).toEqual([`${RESET.RESET_FAILED_LOGGED}EPERM: rename`]);
     });
 

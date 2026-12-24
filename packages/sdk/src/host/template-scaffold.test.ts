@@ -64,7 +64,13 @@ describe("a new plugin's own check", () => {
         const dir = installed(scaffold());
         run(dir, ['node_modules/typescript/bin/tsc', '--noEmit', '-p', '.']);
         /* verbose: vitest's default reporter names no passing file once it isn't on a terminal */
-        const out = run(dir, ['node_modules/vitest/vitest.mjs', 'run', '--reporter=verbose']);
+        /* its tests aren't about time: vitest's own 5 s ran out in a loaded check (2026-12-23) */
+        const out = run(dir, [
+            'node_modules/vitest/vitest.mjs',
+            'run',
+            '--reporter=verbose',
+            '--testTimeout=60000',
+        ]);
         expect(out).toMatch(/Test Files {2}\d+ passed \(\d+\)/);
         expect(out).toContain('theme.test.ts');
         expect(out).toContain('verify-specs.test.ts');
@@ -166,10 +172,10 @@ describe("a new plugin's hook", () => {
 
     it('refuses a staged .env file and a token, and lets the example through', () => {
         const dir = scaffold();
-        /* only the secret checks: stop the hook before it runs the plugin's check */
+        /* only the secret checks: stop the hook before the identity check and the plugin's check */
         const hook = fs
             .readFileSync(path.join(dir, '.githooks/pre-commit'), 'utf8')
-            .replace(/^node tools\/check-and-commit[\s\S]*$/m, 'exit 0\n');
+            .replace(/^node tools\/identity-check[\s\S]*$/m, 'exit 0\n');
         const hookFile = path.join(dir, 'secrets-hook.sh');
         fs.writeFileSync(hookFile, hook);
         const staged = (file: string, text: string) => {
@@ -194,6 +200,76 @@ describe("a new plugin's hook", () => {
             'pre-commit: the staged changes contain something shaped like a token; remove it.',
         );
         expect(staged('notes.ts', "const t = 'nothing secret';\n")).toBe('passed');
+    });
+});
+
+describe("a new plugin's identity check (IDENT-13)", () => {
+    const noGitEnv = Object.fromEntries(
+        Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+    );
+    /* a repo made under `who`, as init finds it: its git config is the person scaffolding */
+    function scaffoldAs(who: { name: string; email: string } | undefined) {
+        const dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-init-')), 'gameslate-who');
+        fs.mkdirSync(dir);
+        git(dir, ['init', '-q']);
+        if (who) {
+            git(dir, ['config', 'user.name', who.name]);
+            git(dir, ['config', 'user.email', who.email]);
+        }
+        const declared = initPlugin({
+            dir,
+            id: 'who',
+            name: 'Who',
+            sdkApi: SDK_API,
+            sdkVersion: '9.9.9',
+            coreVersion: '2.3.0',
+        });
+        return { dir, declared };
+    }
+    /* the hook up to and including its identity step: what refuses a commit by an undeclared person */
+    function hookStatus(dir: string): number | null {
+        const hook = fs
+            .readFileSync(path.join(dir, '.githooks/pre-commit'), 'utf8')
+            .replace(/^node tools\/check-and-commit[\s\S]*$/m, 'exit 0\n');
+        const hookFile = path.join(dir, 'identity-hook.sh');
+        fs.writeFileSync(hookFile, hook);
+        return spawnSync('sh', [hookFile], { cwd: dir, encoding: 'utf8', env: noGitEnv }).status;
+    }
+    const SAM = { name: 'Sam Contributor', email: 'sam@users.noreply.example.com' };
+
+    it('IDENT-13: a scaffold made under another identity declares it, and that person can commit', () => {
+        const { dir, declared } = scaffoldAs(SAM);
+        expect(declared).toEqual(SAM);
+        const mailmap = fs.readFileSync(path.join(dir, '.mailmap'), 'utf8');
+        expect(mailmap).toContain('Sam Contributor <sam@users.noreply.example.com>\n');
+        /* not this project's maintainer: the template carries no one's name */
+        expect(mailmap).not.toContain('Ryandev');
+        expect(hookStatus(dir)).toBe(0);
+        /* someone else on the same clone is still refused */
+        git(dir, ['config', 'user.email', 'sam@private.example.com']);
+        expect(hookStatus(dir)).toBe(1);
+    });
+
+    it('IDENT-13: with no git identity the .mailmap declares no one but Claude, and says so', () => {
+        const home = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-home-'));
+        const saved = { ...process.env };
+        /* no global or system git config to supply an identity */
+        Object.assign(process.env, {
+            HOME: home,
+            GIT_CONFIG_GLOBAL: path.join(home, 'none'),
+            GIT_CONFIG_NOSYSTEM: '1',
+        });
+        try {
+            const { dir, declared } = scaffoldAs(undefined);
+            expect(declared).toBeUndefined();
+            const mailmap = fs.readFileSync(path.join(dir, '.mailmap'), 'utf8');
+            expect(mailmap).toContain('# no git identity was set');
+            expect(mailmap).not.toContain('{{');
+        } finally {
+            for (const key of ['HOME', 'GIT_CONFIG_GLOBAL', 'GIT_CONFIG_NOSYSTEM'])
+                if (saved[key] === undefined) delete process.env[key];
+                else process.env[key] = saved[key];
+        }
     });
 });
 
@@ -282,6 +358,7 @@ describe('the rules a plugin repo gets', () => {
                 'data-licensing.md',
                 'fail-loud.md',
                 'memory-offsets.md',
+                'principles.md',
                 'testing.md',
                 'typescript.md',
             ].sort(),

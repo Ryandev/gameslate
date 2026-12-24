@@ -135,7 +135,7 @@ const POLL_MS = 2000;
 /*
  * The script's first line lands within seconds of the game loading; none after this long means
  * BizHawk is stuck, usually behind a modal box nobody will click (a config version warning, a
- * load error), so it's stopped rather than left on the user's desktop.
+ * load error), so it's stopped rather than left running.
  */
 const STARTUP_MS = 3 * 60 * 1000;
 /*

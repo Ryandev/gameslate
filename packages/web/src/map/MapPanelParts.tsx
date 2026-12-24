@@ -1,22 +1,14 @@
 import { useLayoutEffect } from 'react';
-import {
-    actorLabelToSlug,
-    cellViewFor,
-    guard,
-    layerHidesCells,
-    spoilerKey,
-    type GameState,
-    type MapLayer,
-    type NavLink,
-} from '@gameslate/sdk';
+import { useBaseMap } from './useBaseMap.js';
+import { actorLabelToSlug, guard, spoilerKey, type MapLayer, type NavLink } from '@gameslate/sdk';
 import { findActorFacts, makeActorPictureSrc } from '../notes/actorNotes.js';
 import { IconClose } from '../icons.js';
-import { RevealButton, useSpoilers } from '../widgets/Spoilers.js';
+import { RevealButton } from '../widgets/Spoilers.js';
 import type { FloorChange, NavMap } from '../nav/navMap.js';
 import { FloorChangeTags } from './MapFloorTags.js';
 import { floorsNamedAsButtons } from './floor-names.js';
 import { getLandmarkDoneState } from '../ai/llm.js';
-import { BaseMap, baseMapKind, MapOverlay, RouteWaypoints } from './MapLayers.js';
+import { BaseMap, MapOverlay, RouteWaypoints } from './MapLayers.js';
 import { ViewportCellMarks } from './MapCellMarks.js';
 import { cellListOptions } from './map-cell-lists.js';
 import { localPinArt, MapMarkers, type PinGrouping } from './MapMarkers.js';
@@ -260,38 +252,24 @@ export function MapPopoverLayer({
     );
 }
 
-/* which base map draws, and (MAP-19) which of its cells the spoiler level lets it draw */
-function useBaseMap(v: MapPartProps['v'], activeLayer: MapLayer, gameState: GameState | null) {
-    const { scope } = useSpoilers();
-    const kind = baseMapKind({
-        hasMesh: v.base.hasMeshLayer,
-        tilted: v.isTiltedOrRotated,
-        showRendered: v.base.showRendered3d,
-        pitchDeg: v.angles3d.pitchDeg,
-        hasRenderedUrl: Boolean(v.base.renderedMapUrl),
-        hasVector: v.vectorFloorplan !== null,
-        hidesCells: layerHidesCells(activeLayer, scope.level),
-    });
-    return { kind, cellView: cellViewFor(activeLayer, gameState, scope.level) };
-}
-
 /** The map itself: base layer (mesh, render, vector or raw SVG), overlays, route and pins. */
 export function MapViewport({
     p,
     activeLayer,
+    playerLayer,
     v,
     pins,
     pop,
     el,
     floorChanges,
     onShowFloor,
-}: Omit<MapPartProps, 'playerLayer'> & {
+}: MapPartProps & {
     floorChanges: readonly FloorChange[];
     onShowFloor: (layerId: string) => void;
 }) {
     const { gameState, manualDoneForGame, pinRules, gameId } = p;
     const tilted = v.isTiltedOrRotated;
-    const { kind, cellView } = useBaseMap(v, activeLayer, gameState);
+    const { kind, cellView, shading } = useBaseMap(p, v, activeLayer, playerLayer);
     /* After every render, so on each state frame (the panel takes the live state) and zoom
      * change: labels clear the player as the animation loop had drawn it then. Between frames the
      * arrow glides on without a re-check, and a label shown by hover or tap is meant to show
@@ -314,6 +292,7 @@ export function MapViewport({
                 rawSvgUrl={v.base.rawSvgUrl}
                 plan={v.vectorFloorplan}
                 cellView={cellView}
+                shading={shading}
                 onCenterYLoaded={v.setMeshCenterY}
             />
             <ViewportCellMarks plan={v.vectorFloorplan} view={v.view3d} tilted={tilted} marks={p} />

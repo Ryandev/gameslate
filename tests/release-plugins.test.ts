@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
     POLL_MS,
     RELEASE_WAIT_MS,
+    checkReleaseIds,
     mainCheckout,
     nextPatch,
     parseArgs,
@@ -28,6 +29,7 @@ const lock = {
         { id: 'ps1', repo: 'Owner/gameslate-ps1', version: '0.4.2', url: 'u', sha256: 's' },
     ],
 };
+const TOOL = path.resolve(import.meta.dirname, '../tools/release-plugins.mjs');
 const pkg = (v: string) => `{\n  "name": "x",\n  "version": "${v}",\n  "private": true\n}\n`;
 const manifest = (v: string) => `{\n    "id": "x",\n    "version": "${v}",\n    "sdkApi": 5\n}\n`;
 
@@ -131,6 +133,75 @@ describe('release-plugins', () => {
         [['a=x', '--summary'], '--summary needs a value'],
     ])('refuses %j', (argv, message) => {
         expect(() => parseArgs(argv)).toThrow(message);
+    });
+
+    it('RELPLUG-02: refuses a summary that repeats the pin subject, saying what it is for', () => {
+        for (const summary of ['pin n64 0.159.23', 'chore(plugins): pin n64', 'Pin n64 x']) {
+            expect(() => parseArgs(['--summary', summary, 'a=x'])).toThrow(
+                /repeats the pin commit's subject.*only the note in the brackets/s,
+            );
+        }
+        expect(parseArgs(['--summary', 'pinned maps apart', 'a=x']).summary).toBe(
+            'pinned maps apart',
+        );
+    });
+
+    it("RELPLUG-01: refuses an id the lock doesn't hold, naming the lock's own", () => {
+        const named = (id: string) => ({
+            releases: [{ id, note: 'n' }],
+            summary: 's',
+            trailers: [],
+        });
+        expect(() => checkReleaseIds(named('gamecube'), lock)).not.toThrow();
+        expect(() => checkReleaseIds(named('gamecube'), { plugins: [] })).toThrow(/no plugin/);
+        expect(() => checkReleaseIds(named('nosuch'), lock)).toThrow(
+            /plugins.lock.json has no plugin "nosuch".*known ids: gamecube, ps1/,
+        );
+    });
+
+    describe('with another check holding the machine', () => {
+        /* a live marker (this test's own pid) that started first: a tool that waited would sit */
+        const runTool = (...toolArgs: string[]) => {
+            const quietDir = fs.mkdtempSync(path.join(os.tmpdir(), 'release-args-quiet-'));
+            try {
+                fs.chmodSync(quietDir, 0o700);
+                fs.writeFileSync(
+                    path.join(quietDir, `${process.pid}.json`),
+                    JSON.stringify({
+                        pid: process.pid,
+                        procStart: null,
+                        startedAt: 0,
+                        command: 'a full check',
+                        cwd: '/home/user/x',
+                    }),
+                );
+                const env: NodeJS.ProcessEnv = { ...process.env, GAMESLATE_QUIET_DIR: quietDir };
+                delete env.GAMESLATE_QUIET_HOLDER;
+                delete env.GAMESLATE_RELEASE_ARGS_CHECKED;
+                return spawnSync(process.execPath, [TOOL, ...toolArgs], {
+                    env,
+                    encoding: 'utf8',
+                    timeout: 20_000,
+                });
+            } finally {
+                fs.rmSync(quietDir, { recursive: true, force: true });
+            }
+        };
+
+        it('RELPLUG-01: a bad id fails at once, with no wait', () => {
+            const r = runTool('--summary', 'a note', 'nosuchgame=x');
+            expect(r.signal).toBeNull();
+            expect(r.status).toBe(1);
+            expect(r.stderr).toContain('plugins.lock.json has no plugin "nosuchgame"');
+            expect(r.stdout + r.stderr).not.toContain('waiting');
+        }, 30_000);
+
+        it('RELPLUG-02: a summary repeating the pin subject fails at once, with no wait', () => {
+            const r = runTool('--summary', 'pin n64 0.1.2', 'n64=x');
+            expect(r.signal).toBeNull();
+            expect(r.status).toBe(1);
+            expect(r.stderr).toContain("repeats the pin commit's subject");
+        }, 30_000);
     });
 
     it('bumps the patch version, keeping the file as written', () => {

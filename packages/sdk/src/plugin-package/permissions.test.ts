@@ -143,6 +143,36 @@ describe('memory permissions', () => {
         ]);
     });
 
+    it("MONO-03: names a Unity build's game code, and asks again when it changes", () => {
+        const perms = (gameCodeSha1?: string[]) =>
+            pluginPermissions(
+                manifest({
+                    sdkApi: 5,
+                    minSdk: '0.29.0',
+                    games: [
+                        {
+                            id: 'a',
+                            title: 'A',
+                            builds: [
+                                {
+                                    ...pal,
+                                    kind: 'program',
+                                    ...(gameCodeSha1 ? { gameCodeSha1 } : {}),
+                                },
+                            ],
+                        },
+                    ],
+                }),
+            );
+        const [one, two] = ['1a2b3c4d'.padEnd(40, '0'), '5e6f7a8b'.padEnd(40, '0')];
+        expect(perms([one, two])[0]?.label).toBe(
+            'Read the memory of pd.pal.x86_64 (A, build 0925a5f6…, game code 1a2b3c4d…, 5e6f7a8b…), when you launch it through GameSlate',
+        );
+        for (const next of [perms([two]), perms([one, two]), perms()])
+            expect(addedPermissions(perms([one]), next)).toHaveLength(1);
+        expect(addedPermissions(perms([one]), perms([one]))).toEqual([]);
+    });
+
     /* review (security, 2026-12-13): the pin is what the player agreed to, so an update that
      * pins another image, changes a build's kind, or drops back to contract 4 asks again */
     it.each([

@@ -40,6 +40,20 @@ jobs:
           else range=HEAD; fi
           sh tools/secret-check.sh range "$range"
 
+      # every commit the push or pull request adds was made under an identity .mailmap declares
+      # (#224), over the token check's range; commits before the one that added the check are never
+      # failed by it, whatever the range reaches. A refusal names the commit, never the address
+      - name: Commit identities are declared in .mailmap
+        working-directory: gameslate
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -n "$PR_BASE" ]; then range="$PR_BASE..HEAD"
+          elif git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then range="$PUSH_BEFORE..HEAD"
+          else range=HEAD; fi
+          node tools/identity-check.mjs range "$range"
+
       # every workflow file read as GitHub reads it, before the PR can land one it would reject
       # (MUTATION-06). actionlint's release, pinned by version and by the sha256 of its tarball
       - name: Lint the workflow files (actionlint)
@@ -197,18 +211,18 @@ jobs:
       # the tray, as a double-click starts it: GameSlate.cmd returns and leaves GameSlate hidden,
       # its right-click menu is opened and read back, and opens at the icon, Restart is chosen in
       # it with the arrow keys,
-      # then Restart is posted to its window, Reset pairing is posted and its message box answered
+      # then Restart is posted to its window, Factory reset is posted and its message box answered
       # No then Yes, then Yes with pairing.json unwritable (the failure's own box), GameSlate.cmd is run again (it names the running one,
       # starting nothing), Quit is posted, GameSlate.cmd is run on a port a listener holds, and a
       # Node with the tray up exits at once (docs/specs/windows-tray.md, TRAY-12, TRAY-13, TRAY-14)
-      - name: The tray icon's menu, Restart, Reset pairing, a second double-click, Quit and a held port
+      - name: The tray icon's menu, Restart, Factory reset, a second double-click, Quit and a held port
         run: |
           dir="$(ls -d "$(cygpath -u "$RUNNER_TEMP")"/gameslate-zip/GameSlate-*)"
           home="$(cygpath -u "$RUNNER_TEMP")/gs-tray-home"
           mkdir -p "$home"
           node tools/windows-tray-check.mjs --koffi "$(cygpath -w "$dir/app/koffi.node")" \
             --port auto --start "$(cygpath -w "$dir")" --home "$(cygpath -w "$home")" \
-            --status 'Waiting for a game' menu menu-at-icon menu-restart restart reset-pairing second quit held exit
+            --status 'Waiting for a game' menu menu-at-icon menu-restart restart factory-reset second quit held exit
 
       - name: The tray run's log
         if: always()

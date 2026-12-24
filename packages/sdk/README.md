@@ -95,21 +95,64 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x` to `0.26.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.31.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
 - **Unreleased, no bump** (SPOILERS-36 to 38, #244): a map floor (`MapLayer`) takes `revealWhen`: below
   spoiler level 3 the Map's floor list leaves it out until it holds (`isFloorWithheld(level, floor,
   state)` says so, for a plugin's test); the chat's prompt names a counter only as Items draws it;
   and `spoilerProblems` also reads a mission's `detail`, `where`, `location` and `needsText`, a
-  counter's label and a Ref section's `intro`. Needs a minor bump (0.28.0); a pack that used to pass
+  counter's label and a Ref section's `intro`. Needs a minor bump (0.30.0); a pack that used to pass
   `spoilerProblems` may now list text in those fields.
+- **0.31.0** (MAP-93 to 97, #329): GS3D version 3, a mesh that names the cell of each triangle,
+  and `meshWithCells(mesh, cells)`, which makes one from a version 1 or 2 mesh and one cell id (or
+  `undefined`) per triangle, opaque ones first; `parseMesh` gives `triangleCells`, `meshProblem`
+  reads it. A map layer that hides cells (`exploredWhen`) keeps its 3D view and draws only the
+  triangles of the cells explored; a cell the layer names no condition for, or whose state isn't
+  read, is drawn. **A plugin whose mesh uses `meshWithCells` needs a core on the sdk that ships it,
+  so it sets `minSdk` to `0.31.0`**: an older core refuses version 3 (it never draws a room that
+  should be hidden) and its build would fail. A mesh with no cells, version 1 or 2, reads as
+  before, and on a layer that hides cells is still not drawn (the vector plan is).
+- **0.29.0** (#297): a Unity game's memory by class and field name (`memory.mono.find`, with
+  `getMonoField`, `getMonoStatic` and `readMonoString`), many addresses in one call
+  (`memory.readMany`), and a build's `gameCodeSha1`: a Unity program is read only when its
+  `Assembly-CSharp.dll` is one the build pins (`docs/specs/unity-mono.md` in the core).
+- **0.27.0** (#198): `PIN_DONE_WORDS` gains `Found`, for a place the player finds (a Doom
+  secret sector reads "Secret (Found)", not "(Opened)"). A plugin that sets it requires the sdk
+  that ships it: an older core's catalogue schema refuses it.
 - **Unreleased, no bump**: the core's `/api/plugins` answer (`PluginsResponseSchema`) now requires
   `known` (the plugins the core can install itself), `InstalledInfo` requires `index` (its pin, when
   newer) and `PluginPreview` requires `knownAs`. No plugin reads these: only a daemon and a web
   page built together do, so the two must ship together (as they do in the core's release).
+- **0.28.0** (MAP-65 to MAP-77, #291): a map can be shaded by height relative to the
+  player. A floorplan output's `drawing` may carry `heights: { data, reach }`: `data` is a heights
+  file (a `Uint8Array` in plugin code, little-endian: magic `GSHT`, version 1, a triangle count and
+  a wall count as `u32`; then each triangle as 3 corners of x, y, height in `float32` (36 bytes),
+  then each wall as x1, y1, x2, y2, bottom, top in `float32` (24 bytes); x and y in drawing units,
+  heights in the game's units, as in `yRange` and the player's position), and `reach` is the height
+  difference where the grey stops changing (positive, up to 1e9; Sonic Adventure uses 900). Limits:
+  100,000 triangles and 100,000 walls (`HEIGHTS_MAX_BYTES`, about 6 MB), exact length, every number
+  finite and within 1e9 in size, bottom <= top. A layer may say `ground: true` or `walls: true`
+  (needs `heights`; not both; not a cell-areas layer): a core that knows heights draws those by
+  height relative to the player in place of the layers, and every other layer as before. Exports:
+  `heightsProblem(bytes)` (the reason, or null: the core's writer and `isValidAssetOutput` run it),
+  `encodeHeights({ triangles, walls })` (9 and 6 numbers each), `decodeHeights`, and the limits.
+  **An older core drops the unknown field and draws the SVG as before** (no `minSdk` needed), as
+  does a newer one with no WebGL2. The core writes `maps/<id>.heights.bin` beside the SVG.
+  `FloorplanDrawingOutput` is the type of a drawing a plugin returns, its heights as bytes
+  (`FloorplanDrawing` is what crosses the sandbox).
+- **0.30.0** (SHELL-34, #317): a build in a manifest's `builds` may carry a `version`, a short
+  plain label for the game version it matches, which the core shows as "Works with" when it finds a
+  game in a version no plugin lists. **A plugin that labels a build sets `minSdk` to `0.30.0` or
+  later**: an older core refuses the whole manifest. `BUILD_VERSION_SDK` names that version.
 - **0.26.0** (OVERLAP-01 to 03, #209): `gameslate-plugin overlap <sourcesDir> <file>... --paraphrase`
   lists each sentence with 0.6+ of its stemmed content words (4+) in one source sentence, beside
   that sentence, for a person to read (`findParaphrases`, `formatParaphrase`). It never fails.
+- **0.28.0** (MAP-56 to 61, #273): GS3D version 2, a mesh with an index block (each distinct
+  vertex once, 16-bit indices, 32-bit from 65,536 vertices), and `indexMesh(vertexList)`, which
+  makes one from a version 1 vertex list (and returns the list when version 2 would not be smaller),
+  with `parseMesh` and `meshVertexList`; `meshProblem` reads both versions. **A plugin whose mesh
+  uses `indexMesh` needs a core on the sdk that ships it, so it sets `minSdk` to that version**: an
+  older core refuses version 2 and the player gets no 3D map. Version 1 meshes still read.
 - **0.25.0** (SETTINGS-104 to 106, #25, #199): `NEVER_READ`, the core's fixed list of programs no
   plugin may read (browsers, password managers and keyrings, chat apps, mail, Steam's client and
   GameSlate itself), with `isNeverRead` and `neverReadName` to match a program's name (case and
@@ -124,7 +167,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   core refuses the whole labels file as built for another version of the pack. A collectible's
   Where line is not labellable yet (its ids are per set; a separate ticket).
 - **0.23.0** (#144): a pin category may set `doneWord`
-  (`PIN_DONE_WORDS`: `Opened`, `Collected`, `Activated`, `Unlocked`), what its pins are called when
+  (`PIN_DONE_WORDS`: `Opened`, `Collected`, `Activated`, `Unlocked`; `Found` from 0.27.0), what its pins are called when
   the game itself marks them done (the map's tooltip and the spot card's pill, and the fallback
   line's "Mark as done once ..."). Absent: `Opened`. `collectedBy` says only that the game tracks
   a pin, so each pack names the true word (an emblem is `Collected`, an owl statue `Activated`).

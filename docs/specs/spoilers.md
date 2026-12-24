@@ -223,7 +223,7 @@ the app would otherwise draw.
   game with such a section and a way to tell the revealed-of-all badge from a done count (both
   read "0/N").
 
-## Gaps found by the Smash Bros. pack's boundary review (#244, sdk 0.27.0)
+## Gaps found by the Smash Bros. pack's boundary review (#244, sdk 0.30.0)
 
 - **SPOILERS-36** A map floor can carry a `revealWhen` (`MapLayer.revealWhen`). At levels 1 and 2,
   while it doesn't hold (unmet or not read), the Map's floor buttons and dropdown leave the floor

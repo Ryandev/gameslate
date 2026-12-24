@@ -349,7 +349,7 @@ export type PinGlyph = z.infer<typeof PinGlyphSchema>;
 
 /** A kind of map pin the player can show or hide (e.g. Doom's ammo, health bonuses). */
 /** The words a pin can say the game marks it done with (the map's tick, a pin's card). */
-export const PIN_DONE_WORDS = ['Opened', 'Collected', 'Activated', 'Unlocked'] as const;
+export const PIN_DONE_WORDS = ['Opened', 'Collected', 'Activated', 'Unlocked', 'Found'] as const;
 export type PinDoneWord = (typeof PIN_DONE_WORDS)[number];
 
 export const PinCategorySchema = z.object({

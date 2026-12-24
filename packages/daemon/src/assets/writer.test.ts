@@ -3,7 +3,9 @@ import os from 'node:os';
 import path from 'node:path';
 import {
     LocalManifestSchema,
+    encodeHeights,
     MissionLabelsFileSchema,
+    indexMesh,
     meshProblem,
     type AssetOutputWire,
     type ImagePurpose,
@@ -61,6 +63,15 @@ const location = (svg: string): AssetOutputWire => ({
 });
 
 describe('AssetWriter', () => {
+    it('MAP-56: writes a version 2 mesh as the plugin built it', () => {
+        const dir = tmp();
+        const w = new AssetWriter(dir, 'game');
+        w.write([{ kind: 'image', id: 'c', width: 1, height: 1, pixels: 0 }], [new Uint8Array(4)]);
+        const v2 = indexMesh(mesh(3));
+        w.write([{ kind: 'mesh', id: 'm', data: 0, atlas: 'c' }], [v2]);
+        expect(new Uint8Array(fs.readFileSync(path.join(dir, 'meshes', 'm.bin')))).toEqual(v2);
+    });
+
     it('writes SVG from the drawing, an image as PNG, a mesh beside its atlas, and the indexes', () => {
         const dir = tmp();
         const w = new AssetWriter(dir, 'game');
@@ -171,6 +182,12 @@ describe('AssetWriter', () => {
             /not GS3D/,
         ],
         [
+            'MAP-59: a version 2 mesh cut short',
+            [{ kind: 'mesh', id: 'm', data: 0, atlas: 'c' }],
+            [indexMesh(mesh(3)).subarray(0, 70)],
+            /length doesn't match/,
+        ],
+        [
             'a mesh whose atlas was never built',
             [{ kind: 'mesh', id: 'm', data: 0, atlas: 'nope' }],
             [mesh(1)],
@@ -199,6 +216,73 @@ describe('AssetWriter', () => {
         const w = new AssetWriter(dir, 'game');
         expect(() => w.write([floorplan, ...outputs], binaries)).toThrow(error);
         expect(fs.existsSync(path.join(dir, 'maps', 'c.map01.svg'))).toBe(false);
+    });
+
+    describe('a floorplan with heights (#291)', () => {
+        const good = encodeHeights({ triangles: [[0, 0, 0, 5, 0, 0, 0, 5, 40]], walls: [] });
+        const withHeights = (data: number): AssetOutputWire => ({
+            kind: 'floorplan',
+            id: 'c.map01',
+            drawing: {
+                width: 10,
+                height: 20,
+                layers: [{ fill: '#112233', ground: true, paths: ['M0 0L1 1Z'] }],
+                heights: { data, reach: 900 },
+            },
+        });
+
+        it('MAP-76: writes the heights beside the SVG, and the SVG says the reach and the mark', () => {
+            const dir = tmp();
+            const written = new AssetWriter(dir, 'game').write([withHeights(0)], [good]);
+            expect([...written.files].sort()).toEqual([
+                'maps/c.map01.heights.bin',
+                'maps/c.map01.svg',
+            ]);
+            expect([...fs.readFileSync(path.join(dir, 'maps', 'c.map01.heights.bin'))]).toEqual([
+                ...good,
+            ]);
+            expect(read(dir, 'maps', 'c.map01.svg')).toContain('data-heights-reach="900"');
+            expect(read(dir, 'maps', 'c.map01.svg')).toContain('<g data-ground="">');
+        });
+
+        it('MAP-76: a drawing with none writes no heights file', () => {
+            const dir = tmp();
+            new AssetWriter(dir, 'game').write([floorplan], []);
+            expect(fs.existsSync(path.join(dir, 'maps', 'c.map01.heights.bin'))).toBe(false);
+        });
+
+        const damaged: Array<[string, Uint8Array, RegExp]> = [
+            ['truncated', good.subarray(0, 30), /heights are length doesn't match/],
+            ['another magic', new Uint8Array(good.length), /heights are not heights data/],
+            [
+                'holding a NaN',
+                encodeHeights({ triangles: [[0, 0, 0, 5, NaN, 0, 0, 5, 40]], walls: [] }),
+                /isn't finite/,
+            ],
+            [
+                'a wall upside down',
+                encodeHeights({ triangles: [], walls: [[0, 0, 1, 1, 9, 2]] }),
+                /bottom is above its top/,
+            ],
+        ];
+        it.each(damaged)(
+            'MAP-73: refuses heights that are %s, writing nothing',
+            (_w, bytes, error) => {
+                const dir = tmp();
+                expect(() => new AssetWriter(dir, 'game').write([withHeights(0)], [bytes])).toThrow(
+                    error,
+                );
+                expect(fs.existsSync(path.join(dir, 'maps', 'c.map01.svg'))).toBe(false);
+                expect(fs.existsSync(path.join(dir, 'maps', 'c.map01.heights.bin'))).toBe(false);
+            },
+        );
+
+        it('MAP-73: refuses heights naming data that was never handed over', () => {
+            const dir = tmp();
+            expect(() => new AssetWriter(dir, 'game').write([withHeights(4)], [good])).toThrow(
+                /missing data/,
+            );
+        });
     });
 
     /* the text as the plugin wrote it: an object's number-like keys keep their order */
