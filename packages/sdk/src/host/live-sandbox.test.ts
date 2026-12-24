@@ -151,6 +151,25 @@ describe('PluginSandbox', () => {
             '{"map07":"Central"}',
         ]);
         expect(facts({ m: 'Two' }, { map07: 'Central' })?.[0]).toBe('3');
+
+        /* the names are serialized once per object, not on every call: a poll's new state calls
+         * the views again with the same names the daemon cached */
+        let serialized = 0;
+        const counted = new Proxy(
+            { map08: 'Tricks' },
+            {
+                ownKeys(target) {
+                    serialized++;
+                    return Reflect.ownKeys(target);
+                },
+            },
+        );
+        const sameNames = () =>
+            sandboxed?.describeState?.({ ...state }, context({ m: 'Two' }, counted));
+        expect(sameNames()?.[2]).toBe('{"map08":"Tricks"}');
+        sameNames();
+        sameNames();
+        expect(serialized).toBe(1);
     });
 
     /* what direct attach fills from its own read while an older wrapper omits it */

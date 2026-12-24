@@ -564,6 +564,13 @@ describe('MISSIONS-34: hiding the done entries of a timeline', () => {
         ]);
     });
 
+    it('draws nothing, heading included, for a timeline that had no entry to start with', () => {
+        const c = draw([], true);
+        expect(c.textContent).toBe('');
+        expect(c.querySelector('.sec-kicker')).toBeNull();
+        expect(draw([], false).querySelector('.sec-kicker')).not.toBeNull();
+    });
+
     it('draws nothing, heading included, when no entry is left', () => {
         const c = draw(['done', 'done'], true);
         expect(c.textContent).toBe('');

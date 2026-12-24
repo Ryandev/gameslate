@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
-import type { LocationNames } from '@gameslate/sdk';
+import { guard, STATE_LIMITS, type LocationNames } from '@gameslate/sdk';
 
 /*
  * The names of a game's locations as the player's build gave them (`local-assets/<game>/
@@ -19,11 +19,30 @@ export const NO_LOCATION_NAMES: LocationNameSource = () => ({});
 /* a name is a list row's text, so it is bounded like a mission label */
 const NAME_MAX_CHARS = 200;
 
+/* The manifest also holds the maps, so it is large; a file past this is refused unread (the largest
+ * is a few MB: a 104-place build), so no name is lost to it in practice. */
+export const LOCATION_MANIFEST_MAX_BYTES = 32 * 1024 * 1024;
+
+/* the names cross into the sandbox on every views call, so there are at most as many as a record
+ * of the state may have keys: past that the manifest gives no names, not the first few */
+export const LOCATION_NAMES_MAX = STATE_LIMITS.recordKeys;
+
 const NamesFileSchema = z.object({
-    locations: z.record(z.string(), z.object({ name: z.string().min(1).max(NAME_MAX_CHARS) })),
+    locations: z
+        .record(
+            z.string().max(STATE_LIMITS.idChars),
+            z.object({ name: z.string().min(1).max(NAME_MAX_CHARS) }),
+        )
+        .refine(l => Object.keys(l).length <= LOCATION_NAMES_MAX, {
+            message: `more than ${LOCATION_NAMES_MAX} locations`,
+        }),
 });
 
-function readNames(file: string): LocationNames {
+function readNames(file: string, bytes: number): LocationNames {
+    guard(
+        bytes <= LOCATION_MANIFEST_MAX_BYTES,
+        `${file} is ${bytes} bytes, over the ${LOCATION_MANIFEST_MAX_BYTES} bytes names are read from`,
+    );
     let json: unknown;
     try {
         json = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -65,7 +84,7 @@ export function localLocationNames(
         const signature = `${stat.size}:${stat.mtimeMs}`;
         let entry = cache.get(gameId);
         if (entry?.signature !== signature) {
-            entry = { signature, outcome: outcomeOf(file) };
+            entry = { signature, outcome: outcomeOf(file, stat.size) };
             cache.set(gameId, entry);
             if (entry.outcome.problem) log(`[names] ${gameId}: ${entry.outcome.problem}`);
         }
@@ -73,9 +92,9 @@ export function localLocationNames(
     };
 }
 
-function outcomeOf(file: string): Outcome {
+function outcomeOf(file: string, bytes: number): Outcome {
     try {
-        return { names: readNames(file), problem: null };
+        return { names: readNames(file, bytes), problem: null };
     } catch (e) {
         /* Recovered: a manifest with no usable names gives none, and the caller logs why; the
          * list shows its ids */

@@ -2,7 +2,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { localLocationNames } from './location-names.js';
+import {
+    localLocationNames,
+    LOCATION_MANIFEST_MAX_BYTES,
+    LOCATION_NAMES_MAX,
+} from './location-names.js';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'gs-names-'));
 
@@ -66,5 +70,45 @@ describe('MISSIONS-32: localLocationNames', () => {
         expect(lines).toHaveLength(1);
         expect(lines[0]).toMatch(pattern);
         expect(lines[0]).toContain('[names] doom');
+    });
+
+    it('refuses a manifest over the size bound unread, and logs it once', () => {
+        const root = tmp();
+        fs.mkdirSync(path.join(root, 'doom'));
+        const file = path.join(root, 'doom', 'manifest.json');
+        fs.writeFileSync(file, JSON.stringify({ locations: { map07: { name: 'Central' } } }));
+        fs.truncateSync(file, LOCATION_MANIFEST_MAX_BYTES + 1); /* sparse: no disk used */
+        const lines: string[] = [];
+        const names = localLocationNames(root, line => lines.push(line));
+        expect(names('doom')).toEqual({});
+        expect(names('doom')).toEqual({});
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toMatch(/bytes names are read from/);
+        expect(lines[0]).toContain('[names] doom');
+    });
+
+    /* all or nothing, like a bad entry: the first few names would be a list named in part */
+    it('gives no names, not the first few, for more locations than the bound', () => {
+        const root = tmp();
+        const locations = Object.fromEntries(
+            Array.from({ length: LOCATION_NAMES_MAX + 1 }, (_, i) => [`m${i}`, { name: 'N' }]),
+        );
+        writeManifest(root, 'doom', { locations });
+        const lines: string[] = [];
+        const names = localLocationNames(root, line => lines.push(line));
+        expect(names('doom')).toEqual({});
+        expect(names('doom')).toEqual({});
+        expect(lines).toHaveLength(1);
+        expect(lines[0]).toMatch(/more than \d+ locations/);
+    });
+
+    it('reads exactly the bound of locations', () => {
+        const root = tmp();
+        const locations = Object.fromEntries(
+            Array.from({ length: LOCATION_NAMES_MAX }, (_, i) => [`m${i}`, { name: 'N' }]),
+        );
+        writeManifest(root, 'doom', { locations });
+        const names = localLocationNames(root, () => undefined)('doom');
+        expect(Object.keys(names)).toHaveLength(LOCATION_NAMES_MAX);
     });
 });

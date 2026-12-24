@@ -147,6 +147,9 @@ export class PluginSandbox {
     private nextHandle = 1;
     private readBudget = PluginSandbox.newReadBudget();
     /* each state's views, so a pack's three view accessors cost one call */
+    /* a names object is serialized once: the daemon hands the same object until the manifest
+     * changes, and the views call runs on every poll */
+    private readonly namesJson = new WeakMap<LocationNames, string>();
     private readonly viewsCache = new WeakMap<GameState, { key: string; views: PackViews }>();
 
     constructor(
@@ -421,7 +424,11 @@ export class PluginSandbox {
         locationNames: LocationNames,
     ): PackViews {
         const labels = JSON.stringify(missionLabels);
-        const names = JSON.stringify(locationNames);
+        let names = this.namesJson.get(locationNames);
+        if (names === undefined) {
+            names = JSON.stringify(locationNames);
+            this.namesJson.set(locationNames, names);
+        }
         const key = `${labels}\n${names}`;
         const cached = this.viewsCache.get(state);
         if (cached?.key === key) return cached.views;
