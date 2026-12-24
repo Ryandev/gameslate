@@ -130,6 +130,7 @@ class LiveEngineTransport implements LiveTransport {
             this.seq += 1;
             this.deliver({ ...this.template, seq: this.seq, timestamp: Date.now(), state });
             this.sent = state;
+            if (state.locationId) this.line?.enter(state.locationId);
             return;
         }
         const { patch, removed, discrete, live } = diffGameState(before, state);

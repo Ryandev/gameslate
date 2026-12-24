@@ -1,13 +1,21 @@
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
-import { BytesInputSet, extractToStore, MemoryAssetStore } from '@gameslate/sdk/assets-core';
-import { MapJobRequestSchema, type MapJobReply } from './mapJob.js';
+import {
+    BytesInputSet,
+    MemoryAssetStore,
+    openExtraction,
+    type ExtractSession,
+} from '@gameslate/sdk/assets-core';
+import { guard } from '@gameslate/sdk';
+import { LevelRequestSchema, MapJobRequestSchema, type MapJobReply } from './mapJob.js';
 import { encodePngStored } from './pngStored.js';
 
 /*
  * The extraction the Worker runs: the plugin's asset code in the SDK's sandbox (the one the daemon
- * runs, node-free core) over the game's files, written to memory. Pictures are PNG (stored, not
- * deflated); WebP is not built in the demo, so an asset that asks for it fails alone, loudly. Kept
- * apart from the Worker's wiring (extractWorker.ts) so a test can run it.
+ * runs, node-free core) over the game's files, written to memory. The sandbox stays open for the
+ * visit and builds the parts of a place when the page asks for it (DEMO-51), not all of them at
+ * once. Pictures are PNG (stored, not deflated); WebP is not built in the demo, so an asset that
+ * asks for it fails alone, loudly. Kept apart from the Worker's wiring (extractWorker.ts) so a
+ * test can run it.
  */
 
 /* what the writer wrote as text; the rest are pictures and meshes */
@@ -22,6 +30,7 @@ export interface JobDeps {
 }
 
 type Files = Array<[string, string | Uint8Array<ArrayBuffer>]>;
+type Reply = Exclude<MapJobReply, { type: 'progress' | 'part' }>;
 
 /* a file as the page is told it: text as text, the rest as bytes of its own */
 function filesOf(store: MemoryAssetStore, paths: Iterable<string>): Files {
@@ -38,17 +47,18 @@ function filesOf(store: MemoryAssetStore, paths: Iterable<string>): Files {
 }
 
 /**
- * Runs one job. The message is checked here: it comes from the page, but the Worker takes no
- * shape on trust. Anything that throws is an `error` reply, never a silent Worker.
+ * The Worker's one session: `open` once with the job's files, then `level` for each place asked
+ * for. A message is checked here: it comes from the page, but the Worker takes no shape on trust.
+ * Anything that throws is an `error` reply, never a silent Worker.
  */
-export async function runJob(
-    raw: unknown,
-    deps: JobDeps,
-): Promise<Exclude<MapJobReply, { type: 'progress' | 'part' }>> {
-    try {
+export function createRunner(deps: JobDeps): (raw: unknown) => Promise<Reply> {
+    let session: ExtractSession | null = null;
+
+    async function open(raw: unknown): Promise<Reply> {
+        guard(session === null, 'the map builder is already open');
         const job = MapJobRequestSchema.parse(raw);
         const store = new MemoryAssetStore();
-        const result = extractToStore({
+        session = openExtraction({
             quickJs: await deps.loadQuickJs(job.quickJsWasm),
             pluginId: job.pluginId,
             code: job.pluginCode,
@@ -60,21 +70,39 @@ export async function runJob(
             store,
             encoders: { png: encodePngStored, webp: null },
             onProgress: deps.onProgress,
-            firstLocation: job.firstLocation,
             onStored: deps.onPart && (paths => deps.onPart?.(filesOf(store, paths))),
         });
-        return {
-            type: 'done',
-            files: filesOf(store, store.entries().keys()),
-            built: result.built,
-            failed: result.failed,
-            notes: result.notes,
-        } satisfies MapJobReply;
-    } catch (e) {
-        /* Recovered: the failure is returned to the page as an error reply, and the worker stays up. */
-        return {
-            type: 'error',
-            message: e instanceof Error ? e.message : String(e),
-        } satisfies MapJobReply;
+        return { type: 'opened', notes: session.result.notes };
     }
+
+    function level(raw: unknown): Reply {
+        const { location } = LevelRequestSchema.parse(raw);
+        guard(session, 'the map builder is not open');
+        const { assets, result } = session;
+        /* a plugin that names no places cannot say which part is a place's: all of them, once */
+        const names = assets.some(a => a.locations !== undefined && a.locations.length > 0);
+        const wanted = names ? assets.filter(a => a.locations?.includes(location)) : assets;
+        const before = { built: result.built, failed: result.failed.length };
+        session.build(wanted);
+        return {
+            type: 'level',
+            location,
+            matched: wanted.length,
+            built: result.built - before.built,
+            failed: result.failed.slice(before.failed),
+        };
+    }
+
+    return async raw => {
+        try {
+            const isLevel = typeof raw === 'object' && raw !== null && 'type' in raw;
+            return isLevel ? level(raw) : await open(raw);
+        } catch (e) {
+            /* Recovered: the failure is returned to the page as an error reply, and the worker stays up. */
+            return {
+                type: 'error',
+                message: e instanceof Error ? e.message : String(e),
+            } satisfies MapJobReply;
+        }
+    };
 }
