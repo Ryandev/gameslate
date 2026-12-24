@@ -195,6 +195,8 @@
   and the build id with nothing running off the side, the link and the build id's row at least 44 px
   tall to touch, in readable colours. _(#317; held by `tools/ui-check-unsupported-version.mjs`)_
 - **SHELL-42** The UI checks' `openPanel` returns only once the tab it clicked is the current one
-  (`aria-current="page"`), and throws "<name> tab didn't open" with the tab's name when that
-  doesn't happen within 30 s, so a check never measures the Map where Inventory should be.
+  (`aria-current="page"`), and throws "<name> tab didn't open" when that doesn't happen within 30 s, the message
+  also naming the current tab (or none), the tabs shown and whether the pack had loaded
+  (`Inventory tab didn't open (current tab: map; tabs shown: map, inventory; pack loaded: yes)`),
+  with the wait's error as its cause, so a check never measures the Map where Inventory should be.
   _(#169; held by `tests/ui-check-nav.test.ts`)_
