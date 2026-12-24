@@ -67,7 +67,6 @@ export async function checkSite(page, width, expect) {
         `SITE-05: at ${width}px a picture of the app does not load (${JSON.stringify(shots)})`,
     );
     await checkTabs(page, width, expect);
-    await checkAnswers(page, width, expect);
     /* SITE-06 */
     expect(
         seen.small.length === 0,
@@ -130,57 +129,5 @@ async function checkTabs(page, width, expect) {
     expect(
         unreadable.length === 0,
         `SITE-07: at ${width}px these tabs' pictures are missing, extra, not loaded or under ${PICTURE_MIN_PX}px wide: ${JSON.stringify(unreadable)}`,
-    );
-}
-
-/* SITE-18: the support table fits the screen, and on a phone each game is a card of named cells */
-async function checkAnswers(page, width, expect) {
-    const table = await page.evaluate(() => {
-        const t = document.querySelector('table.support');
-        const rows = [...t.querySelectorAll('tbody tr')];
-        const right = el => el.getBoundingClientRect().right;
-        return {
-            rows: rows.length,
-            overflow: Math.max(...rows.map(right)) - window.innerWidth,
-            head: window.getComputedStyle(t.querySelector('thead')).position,
-            labelled: rows.every(r =>
-                [...r.children].every(c => (c.getAttribute('data-label') ?? '') !== ''),
-            ),
-            stacked: window.getComputedStyle(rows[0]).display === 'block',
-            top: t.getBoundingClientRect().top,
-            firstTab: document.querySelector('section[data-tab]').getBoundingClientRect().top,
-        };
-    });
-    expect(
-        table.rows > 0 && table.overflow <= 0 && table.labelled && table.top < table.firstTab,
-        `SITE-18: at ${width}px the support table is ${JSON.stringify(table)}`,
-    );
-    expect(
-        width <= 640 === table.stacked,
-        `SITE-18: at ${width}px the support table's rows ${table.stacked ? 'are' : 'are not'} stacked`,
-    );
-}
-
-/* SITE-18: the Ship of Harkinian page has the front page's touch sizes and does not run off the side */
-export async function checkSohPage(page, width, expect) {
-    const seen = await page.evaluate(
-        async ([touchPx]) => ({
-            wide: document.scrollingElement.scrollWidth - window.innerWidth,
-            small: [...document.querySelectorAll('.bar a, .btn, footer a')]
-                .filter(el => el.getClientRects().length > 0)
-                .map(el => [el.textContent?.trim(), el.getBoundingClientRect().height])
-                .filter(([, h]) => h < touchPx),
-            script: document.querySelectorAll('script').length,
-            sections: [...document.querySelectorAll('main section')].map(s => s.id),
-        }),
-        [TOUCH_PX],
-    );
-    expect(
-        seen.wide <= 0 && seen.small.length === 0 && seen.script === 0,
-        `SITE-18: at ${width}px the Ship of Harkinian page is ${JSON.stringify(seen)}`,
-    );
-    expect(
-        seen.sections.join() === 'version,shows,not-tracked,report',
-        `SITE-16: its sections are ${seen.sections}`,
     );
 }

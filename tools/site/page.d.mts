@@ -1,4 +1,3 @@
-import type { SupportData } from './support.mjs';
 export const DEMO_PATH: string;
 export const REPO_URL: string;
 export const RELEASES_URL: string;
@@ -38,4 +37,4 @@ export const TABS: readonly SiteTab[];
 export const FEATURES: readonly SiteCard[];
 export const TRUST: readonly SiteCard[];
 export function stockThemeBlock(css: string): string;
-export function renderSitePage(support?: SupportData): string;
+export function renderSitePage(): string;

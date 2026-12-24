@@ -33,7 +33,7 @@ import {
 } from './ui-check-demo-layout.mjs';
 import { checkIslands } from './ui-check-demo-islands.mjs';
 import { inventoryNamesShown } from './ui-check-demo-names.mjs';
-import { checkSite, checkSohPage } from './ui-check-site.mjs';
+import { checkSite } from './ui-check-site.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = path.join(ROOT, 'packages/web/dist-demo');
@@ -364,9 +364,6 @@ try {
     ]) {
         const site = await openAt(browser, siteBase, { width, height }, seen);
         await checkSite(site, width, expect);
-        await site.goto(new URL('shipofharkinian/', siteBase).href);
-        await checkSohPage(site, width, expect);
-        await site.goto(siteBase);
         if (width === 390) {
             /* SITE-01: the button opens the demo, and the demo's header comes back */
             await site.getByTestId('try-demo').click();

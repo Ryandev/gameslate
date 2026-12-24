@@ -264,94 +264,6 @@ h3 {
     margin: 0;
 }
 
-/* the support table: a table on a wide screen, a card per game on a phone */
-.support {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 15.5px;
-}
-.support caption {
-    padding: 0 0 12px;
-    text-align: left;
-    color: var(--muted);
-}
-.support th,
-.support td {
-    padding: 12px 14px;
-    text-align: left;
-    vertical-align: top;
-    border-top: 1px solid var(--border-subtle);
-}
-.support thead th {
-    color: var(--ink-strong);
-    font-weight: 600;
-}
-.support tbody th {
-    color: var(--ink-strong);
-    font-weight: 600;
-}
-.support td {
-    color: var(--muted);
-}
-.line {
-    display: block;
-}
-.line + .line {
-    margin-top: 6px;
-}
-.notes {
-    margin: 18px 0 0;
-    padding-left: 22px;
-    max-width: 760px;
-    color: var(--muted);
-    font-size: 15.5px;
-}
-.notes li + li {
-    margin-top: 6px;
-}
-.steps {
-    margin: 0;
-    padding-left: 28px;
-    max-width: 760px;
-}
-.steps li + li {
-    margin-top: 22px;
-}
-.steps p {
-    margin: 0;
-    color: var(--muted);
-}
-.card ul,
-.plain {
-    margin: 8px 0 10px;
-    padding-left: 22px;
-    color: var(--muted);
-    font-size: 15.5px;
-}
-.plain {
-    max-width: 760px;
-}
-.card li + li,
-.plain li + li {
-    margin-top: 6px;
-}
-.prose {
-    max-width: 700px;
-}
-.prose p {
-    margin: 0 0 14px;
-    color: var(--muted);
-}
-.note-block {
-    margin: 18px 0 0;
-    max-width: 760px;
-    color: var(--muted);
-}
-.hero-text {
-    display: block;
-    max-width: 760px;
-}
-
 /* getting it */
 .get {
     display: grid;
@@ -419,38 +331,6 @@ footer a {
     }
 }
 @media (max-width: 640px) {
-    /* each game a card, each cell named by its column */
-    .support,
-    .support tbody,
-    .support tr,
-    .support th,
-    .support td {
-        display: block;
-    }
-    .support thead {
-        position: absolute;
-        left: -9999px;
-    }
-    .support tr {
-        margin-bottom: 12px;
-        padding: 6px 4px;
-        border: 1px solid var(--border);
-        border-radius: 16px;
-        background: var(--surface);
-    }
-    .support th,
-    .support td {
-        border-top: 0;
-        padding: 6px 14px;
-    }
-    .support td::before {
-        content: attr(data-label);
-        display: block;
-        font-size: 13px;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-        color: var(--ink-strong);
-    }
     .wrap {
         padding-inline: 18px;
     }

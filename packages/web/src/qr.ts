@@ -4,7 +4,14 @@
  * making any external network requests or violating strict CSP.
  */
 
-import { guard } from '@gameslate/sdk';
+import { guard, guardNotNull } from '@gameslate/sdk';
+
+/* The element at an index the algorithm keeps in range: a miss is a bug, not a zero. */
+function byteAt(bytes: Uint8Array, index: number): number {
+    const value = bytes[index];
+    guardNotNull(value, () => `QR table read past its end at ${index}`);
+    return value;
+}
 
 // Byte-mode data codewords capacity at ECC Level L for QR Versions 1..8
 const VERSION_CAPACITIES_L = [
@@ -54,22 +61,23 @@ const GF_LOG = new Uint8Array(256);
         x <<= 1;
         if (x & 0x100) x ^= 0x11d;
     }
-    for (let i = 255; i < 512; i++) GF_EXP[i] = GF_EXP[i - 255];
+    for (let i = 255; i < 512; i++) GF_EXP[i] = byteAt(GF_EXP, i - 255);
 })();
 
 function gfMul(a: number, b: number): number {
     if (a === 0 || b === 0) return 0;
-    return GF_EXP[GF_LOG[a] + GF_LOG[b]];
+    return byteAt(GF_EXP, byteAt(GF_LOG, a) + byteAt(GF_LOG, b));
 }
 
 function rsGeneratorPoly(degree: number): Uint8Array {
     let poly = new Uint8Array([1]);
     for (let i = 0; i < degree; i++) {
         const next = new Uint8Array(poly.length + 1);
-        const root = GF_EXP[i];
+        const root = byteAt(GF_EXP, i);
         for (let j = 0; j < poly.length; j++) {
-            next[j] ^= poly[j];
-            next[j + 1] ^= gfMul(poly[j], root);
+            const coefficient = byteAt(poly, j);
+            next[j] = byteAt(next, j) ^ coefficient;
+            next[j + 1] = byteAt(next, j + 1) ^ gfMul(coefficient, root);
         }
         poly = next;
     }
@@ -80,12 +88,12 @@ function rsRemainder(data: Uint8Array, eccLen: number): Uint8Array {
     const gen = rsGeneratorPoly(eccLen);
     const rem = new Uint8Array(eccLen);
     for (let i = 0; i < data.length; i++) {
-        const factor = data[i] ^ rem[0];
+        const factor = byteAt(data, i) ^ byteAt(rem, 0);
         rem.copyWithin(0, 1);
         rem[eccLen - 1] = 0;
         if (factor !== 0) {
             for (let j = 0; j < eccLen; j++) {
-                rem[j] ^= gfMul(gen[j + 1], factor);
+                rem[j] = byteAt(rem, j) ^ gfMul(byteAt(gen, j + 1), factor);
             }
         }
     }

@@ -33,8 +33,9 @@ const note = (id: string): CustomMapPin => ({
     createdAt: 0,
 });
 
+const PC_ASKER: Asker = { kind: 'pc' };
 const ASKERS: Record<string, Asker> = {
-    pc: { kind: 'pc' },
+    pc: PC_ASKER,
     paired: {
         kind: 'paired',
         device: { id: 'd1', name: 'Phone', lastSeen: 0, main: false },
@@ -59,7 +60,7 @@ async function serve(known: string[]) {
     const server = new WebSocketServer({ port: 0, host: '127.0.0.1' });
     server.on('connection', (ws, req) => {
         const as = new URL(req.url ?? '/', 'http://x').searchParams.get('as') ?? 'pc';
-        handleWsConnection(host, ws, ASKERS[as] ?? ASKERS.pc);
+        handleWsConnection(host, ws, ASKERS[as] ?? PC_ASKER);
     });
     await new Promise(r => server.once('listening', r));
     const address = server.address();

@@ -64,7 +64,7 @@ function platformFor(results: Map<number, AttachResult[]>) {
         sha1: () => Promise.resolve('0'),
         withRamAnchor: () => image,
         unverifiedRevision: () => null,
-        attach: (mem, commandLine, search) => {
+        attach: (_mem, commandLine, search) => {
             const pid = Number(search.memPath.split(':')[1]);
             calls.push({ pid, commandLine, search });
             const next = results.get(pid)?.shift() ?? null;
