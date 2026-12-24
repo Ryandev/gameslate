@@ -590,15 +590,24 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-121** While a live boss has its health (the pack's `boss`), the Map shows a bar along
   its top with the boss's name, its amount left and the full amount where known, large enough to
   read at arm's length on a phone and a tablet (the name at least 16 px, the bar at least 12 px
-  high). With no full amount the amount left is text with no fill. A boss with no health, or an
+  high), a boss on one row (name, bar, amount), the amounts with a thousands separator
+  ("8,450 / 12,000"). With no full amount the amount left is text with no fill. A boss with no health, or an
   enemy that is not a boss, has none. _(#458)_
 - **MAP-122** The boss bar names the boss as the pack labels it (the pin's label), at every
   spoiler setting; the pack decides when a live boss may be named. _(#458, the maintainer,
   2026-12-24)_
-- **MAP-123** Where the pack names its level progress (MAP-116), the Map shows a slim bar under
-  its top row: with a step counter read, filled by (step - left) / step (never past either end)
+- **MAP-123** Where the pack names its level progress (MAP-116), the Map shows a slim bar (MAP-131),
+  after the area name (MAP-130): with a step counter read, filled by (step - left) / step (never past either end)
   and, beside it, "320 to level 14" (the level counter plus one; "320 to the next level" with no
   level counter); without a step, only that text; with nothing left to go (0, the cap), "Top
   level" (with the level counter: "Level 14, top level") and no bar. A counter the state doesn't
   report, or a pack naming none, shows nothing. The amount left is shown as read, never clamped.
   _(#458)_
+- **MAP-130** The Map's bars (MAP-121, MAP-123) sit in the top bar's own column, under the area
+  name and the floor and tool buttons, never over them: the area name first, then each boss on a
+  row of its own with a small gap between two, then the level bar. No bar lies over the area name
+  or another bar, and what a bar says is not cut off, on a phone (390 px) and a tablet (1180 x
+  820). _(#458, review: the area name lay over "Doppleganger10" and the start of the level bar)_
+- **MAP-131** The bars take little of the Map: a boss's row is the height of its 16 px text, and the
+  level bar is a slim line no wider than 420 px on a tablet. _(#458, review: one boss and the level
+  bar covered about 220 of 1640 px on an iPad)_

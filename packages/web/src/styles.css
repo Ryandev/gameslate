@@ -4448,6 +4448,22 @@ select {
     color: var(--muted);
 }
 
+/* the strip that holds the level bar wraps, the bar going to a line of its own where its text would
+ * run out of the card (ITEMS-55) */
+.vitals-strip.has-level {
+    flex-wrap: wrap;
+    row-gap: 8px;
+}
+
+.vitals-strip.has-level > .vital:not(.level-bar) {
+    flex: 1 1 140px;
+}
+
+.vitals-strip.has-level > .level-bar {
+    flex: 1 1 auto;
+    min-width: max-content;
+}
+
 .vital {
     flex: 1;
     min-width: 0;
@@ -4515,33 +4531,43 @@ select {
     white-space: nowrap;
 }
 
-/* Along the top of the Map, under its top row; taps pass through to the map (MAP-121, MAP-123) */
-.map-status-bars {
-    position: absolute;
-    top: 56px;
-    left: 8px;
-    right: 8px;
-    z-index: 6;
+/* In the Map's top bar, a row of its own after the area name, so nothing lies over it (MAP-130);
+ * taps pass through to the map */
+.map-bar-top > .map-status-bars {
+    flex: 0 0 100%;
+    min-width: 0;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    align-items: flex-start;
+    gap: 4px;
     pointer-events: none;
 }
 
 .map-level-bar {
-    padding: 4px 10px;
+    width: 100%;
+    max-width: 420px;
+    box-sizing: border-box;
+    padding: 3px 10px;
     border-radius: 8px;
     background: color-mix(in srgb, var(--surface) 88%, transparent);
 }
 
-/* readable at arm's length: name 16 px or more, bar 12 px or more (MAP-121) */
+.boss-bars {
+    width: 100%;
+    max-width: 640px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+/* readable at arm's length: name 16 px or more, bar 12 px or more (MAP-121); one row a boss (MAP-130) */
 .boss-bar {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, auto) minmax(48px, 1fr) auto;
     align-items: center;
     column-gap: 10px;
-    row-gap: 4px;
-    padding: 8px 12px;
+    padding: 5px 12px;
     border-radius: 10px;
     background: color-mix(in srgb, var(--surface) 92%, transparent);
     border: 1px solid var(--border);
@@ -4549,20 +4575,27 @@ select {
 }
 
 .boss-bar-name {
+    min-width: 0;
     font-size: 18px;
     font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 .boss-bar-amount {
     font-size: 16px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    /* with no bar the amount takes the rest of the row, at its end */
+    grid-column: -2 / -1;
+    justify-self: end;
 }
 
 .boss-bar-track {
-    grid-column: 1 / -1;
-    height: 14px;
-    border-radius: 7px;
+    height: 12px;
+    border-radius: 6px;
     background: var(--surface-subtle);
     overflow: hidden;
 }

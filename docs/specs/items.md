@@ -285,4 +285,6 @@
   slots drawn as if carried; not reproduced, this is the behaviour as it stands)_
 - **ITEMS-55** Where the pack names its level progress (MAP-116), the vitals strip on Items shows
   the same bar and text as the Map (MAP-123), after the health and magic meters, as its own
-  meter labelled "Level progress". _(#458)_
+  meter labelled "Level progress". Where its text would run out of the strip (a phone), the strip
+  wraps and the bar takes a line of its own; nothing leaves the strip. _(#458, review: "174 to
+  level 12" ran off a phone's screen)_

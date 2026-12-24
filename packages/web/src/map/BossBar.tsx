@@ -1,4 +1,5 @@
 import type { EnemyActor } from '@gameslate/sdk';
+import { formatAmount } from '../levelProgress.js';
 import { bossesInFight, fillOf } from './enemyHealth.js';
 
 /* The named bar along the top of the Map while a boss's fight is on (MAP-121, MAP-122). */
@@ -9,7 +10,8 @@ function BossRow({ boss }: { boss: EnemyActor }) {
     const health = boss.health;
     if (!health) return null;
     const fill = fillOf(health.left, health.full);
-    const amount = health.full === undefined ? `${health.left}` : `${health.left} / ${health.full}`;
+    const left = formatAmount(health.left);
+    const amount = health.full === undefined ? left : `${left} / ${formatAmount(health.full)}`;
     return (
         <div
             className="boss-bar"

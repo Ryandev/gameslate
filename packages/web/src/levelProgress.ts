@@ -4,6 +4,9 @@ import type { Catalogue, GameState } from '@gameslate/sdk';
 
 const NUMBER = new Intl.NumberFormat('en-US');
 
+/** an amount with its thousands separator ("8,450") */
+export const formatAmount = (n: number): string => NUMBER.format(n);
+
 export interface LevelProgressView {
     /** what is left to the next level, as the game holds it */
     toNext: number;
@@ -38,7 +41,7 @@ export function levelProgressFor(
     const target = level === undefined ? 'the next level' : `level ${level + 1}`;
     return {
         toNext,
-        text: `${NUMBER.format(toNext)} to ${target}`,
+        text: `${formatAmount(toNext)} to ${target}`,
         fill:
             step !== undefined && step > 0
                 ? Math.min(1, Math.max(0, (step - toNext) / step))

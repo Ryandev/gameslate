@@ -104,7 +104,10 @@
   choice is kept while the page is open, not after a reload. A filter whose area starts "here"
   (`startsOnHere`) starts on the choice naming the place the player is in, when there is one. A
   search box over the names the player may see narrows the list too. When nothing is left the
-  list says why: which filters and words are on. _(#458, the maintainer, 2026-12-24)_
+  list says why: which filters and words are on. The line of how many are "Not met yet" and "Not
+  tracked" (the whole list's, as it is without any chip) is drawn only while no chip is held and
+  no search is typed; it is never counted from the chips. _(#458, the maintainer, 2026-12-24;
+  the lead's review: a whole list's number under a filtered one reads as a mistake)_
 - **QUEST-24** Below "Everything", a choice whose `revealWhen` is not met is not offered as a
   chip, and one chosen before is let go when it is no longer offered; a search matches only names
   the list would show (never a name it keeps back). A filter no entry of the loaded file has a

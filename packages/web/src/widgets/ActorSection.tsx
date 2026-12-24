@@ -150,6 +150,20 @@ function KeptCount({
     );
 }
 
+/* The whole list's counts, as it is without any chip: never counted from the chips, and drawn only
+ * while none is held and no search is typed, since the whole list's number under a filtered one
+ * reads as a mistake (QUEST-23). */
+function KeptCounts({ rows }: { rows: readonly ActorRow[] }) {
+    const masked = rows.filter(r => r.view === 'masked');
+    const notMet = masked.filter(r => r.met === 'unmet').length;
+    return (
+        <>
+            <KeptCount label="Not met yet" count={notMet} />
+            <KeptCount label="Not tracked" count={masked.length - notMet} unknown />
+        </>
+    );
+}
+
 export function ActorSection({
     section,
     notes,
@@ -172,14 +186,11 @@ export function ActorSection({
     const held = heldChoices(filters, picks, scope, state);
     const inFilters = rows.filter(r => passesFilters(r.facts, held));
     const shown = inFilters.filter(r => r.view === 'shown' && nameMatches(r.name, search));
-    /* the whole list as it is without the chips: holding one must not tell how many unmet sit in it */
-    const masked = rows.filter(r => r.view === 'masked');
-    const notMet = masked.filter(r => r.met === 'unmet').length;
-    const notTracked = masked.length - notMet;
     const withheld = inFilters.some(r => r.view === 'withheld' && r.met === 'unmet');
     /* something is on and nothing is shown: say what is on, not a bare empty list (QUEST-23) */
     const activeWords = activeFilterWords(filters, held, search);
-    const nothingLeft = activeWords.length > 0 && shown.length === 0;
+    const filtered = activeWords.length > 0;
+    const nothingLeft = filtered && shown.length === 0;
     const badge = badgeText(rows, scope.level === 'found');
     /* no entry has a record of being met: one mark by the title, not the same "?" on every row */
     const noRecords = rows.every(r => !r.facts.seenWhen);
@@ -226,8 +237,7 @@ export function ActorSection({
                             showMark={!noRecords}
                         />
                     ))}
-                    <KeptCount label="Not met yet" count={notMet} />
-                    <KeptCount label="Not tracked" count={notTracked} unknown />
+                    {!filtered && <KeptCounts rows={rows} />}
                     {withheld && <p className="empty-note">More not met yet</p>}
                 </div>
             )}

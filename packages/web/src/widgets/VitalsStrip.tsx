@@ -14,7 +14,7 @@ export function VitalsStrip({
     levelProgress?: LevelProgressView | null;
 }) {
     return (
-        <div className="vitals-strip">
+        <div className={levelProgress ? 'vitals-strip has-level' : 'vitals-strip'}>
             {vitals.map(v => (
                 <div
                     key={v.role}

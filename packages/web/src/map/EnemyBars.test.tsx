@@ -7,6 +7,7 @@ import { VitalsStrip } from '../widgets/VitalsStrip.js';
 import { BossBars } from './BossBar.js';
 import { MapStatusBars } from './MapStatusBars.js';
 import { LiveActorPin } from './MapPins.js';
+import { MapTopBar } from './MapChrome.js';
 import { levelProgressFor } from '../levelProgress.js';
 
 /* MAP-120 to MAP-123, ITEMS-55: the bars a live enemy's health and the level counters draw. */
@@ -62,7 +63,30 @@ describe('the boss bar (MAP-121, MAP-122)', () => {
         const r = bossBars('all', {});
         expect(r.container.querySelector('.boss-bar-name')?.textContent).toBe('Dracula');
         expect(r.container.querySelector<HTMLElement>('.boss-bar-fill')?.style.width).toBe('25%');
-        expect(r.container.querySelector('.boss-bar-amount')?.textContent).toBe('300 / 1200');
+        expect(r.container.querySelector('.boss-bar-amount')?.textContent).toBe('300 / 1,200');
+    });
+
+    it('MAP-121: amounts of 1,000 or more read with a thousands separator', () => {
+        const big = enemy({ boss: true, health: { left: 8450, full: 12000 } });
+        const r = bossBars('all', {}, [big]);
+        expect(r.container.querySelector('.boss-bar-amount')?.textContent).toBe('8,450 / 12,000');
+        const lone = bossBars('all', {}, [enemy({ boss: true, health: { left: 8450 } })]);
+        expect(lone.container.querySelector('.boss-bar-amount')?.textContent).toBe('8,450');
+    });
+
+    it("MAP-130: a boss is one row, name then bar then amount, in the bar's own box", () => {
+        const r = bossBars('all', {}, [
+            boss,
+            enemy({ id: 'e2', label: 'Slogra', boss: true, health: { left: 5, full: 9 } }),
+        ]);
+        const rows = [...r.container.querySelectorAll('.boss-bar')];
+        expect(rows).toHaveLength(2);
+        for (const row of rows)
+            expect([...row.children].map(c => c.className)).toEqual([
+                'boss-bar-name',
+                'boss-bar-track',
+                'boss-bar-amount',
+            ]);
     });
 
     it('MAP-121: with no full amount, the amount as text and no fill', () => {
@@ -134,6 +158,33 @@ describe('the level bar (MAP-123, ITEMS-55)', () => {
         expect(draw(state({ enemies: [enemy({ boss: true })] }))).toBeNull();
     });
 
+    it('MAP-130: the status bars sit in the top bar, after the area name, not over it', () => {
+        const s = state({ counters: { next: 320, step: 400, lv: 13 }, enemies: [boss] });
+        const r = render(
+            underSpoilers(
+                <MapTopBar
+                    floors={[]}
+                    activeFloorId="a"
+                    onSelectFloor={() => undefined}
+                    noteActive={false}
+                    onNote={() => undefined}
+                    nudgeActive={false}
+                    onNudge={() => undefined}
+                    place={{ title: 'Outer Wall' }}
+                    optionsOpen={false}
+                    onToggleOptions={() => undefined}
+                >
+                    <MapStatusBars p={{ catalogue, gameState: s, actorNotes: null }} />
+                </MapTopBar>,
+                scopeAt('all'),
+            ),
+        );
+        const bar = r.container.querySelector('.map-bar-top');
+        const kids = [...(bar?.children ?? [])].map(c => c.className);
+        expect(kids.at(-1)).toBe('map-status-bars');
+        expect(bar?.querySelector('.map-place-caption')).not.toBeNull();
+    });
+
     it('ITEMS-55: the vitals strip carries it after the meters', () => {
         const s = state({ counters: { next: 5, lv: 2 } });
         const r = render(
@@ -145,5 +196,17 @@ describe('the level bar (MAP-123, ITEMS-55)', () => {
         const kids = [...r.container.querySelectorAll('.vitals-strip > *')].map(e => e.className);
         expect(kids.at(-1)).toContain('level-bar');
         expect(r.container.querySelector('.level-bar-text')?.textContent).toBe('5 to level 3');
+    });
+
+    it('ITEMS-55: a strip holding the level bar may wrap; one without it is as it was', () => {
+        const s = state({ counters: { next: 5, lv: 2 } });
+        const withBar = render(
+            <VitalsStrip vitals={[]} levelProgress={levelProgressFor(catalogue, s)} />,
+        );
+        expect(withBar.container.querySelector('.vitals-strip')?.className).toContain('has-level');
+        const without = render(<VitalsStrip vitals={[{ role: 'health', label: 'H', pct: 1 }]} />);
+        expect(without.container.querySelector('.vitals-strip')?.className).not.toContain(
+            'has-level',
+        );
     });
 });

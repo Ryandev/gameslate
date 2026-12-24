@@ -10,7 +10,6 @@ import { useMapCellFocus } from '../hooks/useCellFocus.js';
 import { useVisiblePins } from '../hooks/useVisiblePins.js';
 import { MapBottomBar, MapChromeLayer, MapPopoverLayer, MapViewport } from './MapPanelParts.js';
 import type { MapPanelProps } from './map-types.js';
-import { MapStatusBars } from './MapStatusBars.js';
 
 /* Tapping the route banner zooms to at least this on its destination. */
 const BANNER_FOCUS_ZOOM = 2.05;
@@ -149,7 +148,6 @@ export function MapPanel(p: MapPanelProps) {
             >
                 {zoomKeys.hint}
                 <MapChromeLayer {...parts} {...layer} />
-                <MapStatusBars p={p} />
                 <MapPopoverLayer {...parts} nav={routing.nav} canPass={routing.canPass} />
                 <MapViewport
                     {...parts}
