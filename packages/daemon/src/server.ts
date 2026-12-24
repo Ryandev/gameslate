@@ -34,6 +34,7 @@ import type { PluginControl } from './plugins/control.js';
 import { ReadingNow } from './attach/reading-now.js';
 import { ReadingBlocks } from './attach/reading-blocks.js';
 import type { ConsentDesk } from './attach/consent-desk.js';
+import { buildOnLaunch } from './plugins/launch-build.js';
 import { answeringAt, daemonConsent } from './attach/consent-wiring.js';
 import { retiredLlmConfigNotice } from './config/retired-llm-config.js';
 import { PlayerStore, sessionReader, type KeptUnder } from './player/player-store.js';
@@ -403,6 +404,8 @@ export class GameSlateDaemon {
         clearOnEntry(live, { isNewGame, now }, msg => this.broadcast(msg));
         this.actorGap.clear();
         live.activeGameId = gameId;
+        // buildOnLaunch never rejects (a failure is logged inside it), so the drop is safe (MAP-80)
+        if (isNewGame && this.pluginControl) void buildOnLaunch(this.pluginControl, gameId);
         live.activeSchemaVersion = stateSchemaVersion;
         live.activeCapabilities = capabilities;
         clearUnsupported(live);
