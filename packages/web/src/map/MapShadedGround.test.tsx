@@ -189,6 +189,30 @@ describe('the ground shaded by height (#291)', () => {
         expect(f.named('drawArrays')).toHaveLength(12);
     });
 
+    it('MAP-102: a change of pixel density redraws at the new density, once, sending no geometry', () => {
+        const f = fakeGl();
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(f.gl as never);
+        vi.stubGlobal('devicePixelRatio', 1);
+        vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(
+            new DOMRect(0, 0, 100, 100),
+        );
+        const { container } = render(base(12));
+        const canvas = container.querySelector('canvas');
+        const wide = canvas?.width ?? 0;
+        expect(wide).toBe(100);
+        frame(RESTED);
+        const draws = f.named('drawArrays').length;
+        const sent = f.named('bufferData').length;
+        vi.stubGlobal('devicePixelRatio', 2);
+        frame();
+        expect(f.named('drawArrays')).toHaveLength(draws + 1);
+        expect(canvas?.width).toBe(wide * 2);
+        expect(f.named('bufferData')).toHaveLength(sent);
+        /* at rest again */
+        frame(3);
+        expect(f.named('drawArrays')).toHaveLength(draws + 1);
+    });
+
     describe('seen through the stage', () => {
         /* the map's box and the stage's, as laid out */
         let map = new DOMRect(0, 0, 0, 0);

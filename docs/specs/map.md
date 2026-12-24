@@ -358,6 +358,10 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   of the map the stage shows, with some room round it, is drawn, and a pan within that room draws
   nothing. A wall is the same width on the screen at every zoom. _(#291, 2026-12-23: at 5x the
   whole map in one 2,048-pixel canvas was a blur, and a wall half a CSS pixel wide)_
+- **MAP-102** The shaded ground is redrawn when the screen's pixel density changes (the browser
+  moved to another screen, or the page zoomed), at the new density, once a frame and sending no
+  geometry; until then it would stay as soft or as heavy as the screen it was drawn for. _(#345,
+  found by reading the code)_
 - _MAP-78 (not built: the maintainer's answer to a question in #291's PR on what marks a floor as
   indoors) Indoors, where the floor buttons stay as now, a floor above the player is drawn only as a
   thin outline, so it never hides the player._

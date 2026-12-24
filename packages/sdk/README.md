@@ -97,6 +97,10 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` to `0.31.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **Unreleased, no bump** (OVERLAP-05 to 07, #305): `gameslate-plugin overlap` reads each
+  line-end hyphen on its own, so a run through both a split word and a wrapped compound matches;
+  `--paraphrase` no longer cuts a sentence at a word split over lines and reads a wrapped
+  compound as kept too.
 - **Unreleased, no bump** (SPOILERS-32 to 35, #206): `revealOnly(why)`, a gate only the player's
   Reveal opens; `openAfter(flag, { atLeast })`, an unproven flag paired with a proven condition;
   `unpairedUnprovenGates(catalogue, unprovenFlags)`, the Ref entries that read an unproven flag
