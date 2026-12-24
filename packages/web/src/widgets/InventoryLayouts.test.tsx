@@ -765,9 +765,11 @@ describe('InventoryLayouts', () => {
         /* #328: with no inventory read at all, nothing is drawn as carried */
         it('ITEMS-54: draws every slot not tracked, none held, when no inventory is read', () => {
             const r = render(weaponsUi(undefined, {}, 'java'));
-            const cells = drawn(r.container);
-            expect(cells.length).toBeGreaterThan(0);
-            expect(cells.map(([, cls]) => cls)).toEqual(cells.map(() => 'is-untracked'));
+            /* the exact cells: Spinner's `when` is definitely unmet at java, so it is left out */
+            expect(drawn(r.container)).toEqual([
+                ['Gun (not tracked)', 'is-untracked'],
+                ['Starburst (not tracked)', 'is-untracked'],
+            ]);
         });
 
         it("deselects a slot that stops applying, so its detail doesn't reopen on return", () => {

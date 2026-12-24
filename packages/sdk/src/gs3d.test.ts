@@ -290,6 +290,50 @@ describe('GS3D version 3: the cell of each triangle', () => {
         expect(meshProblem(base())).toBeNull();
     });
 
+    /* Why: flipping the version word of a v3 mesh fails on length, not on version, so it never
+     * ran an older reader (#356). This is a fixed v3 mesh against a copy of the reader as it was
+     * before version 3 (versions 1 and 2 only, the version check as it then read) */
+    it('MAP-95: a fixed version 3 mesh is refused by a reader of versions 1 and 2 only', () => {
+        const hex = (...parts: string[]) =>
+            Uint8Array.from(parts.join('').match(/../g) ?? [], b => parseInt(b, 16));
+        const v3 = hex(
+            '47533344', // GS3D
+            '03000000', // version 3
+            '03000000', // opaque indices
+            '00000000', // translucent indices
+            '03000000', // distinct vertices
+            '00000000', // centre height
+            '02000000', // index width
+            '01000000', // one cell name
+            '00'.repeat(3 * GS3D_VERTEX_BYTES), // three vertices
+            '000001000200', // indices 0, 1, 2
+            '0100', // the triangle's cell is the first name
+            '0161', // the name "a"
+        );
+        /* the old reader: magic, then the versions it knows, and v2's exact length */
+        const oldReader = (data: Uint8Array): string | null => {
+            const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+            if (String.fromCharCode(...data.subarray(0, 4)) !== 'GS3D') return 'not GS3D';
+            const version = view.getUint32(4, true);
+            if (version === 2) {
+                const need =
+                    32 +
+                    view.getUint32(16, true) * 36 +
+                    (view.getUint32(8, true) + view.getUint32(12, true)) * view.getUint32(24, true);
+                return data.length === need ? null : 'length';
+            }
+            if (version !== 1) return 'not GS3D version 1 or 2';
+            return null;
+        };
+        expect(oldReader(v3)).toBe('not GS3D version 1 or 2');
+        /* the same copy reads what it always did, so the refusal is the version's */
+        expect(oldReader(v1Mesh(QUAD, WATER))).toBeNull();
+        expect(oldReader(base())).toBeNull();
+        /* and today's reader still takes the fixed bytes, so they are a real version 3 mesh */
+        expect(meshProblem(v3)).toBeNull();
+        expect(parseMesh(v3).version).toBe(3);
+    });
+
     it('MAP-93: a mesh with cells is a valid asset output', () => {
         expect(isValidAssetOutput({ kind: 'mesh', id: 'm', data: made(), atlas: 'a' })).toBe(true);
     });

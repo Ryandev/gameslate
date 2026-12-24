@@ -278,6 +278,8 @@
   full inventory. A list the game isn't reporting still says "Not tracked", and a page with no
   pack inventory still says "No gear recorded yet." _(#328, Demon's Souls pack work)_
 - **ITEMS-54** With no inventory read at all, a slot whose item or `when` is unknown is drawn not
-  tracked (dashed, "?" count), never as held and never as missing; it is not hidden, since
-  hiding it would read as "not there" (fail-loud: unknown is not false). _(#328 reported such
+  tracked (dashed, "?" count), never as held and never as missing; an unknown slot is never
+  hidden, since hiding it would read as "not there" (fail-loud: unknown is not false). A slot whose
+  `when` is known to be unmet (a place the player isn't in) is still left out, as it is with an
+  inventory read. _(#328 reported such
   slots drawn as if carried; not reproduced, this is the behaviour as it stands)_
