@@ -245,6 +245,41 @@ process.stdout.write(JSON.stringify({ first, second, lines }));`,
         }
     });
 
+    it('asks for no more than the one byte past the bound in its last read', () => {
+        const root = tmp();
+        fs.mkdirSync(path.join(root, 'doom'));
+        const file = path.join(root, 'doom', 'manifest.json');
+        fs.writeFileSync(file, JSON.stringify({ locations: { map07: { name: 'Central' } } }));
+        fs.truncateSync(file, LOCATION_MANIFEST_MAX_BYTES + 1);
+        const real = fs.fstatSync.bind(fs);
+        const statSpy = vi.spyOn(fs, 'fstatSync').mockImplementation((fd: number) => {
+            const stat = real(fd);
+            Object.defineProperty(stat, 'size', { value: 10 });
+            return stat;
+        });
+        const asked: number[] = [];
+        const realRead = fs.readSync.bind(fs);
+        const readSpy = vi
+            .spyOn(fs, 'readSync')
+            .mockImplementation((...args: Parameters<typeof realRead>) => {
+                /* the code reads into a fresh buffer of the size it asks for */
+                asked.push(args[1].byteLength);
+                return realRead(...args);
+            });
+        try {
+            const lines: string[] = [];
+            localLocationNames(root, line => lines.push(line))('doom');
+            expect(lines).toHaveLength(1);
+            /* the cap, not the file's end, limits the last request: a file that keeps growing
+             * would otherwise be read a whole chunk past the bound */
+            expect(asked.length).toBeGreaterThan(1);
+            expect(asked.reduce((a, b) => a + b, 0)).toBe(LOCATION_MANIFEST_MAX_BYTES + 1);
+        } finally {
+            readSpy.mockRestore();
+            statSpy.mockRestore();
+        }
+    });
+
     it('gives no names for a path under a file (ENOTDIR), and logs it once', () => {
         const root = tmp();
         fs.writeFileSync(path.join(root, 'doom'), 'not a folder');
