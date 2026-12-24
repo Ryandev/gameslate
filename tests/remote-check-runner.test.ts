@@ -1257,12 +1257,40 @@ describe('the run folder', () => {
         /* what a check could write into its own .git: a filter that runs on checkout */
         fs.appendFileSync(
             path.join(run, '.git', 'config'),
-            `[filter "evil"]\n\tsmudge = sh -c 'touch ${marker}; cat'\n\tclean = cat\n\trequired = true\n`,
+            `[filter "evil"]\n\tsmudge = "sh -c 'touch ${marker}; cat'"\n\tclean = cat\n\trequired = true\n`,
         );
         fs.mkdirSync(path.join(run, '.git', 'info'), { recursive: true });
         fs.writeFileSync(path.join(run, '.git', 'info', 'attributes'), '* filter=evil\n');
         fs.writeFileSync(path.join(run, 'a.txt'), 'rewritten by the check\n');
+        expect(git(run, ['config', '--get', 'filter.evil.smudge'])).toBe(
+            `sh -c 'touch ${marker}; cat'`,
+        );
         expect(resetWorkdir(layout, args, env)).toBeUndefined();
+        expect(fs.existsSync(marker)).toBe(false);
+        expect(fs.readFileSync(path.join(run, 'a.txt'), 'utf8')).toBe('changed\n');
+        /* the index is the runner's own temp one: the mirror is left without an index */
+        expect(fs.existsSync(path.join(layout.mirror('x'), 'index'))).toBe(false);
+    });
+
+    it("REMOTE-16: the reset doesn't read the check's XDG attributes", async () => {
+        const { layout, args } = pushed();
+        const io = { env, say: () => {}, step: () => Promise.resolve({ status: 0 }) };
+        expect((await prepareWorkdir(layout, args, io)).kind).toBe('ready');
+        const run = layout.run(args.runId);
+        const marker = path.join(tmp('marker'), 'ran');
+        /* the runner's gitconfig (the sandbox's GIT_CONFIG_GLOBAL) defines the filter... */
+        const gitconfig = path.join(tmp('gitconfig'), 'config');
+        fs.writeFileSync(
+            gitconfig,
+            `[filter "evil"]\n\tsmudge = "sh -c 'touch ${marker}; cat'"\n\tclean = cat\n\trequired = true\n`,
+        );
+        /* ...and the check, which owns its XDG_CONFIG_HOME, assigns it to every file */
+        const xdg = tmp('xdg');
+        fs.mkdirSync(path.join(xdg, 'git'));
+        fs.writeFileSync(path.join(xdg, 'git', 'attributes'), '* filter=evil\n');
+        const checkEnv = { ...env, GIT_CONFIG_GLOBAL: gitconfig, HOME: xdg, XDG_CONFIG_HOME: xdg };
+        fs.writeFileSync(path.join(run, 'a.txt'), 'rewritten by the check\n');
+        expect(resetWorkdir(layout, args, checkEnv)).toBeUndefined();
         expect(fs.existsSync(marker)).toBe(false);
         expect(fs.readFileSync(path.join(run, 'a.txt'), 'utf8')).toBe('changed\n');
     });

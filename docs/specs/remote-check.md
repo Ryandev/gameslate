@@ -57,7 +57,10 @@ Why: the laptop runs one full check at a time, which held the team to about four
   into that folder, so its `.git/config` or `.git/info/attributes` may name a filter driver or
   other config that git would honour outside the sandbox. The reset's git runs against the
   runner's mirror (`--git-dir`), with an index of the runner's own outside the run's folder and
-  the run's folder only as `--work-tree`; a filter planted in the run's config doesn't run.
+  the run's folder only as `--work-tree`; a filter planted in the run's config doesn't run. Its
+  `HOME` and `XDG_CONFIG_HOME`, which the check can write, point at an empty folder of the
+  runner's own (made and removed with the index's), so the check's `git/attributes` and
+  `git/ignore` are not read either.
 
 ## The demo on the PC (#254)
 

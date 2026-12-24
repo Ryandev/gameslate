@@ -171,10 +171,19 @@ export function resetWorkdir(layout, args, env) {
     /*
      * The check wrote into the run's `.git`, so its config and attributes can't be read: git runs
      * on the runner's mirror, with an index of the runner's own and the run's folder as only the
-     * work tree. The run's `.git` is a folder inside that work tree, left as it is.
+     * work tree. The run's `.git` is a folder inside that work tree, left as it is. HOME and
+     * XDG_CONFIG_HOME are the check's (it can write them): git would read `git/attributes` and
+     * `git/ignore` there, so they point at an empty folder of the runner's own.
      */
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'gameslate-reset-'));
-    const gitEnv = { ...env, GIT_INDEX_FILE: path.join(scratch, 'index') };
+    const empty = path.join(scratch, 'empty');
+    fs.mkdirSync(empty);
+    const gitEnv = {
+        ...env,
+        GIT_INDEX_FILE: path.join(scratch, 'index'),
+        HOME: empty,
+        XDG_CONFIG_HOME: empty,
+    };
     const kept = [...INSTALLED, '.git'];
     const inRun = rest => ['--git-dir', layout.mirror(args.repo), '--work-tree', run, ...rest];
     try {
