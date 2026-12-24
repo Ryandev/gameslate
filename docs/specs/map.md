@@ -572,3 +572,15 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   objective is second and "3. Locate secret hangar" where it is third. A pin whose objective isn't
   active keeps its own label, so nothing only a harder difficulty has shows. _(#388, the
   maintainer, 2026-12-24)_
+- **MAP-115** A pack's live enemy may carry its hit points as the game holds them: what is left
+  and, where the pack knows it, the full amount; and a flag saying it is a boss. A pack that
+  gives neither reads as before, and a change in what is left reaches the phone though the enemy
+  stood still. (The bar under the pin and the named boss bar along the top of the Map are not
+  built: the web half of #458.) _(#458, the maintainer, 2026-12-24: "no enemy health bars")_
+- **MAP-116** A pack may name, by its own ids, the counters of its level progress: what is
+  left to the next level (0 at the cap), and optionally the size of the current level's step and
+  the level now. With a step, the Map draws a slim bar filled by (step - left) / step and the
+  amount left ("320 to level 14"); without a step, or at the cap, the amount left as text only. A
+  counter it names that the pack doesn't declare is a problem the pack check reports. A pack
+  that names none reads as before. (The bar is not built: the web half of #458.) _(#458, the maintainer, 2026-12-24: "no exp bar, cannot see when I will level up
+  next")_

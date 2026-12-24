@@ -86,3 +86,16 @@
   in order, however wide the screen: an iPad in landscape shows no second or third column.
   _(the maintainer, 2026-12-22, on #223: "its 1 column, many rows. Do that instead of 3 columns
   many rows (ipad landscape)")_
+- **QUEST-20** A pack's Ref list of enemies may name its filters: each a kind (boss or not, area)
+  with its own choices, each choice a chip. The list stays one list; a pack that names none
+  reads as before. (The chips are not built: the web half of #458.) _(#458, the maintainer,
+  2026-12-24: "how about a filter under enemies instead, in case we want different filters later
+  like by area etc")_
+- **QUEST-21** An enemy's facts may say which choices of which filters it is in, several choices
+  of one filter allowed (met in two areas); a filter or choice the list doesn't declare, a
+  repeated id, or an area filter that starts on "here" with no choice naming a place is a problem
+  the pack check reports, never drawn as if it were fine. _(#458)_
+- **QUEST-22** A filter's choice may be held back by a condition (an area not reached), so below
+  the "Everything" spoiler setting it is not offered before then; a condition naming something the
+  pack doesn't declare is reported by the pack check. (Holding it back in the app is not built:
+  the web half of #458.) _(#458, the maintainer, 2026-12-24: "an area not reached isn't offered")_
