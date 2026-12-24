@@ -64,11 +64,19 @@ export function tabFailureMessage(label, state) {
 export async function openPanel(page, label, options = {}) {
     const timeoutMs = options.timeoutMs ?? TAB_OPEN_TIMEOUT_MS;
     const tab = `[data-panel-tab="${idOf(label)}"]`;
-    await page.click(tab);
+    /* one deadline for the click and the wait, so a tab that never renders fails within timeoutMs */
+    const deadline = Date.now() + timeoutMs;
+    const remaining = () => Math.max(1, deadline - Date.now());
     try {
-        await page.waitForSelector(`${tab}[aria-current="page"]`, { timeout: timeoutMs });
+        await page.click(tab, { timeout: remaining() });
+        await page.waitForSelector(`${tab}[aria-current="page"]`, { timeout: remaining() });
     } catch (cause) {
-        /* only the wait's timeout becomes the check's words; the cause stays attached */
+        /* only a timeout means the tab didn't open; anything else (a closed page, a bad selector)
+         * is not that story and goes up unchanged */
+        const timedOut =
+            cause instanceof Error &&
+            (cause.name === 'TimeoutError' || cause.message.includes('Timeout'));
+        if (!timedOut) throw cause;
         let message = `${label} tab didn't open`;
         try {
             message = tabFailureMessage(label, await page.evaluate(readTabState));
