@@ -50,6 +50,15 @@ export interface MonoLayout {
         readonly name: number;
         readonly namespace: number;
         readonly fieldCount: number;
+        /** The newer Mono keeps a generic instance's (`List<Pin>`) field count only in the class it was
+         * made from (`List<T>`): how to tell one, and the way there. */
+        readonly genericInstance: null | {
+            readonly kindAt: number;
+            readonly kind: number;
+            /** the instance's description, then the class within it */
+            readonly madeFrom: number;
+            readonly definition: number;
+        };
         readonly fields: number;
         readonly runtimeInfo: number;
         readonly nextInRow: number;
@@ -69,6 +78,9 @@ export interface MonoLayout {
     readonly objectHeader: number;
     readonly objects: MonoObjects;
 }
+
+/** What Mono's source fixes. The rest only a built library shows: which it is, and its list. */
+export type MonoStructs = Omit<MonoLayout, 'unity' | 'library' | 'identity' | 'assemblyList'>;
 
 /*
  * Unity 2017.4.40f1, from Blasphemous for Linux. Read off the library's own accessors on 2026-12-23:
@@ -95,6 +107,7 @@ const UNITY_2017_4: MonoLayout = {
         name: 0x48,
         namespace: 0x50,
         fieldCount: 0x94,
+        genericInstance: null,
         fields: 0xa8,
         runtimeInfo: 0xf8,
         nextInRow: 0x100,
@@ -103,6 +116,41 @@ const UNITY_2017_4: MonoLayout = {
     typeAttributes: 0x08,
     runtimeInfo: { lastDomain: 0x00, tables: 0x08 },
     statics: { kind: 'slot', at: 0x18 },
+    objectHeader: 0x10,
+    objects: { stringLength: 0x10, stringChars: 0x14, arrayLength: 0x18, arrayItems: 0x20 },
+};
+
+/*
+ * Unity 6000.0's `libmonobdwgc-2.0.so` on Linux x86-64. COMPUTED FROM SOURCE, NOT YET SEEN ON A
+ * RUNNING GAME: `offsetof` in Unity's own Mono source at tag 6000.0.50f1 (MIT), the same at 6000.0.0f1,
+ * 6000.0.61f1 and 6000.0.87f1 (2026-12-24, `mono-source.test.ts`). The `asr` crate (Apache-2.0 or MIT)
+ * measured the same on Linux for 2021.2.0f1.
+ *
+ * Not in `MONO_LAYOUTS`, so every Unity 6 game is still refused. A layout also needs the build id of
+ * the game's own `UnityPlayer.so` and where its library keeps the assembly list, which no source gives:
+ * docs/specs/unity-mono.md, "Adding a Mono library".
+ */
+export const UNITY_6000_0_STRUCTS: MonoStructs = {
+    assembly: { name: 0x10, image: 0x60 },
+    classTable: { size: 0x4d0 + 0x18, rows: 0x4d0 + 0x20 },
+    cls: {
+        bytes: 0x108,
+        finished: { at: 0x20, bit: 0x01 },
+        image: 0x38,
+        parent: 0x28,
+        nestedIn: 0x30,
+        name: 0x40,
+        namespace: 0x48,
+        fieldCount: 0xf8,
+        genericInstance: { kindAt: 0x1b, kind: 3, madeFrom: 0xe8, definition: 0x00 },
+        fields: 0x90,
+        runtimeInfo: 0xc8,
+        nextInRow: 0x100,
+    },
+    field: { bytes: 0x20, type: 0x00, name: 0x08, offset: 0x18 },
+    typeAttributes: 0x08,
+    runtimeInfo: { lastDomain: 0x00, tables: 0x08 },
+    statics: { kind: 'after-methods', methods: 0x48, methodCount: 0x54 },
     objectHeader: 0x10,
     objects: { stringLength: 0x10, stringChars: 0x14, arrayLength: 0x18, arrayItems: 0x20 },
 };

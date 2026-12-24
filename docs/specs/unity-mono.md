@@ -55,6 +55,10 @@ reader.
 - **MONO-06** Each layout's offsets agree with that library's own code (its accessor functions), or,
   for the few that none shows, with objects of known values made by that library. _Held by a test run
   by hand with the library (`UNITY_MONO_LIBRARY`), since it can't be committed._
+- **MONO-16** Structs worked out from Unity's source, before anyone has the library, are what the
+  compiler makes of that source, by a way that gives a measured library's layout too. They are no
+  layout by themselves: every game on that Mono is refused until its own library is measured. _Held by
+  a test run by hand with the source (`UNITY_MONO_SOURCE_OLD`, `UNITY_MONO_SOURCE_6000`)._
 
 ### Finding classes and fields
 
@@ -107,7 +111,9 @@ and 65,536 classes in a table, 32 parents, 4,096 fields a class, 512 bytes a nam
 ## Adding a Mono library
 
 One entry in `mono-layouts.ts`: which library, whose build id names it, and its offsets. Unity 6
-(Hollow Knight: Silksong) needs one for `libmonobdwgc-2.0.so`. With a copy of the game:
+(Hollow Knight: Silksong) needs one for `libmonobdwgc-2.0.so`: its structs are there already
+(`UNITY_6000_0_STRUCTS`, from source, below), so only the build id and the assembly list are missing,
+then the proof. With a copy of the game:
 
 1. **Identity.** `readelf -n libmonobdwgc-2.0.so UnityPlayer.so`. Unity stopped giving the library a
    build id after 2019.4 (`asr`'s finding), so `UnityPlayer.so`'s names the version: `identity` says
@@ -117,8 +123,8 @@ One entry in `mono-layouts.ts`: which library, whose build id names it, and its 
    `mono_assembly_get_image`: each is one load, and its displacement is the offset. The first load of
    an address in `mono_assembly_foreach` is the assembly list.
 3. **What it doesn't show**, started from `asr`'s nearest measured entry (Linux 2021.2): the class
-   cache, its size and rows, next class, runtime info, the field count (kept only by classes of some
-   kinds there) and the flag for a finished class (`mono_class_init` tests it first).
+   cache, its size and rows, next class, runtime info, the field count (a generic instance has none of
+   its own there: `genericInstance`) and the flag for a finished class (`mono_class_init` tests it first).
 4. **Statics.** There they follow the class's method table, so the entry says `after-methods` with
    where the table starts and where its length is kept. Unity 2017's old Mono has one slot.
 5. **Prove it.** Run the check of MONO-06 with `UNITY_MONO_LIBRARY`, `UNITY_MONO_MANAGED` (the game's
@@ -127,6 +133,27 @@ One entry in `mono-layouts.ts`: which library, whose build id names it, and its 
    string and an array with Mono's own. It must pass whole. The entry above did on 2026-12-23.
 6. **The game.** The plugin then pins the program and the game code. Proton needs more: a PE library
    in `findModule`.
+
+### From Unity's source
+
+The structs, but not the build id nor the assembly list, can be had without the game: Unity publishes
+its Mono (`Unity-Technologies/mono`, the runtime under MIT), with a tag per Unity version. `mono-source.test.ts`
+compiles a program of ours (`testing/mono-source/`) against its headers and compares what `offsetof`
+says. Nothing of the source is committed, and none of its build scripts run.
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse -b 6000.0.50f1 https://github.com/Unity-Technologies/mono <folder>
+git -C <folder> sparse-checkout set mono        # for the branch unity-2017.4: mono eglib
+UNITY_MONO_SOURCE_OLD=<2017.4> UNITY_MONO_SOURCE_6000=<6000.0> yarn vitest run packages/sources/src/mono
+```
+
+Checked 2026-12-24: `unity-2017.4` gives the whole of what was measured on Blasphemous's library, and
+2021.2.0f1 what `asr` measured on Linux. 6000.0.0f1, .50f1, .61f1 and .87f1 all give the same.
+
+- **The switches that move a struct**: netcore, big arrays and the small config, all off in Unity's
+  Linux player build (`external/buildscripts/build.pl`). It leaves COM out, which moves nothing read here.
+- **Windows' Mono differs**: its compiler packs bit fields another way, so the class's fields from
+  `parent` on sit 8 bytes later. A layout is for one system's library, never both.
 
 ## Security design (`.claude/rules/security-design.md`)
 
@@ -164,7 +191,7 @@ programs).
   `mscorlib`, which can be asked for by name (checked in the test host). A list of structs isn't.
 - **Not built:** nested classes and structs by name, Windows and Proton games (a PE library), IL2CPP
   games (no Mono), and Unity's newer Mono (`libmonobdwgc-2.0.so`), which is recognised and refused
-  until its layout is measured.
+  until its layout is measured: Unity 6's structs are known from source only (MONO-16).
 - **Built before the playthrough probe** that #297 waits for, at the maintainer's request
   (2026-12-23). Until it passes, no plugin ships a position read this way.
 

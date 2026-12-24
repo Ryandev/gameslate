@@ -1,7 +1,7 @@
 import { guard, guardNotNull, MONO_LIMITS, type MonoAnswer, type MonoQuery } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import type { LoadedBuild } from '../elf.js';
-import { MONO_LAYOUTS, type MonoLayout } from './mono-layouts.js';
+import { MONO_LAYOUTS, UNITY_6000_0_STRUCTS, type MonoLayout } from './mono-layouts.js';
 import { MonoReader, MS_A_CALL, READS_A_CALL } from './mono-reader.js';
 import { FakeMono } from './testing/fake-mono.js';
 
@@ -9,14 +9,13 @@ const [first] = MONO_LAYOUTS;
 guardNotNull(first, 'no layout to test with');
 const old: MonoLayout = first;
 
-/* the newer Mono's shape: named by UnityPlayer.so, statics after the methods. Its numbers are made
- * up; it shows that such a library is one more entry (docs/specs/unity-mono.md). */
+/* Unity 6's, with a made-up build id and place of the list: only the game's own library has those */
 const newer: MonoLayout = {
-    ...old,
+    ...UNITY_6000_0_STRUCTS,
+    unity: '6000.0',
     library: 'libmonobdwgc-2.0.so',
     identity: { file: 'UnityPlayer.so', buildId: 'aa'.repeat(20) },
-    classTable: { size: 0x4d8, rows: 0x4e0 },
-    statics: { kind: 'after-methods', methods: 0x48, methodCount: 0x9c },
+    assemblyList: 0x5000,
 };
 
 /* one clock reading for ever, so only the reads count */
@@ -74,6 +73,34 @@ function withHero(layout?: MonoLayout) {
     return { ...g, hero, want: right(g.mono, hero) };
 }
 
+/* a class whose parent is a `Holder<…>`, made from the `Holder<T>` Mono lists */
+function withInstance(layout: MonoLayout) {
+    const { mono, image, object, thing } = game(layout);
+    if (layout.identity.file !== layout.library)
+        mono.modules.set(layout.identity.file, {
+            base: 1n,
+            build: { kind: 'id', id: layout.identity.buildId },
+        });
+    const holder = {
+        name: 'Holder`1',
+        fields: [
+            { name: 'first', offset: 16 },
+            { name: 'second', offset: 24 },
+        ],
+    };
+    const madeFrom = mono.cls(image, { ...holder, parent: object });
+    const parent = mono.cls(image, { ...holder, parent: thing, madeFrom });
+    mono.cls(image, { name: 'Bag', parent, fields: [{ name: 'own', offset: 32 }] });
+    return mono;
+}
+const BAG: MonoQuery = {
+    bag: { assembly: 'Game', name: 'Bag', fields: ['own', 'first', 'second'] },
+};
+const BAG_FOUND = {
+    kind: 'found',
+    classes: { bag: { fields: { own: 32, first: 16, second: 24 } } },
+};
+
 const right = (mono: FakeMono, hero: number): MonoAnswer => ({
     kind: 'found',
     classes: {
@@ -103,6 +130,14 @@ describe('MonoReader finds classes and fields', () => {
             build: { kind: 'id', id: newer.identity.buildId },
         });
         expect(readerOf(g.mono).find(QUERY)).toEqual(g.want);
+    });
+
+    it.each([
+        ['the older', old],
+        ['the newer', newer],
+    ])("MONO-07: in %s Mono, a parent's fields when it is a generic instance", (_, layout) => {
+        const mono = withInstance(layout);
+        expect(readerOf(mono).find(BAG)).toMatchObject(BAG_FOUND);
     });
 
     it('MONO-07: a nested class is never taken for a top-level one of its name', () => {
@@ -230,6 +265,19 @@ describe('MonoReader refuses', () => {
             'reason',
             expect.stringContaining('libmonobdwgc-2.0.so'),
         );
+    });
+
+    it('MONO-05: Unity 6 with any build of its player, since its structs alone are no layout', () => {
+        const { mono } = withHero(newer);
+        mono.modules.set('UnityPlayer.so', {
+            base: 1n,
+            build: { kind: 'id', id: newer.identity.buildId },
+        });
+        expect(new MonoReader(mono).find(QUERY)).toEqual({
+            kind: 'refused',
+            reason: `GameSlate can't read this version of Unity's Mono (libmonobdwgc-2.0.so: UnityPlayer.so build ${newer.identity.buildId})`,
+        });
+        expect(MONO_LAYOUTS.map(l => l.library)).toEqual(['libmono.so']);
     });
 
     it.each([
@@ -384,6 +432,19 @@ describe('MONO-12: MonoReader is never wrong', () => {
             });
             expect(settle(reader), `after read ${bad} failed`).toEqual(want);
         }
+    });
+
+    it("whichever read of a generic instance's fields fails", () => {
+        const whole = withInstance(newer);
+        readerOf(whole).find(BAG);
+        for (let bad = 0; bad < whole.reads.length; bad++) {
+            const mono = withInstance(newer);
+            const reader = readerOf(mono);
+            mono.beforeRead = n => n === bad;
+            expect(reader.find(BAG).kind, `read ${bad} failing`).toBe('waiting');
+            expect(reader.find(BAG), `after read ${bad} failed`).toMatchObject(BAG_FOUND);
+        }
+        expect(whole.reads.length).toBeGreaterThan(20);
     });
 
     it('whichever read the class table is rebuilt under', () => {

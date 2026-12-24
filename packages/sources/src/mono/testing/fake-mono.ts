@@ -29,6 +29,8 @@ export interface FakeClass {
     fields?: readonly FakeField[];
     parent?: number;
     nestedIn?: number;
+    /** the generic class this one is an instance of: Mono lists none of those */
+    madeFrom?: number;
     /** false for one Mono lists but hasn't laid out: a field count and no fields yet */
     finished?: boolean;
     /** false for one whose statics the game hasn't set up */
@@ -162,12 +164,24 @@ export class FakeMono implements MonoProcess {
         this.write(at + cls.name, this.text(c.name), 8);
         this.write(at + cls.namespace, this.text(c.namespace ?? ''), 8);
         this.write(at + cls.fieldCount, c.fields?.length ?? 0, 4);
+        if (c.madeFrom !== undefined) this.makeInstance(at, c.madeFrom);
         if (this.layout.statics.kind === 'after-methods')
             this.write(at + this.layout.statics.methodCount, METHODS, 4);
         if (c.finished !== false) this.finish(at, c.fields ?? []);
         if (c.setUp !== false && c.finished !== false) this.setUp(at);
-        this.list(image, at);
+        if (c.madeFrom === undefined) this.list(image, at);
         return at;
+    }
+
+    /* what a generic instance has where another class keeps its field count is some other object's */
+    private makeInstance(cls: number, definition: number): void {
+        const { fieldCount, genericInstance } = this.layout.cls;
+        if (genericInstance === null) return;
+        const description = this.alloc(16);
+        this.write(description + genericInstance.definition, definition, 8);
+        this.write(cls + genericInstance.madeFrom, description, 8);
+        this.write(cls + genericInstance.kindAt, genericInstance.kind, 1);
+        this.write(cls + fieldCount, 1, 4);
     }
 
     private list(image: number, cls: number): void {

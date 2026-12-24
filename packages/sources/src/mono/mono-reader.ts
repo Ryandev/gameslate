@@ -8,6 +8,7 @@ import {
 import { monotonicMs } from '../clock.js';
 import type { LoadedBuild } from '../elf.js';
 import type { LoadedModule } from '../memory.js';
+import { readFieldCount } from './mono-field-count.js';
 import { MONO_LAYOUTS, MONO_LIBRARIES, UNITY_PLAYER, type MonoLayout } from './mono-layouts.js';
 import { MonoMemory, NotYet } from './mono-memory.js';
 
@@ -370,7 +371,7 @@ class Lookup {
 
     private ownFields(row: DataView): Map<string, Field> {
         const { cls, field } = this.layout;
-        const count = row.getInt32(cls.fieldCount, true);
+        const count = readFieldCount(this.memory, cls, row);
         const table = this.memory.pointerIn(row, cls.fields);
         if (count < 0 || count > MOST_FIELDS || (count > 0 && table === 0))
             throw new NotYet("a class's fields to settle");
