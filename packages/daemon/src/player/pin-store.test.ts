@@ -268,6 +268,20 @@ describe('what unpaired devices may use, and the worst character', () => {
         expect(kept['game-1']).toBeUndefined();
     });
 
+    it('NETWORK-27: with a game at its notes limit, editing the oldest note and adding one drops an older note, not the edited one', () => {
+        const full = {
+            g: Array.from({ length: MAX_CUSTOM_PINS_PER_GAME }, (_, i) => note(`n${i}`)),
+        };
+        const edited = upsertCustomPin(full, 'g', note('n0', { label: 'edited' }));
+        const grown = upsertCustomPin(edited ?? {}, 'g', note('fresh'));
+        const ids = grown?.g?.map(p => p.id) ?? [];
+        expect(ids).toHaveLength(MAX_CUSTOM_PINS_PER_GAME);
+        expect(ids).toContain('n0');
+        expect(ids).not.toContain('n1');
+        expect(grown?.g?.find(p => p.id === 'n0')?.label).toBe('edited');
+        expect(ids.at(-1)).toBe('fresh');
+    });
+
     it('NETWORK-25: with the unpaired share full, a note and a mark from the PC or a paired device are kept', () => {
         const unpaired = fillCustom(UNPAIRED_PIN_LIMITS);
         expect(upsertCustomPin(unpaired, 'game-0', heavy('more'), UNPAIRED_PIN_LIMITS)).toBeNull();

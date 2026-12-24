@@ -87,13 +87,19 @@ const overTheLineSince = new WeakMap<WebSocket, number>();
 /* the screens skipped while over it: they missed something, and nothing on the page would say so */
 const missedWhileOver = new WeakSet<WebSocket>();
 
+/* A screen is sent nothing directly while its queue is over the line, or while it is marked
+ * skipped: the welcome that is coming carries the same data (NETWORK-26). */
+function holdsBack(ws: WebSocket): boolean {
+    return missedWhileOver.has(ws) || ws.bufferedAmount > MAX_BUFFERED_BYTES;
+}
+
 export function broadcastTo(
     clients: ReadonlySet<WebSocket>,
     msg: ServerWsMessage,
     droppablePositionFrame: boolean,
     opts: {
         now?: () => number;
-        /** welcomes a screen again, once it is back under the line after missing messages */
+        /** welcomes a screen again, once its queue is down to CAUGHT_UP_BYTES after missing messages */
         catchUp?: (ws: WebSocket) => void;
     } = {},
 ): void {
@@ -245,7 +251,7 @@ function handleClientMessage(
         case 'resync':
             /* a full state is asked for again and again by a screen that isn't reading the last:
              * not while that socket's queue is over the line, or the bound is a way round (NETWORK-25) */
-            if (ws.bufferedAmount > MAX_BUFFERED_BYTES) return;
+            if (holdsBack(ws)) return;
             sendFullState(host, ws);
             return;
         case 'spotlight':
@@ -349,7 +355,7 @@ function mayNameGame(host: WsHost, held: Record<string, unknown>, gameId: string
  * is kept, so it isn't left showing a note or mark that the next welcome would drop. Not while its
  * queue is over the line. */
 function refusedPins(host: WsHost, ws: WebSocket, which: 'custom' | 'completed'): void {
-    if (ws.bufferedAmount > MAX_BUFFERED_BYTES) return;
+    if (holdsBack(ws)) return;
     if (which === 'custom')
         sendTo(ws, {
             type: 'ui:customPins',

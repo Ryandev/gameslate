@@ -169,8 +169,8 @@ address.
   still connecting opens no second one. _(#233.)_
 - **NETWORK-24** A screen whose socket has more than 4 MiB the daemon sent and it hasn't read is
   cut off, but only when it is still over that line 5 s after it was first seen over (a welcome
-  is over it as it is sent, and drains); until then it is sent nothing, and once it is back under
-  the line it is welcomed again, so it isn't left out of date. A `resync` is not answered while its
+  is over it as it is sent, and drains); until then it is sent nothing, and once its queue is down
+  to 64 KiB (NETWORK-26) it is welcomed again, so it isn't left out of date. A `resync` is not answered while its
   queue is over the line. A trail from a screen has at most 200 waypoints, and the trail's and the
   spotlight's labels and ids are bounded as a state's are, so the budget of messages also bounds
   what the daemon queues. The bound is per screen: the daemon's most is that times the sockets it
@@ -186,7 +186,9 @@ address.
   loaded when the file is read, and a plugin missing today keeps its notes. _(#233.)_
 - **NETWORK-26** A screen that was skipped while over the line is welcomed again only once its queue
   is down to 64 KiB, not at once when it is under the line: a welcome that puts a slow screen back
-  over the line would start it again. Until then it is sent nothing, and its 5 s grace (NETWORK-24)
+  over the line would start it again. Until then it is sent nothing: a `resync` and the pins a
+  refused note or mark is answered with are not sent either, as the welcome to come carries them
+  (the first-time read prompt's one small message stays). Its 5 s grace (NETWORK-24)
   runs on from when it was first over, so a screen that never drains that far is still cut off.
   _(#299: 0.9 MB of pins at 12 Mbit/s looped.)_
 - **NETWORK-27** A note written or replaced is its game's newest, as a mark is, so a file read over
