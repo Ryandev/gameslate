@@ -297,6 +297,35 @@ describe('building a game by itself when it launches', () => {
         ).toHaveLength(1);
     });
 
+    it('MAP-106: a process the system will not answer for starts nothing, and the log says so once', async () => {
+        const out = path.join(home, 'local-assets', 'g');
+        fs.mkdirSync(out, { recursive: true });
+        fs.writeFileSync(path.join(out, 'manifest.json'), '{}');
+        recordStarted(out, ASSET_CODE, new Date(0), 4242);
+        const kill = vi.spyOn(process, 'kill').mockImplementation(() => {
+            throw Object.assign(new Error('EINVAL'), { code: 'EINVAL' });
+        });
+        try {
+            const { control, starts, lines } = rig();
+            for (let i = 0; i < 3; i++) {
+                await buildOnLaunch(control, 'g');
+                await settle();
+            }
+            expect(kill).toHaveBeenCalledWith(4242, 0);
+            expect(starts).toEqual([]);
+            expect(control.currentJob()).toBeNull();
+            expect(
+                lines.filter(l =>
+                    /\[maps\] building g on launch failed: .*could not tell whether process 4242 is running/.test(
+                        l,
+                    ),
+                ),
+            ).toHaveLength(1);
+        } finally {
+            kill.mockRestore();
+        }
+    });
+
     it('MAP-106: a begun record of a process that is gone is a run cut short, built again', async () => {
         const out = path.join(home, 'local-assets', 'g');
         fs.mkdirSync(out, { recursive: true });
