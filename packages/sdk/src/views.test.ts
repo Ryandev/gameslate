@@ -101,3 +101,11 @@ describe("MISSIONS-22: a timeline entry's Where, Needs and Reward", () => {
         );
     });
 });
+
+describe('MISSIONS-31: a timeline entry finished with more to get', () => {
+    it('accepts the status partial', () => {
+        const entry = { id: 'a', title: 'A', when: 'Done', status: 'partial' };
+        const parsed = TimelineViewSchema.safeParse({ id: 't', title: 'T', entries: [entry] });
+        expect(parsed.success).toBe(true);
+    });
+});
