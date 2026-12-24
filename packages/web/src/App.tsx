@@ -17,8 +17,7 @@ import {
 } from './app-props.js';
 import { ChatPanel } from './panels/ChatPanel.js';
 import { CollectiblesSheet } from './panels/CollectiblesSheet.js';
-import { mayChangeOf, usePairing, type PairingApi } from './hooks/usePairing.js';
-import { MayChange } from './panels/PluginFiles.js';
+import { usePairing, type PairingApi } from './hooks/usePairing.js';
 import { SettingsSlot } from './panels/SettingsSlot.js';
 import { InventoryPanel } from './panels/InventoryPanel.js';
 import { MissionsPanel } from './panels/MissionsPanel.js';
@@ -282,37 +281,34 @@ function PageBody(props: {
     const unsupportedVersion = versionToSay(m.live);
     return (
         <SpoilersProvider value={m.spoilers}>
-            {/* PAIRING-17, MAP-82: a page that may not change plugins is offered no button the PC would refuse */}
-            <MayChange.Provider value={mayChangeOf(pairing.view) === true}>
-                {page === null ? (
-                    /* SHELL-32, 33: a known game in an unchecked version is said here, in place of
-                     * the empty Map; otherwise, SHELL-23: no game live: the banners above say it,
-                     * and nothing of the game is below */
-                    unsupportedVersion ? (
-                        <UnsupportedVersionScreen
-                            version={unsupportedVersion}
-                            onOpenSettings={m.openSettings}
-                        />
-                    ) : (
-                        <main className="fm-main" />
-                    )
-                ) : page === 'settings' ? (
-                    <SettingsSlot m={m} titleStrip={chrome.titleStrip} pairing={pairing} />
-                ) : isGuidePage(page) ? (
-                    <GuideInFront guides={guides} />
-                ) : askSpoilersFor ? (
-                    <main className="fm-main" />
-                ) : (
-                    <CurrentPanel
-                        m={m}
-                        currentPanel={props.currentPanel}
-                        chrome={chrome}
-                        place={props.place}
+            {page === null ? (
+                /* SHELL-32, 33: a known game in an unchecked version is said here, in place of
+                 * the empty Map; otherwise, SHELL-23: no game live: the banners above say it,
+                 * and nothing of the game is below */
+                unsupportedVersion ? (
+                    <UnsupportedVersionScreen
+                        version={unsupportedVersion}
+                        onOpenSettings={m.openSettings}
                     />
-                )}
-                {/* SHELL-23: a sheet belongs to a live game, never over Settings with none */}
-                {live && <CollectibleSheetSlot m={m} />}
-            </MayChange.Provider>
+                ) : (
+                    <main className="fm-main" />
+                )
+            ) : page === 'settings' ? (
+                <SettingsSlot m={m} titleStrip={chrome.titleStrip} pairing={pairing} />
+            ) : isGuidePage(page) ? (
+                <GuideInFront guides={guides} />
+            ) : askSpoilersFor ? (
+                <main className="fm-main" />
+            ) : (
+                <CurrentPanel
+                    m={m}
+                    currentPanel={props.currentPanel}
+                    chrome={chrome}
+                    place={props.place}
+                />
+            )}
+            {/* SHELL-23: a sheet belongs to a live game, never over Settings with none */}
+            {live && <CollectibleSheetSlot m={m} />}
         </SpoilersProvider>
     );
 }

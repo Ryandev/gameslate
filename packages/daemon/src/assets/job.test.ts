@@ -890,23 +890,6 @@ globalThis.__gsAssets = {
         expect(readMapsBuilt(out, ASSET_CODE)).toEqual(built);
     });
 
-    it('MAP-85: the record that a run began is on disk before the first part is built, and gone when it ends', async () => {
-        const seen: Array<string | null> = [];
-        const { out } = await run({
-            code: WHOLE_GUEST,
-            onEvent: (e, dir) => {
-                if (e.kind !== 'started') return;
-                const file = path.join(dir, '.last-build.json');
-                seen.push(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null);
-            },
-        });
-        expect(seen[0]).toMatch(/"started"/);
-        expect(fs.readFileSync(path.join(out, '.last-build.json'), 'utf8')).not.toMatch(
-            /"started"/,
-        );
-        expect(readMapsBuilt(out, ASSET_CODE)).toMatchObject({ state: 'built' });
-    });
-
     describe('SETTINGS-46: records the asset code only when all of the maps came from it', () => {
         const OTHER: AssetCode = { ...ASSET_CODE, version: '2.0.0', sha256: 'd'.repeat(64) };
         const codeAfter = (out: string) => {

@@ -283,7 +283,7 @@ describe('readsText', () => {
                 { label: 'All', folders: ['~/Games/all'] },
             ]),
         ).toEqual([
-            'Read, to build maps, from these folders:',
+            'Read, to build maps, from the folder you pick:',
             '  ~/Games/all: every file',
             '  ~/Games/soh: soh.json; in its mods folder: every .o2r file',
         ]);

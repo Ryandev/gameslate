@@ -51,7 +51,7 @@ export async function runAssetJobWorker(data: WorkerJob): Promise<void> {
             {
                 webp,
                 parallel: {
-                    count: builderCount(data.job.gentle === true),
+                    count: builderCount(),
                     spawn: () => spawnBuilder(data.entryFile, data.job, log),
                 },
             },

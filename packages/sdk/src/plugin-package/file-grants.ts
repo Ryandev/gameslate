@@ -113,7 +113,7 @@ export const PluginFilesSchema = z.object({
 export type PluginFiles = z.infer<typeof PluginFilesSchema>;
 
 /** The sentence above the lines (FILES-06). */
-export const FILE_LINES_INTRO = 'Read, to build maps, from these folders:';
+export const FILE_LINES_INTRO = 'Read, to build maps, from the folder you pick:';
 
 /** One permission per grant, for screens that list permissions one a line (an update's
  * "wants", a GameSlate update's asks, FILES-10), keyed by the grant. */

@@ -77,7 +77,7 @@ const switches = (post: (url: string, body: object) => Promise<void>) => ({
 
 /** The cog's plugins; `open` polls them, and `mayChange` (the PC or a paired device,
  * PAIRING-16) re-reads every manifest URL when the cog opens, which only they may ask for. */
-export function usePlugins(open: boolean, mayChange: boolean, idleMs = IDLE_POLL_MS): PluginsApi {
+export function usePlugins(open: boolean, mayChange: boolean): PluginsApi {
     const [data, setData] = useState<PluginsResponse | null>(null);
     /* a failed poll clears with the next good one; a failed action stays until the next action */
     const [pollError, setPollError] = useState<string | null>(null);
@@ -99,12 +99,12 @@ export function usePlugins(open: boolean, mayChange: boolean, idleMs = IDLE_POLL
                 (e: unknown) => !stopped && setPollError(errorText(e)),
             );
         void tick();
-        const timer = window.setInterval(() => void tick(), running ? JOB_POLL_MS : idleMs);
+        const timer = window.setInterval(() => void tick(), running ? JOB_POLL_MS : IDLE_POLL_MS);
         return () => {
             stopped = true;
             window.clearInterval(timer);
         };
-    }, [open, running, idleMs, refresh]);
+    }, [open, running, refresh]);
 
     /* the response body; throws the daemon's reason, or the network's */
     const request = useCallback(
