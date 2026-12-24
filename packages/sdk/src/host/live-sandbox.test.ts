@@ -123,8 +123,8 @@ describe('PluginSandbox', () => {
                 createSession: () => false,
                 poll: () => null,
                 closeSession: () => undefined,
-                views: (gameId, state, labels) => JSON.stringify({
-                    facts: [String(++calls), labels],
+                views: (gameId, state, labels, names) => JSON.stringify({
+                    facts: [String(++calls), labels, names],
                     statusStrip: null,
                     timelines: [],
                 }),
@@ -132,16 +132,25 @@ describe('PluginSandbox', () => {
         `;
         const sandbox = new PluginSandbox(quickJs, code, 'demo', { log: () => undefined });
         const [sandboxed] = sandbox.module(sandbox.describe()).packs;
-        const context = (labels: Record<string, string>) => ({
+        const context = (labels: Record<string, string>, names: Record<string, string> = {}) => ({
             missionLabels: labels,
+            locationNames: names,
+            locationName: () => undefined,
             missionTitle: () => '',
             stepText: () => '',
         });
-        const facts = (labels: Record<string, string>) =>
-            sandboxed?.describeState?.(state, context(labels));
-        expect(facts({ m: 'One' })).toEqual(['1', '{"m":"One"}']);
-        expect(facts({ m: 'One' })).toEqual(['1', '{"m":"One"}']);
-        expect(facts({ m: 'Two' })).toEqual(['2', '{"m":"Two"}']);
+        const facts = (labels: Record<string, string>, names: Record<string, string> = {}) =>
+            sandboxed?.describeState?.(state, context(labels, names));
+        expect(facts({ m: 'One' })).toEqual(['1', '{"m":"One"}', '{}']);
+        expect(facts({ m: 'One' })).toEqual(['1', '{"m":"One"}', '{}']);
+        expect(facts({ m: 'Two' })).toEqual(['2', '{"m":"Two"}', '{}']);
+        /* MISSIONS-32: the location names cross too, and a change of them calls again */
+        expect(facts({ m: 'Two' }, { map07: 'Central' })).toEqual([
+            '3',
+            '{"m":"Two"}',
+            '{"map07":"Central"}',
+        ]);
+        expect(facts({ m: 'Two' }, { map07: 'Central' })?.[0]).toBe('3');
     });
 
     /* what direct attach fills from its own read while an older wrapper omits it */

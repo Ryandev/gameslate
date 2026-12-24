@@ -530,6 +530,47 @@ describe('SPOILERS-29: a section kept back by its own reveal', () => {
     });
 });
 
+describe('MISSIONS-34: hiding the done entries of a timeline', () => {
+    const entry = (id: string, status: 'done' | 'partial' | 'missed' | 'now') => ({
+        id,
+        title: `Level ${id}`,
+        when: 'w',
+        status,
+    });
+    const draw = (statuses: Array<'done' | 'partial' | 'missed' | 'now'>, hideDone: boolean) =>
+        render(
+            <TimelineList
+                timeline={{
+                    id: 't',
+                    title: 'Levels',
+                    entries: statuses.map((s, i) => entry(String(i), s)),
+                }}
+                onAsk={noop}
+                hideDone={hideDone}
+            />,
+        ).container;
+    const titles = (c: HTMLElement) =>
+        [...c.querySelectorAll('.goal-item-main > span:first-child')].map(n => n.textContent);
+
+    it('keeps every entry while the option is off', () => {
+        expect(titles(draw(['done', 'partial'], false))).toEqual(['Level 0', 'Level 1']);
+    });
+
+    it('leaves out done entries only: more to get, missed and open ones stay', () => {
+        expect(titles(draw(['done', 'partial', 'missed', 'now', 'done'], true))).toEqual([
+            'Level 1',
+            'Level 2',
+            'Level 3',
+        ]);
+    });
+
+    it('draws nothing, heading included, when no entry is left', () => {
+        const c = draw(['done', 'done'], true);
+        expect(c.textContent).toBe('');
+        expect(c.querySelector('.sec-kicker')).toBeNull();
+    });
+});
+
 describe('MISSIONS-31: a timeline entry finished with more to get', () => {
     const draw = (status: 'partial' | 'done') =>
         render(

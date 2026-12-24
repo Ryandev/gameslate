@@ -153,9 +153,18 @@ function trustedState(json: string): GameState {
  * then the catalogue's titles are the ones it shows too. Like the state, they are only narrowed
  * here, not re-parsed with zod: the core validated them, and this runs on every views call. */
 function trustedLabels(json: string | undefined): MissionLabels {
+    return trustedTexts(json, 'mission labels');
+}
+
+/* Location names, the same way (a core before sdk 0.31.0 sends none). */
+function trustedLocationNames(json: string | undefined): Record<string, string> {
+    return trustedTexts(json, 'location names');
+}
+
+function trustedTexts(json: string | undefined, what: string): Record<string, string> {
     if (json === undefined) return {};
     const value: unknown = JSON.parse(json);
-    guard(isStringRecord(value), 'the core sent mission labels that are not text');
+    guard(isStringRecord(value), `the core sent ${what} that are not text`);
     return value;
 }
 
@@ -213,8 +222,15 @@ export function exposeToHost(plugin: PluginModule): void {
             sessions.get(handle)?.close();
             sessions.delete(handle);
         },
-        views: (gameId, state, labels) =>
-            JSON.stringify(packViewsFor(pack(gameId), trustedState(state), trustedLabels(labels))),
+        views: (gameId, state, labels, locationNames) =>
+            JSON.stringify(
+                packViewsFor(
+                    pack(gameId),
+                    trustedState(state),
+                    trustedLabels(labels),
+                    trustedLocationNames(locationNames),
+                ),
+            ),
     };
 }
 

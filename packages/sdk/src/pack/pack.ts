@@ -3,6 +3,7 @@ import { CatalogueSchema } from '../catalogue/catalogue.js';
 import { PackThemeSchema } from '../theme/theme.js';
 import {
     createPackViewContext,
+    type LocationNames,
     type MissionLabels,
     type PackViewContext,
 } from '../mission-labels.js';
@@ -82,8 +83,9 @@ export function packViewsFor(
     pack: GamePack,
     state: GameState,
     missionLabels: MissionLabels = {},
+    locationNames: LocationNames = {},
 ): PackViews {
-    const context = createPackViewContext(pack.catalogue, missionLabels);
+    const context = createPackViewContext(pack.catalogue, missionLabels, locationNames);
     return {
         facts: pack.describeState?.(state, context) ?? [],
         statusStrip: pack.ui?.statusStrip?.(state, context) ?? null,

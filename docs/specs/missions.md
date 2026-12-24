@@ -153,3 +153,21 @@
   Ask Guide button, which only `done` hides. An older core refuses a view with the status, so a
   plugin using it requires sdk 0.31.0, the one that adds it. _(#272, Doom's levels finished with secrets
   left)_
+- **MISSIONS-32** The context a pack's code gets beside the state (`PackViewContext`: `describeState`,
+  `ui.statusStrip`, `ui.timelines`) carries the names of the game's locations as built on the
+  player's PC: `locationNames` (location id → name, empty before a build) and
+  `locationName(id)`, which returns the name or `undefined` for a location with none. The daemon
+  reads them from the `name` of each location in `local-assets/<game>/manifest.json` and
+  hands them to the pack's code in the sandbox, so a list of levels can say "MAP07: Name" as the
+  Map does. They are the publisher's text built from the player's files, so they are local-tier
+  (`data-licensing.md`) and never committed. A manifest that can't be read gives no names and is
+  logged, and the list keeps the ids. A plugin using them requires the sdk that adds them (0.31.0,
+  with MISSIONS-31); an older core passes none. _(#272 item 2, Doom's Missions tab)_
+- **MISSIONS-33** A timeline (`ui.timelines`) may say which tab it belongs to: `group: 'main'`
+  draws it under Main Quests, after the missions; `group: 'side'`, or none, under Side Quests as
+  before. The Side Quests tab is offered for a pack whose only content there is a `side`
+  timeline, not for one whose timelines are all `main`. _(#272 item 3)_
+- **MISSIONS-34** "Hide completed side quests" leaves out a Side Quests timeline's `done`
+  entries, and "Hide completed main quests" (or "Hide finished chapters") those of a Main Quests
+  one. An entry with more to get (`partial`), missed or open stays, and a timeline with no entry
+  left is not drawn (its heading with it). _(#272 item 3)_
