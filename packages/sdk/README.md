@@ -106,6 +106,10 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   line-end hyphen on its own, so a run through both a split word and a wrapped compound matches;
   `--paraphrase` no longer cuts a sentence at a word split over lines and reads a wrapped
   compound as kept too.
+- **Unreleased, no bump** (OVERLAP-08 to 10, #378): `gameslate-plugin overlap` joins a word split
+  at a line-end U+2010 or U+2011 as it does one split at a hyphen, in `--paraphrase` too. The run
+  search now has a step bound sized to the text's own split words, so a text it cannot search in
+  linear time makes the command throw instead of hanging.
 - **Unreleased, no bump** (SPOILERS-32 to 35, #206): `revealOnly(why)`, a gate only the player's
   Reveal opens; `openAfter(flag, { atLeast })`, an unproven flag paired with a proven condition;
   `unpairedUnprovenGates(catalogue, unprovenFlags)`, the Ref entries that read an unproven flag
