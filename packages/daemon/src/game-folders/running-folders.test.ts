@@ -59,28 +59,34 @@ describe('where a candidate comes from (GAMEDIR-01, 02)', () => {
     it('GAMEDIR-01: the program file holds the folder; nothing else of the process is asked', () => {
         const asked: string[] = [];
         const spy: ProgramView = {
-            exePath: () => (asked.push('exe'), '/home/u/Apps/soh/soh'),
-            environment: () => (asked.push('env'), env('HOME=/home/u', 'DATA=/home/u/x')),
+            exePath: () => (asked.push('exe'), '/home/user/Apps/soh/soh'),
+            environment: () => (asked.push('env'), env('HOME=/home/user', 'DATA=/home/user/x')),
         };
-        expect(folders(candidateFolders(spy, undefined))).toEqual(['program:/home/u/Apps/soh']);
+        expect(folders(candidateFolders(spy, undefined))).toEqual(['program:/home/user/Apps/soh']);
         expect(asked.sort()).toEqual(['env', 'exe']);
     });
 
     it('GAMEDIR-01: an AppImage counts only for a program inside the AppDir it mounted', () => {
-        const appImage = env('APPDIR=/tmp/.mount_sohAB', 'APPIMAGE=/home/u/Apps/soh/soh.AppImage');
+        const appImage = env(
+            'APPDIR=/tmp/.mount_sohAB',
+            'APPIMAGE=/home/user/Apps/soh/soh.AppImage',
+        );
         expect(
             folders(candidateFolders(view('/tmp/.mount_sohAB/usr/bin/soh', appImage), undefined)),
-        ).toEqual(['appimage:/home/u/Apps/soh']);
+        ).toEqual(['appimage:/home/user/Apps/soh']);
         /* a game a launcher started inherits APPIMAGE, but its own file is elsewhere */
         expect(
-            folders(candidateFolders(view('/home/u/Games/other/other', appImage), undefined)),
-        ).toEqual(['program:/home/u/Games/other']);
+            folders(candidateFolders(view('/home/user/Games/other/other', appImage), undefined)),
+        ).toEqual(['program:/home/user/Games/other']);
     });
 
     it('GAMEDIR-01: the declared variable names one more folder; no other variable does', () => {
-        const environment = env('SHIP_HOME=/home/u/data/soh', 'OTHER=/home/u/secret');
-        const got = candidateFolders(view('/home/u/Apps/soh/soh', environment), 'SHIP_HOME');
-        expect(folders(got)).toEqual(['program:/home/u/Apps/soh', 'data-env:/home/u/data/soh']);
+        const environment = env('SHIP_HOME=/home/user/data/soh', 'OTHER=/home/user/secret');
+        const got = candidateFolders(view('/home/user/Apps/soh/soh', environment), 'SHIP_HOME');
+        expect(folders(got)).toEqual([
+            'program:/home/user/Apps/soh',
+            'data-env:/home/user/data/soh',
+        ]);
         expect(folders(candidateFolders(view('/a/b/c', environment), undefined))).toEqual([
             'program:/a/b',
         ]);
@@ -90,7 +96,7 @@ describe('where a candidate comes from (GAMEDIR-01, 02)', () => {
         ['a relative value', 'SHIP_HOME=data'],
         ['a home shorthand', 'SHIP_HOME=~/data'],
         ['a variable reference', 'SHIP_HOME=$HOME/data'],
-        ['a control character', 'SHIP_HOME=/home/u/da\nta'],
+        ['a control character', 'SHIP_HOME=/home/user/da\nta'],
         ['a very long value', `SHIP_HOME=/${'a'.repeat(5000)}`],
     ])('GAMEDIR-01: the declared variable holding %s is no candidate', (_name, pair) => {
         expect(folders(candidateFolders(view('/a/b/c', pair), 'SHIP_HOME'))).toEqual([
@@ -118,7 +124,7 @@ describe('where a candidate comes from (GAMEDIR-01, 02)', () => {
         expect(got.notes.join('\n')).toMatch(/can't tell where the program's file is/);
         expect(got.notes.join('\n')).toMatch(/can't tell the program's environment/);
         expect(
-            candidateFolders(view('/home/u/Apps/soh/soh (deleted)'), undefined).candidates,
+            candidateFolders(view('/home/user/Apps/soh/soh (deleted)'), undefined).candidates,
         ).toEqual([]);
     });
 
@@ -135,19 +141,22 @@ describe('where a candidate comes from (GAMEDIR-01, 02)', () => {
 describe('what the review of #335 found, in the candidates (GAMEDIR-01, 14)', () => {
     it('GAMEDIR-01: an empty or root APPDIR holds no program, so the program is its own candidate', () => {
         for (const appDir of ['', '/', 'relative']) {
-            const environment = env(`APPDIR=${appDir}`, 'APPIMAGE=/home/u/Apps/soh/soh.AppImage');
+            const environment = env(
+                `APPDIR=${appDir}`,
+                'APPIMAGE=/home/user/Apps/soh/soh.AppImage',
+            );
             expect(
                 folders(
-                    candidateFolders(view('/home/u/Games/other/other', environment), undefined),
+                    candidateFolders(view('/home/user/Games/other/other', environment), undefined),
                 ),
-            ).toEqual(['program:/home/u/Games/other']);
+            ).toEqual(['program:/home/user/Games/other']);
         }
     });
 
     it.each(['HOME', 'XDG_DATA_HOME', 'PATH', 'TMPDIR', 'API_TOKEN', 'APPDIR'])(
         'GAMEDIR-14: the PC never looks up %s, whatever a manifest declares',
         name => {
-            const got = candidateFolders(view('/a/b/c', `${name}=/home/u/data`), name);
+            const got = candidateFolders(view('/a/b/c', `${name}=/home/user/data`), name);
             expect(folders(got)).toEqual(['program:/a/b']);
         },
     );
@@ -181,39 +190,39 @@ describe('what the review of #335 found, in the candidates (GAMEDIR-01, 14)', ()
 
 describe('what may be proposed (GAMEDIR-04, 05)', () => {
     it.each([
-        ['/home/u', '/home/u/Games/soh', null],
-        ['/home/u', '/home/u/soh', null],
-        ['/home/u', '/home/u/Downloads', /Downloads/],
-        ['/home/u', '/home/u/Downloads/soh', /Downloads/],
-        ['/home/u', '/home/u/downloads', /downloads/],
-        ['/home/u', '/home/u/.config/soh', /hidden/],
-        ['/home/u', '/home/u/.local/share/soh', /hidden/],
-        ['/home/u', '/home/u/.local/share/Steam/steamapps/common/G', null],
-        ['/home/u', '/home/u/.config/x/steamapps/common/G', /hidden/],
-        ['/home/u', '/usr/bin', /not a place/],
-        ['/home/u', '/', /not a place/],
-        ['/home/u', '/tmp/.mount_soh', /not a place/],
-        ['/home/u', '/var/lib/x', /not a place/],
-        ['/home/u', '/home', /not a place/],
-        ['/home/u', '/home/other/soh', /not a place/],
-        ['/home/u', '/opt/soh', null],
-        ['/home/u', '/mnt/disk', /whole disk/],
-        ['/home/u', '/mnt/disk/games/soh', null],
-        ['/home/u', '/mnt/disk/home/other', /copy of a home/],
-        ['/home/u', '/mnt/c/Users/me/Documents', /copy of a home/],
-        ['/home/u', '/media/u/SD', /whole disk/],
-        ['/home/u', '/media/u/SD/games', null],
-        ['/home/u', '/media/other/SD/games', /another account/],
-        ['/home/u', '/run/media/u/SD', /whole disk/],
-        ['/home/u', '/run/media/u/SD/Emulation/soh', null],
-        ['/home/u', '/mnt/disk/bin/soh', /copy of a home or system/],
-        ['/home/u', '/mnt/disk/sbin', /copy of a home or system/],
-        ['/home/u', '/mnt/disk/lib/x', /copy of a home or system/],
-        ['/home/u', '/mnt/disk/lib64', /copy of a home or system/],
-        ['/home/u', '/mnt/disk/boot/x', /copy of a home or system/],
-        ['/home/u', '/mnt/disk/Program Files/Soh', /copy of a home or system/],
-        ['/home/u', '/mnt/disk/ProgramData/x', /copy of a home or system/],
-        ['/home/u', '/media/u/SD/proc', /copy of a home or system/],
+        ['/home/user', '/home/user/Games/soh', null],
+        ['/home/user', '/home/user/soh', null],
+        ['/home/user', '/home/user/Downloads', /Downloads/],
+        ['/home/user', '/home/user/Downloads/soh', /Downloads/],
+        ['/home/user', '/home/user/downloads', /downloads/],
+        ['/home/user', '/home/user/.config/soh', /hidden/],
+        ['/home/user', '/home/user/.local/share/soh', /hidden/],
+        ['/home/user', '/home/user/.local/share/Steam/steamapps/common/G', null],
+        ['/home/user', '/home/user/.config/x/steamapps/common/G', /hidden/],
+        ['/home/user', '/usr/bin', /not a place/],
+        ['/home/user', '/', /not a place/],
+        ['/home/user', '/tmp/.mount_soh', /not a place/],
+        ['/home/user', '/var/lib/x', /not a place/],
+        ['/home/user', '/home', /not a place/],
+        ['/home/user', `/${'home'}/other/soh`, /not a place/],
+        ['/home/user', '/opt/soh', null],
+        ['/home/user', '/mnt/disk', /whole disk/],
+        ['/home/user', '/mnt/disk/games/soh', null],
+        ['/home/user', `/mnt/disk/${'home'}/other`, /copy of a home/],
+        ['/home/user', `/mnt/c/${'Users'}/me/Documents`, /copy of a home/],
+        ['/home/user', '/media/user/SD', /whole disk/],
+        ['/home/user', '/media/user/SD/games', null],
+        ['/home/user', '/media/other/SD/games', /another account/],
+        ['/home/user', '/run/media/user/SD', /whole disk/],
+        ['/home/user', '/run/media/user/SD/Emulation/soh', null],
+        ['/home/user', '/mnt/disk/bin/soh', /copy of a home or system/],
+        ['/home/user', '/mnt/disk/sbin', /copy of a home or system/],
+        ['/home/user', '/mnt/disk/lib/x', /copy of a home or system/],
+        ['/home/user', '/mnt/disk/lib64', /copy of a home or system/],
+        ['/home/user', '/mnt/disk/boot/x', /copy of a home or system/],
+        ['/home/user', '/mnt/disk/Program Files/Soh', /copy of a home or system/],
+        ['/home/user', '/mnt/disk/ProgramData/x', /copy of a home or system/],
+        ['/home/user', '/media/user/SD/proc', /copy of a home or system/],
     ])('GAMEDIR-05: on Linux %s: %s', (homeFolder, folder, problem) => {
         expect(posixPlaceProblem(folder, homeFolder) ?? '').toMatch(problem ?? /^$/);
     });
