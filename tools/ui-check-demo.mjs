@@ -19,6 +19,7 @@
 
 import { launchWebkit } from './demo-webkit.mjs';
 import { checkMapTilt, unmeasured } from './ui-check-tilt.mjs';
+import { checkDoomPinTags } from './ui-check-doom-pins.mjs';
 import { checkMapTools } from './ui-check-map-tools.mjs';
 import { checkPartners, partnersUnreached } from './ui-check-partners.mjs';
 import fs from 'node:fs';
@@ -276,10 +277,8 @@ async function checkDoom(page, game) {
     const pinLabels = await page.$$eval('.map-landmark .landmark-tag', els =>
         els.map(e => e.textContent ?? ''),
     );
-    /* the fixture is Freedoom's, so its key is Freedoom's Blue Passcard (idtech1 0.10.4, DOOM-18) */
-    for (const label of ['Player Start', 'Blue Passcard', 'Exit']) {
-        expect(game, pinLabels.includes(label), `map pin "${label}" missing`);
-    }
+    /* the key's and the exit's pins read their objectives, Player Start its own (MAP-108) */
+    checkDoomPinTags(game, pinLabels, expect, ROOT);
     expect(
         game,
         (await page.locator('.map-landmark .landmark-token.is-glyph.is-item-ring').count()) > 0,
