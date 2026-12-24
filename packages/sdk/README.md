@@ -95,7 +95,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x` to `0.31.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.32.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
 - **0.31.0** (MAP-99, #368): a map pin (`Landmark`) takes `cell`, the
   id of the map cell it is in (the same ids as `exploredWhen`). Where the layer hides that cell
@@ -155,7 +155,9 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `getMonoField`, `getMonoStatic` and `readMonoString`), many addresses in one call
   (`memory.readMany`), and a build's `gameCodeSha1`: a Unity program is read only when its
   `Assembly-CSharp.dll` is one the build pins (`docs/specs/unity-mono.md` in the core).
-- **Unreleased, no bump** (MAP-62 to MAP-64, SPOILERS-39, #271; ships with 0.32.0): a pin category may set `stillAPlace: true`,
+- **0.32.0** (OVERLAP-11, #423): `gameslate-plugin overlap` finds a verbatim copy of any length; a
+  very long one used to overflow the stack.
+- **0.32.0** (MAP-62 to MAP-64, SPOILERS-39, #271): a pin category may set `stillAPlace: true`,
   for pins the game marks done that are still a place to go (an opened door, a lift, a shortcut).
   Once the game ticks one, the map shows it done with the category's `doneWord` (in the quieter
   look), its card keeps "Mark route", it stays in the AI's list of the map's pins with its
@@ -164,8 +166,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   level 1, so a door whose context tells too much needs a `contextRevealWhen`). A pin the player
   ticks by hand is "Done" and goes as any done pin does. A plugin that sets it requires the sdk
   that ships it: a pin category's schema isn't strict, so an older core drops the field without a
-  word and treats the opened door as done (no route, off the AI's list, a find); the sdk version
-  is bumped and published after merge.
+  word and treats the opened door as done (no route, off the AI's list, a find).
 - **0.27.0** (#198): `PIN_DONE_WORDS` gains `Found`, for a place the player finds (a Doom
   secret sector reads "Secret (Found)", not "(Opened)"). A plugin that sets it requires the sdk
   that ships it: an older core's catalogue schema refuses it.
