@@ -9,7 +9,12 @@ import { PluginSettings } from '../plugins/settings.js';
 import { ConsentDesk } from '../attach/consent-desk.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
 import { ReadingConsents } from '../attach/reading-consents.js';
-import { foundFolderPosts, programGone, seenProgram } from '../plugins/found-folders.js';
+import {
+    fileGrantsForgettingFolders,
+    foundFolderPosts,
+    programGone,
+    seenProgram,
+} from '../plugins/found-folders.js';
 import { loaded } from '../testing/plugin-control.js';
 import { posixPlaceProblem } from './folder-host.js';
 import { gameFolderRoots, type PcGameFolders } from './game-folders.js';
@@ -17,13 +22,18 @@ import {
     agreedLines,
     askableFolder,
     gameFolderChoices as choicesFor,
+    inputLocationFor,
     jobInputsFor,
 } from './agreed-folders.js';
 import { readableInputs } from './input-folders.js';
 import { candidateFolders, judgeRunningFolder, type ProgramView } from './running-folder.js';
 import {
+    DATA_FOLDER_WORDS,
+    DATA_REFUSED_WORDS,
     FOLDERS_DAMAGED,
     FOLDERS_UNWRITABLE,
+    NOT_REMEMBERED_LONG_ID,
+    folderAlias,
     NOT_THE_OFFER,
     RunningFolders,
     MAX_AGREED_PER_GAME,
@@ -531,6 +541,34 @@ describe('shown, agreed, remembered (GAMEDIR-06..11)', () => {
         expect(after.unoffered[0]?.reason).toMatch(/mods leads outside/);
     });
 
+    it("GAMEDIR-06: a folder's subfolders are judged before any of its file names are listed", () => {
+        const r = rig(['oot.o2r', 'mods/*.o2r']);
+        const dir = path.join(home, game);
+        touch(path.join(dir, 'oot.o2r'), path.join(home, 'elsewhere', 'a.o2r'));
+        fs.symlinkSync(path.join(home, 'elsewhere'), path.join(dir, 'mods'));
+        const listed: string[] = [];
+        const real = fs.readdirSync;
+        const spy = vi.spyOn(fs, 'readdirSync').mockImplementation(((p: fs.PathLike, o: never) => {
+            listed.push(String(p));
+            return real(p, o);
+        }) as typeof fs.readdirSync);
+        try {
+            const verdict = askableFolder(r.game, r.pc())(dir);
+            expect(verdict).toMatchObject({ refused: expect.stringMatching(/mods leads outside/) });
+            expect(listed.filter(p => p.startsWith(dir))).toEqual([]);
+            /* and the same for a folder agreed to earlier, whose subfolder has become a link */
+            fs.mkdirSync(configDir, { recursive: true });
+            fs.writeFileSync(
+                path.join(configDir, 'game-folders.json'),
+                JSON.stringify({ agreed: { 'demo/g': [dir] }, declined: {} }),
+            );
+            expect(inputLocationFor(r.game, folderAlias(dir), r.pc())).toBeUndefined();
+            expect(listed.filter(p => p.startsWith(dir))).toEqual([]);
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
     it('GAMEDIR-10: a folder holding the files comes ahead of a manifest folder holding none', () => {
         const r = rig();
         fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
@@ -593,6 +631,26 @@ describe('shown, agreed, remembered (GAMEDIR-06..11)', () => {
         expect(r.answer({ id, use: true })).toBe(FOLDERS_UNWRITABLE);
         expect(r.running.agreed('demo', 'g')).toEqual([]);
     });
+
+    it('GAMEDIR-11: a yes for a plugin with a very long id is refused, and the record stays readable', () => {
+        const r = rig();
+        touch(path.join(home, game, 'oot.o2r'));
+        r.run(exe());
+        const folders = r.pc();
+        const scope = { pluginId: 'p'.repeat(250), game: r.game };
+        const id = foundFolder(r.game, folders)!.id;
+        const ask = askableFolder(r.game, folders);
+        expect(r.running.answer(scope, { id, use: true }, folders, ask)).toBe(
+            NOT_REMEMBERED_LONG_ID,
+        );
+        expect(fs.existsSync(path.join(configDir, 'game-folders.json'))).toBe(false);
+        expect(r.running.problem()).toBeNull();
+        /* an ordinary plugin's yes is kept, and a plugin can still be removed */
+        expect(r.answer({ id, use: true })).toBeNull();
+        expect(() => r.running.forgetPlugin('other')).not.toThrow();
+        expect(r.running.problem()).toBeNull();
+        expect(r.running.agreed('demo', 'g')).toEqual([path.join(home, game)]);
+    });
 });
 
 describe('what the review of #335 found, shown and agreed (GAMEDIR-01..10, 15, 18)', () => {
@@ -609,6 +667,33 @@ describe('what the review of #335 found, shown and agreed (GAMEDIR-01..10, 15, 1
         expect(foundFolder(r.game, r.pc())).toMatchObject({ folder: '~/Apps/data' });
         expect(r.answer({ id: offeredId(r), use: true })).toBeNull();
         expect(r.running.agreed('demo', 'g')).toEqual([data]);
+    });
+
+    it('GAMEDIR-09: a refused candidate is said beside the later one that is offered', () => {
+        const r = rig();
+        const data = path.join(home, 'Apps', 'data');
+        touch(path.join(data, 'oot.o2r'));
+        /* a manifest folder that exists, so the refusal isn't said only for want of anything else */
+        fs.mkdirSync(path.join(home, 'Games', 'g'), { recursive: true });
+        r.run('/usr/bin/soh', env(`SHIP_HOME=${data}`));
+        const listed = gameFolderChoices(r.game, r.pc());
+        expect(listed.sources).toHaveLength(1);
+        expect(listed.found).toMatchObject({ folder: '~/Apps/data' });
+        expect(listed.unoffered).toContainEqual({
+            folder: '…/bin',
+            reason: expect.stringMatching(/not a place/),
+        });
+    });
+
+    it("GAMEDIR-09: a refused found folder isn't said while the game's own folders work and nothing is offered", () => {
+        const r = rig();
+        touch(path.join(home, 'Games', 'g', 'oot.o2r'));
+        r.run('/usr/bin/soh');
+        const listed = gameFolderChoices(r.game, r.pc());
+        expect(listed.sources.map(s => s.folder)).toEqual(['~/Games/g']);
+        expect(listed.found).toBeNull();
+        expect(listed.unoffered).toEqual([]);
+        expect(r.log.join('\n')).toContain('not offered /usr/bin');
     });
 
     it('GAMEDIR-01: the next candidate is offered when the first holds no declared file', () => {
@@ -796,6 +881,31 @@ describe('what the review of #335 found, shown and agreed (GAMEDIR-01..10, 15, 1
         expect(lines[0]).toMatch(/\[folders\] g: not offered \/usr\/bin: .*not a place/);
     });
 
+    it.each([
+        ['a place the rule refuses', '/usr/bin/secret-token-value'],
+        ['a folder that is not there', '/opt/vanished/secret-token-value'],
+        ['a file, not a folder', ''],
+    ])(
+        'GAMEDIR-19: a folder the data variable names is never named in its refusal: %s',
+        (_name, given) => {
+            const r = rig();
+            const value = given === '' ? path.join(home, 'secret-token-value') : given;
+            if (given === '') touch(value);
+            r.run('/usr/bin/soh', env(`SHIP_HOME=${value}`));
+            const listed = gameFolderChoices(r.game, r.pc());
+            expect(listed.found).toBeNull();
+            const dataLine = listed.unoffered.filter(u => u.folder === DATA_FOLDER_WORDS);
+            expect(dataLine).toHaveLength(1);
+            expect(dataLine[0]?.reason).toBe(DATA_REFUSED_WORDS);
+            const said = r.log.join('\n');
+            expect(JSON.stringify(listed)).not.toMatch(/secret|token|vanished/);
+            expect(said).not.toMatch(/secret|token|vanished/);
+            /* the program's own folder is still logged in full */
+            expect(said).toContain('not offered /usr/bin:');
+            expect(said).toContain(`not offered ${DATA_FOLDER_WORDS}: ${DATA_REFUSED_WORDS}`);
+        },
+    );
+
     it('GAMEDIR-10: a folder the manifest already offers is not asked about, and an agreed one is listed once', () => {
         const r = rig();
         touch(path.join(home, 'Games', 'g', 'oot.o2r'));
@@ -860,6 +970,25 @@ describe('the plugin control (GAMEDIR-07, 08, 10)', () => {
         });
         return { c, started };
     }
+
+    it("GAMEDIR-15: the daemon wires its file grants to forget a removed plugin's agreed folders", () => {
+        const r = rig();
+        touch(path.join(home, 'Apps', 'soh', 'oot.o2r'));
+        const { c } = controlWith(r);
+        r.run(path.join(home, 'Apps', 'soh', 'soh'));
+        expect(r.answer({ id: foundFolder(r.game, r.pc())!.id, use: true })).toBeNull();
+        const grants = fileGrantsForgettingFolders(
+            path.join(home, 'grants2'),
+            () => {},
+            () => c,
+        );
+        grants.acceptAll(r.manifest);
+        grants.forget('demo');
+        expect(r.running.agreed('demo', 'g')).toEqual([]);
+        /* and the daemon's entry point builds its grants through it */
+        const cli = fs.readFileSync(path.join(import.meta.dirname, '../cli/cli.ts'), 'utf8');
+        expect(cli).toContain('fileGrantsForgettingFolders(paths.configDir, log, control)');
+    });
 
     it('GAMEDIR-07, 08: the listing carries the found folder as shown; a yes through the route offers it; a build reads it', async () => {
         const r = rig();

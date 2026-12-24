@@ -47,7 +47,8 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
   read, or a program file replaced while it ran (`… (deleted)`), proposes nothing and says why in
   the log (GAMEDIR-12), never a guess. What an earlier run found is forgotten when the game stops
   and when a new run proposes nothing (GAMEDIR-18). The log names what couldn't be told and never an
-  environment value, so a plugin naming a variable that holds a secret gets it nowhere.
+  environment value, so a plugin naming a variable that holds a secret gets it nowhere, not even
+  in the refusal of a folder it names (GAMEDIR-19).
 
 ### What may be proposed
 
@@ -113,9 +114,12 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
 - **GAMEDIR-09** Everything GAMEDIR-03..06 checks is checked again at each listing and each
   build, not only when it was proposed: an agreed folder since moved, emptied, turned into a link
   that leads somewhere refused, or whose subfolder now leads out, isn't offered, and the cog says
-  why. A record that can't be read is said in the cog, and a found folder the rule refused is
-  said there with its reason and logged in full. At most four folders are remembered per game; a
-  fifth agreement replaces the oldest.
+  why. A record that can't be read is said in the cog, and a folder the program itself was found
+  in (its own, or an AppImage's) that the rule refused is logged in full and said there with its
+  reason, beside the folder offered when a later candidate is offered, and otherwise only when
+  the game has no folder to build from (a game whose own folders work isn't told its program sits
+  in `/usr/bin`). A folder the data variable named is said in fixed words only (GAMEDIR-19). At
+  most four folders are remembered per game; a fifth agreement replaces the oldest.
 - **GAMEDIR-10** An agreed folder is offered in one list with the manifest's: folders holding
   files the plugin declares come first (manifest folders, then agreed ones), and a manifest
   folder holding none is left out while an agreed one holds some. So `~/Games/ShipOfHarkinan` existing but
@@ -124,7 +128,10 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
   agreed one the manifest offers too is listed once.
 - **GAMEDIR-11** A remembered-folders file that can't be read or is damaged offers nothing from
   it, says so in the cog, and is never read as "agreed" or overwritten by an agreement
-  (fail-loud.md); an agreement that can't be saved is refused, not held in memory.
+  (fail-loud.md); an agreement that can't be saved is refused, not held in memory, and so is one
+  the record's own schema would call damaged on the next read (a plugin or game id so long the
+  key passes 201 characters): the player is told, and the record, and the removal of any plugin,
+  go on working.
 
 ### The system
 
@@ -142,7 +149,7 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
   process's own places or a secret: `HOME`, `USER`, `PATH`, `PWD`, `XDG_*`, `TMP*` and `TEMP*`,
   `LD_*`, the Windows profile variables, `APPDIR`, `APPIMAGE`, and any name holding `TOKEN`,
   `KEY`, `SECRET`, `PASS`, `CRED`, `AUTH`, `COOKIE`, `SESSION`, `PRIVATE`, `SSH`, `GPG`, `LOGIN`,
-  `ACCOUNT` or `TICKET`. The manifest schema refuses such a manifest (`dataFolderEnvProblem`, in
+  `ACCOUNT` or `TICKET`; `HOMEPATH`, `HOMEDRIVE`, `ALLUSERSPROFILE` and `GNUPGHOME` are refused too. The manifest schema refuses such a manifest (`dataFolderEnvProblem`, in
   the sdk), and the PC never looks one up.
 - **GAMEDIR-15** An agreement is for a plugin and its game, not for the game's id alone: another
   plugin claiming the game is given nothing agreed to before. It is forgotten with the plugin's
@@ -155,6 +162,10 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
   asked about the program too: the desk asks again whenever the plugins or blocks change.
 - **GAMEDIR-18** A found folder lasts one run: the game stopping forgets it, and a run that
   proposes nothing replaces it with nothing.
+- **GAMEDIR-19** A folder that came from the data variable is never named in its refusal, in the
+  journal or on a screen: the plugin chose the variable, so its value may be any text the process
+  holds, and neither it nor its last part is said. The cog and the journal say "the folder its
+  data variable names" and a fixed reason, whatever refused it.
 
 ## Tests
 
@@ -175,7 +186,10 @@ takes "the first offered, unblocked folder": an agreed folder is offered through
 - **GAMEDIR-09, 10:** the same file: an agreed folder emptied, linked to `~/.ssh`; a subfolder
   leading out; the order against an empty manifest folder (the first offered folder, which build
   on launch takes, holds the files); a fifth agreement.
-- **GAMEDIR-11:** a damaged and an unwritable record.
+- **GAMEDIR-11:** a damaged and an unwritable record; a plugin id of 250 characters is refused, nothing
+  is written and the record and `forgetPlugin` still work.
+- **GAMEDIR-19:** `running-folders.test.ts`: the variable names a refused place, a missing folder and
+  a file; neither the journal nor the listing holds any part of the value.
 - **GAMEDIR-13, 15, 16:** the route's `who` (`route-levels.test.ts`); agreements per plugin and
   game, forgotten with the grants, named in the review, and the listing for a device that isn't
   paired (`running-folders.test.ts`).

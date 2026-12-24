@@ -24,6 +24,7 @@ import { RunningFolders } from '../game-folders/running-folders.js';
 import { assetJobFor, PluginControl } from '../plugins/control.js';
 import { coalescedAssetsUpdated } from '../plugins/assets-announcer.js';
 import { FileGrants } from '../plugins/file-grants.js';
+import { fileGrantsForgettingFolders } from '../plugins/found-folders.js';
 import { PluginSettings } from '../plugins/settings.js';
 import { folderCheck, readerSources, watchBlocks } from '../attach/block-watch.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
@@ -247,9 +248,7 @@ async function pluginInstaller(
         },
         /* the tester's build updates only through the core's signed channel (UPDATES-17) */
         selfUpdates: TESTER.appDir === undefined,
-        fileGrants: new FileGrants(paths.configDir, log, id =>
-            control().pcFolders().running?.forgetPlugin(id),
-        ),
+        fileGrants: fileGrantsForgettingFolders(paths.configDir, log, control),
         reload: async () => {
             const previous = control().loadedPlugins();
             const loaded = await loadPlugins(paths.pluginDirs, {
