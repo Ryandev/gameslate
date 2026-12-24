@@ -535,3 +535,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-64** "Hide completed markers" keeps drawing such a pin, in the done pin's quieter look;
   the word and the quieter look carry its state. A pin marked done by hand goes with the toggle
   as before. _(#271; the builder's pick)_
+- **MAP-107** A pin group's badge counts only the pins the Map draws: where the level leaves a
+  cell out (MAP-99), the pins of that cell are not in the group's count, so a group of six pins,
+  three of them in a cell not explored, says 3 at "Only what I've found" and 6 at "Everything".
+  _(#382, a gap in #379's tests)_

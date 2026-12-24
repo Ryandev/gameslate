@@ -1,12 +1,5 @@
 import { effectiveLandmarkKind } from '@gameslate/sdk';
-import type {
-    CellView,
-    GameState,
-    MapLandmark,
-    PackData,
-    PinCategory,
-    PinRule,
-} from '@gameslate/sdk';
+import type { GameState, MapLandmark, PackData, PinCategory, PinRule } from '@gameslate/sdk';
 import { getLandmarkDoneState, isDonePlace, isLandmarkHidden } from '../ai/llm.js';
 import type { MapOptions, MapPanelProps } from './map-types.js';
 
@@ -31,8 +24,6 @@ export interface PinVisibilityContext {
     isSpotlighted: (lm: MapLandmark) => boolean;
     /** whether the player shows this pin category (the pack's default until they choose) */
     categoryShown: CategoryShown;
-    /** what the spoiler level draws of each map cell (MAP-19), for a pin the pack put in one */
-    cellView: CellView;
     /** the pack's pin categories: one may stay a place once done (MAP-64) */
     pinCategories: readonly PinCategory[];
 }
@@ -105,11 +96,6 @@ function isObjectivePinVisible(lm: MapLandmark, ctx: PinVisibilityContext): bool
     return ctx.activeObjectiveIds.has(lm.requiresObjective);
 }
 
-/* MAP-99: where the level leaves the pin's cell out the cell isn't drawn, so nor is the pin */
-function inLeftOutCell(lm: MapLandmark, ctx: PinVisibilityContext): boolean {
-    return lm.cell !== undefined && ctx.cellView(lm.cell) === 'withheld';
-}
-
 /* MAP-64: "Hide completed" takes a done pin, but not a done one that is still a place: it keeps
  * its quieter look */
 function hiddenAsDone(
@@ -124,16 +110,6 @@ function hiddenAsDone(
     );
 }
 
-/* MAP-99: a pin the game ticked is found, so its left-out cell does not take it, unless it is a
- * place (an opened door, MAP-62), which nobody finds */
-function foundForCell(
-    lm: MapLandmark,
-    done: { done: boolean; manual: boolean; auto: boolean },
-    ctx: PinVisibilityContext,
-): boolean {
-    return done.done && !isDonePlace(lm, done, ctx.pinCategories);
-}
-
 export function isPinVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolean {
     const kind = effectiveLandmarkKind(lm);
     if (kind === 'calibration') return false;
@@ -143,7 +119,6 @@ export function isPinVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolea
     if (isLandmarkHidden(lm, ctx.gameState, ctx.pinRules)) return false;
     const done = getLandmarkDoneState(lm, ctx.gameState, ctx.manualDoneForGame, ctx.pinRules);
     if (hiddenAsDone(lm, done, ctx)) return false;
-    if (!foundForCell(lm, done, ctx) && inLeftOutCell(lm, ctx)) return false;
     if (!inShownCategory(lm, ctx.categoryShown)) return false;
     if (kind === 'npc') return isNpcVisible(lm, ctx);
     if (kind === 'enemy') return isEnemyVisible(lm, ctx);
