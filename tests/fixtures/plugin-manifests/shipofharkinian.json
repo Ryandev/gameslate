@@ -2,7 +2,7 @@
     "id": "shipofharkinian",
     "name": "Ship of Harkinian & 2 Ship 2 Harkinian",
     "author": "Ryandev",
-    "version": "0.8.20",
+    "version": "0.8.22",
     "sdkApi": 5,
     "games": [
         {
@@ -12,7 +12,8 @@
                 {
                     "label": "Ship of Harkinian's oot.o2r",
                     "folders": [
-                        "~/Games/ShipOfHarkinan"
+                        "~/Games/ShipOfHarkinan",
+                        "~/Games/ShipOfHarkinian"
                     ],
                     "subfolders": [
                         "mods"
@@ -76,7 +77,8 @@
                 {
                     "label": "2 Ship 2 Harkinian's mm.o2r",
                     "folders": [
-                        "~/Games/2Ship2Harkinan"
+                        "~/Games/2Ship2Harkinan",
+                        "~/Games/2Ship2Harkinian"
                     ],
                     "subfolders": [
                         "mods"
@@ -190,10 +192,10 @@
     ],
     "code": {
         "file": "live.js",
-        "sha256": "8f8177e307d5796db3da44e10be741b5479a5788014cdc4e99545878fafd89c0"
+        "sha256": "7d74dfa2e2e4f2e890b591f662ceaa30f653bf6d75183c27752df28675df768f"
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "45b205bcf5639c28a73b1fceb348bd2ab0508aa301561391a1c1c7a82388d058"
+        "sha256": "cc6b34ff6c177a88295c57ae5be7cda2d86f094be20c39f622e4e05e3a71cb4f"
     }
 }
