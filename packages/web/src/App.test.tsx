@@ -56,6 +56,8 @@ vi.mock('./guides/GuideSlots.js', () => ({
     GuideInFront: () => <main />,
     GuideAddSlot: () => <div data-testid="guide-add" />,
 }));
+/* the Ref sections need the spoiler context; the notice above them is what is held here */
+vi.mock('./widgets/ReferenceSections.js', () => ({ ReferenceSections: () => null }));
 vi.mock('./panels/CollectiblesSheet.js', () => ({
     CollectiblesSheet: () => <div data-testid="collect-sheet" />,
 }));
@@ -95,6 +97,10 @@ interface Link {
     settingsOpen?: boolean;
     /** a checklist sheet is open on the game's one collectible set */
     sheetOpen?: boolean;
+    /** the page shown, when not the Map (it is enabled too) */
+    panel?: 'inventory' | 'reference';
+    /** the plugin whose newer asset code the game's maps lack (MAP-99) */
+    olderBy?: string | null;
     /** the game's plugin failed a read (REPORTS-25) */
     readingStopped?: { gameId: string; plugin: string; game: string; problemId: number | null };
     /** a known game in a version no plugin checked (SHELL-32) */
@@ -116,7 +122,16 @@ function modelFor(link: Link): AppModel {
         gameId: 'zelda-ish',
         gameState: { phase: 'in_stage' },
         manifest: { title: 'The Game' },
-        pack: { title: 'The Game', theme: THEME, catalogue: { collectibles: [{ id: 'set1' }] } },
+        pack: {
+            title: 'The Game',
+            theme: THEME,
+            catalogue: {
+                collectibles: [{ id: 'set1' }],
+                reference: [{ id: 'r1', title: 'Notes', entries: [] }],
+                inventoryLayouts: [],
+                missions: [],
+            },
+        },
         packViews: null,
         packLoad: { error: link.packError ?? null, pack: null, loading: false },
         assetProblems: [],
@@ -133,8 +148,8 @@ function modelFor(link: Link): AppModel {
             guidesTick: 0,
         },
         nav: {
-            enabledPanels: ['map', 'inventory'],
-            activePanel: 'map',
+            enabledPanels: link.panel ? ['map', link.panel] : ['map', 'inventory'],
+            activePanel: link.panel ?? 'map',
             openPanelOptions: null,
             setOpenPanelOptions: () => undefined,
         },
@@ -150,6 +165,7 @@ function modelFor(link: Link): AppModel {
         collectibleLoad: { status: 'ready', bySet: { set1: [] } },
         loc: { placeTitle: 'Forest' },
         localAssets: { icons: new Set(['logo', 'dungeon']), imageExt: 'webp' },
+        mapsOlderBy: link.olderBy ?? null,
         setActivePanel,
         openSettings: vi.fn(),
     } as unknown as AppModel;
@@ -386,4 +402,39 @@ describe('the first load claims from any page (PAIRING-59)', () => {
         expect(calls.filter(c => c === 'POST /api/pairing/claim')).toHaveLength(1);
         r.unmount();
     });
+});
+
+/* MAP-99 (#383): Inventory and Ref read the model's `mapsOlderBy` into their notice slot */
+describe('the rebuild notice on Inventory and Ref (MAP-99)', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
+
+    it.each(['inventory', 'reference'] as const)(
+        'MAP-99: %s says the maps are older once and its link opens the plugin',
+        panel => {
+            const m = modelFor({ ...STREAMING, panel, olderBy: 'plugin-a' });
+            model.current = m;
+            const r = render(<App />);
+            const lines = [...r.container.querySelectorAll('p')].filter(p =>
+                (p.textContent ?? '').includes('older version'),
+            );
+            expect(lines).toHaveLength(1);
+            const link = [...r.container.querySelectorAll('button')].find(b =>
+                (b.textContent ?? '').includes('Rebuild in the cog'),
+            );
+            r.click(link);
+            expect(m.shell.openPlugin).toHaveBeenCalledExactlyOnceWith('plugin-a');
+            r.unmount();
+        },
+    );
+
+    it.each(['inventory', 'reference'] as const)(
+        'MAP-99: %s says nothing when the maps are current',
+        panel => {
+            model.current = modelFor({ ...STREAMING, panel, olderBy: null });
+            const r = render(<App />);
+            expect(r.container.textContent).not.toContain('older version');
+            r.unmount();
+        },
+    );
 });

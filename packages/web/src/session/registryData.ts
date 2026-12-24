@@ -81,8 +81,8 @@ export interface RegistrySink {
     /** what's wrong with the extracted maps, for the player (null: nothing) */
     setMapsProblem: (problem: string | null) => void;
     /** that other asset code than the installed plugin's built them, or that the PC can't say
-     * which did, for the Map (MAP-17; null: they're current, or none are built) */
-    /** `olderBy`: the plugin whose asset code is newer than what built the game's maps (MAP-99) */
+     * which did, for the Map (MAP-17; null: they're current, or none are built). `olderBy`: the
+     * plugin whose asset code is newer than what built the game's maps (MAP-99) */
     setMapsBuild: (notice: string | null, olderBy: string | null) => void;
 }
 
