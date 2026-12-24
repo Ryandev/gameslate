@@ -314,6 +314,7 @@ const touch = (...files: string[]) => {
 function rig(files = ['oot.o2r'], extra: Record<string, unknown> = {}) {
     const manifest = manifestOf(files, extra);
     const game = manifest.games[0];
+    guardNotNull(game, 'the manifest has a game');
     const log: string[] = [];
     let processes: ProgramView = view('/nowhere/none');
     const running = new RunningFolders(
@@ -428,8 +429,11 @@ describe('shown, agreed, remembered (GAMEDIR-06..11)', () => {
         expect(r.answer({ id, use: true })).toBeNull();
         const [source] = gameFolderChoices(r.game, r.pc()).sources;
         expect(source).toMatchObject({ label: 'The game', shown: '~/Apps/soh' });
-        expect(source?.folder).toMatch(/^@[0-9a-f]{16}$/);
-        const read = readableInputs(source.folder, r.game.inputs[0], r.pc());
+        guardNotNull(source, 'the found folder is offered as a source');
+        expect(source.folder).toMatch(/^@[0-9a-f]{16}$/);
+        const input = r.game.inputs[0];
+        guardNotNull(input, 'the game has an input');
+        const read = readableInputs(source.folder, input, r.pc());
         expect(typeof read).not.toBe('string');
         expect(typeof read !== 'string' && read.inputs).toEqual([path.join(home, game, 'oot.o2r')]);
         /* once agreed it is no longer an open question */
@@ -449,9 +453,9 @@ describe('shown, agreed, remembered (GAMEDIR-06..11)', () => {
         /* a path in a request is not a name for a folder either */
         const choices = gameFolderChoices(r.game, r.pc());
         expect(choices.sources).toEqual([]);
-        expect(readableInputs(path.join(home, game), r.game.inputs[0], r.pc())).toMatch(
-            /not offered/,
-        );
+        const firstInput = r.game.inputs[0];
+        guardNotNull(firstInput, 'the game has an input');
+        expect(readableInputs(path.join(home, game), firstInput, r.pc())).toMatch(/not offered/);
     });
 
     it('GAMEDIR-08: the offer is judged again when answered: a folder that turned into a link out is not agreed', () => {
@@ -639,7 +643,10 @@ describe('what the review of #335 found, shown and agreed (GAMEDIR-01..10, 15, 1
             path.join(dir(), 'Other', 'ssfnabc1'),
         );
         const [source] = gameFolderChoices(r.game, r.pc()).sources;
-        const read = readableInputs(source.folder, r.game.inputs[0], r.pc());
+        guardNotNull(source, 'the Other folder is offered as a source');
+        const input = r.game.inputs[0];
+        guardNotNull(input, 'the game has an input');
+        const read = readableInputs(source.folder, input, r.pc());
         expect(typeof read).not.toBe('string');
         expect(typeof read !== 'string' && read.inputs.map(f => path.relative(dir(), f))).toEqual([
             path.join('Other', 'ssfnabc1'),
@@ -657,7 +664,9 @@ describe('what the review of #335 found, shown and agreed (GAMEDIR-01..10, 15, 1
         const theirs = choicesFor(r.game, r.pc(), other);
         expect(theirs.sources).toEqual([]);
         /* a build through the other plugin is not offered the folder either */
-        const alias = gameFolderChoices(r.game, r.pc()).sources[0].folder;
+        const aliased = gameFolderChoices(r.game, r.pc()).sources[0];
+        guardNotNull(aliased, 'the folder is offered as a source');
+        const alias = aliased.folder;
         expect(jobInputsFor(r.game, alias, r.pc(), 'other')).toMatch(/not offered/);
         expect(typeof jobInputsFor(r.game, alias, r.pc(), 'demo')).not.toBe('string');
     });
@@ -861,6 +870,7 @@ describe('the plugin control (GAMEDIR-07, 08, 10)', () => {
         expect(answer(c, 'g', found!.id, true)).toBeNull();
         const [source] = c.listing(true).plugins[0]?.games[0]?.sources ?? [];
         expect(source?.shown).toBe('~/Apps/soh');
+        guardNotNull(source, 'the found folder is listed as a source');
         expect(JSON.stringify(c.listing(true))).not.toContain(home);
         expect(c.startJob('g', source.folder)).toBeNull();
         await new Promise(resolve => setTimeout(resolve, 0));
@@ -896,8 +906,11 @@ describe('the plugin control (GAMEDIR-07, 08, 10)', () => {
         const { c } = controlWith(r);
         c.setFeature('demo', 'assets', true);
         r.run(path.join(dir, 'soh'));
-        const [theGame] = fetchListing(c, true).plugins[0].games;
+        const plugin = fetchListing(c, true).plugins[0];
+        guardNotNull(plugin, 'the listing has the plugin');
+        const [theGame] = plugin.games;
         expect(theGame?.found?.folder).toBe('~/Apps/soh');
+        guardNotNull(theGame, 'the plugin lists the game');
         expect(answer(c, 'g', theGame.found!.id, true)).toBeNull();
         r.run(path.join(home, 'Apps', 'two', 'soh'));
         const paired = fetchListing(c, true);
