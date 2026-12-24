@@ -15,6 +15,8 @@ Look hardest at:
   that leak listeners.
 - Async: floating promises, races where a late result lands on the wrong item.
 - Data drift: two copies of a table that can disagree.
+- A `Success`/`Failure` result whose `success` or `kind` is never checked, or is checked with the
+  branches swapped, before its `value` is used.
 
 ## Input
 

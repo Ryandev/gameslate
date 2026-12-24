@@ -112,6 +112,10 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   so it sets `minSdk` to `0.31.0`**: an older core refuses version 3 (it never draws a room that
   should be hidden) and its build would fail. A mesh with no cells, version 1 or 2, reads as
   before, and on a layer that hides cells is still not drawn (the vector plan is).
+- **0.30.0** (RESULT-01 to 05, #235): `Success<Kind, Value>` and `Failure<Kind>`, the one shape for a
+  failure a caller can act on, and `guardSuccess(result, message)`, which lets a success through and
+  throws the given message (with the failure's `cause`) for a failure. Plugins get them through the
+  published types.
 - **0.29.0** (#297): a Unity game's memory by class and field name (`memory.mono.find`, with
   `getMonoField`, `getMonoStatic` and `readMonoString`), many addresses in one call
   (`memory.readMany`), and a build's `gameCodeSha1`: a Unity program is read only when its
