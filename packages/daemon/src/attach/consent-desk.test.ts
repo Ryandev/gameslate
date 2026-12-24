@@ -731,10 +731,10 @@ describe('the answers in Settings, and forgetting one (SETTINGS-119)', () => {
             { pluginId: 'z', gameId: 'g', builds: ['b1'], listed: ['b1'], answer: 'allow' },
             false,
         );
-        expect(r.desk.mayRead('g')).toBe(true);
+        expect(r.stopped).toEqual([]);
         r.desk.forgetPlugin('a');
+        expect(r.stopped).toEqual(['g']);
         expect(r.desk.mayRead('g')).toBe(false);
-        expect(r.stopped).toContain('g');
         expect(r.consents.now().entries.map(e => `${e.pluginId}:${e.gameId}:${e.answer}`)).toEqual([
             'a:h:never',
             'z:g:allow',

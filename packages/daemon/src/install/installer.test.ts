@@ -1209,6 +1209,19 @@ describe("PluginInstaller: the player's Allow to read a game goes with the plugi
         expect(answered(consents)).toEqual(['other:allow']);
     });
 
+    it('SETTINGS-125: a removed plugin forgets its Allow for every game, and a plugin whose id only begins with it keeps its own', async () => {
+        const s = setup();
+        s.latest();
+        const { consents, installer } = world(s);
+        await install(installer);
+        for (const pluginId of ['demo', 'demo-2']) {
+            for (const gameId of ['g1', 'g2'])
+                consents.record({ ...allow(pluginId), gameId }, false);
+        }
+        await installer.remove('demo');
+        expect(answered(consents)).toEqual(['demo-2:allow', 'demo-2:allow']);
+    });
+
     it('SETTINGS-126: a plugin added under an id starts with no Allow, whatever the file holds for the id', async () => {
         const s = setup();
         s.latest();

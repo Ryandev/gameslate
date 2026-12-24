@@ -33,11 +33,11 @@ export function answeringAt(desk: ConsentDesk, control: PluginControl): PluginCo
  * wiring has a test that fails when either is left out. Throws while a record can't be changed. */
 export function forgetWithGrants(parts: {
     folders: { forgetPlugin(id: string): void } | undefined;
-    consent: { forgetPlugin(id: string): void } | undefined;
+    consent: { forgetPlugin(id: string): void };
 }): (id: string) => void {
     return id => {
         parts.folders?.forgetPlugin(id);
-        parts.consent?.forgetPlugin(id);
+        parts.consent.forgetPlugin(id);
     };
 }
 

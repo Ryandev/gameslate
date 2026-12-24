@@ -764,9 +764,10 @@ change what is read.
   one that installs itself) keeps its Allow. A plugin whose source changes, a known plugin now
   from a URL or one URL's plugin from another, is an add. _(#392)_
 - **SETTINGS-128** A removal or an add whose Allows can't be forgotten, because
-  `reading-consents.json` can't be read, is damaged or can't be written, is refused before
-  anything changes, with the reason in fixed words naming the file. The plugin installed stays as
-  it was, and nothing is read for a plugin that was not there. _(#392)_
+  `reading-consents.json` can't be read, is damaged or can't be written, is refused, with
+  the reason in fixed words naming the file. The plugin stays installed as it was, and nothing is
+  read for a plugin that was not there; the folders agreement (GAMEDIR-15) may already be
+  forgotten, which only means asking again. _(#392)_
 - **SETTINGS-129** Never answers stay when the plugin goes or is added again. Decided here
   (2026-12-24, from #392's suggestion): keeping one can only refuse, and the player undoes it with
   Forget answer (SETTINGS-119). _(#392)_
@@ -843,9 +844,9 @@ The words are English, as every word of the app is today (SETTINGS-116).
 | SETTINGS-117 | a blocked game with Allow remembered reads nothing and is never prompted; both entries stay in their files; unblocking resumes; the banner says blocked although allowed |
 | SETTINGS-118 | absent file asks; damaged, empty and truncated files ask about everything and allow nothing; the 501st entry is refused; no name or path in an entry; the file is written only by the daemon |
 | SETTINGS-119 | Forget answer asks again at the next attach; a read-only screen can't forget; a removed plugin's answers are listed and can be forgotten |
+| SETTINGS-120 | the emulator reader and RetroArch's commands read nothing until the prompt, which names the emulator and the game inside it |
 | SETTINGS-121 | a game being read, then forgotten, Never, or paused by an update: every screen gets `game:stopped`, no game is active, the question is still asked, and Allow reads again |
 | SETTINGS-125 to 129 | removing or adding a plugin forgets its Allows (not an update's, not a Never); a file that can't be saved refuses it; the daemon's wiring (`forgetWithGrants`) does it through the installer |
-| SETTINGS-120 | the emulator reader and RetroArch's commands read nothing until the prompt, which names the emulator and the game inside it |
 
 #### Not decided (the maintainer's)
 
