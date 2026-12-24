@@ -38,6 +38,8 @@ export interface FakeClass {
     finished?: boolean;
     /** false for one whose statics the game hasn't set up */
     setUp?: boolean;
+    /** true for one Mono has made but not listed yet: `list` lists it later */
+    unlisted?: boolean;
 }
 
 export class FakeMono implements MonoProcess {
@@ -176,7 +178,7 @@ export class FakeMono implements MonoProcess {
         if (c.madeFrom !== undefined) this.makeInstance(at, c.madeFrom);
         if (c.finished !== false) this.finish(at, c.fields ?? []);
         if (c.setUp !== false && c.finished !== false) this.setUp(at);
-        if (c.madeFrom === undefined) this.list(image, at);
+        if (c.madeFrom === undefined && !c.unlisted) this.list(image, at);
         return at;
     }
 
@@ -191,7 +193,8 @@ export class FakeMono implements MonoProcess {
         this.write(cls + fieldCount, 1, 4);
     }
 
-    private list(image: number, cls: number): void {
+    /** Lists a class made `unlisted`. */
+    list(image: number, cls: number): void {
         const row = this.rowAt(image, cls);
         this.write(cls + this.layout.cls.nextInRow, this.pointer(row), 8);
         this.write(row, cls, 8);

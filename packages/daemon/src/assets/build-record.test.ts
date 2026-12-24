@@ -1,8 +1,14 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { assetCodeHash, readMapsBuilt, recordRun, type AssetCode } from './build-record.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+    aliveElsewhere,
+    assetCodeHash,
+    readMapsBuilt,
+    recordRun,
+    type AssetCode,
+} from './build-record.js';
 
 let dir = '';
 beforeEach(() => {
@@ -215,5 +221,44 @@ describe('which asset code built the maps', () => {
         recordRun(dir, { ...WHOLE, built: 3 }, OLD, at(GOOD));
         recordRun(dir, { ...WHOLE, built: 3 }, NEW, at(LATER));
         expect(readMapsBuilt(dir, NEW)).toEqual({ state: 'built', at: LATER, code: CURRENT });
+    });
+});
+
+/* MAP-106: whether the process that began a run is still there. A wrong "not running" lets two
+ * builds write one folder, so only ESRCH reads as gone. */
+describe('aliveElsewhere', () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+    const killFails = (code: string) =>
+        vi.spyOn(process, 'kill').mockImplementation(() => {
+            throw Object.assign(new Error(code), { code });
+        });
+
+    it('MAP-106: a process that answers signal 0 is alive', () => {
+        const kill = vi.spyOn(process, 'kill').mockReturnValue(true);
+        expect(aliveElsewhere(4242)).toBe(true);
+        expect(kill).toHaveBeenCalledWith(4242, 0);
+    });
+
+    it('MAP-106: this very process is not "elsewhere"', () => {
+        const kill = vi.spyOn(process, 'kill');
+        expect(aliveElsewhere(process.pid)).toBe(false);
+        expect(kill).not.toHaveBeenCalled();
+    });
+
+    it('MAP-106: ESRCH (no such process) is gone', () => {
+        killFails('ESRCH');
+        expect(aliveElsewhere(4242)).toBe(false);
+    });
+
+    it('MAP-106: EPERM (there, but another user’s) is alive', () => {
+        killFails('EPERM');
+        expect(aliveElsewhere(4242)).toBe(true);
+    });
+
+    it('MAP-106: any other code is refused, not read as "not running"', () => {
+        killFails('EINVAL');
+        expect(() => aliveElsewhere(4242)).toThrow(/could not tell whether process 4242/);
     });
 });

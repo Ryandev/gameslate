@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { PluginManifest } from '@gameslate/sdk';
 import { askableFolder } from '../game-folders/agreed-folders.js';
 import type { PluginControl } from './control.js';
+import { FileGrants } from './file-grants.js';
 
 /*
  * The folder a running game was found in, and the player's answer (docs/specs/game-folder.md,
@@ -64,4 +65,32 @@ export function foundFolderPosts(
             return pc.running.answer({ pluginId, game }, { id, use }, pc, askableFolder(game, pc));
         },
     };
+}
+
+/** What is forgotten with a plugin's file grants (FILES-22): the folders agreed to for it
+ * (GAMEDIR-15) and the player's Allow to read a game (SETTINGS-125). One function, so the daemon's
+ * wiring has a test that fails when either is left out. Throws while a record can't be changed. */
+export function forgetWithGrants(parts: {
+    folders: { forgetPlugin(id: string): void } | undefined;
+    consent: { forgetPlugin(id: string): void };
+}): (id: string) => void {
+    return id => {
+        parts.folders?.forgetPlugin(id);
+        parts.consent.forgetPlugin(id);
+    };
+}
+
+/** The plugins' file grants, wired so that forgetting a plugin's grants forgets the folders agreed
+ * to for it too (GAMEDIR-15, FILES-22) and the Allow to read its games (SETTINGS-125). A function of
+ * its own so a test sees the wiring: with the callback left out nothing else notices. `consent` is
+ * required: a daemon wired without it would keep an Allow for a plugin that is gone. */
+export function fileGrantsForgettingFolders(
+    configDir: string,
+    log: (line: string) => void,
+    control: () => PluginControl,
+    consent: { forgetPlugin(id: string): void },
+): FileGrants {
+    return new FileGrants(configDir, log, id =>
+        forgetWithGrants({ folders: control().pcFolders().running, consent })(id),
+    );
 }

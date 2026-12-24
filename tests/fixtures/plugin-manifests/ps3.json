@@ -1,7 +1,7 @@
 {
     "id": "ps3",
     "name": "PlayStation 3",
-    "version": "0.2.17",
+    "version": "0.2.18",
     "sdkApi": 5,
     "minSdk": "0.23.0",
     "credits": [
@@ -74,7 +74,8 @@
                     ],
                     "files": [
                         "mapstudio/*.msb",
-                        "*/*.nvmbnd"
+                        "*/*.nvmbnd",
+                        "*/*.hkxfilebnd"
                     ]
                 },
                 {
@@ -154,6 +155,6 @@
     },
     "assets": {
         "file": "assets.js",
-        "sha256": "b52650fcbe858bf8a9783424e75d26f9fb2cc04c1649a8e658de0488ba954679"
+        "sha256": "809f9fc3cc97adfa1e998a36b85104a1241f682f691017414d9c5ab40d0661d0"
     }
 }

@@ -14,7 +14,7 @@ import { createEvaluationContext, getObjectiveStatus, variantShuffling } from '@
 import type { AskCompanion, MissionsOptions } from '../settings/appConfig.js';
 import { missionsOptionRows } from './missions-options.js';
 import { humanizeId } from '../settings/appConfig.js';
-import { MissionList, TimelineList } from '../widgets/MissionList.js';
+import { isSideTimeline, MissionList, TabTimelines } from '../widgets/MissionList.js';
 import type { PanelChromeProps } from './PanelChrome.js';
 import { OptionTogglesPopover } from './PanelChrome.js';
 import type { GuideContext } from '../prompt/guide-context.js';
@@ -287,7 +287,7 @@ export function hasSideContent(p: {
     customPinCount: number;
 }): boolean {
     if (p.pack?.catalogue.missions.some(m => m.group === 'side')) return true;
-    if (p.timelines.length > 0) return true;
+    if (p.timelines.some(isSideTimeline)) return true;
     return p.showPersonalNotes && p.customPinCount > 0;
 }
 
@@ -364,6 +364,7 @@ export function MainQuests(props: TabProps) {
                     onAsk={ask}
                 />
             )}
+            <TabTimelines {...props} tab="main" />
         </>
     );
 }
@@ -372,9 +373,7 @@ function SideQuests(props: TabProps) {
     const { pack, gameState, ctx, options, onAsk: ask } = props;
     return (
         <>
-            {props.timelines.map(t => (
-                <TimelineList key={t.id} timeline={t} onAsk={ask} />
-            ))}
+            <TabTimelines {...props} tab="side" />
             {pack && gameState && ctx && (
                 <MissionList
                     missions={pack.catalogue.missions}

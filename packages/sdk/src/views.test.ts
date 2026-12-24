@@ -102,6 +102,27 @@ describe("MISSIONS-22: a timeline entry's Where, Needs and Reward", () => {
     });
 });
 
+describe('MISSIONS-33: a timeline names its tab', () => {
+    const entry = { id: 'a', title: 'A', when: 'Done', status: 'done' };
+    const parse = (group: unknown) =>
+        TimelineViewSchema.safeParse({ id: 't', title: 'T', group, entries: [entry] });
+
+    /* the schema strips what it doesn't know, so the group must come out the other side */
+    it('keeps main, side and none', () => {
+        const group = (g: unknown) => {
+            const parsed = parse(g);
+            return parsed.success ? { kept: parsed.data.group } : null;
+        };
+        expect(group('main')).toEqual({ kept: 'main' });
+        expect(group('side')).toEqual({ kept: 'side' });
+        expect(group(undefined)).toEqual({ kept: undefined });
+    });
+
+    it('refuses another tab', () => {
+        expect(parse('both').success).toBe(false);
+    });
+});
+
 describe('MISSIONS-31: a timeline entry finished with more to get', () => {
     it('accepts the status partial', () => {
         const entry = { id: 'a', title: 'A', when: 'Done', status: 'partial' };

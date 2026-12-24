@@ -14,7 +14,7 @@ import {
     type ReleaseOptions,
 } from '../testing/plugin-release.js';
 import { ConsentDesk } from '../attach/consent-desk.js';
-import { forgetWithGrants } from '../attach/consent-wiring.js';
+import { forgetWithGrants } from '../plugins/found-folders.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
 import { ReadingConsents, type ConsentEntry } from '../attach/reading-consents.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';

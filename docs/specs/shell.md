@@ -166,7 +166,7 @@
 - **SHELL-34** Under the sentence: "Works with: <versions>", the version labels the pinned
   plugin's listing gives its builds, each a short plain token (the listing is refused otherwise),
   and no line at all when the listing gives none; the core never fills one in. A plugin that labels
-  a build declares `minSdk` 0.30.0 or later, the sdk that first reads the label: a core without it
+  a build declares `minSdk` 0.31.0 or later, the sdk that first reads the label: a core without it
   refuses the whole manifest. _(#317)_
 - **SHELL-35** What to do next: "Check Settings → Plugins for a newer plugin that supports it.",
   with an "Open Settings" button, and a separate "See the support page" link. The support page is a

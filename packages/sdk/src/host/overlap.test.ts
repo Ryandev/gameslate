@@ -3,6 +3,7 @@ import {
     findParaphrases,
     formatParaphrase,
     findSharedRuns,
+    findSharedRunsWithin,
     isCodeFile,
     MIN_SOURCE_SITES,
     sourceSite,
@@ -249,6 +250,93 @@ describe('a word split at a line end', () => {
             const runs = findSharedRuns(wrapped, new Map([['s', wrapped]]));
             expect(runs).toHaveLength(1);
             expect(runs[0]?.words.split(' ')).toHaveLength(160);
+        },
+    );
+
+    it('OVERLAP-08: a line ending in U+2010 or U+2011 reads joined and kept, like a hyphen', () => {
+        for (const mark of ['‐', '‑']) {
+            const wrapped = `Take the well${mark}\nknown road to the old castle.`;
+            const joined = 'Take the wellknown road to the old castle.';
+            const kept = 'Take the well known road to the old castle.';
+            expect(findSharedRuns(wrapped, new Map([['g', joined]]))).toHaveLength(1);
+            expect(findSharedRuns(wrapped, new Map([['g', kept]]))).toHaveLength(1);
+            expect(findSharedRuns(joined, new Map([['g', wrapped]]))).toHaveLength(1);
+        }
+    });
+
+    it('OVERLAP-08: --paraphrase reads U+2010 and U+2011 at a line end joined, and kept', () => {
+        /* four content words reach the minimum only as "wellknown", "old", "grey", "dragon" */
+        const joined = new Map([['g', 'A wellknown old grey dragon.']]);
+        const kept = new Map([['g', 'A well-known old dragon.']]);
+        for (const mark of ['‐', '‑']) {
+            expect(findParaphrases(`A well${mark}\nknown old grey dragon.`, joined)).toHaveLength(
+                1,
+            );
+            expect(findParaphrases(`A well${mark}\nknown old dragon.`, kept)).toHaveLength(1);
+        }
+    });
+
+    it('OVERLAP-09: a search past its step bound throws', () => {
+        const wrapped = Array.from({ length: 200 }, () => 'a-\nb').join(' ');
+        expect(() => findSharedRunsWithin(wrapped, new Map([['s', wrapped]]), 10)).toThrow(
+            /passed 10 states: not linear/,
+        );
+    });
+
+    it.each([5, 6])(
+        'OVERLAP-10: a word wrapped over %i line-end hyphens, repeated 20 times, is found without throwing',
+        { timeout: 120_000 }, // a hang guard, not a budget
+        hyphens => {
+            const letters = 'abcdefg'.slice(0, hyphens + 1).split('');
+            const word = letters.join('-\n');
+            const wrapped = Array.from({ length: 20 }, () => word).join(' ');
+            const runs = findSharedRuns(`Intro words here. ${wrapped}`, new Map([['s', wrapped]]));
+            expect(runs).toHaveLength(1);
+            expect(runs[0]?.sources).toEqual(['s']);
+            expect(runs[0]?.words.split(' ')).toHaveLength(20 * (hyphens + 1));
+        },
+    );
+
+    /* the search also memoises a state past the last word, so the bound must count it */
+    it.each([4, 5, 6].flatMap(h => [1, 3, 6, 20].map(f => [h, f] as const)))(
+        'OVERLAP-10: a text ending in a word of %i line-end hyphens after %i filler words does not false-throw',
+        { timeout: 120_000 }, // a hang guard, not a budget
+        (hyphens, filler) => {
+            const word = 'abcdefg'
+                .slice(0, hyphens + 1)
+                .split('')
+                .join('-\n');
+            const text = [...Array.from({ length: filler }, (_, i) => `w${i}`), word].join(' ');
+            const runs = findSharedRuns(text, new Map([['s', text]]));
+            expect(runs).toHaveLength(1);
+            expect(runs[0]?.words.split(' ')).toHaveLength(filler + hyphens + 1);
+        },
+    );
+
+    it('OVERLAP-10: a run of 1,000 split words is found within the step bound', () => {
+        const wrapped = Array.from({ length: 1000 }, () => 'a-\nb').join(' ');
+        const runs = findSharedRuns(wrapped, new Map([['s', wrapped]]));
+        expect(runs[0]?.words.split(' ')).toHaveLength(2000);
+    });
+
+    it.each([4000, 10000])(
+        'OVERLAP-11: a verbatim copy of %i words is one run, not a stack overflow',
+        count => {
+            const text = Array.from({ length: count }, (_, i) => `w${i}`).join(' ');
+            const runs = findSharedRuns(text, new Map([['s', text]]));
+            expect(runs).toHaveLength(1);
+            expect(runs[0]?.words.split(' ')).toHaveLength(count);
+        },
+    );
+
+    it.each([4000, 10000])(
+        'OVERLAP-11: a copy of %i words each split over a line end is one run',
+        count => {
+            const words = Array.from({ length: count }, (_, i) => `w${i}`);
+            const wrapped = words.map(w => `${w}-\nx`).join(' ');
+            const runs = findSharedRuns(wrapped, new Map([['s', wrapped]]));
+            expect(runs).toHaveLength(1);
+            expect(runs[0]?.words.split(' ')).toHaveLength(count * 2);
         },
     );
 

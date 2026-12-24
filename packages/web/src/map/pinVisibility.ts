@@ -1,5 +1,5 @@
 import { effectiveLandmarkKind } from '@gameslate/sdk';
-import type { CellView, GameState, MapLandmark, PackData, PinRule } from '@gameslate/sdk';
+import type { GameState, MapLandmark, PackData, PinRule } from '@gameslate/sdk';
 import { getLandmarkDoneState, isLandmarkHidden } from '../ai/llm.js';
 import type { MapOptions, MapPanelProps } from './map-types.js';
 
@@ -24,8 +24,6 @@ export interface PinVisibilityContext {
     isSpotlighted: (lm: MapLandmark) => boolean;
     /** whether the player shows this pin category (the pack's default until they choose) */
     categoryShown: CategoryShown;
-    /** what the spoiler level draws of each map cell (MAP-19), for a pin the pack put in one */
-    cellView: CellView;
 }
 
 /** Whether the player shows pins of a category. */
@@ -96,11 +94,6 @@ function isObjectivePinVisible(lm: MapLandmark, ctx: PinVisibilityContext): bool
     return ctx.activeObjectiveIds.has(lm.requiresObjective);
 }
 
-/* MAP-99: where the level leaves the pin's cell out the cell isn't drawn, so nor is the pin */
-function inLeftOutCell(lm: MapLandmark, ctx: PinVisibilityContext): boolean {
-    return lm.cell !== undefined && ctx.cellView(lm.cell) === 'withheld';
-}
-
 export function isPinVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolean {
     const kind = effectiveLandmarkKind(lm);
     if (kind === 'calibration') return false;
@@ -110,7 +103,6 @@ export function isPinVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolea
     if (isLandmarkHidden(lm, ctx.gameState, ctx.pinRules)) return false;
     const done = getLandmarkDoneState(lm, ctx.gameState, ctx.manualDoneForGame, ctx.pinRules).done;
     if (done && ctx.mapOptions.hideCompleted) return false;
-    if (!done && inLeftOutCell(lm, ctx)) return false;
     if (!inShownCategory(lm, ctx.categoryShown)) return false;
     if (kind === 'npc') return isNpcVisible(lm, ctx);
     if (kind === 'enemy') return isEnemyVisible(lm, ctx);

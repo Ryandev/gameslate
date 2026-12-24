@@ -16,12 +16,18 @@ export interface MapsAsk {
     allow: (grants: readonly FileGrant[]) => Promise<void>;
 }
 
+/* the PC's reason with the game it was said of: never shown under another game (MAP-89) */
+interface Refusal {
+    gameId: string;
+    reason: string;
+}
+
 /* the ask for a game whose plugin builds maps but isn't allowed its files, or null */
 function askFor(
     data: PluginsResponse,
     gameId: string,
     api: PluginsApi,
-    onRefused: (reason: string | null) => void,
+    onRefused: (refusal: Refusal | null) => void,
 ): MapsAsk | null {
     if (data.job?.state === 'running') return null;
     const plugin = data.plugins.find(p => p.games.some(g => g.id === gameId));
@@ -40,7 +46,7 @@ function askFor(
             await api.acceptFiles(plugin.id, shown);
             /* the ask is gone once the files are accepted: the reason is held for the Map (MAP-89) */
             await api.startJob(gameId, folder).catch((e: unknown) => {
-                onRefused(e instanceof Error ? e.message : String(e));
+                onRefused({ gameId, reason: e instanceof Error ? e.message : String(e) });
             });
         },
     };
@@ -56,7 +62,7 @@ export function useMapsBuild(
     mayChange: boolean,
 ): { job: JobStatus | null; ask: MapsAsk | null; refused: string | null } {
     const [early, setEarly] = useState(true);
-    const [refused, setRefused] = useState<string | null>(null);
+    const [refusal, setRefusal] = useState<Refusal | null>(null);
     useEffect(() => {
         setEarly(true);
         const timer = window.setTimeout(() => setEarly(false), EARLY_LOOK_MS);
@@ -65,6 +71,12 @@ export function useMapsBuild(
     const api = usePlugins(wanted, false, early ? 1000 : undefined);
     const data = wanted ? api.data : null;
     const job = mapsJobOf(data?.job ?? null, gameId, wanted);
-    const ask = data && gameId !== null && mayChange ? askFor(data, gameId, api, setRefused) : null;
-    return { job, ask, refused: job === null && mayChange ? refused : null };
+    /* "until a build runs" (MAP-89): a running build ends the reason, so it can't return after it */
+    const running = data?.job?.state === 'running';
+    useEffect(() => {
+        if (running) setRefusal(null);
+    }, [running]);
+    const ask = data && gameId !== null && mayChange ? askFor(data, gameId, api, setRefusal) : null;
+    const reason = refusal?.gameId === gameId ? refusal.reason : null;
+    return { job, ask, refused: job === null && mayChange ? reason : null };
 }

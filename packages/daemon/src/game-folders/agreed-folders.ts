@@ -69,10 +69,10 @@ export const askableFolder =
     (game: Game, pc: PcGameFolders) =>
     (dir: string): Check => {
         if (manifestDirs(game, pc).includes(dir)) return 'skip';
-        const holding = game.inputs.filter(input => holdsInputs(input, dir, pc, true));
-        const refused = holding.map(input => subfoldersProblem(input, dir, pc)).find(p => p);
+        /* the subfolders first: a link out is refused before any file name is listed (GAMEDIR-06) */
+        const refused = game.inputs.map(input => subfoldersProblem(input, dir, pc)).find(p => p);
         if (refused) return { refused };
-        return holding.length > 0 ? 'ask' : 'skip';
+        return game.inputs.some(input => holdsInputs(input, dir, pc, true)) ? 'ask' : 'skip';
     };
 
 /* the folders the player agreed to for the game (GAMEDIR-08..10), each judged again now: offered
@@ -134,16 +134,20 @@ export function gameFolderChoices(
         ? pc.running?.offer({ pluginId: owner.pluginId, game }, pc, askableFolder(game, pc))
         : undefined;
     const problem = pc.running?.problem();
+    const sources = [
+        ...keep.map(({ label, folder }) => ({ label, folder })),
+        ...extra.map(({ label, folder, shown: name }) => ({ label, folder, shown: name })),
+    ];
+    /* a refused found folder is said when something is offered beside it or nothing else can be
+     * built from; a game whose own folders work isn't told its program sits in /usr/bin (GAMEDIR-09) */
+    const sayRefused = offer?.kind === 'offer' || sources.length === 0;
     return {
-        sources: [
-            ...keep.map(({ label, folder }) => ({ label, folder })),
-            ...extra.map(({ label, folder, shown: name }) => ({ label, folder, shown: name })),
-        ],
+        sources,
         unoffered: [
             ...game.inputs.flatMap(input => unofferedFolders(input, pc)),
             ...agreed.unoffered,
             ...(problem ? [{ folder: 'Folders you agreed to', reason: problem }] : []),
-            ...(offer?.kind === 'none' ? offer.refused : []),
+            ...(offer && sayRefused ? offer.refused : []),
         ],
         found: offer?.kind === 'offer' ? offer.found : null,
     };
@@ -166,7 +170,7 @@ export function inputLocationFor(
     const dir = pc.running?.resolve(folder);
     if (dir === null || dir === undefined) return undefined;
     return game.inputs.find(
-        i => holdsInputs(i, dir, pc, true) && subfoldersProblem(i, dir, pc) === null,
+        i => subfoldersProblem(i, dir, pc) === null && holdsInputs(i, dir, pc, true),
     );
 }
 

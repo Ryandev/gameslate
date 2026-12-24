@@ -64,6 +64,27 @@ describe('createPackViewContext', () => {
     });
 });
 
+describe("MISSIONS-32: the context carries the locations' names", () => {
+    it('names a location, and says undefined for one with no name', () => {
+        const context = createPackViewContext(catalogue, {}, { map07: 'Central Processing' });
+        expect(context.locationName('map07')).toBe('Central Processing');
+        expect(context.locationName('map08')).toBeUndefined();
+        expect(context.locationNames).toEqual({ map07: 'Central Processing' });
+    });
+
+    it('is not fooled by a name that is an Object.prototype member', () => {
+        const context = createPackViewContext(catalogue, {}, {});
+        expect(context.locationName('constructor')).toBeUndefined();
+        expect(context.locationName('toString')).toBeUndefined();
+    });
+
+    it('has no names before a build', () => {
+        const context = createPackViewContext(catalogue, {});
+        expect(context.locationNames).toEqual({});
+        expect(context.locationName('map07')).toBeUndefined();
+    });
+});
+
 describe('MissionLabelsFileSchema', () => {
     it('reads the file the core writes, and nothing else', () => {
         const file = { schemaVersion: 1, missions: { a: 'x' } };

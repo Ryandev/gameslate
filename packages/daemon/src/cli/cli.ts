@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url';
 import { extractInputs, readsText, runExtractJob } from '../assets/extract-cli.js';
 import { downloadInputsOrReport, publicDownloadCache } from '../assets/downloads.js';
 import type { ConsentDesk } from '../attach/consent-desk.js';
-import { forgetWithGrants } from '../attach/consent-wiring.js';
 import { DirectAttach, DIRECT_POLL_MS } from '../attach/direct-attach.js';
 import { daemonLoop } from '../loop-watch.js';
 import { InstallRoutes } from '../install/install-routes.js';
@@ -17,6 +16,7 @@ import { runDrive } from '@gameslate/drive';
 import { runLaunchWrapper, type WrapperProblems } from '../attach/launch-wrapper.js';
 import { attachProblems, problemsFor } from '../problems/daemon-problems.js';
 import { ImageHashes } from '../pack/image-hashes.js';
+import { localLocationNames } from '../pack/location-names.js';
 import { localMissionLabels } from '../pack/mission-labels.js';
 import { PackCatalog } from '../pack/pack-views.js';
 import { gameFolderRoots, refreshKnownFolders } from '../game-folders/game-folders.js';
@@ -24,6 +24,7 @@ import { RunningFolders } from '../game-folders/running-folders.js';
 import { assetJobFor, PluginControl } from '../plugins/control.js';
 import { coalescedAssetsUpdated } from '../plugins/assets-announcer.js';
 import { FileGrants } from '../plugins/file-grants.js';
+import { fileGrantsForgettingFolders } from '../plugins/found-folders.js';
 import { PluginSettings } from '../plugins/settings.js';
 import { folderCheck, readerSources, watchBlocks } from '../attach/block-watch.js';
 import { ReadingBlocks } from '../attach/reading-blocks.js';
@@ -90,7 +91,7 @@ function packCatalogOf(plugins: LoadedPlugins, paths: Paths): PackCatalog {
         plugins.assets.keys(),
         localMissionLabels(paths.localAssetsDir),
         packProvidersOf(plugins.plugins),
-    );
+    ).useLocationNames(localLocationNames(paths.localAssetsDir, line => console.error(line)));
 }
 
 function resolveGame(plugins: LoadedPlugins, name: string) {
@@ -247,12 +248,7 @@ async function pluginInstaller(
         },
         /* the tester's build updates only through the core's signed channel (UPDATES-17) */
         selfUpdates: TESTER.appDir === undefined,
-        fileGrants: new FileGrants(paths.configDir, log, id =>
-            forgetWithGrants({
-                folders: control().pcFolders().running,
-                consent: daemon.consent,
-            })(id),
-        ),
+        fileGrants: fileGrantsForgettingFolders(paths.configDir, log, control, daemon.consent),
         reload: async () => {
             const previous = control().loadedPlugins();
             const loaded = await loadPlugins(paths.pluginDirs, {

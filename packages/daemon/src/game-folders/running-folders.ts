@@ -3,7 +3,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { guard, type PluginManifest } from '@gameslate/sdk';
-import { candidateFolders, judgeRunningFolder, type ProgramView } from './running-folder.js';
+import {
+    candidateFolders,
+    judgeRunningFolder,
+    type Candidate,
+    type ProgramView,
+} from './running-folder.js';
 import type { PcGameFolders } from './game-folders.js';
 import { shown } from './game-folders.js';
 
@@ -32,6 +37,9 @@ export const FOLDERS_UNREADABLE =
 export const FOLDERS_DAMAGED = "Can't read the folders you agreed to build maps from: damaged";
 export const FOLDERS_UNWRITABLE = "Can't save the folder you agreed to build maps from";
 export const NOT_THE_OFFER = 'that folder is no longer the one offered';
+/* said when what would be written fails the record's own schema, so it is never saved damaged */
+export const NOT_REMEMBERED_LONG_ID =
+    "a folder can't be remembered for a plugin or game with a name this long";
 
 type Read = { kind: 'ok'; file: RecordFile } | { kind: 'problem'; reason: string; detail: string };
 
@@ -68,6 +76,11 @@ const keyOf = (pluginId: string, gameId: string): string => `${pluginId}/${gameI
 const own = (record: Record<string, string[]>, key: string): string[] =>
     Object.hasOwn(record, key) ? (record[key] ?? []) : [];
 
+/** What a screen and the journal say of a refused folder its data variable named: fixed words,
+ * since the value is the process's own text and the plugin chose the variable (GAMEDIR-19). */
+export const DATA_FOLDER_WORDS = 'the folder its data variable names';
+export const DATA_REFUSED_WORDS = "it isn't a folder GameSlate may offer";
+
 /** A folder the PC found a game running from, as GET /api/plugins shows it (GAMEDIR-07). */
 export interface FoundFolder {
     /** what an answer names: bound to the real folder, so it changes with the folder found */
@@ -81,9 +94,10 @@ export interface FoundFolder {
 export type Check = 'ask' | 'skip' | { refused: string };
 
 /** What the PC makes of the folders it found a game running from now (GAMEDIR-04..07). */
+export type Refusal = { folder: string; reason: string };
 export type Offer =
-    | { kind: 'offer'; found: FoundFolder; dir: string }
-    | { kind: 'none'; refused: Array<{ folder: string; reason: string }> };
+    | { kind: 'offer'; found: FoundFolder; dir: string; refused: Refusal[] }
+    | { kind: 'none'; refused: Refusal[] };
 
 type Game = PluginManifest['games'][number];
 
@@ -97,7 +111,7 @@ export interface Scope {
  * the offer's id is made from, new for each run */
 interface Found {
     seed: string;
-    candidates: string[];
+    candidates: Candidate[];
 }
 
 const idOf = (seed: string, dir: string): string =>
@@ -196,11 +210,11 @@ export class RunningFolders {
             this.noted.set(game.id, notes.join('\n'));
             for (const note of notes) this.log(`[folders] ${game.id}: ${note}`);
         }
-        const folders = candidates.map(c => c.folder);
+        const key = (list: Candidate[]) => list.map(c => `${c.source}:${c.folder}`).join('\0');
         const old = this.found.get(game.id);
-        if (folders.length === 0) this.found.delete(game.id);
-        else if (old?.candidates.join('\0') !== folders.join('\0'))
-            this.found.set(game.id, { seed: crypto.randomUUID(), candidates: folders });
+        if (candidates.length === 0) this.found.delete(game.id);
+        else if (old === undefined || key(old.candidates) !== key(candidates))
+            this.found.set(game.id, { seed: crypto.randomUUID(), candidates });
     }
 
     /** The game stopped: what its run found is no longer offered (GAMEDIR-02). */
@@ -218,12 +232,21 @@ export class RunningFolders {
         if (!found || r.kind !== 'ok' || pc.buildFoldersProblem !== null) return none;
         const key = keyOf(pluginId, game.id);
         const known = [...own(r.file.agreed, key), ...own(r.file.declined, key)];
-        const refused: Array<{ folder: string; reason: string }> = [];
+        const refused: Refusal[] = [];
+        /* a refusal names the folder and says why, but never for the data variable's value: a plugin
+         * picks that variable, so its value may be anything the process holds (GAMEDIR-19) */
+        const refuse = (candidate: Candidate, named: string, reason: string): void => {
+            const fixed = candidate.source === 'data-env';
+            const said = fixed
+                ? { folder: DATA_FOLDER_WORDS, reason: DATA_REFUSED_WORDS }
+                : { folder: named, reason };
+            refused.push(said);
+            this.noteRefusal(game.id, fixed ? said.folder : candidate.folder, said.reason);
+        };
         for (const candidate of found.candidates) {
-            const judged = judgeRunningFolder(candidate, pc);
+            const judged = judgeRunningFolder(candidate.folder, pc);
             if (judged.kind !== 'ok') {
-                refused.push({ folder: shown(candidate, pc.homePath), reason: judged.reason });
-                this.noteRefusal(game.id, candidate, judged.reason);
+                refuse(candidate, shown(candidate.folder, pc.homePath), judged.reason);
                 continue;
             }
             const worth = known.includes(judged.dir) ? 'skip' : check(judged.dir);
@@ -233,12 +256,10 @@ export class RunningFolders {
                     kind: 'offer',
                     found: { id, folder: shown(judged.dir, pc.homePath) },
                     dir: judged.dir,
+                    refused,
                 };
             }
-            if (worth !== 'skip') {
-                refused.push({ folder: shown(judged.dir, pc.homePath), reason: worth.refused });
-                this.noteRefusal(game.id, candidate, worth.refused);
-            }
+            if (worth !== 'skip') refuse(candidate, shown(judged.dir, pc.homePath), worth.refused);
         }
         return { kind: 'none', refused };
     }
@@ -277,6 +298,8 @@ export class RunningFolders {
     }
 
     private save(file: RecordFile): string | null {
+        /* a record the next read would call damaged is never written (GAMEDIR-11) */
+        if (!RecordSchema.safeParse(file).success) return NOT_REMEMBERED_LONG_ID;
         try {
             fs.mkdirSync(this.configDir, { recursive: true, mode: 0o700 });
             const tmp = `${this.file}.tmp`;

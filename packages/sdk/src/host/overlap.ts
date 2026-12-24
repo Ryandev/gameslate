@@ -4,6 +4,8 @@
  * commit). `gameslate-plugin overlap` runs it over a plugin's files and its private/ sources.
  */
 
+import { chainToWords, makeTake, type Chain } from './overlap-extend.js';
+
 /** The default run length the licensing rule names. */
 export const OVERLAP_MIN_WORDS = 6;
 
@@ -31,8 +33,11 @@ interface Unit {
  * others, and a run found in any mix counts (the check errs towards reporting). A word split
  * over several lines rejoins whole. The tail of the word moves up and the newlines follow it,
  * so the line count stays. */
-const SPLIT_WORD = /[A-Za-z]+(?:[¬\u00AD][ \t]*\r?\n[ \t]*[A-Za-z]+|-[ \t]*\r?\n[ \t]*[a-z]+)+/g;
-const SPLIT_BREAK = /([¬\u00AD-])[ \t]*\r?\n[ \t]*/;
+const SPLIT_WORD =
+    /[A-Za-z]+(?:[¬\u00AD][ \t]*\r?\n[ \t]*[A-Za-z]+|[-‐‑][ \t]*\r?\n[ \t]*[a-z]+)+/g;
+/* ASCII hyphen, U+2010 and U+2011: the marks that read both ways */
+const HYPHEN_MARKS = /^[-‐‑]$/;
+const SPLIT_BREAK = /([¬\u00AD\u2010\u2011-])[ \t]*\r?\n[ \t]*/;
 
 /* more hyphens than this in one word read only all joined or all kept */
 const MAX_MIXED_HYPHENS = 6;
@@ -50,11 +55,12 @@ function newlines(text: string): number {
 
 function chainOptions(chain: string): string[][] {
     const parts = chain.split(SPLIT_BREAK);
-    const hyphens = parts.filter(p => p === '-').length;
+    const isHyphen = (p: string | undefined) => p !== undefined && HYPHEN_MARKS.test(p);
+    const hyphens = parts.filter(isHyphen).length;
     /* each hyphen joins or keeps; past the cap, all of them do the same */
-    const choose = (sign: string | undefined): string[] => (sign === '-' ? ['', '-'] : ['']);
+    const choose = (sign: string | undefined): string[] => (isHyphen(sign) ? ['', '-'] : ['']);
     const all = (j: string) =>
-        parts.reduce((acc, p, i) => acc + (i % 2 === 0 ? p : p === '-' ? j : ''), '');
+        parts.reduce((acc, p, i) => acc + (i % 2 === 0 ? p : isHyphen(p) ? j : ''), '');
     let texts: string[] = [all(''), all('-')];
     if (hyphens <= MAX_MIXED_HYPHENS) {
         texts = [parts[0] ?? ''];
@@ -157,64 +163,76 @@ export function findSharedRuns(
     minWords = OVERLAP_MIN_WORDS,
     code = false,
 ): SharedRun[] {
+    return searchRuns({ text, sources, minWords, code });
+}
+
+/** `findSharedRuns` with its own step bound, which throws when the search passes it. */
+export function findSharedRunsWithin(
+    text: string,
+    sources: ReadonlyMap<string, string>,
+    maxSteps: number,
+): SharedRun[] {
+    return searchRuns({ text, sources, minWords: OVERLAP_MIN_WORDS, code: false, maxSteps });
+}
+
+function searchRuns(args: {
+    text: string;
+    sources: ReadonlyMap<string, string>;
+    minWords: number;
+    code: boolean;
+    maxSteps?: number;
+}): SharedRun[] {
+    const { text, sources, minWords, code } = args;
     const sourceShingles = [...sources].map(
         ([name, body]) => [name, shingles(tokenize(body), minWords)] as const,
     );
-    return runsIn(code ? tokenizeCode(text) : tokenize(text), sourceShingles, minWords);
+    const units = code ? tokenizeCode(text) : tokenize(text);
+    return runsIn(units, sourceShingles, minWords, args.maxSteps);
 }
 
 interface Found {
-    words: string[];
+    head: string[];
+    extra: Chain | undefined;
+    /** the words in head and extra together */
+    length: number;
     /** the unit after the last one the run took a word from */
     end: number;
     sources: string[];
 }
 
-interface Extension {
-    /** the words a run takes past the ones it has */
-    extra: string[];
-    end: number;
+/* The run search works out each (unit, last n-1 words) once: a memo state. A unit is reached with
+ * as many distinct tails as the readings before it give, which can be many (2^6 for a word of six
+ * hyphens, and more where a tail spans several such units), so the bound counts the states the
+ * text can actually reach, found the same way the search reaches them. Linear work stays under
+ * it; a search that lost its memo (2^m over m split words) passes it within a few dozen splits. */
+function defaultMaxSteps(units: readonly Unit[], n: number): number {
+    let tails = [''];
+    let states = 0;
+    for (const unit of units) {
+        states += tails.length;
+        const reached = tails.flatMap(tail =>
+            unit.options.map(o => [...tail.split(' ').filter(Boolean), ...o]),
+        );
+        tails = [...new Set(reached.map(w => w.slice(Math.max(0, w.length - n + 1)).join(' ')))];
+    }
+    return 2 * (states + tails.length + 1); // twice the states the memo can hold, the tails past the last unit included
 }
 
-function runsIn(
+type SourceShingles = readonly (readonly [string, Set<string>])[];
+
+/* The search for the run that starts at a unit: `begin` gathers a run's first n words. */
+function makeBegin(
     units: readonly Unit[],
-    sourceShingles: readonly (readonly [string, Set<string>])[],
+    sourceShingles: SourceShingles,
     n: number,
-): SharedRun[] {
+    maxSteps = defaultMaxSteps(units, n),
+): (from: number, words: readonly string[]) => Found | undefined {
     const shared = (words: readonly string[]) => {
         const key = words.slice(-n).join(' ');
         return sourceShingles.some(([, set]) => set.has(key));
     };
-    /* The last n-1 words, all the next word needs to complete a window. */
+    const take = makeTake(units, shared, n, maxSteps);
     const tailOf = (words: readonly string[]) => (n > 1 ? words.slice(-(n - 1)) : []);
-    /* The longest further run from unit `from` given the last n-1 words taken; the first of equal
-     * readings wins. It depends on nothing else, so each (unit, tail) is worked out once: a run
-     * through m split words stays linear instead of 2^m. */
-    const memo = new Map<string, Extension>();
-    const extend = (from: number, tail: readonly string[]): Extension => {
-        const key = `${from}|${tail.join(' ')}`;
-        const known = memo.get(key);
-        if (known !== undefined) return known;
-        let best: Extension = { extra: [], end: from };
-        for (const option of units[from]?.options ?? []) {
-            const found = take(from + 1, tail, option);
-            if (found.extra.length > best.extra.length) best = found;
-        }
-        memo.set(key, best);
-        return best;
-    };
-    /* take `pending` word by word while each window is shared, then try each reading of the next unit */
-    const take = (from: number, tail: readonly string[], pending: readonly string[]): Extension => {
-        let words = tail;
-        const got: string[] = [];
-        for (const word of pending) {
-            if (!shared([...words, word])) return { extra: got, end: from };
-            words = tailOf([...words, word]);
-            got.push(word);
-        }
-        const rest = extend(from, words);
-        return { extra: [...got, ...rest.extra], end: rest.end };
-    };
     /* gather the first n words, trying each reading, and start the run if a source has them */
     const begin = (from: number, words: readonly string[]): Found | undefined => {
         if (words.length >= n) {
@@ -223,19 +241,32 @@ function runsIn(
             if (sources.length === 0) return undefined;
             const head = words.slice(0, n);
             const found = take(from, tailOf(head), words.slice(n));
-            return { words: [...head, ...found.extra], end: found.end, sources };
+            return {
+                head,
+                extra: found.extra,
+                length: n + found.length,
+                end: found.end,
+                sources,
+            };
         }
         let best: Found | undefined;
         for (const option of units[from]?.options ?? []) {
             const found = begin(from + 1, [...words, ...option]);
-            if (
-                found !== undefined &&
-                (best === undefined || found.words.length > best.words.length)
-            )
+            if (found !== undefined && (best === undefined || found.length > best.length))
                 best = found;
         }
         return best;
     };
+    return begin;
+}
+
+function runsIn(
+    units: readonly Unit[],
+    sourceShingles: SourceShingles,
+    n: number,
+    maxSteps?: number,
+): SharedRun[] {
+    const begin = makeBegin(units, sourceShingles, n, maxSteps);
     const runs: SharedRun[] = [];
     let i = 0;
     while (i < units.length) {
@@ -244,10 +275,7 @@ function runsIn(
         for (const option of unit?.options ?? []) {
             for (let k = 0; k < option.length; k++) {
                 const found = begin(i + 1, option.slice(k));
-                if (
-                    found !== undefined &&
-                    (best === undefined || found.words.length > best.words.length)
-                )
+                if (found !== undefined && (best === undefined || found.length > best.length))
                     best = found;
             }
         }
@@ -255,7 +283,8 @@ function runsIn(
             i++;
             continue;
         }
-        runs.push({ line: unit.line, words: best.words.join(' '), sources: best.sources });
+        const words = [...best.head, ...chainToWords(best.extra)].join(' ');
+        runs.push({ line: unit.line, words, sources: best.sources });
         i = Math.max(best.end, i + 1);
     }
     return runs;
@@ -344,7 +373,7 @@ function markSplitWords(text: string): string {
         let breaks = 0;
         const word = chain.replace(new RegExp(SPLIT_BREAK, 'g'), (_, sign: string) => {
             breaks++;
-            return sign === '-' ? HYPHEN_SPLIT : '';
+            return HYPHEN_MARKS.test(sign) ? HYPHEN_SPLIT : '';
         });
         return word + LINE_BREAK.repeat(breaks);
     });

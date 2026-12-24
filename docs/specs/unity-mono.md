@@ -81,6 +81,8 @@ reader.
 - **MONO-10** Once found, the same query is answered without reading the game again.
 - **MONO-11** One call stops after 2,000 reads or 50 ms and says `waiting`; the next goes on where it
   stopped, so the biggest query allowed is answered, and starts its search again if Mono has rebuilt the class table meanwhile.
+  A class is checked at most once in a call, however many queries name it, so names that many
+  classes share (`<>c`) don't use the call's reads up on a class that isn't finished.
 - **MONO-12** Whichever read fails, and whichever changes under it, a lookup gives the right offsets
   or `waiting`, never wrong ones. What can't be Mono's (a list that doesn't end, a count past its
   bound) is `waiting` too: it is what a change half made looks like.
