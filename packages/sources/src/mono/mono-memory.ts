@@ -47,6 +47,10 @@ export class MonoMemory {
         return this.pointerIn(this.read(at, POINTER_BYTES), 0);
     }
 
+    int32(at: number): number {
+        return this.read(at, 4).getInt32(0, true);
+    }
+
     name(at: number): string {
         const known = this.names.get(at);
         if (known !== undefined) return known;

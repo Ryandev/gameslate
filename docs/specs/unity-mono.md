@@ -131,15 +131,25 @@ then the proof. With a copy of the game:
    `Managed` folder) and `UNITY_MONO_ETC`: it starts that library in a program of
    ours (`testing/mono-host.c`), and compares the reader's answer for every class of two assemblies, a
    string and an array with Mono's own. It must pass whole. The entry above did on 2026-12-23.
+   As it stands it can't see two things the newer Mono does. Both are required before an entry for it
+   goes in, so extend the check first:
+   - **A class looked up before the host sets it up**, then again after. That Mono may count a class's
+     methods only as it makes the method table, so a count kept from the first look would give a
+     method's address as the statics. The host sets up every class it
+     compares before the reader starts.
+   - **A field inherited from a generic instance** (a class whose parent is a `Name<…>`). The check asks
+     each class only for its own fields, so a wrong field count there would pass.
 6. **The game.** The plugin then pins the program and the game code. Proton needs more: a PE library
    in `findModule`.
 
 ### From Unity's source
 
 The structs, but not the build id nor the assembly list, can be had without the game: Unity publishes
-its Mono (`Unity-Technologies/mono`, the runtime under MIT), with a tag per Unity version. `mono-source.test.ts`
+its Mono (`Unity-Technologies/mono`), with tags for the newer Unity versions. `mono-source.test.ts`
 compiles a program of ours (`testing/mono-source/`) against its headers and compares what `offsetof`
-says. Nothing of the source is committed, and none of its build scripts run.
+says. The 6000.0 tags' runtime is under MIT; the `unity-2017.4` branch's is under the LGPL or a
+commercial licence. Only offsets, which are numbers, are taken from either: none of the source is
+committed or shipped, and none of its build scripts run.
 
 ```bash
 git clone --depth 1 --filter=blob:none --sparse -b 6000.0.50f1 https://github.com/Unity-Technologies/mono <folder>
@@ -150,8 +160,10 @@ UNITY_MONO_SOURCE_OLD=<2017.4> UNITY_MONO_SOURCE_6000=<6000.0> yarn vitest run p
 Checked 2026-12-24: `unity-2017.4` gives the whole of what was measured on Blasphemous's library, and
 2021.2.0f1 what `asr` measured on Linux. 6000.0.0f1, .50f1, .61f1 and .87f1 all give the same.
 
-- **The switches that move a struct**: netcore, big arrays and the small config, all off in Unity's
-  Linux player build (`external/buildscripts/build.pl`). It leaves COM out, which moves nothing read here.
+- **The switches**, each tried on 6000.0.50f1: netcore moves an assembly's image and the class table by
+  8 bytes, and Unity's Linux player build (`external/buildscripts/build.pl`) doesn't turn it on. Big
+  arrays, the small config, no remoting, and COM in or out move nothing read here. (Big arrays would
+  make an array's length 8 bytes in the same place.)
 - **Windows' Mono differs**: its compiler packs bit fields another way, so the class's fields from
   `parent` on sit 8 bytes later. A layout is for one system's library, never both.
 

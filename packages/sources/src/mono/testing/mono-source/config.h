@@ -1,6 +1,6 @@
 /* Ours, in place of the one Mono's configure writes: only what its headers need to compile for Linux
  * on x86-64. Unity's player build (its external/buildscripts/build.pl) adds `--enable-minimal=com`;
- * it turns on neither netcore, big arrays nor the small config, the switches that move a struct. */
+ * it doesn't turn on netcore, the one switch tried that moves a struct read here. */
 #define SIZEOF_VOID_P 8
 #define SIZEOF_REGISTER 8
 #define TARGET_SIZEOF_VOID_P 8

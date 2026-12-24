@@ -12,5 +12,5 @@ export function readFieldCount(
         return row.getInt32(fieldCount, true);
     const madeFrom = memory.pointerIn(row, genericInstance.madeFrom);
     const definition = memory.pointer(madeFrom + genericInstance.definition);
-    return memory.read(definition + fieldCount, 4).getInt32(0, true);
+    return memory.int32(definition + fieldCount);
 }
