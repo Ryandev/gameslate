@@ -358,43 +358,53 @@ globalThis.__gsAssets = {
     });
 });
 
-describe.skipIf(!WAD || !fs.existsSync(PLUGIN))('the real Doom extractor in memory', () => {
-    it("DEMO-07: Freedoom 1 through the plugin built by `yarn build` gives in memory the files it gives on disk, and the committed fixture's route graph and place", async () => {
+/* `yarn ui:demo` fetches Freedoom and sets this, so the check can't skip where a pin is made
+ * (DEMO-57, #288): a missing file or plugin build then fails the first test below. */
+const REQUIRED = process.env.GAMESLATE_REQUIRE_FREEDOOM1 === '1';
+
+describe.runIf(REQUIRED)('the real Doom extractor check is required', () => {
+    it('DEMO-57: with the check required, Freedoom 1 and the built plugin are there, not skipped', () => {
+        expect(WAD, 'GAMESLATE_FREEDOOM1_WAD is not set').toBeTruthy();
+        expect(fs.existsSync(WAD ?? ''), `${WAD} is not there`).toBe(true);
+        expect(fs.existsSync(PLUGIN), 'dist/plugins/idtech1 is not built: run yarn build').toBe(
+            true,
+        );
+    });
+});
+
+const SKIP_REAL = !REQUIRED && (!WAD || !fs.existsSync(PLUGIN));
+
+describe.skipIf(SKIP_REAL)('the real Doom extractor in memory', () => {
+    it("DEMO-07: Freedoom 1 through the plugin built by `yarn build` gives in memory the files it gives on disk for its first map, and the committed fixture's route graph and place", async () => {
         expect(stalePluginBuild(ROOT, 'idtech1')).toBeNull();
+        const code = fs.readFileSync(PLUGIN, 'utf8');
+        const wad = fs.readFileSync(WAD ?? '');
+        /* only E1M1, the map the fixture holds: a whole run took 160 s alone and 500 s loaded */
+        const buildE1m1 = async (store: MemoryAssetStore | FsAssetStore) => {
+            const session = openExtraction({
+                quickJs: await loadQuickJs(),
+                pluginId: 'idtech1',
+                code,
+                gameId: 'doom',
+                inputs: new BytesInputSet([{ name: 'freedoom1.wad', bytes: wad }]),
+                pick: 'files',
+                store,
+                encoders: { png: encodePng, webp: null },
+            });
+            session.build(session.assets.filter(a => a.locations?.includes('freedoom1.e1m1')));
+            session.close();
+            return session.result;
+        };
         const store = new MemoryAssetStore();
-        const result = extractToStore({
-            quickJs: await loadQuickJs(),
-            pluginId: 'idtech1',
-            code: fs.readFileSync(PLUGIN, 'utf8'),
-            gameId: 'doom',
-            inputs: new BytesInputSet([
-                { name: 'freedoom1.wad', bytes: fs.readFileSync(WAD ?? '') },
-            ]),
-            pick: 'files',
-            store,
-            encoders: { png: encodePng, webp: null },
-        });
-        expect(result.failed).toEqual([]);
-        /* the fixture holds the first map only; the run builds them all. Its SVG is from before the
-         * writer stopped drawing a background rect, so the map is held against a run on disk
-         * instead, below. */
+        expect(await buildE1m1(store)).toMatchObject({ failed: [] });
         const text = (f: string) => store.readText(f);
         expect(text('navs/freedoom1.e1m1.json')).toBe(
             fs.readFileSync(path.join(FIXTURE, 'navs/freedoom1.e1m1.json'), 'utf8'),
         );
         const onDisk = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-extract-'));
-        extractToStore({
-            quickJs: await loadQuickJs(),
-            pluginId: 'idtech1',
-            code: fs.readFileSync(PLUGIN, 'utf8'),
-            gameId: 'doom',
-            inputs: new BytesInputSet([
-                { name: 'freedoom1.wad', bytes: fs.readFileSync(WAD ?? '') },
-            ]),
-            pick: 'files',
-            store: new FsAssetStore(onDisk),
-            encoders: { png: encodePng, webp: null },
-        });
+        await buildE1m1(new FsAssetStore(onDisk));
+        /* the fixture's SVG is from before the writer stopped drawing a background rect, so the
+         * map is held against a run on disk */
         for (const f of ['maps/freedoom1.e1m1.svg', 'manifest.json', 'assets-manifest.json']) {
             expect(text(f)).toBe(fs.readFileSync(path.join(onDisk, f), 'utf8'));
         }
@@ -403,8 +413,8 @@ describe.skipIf(!WAD || !fs.existsSync(PLUGIN))('the real Doom extractor in memo
             JSON.parse(fs.readFileSync(path.join(FIXTURE, 'manifest.json'), 'utf8')),
         );
         expect(built.locations['freedoom1.e1m1']).toEqual(fixture.locations['freedoom1.e1m1']);
-        /* not a budget: the builder takes about 160 s alone, and took 500 s on a loaded laptop */
-    }, 1_200_000);
+        /* not a budget: room for a loaded machine */
+    }, 600_000);
 
     it('DEMO-51: Freedoom 1 asked for one level builds its part and the three it waits on (the pictures, the bestiary, the atlas) and no other level, with the same files that level has in a whole run', async () => {
         expect(stalePluginBuild(ROOT, 'idtech1')).toBeNull();

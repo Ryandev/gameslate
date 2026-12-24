@@ -11,6 +11,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeRemoteDemoStamp } from './demo-stamp.mjs';
+import { freedoomExtractorCheck } from './freedoom-extractor-check.mjs';
 import { LOCAL_ENV_FILE, findLocalEnv } from './local-env.mjs';
 import { REMOTE_ENV } from './remote-check.mjs';
 import { remoteDemoFromEnv } from './remote-demo.mjs';
@@ -60,6 +61,14 @@ async function main(argv) {
     const place = demoPlace(argv, process.env);
     if (place.why !== undefined)
         console.error(`ui:demo: ${place.why}: running the demo here instead`);
+    /* a full demo only: it is the pin's gate, and the one place the Doom extractor's check can't skip */
+    if (process.env.GAMESLATE_DEMO_GAMES === undefined) {
+        const extractor = await freedoomExtractorCheck(ROOT);
+        if (!extractor.passed) {
+            console.error(`ui:demo: ${extractor.reason}`);
+            process.exit(1);
+        }
+    }
     const result =
         place.where === 'pc'
             ? await remoteDemoFromEnv({
