@@ -293,7 +293,23 @@ describe('a word split at a line end', () => {
             const runs = findSharedRuns(`Intro words here. ${wrapped}`, new Map([['s', wrapped]]));
             expect(runs).toHaveLength(1);
             expect(runs[0]?.sources).toEqual(['s']);
-            expect(runs[0]?.words.split(' ').length).toBeGreaterThanOrEqual(20 * 2);
+            expect(runs[0]?.words.split(' ')).toHaveLength(20 * (hyphens + 1));
+        },
+    );
+
+    /* the search also memoises a state past the last word, so the bound must count it */
+    it.each([4, 5, 6].flatMap(h => [1, 3, 6, 20].map(f => [h, f] as const)))(
+        'OVERLAP-10: a text ending in a word of %i line-end hyphens after %i filler words does not false-throw',
+        { timeout: 120_000 }, // a hang guard, not a budget
+        (hyphens, filler) => {
+            const word = 'abcdefg'
+                .slice(0, hyphens + 1)
+                .split('')
+                .join('-\n');
+            const text = [...Array.from({ length: filler }, (_, i) => `w${i}`), word].join(' ');
+            const runs = findSharedRuns(text, new Map([['s', text]]));
+            expect(runs).toHaveLength(1);
+            expect(runs[0]?.words.split(' ')).toHaveLength(filler + hyphens + 1);
         },
     );
 

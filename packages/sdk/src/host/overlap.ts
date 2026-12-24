@@ -241,7 +241,7 @@ function defaultMaxSteps(units: readonly Unit[], n: number): number {
         );
         tails = [...new Set(reached.map(w => w.slice(Math.max(0, w.length - n + 1)).join(' ')))];
     }
-    return 2 * (states + 1); // twice the states the memo can hold
+    return 2 * (states + tails.length + 1); // twice the states the memo can hold, the tails past the last unit included
 }
 
 type SourceShingles = readonly (readonly [string, Set<string>])[];
