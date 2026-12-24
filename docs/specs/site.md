@@ -95,10 +95,8 @@ page answers them in this order: does it work with my game (the table), does it 
 - **The AI statement** is in the footer's section "How AI is used here" on the front page, in the
   README's words, paragraph for paragraph and bullet for bullet, links shown as their labels (#313,
   read from its branch `docs/313-readme` at 62a5a39 on 2026-12-23), with its counts "as of 23
-  December 2026". AI-README-CHECK-PENDING: starts when #342 lands. Main's README has no such
-  section yet, so until then no test can compare; a test says that this marker is the only reason,
-  and fails once the README has the section and the marker is still here. From then every
-  paragraph and bullet is compared, and the test fails when the section is missing.
+  December 2026". The README's section landed with #342; a test compares every paragraph and
+  bullet with it, and fails when one differs or the section is missing.
 - **What the support data's check does not cover.** A wrong build label or verification in
   `tools/site/support.json` is caught only by `support-refresh.mjs` (needs the network): the tracked
   plugin manifests are a newer plugin version than the release's and hold no verification. Offline

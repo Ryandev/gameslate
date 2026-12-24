@@ -505,8 +505,6 @@ describe('the AI statement', () => {
         const section = plain(end < 0 ? rest : rest.slice(0, end));
         return unitsOf().filter(u => !section.includes(u));
     };
-    const MARKER = 'AI-README-CHECK-PENDING: starts when #342 lands';
-
     it('SITE-17: the comparison fails on one changed unit, on a missing section, and compares every unit', () => {
         const units = unitsOf();
         expect(units).toHaveLength(8);
@@ -516,21 +514,8 @@ describe('the AI statement', () => {
         expect(() => missingFrom('# R\n\n## Credits\n')).toThrow(/no "How AI is used here"/);
     });
 
-    it('SITE-17: every paragraph and bullet is the README’s, once the README has its section; until then the spec says the check is pending', () => {
-        const readme = read('README.md');
-        const spec = read('docs/specs/site.md');
-        const has = readme.includes('## How AI is used here');
-        /* the only reason not to compare is the README's section not being in main yet (#342) */
-        const problems = has
-            ? [
-                  ...missingFrom(readme).map(u => `the README lacks: ${u}`),
-                  ...(spec.includes(MARKER)
-                      ? ['the README has the section: remove the marker']
-                      : []),
-              ]
-            : spec.includes(MARKER)
-              ? []
-              : ['no README section and no pending marker in the spec'];
-        expect(problems).toEqual([]);
+    it('SITE-17: every paragraph and bullet is the README’s', () => {
+        /* throws when the README has no section; otherwise lists each unit it lacks */
+        expect(missingFrom(read('README.md'))).toEqual([]);
     });
 });
