@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { cellViewFor, type MapLandmark, type MapLayer } from '@gameslate/sdk';
+import { cellViewFor, type CellView, type MapLandmark, type MapLayer } from '@gameslate/sdk';
 import { getLandmarkDoneState } from '../ai/llm.js';
 import { isSpotlit } from '../map/map-focus.js';
 import { nudgeHighlightFor, routeWaypointsFor } from '../map/MapLayers.js';
@@ -26,6 +26,7 @@ function usePinsAsSeen(
     passed: readonly MapLandmark[],
     p: Pick<MapPanelProps, 'gameState' | 'manualDoneForGame' | 'pinRules' | 'locationId'>,
     isSpotlighted: (lm: MapLandmark) => boolean,
+    cellView: CellView,
 ) {
     const { scope } = useSpoilers();
     const [open, setOpen] = useState<string | null>(null);
@@ -34,6 +35,7 @@ function usePinsAsSeen(
         state: p.gameState,
         pinRules: p.pinRules,
         manualDoneForGame: p.manualDoneForGame,
+        cellView,
     };
     const viewed = passed.map(lm => ({
         lm,
@@ -69,6 +71,26 @@ function usePinFilters(
         categoryShown: categoryShownFor(p),
         cellView: cellViewFor(layer, p.gameState, scope.level),
     };
+}
+
+/** The player's own notes on this floor: by the note settings, not by any cell; routed to, always. */
+function visibleNotes(
+    p: Pick<
+        MapPanelProps,
+        'gameState' | 'manualDoneForGame' | 'pinRules' | 'mapOptions' | 'customPinsForLocation'
+    >,
+    layer: MapLayer,
+    isSpotlighted: (lm: MapLandmark) => boolean,
+) {
+    const { gameState, manualDoneForGame, pinRules, mapOptions } = p;
+    return p.customPinsForLocation.filter(cp => {
+        if (cp.layerId !== layer.id) return false;
+        const synth = noteLandmark(cp);
+        if (isSpotlighted(synth)) return true;
+        if (mapOptions.showCustomNotes === false) return false;
+        const done = getLandmarkDoneState(synth, gameState, manualDoneForGame, pinRules);
+        return !(done.done && mapOptions.hideCompleted);
+    });
 }
 
 /**
@@ -127,16 +149,14 @@ export function useVisiblePins(
             cellView,
         }),
     );
-    const { landmarks, unseen, named, heldContext } = usePinsAsSeen(passed, p, isSpotlighted);
+    const { landmarks, unseen, named, heldContext } = usePinsAsSeen(
+        passed,
+        p,
+        isSpotlighted,
+        cellView,
+    );
     /* Recomputed every render: whether a note shows depends on the spotlight and route too. */
-    const notes = p.customPinsForLocation.filter(cp => {
-        if (cp.layerId !== activeLayer.id) return false;
-        const synth = noteLandmark(cp);
-        if (isSpotlighted(synth)) return true;
-        if (mapOptions.showCustomNotes === false) return false;
-        const done = getLandmarkDoneState(synth, gameState, manualDoneForGame, pinRules);
-        return !(done.done && mapOptions.hideCompleted);
-    });
+    const notes = visibleNotes(p, activeLayer, isSpotlighted);
     /* A nudge highlights only a local target, never a room that is most of the map. */
     const { view3d, roomPolygons, isTiltedOrRotated: tilted } = v;
     const nudgeHighlight = useMemo(

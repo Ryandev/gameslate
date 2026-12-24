@@ -1,3 +1,4 @@
+import { guardNotNull } from '@gameslate/sdk';
 import type {
     GameState,
     HintGraph,
@@ -52,6 +53,15 @@ export function oneLayerMap(landmarks: MapLandmark[], layerId = 'f1'): LocationM
             },
         ],
     };
+}
+
+/** A one-layer map whose cells the level hides until the flag of the same name is set (MAP-99). */
+export function cellMap(landmarks: MapLandmark[], cells: string[]): LocationMapConfig {
+    const map = oneLayerMap(landmarks);
+    const [layer] = map.layers;
+    guardNotNull(layer, 'no layer');
+    const exploredWhen = Object.fromEntries(cells.map(c => [c, { flag: c }]));
+    return { ...map, layers: [{ ...layer, exploredWhen }] };
 }
 
 /** A hint for `temple` that always matches, with its tier texts. */

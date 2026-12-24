@@ -1,4 +1,5 @@
 import {
+    cellViewFor,
     effectiveLandmarkKind,
     evaluate,
     findPinArea,
@@ -7,8 +8,10 @@ import {
     isPinFindable,
     spoilerKey,
     spoilerView,
+    type CellView,
     type GameState,
     type MapLandmark,
+    type MapLayer,
     type PinRule,
     type SpoilerView,
 } from '@gameslate/sdk';
@@ -26,6 +29,13 @@ export interface PinSpoilerContext {
     state: GameState | null;
     pinRules: readonly PinRule[];
     manualDoneForGame: Set<string> | undefined;
+    /** what the level draws of the pin's layer's cells (MAP-99): see `inLayer`; none, every cell */
+    cellView?: CellView;
+}
+
+/** The context for the pins of one layer: its cells as the level draws them (MAP-99). */
+export function inLayer(c: PinSpoilerContext, layer: MapLayer): PinSpoilerContext {
+    return { ...c, cellView: cellViewFor(layer, c.state, c.scope.level) };
 }
 
 const resultOf = (c: Parameters<typeof evaluate>[0] | undefined, state: GameState | null) =>
@@ -49,6 +59,10 @@ export function pinSpoilerView(
     c: PinSpoilerContext,
 ): SpoilerView {
     const { scope, state } = c;
+    /* MAP-99: a pin in a cell the level leaves out goes with it, unless it is found: no name,
+     * no "?", for the map, the cards, the chips, the buttons and the model alike */
+    if (lm.cell !== undefined && c.cellView?.(lm.cell) === 'withheld' && pinFound(lm, c) !== 'met')
+        return 'withheld';
     const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
     const area = state ? findPinArea(ref, c.pinRules, state) : lm.area;
     const unvisited = area !== undefined && area !== scope.here && !scope.visited.has(area);

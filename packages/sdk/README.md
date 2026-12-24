@@ -97,6 +97,11 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` to `0.31.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **Unreleased, no bump** (MAP-99, #368; ships with 0.31.0): a map pin (`Landmark`) takes `cell`, the
+  id of the map cell it is in (the same ids as `exploredWhen`). Where the layer hides that cell
+  below spoiler level 3, the pin is not drawn, named (a link, the chat, a button) or counted until
+  it is found. **A plugin that sets `cell` requires the sdk that ships it**: `LandmarkSchema` is
+  not strict, so an older core strips `cell` without a word and draws the pin.
 - **Unreleased, no bump** (SPOILERS-36 to 38, #244): a map floor (`MapLayer`) takes `revealWhen`: below
   spoiler level 3 the Map's floor list leaves it out until it holds (`isFloorWithheld(level, floor,
   state)` says so, for a plugin's test); the chat's prompt names a counter only as Items draws it;

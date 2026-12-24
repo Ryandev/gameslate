@@ -1,6 +1,6 @@
 import type { MapLandmark, PinRule, SpoilerLevel } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { pin, state } from '../testing/fixtures.js';
+import { cellMap, pin, state } from '../testing/fixtures.js';
 import { scopeAt } from '../testing/spoilers.js';
 import { playerPlaceOf } from './spoiler-scope.js';
 import {
@@ -8,12 +8,16 @@ import {
     pinAsShown,
     pinContextShown,
     pinSpoilerView,
+    inLayer,
     pinsToRoute,
     unseenPin,
 } from './pinSpoilers.js';
 
 /* the player is in the temple; the cellar is an area they haven't been to */
-const here = state({ locationId: 'temple', flags: { opened: true, shut: false, seen: false } });
+const here = state({
+    locationId: 'temple',
+    flags: { opened: true, shut: false, seen: false, b: false },
+});
 const sc = (
     level: SpoilerLevel,
     over: { rules?: PinRule[]; reveals?: string[]; visited?: string[] } = {},
@@ -155,5 +159,29 @@ describe('SPOILERS-12: what other places may name of a pin', () => {
             'door',
             'opened_chest',
         ]);
+    });
+});
+
+describe('MAP-99: a pin in a cell the level leaves out is kept back with it', () => {
+    const inB = pin('in_b', { kind: 'entry', cell: 'b' });
+    const layer = cellMap([inB], ['b']).layers[0];
+    if (!layer) throw new Error('no layer');
+    const at = (level: SpoilerLevel, lm: MapLandmark = inB) =>
+        pinSpoilerView(lm, 'temple', inLayer(sc(level), layer));
+
+    it('is withheld at level 1 until the cell is explored, whatever its own reveal', () => {
+        expect(at('found')).toBe('withheld');
+        expect(pinSpoilerView(inB, 'temple', sc('found'))).toBe('shown');
+        expect(at('left')).toBe('shown');
+        expect(at('all')).toBe('shown');
+    });
+
+    it('is not named to a link either', () => {
+        expect(pinAsNamed(inB, 'temple', inLayer(sc('found'), layer), false)).toBeUndefined();
+    });
+
+    it('stays when it is found (done)', () => {
+        const done = pin('in_b', { cell: 'b', collectedBy: { flag: 'opened' } });
+        expect(at('found', done)).toBe('shown');
     });
 });

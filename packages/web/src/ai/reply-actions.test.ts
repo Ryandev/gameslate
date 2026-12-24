@@ -1,7 +1,7 @@
 import type { GameManifest, MapLandmark } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { resolveTrailFromReplyOrQuery, type ReplyResult } from './reply-actions.js';
-import { oneLayerMap, packData, pin, pos, state } from '../testing/fixtures.js';
+import { cellMap, oneLayerMap, packData, pin, pos, state } from '../testing/fixtures.js';
 import { categoryShownForCase, PIN_CATEGORY_CASES } from '../testing/pinCategoryCases.js';
 import { EVERYTHING_SCOPE } from '../spoilers/spoiler-scope.js';
 import { scopeAt } from '../testing/spoilers.js';
@@ -266,6 +266,42 @@ describe('SPOILERS-25: reply buttons name nothing the spoiler level keeps back',
         );
         /* once revealed, it may be named */
         expect(named(replyAt('left', ['pin:temple/shrine']))).toContain('Hidden Shrine');
+    });
+
+    it('MAP-99: offers no button naming a pin in a cell the level leaves out', () => {
+        const vault = pin('vault', {
+            label: 'Hidden Vault',
+            kind: 'poi',
+            world: [-200, 0, 0],
+            cell: 'b',
+        });
+        const m = manifest(palacePins);
+        const withCell: GameManifest = {
+            ...m,
+            locations: {
+                ...m.locations,
+                temple: { name: 'Palace', map: cellMap([...palacePins, vault], ['b']) },
+            },
+        };
+        const at = (flags: Record<string, boolean>) => {
+            const st = { ...atPalace, flags };
+            return resolveTrailFromReplyOrQuery({
+                replyText: reply
+                    .replaceAll('shrine', 'vault')
+                    .replaceAll('Hidden Shrine', 'Hidden Vault'),
+                userQuery: 'Where next?',
+                manifest: withCell,
+                state: st,
+                maxTier: 3,
+                categoryShown: showAll,
+                spoilers: scopeAt('found', { state: st }),
+            });
+        };
+        /* the waypoint button and the follow-up that names it, both */
+        expect(named(at({ b: false })).join('\n')).not.toContain('Hidden Vault');
+        expect(named(at({ b: true }))).toEqual(
+            expect.arrayContaining(['Hidden Vault', 'Hidden Vault?']),
+        );
     });
 
     it('offers no "More info" on an item the level keeps back', () => {

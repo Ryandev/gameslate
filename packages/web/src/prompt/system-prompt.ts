@@ -30,7 +30,7 @@ import {
 import { DATA_RULE, dataSection, promptJson } from './prompt-data.js';
 import { PROMPT_ACTORS_MAX, promptLiveState, type StageObjective } from './prompt-state.js';
 import { floorWithheld } from '../spoilers/floorSpoilers.js';
-import { pinAsShown, pinSpoilerView } from '../spoilers/pinSpoilers.js';
+import { inLayer, pinAsShown, pinSpoilerView } from '../spoilers/pinSpoilers.js';
 import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 
 /*
@@ -140,7 +140,10 @@ function mapLandmarksFor(
                 if (isLandmarkHidden(lm, state, pinRules)) continue;
                 if (!inShownCategory(lm, p.categoryShown)) continue;
                 /* SPOILERS-15: only the pins the map draws by name, their context as it draws it */
-                if (floorLeftOut || pinSpoilerView(lm, state.locationId, sc) !== 'shown') {
+                if (
+                    floorLeftOut ||
+                    pinSpoilerView(lm, state.locationId, inLayer(sc, layer)) !== 'shown'
+                ) {
                     unseenPins += 1;
                     continue;
                 }
