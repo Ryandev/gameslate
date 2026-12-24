@@ -267,13 +267,20 @@
   or the line its kind gets), the goal's line first, never the goal in place of the pin's text.
   A pin already collected or marked done keeps the collected line alone. _(#99 item 5)_
 - **MAP-48** What a pin is called once the game itself marks it done comes from its pack, not the
-  core: the pin's category may set `doneWord` (`Opened`, `Collected`, `Activated`, `Unlocked` or `Found`, the last for a place the
+  core: the pin's category may set `doneWord` (`Opened`, `Collected`, `Activated`, `Unlocked`, `Beaten` or `Found`, the last for a place the
   player finds, as a Doom secret sector),
   and the marker's tooltip ("<label> (Collected)"), the card's status pill and the fallback card
   line ("Mark as done once collected") use it; absent, `Opened`, as before. `collectedBy` only says
   the game tracks a pin (a chest, a statue, an emblem), so it changes no word, and "Mark as done"
   is offered as before. A pin the player marked done by hand still reads "Done". _(#144: Sonic
   Adventure's emblems read "Opened")_
+- **MAP-103** A tapped pin's card (#406): when the game has marked the pin done, its sentence
+  says the pin's category's done word ("Crisanta is already beaten in your live game progress."),
+  `Opened` by default, never "collected" for all; `Beaten` is a done word, for a boss. For an
+  enemy or a person the pin's own text (its pack context, or what it needs) is the card's line,
+  and the stock line ("NPC in … tap Ask AI …") stays only for a pin with none. That text is the
+  pin as the level draws it (SPOILERS-19): a card a nudge opens (its banner, or a tap on its
+  highlight) says no context the level holds back. _(#406, seen in Blasphemous)_
 - **MAP-47** While the game's difficulty isn't known, an objective's pin that carries its own
   `hiddenWhen` is shown or hidden by that condition (hidden only when it holds), not left off
   because its objective is gated by a difficulty not yet read (MISSIONS-24); a pin with no
@@ -491,6 +498,27 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   only when the mesh names cells (version 3); a mesh that names none is never drawn for it, as
   before (MAP-19): the vector drawing is, and until the mesh has loaded and said whether it names
   cells, too. _(#329)_
+- **MAP-99** A pin can name the map cell it is in (`cell`, the same ids as MAP-19's `exploredWhen`).
+  Where its layer hides that cell at "Only what I've found" (not explored), the pin is not drawn,
+  nor counted in a group of pins, whatever its kind, unless the player has it done, routed to it
+  or spotlit it (the spotlight on the pin or its objective, or a route that goes through it; a
+  nudge-only trail spotlights no pin, so it brings none back); their own notes are drawn by the notes' own
+  settings (Show notes, Hide completed), not by their cell. The pin's name goes nowhere
+  either: a spot card's link ("Opens: ..."), the chat's map list and chips, and the buttons and
+  follow-ups under a reply leave it out, as they leave out any pin the level keeps back
+  (SPOILERS-15, 16, 25). At "What's left, not what it is" and
+  "Everything" nothing changes, and a pin naming no cell, or a cell the layer names no condition
+  for or whose condition isn't read, is drawn (unknown is never "not explored"). A pin gets its
+  cell from the pack only: the core does not work it out from its position, as rooms overlap on
+  some floors. Pins looked up by id from pack data (the guide's `pinHere`, the collectible
+  rows) are out of scope of the cell rule. _(#368: a Forest Temple floor with three rooms entered showed the enemy markers
+  and pin groups of the rooms the map hides)_
+- **MAP-100** The line (MAP-101) is drawn once for the page, not for each picture or section, and
+  only when the PC says other code built the maps ("older"). It is not drawn when the maps are
+  current, when none were ever built (the Map's own message for that stands), when the installed
+  plugin has no code to rebuild them with, or while the PC has not said (MAP-17 says those in the
+  Map). A build the PC starts when none are built (MAP-80) never replaces an older build, so no
+  line says one is under way. _(#383)_
 - **MAP-101** When the game shown has maps built by older asset code than its installed plugin's
   (MAP-17), Inventory, Ref and the Map's message for a place without a map each say so in one quiet
   line above their content, in the muted note style, about the pictures as well as the maps: "This
@@ -512,9 +540,3 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   says so). `extract-assets` run in a terminal is a run in progress, not one cut short, and two
   builds would write one folder. A record without that process (from before it was kept) reads as
   cut short, as before. _(#351)_
-- **MAP-100** The line (MAP-101) is drawn once for the page, not for each picture or section, and
-  only when the PC says other code built the maps ("older"). It is not drawn when the maps are
-  current, when none were ever built (the Map's own message for that stands), when the installed
-  plugin has no code to rebuild them with, or while the PC has not said (MAP-17 says those in the
-  Map). A build the PC starts when none are built (MAP-80) never replaces an older build, so no
-  line says one is under way. _(#383)_

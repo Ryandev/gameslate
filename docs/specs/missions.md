@@ -147,3 +147,9 @@
   steps of two missions), is refused: the pack is served with its committed text and the
   problem names the file. A pack contract test holds that every step label a plugin's extractor
   can write names a known step. _(#185)_
+- **MISSIONS-31** A timeline entry (`ui.timelines`) may have the status `partial`: the thing
+  was done, with more still to get. It is drawn with the pill "More to get", in the pill style
+  of an open entry (it can be replayed any time, so never the muted `missed` pill), and keeps its
+  Ask Guide button, which only `done` hides. An older core refuses a view with the status, so a
+  plugin using it requires sdk 0.31.0, the one that adds it. _(#272, Doom's levels finished with secrets
+  left)_

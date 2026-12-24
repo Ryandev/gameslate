@@ -134,7 +134,8 @@ We look for ways data could leave your PC, and fix what we find. Here is what ac
   author runs `/review`, which the project's instructions ask for on any non-trivial change.
   Nothing forces it.
 - A [full security audit](.claude/skills/security-audit/SKILL.md) is run by hand. We have not
-  set how often, and don't keep a list of when each was done
+  set how often; the list of when each was done is
+  [docs/security-audits.md](docs/security-audits.md)
   ([#338](https://github.com/Ryandev/gameslate/issues/338)).
 
 ## Good to use

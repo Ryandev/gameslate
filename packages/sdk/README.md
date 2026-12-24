@@ -97,6 +97,11 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 `0.5.x` to `0.31.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **Unreleased, no bump** (MAP-99, #368; ships with 0.31.0): a map pin (`Landmark`) takes `cell`, the
+  id of the map cell it is in (the same ids as `exploredWhen`). Where the layer hides that cell
+  below spoiler level 3, the pin is not drawn, named (a link, the chat, a button) or counted until
+  it is found. **A plugin that sets `cell` requires the sdk that ships it**: `LandmarkSchema` is
+  not strict, so an older core strips `cell` without a word and draws the pin.
 - **Unreleased, no bump** (OVERLAP-05 to 07, #305): `gameslate-plugin overlap` reads each
   line-end hyphen on its own, so a run through both a split word and a wrapped compound matches;
   `--paraphrase` no longer cuts a sentence at a word split over lines and reads a wrapped
@@ -115,6 +120,10 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 - **Unreleased, no bump** (MONO-17; ships with 0.31.0): `memory.mono.find` takes a class inside another by its
   path, `name: 'Outer/Inner'`, with the outermost one's namespace. **A plugin that asks for one sets
   `minSdk` to `0.31.0`**: an older core throws on the name, which ends the plugin's session.
+- **Unreleased, no bump** (MISSIONS-31, #272; ships with 0.31.0): a timeline entry (`ui.timelines`)
+  `status` gains `partial`: the thing was done, with more still to get, drawn as "More to get". **A
+  plugin whose timeline uses it sets `minSdk` to `0.31.0`**: the view schema is strict, so an older
+  core refuses the view.
 - **0.31.0** (MAP-93 to 97, #329): GS3D version 3, a mesh that names the cell of each triangle,
   and `meshWithCells(mesh, cells)`, which makes one from a version 1 or 2 mesh and one cell id (or
   `undefined`) per triangle, opaque ones first; `parseMesh` gives `triangleCells`, `meshProblem`
@@ -124,6 +133,8 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   so it sets `minSdk` to `0.31.0`**: an older core refuses version 3 (it never draws a room that
   should be hidden) and its build would fail. A mesh with no cells, version 1 or 2, reads as
   before, and on a layer that hides cells is still not drawn (the vector plan is).
+- **0.31.0** (MAP-103, #406): `PIN_DONE_WORDS` gains `Beaten`, for a boss the player has beaten. A
+  plugin that sets it requires the sdk that ships it: an older core's catalogue schema refuses it.
 - **0.30.0** (RESULT-01 to 05, #235): `Success<Kind, Value>` and `Failure<Kind>`, the one shape for a
   failure a caller can act on, and `guardSuccess(result, message)`, which lets a success through and
   throws the given message (with the failure's `cause`) for a failure. Plugins get them through the
@@ -183,7 +194,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   core refuses the whole labels file as built for another version of the pack. A collectible's
   Where line is not labellable yet (its ids are per set; a separate ticket).
 - **0.23.0** (#144): a pin category may set `doneWord`
-  (`PIN_DONE_WORDS`: `Opened`, `Collected`, `Activated`, `Unlocked`; `Found` from 0.27.0), what its pins are called when
+  (`PIN_DONE_WORDS`: `Opened`, `Collected`, `Activated`, `Unlocked`; `Found` from 0.27.0, `Beaten` from 0.31.0), what its pins are called when
   the game itself marks them done (the map's tooltip and the spot card's pill, and the fallback
   line's "Mark as done once ..."). Absent: `Opened`. `collectedBy` says only that the game tracks
   a pin, so each pack names the true word (an emblem is `Collected`, an owl statue `Activated`).

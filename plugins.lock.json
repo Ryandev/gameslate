@@ -4,9 +4,9 @@
     {
       "id": "dreamcast",
       "repo": "Ryandev/gameslate-dreamcast",
-      "version": "0.2.25",
-      "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.2.25/dreamcast-0.2.25.zip",
-      "sha256": "54d2285a995a7afb4448c865039dff1b8570c964eab184bbc3532a95e7a37fe4"
+      "version": "0.3.0",
+      "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.3.0/dreamcast-0.3.0.zip",
+      "sha256": "46e634364b4a18bf21f99378b89521c6bd74b3146732e497850e2eaee379e0b0"
     },
     {
       "id": "gamecube",
@@ -46,9 +46,9 @@
     {
       "id": "ps3",
       "repo": "Ryandev/gameslate-ps3",
-      "version": "0.2.16",
-      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.16/ps3-0.2.16.zip",
-      "sha256": "e5180eabc7db79737fa8db03d6843bd83f66c07f65bfc723ad4c55a4510b13c2"
+      "version": "0.2.17",
+      "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.17/ps3-0.2.17.zip",
+      "sha256": "5bd673a13fa030fee239d3c9248c28d116350f64479efc531b765629d5223412"
     },
     {
       "id": "shipofharkinian",
