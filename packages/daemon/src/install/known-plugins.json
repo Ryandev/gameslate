@@ -1309,14 +1309,14 @@
         {
             "id": "ps1",
             "repo": "Ryandev/gameslate-ps1",
-            "version": "0.4.41",
-            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.41/ps1-0.4.41.zip",
-            "sha256": "074bf775677da3936c3146ce9414fcc5b09c6bab030059d70785badb9bd0e7cb",
+            "version": "0.4.42",
+            "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.42/ps1-0.4.42.zip",
+            "sha256": "9934b58c4aa4724a7daffea0e6581974079ba7188a7281623d478185a4bcb9e4",
             "manifest": {
                 "id": "ps1",
                 "name": "PlayStation",
                 "author": "Ryandev",
-                "version": "0.4.41",
+                "version": "0.4.42",
                 "sdkApi": 5,
                 "games": [
                     {
@@ -1628,24 +1628,24 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "de4664acf3ecaf26741ad6e328e1004058e6124c82c2c0e809e4808e84b22305"
+                    "sha256": "add2019fe6e1a119d4586ccf5d59c9264ad490b1162c4a439f920e81af20934a"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "f1079748368dd35b8ba8ad25151645b6b6a4f19227435fce111dbc12a17eda4a"
+                    "sha256": "7e413ac11b3e63c5ee07cbf360f7dd18b5ff26cb02fc6afcca6ebb4966421c82"
                 }
             }
         },
         {
             "id": "ps3",
             "repo": "Ryandev/gameslate-ps3",
-            "version": "0.2.18",
-            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.18/ps3-0.2.18.zip",
-            "sha256": "6fda1c3d00b296877cf30bb66bbf9513400c81bafefb196c5c2876190c4a4cf0",
+            "version": "0.2.19",
+            "url": "https://github.com/Ryandev/gameslate-ps3/releases/download/v0.2.19/ps3-0.2.19.zip",
+            "sha256": "1369eddf72c96cb8f4bcf18593bcff6122a217c0a307089182c8a48f1e78b214",
             "manifest": {
                 "id": "ps3",
                 "name": "PlayStation 3",
-                "version": "0.2.18",
+                "version": "0.2.19",
                 "sdkApi": 5,
                 "minSdk": "0.23.0",
                 "credits": [
@@ -1786,6 +1786,27 @@
                                     "15.tpf",
                                     "16.tpf"
                                 ]
+                            },
+                            {
+                                "label": "Demon's Souls' param folder (the same disc): the enemies' health and souls for Ref",
+                                "folders": [
+                                    "~/.local/share/chimera/content/ps3/Demon's Souls/PS3_GAME/USRDIR/param",
+                                    "~/Emulation/roms/ps3/Demon's Souls/PS3_GAME/USRDIR/param",
+                                    "~/Emulation/roms/ps3/Demon's Souls.ps3/PS3_GAME/USRDIR/param",
+                                    "~/Emulation/roms/ps3/BLES00932/PS3_GAME/USRDIR/param",
+                                    "~/retrodeck/roms/ps3/Demon's Souls.ps3/PS3_GAME/USRDIR/param",
+                                    "~/ROMs/ps3/Demon's Souls/PS3_GAME/USRDIR/param",
+                                    "~/ROMs/ps3/BLES00932/PS3_GAME/USRDIR/param",
+                                    "~/roms/ps3/Demon's Souls/PS3_GAME/USRDIR/param",
+                                    "~/roms/ps3/BLES00932/PS3_GAME/USRDIR/param",
+                                    "~/Games/PS3/Demon's Souls/PS3_GAME/USRDIR/param",
+                                    "~/Games/PS3/BLES00932/PS3_GAME/USRDIR/param"
+                                ],
+                                "partial": true,
+                                "files": [
+                                    "gameparam/npcparam.param",
+                                    "gameparam/speffectparam.param"
+                                ]
                             }
                         ]
                     }
@@ -1795,11 +1816,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "459949dbca05c790c84ad4cdc33294c2580c0361fad04e9f973c24fe7d4b450a"
+                    "sha256": "08221598446a1ecb4cd4663fcc0f7b489f156ec467409a19800b604d789934d5"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "809f9fc3cc97adfa1e998a36b85104a1241f682f691017414d9c5ab40d0661d0"
+                    "sha256": "27ff9c369e908ee8677fe5e057dcc5ee6e7af17c9fee06bcc5956619850d99ed"
                 }
             }
         },
