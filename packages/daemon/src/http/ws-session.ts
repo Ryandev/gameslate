@@ -25,6 +25,7 @@ import { refusalFor, type Asker } from '../pairing/pairing.js';
 import type { Who } from './routes.js';
 import { monotonicMs, wallClockMs } from '@gameslate/sources';
 import {
+    CAUGHT_UP_BYTES,
     MAX_BUFFERED_BYTES,
     MessageBudget,
     OVER_THE_LINE_GRACE_MS,
@@ -86,13 +87,19 @@ const overTheLineSince = new WeakMap<WebSocket, number>();
 /* the screens skipped while over it: they missed something, and nothing on the page would say so */
 const missedWhileOver = new WeakSet<WebSocket>();
 
+/* A screen is sent nothing directly while its queue is over the line, or while it is marked
+ * skipped: the welcome that is coming carries the same data (NETWORK-26). */
+function holdsBack(ws: WebSocket): boolean {
+    return missedWhileOver.has(ws) || ws.bufferedAmount > MAX_BUFFERED_BYTES;
+}
+
 export function broadcastTo(
     clients: ReadonlySet<WebSocket>,
     msg: ServerWsMessage,
     droppablePositionFrame: boolean,
     opts: {
         now?: () => number;
-        /** welcomes a screen again, once it is back under the line after missing messages */
+        /** welcomes a screen again, once its queue is down to CAUGHT_UP_BYTES after missing messages */
         catchUp?: (ws: WebSocket) => void;
     } = {},
 ): void {
@@ -100,7 +107,12 @@ export function broadcastTo(
     const encoded = JSON.stringify(msg);
     for (const ws of clients) {
         if (ws.readyState !== WebSocket.OPEN) continue;
-        if (ws.bufferedAmount > MAX_BUFFERED_BYTES) {
+        const skipped = missedWhileOver.has(ws);
+        /* a skipped screen is welcomed only once its queue is nearly empty: a welcome sent while
+         * it is just under the line puts it back over, and a slow screen would loop (NETWORK-26) */
+        if (
+            skipped ? ws.bufferedAmount > CAUGHT_UP_BYTES : ws.bufferedAmount > MAX_BUFFERED_BYTES
+        ) {
             /* a screen that doesn't read would make the daemon queue everything it is sent, but
              * one that is reading a big welcome is over the line for a moment: cut it only when
              * it is still over a grace later; it reconnects to a fresh state (NETWORK-25) */
@@ -114,10 +126,12 @@ export function broadcastTo(
             continue;
         }
         overTheLineSince.delete(ws);
-        if (missedWhileOver.delete(ws) && opts.catchUp) {
+        if (skipped && opts.catchUp) {
+            missedWhileOver.delete(ws);
             opts.catchUp(ws);
             continue;
         }
+        missedWhileOver.delete(ws);
         // Backpressure coalescing on slow Wi-Fi clients (H7)
         if (droppablePositionFrame && ws.bufferedAmount > 32768) {
             continue;
@@ -237,7 +251,7 @@ function handleClientMessage(
         case 'resync':
             /* a full state is asked for again and again by a screen that isn't reading the last:
              * not while that socket's queue is over the line, or the bound is a way round (NETWORK-25) */
-            if (ws.bufferedAmount > MAX_BUFFERED_BYTES) return;
+            if (holdsBack(ws)) return;
             sendFullState(host, ws);
             return;
         case 'spotlight':
@@ -329,20 +343,19 @@ function sendFullState(host: WsHost, ws: WebSocket): void {
     sendViews(host.packs(), ws, live.activeGameId, live.currentState);
 }
 
-/** Saves and shares new done marks; null means the request changed nothing. */
 /* A pin names a game a loaded pack provides, or one that already holds pins (so a note made before
  * its plugin went can still be edited or unmarked): any device may write, and the game is a string
  * of its choosing (NETWORK-25). */
 function mayNameGame(host: WsHost, held: Record<string, unknown>, gameId: string): boolean {
     const gid = gameId.trim();
-    return host.packs().provides(gid) || held[gid] !== undefined;
+    return host.packs().provides(gid) || Object.hasOwn(held, gid);
 }
 
 /* A pin that wasn't kept (a game no pack provides, no room, bad input): its screen is told what
  * is kept, so it isn't left showing a note or mark that the next welcome would drop. Not while its
  * queue is over the line. */
 function refusedPins(host: WsHost, ws: WebSocket, which: 'custom' | 'completed'): void {
-    if (ws.bufferedAmount > MAX_BUFFERED_BYTES) return;
+    if (holdsBack(ws)) return;
     if (which === 'custom')
         sendTo(ws, {
             type: 'ui:customPins',
@@ -357,6 +370,7 @@ function refusedPins(host: WsHost, ws: WebSocket, which: 'custom' | 'completed')
         });
 }
 
+/** Saves and shares new done marks; null means the request changed nothing. */
 function commitCompletedPins(host: WsHost, next: CompletedPins | null): void {
     if (!next) return;
     host.store.setCompletedPins(next);
