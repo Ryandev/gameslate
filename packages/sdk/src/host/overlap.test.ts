@@ -3,6 +3,7 @@ import {
     findParaphrases,
     formatParaphrase,
     findSharedRuns,
+    findSharedRunsWithin,
     isCodeFile,
     MIN_SOURCE_SITES,
     sourceSite,
@@ -251,6 +252,35 @@ describe('a word split at a line end', () => {
             expect(runs[0]?.words.split(' ')).toHaveLength(160);
         },
     );
+
+    it('OVERLAP-08: a line ending in U+2010 or U+2011 reads joined and kept, like a hyphen', () => {
+        for (const mark of ['‐', '‑']) {
+            const wrapped = `Take the well${mark}\nknown road to the old castle.`;
+            const joined = 'Take the wellknown road to the old castle.';
+            const kept = 'Take the well known road to the old castle.';
+            expect(findSharedRuns(wrapped, new Map([['g', joined]]))).toHaveLength(1);
+            expect(findSharedRuns(wrapped, new Map([['g', kept]]))).toHaveLength(1);
+            expect(findSharedRuns(joined, new Map([['g', wrapped]]))).toHaveLength(1);
+        }
+    });
+
+    it('OVERLAP-08: --paraphrase reads U+2010 at a line end both ways', () => {
+        /* four content words, so the kept reading ("well", "known") is what reaches the minimum */
+        const src = new Map([['g', 'A well-known old dragon.']]);
+        expect(findParaphrases('A well‐\nknown old dragon.', src)).toHaveLength(1);
+        expect(findParaphrases('A well‑\nknown old dragon.', src)).toHaveLength(1);
+    });
+
+    it('OVERLAP-09: a search past its step bound throws', () => {
+        const wrapped = Array.from({ length: 200 }, () => 'a-\nb').join(' ');
+        expect(() => findSharedRunsWithin(wrapped, new Map([['s', wrapped]]), 10)).toThrow(/steps/);
+    });
+
+    it('OVERLAP-10: a run of 1,000 split words is found within the step bound', () => {
+        const wrapped = Array.from({ length: 1000 }, () => 'a-\nb').join(' ');
+        const runs = findSharedRuns(wrapped, new Map([['s', wrapped]]));
+        expect(runs[0]?.words.split(' ')).toHaveLength(2000);
+    });
 
     it('OVERLAP-05: a word of up to 6 wrapped hyphens reads each one on its own', () => {
         const src = new Map([['g', 'Take the old a-\nb-\nc-\nd-\ne-\nf-\ng and then it.']]);
