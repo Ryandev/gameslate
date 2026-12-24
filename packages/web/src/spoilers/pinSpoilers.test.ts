@@ -26,6 +26,7 @@ const sc = (
     state: here,
     pinRules: over.rules ?? [],
     manualDoneForGame: undefined,
+    pinCategories: [{ id: 'doors', label: 'Doors', shownByDefault: true, stillAPlace: true }],
 });
 const view = (lm: MapLandmark, level: SpoilerLevel, over: Parameters<typeof sc>[1] = {}) =>
     pinSpoilerView(lm, 'temple', sc(level, over));
@@ -138,6 +139,34 @@ describe("SPOILERS-19: a pin's context", () => {
     });
 });
 
+describe('SPOILERS-39: a still-a-place category is not a find', () => {
+    /* a door the game tracks, a shut one: its pack says it is a place, so nobody finds it */
+    const shutDoor = pin('shut_door', { category: 'doors', collectedBy: { flag: 'shut' } });
+    const lockedChest = pin('locked_chest', { collectedBy: { flag: 'shut' } });
+    it.each<[string, MapLandmark, SpoilerLevel, string]>([
+        ['a tracked door of the category, level 1', shutDoor, 'found', 'shown'],
+        ['a tracked pin of no category, level 1', lockedChest, 'found', 'withheld'],
+        [
+            'a shut objective pin of the category is still a find, level 1',
+            pin('shut_goal', { category: 'doors', requiresObjective: 'o1' }),
+            'found',
+            'withheld',
+        ],
+    ])('%s: %s', (_name, lm, level, expected) => {
+        expect(view(lm, level)).toBe(expected);
+    });
+
+    it.each<SpoilerLevel>(['found', 'left', 'all'])(
+        'an opened door leading to an area not visited reads as a plain done pin does, level %s',
+        level => {
+            const area = { area: 'cellar', collectedBy: { flag: 'opened' } };
+            const openedDoor = pin('d', { category: 'doors', ...area });
+            const plain = pin('d', { category: 'chests', ...area });
+            expect(view(openedDoor, level)).toBe(view(plain, level));
+        },
+    );
+});
+
 describe('SPOILERS-12: what other places may name of a pin', () => {
     const boss = pin('boss', { revealWhen: { flag: 'seen' }, context: 'Holds the Bow' });
 
@@ -183,6 +212,21 @@ describe('MAP-99: a pin in a cell the level leaves out is kept back with it', ()
     it('stays when it is found (done)', () => {
         const done = pin('in_b', { cell: 'b', collectedBy: { flag: 'opened' } });
         expect(at('found', done)).toBe('shown');
+    });
+
+    it('MAP-62: a door the game ticked is no find, so its room being left out takes it too', () => {
+        const door = pin('in_b', { cell: 'b', category: 'doors', collectedBy: { flag: 'opened' } });
+        const entered = state({ locationId: 'temple', flags: { opened: true, b: true } });
+        /* level 1 leaves the room out: the opened door goes with it, not found like a chest */
+        expect(at('found', door)).toBe('withheld');
+        expect(at('left', door)).toBe('shown');
+        expect(at('all', door)).toBe('shown');
+        /* once the room is entered the door shows */
+        const inRoom = inLayer({ ...sc('found'), state: entered }, layer);
+        expect(pinSpoilerView(door, 'temple', inRoom)).toBe('shown');
+        /* one the player ticked by hand is theirs, and found */
+        const byHand = { ...sc('found'), manualDoneForGame: new Set(['temple:in_b']) };
+        expect(pinSpoilerView(door, 'temple', inLayer(byHand, layer))).toBe('shown');
     });
 
     it('stays when the player ticked it by hand', () => {

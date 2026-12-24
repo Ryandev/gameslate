@@ -1,6 +1,11 @@
-import type { MapLandmark } from '@gameslate/sdk';
+import type { MapLandmark, PinCategory } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { getLandmarkDoneState, isLandmarkHidden, stripTrailTagForDisplay } from './llm.js';
+import {
+    getLandmarkDoneState,
+    isDonePlace,
+    isLandmarkHidden,
+    stripTrailTagForDisplay,
+} from './llm.js';
 import { pin, state } from '../testing/fixtures.js';
 
 describe('getLandmarkDoneState', () => {
@@ -79,5 +84,43 @@ describe('stripTrailTagForDisplay', () => {
             'The witch in this clearing needs medicine from the potion shop.',
         );
         expect(stripTrailTagForDisplay('Go north. [[TRAIL:a,b')).toBe('Go north.');
+    });
+});
+
+describe('getLandmarkDoneState: a category that is still a place (MAP-62)', () => {
+    const categories: PinCategory[] = [
+        { id: 'doors', label: 'Doors', shownByDefault: true, stillAPlace: true },
+        { id: 'chests', label: 'Chests', shownByDefault: true },
+    ];
+    const opened = state({ flags: { opened: true } });
+    const tracked = (category: string) => pin('p', { category, collectedBy: { flag: 'opened' } });
+
+    it.each([
+        { name: 'a flagged category the game ticked', category: 'doors', s: opened, place: true },
+        { name: 'a category without the flag', category: 'chests', s: opened, place: false },
+        { name: 'a flagged category not yet ticked', category: 'doors', s: state(), place: false },
+        {
+            name: 'a flagged category the player ticked by hand',
+            category: 'doors',
+            s: state(),
+            manual: ['temple:p'],
+            place: false,
+        },
+        {
+            name: 'a flagged category ticked by both',
+            category: 'doors',
+            s: opened,
+            manual: ['temple:p'],
+            place: false,
+        },
+    ])('$name: is a done place: $place', ({ category, s, manual = [], place }) => {
+        const done = getLandmarkDoneState(tracked(category), s, new Set(manual), []);
+        expect(isDonePlace(tracked(category), done, categories)).toBe(place);
+    });
+
+    it('is no place when the caller has no categories', () => {
+        const done = getLandmarkDoneState(tracked('doors'), opened, new Set(), []);
+        expect(done.done).toBe(true);
+        expect(isDonePlace(tracked('doors'), done, undefined)).toBe(false);
     });
 });

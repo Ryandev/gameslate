@@ -1,5 +1,6 @@
 import type { MapLandmark } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
+import { state } from '../testing/fixtures.js';
 import { isPinVisible, type PinVisibilityContext } from './pinVisibility.js';
 
 const lm = (over: Partial<MapLandmark>): MapLandmark => ({
@@ -28,6 +29,7 @@ const ctx = (over: Partial<PinVisibilityContext> = {}): PinVisibilityContext => 
     difficultyUnknown: false,
     isSpotlighted: () => false,
     categoryShown: () => true,
+    pinCategories: [],
     ...over,
 });
 const opts = (over: Partial<PinVisibilityContext['mapOptions']>) => ({
@@ -61,6 +63,36 @@ describe('isPinVisible', () => {
         expect(isPinVisible(lm({}), ctx({ ...done, ...opts({ hideCompleted: true }) }))).toBe(
             false,
         );
+    });
+    it('MAP-64: "hide completed" keeps a done pin of a still-a-place category, not one done by hand', () => {
+        const gameState = state({ locationId: 'town', flags: { opened: true } });
+        const door = lm({ category: 'doors', collectedBy: { flag: 'opened' } });
+        const hide = {
+            gameState,
+            pinCategories: [
+                { id: 'doors', label: 'Doors', shownByDefault: true, stillAPlace: true },
+            ],
+            ...opts({ hideCompleted: true }),
+        };
+        expect(isPinVisible(door, ctx({ ...hide, manualDoneForGame: new Set() }))).toBe(true);
+        /* the player ticked it off by hand: it goes with the toggle, as any done pin does */
+        expect(
+            isPinVisible(
+                lm({ category: 'doors' }),
+                ctx({
+                    ...hide,
+                    gameState: state({ locationId: 'town' }),
+                    manualDoneForGame: new Set(['town:p1']),
+                }),
+            ),
+        ).toBe(false);
+        /* a category without the flag is hidden as before */
+        expect(
+            isPinVisible(
+                lm({ category: 'chests', collectedBy: { flag: 'opened' } }),
+                ctx({ ...hide, manualDoneForGame: new Set() }),
+            ),
+        ).toBe(false);
     });
     it('MAP-05: an enemy the save says is beaten for good is not drawn; unknown is', () => {
         const gameState = {

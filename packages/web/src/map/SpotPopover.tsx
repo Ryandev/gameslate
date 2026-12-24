@@ -2,7 +2,7 @@ import { autoDoneWord } from './pinDone.js';
 import type { Dispatch, MutableRefObject, SetStateAction } from 'react';
 import type { ActorFacts, GameState, MapLandmark, PinCategory, PinRule } from '@gameslate/sdk';
 import { IconChat, IconCheck, IconClose, IconRoute } from '../icons.js';
-import { getLandmarkDoneState, type ReplyAction } from '../ai/llm.js';
+import { getLandmarkDoneState, isDonePlace, type ReplyAction } from '../ai/llm.js';
 import type { MapPanelProps, SpotHintPayload } from './map-types.js';
 import type { NoteDraft } from '../notes/note-draft.js';
 import { RevealButton, UnseenMark } from '../widgets/Spoilers.js';
@@ -56,10 +56,16 @@ function spotPin(p: SpotPopoverProps) {
     const spotDone = spotLm
         ? getLandmarkDoneState(spotLm, p.gameState, p.manualDoneForGame, p.pinRules)
         : null;
+    /* MAP-62: a pin the game ticked that is still a place keeps its route */
+    const routable =
+        spotLm !== undefined &&
+        spotDone !== null &&
+        (!spotDone.done || isDonePlace(spotLm, spotDone, p.pinCategories));
     return {
         spotLm,
         customPin: p.spotCard.payload.customPin,
         spotDone,
+        routable,
     };
 }
 
@@ -281,7 +287,7 @@ function RouteAllButton({
 /** Done / undone, guided step, route, note edit/delete, Ask AI, dismiss. */
 function SpotActions(props: SpotPopoverProps) {
     const { spotCard, setSpotCard, onPlotRouteToLandmark, onTogglePinDone } = props;
-    const { spotLm, customPin, spotDone } = spotPin(props);
+    const { spotLm, customPin, spotDone, routable } = spotPin(props);
     return (
         <div className="spot-actions">
             {spotLm && !spotDone?.done && (
@@ -318,7 +324,7 @@ function SpotActions(props: SpotPopoverProps) {
                     Guided step
                 </button>
             )}
-            {spotLm && !spotDone?.done && (
+            {spotLm && routable && (
                 <button
                     type="button"
                     className="spot-action-btn"

@@ -24,7 +24,10 @@ import type { useMapView } from './useMapView.js';
  */
 function usePinsAsSeen(
     passed: readonly MapLandmark[],
-    p: Pick<MapPanelProps, 'gameState' | 'manualDoneForGame' | 'pinRules' | 'locationId'>,
+    p: Pick<
+        MapPanelProps,
+        'gameState' | 'manualDoneForGame' | 'pinRules' | 'locationId' | 'pinCategories'
+    >,
     isSpotlighted: (lm: MapLandmark) => boolean,
     cellView: CellView,
 ) {
@@ -36,6 +39,7 @@ function usePinsAsSeen(
         pinRules: p.pinRules,
         manualDoneForGame: p.manualDoneForGame,
         cellView,
+        pinCategories: p.pinCategories,
     };
     const viewed = passed.map(lm => ({
         lm,
@@ -148,6 +152,7 @@ export function useVisiblePins(
             difficultyUnknown: p.difficultyUnknown,
             isSpotlighted,
             categoryShown,
+            pinCategories: p.pinCategories,
         }),
     );
     /* A pin in a cell the level leaves out is held back by `usePinsAsSeen` (MAP-99), the one

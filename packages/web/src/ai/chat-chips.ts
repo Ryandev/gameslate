@@ -268,6 +268,7 @@ function uncollectedPins(scene: Omit<Scene, 'uncollected'>, p: ChipParams): MapL
                             state,
                             pinRules,
                             manualDoneForGame: p.manualDoneForGame,
+                            pinCategories: p.pack?.catalogue.pinCategories,
                         },
                         l,
                     ),
