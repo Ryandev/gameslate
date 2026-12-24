@@ -195,6 +195,8 @@ describe('what an answer is kept for (SETTINGS-108)', () => {
         r.desk.answer(idOf(r), 'never');
         expect(r.notices).toEqual(['Not read: you chose Never for Majora with Plugin A.']);
         r.desk.gameStopped('g');
+        /* SHELL-33: the line goes with the game */
+        expect(r.cleared).toEqual(['Not read: you chose Never for Majora with Plugin A.']);
         expect(r.desk.attached(attach())).toEqual({ kind: 'refused', reason: 'never' });
         expect(r.desk.stateFor({ canChange: true }).prompts).toEqual([]);
     });

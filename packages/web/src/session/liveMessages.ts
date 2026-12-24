@@ -6,6 +6,7 @@ import type {
     PackViews,
     Position3D,
     ReadingStopped,
+    UnsupportedVersion,
     ServerWsMessage,
     ClientWsMessage,
     SessionEvent,
@@ -41,6 +42,8 @@ export interface LiveSink {
     setGameRunning: (running: boolean) => void;
     /** A running game the daemon can't read, with the reason; null when there's none. */
     setUnsupportedGame: (detail: string | null) => void;
+    /** The same line in plain words, when it is a known game in an unchecked version (SHELL-32) */
+    setUnsupportedVersion: (version: UnsupportedVersion | null) => void;
     /** The game whose plugin failed a read, until it reads again or stops (REPORTS-25). */
     setReadingStopped: (stopped: ReadingStopped | null) => void;
     setConnectedClients: (count: number) => void;
@@ -143,6 +146,7 @@ function onHello(msg: Hello, cursor: ConnCursor, sink: LiveSink): void {
     sink.bumpGuides();
     sink.setGameRunning(Boolean(msg.activeGameId));
     sink.setUnsupportedGame(msg.unsupportedBuild ?? null);
+    sink.setUnsupportedVersion(msg.unsupportedVersion ?? null);
     sink.setReadingStopped(msg.readingStopped ?? null);
     if (msg.connectedClients !== undefined)
         sink.setConnectedClients(Math.max(1, msg.connectedClients));
@@ -231,6 +235,7 @@ function isGameMessage(msg: ServerWsMessage): msg is GameMessage {
 function onGameMessage(msg: GameMessage, sink: LiveSink): void {
     switch (msg.type) {
         case 'game:unsupported':
+            sink.setUnsupportedVersion(msg.version ?? null);
             return sink.setUnsupportedGame(msg.detail);
         case 'game:reading':
             return sink.setReadingStopped(msg.stopped);
@@ -268,6 +273,7 @@ export function handleServerMessage(
             cursor.resyncAsked = false;
             sink.setGameRunning(true);
             sink.setUnsupportedGame(null);
+            sink.setUnsupportedVersion(null);
             return sink.adoptSession(msg.gameId, msg.state, msg.played);
         case 'state:patch':
             return onPatch(msg, cursor, sink);
