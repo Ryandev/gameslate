@@ -4,9 +4,9 @@
     {
       "id": "dreamcast",
       "repo": "Ryandev/gameslate-dreamcast",
-      "version": "0.2.24",
-      "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.2.24/dreamcast-0.2.24.zip",
-      "sha256": "7fe8ca7680dc07367137749f9fa445ee1752a4005ffa122529766381035ebe06"
+      "version": "0.2.25",
+      "url": "https://github.com/Ryandev/gameslate-dreamcast/releases/download/v0.2.25/dreamcast-0.2.25.zip",
+      "sha256": "54d2285a995a7afb4448c865039dff1b8570c964eab184bbc3532a95e7a37fe4"
     },
     {
       "id": "gamecube",
@@ -39,9 +39,9 @@
     {
       "id": "ps1",
       "repo": "Ryandev/gameslate-ps1",
-      "version": "0.4.35",
-      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.35/ps1-0.4.35.zip",
-      "sha256": "c690a96fd5af172502f062973929981ace08e951a99292f6673a4cb28b8cce8f"
+      "version": "0.4.36",
+      "url": "https://github.com/Ryandev/gameslate-ps1/releases/download/v0.4.36/ps1-0.4.36.zip",
+      "sha256": "3279bd877cf95bd718fbec92d4f66372162c31521d9e050d802123773d600dd1"
     },
     {
       "id": "ps3",
@@ -67,9 +67,9 @@
     {
       "id": "xbox360",
       "repo": "Ryandev/gameslate-xbox360",
-      "version": "0.2.26",
-      "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.26/xbox360-0.2.26.zip",
-      "sha256": "74b86dec63ee128f40a6ac16b16cd91e93cf71f177936b51db5cfe81dfa49025"
+      "version": "0.2.27",
+      "url": "https://github.com/Ryandev/gameslate-xbox360/releases/download/v0.2.27/xbox360-0.2.27.zip",
+      "sha256": "dcef83f2c43f02ac657ce15972bd442c32f06a8eda268a1dec29a57c2982acc9"
     }
   ]
 }
