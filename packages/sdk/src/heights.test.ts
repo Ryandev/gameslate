@@ -45,7 +45,7 @@ describe('MAP-73, MAP-77: heightsProblem refuses a damaged heights file, with th
         ['no bytes', () => new Uint8Array(0), /shorter than a heights header/],
         ['a header cut short', () => good().subarray(0, 15), /shorter than a heights header/],
         ['another magic', () => header(1, 0, 0, 16).fill(0x45, 0, 4), /not heights data/],
-        ['version 2', () => header(2, 0, 0, 16), /not heights version 1/],
+        ['version 3', () => header(3, 0, 0, 20), /not heights version 1 or 2/],
         ['version 0', () => header(0, 0, 0, 16), /not heights version 1/],
         ['truncated in the triangles', () => good().subarray(0, 16 + 40), /length doesn't match/],
         [

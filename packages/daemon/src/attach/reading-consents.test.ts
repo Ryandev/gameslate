@@ -153,4 +153,24 @@ describe('ReadingConsents', () => {
         expect(result).toBe(CONSENTS_UNWRITABLE);
         expect(lines.some(l => l.includes(CONSENTS_UNWRITABLE))).toBe(true);
     });
+
+    it('SETTINGS-125: every Allow of the plugin goes, for every game, and a plugin whose id only begins with it keeps its own', () => {
+        const c = consents();
+        for (const [pluginId, gameId] of [
+            ['demo', 'g1'],
+            ['demo-2', 'g1'],
+            ['demo', 'g2'],
+            ['demo-2', 'g2'],
+        ] as const) {
+            c.record(allow({ pluginId, gameId }), false);
+        }
+        c.record(allow({ pluginId: 'demo', gameId: 'g3', answer: 'never' }), false);
+        expect(c.forgetAllows('demo')).toBe('forgot');
+        expect(c.now().entries.map(e => `${e.pluginId}:${e.gameId}:${e.answer}`)).toEqual([
+            'demo-2:g1:allow',
+            'demo-2:g2:allow',
+            'demo:g3:never',
+        ]);
+        expect(c.forgetAllows('demo')).toBe('had-none');
+    });
 });

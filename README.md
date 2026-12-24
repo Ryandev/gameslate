@@ -25,7 +25,7 @@ README says what it shows and what it does not.
 
 | Game | System | Read in | Plugin |
 |---|---|---|---|
-| Doom | Doom | dsda-doom | [gameslate-idtech1](https://github.com/Ryandev/gameslate-idtech1) 0.10.16 |
+| Doom | Doom | dsda-doom | [gameslate-idtech1](https://github.com/Ryandev/gameslate-idtech1) 0.10.17 |
 | Sonic Adventure | Dreamcast | RetroArch (Flycast core) | [gameslate-dreamcast](https://github.com/Ryandev/gameslate-dreamcast) 0.3.0 |
 | The Legend of Zelda: The Wind Waker | GameCube | RetroArch (Dolphin core) | [gameslate-gamecube](https://github.com/Ryandev/gameslate-gamecube) 0.8.30 |
 | Banjo-Kazooie | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |

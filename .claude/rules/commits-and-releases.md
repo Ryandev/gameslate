@@ -45,6 +45,22 @@ Co-Authored-By: <the session's co-author line>
 - One change per commit, through `yarn check-and-commit -m "…" <paths>`, naming only your own
   paths (`testing.md`, `unattended-work.md`).
 
+## Who a commit is by
+
+Every commit on every machine is authored and committed as the maintainer's declared identity, the
+noreply one in `.mailmap` (`Ryan Powell`), with the session's co-author line as the trailer. No
+other name or address: not a work or personal address, not a machine's name (`Claude (thinkpad)`).
+A second machine (the thinkpad, a plugin repo's clone, a runner) sets it once, in each clone:
+`git config user.name` and `git config user.email` to the `.mailmap` pair, and checks with
+`git var GIT_AUTHOR_IDENT` before its first commit. A branch brought back from such a machine is
+checked over its range (`node tools/identity-check.mjs range origin/main..HEAD`) before it is
+pushed; a commit with another author is re-authored first (`git commit --amend --reset-author`),
+never pushed. A branch already pushed with one is rewritten author-only on its own branch, same
+tree (`git filter-branch --env-filter`, then a `--force-with-lease` push the maintainer has agreed).
+Why: on 2026-12-23 the thinkpad's git held a work-domain address, and its commits carried it into
+4 commits on `main` (which can't be changed) and 10 open PR branches before the maintainer said to
+use the same author as the rest and rewrite them.
+
 ## Release notes (the `v*` tag's message)
 
 A tester build's release notes are the annotated tag's message: `git tag -a v2.4.0` on `main`.

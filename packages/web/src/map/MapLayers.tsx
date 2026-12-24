@@ -87,7 +87,7 @@ function VectorFloorplan({
 }) {
     const ground = useShadedGround(shading, view, rotate);
     const { under, over } = ground ? splitAtGround(plan.shapes) : { under: plan.shapes, over: [] };
-    const fog = plan.shapes.filter(s => cellView(s.cell) === 'masked' && !(ground && s.role));
+    const fog = plan.shapes.filter(s => cellView(s.cell) === 'masked');
     const turned = rotate ? { transform: rotate } : {};
     return (
         <>

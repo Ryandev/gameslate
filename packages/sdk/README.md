@@ -155,6 +155,19 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `getMonoField`, `getMonoStatic` and `readMonoString`), many addresses in one call
   (`memory.readMany`), and a build's `gameCodeSha1`: a Unity program is read only when its
   `Assembly-CSharp.dll` is one the build pins (`docs/specs/unity-mono.md` in the core).
+- **0.33.0** (MAP-109 to MAP-114, #367): a heights file may name the cell of each triangle and
+  wall (version 2: `encodeHeights({ triangles, walls, triangleCells, wallCells })`, cell ids as
+  the drawing's `data-cell`; `decodeHeights` returns them as `cells`, `HEIGHTS_CELLS_MAX_BYTES` is
+  the largest file), so a map that hides rooms is shaded with a hidden room's ground and walls
+  left out. **A core older than this refuses a version 2 file and draws the SVG** (no `minSdk`
+  is needed for that; a plugin that wants the shading requires the release that has it).
+- **0.33.0** (MAP-115, MAP-116, QUEST-20 to 22, #458): a live enemy may carry
+  `health: { left, full? }` and `boss: true`; a catalogue may name its `levelProgress`
+  counters (`toNext`, and optionally `step` and `level`) and the `filters` of its Ref list of
+  enemies (`actorNotes.reference.filters`), and each entry of the notes file says which choices
+  it is in (`filters`). **A plugin whose catalogue or notes file uses `levelProgress` or
+  `filters` sets `minSdk` to `0.33.0`**: those schemas are strict, so an older core refuses
+  them. An older core drops `health` and `boss`. The app draws none of it yet (the web half of #458).
 - **0.32.0** (OVERLAP-11, #423): `gameslate-plugin overlap` finds a verbatim copy of any length; a
   very long one used to overflow the stack.
 - **0.32.0** (MAP-62 to MAP-64, SPOILERS-39, #271): a pin category may set `stillAPlace: true`,

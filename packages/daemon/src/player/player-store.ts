@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type { GameState } from '@gameslate/sdk';
+import { guardNotNull, type GameState } from '@gameslate/sdk';
 import {
     CompletedPinsFileSchema,
     CustomPinsFileSchema,
@@ -179,36 +179,40 @@ export class PlayerStore {
         const read = readPersistedJson(file, schema) ?? none;
         const bounded = bound(read);
         if (JSON.stringify(bounded) === JSON.stringify(read)) return read;
-        const kept = `${file}.over-cap`;
-        try {
-            fs.copyFileSync(file, kept, fs.constants.COPYFILE_EXCL);
-        } catch (e) {
-            if (!(e instanceof Error && 'code' in e && e.code === 'EEXIST')) throw e;
-            /* Recovered: an earlier cut already kept its original; the first copy is the one that
-             * holds the most, so it is not written over */
-        }
+        const kept = this.keepBeside(file, '.over-cap');
         console.warn(
-            `[gameslate] ${file} held more than GameSlate keeps: the oldest were cut, and the file as it was is kept as ${kept}`,
+            kept === null
+                ? `[gameslate] ${file} held more than GameSlate keeps: the oldest were cut, and ${MAX_UNREADABLE_COPIES} copies of it are kept already, so this one is not`
+                : `[gameslate] ${file} held more than GameSlate keeps: the oldest were cut, and the file as it was is kept as ${kept}`,
         );
         return bounded;
     }
 
     private keepUnreadable(file: string): void {
-        const bytes = fs.readFileSync(file);
-        for (let n = 0; n < MAX_UNREADABLE_COPIES; n++) {
-            const kept = n === 0 ? `${file}.unreadable` : `${file}.unreadable.${n}`;
-            try {
-                fs.copyFileSync(file, kept, fs.constants.COPYFILE_EXCL);
-                console.warn(`[gameslate] Kept ${file} as ${kept}: not every guide could be read`);
-                return;
-            } catch (e) {
-                if (!(e instanceof Error && 'code' in e && e.code === 'EEXIST')) throw e;
-                if (fs.readFileSync(kept).equals(bytes)) return;
-            }
-        }
-        throw new Error(
+        const kept = this.keepBeside(file, '.unreadable');
+        guardNotNull(
+            kept,
             `${file} could not be read and ${MAX_UNREADABLE_COPIES} copies are kept already`,
         );
+        console.warn(`[gameslate] Kept ${file} as ${kept}: not every guide could be read`);
+    }
+
+    /** Copies the file to `file + ext`, never over a copy: a different file goes to `ext.1`, `.2`,
+     * ... and one the same as a copy is not kept twice. Returns where it is kept, or null when
+     * MAX_UNREADABLE_COPIES are kept already. */
+    private keepBeside(file: string, ext: string): string | null {
+        const bytes = fs.readFileSync(file);
+        for (let n = 0; n < MAX_UNREADABLE_COPIES; n++) {
+            const kept = n === 0 ? `${file}${ext}` : `${file}${ext}.${n}`;
+            try {
+                fs.copyFileSync(file, kept, fs.constants.COPYFILE_EXCL);
+                return kept;
+            } catch (e) {
+                if (!(e instanceof Error && 'code' in e && e.code === 'EEXIST')) throw e;
+                if (fs.readFileSync(kept).equals(bytes)) return kept;
+            }
+        }
+        return null;
     }
 
     /** Throws when the file can't be written: the guide was not kept, and the route says so. */

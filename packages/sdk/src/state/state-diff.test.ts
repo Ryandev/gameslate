@@ -118,3 +118,30 @@ describe('diffGameState', () => {
         expect(diff({ locationId: 'b' }).patch).toEqual({});
     });
 });
+
+describe('MAP-115: an enemy that is hit, standing still', () => {
+    const hurt = (left: number, full?: number): Partial<GameState> => ({
+        enemies: [{ ...enemy, health: { left, full } }],
+    });
+    const from = (a: Partial<GameState>, b: Partial<GameState>) =>
+        diffGameState({ ...base, ...a }, { ...base, ...b });
+
+    it('reaches the phone as a live change', () => {
+        const d = from(hurt(100, 100), hurt(60, 100));
+        expect(d.patch.enemies).toEqual(hurt(60, 100).enemies);
+        expect(d).toMatchObject({ live: true, discrete: false });
+    });
+
+    it('is a live change when the full amount becomes known', () => {
+        expect(from(hurt(60), hurt(60, 100))).toMatchObject({ live: true, discrete: false });
+    });
+
+    it('is no change when it is the same', () => {
+        expect(from(hurt(60, 100), hurt(60, 100)).patch).toEqual({});
+    });
+
+    it('is a discrete change when an enemy becomes a boss', () => {
+        const d = from({}, { enemies: [{ ...enemy, boss: true }] });
+        expect(d).toMatchObject({ discrete: true });
+    });
+});
