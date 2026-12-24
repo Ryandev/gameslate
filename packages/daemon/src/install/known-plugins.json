@@ -168,14 +168,14 @@
         {
             "id": "idtech1",
             "repo": "Ryandev/gameslate-idtech1",
-            "version": "0.10.15",
-            "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.10.15/idtech1-0.10.15.zip",
-            "sha256": "2664c76a3d53d547862fe6399e0836c5782cff532e677464e4bb11773854f1cb",
+            "version": "0.10.16",
+            "url": "https://github.com/Ryandev/gameslate-idtech1/releases/download/v0.10.16/idtech1-0.10.16.zip",
+            "sha256": "7e401b02a64fb1f292b81ee313e5996f579ac27451b53f9ee71f2ecbba1a25c0",
             "manifest": {
                 "id": "idtech1",
                 "name": "Doom",
                 "author": "Ryandev",
-                "version": "0.10.15",
+                "version": "0.10.16",
                 "sdkApi": 5,
                 "minSdk": "0.27.0",
                 "games": [
@@ -233,11 +233,11 @@
                 ],
                 "code": {
                     "file": "live.js",
-                    "sha256": "5fa507a872f7490c84d6a9e1703b666a0fb3610445e6ef7f6d3458fd650b2a59"
+                    "sha256": "95f6d011ad8568b1537a026eed8eacb856045551a1526f99419fc4030b6160b3"
                 },
                 "assets": {
                     "file": "assets.js",
-                    "sha256": "8cf3a418656fbafe4bec744ceda808da57781f23488e0a1c3ededd6e806a4024"
+                    "sha256": "30d9ba5731eb310fcc2a8d97044e29ea950a09fa851d6e02142ffa3e8770a691"
                 }
             }
         },
