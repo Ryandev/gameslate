@@ -194,3 +194,8 @@
 - **SHELL-41** The screen at a phone's width (360 px) shows the sentence, the versions, the link
   and the build id with nothing running off the side, the link and the build id's row at least 44 px
   tall to touch, in readable colours. _(#317; held by `tools/ui-check-unsupported-version.mjs`)_
+- **SHELL-43** A plugin's `reason` for an executable it can't read is cleaned by the core before
+  anything holds it: white space made one space, control, bidirectional and zero-width characters
+  removed, at most 300 characters. A reason with nothing left shows the core's own sentence. It
+  stays the developer's line only: it is never a problem record's code, a report, a link or an AI
+  prompt. _(#348; `security-design.md`)_
