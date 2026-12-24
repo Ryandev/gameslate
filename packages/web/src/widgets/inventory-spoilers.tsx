@@ -43,6 +43,25 @@ export function counterSpoilerView(
     );
 }
 
+/** SPOILERS-37: whether Items draws a counter by name: its card is shown, and some counters row
+ * that lists it is drawn, not masked or left out. A counter no row lists has only its card. */
+export function counterNamedByItems(
+    scope: SpoilerScope,
+    catalogue: Catalogue,
+    state: GameState,
+    id: string,
+): boolean {
+    if (counterSpoilerView(scope, catalogue, state, id) !== 'shown') return false;
+    const rows = catalogue.inventoryLayouts.filter(
+        (l): l is Extract<CatalogueLayout, { kind: 'counters' }> =>
+            l.kind === 'counters' && l.counters.includes(id),
+    );
+    return (
+        rows.length === 0 ||
+        rows.some(row => counterLayoutSpoilerView(scope, row, catalogue, state) === 'shown')
+    );
+}
+
 export type SlotGridLayout = Extract<CatalogueLayout, { kind: 'slotGrid' }>;
 
 /* SPOILERS-08, SPOILERS-18: a layout is seen once something in it is found (a slot held, a
