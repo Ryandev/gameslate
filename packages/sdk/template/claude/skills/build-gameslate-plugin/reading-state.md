@@ -323,3 +323,10 @@ Read before you write the decoder: phases, menus, stale values, saves and what t
   one-time switch's line type as it is used, so the line answers after a restart or a loaded save.
   A first version that remembered what had changed since the level began kept stale ticks when a
   save from later in the same level was loaded (gameslate-idtech1 `switches-live.ts`, 2026-12-23).
+- **Compare a whole list with the game's own inventory screen:** a "time held" array is not an
+  inventory, and mission items can be objects rather than weapons. A counter shows nowhere unless a
+  layout lists it (Perfect Dark, 2026-12-23).
+- **Load a finished save early:** it finds bugs a blank one can't. "Not loaded" must never be a value
+  a save can hold: F-Zero X's stored 0 blanked the whole state (2026-12-23).
+- **Don't read the world's lists when the player's character is gone:** a half-made list in a load
+  throws away the whole state. A bad number in one character leaves out that one only.

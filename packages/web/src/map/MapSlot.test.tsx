@@ -275,7 +275,7 @@ describe('NoMap', () => {
         t.unmount();
     });
 
-    it('MAP-90: the Map looks at the PC every second at first, so a build it started at once is said soon', async () => {
+    it('MAP-98: the Map looks at the PC every second at first, so a build it started at once is said soon', async () => {
         vi.useFakeTimers();
         try {
             const fetchFn = stubPlugins(plugins(null));

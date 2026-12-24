@@ -1,0 +1,174 @@
+name: Dependency freshness
+
+# Nightly: which direct dependencies have a newer version out for over 7 days (docs/specs/freshness.md,
+# #226). The first job reads the repository and the registry and decides what to do to the issues;
+# the second holds the only write permission, checks out nothing and runs nothing of the
+# repository's: it carries out the plan, taking each issue's text from a file (FRESH-08).
+on:
+  schedule:
+    - cron: '41 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: freshness
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: read
+    outputs:
+      check: ${{ steps.check.outcome }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+
+      # a failure here (or in the check) is the "couldn't run" outcome, which the plan turns into
+      # its issue: the plan scripts import only Node built-ins and need no install
+      - name: Enable Corepack
+        continue-on-error: true
+        run: corepack enable
+
+      # exit 3 means the registry couldn't answer: the result file says so, and the plan below
+      # turns it into the "couldn't run" issue, so this step must not stop the job. Its outcome
+      # reaches the verdict job, which shows the run red (an outage is never a green run)
+      - name: Check the dependencies
+        id: check
+        continue-on-error: true
+        timeout-minutes: 15
+        run: node tools/dependency-freshness.mjs check --out "$RUNNER_TEMP/result.json"
+
+      # `state` is "open" because only open issues are listed (gh prints it in capitals); the
+      # plan keeps only the Actions bot's issues and refuses a list that reached the limit. The
+      # limit is LIST_LIMIT in tools/freshness-issues.mjs; no body is listed. It runs after a failed
+      # setup too, so the plan can open the "couldn't run" issue; a failing list leaves no file the plan
+      # can read, and the run is red without one (FRESH-12)
+      - name: List the open issues
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue list --state open --limit 1000 --json number,title,state,author \
+            --jq '[.[] | {number, title, state: "open", author: {login: .author.login}}]' \
+            > "$RUNNER_TEMP/existing.json"
+
+      - name: Plan the issue changes
+        if: always()
+        run: |
+          node tools/dependency-freshness.mjs plan \
+            --result "$RUNNER_TEMP/result.json" \
+            --existing "$RUNNER_TEMP/existing.json" \
+            --out "$RUNNER_TEMP/plan"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: freshness-plan
+          path: ${{ runner.temp }}/plan
+          if-no-files-found: error
+          retention-days: 7
+
+  issues:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+    outputs:
+      failed: ${{ steps.apply.outputs.failed }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: freshness-plan
+          path: plan
+
+      # Acts on at most 5 actions, only on open issues the Actions bot wrote (a title alone proves
+      # nothing on a public repo), and carries on past a failing call. It always exits 0 and says
+      # so in its `failed` output: the next job turns that into the red run, so "Re-run failed
+      # jobs" repeats no write. A create looks for the bot's open issue of that title first.
+      - name: Carry out the plan
+        id: apply
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -u -o pipefail
+          bot='(.author.login // "") == "app/github-actions"'
+          failed=false
+          fail() { echo "failed: $1" >&2; failed=true; }
+          apply() {
+            local i="$1" op number title body="plan/body-$1.md" found seen
+            op=$(jq -r ".actions[$i].op" plan/plan.json) || return 1
+            number=$(jq -r ".actions[$i].number // empty" plan/plan.json) || return 1
+            title=$(jq -r ".actions[$i].title" plan/plan.json | head -c 200) || return 1
+            case "$op" in
+              create)
+                found=$(gh issue list --state open --limit 1000 --json number,title,author |
+                  jq -r --arg t "$title" "[.[] | select(.title == \$t and ($bot))] | first | .number // empty") || return 1
+                if [ -n "$found" ]; then
+                  gh issue edit "$found" --body-file "$body"
+                else
+                  gh issue create --title "$title" --body-file "$body"
+                fi
+                ;;
+              edit | close)
+                case "$number" in '' | *[!0-9]*) echo "bad issue number" >&2; return 1 ;; esac
+                seen=$(gh issue view "$number" --json title,author,state) || return 1
+                printf '%s' "$seen" | jq -e --arg t "$title" "select(.title == \$t and ($bot))" > /dev/null ||
+                  { echo "issue $number is not an issue of ours with that title" >&2; return 1; }
+                # closed since the plan was made (a re-run after the close): nothing to do, not a failure
+                if [ "$(printf '%s' "$seen" | jq -r .state)" != OPEN ]; then
+                  echo "issue $number is no longer open: left alone"
+                  return 0
+                fi
+                if [ "$op" = edit ]; then
+                  gh issue edit "$number" --body-file "$body"
+                else
+                  gh issue comment "$number" --body-file "$body" && gh issue close "$number"
+                fi
+                ;;
+              *)
+                echo "unknown action: $op" >&2
+                return 1
+                ;;
+            esac
+          }
+          if ! count=$(jq -e '.actions | length' plan/plan.json); then
+            fail "the plan could not be read"
+            count=0
+          fi
+          if [ "$count" -gt 5 ]; then
+            fail "the plan has $count actions"
+            count=0
+          fi
+          i=0
+          while [ "$i" -lt "$count" ]; do
+            apply "$i" || fail "action $i"
+            i=$((i + 1))
+          done
+          echo "failed=$failed" >> "$GITHUB_OUTPUT"
+
+  # The red run lives here, apart from the writes (see above): red when the check couldn't run
+  # (as the audit workflow's is), when an action failed and when the write job didn't finish.
+  verdict:
+    needs: [check, issues]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fail when the check couldn't run, an action failed or the write job didn't finish
+        env:
+          CHECK: ${{ needs.check.outputs.check }}
+          FAILED: ${{ needs.issues.outputs.failed }}
+          RESULT: ${{ needs.issues.result }}
+        run: test "$CHECK" = success && test "$FAILED" = false && test "$RESULT" = success

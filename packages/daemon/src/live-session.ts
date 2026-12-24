@@ -8,6 +8,7 @@ import type {
     ServerWsMessage,
     SessionEvent,
     SpotlightTarget,
+    UnsupportedVersion,
 } from '@gameslate/sdk';
 
 /** What every screen is shown now: the daemon's one live record, shared by the ingest path and
@@ -22,6 +23,8 @@ export interface LiveSession {
     /** whether `currentState` is the player's: its run has reached play (SHELL-28) */
     played: boolean;
     unsupportedBuild: string | null;
+    /** the same line in plain words, when it is a found game in an unchecked version (SHELL-32) */
+    unsupportedVersion: UnsupportedVersion | null;
     /** a game whose plugin failed a read, until it reads again or stops (REPORTS-25) */
     readingStopped: ReadingStopped | null;
     recentEvents: SessionEvent[];
@@ -44,6 +47,7 @@ export function newLiveSession(): LiveSession {
         currentState: null,
         played: false,
         unsupportedBuild: null,
+        unsupportedVersion: null,
         readingStopped: null,
         recentEvents: [],
         activeSpotlight: null,

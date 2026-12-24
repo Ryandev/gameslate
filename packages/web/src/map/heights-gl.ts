@@ -1,7 +1,9 @@
 import debug from 'debug';
-import type { HeightsData } from '@gameslate/sdk';
+import { HEIGHTS_WALL_FLOATS, type HeightsData } from '@gameslate/sdk';
+import type { MapPart } from './heights-part.js';
 import {
     HEIGHT_DARK,
+    HEIGHT_WALL,
     HEIGHT_LIGHT,
     HEIGHT_MID,
     SHADE_KNEE,
@@ -12,7 +14,8 @@ import {
 /*
  * The ground shaded by height relative to the player, and the near walls, in WebGL2 (MAP-65 to
  * MAP-69). The geometry goes to the card once (`uploadHeights`); a new player height is one
- * uniform and a redraw (`drawHeights`), which is why a climb never rebuilds the map (MAP-67).
+ * uniform and a redraw (`drawHeights`), which is why a climb never rebuilds the map (MAP-67). Only
+ * the part of the map on the screen is drawn (heights-part.ts), at the screen's own sharpness.
  * The shader runs height-shade.ts's maths, written from its constants.
  */
 
@@ -27,11 +30,11 @@ const float = (n: number): string => (Number.isInteger(n) ? `${n}.0` : `${n}`);
 
 export const GROUND_VERTEX = `#version 300 es
 in vec3 a_pos;
-uniform vec2 u_view;
+uniform vec4 u_view;
 out float v_h;
 void main() {
     v_h = a_pos.z;
-    vec2 p = a_pos.xy / u_view;
+    vec2 p = (a_pos.xy - u_view.xy) / u_view.zw;
     gl_Position = vec4(p.x * 2.0 - 1.0, 1.0 - p.y * 2.0, 0.0, 1.0);
 }
 `;
@@ -55,13 +58,26 @@ void main() {
 }
 `;
 
+/* a wall is a strip as wide on the screen at every zoom (a line of WebGL's is one pixel whatever is
+ * asked), square-ended so walls that meet join: its corners are made here from its two ends */
 export const WALL_VERTEX = `#version 300 es
-in vec4 a_pos;
-uniform vec2 u_view;
+in vec2 a_from;
+in vec2 a_to;
+in vec2 a_heights;
+uniform vec4 u_view;
+uniform vec2 u_canvas;
+uniform float u_half;
 out vec2 v_span;
 void main() {
-    v_span = a_pos.zw;
-    vec2 p = a_pos.xy / u_view;
+    v_span = a_heights;
+    vec2 from = (a_from - u_view.xy) / u_view.zw * u_canvas;
+    vec2 to = (a_to - u_view.xy) / u_view.zw * u_canvas;
+    vec2 along = to - from;
+    along = length(along) > 0.0 ? normalize(along) : vec2(1.0, 0.0);
+    vec2 across = vec2(-along.y, along.x);
+    bool atEnd = gl_VertexID > 1;
+    float side = (gl_VertexID & 1) == 0 ? -1.0 : 1.0;
+    vec2 p = ((atEnd ? to : from) + (along * (atEnd ? 1.0 : -1.0) + across * side) * u_half) / u_canvas;
     gl_Position = vec4(p.x * 2.0 - 1.0, 1.0 - p.y * 2.0, 0.0, 1.0);
 }
 `;
@@ -69,6 +85,7 @@ void main() {
 /* a wall is drawn when its span of heights is within the near band of the player (isWallNear) */
 export const WALL_FRAGMENT = `#version 300 es
 precision highp float;
+const vec3 WALL = ${vec3(HEIGHT_WALL)};
 in vec2 v_span;
 uniform float u_you;
 uniform float u_reach;
@@ -76,9 +93,13 @@ out vec4 o_color;
 void main() {
     float band = u_reach / ${float(WALL_NEAR_DIVISOR)};
     if (max(max(v_span.x - u_you, u_you - v_span.y), 0.0) > band) discard;
-    o_color = vec4(1.0);
+    o_color = vec4(WALL, 1.0);
 }
 `;
+
+/** how wide a wall is, in CSS pixels, at every zoom: thinner than the player's arrow's edge */
+export const WALL_CSS_PX = 1.5;
+const WALL_CORNERS = 4;
 
 export interface HeightsGl {
     gl: WebGL2RenderingContext;
@@ -87,15 +108,19 @@ export interface HeightsGl {
     groundBuffer: WebGLBuffer;
     wallBuffer: WebGLBuffer;
     groundVertices: number;
-    wallVertices: number;
+    walls: number;
 }
 
 export interface HeightsView {
     /** the height everything is relative to (MAP-70) */
     you: number;
     reach: number;
-    vbW: number;
-    vbH: number;
+    /** the part of the map the canvas shows, in drawing units */
+    part: MapPart;
+    /** the canvas in device pixels, and how many of them a CSS pixel is */
+    pxW: number;
+    pxH: number;
+    pxPerCss: number;
 }
 
 function program(
@@ -135,7 +160,7 @@ export function createHeightsGl(canvas: HTMLCanvasElement): HeightsGl | null {
     const groundBuffer = gl.createBuffer();
     const wallBuffer = gl.createBuffer();
     if (!ground || !wall || !groundBuffer || !wallBuffer) return null;
-    return { gl, ground, wall, groundBuffer, wallBuffer, groundVertices: 0, wallVertices: 0 };
+    return { gl, ground, wall, groundBuffer, wallBuffer, groundVertices: 0, walls: 0 };
 }
 
 export function deleteHeightsGl(st: HeightsGl): void {
@@ -143,20 +168,6 @@ export function deleteHeightsGl(st: HeightsGl): void {
     st.gl.deleteBuffer(st.wallBuffer);
     st.gl.deleteProgram(st.ground);
     st.gl.deleteProgram(st.wall);
-}
-
-/* a wall's two ends, each x, y, bottom, top */
-function wallVertices(walls: Float32Array): Float32Array {
-    const count = walls.length / 6;
-    const out = new Float32Array(count * 8);
-    for (let w = 0; w < count; w++) {
-        const [x1, y1, x2, y2, bottom, top] = walls.subarray(w * 6, w * 6 + 6);
-        out.set(
-            [x1 ?? 0, y1 ?? 0, bottom ?? 0, top ?? 0, x2 ?? 0, y2 ?? 0, bottom ?? 0, top ?? 0],
-            w * 8,
-        );
-    }
-    return out;
 }
 
 /** Sends the geometry to the card, once per drawing. */
@@ -167,46 +178,74 @@ export function uploadHeights(st: HeightsGl, data: HeightsData): void {
     gl.bufferData(gl.ARRAY_BUFFER, data.triangles, gl.STATIC_DRAW);
     st.groundVertices = data.triangles.length / 3;
     gl.bindBuffer(gl.ARRAY_BUFFER, st.wallBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, wallVertices(data.walls), gl.STATIC_DRAW);
-    st.wallVertices = (data.walls.length / 6) * 2;
+    gl.bufferData(gl.ARRAY_BUFFER, data.walls, gl.STATIC_DRAW);
+    st.walls = data.walls.length / HEIGHTS_WALL_FLOATS;
 }
 
-const MAX_DPR = 2;
-const MIN_CANVAS_PX = 256;
-const MAX_CANVAS_PX = 2048;
-const FALLBACK_CSS_PX = 600;
-const canvasPx = (cssPx: number, dpr: number) =>
-    Math.max(MIN_CANVAS_PX, Math.min(MAX_CANVAS_PX, Math.round((cssPx || FALLBACK_CSS_PX) * dpr)));
-
-function fitCanvas(canvas: HTMLCanvasElement): void {
-    const dpr = Math.min(MAX_DPR, window.devicePixelRatio || 1);
-    const w = canvasPx(canvas.clientWidth, dpr);
-    const h = canvasPx(canvas.clientHeight, dpr);
-    if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
+function fitCanvas(canvas: HTMLCanvasElement, { pxW, pxH }: HeightsView): void {
+    if (canvas.width !== pxW || canvas.height !== pxH) {
+        canvas.width = pxW;
+        canvas.height = pxH;
     }
 }
 
-function bindAttribute(st: HeightsGl, prog: WebGLProgram, buffer: WebGLBuffer, size: number): void {
-    const { gl } = st;
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
-    const at = gl.getAttribLocation(prog, 'a_pos');
-    gl.enableVertexAttribArray(at);
-    gl.vertexAttribPointer(at, size, gl.FLOAT, false, 0, 0);
+interface Attribute {
+    name: string;
+    size: number;
+    /** where in a row of the buffer, and how long a row is, in floats */
+    at: number;
+    row: number;
+    /** 1: a row is one instance's (a wall); 0: one corner's */
+    perInstance: 0 | 1;
+}
+const GROUND_ATTRIBUTES: readonly Attribute[] = [
+    { name: 'a_pos', size: 3, at: 0, row: 3, perInstance: 0 },
+];
+const WALL_ATTRIBUTES: readonly Attribute[] = [
+    { name: 'a_from', size: 2, at: 0, row: HEIGHTS_WALL_FLOATS, perInstance: 1 },
+    { name: 'a_to', size: 2, at: 2, row: HEIGHTS_WALL_FLOATS, perInstance: 1 },
+    { name: 'a_heights', size: 2, at: 4, row: HEIGHTS_WALL_FLOATS, perInstance: 1 },
+];
+const FLOAT_BYTES = 4;
+
+function bindAttributes(
+    { gl }: HeightsGl,
+    from: { program: WebGLProgram; buffer: WebGLBuffer },
+    attributes: readonly Attribute[],
+): void {
+    gl.bindBuffer(gl.ARRAY_BUFFER, from.buffer);
+    for (const a of attributes) {
+        const at = gl.getAttribLocation(from.program, a.name);
+        gl.enableVertexAttribArray(at);
+        gl.vertexAttribPointer(
+            at,
+            a.size,
+            gl.FLOAT,
+            false,
+            a.row * FLOAT_BYTES,
+            a.at * FLOAT_BYTES,
+        );
+        gl.vertexAttribDivisor(at, a.perInstance);
+    }
 }
 
 function setUniforms(st: HeightsGl, prog: WebGLProgram, view: HeightsView): void {
     const { gl } = st;
-    gl.uniform2f(gl.getUniformLocation(prog, 'u_view'), view.vbW, view.vbH);
+    const { x, y, w, h } = view.part;
+    gl.uniform4f(gl.getUniformLocation(prog, 'u_view'), x, y, w, h);
     gl.uniform1f(gl.getUniformLocation(prog, 'u_you'), view.you);
     gl.uniform1f(gl.getUniformLocation(prog, 'u_reach'), view.reach);
+}
+
+/** Waits until the card has drawn what it was sent: reading a pixel back is the one way to. */
+export function finishDrawing({ gl }: HeightsGl): void {
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
 }
 
 /** One frame: the ground, then the near walls over it. Sends no geometry. */
 export function drawHeights(st: HeightsGl, canvas: HTMLCanvasElement, view: HeightsView): void {
     const { gl } = st;
-    fitCanvas(canvas);
+    fitCanvas(canvas, view);
     gl.viewport(0, 0, canvas.width, canvas.height);
     gl.clearColor(0, 0, 0, 0);
     gl.clearDepth(1);
@@ -216,11 +255,13 @@ export function drawHeights(st: HeightsGl, canvas: HTMLCanvasElement, view: Heig
     gl.depthFunc(gl.LEQUAL);
     gl.useProgram(st.ground);
     setUniforms(st, st.ground, view);
-    bindAttribute(st, st.ground, st.groundBuffer, 3);
+    bindAttributes(st, { program: st.ground, buffer: st.groundBuffer }, GROUND_ATTRIBUTES);
     gl.drawArrays(gl.TRIANGLES, 0, st.groundVertices);
     gl.disable(gl.DEPTH_TEST);
     gl.useProgram(st.wall);
     setUniforms(st, st.wall, view);
-    bindAttribute(st, st.wall, st.wallBuffer, 4);
-    gl.drawArrays(gl.LINES, 0, st.wallVertices);
+    gl.uniform2f(gl.getUniformLocation(st.wall, 'u_canvas'), canvas.width, canvas.height);
+    gl.uniform1f(gl.getUniformLocation(st.wall, 'u_half'), (WALL_CSS_PX / 2) * view.pxPerCss);
+    bindAttributes(st, { program: st.wall, buffer: st.wallBuffer }, WALL_ATTRIBUTES);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, WALL_CORNERS, st.walls);
 }

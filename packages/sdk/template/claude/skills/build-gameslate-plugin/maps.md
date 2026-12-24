@@ -301,3 +301,14 @@ Anything with a place to move through, a track or a board still gets one.
   2026-12-23; better than the room-box rule above). Check on the real archive that a room's own
   actors stand on its floor. When floor filing changes, keep the old floor split, so floor names
   and ids don't move.
+- **Hand over heights and the app shades the ground by the player's own:** `height-shading.md`.
+- **Test a walk graph by following it:** ask for the route again each metre, for every pin. Static
+  checks missed every back-and-forth fault. Count the planner's search steps on the real levels:
+  milliseconds depend on the laptop's load. A straight line between a link's ends is wrong on stairs.
+- **A stage's collision gives its real ground** (gameslate-xbox360, 2026-12-23). Count every shape kind over
+  every act before leaving one out, look for geometry held beside the main mesh, and make an unknown
+  or empty shape an error. Work faces out from the points, not the stored planes (1 in 20 was wrong).
+- **Choose a drawing's cell size from the ground on the map:** one huge triangle off it coarsens
+  everything or makes the build run away, and thin slanted walkways vanish as cells.
+- **Objects add ground too** (Sonic): list set objects with no ground beneath them by kind, look for
+  ground the next act's code places, and tell trapdoors from catch floors.

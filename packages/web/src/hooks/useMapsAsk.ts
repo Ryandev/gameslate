@@ -46,7 +46,7 @@ function askFor(
     };
 }
 
-/** how long the Map looks every second after it opens, for a build the PC started at once (MAP-90) */
+/** how long the Map looks every second after it opens, for a build the PC started at once (MAP-98) */
 const EARLY_LOOK_MS = 10_000;
 
 /** `mayChange`: this page may change plugins (PAIRING-16, 17); one that may not is offered no ask. */

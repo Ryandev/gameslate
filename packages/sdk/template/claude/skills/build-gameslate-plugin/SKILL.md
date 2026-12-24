@@ -15,7 +15,8 @@ skip verification: a wrong address that looks plausible is worse than no address
 The pitfalls, and the sections that only some games need, are in the files beside this one.
 Read each when its line says, not before. They cite sections by the numbers here (§1 to §8):
 §3 is in this file, `collectibles.md`, `collected-state.md` and `spoilers.md`; §4 in
-`addresses.md` and `decomp.md`; §5 in `assets.md`, `maps.md`, `actors.md` and `rom-maps.md`
+`addresses.md` and `decomp.md`; §5 in `assets.md`, `maps.md`,
+`height-shading.md`, `actors.md` and `rom-maps.md`
 (§5, item 20, the theme, is in `assets.md`); §6 in `tests.md`. A new lesson goes in the file it
 belongs to, and here only when every plugin needs it.
 
@@ -27,6 +28,7 @@ belongs to, and here only when every plugin needs it.
 - `collected-state.md`: Read before you decide from a save bit, a spawn mark or a freed object that something is collected or done.
 - `spoilers.md`: Read before you name anything the player may not have met: missions, checklist rows, headings, pins.
 - `maps.md`: Read before you draw a map, place a pin on it or build routes, from any source.
+- `height-shading.md`: Read before you shade a map's ground by height, relative to the player.
 - `actors.md`: Read before you read the game's actor list, or put enemies or people on a map or in the Ref.
 - `assets.md`: Read when the plugin has `assets.ts` or committed map data: extractors, pictures, game text, the sandbox's limits, the theme.
 - `tests.md`: Read before you write the plugin's tests.
@@ -87,6 +89,7 @@ Decide before writing code, and write the decision in the README.
 | a console game in an emulator (N64) | the emulated RAM (the core finds it; big-endian, KSEG0 `0x80…` addresses) | a decompilation built **byte-identical** to the player's ROM; else a TAS replay's snapshots against the screen (`memory-offsets.md`) |
 | a console game in an emulator (PS1) | the emulated 2 MB RAM (the core's psx platform finds it by the boot EXE's code; **little-endian**, KSEG0 `0x80…` or KSEG1 `0xA0…` addresses) | a decomp building the boot EXE byte-identical (an `offsetof` probe for `mipsel`); else leads (GameShark, RA) checked against a TAS replay's snapshots in BizHawk where TASVideos has a movie for the build, an attract run's where it hasn't (`memory-offsets.md`, the PS1 row) |
 | a console game in an emulator (GameCube) | MEM1's 24 MiB in RetroArch's Dolphin core (the core's gamecube platform finds it by Dolphin's shared-memory object; **big-endian**, cached `0x80…` addresses) | a dtk decomp's `symbols.txt` and an `offsetof` probe of its C++ headers for `powerpc-eabi`, confirmed on screen with shared saves (`memory-offsets.md`, the GameCube row; gameslate-gamecube's Wind Waker is the worked example) |
+| a Unity game on Mono (`Managed/Assembly-CSharp.dll`) | its classes and fields by name | `memory.mono.find()`; `memory-offsets.md`, "Unity games on Mono" |
 | a closed PC game | its process memory | leads (LiveSplit autosplitters, RetroAchievements code notes), verified live, read by signature (`memory.scan()`) |
 | protected by anti-cheat (VAC, EAC) | **nothing** | don't: use its mods or console, or skip it |
 
