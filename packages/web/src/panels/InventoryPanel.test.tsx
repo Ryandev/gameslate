@@ -685,8 +685,8 @@ describe('Inventory while the pack loads (SHELL-30)', () => {
     });
 });
 
-describe('InventoryPanel: pictures from older maps (MAP-99)', () => {
-    it('MAP-99: says once, for the page and not for each picture, that a rebuild redraws them, and the line opens the cog on the plugin', () => {
+describe('InventoryPanel: pictures from older maps (MAP-101)', () => {
+    it('MAP-101: says once, for the page and not for each picture, that a rebuild redraws them, and the line opens the cog on the plugin', () => {
         const opened: string[] = [];
         const notice = <RebuildNotice pluginId="plugin-a" onOpen={id => opened.push(id)} />;
         const r = render(panel(['sword', 'bow'], undefined, { rebuildNotice: notice }));

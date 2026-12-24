@@ -88,7 +88,7 @@ export function useRegistryData(gameId: string | null, registryUrl: string, sync
         mapsProblem: mapsProblem?.gameId === gameId ? mapsProblem.value : null,
         /* MAP-17: which asset code built this game's maps, said on the Map */
         mapsBuild: build.value,
-        /* MAP-99: the plugin whose newer code would redraw the pictures too */
+        /* MAP-101: the plugin whose newer code would redraw the pictures too */
         mapsOlderBy: build.olderBy,
         status,
     };

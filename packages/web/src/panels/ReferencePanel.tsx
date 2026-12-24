@@ -10,7 +10,7 @@ import { ActorSection } from '../widgets/ActorSection.js';
 import { PackPending } from '../widgets/PackPending.js';
 
 interface ReferencePanelProps extends PanelChromeProps {
-    /** the line that says the pictures need a rebuild (MAP-99), or nothing */
+    /** the line that says the pictures need a rebuild (MAP-101), or nothing */
     rebuildNotice?: ReactNode;
     pack: PackData | undefined;
     /** the pack has not answered yet: the page says so rather than stand blank (SHELL-30) */

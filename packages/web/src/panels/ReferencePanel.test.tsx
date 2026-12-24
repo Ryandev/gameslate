@@ -88,8 +88,8 @@ describe('ReferencePanel while the pack loads (SHELL-30)', () => {
     });
 });
 
-describe('ReferencePanel: pictures from older maps (MAP-99)', () => {
-    it('MAP-99: says once that a rebuild redraws them, and the line opens the cog on the plugin', () => {
+describe('ReferencePanel: pictures from older maps (MAP-101)', () => {
+    it('MAP-101: says once that a rebuild redraws them, and the line opens the cog on the plugin', () => {
         const opened: string[] = [];
         const r = panel(
             NOTES,

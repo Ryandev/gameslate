@@ -42,7 +42,7 @@ export interface InventoryCounter {
 }
 
 interface InventoryPanelProps extends PanelChromeProps {
-    /** the line that says the pictures need a rebuild (MAP-99), or nothing */
+    /** the line that says the pictures need a rebuild (MAP-101), or nothing */
     rebuildNotice?: ReactNode;
     pack: PackData | undefined;
     /** the pack has not answered yet: its grids say so in their place (SHELL-30) */

@@ -133,7 +133,7 @@ export function NoMap({
                 nudgeCard={nudge.nudgeCard}
                 onNudge={tier => void nudge.runMapNudge(tier)}
             />
-            {/* MAP-99: older maps say so here too, the Map's own line being on a map */}
+            {/* MAP-101: older maps say so here too, the Map's own line being on a map */}
             {rebuildNoticeFor(m)}
             {/* MAP-89: the PC refused the build after "Allow and build": the ask is gone, the reason stays */}
             {refused && !ask && (

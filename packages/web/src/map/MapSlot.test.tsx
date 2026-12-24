@@ -43,7 +43,7 @@ describe('NoMap', () => {
         );
     });
 
-    it('MAP-99: where there is no map, older maps are said once, and the line opens the cog on the plugin', () => {
+    it('MAP-101: where there is no map, older maps are said once, and the line opens the cog on the plugin', () => {
         const opened: string[] = [];
         const t = render(
             <NoMap

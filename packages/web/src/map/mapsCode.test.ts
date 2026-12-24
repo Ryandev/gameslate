@@ -83,7 +83,7 @@ describe("the cog's line on which asset code built the maps", () => {
     });
 });
 
-describe('which plugin to rebuild with (MAP-99, MAP-100)', () => {
+describe('which plugin to rebuild with (MAP-101, MAP-100)', () => {
     const say = (maps: MapsBuilt) => olderMapsPlugin({ plugin, maps });
     it('MAP-100: names the installed plugin only for maps other code built', () => {
         expect(say(older(OLD_A))).toBe('plugin-a');

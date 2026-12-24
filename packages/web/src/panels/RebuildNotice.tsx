@@ -1,7 +1,7 @@
 import type { AppModel } from '../hooks/useAppModel.js';
 
 /*
- * MAP-99: the one line Inventory, Ref and the Map's no-map message share when the game's maps
+ * MAP-101: the one line Inventory, Ref and the Map's no-map message share when the game's maps
  * and pictures were built by older asset code than the installed plugin's. The Map itself says it
  * in its own words (MAP-17), so it draws no second line.
  */

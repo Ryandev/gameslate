@@ -99,7 +99,7 @@ interface Link {
     sheetOpen?: boolean;
     /** the page shown, when not the Map (it is enabled too) */
     panel?: 'inventory' | 'reference';
-    /** the plugin whose newer asset code the game's maps lack (MAP-99) */
+    /** the plugin whose newer asset code the game's maps lack (MAP-101) */
     olderBy?: string | null;
     /** the game's plugin failed a read (REPORTS-25) */
     readingStopped?: { gameId: string; plugin: string; game: string; problemId: number | null };
@@ -404,13 +404,13 @@ describe('the first load claims from any page (PAIRING-59)', () => {
     });
 });
 
-/* MAP-99 (#383): Inventory and Ref read the model's `mapsOlderBy` into their notice slot */
-describe('the rebuild notice on Inventory and Ref (MAP-99)', () => {
+/* MAP-101 (#383): Inventory and Ref read the model's `mapsOlderBy` into their notice slot */
+describe('the rebuild notice on Inventory and Ref (MAP-101)', () => {
     beforeEach(() => vi.useFakeTimers());
     afterEach(() => vi.useRealTimers());
 
     it.each(['inventory', 'reference'] as const)(
-        'MAP-99: %s says the maps are older once and its link opens the plugin',
+        'MAP-101: %s says the maps are older once and its link opens the plugin',
         panel => {
             const m = modelFor({ ...STREAMING, panel, olderBy: 'plugin-a' });
             model.current = m;
@@ -429,7 +429,7 @@ describe('the rebuild notice on Inventory and Ref (MAP-99)', () => {
     );
 
     it.each(['inventory', 'reference'] as const)(
-        'MAP-99: %s says nothing when the maps are current',
+        'MAP-101: %s says nothing when the maps are current',
         panel => {
             model.current = modelFor({ ...STREAMING, panel, olderBy: null });
             const r = render(<App />);

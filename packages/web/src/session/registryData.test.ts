@@ -279,7 +279,7 @@ describe('loadRegistryData: which asset code built the maps', () => {
         expect(await notice(built)).toBe(said);
     });
 
-    it('MAP-99: older maps hand the plugin to rebuild with to the model; every other answer hands none', async () => {
+    it('MAP-101: older maps hand the plugin to rebuild with to the model; every other answer hands none', async () => {
         await notice(() => Promise.resolve(answer({ state: 'older', builtWith: null })));
         expect(olderBy).toBe('plugin-a');
         await notice(() => Promise.resolve(answer({ state: 'current' })));
