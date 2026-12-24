@@ -124,6 +124,16 @@ function hiddenAsDone(
     );
 }
 
+/* MAP-99: a pin the game ticked is found, so its left-out cell does not take it, unless it is a
+ * place (an opened door, MAP-62), which nobody finds */
+function foundForCell(
+    lm: MapLandmark,
+    done: { done: boolean; manual: boolean; auto: boolean },
+    ctx: PinVisibilityContext,
+): boolean {
+    return done.done && !isDonePlace(lm, done, ctx.pinCategories);
+}
+
 export function isPinVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolean {
     const kind = effectiveLandmarkKind(lm);
     if (kind === 'calibration') return false;
@@ -133,7 +143,7 @@ export function isPinVisible(lm: MapLandmark, ctx: PinVisibilityContext): boolea
     if (isLandmarkHidden(lm, ctx.gameState, ctx.pinRules)) return false;
     const done = getLandmarkDoneState(lm, ctx.gameState, ctx.manualDoneForGame, ctx.pinRules);
     if (hiddenAsDone(lm, done, ctx)) return false;
-    if (!done.done && inLeftOutCell(lm, ctx)) return false;
+    if (!foundForCell(lm, done, ctx) && inLeftOutCell(lm, ctx)) return false;
     if (!inShownCategory(lm, ctx.categoryShown)) return false;
     if (kind === 'npc') return isNpcVisible(lm, ctx);
     if (kind === 'enemy') return isEnemyVisible(lm, ctx);

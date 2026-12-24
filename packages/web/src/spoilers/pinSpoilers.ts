@@ -16,7 +16,7 @@ import {
     type PinRule,
     type SpoilerView,
 } from '@gameslate/sdk';
-import { getLandmarkDoneState } from '../ai/llm.js';
+import { getLandmarkDoneState, isDonePlace } from '../ai/llm.js';
 import { isStillAPlace } from '../map/pinDone.js';
 import type { SpoilerScope } from './spoiler-scope.js';
 
@@ -60,6 +60,12 @@ function pinFound(lm: MapLandmark, c: PinSpoilerContext) {
     return findable ? 'unmet' : 'none';
 }
 
+/* Whether the pin is found as far as its cell goes: found, and not just a place the game ticked. */
+function foundForCell(lm: MapLandmark, c: PinSpoilerContext): boolean {
+    const done = getLandmarkDoneState(lm, c.state, c.manualDoneForGame, c.pinRules);
+    return pinFound(lm, c) === 'met' && !isDonePlace(lm, done, c.pinCategories);
+}
+
 /** The pin's own view: its found state, its pack's reveal, its label's names and its area. */
 export function pinSpoilerView(
     lm: MapLandmark,
@@ -68,8 +74,9 @@ export function pinSpoilerView(
 ): SpoilerView {
     const { scope, state } = c;
     /* MAP-99: a pin in a cell the level leaves out goes with it, unless it is found: no name,
-     * no "?", for the map, the cards, the chips, the buttons and the model alike */
-    if (lm.cell !== undefined && c.cellView?.(lm.cell) === 'withheld' && pinFound(lm, c) !== 'met')
+     * no "?", for the map, the cards, the chips, the buttons and the model alike. An opened door
+     * (MAP-62) is no find, so it goes with its room until the room is entered. */
+    if (lm.cell !== undefined && c.cellView?.(lm.cell) === 'withheld' && !foundForCell(lm, c))
         return 'withheld';
     const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
     const area = state ? findPinArea(ref, c.pinRules, state) : lm.area;

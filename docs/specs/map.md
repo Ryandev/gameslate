@@ -525,7 +525,9 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   pins, once the game marks them done, are shown as done with the category's word (an opened
   door "Opened") and stay a place to go: the card keeps "Mark route" (and drops "Mark as done",
   as for any done pin) and its own text (its needs or context) instead of "already collected". A pin the player marked done by hand is "Done" and no longer offers
-  the route. A category without it is unchanged: a done pin is gone from the route. _(#271: Doom's
+  the route. A category without it is unchanged: a done pin is gone from the route. Such a pin is no
+  find even once ticked, so where the level leaves its map cell out (MAP-99) it stays out with it
+  until the cell is entered (a pin the player ticked by hand is found, and stays). _(#271: Doom's
   doors, lifts and shortcuts; the name and this reading are the builder's picks, for the maintainer to overrule)_
 - **MAP-63** Such a pin stays in the AI's list of the map's pins once the game marks it done, with
   its state said (its category's word, "Opened"), so "which door needs the Blue Keycard?" still

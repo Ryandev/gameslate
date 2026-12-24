@@ -213,4 +213,19 @@ describe('MAP-99: a pin in a cell the level leaves out is kept back with it', ()
         const done = pin('in_b', { cell: 'b', collectedBy: { flag: 'opened' } });
         expect(at('found', done)).toBe('shown');
     });
+
+    it('MAP-62: a door the game ticked is no find, so its room being left out takes it too', () => {
+        const door = pin('in_b', { cell: 'b', category: 'doors', collectedBy: { flag: 'opened' } });
+        const entered = state({ locationId: 'temple', flags: { opened: true, b: true } });
+        /* level 1 leaves the room out: the opened door goes with it, not found like a chest */
+        expect(at('found', door)).toBe('withheld');
+        expect(at('left', door)).toBe('shown');
+        expect(at('all', door)).toBe('shown');
+        /* once the room is entered the door shows */
+        const inRoom = inLayer({ ...sc('found'), state: entered }, layer);
+        expect(pinSpoilerView(door, 'temple', inRoom)).toBe('shown');
+        /* one the player ticked by hand is theirs, and found */
+        const byHand = { ...sc('found'), manualDoneForGame: new Set(['temple:in_b']) };
+        expect(pinSpoilerView(door, 'temple', inLayer(byHand, layer))).toBe('shown');
+    });
 });

@@ -237,5 +237,18 @@ describe('pin categories', () => {
                 isPinVisible(enemy, ctx({ ...hides('withheld'), isSpotlighted: () => true })),
             ).toBe(true);
         });
+        it('MAP-62, MAP-99: an opened door in a cell left out stays out until the cell is entered', () => {
+            /* the game ticked it, which finds a chest, but a door is a place, not a find */
+            const doors = [
+                { id: 'doors', label: 'Doors', shownByDefault: true, stillAPlace: true },
+            ];
+            const ticked = { gameState: state({ flags: { opened: true } }), pinCategories: doors };
+            const door = lm({ cell: 'room3', category: 'doors', collectedBy: { flag: 'opened' } });
+            expect(isPinVisible(door, ctx({ ...ticked, ...hides('withheld') }))).toBe(false);
+            expect(isPinVisible(door, ctx({ ...ticked, ...hides('shown') }))).toBe(true);
+            /* a pin of another category, ticked, is found and is drawn */
+            const chest = lm({ cell: 'room3', collectedBy: { flag: 'opened' } });
+            expect(isPinVisible(chest, ctx({ ...ticked, ...hides('withheld') }))).toBe(true);
+        });
     });
 });
