@@ -31,9 +31,23 @@ export async function openSettings(page, section) {
     if ((await head.getAttribute('aria-expanded')) !== 'true') await head.click();
 }
 
-/** Opens a panel by the app's name for it. */
-export async function openPanel(page, label) {
-    await page.click(`[data-panel-tab="${idOf(label)}"]`);
+/* How long a clicked tab has to become the current one: generous, since a loaded machine runs
+ * WebKit slowly (SHELL-42). */
+const TAB_OPEN_TIMEOUT_MS = 30_000;
+
+/** Opens a panel by the app's name for it, and waits until that tab is the current one (the app
+ * marks it aria-current="page"): a click that returned at once let a check measure the Map
+ * where Inventory should have been (#169, SHELL-42). */
+export async function openPanel(page, label, options = {}) {
+    const timeoutMs = options.timeoutMs ?? TAB_OPEN_TIMEOUT_MS;
+    const tab = `[data-panel-tab="${idOf(label)}"]`;
+    await page.click(tab);
+    try {
+        await page.waitForSelector(`${tab}[aria-current="page"]`, { timeout: timeoutMs });
+    } catch (cause) {
+        /* only the wait's timeout becomes the check's words; the cause stays attached */
+        throw new Error(`${label} tab didn't open`, { cause });
+    }
 }
 
 /*
