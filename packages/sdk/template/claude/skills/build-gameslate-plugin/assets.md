@@ -387,3 +387,9 @@ bundles; a package without a licence file fails the build) and copies the repo's
 - **Time one stage in the sandbox early:** native timings hid a tenfold slowdown. Map keys above
   31 bits, and unpacking arrays in inner loops, are slow there (gameslate-perfectdark,
   2026-12-23).
+- **Check which ROM or region the player's PC has against what the asset step accepts.** Perfect
+  Dark 0.5.9 took only the US ROM, and the PC has the European one (2026-12-23).
+- **Log the byte ranges the extractor reads from a big disc once, and replay them locally** (72 MB of
+  7.8 GB, 2026-12-23). `extract-assets` saying "No plugin builds assets" can be the sandbox's time
+  budget on a loaded machine: `DEBUG='gameslate:*'` shows the real reason.
+- **Whether maps need a rebuild:** compare the released `assets.js` with the pinned one.

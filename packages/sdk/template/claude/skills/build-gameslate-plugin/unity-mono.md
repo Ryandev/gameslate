@@ -22,3 +22,5 @@ memory without checking its shape first. Walking a chain, count steps, not names
 - **A made-up memory needs bytes after each object, and gaps where there is nothing.** With neither,
   a text read too long, or one at the end of the heap, passes every test
   (all gameslate-blasphemous, 2026-12-23, not yet checked in play).
+- **When work is spread over polls, only a finished look may reset the failure count,** and the biggest
+  query is tried on a slow clock too.
