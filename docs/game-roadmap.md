@@ -101,8 +101,10 @@ Map and location first. Lower value for the puzzle-chamber games.
 | **Zelda: Phantom Hourglass** | melonDS | A DS decomp is in progress and melonDS is open source with a known RAM layout. Maps would need extracting from the ROM's NARC archives. Medium to low. |
 
 ### Not worth it (for now)
-- **Closed engines with no stable state API:** Unity, Unreal and in-house engines. That covers DUSK,
-  Project Warlock, Painkiller, Prey, Antichamber, Control, Alan Wake, Cyberpunk 2077, the Tomb
+- **Unity games** are no longer here: one on Mono can be read by class and field name since #297
+  (`docs/specs/unity-mono.md`), once its Mono library has a layout. IL2CPP ones still can't.
+- **Closed engines with no stable state API:** Unreal, in-house engines and Unity's IL2CPP games. That
+  covers DUSK, Project Warlock, Painkiller, Prey, Antichamber, Control, Alan Wake, Cyberpunk 2077, the Tomb
   Raiders, Jedi: Fallen Order, SOMA, INSIDE, LIMBO, GRIS and Little Nightmares II.
 - **Anti-cheat or online-first:** Halo MCC (EAC), PAYDAY 2, Left 4 Dead 1/2, Back 4 Blood,
   Vermintide 2, Contagion, No More Room in Hell, 7 Days to Die.
@@ -121,7 +123,7 @@ not position or inventory.
   Fallen Order, SOMA, INSIDE, LIMBO, GRIS, Little Nightmares II, Enter the Gungeon, Papers, Please.
 - **Covered, but we'd use an open-source port anyway:** Duke Nukem 3D (EDuke32/Raze), Blood (NBlood),
   Half-Life and its expansions (Xash3D), Quake/Quake II originals.
-- **Covered, but mod loaders are the better route:** Stardew Valley, Celeste, FEZ, Blasphemous.
+- **Covered, but mod loaders are the better route:** Stardew Valley, Celeste, FEZ.
 - **Covered, but anti-cheat rules out memory reads:** Black Mesa, Half-Life 2 and episodes, Portal
   (VAC; netcon plan stands), Halo MCC (EAC), Left 4 Dead.
 - **No autosplitter:** Portal: Revolution, GoldenEye 007 XBLA, Phantom Hourglass, Antichamber,

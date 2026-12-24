@@ -32,6 +32,8 @@ export const HOST_HOOKS = [
     '__gsHost.resolveSymbol',
     '__gsHost.refreshMappings',
     '__gsHost.scan',
+    '__gsHost.readMany',
+    '__gsHost.findMono',
     '__gsHost.log',
     '__gsWasm.call',
     '__gsWasm.read',

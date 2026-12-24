@@ -11,12 +11,18 @@ import type { ParsedVectorFloorplan } from './floorplan.js';
  * towards `dark` (the maintainer's picture of 2026-12-23) */
 export const HEIGHT_MID = '#5a6175';
 export const HEIGHT_LIGHT = '#8a91a3';
-export const HEIGHT_DARK = '#1d212d';
+export const HEIGHT_DARK = '#383e4e';
+/** A wall's line: under the white of the player's arrow, so that stays the brightest thing. */
+export const HEIGHT_WALL = '#c8cedb';
 /** the curve's knee: the grey moves fastest within `reach / SHADE_KNEE` of the player's height */
 export const SHADE_KNEE = 30;
 /** a wall is near the player's height within `reach / WALL_NEAR_DIVISOR` (the picture's 60 units
  * for a reach of 900; #291 leaves the choice open) */
 export const WALL_NEAR_DIVISOR = 15;
+
+/** The share of the way to the newest sample the player's marker, and the shading, move a frame:
+ * smooths 10 Hz samples into 60 fps movement. */
+export const MARKER_EASE = 0.35;
 
 export type Rgb = readonly [number, number, number];
 
@@ -72,6 +78,17 @@ export const wallNearBand = (reach: number): number => {
 /** Whether a wall spanning `bottom` to `top` is within `band` of the player's height `you`. */
 export function isWallNear(bottom: number, top: number, you: number, band: number): boolean {
     return Math.max(bottom - you, you - top, 0) <= band;
+}
+
+/** Closer than this share of the reach to the height it is easing to, the shading is there. */
+const EASED_SHARE = 1 / 2000;
+
+/** The next frame's height on the way from the one shown to the player's (MAP-90): eased as their
+ * marker is, so the greys glide between samples; at once for the first frame of a drawing. */
+export function easedHeight(shown: number | null, you: number, reach: number): number {
+    if (shown === null) return you;
+    const next = shown + (you - shown) * MARKER_EASE;
+    return Math.abs(you - next) <= reach * EASED_SHARE ? you : next;
 }
 
 /** What the shading is relative to: the player's height on their floor, the shown floor's own

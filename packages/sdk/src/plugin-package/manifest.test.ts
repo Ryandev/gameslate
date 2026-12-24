@@ -6,7 +6,9 @@ import {
     downloadInputName,
     downloadUrlProblem,
     isCoreInput,
+    BUILD_VERSION_SDK,
     FILES_SDK,
+    GAME_CODE_SDK,
     MIN_SDK_FLOOR,
     PluginManifestSchema,
 } from './manifest.js';
@@ -208,6 +210,19 @@ describe('the manifest', () => {
         expect(issues(manifest({ minSdk: '1.0.0' }, { inputs }))).toEqual([]);
     });
 
+    it("SHELL-34: a plugin labelling a build with its game's version declares the sdk that reads it", () => {
+        expect(BUILD_VERSION_SDK).toBe('0.30.0');
+        expect(compareVersions(MIN_SDK_FLOOR, BUILD_VERSION_SDK)).toBe(-1);
+        const builds = [{ id: 'b', name: 'n', version: '9.1.2' }];
+        const needs = [expect.stringContaining(`needs minSdk ${BUILD_VERSION_SDK}`)];
+        expect(issues(manifest({}, { builds }))).toEqual(needs);
+        expect(issues(manifest({ minSdk: FILES_SDK }, { builds }))).toEqual(needs);
+        expect(issues(manifest({ minSdk: '0.27.0' }, { builds }))).toEqual(needs);
+        expect(issues(manifest({ minSdk: BUILD_VERSION_SDK }, { builds }))).toEqual([]);
+        /* a build with no label needs nothing of the sdk */
+        expect(issues(manifest({}, { builds: [{ id: 'b', name: 'n' }] }))).toEqual([]);
+    });
+
     it.each([
         '~/Games/a\tb',
         '~/Games/a\nb',
@@ -327,6 +342,26 @@ describe("the manifest's build kinds", () => {
         ['another kind', [{ ...program, kind: 'emulator' }], /Invalid enum/],
     ])('SETTINGS-48: refuses %s at contract 5', (_, builds, problem) => {
         expect(issues(manifest({ sdkApi: 5 }, { builds })).join()).toMatch(problem);
+    });
+
+    it('MONO-01: a program may pin the game code beside it, for a core that checks it', () => {
+        const pinned = { ...program, gameCodeSha1: [sha1, 'c'.repeat(40)] };
+        const top = { sdkApi: 5, minSdk: GAME_CODE_SDK };
+        expect(
+            PluginManifestSchema.parse(manifest(top, { builds: [pinned] })).games[0]?.builds?.map(
+                buildPin,
+            ),
+        ).toEqual([{ kind: 'program', gameCodeSha1: pinned.gameCodeSha1 }]);
+        expect(compareVersions(GAME_CODE_SDK, SDK_VERSION)).toBeLessThanOrEqual(0);
+        for (const minSdk of [undefined, '0.28.0'])
+            expect(issues(manifest({ ...top, minSdk }, { builds: [pinned] })).join()).toContain(
+                `needs minSdk ${GAME_CODE_SDK}`,
+            );
+        const refused = (build: object) =>
+            issues(manifest(top, { builds: [{ ...pinned, ...build }] }));
+        expect(refused({ kind: 'image', sha1 }).join()).toMatch(/only a program build/);
+        expect(refused({ gameCodeSha1: [] })).toHaveLength(1);
+        expect(refused({ gameCodeSha1: ['nope'] })).toHaveLength(1);
     });
 
     it('SETTINGS-50: takes contract-4 builds without a kind, as unsaid, and refuses a kind there', () => {

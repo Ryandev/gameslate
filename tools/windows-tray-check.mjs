@@ -6,7 +6,7 @@
  * did: Restart leaves one GameSlate listening on the port, a new process; Quit leaves none, and no
  * window. Run by CI's Windows job on the unpacked zip, and by hand on a laptop:
  *   node tools/windows-tray-check.mjs --koffi <koffi.node> --port <n|auto> [--start <unpacked folder>
- *     --home <folder>] [--status "<status line>"] menu restart reset-pairing second quit held
+ *     --home <folder>] [--status "<status line>"] menu restart factory-reset second quit held
  * With --start it runs the folder's GameSlate.cmd (as a double-click does) with that home folder
  * and GAMESLATE_OPEN_PAGE=0, so no browser opens. Never touches another GameSlate: only the
  * window for its port, and only the processes it started stop.
@@ -214,7 +214,7 @@ async function readMenu(u, hwnd, status) {
         { label: '', separator: true, grayed: true, isDefault: false },
         { label: 'Open GameSlate', separator: false, grayed: false, isDefault: true },
         { label: 'Restart GameSlate', separator: false, grayed: false, isDefault: false },
-        { label: 'Reset pairing…', separator: false, grayed: false, isDefault: false },
+        { label: 'Factory reset…', separator: false, grayed: false, isDefault: false },
         { label: 'Quit GameSlate', separator: false, grayed: false, isDefault: false },
     ];
     if (status === undefined) want[0].label = items[0]?.label;
@@ -373,7 +373,7 @@ async function runStep(on, o, step, hwnd) {
             return hwnd;
         case 'menu-restart':
             return checkRestart(on, hwnd, 'menu');
-        case 'reset-pairing':
+        case 'factory-reset':
             await checkResetPairing(on.u, hwnd, path.resolve(o.start, 'GameSlate.log'), waitFor);
             await checkResetPairingFails(
                 on.u,
@@ -404,8 +404,8 @@ async function main() {
     if (o.port === 'auto') o.port = await freePort();
     const u = bindUser32(path.resolve(o.koffi));
     const title = `GameSlate on port ${o.port}`;
-    if (o.steps.includes('reset-pairing') && !o.start) {
-        throw new Error('reset-pairing needs --start (it reads its GameSlate.log)');
+    if (o.steps.includes('factory-reset') && !o.start) {
+        throw new Error('factory-reset needs --start (it reads its GameSlate.log)');
     }
     if (o.start) {
         if (!o.home) throw new Error('--start needs --home <folder>');

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import type { GamePack, InputFile } from '../index.js';
-import type { AssetExtractor, GamePlugin } from './contract.js';
+import { guardNotNull } from '../guard.js';
+import type { AssetExtractor, GameMemory, GamePlugin } from './contract.js';
 import { SandboxDescriptionSchema } from '../sandbox-protocol.js';
 import { GameStateSchema, type GameState } from '../types.js';
 import { exposeAssetsToHost, exposeToHost, UNREAD_POSITION_LOG } from './sandbox-guest.js';
@@ -106,6 +107,66 @@ describe('exposeToHost', () => {
         globalThis.__gs?.createSession('ys', 9, info('NYSE.0'));
         globalThis.__gs?.poll(9);
         expect(logged).toEqual([[9, 'unknown mode 0x7f']]);
+    });
+});
+
+describe('memory.readMany and memory.mono', () => {
+    const memoryWith = (host: Partial<NonNullable<typeof globalThis.__gsHost>>): GameMemory => {
+        const got: GameMemory[] = [];
+        exposeToHost({
+            id: 'u',
+            packs: [],
+            sources: [
+                {
+                    ...source(['b'], [], 'u'),
+                    createSession: mem => (got.push(mem), { poll: () => null, close: () => {} }),
+                },
+            ],
+        });
+        globalThis.__gsHost = {
+            read: () => undefined,
+            isValidRange: () => false,
+            resolveSymbol: () => null,
+            refreshMappings: () => undefined,
+            scan: () => null,
+            ...host,
+        };
+        globalThis.__gs?.createSession('oot', 5, info('b'));
+        const [memory] = got;
+        guardNotNull(memory, 'the session started');
+        return memory;
+    };
+
+    it('MONO-13: readMany gives the bytes of each address in order, null for one unread', () => {
+        const calls: Array<[number, bigint[], number]> = [];
+        const memory = memoryWith({
+            readMany: (h, addresses, n) => {
+                calls.push([h, [...new BigUint64Array(addresses)], n]);
+                return Uint8Array.from([1, 0, 1, 7, 8, 0, 0, 9, 10]).buffer;
+            },
+        });
+        const read = memory.readMany?.([0x10n, 0x20n, 0xffffffffff600000n], 2);
+        expect(read?.map(b => b && [...b.data])).toEqual([[7, 8], null, [9, 10]]);
+        expect(calls).toEqual([[5, [0x10n, 0x20n, 0xffffffffff600000n], 2]]);
+        expect(memory.readMany?.([], 2)).toEqual([]);
+        expect(calls).toHaveLength(1);
+    });
+
+    it('mono.find passes the query and checks the answer', () => {
+        const answers = ['{"kind":"waiting","for":["Hero to be used"]}', '{"kind":"found"}'];
+        const asked: string[] = [];
+        const memory = memoryWith({
+            findMono: (_h, query) => (asked.push(query), answers.shift() ?? ''),
+        });
+        const query = { hero: { assembly: 'Game', name: 'Hero' } };
+        expect(memory.mono?.find(query)).toEqual({ kind: 'waiting', for: ['Hero to be used'] });
+        expect(asked).toEqual([JSON.stringify(query)]);
+        expect(() => memory.mono?.find(query)).toThrow();
+    });
+
+    it('has neither on a core before sdk 0.29.0', () => {
+        const memory = memoryWith({});
+        expect([typeof memory.readMany, typeof memory.mono]).toEqual(['undefined', 'undefined']);
     });
 });
 

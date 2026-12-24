@@ -425,3 +425,4 @@ Read with `ref-manuals.md`, before you gate any part of a manual on the player's
     was those pages sentence by sentence; three bare rows (You, Where, Why now), the satellite
     and the mechanism dropped, passed. One archive.org copy of the booklet had its OCR in
     Cyrillic look-alike letters: search for a second scan before transliterating.
+- **A section's intro line can give away what its entries hide** (Sonic Unleashed, 2026-12-23).
