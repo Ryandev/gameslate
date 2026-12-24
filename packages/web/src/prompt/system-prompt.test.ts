@@ -570,4 +570,25 @@ describe('SPOILERS-40, SPOILERS-41: counters the prompt keeps back', () => {
         expect(notShown(promptAt('found', {}))).not.toMatch(/counter/);
         expect(notShown(promptAt('all', {}))).not.toMatch(/counter/);
     });
+
+    it('SPOILERS-41: a counter the state carries no value for is not counted as kept back', () => {
+        const withGhost = packData({
+            counters: [
+                { id: 'wins', label: 'Zorblax wins', revealWhen: { flag: 'never' } },
+                { id: 'ghost', label: 'Zorblax ghosts', revealWhen: { flag: 'never' } },
+            ],
+        });
+        const s: GameState = { ...state, counters: { wins: 0 } };
+        const prompt = buildSpoilerSafeSystemPrompt({
+            manifest,
+            hintGraph: null,
+            state: s,
+            recentEvents: [],
+            maxTier: 2,
+            categoryShown: () => true,
+            spoilers: scopeAt('left', { state: s, catalogue: withGhost.catalogue }),
+            pack: withGhost,
+        });
+        expect(notShown(prompt)).toMatch(/1 counter not shown: kept/);
+    });
 });

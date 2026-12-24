@@ -66,13 +66,19 @@ export function useMapLayer(p: {
     useEffect(() => {
         if (manualLayerId !== null && manualLayerId === playerLayer.id) setManualLayerId(null);
     }, [manualLayerId, playerLayer.id]);
-    /* the floors the list draws: the shown one and the player's stay (SPOILERS-36) */
-    const floors = unnamed
-        ? []
-        : floorsDrawn(mapConfig.layers, [activeLayer.id, playerLayer.id], {
-              level: scope.level,
-              state: p.gameState,
-              ctx,
-          });
+    /* the floors the list draws: the shown one and the player's stay (SPOILERS-36); when the player's
+     * is a guess (SPOILERS-42) it is neither listed nor kept, and only a floor picked stays */
+    const floors =
+        unnamed && activeLayer.id === playerLayer.id
+            ? []
+            : floorsDrawn(
+                  mapConfig.layers,
+                  unnamed ? [activeLayer.id] : [activeLayer.id, playerLayer.id],
+                  {
+                      level: scope.level,
+                      state: p.gameState,
+                      ctx,
+                  },
+              );
     return { activeLayer, playerLayer, floors, manualLayerId, setManualLayerId };
 }

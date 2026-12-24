@@ -173,7 +173,7 @@ function counterKeptBack(
 ): number {
     return (pack?.catalogue.counters ?? []).filter(
         counter =>
-            getCounterView(counter, state) !== undefined &&
+            getCounterView(counter, state) !== null &&
             pack &&
             !counterNamedByItems(spoilers, pack.catalogue, state, counter.id),
     ).length;

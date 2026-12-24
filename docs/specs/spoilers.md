@@ -274,8 +274,8 @@ the app would otherwise draw.
   not counted: there was nothing to name. _(#330)_
 - **SPOILERS-42** When every floor of a map is left out (SPOILERS-36) and no position is known, the
   Map still opens on its first floor, but lists no floor button or option and gives the floor no
-  name (not in its list, not in the picture's alt text). _(#330: the first floor was shown and
-  named)_
+  name (not in its list, not in the picture's alt text). A floor the player then picks is the
+  shown one and is listed (SPOILERS-36), alone. _(#330: the first floor was shown and named)_
 
 ## Security design (`.claude/rules/security-design.md`)
 
