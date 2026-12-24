@@ -319,6 +319,27 @@ describe('a word split at a line end', () => {
         expect(runs[0]?.words.split(' ')).toHaveLength(2000);
     });
 
+    it.each([4000, 10000])(
+        'OVERLAP-11: a verbatim copy of %i words is one run, not a stack overflow',
+        count => {
+            const text = Array.from({ length: count }, (_, i) => `w${i}`).join(' ');
+            const runs = findSharedRuns(text, new Map([['s', text]]));
+            expect(runs).toHaveLength(1);
+            expect(runs[0]?.words.split(' ')).toHaveLength(count);
+        },
+    );
+
+    it.each([4000, 10000])(
+        'OVERLAP-11: a copy of %i words each split over a line end is one run',
+        count => {
+            const words = Array.from({ length: count }, (_, i) => `w${i}`);
+            const wrapped = words.map(w => `${w}-\nx`).join(' ');
+            const runs = findSharedRuns(wrapped, new Map([['s', wrapped]]));
+            expect(runs).toHaveLength(1);
+            expect(runs[0]?.words.split(' ')).toHaveLength(count * 2);
+        },
+    );
+
     it('OVERLAP-05: a word of up to 6 wrapped hyphens reads each one on its own', () => {
         const src = new Map([['g', 'Take the old a-\nb-\nc-\nd-\ne-\nf-\ng and then it.']]);
         expect(findSharedRuns('Take the old ab c de f g and then it.', src)).toHaveLength(1);
