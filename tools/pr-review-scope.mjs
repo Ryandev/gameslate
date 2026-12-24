@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const REVIEW = /^(?:Review|Re-review) \(lead session\) of ([0-9a-f]{7,40}): /;
+const REVIEW = /^(?:Review|Re-review) \(lead session\) of ([0-9a-f]{12,40}): /;
 
 /** Our reviews among a PR's comments (oldest first): how many heads they covered, and the last. */
 export function reviewsOf(bodies) {

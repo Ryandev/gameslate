@@ -7,11 +7,13 @@ description: A PR merges only with a review of its current head that says ready,
 The core's PRs (the MacBook session's, since 2026-12-20) merge only when all three hold:
 
 1. **A review of the head.** The latest review comment starts
-   `Review (lead session) of <head sha7>: ready`, or `Re-review (lead session) of <sha7>: ready`.
+   `Review (lead session) of <head sha>: ready`, or `Re-review (lead session) of <sha>: ready`, where the sha is
+   12 to 40 hex characters (a shorter one is no review: the `review-gate` check refuses it). The lead's
+   answer to a "For the lead session" comment carries this literal first line too, even for a plain read.
    The head may differ from that sha only by plain merges of `main`. A commit after the review
    that changes anything else needs a re-review.
 2. **Every finding that holds the merge answered.** A review numbers its findings. The author
-   replies once, per number: `1: fixed in <sha7>` or `1: declined: <why>`. What holds a merge
+   replies once, per number: `1: fixed in <sha>` or `1: declined: <why>`. What holds a merge
    depends on the round (below).
 3. **CI green on the head, from a run newer than the last change to our checks** (lint, types,
    caps). An older run says nothing about them: take `main` in and let CI run first. Why: on
@@ -101,9 +103,9 @@ itself. The `review-gate` status check (#182) holds (1) mechanically once it's r
 
 **The reviewer's first line is literal.** It is the gate's input:
 ```
-Review (lead session) of a1b2c3d: ready
-Review (lead session) of a1b2c3d: changes needed (2 findings)
-Re-review (lead session) of e4f5a6b: ready
+Review (lead session) of a1b2c3d4e5f6: ready
+Review (lead session) of a1b2c3d4e5f6: changes needed (2 findings)
+Re-review (lead session) of e4f5a6b7c8d9: ready
 ```
 
 Why: on 2026-12-20 and 21, PRs got reviews as free text in comments posted from the same account

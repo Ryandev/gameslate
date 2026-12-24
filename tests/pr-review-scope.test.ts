@@ -81,13 +81,13 @@ describe('the rounds a PR has had', () => {
     it('counts the heads we reviewed, not the comments about them', () => {
         expect(
             reviewsOf([
-                'Review (lead session) of a1b2c3d: changes needed (2 findings)\n\n1. x',
-                'Blind pass (lead session) on a1b2c3d: met',
-                'Re-review (lead session) of a1b2c3d: changes needed (1 finding)',
-                '1: fixed in e4f5a6b',
-                'Re-review (lead session) of e4f5a6b: ready',
+                'Review (lead session) of a1b2c3d4e5f6: changes needed (2 findings)\n\n1. x',
+                'Blind pass (lead session) on a1b2c3d4e5f6: met',
+                'Re-review (lead session) of a1b2c3d4e5f6: changes needed (1 finding)',
+                '1: fixed in e4f5a6b8c9d0',
+                'Re-review (lead session) of e4f5a6b8c9d0: ready',
             ]),
-        ).toEqual({ rounds: 2, last: 'e4f5a6b' });
+        ).toEqual({ rounds: 2, last: 'e4f5a6b8c9d0' });
     });
 
     it('has none before the first review', () => {
