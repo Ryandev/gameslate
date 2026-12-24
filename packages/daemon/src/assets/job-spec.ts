@@ -1,5 +1,12 @@
 import path from 'node:path';
-import { REGISTRY_INPUT_NAME } from '@gameslate/sdk';
+import { REGISTRY_INPUT_NAME, type JobStatus, type PluginManifest } from '@gameslate/sdk';
+import {
+    gameFolderChoices,
+    readableInputs,
+    type ReadableInputs,
+} from '../game-folders/input-folders.js';
+import type { PcGameFolders } from '../game-folders/game-folders.js';
+import { recordEnded } from './build-record.js';
 import type { AssetJob } from './job.js';
 import type { GameAssets } from '../plugins/loader.js';
 
@@ -47,4 +54,57 @@ export function assetJobFor(o: {
         outDir: o.outDir,
         ...(o.firstLocation ? { firstLocation: o.firstLocation } : {}),
     };
+}
+
+/** A job's status as it starts: running, with nothing listed yet. */
+export function startedStatus(id: number, gameId: string, folder: string): JobStatus {
+    return {
+        id,
+        gameId,
+        folder,
+        state: 'running',
+        total: 0,
+        done: 0,
+        built: 0,
+        upToDate: 0,
+        failed: 0,
+        notes: [],
+        failures: [],
+    };
+}
+
+/** A run that ended without a record of its own (cancelled or failed before its worker began)
+ * still keeps its outcome, so the PC does not start it again by itself (MAP-81). */
+export function keepOutcome(
+    spec: AssetJob,
+    state: JobStatus['state'],
+    log: (line: string) => void,
+): void {
+    if (state !== 'failed' && state !== 'cancelled') return;
+    try {
+        recordEnded(spec.outDir, state, spec.assetCode);
+    } catch (e) {
+        /* Reported: the outcome could not be kept; the log says it, the job's own state stands */
+        log(`[maps] could not keep how ${spec.gameId}'s build ended: ${String(e)}`);
+    }
+}
+
+type Game = PluginManifest['games'][number];
+
+/** The input location `folder` belongs to and what a job reads from it, or why a job may not
+ * (SETTINGS-43). */
+export function readableFrom(
+    game: Game,
+    folder: string,
+    pc: PcGameFolders,
+): string | { location: Game['inputs'][number]; readable: ReadableInputs } {
+    if (pc.buildFoldersProblem !== null) return pc.buildFoldersProblem;
+    const location = game.inputs.find(i => i.folders.includes(folder));
+    const folders = gameFolderChoices(game, pc);
+    const unoffered = folders.unoffered.find(u => u.folder === folder);
+    if (unoffered) return unoffered.reason;
+    if (!location || !folders.sources.some(s => s.folder === folder))
+        return 'that folder is not offered';
+    const readable = readableInputs(folder, location, pc);
+    return typeof readable === 'string' ? readable : { location, readable };
 }

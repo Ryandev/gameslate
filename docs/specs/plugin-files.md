@@ -79,7 +79,7 @@ Built in slices: a criterion is in italics, marked not built, until its slice la
   file", a bare `*` reads "every file", a name with no `*` is shown as written, and any other
   pattern reads "files named like <pattern>". Lines reading "every file" come first, then
   lines naming a file by its name, then the rest, so a broad grant isn't buried. Under the
-  lines, one sentence says what they're for: "Read, to build maps, from the folder you pick:".
+  lines, one sentence says what they're for: "Read, to build maps, from these folders:".
   The plugin's own `label` for a location isn't part of them. `gameslate extract-assets` prints
   the same lines before it builds.
 - **FILES-07** A grant is one folder and one pattern a plugin's manifest pairs:
