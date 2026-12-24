@@ -23,12 +23,23 @@ reviewed by the maintainer).
 - **PRINCIPLES-05** No source file of the daemon, sources, web, sdk or drive packages, tracked or
   new, makes a network request outside a named list: the scan finds calls to `fetch` (a relative
   address aside, which asks the page's own PC), the global `fetch` passed on as a value, `http`
-  and `https` `get` and `request`, `net` and `tls` `connect`, `net.Socket`, `dgram` sockets,
-  `node:dns`, `undici`, `new WebSocket`, `XMLHttpRequest`, `EventSource` and `sendBeacon`, and
-  fails with `file:line` on any in a file the test doesn't list. Each listed file has a one-line
+  and `https` `get` and `request`, `net` and `tls` `connect`, `net.Socket`, `dgram` sockets, the
+  import, `require` or dynamic `import` of `node:http`, `https`, `http2`, `net`, `tls` and `dgram`
+  themselves (`import type` is no call), `node:dns`, `undici`, `new WebSocket`, `XMLHttpRequest`,
+  `EventSource` and `sendBeacon`, and fails with `file:line` on any in a file the test doesn't
+  list. Comments are found by the TypeScript parser, so a `//` or `/*` inside a string hides
+  nothing. Each listed file has a one-line
   reason that ties it to a line of `PRINCIPLES.md` principle 4 (or says it never leaves the
   computer or its network), and the number of calls it may make; a file that lists a call it no
-  longer makes, or makes more calls than listed, fails. It is a net, not a proof: it reads one
-  file's text, so a call built from pieces, a request made by a dependency, or an `<img>` or
-  `<link>` the page loads from another address gets past it, and it does not read tests, test
-  helpers under `testing/` folders, Markdown, plugins or `deploy/`.
+  longer makes, or makes more calls than listed, fails. The count is of calls per file, not of
+  where they point: a listed web file whose address is changed (`REGISTRY_URL`, which the test
+  checks starts with `/`, or the address in `useHeights`) still passes. It is a net, not a proof:
+  it reads one file's text, so a call built from pieces, a request made by a dependency, or an
+  `<img>` or `<link>` the page loads from another address gets past it, and so do an alias
+  (`const f = fetch`), a destructured import, bracket access (`globalThis['fetch']`), `.bind` and
+  `.call`, a spawn by absolute path (`/usr/bin/curl`), `new Request` and `new Image`. It scans
+  the `src` folders of those five packages only, and does not read tests, test helpers under `testing/` folders, Markdown,
+  plugins, `deploy/`, the sdk's build and template tools, or the installers. The developer tool
+  `packages/drive` also runs `ssh` and `rsync` to the gaming PC the developer names
+  (`pc-host.ts`), which is outside the carve-out wording for downloading BizHawk; the scan does not
+  see it and review holds it.
