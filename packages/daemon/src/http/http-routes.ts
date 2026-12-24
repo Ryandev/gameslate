@@ -162,7 +162,7 @@ export function routesFor(ctx: HttpContext): Route[] {
     const { hostname, mdnsFqdn } = ctx.policy;
     return [
         ...packRoutes(ctx.packs),
-        ...(ctx.pluginControl?.routes() ?? []),
+        ...(ctx.pluginControl?.routes(req => ctx.pairing.askerOf(req).kind !== 'unpaired') ?? []),
         ...(ctx.problems?.routes() ?? []),
         ...ctx.guides.routes(),
         ...ctx.updates.routes(),
