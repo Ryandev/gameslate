@@ -12,10 +12,12 @@ import {
     type GameState,
     type MapLandmark,
     type MapLayer,
+    type PinCategory,
     type PinRule,
     type SpoilerView,
 } from '@gameslate/sdk';
 import { getLandmarkDoneState } from '../ai/llm.js';
+import { isStillAPlace } from '../map/pinDone.js';
 import type { SpoilerScope } from './spoiler-scope.js';
 
 /*
@@ -29,6 +31,8 @@ export interface PinSpoilerContext {
     state: GameState | null;
     pinRules: readonly PinRule[];
     manualDoneForGame: Set<string> | undefined;
+    /** the pack's pin categories: one may be a place, not a find (SPOILERS-39) */
+    pinCategories: readonly PinCategory[] | undefined;
     /** what the level draws of the pin's layer's cells (MAP-99): see `inLayer`; none, every cell */
     cellView?: CellView;
 }
@@ -46,9 +50,13 @@ const resultOf = (c: Parameters<typeof evaluate>[0] | undefined, state: GameStat
 function pinFound(lm: MapLandmark, c: PinSpoilerContext) {
     if (getLandmarkDoneState(lm, c.state, c.manualDoneForGame, c.pinRules).done) return 'met';
     const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
-    const findable =
-        lm.requiresObjective !== undefined ||
-        (c.state !== null && isPinFindable(ref, c.pinRules, c.state));
+    /* SPOILERS-39: the pack says its tracked pins are places (a door), so nobody finds them; one
+     * waiting on an objective still is a find */
+    const tracked =
+        !isStillAPlace(c.pinCategories, lm) &&
+        c.state !== null &&
+        isPinFindable(ref, c.pinRules, c.state);
+    const findable = lm.requiresObjective !== undefined || tracked;
     return findable ? 'unmet' : 'none';
 }
 

@@ -521,3 +521,15 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   Map's own line (MAP-17) stands where there is a map, so it gets no second one. _(#383, the
   maintainer, 2026-12-24: maps built on 20 December by plugin 0.2.8 left Inventory with "no
   graphics/icons", and nothing there said a rebuild would bring them)_
+- **MAP-62** A pin category may set `stillAPlace` (sdk contract, a boolean beside `doneWord`): its
+  pins, once the game marks them done, are shown as done with the category's word (an opened
+  door "Opened") and stay a place to go: the card keeps "Mark route" (and drops "Mark as done",
+  as for any done pin) and its own text (its needs or context) instead of "already collected". A pin the player marked done by hand is "Done" and no longer offers
+  the route. A category without it is unchanged: a done pin is gone from the route. _(#271: Doom's
+  doors, lifts and shortcuts; the name and this reading are the builder's picks, for the maintainer to overrule)_
+- **MAP-63** Such a pin stays in the AI's list of the map's pins once the game marks it done, with
+  its state said (its category's word, "Opened"), so "which door needs the Blue Keycard?" still
+  finds it, and a reply naming it gets its waypoint button; a pin marked done by hand leaves the list as before. _(#271)_
+- **MAP-64** "Hide completed markers" keeps drawing such a pin, in the done pin's quieter look;
+  the word and the quieter look carry its state. A pin marked done by hand goes with the toggle
+  as before. _(#271; the builder's pick)_

@@ -26,6 +26,7 @@ const sc = (
     state: here,
     pinRules: over.rules ?? [],
     manualDoneForGame: undefined,
+    pinCategories: [{ id: 'doors', label: 'Doors', shownByDefault: true, stillAPlace: true }],
 });
 const view = (lm: MapLandmark, level: SpoilerLevel, over: Parameters<typeof sc>[1] = {}) =>
     pinSpoilerView(lm, 'temple', sc(level, over));
@@ -136,6 +137,34 @@ describe("SPOILERS-19: a pin's context", () => {
             true,
         );
     });
+});
+
+describe('SPOILERS-39: a still-a-place category is not a find', () => {
+    /* a door the game tracks, a shut one: its pack says it is a place, so nobody finds it */
+    const shutDoor = pin('shut_door', { category: 'doors', collectedBy: { flag: 'shut' } });
+    const lockedChest = pin('locked_chest', { collectedBy: { flag: 'shut' } });
+    it.each<[string, MapLandmark, SpoilerLevel, string]>([
+        ['a tracked door of the category, level 1', shutDoor, 'found', 'shown'],
+        ['a tracked pin of no category, level 1', lockedChest, 'found', 'withheld'],
+        [
+            'a shut objective pin of the category is still a find, level 1',
+            pin('shut_goal', { category: 'doors', requiresObjective: 'o1' }),
+            'found',
+            'withheld',
+        ],
+    ])('%s: %s', (_name, lm, level, expected) => {
+        expect(view(lm, level)).toBe(expected);
+    });
+
+    it.each<SpoilerLevel>(['found', 'left', 'all'])(
+        'an opened door leading to an area not visited reads as a plain done pin does, level %s',
+        level => {
+            const area = { area: 'cellar', collectedBy: { flag: 'opened' } };
+            const openedDoor = pin('d', { category: 'doors', ...area });
+            const plain = pin('d', { category: 'chests', ...area });
+            expect(view(openedDoor, level)).toBe(view(plain, level));
+        },
+    );
 });
 
 describe('SPOILERS-12: what other places may name of a pin', () => {

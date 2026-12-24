@@ -24,7 +24,10 @@ import type { useMapView } from './useMapView.js';
  */
 function usePinsAsSeen(
     passed: readonly MapLandmark[],
-    p: Pick<MapPanelProps, 'gameState' | 'manualDoneForGame' | 'pinRules' | 'locationId'>,
+    p: Pick<
+        MapPanelProps,
+        'gameState' | 'manualDoneForGame' | 'pinRules' | 'locationId' | 'pinCategories'
+    >,
     isSpotlighted: (lm: MapLandmark) => boolean,
     cellView: CellView,
 ) {
@@ -36,6 +39,7 @@ function usePinsAsSeen(
         pinRules: p.pinRules,
         manualDoneForGame: p.manualDoneForGame,
         cellView,
+        pinCategories: p.pinCategories,
     };
     const viewed = passed.map(lm => ({
         lm,
@@ -149,6 +153,7 @@ export function useVisiblePins(
             isSpotlighted,
             categoryShown,
             cellView,
+            pinCategories: p.pinCategories,
         }),
     );
     const seen = usePinsAsSeen(passed, p, isSpotlighted, cellView);

@@ -61,6 +61,38 @@ describe('resolveTrailFromReplyOrQuery', () => {
         );
     });
 
+    it('MAP-63: a reply naming an opened door of a still-a-place category gets its waypoint', () => {
+        const door = pin('blue_door', {
+            label: 'Blue Door',
+            kind: 'poi',
+            category: 'doors',
+            collectedBy: { flag: 'opened' },
+        });
+        const reply = (flags: Record<string, boolean>, categories = true) =>
+            resolveTrailFromReplyOrQuery({
+                replyText: 'The Blue Door needs the Blue Keycard.',
+                userQuery: 'Which door needs the Blue Keycard?',
+                manifest: manifest([...palacePins, door]),
+                state: state({ position: pos(0, 0, 220), flags }),
+                maxTier: 2,
+                pack: packData({
+                    pinCategories: [
+                        {
+                            id: 'doors',
+                            label: 'Doors',
+                            shownByDefault: true,
+                            stillAPlace: categories,
+                        },
+                    ],
+                }),
+                categoryShown: showAll,
+                spoilers: EVERYTHING_SCOPE,
+            });
+        expect(waypointTargets(reply({ opened: true }))).toContain('Blue Door');
+        /* a category that isn't a place: an opened pin is done, with no button, as before */
+        expect(waypointTargets(reply({ opened: true }, false))).not.toContain('Blue Door');
+    });
+
     it("ITEMS-25: offers how to obtain a named item only when the inventory says it isn't held", () => {
         const { inventory: _read, ...unread } = atPalace;
         const obtainOffers = (s: typeof atPalace) =>

@@ -127,7 +127,8 @@ function mapLandmarksFor(
     const mapLandmarks: PromptLandmark[] = [];
     let npcsLeftOut = 0;
     let unseenPins = 0;
-    const sc = { scope: p.spoilers, state, pinRules, manualDoneForGame };
+    const pinCategories = p.pack?.catalogue.pinCategories;
+    const sc = { scope: p.spoilers, state, pinRules, manualDoneForGame, pinCategories };
     if (loc?.map) {
         for (const layer of loc.map.layers) {
             /* SPOILERS-36: a floor the Map leaves out is no name for the model, nor its pins */
