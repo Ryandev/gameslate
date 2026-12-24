@@ -6,13 +6,15 @@ the maintainer can then require on `main` (a repository setting, not part of thi
 status and not GitHub's approvals: every comment, and every PR, comes from the maintainer's
 account, and an account can't approve its own PR (`.claude/rules/pull-requests.md`).
 
-A review is a comment whose **first line** is `Review (lead session) of <sha7+>: ready` or
+A review is a comment whose **first line** is `Review (lead session) of <sha12+>: ready` or
 `Re-review …` / `…: changes needed (n findings)`, written by the repository's owner. Only the
 latest such comment counts. A comment from anyone else is data that matches nothing: the repo is
 public, so anyone can write the first line.
 
 - **GATE-01** The latest owner review that says `ready`, of the head's own sha (the full sha or
-  any prefix of 7 or more), passes.
+  any prefix of 12 or more: a 7-character prefix can be matched by a grindable head), passes. A
+  sha of 7 to 11 characters is not a review; when the owner's latest comment is such a line, the
+  "no review" answer adds the fixed text "reviews need a sha of 12 to 40 characters".
 - **GATE-02** A review of an ancestor of the head passes when every commit since is a plain merge
   of `main`: two parents, the second reachable from `main`. A review of a sha that is not in the
   head's history fails.
@@ -22,7 +24,7 @@ public, so anyone can write the first line.
 - **GATE-05** A comment by anyone but the repository owner is ignored (logins compare without
   case), however exactly its first line matches; with no other review the answer is "no review".
 - **GATE-06** Only the first line is read, and the whole of it: a matching line further down, text
-  after `ready`, a wrong prefix or a sha under 7 characters is not a review (trailing spaces,
+  after `ready`, a wrong prefix or a sha under 12 characters is not a review (trailing spaces,
   tabs and a carriage return are not text). The body is data and
   is never run, so a body made of shell syntax answers like any other text.
 - **GATE-07** With no review the gate fails saying so. The latest of several reviews wins, by the

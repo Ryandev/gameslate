@@ -13,7 +13,10 @@ import { strayFiles } from './stray-merge-check.mjs';
 
 /** The first line of a review, the literal one `.claude/rules/pull-requests.md` names. */
 export const REVIEW_LINE =
-    /^(Review|Re-review|Re-Review) \(lead session\) of ([0-9a-f]{7,40}): (ready|changes needed[^\n]*)$/;
+    /^(Review|Re-review|Re-Review) \(lead session\) of ([0-9a-f]{12,40}): (ready|changes needed[^\n]*)$/;
+
+/* A review line whose sha is too short to count: a 7-character prefix can be matched by a ground head. */
+const SHORT_SHA_LINE = /^(Review|Re-review|Re-Review) \(lead session\) of [0-9a-f]{1,11}: /;
 
 /** What a comment says as a review, or `undefined` when its first line isn't one. */
 export function parseReview(body) {
@@ -39,11 +42,19 @@ export function latestReview(comments, owner) {
  */
 export function judge({ comments, owner, head, since }) {
     const review = latestReview(comments, owner);
-    if (!review)
+    if (!review) {
+        const newest = comments
+            .filter(comment => comment.login.toLowerCase() === owner.toLowerCase())
+            .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id - b.id)
+            .at(-1);
+        const short =
+            newest !== undefined &&
+            SHORT_SHA_LINE.test(newest.body.split('\n')[0].replace(/[ \t\r]+$/, ''));
         return {
             pass: false,
-            reason: `no review by ${owner} of the form "Review (lead session) of <sha>: ready"`,
+            reason: `no review by ${owner} of the form "Review (lead session) of <sha>: ready"${short ? '; reviews need a sha of 12 to 40 characters' : ''}`,
         };
+    }
     if (review.verdict === 'changes-needed')
         return { pass: false, reason: `the latest review of ${review.sha} says changes needed` };
     const sha = review.sha;
