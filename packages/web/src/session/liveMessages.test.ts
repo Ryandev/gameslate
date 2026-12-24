@@ -1,9 +1,10 @@
-import type { GameState, ServerWsMessage, SessionEvent } from '@gameslate/sdk';
+import type { CustomMapPin, GameState, ServerWsMessage, SessionEvent } from '@gameslate/sdk';
 import { describe, expect, it, vi } from 'vitest';
 import { pos, state } from '../testing/fixtures.js';
 import type { ConnCursor, LiveSink } from './liveMessages.js';
 import {
     appendEvent,
+    dropNote,
     handleServerMessage,
     mergeRecentEvents,
     patchState,
@@ -38,6 +39,7 @@ function fakeSink(currentGameId: string | null = 'g') {
         showTrail: vi.fn(),
         setCompletedPins: vi.fn(),
         setCustomPins: vi.fn(),
+        dropCustomPin: vi.fn(),
         setPackViews: vi.fn(),
         applyPatch: vi.fn(),
         currentGameId: () => gid,
@@ -426,5 +428,38 @@ describe('handleServerMessage', () => {
         const sink = fakeSink();
         handleServerMessage({ type: 'daemon:shutdown', timestamp: 0 }, cursor(), sink);
         expect(sink.setConnStatus).toHaveBeenLastCalledWith('offline');
+    });
+});
+
+describe('a refused note (NETWORK-31)', () => {
+    const note = (id: string): CustomMapPin => ({
+        id,
+        locationId: 'l',
+        layerId: 'y',
+        u: 0,
+        v: 0,
+        world: [0, 0, 0],
+        label: id,
+        createdAt: 0,
+    });
+
+    it('NETWORK-31: the page drops the one note the daemon named, and asks for nothing', () => {
+        const sink = fakeSink();
+        handleServerMessage(
+            { type: 'ui:pinRefused', timestamp: 0, gameId: 'g', pinId: 'x' },
+            cursor(),
+            sink,
+        );
+        expect(sink.dropCustomPin).toHaveBeenCalledWith('g', 'x');
+        expect(sink.setCustomPins).not.toHaveBeenCalled();
+        expect(sink.send).not.toHaveBeenCalled();
+    });
+
+    it('NETWORK-31: dropNote takes only that note, the game with its last one, and nothing for a note it lacks', () => {
+        const held = { g: [note('a'), note('b')], h: [note('c')] };
+        expect(dropNote(held, 'g', 'a')).toEqual({ g: [note('b')], h: [note('c')] });
+        expect(dropNote({ g: [note('a')], h: [note('c')] }, 'g', 'a')).toEqual({ h: [note('c')] });
+        expect(dropNote(held, 'g', 'zzz')).toBe(held);
+        expect(dropNote(held, 'nope', 'a')).toBe(held);
     });
 });

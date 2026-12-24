@@ -419,6 +419,13 @@ export const ServerWsMessageSchema = z.discriminatedUnion('type', [
         timestamp: z.number(),
         customPins: z.record(z.string(), z.array(CustomMapPinSchema)),
     }),
+    /* a new note the daemon did not keep: only its screen is told, and only which one (NETWORK-31) */
+    z.object({
+        type: z.literal('ui:pinRefused'),
+        timestamp: z.number(),
+        gameId: z.string(),
+        pinId: z.string(),
+    }),
     z.object({
         type: z.literal('game:stopped'),
         sessionId: z.string(),

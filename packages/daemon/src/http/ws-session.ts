@@ -297,7 +297,7 @@ function handlePinMessage(
             const next = mayNameGame(host, store.completedPins, msg.gameId)
                 ? setPinDoneWithin(limits, store.completedPins, msg)
                 : null;
-            if (next === null) return refusedPins(host, ws, 'completed');
+            if (next === null) return refusedMarks(host, ws);
             commitCompletedPins(host, next);
             return;
         }
@@ -308,7 +308,7 @@ function handlePinMessage(
             const next = mayNameGame(host, store.customPins, msg.gameId)
                 ? upsertCustomPin(store.customPins, msg.gameId, msg.pin, limits)
                 : null;
-            if (next === null) return refusedPins(host, ws, 'custom');
+            if (next === null) return refusedNote(host, ws, msg);
             commitCustomPins(host, next);
             return;
         }
@@ -351,23 +351,36 @@ function mayNameGame(host: WsHost, held: Record<string, unknown>, gameId: string
     return host.packs().provides(gid) || Object.hasOwn(held, gid);
 }
 
-/* A pin that wasn't kept (a game no pack provides, no room, bad input): its screen is told what
- * is kept, so it isn't left showing a note or mark that the next welcome would drop. Not while its
- * queue is over the line. */
-function refusedPins(host: WsHost, ws: WebSocket, which: 'custom' | 'completed'): void {
+/* A mark that wasn't kept (a game no pack provides, no room, bad input): its screen is told what
+ * is kept, so it isn't left showing a mark that the next welcome would drop. Not while its queue
+ * is over the line. */
+function refusedMarks(host: WsHost, ws: WebSocket): void {
     if (holdsBack(ws)) return;
-    if (which === 'custom')
-        sendTo(ws, {
+    sendTo(ws, {
+        type: 'ui:completedPins',
+        timestamp: wallClockMs(),
+        completedPins: host.store.completedPins,
+    });
+}
+
+/* A note that wasn't kept is answered with its id, not the whole list (about 1 MB at the bounds:
+ * 36 ms, #377). A refused edit of a note the daemon holds is the exception: the screen shows the
+ * edit, so it needs the kept version back, and dropping the note would lose it. */
+function refusedNote(
+    host: WsHost,
+    ws: WebSocket,
+    msg: Extract<PinMessage, { type: 'pin:custom:upsert' }>,
+): void {
+    if (holdsBack(ws)) return;
+    const gameId = msg.gameId.trim();
+    const held = host.store.customPins[gameId]?.some(p => p.id === msg.pin.id) ?? false;
+    if (held)
+        return sendTo(ws, {
             type: 'ui:customPins',
             timestamp: wallClockMs(),
             customPins: host.store.customPins,
         });
-    else
-        sendTo(ws, {
-            type: 'ui:completedPins',
-            timestamp: wallClockMs(),
-            completedPins: host.store.completedPins,
-        });
+    sendTo(ws, { type: 'ui:pinRefused', timestamp: wallClockMs(), gameId, pinId: msg.pin.id });
 }
 
 /** Saves and shares new done marks; null means the request changed nothing. */

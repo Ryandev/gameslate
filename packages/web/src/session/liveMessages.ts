@@ -58,6 +58,8 @@ export interface LiveSink {
     showTrail: (trail: MapTrail | null) => void;
     setCompletedPins: (pins: Record<string, string[]>) => void;
     setCustomPins: (pins: Record<string, CustomMapPin[]>) => void;
+    /** a new note the daemon refused: only that one goes (NETWORK-31) */
+    dropCustomPin: (gameId: string, pinId: string) => void;
     applyPatch: (patch: Partial<GameState>, removed: OptionalStateField[]) => void;
     currentGameId: () => string | null;
     /** only the messages the daemon's schema takes (none carries the AI settings: SETTINGS-17) */
@@ -114,6 +116,19 @@ export function patchState(
     return { stored: next, shown: onlyPosition && sameSpot ? prev : next };
 }
 
+/** The notes without one the daemon refused; `notes` itself when it held no such note. */
+export function dropNote(
+    notes: Record<string, CustomMapPin[]>,
+    gameId: string,
+    pinId: string,
+): Record<string, CustomMapPin[]> {
+    const list = notes[gameId];
+    if (!list?.some(p => p.id === pinId)) return notes;
+    const { [gameId]: _dropped, ...rest } = notes;
+    const kept = list.filter(p => p.id !== pinId);
+    return kept.length === 0 ? rest : { ...rest, [gameId]: kept };
+}
+
 /** Adds a position to the walked trail (in place) once the player has moved far enough. */
 export function pushTrailPoint(trail: Position3D[], pos: Position3D | null | undefined): void {
     if (!pos) return;
@@ -159,7 +174,7 @@ function onHello(msg: Hello, cursor: ConnCursor, sink: LiveSink): void {
 
 type OverlayMessage = Extract<
     ServerWsMessage,
-    { type: 'ui:spotlight' | 'ui:trail' | 'ui:completedPins' | 'ui:customPins' }
+    { type: 'ui:spotlight' | 'ui:trail' | 'ui:completedPins' | 'ui:customPins' | 'ui:pinRefused' }
 >;
 
 function onPatch(
@@ -186,6 +201,7 @@ const OVERLAY_TYPES: ReadonlySet<ServerWsMessage['type']> = new Set([
     'ui:trail',
     'ui:completedPins',
     'ui:customPins',
+    'ui:pinRefused',
 ]);
 
 function isOverlayMessage(msg: ServerWsMessage): msg is OverlayMessage {
@@ -203,6 +219,8 @@ function onOverlayMessage(msg: OverlayMessage, sink: LiveSink): void {
             return sink.setCompletedPins(msg.completedPins);
         case 'ui:customPins':
             return sink.setCustomPins(msg.customPins);
+        case 'ui:pinRefused':
+            return sink.dropCustomPin(msg.gameId, msg.pinId);
     }
 }
 
