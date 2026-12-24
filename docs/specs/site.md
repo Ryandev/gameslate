@@ -84,8 +84,10 @@ page answers them in this order: does it work with my game (the table), does it 
   added plugins' manifests), the two pinned source downloads of Ship of Harkinian (no sizes, which
   the tracked manifest does not give), GameSlate's own releases, a saved guide site, and the
   developer command `gameslate drive`'s BizHawk download. The anti-cheat sentence is a project rule
-  for which plugins are built, not a check in the code, and `gameslate drive`, which can write to an
-  emulator it starts, is named beside "only reads" (the README's words, #313).
+  for which plugins are built, not a check in the code, and `gameslate drive`, which can press keys into a
+  window, send RetroArch a command, pause a program and write to an emulator it starts, is named
+  beside "only reads" (as PRINCIPLES.md, #343, and the code say; the README's "never touches your
+  running game" is wider than the code, raised on #342).
 - **Ship of Harkinian has a page of its own**, `shipofharkinian/`, because it is the game the
   first ten minutes are being made for (#308) and its version matters (the plugin reads 9.1.2; the
   current release is 9.3.3, gameslate-shipofharkinian#6). It speaks of the released plugin (0.8.10

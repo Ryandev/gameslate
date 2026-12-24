@@ -336,12 +336,13 @@ describe('the safety section', () => {
     it('SITE-15: says it only reads the game, as the code does it', () => {
         expect(safe).toMatch(/It only reads the game you play/);
         expect(safe).toMatch(
-            /gameslate drive, which can write to the memory of an emulator it starts itself/,
+            /gameslate drive, which, to test a plugin, can press keys into a window, send RetroArch a command, pause a program, and write to the memory of an emulator it starts itself/,
         );
         expect(safe).toMatch(
             /project rule, none of GameSlate’s plugins is for a game with anti-cheat/,
         );
         expect(safe).toMatch(/not a check in the code/);
+        expect(safe).not.toMatch(/never touches a game you are running/);
         expect(safe).not.toMatch(/never reads a game that has anti-cheat/);
         const proc = read('packages/sources/src/os/linux/proc-memory.ts');
         expect(

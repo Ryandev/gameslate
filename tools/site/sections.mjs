@@ -110,7 +110,7 @@ export const FIRST_STEPS = [
     {
         id: 'play',
         title: 'Play',
-        text: 'The Map follows you, and Inventory and Missions fill in as the game records them. Everything stays on your network.',
+        text: 'The Map follows you, and Inventory and Missions fill in as the game records them. What you do in the game stays on your network, unless you set up Chat.',
     },
 ];
 
@@ -135,7 +135,7 @@ export const SAFETY = [
     {
         id: 'reads',
         title: 'It only reads the game you play',
-        text: 'On Linux GameSlate opens the game’s memory for reading only. On Windows it asks Windows for the right to read and look at the program, and for no other. It reads only a game you started through GameSlate on Linux, and on Windows only RetroArch and DuckStation. The one exception is a developer command, gameslate drive, which can write to the memory of an emulator it starts itself, to check a plugin; it never touches a game you are running. As a project rule, none of GameSlate’s plugins is for a game with anti-cheat. That is a rule for which plugins are built, not a check in the code.',
+        text: 'On Linux GameSlate opens the game’s memory for reading only. On Windows it asks Windows for the right to read and look at the program, and for no other. It reads only a game you started through GameSlate on Linux, and on Windows only RetroArch and DuckStation. The one exception is a developer command, gameslate drive, which, to test a plugin, can press keys into a window, send RetroArch a command, pause a program, and write to the memory of an emulator it starts itself. It does nothing unless you type it. As a project rule, none of GameSlate’s plugins is for a game with anti-cheat. That is a rule for which plugins are built, not a check in the code.',
     },
     {
         id: 'account',
