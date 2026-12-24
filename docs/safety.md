@@ -4,7 +4,7 @@ Moved here from the README when it was rewritten for players (#313). The short v
 README's "Is it safe?" section.
 
 As a project rule, GameSlate does not read the memory of games with anti-cheat (a rule for what
-plugins are built, not a check in the code). The daemon fetches only these, over https from public
+plugins are built, not a check in the code). Apart from the developer command `gameslate drive`, which downloads BizHawk from GitHub on request, the daemon fetches only these, over https from public
 addresses (never your local network, redirects included), and sends no data about you or your
 games. Every server it fetches from can see your PC's internet address:
 

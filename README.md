@@ -26,8 +26,8 @@ README says what it shows and what it does not.
 | Game | System | Read in | Plugin |
 |---|---|---|---|
 | Doom | Doom | dsda-doom | [gameslate-idtech1](https://github.com/Ryandev/gameslate-idtech1) 0.10.16 |
-| Sonic Adventure | Dreamcast | RetroArch (Flycast core) | [gameslate-dreamcast](https://github.com/Ryandev/gameslate-dreamcast) 0.2.23 |
-| The Legend of Zelda: The Wind Waker | GameCube | RetroArch (Dolphin core) | [gameslate-gamecube](https://github.com/Ryandev/gameslate-gamecube) 0.8.27 |
+| Sonic Adventure | Dreamcast | RetroArch (Flycast core) | [gameslate-dreamcast](https://github.com/Ryandev/gameslate-dreamcast) 0.2.24 |
+| The Legend of Zelda: The Wind Waker | GameCube | RetroArch (Dolphin core) | [gameslate-gamecube](https://github.com/Ryandev/gameslate-gamecube) 0.8.29 |
 | Banjo-Kazooie | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
 | Body Harvest | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
 | Bomberman Hero | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
@@ -57,17 +57,17 @@ README says what it shows and what it does not.
 | Wave Race 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
 | Yoshi's Story | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
 | Perfect Dark | Perfect Dark | the Perfect Dark PC port | [gameslate-perfectdark](https://github.com/Ryandev/gameslate-perfectdark) 0.5.10 |
-| Castlevania: Symphony of the Night | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.31 |
-| Chrono Cross | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.31 |
-| Chrono Trigger | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.31 |
-| Final Fantasy Tactics | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.31 |
-| Legend of Mana | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.31 |
-| Vagrant Story | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.31 |
-| Xenogears | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.31 |
+| Castlevania: Symphony of the Night | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.34 |
+| Chrono Cross | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.34 |
+| Chrono Trigger | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.34 |
+| Final Fantasy Tactics | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.34 |
+| Legend of Mana | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.34 |
+| Vagrant Story | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.34 |
+| Xenogears | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.34 |
 | Demon's Souls | PlayStation 3 | RPCS3 | [gameslate-ps3](https://github.com/Ryandev/gameslate-ps3) 0.2.15 |
-| The Legend of Zelda: Majora's Mask (2 Ship 2 Harkinian) | Ship of Harkinian & 2 Ship 2 Harkinian | Ship of Harkinian and 2 Ship 2 Harkinian | [gameslate-shipofharkinian](https://github.com/Ryandev/gameslate-shipofharkinian) 0.8.20 |
-| The Legend of Zelda: Ocarina of Time (Ship of Harkinian) | Ship of Harkinian & 2 Ship 2 Harkinian | Ship of Harkinian and 2 Ship 2 Harkinian | [gameslate-shipofharkinian](https://github.com/Ryandev/gameslate-shipofharkinian) 0.8.20 |
-| TimeSplitters 2 | TimeSplitters 2 | TS2 Redux, under Proton | [gameslate-timesplitters2](https://github.com/Ryandev/gameslate-timesplitters2) 0.4.9 |
+| The Legend of Zelda: Majora's Mask (2 Ship 2 Harkinian) | Ship of Harkinian & 2 Ship 2 Harkinian | Ship of Harkinian and 2 Ship 2 Harkinian | [gameslate-shipofharkinian](https://github.com/Ryandev/gameslate-shipofharkinian) 0.8.22 |
+| The Legend of Zelda: Ocarina of Time (Ship of Harkinian) | Ship of Harkinian & 2 Ship 2 Harkinian | Ship of Harkinian and 2 Ship 2 Harkinian | [gameslate-shipofharkinian](https://github.com/Ryandev/gameslate-shipofharkinian) 0.8.22 |
+| TimeSplitters 2 | TimeSplitters 2 | TS2 Redux, under Proton | [gameslate-timesplitters2](https://github.com/Ryandev/gameslate-timesplitters2) 0.4.10 |
 | Sonic Unleashed | Xbox 360 | Xenia Canary, under Proton | [gameslate-xbox360](https://github.com/Ryandev/gameslate-xbox360) 0.2.26 |
 
 <!-- gameslate:games-table:end -->
@@ -100,8 +100,9 @@ network connect" in Settings, Share with another device, and open the link it sh
 
 - GameSlate reads a game's memory while you play, as speedrun timers do. The daemon only
   reads a game you are playing; it never writes to it. (`gameslate drive`, a developer command that
-  ships with it, can write to the RAM of an emulator it starts itself, to check a plugin; it never
-  touches your running game.) On Linux it reads only games you start through its launch wrapper,
+  ships with it, can press keys into a window, send RetroArch any command it takes, pause and
+  resume a program, put a save into an emulator's own profile, and change memory in an emulator it
+  starts itself, to test a plugin. It does nothing unless the developer types it.) On Linux it reads only games you start through its launch wrapper,
   which is your consent. As a project rule, GameSlate does not read the memory of games with
   anti-cheat, and none of its plugins is for one.
 - Plugins run in a sandbox, read only the game they declare, and never reach the network.
@@ -109,12 +110,13 @@ network connect" in Settings, Share with another device, and open the link it sh
   chat, your progress, notes and questions go from your phone straight to the AI you chose, with
   your own key, which stays in that phone's browser. Every server it fetches from (below) can see
   your PC's internet address, as any website you open can.
-- It fetches only the plugins you add, their updates, files a plugin pins by hash when you build
+- Apart from the developer command `gameslate drive`, which downloads BizHawk from GitHub on
+  request, it fetches only the plugins you add, their updates, files a plugin pins by hash when you build
   its maps, the headers and icon of a guide site you save, and, on Windows with updates turned on,
   GameSlate's own signed releases. The
   complete list is in [docs/safety.md](docs/safety.md).
 - Out of the box only the PC itself can reach GameSlate. Once you turn sharing on, anyone on your
-  Wi-Fi can see what GameSlate shows; only a device you pair on the PC can install plugins or
+  network can see what GameSlate shows; only a device you pair on the PC can install plugins or
   build maps.
 - It is free and open source (MIT): the code is in this repository. What it promises, and what
   holds each promise, is in [PRINCIPLES.md](PRINCIPLES.md).
