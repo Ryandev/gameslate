@@ -83,6 +83,8 @@ export class FileGrants {
     constructor(
         private readonly configDir: string,
         private readonly log: (line: string) => void,
+        /** what is forgotten with the grants: the folders agreed to for a plugin (GAMEDIR-15) */
+        private readonly alsoForget?: (id: string) => void,
     ) {
         this.file = path.join(configDir, FILE);
     }
@@ -158,10 +160,11 @@ export class FileGrants {
         guard(!problem, () => `${problem}`);
     }
 
-    /** Forgets every grant recorded for a plugin id: its plugin is removed, or another is added
-     * by URL under its id (FILES-22).
+    /** Forgets every grant recorded for a plugin id, and the folders agreed to for it: its plugin is
+     * removed, or another is added by URL under its id (FILES-22, GAMEDIR-15).
      * Throws while the record can't be read or written, so its caller changes nothing. */
     forget(id: string): void {
+        this.alsoForget?.(id);
         const loaded = this.read();
         /* eslint-disable-next-line gameslate/no-manual-guard -- the message is the narrowed union's own field; a guard() closure can't narrow it */
         if (loaded.kind === 'problem') throw new Error(loaded.reason);

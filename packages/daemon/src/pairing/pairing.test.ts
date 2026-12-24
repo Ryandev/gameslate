@@ -13,6 +13,7 @@ import { CODE_REFUSED, ONLY_PAIRED, ONLY_PC, ONLY_PRIMARY, Pairing } from './pai
 import { DEVICE_COOKIE, PairingStore } from './store.js';
 import { RESET_PAGE_CSP, RESET_PAGE_PATH } from './reset-page.js';
 import { gameFolderRoots } from '../game-folders/game-folders.js';
+import { RunningFolders } from '../game-folders/running-folders.js';
 import { PluginControl } from '../plugins/control.js';
 import { PluginSettings } from '../plugins/settings.js';
 import { emptyPluginControl, grantsFor, loaded } from '../testing/plugin-control.js';
@@ -824,5 +825,89 @@ describe("the first-boot answer for the PC's page (PAIRING-65)", () => {
         expect(page.body).toContain(
             `No screen to open GameSlate on from here, so nothing was opened. The first device to open GameSlate becomes its main device. On this PC, open http://localhost:${port}/ in its browser; on another device, open http://${HTTPS_NAME}:${port}/.`,
         );
+    });
+});
+
+/* After the build test above, which leaves its control on the daemon and cancels its build */
+describe('the folder found for a running game, to a device that is not paired (GAMEDIR-16)', () => {
+    it('GET /api/plugins tells the PC and a paired device the folder, and a stranger neither it nor a path', async () => {
+        const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-pairing-found-')));
+        vi.stubEnv('HOME', home);
+        const configDir = path.join(home, '.config');
+        const game = path.join(home, 'Apps', 'soh');
+        fs.mkdirSync(game, { recursive: true });
+        fs.writeFileSync(path.join(game, 'oot.o2r'), 'x');
+        const plugins = loaded();
+        const [entry] = plugins.plugins;
+        const [first] = entry?.manifest.games ?? [];
+        if (!entry || !first) throw new Error('the demo plugin has a game');
+        const withFiles = {
+            ...plugins,
+            plugins: [
+                {
+                    ...entry,
+                    manifest: {
+                        ...entry.manifest,
+                        games: [
+                            {
+                                ...first,
+                                inputs: [
+                                    { label: 'Game', folders: ['~/Games/g'], files: ['oot.o2r'] },
+                                ],
+                            },
+                        ],
+                    },
+                },
+            ],
+        };
+        const running = new RunningFolders(
+            configDir,
+            () => {},
+            () => ({
+                exePath: () => path.join(game, 'soh'),
+                environment: () => '',
+            }),
+        );
+        const control = new PluginControl({
+            loaded: withFiles,
+            fileGrants: grantsFor(configDir, withFiles),
+            settings: new PluginSettings(configDir),
+            blocks: new ReadingBlocks(configDir, () => {}),
+            reading: () => ({ records: [], activeGame: null }),
+            coreVersion: '2.0.0',
+            entryFile: '/not-run-by-these-tests',
+            localAssetsDir: path.join(home, 'local-assets'),
+            onLiveSources: () => {},
+            onAssetsUpdated: () => {},
+            log: () => {},
+            downloads: { fileFor: () => Promise.reject(new Error('no downloads here')) },
+            gameFolders: () => gameFolderRoots(home, () => {}, undefined, running),
+            refreshFolders: () => Promise.resolve(),
+            consent: daemon.consent,
+        });
+        try {
+            daemon.setPluginControl(control);
+            running.seen(first, 1);
+            const foundIn = (a: Answer) => {
+                const body: { plugins: Array<{ games: Array<{ found?: unknown }> }> } = JSON.parse(
+                    a.body,
+                );
+                return body.plugins[0]?.games[0]?.found ?? null;
+            };
+            expect(foundIn(await fromPc({ path: '/api/plugins' }))).toMatchObject({
+                folder: '~/Apps/soh',
+            });
+            const { cookie } = await pairDevice();
+            expect(foundIn(await fromDevice({ path: '/api/plugins' }, cookie))).toMatchObject({
+                folder: '~/Apps/soh',
+            });
+            const stranger = await fromDevice({ path: '/api/plugins' });
+            expect(stranger.status).toBe(200);
+            expect(foundIn(stranger)).toBeNull();
+            expect(stranger.body).not.toContain('Apps');
+        } finally {
+            vi.unstubAllEnvs();
+            fs.rmSync(home, { recursive: true, force: true });
+        }
     });
 });

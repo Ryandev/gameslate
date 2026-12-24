@@ -1,6 +1,7 @@
 import type { PluginManifest } from '@gameslate/sdk';
 import type { ConsentPrompt } from './consent-messages.js';
 import { shownText, type Facts, type Started } from './consent-facts.js';
+import type { Decision } from './consent-decision.js';
 import { shownProgramName } from './reading-now.js';
 
 /* The prompts a screen is shown (SETTINGS-107, 110, 112): ids and facts, with the plugin's and the
@@ -13,6 +14,23 @@ export interface Attach {
     pid: number | null;
     buildId: string | null;
     started: Started;
+}
+
+/** What the desk holds of a matched program, in memory only (SETTINGS-109). */
+export interface Session {
+    attach: Attach;
+    facts: Facts | null;
+    promptId: string | null;
+    notNowFirst: boolean;
+    answeredNoBuild: boolean;
+    journaled: boolean;
+    last: Decision['kind'] | null;
+}
+
+export interface Pause {
+    pauseId: string;
+    added: string;
+    notNow: boolean;
 }
 
 export type Found = { owner: PluginManifest; game: PluginManifest['games'][number] };

@@ -5,7 +5,7 @@ import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { mapsAreOlder, olderMapsNote } from '../map/mapsCode.js';
 import { OptionToggle } from './PanelChrome.js';
 import { CreditsDropdown } from './PluginCredits.js';
-import { isRow, SourceRow, useBuildStarts, type BuildStarts } from './PluginBuilds.js';
+import { FoundFolder, isRow, SourceRow, useBuildStarts, type BuildStarts } from './PluginBuilds.js';
 import { AssetsSwitch, HiddenRow, MayChange } from './PluginFiles.js';
 import { UNPAIRED_NOTE } from './PairingSection.js';
 import { KnownPlugins } from './KnownPlugins.js';
@@ -102,6 +102,7 @@ const shownGames = (plugin: PluginView, job: JobStatus | null) =>
             g =>
                 g.sources.length > 0 ||
                 g.unoffered.length > 0 ||
+                g.found != null ||
                 job?.gameId === g.id ||
                 g.maps.state === 'unknown' ||
                 mapsAreOlder(g.maps),
@@ -126,6 +127,7 @@ function GameMaps(props: {
     pluginId: string;
 }) {
     const { game, job, builds, api, files } = props;
+    const mayChange = useContext(MayChange);
     const older = olderMapsNote(game.maps, props.installed);
     const ours = job?.gameId === game.id ? job : null;
     const running = job?.state === 'running';
@@ -153,17 +155,26 @@ function GameMaps(props: {
                 </p>
             ))}
             {/* while no folder is offered to any game (FILES-19) the section says why, once */}
-            {game.sources.length === 0 && !api.data?.foldersError && (
+            {game.sources.length === 0 && !api.data?.foldersError && !(mayChange && game.found) && (
                 <p className="plugin-job-note">
                     {/* a command, in the body font (THEME-06: monospace is for versions and paths), unquoted so it copies whole */}
                     No game files found in the usual places. Build them on the PC with: gameslate
                     extract-assets {game.id} --input-dir &lt;folder&gt;
                 </p>
             )}
-            {game.sources.map(({ folder, blocked }) => (
+            {mayChange && game.found && (
+                <FoundFolder
+                    game={game}
+                    found={game.found}
+                    files={files}
+                    answer={(id, use) => api.answerFolder(game.id, id, use)}
+                />
+            )}
+            {game.sources.map(({ folder, shown, blocked }) => (
                 <SourceRow
                     key={folder}
                     folder={folder}
+                    shown={shown}
                     blocked={blocked}
                     onBlock={b => void api.blockFolder(folder, b)}
                     game={game}
