@@ -248,7 +248,7 @@ async function pluginInstaller(
         },
         /* the tester's build updates only through the core's signed channel (UPDATES-17) */
         selfUpdates: TESTER.appDir === undefined,
-        fileGrants: fileGrantsForgettingFolders(paths.configDir, log, control),
+        fileGrants: fileGrantsForgettingFolders(paths.configDir, log, control, daemon.consent),
         reload: async () => {
             const previous = control().loadedPlugins();
             const loaded = await loadPlugins(paths.pluginDirs, {
