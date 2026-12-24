@@ -164,6 +164,137 @@ describe('MonoReader finds classes and fields', () => {
         expect(reader.find(query)).toMatchObject({ classes: { hero: { fields: { health: 40 } } } });
     });
 
+    /* a `Snap` at the top, in each of two classes, and one deeper */
+    function nested(layout: MonoLayout) {
+        const { mono, image } = game(layout);
+        const snap = (offset: number, nestedIn?: number) => {
+            const fields = [
+                { name: 'things', offset },
+                { name: 'last', offset, static: true },
+            ];
+            return mono.cls(image, { name: 'Snap', fields, ...(nestedIn ? { nestedIn } : {}) });
+        };
+        const outer = (name: string, namespace: string, nestedIn?: number) =>
+            mono.cls(image, { name, namespace, ...(nestedIn ? { nestedIn } : {}) });
+        const [keeper, other] = [outer('Keeper', 'Play'), outer('Other', 'Play')];
+        snap(24, other);
+        const wanted = snap(32, keeper);
+        snap(40, outer('Keeper', 'Menu'));
+        snap(48, wanted);
+        snap(56);
+        return { mono, image, keeper, snap, outer };
+    }
+    const snapOf = (name: string, namespace?: string): MonoQuery => ({
+        snap: {
+            assembly: 'Game',
+            name,
+            ...(namespace ? { namespace } : {}),
+            fields: ['things'],
+            statics: ['last'],
+        },
+    });
+
+    it.each(
+        BOTH.flatMap(([which, layout]) =>
+            (
+                [
+                    ['Keeper/Snap', 'Play', 32],
+                    ['Other/Snap', 'Play', 24],
+                    ['Keeper/Snap', 'Menu', 40],
+                    ['Keeper/Snap/Snap', 'Play', 48],
+                    ['Snap', undefined, 56],
+                ] as const
+            ).map(([name, space, offset]) => ({ which, name, space, offset, layout })),
+        ),
+    )(
+        'MONO-17: in $which Mono, $name of $space is itself and no other of its name',
+        ({ name, space, offset, layout }) => {
+            const { mono } = nested(layout);
+            const answer = readerOf(mono).find(snapOf(name, space));
+            expect(answer).toMatchObject({ classes: { snap: { fields: { things: offset } } } });
+            guard(answer.kind === 'found', 'the class is found');
+            const base = Number(answer.classes.snap?.statics.last) - offset;
+            expect([...mono.staticsAt.values()]).toContain(base);
+        },
+    );
+
+    it.each([
+        ['Third/Snap', 'Play'],
+        ['Keeper/Snap', undefined],
+        ['Snap/Snap', undefined],
+        ['Keeper/Snap/Snap/Snap', 'Play'],
+        ['Snap', 'Play'],
+        ['Keeper/Keeper/Snap', 'Play'],
+    ])('MONO-17: %s of %s, which there is none of, is waited for', (name, space) => {
+        const { mono } = nested(old);
+        const full = space ? `${space}.${name}` : name;
+        expect(readerOf(mono).find(snapOf(name, space))).toEqual({
+            kind: 'waiting',
+            for: [`${full} to be used`],
+        });
+    });
+
+    it('MONO-17: it is waited for and refused as a top-level one is', () => {
+        const { mono, image, outer } = nested(old);
+        const query = snapOf('Late/Snap', 'Play');
+        const reader = readerOf(mono);
+        const fields = [
+            { name: 'things', offset: 16 },
+            { name: 'last', offset: 8, static: true },
+        ];
+        const late = { name: 'Snap', fields, nestedIn: outer('Late', 'Play'), finished: false };
+        const waits = (what: string) =>
+            expect(reader.find(query)).toEqual({
+                kind: 'waiting',
+                for: [`Play.Late/Snap ${what}`],
+            });
+        waits('to be used');
+        const at = mono.cls(image, late);
+        waits('to be finished');
+        mono.finish(at, fields);
+        waits('to be set up');
+        mono.setUp(at);
+        expect(reader.find(query).kind).toBe('found');
+        const wrong = { snap: { assembly: 'Game', name: 'Other/Snap', namespace: 'Play' } };
+        expect(reader.find({ snap: { ...wrong.snap, fields: ['gone'] } })).toEqual({
+            kind: 'refused',
+            reason: 'Play.Other/Snap has no field gone',
+        });
+    });
+
+    it.each(BOTH)('MONO-17, MONO-12: in %s Mono, whichever read fails', (_, layout) => {
+        const query = snapOf('Keeper/Snap/Snap', 'Play');
+        const whole = nested(layout).mono;
+        const want = readerOf(whole).find(query);
+        expect(want.kind).toBe('found');
+        for (let bad = 0; bad < whole.reads.length; bad++) {
+            const { mono } = nested(layout);
+            const reader = readerOf(mono);
+            mono.beforeRead = n => n === bad;
+            expect(reader.find(query).kind, `read ${bad} failing`).toBe('waiting');
+            expect(reader.find(query), `after read ${bad} failed`).toEqual(want);
+        }
+    });
+
+    it('MONO-17, MONO-12: classes nested in each other end the walk', () => {
+        const { mono, keeper, snap } = nested(old);
+        const loop = snap(64, keeper);
+        mono.write(loop + old.cls.nestedIn, loop, 8);
+        const name = Array(20).fill('Snap').join('/');
+        expect(readerOf(mono).find(snapOf(name)).kind).toBe('waiting');
+    });
+
+    it('MONO-17: a class whose outer one is not listed yet is waited for', () => {
+        const { mono, snap } = nested(old);
+        snap(64, mono.alloc(0x200));
+        const reader = readerOf(mono);
+        expect(reader.find(snapOf('Hidden/Snap'))).toEqual({
+            kind: 'waiting',
+            for: ['Hidden/Snap to be used'],
+        });
+        expect(reader.find(snapOf('Keeper/Snap', 'Play')).kind).toBe('found');
+    });
+
     it('MONO-07: a class of the same name in another namespace or assembly is another class', () => {
         const g = game();
         g.mono.cls(g.image, { name: 'Hero', namespace: 'Menu' });
