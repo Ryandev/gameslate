@@ -81,7 +81,6 @@ async function start(control: PluginControl, w: Watch, gameId: string): Promise<
     if (!opts.settings.isOn(owner.id, 'assets') || opts.blocks.gameRefused(gameId)) return;
     if (control.mapsBuilt(gameId).state !== 'none') return;
     if (declined(control, gameId, installed.sha256)) return;
-    /* a run of another process (`extract-assets` in a terminal) is on: two would write one folder */
     const files = control.filesProblem(owner);
     /* not agreed yet: nothing is read, and the Map asks (MAP-82) */
     if (files === REVIEW_FIRST) return;
