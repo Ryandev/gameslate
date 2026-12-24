@@ -218,7 +218,7 @@ describe('openLiveSocket waking', () => {
     /* a socket the browser is still opening, as the page sees it for the first moments */
     class Connecting extends FakeSocket {
         static made: Connecting[] = [];
-        readyState = 0;
+        override readyState = 0;
         constructor() {
             super();
             Connecting.made.push(this);

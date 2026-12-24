@@ -2,6 +2,7 @@ import { useSpoilers } from '../widgets/Spoilers.js';
 import { floorsDrawn, floorWithheld } from '../spoilers/floorSpoilers.js';
 import { useEffect, useRef, useState } from 'react';
 import {
+    guardNotNull,
     selectMapLayer,
     type LayerSelectionState,
     type LocationMapConfig,
@@ -42,8 +43,10 @@ export function useMapLayer(p: {
     }, [mapConfig, roomId, yCoord, positionRef]);
 
     /* the floor the player is on, whichever one is shown */
+    const firstLayer = mapConfig.layers[0];
+    guardNotNull(firstLayer, 'the map has no floors');
     const selected: MapLayer =
-        mapConfig.layers.find(l => l.id === selectionRef.current?.layerId) ?? mapConfig.layers[0];
+        mapConfig.layers.find(l => l.id === selectionRef.current?.layerId) ?? firstLayer;
     /* with no position the first floor is a guess, not the player's: not one the level withholds
      * (SPOILERS-36) */
     const playerLayer: MapLayer =

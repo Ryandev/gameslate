@@ -1,7 +1,8 @@
 /*
  * Pins a plugin release in plugins.lock.json: downloads the release's zip and its .sha256 with
  * `gh`, checks they agree, and writes the pin, plus the copy of the release's manifest that
- * `tests/plugin-manifests.test.ts` holds the pinned releases to. Refuses an empty or malformed hash, a release with
+ * `tests/plugin-manifests.test.ts` holds the pinned releases to, the index of known plugins and
+ * README.md's games table, which names each version. Refuses an empty or malformed hash, a release with
  * no zip or more than one, and a .sha256 that disagrees. Why: on 2026-12-12 a hand-run check
  * matched two zips in a folder, compared two empty strings, "passed", and wrote an empty sha256.
  *
@@ -18,6 +19,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { writeIndex } from './known-plugins-index.mjs';
+import { writeGamesTable } from './readme-games.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const LOCK = path.join(ROOT, 'plugins.lock.json');
@@ -165,6 +167,7 @@ function pinOne({ id, version }) {
         fs.writeFileSync(LOCK, `${JSON.stringify(next, null, 2)}\n`);
         fs.writeFileSync(path.join(MANIFEST_COPIES, `${id}.json`), copy);
         writeIndex();
+        writeGamesTable(ROOT);
         const pinned = next.plugins.find(p => p.id === id);
         console.log(`pinned ${id} ${version} ${pinned?.sha256}`);
     } finally {

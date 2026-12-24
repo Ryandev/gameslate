@@ -1,4 +1,4 @@
-import type { GameManifest, MapLandmark } from '@gameslate/sdk';
+import { guardNotNull, type GameManifest, type MapLandmark } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { resolveTrailFromReplyOrQuery, type ReplyResult } from './reply-actions.js';
 import { oneLayerMap, packData, pin, pos, state } from '../testing/fixtures.js';
@@ -176,6 +176,7 @@ describe('reply waypoints skip pins from a category the player does not show', (
 
     it('still routes to a hidden-category pin the player tapped', () => {
         const hidden = PIN_CATEGORY_CASES[0];
+        guardNotNull(hidden, 'there are no pin category cases');
         const r = resolveTrailFromReplyOrQuery({
             replyText: 'It is ahead. [[TRAIL:cache|Route to Supply Cache]]',
             userQuery: 'How do I reach this?',

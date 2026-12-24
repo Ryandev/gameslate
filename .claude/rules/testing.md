@@ -52,7 +52,7 @@ Before writing code, decide how it will be tested. If a function is hard to test
   failed on main until `75918c9`.
 - **A pin commit holds only its own pins, each with its manifest copy and the index they make.**
   `yarn release-plugins` refuses to start (and to pin) while `plugins.lock.json`, a
-  `tests/fixtures/plugin-manifests/` file or `packages/daemon/src/install/known-plugins.json` has
+  `tests/fixtures/plugin-manifests/` file `packages/daemon/src/install/known-plugins.json` or `README.md` (its games table names each version) has
   uncommitted changes, and the hook refuses a staged lock whose pins' manifest copies, or whose
   index (`node tools/known-plugins-index.mjs` makes it), aren't staged with it; when another agent is pinning in the
   checkout, release from a worktree of your own. Why: on 2026-12-18 two agents pinned in the main
