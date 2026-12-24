@@ -209,8 +209,9 @@ export class PluginInstaller {
 
     /** Installs a known plugin of the core's index, or its newer pin over an index install: the
      * zip at the index's URL and nothing else is fetched, and only when its sha256 is the one the
-     * player was shown (SETTINGS-89 to 93, 95). */
-    installKnown(id: string, sha256: string, shown: readonly string[]): Promise<void> {
+     * player was shown (SETTINGS-89 to 93, 95). A call without the lines shown counts as showing
+     * none: a first install needs none, a newer pin over a held one that adds any is refused. */
+    installKnown(id: string, sha256: string, shown: readonly string[] = []): Promise<void> {
         return this.serial(async () => {
             const held = this.find(id);
             const pin = known.knownToInstall(this.index, { id, sha256 }, held, this.opts.loaded());
