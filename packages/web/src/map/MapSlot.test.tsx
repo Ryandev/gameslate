@@ -336,6 +336,12 @@ describe('NoMap', () => {
             t.click(t.button('Allow and build'));
             await tick(100);
             expect(t.text()).toContain('a folder is blocked');
+            t.rerender(paired(<NoMap m={model({ ...asking, gameId: 'h' })} />));
+            await tick(100);
+            expect(t.text()).not.toContain('a folder is blocked');
+            t.rerender(paired(<NoMap m={model(asking)} />));
+            await tick(100);
+            expect(t.text()).toContain('a folder is blocked');
             job = running('g');
             await tick(1100);
             job = null;
