@@ -72,14 +72,13 @@ export type SlotGridLayout = Extract<CatalogueLayout, { kind: 'slotGrid' }>;
 function layoutSpoilerView(
     scope: SpoilerScope,
     layout: CatalogueLayout,
-    state: GameState,
-    found: boolean,
+    read: { state: GameState; ctx: EvaluationContext; found: boolean },
 ): SpoilerView {
     return scope.view(
         spoilerKey.layout(layout.id),
         {
-            found: found ? 'met' : 'none',
-            safe: layout.revealWhen ? evaluate(layout.revealWhen, state) : undefined,
+            found: read.found ? 'met' : 'none',
+            safe: layout.revealWhen ? evaluate(layout.revealWhen, read.state, read.ctx) : undefined,
             kind: 'title',
         },
         [layout.title],
@@ -99,14 +98,19 @@ export function counterLayoutSpoilerView(
         const reading = readCounterView(counter, state);
         return reading.kind === 'shown' && reading.view.value > 0;
     });
-    return layoutSpoilerView(scope, layout, state, counted);
+    /* SPOILERS-43: the row's reveal resolves `{ mission }` against the catalogue too */
+    return layoutSpoilerView(scope, layout, {
+        state,
+        ctx: createEvaluationContext(catalogue, state),
+        found: counted,
+    });
 }
 
 /* SPOILERS-08: each slot drawn, a "?" or left out, by the level */
 function slotSpoilerView(
     scope: SpoilerScope,
     catalogue: Catalogue,
-    state: GameState,
+    read: { state: GameState; ctx: EvaluationContext },
     slot: { id: string; status: CollectibleStatus },
 ): SpoilerView {
     const item = catalogue.items.find(i => i.id === slot.id);
@@ -114,7 +118,7 @@ function slotSpoilerView(
         spoilerKey.item(slot.id),
         {
             found: foundOf(slot.status),
-            safe: item?.revealWhen ? evaluate(item.revealWhen, state) : undefined,
+            safe: item?.revealWhen ? evaluate(item.revealWhen, read.state, read.ctx) : undefined,
             kind: 'find',
         },
         item ? [item.label] : [],
@@ -163,7 +167,7 @@ export function slotGridSpoilers(
     const slots = layoutSlotViews(layout, state, p.ctx);
     const views = slots.map(slot => ({
         ...slot,
-        view: slotSpoilerView(scope, catalogue, state, slot),
+        view: slotSpoilerView(scope, catalogue, { state, ctx: p.ctx }, slot),
     }));
     /* the head's count stays over every slot; only the drawn ones are filtered (ITEMS-22) */
     const drawn = views.filter(
@@ -175,12 +179,11 @@ export function slotGridSpoilers(
         slots,
         drawn,
         kept: views.some(slot => slot.view === 'withheld'),
-        view: layoutSpoilerView(
-            scope,
-            layout,
+        view: layoutSpoilerView(scope, layout, {
             state,
-            slots.some(s => s.status === 'collected'),
-        ),
+            ctx: p.ctx,
+            found: slots.some(s => s.status === 'collected'),
+        }),
     };
 }
 

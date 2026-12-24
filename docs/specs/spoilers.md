@@ -278,6 +278,10 @@ the app would otherwise draw.
   Map still opens on its first floor, but lists no floor button or option and gives the floor no
   name (not in its list, not in the picture's alt text). A floor the player then picks is the
   shown one and is listed (SPOILERS-36), alone. _(#330: the first floor was shown and named)_
+- **SPOILERS-43** An Items counters row's `revealWhen` and an item slot's (and a slot grid's) are
+  evaluated with the pack's catalogue as context, as a counter's is (SPOILERS-40), so a
+  `{ mission }` condition resolves once the mission is done and stays withheld until then. The row's
+  reveal also decides whether the chat's prompt names the counters it lists (SPOILERS-37). _(#396)_
 
 ## Security design (`.claude/rules/security-design.md`)
 
