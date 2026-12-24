@@ -338,6 +338,7 @@ describe('checkCatalogue', () => {
         ['with a glyph no one draws', { icon: 'flag' }, ['pinCategories.0.icon']],
         ['with a done word', { doneWord: 'Collected' }, []],
         ['with the done word Found (a place the player finds)', { doneWord: 'Found' }, []],
+        ['with the done word Beaten (MAP-102, a boss)', { doneWord: 'Beaten' }, []],
         [
             'with a done word the web has no word for',
             { doneWord: 'Smashed' },

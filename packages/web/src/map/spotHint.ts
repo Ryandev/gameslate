@@ -65,13 +65,20 @@ function ownText(ctx: SpotContext, lm: MapLandmark, needsText: string | null): s
 /** The fallback first-tier text for a pin no registry hint covers, by what kind of pin it is. */
 function pinLine(ctx: SpotContext, lm: MapLandmark, needsText: string | null): string {
     const where = ctx.locName ?? 'this area';
+    const own = ownText(ctx, lm, needsText);
+    /* the pack's own line about the pin wins over the stock one for its kind (MAP-102) */
     if (lm.kind === 'enemy') {
-        return `Enemy in ${where} — tap Ask AI for how to defeat ${lm.label} with your current gear, or Mark as done once cleared.`;
+        return (
+            own ??
+            `Enemy in ${where} — tap Ask AI for how to defeat ${lm.label} with your current gear, or Mark as done once cleared.`
+        );
     }
     if (lm.kind === 'npc') {
-        return `NPC in ${where} — tap Ask AI for ${lm.label}'s quest, schedule, or reward, or Mark route to highlight them.`;
+        return (
+            own ??
+            `NPC in ${where} — tap Ask AI for ${lm.label}'s quest, schedule, or reward, or Mark route to highlight them.`
+        );
     }
-    const own = ownText(ctx, lm, needsText);
     if (lm.requiresObjective) {
         /* the goal's line, then what the pin itself says (MAP-46) */
         const goal = objectiveLine(ctx, lm, lm.requiresObjective);
@@ -83,7 +90,10 @@ function pinLine(ctx: SpotContext, lm: MapLandmark, needsText: string | null): s
 
 function pinTier1(ctx: SpotContext, lm: MapLandmark, specific: FilteredHint | undefined): string {
     const done = getLandmarkDoneState(lm, ctx.gameState, ctx.manualDoneForGame, ctx.pinRules);
-    if (done.auto) return `${lm.label} is already collected in your live game progress.`;
+    if (done.auto) {
+        const word = autoDoneWord(ctx.pinCategories, lm).toLowerCase();
+        return `${lm.label} is already ${word} in your live game progress.`;
+    }
     if (done.manual) {
         return `You marked ${lm.label} as done. Tap "Mark uncollected" below if you still need it.`;
     }
