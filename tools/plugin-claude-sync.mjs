@@ -9,9 +9,16 @@
  *
  *   node tools/plugin-claude-sync.mjs           report each repo's state
  *   node tools/plugin-claude-sync.mjs --write   update the out-of-date copies
+ *   node tools/plugin-claude-sync.mjs --write --commit "<message>" [--trailer "<line>"]... [--skip <repo>]...
+ *       also commit each changed repo's synced paths through its own check-and-commit, rebase
+ *       and push, one line per repo ("pushed <sha>", "failed: <log path>", "skipped: ..."). A repo
+ *       whose synced paths hold uncommitted edits is skipped before anything is written. Why: on
+ *       2026-12-21 a hand-written shell loop did this and zsh's unquoted `$files` stayed one word
+ *       (#176): paths here are an argv array, never a shell string.
  */
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -110,16 +117,122 @@ const isMainCheckout = dir =>
 
 const pluginRepos = () => pluginReposIn(path.dirname(ROOT));
 
+/* the value after every `flag` in argv */
+function valuesOf(argv, flag) {
+    return argv.flatMap((arg, i) => (arg === flag && argv[i + 1] ? [argv[i + 1]] : []));
+}
+
 /* `--skip <repo>`: a repo another agent owns is left alone (unattended-work.md) */
-function skippedRepos(argv) {
-    return new Set(
-        argv.flatMap((arg, i) => (arg === '--skip' && argv[i + 1] ? [argv[i + 1]] : [])),
+const skippedRepos = argv => new Set(valuesOf(argv, '--skip'));
+
+/** The commit message, each trailer on its own line after a blank one. */
+export function commitMessage(message, trailers) {
+    return trailers.length ? `${message}\n\n${trailers.join('\n')}` : message;
+}
+
+/** The repo's own check-and-commit as an argv array: no shell ever sees the paths. */
+export const checkAndCommitArgv = (message, paths) => [
+    'tools/check-and-commit.mjs',
+    '-m',
+    message,
+    ...paths,
+];
+
+const gitIn = (repo, args, stdio) => spawnSync('git', args, { cwd: repo, encoding: 'utf8', stdio });
+
+/* uncommitted changes (or new files) among `paths`; -z keeps a path with a newline whole */
+function dirtyPaths(repo, paths) {
+    const r = gitIn(repo, ['status', '--porcelain', '-z', '--', ...paths]);
+    if (r.status !== 0) throw new Error(`git status failed in ${repo}: ${r.stderr}`);
+    return r.stdout
+        .split('\0')
+        .filter(Boolean)
+        .map(entry => entry.slice(3));
+}
+
+/** Runs the repo's check-and-commit on `paths`, its output to `logFd`; returns the exit status. */
+export function runCheckAndCommit(repo, paths, message, logFd) {
+    const r = spawnSync(process.execPath, checkAndCommitArgv(message, paths), {
+        cwd: repo,
+        stdio: ['ignore', logFd, logFd],
+    });
+    return r.status ?? 1;
+}
+
+/**
+ * Commits `paths` through `committer`, then rebases onto the upstream and pushes. Returns
+ * `pushed <sha>` or `failed: <log path>` (the log holds each step's output).
+ */
+export function commitAndPush(repo, paths, message, committer = runCheckAndCommit) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gs-plugin-claude-'));
+    const log = path.join(dir, `${path.basename(repo)}.log`);
+    const fd = fs.openSync(log, 'w');
+    try {
+        const committed = committer(repo, paths, message, fd) === 0;
+        const steps = [['pull', '--rebase'], ['push']];
+        const pushed =
+            committed && steps.every(args => gitIn(repo, args, ['ignore', fd, fd]).status === 0);
+        if (!pushed) return `failed: ${log}`;
+        const head = gitIn(repo, ['rev-parse', '--short', 'HEAD']);
+        if (head.status !== 0) throw new Error(`git rev-parse failed in ${repo}`);
+        return `pushed ${head.stdout.trim()}`;
+    } finally {
+        fs.closeSync(fd);
+    }
+}
+
+/**
+ * One repo's report lines, and its writes when `write`; with `commit` ({ message, committer? })
+ * the written paths are committed and pushed. A repo whose to-be-written paths already hold
+ * uncommitted edits is skipped, untouched. Returns { lines, stale }.
+ */
+export function syncRepo({ repo, templateDir, parts, earlierOf, write, commit }) {
+    const name = path.basename(repo);
+    const plans = parts.map(part => {
+        const from = path.join(templateDir, part.from);
+        const to = path.join(repo, part.to);
+        const prefixed = f => earlierOf(path.posix.join(part.from, f));
+        return { part, from, to, plan: planRepo(from, to, prefixed, part) };
+    });
+    const shownOf = (part, file) => path.posix.join(part.to, part.targetOf(file));
+    const writable = plans.flatMap(({ part, plan }) =>
+        plan
+            .filter(p => p.state === 'older' || p.state === 'missing')
+            .map(p => shownOf(part, p.file)),
     );
+    const dirty = commit && writable.length ? dirtyPaths(repo, writable) : [];
+    const doWrite = write && dirty.length === 0;
+    const lines = [];
+    let stale = 0;
+    for (const { part, from, to, plan } of plans) {
+        const written = doWrite ? applyPlan(from, to, plan, part.targetOf) : [];
+        for (const { file, state } of plan.filter(p => p.state !== 'same')) {
+            const done = written.includes(file) ? ' (updated)' : '';
+            if (!done) stale++;
+            lines.push(`${name}: ${shownOf(part, file)} ${state}${done}`);
+        }
+    }
+    if (commit && write && writable.length) {
+        const result = dirty.length
+            ? `skipped: uncommitted edits in ${dirty.join(', ')}`
+            : commitAndPush(repo, writable, commit.message, commit.committer);
+        lines.push(`${name}: ${result}`);
+    }
+    return { lines, stale };
 }
 
 function main() {
-    const write = process.argv.includes('--write');
-    const skipped = skippedRepos(process.argv);
+    const argv = process.argv;
+    const write = argv.includes('--write');
+    const [message] = valuesOf(argv, '--commit');
+    if (argv.includes('--commit') && !(write && message)) {
+        console.error('--commit "<message>" goes with --write');
+        process.exit(2);
+    }
+    const commit = message
+        ? { message: commitMessage(message, valuesOf(argv, '--trailer')) }
+        : undefined;
+    const skipped = skippedRepos(argv);
     const templateDir = path.join(ROOT, TEMPLATE);
     const cache = new Map();
     const earlierOf = f => cache.get(f) ?? cache.set(f, gitEarlierOf(f)).get(f);
@@ -131,19 +244,9 @@ function main() {
     ];
     let stale = 0;
     for (const repo of pluginRepos().filter(r => !skipped.has(path.basename(r)))) {
-        for (const part of parts) {
-            const from = path.join(templateDir, part.from);
-            const to = path.join(repo, part.to);
-            const prefixed = f => earlierOf(path.posix.join(part.from, f));
-            const plan = planRepo(from, to, prefixed, part);
-            const written = write ? applyPlan(from, to, plan, part.targetOf) : [];
-            for (const { file, state } of plan.filter(p => p.state !== 'same')) {
-                const done = written.includes(file) ? ' (updated)' : '';
-                if (!done) stale++;
-                const shown = path.posix.join(part.to, part.targetOf(file));
-                console.log(`${path.basename(repo)}: ${shown} ${state}${done}`);
-            }
-        }
+        const result = syncRepo({ repo, templateDir, parts, earlierOf, write, commit });
+        result.lines.forEach(line => console.log(line));
+        stale += result.stale;
     }
     if (stale) {
         console.log(
