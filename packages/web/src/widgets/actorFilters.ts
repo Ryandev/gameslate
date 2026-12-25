@@ -96,21 +96,13 @@ export function passesFilters(
     );
 }
 
-/** Whether a name holds the search words, as typed (case and edge spaces aside). */
-export function nameMatches(name: string, search: string): boolean {
-    const words = search.trim().toLowerCase();
-    return words === '' || name.toLowerCase().includes(words);
-}
-
-/** What is on, for the line that says why nothing is left: `Boss`, `Area: Cave`, `"bat"`. */
+/** What is on, for the line that says why nothing is left: `Kind: Boss`, `Area: Cave`. */
 export function activeFilterWords(
     filters: readonly ActorFilter[],
     held: Readonly<Record<string, string>>,
-    search: string,
 ): string[] {
-    const choices = filters.flatMap(f => {
+    return filters.flatMap(f => {
         const label = f.choices.find(c => c.id === held[f.id])?.label;
         return label === undefined ? [] : [`${f.label}: ${label}`];
     });
-    return search.trim() === '' ? choices : [...choices, `"${search.trim()}"`];
 }

@@ -1,6 +1,5 @@
-import { guardNotNull } from '@gameslate/sdk';
 import type { ReferenceSection, SpoilerLevel } from '@gameslate/sdk';
-import { act, useState } from 'react';
+import { useState } from 'react';
 import { describe, expect, it } from 'vitest';
 import type { GuideContext } from '../prompt/guide-context.js';
 import { state } from '../testing/fixtures.js';
@@ -8,7 +7,7 @@ import { render } from '../testing/render.js';
 import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 import { ReferenceSections } from './ReferenceSections.js';
 
-/* QUEST-62, QUEST-63: the chips and the search above a catalogue Ref section's rows. */
+/* QUEST-62, QUEST-63: the chips above a catalogue Ref section's rows. */
 
 const SECTION: ReferenceSection = {
     id: 'enemies',
@@ -59,15 +58,6 @@ function list(section: ReferenceSection, level: SpoilerLevel = 'all', flags = {}
             scopeAt(level, { state: s }),
         ),
     );
-}
-function typeInto(container: HTMLElement, value: string) {
-    const input = container.querySelector<HTMLInputElement>('input[type="search"]');
-    guardNotNull(input, 'the section has a search box');
-    const descriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
-    act(() => {
-        descriptor?.set?.call(input, value);
-        input.dispatchEvent(new Event('input', { bubbles: true }));
-    });
 }
 const names = (r: { container: HTMLElement }) =>
     [...r.container.querySelectorAll('.guide-entry-title')].map(e => e.textContent);
@@ -126,18 +116,17 @@ describe('a Ref section with filters (QUEST-62)', () => {
         expect(names(r)).toEqual(['Dracula']);
     });
 
-    it('QUEST-62: a search narrows by title and an empty result says what is on', () => {
-        const r = list(SECTION);
-        expect(r.container.querySelector('input[type="search"]')?.getAttribute('aria-label')).toBe(
-            'Search Enemies',
-        );
-        typeInto(r.container, 'zom');
-        expect(names(r)).toEqual(['Zombie']);
+    it('QUEST-62: an empty result says what is on', () => {
+        const r = list({ ...SECTION, entries: SECTION.entries.slice(1) });
         r.click(r.button('Bosses'));
         expect(names(r)).toEqual([]);
         expect(r.container.querySelector('.actor-none')?.textContent).toBe(
-            'Nothing matches Kind: Bosses, "zom".',
+            'Nothing matches Kind: Bosses.',
         );
+    });
+
+    it('QUEST-66: the section draws buttons only, no search box', () => {
+        expect(list(SECTION).container.querySelector('input')).toBeNull();
     });
 
     it('QUEST-62: a section naming no filters draws no chips', () => {
@@ -158,28 +147,6 @@ describe('what is offered (QUEST-63)', () => {
         ]);
         expect(chipTexts(list(SECTION, 'left', { late_seen: true }))).toContain('Late');
         expect(chipTexts(list(SECTION, 'all', { late_seen: false }))).toContain('Late');
-    });
-
-    it('QUEST-63: a search never matches a row whose name is kept back', () => {
-        const hidden: ReferenceSection = {
-            ...SECTION,
-            entries: [
-                ...SECTION.entries,
-                {
-                    id: 'secret',
-                    title: 'Secretfiend',
-                    summary: 'x',
-                    filters: { kind: ['boss'] },
-                    revealWhen: { flag: 'never' },
-                },
-            ],
-        };
-        const r = list(hidden, 'left', { never: false });
-        /* without a search, the held-back row is there as an unseen row */
-        expect(r.container.querySelectorAll('[data-unseen]')).toHaveLength(1);
-        typeInto(r.container, 'secretfiend');
-        expect(r.container.querySelectorAll('[data-unseen]')).toHaveLength(0);
-        expect(names(r)).toEqual([]);
     });
 });
 
@@ -276,7 +243,7 @@ describe('a held chip over rows that are kept back (QUEST-63)', () => {
 });
 
 describe('the chips are kept while the page is open (QUEST-62)', () => {
-    it('QUEST-62: closing and opening the section keeps the chips and the search', () => {
+    it('QUEST-62: closing and opening the section keeps the chips', () => {
         function Page() {
             const [open, setOpen] = useState(true);
             return (

@@ -3,7 +3,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { centredScroll, offeredChoices } from './actorFilters.js';
 import { useSpoilers } from './Spoilers.js';
 
-/* A row of chips for each kind of filter, "All" first, and a search box over the names (QUEST-23). */
+/* A row of chips for each kind of filter, "All" first, (QUEST-23), buttons only: no search box. */
 
 /* On a phone the row is one line that scrolls (QUEST-64): the held chip is brought into view
  * whenever the choice held changes; where the row wraps there is nothing to scroll. */
@@ -31,11 +31,7 @@ export function ActorFilterChips(props: {
     /** the choice each filter holds now */
     held: Readonly<Record<string, string>>;
     state: GameState | null;
-    search: string;
     onPick: (filterId: string, choiceId: string | null) => void;
-    onSearch: (text: string) => void;
-    /** what the search box is for, said to a screen reader ("Search enemies") */
-    searchLabel: string;
 }) {
     const { scope } = useSpoilers();
     return (
@@ -69,14 +65,6 @@ export function ActorFilterChips(props: {
                     </ChipRow>
                 );
             })}
-            <input
-                type="search"
-                className="actor-search"
-                aria-label={props.searchLabel}
-                placeholder="Search"
-                value={props.search}
-                onChange={e => props.onSearch(e.target.value)}
-            />
         </div>
     );
 }
