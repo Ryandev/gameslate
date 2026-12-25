@@ -42,8 +42,8 @@
   achieved. A step the game doesn't record is counted aside, as a section's missions are
   (MISSIONS-17): the count is "2/2" with "1" and the unknown mark (ITEMS-30) under it, never "2/3" (one to do
   that isn't known to be) nor a bare full count, which only ever appears as the tick. A chapter
-  with a step not tracked is never shown as done: no tick, not hidden by "Hide finished
-  chapters", and not marked done in the page. _(the maintainer, 2026-12-10; the full count beside
+  with a step not tracked is not shown as done while the next step is in it or before it
+  (MISSIONS-38): no tick, not hidden by "Hide finished chapters", and not marked done in the page. _(the maintainer, 2026-12-10; the full count beside
   the ticks found in review, 2026-12-10; the maintainer, 2026-12-12, design call: keep "2/2", the
   "not tracked" under the count, not beside it, and "4/4 · 2 not tracked" must not read as
   finished)_
@@ -197,3 +197,16 @@
   is done. An optional chapter is drawn where it sits, never moved to the end. A walkthrough
   with no optional chapter reads as before. _(#565
   item 1)_
+- **MISSIONS-37** `findNextStep` also returns `passedOver`: the steps with no done condition that sit
+  between the furthest step done and the next step, in the walkthrough's order (those of an optional
+  chapter only when it holds the next step). Which step is next does not change (MISSIONS-03,
+  MISSIONS-36). The NEXT card lists them under the title, "On the way: ...", each by its title as
+  the chapter list draws it at the player's spoiler level: a step the list holds back is a "?" row
+  in the same words, one it withholds is left out, never named by an id. With none passed over, the
+  card says nothing. _(#568 item 2)_
+- **MISSIONS-38** A walkthrough chapter shows finished (the tick, MISSIONS-14) when every step the
+  game records in it is done and the next step is in a later chapter, or there is none; its steps
+  the game doesn't record stay listed as they are, with their unknown mark. So "Dodongo's Cavern
+  2/2, 1 ?" gets its tick once the player is past it. While the next step is in that chapter, or
+  in an earlier one, it is not ticked. "Hide finished chapters" (MISSIONS-15) hides it likewise.
+  _(#568 item 4; the lead, 2026-12-25)_
