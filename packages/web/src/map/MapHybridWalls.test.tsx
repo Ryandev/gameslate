@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MapLayer } from '@gameslate/sdk';
+import type { CellView, MapLayer } from '@gameslate/sdk';
 import { decodeHeights, encodeHeights } from '@gameslate/sdk';
 import { parseVectorFloorplan } from './floorplan.js';
-import { groundShading } from './height-shade.js';
+import { groundShading, shownCells } from './height-shade.js';
 import { device } from './heights-speed.js';
 import { BaseMap } from './MapLayers.js';
 import { fakeGl } from '../testing/fakeGl.js';
@@ -27,7 +27,7 @@ const heights = decodeHeights(
 const WALL = 'M10 10L30 10';
 const OTHER = 'M50 50L60 60';
 
-const hybrid = (you: number | null) => (
+const hybrid = (you: number | null, hybridLines = true) => (
     <BaseMap
         kind="rendered"
         view={{
@@ -45,7 +45,7 @@ const hybrid = (you: number | null) => (
         plan={plan}
         cellView={() => 'shown'}
         shading={you === null ? null : groundShading(plan, heights, you)}
-        hybridLines
+        hybridLines={hybridLines}
         onCenterYLoaded={() => {}}
     />
 );
@@ -141,5 +141,92 @@ describe('MAP-245: where the Outline draws the SVG, Hybrid draws the walls strok
         });
         expect(container.querySelector('canvas')).toBeNull();
         expect(strokes(container)).toEqual([WALL, OTHER]);
+    });
+});
+
+/* two rooms, a wall each, in the plan's walls strokes and in the heights */
+const ROOMS_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" data-heights-reach="900">' +
+    '<g data-ground=""><path data-cell="a" fill="#131c2e" stroke="none" d="M10 10L30 10L30 20Z"/></g>' +
+    '<g data-walls=""><path data-cell="a" stroke="#7dd3fc" fill="none" d="M10 10L30 10"/>' +
+    '<path data-cell="b" stroke="#7dd3fc" fill="none" d="M10 50L30 50"/></g></svg>';
+const rooms = parseVectorFloorplan(ROOMS_SVG);
+const roomHeights = decodeHeights(
+    encodeHeights({
+        triangles: [[10, 10, 0, 30, 10, 0, 30, 20, 50]],
+        walls: [
+            [10, 10, 30, 10, 0, 9],
+            [10, 50, 30, 50, 0, 9],
+        ],
+        triangleCells: ['a'],
+        wallCells: ['a', 'b'],
+    }),
+);
+
+describe('MAP-244, MAP-214: a room the spoiler level hides has no wall in Hybrid', () => {
+    const inRooms = (cellView: CellView) => (
+        <BaseMap
+            kind="rendered"
+            view={{
+                layer: { id: 'act1', name: 'Act 1' } as unknown as MapLayer,
+                vbW: 100,
+                vbH: 100,
+                angles: { yawDeg: 0, pitchDeg: 90 },
+            }}
+            gameId="game"
+            assetRev=""
+            imageExt="webp"
+            tilted={false}
+            renderedUrl="maps/act1.webp"
+            rawSvgUrl="maps/act1.svg"
+            plan={rooms}
+            cellView={cellView}
+            shading={groundShading(rooms, roomHeights, 5, shownCells(roomHeights, cellView))}
+            hybridLines
+            onCenterYLoaded={() => {}}
+        />
+    );
+    const wallMask = (f: ReturnType<typeof fakeGl>) =>
+        f
+            .named('bufferData')
+            .map(c => c[2])
+            .filter((d): d is Uint8Array => d instanceof Uint8Array)
+            .map(d => Array.from(d))
+            .at(-1);
+
+    it.each(['masked', 'withheld'] as const)(
+        'a %s room’s wall is not drawn, a shown one is',
+        kept => {
+            const f = fakeGl();
+            vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(f.gl as never);
+            render(inRooms(cell => (cell === 'b' ? kept : 'shown')));
+            /* the card is told: a's wall drawn, b's not (the wall mask is uploaded after the corners') */
+            expect(wallMask(f)).toEqual([1, 0]);
+            render(inRooms(() => 'shown'));
+            expect(wallMask(f)).toEqual([1, 1]);
+        },
+    );
+});
+
+describe('MAP-244, MAP-245: the walls follow what the Outline draws', () => {
+    it('heights arriving after the map: the walls strokes first, then the card’s walls', () => {
+        const f = fakeGl();
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(f.gl as never);
+        const r = render(hybrid(null));
+        expect(strokes(r.container)).toEqual([WALL, OTHER]);
+        r.rerender(hybrid(5));
+        expect(strokes(r.container)).toEqual([OTHER]);
+        expect(r.container.querySelector('canvas')).not.toBeNull();
+    });
+
+    it('Outline and back to Hybrid on a device that cannot: the walls strokes each time', () => {
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+        const r = render(hybrid(5));
+        expect(strokes(r.container)).toEqual([WALL, OTHER]);
+        r.rerender(hybrid(5, false));
+        expect(r.container.querySelector('.map-hybrid-lines')).toBeNull();
+        r.rerender(hybrid(5));
+        expect(strokes(r.container)).toEqual([WALL, OTHER]);
+        expect(r.container.querySelector('canvas')).toBeNull();
     });
 });
