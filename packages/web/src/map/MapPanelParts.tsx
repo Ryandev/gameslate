@@ -106,6 +106,8 @@ export function MapChromeLayer({
                     onChange={p.onChangeMapOptions}
                     modes={v.base.modes}
                     hasPlaceNames={namesDrawn}
+                    hasHealthBars={p.gameState?.enemies?.some(e => e.health) ?? false}
+                    hasLevelBar={p.catalogue?.levelProgress !== undefined}
                     markedPinCount={p.manualDoneForGame.size}
                     {...pinCategoryOptions(p, pins.categoryShown)}
                     {...cellListOptions(p.cellLists, mapOptions, gameId, p.onChangeMapOptions)}

@@ -95,7 +95,9 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 ## Versions
 
-`0.5.x` to `0.32.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
+
+`0.5.x` to `0.36.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
 - **0.31.0** (MAP-99, #368): a map pin (`Landmark`) takes `cell`, the
   id of the map cell it is in (the same ids as `exploredWhen`). Where the layer hides that cell
@@ -155,6 +157,19 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `getMonoField`, `getMonoStatic` and `readMonoString`), many addresses in one call
   (`memory.readMany`), and a build's `gameCodeSha1`: a Unity program is read only when its
   `Assembly-CSharp.dll` is one the build pins (`docs/specs/unity-mono.md` in the core).
+- **Unreleased** (MAP-170 to MAP-173 and MAP-220, #412, in part): a map layer's `secretWhen` (a condition per cell
+  id) draws a cell as nothing, at every level but Everything, until its condition holds. Its
+  enemies and people are left out too (MAP-220). A secret cell belongs in no list of map cells
+  (the "Areas not explored" switch, MAP-29): the app does not check this, and would mark it. **Use it for the outline only for now**: a layer has one picture, shown
+  only inside the cells drawn, so a shut secret cell is a hole in it, and the picture cannot change
+  once the wall is broken until #412's second picture of the opened state exists.
+- **0.36.0** (MAP-230 to MAP-232, #501): a boss (`boss: true`) may be sent without `x`, `y` and
+  `z`, all three or none (many float or stand fixed, so the game holds no position): it gets its
+  named bar on the Map and no marker. Anything else, and every NPC, still needs all three.
+  **A pack that sends a boss with no position sets `minSdk` to `0.36.0`**: an older core refuses
+  the whole state, not only the boss. `EnemyActor`'s `x`, `y` and `z` are now possibly missing, so
+  code that reads them asks `isPlaced(actor)` first (exported, with the `PlacedActor` type it
+  narrows to); `NpcActor` still has them.
 - **0.35.0** (QUEST-60 to QUEST-63, #490): a section of the catalogue's `reference` may name
   `filters`, by the same schema and limits as the enemy list's, and each of its entries which
   choices it is in (`filters: { kind: ['boss'] }`); the app draws the same chips and search box
@@ -163,6 +178,15 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `0.35.0`**: an older core refuses it.
 - **0.35.0** (MAP-191, #517): a live enemy or person that stands still reaches the app when its
   `cell`, its `label` or its facing changes; before, a new `cell` alone did not.
+- **0.36.0** (PADREF-12 to 27, #537): a Ref entry's rows take optional `buttons`, `with` (the buttons held
+  meanwhile), `when` (a list of 1 to 3 of `ROW_WHEN_WORDS`) and `short`, and an entry or section takes `pad` (`n64`, `ps`, `xbox`,
+  `gamecube`, `dreamcast`). The five pads are core data (`PADS`, `PAD_IDS`: button ids, the
+  drawing, a route for each line, the label's side; no game id); `padSets`, `padUses`, `buttonSummary`
+  and `padTapTargets` join rows to buttons, count and pick the plain use, and say which buttons can be
+  tapped, by the entry's spoiler view. The pack check refuses a button its pad doesn't have, and a label that only names its button.
+  Without `pad` an entry draws as before.
+  **A plugin that uses `pad`, `buttons`, `with`, `when` or `short` sets `minSdk` to `0.36.0`**: the
+  schemas are strict, so an older core refuses the whole pack.
 - **0.34.0** (MAP-150 to MAP-153, #484): a live enemy or NPC takes `cell` (a cell id of a layer's
   `exploredWhen`, as a pin's, MAP-99): at "Only what I've found" one in a cell not yet explored is
   not drawn on the Map or named to the chat (an enemy the player has hurt still is).

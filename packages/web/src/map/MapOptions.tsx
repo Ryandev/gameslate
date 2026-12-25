@@ -11,10 +11,17 @@ type MapOptionKey = {
     [K in keyof MapOptions]-?: MapOptions[K] extends boolean | undefined ? K : never;
 }[keyof MapOptions];
 /* On unless switched off: these default to on for devices that never saved them. */
-const DEFAULT_ON = new Set<MapOptionKey>(['enable3dGestures', 'showPlaceNames']);
+const DEFAULT_ON = new Set<MapOptionKey>([
+    'enable3dGestures',
+    'showPlaceNames',
+    'showHealthBars',
+    'showLevelBar',
+]);
 type OptionRow = readonly [MapOptionKey, string];
 /* MAP-33: the switches for how the map is drawn, apart from which pins show */
 const AREA_NAMES_ROW: OptionRow = ['showPlaceNames', 'Area names'];
+const HEALTH_BARS_ROW: OptionRow = ['showHealthBars', 'Health bars'];
+const LEVEL_BAR_ROW: OptionRow = ['showLevelBar', 'Level bar'];
 const VIEW_ROWS: readonly OptionRow[] = [
     ['showWalkedTrail', 'Walked trail'],
     ['enable3dGestures', 'Two-finger rotate & 3D tilt'],
@@ -28,6 +35,12 @@ const POI_ROWS: readonly OptionRow[] = [
     ['showEnemies', 'Enemies'],
     ['showEntryExits', 'Entrances & warps'],
     ['hideCompleted', 'Hide completed markers'],
+];
+
+/* MAP-194, MAP-195: a bar's switch, offered only where the game or pack has that bar */
+const barRows = (p: { hasHealthBars?: boolean; hasLevelBar?: boolean }): OptionRow[] => [
+    ...(p.hasHealthBars ? [HEALTH_BARS_ROW] : []),
+    ...(p.hasLevelBar ? [LEVEL_BAR_ROW] : []),
 ];
 
 /** MAP-29, MAP-33: a list of map cells' switch: "Areas not explored", the list named when several. */
@@ -142,6 +155,10 @@ export function MapOptionsPopover(props: {
     modes: readonly MapMode[];
     /** whether the shown floor names its places (MAP-31): "Area names" turns them */
     hasPlaceNames: boolean;
+    /** whether a live enemy carries health (MAP-194): "Health bars" turns its bars */
+    hasHealthBars?: boolean;
+    /** whether the pack names level progress (MAP-195): "Level bar" turns it */
+    hasLevelBar?: boolean;
     markedPinCount: number;
     onResetMarkedPins: () => void;
     onClose: () => void;
@@ -181,6 +198,7 @@ export function MapOptionsPopover(props: {
                     />
                 ))}
                 <OptionRows rows={VIEW_ROWS} options={options} onChange={onChange} />
+                <OptionRows rows={barRows(props)} options={options} onChange={onChange} />
                 <PinGroupingSlider
                     belowZoom={options.groupPinsBelowZoom}
                     onChange={groupPinsBelowZoom => onChange({ ...options, groupPinsBelowZoom })}

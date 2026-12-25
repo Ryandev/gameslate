@@ -15,8 +15,8 @@ import {
     activeFilterWords,
     drawnFilters,
     heldChoices,
-    nameMatches,
     passesFilters,
+    pickChoice,
     type FilterPicks,
 } from './actorFilters.js';
 import { StatusMark, UnknownMark } from './GuideBits.js';
@@ -151,7 +151,7 @@ function KeptCount({
 }
 
 /* The whole list's counts, as it is without any chip: never counted from the chips, and drawn only
- * while none is held and no search is typed, since the whole list's number under a filtered one
+ * while none is held, since the whole list's number under a filtered one
  * reads as a mistake (QUEST-23). */
 function KeptCounts({ rows }: { rows: readonly ActorRow[] }) {
     const masked = rows.filter(r => r.view === 'masked');
@@ -176,7 +176,6 @@ export function ActorSection({
     const [openKey, setOpenKey] = useState<string | null>(null);
     /* kept while the page is open, not after a reload (QUEST-23) */
     const [picks, setPicks] = useState<FilterPicks>({});
-    const [search, setSearch] = useState('');
     const rows = useActorRows(notes, state, section.namesSafe === true);
     if (rows.length === 0) return null;
     const filters = drawnFilters(
@@ -185,10 +184,10 @@ export function ActorSection({
     );
     const held = heldChoices(filters, picks, scope, state);
     const inFilters = rows.filter(r => passesFilters(r.facts, held));
-    const shown = inFilters.filter(r => r.view === 'shown' && nameMatches(r.name, search));
+    const shown = inFilters.filter(r => r.view === 'shown');
     const withheld = inFilters.some(r => r.view === 'withheld' && r.met === 'unmet');
     /* something is on and nothing is shown: say what is on, not a bare empty list (QUEST-23) */
-    const activeWords = activeFilterWords(filters, held, search);
+    const activeWords = activeFilterWords(filters, held);
     const filtered = activeWords.length > 0;
     const nothingLeft = filtered && shown.length === 0;
     const badge = badgeText(rows, scope.level === 'found');
@@ -216,10 +215,9 @@ export function ActorSection({
                             filters={filters}
                             held={held}
                             state={state}
-                            search={search}
-                            onPick={(id, choice) => setPicks({ ...picks, [id]: choice })}
-                            onSearch={setSearch}
-                            searchLabel="Search enemies"
+                            onPick={(id, choice) =>
+                                setPicks(pickChoice({ filters, picks, held }, id, choice))
+                            }
                         />
                     )}
                     {nothingLeft && (

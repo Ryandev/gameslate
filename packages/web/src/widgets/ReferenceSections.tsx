@@ -188,15 +188,7 @@ function SectionBody({
             )}
             {section.intro && <p className="guide-intro">{section.intro}</p>}
             {f.filters.length > 0 && (
-                <ActorFilterChips
-                    filters={f.filters}
-                    held={f.held}
-                    state={state}
-                    search={f.search}
-                    onPick={f.pick}
-                    onSearch={f.setSearch}
-                    searchLabel={`Search ${section.title}`}
-                />
+                <ActorFilterChips filters={f.filters} held={f.held} state={state} onPick={f.pick} />
             )}
             {f.activeWords.length > 0 && rows.length === 0 && (
                 <p className="empty-note actor-none">Nothing matches {f.activeWords.join(', ')}.</p>
@@ -249,7 +241,7 @@ export function ReferenceSections({
 }: ReferenceSectionsProps) {
     /* one picked slot on the page: a tap in one section's grid moves the cursor from another */
     const [selected, setSelected] = useState<string | null>(null);
-    /* the chips and search of each section, kept while the page is open as the enemy list's are */
+    /* the chips of each section, kept while the page is open as the enemy list's are */
     const [kept, setKept] = useState<Record<string, KeptFilters>>({});
     const { scope } = useSpoilers();
     return (

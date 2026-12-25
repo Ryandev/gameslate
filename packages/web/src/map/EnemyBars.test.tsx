@@ -1,4 +1,4 @@
-import { guardNotNull, type EnemyActor, type SpoilerLevel } from '@gameslate/sdk';
+import { guardNotNull, type EnemyActor, type PlacedActor, type SpoilerLevel } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { oneLayerMap, packData, state } from '../testing/fixtures.js';
 import { render } from '../testing/render.js';
@@ -13,12 +13,12 @@ import { levelProgressFor } from '../levelProgress.js';
 /* MAP-120 to MAP-123, ITEMS-55: the bars a live enemy's health and the level counters draw. */
 
 const base = { label: 'Dracula', x: 10, y: 0, z: 10 };
-const enemy = (over: Partial<EnemyActor> = {}): EnemyActor => ({ id: 'e1', ...base, ...over });
+const enemy = (over: Partial<PlacedActor> = {}): PlacedActor => ({ id: 'e1', ...base, ...over });
 const first = oneLayerMap([]).layers[0];
 guardNotNull(first, 'the fixture map has a layer');
 const layer = first;
 
-function pinFor(actor: EnemyActor, kind: 'enemy' | 'npc' = 'enemy') {
+function pinFor(actor: PlacedActor, kind: 'enemy' | 'npc' = 'enemy') {
     return render(
         <LiveActorPin
             actor={actor}
@@ -38,7 +38,7 @@ describe('the bar under a hurt enemy (MAP-120)', () => {
         ).toBe('25%');
     });
 
-    it.each<[string, EnemyActor['health']]>([
+    it.each<[string, PlacedActor['health']]>([
         ['at full health', { left: 120, full: 120 }],
         ['with no full amount', { left: 30 }],
         ['with no health', undefined],
@@ -53,7 +53,11 @@ describe('the bar under a hurt enemy (MAP-120)', () => {
 
 const boss = enemy({ boss: true, health: { left: 300, full: 1200 } });
 
-function bossBars(level: SpoilerLevel, flags: Record<string, boolean>, enemies = [boss]) {
+function bossBars(
+    level: SpoilerLevel,
+    flags: Record<string, boolean>,
+    enemies: EnemyActor[] = [boss],
+) {
     const s = state({ flags });
     return render(underSpoilers(<BossBars enemies={enemies} />, scopeAt(level, { state: s })));
 }
@@ -64,6 +68,18 @@ describe('the boss bar (MAP-121, MAP-122)', () => {
         expect(r.container.querySelector('.boss-bar-name')?.textContent).toBe('Dracula');
         expect(r.container.querySelector<HTMLElement>('.boss-bar-fill')?.style.width).toBe('25%');
         expect(r.container.querySelector('.boss-bar-amount')?.textContent).toBe('300 / 1,200');
+    });
+
+    it('MAP-231: a boss with no position has its named bar', () => {
+        const floating: EnemyActor = {
+            id: 'b',
+            label: 'Dracula',
+            boss: true,
+            health: { left: 300, full: 1200 },
+        };
+        const r = bossBars('all', {}, [floating]);
+        expect(r.container.querySelector('.boss-bar-name')?.textContent).toBe('Dracula');
+        expect(r.container.querySelector<HTMLElement>('.boss-bar-fill')?.style.width).toBe('25%');
     });
 
     it('MAP-121: amounts of 1,000 or more read with a thousands separator', () => {
@@ -132,8 +148,8 @@ describe('the level bar (MAP-123, ITEMS-55)', () => {
         expect(r.container.querySelector<HTMLElement>('.level-bar-fill')?.style.width).toBe('20%');
     });
 
-    it('MAP-123: at the cap, text and no bar; the Map draws nothing for a pack naming none', () => {
-        const s = state({ counters: { next: 0, step: 400, lv: 99 } });
+    it('MAP-123: at the cap (step not reported), text and no bar; the Map draws nothing for a pack naming none', () => {
+        const s = state({ counters: { next: 0, lv: 99 } });
         const r = render(
             <MapStatusBars
                 p={{ catalogue, gameState: s, actorNotes: null, mapConfig: oneLayerMap([]) }}

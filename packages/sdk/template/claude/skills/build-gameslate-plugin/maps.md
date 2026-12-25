@@ -86,9 +86,10 @@ Anything with a place to move through, a track or a board still gets one.
 
 ## Pitfalls seen in real plugins: Maps
 
-- **A collision triangle's winding tells a floor from a ceiling, with exceptions.** Strips
+- **A collision triangle's winding alone doesn't tell a floor from a ceiling.** Strips
   alternate, one can start reversed, and a material can be two-sided: check the floors against
-  where the items lie. Without it, indoor maps drew the roof (Sonic Adventure's Egg Carrier and
+  where the items lie and what the room draws there.
+  Without it, indoor maps drew the roof (Sonic Adventure's Egg Carrier and
   Casinopolis). A gap in a level's ground may be ground its objects add: find the call that adds
   to the collision world, then those kinds in the placement files. Take the addresses from the
   symbols of the build you read (gameslate-dreamcast 0.2.18, 2026-12-23).

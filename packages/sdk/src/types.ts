@@ -66,12 +66,17 @@ export const Position3DSchema = z.object({
 });
 export type Position3D = z.infer<typeof Position3DSchema>;
 
-export const EnemyActorSchema = z.object({
+const EnemyActorShape = z.object({
     id: boundedId(),
     label: boundedId(),
-    x: z.number().finite(),
-    y: z.number().finite(),
-    z: z.number().finite(),
+    /**
+     * Where it stands: all three or none, and none only for a boss (MAP-230). A boss that floats
+     * or stands fixed has no position in the game's own code; it keeps its named bar and has no
+     * marker. Anything else needs one.
+     */
+    x: z.number().finite().optional(),
+    y: z.number().finite().optional(),
+    z: z.number().finite().optional(),
     headingDeg: z.number().finite().optional(),
     roomId: z.number().int().optional(),
     /**
@@ -92,9 +97,34 @@ export const EnemyActorSchema = z.object({
     /** the pack says this one is a boss: while it is live its fight is named on the Map */
     boss: z.literal(true).optional(),
 });
+
+export const EnemyActorSchema = EnemyActorShape.superRefine((a, ctx) => {
+    const given = [a.x, a.y, a.z].filter(v => v !== undefined).length;
+    if (given === 3 || (given === 0 && a.boss === true)) return;
+    ctx.addIssue({
+        code: 'custom',
+        message:
+            given === 0
+                ? 'an actor needs x, y and z (only a boss may have no position)'
+                : 'x, y and z come together or not at all',
+    });
+});
 export type EnemyActor = z.infer<typeof EnemyActorSchema>;
 
-export const NpcActorSchema = EnemyActorSchema;
+/** An enemy that has a position: what a marker, a floor, a room covered or a distance reads. */
+export type PlacedActor = EnemyActor & { x: number; y: number; z: number };
+
+/** Whether a live enemy has its position (MAP-230): a boss may not, and is then never placed. */
+export function isPlaced<T extends EnemyActor>(a: T): a is T & PlacedActor {
+    return a.x !== undefined && a.y !== undefined && a.z !== undefined;
+}
+
+/** An NPC always has a position: only a boss may be sent without one (MAP-230). */
+export const NpcActorSchema = EnemyActorShape.extend({
+    x: z.number().finite(),
+    y: z.number().finite(),
+    z: z.number().finite(),
+});
 export type NpcActor = z.infer<typeof NpcActorSchema>;
 
 /** The highest number a co-op partner may have on the map: the local player is P1, partners P2 to P16. */

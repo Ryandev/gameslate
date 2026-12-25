@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { EnemyActor, SpoilerLevel } from '@gameslate/sdk';
+import type { EnemyActor, PlacedActor, SpoilerLevel } from '@gameslate/sdk';
 import { MapPanel } from './MapPanel.js';
 import { mapPanelProps as props } from '../testing/mapPanelProps.js';
 import { render } from '../testing/render.js';
@@ -10,14 +10,14 @@ import { scopeAt, underSpoilers } from '../testing/spoilers.js';
 /* MAP-151: a live enemy or NPC the pack put in a cell the level leaves out is left out with it. */
 
 const at = { x: 0, y: 0, z: 0 };
-const actor = (id: string, over: Partial<EnemyActor> = {}): EnemyActor => ({
+const actor = (id: string, over: Partial<PlacedActor> = {}): PlacedActor => ({
     id,
     label: id,
     ...at,
     ...over,
 });
 
-function drawnActors(level: SpoilerLevel, enemies: EnemyActor[], npcs: EnemyActor[] = []) {
+function drawnActors(level: SpoilerLevel, enemies: EnemyActor[], npcs: PlacedActor[] = []) {
     const gameState = state({ position: null, flags: { a: true, b: false }, enemies, npcs });
     const r = render(
         underSpoilers(
@@ -122,5 +122,50 @@ describe('MAP-153: the boss bar follows MAP-151', () => {
         ).not.toBeNull();
         for (const level of ['left', 'all'] as const)
             expect(bars(level, [bossIn('b')]).querySelector('.boss-bar')).not.toBeNull();
+    });
+
+    /* MAP-231: a boss that has no position follows its cell like any boss */
+    const floating = (cell: string, health = { left: 900, full: 900 }): EnemyActor => ({
+        id: 'boss',
+        label: 'Dracula',
+        boss: true,
+        cell,
+        health,
+    });
+
+    it('MAP-231: a boss with no position in a hidden cell has no bar, and is not named', () => {
+        const c = bars('found', [floating('b')]);
+        expect(c.querySelector('.boss-bar')).toBeNull();
+        expect(c.textContent).not.toContain('Dracula');
+    });
+
+    it('MAP-231: a boss with no position gets its named bar when explored or hurt', () => {
+        expect(bars('found', [floating('a')]).querySelector('.boss-bar-name')?.textContent).toBe(
+            'Dracula',
+        );
+        expect(
+            bars('found', [floating('b', { left: 5, full: 900 })]).querySelector('.boss-bar'),
+        ).not.toBeNull();
+    });
+});
+
+describe('MAP-232: an enemy with no position has no marker', () => {
+    beforeEach(() => {
+        vi.stubGlobal(
+            'fetch',
+            vi.fn(() => Promise.resolve(new Response('', { status: 404 }))),
+        );
+    });
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('draws the placed enemy and not the boss that has none', () => {
+        const titles = drawnActors('all', [
+            actor('ghoul'),
+            { id: 'boss', label: 'Dracula', boss: true, health: { left: 5, full: 9 } },
+        ]);
+        expect(titles.some(t => t.includes('ghoul'))).toBe(true);
+        expect(titles.some(t => t.includes('Dracula'))).toBe(false);
     });
 });
