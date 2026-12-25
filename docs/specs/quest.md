@@ -113,3 +113,23 @@
   the list would show (never a name it keeps back). A filter no entry of the loaded file has a
   value for (a list built before the filter existed) is not drawn and not held, so
   `startsOnHere` cannot empty the list; "All" is the state of a filter not drawn. _(#458)_
+- **QUEST-40** A Ref section and a Ref entry may each carry a `when` (a condition), drawn only
+  while it holds: unmet, the entry or section is left out (a section left with no entry goes with
+  it) and out of every count. Unlike `revealWhen`, a spoiler setting never changes it: it says
+  which variant of a game an entry belongs to (Doom's How to Play in a Freedoom game), not how
+  safe it is to show. _(#243, sdk, the pack-boundary lens on DOOMREF-04)_
+- **QUEST-41** With no live state, or a `when` that reads unknown, the entry or section is drawn,
+  as a Ref without `when` is today (and as an unknown checklist `when` is drawn, ITEMS-43): only a
+  definite unmet leaves it out. _(#243)_
+- **QUEST-42** A `when` naming something the pack doesn't declare is reported by the pack check,
+  on a section and on an entry. _(#243)_
+- **QUEST-43** The Ref page draws what `when` leaves: a section or entry whose `when` is unmet is
+  not on the page. _(#243)_
+- **QUEST-44** A pack whose every Ref section a `when` leaves out offers no Reference page or tab
+  (with no state read, the page is offered as before). _(#243)_
+- **QUEST-45** An item named only by a Ref entry that `when` leaves out is not counted as shown
+  there: the Items list draws it (with no state read, as before). _(#243)_
+- **QUEST-46** `referenceNow` returns new sections and leaves the pack's own untouched. _(#243)_
+- **QUEST-47** Inventory reads the same entries: a slot's detail takes the first item guide or Ref
+  entry naming its item whose `when` is not unmet, and an entry a `when` leaves out takes no
+  part in it (a `when` on an item guide entry holds as on a Ref entry). _(#243)_

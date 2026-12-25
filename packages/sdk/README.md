@@ -162,6 +162,12 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   is then ignored; a row still waits for an unvisited place heading its group. **A plugin that sets
   `namesSafe` sets `minSdk` to the release that carries it**: the catalogue schema is strict, so an
   older core refuses the catalogue.
+- **Next minor after 0.33.0** (QUEST-40 to 46, #243): a Ref section or entry may carry a `when`
+  (a condition): drawn only while it holds, never changed by the spoiler setting (it says which
+  variant of a game an entry belongs to, not how safe it is). Unmet, it and its count are left out,
+  and a section left with no entry goes too; with no live state, or unknown, it is drawn.
+  `referenceNow(sections, state, ctx)` gives the sections as drawn. **A plugin that sets a Ref
+  `when` sets `minSdk` to that release**: the schema is strict, so an older core refuses it.
 - **0.34.0** (MONO-23 to MONO-25, #502): `readUnityPlaces` says of each object that stands somewhere
   whether it can be seen, as `seen`: `active` (its GameObject and every parent switched on), `renderer`
   (`on`, `off`, or `none` for an object that isn't a renderer: ask for the renderer's address) and a

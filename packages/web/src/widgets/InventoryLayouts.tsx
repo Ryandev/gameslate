@@ -9,11 +9,13 @@ import type {
     ReferenceEntry,
 } from '@gameslate/sdk';
 import {
+    belongsNow,
     createEvaluationContext,
     findCounterChecklist,
     evaluate,
     layoutCounterIds,
     readCounterView,
+    referenceNow,
     spoilerKey,
 } from '@gameslate/sdk';
 import { UnseenRow, useSpoilers } from './Spoilers.js';
@@ -153,7 +155,7 @@ function CounterCards({
 }
 
 /** An item's guide entry (the item guide's, else a Ref row's), once the player may see it: an
- * unread reveal stays hidden. */
+ * unread reveal stays hidden, and an entry its `when` leaves out is not the one (QUEST-47). */
 function findRevealedItemEntry(
     catalogue: Catalogue,
     itemId: string,
@@ -161,8 +163,8 @@ function findRevealedItemEntry(
     ctx: EvaluationContext,
 ): ReferenceEntry | undefined {
     const entry = [
-        ...(catalogue.itemGuide ?? []),
-        ...catalogue.reference.flatMap(s => s.entries),
+        ...(catalogue.itemGuide ?? []).filter(e => belongsNow(e.when, state, ctx)),
+        ...referenceNow(catalogue.reference, state, ctx).flatMap(s => s.entries),
     ].find(e => e.item === itemId);
     if (!entry) return undefined;
     return !entry.revealWhen || evaluate(entry.revealWhen, state, ctx) === 'met'

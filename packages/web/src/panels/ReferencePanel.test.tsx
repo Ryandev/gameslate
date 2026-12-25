@@ -57,6 +57,60 @@ describe('ReferencePanel: the actor list (QUEST-09)', () => {
     });
 });
 
+describe('ReferencePanel: a when (QUEST-43)', () => {
+    const variants = packData({
+        items: [{ id: 'pistol', label: 'Pistol' }],
+        reference: [
+            {
+                id: 'play',
+                title: 'How to play',
+                defaultOpen: true,
+                entries: [
+                    { id: 'a', title: 'Shown entry', when: { has: 'pistol' } },
+                    { id: 'b', title: 'Left-out entry', when: { not: { has: 'pistol' } } },
+                ],
+            },
+            {
+                id: 'story',
+                title: 'Left-out section',
+                when: { not: { has: 'pistol' } },
+                entries: [{ id: 's', title: 'S' }],
+            },
+        ],
+    });
+    const draw = (inventory: string[] | null) =>
+        render(
+            underSpoilers(
+                <ReferencePanel
+                    titleStrip={null}
+                    openPanelOptions={null}
+                    setOpenPanelOptions={() => undefined}
+                    pack={variants}
+                    packLoading={false}
+                    gameState={inventory ? state({ inventory }) : null}
+                    refOpen={{}}
+                    onToggleSection={() => undefined}
+                    guide={stubGuide()}
+                    actorNotes={null}
+                    actorPictureSrc={() => null}
+                />,
+                scopeAt('all'),
+            ),
+        ).text();
+
+    it('QUEST-43: leaves out an entry and a section whose when is unmet', () => {
+        const text = draw(['pistol']);
+        expect(text).toContain('Shown entry');
+        expect(text).not.toContain('Left-out entry');
+        expect(text).not.toContain('Left-out section');
+    });
+    it('QUEST-41: with no state read, both are drawn', () => {
+        const text = draw(null);
+        expect(text).toContain('Left-out section');
+        expect(text).toContain('Left-out entry');
+    });
+});
+
 describe('ReferencePanel while the pack loads (SHELL-30)', () => {
     it('SHELL-30: the page says its reference is loading rather than stand blank', () => {
         const { container } = panel(NOTES, [], true);
