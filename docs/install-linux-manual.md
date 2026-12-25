@@ -42,7 +42,7 @@ finished, so this is still how it is done. The phone must be on the same network
    `xbox360-gameslate <disc image>` runs EmuDeck's Xenia (under Proton) on an Xbox 360 game. A game GameSlate knows
    but you started another way isn't read: the app says "Launch <game> through GameSlate to read it",
    with that launch option.
-6. The release has the plugins in the README's games table built in. To add another, open the settings (the
+6. The release has the plugins listed in the README's Supported games section built in. To add another, open the settings (the
    cog) on your phone, paste the plugin's manifest URL under "Add plugin" (for a GitHub release,
    `https://github.com/<owner>/<repo>/releases/latest/download/manifest.json`), check the games and
    permissions it shows, and confirm. Added plugins live in `~/.local/share/gameslate/installed/`.
