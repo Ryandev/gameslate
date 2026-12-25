@@ -63,4 +63,18 @@ describe('navGraphProblems', () => {
         expect(NavGraphSchema.safeParse(graph(1, [link({})])).success).toBe(true);
         expect(NavGraphSchema.safeParse(graph(1, [link({ toLayer: '' })])).success).toBe(false);
     });
+
+    it('MAP-340: reads a link that names a cell, and one that names none as before', () => {
+        const named = NavGraphSchema.parse(graph(1, [link({ cell: 'hall' })]));
+        expect(named.links[0]?.cell).toBe('hall');
+        const plain = NavGraphSchema.parse(graph(1, [link({})]));
+        expect(plain.links[0]).not.toHaveProperty('cell');
+    });
+
+    it('MAP-340: refuses a cell that is not a cell id', () => {
+        expect(NavGraphSchema.safeParse(graph(1, [link({ cell: 'No Good!' })])).success).toBe(
+            false,
+        );
+        expect(NavGraphSchema.safeParse(graph(1, [link({ cell: '' })])).success).toBe(false);
+    });
 });
