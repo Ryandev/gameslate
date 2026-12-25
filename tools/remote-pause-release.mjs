@@ -17,8 +17,9 @@
 import { spawn } from 'node:child_process';
 import { HOLDER_ENV, signalStatus } from './wait-for-quiet.mjs';
 
-const PAUSED = /^remote (check|demo): paused, /;
-const RESUMED = /^remote (check|demo): resumed after /;
+/* the runner's own words (remote-check-games.mjs); a test holds the two together */
+export const PAUSED = /^remote (check|demo): paused, /;
+export const RESUMED = /^remote (check|demo): resumed after /;
 
 /**
  * `{ onLine(line), finish() }`: gives the holder's marker up on a "paused" line and takes it
@@ -85,7 +86,8 @@ export function runTee({ command, spawnChild = spawn, out, release }) {
             console.error(`remote-pause-tee: couldn't start ${command[0]}: ${e.message}`);
             done(1);
         });
-        child.on('exit', (code, signal) => done(code ?? signalStatus(signal)));
+        /* `close`, not `exit`: it waits for the output to end, so the last lines still arrive */
+        child.on('close', (code, signal) => done(code ?? signalStatus(signal)));
     });
 }
 

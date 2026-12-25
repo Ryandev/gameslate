@@ -7,7 +7,13 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { HOLDER_ENV, QUIET_DIR_ENV, procStartOf } from '../tools/wait-for-quiet.mjs';
 import type { Marker, Markers } from '../tools/wait-for-quiet.mjs';
-import { pauseRelease, releasingSpawn, runTee } from '../tools/remote-pause-release.mjs';
+import {
+    PAUSED as PAUSED_RE,
+    RESUMED as RESUMED_RE,
+    pauseRelease,
+    releasingSpawn,
+    runTee,
+} from '../tools/remote-pause-release.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const HOLDER = 4242;
@@ -112,6 +118,32 @@ describe('a paused remote check gives the laptop its marker back', () => {
     });
 });
 
+describe('the lines the release reads are the runner own', () => {
+    /* the runner has no seam for its log text, so this reads its source for the literals */
+    const runner = fs.readFileSync(path.join(root, 'tools/remote-check-games.mjs'), 'utf8');
+    const literal = (start: string) => {
+        const found = [...runner.matchAll(/`(remote (?:check|demo): [^`]*)`/g)]
+            .map(m => (m[1] ?? '').replace(/\$\{[^}]*(\{[^}]*\}[^}]*)*\}/g, 'X'))
+            .filter(s => s.startsWith(start));
+        expect(found.length).toBeGreaterThan(0);
+        return found;
+    };
+
+    it('REMOTE-20: every "paused" line the runner logs is read as paused, none as resumed', () => {
+        for (const line of literal('remote check: paused, ')) {
+            expect(PAUSED_RE.test(line)).toBe(true);
+            expect(RESUMED_RE.test(line)).toBe(false);
+        }
+    });
+
+    it('REMOTE-20: every "resumed" line the runner logs is read as resumed, none as paused', () => {
+        for (const line of literal('remote check: resumed after ')) {
+            expect(RESUMED_RE.test(line)).toBe(true);
+            expect(PAUSED_RE.test(line)).toBe(false);
+        }
+    });
+});
+
 function fakeChild() {
     return Object.assign(new EventEmitter(), { stdout: new EventEmitter(), kill: vi.fn() });
 }
@@ -130,10 +162,31 @@ describe('the stream helper', () => {
         });
         child.stdout.emit('data', Buffer.from('one\nremote check: pau'));
         child.stdout.emit('data', Buffer.from('sed, X is running\nlast'));
-        child.emit('exit', 0, null);
+        child.emit('close', 0, null);
         expect(await done).toBe(0);
         expect(out.join('')).toBe('one\nremote check: paused, X is running\nlast');
         expect(seen).toEqual(['one', 'remote check: paused, X is running', 'last']);
+    });
+
+    it('REMOTE-20: output that arrives after exit, before close, is still passed on', async () => {
+        const child = fakeChild();
+        const out: string[] = [];
+        const seen: string[] = [];
+        const finish = vi.fn();
+        const done = runTee({
+            command: ['ssh'],
+            spawnChild: () => child,
+            out: s => out.push(s),
+            release: { onLine: line => void seen.push(line), finish },
+        });
+        child.emit('exit', 7, null);
+        child.stdout.emit('data', Buffer.from('check failed: late line\n'));
+        expect(finish).not.toHaveBeenCalled();
+        child.emit('close', 7, null);
+        expect(await done).toBe(7);
+        expect(out.join('')).toBe('check failed: late line\n');
+        expect(seen).toEqual(['check failed: late line']);
+        expect(finish).toHaveBeenCalledTimes(1);
     });
 
     it('REMOTE-20: gives the ssh status back, and finishes the release', async () => {
@@ -145,7 +198,7 @@ describe('the stream helper', () => {
             out: () => {},
             release: { onLine: () => {}, finish },
         });
-        child.emit('exit', 255, null);
+        child.emit('close', 255, null);
         expect(await done).toBe(255);
         expect(finish).toHaveBeenCalledTimes(1);
     });
@@ -158,7 +211,7 @@ describe('the stream helper', () => {
             out: () => {},
             release: { onLine: () => {}, finish: () => {} },
         });
-        child.emit('exit', null, 'SIGTERM');
+        child.emit('close', null, 'SIGTERM');
         expect(await done).toBe(143);
     });
 

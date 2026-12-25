@@ -10,6 +10,8 @@ export interface PauseRelease {
 export interface TeeChild extends EventEmitter {
     stdout: EventEmitter;
 }
+export const PAUSED: RegExp;
+export const RESUMED: RegExp;
 export function pauseRelease(deps: {
     env: Record<string, string | undefined>;
     markers: Markers;
