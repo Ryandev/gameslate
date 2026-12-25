@@ -17,11 +17,9 @@ Read before you write the plugin's tests.
   little-endian PS1 RAM, addressed as the core's readers address it (KSEG0, KSEG1,
   sign-extended), throwing on a write outside it. Write the fields your decoder reads with
   `write(address, size, value)` / `writeFloat`, then run the source. The core holds the fakes to
-  its real readers' bounds, so a read that works here works live; don't hand-roll a
-  `GameMemory` that masks a null pointer into RAM.
+  its real readers' bounds; don't hand-roll a `GameMemory` that masks a null pointer into RAM.
 - **Ports of existing tools:** compare against the original's real output with **the same library
-  versions** that made it. A newer Pillow or numpy changes pixels on its own: Pillow 12 changed its
-  resample order, and numpy's matmul differs per CPU.
+  versions** that made it. A newer Pillow or numpy changes pixels on its own.
 - **Every bug fix gets a test that fails without the fix.** Break the code, watch it fail, restore.
 - **Acceptance criteria:** what the maintainer asks of this game (a floor's name, a song's colour,
   a count) goes in `docs/specs/<area>.md` as `- **AREA-NN** one checkable promise` (the prefix is
@@ -73,7 +71,16 @@ Read before you write the plugin's tests.
 - **A test that takes what it expects from the table it checks holds only the mapping.** Swapping
   two rows' events passed every ungated test. Keep a second literal copy of a hand-made table.
   A table transcribed from a source is tested row by row against it, never by a total
-  (2026-12-23).
+  (2026-12-23), and the expected rows come from the game's own table: four of the Bombers'
+  Notebook's hours were wrong and their test agreed (gameslate-shipofharkinian MM-51).
+- **A test that sets a flag itself can't show the game ever sets it.** Find what sets each flag in
+  the decomp, not its name: Majora's Mask names one for entering the moon and nothing sets it, so
+  the last quest could never tick (MM-53, 2026-12-25).
+- **A test on real files looks its own way,** not through the code's helpers: one that asked the code's
+  own grid passed on the fault, as slivers narrower than a cell were missing from both
+  (gameslate-shipofharkinian `8705d81`, 2026-12-25).
+- **That an entry has a `revealWhen` proves nothing.** Evaluate it in the state just before, and
+  expect it unmet.
 - **A headless recipe presses one button at a time.** Anything needing two at once (Wind Waker's
   arrow types: R while Y holds the bow drawn) can't be done; and a second Z over RetroArch's
   network pad never swung Wind Waker's Deku Leaf (four runs), so its magic stayed without a
@@ -141,7 +148,7 @@ Read before you write the plugin's tests.
   the globals it loads and stores, what it adds and which routine it calls, comparing cases with
   each other (the extra-life case calls the routine the gem case calls for a life) rather than
   pinning their addresses. A walk in address order stops at the first `b`; pass the arms of an
-  if/else on purpose (gameslate-n64, 2026-12-07).
+  if/else on purpose.
 - **Gated tests over several runs:** pass the run folders in one env var split by
   `path.delimiter`, in a fixed order, and assert each folder's snapshot count, so a missing or
   short run fails rather than passing on fewer frames (gameslate-n64, 2026-12-07).
