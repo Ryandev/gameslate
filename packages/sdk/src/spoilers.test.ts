@@ -972,3 +972,36 @@ describe('SPOILERS-46: reachedAreas', () => {
         expect(LocationMetaSchema.safeParse({ name: 'A', reachedWhen: 5 }).success).toBe(false);
     });
 });
+
+describe('SPOILERS-46: walkthroughReach and a skipped optional chapter', () => {
+    const st: GameState = {
+        phase: 'in_stage',
+        provenance: { source: 'ram', asOf: 0 },
+        locationId: 'a',
+        position: null,
+        inventory: ['key'],
+        objectives: {},
+        flags: {},
+        counters: {},
+    };
+    const ch = (id: string, done: Condition, optional?: true) =>
+        WalkthroughChapterSchema.parse({
+            id,
+            title: id,
+            ...(optional ? { optional } : {}),
+            steps: [{ id: `${id}-s`, title: id, text: id, done }],
+        });
+    const wt = {
+        chapters: [
+            ch('one', { has: 'key' }),
+            ch('errand', { has: 'nothing' }, true),
+            ch('two', { has: 'nothing' }),
+        ],
+    };
+    it('does not read a skipped optional chapter as reached', () => {
+        const reach = walkthroughReach(wt, st, {});
+        expect(reach.chapter('two')).toBe('met');
+        expect(reach.chapter('errand')).toBe('unmet');
+        expect(reach.step('errand-s')).toBe('unmet');
+    });
+});

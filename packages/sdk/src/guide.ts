@@ -267,8 +267,10 @@ function firstUntrackedAfterFurthestDone(
     const furthest = status.lastIndexOf('done');
     if (furthest < 0) return null;
     /* only a step with nothing to read: one whose flag is just unread now may be done already */
-    const at = all.findIndex(({ step }, i) => i > furthest && step.done === undefined);
-    const found = all[at];
+    const open = (i: number) => i > furthest && all[i]?.step.done === undefined;
+    /* a chapter that is not optional first (MISSIONS-36) */
+    const at = all.findIndex((a, i) => open(i) && a.chapter.optional !== true);
+    const found = all[at >= 0 ? at : all.findIndex((_, i) => open(i))];
     return found ? { ...found, tracked: false } : null;
 }
 

@@ -258,6 +258,54 @@ describe('findNextStep', () => {
         expect([next?.chapter.id, next?.step.id, next?.tracked]).toEqual(['errand', 'card', true]);
     });
 
+    it('MISSIONS-36: with only optional chapters left it takes the first of them', () => {
+        const left: Walkthrough = {
+            chapters: [
+                chapter('forest', step('sword', MET)),
+                { ...chapter('a', step('x', UNMET)), optional: true },
+                { ...chapter('b', step('y', UNMET)), optional: true },
+            ],
+        };
+        expect(findNextStep(left, state, ctx)?.chapter.id).toBe('a');
+    });
+
+    it('MISSIONS-36: an optional chapter whose last tracked step is done is behind', () => {
+        const left: Walkthrough = {
+            chapters: [
+                { ...chapter('a', step('x', UNMET), step('y', MET)), optional: true },
+                chapter('forest', step('sword', MET)),
+            ],
+        };
+        expect(findNextStep(left, state, ctx)?.tracked).not.toBe(true);
+    });
+
+    it('MISSIONS-36: NEXT does not stay in a half-done optional chapter', () => {
+        const half: Walkthrough = {
+            chapters: [
+                { ...chapter('errand', step('one', MET), step('two', UNMET)), optional: true },
+                chapter('castle', step('letter', UNMET)),
+            ],
+        };
+        const next = findNextStep(half, state, ctx);
+        expect([next?.chapter.id, next?.step.id]).toEqual(['castle', 'letter']);
+    });
+
+    it('MISSIONS-36: the untracked fallback prefers a chapter that is not optional', () => {
+        const end: Walkthrough = {
+            chapters: [
+                chapter('temple', step('arrows', MET)),
+                { ...chapter('errand', step('card')), optional: true },
+                chapter('castle', step('tower')),
+            ],
+        };
+        const next = findNextStep(end, state, ctx);
+        expect([next?.chapter.id, next?.step.id, next?.tracked]).toEqual([
+            'castle',
+            'tower',
+            false,
+        ]);
+    });
+
     it('MISSIONS-36: a chapter takes optional, and a non-boolean is refused', () => {
         const c = { id: 'a', title: 'A', steps: [{ id: 's', title: 'S', text: 't' }] };
         expect(WalkthroughChapterSchema.parse({ ...c, optional: true }).optional).toBe(true);
