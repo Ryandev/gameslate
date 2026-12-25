@@ -336,7 +336,15 @@ function twoShipFrame(t) {
             inventory: ['ocarina_of_time', 'deku_mask', 'heros_bow', 'song_sonata', 'song_soaring'],
             equipped: 'deku_mask',
             objectives: { odolwa: 'incomplete' },
-            flags: { form_deku: true },
+            /* people the save has met: the Notebook holds back the rest, and ui-check-facts reads its
+             * first entry (Romani's) */
+            flags: {
+                form_deku: true,
+                met_bombers: true,
+                met_romani: true,
+                met_grog: true,
+                met_gorman_brothers: true,
+            },
         },
     };
 }
