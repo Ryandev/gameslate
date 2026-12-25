@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { CatalogueIdSchema as Id } from './catalogue/id.js';
 import type { Condition, EvaluationContext } from './condition.js';
-import { ConditionSchema, evaluate } from './condition.js';
+import { PackConditionSchema, evaluate } from './condition.js';
 import { entryFactProblems, RewardSchema } from './facts.js';
 import type { GameState } from './types.js';
 
@@ -25,7 +25,7 @@ export const ReferenceEntrySchema = z
          * sdk 0.5.18) */
         icon: z.string().min(1).optional(),
         /** crosses the row off (a secret found); overrides owning `item` */
-        done: ConditionSchema.optional(),
+        done: PackConditionSchema.optional(),
         /** one line always shown; with it, `notes`, `rows` and `needs` open only on tap */
         summary: z.string().optional(),
         /** e.g. ocarina note glyphs: up/down/left/right/a */
@@ -49,10 +49,10 @@ export const ReferenceEntrySchema = z
         locationId: z.string().min(1).optional(),
         /** a "?" at spoiler level 2 and left out at level 1 until this holds (SPOILERS-06,
          * SPOILERS-11); absent = an entry nobody finds is shown */
-        revealWhen: ConditionSchema.optional(),
+        revealWhen: PackConditionSchema.optional(),
         /** the entry is drawn only while this holds; unmet it is left out, unknown it is drawn
          * (QUEST-40, QUEST-41) */
-        when: ConditionSchema.optional(),
+        when: PackConditionSchema.optional(),
     })
     .strict();
 export type ReferenceEntry = z.infer<typeof ReferenceEntrySchema>;
@@ -72,7 +72,7 @@ export const ReferenceSectionSchema = z
             .strict()
             .optional(),
         /** the whole section is drawn only while this holds (QUEST-40, QUEST-41) */
-        when: ConditionSchema.optional(),
+        when: PackConditionSchema.optional(),
         entries: z.array(ReferenceEntrySchema).min(1),
     })
     .strict()
@@ -96,12 +96,12 @@ export const WalkthroughStepSchema = z
         /** what to do, in a sentence or two; shown on tap */
         text: z.string().min(1),
         /** absent: nothing in the save says it's done, so it reads "not tracked" */
-        done: ConditionSchema.optional(),
+        done: PackConditionSchema.optional(),
         needs: z.array(Id).optional(),
         pinId: z.string().min(1).optional(),
         locationId: z.string().min(1).optional(),
         /** its title is safe to show before it's reached once this holds (SPOILERS-06, sdk 0.6.0) */
-        revealWhen: ConditionSchema.optional(),
+        revealWhen: PackConditionSchema.optional(),
     })
     .strict();
 export type WalkthroughStep = z.infer<typeof WalkthroughStepSchema>;
@@ -112,7 +112,7 @@ export const WalkthroughChapterSchema = z
         title: z.string().min(1),
         locationId: z.string().min(1).optional(),
         /** its title is safe to show before it's reached once this holds (SPOILERS-06, sdk 0.6.0) */
-        revealWhen: ConditionSchema.optional(),
+        revealWhen: PackConditionSchema.optional(),
         steps: z.array(WalkthroughStepSchema).min(1),
     })
     .strict();

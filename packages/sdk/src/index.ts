@@ -8,6 +8,7 @@ export * from './map/levels.js';
 export * from './logic.js';
 export * from './condition.js';
 export * from './catalogue/catalogue.js';
+export * from './catalogue/resolve-named-conditions.js';
 export * from './count-repeats.js';
 export * from './counter-opens.js';
 export * from './guide.js';

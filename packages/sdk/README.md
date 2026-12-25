@@ -850,4 +850,14 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   - a plugin's sandbox refuses a build none of its sources verified, instead of using the first
     source.
 
+## Named conditions
+
+A catalogue may carry a `conditions` table, and any condition in the catalogue may be
+`{ ref: '<name>' }`, so a gate repeated across a pack is written once (NAMEDCOND-01). The table and
+the `{ ref }` need the sdk release that carries them, the next minor after 0.33.0: an older core
+refuses every pack that has either, since it does not know the shape. A pack that uses neither parses
+and runs unchanged. The names are resolved once where a catalogue is loaded; a plugin's own test that
+runs `evaluate`, `collectReferences` or `unpairedUnprovenGates` over its catalogue passes it through
+`resolveNamedConditions` first. A `{ ref }` is refused in a map, navigation or actor-notes file.
+
 MIT licensed.
