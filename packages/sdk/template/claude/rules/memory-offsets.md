@@ -372,7 +372,7 @@ pinned to an address: `memory.mono.find()` (sdk 0.29.0) finds classes and fields
   a `destroyed` one. For an `unread` one call `memory.refreshMappings()` (a new room may be in memory
   mapped since) and keep its last place no longer than a poll or two. It says
   `refused` for a Unity version the core has no layout for: say so in the README.
-- **Whether it can be seen** comes with each place, as `seen` (sdk 0.35.0): `active` (its GameObject and
+- **Whether it can be seen** comes with each place, as `seen` (sdk 0.34.0): `active` (its GameObject and
   every parent switched on), `renderer` (`enabled`, only for a renderer: ask for the address of the
   `SpriteRenderer` an enemy's class keeps, since the enemy itself says `none`) and a sprite's `alpha`.
   `unknown` is neither seen nor hidden, and may last: keep what you showed for a poll or two at most,

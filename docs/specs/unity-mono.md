@@ -43,7 +43,7 @@ own (native) memory, so a pack could place only what happens to note its positio
   the transform), the tree of transforms it is in and its number there. A tree keeps three lists by
   that number: each one's place in its parent, its parent's number, and the transform itself. The
   place in the scene is the object's own, scaled, turned and moved by each parent in turn.
-- **Whether it can be seen** (`seen`, sdk 0.35.0) comes with each place, three facts of the
+- **Whether it can be seen** (`seen`, sdk 0.34.0) comes with each place, three facts of the
   engine's: `active`, its GameObject and every parent are switched on; `renderer`, whether it is
   enabled, when the object asked for is itself a renderer (`none` when it isn't); and `alpha`, how clear a
   sprite's colour is. A script and its picture are often on different objects, so a pack asks for

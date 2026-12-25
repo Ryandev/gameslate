@@ -30,7 +30,7 @@ const UnityNativeOffsetsSchema = z.object({
     transforms: Offset,
     /** one place: its size, and where in it the rotation and the scale are, after the position */
     place: z.object({ bytes: Offset, rotation: Offset, scale: Offset }),
-    /** what tells whether it can be seen; a core before sdk 0.35.0 says nothing of it */
+    /** what tells whether it can be seen; a core before sdk 0.34.0 says nothing of it */
     seen: z
         .object({
             /** in a GameObject: a byte, 1 while it and every parent are switched on */

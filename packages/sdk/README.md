@@ -155,7 +155,7 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `getMonoField`, `getMonoStatic` and `readMonoString`), many addresses in one call
   (`memory.readMany`), and a build's `gameCodeSha1`: a Unity program is read only when its
   `Assembly-CSharp.dll` is one the build pins (`docs/specs/unity-mono.md` in the core).
-- **0.35.0** (MONO-23 to MONO-25, #502): `readUnityPlaces` says of each object that stands somewhere
+- **0.34.0** (MONO-23 to MONO-25, #502): `readUnityPlaces` says of each object that stands somewhere
   whether it can be seen, as `seen`: `active` (its GameObject and every parent switched on), `renderer`
   (`on`, `off`, or `none` for an object that isn't a renderer: ask for the renderer's address) and a
   sprite's `alpha`. What can't be told is `unknown`, and all of it is on a core older than this
