@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { actorsInDrawnCells, stateWithDrawnActors, unnamedActorCells } from './actor-cells.js';
-import { EnemyActorSchema, type EnemyActor, type GameState } from '../types.js';
+import { EnemyActorSchema, type EnemyActor, type PlacedActor, type GameState } from '../types.js';
 
 const base: GameState = {
     phase: 'in_stage',
@@ -21,7 +21,7 @@ const layer = {
     },
 };
 
-const actor = (id: string, extra: Partial<EnemyActor> = {}): EnemyActor => ({
+const actor = (id: string, extra: Partial<PlacedActor> = {}): PlacedActor => ({
     id,
     label: id,
     x: 0,

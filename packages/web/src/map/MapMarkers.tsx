@@ -4,7 +4,7 @@ import {
     effectiveLandmarkKind,
     findPinIcon,
     type CustomMapPin,
-    type EnemyActor,
+    type PlacedActor,
     type GameState,
     type MapLandmark,
     type PinCategory,
@@ -215,8 +215,8 @@ function PlayerPin({ pinRef }: { pinRef: RefObject<HTMLDivElement | null> }) {
 
 /** Live actors streamed from the game's memory. */
 function LiveActors(props: {
-    npcs: readonly EnemyActor[];
-    enemies: readonly EnemyActor[];
+    npcs: readonly PlacedActor[];
+    enemies: readonly PlacedActor[];
     view: MapView3D;
     token: (id: string, kind: string, label: string) => string | null;
     onOpen: (lm: MapLandmark) => void;
@@ -250,8 +250,8 @@ function LiveActors(props: {
 
 export function MapMarkers(props: {
     view: MapView3D;
-    npcs: readonly EnemyActor[];
-    enemies: readonly EnemyActor[];
+    npcs: readonly PlacedActor[];
+    enemies: readonly PlacedActor[];
     /** co-op partners on this floor (COOP-05) */
     partners: readonly PartnerOnMap[];
     landmarks: readonly MapLandmark[];

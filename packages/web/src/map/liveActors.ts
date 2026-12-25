@@ -1,4 +1,4 @@
-import type { EnemyActor, MapLayer } from '@gameslate/sdk';
+import { isPlaced, type EnemyActor, type MapLayer, type PlacedActor } from '@gameslate/sdk';
 
 /* Live NPCs and enemies streamed from the game's memory: which floor shows them, and which rooms
  * they cover (where the registry's static actor pins would be duplicates). */
@@ -9,9 +9,10 @@ export function actorsOnFloor<T extends EnemyActor>(
     floor: Pick<MapLayer, 'rooms' | 'yRange'>,
     floorCount: number,
     allRooms: ReadonlySet<number>,
-): T[] {
+): Array<T & PlacedActor> {
     const rooms = new Set(floor.rooms);
-    return actors.filter(a => {
+    /* a boss with no position (MAP-230) is on no floor: it has no marker */
+    return actors.filter(isPlaced).filter(a => {
         if (
             a.roomId !== undefined &&
             rooms.size > 0 &&
@@ -46,6 +47,7 @@ export function roomsCoveredLive(
     const rooms = new Set<number>();
     if (actors === undefined) return rooms;
     if (playerRoomId !== undefined) rooms.add(playerRoomId);
-    for (const a of actors) if (a.roomId !== undefined) rooms.add(a.roomId);
+    /* one with no position (MAP-230) covers no room: no marker stands there */
+    for (const a of actors) if (isPlaced(a) && a.roomId !== undefined) rooms.add(a.roomId);
     return rooms;
 }
