@@ -144,52 +144,79 @@ describe('openPanel', () => {
     });
 });
 
-/* A page with the cog and, when `toast`, the rebuild toast over the card heads until its
- * Dismiss is clicked: the order of clicks is what a player's would be. */
-function toastPage(toast: boolean) {
+/* A page whose toast shows after `appearsAfter` ms (null: never) and goes after Dismiss is
+ * clicked, unless `sticks`; `clickError` makes the click throw. A wait for "visible" that the
+ * toast misses throws as Playwright does, a TimeoutError. */
+function toastPage(opts: { appearsAfter: number | null; sticks?: boolean; clickError?: Error }) {
     const log: string[] = [];
-    let up = toast;
-    return {
-        log,
-        locator(selector: string) {
-            return {
-                count: () => Promise.resolve(selector.includes('rebuild-toast') && up ? 1 : 0),
-                first: () => ({
-                    click: () => {
-                        log.push(`click ${selector}`);
-                        if (selector.includes('aria-label="Dismiss"')) up = false;
-                        return Promise.resolve();
-                    },
-                }),
-                waitFor: () => {
-                    log.push(`gone ${up ? 'no' : 'yes'}`);
-                    return Promise.resolve();
-                },
-            };
-        },
+    let dismissed = false;
+    const locator = (selector: string) => {
+        const l = {
+            first: () => l,
+            click: () => {
+                log.push(`click ${selector}`);
+                if (opts.clickError) return Promise.reject(opts.clickError);
+                dismissed = true;
+                return Promise.resolve();
+            },
+            waitFor: ({ state }: { state: string }) => {
+                log.push(`wait ${state}`);
+                if (state === 'visible') {
+                    if (opts.appearsAfter !== null)
+                        return new Promise(resolve => setTimeout(resolve, opts.appearsAfter));
+                    const e = new Error('Timeout 4000ms exceeded');
+                    e.name = 'TimeoutError';
+                    return Promise.reject(e);
+                }
+                return dismissed && !opts.sticks
+                    ? Promise.resolve()
+                    : Promise.reject(new Error('still there'));
+            },
+        };
+        return l;
     };
+    return { log, locator };
 }
 
 describe('dismissRebuildToast', () => {
+    const DISMISS = 'click .rebuild-toast [aria-label="Dismiss"]';
+
     it("SHELL-53: presses the toast's Dismiss and waits for it to go, as a player would", async () => {
-        const page = toastPage(true);
+        const page = toastPage({ appearsAfter: 0 });
         await dismissRebuildToast(page);
-        expect(page.log).toEqual(['click .rebuild-toast [aria-label="Dismiss"]', 'gone yes']);
+        expect(page.log).toEqual(['wait visible', DISMISS, 'wait detached']);
     });
 
-    it('does nothing when the game has no toast', async () => {
-        const page = toastPage(false);
+    it('a toast that renders late (data arriving after the tabs) is still dismissed', async () => {
+        const page = toastPage({ appearsAfter: 30 });
         await dismissRebuildToast(page);
-        expect(page.log).toEqual([]);
+        expect(page.log).toEqual(['wait visible', DISMISS, 'wait detached']);
+    });
+
+    it('does nothing, without failing, when the game has no toast', async () => {
+        const page = toastPage({ appearsAfter: null });
+        await dismissRebuildToast(page);
+        expect(page.log).toEqual(['wait visible']);
+    });
+
+    it('a toast that never goes fails loudly', async () => {
+        const page = toastPage({ appearsAfter: 0, sticks: true });
+        await expect(dismissRebuildToast(page)).rejects.toThrow('still there');
+    });
+
+    it('a Dismiss click that throws propagates', async () => {
+        const page = toastPage({ appearsAfter: 0, clickError: new Error('covered') });
+        await expect(dismissRebuildToast(page)).rejects.toThrow('covered');
     });
 
     it('openSettingsPage clicks the cog, then closes the toast', async () => {
-        const page = toastPage(true);
+        const page = toastPage({ appearsAfter: 0 });
         await openSettingsPage(page);
         expect(page.log).toEqual([
             'click [data-panel-tab="settings"]',
-            'click .rebuild-toast [aria-label="Dismiss"]',
-            'gone yes',
+            'wait visible',
+            DISMISS,
+            'wait detached',
         ]);
     });
 });

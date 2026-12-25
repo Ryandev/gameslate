@@ -21,12 +21,14 @@ export function openPanel(
 ): Promise<void>;
 
 /** The Playwright page calls `dismissRebuildToast` and `openSettingsPage` make. */
+export interface ToastLocator {
+    first(): ToastLocator;
+    click(): Promise<unknown>;
+    waitFor(options: { state: 'visible' | 'detached'; timeout?: number }): Promise<unknown>;
+}
+
 export interface ToastPage {
-    locator(selector: string): {
-        count(): Promise<number>;
-        first(): { click(): Promise<unknown> };
-        waitFor(options: { state: 'detached' }): Promise<unknown>;
-    };
+    locator(selector: string): ToastLocator;
 }
 
 export function dismissRebuildToast(page: ToastPage): Promise<void>;

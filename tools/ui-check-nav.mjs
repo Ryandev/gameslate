@@ -24,6 +24,9 @@ export async function panelTabs(page) {
     return ids.filter(id => id !== 'settings').map(id => PANEL_LABEL[id]);
 }
 
+/* How long a page has to show the toast before there is taken to be none. */
+const REBUILD_TOAST_SETTLE_MS = 4000;
+
 /**
  * Closes the rebuild toast (SHELL-53) with its Dismiss button, as a player would, when it is up:
  * it lies over card heads at a phone's width while a game's maps are older than its plugin's
@@ -31,10 +34,17 @@ export async function panelTabs(page) {
  * Every check that clicks a card head goes through this, whichever way it reached the page.
  */
 export async function dismissRebuildToast(page) {
-    const dismiss = page.locator('.rebuild-toast [aria-label="Dismiss"]');
-    if ((await dismiss.count()) === 0) return;
-    await dismiss.first().click();
-    await page.locator('.rebuild-toast').waitFor({ state: 'detached' });
+    const toast = page.locator('.rebuild-toast').first();
+    /* it renders when the plugin and maps data arrive, after the tabs: wait a bounded while */
+    try {
+        await toast.waitFor({ state: 'visible', timeout: REBUILD_TOAST_SETTLE_MS });
+    } catch (cause) {
+        /* Recovered: a game whose maps are current has no toast, which shows as this timeout. */
+        if (cause instanceof Error && cause.name === 'TimeoutError') return;
+        throw cause;
+    }
+    await page.locator('.rebuild-toast [aria-label="Dismiss"]').first().click();
+    await toast.waitFor({ state: 'detached' });
 }
 
 /** Opens Settings (the bar's cog), the rebuild toast closed as a player would. */
