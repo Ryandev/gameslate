@@ -14,6 +14,11 @@ import { emptyMesh, mapLayerIds } from './ui-check-tilt.mjs';
 
 export const PHONE_WIDTHS = [340, 390];
 
+/* the mode button, offered once the level's plan has loaded (MAP-218), later than Tilt */
+const MODE_BUTTON = '.map-bar-bottom button[title^="Switch between Render"]';
+/* room for a loaded runner to fetch and read a whole level's plan (Doom's is large) */
+const MODE_BUTTON_MS = 15000;
+
 /** A page at `width` on which every map layer has a drawn picture and a mesh. */
 async function pageWithEverything(browser, url, game, width) {
     const origin = new URL(url).origin;
@@ -153,6 +158,17 @@ export async function checkMapTools(browser, { url, game, expect, outDir }) {
                 .waitFor({ timeout: 5000 })
                 .then(() => true)
                 .catch(() => false);
+            /* a bounded wait, and a failure if the button never comes: never a skip */
+            const hasMode = await page
+                .locator(MODE_BUTTON)
+                .waitFor({ timeout: MODE_BUTTON_MS })
+                .then(() => true)
+                .catch(() => false);
+            expect(
+                game,
+                hasMode,
+                `MAP-211: at ${width}px no mode button within ${MODE_BUTTON_MS} ms (the plan never loaded, or has none)`,
+            );
             const flat = await readTools(page);
             /* MAP-43, MAP-44 */
             const atFlat = rowProblems(flat, ['Tilt', 'Render', 'Follow']);
@@ -182,8 +198,7 @@ export async function checkMapTools(browser, { url, game, expect, outDir }) {
                 path: path.join(outDir, `map-tools-${game}-${width}-zoomed.png`),
             });
             /* the next mode's word, "Outline", is the wider one */
-            const modeButton = '.map-bar-bottom button[title^="Switch between Render"]';
-            await page.click(modeButton);
+            await page.click(MODE_BUTTON);
             const outline = rowProblems(await readTools(page), ['Outline', 'Follow']);
             /* MAP-44 */
             expect(
@@ -192,7 +207,7 @@ export async function checkMapTools(browser, { url, game, expect, outDir }) {
                 `MAP-44: at ${width}px, zoomed, tilted, Outline: ${outline.join('; ')}`,
             );
             /* a plan with lines has a third mode, Hybrid, in the same place */
-            await page.click(modeButton);
+            await page.click(MODE_BUTTON);
             const third = await readTools(page);
             if (third.buttons.some(b => b.name === 'Hybrid')) {
                 const hybrid = rowProblems(third, ['Hybrid', 'Follow']);
