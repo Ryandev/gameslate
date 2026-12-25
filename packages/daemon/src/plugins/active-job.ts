@@ -1,0 +1,12 @@
+import type { JobStatus } from '@gameslate/sdk';
+import type { RunningJob } from '../assets/job-worker.js';
+
+/** The job being run: its status, and its worker once its downloads are in. */
+export interface ActiveJob {
+    status: JobStatus;
+    running: RunningJob | null;
+    /** cancelled before its worker started (while fetching its downloads) */
+    cancelled: boolean;
+    /** the place the player entered since the job began (MAP-332, tellPlace) */
+    enteredPlace?: string | null;
+}

@@ -13,6 +13,9 @@ Read before you name anything the player may not have met: missions, checklist r
   by an unmet `availableWhen` is counted among the hidden. Check it in a test with
   `getMissionReach`: a fresh save reaches the first mission, a mid-game save the one the player is
   on, and a mission ahead is `'ahead'`, not `'unknown'`.
+- **`availableWhen` isn't a filter: its holding counts as reaching the mission.** One mission per
+  player character, each with its own `availableWhen`, named Castlevania's hidden bosses at once, with
+  every unit test green. After any change to missions, look at pictures of an early save (2026-12-25).
 - **Mark spoilers (sdk 0.6.0).** The player picks one spoiler level per game in the core
   (design rule 11): "Only what I've found", "What's left, not what it is" (the default) or
   "Everything", and every page, the map and the chat draw by it. Found and reached things are

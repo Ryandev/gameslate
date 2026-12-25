@@ -97,8 +97,32 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
 
 A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** (MAP-191, #517): …`), not here; the lead moves those files' bullets under the new version at publish (`docs/specs/sdk-changes.md`).
 
-`0.5.x` to `0.38.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
+`0.5.x` to `0.39.x` speak plugin contract (`sdkApi`) 5: new versions add tools and optional fields, never change or remove what the contract has. The core refuses a plugin built for another contract, except contract 4 until contract 6 (below).
 
+- **0.39.0** (MAP-340, MAP-341, #604): a walk link may name the map `cell` its near side is in, as a
+  pin does; the Map side of it follows. Optional: walk
+  data without it reads as before. New exports `cellWithheld` and `navLinkCellProblems(gameId, graphs,
+  layers)`, which a plugin's extractor test asks whether a link names a cell its floor's `exploredWhen`
+  doesn't. A plugin naming a cell on a link requires `@gameslate/sdk` ^0.39.0, since an older core strips it.
+- **0.39.0** (PADREF-66, PADREF-67, #540): a pad row's `withDirection` also goes on a row whose `buttons` hold the D-pad (a move that presses the D-pad by itself, Castlevania's Duck), not only on one whose `with` does. A pack that uses it sets `minSdk` to `0.39.0`: an older core refuses the row.
+- **0.39.0** (PADREF-75): the PS pad's L2 and R2 and the Xbox pad's LT and RT run their sides down under L1 and R1 (LB and RB), which cover them, so the picture shows their side curves and top with no loose corner. Their outline paths changed; a pack's `buttons` ids did not.
+- **0.39.0** (MISSIONS-37, #568): `findNextStep` also returns `passedOver`, the steps with no done condition between the furthest step done and the next step. Additive: which step is next is unchanged; no `minSdk` needed.
+- **0.39.0** (FILES-27 to FILES-29, #551): a `files` pattern with `*` as its folder part
+  (`*/*.gdi`) now reaches folders named for a release, with spaces, brackets, apostrophes,
+  commas, `&`, `!` and `+` ("Sonic Adventure (USA)"), as well as plain ones. `.`-hidden folders,
+  links, control, bidi and zero-width characters and Windows device names stay out, and the
+  names a manifest may write are as strict as before. A player who accepted such a pattern
+  earlier is asked again, since it reaches more. A plugin needs nothing changed, but one that relies on
+  the wider reach (a disc folder with a space in its name) sets `minSdk` to `0.39.0`: an older
+  core reaches only plain names and would leave that folder out. A plugin that
+  worked round it by listing the folder's own name can drop that.
+- **0.39.0** (OUTLIM-01, OUTLIM-02, #539): a map build past the 256 MB output limit fails naming the
+  asset, the bytes it had written and the limit, and the sandbox is switched off even if the asset
+  caught the refusal. `AssetSandbox` takes an optional `maxOutputBytes`.
+- **0.39.0** (REMOTE-17): the plugin template's `tools/remote-check.mjs` (and its `.d.mts` and test) is the
+  core's again, and the template gains `tools/remote-check-watch.mjs` (+ `.d.mts`, test): stopping a
+  `check-and-commit --remote` stops its run on the PC. An existing plugin repo copies the four tool files
+  and the two tests by hand; no `minSdk` needed.
 - **0.38.0** (PADREF-53 to PADREF-55, #540): a pad row takes `withDirection`, the way a held D-pad is
   held (`up`, `down`, `left`, `right`, `forward`, `back` and the diagonals), and a `PadUse` carries
   it. A pack that uses it sets `minSdk` to `0.38.0`: the row schema is strict.

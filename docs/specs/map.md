@@ -801,6 +801,19 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   amounts, in sight or to assistive technology. Off with "Health bars" (MAP-194). _(#553)_
 - **MAP-304** With "Health bars" off (MAP-194) none of it is drawn: no bar under a name or pin
   (MAP-301), none in the card (MAP-303); the enemies stay. _(#553)_
+- **MAP-344** With "Health bars" on, in a game whose live enemies carry health (some enemy of
+  this game has had `health` in the state this session: once seen it stays true for the game, so a
+  room with no live enemy still says it), the card of an enemy's pin that is not live (no live enemy has its id
+  and name) says "Its health shows once you're near it" where the bar goes. _(#599, the
+  maintainer, 2026-12-25: "no enemy health bar on tap still")_
+- **MAP-345** The line is not said with "Health bars" off, in a game whose live enemies carry no
+  health, for a pin that is no enemy, for an enemy the level holds back (MAP-303), for a pin that is
+  done (the game's tick or the player's own) and not live, which will never have a bar, or for a
+  live enemy whose health the game doesn't give, or one with the pin's id under another name
+  (those cards say nothing, as before). What one game gave is not said of another. _(#599)_
+- **MAP-346** When the enemy of an open card that was not live becomes live (the same id and
+  name), the bar and amounts take the line's place (MAP-303). An enemy that was live and left
+  keeps its last reading and says "Defeated or out of sight", not the line. _(#599)_
 
 ### Secret cells (#412)
 
@@ -826,6 +839,22 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   Hybrid) and the mode button: the picture does not show in its place and the button does not go.
   Only once the plan is known to be missing (its fetch finished and found none) does the level fall
   back to Render alone (MAP-218). _(#529, the lead: seen at each new room with the plan slowed)_
+- **MAP-244** Hybrid shows a `walls` stroke only where the Outline would draw that wall at the
+  player's height: where the Outline draws the level's walls from its heights (MAP-69, MAP-71),
+  Hybrid draws those walls instead of the plan's `walls` strokes, the near ones (within the near
+  distance of the height the shading is relative to, MAP-70) as the same light line over a dark edge
+  as its other lines (MAP-213), none beyond, and the set moves with the player's height as the
+  Outline's does (MAP-90), with the rooms the spoiler level hides left out (MAP-19, MAP-214). Strokes
+  with no role are drawn as before. No ground is drawn. _(#560, the lead: Vagrant Story's plans
+  gained lines neither the picture nor the Outline shows, Demon's Souls' Boletarian Palace every wall
+  of the level)_
+- **MAP-245** Where the Outline draws the SVG (a plan without heights, a device without WebGL2 or
+  too slow at it, a heights file that does not load, MAP-72), Hybrid draws the plan's `walls`
+  strokes as they are (MAP-241): whatever the Outline shows there. _(#560)_
+- **MAP-246** The frame round a plan (MAP-240) is judged against the bounds of its strokes: a fill
+  that reaches past it does not make it a wall, so a plan of fills and a frame offers no Hybrid
+  however far a dark fill spreads. A box that a stroke lies outside is still a wall. _(#560: 94 Legend
+  of Mana scenes offered a Hybrid that added only a box)_
 - **MAP-255** The Map's corner buttons (Tilt, the mode, Follow) have a solid backing when active,
   the floor buttons' own (`--active-bg` with `--active-ink`), so their text reads over bright ground
   such as a picture zoomed in. _(#529, the lead: pale text on a see-through button)_
@@ -864,3 +893,38 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-323** A part's stamp is saved when the part is stored, not at the run's end, through a
   file that is replaced whole. A build whose process is killed after some parts leaves them as up
   to date for the next run, which builds only the rest. _(#594)_
+- **MAP-330** While a build runs, the player walking into a place whose map is not up to date
+  moves the parts that build it to the front of what is still waiting. Not up to date means no
+  map yet, or a map an older plugin version, an older core or other files left (its stamp no
+  longer matches): the parts a run lists to build. A part already being built finishes where it
+  is. A build that began in one place goes on in the order it had, with the entered place's parts
+  first, not through the places it was first asked for. _(#311: a 2 Ship 2 Harkinian build began
+  outside Woodfall Temple, the player walked into the temple, and it went on through Clock Town
+  in the listed order)_
+- **MAP-331** Moving back and forth between places while a build runs builds no part twice and
+  starves none: each move puts the entered place's waiting parts first, in their listed order,
+  and the others keep theirs, so every part waiting is built once, and the run ends with the same
+  parts built as without the moves. _(#311)_
+- **MAP-332** The place reaches a running build as a message to it, not a restart: when the live
+  state's place changes (not the first sample of a game, which `firstLocation` covers, MAP-51) the
+  daemon tells the running build of that game; a build of another game, or none running, is told
+  nothing. A place the player entered while the game's files were still being fetched is the one
+  the build starts with. The Map's words for the place (MAP-45) are unchanged: it says "Building
+  this level's map…" for a place with no map yet, and keeps showing an older map until the new one
+  is stored. The neighbouring levels are not built next: the plugin has no way to name them yet
+  (#311 asks to leave it out unless cheap). _(#311)_
+- **MAP-367** `navReturnProblems(graphs, oneWay?)` lists, one line each naming the floor, a link
+  with `toLayer` (to another floor) whose target floor has no link back to its floor, unless the
+  link's `kind` is `drop` or the plugin names it in `oneWay` (`{ layer, link, why }`). A `oneWay`
+  entry with an empty `why`, or naming no link that lacks a way back, is a line too, so the list
+  can't go stale. The graphs are made on the player's PC, so a plugin's extractor test asks it,
+  not `validate`. _(the maintainer, 2026-12-25, #610: a way to another floor with no way back)_
+
+
+- **MAP-340** A walk link may name the map cell its near side is in (`cell`, the same ids as a pin's
+  MAP-99 and MAP-19's `exploredWhen`; sdk 0.39.0). It is optional: walk data without it parses as
+  before, and a `cell` that isn't a cell id is refused. _(#604)_
+- **MAP-341** `navLinkCellProblems(gameId, graphs, layers)` lists, as one line for the game naming how many
+  links and the first, each link whose `cell` isn't a key of its own floor's `exploredWhen`, as MAP-124
+  does for a pin; a link naming no cell is never one. The graphs are made on the player's PC, so a
+  plugin's extractor test asks it, not `gameslate-plugin validate`. _(#604)_
