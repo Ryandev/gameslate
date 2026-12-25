@@ -275,17 +275,17 @@ export function padUnseen(onlyGames, seen, wanted) {
         .map(game => `ui-check-pad never saw a pad in ${game}, whose pack names one`);
 }
 
-/* The demo games whose packs name a pad. None yet: the packs are pinned (tools/demo-plugin) and the
- * plugin repos add `pad` after #537 ships, so nothing measures a pad until one is listed here. */
-export const PAD_DEMO_GAMES = [];
+/* The demo games whose packs name a pad: both games of the pinned Ship of Harkinian pack (the
+ * plugin's Ref names a pad, #537). A full run fails for one of them that drew none (PADREF-83),
+ * so the check cannot pass with no pad drawn at all. */
+export const PAD_DEMO_GAMES = ['2ship2harkinian', 'ship-of-harkinian'];
 
 /** The run's failures for the games in PAD_DEMO_GAMES that never showed a pad. */
 export function padMissed(onlyGames) {
-    if (PAD_DEMO_GAMES.length === 0)
-        console.log(
-            'ui-check-pad: no demo pack names a pad yet, so no drawn pad was measured (Thinkpad TODO, #537)',
-        );
-    return padUnseen(onlyGames, seenIn, PAD_DEMO_GAMES);
+    const missed = padUnseen(onlyGames, seenIn, PAD_DEMO_GAMES);
+    if (!onlyGames && missed.length === 0)
+        console.log(`ui-check-pad: a pad was drawn and measured in ${PAD_DEMO_GAMES.join(', ')}`);
+    return missed;
 }
 
 /** One pad: each label or row tapped in turn, the page measured with its box open. */
