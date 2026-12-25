@@ -862,8 +862,12 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   same floor within that distance, gets no second tag. _(#596)_
 - **MAP-314** The tags follow the spoiler level as the floor buttons do (SPOILERS-36): no tag leads
   to a floor the level withholds from the list (the floors shown and the player's own are never
-  withheld). A link names no map cell, so a room not explored (MAP-99) leaves its tag as it is:
-  unknown is never "not explored". _(#596)_
+  withheld). _(#596)_
+- **MAP-344** A link names no map cell yet, and a tag could hang in the empty space of a room not
+  drawn, which gives the room away. So at "Only what I've found", where the shown floor holds rooms
+  back (MAP-19 `exploredWhen` or `secretWhen`), no MAP-312 tag is drawn; at the other levels, and
+  where no room is held back, the tags are as MAP-312 says. A route's own tags (MAP-13) stay. Once
+  a link can name its cell, the tag follows that cell as a pin does (MAP-99). _(#596, review)_
 - **MAP-315** Tapping such a tag shows the floor it names with the camera centred on where the way
   comes out, at least as zoomed in as a tap on the route banner (MAP-13's tags do the same, centred
   on where the route arrives, or for "From <floor>" on the way's own place), and follows the player's

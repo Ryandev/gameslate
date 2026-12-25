@@ -1,10 +1,11 @@
-import { guardNotNull, type MapLayer } from '@gameslate/sdk';
+import { guardNotNull, layerHidesCells, type MapLayer } from '@gameslate/sdk';
 import { floorExitsToMark } from '../nav/floorExits.js';
 import type { FloorTags, ShowFloor } from '../map/MapFloorTags.js';
 import type { MapPanelProps } from '../map/map-types.js';
 import type { useMapLayer } from './useMapLayer.js';
 import type { useMapRouting } from './useMapRouting.js';
 import type { useMapView } from './useMapView.js';
+import { useSpoilers } from '../widgets/Spoilers.js';
 
 /* Tapping a floor tag centres the map at least this zoomed in, as a tap on the route banner does. */
 export const FLOOR_TAG_FOCUS_ZOOM = 2.05;
@@ -27,8 +28,12 @@ export function useFloorTags(
     },
 ): FloorTags {
     const { activeLayer, playerLayer } = layer;
+    const { scope } = useSpoilers();
+    /* MAP-344: a link names no map cell yet, so at "Only what I've found" its tag could hang in a
+     * room that is not drawn: where the shown floor holds rooms back, none is marked */
+    const unknownCell = scope.level === 'found' && layerHidesCells(activeLayer, scope.level);
     const exits =
-        p.mapOptions.showFloorExits === false
+        p.mapOptions.showFloorExits === false || unknownCell
             ? []
             : floorExitsToMark({
                   nav: routing.nav,

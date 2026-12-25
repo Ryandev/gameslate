@@ -1,5 +1,11 @@
 import { act } from 'react';
-import type { LocationMapConfig, NavGraph, NavLink, Position3D } from '@gameslate/sdk';
+import type {
+    LocationMapConfig,
+    NavGraph,
+    NavLink,
+    Position3D,
+    SpoilerLevel,
+} from '@gameslate/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as ViewModule from '../hooks/useMapView.js';
 import { MapPanel } from './MapPanel.js';
@@ -332,5 +338,43 @@ describe('MapPanel tags centre the floor they show (MAP-315)', () => {
         expect(focus.layer.id).toBe('f1');
         expect(focus.world[0]).toBeCloseTo(90, 0);
         expect(zoom).toBe(2.05);
+    });
+});
+
+describe('MapPanel holds back a way into a room not drawn (MAP-344)', () => {
+    afterEach(() => vi.unstubAllGlobals());
+    /* Floor 1 has a room the level draws only once explored; its stairs name no cell */
+    const withRooms = (rooms: boolean): LocationMapConfig => {
+        const base = twoFloors();
+        const [first, second] = base.layers;
+        if (!first || !second) throw new Error('no layers');
+        const hidden = rooms ? { exploredWhen: { hall: { flag: 'seen' } } } : {};
+        return { ...base, layers: [{ ...first, ...hidden }, second] };
+    };
+    const open = async (level: SpoilerLevel, rooms: boolean) => {
+        serve(GRAPHS);
+        const gameState = state({ position: null });
+        const props = mapPanelProps({
+            mapConfig: withRooms(rooms),
+            gameState,
+            localNavs: new Set(['f1', 'f2']),
+            positionRef: { current: { x: 50, y: 0, z: 50, headingDeg: 0 } },
+            yCoord: 0,
+        });
+        const r = render(
+            underSpoilers(<MapPanel {...props} />, scopeAt(level, { state: gameState })),
+        );
+        await settle();
+        return exitTags(r);
+    };
+
+    it("MAP-344: at 'Only what I've found', a place with rooms held back marks no way whose cell is unknown", async () => {
+        expect(await open('found', true)).toEqual([]);
+    });
+
+    it('MAP-344: at the other levels, or with no room held back, the way is marked as before', async () => {
+        expect(await open('left', true)).toEqual(['Up to Floor 2']);
+        expect(await open('all', true)).toEqual(['Up to Floor 2']);
+        expect(await open('found', false)).toEqual(['Up to Floor 2']);
     });
 });
