@@ -381,10 +381,20 @@ export default tseslint.config(
     },
     ...DEBUG_SCOPE.map(scope => ({
         ...scope,
+        plugins: { gameslate },
         rules: {
+            'gameslate/no-debug-module': 'error',
             'no-restricted-imports': [
                 'error',
                 {
+                    /* `debug/src/browser` and the like: the package's own files, not its name only */
+                    patterns: [
+                        {
+                            group: ['debug/*'],
+                            message:
+                                "A plugin's bundle runs where `debug` doesn't exist (docs/specs/sdk-reach-lint.md).",
+                        },
+                    ],
                     paths: [
                         {
                             name: 'debug',
