@@ -107,3 +107,16 @@ from the PC through a socket the laptop's ssh forwards for that run alone.
   the checkout differs from it, and here when anything does. The test files that need this
   machine's own files or settings (`LOCAL_FILE_TESTS`), whose tests the PC skips, run here after
   it. _(three deploys stopped on time budgets on a loaded laptop, 2026-12-23)_
+- **REMOTE-20** A remote check paused for a game gives up the laptop's full-check marker while it
+  is paused, and takes it again when it resumes (#585). The marker (`wait-for-quiet.mjs`) is held
+  by `yarn verify` for the whole run, so a check paused for an evening of play kept every other
+  full check on the laptop waiting. `verify --remote`'s check step reads the runner's own
+  "paused" and "resumed" lines as they stream back; on "paused" it removes the marker of the
+  holder above it (`GAMESLATE_QUIET_HOLDER`), on "resumed", or when the run ends, it writes it
+  back, stamped with the time it was taken again. With no holder above, or a holder whose marker
+  isn't there, it changes nothing. Every line still reaches the screen, and the run's exit status
+  is the ssh's.
+- **REMOTE-21** The marker is given back only for a pause: a "paused" line before "resumed" gives
+  it up once, a second "paused" (the runner's repeat every minute) does nothing more, and a run
+  that ends while paused takes it again, so a finished check never leaves the laptop without its
+  marker or with a second one.
