@@ -10,3 +10,6 @@ What a new plugin repo, scaffolded from `packages/sdk/template`, starts with.
   to that repo's own issues for rights holders (#306).
 - **TEMPLATE-12** A new plugin repo has a `LICENSE` file, the core's MIT licence, so `package.json`'s
   `"license": "MIT"` is backed by a file (#306).
+- **TEMPLATE-13** A new plugin repo's `yarn lint:caps` lints the files git tracks and the new ones it
+  doesn't ignore, so a new file's warning is reported before the full check; a file git ignores
+  (`private/`) is not linted.
