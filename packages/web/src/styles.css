@@ -4611,7 +4611,7 @@ select {
     background: #c4495d;
 }
 
-/* The chips and search above Ref's list of enemies (QUEST-23): a row a kind, touch-sized */
+/* The chips above Ref's list of enemies (QUEST-23): a row a kind, touch-sized */
 .actor-filters {
     display: flex;
     flex-direction: column;
@@ -4623,6 +4623,22 @@ select {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
+    position: relative;
+}
+
+/* on a phone a filter with many choices is one line that scrolls sideways (QUEST-64) */
+@media (max-width: 600px) {
+    .actor-filter-row {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+        /* the scroll box clips: room for a chip's focus ring, taken back so nothing moves */
+        padding: 4px;
+        margin: -4px;
+    }
+    .actor-chip {
+        flex: none;
+    }
 }
 
 .actor-chip {
@@ -4643,21 +4659,9 @@ select {
     border-color: var(--ink);
 }
 
-.actor-chip:focus-visible,
-.actor-search:focus-visible {
+.actor-chip:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
-}
-
-.actor-search {
-    min-height: 36px;
-    padding: 0 12px;
-    border-radius: 10px;
-    border: 1px solid var(--border);
-    background: var(--surface);
-    color: var(--ink);
-    font: inherit;
-    font-size: 14px;
 }
 
 /* A hurt enemy's thin bar under its pin (MAP-120) */
