@@ -119,10 +119,11 @@ describe('GAMEDIR-20: an agreed folder is named in its later refusal', () => {
         /* the player saw and approved this name in the offer; GAMEDIR-19 is about a refusal at the offer */
         expect(listed.unoffered).toContainEqual({
             folder: '~/Apps/data',
-            reason: expect.stringMatching(/~\/Apps\/data holds none of the files/),
+            reason: '~/Apps/data holds none of the files Game is built from',
         });
         /* a device that is not paired is still told no more than the last part */
         const unpaired = gameFolderChoices(r.game, r.pc(), { ...owner, paired: false });
+        expect(unpaired.unoffered).toEqual([{ folder: 'data', reason: 'data is not offered' }]);
         expect(JSON.stringify(unpaired)).not.toContain('Apps');
     });
 });
@@ -161,6 +162,11 @@ describe('GAMEDIR-22: the offer is stricter than the build about a bad subfolder
         expect(inputLocationFor(r.game, folderAlias(dir), r.pc())?.label).toBe('Place 0');
         const alias = gameFolderChoices(r.game, r.pc(), owner).sources[0]?.folder;
         guardNotNull(alias, 'no source offered');
-        expect(typeof jobInputsFor(r.game, alias, r.pc(), 'demo')).not.toBe('string');
+        const built = jobInputsFor(r.game, alias, r.pc(), 'demo');
+        expect(built).toMatchObject({
+            location: { label: 'Place 0' },
+            dir,
+            inputs: [path.join(dir, 'oot.o2r')],
+        });
     });
 });
