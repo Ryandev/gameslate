@@ -80,11 +80,6 @@ export const STORAGE_KEYS = {
     customPins: 'gameslate.customPins',
 };
 
-/** The plugin version whose rebuild toast the player dismissed for this game (SHELL-55). */
-export function rebuildDismissedKey(gid: string): string {
-    return `gameslate.rebuildDismissed.${gid}`;
-}
-
 export function chatKeyForGame(gid: string | null): string {
     return `gameslate.chat.${gid ?? '_none'}`;
 }

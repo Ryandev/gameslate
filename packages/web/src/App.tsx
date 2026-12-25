@@ -402,12 +402,7 @@ export function App() {
                 onCheck={() => void hostSwitch.check()}
                 onDismiss={hostSwitch.dismiss}
             />
-            <ShellBanners
-                m={m}
-                stream={stream}
-                lastPlayed={lastPlayed}
-                mayChange={mayChangeOf(pairing.view) === true}
-            />
+            <ShellBanners m={m} stream={stream} lastPlayed={lastPlayed} />
 
             <PageBody
                 m={m}

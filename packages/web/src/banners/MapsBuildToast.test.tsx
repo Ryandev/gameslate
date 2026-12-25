@@ -125,16 +125,16 @@ describe('the toast for the game on screen', () => {
             ({ gameId, pack: { buildsAssets } }) as unknown as Parameters<
                 typeof MapsBuildToastSlot
             >[0]['m'];
-        const mine = render(<MapsBuildToastSlot m={m('g', true)} mayChange />);
+        const mine = render(<MapsBuildToastSlot m={m('g', true)} />);
         await settle();
         expect(mine.text()).toContain('Building maps: 7 of 38');
         mine.unmount();
-        const other = render(<MapsBuildToastSlot m={m('other', true)} mayChange />);
+        const other = render(<MapsBuildToastSlot m={m('other', true)} />);
         await settle();
         expect(other.container.innerHTML).toBe('');
         other.unmount();
         fetchFn.mockClear();
-        const none = render(<MapsBuildToastSlot m={m('g', false)} mayChange />);
+        const none = render(<MapsBuildToastSlot m={m('g', false)} />);
         await settle();
         expect(fetchFn).not.toHaveBeenCalled();
         expect(none.container.innerHTML).toBe('');
