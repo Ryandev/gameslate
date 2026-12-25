@@ -47,6 +47,28 @@ describe('a pick lets go of a place held on its own (QUEST-65)', () => {
         });
     });
 
+    it('QUEST-65: two places held on their own are both let go by a real pick elsewhere', () => {
+        const filters: ActorFilter[] = [
+            ...FILTERS,
+            {
+                id: 'zone',
+                label: 'Zone',
+                startsOnHere: true,
+                choices: [{ id: 'z1', label: 'Z1', locationId: 'keep' }],
+            },
+        ];
+        const held = { area: 'keep', zone: 'z1' };
+        expect(pickChoice({ filters, picks: {}, held }, 'kind', 'boss')).toEqual({
+            kind: 'boss',
+            area: null,
+            zone: null,
+        });
+        expect(pickChoice({ filters, picks: {}, held }, 'area', 'keep')).toEqual({
+            area: 'keep',
+            zone: null,
+        });
+    });
+
     it('QUEST-65: a place that was not held (the player is elsewhere) is left untouched', () => {
         expect(pickChoice({ filters: FILTERS, picks: {}, held: {} }, 'kind', 'boss')).toEqual({
             kind: 'boss',
@@ -71,6 +93,11 @@ describe('the chip row on a phone (QUEST-64)', () => {
     it('QUEST-64: at 600 px or less the row stays on one line and scrolls sideways', () => {
         expect(phone?.[1]).toMatch(/flex-wrap:\s*nowrap/);
         expect(phone?.[1]).toMatch(/overflow-x:\s*auto/);
+    });
+
+    it('QUEST-64: the row has room for its chips focus ring, and takes it back in margin', () => {
+        expect(phone?.[1]).toMatch(/padding:\s*4px/);
+        expect(phone?.[1]).toMatch(/margin:\s*-4px/);
     });
 
     it('QUEST-64: the wrapping row of tablets is left as it was', () => {

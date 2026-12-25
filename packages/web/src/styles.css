@@ -4632,6 +4632,9 @@ select {
         flex-wrap: nowrap;
         overflow-x: auto;
         scrollbar-width: none;
+        /* the scroll box clips: room for a chip's focus ring, taken back so nothing moves */
+        padding: 4px;
+        margin: -4px;
     }
     .actor-chip {
         flex: none;

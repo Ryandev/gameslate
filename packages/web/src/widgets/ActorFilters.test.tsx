@@ -127,6 +127,23 @@ describe('the chips above the list (QUEST-23)', () => {
         expect(chips(tapped, 'Area')[1]).toEqual(['Keep', 'true']);
     });
 
+    it('QUEST-64: the row scrolls the held chip to the middle of it', () => {
+        const proto = HTMLElement.prototype;
+        const widths = { clientWidth: 300, offsetLeft: 500, offsetWidth: 100 };
+        const restore = Object.entries(widths).map(([key, value]) => {
+            const was = Object.getOwnPropertyDescriptor(proto, key);
+            Object.defineProperty(proto, key, { configurable: true, get: () => value });
+            return () => was && Object.defineProperty(proto, key, was);
+        });
+        try {
+            const r = list('all', {}, 'keep');
+            const row = r.container.querySelector<HTMLElement>('[aria-label="Area"]');
+            expect(row?.scrollLeft).toBe(400);
+        } finally {
+            restore.forEach(undo => undo());
+        }
+    });
+
     it('QUEST-23: with no choice naming the place, no area is held', () => {
         expect(names(list('all', {}, 'elsewhere'))).toHaveLength(4);
     });
