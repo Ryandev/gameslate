@@ -748,14 +748,15 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   ring and dark dot stand out less on a picture than on the outline)_
 - **MAP-240** A line, for Hybrid, is a stroke that is not a floor tile's edge (a `ground` layer,
   which the Outline's height shading replaces, MAP-71) and not in an ink meant for fills (a
-  background grid drawn in the fill ink): neither is drawn in Hybrid. A plan with no line beyond
+  background grid drawn in the fill ink): neither is drawn in Hybrid. A `walls` stroke is a line. A plan with no line beyond
   its one outer frame (one closed four-sided box whose corners are the corners of the bounds of everything the plan draws: a path with more corners or a second subpath is never one, however far it spans) offers Render and Outline only, no Hybrid; a saved Hybrid then shows Render.
   _(#529, the lead, trying Doom, Chrono Trigger, Legend of Mana, Castlevania and Blasphemous)_
 - **MAP-241** Hybrid shows the Outline's lines at the strength the Outline shows them: a stroke with
-  no role keeps its own opacity and its width relative to the plan's usual (only the ink is
-  lightened, over its dark edge); `ground` strokes are never drawn; `walls` strokes, which the
-  Outline shows by height, are left out of Hybrid until it does the same. A plan whose only strokes
-  are ground, walls or in a fill ink offers no Hybrid (MAP-240). _(#529, the lead, trying a stacked
+  keeps its own opacity and its width relative to the plan's usual (only the ink is lightened,
+  over its dark edge); `ground` strokes are never drawn; `walls` strokes are drawn like any other,
+  at their own strength, so a wall a plan draws twice (faint with no role, bright under `walls`)
+  shows its bright copy at full strength and its faint copy faint. A plan whose only strokes are
+  ground or in a fill ink offers no Hybrid (MAP-240). _(#529, the lead, trying a stacked
   game: an upper floor's faint lines came out as bright as the player's own)_
 
 ### Secret cells (#412)

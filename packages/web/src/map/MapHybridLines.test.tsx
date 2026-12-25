@@ -151,6 +151,24 @@ describe('MAP-213: Hybrid draws the Outline’s lines over the picture', () => {
         }
     });
 
+    it('MAP-241: a wall drawn twice (faint with no role, bright under walls) keeps both strengths', () => {
+        const svg =
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">' +
+            '<path stroke="#e5e7eb" fill="none" stroke-opacity="0.35" d="M10 10L40 10"/>' +
+            '<g data-walls=""><path stroke="#e5e7eb" fill="none" d="M10 10L40 10M50 50L60 50"/></g></svg>';
+        const p = parseVectorFloorplan(svg);
+        if (!p) throw new Error('test drawing did not parse');
+        const { container } = render(
+            <HybridLines plan={p} cellView={() => 'shown'} vbW={100} vbH={100} />,
+        );
+        for (const group of ['map-hybrid-line', 'map-hybrid-edge']) {
+            const ops = [...container.querySelectorAll(`.${group} path`)].map(e =>
+                e.getAttribute('stroke-opacity'),
+            );
+            expect(ops, group).toEqual(['0.35', null]);
+        }
+    });
+
     it('MAP-217: with no picture to go over, Hybrid draws the lines alone: no fill, no height shading, no raw drawing', () => {
         const { container } = base({ kind: 'vector', hybrid: true });
         expect(container.querySelectorAll('.map-hybrid-lines')).toHaveLength(1);
