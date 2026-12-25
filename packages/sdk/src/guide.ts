@@ -8,6 +8,8 @@ import { CatalogueIdSchema as Id } from './catalogue/id.js';
 import type { Condition, EvaluationContext } from './condition.js';
 import { PackConditionSchema, evaluate } from './condition.js';
 import { entryFactProblems, RewardSchema } from './facts.js';
+import { PadIdSchema } from './pads/index.js';
+import { padProblems, ReferenceRowSchema } from './ref-pad.js';
 import type { GameState } from './types.js';
 
 /*
@@ -46,7 +48,9 @@ export const ReferenceEntrySchema = z
         reward: RewardSchema.optional(),
         /** what it's for, one use a bullet, under the Where, Needs and Reward lines */
         uses: z.array(z.string().min(1)).min(1).optional(),
-        rows: z.array(z.object({ label: z.string(), detail: z.string() }).strict()).optional(),
+        rows: z.array(ReferenceRowSchema).optional(),
+        /** the pad the rows' `buttons` are on: drawn first, a line to each use (PADREF-12) */
+        pad: PadIdSchema.optional(),
         /** items needed first, shown on the Needs line with their icons and owned state */
         needs: z.array(Id).optional(),
         /** the map pin to show (on the map of `locationId`) */
@@ -103,6 +107,8 @@ export const ReferenceSectionSchema = z
         filters: ActorFiltersSchema.optional(),
         /** the whole section is drawn only while this holds (QUEST-40, QUEST-41) */
         when: PackConditionSchema.optional(),
+        /** the pad of every entry that names none (PADREF-12) */
+        pad: PadIdSchema.optional(),
         entries: z.array(ReferenceEntrySchema).min(1),
     })
     .strict()
@@ -355,11 +361,15 @@ export function guideItemReferences(
     return refs;
 }
 
-/** Every guide entry's blank facts and reward tiers out of order (ITEMS-34, ITEMS-35, QUEST-07). */
+/** Every guide entry's blank facts and reward tiers out of order (ITEMS-34, ITEMS-35, QUEST-07),
+ * and a row's button its pad hasn't (PADREF-17). */
 export function guideFactProblems(reference: ReferenceSection[]): string[] {
-    return reference.flatMap(sec =>
-        sec.entries.flatMap(e => entryFactProblems(`reference ${sec.id}/${e.id}`, e)),
-    );
+    return [
+        ...reference.flatMap(sec =>
+            sec.entries.flatMap(e => entryFactProblems(`reference ${sec.id}/${e.id}`, e)),
+        ),
+        ...padProblems(reference),
+    ];
 }
 
 /** Ids that must be unique: walkthrough chapters, and steps across the whole walkthrough. */
