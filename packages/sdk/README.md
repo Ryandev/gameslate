@@ -155,6 +155,10 @@ the input `downloads/<id>`; the player sees it among the plugin's permissions.
   `getMonoField`, `getMonoStatic` and `readMonoString`), many addresses in one call
   (`memory.readMany`), and a build's `gameCodeSha1`: a Unity program is read only when its
   `Assembly-CSharp.dll` is one the build pins (`docs/specs/unity-mono.md` in the core).
+- **0.34.0** (MONO-18 to MONO-22, #502): where a Unity object stands, from Unity's own memory:
+  `readUnityPlaces(memory, found.native, objects)` takes components' managed addresses and says of
+  each `at` (x, y, z in the scene), `destroyed` or `unread`; for a Unity the core has no layout for, or
+  on a core older than this, it is `refused` (no `minSdk` is needed for that).
 - **0.33.0** (MAP-109 to MAP-114, #367): a heights file may name the cell of each triangle and
   wall (version 2: `encodeHeights({ triangles, walls, triangleCells, wallCells })`, cell ids as
   the drawing's `data-cell`; `decodeHeights` returns them as `cells`, `HEIGHTS_CELLS_MAX_BYTES` is
