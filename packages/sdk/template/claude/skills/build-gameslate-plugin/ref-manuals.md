@@ -319,7 +319,9 @@ Read when you write a walkthrough, a Ref manual or hint text.
   sdk README's 0.36.0 entry).
   - `pad` is the pad the game's own text talks about; keyboard and mouse text gets none.
   - One row a use, its gate kept, so a button never tells of a move the player hasn't got.
-  - Take buttons from the rows' text or the repo's record. Unknown: leave the row without, never guess.
+  - Take each form's buttons from its own step function in the decomp, one proof a row (copy
+    gameslate-ps1's `controls-decomp.test.ts`), else from the repo's record. Unknown: leave the row
+    without, never guess.
   - A row for one form or one place needs a `when` that says so, or it reads as the button's main use.
   - Characters or forms with their own moves are an entry each with its own `pad`.
   - From 0.37.0 a row says what a move takes: `needs` (items, all of them; another way is another
@@ -327,7 +329,13 @@ Read when you write a walkthrough, a Ref manual or hint text.
     learnt) and `sequence` (the motion before the press, written for facing right).
 - **Lay Ref out as a manual with `manual`** (`minSdk` 0.37.0; sections and kinds in the sdk README's
   0.37.0 entry): name only sections that have something to show, in the order a player needs them.
+  - Look at a new player's save first: one relic in a grid looked broken where 27 looked fine.
+  - A held-back title blanks any text that contains it: "Bat form" hid the bat's moves, and a place
+    called Menus hid "In the menus". Name the sets, then run `spoilerProblems` at once.
+  - Run the repo's whole test suite before the first commit: the pad, registry and live tests that
+    a manual breaks sit outside the pack's folder.
 - **Mark an optional chapter `optional: true` and give areas `reachedWhen`** (`minSdk` 0.37.0): Next
   passes over an errand while the story has a step left, and an existing save on a new device
-  knows the areas it has been to. Take both from flags the save keeps, and check in the decomp what
+  knows the areas it has been to. Put optional chapters after the story, and test what each story step
+  reveals, not only which is Next: every step before Next counts as reached. Take both from flags the save keeps, and check in the decomp what
   *sets* each: Majora's "entered the moon" flag has a name and no code that sets it.
