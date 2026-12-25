@@ -67,7 +67,9 @@ Anything with a place to move through, a track or a board still gets one.
   `to` is then an area of that floor's graph and `dest` where the player arrives there (the top
   or foot of the stairs; without it, the opening's middle). The core joins a place's floors through
   them and routes over none while `navGraphProblems(graphs)` lists a link to an area or floor that
-  isn't there, so test the extractor's graphs with it (sdk 0.4.9). It can't see a link you left out:
+  isn't there, so test the extractor's graphs with it (sdk 0.4.9). `navReturnProblems(graphs, oneWay)`
+  lists a way to another floor whose floor has no link back, a `drop` excepted: assert it empty,
+  and name a door that really is one-way as `{ layer, link, why }` (MAP-367). It can't see a link you left out:
   - link every door, stair, ladder, vine, lift and hole, one per direction where it can be crossed
     both ways, with `requires` and `requiresLabel` for what opens or uncovers it ("a small key", a web
     over a hole). A hole can be climbed where the collision marks a wall by it as a ladder or vine, a

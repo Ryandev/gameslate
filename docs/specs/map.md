@@ -884,6 +884,12 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   this level's map…" for a place with no map yet, and keeps showing an older map until the new one
   is stored. The neighbouring levels are not built next: the plugin has no way to name them yet
   (#311 asks to leave it out unless cheap). _(#311)_
+- **MAP-367** `navReturnProblems(graphs, oneWay?)` lists, one line each naming the floor, a link
+  with `toLayer` (to another floor) whose target floor has no link back to its floor, unless the
+  link's `kind` is `drop` or the plugin names it in `oneWay` (`{ layer, link, why }`). A `oneWay`
+  entry with an empty `why`, or naming no link that lacks a way back, is a line too, so the list
+  can't go stale. The graphs are made on the player's PC, so a plugin's extractor test asks it,
+  not `validate`. _(the maintainer, 2026-12-25, #610: a way to another floor with no way back)_
 
 
 - **MAP-340** A walk link may name the map cell its near side is in (`cell`, the same ids as a pin's

@@ -68,6 +68,9 @@ describe('progressCountProblems (ITEMS-42, design rule 12)', () => {
         ],
         ['an amount', { id: 'c', label: 'C', max: 10, amount: true }, 0],
         ['a vital', { id: 'c', label: 'C', max: 10, role: 'health' }, 0],
+        ['a magic bar', { id: 'c', label: 'C', max: 10, role: 'magic' }, 0],
+        ['an armour bar', { id: 'c', label: 'C', max: 10, role: 'armor' }, 0],
+        ['keys (ITEMS-80)', { id: 'c', label: 'C', max: 10, role: 'keys' }, 1],
         ['a time', { id: 'c', label: 'C', max: 10, format: 'duration' }, 0],
         ['a count with no whole', { id: 'c', label: 'C' }, 0],
     ] as const)('%s: %i problems', (_, counter, n) => {
