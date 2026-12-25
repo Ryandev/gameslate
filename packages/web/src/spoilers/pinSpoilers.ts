@@ -1,5 +1,6 @@
 import {
     cellViewFor,
+    cellWithheld,
     effectiveLandmarkKind,
     evaluate,
     findPinArea,
@@ -78,8 +79,7 @@ export function pinSpoilerView(
     /* MAP-99: a pin in a cell the level leaves out goes with it, unless it is found: no name,
      * no "?", for the map, the cards, the chips, the buttons and the model alike. An opened door
      * (MAP-62) is no find, so it goes with its room until the room is entered. */
-    if (lm.cell !== undefined && c.cellView?.(lm.cell) === 'withheld' && !foundForCell(lm, c))
-        return 'withheld';
+    if (cellWithheld(c.cellView, lm.cell) && !foundForCell(lm, c)) return 'withheld';
     const ref = { ...lm, kind: effectiveLandmarkKind(lm) };
     const area = state ? findPinArea(ref, c.pinRules, state) : lm.area;
     const unvisited = area !== undefined && area !== scope.here && !scope.visited.has(area);
