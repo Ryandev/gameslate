@@ -169,7 +169,7 @@ describe('FloorExitTags', () => {
     const layers = twoFloors().layers;
     const [first] = layers;
 
-    it('MAP-312, MAP-315: says where it goes and what it needs, and taps through to where it comes out', () => {
+    it('MAP-312, MAP-346: says where it goes with a lock, says what it needs when tapped, then taps through to where it comes out', () => {
         if (!first) throw new Error('no layer');
         const shown = vi.fn();
         const r = render(
@@ -187,8 +187,13 @@ describe('FloorExitTags', () => {
             />,
         );
         const tag = r.container.querySelector<HTMLElement>('.map-floor-exit');
-        expect(tag?.textContent).toBe('↑To Floor 2 · needs a small key');
+        expect(tag?.textContent).toBe('↑To Floor 2');
+        expect(tag?.querySelector('.map-floor-exit-lock')).not.toBeNull();
         expect(tag?.getAttribute('aria-label')).toBe('Up to Floor 2 · needs a small key');
+        /* a locked way says what it needs first; a second tap goes */
+        act(() => tag?.click());
+        expect(shown).not.toHaveBeenCalled();
+        expect(tag?.textContent).toBe('↑To Floor 2needs a small key');
         act(() => tag?.click());
         expect(shown).toHaveBeenCalledWith({ floor: 'f2', focus: [70, 10, 50] });
     });
@@ -443,5 +448,40 @@ describe('a row of holes is one tag by what overlaps on the screen (MAP-313)', (
         serve(holes([5, 95]));
         const r = await openOn(10);
         expect(exitTags(r)).toEqual(['Drop to Floor 1', 'Drop to Floor 1']);
+    });
+});
+
+describe('a way that needs nothing taps straight through (MAP-346)', () => {
+    it('MAP-346: no lock, no need said, one tap goes', () => {
+        const shown = vi.fn();
+        const layers = twoFloors().layers;
+        const [first] = layers;
+        if (!first) throw new Error('no layer');
+        const free: FloorExit = {
+            from: 'f1',
+            at: [90, 0, 50],
+            to: 'f2',
+            arrive: [70, 10, 50],
+            direction: 'up',
+            needs: null,
+        };
+        const r = render(
+            <FloorExitTags
+                exits={[free]}
+                layers={layers}
+                view={{
+                    layer: first,
+                    vbW: 100,
+                    vbH: 100,
+                    angles: { yawDeg: 0, pitchDeg: 90 },
+                    pivotY: 0,
+                }}
+                onShowFloor={shown}
+            />,
+        );
+        const tag = r.container.querySelector<HTMLElement>('.map-floor-exit');
+        expect(tag?.querySelector('.map-floor-exit-lock')).toBeNull();
+        act(() => tag?.click());
+        expect(shown).toHaveBeenCalledTimes(1);
     });
 });

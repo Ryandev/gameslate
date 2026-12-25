@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import type { MapLayer } from '@gameslate/sdk';
+import { IconLock } from '../icons.js';
 import { floorExitLabel, type FloorExit } from '../nav/floorExits.js';
 import type { FloorChange, RoutePoint } from '../nav/navMap.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
@@ -77,10 +79,14 @@ export function FloorExitTags({
     view: MapView3D;
     onShowFloor: (to: ShowFloor) => void;
 }) {
+    /* MAP-346: a locked way says what it needs on the first tap and goes on the second */
+    const [said, setSaid] = useState<string | null>(null);
     return (
         <>
             {exits.map((e, i) => {
-                const { arrow, text, spoken } = floorExitLabel(e, nameOf(layers, e.to));
+                const { arrow, text, spoken, needs } = floorExitLabel(e, nameOf(layers, e.to));
+                const key = `${e.to}@${e.at.join(',')}`;
+                const tell = needs !== null && said !== key;
                 return (
                     <TagButton
                         key={`exit-${i}`}
@@ -88,7 +94,9 @@ export function FloorExitTags({
                         view={view}
                         className="map-floor-exit"
                         label={spoken}
-                        onTap={() => onShowFloor({ floor: e.to, focus: e.arrive })}
+                        onTap={() =>
+                            tell ? setSaid(key) : onShowFloor({ floor: e.to, focus: e.arrive })
+                        }
                     >
                         {arrow && (
                             <span className="map-floor-exit-arrow" aria-hidden="true">
@@ -96,6 +104,14 @@ export function FloorExitTags({
                             </span>
                         )}
                         <span className="wayfind-title-txt">{text}</span>
+                        {needs !== null && (
+                            <span className="map-floor-exit-lock" aria-hidden="true">
+                                <IconLock />
+                            </span>
+                        )}
+                        {needs !== null && !tell && (
+                            <span className="map-floor-exit-need">needs {needs}</span>
+                        )}
                     </TagButton>
                 );
             })}

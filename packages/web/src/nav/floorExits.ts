@@ -119,12 +119,14 @@ export function floorExitsToMark(p: {
 const ARROW = { up: '↑', down: '↓', drop: '⤓', level: '' } as const;
 const SPOKEN = { up: 'Up to', down: 'Down to', drop: 'Drop to', level: 'To' } as const;
 
-/** A tag's words: its arrow, its text ("To 1F · needs a small key") and the same read out in full. */
+/** A tag's words: its arrow, its short text ("To 1F", the need kept out so it stays short: MAP-346),
+ * what it needs and all of it read out in full ("Up to 1F · needs a small key"). */
 export function floorExitLabel(e: FloorExit, toName: string) {
     const needs = e.needs ? ` · needs ${e.needs}` : '';
     return {
         arrow: ARROW[e.direction],
-        text: `To ${toName}${needs}`,
+        text: `To ${toName}`,
+        needs: e.needs,
         spoken: `${SPOKEN[e.direction]} ${toName}${needs}`,
     };
 }

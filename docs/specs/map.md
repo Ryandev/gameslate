@@ -851,7 +851,7 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   at its place: an arrow (↑ up, ↓ down, ⤓ for a drop, none when the two floors are level) and "To
   <floor>", the floor named as its button does (MAP-15: "To 1F"). Up or down is read from the order of the floor
   buttons (MAP-345), not the areas' heights. A way the player's state doesn't open (its `requires` isn't met, or isn't known)
-  adds "· needs <what>" as MAP-13's tag does. A place whose walk data isn't loaded, or whose floors
+  is marked with a lock after the text (MAP-346). A place whose walk data isn't loaded, or whose floors
   have no such link, shows none. Nothing about it is written in a plugin. _(#596, the maintainer,
   2026-12-25: "nothing on the map says go through this door to get to 2F")_
 - **MAP-313** A drop is marked on the floor the player falls from only: the floor they land on
@@ -881,3 +881,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   read in, so it can't contradict them: ↑ to a floor listed after the shown one, ↓ to one listed
   before. A drop keeps ⤓, and a way the walk data calls level (two floors at one height) has none.
   A floor the buttons don't list keeps what the heights said. _(#596, review)_
+- **MAP-346** A tag stays short, whatever a way needs: an arrow, "To <floor>" and, where the player's
+  state doesn't open it, a lock icon (MAP-312's "needs <what>" is not in the tag), so it never runs
+  off a phone. Tapping a locked tag says what it needs, in words that wrap to at most 200 px (the
+  screen reader's name for it already says "· needs <what>"); a second tap shows the floor
+  (MAP-315). A way that needs nothing shows the floor on the first tap. _(#596, review)_

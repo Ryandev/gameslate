@@ -163,17 +163,18 @@ describe('floorExitsToMark', () => {
 
 describe('floorExitLabel', () => {
     it.each([
-        ['up', null, { arrow: '↑', text: 'To 1F', spoken: 'Up to 1F' }],
-        ['down', null, { arrow: '↓', text: 'To 1F', spoken: 'Down to 1F' }],
-        ['drop', null, { arrow: '⤓', text: 'To 1F', spoken: 'Drop to 1F' }],
-        ['level', null, { arrow: '', text: 'To 1F', spoken: 'To 1F' }],
+        ['up', null, { arrow: '↑', text: 'To 1F', spoken: 'Up to 1F', needs: null }],
+        ['down', null, { arrow: '↓', text: 'To 1F', spoken: 'Down to 1F', needs: null }],
+        ['drop', null, { arrow: '⤓', text: 'To 1F', spoken: 'Drop to 1F', needs: null }],
+        ['level', null, { arrow: '', text: 'To 1F', spoken: 'To 1F', needs: null }],
         [
             'up',
             'a small key',
             {
                 arrow: '↑',
-                text: 'To 1F · needs a small key',
+                text: 'To 1F',
                 spoken: 'Up to 1F · needs a small key',
+                needs: 'a small key',
             },
         ],
     ] as const)('MAP-312: %s needing %s', (direction, needs, words) => {

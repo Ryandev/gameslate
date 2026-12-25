@@ -814,6 +814,18 @@ select {
     font-weight: 700;
 }
 
+/* the need, once the tag is tapped: wraps rather than running off a phone (MAP-346) */
+.map-floor-exit-need {
+    white-space: normal;
+    max-width: min(200px, 55vw);
+    text-align: left;
+    font-weight: 500;
+}
+
+.map-floor-exit-lock {
+    display: inline-flex;
+}
+
 /* a tap target of 44 px around the tag, however small it's drawn */
 .map-floor-tag::after,
 .map-floor-exit::after {
