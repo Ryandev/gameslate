@@ -1,11 +1,17 @@
 import debug from 'debug';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { cellViewFor, layerHidesCells, type MapLayer } from '@gameslate/sdk';
 import { useHeights } from '../hooks/useHeights.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 import { baseMapKind } from './base-map-kind.js';
 import { loadMeshAndAtlas } from './mesh-gl.js';
-import { groundShading, medianHeightWithin, shadingReference } from './height-shade.js';
+import {
+    groundShading,
+    medianHeightWithin,
+    shadingReference,
+    shownCells,
+    stableCells,
+} from './height-shade.js';
 import type { MapPartProps } from './MapPanelParts.js';
 
 const log = debug('gameslate:map');
@@ -61,20 +67,25 @@ export function useBaseMap(
     const heights = useHeights(v.base.rawSvgUrl, v.vectorFloorplan?.heightsReach);
     const onPlayerFloor = activeLayer.id === playerLayer.id;
     const { yRange } = activeLayer;
-    /* a picked floor is shaded around its own ground, found once per file and floor */
-    const floorHeight = useMemo(
-        () => (onPlayerFloor || !heights ? null : medianHeightWithin(heights, yRange)),
-        [onPlayerFloor, heights, yRange],
-    );
     /* one view while its inputs stand, so Map3DCanvas's effect on it doesn't run on every poll */
     const cellView = useMemo(
         () => cellViewFor(activeLayer, p.gameState, scope.level),
         [activeLayer, p.gameState, scope.level],
     );
+    /* the heights' cells drawn: the same bytes while no room opens, so a poll sends the card
+     * nothing (MAP-67, MAP-114) */
+    const lastShown = useRef<Uint8Array | null>(null);
+    const shown = stableCells(lastShown.current, heights ? shownCells(heights, cellView) : null);
+    lastShown.current = shown;
+    /* a picked floor is shaded around its own shown ground, found once per file, floor and rooms */
+    const floorHeight = useMemo(
+        () => (onPlayerFloor || !heights ? null : medianHeightWithin(heights, yRange, shown)),
+        [onPlayerFloor, heights, yRange, shown],
+    );
     const reference = shadingReference({ playerY: p.yCoord, onPlayerFloor, floorHeight });
     return {
         kind,
         cellView,
-        shading: groundShading(v.vectorFloorplan, heights, reference),
+        shading: groundShading(v.vectorFloorplan, heights, reference, shown),
     };
 }

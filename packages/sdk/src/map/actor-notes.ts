@@ -45,7 +45,7 @@ export const ActorFactsSchema = z
          * line (design rule 10); longer than a `stats` value may be (QUEST-13, sdk 0.22.0) */
         where: z.array(Long).min(1).max(8).optional(),
         /** the choices of the Ref list's filters it belongs to, by filter id (QUEST-21, sdk
-         * 0.32.0): `{ kind: ['boss'], area: ['a', 'b'] }`, several choices of one filter allowed
+         * 0.33.0): `{ kind: ['boss'], area: ['a', 'b'] }`, several choices of one filter allowed
          * (an enemy met in two areas); `actorFilterEntryProblems` checks the ids */
         filters: z.record(CatalogueIdSchema, z.array(CatalogueIdSchema).min(1).max(20)).optional(),
         hp: z.number().int().nonnegative().optional(),

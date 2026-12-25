@@ -12,6 +12,7 @@ import { KnownPlugins } from './KnownPlugins.js';
 import { AddPlugin, InstalledControls } from './PluginInstall.js';
 import { ConsentDialog } from './ConsentDialog.js';
 import type { ConsentAnswer, ConsentState } from '../session/consent-messages.js';
+import { buildFailureWhy, failureAfterWhy } from '../banners/buildFailure.js';
 import { BlocksNotOffered, GameReading, MayRead, NeverRead, ReadingNow } from './PluginReading.js';
 
 /*
@@ -61,7 +62,15 @@ function JobProgress(props: { job: JobStatus; onCancel: () => void }) {
                     <span style={{ width: `${pct}%` }} />
                 </div>
             )}
-            {job.error && <p className="plugin-job-note is-error">{job.error}</p>}
+            {job.state === 'failed' && (
+                <p className="plugin-job-note is-error">
+                    The last build failed: {buildFailureWhy(job)}
+                    {failureAfterWhy(job)}
+                </p>
+            )}
+            {job.error && job.state !== 'failed' && (
+                <p className="plugin-job-note is-error">{job.error}</p>
+            )}
             {[...job.notes, ...job.failures.map(f => `${f.label}: ${f.error}`)].map(note => (
                 <p key={note} className="plugin-job-note">
                     {note}

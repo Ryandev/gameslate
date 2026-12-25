@@ -207,6 +207,9 @@ export const JobStatusSchema = z.object({
     notes: z.array(z.string()),
     failures: z.array(z.object({ label: z.string(), error: z.string() })),
     error: z.string().optional(),
+    /** maps from an earlier build stood when this one began (MAP-119): a failed build then says the
+     * maps shown are those, if it built none; absent for a daemon that doesn't say */
+    earlierMaps: z.boolean().optional(),
 });
 export type JobStatus = z.infer<typeof JobStatusSchema>;
 

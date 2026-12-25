@@ -356,7 +356,7 @@ export const CatalogueSchema = z
         /** the Inventory panel's top row of key and token counts, in order (sdk 0.3.36) */
         counterRow: z.array(CounterRowCellSchema).optional(),
         /** the counters that say how far the next level is on the Map: "320 to level 14"
-         * (MAP-116, sdk 0.32.0) */
+         * (MAP-116, sdk 0.33.0) */
         levelProgress: LevelProgressSchema.optional(),
         missions: z.array(MissionSchema),
         /** a note per mission section, shown once under the section's title (sdk 0.4.5), and the
@@ -407,7 +407,7 @@ export const CatalogueSchema = z
                          * 0.22.0) */
                         namesSafe: z.boolean().optional(),
                         /** chips above the list, a row a kind of filter after "All": each
-                         * entry's `filters` says which choices it is in (QUEST-20, sdk 0.32.0) */
+                         * entry's `filters` says which choices it is in (QUEST-20, sdk 0.33.0) */
                         filters: ActorFiltersSchema.optional(),
                     })
                     .strict()

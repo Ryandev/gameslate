@@ -163,9 +163,11 @@ export function upsertCustomPin(
     const normalized: CustomMapPin = { ...pin, label, note: note || undefined };
     const list = [...(custom[gid] ?? [])];
     const at = list.findIndex(p => p.id === normalized.id);
-    if (at >= 0) list[at] = normalized;
-    else list.push(normalized);
-    const next = { ...custom, [gid]: list.slice(-MAX_CUSTOM_PINS_PER_GAME) };
+    /* a replaced note leaves its place and goes last, so the cap drops an older one, not it */
+    if (at >= 0) list.splice(at, 1);
+    list.push(normalized);
+    /* the game moves to the end, as a mark's does: it is the newest, so a cut never takes it (NETWORK-27) */
+    const next = withList(custom, gid, list.slice(-MAX_CUSTOM_PINS_PER_GAME));
     const bounds = { games: limits.games, count: limits.custom, chars: limits.customChars };
     return mayWrite({ records: custom, next, gid, adds: at < 0 }, bounds) ? next : null;
 }
