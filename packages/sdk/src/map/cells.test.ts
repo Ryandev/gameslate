@@ -52,6 +52,51 @@ describe('cellViewFor', () => {
     });
 });
 
+describe('MAP-170, MAP-171: a layer’s secret cells', () => {
+    const layer = {
+        secretWhen: { nook: { flag: 'wallBroken' } },
+        exploredWhen: { nook: { flag: 'seen' }, hall: { flag: 'seen' } },
+    };
+    const withFlags = (flags: Record<string, boolean>): GameState => ({ ...unread, flags });
+
+    it.each<[SpoilerLevel, 'shown' | 'masked' | 'withheld']>([
+        ['found', 'withheld'],
+        /* never the fog level 2 draws for a room not yet explored */
+        ['left', 'withheld'],
+        ['all', 'shown'],
+    ])('level %s: a shut cell is %s', (level, view) => {
+        expect(cellViewFor(layer, withFlags({ wallBroken: false }), level)('nook')).toBe(view);
+    });
+
+    it('stays out while the condition is not read, at every level but Everything', () => {
+        expect(cellViewFor(layer, unread, 'left')('nook')).toBe('withheld');
+        expect(cellViewFor(layer, null, 'found')('nook')).toBe('withheld');
+    });
+
+    it('opens once its condition holds, then follows exploredWhen', () => {
+        const open = withFlags({ wallBroken: true, seen: false });
+        expect(cellViewFor(layer, open, 'left')('nook')).toBe('masked');
+        expect(
+            cellViewFor(layer, withFlags({ wallBroken: true, seen: true }), 'left')('nook'),
+        ).toBe('shown');
+    });
+
+    it('leaves a cell it does not name as it was, with no exploredWhen at all', () => {
+        const only = { secretWhen: layer.secretWhen };
+        expect(cellViewFor(only, unread, 'left')('hall')).toBe('shown');
+        expect(cellViewFor(only, unread, 'left')(undefined)).toBe('shown');
+        expect(cellViewFor(only, unread, 'left')('nook')).toBe('withheld');
+    });
+
+    it('hides cells below Everything, so a picture holding the ground is not drawn', () => {
+        expect(layerHidesCells(only(), 'left')).toBe(true);
+        expect(layerHidesCells(only(), 'all')).toBe(false);
+    });
+    function only() {
+        return { secretWhen: layer.secretWhen };
+    }
+});
+
 /* MAP-29: which cells Map Options' "<list> left" marks, by the row's state and the level */
 describe('mapCellMarks', () => {
     const row = (

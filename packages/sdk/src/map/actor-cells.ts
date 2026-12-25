@@ -3,14 +3,19 @@ import type { SpoilerLevel } from '../spoilers.js';
 import type { EnemyActor, GameState } from '../types.js';
 import { cellViewFor } from './cells.js';
 
-type HidingLayer = Pick<MapLayer, 'exploredWhen'>;
+type HidingLayer = Pick<MapLayer, 'exploredWhen' | 'secretWhen'>;
+
+/* A layer names a cell when either of its conditions does (MAP-220). */
+const namesCell = (layer: HidingLayer, cell: string) =>
+    (layer.exploredWhen !== undefined && Object.hasOwn(layer.exploredWhen, cell)) ||
+    (layer.secretWhen !== undefined && Object.hasOwn(layer.secretWhen, cell));
 
 /* Hurt is met: the pack knows the full amount and some is gone. */
 const isHurt = (a: EnemyActor) => a.health?.full !== undefined && a.health.left < a.health.full;
 
 /**
  * MAP-151: the live enemies or NPCs the level draws, by the cell each names. One whose cell every
- * layer naming it hides at this level (a level 1 find not yet explored) is left out, unless the
+ * layer naming it (by `exploredWhen` or `secretWhen`, MAP-220) hides at this level (a level 1 find not yet explored) is left out, unless the
  * player has hurt it. A cell no layer names, or no cell, is drawn (as a pin's is, MAP-99: a layer
  * may draw a room with no condition).
  */
@@ -25,9 +30,7 @@ export function actorsInDrawnCells<T extends EnemyActor>(
         const { cell } = a;
         if (cell === undefined || isHurt(a)) return true;
         const naming = layers.flatMap((layer, i) =>
-            layer.exploredWhen !== undefined && Object.hasOwn(layer.exploredWhen, cell)
-                ? [views[i]?.(cell)]
-                : [],
+            namesCell(layer, cell) ? [views[i]?.(cell)] : [],
         );
         if (naming.length === 0) return true;
         return !naming.every(v => v === 'withheld');
@@ -43,9 +46,8 @@ export function unnamedActorCells(
     actors: readonly EnemyActor[],
     layers: readonly HidingLayer[],
 ): string[] {
-    if (!layers.some(l => l.exploredWhen !== undefined)) return [];
-    const named = (cell: string) =>
-        layers.some(l => l.exploredWhen !== undefined && Object.hasOwn(l.exploredWhen, cell));
+    if (!layers.some(l => l.exploredWhen !== undefined || l.secretWhen !== undefined)) return [];
+    const named = (cell: string) => layers.some(l => namesCell(l, cell));
     return [
         ...new Set(actors.flatMap(a => (a.cell !== undefined && !named(a.cell) ? [a.cell] : []))),
     ];

@@ -696,3 +696,11 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-131** The bars take little of the Map: a boss's row is the height of its 16 px text, and the
   level bar is a slim line no wider than 420 px on a tablet. _(#458, review: one boss and the level
   bar covered about 220 of 1640 px on an iPad)_
+
+### Secret cells (#412)
+
+- **MAP-170** A map layer's `secretWhen` (a condition per cell id; an sdk change) marks a cell secret: until its condition holds it is drawn as nothing at every spoiler level but Everything, on the flat map, the shaded map and the 3D mesh: no fog (not even at level 2), no outline. A condition that is not read is not "open": the cell stays out. At Everything it is drawn. A cell not named in `secretWhen` is unaffected; one named in both `secretWhen` and `exploredWhen` stays out while shut and follows `exploredWhen` once open. _(#412)_
+- **MAP-171** A layer with `secretWhen` hides cells (`layerHidesCells`) below Everything. Its picture shows only inside the cells drawn (MAP-27), so a shut secret cell is a hole in it, the secret's own shape, at every level but Everything; a layer has one picture, so it cannot change when the cell opens. _(#412, part of it: a second picture of the opened state is still to do)_
+- **MAP-172** A pin whose `cell` is a secret cell that is still shut is not drawn, named or counted, as for any cell the level leaves out (MAP-99). _(#412)_
+- **MAP-173** The registry refuses a `secretWhen` key that is not a valid cell id (MAP-19), as it does for `exploredWhen`. _(#412)_
+- **MAP-220** A live enemy or NPC in a shut secret cell is left out as MAP-151 leaves out one in an unexplored cell: at "Only what I've found" and "What's left", off the Map, the boss bar and what the chat is told. A layer names a cell when `exploredWhen` or `secretWhen` does. Once the cell is open, or at Everything, it is drawn; a hurt enemy is drawn wherever it is. _(#412)_
