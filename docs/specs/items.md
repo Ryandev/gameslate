@@ -283,3 +283,9 @@
   `when` is known to be unmet (a place the player isn't in) is still left out, as it is with an
   inventory read. _(#328 reported such
   slots drawn as if carried; not reproduced, this is the behaviour as it stands)_
+
+- **ITEMS-64** A pack may say a checklist set's names are no spoiler (`CollectibleSet.namesSafe`, as
+  `actorNotes.reference.namesSafe` does for actors, QUEST-14): its rows are named at every
+  spoiler level, found or not, where a row with no `revealWhen` is a "?" while not found. The
+  set's entries then gate no name, so a mission or Ref title that names one is no
+  `spoilerProblems` finding. _(#256: a cup or planet checklist whose names Missions already shows)_

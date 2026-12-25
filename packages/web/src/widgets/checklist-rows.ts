@@ -68,6 +68,8 @@ export interface ChecklistRow {
 export function checklistRows(o: {
     scope: SpoilerScope;
     setId: string;
+    /** the set's `namesSafe` (ITEMS-64): every row's name is safe, found or not */
+    namesSafe?: boolean;
     entries: readonly CollectibleEntry[];
     state: GameState;
     /** the name of the place heading the row's group */
@@ -80,7 +82,12 @@ export function checklistRows(o: {
             spoilerKey.row(o.setId, entry.id),
             {
                 found: foundOf(status),
-                safe: entry.revealWhen ? evaluate(entry.revealWhen, o.state) : undefined,
+                safe:
+                    o.namesSafe === true
+                        ? 'met'
+                        : entry.revealWhen
+                          ? evaluate(entry.revealWhen, o.state)
+                          : undefined,
                 kind: 'find',
             },
             /* its place heads its group: an area not visited keeps the row back (SPOILERS-07) */

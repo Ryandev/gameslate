@@ -1,6 +1,34 @@
-import type { CollectibleStatus, SpoilerLevel, SpoilerView } from '@gameslate/sdk';
+import type {
+    CollectibleEntry,
+    CollectibleStatus,
+    SpoilerLevel,
+    SpoilerView,
+} from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
-import { checklistRowsShown } from './checklist-rows.js';
+import { state } from '../testing/fixtures.js';
+import { scopeAt } from '../testing/spoilers.js';
+import { checklistRows, checklistRowsShown } from './checklist-rows.js';
+
+/* ITEMS-64 (#256): a set whose names are safe names every row at the default level */
+describe('checklistRows namesSafe (ITEMS-64)', () => {
+    const entries: CollectibleEntry[] = [
+        { id: 'a', name: 'Mushroom Cup', collectedBy: { flag: 'a' } },
+        { id: 'b', name: 'Flower Cup', collectedBy: { flag: 'b' } },
+    ];
+    const views = (namesSafe: boolean | undefined) =>
+        checklistRows({
+            scope: scopeAt('left'),
+            setId: 'cups',
+            namesSafe,
+            entries,
+            state: state({ flags: { a: true, b: false } }),
+            placeName: e => e.name,
+        }).map(r => r.view);
+    it('draws a row not found by name, where it is a "?" without it', () => {
+        expect(views(undefined)).toEqual(['shown', 'masked']);
+        expect(views(true)).toEqual(['shown', 'shown']);
+    });
+});
 
 /* each row's view as the level would draw it: a found row is always drawn; a row not found is
  * drawn at level 3, a "?" at level 2 and kept back at level 1; one not read is drawn */

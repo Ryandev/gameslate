@@ -627,6 +627,31 @@ describe('spoilerProblems (SPOILERS-17)', () => {
         const open = { ...cat.collectibles[0]!, revealWhen: undefined };
         expect(spoilerProblems({ ...cat, collectibles: [open] })).toHaveLength(1);
     });
+    /* ITEMS-64 (#256): a set whose names are safe gates no title that names one of its rows */
+    it('counts no row of a namesSafe set as gating (ITEMS-64)', () => {
+        const set = {
+            id: 'cups',
+            title: 'Cups',
+            noun: 'Cup',
+            entries: [{ id: 'mushroom', name: 'Mushroom Cup', revealWhen: UNMET }],
+        };
+        const cat: Catalogue = {
+            ...empty,
+            collectibles: [set],
+            missions: [
+                MissionSchema.parse({
+                    id: 'm',
+                    title: 'Win the Mushroom Cup',
+                    group: 'main',
+                    done: UNMET,
+                }),
+            ],
+        };
+        expect(spoilerProblems(cat)).toHaveLength(1);
+        expect(spoilerProblems({ ...cat, collectibles: [{ ...set, namesSafe: true }] })).toEqual(
+            [],
+        );
+    });
     /* gameslate-n64 d527f9b: a layout's title is drawn under its own reveal */
     it("passes a layout's title drawn under the reveal of what it names", () => {
         const layout = {

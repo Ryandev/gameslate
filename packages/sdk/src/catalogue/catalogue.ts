@@ -279,6 +279,9 @@ export const CollectibleSetSchema = z
          * found counted in its heading, and below spoiler level 3 what it keeps back is one count,
          * not a "?" each (ITEMS-44, sdk 0.8.0). `all`, the default: every row */
         rows: z.enum(['all', 'left']).optional(),
+        /** the set's names are no spoiler: its rows are named at every level, and gate nothing
+         * a title may name (ITEMS-64, like `actorNotes.reference.namesSafe`, QUEST-14) */
+        namesSafe: z.boolean().optional(),
     })
     .strict();
 export type CollectibleSet = z.infer<typeof CollectibleSetSchema>;
