@@ -1,0 +1,22 @@
+# spec-next-id
+
+`node tools/spec-next-id.mjs` (`yarn spec:next-id`) gives the next free criterion id and finds ids
+two branches both took. Asked by the maintainer, 2026-12-25: "turn recurring failures into checks".
+Why: twice in two days two open branches took the same id (`ITEMS-75`; `SPOILERS-46`, `-47`).
+`tests/spec-trace.test.ts` reads only the tree it runs on, so each PR passed CI and the second
+merge broke main, or the author renumbered after the fact.
+
+When to run it: `git fetch origin`, then `yarn spec:next-id ITEMS` before writing a criterion, and
+`yarn spec:next-id --check` before pushing. It reads `docs/specs/*.md` on the working tree and on
+every `origin` ref without checking anything out, and prints when it last fetched.
+
+- **SPECID-01** `spec-next-id <PREFIX> [count]` prints the next free ids for the prefix: above
+  every number the working tree and any `origin` branch uses, so an id another open branch took is
+  skipped, and so is one only promised (italic, not built).
+- **SPECID-02** `spec-next-id --check` fails, naming the id and the refs, when a criterion this
+  branch adds (relative to `origin/main`) is defined on another `origin` branch, whether with the
+  same text or not.
+- **SPECID-03** `--check` passes when no added id is defined elsewhere, and this branch's own
+  remote ref doesn't count against it.
+- **SPECID-04** Every run says how many remote refs it read and when `git fetch` last ran, so
+  stale refs show.

@@ -1,0 +1,122 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { afterEach, describe, expect, it } from 'vitest';
+import { collisions, idsIn, nextIds, parseGrep } from '../tools/spec-next-id.mjs';
+
+/* `tools/spec-next-id.mjs`, SPECID-01 to SPECID-04: ids across open branches. */
+
+const TOOL = fileURLToPath(new URL('../tools/spec-next-id.mjs', import.meta.url));
+/* a temporary repo's git calls take none of the GIT_* a pre-commit hook sets (testing.md, "Policy scans") */
+const outsideGit = Object.fromEntries(
+    Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')),
+);
+const identity = {
+    GIT_AUTHOR_NAME: 'Test',
+    GIT_AUTHOR_EMAIL: 'test@example.invalid',
+    GIT_COMMITTER_NAME: 'Test',
+    GIT_COMMITTER_EMAIL: 'test@example.invalid',
+};
+
+const dirs: string[] = [];
+afterEach(() => {
+    for (const d of dirs.splice(0)) fs.rmSync(d, { recursive: true, force: true });
+});
+
+const git = (dir: string, ...args: string[]) =>
+    execFileSync('git', ['-C', dir, ...args], {
+        encoding: 'utf8',
+        env: { ...outsideGit, ...identity },
+        stdio: ['ignore', 'pipe', 'pipe'],
+    });
+
+const spec = (...lines: string[]) => `# Demo\n\n${lines.join('\n')}\n`;
+
+/** A bare origin and a clone on main holding ITEMS-01; returns the clone. */
+function repo(): string {
+    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'gs-specid-')));
+    dirs.push(root);
+    const origin = path.join(root, 'origin.git');
+    const clone = path.join(root, 'clone');
+    git(root, 'init', '-q', '--bare', '-b', 'main', origin);
+    git(root, 'clone', '-q', origin, clone);
+    expect(git(clone, 'rev-parse', '--show-toplevel').trim()).toBe(clone);
+    git(clone, 'checkout', '-q', '-B', 'main');
+    write(clone, 'items.md', spec('- **ITEMS-01** Base.'));
+    commit(clone, 'base');
+    git(clone, 'push', '-q', 'origin', 'main');
+    return clone;
+}
+
+const write = (clone: string, file: string, text: string) => {
+    fs.mkdirSync(path.join(clone, 'docs/specs'), { recursive: true });
+    fs.writeFileSync(path.join(clone, 'docs/specs', file), text);
+};
+const commit = (clone: string, message: string) => {
+    git(clone, 'add', '-A');
+    git(clone, 'commit', '-q', '-m', message);
+};
+/** A branch off main adding the lines to items.md, pushed to origin. */
+function pushBranch(clone: string, name: string, ...lines: string[]) {
+    git(clone, 'checkout', '-q', '-B', name, 'origin/main');
+    write(clone, 'items.md', spec('- **ITEMS-01** Base.', ...lines));
+    commit(clone, name);
+    git(clone, 'push', '-q', 'origin', name);
+}
+const run = (clone: string, ...args: string[]) =>
+    spawnSync('node', [TOOL, ...args], { cwd: clone, encoding: 'utf8', env: outsideGit });
+
+describe('spec-next-id', () => {
+    it('SPECID-01: skips ids another branch took, and ones only promised', () => {
+        const clone = repo();
+        pushBranch(clone, 'other', '- **ITEMS-02** Two.', '- _ITEMS-03 (not built: later) Three._');
+        git(clone, 'checkout', '-q', '-B', 'mine', 'origin/main');
+        git(clone, 'fetch', '-q', 'origin');
+        const r = run(clone, 'ITEMS', '2');
+        expect(r.status).toBe(0);
+        expect(r.stdout.split('\n').filter(Boolean)).toEqual(['ITEMS-04', 'ITEMS-05']);
+        expect(run(clone, 'NEW').stdout.trim()).toBe('NEW-01');
+    });
+
+    it('SPECID-02: --check names an added id another branch defines', () => {
+        const clone = repo();
+        pushBranch(clone, 'other', '- **ITEMS-02** Their two.');
+        pushBranch(clone, 'mine', '- **ITEMS-02** My two, other words.', '- **ITEMS-03** Fine.');
+        const r = run(clone, '--check');
+        expect(r.status).toBe(1);
+        expect(r.stderr).toContain('ITEMS-02 is also defined on origin/other');
+        expect(r.stderr).not.toContain('ITEMS-03 is also');
+    });
+
+    it('SPECID-03: --check passes without a clash, own remote ref not counting', () => {
+        const clone = repo();
+        pushBranch(clone, 'other', '- **ITEMS-02** Their two.');
+        /* mine is pushed too (origin/mine holds ITEMS-03) and still passes */
+        pushBranch(clone, 'mine', '- **ITEMS-03** Mine.');
+        const r = run(clone, '--check');
+        expect(r.stderr).not.toContain('is also defined');
+        expect(r.status).toBe(0);
+    });
+
+    it('SPECID-04: says how many remote refs it read and when it last fetched', () => {
+        const clone = repo();
+        git(clone, 'fetch', '-q', 'origin');
+        const r = run(clone, 'ITEMS');
+        expect(r.stderr).toMatch(/remote refs read: \d+; last fetch: \d{4}-\d\d-\d\dT/);
+        expect(r.stderr).toContain('origin/main tip: today');
+    });
+
+    it('reads bold and italic ids from grep output, and finds clashes by id', () => {
+        expect(idsIn('- **A-01** x\n- _A-02 (not built: y) z_\nA-03')).toEqual(['A-01', 'A-02']);
+        const grep =
+            'o/x:docs/specs/a.md:3:- **A-01** x\no/x:docs/specs/README.md:1:- **A-09** y\n';
+        const byRef = parseGrep(grep);
+        expect([...(byRef.get('o/x') ?? []).keys()]).toEqual(['A-01']);
+        expect(nextIds('A', 1, [byRef.get('o/x') ?? new Map()])).toEqual(['A-02']);
+        expect(collisions(new Map([['A-01', 'a.md']]), new Map(), byRef)).toEqual([
+            { id: 'A-01', refs: ['o/x'] },
+        ]);
+    });
+});
