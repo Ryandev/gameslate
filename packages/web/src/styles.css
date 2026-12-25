@@ -4019,6 +4019,11 @@ select {
     align-items: center;
     padding-right: 4px;
 }
+.rebuild-toast-actions {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
 .map-build-bar {
     height: 6px;
     border-radius: 3px;
