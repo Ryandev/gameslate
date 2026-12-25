@@ -1,5 +1,6 @@
 import type { MapLayer } from '@gameslate/sdk';
 import type { Camera3DAngles } from './map-projection.js';
+import { ATLAS_FILTERS } from './mesh-look.js';
 import { compileProgram, withoutIndices, type ParsedMeshData } from './mesh-gl.js';
 
 /*
@@ -107,8 +108,8 @@ export function uploadMesh(st: MeshGl, mesh: ParsedMeshData, key: string): void 
     gl.bindTexture(gl.TEXTURE_2D, st.tex);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, data.atlasBitmap);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl[ATLAS_FILTERS.min]);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl[ATLAS_FILTERS.mag]);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     st.loadedKey = key;

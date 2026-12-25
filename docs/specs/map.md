@@ -703,3 +703,9 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
 - **MAP-215** A flat textured mesh (a game whose picture is its mesh, as Doom's) counts as a
   picture: Hybrid draws the lines over it. Tilted or turned, where the lines cannot follow the
   floor, they are left out and the picture stands alone. _(#529)_
+- **MAP-216** A flat textured mesh (a game whose picture is its mesh, as Doom's) is drawn lighter
+  than the game's own dark lighting: every colour is lifted by one curve that brightens shadows
+  most and leaves black and white as they are, and a texel stays a hard, sharp square when zoomed
+  in close, where it was blurred. The same in Render and Hybrid (the mesh is drawn only in them,
+  and tilted); a pack that paints its own pictures lifts them itself. _(#529: "lift the brightness
+  in Render and Hybrid alike and keep the texture sharp close up (it is dark and blurred today)")_

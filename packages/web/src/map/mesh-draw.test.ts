@@ -141,6 +141,15 @@ describe('MAP-61: the 3D map draws GS3D version 2', () => {
         expect(frame).toContain('bindBuffer(ELEMENT_ARRAY_BUFFER)');
     });
 
+    it('MAP-216: uploads the atlas sharp close up and blended zoomed out', () => {
+        const { calls, st } = setup(0, 0);
+        uploadMesh(st, { ...meshBuffers(handMesh()), atlasBitmap: atlas }, 'g:a');
+        expect(calls.filter(c => c.startsWith('texParameteri(TEXTURE_2D,TEXTURE_M'))).toEqual([
+            'texParameteri(TEXTURE_2D,TEXTURE_MIN_FILTER,LINEAR)',
+            'texParameteri(TEXTURE_2D,TEXTURE_MAG_FILTER,NEAREST)',
+        ]);
+    });
+
     it('draws a version 1 mesh by arrays, with no index buffer', () => {
         vi.stubGlobal('window', { devicePixelRatio: 1 });
         const { calls, st, canvas, view } = setup(0, 0);
