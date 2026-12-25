@@ -48,7 +48,7 @@ interface EntryProps {
     guide: GuideContext;
 }
 
-/** A row with a summary: the summary always, the rest only once the player taps it open. */
+/** A row with a summary: the summary and its motion (QUEST-96) always, the rest only once the player taps it open. */
 function GuideEntryCard({ entry, hidden, state, ctx, guide }: EntryProps) {
     const [open, setOpen] = useState(false);
     const status = state ? getReferenceEntryStatus(entry, state, ctx) : 'untracked';
@@ -66,6 +66,7 @@ function GuideEntryCard({ entry, hidden, state, ctx, guide }: EntryProps) {
                 <span className="guide-entry-text">
                     <span className="guide-entry-title">{entry.title}</span>
                     <span className="guide-entry-summary">{entry.summary}</span>
+                    {entry.sequence && <Sequence steps={entry.sequence} />}
                 </span>
                 {tracked && <StatusMark status={status} kind={entry.item ? 'item' : 'secret'} />}
             </button>
