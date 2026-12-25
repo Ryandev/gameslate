@@ -324,7 +324,8 @@ repo's top-level `README.md` and run:
 gameslate-plugin support plugin --built dist/<id> --write
 ```
 
-Run `yarn support --write` after prettier, not before: prettier breaks the support table
+After changing Ref sections or Items, build, then run `yarn support --write` and update the pack
+README's `panels` line, or the full check refuses the commit. Run it after prettier, not before: prettier breaks the support table
 (2026-12-23).
 
 It cross-checks every per-game `README.md` against the built `GamePack`, `supportedBuildIds`,

@@ -270,12 +270,11 @@ no fixed `subfolders` name reaches them. **Decided here (2026-12-21, for review)
 form:** one wildcard, `*` as the whole folder part, one level, and nothing else changes.
 
 - **FILES-24** A pattern's folder part may be `*` alone (`*/*.gdi`, `*/*.bin`): it stands for
-  each folder directly inside the picked one whose name is a plain name as FILES-02 takes one
-  (ASCII letters, digits, `_`, `.` and `-`, not starting with `.`, not one Windows opens as a
-  device, at most 64 characters). A `*` inside a folder name (`d*/x`) or a second folder level
-  stays refused. Each file is handed with its folder in its name (`Sonic_Adventure/track03.bin`),
-  so a plugin keeps a `.gdi` with its own tracks. Such a pattern takes no file at the top of the
-  picked folder; folders named another way (a space, a leading `.`) are left out.
+  each folder directly inside the picked one whose real name FILES-27 takes. A `*` inside a
+  folder name (`d*/x`) or a second folder level stays refused, and a folder a pattern names
+  stays as strict as FILES-02 makes it. Each file is handed with its folder in its name
+  (`Sonic_Adventure/track03.bin`), so a plugin keeps a `.gdi` with its own tracks. Such a
+  pattern takes no file at the top of the picked folder.
 - **FILES-25** The folder rule and the limits hold for each folder `*` reaches, as for a named
   subfolder: a link to a folder is never followed; each folder is judged by the folder rule
   (FILES-15) and one it refuses is left out, not a reason to refuse the others; the file limits
@@ -287,6 +286,37 @@ form:** one wildcard, `*` as the whole folder part, one level, and nothing else 
 - **FILES-26** The player is shown it in FILES-06's words: "in each folder inside it: every
   .gdi file, every .bin file". The grant is the folder and the pattern word for word (FILES-07,
   10), so a plugin gaining `*/*.gdi` asks like any new pattern.
+
+### A disc folder named the way a disc is named (#551)
+
+A disc's folder is usually named for the release ("Sonic Adventure (USA)"), which FILES-24's
+first form left out. The pattern's text is unchanged; the folders it reaches are more.
+
+- **FILES-27** The real folder names `*` reaches: letters and digits of any alphabet, combining
+  marks, and spaces, `_`, `.`, `-`, `(`, `)`, `[`, `]`, `'`, `,`, `&`, `!` and `+`; starting with
+  a letter, a digit, `_`, `(` or `[` (so never `.`, `..` or `-x`); at most 128 characters; no
+  space or `.` at the end; no control, format (bidi, zero-width) or separator character other
+  than the space, and no default-ignorable one (U+3164, a variation selector: invisible in a
+  name); and not a name Windows opens as a device (`nul`, `con`, `com1`, also with an
+  extension or a space before it). Any other character (`/`, `\`, `:`, `*`, `?`, `"`, `<`, `>`,
+  `|`, `~`, `#`) leaves the folder out, not a reason to refuse the others. The reach is the
+  real folder's name only: what a manifest may write stays FILES-02's.
+- **FILES-28** What FILES-25 refuses is refused for these names too: a link is never followed,
+  the folder rule judges each folder, and the folder and file limits count them. Every folder
+  FILES-27 reaches counts toward the 256 of FILES-25, whether or not it holds a declared file: a
+  location with more than 256 such folders is refused whole, where before only plain names
+  counted (a release-named folder per game rarely comes near it). By FILES-27 a
+  name cannot lead outside the picked folder, and each file is still checked where it is opened.
+- **FILES-29** A yes given before FILES-27 doesn't cover a `*` folder part: the pattern's text
+  is the same but it reaches more folders, so a `*/` grant carries a mark
+  (`folderNames: "wide"`) and one accepted without it is asked again, in FILES-06's words
+  _(the maintainer's pick, 2026-12-25, #551; decided here, for review)_. Other grants are
+  unchanged. A page opened before the deploy still sends the unmarked form, which the daemon
+  refuses as changed: the sentence it shows says to reload the page.
+- **FILES-30** An update already held when FILES-29 came in stores a `*` folder line under the
+  unmarked key. Such a line is still asked, as the marked line, and the update neither installs
+  by itself nor is counted allowed; only a line the player has allowed (or the manifest no longer
+  wants) leaves it, and the yes to the marked line installs it.
 
 ## Tests
 
@@ -326,6 +356,11 @@ form:** one wildcard, `*` as the whole folder part, one level, and nothing else 
 - **FILES-23:** `steam-installs.test.ts`: Steam's install with an unlistable `config`
   (mode 0) leaves Doom's rerelease folder a game folder and refuses the install's top as
   Steam's; the FILES-21 case of an unlistable folder above still refuses.
+- **FILES-27..29:** `files.test.ts` (`isReachableFolderName`, a row per kind of name),
+  `input-folders.test.ts` ("Sonic Adventure (USA)/disc.gdi" and its tracks handed; `.hidden`, a
+  link, a newline, a bidi control, `nul`, a long name not) and `file-grants.test.ts` (the mark;
+  an old yes asks again); **FILES-30:** `installer.test.ts` (a held update with the unmarked
+  key stays held and its yes installs it).
 - **FILES-24..26:** `input-folders.test.ts` (a disc folder per game: only the named types,
   with the folder in each name; no top-level file, link, hidden, odd-named or deeper folder;
   a refused folder left out; the file limit across folders; the checked folders) and the

@@ -25,6 +25,10 @@ Read before you write the plugin's tests.
   a count) goes in `docs/specs/<area>.md` as `- **AREA-NN** one checkable promise` (the prefix is
   letters only: the trace reads no `TS2-01`, and finds no criteria at all), before it's built, and the test that holds it names the id in its title (`it('BOTTLES-02: …')`).
   `plugin/spec-trace.test.ts` (the core's, unchanged) fails on a criterion no test names.
+  After a fetch, take an id free on every open branch, not only yours
+  (`git grep -hoE 'AREA-[0-9]+' $(git for-each-ref --format='%(refname)' refs/heads refs/remotes) -- docs/specs | sort -u`):
+  three branches took MM-64 and MM-65 between them in one day, and the test sees a clash only once they
+  are joined (2026-12-25).
   The trace only sees the id, so name it on the test that checks the promise itself: a criterion
   for "the coin on the Coins counter" is held by a test of which picture each counter shows, not
   by one that the coin decodes. Prove it by breaking the promise (drop the counter's icon), not
@@ -76,6 +80,8 @@ Read before you write the plugin's tests.
 - **A test that sets a flag itself can't show the game ever sets it.** Find what sets each flag in
   the decomp, not its name: Majora's Mask names one for entering the moon and nothing sets it, so
   the last quest could never tick (MM-53, 2026-12-25).
+- **Put an item in a test save only where the game puts it.** A test with every item code in the
+  inventory slots hid that the Fierce Deity's sword, only ever on the B button, never showed (2026-12-25).
 - **A test on real files looks its own way,** not through the code's helpers: one that asked the code's
   own grid passed on the fault, as slivers narrower than a cell were missing from both
   (gameslate-shipofharkinian `8705d81`, 2026-12-25).

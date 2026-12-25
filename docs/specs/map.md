@@ -442,7 +442,8 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   by itself the next time it is seen, as one with none built (MAP-80), unless its last run of the
   installed asset code was cancelled or failed (MAP-81).
 - **MAP-86** A build the PC starts by itself, or one the player starts while the game is being
-  read, uses one builder thread and rests after each part as long as the part took, so that the
+  read, uses one builder thread and rests after each part as long as the part took (in rests of at most five seconds, the rest
+  owed carried on to the next parts: MAP-322), so that the
   game's frame rate is the last thing it takes; Node gives no priority to one thread. This is
   decided once, when the build starts, and held to its end: a build pressed before the game
   launches keeps every thread while the game is played, and a build begun at launch stays gentle
@@ -895,3 +896,40 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   so a tap on a tag is the tag's and never the pin under it. Route tags (MAP-13) are laid out the
   same way. _(#596, review: on Woodfall's middle floor 2 of 3 tags lay under a pin, and a tap on
   the middle of one opened the pin's card)_
+- **MAP-320** While a gentle build (MAP-86) runs, it says so where the build is shown. The
+  notification area's bar (MAP-53) reads "Building slowly while you play: 296 of 388" (parts done
+  of parts in all) in place of "Building maps: N of M", its `aria-valuetext` the same, with
+  " · resting" after it while the build rests between parts. The Map's words for a place with no
+  map yet (MAP-45) become "Building this level's map slowly while you play…", still with no count
+  (one count on the page). The cog's job line reads the bar's sentence, then " · " and the part
+  being built, or "resting" while it rests. A build that is not gentle reads as it did. _(#594)_
+- **MAP-321** While a build rests between parts its status names no part: `building` is empty,
+  `current` (the part that finished last) is dropped, and `resting` is set; the next part to start
+  clears `resting`. The cog never shows a finished part's name through a rest. _(#594)_
+- **MAP-322** A gentle build's rest after a part is at most five seconds. The rest a part owes
+  (as long as it took, MAP-86) that is not yet paid carries over to the rests after the parts that
+  follow, so one part of minutes is not followed by minutes of nothing, and over a run the rests
+  still add up to the time the parts took. None follows the last part (MAP-104). _(#594)_
+- **MAP-323** A part's stamp is saved when the part is stored, not at the run's end, through a
+  file that is replaced whole. A build whose process is killed after some parts leaves them as up
+  to date for the next run, which builds only the rest. _(#594)_
+- **MAP-330** While a build runs, the player walking into a place whose map is not up to date
+  moves the parts that build it to the front of what is still waiting. Not up to date means no
+  map yet, or a map an older plugin version, an older core or other files left (its stamp no
+  longer matches): the parts a run lists to build. A part already being built finishes where it
+  is. A build that began in one place goes on in the order it had, with the entered place's parts
+  first, not through the places it was first asked for. _(#311: a 2 Ship 2 Harkinian build began
+  outside Woodfall Temple, the player walked into the temple, and it went on through Clock Town
+  in the listed order)_
+- **MAP-331** Moving back and forth between places while a build runs builds no part twice and
+  starves none: each move puts the entered place's waiting parts first, in their listed order,
+  and the others keep theirs, so every part waiting is built once, and the run ends with the same
+  parts built as without the moves. _(#311)_
+- **MAP-332** The place reaches a running build as a message to it, not a restart: when the live
+  state's place changes (not the first sample of a game, which `firstLocation` covers, MAP-51) the
+  daemon tells the running build of that game; a build of another game, or none running, is told
+  nothing. A place the player entered while the game's files were still being fetched is the one
+  the build starts with. The Map's words for the place (MAP-45) are unchanged: it says "Building
+  this level's map…" for a place with no map yet, and keeps showing an older map until the new one
+  is stored. The neighbouring levels are not built next: the plugin has no way to name them yet
+  (#311 asks to leave it out unless cheap). _(#311)_

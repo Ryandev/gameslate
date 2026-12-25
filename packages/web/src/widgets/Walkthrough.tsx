@@ -8,13 +8,11 @@ import type {
     WalkthroughStep,
 } from '@gameslate/sdk';
 import {
-    evaluate,
     findNextStep,
     getChapterStatus,
     getStepStatus,
     spoilerKey,
     walkthroughReach,
-    type SpoilerView,
     type WalkthroughReach,
 } from '@gameslate/sdk';
 import { useState } from 'react';
@@ -22,32 +20,14 @@ import type { GuideContext } from '../prompt/guide-context.js';
 import { AskAction, DoneMark, NeedsLine, PinAction, StatusMark } from './GuideBits.js';
 import { splitOnNames } from './key-names.js';
 import { sectionCount, UntrackedCount } from './MissionList.js';
-import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
 import { keptBack, UnseenRow, useSpoilers } from './Spoilers.js';
+import type { SpoilerScope } from '../spoilers/spoiler-scope.js';
+import { guideView, PassedOver } from './WalkthroughPassedOver.js';
 
 interface Shared {
     state: GameState;
     ctx: EvaluationContext;
     guide: GuideContext;
-}
-
-/* SPOILERS-10: a chapter or step is seen once reached, or its pack's reveal holds */
-function guideView(
-    scope: SpoilerScope,
-    thing: {
-        key: string;
-        found: ReturnType<WalkthroughReach['step']>;
-        revealWhen: WalkthroughStep['revealWhen'];
-        title: string;
-    },
-    { state, ctx }: Pick<Shared, 'state' | 'ctx'>,
-): SpoilerView {
-    const { key, found, revealWhen, title } = thing;
-    return scope.view(
-        key,
-        { found, safe: revealWhen ? evaluate(revealWhen, state, ctx) : undefined, kind: 'title' },
-        [title],
-    );
 }
 
 /* grounded: the chat gets the step as the pack wrote it, not its own memory of the game */
@@ -103,16 +83,21 @@ function StepRow(props: Shared & { chapter: WalkthroughChapter; step: Walkthroug
 
 /**
  * Every step done, as the save shows it. Stricter than the sdk's chapter status, which leaves out
- * a step the game doesn't record: a chapter with one is never shown as all done (MISSIONS-14).
+ * a step the game doesn't record: a step with a condition still unread is not done, and one with
+ * no condition at all (MISSIONS-38) doesn't hold the chapter back only once `past`, the next step
+ * being in a later chapter (or none). A chapter with no recorded step is never finished.
  */
 export function isChapterFinished(
     chapter: WalkthroughChapter,
     state: GameState,
     ctx: EvaluationContext,
+    past: boolean,
 ): boolean {
+    const recorded = chapter.steps.filter(s => s.done !== undefined);
     return (
-        chapter.steps.length > 0 &&
-        chapter.steps.every(s => getStepStatus(s, state, ctx) === 'done')
+        recorded.length > 0 &&
+        recorded.every(s => getStepStatus(s, state, ctx) === 'done') &&
+        (past || recorded.length === chapter.steps.length)
     );
 }
 
@@ -122,8 +107,9 @@ function chapterShownStatus(
     chapter: WalkthroughChapter,
     state: GameState,
     ctx: EvaluationContext,
+    past: boolean,
 ): GuideStatus {
-    if (isChapterFinished(chapter, state, ctx)) return 'done';
+    if (isChapterFinished(chapter, state, ctx, past)) return 'done';
     const status = getChapterStatus(chapter, state, ctx);
     return status === 'done' ? 'untracked' : status;
 }
@@ -131,12 +117,18 @@ function chapterShownStatus(
 /* MISSIONS-14: an unread step is said under the count ("2/2", then "1 not tracked"), so a bare
  * full count only ever appears as the tick */
 function ChapterCard(
-    props: Shared & { chapter: WalkthroughChapter; current: boolean; reach: WalkthroughReach },
+    props: Shared & {
+        chapter: WalkthroughChapter;
+        current: boolean;
+        /** MISSIONS-38: the next step is in a later chapter, or there is none */
+        past: boolean;
+        reach: WalkthroughReach;
+    },
 ) {
-    const { chapter, state, ctx, current, reach } = props;
+    const { chapter, state, ctx, current, past, reach } = props;
     const { scope } = useSpoilers();
     const [open, setOpen] = useState(current);
-    const status = chapterShownStatus(chapter, state, ctx);
+    const status = chapterShownStatus(chapter, state, ctx, past);
     const steps = chapter.steps.map(s => getStepStatus(s, state, ctx));
     /* counted as Missions counts a section: an unread step aside, neither done nor to do */
     const { count, untracked } = sectionCount(
@@ -195,7 +187,7 @@ function ChapterCard(
 }
 
 /** What to do next: the step's title, its directions behind a Hint tap so a glance spoils little. */
-function NextCard(props: Shared & { walkthrough: WalkthroughData }) {
+function NextCard(props: Shared & { walkthrough: WalkthroughData; reach: WalkthroughReach }) {
     const [shown, setShown] = useState(false);
     const next = findNextStep(props.walkthrough, props.state, props.ctx);
     if (!next) {
@@ -221,6 +213,7 @@ function NextCard(props: Shared & { walkthrough: WalkthroughData }) {
                     ),
                 )}
             </p>
+            <PassedOver {...props} steps={next.passedOver} />
             {shown ? (
                 <>
                     {!next.tracked && (
@@ -264,6 +257,26 @@ export function orderChapters(
     return { recent: chapters.slice(0, at + 1).reverse(), ahead: chapters.slice(at + 1) };
 }
 
+/* MISSIONS-38: whether the next step is in a later chapter than this one, or there is none */
+function chapterIsPast(walkthrough: WalkthroughData, next: { chapter: WalkthroughChapter } | null) {
+    const nextAt = next ? walkthrough.chapters.indexOf(next.chapter) : Infinity;
+    return (chapter: WalkthroughChapter) => nextAt > walkthrough.chapters.indexOf(chapter);
+}
+
+function chapterView(
+    scope: SpoilerScope,
+    reach: WalkthroughReach,
+    c: WalkthroughChapter,
+    seen: Pick<Shared, 'state' | 'ctx'>,
+) {
+    const found = reach.chapter(c.id);
+    return guideView(
+        scope,
+        { key: spoilerKey.chapter(c.id), found, revealWhen: c.revealWhen, title: c.title },
+        seen,
+    );
+}
+
 /** The walkthrough: the next step, then the chapters from the current one back, crossed off from the save. */
 export function Walkthrough(
     props: Shared & {
@@ -285,21 +298,13 @@ export function Walkthrough(
     const next = findNextStep(props.walkthrough, props.state, props.ctx);
     /* the current chapter is never finished (it holds the next step), so it always stays; a
      * chapter ahead can be, when it was done out of order */
+    const pastNext = chapterIsPast(props.walkthrough, next);
     const shown = (chapter: WalkthroughChapter) =>
-        !props.hideFinished || !isChapterFinished(chapter, props.state, props.ctx);
+        !props.hideFinished ||
+        !isChapterFinished(chapter, props.state, props.ctx, pastNext(chapter));
     const ordered = orderChapters(props.walkthrough.chapters, next?.chapter.id);
     const reach = walkthroughReach(props.walkthrough, props.state, props.ctx);
-    const viewOf = (c: WalkthroughChapter) =>
-        guideView(
-            scope,
-            {
-                key: spoilerKey.chapter(c.id),
-                found: reach.chapter(c.id),
-                revealWhen: c.revealWhen,
-                title: c.title,
-            },
-            props,
-        );
+    const viewOf = (c: WalkthroughChapter) => chapterView(scope, reach, c, props);
     const recent = ordered.recent.filter(shown);
     const ahead = ordered.ahead.filter(shown).map(chapter => ({
         chapter,
@@ -314,7 +319,7 @@ export function Walkthrough(
     return (
         <div className="guide-walkthrough">
             {/* keyed by step: a newly reached step starts hidden again */}
-            <NextCard key={next?.step.id ?? 'done'} {...props} />
+            <NextCard key={next?.step.id ?? 'done'} {...props} reach={reach} />
             {recent.map(chapter => (
                 <ChapterCard
                     key={chapter.id}
@@ -322,6 +327,7 @@ export function Walkthrough(
                     reach={reach}
                     chapter={chapter}
                     current={next?.chapter.id === chapter.id}
+                    past={pastNext(chapter)}
                 />
             ))}
             {ahead.length > 0 && (
@@ -345,6 +351,7 @@ export function Walkthrough(
                         reach={reach}
                         chapter={chapter}
                         current={false}
+                        past={pastNext(chapter)}
                     />
                 ),
             )}
