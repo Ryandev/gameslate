@@ -16,7 +16,7 @@ The pitfalls, and the sections that only some games need, are in the files besid
 Read each when its line says, not before. They cite sections by the numbers here (§1 to §8):
 §3 is in this file, `collectibles.md`, `collected-state.md` and `spoilers.md`; §4 in
 `addresses.md` and `decomp.md`; §5 in `assets.md`, `maps.md`,
-`height-shading.md`, `actors.md` and `rom-maps.md`
+`drawn-maps.md`, `height-shading.md`, `actors.md` and `rom-maps.md`
 (§5, item 20, the theme, is in `assets.md`); §6 in `tests.md`. A new lesson goes in the file it
 belongs to, and here only when every plugin needs it.
 
@@ -28,6 +28,7 @@ belongs to, and here only when every plugin needs it.
 - `collected-state.md`: Read before you decide from a save bit, a spawn mark or a freed object that something is collected or done.
 - `spoilers.md`: Read before you name anything the player may not have met: missions, checklist rows, headings, pins.
 - `maps.md`: Read before you draw a map, place a pin on it or build routes, from any source.
+- `drawn-maps.md`: Read before you paint a map's picture from the game's own tiles, textures or models.
 - `height-shading.md`: Read before you shade a map's ground by height, relative to the player.
 - `actors.md`: Read before you read the game's actor list, or put enemies or people on a map or in the Ref.
 - `assets.md`: Read when the plugin has `assets.ts` or committed map data: extractors, pictures, game text, the sandbox's limits, the theme.

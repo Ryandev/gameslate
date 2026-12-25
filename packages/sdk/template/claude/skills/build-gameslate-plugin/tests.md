@@ -107,7 +107,8 @@ Read before you write the plugin's tests.
   directly, and let a route's `expect` check what the daemon actually sends.
 - **Pin known-undrawn maps in the projection test** by name rather than loosening the bound, so a
   new failure still names its map (2026-12-05).
-- **Mutation scripts: check each run reports a test count.** zsh doesn't word-split unquoted
+- **Mutation scripts: check each run loaded its test file and reports a test count.** A file that
+  fails to load reads as a caught mutant (2026-12-25), and zsh doesn't word-split unquoted
   variables, so a script given `$T="a b"` ran zero tests and looked like a pass (2026-12-05).
 - **Env-var names for ROM-gated tests are per game:** `BH_ROM` was taken by Body Harvest when
   Bomberman Hero needed one (2026-12-05).
