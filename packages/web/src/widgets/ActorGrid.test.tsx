@@ -194,3 +194,63 @@ describe('QUEST-86: keys', () => {
         expect(document.activeElement).toBe(btn(r, /^Cat/));
     });
 });
+
+describe('QUEST-87: a held-back enemy is a "?" tile', () => {
+    const NOTED: ActorNotes = {
+        ant: { name: 'Ant', picture: 'Ant-art', seenWhen: { flag: 'ant' } },
+        bee: { name: 'Bee', picture: 'Bee-art', seenWhen: { flag: 'bee' } },
+        cat: { name: 'Cat', picture: 'Cat-art', seenWhen: { flag: 'cat' } },
+    };
+    function held(
+        level: 'found' | 'left',
+        onReveal: (key: string) => void = () => undefined,
+        reveals: string[] = [],
+    ) {
+        threeColumns();
+        const r = render(
+            underSpoilers(
+                <ActorSection
+                    section={{ id: 'enemies', title: 'Enemies' }}
+                    notes={NOTED}
+                    state={state({ flags: { ant: true, bee: false, cat: false } })}
+                    open
+                    onToggle={() => undefined}
+                    pictureSrc={makeActorPictureSrc('g', BUILT, 'webp', undefined)}
+                />,
+                scopeAt(level, { reveals }),
+                onReveal,
+            ),
+        );
+        document.body.append(r.container);
+        return r;
+    }
+
+    it('is a tile in its place with no name and no picture; Reveal sits in what opens under it', () => {
+        const heard: string[] = [];
+        const r = held('left', key => heard.push(key));
+        const tiles = [...r.container.querySelectorAll('.actor-tile')];
+        expect(tiles).toHaveLength(3);
+        expect(tiles.map(t => t.querySelector('.actor-tile-name')?.textContent ?? '?')).toEqual([
+            'Ant',
+            '?',
+            '?',
+        ]);
+        expect(tiles[1]?.querySelector('img')).toBeNull();
+        expect(r.container.innerHTML).not.toContain('Bee');
+        act(() => tiles[1]?.querySelector('button')?.click());
+        const details = r.container.querySelector('.actor-details');
+        expect(details?.textContent).toContain('Reveal');
+        act(() => details?.querySelector<HTMLElement>('.reveal-btn')?.click());
+        expect(heard).toEqual(['actor:bee']);
+        /* once revealed it is drawn as any other */
+        vi.restoreAllMocks();
+        const shown = held('left', undefined, ['actor:bee']);
+        expect(shown.container.textContent).toContain('Bee');
+    });
+
+    it('at level 1 draws only the met, as before', () => {
+        const r = held('found');
+        expect(r.container.querySelectorAll('.actor-tile')).toHaveLength(1);
+        expect(r.text()).toContain('More not met yet');
+    });
+});

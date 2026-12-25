@@ -5733,6 +5733,17 @@ select {
     top: 6px;
     right: 6px;
 }
+.actor-tile-blank.is-unseen {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.actor-unseen {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+}
 .actor-details {
     grid-column: 1 / -1;
     position: relative;

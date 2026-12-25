@@ -169,3 +169,8 @@
   QUEST-19's rows.
 - **QUEST-86** The arrow keys move over the grid's pictures, Enter opens the focused one, Escape
   closes the facts and returns to the picture they belonged to.
+- **QUEST-87** In the grid, an enemy the spoiler level holds back at level 2 is a "?" tile of the
+  same size, in its place, with no name and no picture; tapping it opens, under its row as
+  QUEST-81 says, the "?" and its Reveal, and once revealed it is drawn as any other. It is left
+  out while a chip or word narrows the list (QUEST-63), and at level 1 the list is as QUEST-10
+  says: the met, and "More not met yet". The counts of QUEST-10 stay.

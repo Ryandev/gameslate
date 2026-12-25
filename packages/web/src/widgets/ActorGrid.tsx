@@ -1,10 +1,11 @@
-import type { ActorFacts, GameState } from '@gameslate/sdk';
+import { spoilerKey, type ActorFacts, type GameState } from '@gameslate/sdk';
 import { Fragment, useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import { useGridColumns } from '../hooks/useGridColumns.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
 import { ActorFactsCard, type ActorMark } from './ActorFactsCard.js';
 import { arrowTarget, detailsAfter, tipPercent } from './actorGridLayout.js';
 import { StatusMark } from './GuideBits.js';
+import { RevealButton, UnseenMark } from './Spoilers.js';
 import { keepInPlace } from './keepInPlace.js';
 
 /*
@@ -21,6 +22,8 @@ export interface GridTile {
     mark: ActorMark;
     /** the built picture's URL; none draws the name alone */
     picture: string | null;
+    /** held back by the spoiler level: a "?" with no name, its Reveal in what opens (QUEST-87) */
+    unseen?: boolean;
 }
 
 function Details({ tile, state, tip }: { tile: GridTile; state: GameState | null; tip: number }) {
@@ -36,15 +39,22 @@ function Details({ tile, state, tip }: { tile: GridTile; state: GameState | null
             id={`actor-details-${tile.key}`}
             className="actor-details"
             role="region"
-            aria-label={`${tile.name}, details`}
+            aria-label={tile.unseen ? 'Not seen yet' : `${tile.name}, details`}
         >
-            <ActorFactsCard
-                actor={tile.key}
-                facts={tile.facts}
-                picture={tile.picture}
-                mark={tile.mark}
-                state={state}
-            />
+            {tile.unseen ? (
+                <p className="actor-unseen">
+                    <UnseenMark />
+                    <RevealButton revealKey={spoilerKey.actor(tile.key)} />
+                </p>
+            ) : (
+                <ActorFactsCard
+                    actor={tile.key}
+                    facts={tile.facts}
+                    picture={tile.picture}
+                    mark={tile.mark}
+                    state={state}
+                />
+            )}
         </div>
     );
 }
@@ -72,7 +82,11 @@ function Tile({
                 aria-controls={isOpen ? `actor-details-${t.key}` : undefined}
                 onClick={e => onTap(t, e.currentTarget)}
             >
-                {t.picture ? (
+                {t.unseen ? (
+                    <span className="actor-tile-blank is-unseen">
+                        <UnseenMark />
+                    </span>
+                ) : t.picture ? (
                     <img
                         className="actor-thumb actor-tile-pic"
                         src={t.picture}
@@ -83,8 +97,8 @@ function Tile({
                 ) : (
                     <span className="actor-tile-blank" aria-hidden="true" />
                 )}
-                <span className="actor-tile-name">{t.name}</span>
-                {showMark && <StatusMark status={t.mark} kind="actor" />}
+                {!t.unseen && <span className="actor-tile-name">{t.name}</span>}
+                {showMark && !t.unseen && <StatusMark status={t.mark} kind="actor" />}
             </button>
         </div>
     );
