@@ -177,6 +177,10 @@ export class AssetSandbox {
     private readonly guest: QuickJsGuest;
     private binaries: Uint8Array[] = [];
     private binaryBytes = 0;
+    /* the asset being built and, once it broke the output limit, what to say about it */
+    private building = '';
+    private overOutput: string | null = null;
+    private readonly maxOutputBytes: number;
 
     private readonly name: string;
     private readonly inputs: AssetInputs;
@@ -192,10 +196,13 @@ export class AssetSandbox {
             wasm?: readonly WasmFile[];
             /** the clock the budgets are kept by (milliseconds, monotonic by default); a test passes its own */
             now?: () => number;
+            /** the most output bytes one asset may emit; a test lowers it (default `ASSET_LIMITS.maxOutputBytes`) */
+            maxOutputBytes?: number;
         },
     ) {
         const { name, code, log, wasm = [] } = opts;
         this.name = name;
+        this.maxOutputBytes = opts.maxOutputBytes ?? ASSET_LIMITS.maxOutputBytes;
         this.inputs = opts.inputs;
         this.guest = new QuickJsGuest(quickJs, {
             name,
@@ -238,6 +245,8 @@ export class AssetSandbox {
     build(gameId: string, id: string): BuiltAsset {
         this.binaries = [];
         this.binaryBytes = 0;
+        this.building = id;
+        this.overOutput = null;
         const raw = this.call('buildAsset', [gameId, id, JSON.stringify(this.inputs.describe())]);
         guard(typeof raw === 'string', `${this.name}: buildAsset returned no text`);
         const parsed: unknown = JSON.parse(raw);
@@ -264,7 +273,7 @@ export class AssetSandbox {
     }
 
     private throwIfOverBudget(): void {
-        const over = this.inputs.budgetBroken;
+        const over = this.inputs.budgetBroken ?? this.overOutput;
         if (over !== null) throw this.guest.breakLimit(over);
     }
 
@@ -284,10 +293,10 @@ export class AssetSandbox {
                 const bytes = lifetime.value.slice();
                 lifetime.dispose();
                 this.binaryBytes += bytes.length;
-                guard(
-                    !(this.binaryBytes > ASSET_LIMITS.maxOutputBytes),
-                    'this asset is over its output quota',
-                );
+                if (this.binaryBytes > this.maxOutputBytes) {
+                    this.overOutput ??= `${this.name}: asset ${this.building} had written ${this.binaryBytes} bytes of output, over the limit of ${this.maxOutputBytes} bytes; split the part or shrink its pictures`;
+                    throw this.guest.breakLimit(this.overOutput);
+                }
                 this.binaries.push(bytes);
                 return vm().newNumber(this.binaries.length - 1);
             },
