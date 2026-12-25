@@ -1027,6 +1027,39 @@ describe('ITEMS-48 to ITEMS-51: a row opens its pin on the map', () => {
         expect(row?.getAttribute('aria-expanded')).toBeNull();
     });
 
+    it('ITEMS-79: "Show on map" for a pin in another area opens that area and shuts the sheet, as for a pin here', () => {
+        const opened: string[] = [];
+        const closed: string[] = [];
+        const base = guideContext({
+            catalogue: undefined,
+            gameId: null,
+            localIcons: new Set(),
+            imageExt: 'png',
+            gameState: state({ locationId: 'here' }),
+            locMap: twoFloors,
+            locationNames: NAMES,
+            routeTo: () => undefined,
+            ask: () => undefined,
+        });
+        const guide = {
+            ...base,
+            otherArea: (pinId: string, loc: string) => () => {
+                opened.push(`${loc}:${pinId}`);
+            },
+        };
+        const far: CollectibleEntry = {
+            ...pinned,
+            pinId: 'far_pin',
+            locationId: 'far',
+            locationName: 'Far Keep',
+        };
+        const r = open({ entries: [far], guide, closed });
+        r.click(head(r, 'Star One'));
+        r.click(r.button(/Show on map/));
+        expect(opened).toEqual(['far:far_pin']);
+        expect(closed).toEqual(['closed']);
+    });
+
     it('ITEMS-48: a pinned row with facts opens them, "Show on map" among its actions', () => {
         const routed: string[] = [];
         const closed: string[] = [];

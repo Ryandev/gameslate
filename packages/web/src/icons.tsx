@@ -20,6 +20,15 @@ function StrokeIcon(props: { size: number; strokeWidth?: string; children: React
     );
 }
 
+export function IconLock({ size = 12 }: { size?: number }) {
+    return (
+        <StrokeIcon size={size}>
+            <rect x="5" y="11" width="14" height="10" rx="2" />
+            <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+        </StrokeIcon>
+    );
+}
+
 export function IconSliders({ size = 15 }: { size?: number }) {
     return (
         <StrokeIcon size={size}>

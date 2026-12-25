@@ -5,8 +5,8 @@ import { useBaseMap } from './useBaseMap.js';
 import { guard, spoilerKey, type MapLayer, type NavLink } from '@gameslate/sdk';
 import { IconClose } from '../icons.js';
 import { RevealButton } from '../widgets/Spoilers.js';
-import type { FloorChange, NavMap } from '../nav/navMap.js';
-import { FloorChangeTags } from './MapFloorTags.js';
+import type { NavMap } from '../nav/navMap.js';
+import { FloorChangeTags, type FloorTags } from './MapFloorTags.js';
 import { floorsNamedAsButtons } from './floor-names.js';
 import { getLandmarkDoneState } from '../ai/llm.js';
 import { BaseMap, MapOverlay, RouteWaypoints } from './MapLayers.js';
@@ -109,6 +109,7 @@ export function MapChromeLayer({
                     hasPlaceNames={namesDrawn}
                     hasHealthBars={p.gameState?.enemies?.some(e => e.health) ?? false}
                     hasLevelBar={p.catalogue?.levelProgress !== undefined}
+                    hasFloorExits={p.mapConfig.layers.length > 1}
                     markedPinCount={p.manualDoneForGame.size}
                     {...pinCategoryOptions(p, pins.categoryShown)}
                     {...cellListOptions(p.cellLists, mapOptions, gameId, p.onChangeMapOptions)}
@@ -258,17 +259,12 @@ export function MapViewport({
     pins,
     pop,
     el,
-    floorChanges,
-    onShowFloor,
-}: MapPartProps & {
-    floorChanges: readonly FloorChange[];
-    onShowFloor: (layerId: string) => void;
-}) {
+    floorTags,
+}: MapPartProps & { floorTags: FloorTags }) {
     const { gameState, manualDoneForGame, pinRules, gameId } = p;
     const tilted = v.isTiltedOrRotated;
     const baseMap = useBaseMap(p, v, activeLayer, playerLayer);
-    /* After every render: labels clear the player as the animation loop had drawn it then; a label
-     * shown by hover or tap is meant to show over the others. */
+    /* Each render, labels clear the player as drawn then; a label shown by hover or tap stays over. */
     useLayoutEffect(() => {
         const viewport = el.viewport.current;
         guard(viewport, 'map viewport not mounted after its own render');
@@ -298,13 +294,6 @@ export function MapViewport({
                 routeCasingRef={el.routeCasing}
             />
             <RouteWaypoints waypoints={pins.waypoints} view={v.view3d} />
-            <FloorChangeTags
-                changes={floorChanges}
-                layer={activeLayer}
-                layers={floorsNamedAsButtons(p.mapConfig.layers, p.place.title)}
-                view={v.view3d}
-                onShowFloor={onShowFloor}
-            />
             <MapMarkers
                 view={v.view3d}
                 npcs={pins.actors.npcs}
@@ -327,6 +316,13 @@ export function MapViewport({
                 grouping={pinGrouping(v, p.mapOptions.groupPinsBelowZoom)}
                 placeNames={p.mapOptions.showPlaceNames !== false}
                 unseen={pins.unseen.ids}
+            />
+            {/* after the pins, so a tag is over them and takes its own tap (MAP-353) */}
+            <FloorChangeTags
+                {...floorTags}
+                layer={activeLayer}
+                layers={floorsNamedAsButtons(p.mapConfig.layers, p.place.title)}
+                view={v.view3d}
             />
         </div>
     );

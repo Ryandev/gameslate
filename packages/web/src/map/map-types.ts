@@ -39,6 +39,8 @@ export interface MapOptions {
     showLevelBar?: boolean;
     /** the player turned the level bar on or off themselves, so a saved `showLevelBar` is a choice, not a default saved beside another switch (MAP-361) */
     levelBarChosen?: boolean;
+    /** the tags at each way to another floor (MAP-312, MAP-316; absent: on) */
+    showFloorExits?: boolean;
     /** the layer's place names drawn over the map (MAP-31, MAP-33; absent: on) */
     showPlaceNames?: boolean;
     /** Pins group into count bubbles below this zoom (1: never). */

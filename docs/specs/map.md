@@ -809,6 +809,19 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   amounts, in sight or to assistive technology. Off with "Health bars" (MAP-194). _(#553)_
 - **MAP-304** With "Health bars" off (MAP-194) none of it is drawn: no bar under a name or pin
   (MAP-301), none in the card (MAP-303); the enemies stay. _(#553)_
+- **MAP-344** With "Health bars" on, in a game whose live enemies carry health (some enemy of
+  this game has had `health` in the state this session: once seen it stays true for the game, so a
+  room with no live enemy still says it), the card of an enemy's pin that is not live (no live enemy has its id
+  and name) says "Its health shows once you're near it" where the bar goes. _(#599, the
+  maintainer, 2026-12-25: "no enemy health bar on tap still")_
+- **MAP-345** The line is not said with "Health bars" off, in a game whose live enemies carry no
+  health, for a pin that is no enemy, for an enemy the level holds back (MAP-303), for a pin that is
+  done (the game's tick or the player's own) and not live, which will never have a bar, or for a
+  live enemy whose health the game doesn't give, or one with the pin's id under another name
+  (those cards say nothing, as before). What one game gave is not said of another. _(#599)_
+- **MAP-346** When the enemy of an open card that was not live becomes live (the same id and
+  name), the bar and amounts take the line's place (MAP-303). An enemy that was live and left
+  keeps its last reading and says "Defeated or out of sight", not the line. _(#599)_
 
 ### Secret cells (#412)
 
@@ -834,6 +847,22 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   Hybrid) and the mode button: the picture does not show in its place and the button does not go.
   Only once the plan is known to be missing (its fetch finished and found none) does the level fall
   back to Render alone (MAP-218). _(#529, the lead: seen at each new room with the plan slowed)_
+- **MAP-244** Hybrid shows a `walls` stroke only where the Outline would draw that wall at the
+  player's height: where the Outline draws the level's walls from its heights (MAP-69, MAP-71),
+  Hybrid draws those walls instead of the plan's `walls` strokes, the near ones (within the near
+  distance of the height the shading is relative to, MAP-70) as the same light line over a dark edge
+  as its other lines (MAP-213), none beyond, and the set moves with the player's height as the
+  Outline's does (MAP-90), with the rooms the spoiler level hides left out (MAP-19, MAP-214). Strokes
+  with no role are drawn as before. No ground is drawn. _(#560, the lead: Vagrant Story's plans
+  gained lines neither the picture nor the Outline shows, Demon's Souls' Boletarian Palace every wall
+  of the level)_
+- **MAP-245** Where the Outline draws the SVG (a plan without heights, a device without WebGL2 or
+  too slow at it, a heights file that does not load, MAP-72), Hybrid draws the plan's `walls`
+  strokes as they are (MAP-241): whatever the Outline shows there. _(#560)_
+- **MAP-246** The frame round a plan (MAP-240) is judged against the bounds of its strokes: a fill
+  that reaches past it does not make it a wall, so a plan of fills and a frame offers no Hybrid
+  however far a dark fill spreads. A box that a stroke lies outside is still a wall. _(#560: 94 Legend
+  of Mana scenes offered a Hybrid that added only a box)_
 - **MAP-255** The Map's corner buttons (Tilt, the mode, Follow) have a solid backing when active,
   the floor buttons' own (`--active-bg` with `--active-ink`), so their text reads over bright ground
   such as a picture zoomed in. _(#529, the lead: pale text on a see-through button)_
@@ -855,6 +884,60 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   does not come back when they leave it again), and leaving the Map for another panel (Follow as it was):
   coming back opens on the player's own place as usual, Local map. A new game clears it.
   _(#565 item 4)_
+- **MAP-312** A way to another floor is marked on the Map without a route. Wherever the shown
+  floor's walk data has a link to another floor (a door, stairs, a lift or a drop), a small tag sits
+  at its place: an arrow (↑ up, ↓ down, ⤓ for a drop, none when the two floors are level) and "To
+  <floor>", the floor named as its button does (MAP-15: "To 1F"). Up or down is read from the floors' height ranges
+  (MAP-351), never from the order the pack lists them in. A way the player's state doesn't open (its `requires` isn't met, or isn't known)
+  is drawn locked, with a lock after the text and no words about it (MAP-352). A place whose walk data isn't loaded, or whose floors
+  have no such link, shows none. Nothing about it is written in a plugin. _(#596, the maintainer,
+  2026-12-25: "nothing on the map says go through this door to get to 2F")_
+- **MAP-313** A drop is marked on the floor the player falls from only: the floor they land on
+  doesn't offer it as a way up. Ways to the same floor, in the same direction, that need the same
+  thing and whose tags would overlap on the screen at the zoom now (a tag is `TAG_BOX`, 64 by 26
+  px; touching edges don't overlap), one chaining to the next, are ONE tag, at their middle, so a
+  row of holes doesn't pile up: zoomed in they part, zoomed out they join. A way the route's own
+  tag (MAP-13) already marks, to the same floor under its tag, gets no second tag. _(#596; review:
+  a distance in metres joined none of a row of holes 13 to 18 m apart)_
+- **MAP-314** The tags follow the spoiler level as the floor buttons do (SPOILERS-36): no tag leads
+  to a floor the level withholds from the list (the floors shown and the player's own are never
+  withheld). _(#596)_
+- **MAP-350** A link names no map cell yet, and a tag could hang in the empty space of a room not
+  drawn, which gives the room away. So at "Only what I've found", where the shown floor holds rooms
+  back (MAP-19 `exploredWhen` or `secretWhen`), no MAP-312 tag is drawn; at the other levels, and
+  where no room is held back, the tags are as MAP-312 says. A route's own tags (MAP-13) stay. Once
+  a link can name its cell, the tag follows that cell as a pin does (MAP-99). _(#596, review)_
+- **MAP-315** Tapping such a tag shows the floor it names with the camera centred on where the way
+  comes out as near the middle as the map's edges allow (the camera never pans past the map, so
+  that point is always in view, though at an edge not exactly centred), at least as zoomed in as a tap on the route banner (MAP-13's tags do the same, centred
+  on where the route arrives, or for "From <floor>" on the way's own place), and follows the player's
+  floor again once they reach it. _(#596; MAP-13 showed the floor but didn't centre)_
+- **MAP-316** Map Options' "Map view" group has a switch, "Ways to other floors", on until turned
+  off and saved on the device like the others, offered only where the place has more than one
+  floor. Off, no MAP-312 tag is drawn; a route's own tags (MAP-13) stay. _(#596)_
+- **MAP-351** The arrow of a tag, a route's own (MAP-13) as well as MAP-312's, is read from the floors'
+  `yRange`, never from the order the pack lists them in (a pack may list a dungeon highest floor
+  first or lowest first; nothing in the contract fixes it). A floor whose range lies wholly above
+  the other's (both ends higher) is up, ↑ to it and ↓ from it. Where one range lies inside the
+  other (or they are equal, or a floor gives none) the stair's own direction stands, read from the
+  heights at that stair; a level one has no arrow. A drop keeps ⤓. _(#596, re-review: the buttons'
+  order was assumed lowest first and every arrow was reversed on Zelda's maps, which list highest
+  first; the rule is the one the real maps bear out: Fire's 4F lies inside 2F/3F/5F, as do Forest
+  and Woodfall's 1F)_
+- **MAP-352** A tag reads only "To <floor>" with its arrow (↑ ↓ ⤓), whatever a way needs (the maintainer,
+  2026-12-25: "just 'To 2F'", no reason on the tag). Where the player's state doesn't open the way
+  the tag is drawn locked, a lock icon after the text, and its words are the same: nothing of what it
+  needs is in its text, its accessible name or a title (the route's own tag, MAP-13, keeps its
+  "· needs <what>", and the route line says it). So a tag is as short as the floor's name and never
+  runs off a phone. A tap shows the floor (MAP-315), locked or not. _(#596, review)_
+- **MAP-353** A tag has its place in the label layout (the same pass as the pins' names, MAP-31):
+  its dot sits at the way, and its label hangs off the dot on the first free side (right, left,
+  below, above) that covers no pin, place name or the player. Tags choose before the pins' names, so
+  those make room for them. With no side free the tag still shows, on its right: a way is never left
+  unmarked. A tag is drawn over the pins, and only its label takes a tap (the dot lets it through),
+  so a tap on a tag is the tag's and never the pin under it. Route tags (MAP-13) are laid out the
+  same way. _(#596, review: on Woodfall's middle floor 2 of 3 tags lay under a pin, and a tap on
+  the middle of one opened the pin's card)_
 - **MAP-320** While a gentle build (MAP-86) runs, it says so where the build is shown. The
   notification area's bar (MAP-53) reads "Building slowly while you play: 296 of 388" (parts done
   of parts in all) in place of "Building maps: N of M", its `aria-valuetext` the same, with
@@ -892,3 +975,18 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   this level's map…" for a place with no map yet, and keeps showing an older map until the new one
   is stored. The neighbouring levels are not built next: the plugin has no way to name them yet
   (#311 asks to leave it out unless cheap). _(#311)_
+- **MAP-367** `navReturnProblems(graphs, oneWay?)` lists, one line each naming the floor, a link
+  with `toLayer` (to another floor) whose target floor has no link back to its floor, unless the
+  link's `kind` is `drop` or the plugin names it in `oneWay` (`{ layer, link, why }`). A `oneWay`
+  entry with an empty `why`, or naming no link that lacks a way back, is a line too, so the list
+  can't go stale. The graphs are made on the player's PC, so a plugin's extractor test asks it,
+  not `validate`. _(the maintainer, 2026-12-25, #610: a way to another floor with no way back)_
+
+
+- **MAP-340** A walk link may name the map cell its near side is in (`cell`, the same ids as a pin's
+  MAP-99 and MAP-19's `exploredWhen`; sdk 0.39.0). It is optional: walk data without it parses as
+  before, and a `cell` that isn't a cell id is refused. _(#604)_
+- **MAP-341** `navLinkCellProblems(gameId, graphs, layers)` lists, as one line for the game naming how many
+  links and the first, each link whose `cell` isn't a key of its own floor's `exploredWhen`, as MAP-124
+  does for a pin; a link naming no cell is never one. The graphs are made on the player's PC, so a
+  plugin's extractor test asks it, not `gameslate-plugin validate`. _(#604)_
