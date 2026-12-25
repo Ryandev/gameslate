@@ -157,6 +157,13 @@ A new change adds its bullet as `packages/sdk/changes/<ticket>.md` (`- **NEXT** 
   `getMonoField`, `getMonoStatic` and `readMonoString`), many addresses in one call
   (`memory.readMany`), and a build's `gameCodeSha1`: a Unity program is read only when its
   `Assembly-CSharp.dll` is one the build pins (`docs/specs/unity-mono.md` in the core).
+- **0.36.0** (MAP-230 to MAP-232, #501): a boss (`boss: true`) may be sent without `x`, `y` and
+  `z`, all three or none (many float or stand fixed, so the game holds no position): it gets its
+  named bar on the Map and no marker. Anything else, and every NPC, still needs all three.
+  **A pack that sends a boss with no position sets `minSdk` to `0.36.0`**: an older core refuses
+  the whole state, not only the boss. `EnemyActor`'s `x`, `y` and `z` are now possibly missing, so
+  code that reads them asks `isPlaced(actor)` first (exported, with the `PlacedActor` type it
+  narrows to); `NpcActor` still has them.
 - **Unreleased** (MAP-170 to MAP-173 and MAP-220, #412, in part): a map layer's `secretWhen` (a condition per cell
   id) draws a cell as nothing, at every level but Everything, until its condition holds. Its
   enemies and people are left out too (MAP-220). A secret cell belongs in no list of map cells

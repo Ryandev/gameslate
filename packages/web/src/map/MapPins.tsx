@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { CustomMapPin, EnemyActor, MapLandmark, PinDoneWord } from '@gameslate/sdk';
+import type { CustomMapPin, MapLandmark, PinDoneWord, PlacedActor } from '@gameslate/sdk';
 import { IconCheck } from '../icons.js';
 import { projectWorldToMap3D, type MapView3D } from './map-projection.js';
 import { openNearestPin } from './pin-hit.js';
@@ -113,7 +113,7 @@ const LIVE_ACTOR = {
 
 /** An NPC or enemy at its live position; enemies with a heading show which way they face. */
 export function LiveActorPin(props: {
-    actor: EnemyActor;
+    actor: PlacedActor;
     kind: 'npc' | 'enemy';
     view: MapView3D;
     tokenUrl: string | null | undefined;

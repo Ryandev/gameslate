@@ -5,7 +5,8 @@ import type { MapOptions } from '../map/map-types.js';
 import { logUnnamedCells } from '../map/unnamed-cell-log.js';
 import { useSpoilers } from '../widgets/Spoilers.js';
 
-const unhurt = ({ health: _health, ...actor }: EnemyActor): EnemyActor => actor;
+/* keeps the actor's type, so a placed enemy stays placed */
+const unhurt = <T extends EnemyActor>({ health: _health, ...actor }: T): Omit<T, 'health'> => actor;
 
 /** Live actors on this floor, and the rooms they cover (static actor pins there would repeat them). */
 export function useLiveActors(

@@ -1,5 +1,6 @@
 import {
     GameStateSchema,
+    isPlaced,
     OptionalStateFieldSchema,
     type GameState,
     type OptionalStateField,
@@ -95,7 +96,15 @@ function actorChange(a: Actors, b: Actors): ActorChange {
         const y = b[i];
         if (!y || actorIdentityChanged(x, y)) return 'changed';
         if (headingTurned(x.headingDeg, y.headingDeg)) moved = true;
-        if (Math.hypot(y.x - x.x, y.y - x.y, y.z - x.z) >= ACTOR_EPSILON) moved = true;
+        /* a boss with no position (MAP-230) has none to move: gaining or losing it is a change */
+        if (isPlaced(x) !== isPlaced(y)) return 'changed';
+        if (
+            isPlaced(x) &&
+            isPlaced(y) &&
+            Math.hypot(y.x - x.x, y.y - x.y, y.z - x.z) >= ACTOR_EPSILON
+        ) {
+            moved = true;
+        }
         /* a hit that moves nobody still changes the bar (MAP-115) */
         if (healthChanged(x, y)) moved = true;
     }
@@ -150,7 +159,8 @@ export function diffGameState(prev: GameState, next: GameState): StateDiff {
     for (const k of ['enemies', 'npcs'] as const) {
         const change = actorChange(prev[k], next[k]);
         if (change === 'none') continue;
-        patch[k] = next[k];
+        if (k === 'enemies') patch.enemies = next.enemies;
+        else patch.npcs = next.npcs;
         if (change === 'changed') discrete = true;
         else live = true;
     }
