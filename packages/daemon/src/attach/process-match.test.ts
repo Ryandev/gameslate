@@ -23,6 +23,7 @@ import type * as neverRead from './never-read.js';
 import {
     isUnreadableProgram,
     knownUnsupported,
+    UNSUPPORTED_EXECUTABLE_SENTENCE,
     matchConsole,
     matchElfProgram,
     matchPeImages,
@@ -111,6 +112,26 @@ describe('knownUnsupported', () => {
         const plugins = [plugin(), plugin([{ executable: 'doom.exe', reason: 'Closed source.' }])];
         expect(knownUnsupported(plugins, 'DOOM.EXE')).toBe('Closed source.');
         expect(knownUnsupported(plugins, 'dsda-doom')).toBeUndefined();
+    });
+
+    it('SHELL-43: a hostile reason is cleaned and capped, and an empty one becomes the core sentence', () => {
+        const reasoned = (reason: string) => [plugin([{ executable: 'doom.exe', reason }])];
+        const said = knownUnsupported(reasoned('Closed‮ source.\n​steam:\u0007name'), 'doom.exe');
+        expect(said).toBe('Closed source. steam:name');
+        const long = knownUnsupported(reasoned('a'.repeat(5000)), 'doom.exe');
+        expect(Array.from(long ?? '').length).toBe(300);
+        expect(knownUnsupported(reasoned('​ ‮'), 'doom.exe')).toBe(UNSUPPORTED_EXECUTABLE_SENTENCE);
+    });
+
+    it("SHELL-43: a plugin's reason is only the developer's line, never a problem record's code or a version notice", () => {
+        const plugins = [plugin([{ executable: 'doom.exe', reason: 'secret-from-memory' }])];
+        const match = matchPeImages([{ exePath: '/g/doom.exe', pe: { buildId: null } }], plugins, {
+            platforms: [],
+            gameCode: () => NOT_UNITY,
+        });
+        expect(match).toEqual({ unsupportedDetail: 'secret-from-memory' });
+        expect(match.unsupportedReason).toBeUndefined();
+        expect(match.unsupportedVersion).toBeUndefined();
     });
 });
 

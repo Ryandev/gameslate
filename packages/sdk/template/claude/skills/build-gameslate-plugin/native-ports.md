@@ -31,3 +31,6 @@ difference (memory-offsets.md, "The decomp route"; 2026-12-13).
 - **Read a port's own list of loaded files, not its command line** (Doom, 2026-12-23).
 - **`gs-game headless --under` with its own save and home folders;** compare the player's files
   before and after.
+- **An enemy's full health may be the port's own note, not the actor's** (Ship of Harkinian and 2 Ship
+  keep `ActorMaximumHealth` in an object extension for their health bars). It has none for a boss, whose
+  code sets the number, and King Dodongo keeps his own count of what's left (2026-12-25).
