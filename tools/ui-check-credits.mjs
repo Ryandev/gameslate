@@ -199,17 +199,6 @@ function measureAppCredits(about) {
 /* About's rows sit at an even pitch of about a fingertip */
 const ABOUT_ROW_MAX_PX = 48;
 
-/*
- * The rebuild toast lies over the Settings card heads on a phone while the demo's maps
- * are older than its plugin's: a player closes it with its "Dismiss" button, as this
- * does, so a click on a card head (`openCard`) never lands on it.
- */
-async function openCard(page, heading) {
-    const dismiss = page.locator('.rebuild-toast [aria-label="Dismiss"]');
-    if ((await dismiss.count()) > 0) await dismiss.first().click();
-    await page.locator('.settings-card > .ref-acc-head', { hasText: heading }).click();
-}
-
 export async function checkCredits(browser, { game, port, expect, outDir }) {
     const ctx = await browser.newContext({
         viewport: { width: 360, height: 780 },
@@ -221,7 +210,7 @@ export async function checkCredits(browser, { game, port, expect, outDir }) {
         await page.goto(`http://localhost:${port}/`);
         await page.waitForSelector('[data-panel-tab]');
         await page.locator('[data-panel-tab="settings"]').first().click();
-        await openCard(page, 'Plugins');
+        await page.locator('.settings-card > .ref-acc-head', { hasText: 'Plugins' }).click();
         /* the page asks for /api/plugins as Settings renders: read the name once the route has
          * answered, not at the click, which raced it (2026-12-15) */
         const name = await waitForName(pluginName);
@@ -266,7 +255,7 @@ export async function checkCredits(browser, { game, port, expect, outDir }) {
         });
         await card.screenshot({ path: path.join(outDir, `demo-${game}-credits-settings.png`) });
 
-        await openCard(page, 'About');
+        await page.locator('.settings-card > .ref-acc-head', { hasText: 'About' }).click();
         const about = page.locator('.about-plugin', {
             has: page.locator('.about-plugin-name', { hasText: name }),
         });
