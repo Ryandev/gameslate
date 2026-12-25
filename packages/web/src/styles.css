@@ -381,8 +381,9 @@ select {
 
 .tool-btn.active {
     border-color: var(--accent);
-    color: var(--accent-text);
-    background: var(--accent-soft);
+    /* MAP-255: a solid backing, as the floor buttons have, so the text reads over bright ground */
+    color: var(--active-ink);
+    background: var(--active-bg);
 }
 
 .plain-icon-btn {

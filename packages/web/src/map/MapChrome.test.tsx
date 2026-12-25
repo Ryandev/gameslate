@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { CameraTools } from './MapChrome.js';
 import { MapOptionsPopover } from './MapOptions.js';
@@ -40,6 +41,22 @@ function tools(
         />,
     );
 }
+
+describe('MAP-255: the Map’s corner buttons read over bright ground', () => {
+    it('MAP-255: an active tool button has the floor buttons’ solid backing, not a see-through one', () => {
+        const css = readFileSync('packages/web/src/styles.css', 'utf8');
+        const rule = (sel: string) =>
+            new RegExp(`${sel.replace(/\./g, '\\.')}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? '';
+        const active = rule('.tool-btn.active');
+        expect(active).toMatch(/background:\s*var\(--active-bg\)/);
+        expect(active).toMatch(/color:\s*var\(--active-ink\)/);
+        expect(active).not.toMatch(/accent-soft/);
+        /* the same pair the floor buttons use */
+        const floor = rule('.fl-btn.active');
+        expect(floor).toMatch(/var\(--active-bg\)/);
+        expect(floor).toMatch(/var\(--active-ink\)/);
+    });
+});
 
 describe('the Render / Outline / Hybrid switch (MAP-211)', () => {
     it.each([

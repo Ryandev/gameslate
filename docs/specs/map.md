@@ -782,3 +782,6 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   Hybrid) and the mode button: the picture does not show in its place and the button does not go.
   Only once the plan is known to be missing (its fetch finished and found none) does the level fall
   back to Render alone (MAP-218). _(#529, the lead: seen at each new room with the plan slowed)_
+- **MAP-255** The Map's corner buttons (Tilt, the mode, Follow) have a solid backing when active,
+  the floor buttons' own (`--active-bg` with `--active-ink`), so their text reads over bright ground
+  such as a picture zoomed in. _(#529, the lead: pale text on a see-through button)_
