@@ -29,6 +29,9 @@ Read before you name anything the player may not have met: missions, checklist r
     player has been there. `contextRevealWhen` holds back what a chest holds apart from the pin.
     `storyLayer` on a pin, matched by a pin rule's `match.storyLayer` with `hiddenWhen` on the
     pack's live read of the layer, shows only the current layer's characters.
+  - **When a pack starts holding something back, the core demo's save must meet it,** or the core's
+    browser check finds nothing to look at. Say in the release which state the demo needs
+    (`tools/demo-session.mjs`, in the core).
   - **Always-shown text names places, not bosses or twists.** A chapter title, a step that
     isn't gated, a chip, a section note and a counter label are drawn at every level: "The
     temple in the volcano", never the boss inside it. A name that names a gated thing is held

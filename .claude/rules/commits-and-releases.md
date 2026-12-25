@@ -40,7 +40,8 @@ Co-Authored-By: <the session's co-author line>
   their own line here:
   - the sources a pack's data came from (`data-licensing.md`);
   - "formatting only" when a lint cap rises (`lint-caps.md`);
-  - an allowlisted advisory's triage (the `audit-deps` skill).
+  - an allowlisted advisory's triage (the `audit-deps` skill);
+  - a plugin release's `Lessons:` line (`CLAUDE.md`, "Get better without being asked").
 - **Trailer:** the session's co-author line, last.
 - One change per commit, through `yarn check-and-commit -m "…" <paths>`, naming only your own
   paths (`testing.md`, `unattended-work.md`).

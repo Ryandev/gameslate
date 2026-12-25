@@ -13,6 +13,11 @@ picture's frame, cells and ids are in `maps.md`; the 256 MB an asset may write i
 - **Pick a map's files by the state they are for** (the story, the time of day), never the first
   listed: that one can be another visit's.
 
+- **A whole room in pure green, yellow or blue is stand-in shapes:** the game shows a painted picture
+  there. Lay that picture over the room through the camera it was painted from (Ocarina of Time's
+  Link's House, `room-paint.ts` in gameslate-shipofharkinian).
+- **Before leaving out a floor, look for it in the boss's and other objects' files,** not only the room's.
+
 ## Painting
 
 - **Choose what to cut away by the heights a player can stand at,** so a roof goes and a bridge stays.
@@ -26,5 +31,7 @@ picture's frame, cells and ids are in `maps.md`; the 256 MB an asset may write i
 
 ## Proof
 
-- **Measure the share of walkable ground painted in every room** and list the low ones. A contact sheet
-  hides a room that is half missing.
+- **Measure every room before you fix one:** the share of its walkable ground whose top surface is
+  missing, untextured, black or plain grey. A contact sheet hides a room that is half missing. Write
+  the test with the game's first drawn map, gated on the player's files, and have it list the rooms
+  over the limit (`plugin/zelda/tools/scenery-archive.test.ts`, gameslate-shipofharkinian).

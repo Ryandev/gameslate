@@ -1,6 +1,7 @@
 import {
     createEvaluationContext,
     namesMatcher,
+    reachedAreas,
     spoilerView,
     unseenNames,
     type Catalogue,
@@ -56,6 +57,17 @@ export interface SpoilerScopeInput {
     here: string | undefined;
 }
 
+/* SPOILERS-46: the areas the save says it reached count as visited beside what the device saw;
+ * an unmet or unknown `reachedWhen` adds none. */
+function withReachedAreas(p: SpoilerScopeInput): SpoilerScopeInput {
+    if (!p.manifest || !p.state) return p;
+    const ctx = p.catalogue ? createEvaluationContext(p.catalogue, p.state) : {};
+    const reached = reachedAreas(p.manifest.locations, p.state, ctx).filter(
+        id => !p.visited.has(id),
+    );
+    return reached.length === 0 ? p : { ...p, visited: new Set([...p.visited, ...reached]) };
+}
+
 /* The areas not visited, by the names the page would draw for them; the player's own place is
  * always visited. */
 function unvisitedAreaNames(p: SpoilerScopeInput): string[] {
@@ -65,7 +77,8 @@ function unvisitedAreaNames(p: SpoilerScopeInput): string[] {
         .map(([, loc]) => loc.name);
 }
 
-export function buildSpoilerScope(p: SpoilerScopeInput): SpoilerScope {
+export function buildSpoilerScope(input: SpoilerScopeInput): SpoilerScope {
+    const p = withReachedAreas(input);
     const revealed = new Set(p.reveals);
     const isRevealed = (key: string) => revealed.has(key);
     const names =

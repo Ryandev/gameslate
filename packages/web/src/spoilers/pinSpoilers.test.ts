@@ -1,4 +1,4 @@
-import type { MapLandmark, PinRule, SpoilerLevel } from '@gameslate/sdk';
+import type { Condition, GameManifest, MapLandmark, PinRule, SpoilerLevel } from '@gameslate/sdk';
 import { describe, expect, it } from 'vitest';
 import { cellMap, pin, state } from '../testing/fixtures.js';
 import { scopeAt } from '../testing/spoilers.js';
@@ -88,6 +88,27 @@ describe('SPOILERS-12: a pin at each level', () => {
         );
         const rules: PinRule[] = [{ id: 'r', match: { kind: 'exit' }, area: 'cellar' }];
         expect(view(pin('way', { kind: 'exit' }), 'left', { rules })).toBe('masked');
+    });
+
+    it.each<[string, Condition, string]>([
+        ['met', { flag: 'opened' }, 'shown'],
+        ['unmet', { flag: 'shut' }, 'masked'],
+        ['unknown', { flag: 'never_read' }, 'masked'],
+    ])('SPOILERS-46: an exit to an area whose reachedWhen is %s', (_n, reachedWhen, expected) => {
+        const manifest: GameManifest = {
+            schemaVersion: 1,
+            gameId: 'game',
+            requiresStateSchema: 2,
+            title: 'Game',
+            capabilities: ['location'],
+            locations: { cellar: { name: 'Shadow Cellar', reachedWhen } },
+            items: {},
+        };
+        const scope = scopeAt('left', { state: here, manifest, visited: [] });
+        const c = { ...sc('left'), scope };
+        expect(pinSpoilerView(pin('way', { kind: 'exit', area: 'cellar' }), 'temple', c)).toBe(
+            expected,
+        );
     });
 
     it("SPOILERS-30: a door to the area an attract demo plays before play isn't drawn", () => {

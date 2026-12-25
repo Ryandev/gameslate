@@ -172,6 +172,9 @@ export const LocationMetaSchema = z.object({
     act: z.string().optional(),
     /** where the place is, broadest first, its own level last (MAP-36, sdk 0.16.0) */
     levels: LevelsSchema.optional(),
+    /** the save has reached the place: counted as visited beside what the device has seen
+     * (`reachedAreas`, SPOILERS-46, sdk 0.37.0); unmet or unknown adds nothing */
+    reachedWhen: ConditionSchema.optional(),
     objectives: z.array(ObjectiveMetaSchema).optional(),
     map: LocationMapConfigSchema.optional(),
 });
