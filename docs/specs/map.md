@@ -658,23 +658,23 @@ the ground's triangles and the walls; the plugin's half (which game draws it) is
   and only a boss may have none: any other enemy, and every NPC, still needs all three, and a
   state that breaks this is refused where it is read. A boss that gains or loses its position
   counts as a change. _(#501)_
-- **MAP-231** _(replaced by MAP-300: no named bar for any boss)_ A boss with no position that is in its fight (MAP-121) gets its named bar as any
+- _MAP-231 (replaced by MAP-300: no named bar for any boss, no longer built)_ A boss with no position that is in its fight (MAP-121) gets its named bar as any
   boss does, with the name the pack gives (MAP-122); it follows MAP-151 and MAP-153 by its `cell`
   as any boss does, so a boss in a cell the level hides has no bar and is not named. _(#501)_
 - **MAP-232** An enemy with no position has no marker, no bar (MAP-301) under one, is on no
   floor, and covers no room (so a static pin of its room is not hidden by it). The chat is
   still told its name as any live enemy's (MAP-152 aside), and no position. _(#501)_
-- **MAP-120** _(replaced by MAP-301: the bar is drawn at full health too)_ A live enemy that has been hurt, one whose full amount the pack gives and whose
+- _MAP-120 (replaced by MAP-301: the bar is drawn at full health too, no longer built)_ A live enemy that has been hurt, one whose full amount the pack gives and whose
   amount left is below it, has a thin bar under its pin, filled by left / full (never past
   either end). An enemy at full health, or with no full amount, or no health at all, has none.
   _(#458, the maintainer, 2026-12-24: "no enemy health bars")_
-- **MAP-121** _(replaced by MAP-300: no bar along the top)_ While a live boss has its health (the pack's `boss`), the Map shows a bar along
+- _MAP-121 (replaced by MAP-300: no bar along the top, no longer built)_ While a live boss has its health (the pack's `boss`), the Map shows a bar along
   its top with the boss's name, its amount left and the full amount where known, large enough to
   read at arm's length on a phone and a tablet (the name at least 16 px, the bar at least 12 px
   high), a boss on one row (name, bar, amount), the amounts with a thousands separator
   ("8,450 / 12,000"). With no full amount the amount left is text with no fill. A boss with no health, or an
   enemy that is not a boss, has none. _(#458)_
-- **MAP-122** _(replaced by MAP-300)_ The boss bar names the boss as the pack labels it (the pin's label), at every
+- _MAP-122 (replaced by MAP-300, no longer built)_ The boss bar names the boss as the pack labels it (the pin's label), at every
   spoiler setting; the pack decides when a live boss may be named. _(#458, the maintainer,
   2026-12-24)_
 - **MAP-123** Where the pack names its level progress (MAP-116), the Map shows a slim bar (MAP-131),
