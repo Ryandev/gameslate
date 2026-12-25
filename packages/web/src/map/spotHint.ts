@@ -58,7 +58,8 @@ function objectiveLine(ctx: SpotContext, lm: MapLandmark, objectiveId: string): 
 /* what the pin says of itself: what it needs, else its pack context; none when it has neither */
 function ownText(ctx: SpotContext, lm: MapLandmark, needsText: string | null): string | undefined {
     if (needsText) {
-        return `Needs: ${needsText}. Ask AI for how to reach it, or Mark route to highlight it.`;
+        /* MAP-362: the card's buttons are on the card */
+        return `Needs: ${needsText}.`;
     }
     return cardText(ctx.pinCategories, lm);
 }
@@ -73,19 +74,21 @@ function pinLine(ctx: SpotContext, lm: MapLandmark, needsText: string | null): s
         return own ?? `Enemy in ${where}.`;
     }
     if (lm.kind === 'npc') return own ?? `NPC in ${where}.`;
+    /* an exit is a way through: nothing to mark done (MAP-362) */
+    if (lm.kind === 'exit') return own ?? `Exit in ${where}.`;
     if (lm.requiresObjective) {
         /* the goal's line, then what the pin itself says (MAP-46) */
         const goal = objectiveLine(ctx, lm, lm.requiresObjective);
         return own ? `${goal} ${own}` : goal;
     }
     if (own) return own;
-    return `${lm.label} in ${where} — tap Mark as done once ${autoDoneWord(ctx.pinCategories, lm).toLowerCase()}, Mark route to highlight it, or Ask AI for how to reach it.`;
+    return `In ${where}.`;
 }
 
 /* MAP-62: the game ticked it and it is still a place: its own text, else the state and the route */
 function placeLine(ctx: SpotContext, lm: MapLandmark, needsText: string | null): string {
     const word = autoDoneWord(ctx.pinCategories, lm);
-    return ownText(ctx, lm, needsText) ?? `${doneOpening(word)} Mark route to go back to it.`;
+    return ownText(ctx, lm, needsText) ?? doneOpening(word);
 }
 
 /* MAP-305: the card's heading names the pin, so its line is only the tick ("Opened.") */

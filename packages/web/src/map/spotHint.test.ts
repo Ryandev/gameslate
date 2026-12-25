@@ -50,7 +50,7 @@ describe('buildSpotHint', () => {
         const opened = ctx({ gameState: state({ flags: { opened: true } }), pinCategories: doors });
         expect(buildSpotHint(opened, door).tier1).toBe('Needs the Blue Keycard.');
         const bare = buildSpotHint(opened, pin('door', { ...door, context: undefined }));
-        expect(bare.tier1).toBe('Opened. Mark route to go back to it.');
+        expect(bare.tier1).toBe('Opened.');
         /* a category that is no place keeps the done line, in its category's word (#144), and
          * its context follows (MAP-192) */
         expect(buildSpotHint(ctx({ gameState: opened.gameState }), door).tier1).toBe(
@@ -156,10 +156,15 @@ describe('buildSpotHint', () => {
                 doneWord: 'Collected' as const,
             },
         ];
-        expect(buildSpotHint(ctx({ pinCategories: categories }), emblem).tier1).toMatch(
-            /Mark as done once collected,/,
+        /* the stock line names no done word (MAP-354); the word is the tick's, once the game sets it */
+        const ticked = state({ flags: { e1: true } });
+        expect(
+            buildSpotHint(ctx({ gameState: ticked, pinCategories: categories }), emblem).tier1,
+        ).toBe('Collected.');
+        expect(buildSpotHint(ctx({ gameState: ticked }), emblem).tier1).toBe('Opened.');
+        expect(buildSpotHint(ctx({ pinCategories: categories }), emblem).tier1).toBe(
+            'In Forest Temple.',
         );
-        expect(buildSpotHint(ctx(), emblem).tier1).toMatch(/Mark as done once opened,/);
     });
 
     it("MAP-103: the done sentence uses the pin's category's word", () => {
@@ -196,6 +201,24 @@ describe('buildSpotHint', () => {
         for (const line of [enemy, npc]) expect(line).not.toMatch(/Ask AI|Mark|tap/);
     });
 
+    it('MAP-354: any other pin says only where it is, and an exit says it is one', () => {
+        const chest = buildSpotHint(ctx(), pin('c', { label: 'Chest' })).tier1;
+        const exit = buildSpotHint(ctx(), pin('e', { kind: 'exit', label: 'Stairs' })).tier1;
+        expect(chest).toBe('In Forest Temple.');
+        expect(exit).toBe('Exit in Forest Temple.');
+        const away = ctx({ locName: undefined });
+        expect(buildSpotHint(away, pin('c', { label: 'Chest' })).tier1).toBe('In this area.');
+        for (const line of [chest, exit]) expect(line).not.toMatch(/Ask AI|Mark|tap|Chest|Stairs/);
+    });
+
+    it('MAP-362: a need ends the line, for a pin, an exit and a goal pin', () => {
+        const checkNotes = { temple: { e: { name: 'Door', needs: [['Hookshot']] } } };
+        for (const kind of [undefined, 'exit', 'enemy'] as const) {
+            const line = buildSpotHint(ctx({ checkNotes }), pin('e', { kind })).tier1;
+            expect(line).toBe('Needs: Hookshot.');
+        }
+    });
+
     it("MAP-103: an enemy's needs win over its own context and the stock line", () => {
         const checkNotes = { temple: { wolfos: { name: 'Wolfos', needs: [['Bow']] } } };
         const foe = pin('wolfos', { kind: 'enemy', context: 'Weak to fire.' });
@@ -219,9 +242,7 @@ describe('buildSpotHint', () => {
             ctx({ gameState: s, activeObjectives: active, checkNotes }),
             pin('ring', { requiresObjective: 'rings' }),
         );
-        expect(withNeeds.tier1).toBe(
-            `${goal} Needs: Bow. Ask AI for how to reach it, or Mark route to highlight it.`,
-        );
+        expect(withNeeds.tier1).toBe(`${goal} Needs: Bow.`);
     });
 
     it('MAP-46: a goal pin already collected keeps the collected line alone', () => {
@@ -243,9 +264,7 @@ describe('buildSpotHint', () => {
         const checkNotes = { temple: { chest_3: { name: 'Map Chest', needs: [['Bow']] } } };
         const res = buildSpotHint(ctx({ checkNotes }), pin('chest_3'));
         expect(res.title).toBe('Map Chest');
-        expect(res.tier1).toBe(
-            'Needs: Bow. Ask AI for how to reach it, or Mark route to highlight it.',
-        );
+        expect(res.tier1).toBe('Needs: Bow.');
     });
 });
 
@@ -367,11 +386,7 @@ describe('spot card text from the map data', () => {
 
     /* unknown pack: how much a category shows is unknown, so its pins' context may be a spoiler */
     it.each([
-        [
-            'a categorised pin shows no context',
-            'hidden_rooms',
-            'p in Forest Temple — tap Mark as done',
-        ],
+        ['a categorised pin shows no context', 'hidden_rooms', 'In Forest Temple.'],
         ['a pin with no category shows it all', undefined, CONTEXT],
     ])('while the pack is unknown, %s', (_, category, start) => {
         const lm = pin('p', { category, context: CONTEXT });
