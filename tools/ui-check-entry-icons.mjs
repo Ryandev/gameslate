@@ -71,7 +71,9 @@ export function widthsMatch(a, b) {
 async function openedPictureWidth(page, head) {
     await head.click();
     await page.waitForTimeout(150);
-    const pic = page.locator('.guide-entry:has(> .guide-entry-body) .actor-picture');
+    const pic = page.locator(
+        '.guide-entry:has(> .guide-entry-body) .actor-picture, .actor-details .actor-picture',
+    );
     const width = (await pic.count()) ? ((await pic.first().boundingBox())?.width ?? null) : null;
     await head.click();
     await page.waitForTimeout(100);
@@ -88,7 +90,9 @@ export async function checkRefPictureWidth(page, { game, expect, at }) {
     await openPanel(page, 'Ref');
     await page.waitForTimeout(250);
     await openAllSections(page);
-    const foes = page.locator('.actor-entry .guide-entry-head:visible');
+    const foes = page.locator(
+        '.actor-entry .guide-entry-head:visible, .actor-entry .actor-tile-btn:visible',
+    );
     if (!(await foes.count())) return 0;
     const foeWidth = await openedPictureWidth(page, foes.first());
     expect(game, foeWidth !== null, `${at} an opened Enemies entry draws no picture`);
