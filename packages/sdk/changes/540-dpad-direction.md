@@ -1,0 +1,1 @@
+- **NEXT** (PADREF-66, PADREF-67, #540): a pad row's `withDirection` also goes on a row whose `buttons` hold the D-pad (a move that presses the D-pad by itself, Castlevania's Duck), not only on one whose `with` does. A pack that uses it sets `minSdk` to this version: an older core refuses the row.

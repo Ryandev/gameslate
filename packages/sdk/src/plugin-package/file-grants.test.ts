@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+    fileGrantKey,
     fileGrantPermissions,
     fileLines,
     patternWords,
@@ -40,6 +41,55 @@ describe('pluginFileGrants', () => {
             { folder: '~/Games/Soh2', pattern: 'mods/*.o2r' },
             { folder: '~/Games/soh', pattern: '*.z64' },
         ]);
+    });
+
+    it('FILES-29: a * folder grant carries the wide mark, any other does not', () => {
+        const m = manifest([
+            {
+                label: 'Disc',
+                folders: ['~/.local/share/chimera/content/dreamcast'],
+                files: ['*/*.gdi', 'disc/*.gdi', '*.cdi'],
+            },
+        ]);
+        expect(pluginFileGrants(m)).toEqual([
+            {
+                folder: '~/.local/share/chimera/content/dreamcast',
+                pattern: '*/*.gdi',
+                folderNames: 'wide',
+            },
+            { folder: '~/.local/share/chimera/content/dreamcast', pattern: 'disc/*.gdi' },
+            { folder: '~/.local/share/chimera/content/dreamcast', pattern: '*.cdi' },
+        ]);
+    });
+
+    it('FILES-29: a yes recorded before the mark does not cover a * folder grant', () => {
+        const wanted = pluginFileGrants(
+            manifest([
+                {
+                    label: 'Disc',
+                    folders: ['~/.local/share/chimera/content/dreamcast'],
+                    files: ['*/*.gdi', '*.cdi'],
+                },
+            ]),
+        );
+        const oldYes = [
+            { folder: '~/.local/share/chimera/content/dreamcast', pattern: '*/*.gdi' },
+            { folder: '~/.local/share/chimera/content/dreamcast', pattern: '*.cdi' },
+        ];
+        expect(unacceptedGrants(wanted, oldYes)).toEqual([
+            {
+                folder: '~/.local/share/chimera/content/dreamcast',
+                pattern: '*/*.gdi',
+                folderNames: 'wide',
+            },
+        ]);
+        expect(unacceptedGrants(wanted, wanted)).toEqual([]);
+    });
+
+    it('FILES-29: the permission key of an unmarked grant is as it was', () => {
+        expect(
+            fileGrantKey({ folder: '~/.local/share/chimera/content/dreamcast', pattern: '*.cdi' }),
+        ).toBe('["~/.local/share/chimera/content/dreamcast","*.cdi"]');
     });
 
     it('FILES-07: a plugin without asset code reads no files', () => {
