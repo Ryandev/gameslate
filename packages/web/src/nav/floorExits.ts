@@ -13,6 +13,8 @@ export const EXIT_MERGE_METRES = 4;
 /** A floor change as the Map marks it: a drop is its own kind of way down. */
 export interface FloorExit extends Omit<FloorChange, 'direction'> {
     direction: FloorChange['direction'] | 'drop';
+    /** where each way merged into this tag is (absent: the tag's own place) */
+    members?: readonly RoutePoint[];
 }
 
 /* A game that gives no units per metre has no distance to merge by: only ways at one spot join. */
@@ -56,10 +58,12 @@ export function mergeExits(
             ...g.first,
             at: mean(g.members.map(m => m.at)),
             arrive: mean(g.members.map(m => m.arrive)),
+            members: g.members.map(m => m.at),
         }));
 }
 
-/** Those the route's own tag (MAP-13) doesn't already mark: none to the same floor within reach. */
+/** Those the route's own tag (MAP-13) doesn't already mark: none of the ways it stands for (a
+ * chain's end hole, not only its middle) is to the same floor within reach. */
 export function unmarkedByRoute(
     exits: readonly FloorExit[],
     routeChanges: readonly FloorChange[],
@@ -69,7 +73,10 @@ export function unmarkedByRoute(
     return exits.filter(
         e =>
             !routeChanges.some(
-                c => c.from === e.from && c.to === e.to && distance(c.at, e.at) <= reach,
+                c =>
+                    c.from === e.from &&
+                    c.to === e.to &&
+                    (e.members ?? [e.at]).some(at => distance(c.at, at) <= reach),
             ),
     );
 }

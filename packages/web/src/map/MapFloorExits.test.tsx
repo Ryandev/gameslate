@@ -1,14 +1,35 @@
 import { act } from 'react';
 import type { LocationMapConfig, NavGraph, NavLink, Position3D } from '@gameslate/sdk';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type * as ViewModule from '../hooks/useMapView.js';
 import { MapPanel } from './MapPanel.js';
 import { FloorExitTags } from './MapFloorTags.js';
 import { MapOptionsPopover } from './MapOptions.js';
 import type { MapPanelProps } from './map-types.js';
-import { oneLayerMap } from '../testing/fixtures.js';
+import { oneLayerMap, state } from '../testing/fixtures.js';
 import { mapPanelProps } from '../testing/mapPanelProps.js';
 import { render } from '../testing/render.js';
 import type { FloorExit } from '../nav/floorExits.js';
+import { scopeAt, underSpoilers } from '../testing/spoilers.js';
+
+/* the camera's centring is seen where the tap asks for it: every call still runs */
+const centred = vi.hoisted(() => vi.fn());
+vi.mock('../hooks/useMapView.js', async importOriginal => {
+    const real = await importOriginal<typeof ViewModule>();
+    return {
+        ...real,
+        useMapView: (...args: Parameters<typeof real.useMapView>) => {
+            const v = real.useMapView(...args);
+            return {
+                ...v,
+                centerCameraOnWorld: (...a: Parameters<typeof v.centerCameraOnWorld>) => {
+                    centred(...a);
+                    v.centerCameraOnWorld(...a);
+                },
+            };
+        },
+    };
+});
 
 /*
  * MAP-312 to MAP-316: the Map marks each way to another floor without a route. Two floors over one
@@ -97,10 +118,14 @@ describe('MapPanel marks the ways to other floors', () => {
         expect(exitTags(r)).toEqual(['Up to Floor 2']);
     });
 
-    it('MAP-313: Floor 2 marks its door down and its two holes as one drop, Floor 1 none of them', async () => {
+    it('MAP-313: the landing floor marks its door down and its two holes as one drop, and no drop tag on the floor they land on', async () => {
         serve(GRAPHS);
         const r = await openOn(10);
+        expect(shownFloor(r)).toBe('Floor 2');
         expect(exitTags(r)).toEqual(['Down to Floor 1', 'Drop to Floor 1']);
+        const lower = await openOn(0);
+        expect(shownFloor(lower)).toBe('Floor 1');
+        expect(exitTags(lower).filter(t => t?.startsWith('Drop'))).toEqual([]);
     });
 
     it('MAP-316: with the switch off, no way is marked', async () => {
@@ -199,5 +224,113 @@ describe('Map Options', () => {
         const { row, change } = popover({ hasFloorExits: true });
         act(() => (row as HTMLElement).click());
         expect(change).toHaveBeenCalledWith(expect.objectContaining({ showFloorExits: false }));
+    });
+});
+
+/* three floors, the third withheld until a flag: Floor 1 has stairs to both */
+function threeFloors(revealAll: boolean): LocationMapConfig {
+    const base = twoFloors();
+    const [first] = base.layers;
+    if (!first) throw new Error('no layer');
+    const wait = { flag: 'unlocked' };
+    return {
+        ...base,
+        layers: [
+            {
+                ...first,
+                id: 'f1',
+                name: named(1),
+                yRange: [-5, 5],
+                ...(revealAll ? { revealWhen: wait } : {}),
+            },
+            {
+                ...first,
+                id: 'f2',
+                name: named(2),
+                yRange: [5, 15],
+                ...(revealAll ? { revealWhen: wait } : {}),
+            },
+            { ...first, id: 'f3', name: named(3), yRange: [15, 25], revealWhen: wait },
+        ],
+    };
+}
+const WITHHOLDING: Record<string, NavGraph> = {
+    f1: graph(0, [link(90, 'f2'), link(60, 'f3')]),
+    f2: graph(10, []),
+    f3: graph(20, []),
+};
+
+describe('MapPanel leaves a withheld floor out of the tags (SPOILERS-36, MAP-314)', () => {
+    afterEach(() => vi.unstubAllGlobals());
+    const open = async (mapConfig: LocationMapConfig, at: Position3D | null) => {
+        const gameState = state({ position: null });
+        const props = mapPanelProps({
+            mapConfig,
+            gameState,
+            localNavs: new Set(['f1', 'f2', 'f3']),
+            positionRef: { current: at },
+            yCoord: at?.y ?? 0,
+        });
+        const r = render(
+            underSpoilers(<MapPanel {...props} />, scopeAt('found', { state: gameState })),
+        );
+        await settle();
+        return r;
+    };
+
+    it('MAP-314: a way to a floor the level withholds is not marked, the others are', async () => {
+        serve(WITHHOLDING);
+        const r = await open(threeFloors(false), { x: 50, y: 0, z: 50, headingDeg: 0 });
+        expect(exitTags(r)).toEqual(['Up to Floor 2']);
+    });
+
+    it('MAP-314: with no position and every floor withheld, the guessed first floor marks none', async () => {
+        serve(WITHHOLDING);
+        const r = await open(threeFloors(true), null);
+        expect(exitTags(r)).toEqual([]);
+    });
+});
+
+describe('MapPanel tags centre the floor they show (MAP-315)', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+        centred.mockClear();
+    });
+    const tapped = (r: Rendered, selector: string) => {
+        act(() => r.container.querySelector<HTMLElement>(selector)?.click());
+        return settle();
+    };
+
+    it("MAP-315: a way's tag centres the other floor, not the shown one, at the zoom of a banner tap", async () => {
+        serve(GRAPHS);
+        const r = await openOn(0);
+        await tapped(r, '.map-floor-exit');
+        expect(centred).toHaveBeenCalledTimes(1);
+        const [focus, zoom] = centred.mock.calls[0] ?? [];
+        expect(focus.layer.id).toBe('f2');
+        expect(focus.world).toEqual([90, expect.any(Number), 50]);
+        expect(zoom).toBe(2.05);
+    });
+
+    it("MAP-315: a route's arrival tag centres the floor it came from, where the route left it", async () => {
+        serve(GRAPHS);
+        const goal = {
+            label: 'Goal',
+            world: [50, 10, 50] as [number, number, number],
+            layerId: 'f2',
+        };
+        const r = await openOn(0, {
+            activeTrail: { trail: { label: 'Go', waypoints: [goal] }, seq: 1 },
+        });
+        await settle(); /* the walk data lands, then the next frame plans the route */
+        /* the route's arrival shows the floor it ends on, tagged where it came from */
+        expect(shownFloor(r)).toBe('Floor 2');
+        expect(r.container.querySelector('.map-floor-tag')?.textContent).toBe('From Floor 1');
+        centred.mockClear();
+        await tapped(r, '.map-floor-tag');
+        const [focus, zoom] = centred.mock.calls[0] ?? [];
+        expect(focus.layer.id).toBe('f1');
+        expect(focus.world[0]).toBeCloseTo(90, 0);
+        expect(zoom).toBe(2.05);
     });
 });

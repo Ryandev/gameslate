@@ -119,6 +119,19 @@ describe('unmarkedByRoute', () => {
         expect(unmarkedByRoute([exit(0)], [change(d + 0.001)], 1)).toHaveLength(1);
         expect(unmarkedByRoute([exit(0)], [change(0, 'f3')], 1)).toHaveLength(1);
     });
+
+    it("MAP-313: a route using a long chain's end hole leaves the merged tag out, not only one near the middle", () => {
+        const d = EXIT_MERGE_METRES;
+        const chain = mergeExits(
+            [0, 1, 2, 3, 4].map(k => exit(k * d * 0.9)),
+            1,
+        );
+        expect(chain).toHaveLength(1);
+        /* the middle is 7 m from either end: past the reach of the merged position alone */
+        expect(unmarkedByRoute(chain, [change(0)], 1)).toEqual([]);
+        expect(unmarkedByRoute(chain, [change(4 * d * 0.9)], 1)).toEqual([]);
+        expect(unmarkedByRoute(chain, [change(30)], 1)).toHaveLength(1);
+    });
 });
 
 describe('floorExitsToMark', () => {
