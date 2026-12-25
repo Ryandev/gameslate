@@ -77,6 +77,16 @@ describe('usePlugins', () => {
         ]);
     });
 
+    it('SETTINGS-101: opening the Plugins section is its own call, which the page loading is not', async () => {
+        const calls = stubFetch({ '/api/plugins': { status: 200, body: empty } });
+        const { api } = await mount(true);
+        expect(calls.filter(c => c.url === '/api/plugins/offer/plugins-opened')).toEqual([]);
+        await act(async () => api().sectionOpened());
+        expect(calls.filter(c => c.url === '/api/plugins/offer/plugins-opened')).toEqual([
+            { url: '/api/plugins/offer/plugins-opened', body: {}, token: null },
+        ]);
+    });
+
     /* PAIRING-23: no pairing token since 2026-12-12: a paired device's key is its HttpOnly
      * cookie, which the page never sees */
     it('PAIRING-23: sends no token, on the list or a change', async () => {

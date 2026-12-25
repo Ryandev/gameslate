@@ -21,6 +21,7 @@ const plugins: PluginsApi = {
     install: vi.fn(() => Promise.resolve()),
     update: vi.fn(async () => {}),
     installKnown: vi.fn(async () => {}),
+    sectionOpened: vi.fn(async () => {}),
     rollback: vi.fn(async () => {}),
     remove: vi.fn(async () => {}),
     setHidden: vi.fn(async () => {}),

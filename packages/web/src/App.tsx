@@ -37,6 +37,7 @@ import { makeActorPictureSrc } from './notes/actorNotes.js';
 import { useApplyTheme, useBarColour } from './theme.js';
 import { HostSwitchToast } from './banners/HostSwitchToast.js';
 import { limitNeeded, settingsProblem } from './ai/ai-settings.js';
+import { InstallOfferSlot } from './banners/InstallOfferSlot.js';
 import { ShellBanners } from './banners/ShellBanners.js';
 import { UnsupportedVersionScreen, versionToSay } from './banners/UnsupportedVersionScreen.js';
 // prettier-ignore
@@ -403,6 +404,7 @@ export function App() {
                 onDismiss={hostSwitch.dismiss}
             />
             <ShellBanners m={m} stream={stream} lastPlayed={lastPlayed} />
+            <InstallOfferSlot mayChange={mayChangeOf(pairing.view) === true} />
 
             <PageBody
                 m={m}

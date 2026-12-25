@@ -5,19 +5,23 @@ import { CROSS_ORIGIN, fromOwnPage } from '../network/access.js';
 import { readRequestBody } from '../config/boundaries.js';
 import type { Route } from '../http/routes.js';
 import type { PluginInstaller } from './installer.js';
+import type { InstallOffers } from './offers.js';
 import { monotonicMs } from '@gameslate/sources';
 
 /*
  * The cog's routes for plugins added by URL, all POST from GameSlate's own page (access.ts):
  *   /api/plugins/preview      { url }           → { preview }: what the URL holds, nothing installed
  *   /api/plugins/install      { url, sha256 }   install it, if its zip is still the one previewed
- *   /api/plugins/install-known { pluginId, sha256 }  a known plugin, or its newer pin (the index)
- *   /api/plugins/update       { pluginId, sha256 }  install the pending update the player saw
+ *   /api/plugins/install-known { pluginId, sha256, wants }  a known plugin, or its newer pin (the index)
+ *   /api/plugins/update       { pluginId, sha256, wants }  install the pending update the player saw
  *   /api/plugins/rollback     { pluginId }      back to the version kept
  *   /api/plugins/remove       { pluginId }      delete an installed plugin
  *   /api/plugins/hide         { pluginId, hidden }  hide or show a preset
  *   /api/plugins/auto-update  { pluginId, on }
  *   /api/plugins/check        {}                re-read every manifest URL (the cog opened)
+ *   GET /api/plugins/offer                      → { offer }: a known plugin a running game needs
+ *   /api/plugins/offer/not-now { pluginId, gameId }  silence that offer until Settings → Plugins opens
+ *   /api/plugins/offer/plugins-opened {}      Settings → Plugins opened: every Not now ends
  */
 
 const MAX_BODY_CHARS = 4000;
@@ -26,6 +30,8 @@ const CHECK_THROTTLE_MS = 60_000;
 
 const Url = z.string().min(1).max(2000);
 const Id = z.object({ pluginId: PluginIdSchema });
+/* the keys of the permissions and file lines the card showed (SETTINGS-122) */
+const Shown = z.array(z.string().max(500)).max(500);
 
 type Action = (installer: PluginInstaller, body: unknown) => Promise<unknown>;
 
@@ -39,13 +45,13 @@ const ACTIONS: Record<string, Action> = {
         return { ok: true };
     },
     '/api/plugins/install-known': async (i, body) => {
-        const r = Id.extend({ sha256: Sha256Schema }).parse(body);
-        await i.installKnown(r.pluginId, r.sha256);
+        const r = Id.extend({ sha256: Sha256Schema, wants: Shown }).parse(body);
+        await i.installKnown(r.pluginId, r.sha256, r.wants);
         return { ok: true };
     },
     '/api/plugins/update': async (i, body) => {
-        const r = Id.extend({ sha256: Sha256Schema }).parse(body);
-        await i.update(r.pluginId, r.sha256);
+        const r = Id.extend({ sha256: Sha256Schema, wants: Shown }).parse(body);
+        await i.update(r.pluginId, r.sha256, r.wants);
         return { ok: true };
     },
     '/api/plugins/rollback': async (i, body) => {
@@ -74,6 +80,7 @@ export class InstallRoutes {
     constructor(
         private readonly installer: PluginInstaller,
         private readonly now: () => number = monotonicMs,
+        private readonly offers?: InstallOffers,
     ) {}
 
     /** Re-reads the manifest URLs unless that was done within the last minute. */
@@ -91,12 +98,54 @@ export class InstallRoutes {
             ...Object.entries(ACTIONS),
             ['/api/plugins/check', () => this.checkSoon()],
         ];
-        return actions.map(([pathname, action]) => ({
+        const posts: Route[] = actions.map(([pathname, action]) => ({
             method: 'POST',
             path: pathname,
             who: 'paired',
             handle: (req, res) => this.answer(req, res, action),
         }));
+        return this.offers ? [...posts, ...this.offerRoutes(this.offers)] : posts;
+    }
+
+    /* SETTINGS-101, 124: read and silenced only by a screen that may change plugins */
+    private offerRoutes(offers: InstallOffers): Route[] {
+        const notNow = z.object({ pluginId: PluginIdSchema, gameId: z.string().min(1).max(200) });
+        return [
+            {
+                method: 'GET',
+                path: '/api/plugins/offer',
+                who: 'paired',
+                handle: (_req, res) => {
+                    res.writeHead(200, {
+                        'Content-Type': 'application/json',
+                        'Cache-Control': 'no-store',
+                    });
+                    res.end(JSON.stringify({ offer: offers.current() }));
+                },
+            },
+            {
+                method: 'POST',
+                path: '/api/plugins/offer/not-now',
+                who: 'paired',
+                handle: (req, res) =>
+                    this.answer(req, res, (_installer, body) => {
+                        const r = notNow.parse(body);
+                        offers.notNow(r.pluginId, r.gameId);
+                        return Promise.resolve({ ok: true });
+                    }),
+            },
+            {
+                /* the Plugins section of Settings opened, not the page that loaded (SETTINGS-101) */
+                method: 'POST',
+                path: '/api/plugins/offer/plugins-opened',
+                who: 'paired',
+                handle: (req, res) =>
+                    this.answer(req, res, () => {
+                        offers.settingsOpened();
+                        return Promise.resolve({ ok: true });
+                    }),
+            },
+        ];
     }
 
     private answer(req: http.IncomingMessage, res: http.ServerResponse, action: Action): void {

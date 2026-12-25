@@ -886,9 +886,10 @@ The words are English, as every word of the app is today (SETTINGS-116).
 ## Known plugins: an index, and install, update and remove from it (#36)
 
 Built in slices. This one holds SETTINGS-86 to SETTINGS-98: the index the core carries, and
-installing, updating and removing a known plugin from Settings → Plugins. Not built yet
-(SETTINGS-99 to 102): dropping the bundled plugins from the release, migrating a bundled install,
-the offer when a matching game runs, and Remove's question about built maps. Until then the
+installing, updating and removing a known plugin from Settings → Plugins. Built after
+(SETTINGS-101, 122 to 124): the offer when a matching game runs, and an update's file lines
+bound to what the card showed. Not built yet (SETTINGS-99, 100, 102): dropping the bundled plugins
+from the release, migrating a bundled install, and Remove's question about built maps. Until then the
 presets still ship, so the Known plugins list holds only a preset the player hid
 (SETTINGS-89); migration stays out of this slice.
 
@@ -973,11 +974,31 @@ core: an older core carries older pins, and moving a PC to an older core is the 
 - _SETTINGS-100 (not built) A bundled preset moves to installed-from-the-index only when its id
   and version equal an index pin; hidden presets become uninstalled. (the maintainer, 2026-12-15,
   #36, review finding 5)_
-- _SETTINGS-101 (not built) A running game that an uninstalled known plugin serves shows one
-  offer, Install or Not now; Not now silences it for that game until Settings; no request is made
-  before Install. (the maintainer, 2026-12-15, #36)_
+- **SETTINGS-101** A running game that an uninstalled known plugin serves shows one offer on a
+  screen that may change plugins (PAIRING-17): "Install the <plugin> plugin to track <game>?" with
+  Install and Not now. Install asks for the permissions first, as the Known plugins list does
+  (SETTINGS-90). Not now silences the offer for that game until the player opens Settings →
+  Plugins (the section, not the page loading), and while the PC runs: nothing is written to disk. The offer makes no request: only
+  Install does (SETTINGS-91). _(the maintainer, 2026-12-15, #36)_
+- **SETTINGS-123** The match behind the offer is made on this PC from what the scan already reads of
+  a running program (its build id, a mapped Windows program's build id, an emulator's game id), and
+  from the index's build ids alone: an uninstalled plugin adds no executable name, no plugin text
+  and no code to the scan, a never-readable program (SETTINGS-104) and GameSlate's own processes
+  are not looked at (nor their memory maps read), and nothing is sent anywhere. The scan runs only
+  where the attach scan does: not with GAMESLATE_DIRECT_ATTACH=0, and not on Windows, which
+  cannot list a process's program path (WINMEM-02), so no offer is made there yet. It runs only
+  when a known plugin is uninstalled, and a build that pins its game's code (`gameCodeSha1`,
+  MONO-01) is not matched on the program's id alone. The offer is for a plugin in the Known
+  plugins list (SETTINGS-89) that the running core can load (SETTINGS-65). _(the maintainer, 2026-12-15, #36 security table)_
+- **SETTINGS-124** The offer's route is for a screen that may change plugins only (PAIRING-16): any
+  other screen is refused it, and sees no offer. _(PAIRING-16, #36)_
 - _SETTINGS-102 (not built) Remove asks whether to also delete the maps and pictures built for
   the plugin's games. (the maintainer, 2026-12-15, #36)_
+- **SETTINGS-122** An update to a newer pin, and an update of a plugin added by URL, send back the
+  keys of the permissions and file lines the card showed. The daemon installs nothing when what the
+  update would take now (the permissions it adds, and the file lines the record of allowed files
+  doesn't yet hold) has a key the card didn't show: it says "look again". _(the maintainer,
+  2026-12-15, #36; review of #140)_
 
 ### Design calls (the maintainer's to change: defaults picked from the ticket's own words)
 

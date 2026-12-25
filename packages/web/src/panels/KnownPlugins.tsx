@@ -10,6 +10,9 @@ import { FileLines, MayChange } from './PluginFiles.js';
  * words (what the pinned release may read), and fetches nothing until it is confirmed.
  */
 
+/* the keys of the permissions the card lists, sent back with the install (SETTINGS-122) */
+const shownKeys = (known: KnownPlugin) => known.permissions.map(p => p.key);
+
 function KnownCard(props: { known: KnownPlugin; api: PluginsApi }) {
     const { known, api } = props;
     const mayChange = useContext(MayChange);
@@ -20,7 +23,7 @@ function KnownCard(props: { known: KnownPlugin; api: PluginsApi }) {
         setBusy(true);
         setProblem(null);
         try {
-            await api.installKnown(known.id, known.sha256);
+            await api.installKnown(known.id, known.sha256, shownKeys(known));
             setAsking(false);
         } catch (e) {
             /* Reported: the reason is shown at the plugin that was tapped */

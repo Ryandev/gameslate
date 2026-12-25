@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { JobStatus, MapsBuilder, MapsBuilt, PluginView } from '@gameslate/sdk';
 import type { PluginsApi } from '../hooks/usePlugins.js';
 import { useScrolledIntoView } from '../hooks/useScrolledIntoView.js';
@@ -389,6 +389,14 @@ export function PluginsSection(props: {
     });
     const plugins = playingFirst(data?.plugins ?? [], props.gameId);
     const mayChange = props.mayChange === true;
+    /* SETTINGS-101: opening this section, not loading the page, ends the install offer's Not now;
+     * once per opening, so the latest call is held in a ref and not a dependency */
+    const sectionOpened = useRef(props.api.sectionOpened);
+    sectionOpened.current = props.api.sectionOpened;
+    useEffect(() => {
+        /* a failed call is the section's error (usePlugins' post): nothing more to do here */
+        if (mayChange) void sectionOpened.current();
+    }, [mayChange]);
     return (
         <MayChange.Provider value={mayChange}>
             <div className="settings-section">

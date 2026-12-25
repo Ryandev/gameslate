@@ -16,6 +16,7 @@ import {
 } from './http/http-routes.js';
 import { InstallRoutes } from './install/install-routes.js';
 import { PluginInstaller } from './install/installer.js';
+import { InstallOffers } from './install/offers.js';
 import { newLiveSession } from './live-session.js';
 import { NO_MISSION_LABELS } from './pack/mission-labels.js';
 import { NetworkAccess } from './network/network-access.js';
@@ -54,6 +55,12 @@ function fullContext(): HttpContext {
         selfUpdates: true,
         fileGrants: new FileGrants(tmp, () => {}),
     });
+    const noOffers = new InstallOffers({
+        index: [],
+        uninstalled: () => [],
+        runningBuildIds: () => new Set(),
+        now: () => 0,
+    });
     const webDistDir = path.join(tmp, 'web');
     const log = new ProblemLog({
         file: path.join(tmp, 'problems.json'),
@@ -68,7 +75,7 @@ function fullContext(): HttpContext {
         registry: new Map(),
         pluginControl: emptyPluginControl(tmp, {
             installer,
-            routes: new InstallRoutes(installer, () => 0),
+            routes: new InstallRoutes(installer, () => 0, noOffers),
         }),
         problems: new ProblemRoutes({ log, coreVersion: '2.0.0', webDistDir, os: 'linux x64' }),
         updates: new UpdateRoutes(null),
@@ -151,6 +158,10 @@ describe('every route names who may use it (PAIRING-16, 27)', () => {
             'POST /api/plugins/auto-update': 'paired',
             'POST /api/plugins/hide': 'paired',
             'POST /api/plugins/check': 'paired',
+            /* SETTINGS-124: the offer to install a known plugin is for a screen that may change plugins */
+            'GET /api/plugins/offer': 'paired',
+            'POST /api/plugins/offer/not-now': 'paired',
+            'POST /api/plugins/offer/plugins-opened': 'paired',
             'POST /api/plugins/feature': 'paired',
             /* SETTINGS-77: only a paired screen or the PC blocks reading */
             'POST /api/plugins/block-game': 'paired',

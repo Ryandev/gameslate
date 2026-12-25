@@ -38,9 +38,13 @@ export interface PluginsApi {
     /** throws the daemon's reason */
     install: (url: string, sha256: string) => Promise<void>;
     /** installs a known plugin of the core's index, or its newer pin (its zip's sha256) */
-    installKnown: (pluginId: string, sha256: string) => Promise<void>;
-    /** installs the pending update the player saw (its zip's sha256) */
-    update: (pluginId: string, sha256: string) => Promise<void>;
+    installKnown: (pluginId: string, sha256: string, shown: readonly string[]) => Promise<void>;
+    /** installs the pending update the player saw (its zip's sha256), sending back the keys of the
+     * permissions and file lines the card showed: the daemon refuses one that takes more
+     * (SETTINGS-122) */
+    update: (pluginId: string, sha256: string, shown: readonly string[]) => Promise<void>;
+    /** Settings → Plugins opened: the install offer's Not now ends (SETTINGS-101) */
+    sectionOpened: () => Promise<void>;
     rollback: (pluginId: string) => Promise<void>;
     remove: (pluginId: string) => Promise<void>;
     setHidden: (pluginId: string, hidden: boolean) => Promise<void>;
@@ -68,7 +72,7 @@ async function okOrThrow(resp: Response): Promise<void> {
 }
 
 /* the switches posted to the daemon: a plugin's auto-update, a game's and a folder's block
- * (SETTINGS-73, 76) */
+ * (SETTINGS-73, 76), and Settings → Plugins opening (SETTINGS-101) */
 const switches = (post: (url: string, body: object) => Promise<void>) => ({
     setAutoUpdate: (pluginId: string, on: boolean) =>
         post('/api/plugins/auto-update', { pluginId, on }),
@@ -76,7 +80,31 @@ const switches = (post: (url: string, body: object) => Promise<void>) => ({
         post('/api/plugins/block-game', { gameId, blocked }),
     blockFolder: (folder: string, blocked: boolean) =>
         post('/api/plugins/block-folder', { folder, blocked }),
+    sectionOpened: () => post('/api/plugins/offer/plugins-opened', {}),
 });
+
+/** A POST whose response body is returned, or whose refusal (the daemon's reason, or the
+ * network's) is thrown; the plugins are re-read after, and a failed re-read is the poll's error. */
+function useRequest(refresh: () => Promise<void>, setPollError: (error: string | null) => void) {
+    return useCallback(
+        async (url: string, body: object): Promise<unknown> => {
+            const headers = { 'Content-Type': 'application/json' };
+            try {
+                const resp = await fetch(url, {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify(body),
+                });
+                await okOrThrow(resp);
+                const result: unknown = await resp.json();
+                return result;
+            } finally {
+                await refresh().catch((e: unknown) => setPollError(errorText(e)));
+            }
+        },
+        [refresh, setPollError],
+    );
+}
 
 /** The cog's plugins; `open` polls them, and `mayChange` (the PC or a paired device,
  * PAIRING-16) re-reads every manifest URL when the cog opens, which only they may ask for. */
@@ -109,25 +137,7 @@ export function usePlugins(open: boolean, mayChange: boolean, idleMs = IDLE_POLL
         };
     }, [open, running, idleMs, refresh]);
 
-    /* the response body; throws the daemon's reason, or the network's */
-    const request = useCallback(
-        async (url: string, body: object): Promise<unknown> => {
-            const headers = { 'Content-Type': 'application/json' };
-            try {
-                const resp = await fetch(url, {
-                    method: 'POST',
-                    headers,
-                    body: JSON.stringify(body),
-                });
-                await okOrThrow(resp);
-                const result: unknown = await resp.json();
-                return result;
-            } finally {
-                await refresh().catch((e: unknown) => setPollError(errorText(e)));
-            }
-        },
-        [refresh],
-    );
+    const request = useRequest(refresh, setPollError);
     /* a switch or button: its problem is shown as the section's error */
     const post = useCallback(
         async (url: string, body: object) => {
@@ -161,9 +171,10 @@ export function usePlugins(open: boolean, mayChange: boolean, idleMs = IDLE_POLL
         preview: async url =>
             PreviewResponseSchema.parse(await request('/api/plugins/preview', { url })).preview,
         install: (url, sha256) => send('/api/plugins/install', { url, sha256 }),
-        installKnown: (pluginId, sha256) =>
-            send('/api/plugins/install-known', { pluginId, sha256 }),
-        update: (pluginId, sha256) => post('/api/plugins/update', { pluginId, sha256 }),
+        installKnown: (pluginId, sha256, wants) =>
+            send('/api/plugins/install-known', { pluginId, sha256, wants }),
+        update: (pluginId, sha256, wants) =>
+            post('/api/plugins/update', { pluginId, sha256, wants }),
         rollback: pluginId => post('/api/plugins/rollback', { pluginId }),
         remove: pluginId => post('/api/plugins/remove', { pluginId }),
         setHidden: (pluginId, hidden) => post('/api/plugins/hide', { pluginId, hidden }),
