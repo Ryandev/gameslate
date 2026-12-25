@@ -6,7 +6,7 @@ import { CatalogueIdSchema } from './id.js';
 import type { ActorNotesFile } from '../map/actor-notes.js';
 
 /*
- * The filters on Ref's list of enemies (QUEST-20, QUEST-21, sdk 0.32.0): the pack names each
+ * The filters on Ref's list of enemies (QUEST-20, QUEST-21, sdk 0.33.0): the pack names each
  * kind of filter and its choices (boss or not; the area an enemy is met in), and each entry in
  * the actor-notes file says which choices it belongs to (`ActorFactsSchema.filters`). The app
  * knows no kind by name, so a new kind is more data and no app change.
