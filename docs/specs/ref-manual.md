@@ -62,19 +62,31 @@ the schemas are strict, so an older core refuses the whole pack.
   how many there are; `'ofAll'` says "13 of 28". `totalsOfAll` is the sdk's answer. The line itself
   is the web's.
 
-## Later, web: what the core draws (all not built)
+## Web: what the core draws (#540, the first pictures: the bar, the frame, the story)
 
-- _REFMAN-20 (not built) The sub bar under the main tab bar: one entry a listed section, one page
-  at a time in place of the stacked fold-outs; fixed while the page scrolls; on a phone it slides
-  sideways with the current entry in view._
-- _REFMAN-21 (not built) No contents page and no previous/next links; the logo, over a moon we
-  draw, opens the story._
-- _REFMAN-22 (not built) A manual page: a drawn frame, a heading face, a picture beside each short
-  note; pale pages (the maintainer, 2026-12-25) with the bars around them dark and text 4.5:1;
-  `docs/game-skins.md` and its checks get the exception._
-- _REFMAN-23 (not built) `story`: the backstory, then "The story so far". `people`: portrait and a
-  few lines, a late one held back. `controls`: the pad of #537. `onScreen`: the picture with the
-  callouts' numbers drawn at their `at`. `items`: icon, name, what it does, on finding it. `moves`: arrows, name, once
-  cast. `bestiary`: the grid of #533. `obstacles`: what each needs, "Open to you" when held._
+The sections whose kind the core does not draw yet (all but `story` so far) are not offered in the
+bar; each kind is its own small component, registered by `kind`.
+
+- **REFMAN-20** The sub bar sits under the main tab bar: one entry per listed section, labelled by
+  its `title`, in the pack's order, and only the page of the picked one is drawn (not the stacked
+  fold-outs). It stays at the top while the page scrolls; on a phone it slides sideways with the
+  current entry in view. Every entry is a 44 px touch target (THEME-05).
+- **REFMAN-21** No contents page and no previous/next links; the logo (an icon id), over a moon we
+  draw, opens the `story` section.
+- **REFMAN-22** A manual page looks like a manual: a frame drawn by us, a heading face, pale paper
+  (the maintainer, 2026-12-25), our own drawings. The pale is for the Ref tab's pages only: the
+  bars around them and every other tab stay dark, and text on the paper is 4.5:1 or better.
+  `docs/game-skins.md` and THEME-01 carry the exception.
+- **REFMAN-23** `story`: the backstory (`ref`), then "The story so far" (`soFar`), which grows with
+  the save through each entry's own `revealWhen` and `when`.
+- **REFMAN-25** A pack without `manual`, or whose listed sections the core cannot yet draw, shows
+  Ref as before: the stacked fold-outs, spoiler behaviour, filters and the enemy grid unchanged.
+- **REFMAN-26** A section of a kind the core does not draw yet is not offered in the bar, and the
+  bar never lists a section `listedManualSections` leaves out.
+
 - _REFMAN-24 (not built) Checked on a phone and an iPad, with a new save and a nearly finished
   one._
+- _REFMAN-27 (not built, web) The other kinds' pages: `people`: portrait and a few lines, a late
+  one held back. `controls`: the pad of #537. `onScreen`: the picture with the callouts' numbers
+  drawn at their `at`. `items`: icon, name, what it does, on finding it. `moves`: arrows, name,
+  once cast. `bestiary`: the grid of #533. `obstacles`: what each needs, "Open to you" when held._

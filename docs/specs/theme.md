@@ -1,7 +1,9 @@
 # Theme: game skins, colours and contrast
 
-- **THEME-01** The app is dark only. A game without a theme of its own gets the default page and
-  gold. _(the maintainer, 2026-12-09)_
+- **THEME-01** The app is dark only, with one exception: the pages of Ref's game manual are pale
+  paper (REFMAN-22), the bars around them and every other tab staying dark. A game without a
+  theme of its own gets the default page and gold. _(the maintainer, 2026-12-09; the exception
+  2026-12-25)_
 - **THEME-02** Text written on the gold is dark ink at 4.5:1 or better against the gold behind
   it, on every page. _(the maintainer, 2026-12-09)_
 - **THEME-03** Pages are a smooth gold gradient, without stripes or texture.
