@@ -80,6 +80,8 @@ Read before you write the plugin's tests.
 - **A test that sets a flag itself can't show the game ever sets it.** Find what sets each flag in
   the decomp, not its name: Majora's Mask names one for entering the moon and nothing sets it, so
   the last quest could never tick (MM-53, 2026-12-25).
+- **Put an item in a test save only where the game puts it.** A test with every item code in the
+  inventory slots hid that the Fierce Deity's sword, only ever on the B button, never showed (2026-12-25).
 - **A test on real files looks its own way,** not through the code's helpers: one that asked the code's
   own grid passed on the fault, as slivers narrower than a cell were missing from both
   (gameslate-shipofharkinian `8705d81`, 2026-12-25).

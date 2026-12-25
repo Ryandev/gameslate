@@ -258,6 +258,30 @@ are migrated, and only rise.
 
 ## Asking someone to check the live app
 
+**The lead looks first, as a player.** Before the maintainer is asked to test a game, a fresh agent
+that knows nothing of the work gets pictures of its real screens (a phone and an iPad, on the
+player's own maps, every tab, the Map with a fight, a boss and a floor change on it) and answers,
+with no code, spec or README to explain them:
+
+- What is each thing, at a glance? A boss that looks like a chest fails, though its pin exists.
+- What does each thing do when tapped? One that opens nothing, beside one that does, fails.
+- What would I ask next, and does the screen answer it ("how do I get to that floor")?
+- Is any number wrong on something untouched (an enemy never hit, a count never started)?
+- Did anyone ask for this? What nobody asked for is off, or isn't there.
+
+One agent per game, given the pictures' folder only: at most 15 findings, ranked, each with its
+picture and how sure it is. Check each in the code before acting on it, for a judge can be wrong. A save
+put together by hand sets the items as well as the totals, or its screens contradict each other, and the
+judge is told which save it is. The pictures come from the branch about to be released.
+
+Its findings are fixed or ticketed first, and what the maintainer is asked to check is only what a
+picture can't show. In the games being launched, a gap a README admits is a finding, not an excuse.
+What the maintainer still finds is a miss of this pass: add the question that would have caught it,
+in place of one that catches nothing. Why: on 2026-12-25 one evening's test of Majora's Mask and
+Castlevania found six such faults, every one visible on the screen, after all checks had passed. The
+first pass, that night, took two minutes a game to judge, and both judges put the same fault at or near the
+top: an enemy's card that never says how to beat it.
+
 Name only what you've found in `packages/web/src`, with the file, and say how to make it show
 (the state it needs). On 2026-11-29 a "check the magic bar's percentage" went to the maintainer for a bar
 that doesn't exist: magic only feeds the "Refill Magic here?" chat chip. An invented check wastes

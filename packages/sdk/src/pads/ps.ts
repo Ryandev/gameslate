@@ -23,7 +23,7 @@ export const PS_PAD: Pad = {
                 {
                     kind: 'outline',
                     tag: 'path',
-                    attrs: { d: 'M66 34C66 10 74 2 92 2C112 2 122 10 124 34Z' },
+                    attrs: { d: 'M66 60C66 10 74 2 92 2C112 2 122 10 124 60Z' },
                 },
                 {
                     kind: 'letter',
@@ -47,7 +47,7 @@ export const PS_PAD: Pad = {
                 {
                     kind: 'outline',
                     tag: 'path',
-                    attrs: { d: 'M334 34C334 10 326 2 308 2C288 2 278 10 276 34Z' },
+                    attrs: { d: 'M334 60C334 10 326 2 308 2C288 2 278 10 276 60Z' },
                 },
                 {
                     kind: 'letter',

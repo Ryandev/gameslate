@@ -39,7 +39,10 @@ Read when the game has checklists, pins, collectibles, item grids or mission ste
   wallet, quiver, bottles), open a list too, each row with Show on map. A key's card counts the keys
   held, which a door takes, and its list the keys found, and says so in its title. Why: Majora's Mask
   shipped with four counts named as allowed and its keys unseen, and the maintainer asked for each in
-  turn ("small key too?", "and bottles", 2026-12-25). A list of hundreds (a castle's rooms) sets
+  turn ("small key too?", "and bottles", 2026-12-25). A card and
+  its list read the same fact: a card that reads what is held, over rows that read a chest's flag, is
+  tested on a save after the reset that clears one and not the other (its Compass card said Yes, its row
+  missing). A list of hundreds (a castle's rooms) sets
   `rows: 'left'` (only what's left is listed, and below level 3 what's kept back is one count);
   a row that joins the list later (a second castle's rooms) takes `when` (ITEMS-41 to ITEMS-44).
   **Building the list checks the maximum.** Take the whole from the code that computes the
@@ -323,6 +326,11 @@ leave the placeholders out of the names, and prove each one with an unequip in a
 - **Numbered pins need gapless slots.** If pins are numbered over the set slots after filtering
   out empty ones, refuse a set slot after an empty one: otherwise the labels drift from the slot
   index a counter reports, and a `pinRules` match hides the wrong pin (2026-12-05).
+- **A pin rule never matches a name several places share.** A rule sees where the player is, not the
+  map on the screen: holding one temple's Boss Key ticked every other temple's Boss Key chest, in both
+  Zelda games (2026-12-25). Let a pin go by its own flag.
+- **A list's row says in its name what sets it apart.** Closed, a row shows only its name: 65 rows of
+  "Life Max Up" told a player nothing until each named its room (Castlevania, 2026-12-25).
 - **Pickups from a setup's spawn list: copy every skip the spawn loop makes.** Pin only what the
   loop would spawn: walk the loop's disassembly and list each branch that skips an entry (the
   placement flags, a pad of -1, an index past the loadout, and also a loadout slot of 0, a mode

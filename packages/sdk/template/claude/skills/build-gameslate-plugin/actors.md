@@ -270,10 +270,28 @@ Read before you read the game's actor list, or put enemies or people on a map or
   the player's part of the world, or people show on the wrong map. Some "enemies" are only trap
   launchers, with 1 health (Demon's Souls, 2026-12-23).
 - **Health and bosses (sdk 0.33.0):** a live enemy takes `health: { left, full? }` and `boss: true`.
-  "Named" and "being fought" are different moments: `boss` puts up a bar with the name, so send it only
+  "Named" and "being fought" are different moments: any live enemy with both numbers has a bar under
+  its name, full until it is hurt, and none runs along the top (the core's MAP-300, MAP-301); `boss` marks
+  the one being fought and draws its bar over the others, so send it only
   once the fight is on (the game's own bar, the first hurt, the monster awake). Before marking one,
   check for copies (a bar tells the real Fool's Idol from its decoys), a boss's parts and leftover
   pieces, and scenes that hide who it is; test each (gameslate-ps1, -ps3, 2026-12-24 and 25).
+- **Every enemy and boss has a tip on its card: how to beat it,** in two or three short sentences
+  (`actorNotes`), from the first release. Both fresh judges put a card without one at or near the
+  top of their faults (2026-12-25). Of Zelda's 136, over a dozen were wrong or misleading after every
+  test had passed, so:
+  - read the actor's update and damage functions, not only its damage table. A table says what a hit does,
+    never whether it lands: Dark Link rolls clear of the arrows his table says hurt him;
+  - look for dodging and for a hard state switched on and off, and note in the evidence when the claim
+    holds: a Floormaster can't be hurt in flight, a Stalfos leaps the hookshot that would stun it;
+  - check "nothing", "only", "little" and "one hit" in the code. A weapon of 0 damage may still knock
+    down or pull: "the hookshot does nothing" to a Real Bombchu, which it drags to the player to blow up;
+  - read what happens after the last hit (a beaten Peahat drops a bomb on the player under it);
+  - learn what the table's numbers mean (Majora's pick a multiplier, 3 is half; Ocarina's are the damage);
+  - hold each named weapon to its table with a gated test, a reader that finds no table stopping there.
+    Sides and timing can't be tested: give a fresh reader the tips and the source, and the licensing
+    reviewer the game's own hint lines, as an echo of five words passes `overlap`;
+  - when one game's tip is wrong, check the same enemy in its sister game.
 - **Its room, where the map hides rooms (sdk 0.34.0):** a live enemy or person takes `cell`, the same id
   as the layer's `exploredWhen` and its pins' `cell`, so nobody shows in a room not yet entered.
 - **A character's id and its name's text id can be out of step:** follow the text id in its own record.
