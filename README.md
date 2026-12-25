@@ -28,34 +28,34 @@ README says what it shows and what it does not.
 | Doom | Doom | dsda-doom | [gameslate-idtech1](https://github.com/Ryandev/gameslate-idtech1) 0.10.18 |
 | Sonic Adventure | Dreamcast | RetroArch (Flycast core) | [gameslate-dreamcast](https://github.com/Ryandev/gameslate-dreamcast) 0.3.1 |
 | The Legend of Zelda: The Wind Waker | GameCube | RetroArch (Dolphin core) | [gameslate-gamecube](https://github.com/Ryandev/gameslate-gamecube) 0.8.31 |
-| Banjo-Kazooie | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Body Harvest | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Bomberman Hero | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Castlevania: Legacy of Darkness | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Conker's Bad Fur Day | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Diddy Kong Racing | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Donkey Kong 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Doom 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Dr. Mario 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| F-Zero X | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| GoldenEye 007 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Harvest Moon 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Kirby 64: The Crystal Shards | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Mario Golf | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Mario Kart 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Mario Party | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Mario Party 3 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Mario Tennis | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Paper Mario | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Pokémon Puzzle League | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Pokémon Stadium | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Quest 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Space Station Silicon Valley | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Star Fox 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Super Mario 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Super Smash Bros. | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Wave Race 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
-| Yoshi's Story | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.32 |
+| Banjo-Kazooie | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| Body Harvest | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| Bomberman Hero | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| Castlevania: Legacy of Darkness | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| Conker's Bad Fur Day | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| Diddy Kong Racing | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| Donkey Kong 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| Doom 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| Dr. Mario 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| F-Zero X | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| GoldenEye 007 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| Harvest Moon 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| Kirby 64: The Crystal Shards | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| Mario Golf | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| Mario Kart 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| Mario Party | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| Mario Party 3 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| Mario Tennis | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| Paper Mario | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| Pokémon Puzzle League | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| Pokémon Stadium | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| Quest 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| Space Station Silicon Valley | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| Star Fox 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| Super Mario 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| Super Smash Bros. | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| Wave Race 64 | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
+| Yoshi's Story | Nintendo 64 | RetroArch | [gameslate-n64](https://github.com/Ryandev/gameslate-n64) 0.159.33 |
 | Perfect Dark | Perfect Dark | the Perfect Dark PC port | [gameslate-perfectdark](https://github.com/Ryandev/gameslate-perfectdark) 0.5.12 |
 | Castlevania: Symphony of the Night | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.45 |
 | Chrono Cross | PlayStation | RetroArch or DuckStation | [gameslate-ps1](https://github.com/Ryandev/gameslate-ps1) 0.4.45 |
