@@ -303,6 +303,10 @@ Beside REPORTS-25, from its security review (#137):
   no wrapper (the player's Steam launch option does), so "introduced" is the strictest check there
   is, on a socket already owner-only (0600 in a 0700 folder). The hello's pid is the wrapper's own
   word, so this stops a stray connection, not a same-user process that lies.
+- **REPORTS-42** Settling the row into view (REPORTS-25) scrolls to it again whenever it is off
+  screen, whether or not its top moved since the last frame: a scroll cut short while the page
+  below was not laid out leaves the row off screen and still, and the page then grows below it
+  (#373, WebKit). The 3 s limit still ends it.
 
 ### Not built yet
 
